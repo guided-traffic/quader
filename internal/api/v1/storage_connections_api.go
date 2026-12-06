@@ -2,6 +2,7 @@ package v1
 
 import (
 	"errors"
+	"math"
 	"net/http"
 	"time"
 
@@ -74,7 +75,20 @@ func (s *Server) GetStorageSummary(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, errs.Wrap(err, "api.getStorageSummary"))
 		return
 	}
-	writeJSON(w, r, http.StatusOK, storageSummaryView(sum))
+	out := storageSummaryView(sum)
+	// The member quota (R-STOR-028, Q-STOR-370): the capacity guard's levels in force now and the answering replica's capacity,
+	// against the snapshot's blobs.
+	c, err := s.o.Quota.Capacity(r.Context())
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.getStorageSummary"))
+		return
+	}
+	out.Quota.WarnPercent, out.Quota.LimitPercent = c.WarnPercent, c.LimitPercent
+	if c.Bytes > 0 {
+		b, ratio := c.Bytes, math.Round(float64(sum.Blobs.Bytes)/float64(c.Bytes)*10000)/10000
+		out.Quota.CapacityBytes, out.Quota.UsedRatio = &b, &ratio
+	}
+	writeJSON(w, r, http.StatusOK, out)
 }
 
 // storageConnectionView is one connection of the API: what the answering replica configures only where it configures the connection.

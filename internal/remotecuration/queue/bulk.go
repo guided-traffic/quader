@@ -126,6 +126,18 @@ func (s *Service) expand(ctx context.Context, b Bulk, describe func(error) remot
 	} else if stored >= b.MaxBytes {
 		return s.endBulk(ctx, b, BulkQueued, boundFailure(s.o.Now(), CodeBulkStoredBytes))
 	}
+	if s.o.Bounds != nil {
+		bound, err := s.o.Bounds(ctx, b.RepoID, 0)
+		if err != nil {
+			return err
+		}
+		switch bound {
+		case BoundQuota:
+			return s.endBulk(ctx, b, BulkQueued, boundFailure(s.o.Now(), CodeBulkQuota))
+		case BoundCapacity:
+			return s.endBulk(ctx, b, BulkQueued, boundFailure(s.o.Now(), CodeBulkCapacity))
+		}
+	}
 	var add []NewRow
 	bounded := ""
 	refused := 0
@@ -288,6 +300,16 @@ const (
 	CodeBulkStoredBytes = "bulk_stored_bytes"
 	// CodeCatalogueUnavailable: this process has no planner, so it cannot list what a bulk names.
 	CodeCatalogueUnavailable = "catalogue_unavailable"
+	// CodeBulkQuota: the repository's project holds its storage quota (storage.md R-STOR-029).
+	CodeBulkQuota = "bulk_quota"
+	// CodeBulkCapacity: the installation's stored bytes reached the capacity guard's warning level (storage.md R-STOR-029).
+	CodeBulkCapacity = "bulk_capacity"
+)
+
+// The storage bounds [Options.Bounds] answers.
+const (
+	BoundQuota    = "quota"
+	BoundCapacity = "capacity"
 )
 
 // boundDetail is the English sentence of a bound.
@@ -297,6 +319,10 @@ func boundDetail(code string) string {
 		return "The bulk queued its maxVersions; it adds no more."
 	case CodeBulkMaxBytes:
 		return "The announced sizes of the queued versions reach the bulk's maxBytes; it adds no more."
+	case CodeBulkQuota:
+		return "The repository's project holds its storage quota; the bulk adds no more."
+	case CodeBulkCapacity:
+		return "The installation's storage reached its warning level; the bulk adds no more."
 	default:
 		return "The rows of the bulk stored its maxBytes; it adds no more."
 	}

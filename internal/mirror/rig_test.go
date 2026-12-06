@@ -843,6 +843,8 @@ type rig struct {
 	reg    *prometheus.Registry
 	repo   repository.Repository
 	jobs   int
+	// bounds are the storage bounds the engine asks after maxBytes (the project's quota, the capacity guard); nil for none.
+	bounds StorageBounds
 }
 
 const rigRepoID = 7
@@ -915,6 +917,7 @@ func (g *rig) newEngine(holder string) *Engine {
 		Share: testShare,
 		Store: g.store, Repos: g.repos, Host: g.host, Queue: g.queue, Audit: g.rec, Metrics: g.met, Holder: holder, Clock: g.clock, Jitter: fixedJitter(0.5),
 		NormalizeName: func(_, n string) (string, bool) { return strings.ToLower(n), true },
+		Bounds:        g.bounds,
 	})
 	if err != nil {
 		g.t.Fatal(err)

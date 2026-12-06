@@ -138,7 +138,8 @@ unless the line is too short, and then breaks at the joint with a hyphen; withou
 | changelog, copyright file, installed files, package file, data archive (Debian, R-DEB-039) | Changelog (der), Copyright-Datei, Installierte Dateien, Paketdatei, Datenarchiv |
 | project switcher, start page of the projects ("Your work"), recently visited (projects) | Projektwechsler, "Ihre Arbeit", Zuletzt besucht |
 | storage (the logical size a project is charged), physical size | Speicher (logische Größe, die dem Projekt angerechnet wird), physische Größe |
-| storage quota (of a project or a repository, R-STOR-029), quota reached, holds (a size of its quota) | Speicher-Quota (die; kurz Quota, as a mirror's bound "eine Quota des Repositorys"), Quota erreicht, belegt |
+| storage quota (of a project or a repository, R-STOR-029), quota reached, holds (a size of its quota) | Speicher-Quota (die; kurz Quota, as a mirror's bound "die Speicher-Quota des Projekts"), Quota erreicht, belegt |
+| capacity (the guard of the installation's storage, R-STOR-029), warning level, refusal level (Warn at, Refuse uploads at), nearly full, full | Kapazität, Warnstufe, Stufe, ab der Uploads abgelehnt werden (Warnen ab, Uploads ablehnen ab), fast voll, voll |
 | backup, backup run, stored backup, backup target | Backup, Backup-Lauf, gespeichertes Backup, Backup-Ziel |
 | blob, snapshot, pod (as in the backups screen) | Blob, Snapshot, Pod |
 | avatar | Avatar |

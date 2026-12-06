@@ -267,7 +267,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `system`
 
 <details>
-<summary>40 events</summary>
+<summary>43 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -283,6 +283,9 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `signature.trust_root.updated` | with the change | `targets`, `tufVersion` |
 | `signing.failed` | after the request | `code`, `count`, `kind` |
 | `storage.blob.rechecked` | with the change | `contentStatus`, `copies`, `sha256` |
+| `storage.capacity.cleared` | with the change | `capacityBytes`, `levelBytes`, `limitPercent`, `usedBytes`, `warnPercent` |
+| `storage.capacity.limit_reached` | with the change | `capacityBytes`, `levelBytes`, `limitPercent`, `usedBytes`, `warnPercent` |
+| `storage.capacity.warning` | with the change | `capacityBytes`, `levelBytes`, `limitPercent`, `usedBytes`, `warnPercent` |
 | `storage.finding.acknowledged` | with the change | `connection`, `finding`, `note`, `sha256` |
 | `storage.quota.cleared` | with the change | `limitBytes`, `quota`, `scope`, `usedBytes` |
 | `storage.quota.reached` | with the change | `limitBytes`, `quota`, `scope`, `usedBytes` |
@@ -317,7 +320,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `config`
 
 <details>
-<summary>35 events</summary>
+<summary>36 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -354,6 +357,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `signing.identity.removed` | with the change | `fingerprint`, `id` |
 | `signing.identity.retired` | with the change | `fingerprint`, `id`, `signatures` |
 | `signing.identity.switched` | with the change | `id`, `previous` |
+| `storage.capacity.changed` | with the change | `limitPercent`, `warnPercent` |
 | `storage.download_links.changed` | with the change | `after`, `before` |
 | `storage.quota.changed` | with the change | `after`, `before`, `project` |
 

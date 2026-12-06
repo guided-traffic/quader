@@ -1,0 +1,45 @@
+// The section Capacity (storage.md R-STOR-029): the use against the stated capacity in one line that wraps between its parts, each
+// connection's statement as a short list of name and size, and the two levels side by side where they fit.
+.use {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--quader-space-1) var(--quader-space-2);
+  margin: 0 0 var(--quader-space-3);
+}
+
+.use .figure {
+  font-weight: 600;
+}
+
+// The state beside the figures is the shared status pill of _controls.scss (span.warn, span.bad with their icon).
+
+.muted {
+  color: var(--quader-text-muted);
+}
+
+.stated {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  gap: var(--quader-space-1) var(--quader-space-3);
+  margin: 0 0 var(--quader-space-3);
+}
+
+.stated dt,
+.stated dd {
+  margin: 0;
+}
+
+.stated dt {
+  font-weight: 600;
+}
+
+.levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--quader-space-5);
+}
+
+.levels quader-text-field {
+  inline-size: auto;
+}

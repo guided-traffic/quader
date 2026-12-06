@@ -106,7 +106,8 @@ func (e *env) runWatch(want map[string]int64) {
 				ok = false
 			}
 		}
-		if ok {
+		// The run has recorded its events; it ends before the next run is asked for, which an exclusive task would refuse meanwhile.
+		if ok && e.st.Number(`SELECT count(*) FROM job WHERE kind = 'quota-watch' AND state IN ('queued', 'running')`) == 0 {
 			return
 		}
 		if time.Now().After(deadline) {

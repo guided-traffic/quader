@@ -124,6 +124,13 @@ func (e *Engine) Artifact(ctx context.Context, rq Request, w http.ResponseWriter
 	if r.Method == http.MethodHead {
 		return e.head(ctx, rq, w)
 	}
+	// The capacity guard (storage.md R-STOR-029, P10 of #68): at its refusal level nothing new is fetched into the store. A quota
+	// never refuses a fill (the owner's O1 of #68), and the product's own system repositories are never refused.
+	if e.o.Capacity != nil && !rem.Repo.Upstream.System() {
+		if err := e.o.Capacity.AdmitFill(ctx); err != nil {
+			return err
+		}
+	}
 	// Step 10. Step 9a, the budget of the download limits, is the fetch's own first act (fetcher.run): only the request that
 	// fetches passes it, a follower of the flight pays cached bytes only (R-LIM-006, R-LIM-022).
 	st := &reqState{role: roleLeader, get: r.Method == http.MethodGet}

@@ -57,7 +57,8 @@ const (
 	SyncOverlapped SyncOutcome = "overlapped"
 	// SyncLimited: the upstream's rate limit held the repository's queue; the run starts at the limit's time.
 	SyncLimited SyncOutcome = "limited"
-	// SyncBounded: the repository's folded bytes reached remote.syncs.maxBytes.
+	// SyncBounded: the repository's folded bytes reached remote.syncs.maxBytes, its project its storage quota, or the installation's
+	// stored bytes the capacity guard's warning level (storage.md R-STOR-029).
 	SyncBounded SyncOutcome = "bounded"
 	// SyncDisabled: the repository is disabled, offline or no longer remote.
 	SyncDisabled SyncOutcome = "disabled"
@@ -292,7 +293,7 @@ type SyncsResult struct {
 // (Q-CUR-82), and starts its run unless, in this order: the repository is gone (nothing is written), disabled, offline or no longer
 // remote (disabled), remote.syncs.paused holds (paused), the previous run's rows have not all ended (overlapped: it looks again at the
 // next dispatch), the upstream's rate limit holds the queue (limited: it looks again at the limit's time) or the repository's folded
-// bytes reach remote.syncs.maxBytes (bounded). Every other outcome looks again an interval later. A failure of one sync is logged and
+// bytes reach remote.syncs.maxBytes, its project its storage quota or the installation its capacity guard's warning level (bounded). Every other outcome looks again an interval later. A failure of one sync is logged and
 // the dispatch goes on.
 func (s *Service) startSyncs(ctx context.Context, now time.Time) (SyncsResult, error) {
 	var res SyncsResult
@@ -379,6 +380,16 @@ func (s *Service) syncCheck(ctx context.Context, t Tx, sy Sync, st SyncState, no
 			return "", next, err
 		}
 		if used >= st.MaxBytes {
+			return SyncBounded, next, nil
+		}
+	}
+	if s.o.Bounds != nil {
+		bound, err := s.o.Bounds(ctx, sy.RepoID, 0)
+		if err != nil {
+			return "", next, err
+		}
+		if bound != "" {
+			s.o.Log.Info("a sync does not run: a storage bound holds", "sync", sy.ID, "bound", bound)
 			return SyncBounded, next, nil
 		}
 	}

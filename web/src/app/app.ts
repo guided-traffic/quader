@@ -42,6 +42,7 @@ import { PreferencesStore } from './core/preferences-store';
 import { TimeFormatStore } from './core/time-format-store';
 import { SessionStore } from './core/session-store';
 import { Banner } from './shared/banner';
+import { CapacityNotice } from './shared/capacity-notice';
 import { ErrorNotice } from './shared/error-notice';
 import { Notices } from './shared/notices';
 import { QuaderMark } from './shared/brand/quader-mark';
@@ -79,7 +80,7 @@ function isBare(route: ActivatedRouteSnapshot | null): boolean {
  */
 @Component({
   selector: 'quader-root',
-  imports: [Loading, 
+  imports: [Loading, CapacityNotice, 
     RouterOutlet,
     RouterLink,
     CdkMenu,

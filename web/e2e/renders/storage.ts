@@ -487,3 +487,47 @@ export function findingsSeveral(): (body: Json) => Json {
       items: [{ project: 'platform', repository: 'generic-local', path: 'docs/old-notes.txt', trashed: true }] }),
   ]);
 }
+
+const TiB = 1024 ** 4;
+
+/**
+ * The capacity guard of a walk (storage.md R-STOR-029): two connections that state 5 TiB and 8 TiB, the guard on the smaller, `used`
+ * stored on each.
+ */
+export function capacityConnections(used: number): (body: Json) => Json {
+  return () => ({
+    connections: [
+      connection('default', { capacityBytes: 5 * TiB, summary: figures('default', { presentBytes: used }) }),
+      connection('archive-frankfurt', { position: 2, capacityBytes: 8 * TiB, summary: figures('archive-frankfurt', { presentBytes: used }) }),
+    ],
+  });
+}
+
+/**
+ * The storage settings' answer for `used` of the 5 TiB, with the state the server derives from the levels in force (80 and 95 unless
+ * the walk declares 85 and 98 in the Helm configuration).
+ */
+export function capacityGuard(used: number, declared = false): (body: Json) => Json {
+  return (b) => {
+    const real = (b['capacity'] as Json | undefined) ?? {};
+    const warn = declared ? 85 : Number(real['warnPercent'] ?? 80);
+    const limit = declared ? 98 : Number(real['limitPercent'] ?? 95);
+    const share = used / (5 * TiB);
+    const state = share >= limit / 100 ? 'limit' : share >= warn / 100 ? 'warning' : 'ok';
+    return {
+      capacity: {
+        warnPercent: warn,
+        limitPercent: limit,
+        declared: { warnPercent: declared, limitPercent: declared },
+        capacityBytes: 5 * TiB,
+        usedBytes: used,
+        state,
+      },
+    };
+  };
+}
+
+/** The overview's stored bytes as `used`. */
+export function storedAs(used: number): (body: Json) => Json {
+  return (b) => ({ ...b, stored: { ...(b['stored'] as Json), bytes: used } });
+}

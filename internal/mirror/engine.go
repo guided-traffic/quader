@@ -55,7 +55,10 @@ type Options struct {
 	NormalizeName func(format, name string) (string, bool)
 	// Catalog holds the formats' presets, which the bound of R-REPO-052 reads (repository.UnboundedMirror); nil is the process's.
 	Catalog *catalog.Registry
-	Log     *slog.Logger
+	// Bounds are the storage bounds beyond maxBytes (bounds.go): the project's quota and the capacity guard's warning level; nil
+	// bounds nothing more.
+	Bounds StorageBounds
+	Log    *slog.Logger
 }
 
 // Engine runs the dispatch and the passes of the mirrors of one process (docs/developer/mirror.md).

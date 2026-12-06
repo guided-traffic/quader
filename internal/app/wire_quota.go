@@ -5,7 +5,9 @@ import (
 	"sync"
 
 	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/quota"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The storage quotas (storage.md R-STOR-029, docs/developer/quota.md): one service per process, built at its first use; the request
@@ -25,13 +27,24 @@ func (a *App) quotaService() *quota.Service {
 		if db == nil {
 			return
 		}
-		o := quota.Options{DB: db, Audit: a.auditRecorder(), Log: a.log.With("component", "quota")}
+		o := quota.Options{
+			DB: db, Audit: a.auditRecorder(), Log: a.log.With("component", "quota"), CapacityBytes: a.cfg.Storage.StatedCapacity(),
+			DeclaredWarnPercent: a.cfg.Storage.Capacity.WarnPercent, DeclaredLimitPercent: a.cfg.Storage.Capacity.LimitPercent,
+		}
 		if m := part[blobArea](a.parts).metrics; m != nil {
 			o.Rejected = m.UploadRejected
 		}
 		a.quotaSvc = quota.New(o)
 	})
 	return a.quotaSvc
+}
+
+// registerCapacityGauge adds quader_storage_quota_used_ratio to the gauges read from PostgreSQL on every replica with the main pool.
+func (a *App) registerCapacityGauge() {
+	if a.sub.Shell || !a.sub.MainPool {
+		return
+	}
+	a.tele.metrics.DBGauges().Add(quota.GaugeSource(a.quotaService))
 }
 
 // registerQuotaJobs registers the task quota-watch with its kind (queue maintenance, exclusive, mutating: none is queued in the
@@ -56,4 +69,26 @@ func (a *App) registerQuotaJobs(r *jobs.Registry) {
 		spec.Schedule, spec.Disabled = c.Schedule, !c.Enabled
 	}
 	r.RegisterTask(quota.TaskWatch, spec)
+}
+
+// backgroundBounds are the storage bounds of a remote's background additions (storage.md R-STOR-029, repositories-and-proxy.md
+// R-REPO-052, remote-curation.md R-CUR-010, R-CUR-027) over the quota service: the repository's quota (none on a remote), the
+// project's, and the capacity guard's warning level, named by the mirror's bound kinds.
+type backgroundBounds struct{ svc *quota.Service }
+
+// Bound implements mirror.StorageBounds.
+func (b backgroundBounds) Bound(ctx context.Context, repo repository.Repository, size int64) (string, int64, int64, error) {
+	r, err := b.svc.Background(ctx, repository.QuotaTarget(repo), size)
+	return boundKind(r.Scope), r.Used, r.Limit, err
+}
+
+// boundKind names a quota's scope as the bound of a background addition: a quota, or the capacity; "" for none.
+func boundKind(s quota.Scope) string {
+	switch s {
+	case "":
+		return ""
+	case quota.ScopeSystem:
+		return mirror.BoundCapacity
+	}
+	return mirror.BoundQuota
 }

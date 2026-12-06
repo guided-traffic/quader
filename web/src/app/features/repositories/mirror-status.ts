@@ -161,9 +161,9 @@ function boundText(kind: string): string {
     case 'bytes':
       return $localize`:@@mirror.bound.bytes:the storage limit of the mirror`;
     case 'quota':
-      return $localize`:@@mirror.bound.quota:a quota of the repository`;
+      return $localize`:@@mirror.bound.quota:the storage quota of the project`;
     default:
-      return $localize`:@@mirror.bound.capacity:the capacity of the storage`;
+      return $localize`:@@mirror.bound.capacity:the warning level of the installation's storage`;
   }
 }
 
@@ -493,8 +493,10 @@ export function mirrorErrorText(code: MirrorErrorCode): string {
             @if (s.bound.reached; as kind) {
               <span class="warn">
                 <span class="material-icons inline" aria-hidden="true">warning</span>
-                <ng-container i18n="@@mirror.bound.reached-by">Yes, by</ng-container>&ngsp;{{ boundKind(kind) }}
+                <ng-container i18n="@@mirror.bound.reached-yes">Yes</ng-container>
               </span>
+              <!-- The bound's words beside the status, not in it: a pill of a long phrase ran past the panel at 390 px. -->
+              &ngsp;<ng-container i18n="@@mirror.bound.reached-by">by {{ boundKind(kind) }}</ng-container>
               @if (s.bound.at; as at) {
                 &ngsp;<ng-container i18n="@@mirror.rate.at">at</ng-container>&ngsp;<time [attr.datetime]="at">{{ at | time }}</time>
               }

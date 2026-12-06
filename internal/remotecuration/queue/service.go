@@ -38,6 +38,11 @@ type Options struct {
 	// OnSyncRun writes what a run the dispatch started records, in the run's transaction (the event remote.download.started with the
 	// actor system:download-sync, R-CUR-019); nil writes nothing.
 	OnSyncRun func(ctx context.Context, tx meta.Tx, run SyncRun) error
+	// Bounds are the storage bounds of the background (storage.md R-STOR-029): the repository's project at its quota, or the
+	// installation at its capacity guard's warning level, for an addition of the announced size (0: unknown); it answers
+	// [BoundQuota], [BoundCapacity] or "" for none. A sync's look then ends bounded and a bulk's expansion queues nothing more. nil
+	// bounds nothing.
+	Bounds func(ctx context.Context, repoID, size int64) (string, error)
 	// Now and Jitter are the clock and the spread of the waits (a number in [0, 1)); nil: the system's.
 	Now    func() time.Time
 	Jitter func() float64

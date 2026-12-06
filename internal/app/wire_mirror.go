@@ -69,6 +69,9 @@ func (a *App) wireMirror(_ context.Context, in infra, repo repositoryArea) (mirr
 			Share:         proxy.BackgroundShare,
 			GlobalOffline: func() bool { return a.cfg.Proxy.GlobalOffline }, Log: a.log,
 		}
+		if svc := a.quotaService(); svc != nil { // the project's quota and the capacity guard's warning level (R-STOR-029)
+			o.Bounds = backgroundBounds{svc}
+		}
 		if ov := a.o.Mirror; ov != nil {
 			if ov.Host != nil {
 				o.Host = ov.Host

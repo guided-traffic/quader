@@ -853,10 +853,12 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `storage`
 
 <details>
-<summary>96 keys</summary>
+<summary>98 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
+| `storage.capacity.limit_percent` `QUADER_STORAGE_CAPACITY_LIMIT_PERCENT` | integer, 0 to 100; default `0` | The refusal level in percent of the stated capacity: from it every client upload and every new cache fill of a remote is refused with 507 quota\_exceeded (scope system); what is stored stays readable. 0 (the default) declares nothing: the administrator's setting applies, 95 until changed. Above warn\_percent when both are declared. |
+| `storage.capacity.warn_percent` `QUADER_STORAGE_CAPACITY_WARN_PERCENT` | integer, 0 to 100; default `0` | The warning level in percent of the stated capacity: from it Quader logs a warning, records storage.capacity.warning, shows the instance administrators a notice, and mirror passes, syncs and bulk downloads add nothing. 0 (the default) declares nothing: the administrator's setting applies, 80 until changed. |
 | `storage.connections` `QUADER_STORAGE_CONNECTIONS` | list of objects; default `[]` | The object-store connections, one to eight. The list order is the write order and the read order; every connection that is not draining holds every blob. An element without id is default, and at most one element may leave it out. In the environment the whole list is one JSON value (QUADER\_STORAGE\_CONNECTIONS). |
 | `storage.connections[].access_key_id_file` | path of a secret file |  |
 | `storage.connections[].allow_insecure_endpoint` | boolean |  |
@@ -864,7 +866,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `storage.connections[].bucket` | string | Required unless bucket\_file. |
 | `storage.connections[].bucket_file` | string | A file whose trimmed content is the bucket; excludes bucket. |
 | `storage.connections[].ca_file` | string | The connection's trust anchor; empty means the outbound trust store. |
-| `storage.connections[].capacity` | string | What the store may hold, as the operator states it (example: 5TiB), at least 1GiB; empty states none. Shown against the stored bytes, never enforced. |
+| `storage.connections[].capacity` | string | What the store may hold, as the operator states it (example: 5TiB), at least 1GiB; empty states none. Shown against the stored bytes; the smallest of the connections without drain is the base of the capacity guard (storage.capacity). |
 | `storage.connections[].credentials_source` | string | default (default), webIdentity or static. |
 | `storage.connections[].drain` | boolean | Takes the connection out: no upload goes to it, its blobs are copied to the others and then deleted here. |
 | `storage.connections[].encrypted` | boolean | Quader encrypts every blob of the connection in its own format and keeps the keys, so the provider sees ciphertext only; fixed once the connection holds data. |

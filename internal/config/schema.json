@@ -4777,6 +4777,28 @@
     "storage": {
       "additionalProperties": false,
       "properties": {
+        "capacity": {
+          "additionalProperties": false,
+          "properties": {
+            "limit_percent": {
+              "default": 0,
+              "description": "The refusal level in percent of the stated capacity: from it every client upload and every new cache fill of a remote is refused with 507 quota_exceeded (scope system); what is stored stays readable. 0 (the default) declares nothing: the administrator's setting applies, 95 until changed. Above warn_percent when both are declared.",
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer",
+              "x-quader-env": "QUADER_STORAGE_CAPACITY_LIMIT_PERCENT"
+            },
+            "warn_percent": {
+              "default": 0,
+              "description": "The warning level in percent of the stated capacity: from it Quader logs a warning, records storage.capacity.warning, shows the instance administrators a notice, and mirror passes, syncs and bulk downloads add nothing. 0 (the default) declares nothing: the administrator's setting applies, 80 until changed.",
+              "maximum": 100,
+              "minimum": 0,
+              "type": "integer",
+              "x-quader-env": "QUADER_STORAGE_CAPACITY_WARN_PERCENT"
+            }
+          },
+          "type": "object"
+        },
         "connections": {
           "default": [],
           "description": "The object-store connections, one to eight (R-STOR-050). The list order is the write order and the read order; every connection that is not draining holds every blob. An element without id is default, and at most one element may leave it out. In the environment the whole list is one JSON value (QUADER_STORAGE_CONNECTIONS).",
@@ -4807,7 +4829,7 @@
                 "type": "string"
               },
               "capacity": {
-                "description": "What the store may hold, as the operator states it (example: 5TiB), at least 1GiB; empty states none. Shown against the stored bytes, never enforced (R-STOR-106).",
+                "description": "What the store may hold, as the operator states it (example: 5TiB), at least 1GiB; empty states none. Shown against the stored bytes; the smallest of the connections without drain is the base of the capacity guard (storage.capacity, R-STOR-029, R-STOR-106).",
                 "type": "string"
               },
               "credentials_source": {

@@ -209,7 +209,7 @@
     </unit>
     <unit id="shell.breadcrumbs">
       <notes>
-        <note category="location">src/app/app.html:272,274</note>
+        <note category="location">src/app/app.html:273,275</note>
       </notes>
       <segment>
         <source>Breadcrumb</source>
@@ -217,8 +217,8 @@
     </unit>
     <unit id="shell.loading">
       <notes>
-        <note category="location">src/app/app.html:294,296</note>
-        <note category="location">src/app/app.html:301,302</note>
+        <note category="location">src/app/app.html:295,297</note>
+        <note category="location">src/app/app.html:302,303</note>
       </notes>
       <segment>
         <source>Loading Quader.</source>
@@ -520,7 +520,7 @@
     </unit>
     <unit id="shell.scheme.to-light">
       <notes>
-        <note category="location">src/app/app.ts:204</note>
+        <note category="location">src/app/app.ts:205</note>
       </notes>
       <segment>
         <source>Switch to light mode temporarily (not saved)</source>
@@ -528,7 +528,7 @@
     </unit>
     <unit id="shell.scheme.to-dark">
       <notes>
-        <note category="location">src/app/app.ts:205</note>
+        <note category="location">src/app/app.ts:206</note>
       </notes>
       <segment>
         <source>Switch to dark mode temporarily (not saved)</source>
@@ -2219,7 +2219,7 @@
     <unit id="problem.unauthenticated">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:48</note>
-        <note category="location">src/app/core/http/problem-messages.ts:269</note>
+        <note category="location">src/app/core/http/problem-messages.ts:274</note>
       </notes>
       <segment>
         <source>You are not signed in, or your session has ended.</source>
@@ -2236,7 +2236,7 @@
     <unit id="problem.forbidden">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:52</note>
-        <note category="location">src/app/core/http/problem-messages.ts:271</note>
+        <note category="location">src/app/core/http/problem-messages.ts:276</note>
       </notes>
       <segment>
         <source>You do not have the permission for this.</source>
@@ -2253,7 +2253,7 @@
     <unit id="problem.not_found">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:56</note>
-        <note category="location">src/app/core/http/problem-messages.ts:273</note>
+        <note category="location">src/app/core/http/problem-messages.ts:278</note>
       </notes>
       <segment>
         <source>This does not exist, or you may not see it.</source>
@@ -2326,7 +2326,7 @@
     <unit id="problem.payload_too_large">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:74</note>
-        <note category="location">src/app/core/http/problem-messages.ts:277</note>
+        <note category="location">src/app/core/http/problem-messages.ts:282</note>
       </notes>
       <segment>
         <source>The request is too large.</source>
@@ -2588,9 +2588,25 @@
         <source>A storage quota is reached, so the upload was refused. Delete content, or ask whoever sets the quota to raise it.</source>
       </segment>
     </unit>
-    <unit id="problem.quota_exceeded_project_crossing">
+    <unit id="problem.quota_exceeded_system_crossing">
       <notes>
         <note category="location">src/app/core/http/problem-messages.ts:234</note>
+      </notes>
+      <segment>
+        <source>The upload would take the installation&apos;s storage to the level at which uploads are refused: it holds <ph id="0" equiv="used" disp="used"/>, and uploads are refused from <ph id="1" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the level or the capacity.</source>
+      </segment>
+    </unit>
+    <unit id="problem.quota_exceeded_system">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages.ts:235</note>
+      </notes>
+      <segment>
+        <source>The installation&apos;s storage is full: it holds <ph id="0" equiv="used" disp="used"/>, and uploads and new downloads into a cache are refused from <ph id="1" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the level or the capacity.</source>
+      </segment>
+    </unit>
+    <unit id="problem.quota_exceeded_project_crossing">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages.ts:239</note>
       </notes>
       <segment>
         <source>The upload would take the project <ph id="0" equiv="name" disp="name"/> above its storage quota: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>. Delete content, or ask an administrator to raise the quota.</source>
@@ -2598,7 +2614,7 @@
     </unit>
     <unit id="problem.quota_exceeded_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:235</note>
+        <note category="location">src/app/core/http/problem-messages.ts:240</note>
       </notes>
       <segment>
         <source>The storage quota of the project <ph id="0" equiv="name" disp="name"/> is reached: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>, so the upload was refused. Delete content, or ask an administrator to raise the quota.</source>
@@ -2606,7 +2622,7 @@
     </unit>
     <unit id="problem.quota_exceeded_repository_crossing">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:238</note>
+        <note category="location">src/app/core/http/problem-messages.ts:243</note>
       </notes>
       <segment>
         <source>The upload would take the repository <ph id="0" equiv="name" disp="name"/> above its storage quota: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>. Delete content, or ask whoever configures the repository to raise the quota.</source>
@@ -2614,7 +2630,7 @@
     </unit>
     <unit id="problem.quota_exceeded_repository">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:239</note>
+        <note category="location">src/app/core/http/problem-messages.ts:244</note>
       </notes>
       <segment>
         <source>The storage quota of the repository <ph id="0" equiv="name" disp="name"/> is reached: it holds <ph id="1" equiv="used" disp="used"/> of <ph id="2" equiv="limit" disp="limit"/>, so the upload was refused. Delete content, or ask whoever configures the repository to raise the quota.</source>
@@ -2622,7 +2638,7 @@
     </unit>
     <unit id="problem.rate_limited">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:244</note>
+        <note category="location">src/app/core/http/problem-messages.ts:249</note>
       </notes>
       <segment>
         <source>Too many requests. Wait a moment and try again.</source>
@@ -2630,7 +2646,7 @@
     </unit>
     <unit id="problem.rate_limited_wait_one">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:245</note>
+        <note category="location">src/app/core/http/problem-messages.ts:250</note>
       </notes>
       <segment>
         <source>Too many requests. Try again in 1 second.</source>
@@ -2638,7 +2654,7 @@
     </unit>
     <unit id="problem.rate_limited_wait">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:246</note>
+        <note category="location">src/app/core/http/problem-messages.ts:251</note>
       </notes>
       <segment>
         <source>Too many requests. Try again in <ph id="0" equiv="seconds" disp="seconds"/> seconds.</source>
@@ -2646,7 +2662,7 @@
     </unit>
     <unit id="problem.fault">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:257</note>
+        <note category="location">src/app/core/http/problem-messages.ts:262</note>
       </notes>
       <segment>
         <source>Something went wrong in this page. Try again; if it fails again, report it with the details below.</source>
@@ -2654,7 +2670,7 @@
     </unit>
     <unit id="problem.unreadable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:260</note>
+        <note category="location">src/app/core/http/problem-messages.ts:265</note>
       </notes>
       <segment>
         <source>The server answered, but its answer could not be read.</source>
@@ -2662,7 +2678,7 @@
     </unit>
     <unit id="problem.network">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:264</note>
+        <note category="location">src/app/core/http/problem-messages.ts:269</note>
       </notes>
       <segment>
         <source>The server could not be reached. Check your connection and try again.</source>
@@ -2670,7 +2686,7 @@
     </unit>
     <unit id="problem.request_timeout">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:275</note>
+        <note category="location">src/app/core/http/problem-messages.ts:280</note>
       </notes>
       <segment>
         <source>The server waited too long for the request.</source>
@@ -2678,7 +2694,7 @@
     </unit>
     <unit id="problem.gateway">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:282</note>
+        <note category="location">src/app/core/http/problem-messages.ts:287</note>
       </notes>
       <segment>
         <source>The server did not answer through the gateway in front of it. It may be restarting or overloaded.</source>
@@ -2686,7 +2702,7 @@
     </unit>
     <unit id="problem.not_ready">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:285</note>
+        <note category="location">src/app/core/http/problem-messages.ts:290</note>
       </notes>
       <segment>
         <source>The server is not ready to answer. It may be starting or in maintenance.</source>
@@ -2694,7 +2710,7 @@
     </unit>
     <unit id="problem.server_failed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:287</note>
+        <note category="location">src/app/core/http/problem-messages.ts:292</note>
       </notes>
       <segment>
         <source>The server failed to answer this request.</source>
@@ -2702,7 +2718,7 @@
     </unit>
     <unit id="problem.refused">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:288</note>
+        <note category="location">src/app/core/http/problem-messages.ts:293</note>
       </notes>
       <segment>
         <source>The server refused this request.</source>
@@ -2710,7 +2726,7 @@
     </unit>
     <unit id="problem.unexpected">
       <notes>
-        <note category="location">src/app/core/http/problem-messages.ts:289</note>
+        <note category="location">src/app/core/http/problem-messages.ts:294</note>
       </notes>
       <segment>
         <source>The server gave an answer this page did not expect.</source>
@@ -5037,9 +5053,41 @@
         <source>Storage quota no longer reached</source>
       </segment>
     </unit>
-    <unit id="audit.action.system.backup.completed">
+    <unit id="audit.action.storage.capacity.changed">
       <notes>
         <note category="location">src/app/features/audit/audit-labels.ts:449</note>
+      </notes>
+      <segment>
+        <source>Levels of the storage capacity changed</source>
+      </segment>
+    </unit>
+    <unit id="audit.action.storage.capacity.warning">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:451</note>
+      </notes>
+      <segment>
+        <source>Storage nearly full</source>
+      </segment>
+    </unit>
+    <unit id="audit.action.storage.capacity.limit_reached">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:453</note>
+      </notes>
+      <segment>
+        <source>Storage full, uploads refused</source>
+      </segment>
+    </unit>
+    <unit id="audit.action.storage.capacity.cleared">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:455</note>
+      </notes>
+      <segment>
+        <source>Storage no longer nearly full</source>
+      </segment>
+    </unit>
+    <unit id="audit.action.system.backup.completed">
+      <notes>
+        <note category="location">src/app/features/audit/audit-labels.ts:457</note>
       </notes>
       <segment>
         <source>Backup completed</source>
@@ -5047,7 +5095,7 @@
     </unit>
     <unit id="audit.action.system.backup.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:451</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:459</note>
       </notes>
       <segment>
         <source>Backup deleted</source>
@@ -5055,7 +5103,7 @@
     </unit>
     <unit id="audit.action.system.backup.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:453</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:461</note>
       </notes>
       <segment>
         <source>Backup failed</source>
@@ -5063,7 +5111,7 @@
     </unit>
     <unit id="audit.action.system.backup.target_adopted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:455</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:463</note>
       </notes>
       <segment>
         <source>Backup target taken over</source>
@@ -5071,7 +5119,7 @@
     </unit>
     <unit id="audit.action.system.banner_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:457</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:465</note>
       </notes>
       <segment>
         <source>Banner changed</source>
@@ -5079,7 +5127,7 @@
     </unit>
     <unit id="audit.action.system.time_format_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:459</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:467</note>
       </notes>
       <segment>
         <source>Default time format changed</source>
@@ -5087,7 +5135,7 @@
     </unit>
     <unit id="audit.action.system.deletions_paused">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:461</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:469</note>
       </notes>
       <segment>
         <source>Deletions paused</source>
@@ -5095,7 +5143,7 @@
     </unit>
     <unit id="audit.action.system.deletions_resumed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:463</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:471</note>
       </notes>
       <segment>
         <source>Deletions resumed</source>
@@ -5103,7 +5151,7 @@
     </unit>
     <unit id="audit.action.system.job.cancelled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:465</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:473</note>
       </notes>
       <segment>
         <source>Job cancelled</source>
@@ -5111,7 +5159,7 @@
     </unit>
     <unit id="audit.action.system.maintenance_mode_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:467</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:475</note>
       </notes>
       <segment>
         <source>Maintenance mode changed</source>
@@ -5119,7 +5167,7 @@
     </unit>
     <unit id="audit.action.system.restore.journal_replayed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:469</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:477</note>
       </notes>
       <segment>
         <source>Revocation journal replayed after a restore</source>
@@ -5127,7 +5175,7 @@
     </unit>
     <unit id="audit.action.system.restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:471</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:479</note>
       </notes>
       <segment>
         <source>Installation restored</source>
@@ -5135,7 +5183,7 @@
     </unit>
     <unit id="audit.action.system.storage.blob_damaged">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:473</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:481</note>
       </notes>
       <segment>
         <source>Stored content found damaged</source>
@@ -5143,7 +5191,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:475</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:483</note>
       </notes>
       <segment>
         <source>Object-store connection seen for the first time</source>
@@ -5151,7 +5199,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_drained">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:477</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:485</note>
       </notes>
       <segment>
         <source>Object-store connection drained</source>
@@ -5159,7 +5207,7 @@
     </unit>
     <unit id="audit.action.system.storage.connection_forgotten">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:479</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:487</note>
       </notes>
       <segment>
         <source>Object-store connection forgotten</source>
@@ -5167,7 +5215,7 @@
     </unit>
     <unit id="audit.action.system.storage.key_generation_added">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:481</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:489</note>
       </notes>
       <segment>
         <source>New generation of a storage key drawn</source>
@@ -5175,7 +5223,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_destroyed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:483</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:491</note>
       </notes>
       <segment>
         <source>Storage keys of a retired connection destroyed</source>
@@ -5183,7 +5231,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_exported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:485</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:493</note>
       </notes>
       <segment>
         <source>Storage keys exported</source>
@@ -5191,7 +5239,7 @@
     </unit>
     <unit id="audit.action.system.storage.keys_imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:487</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:495</note>
       </notes>
       <segment>
         <source>Storage keys imported</source>
@@ -5199,7 +5247,7 @@
     </unit>
     <unit id="audit.action.system.storage.versions_restored">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:489</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:497</note>
       </notes>
       <segment>
         <source>Deleted storage objects restored</source>
@@ -5207,7 +5255,7 @@
     </unit>
     <unit id="audit.action.system.task_triggered">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:491</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:499</note>
       </notes>
       <segment>
         <source>Maintenance task started</source>
@@ -5215,7 +5263,7 @@
     </unit>
     <unit id="audit.action.token.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:493</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:501</note>
       </notes>
       <segment>
         <source>Token created</source>
@@ -5223,7 +5271,7 @@
     </unit>
     <unit id="audit.action.token.expiring">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:495</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:503</note>
       </notes>
       <segment>
         <source>Token about to expire</source>
@@ -5231,7 +5279,7 @@
     </unit>
     <unit id="audit.action.token.rejected">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:497</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:505</note>
       </notes>
       <segment>
         <source>Token rejected</source>
@@ -5239,7 +5287,7 @@
     </unit>
     <unit id="audit.action.token.revoked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:499</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:507</note>
       </notes>
       <segment>
         <source>Token revoked</source>
@@ -5247,7 +5295,7 @@
     </unit>
     <unit id="audit.action.token.rotated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:501</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:509</note>
       </notes>
       <segment>
         <source>Token rotated</source>
@@ -5255,7 +5303,7 @@
     </unit>
     <unit id="audit.action.user.avatar.removed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:503</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:511</note>
       </notes>
       <segment>
         <source>Avatar removed</source>
@@ -5263,7 +5311,7 @@
     </unit>
     <unit id="audit.action.user.avatar.set">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:505</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:513</note>
       </notes>
       <segment>
         <source>Avatar uploaded</source>
@@ -5271,7 +5319,7 @@
     </unit>
     <unit id="audit.action.user.created">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:507</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:515</note>
       </notes>
       <segment>
         <source>User created</source>
@@ -5279,7 +5327,7 @@
     </unit>
     <unit id="audit.action.user.deleted">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:509</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:517</note>
       </notes>
       <segment>
         <source>User deleted</source>
@@ -5287,7 +5335,7 @@
     </unit>
     <unit id="audit.action.user.external_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:511</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:519</note>
       </notes>
       <segment>
         <source>User&apos;s external flag changed</source>
@@ -5295,7 +5343,7 @@
     </unit>
     <unit id="audit.action.user.disabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:513</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:521</note>
       </notes>
       <segment>
         <source>User disabled</source>
@@ -5303,7 +5351,7 @@
     </unit>
     <unit id="audit.action.user.dormancy_warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:515</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:523</note>
       </notes>
       <segment>
         <source>User close to dormancy</source>
@@ -5311,7 +5359,7 @@
     </unit>
     <unit id="audit.action.user.enabled">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:517</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:525</note>
       </notes>
       <segment>
         <source>User enabled</source>
@@ -5319,7 +5367,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_missing">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:519</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:527</note>
       </notes>
       <segment>
         <source>Group claim missing at sign-in</source>
@@ -5327,7 +5375,7 @@
     </unit>
     <unit id="audit.action.user.groups.claim_returned">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:521</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:529</note>
       </notes>
       <segment>
         <source>Group claim back at sign-in</source>
@@ -5335,7 +5383,7 @@
     </unit>
     <unit id="audit.action.user.groups.result_skipped">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:523</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:531</note>
       </notes>
       <segment>
         <source>Invalid group name skipped at sign-in</source>
@@ -5343,7 +5391,7 @@
     </unit>
     <unit id="audit.action.user.groups.synced">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:525</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:533</note>
       </notes>
       <segment>
         <source>Group memberships synchronised</source>
@@ -5351,7 +5399,7 @@
     </unit>
     <unit id="audit.action.user.rename_conflict">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:527</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:535</note>
       </notes>
       <segment>
         <source>User rename conflict</source>
@@ -5359,7 +5407,7 @@
     </unit>
     <unit id="audit.action.user.renamed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:529</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:537</note>
       </notes>
       <segment>
         <source>User renamed</source>
@@ -5367,7 +5415,7 @@
     </unit>
     <unit id="audit.action.user.updated">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:531</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:539</note>
       </notes>
       <segment>
         <source>User changed</source>
@@ -5375,7 +5423,7 @@
     </unit>
     <unit id="audit.action.vulnerability.advisory.kind_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:533</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:541</note>
       </notes>
       <segment>
         <source>Advisory kind changed</source>
@@ -5383,7 +5431,7 @@
     </unit>
     <unit id="audit.action.vulnerability.claimed_name_match">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:535</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:543</note>
       </notes>
       <segment>
         <source>Advisory matches a claimed package name</source>
@@ -5391,7 +5439,7 @@
     </unit>
     <unit id="audit.action.vulnerability.download_blocked">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:537</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
       </notes>
       <segment>
         <source>Download blocked by a finding</source>
@@ -5399,7 +5447,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.reopened">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:539</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:547</note>
       </notes>
       <segment>
         <source>Finding reopened</source>
@@ -5407,7 +5455,7 @@
     </unit>
     <unit id="audit.action.vulnerability.finding.status_changed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:541</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:549</note>
       </notes>
       <segment>
         <source>Finding status changed</source>
@@ -5415,7 +5463,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.failed">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:543</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:551</note>
       </notes>
       <segment>
         <source>Advisory sync failed</source>
@@ -5423,7 +5471,7 @@
     </unit>
     <unit id="audit.action.vulnerability.source.imported">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:545</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:553</note>
       </notes>
       <segment>
         <source>Advisory data imported</source>
@@ -5431,7 +5479,7 @@
     </unit>
     <unit id="audit.category.auth">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:577</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:585</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -5439,7 +5487,7 @@
     </unit>
     <unit id="audit.category.token">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:579</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:587</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -5447,7 +5495,7 @@
     </unit>
     <unit id="audit.category.identity">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:581</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:589</note>
       </notes>
       <segment>
         <source>Identities</source>
@@ -5455,7 +5503,7 @@
     </unit>
     <unit id="audit.category.authz">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:583</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:591</note>
       </notes>
       <segment>
         <source>Authorization</source>
@@ -5463,7 +5511,7 @@
     </unit>
     <unit id="audit.category.repository">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:585</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:593</note>
       </notes>
       <segment>
         <source>Repositories</source>
@@ -5471,7 +5519,7 @@
     </unit>
     <unit id="audit.category.content">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:587</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:595</note>
       </notes>
       <segment>
         <source>Content</source>
@@ -5479,7 +5527,7 @@
     </unit>
     <unit id="audit.category.system">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:589</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:597</note>
       </notes>
       <segment>
         <source>System</source>
@@ -5487,7 +5535,7 @@
     </unit>
     <unit id="audit.category.config">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:591</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:599</note>
       </notes>
       <segment>
         <source>Configuration</source>
@@ -5495,7 +5543,7 @@
     </unit>
     <unit id="audit.category.webhook">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:593</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:601</note>
       </notes>
       <segment>
         <source>Webhooks</source>
@@ -5503,7 +5551,7 @@
     </unit>
     <unit id="audit.outcome.success">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:602</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:610</note>
       </notes>
       <segment>
         <source>Success</source>
@@ -5511,7 +5559,7 @@
     </unit>
     <unit id="audit.outcome.failure">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:604</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:612</note>
       </notes>
       <segment>
         <source>Failure</source>
@@ -5519,7 +5567,7 @@
     </unit>
     <unit id="audit.outcome.denied">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:606</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:614</note>
       </notes>
       <segment>
         <source>Denied</source>
@@ -5527,7 +5575,7 @@
     </unit>
     <unit id="audit.outcome.warning">
       <notes>
-        <note category="location">src/app/features/audit/audit-labels.ts:608</note>
+        <note category="location">src/app/features/audit/audit-labels.ts:616</note>
       </notes>
       <segment>
         <source>Warning</source>
@@ -30332,7 +30380,7 @@
         <note category="location">src/app/features/repositories/downloads/download-syncs.ts:51</note>
       </notes>
       <segment>
-        <source>The repository holds as much as its syncs may fill.</source>
+        <source>A storage bound holds: the syncs&apos; size limit, the project&apos;s storage quota or the storage&apos;s warning level.</source>
       </segment>
     </unit>
     <unit id="syncs.run.disabled">
@@ -31169,9 +31217,25 @@
         <source>The versions of the bulk download stored as much as its size limit allows; it adds no more.</source>
       </segment>
     </unit>
+    <unit id="downloads.why.bulk-quota">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:328</note>
+      </notes>
+      <segment>
+        <source>The project holds its storage quota; the bulk download adds no more.</source>
+      </segment>
+    </unit>
+    <unit id="downloads.why.bulk-capacity">
+      <notes>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:330</note>
+      </notes>
+      <segment>
+        <source>The installation&apos;s storage reached its warning level; the bulk download adds no more.</source>
+      </segment>
+    </unit>
     <unit id="downloads.why.class.not-found">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:336</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:340</note>
       </notes>
       <segment>
         <source>The upstream does not have this file. Check the package&apos;s name and version.</source>
@@ -31179,7 +31243,7 @@
     </unit>
     <unit id="downloads.why.class.auth">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:338</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:342</note>
       </notes>
       <segment>
         <source>The upstream refused the repository&apos;s credentials. A Maintainer or Owner checks them in the repository&apos;s settings.</source>
@@ -31187,7 +31251,7 @@
     </unit>
     <unit id="downloads.why.class.rate-limited-wait">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:341</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:345</note>
       </notes>
       <segment>
         <source>The upstream limits how often Quader may ask it and asked to wait <ph id="0" equiv="seconds" disp="retryAfter"/> s; the next attempt waits that long.</source>
@@ -31195,7 +31259,7 @@
     </unit>
     <unit id="downloads.why.class.rate-limited">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:342</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:346</note>
       </notes>
       <segment>
         <source>The upstream limits how often Quader may ask it; the next attempt waits.</source>
@@ -31203,7 +31267,7 @@
     </unit>
     <unit id="downloads.why.class.upstream-error">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:344</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:348</note>
       </notes>
       <segment>
         <source>The upstream answered with an error of its own. A later attempt may succeed.</source>
@@ -31211,7 +31275,7 @@
     </unit>
     <unit id="downloads.why.class.unexpected">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:346</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:350</note>
       </notes>
       <segment>
         <source>The upstream answered in a way Quader does not expect here, so nothing was stored.</source>
@@ -31219,7 +31283,7 @@
     </unit>
     <unit id="downloads.why.class.network">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:348</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:352</note>
       </notes>
       <segment>
         <source>Quader could not reach the upstream. Check the upstream&apos;s address in the repository&apos;s settings; an administrator checks the network and the proxy.</source>
@@ -31227,7 +31291,7 @@
     </unit>
     <unit id="downloads.why.class.tls-host">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:351</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:355</note>
       </notes>
       <segment>
         <source>This installation does not trust the certificate of <ph id="0" equiv="host" disp="h"/>. An administrator adds the certificate authority that signed it.</source>
@@ -31235,7 +31299,7 @@
     </unit>
     <unit id="downloads.why.class.tls">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:352</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:356</note>
       </notes>
       <segment>
         <source>This installation does not trust the upstream&apos;s certificate. An administrator adds the certificate authority that signed it.</source>
@@ -31243,7 +31307,7 @@
     </unit>
     <unit id="downloads.why.class.egress-host">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:355</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:359</note>
       </notes>
       <segment>
         <source>This installation does not allow requests to <ph id="0" equiv="host" disp="h"/>. An administrator decides which addresses Quader may reach.</source>
@@ -31251,7 +31315,7 @@
     </unit>
     <unit id="downloads.why.class.egress">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:356</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:360</note>
       </notes>
       <segment>
         <source>This installation does not allow requests to the upstream&apos;s address. An administrator decides which addresses Quader may reach.</source>
@@ -31259,7 +31323,7 @@
     </unit>
     <unit id="downloads.why.class.integrity">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:358</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:362</note>
       </notes>
       <segment>
         <source>The file failed its integrity check, so it was not stored.</source>
@@ -31267,7 +31331,7 @@
     </unit>
     <unit id="downloads.why.class.content-refused">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:360</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:364</note>
       </notes>
       <segment>
         <source>The file has a structure Quader does not read, so it was not stored.</source>
@@ -31275,7 +31339,7 @@
     </unit>
     <unit id="downloads.why.class.gate">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:362</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:366</note>
       </notes>
       <segment>
         <source>A check of this repository refused the file before it was fetched.</source>
@@ -31283,7 +31347,7 @@
     </unit>
     <unit id="downloads.why.class.circuit">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:364</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:368</note>
       </notes>
       <segment>
         <source>The upstream failed several times in a row and counts as unavailable for a while; the next attempt waits for it.</source>
@@ -31291,7 +31355,7 @@
     </unit>
     <unit id="downloads.why.class.bound">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:366</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:370</note>
       </notes>
       <segment>
         <source>The download reached a limit. What it stored stays.</source>
@@ -31299,7 +31363,7 @@
     </unit>
     <unit id="downloads.why.class.storage">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:368</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:372</note>
       </notes>
       <segment>
         <source>The file could not be stored. A later attempt may succeed.</source>
@@ -31307,7 +31371,7 @@
     </unit>
     <unit id="downloads.why.class.internal">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:370</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:374</note>
       </notes>
       <segment>
         <source>The download failed inside Quader. A later attempt may succeed; if not, an administrator finds the cause in the server&apos;s log.</source>
@@ -31315,7 +31379,7 @@
     </unit>
     <unit id="sync.interval.day">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:384</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:388</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every day, the interval of this repository.</source>
@@ -31323,7 +31387,7 @@
     </unit>
     <unit id="sync.interval.days">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:385</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:389</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="days"/> days, the interval of this repository.</source>
@@ -31331,7 +31395,7 @@
     </unit>
     <unit id="sync.interval.hour">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:389</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:393</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every hour, the interval of this repository.</source>
@@ -31339,7 +31403,7 @@
     </unit>
     <unit id="sync.interval.hours">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:390</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:394</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="hours"/> hours, the interval of this repository.</source>
@@ -31347,7 +31411,7 @@
     </unit>
     <unit id="sync.interval.minutes">
       <notes>
-        <note category="location">src/app/features/repositories/downloads/download-words.ts:392</note>
+        <note category="location">src/app/features/repositories/downloads/download-words.ts:396</note>
       </notes>
       <segment>
         <source>Quader downloads what is new every <ph id="0" equiv="count" disp="minutes"/> minutes, the interval of this repository.</source>
@@ -32740,7 +32804,7 @@
         <note category="location">src/app/features/repositories/mirror-status.ts:164</note>
       </notes>
       <segment>
-        <source>a quota of the repository</source>
+        <source>the storage quota of the project</source>
       </segment>
     </unit>
     <unit id="mirror.bound.capacity">
@@ -32748,7 +32812,7 @@
         <note category="location">src/app/features/repositories/mirror-status.ts:166</note>
       </notes>
       <segment>
-        <source>the capacity of the storage</source>
+        <source>the warning level of the installation&apos;s storage</source>
       </segment>
     </unit>
     <unit id="mirror.error.discovery-unavailable">
@@ -33239,7 +33303,7 @@
     <unit id="mirror.rate.at">
       <notes>
         <note category="location">src/app/features/repositories/mirror-status.ts:467</note>
-        <note category="location">src/app/features/repositories/mirror-status.ts:499</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:501</note>
       </notes>
       <segment>
         <source>at</source>
@@ -33293,17 +33357,25 @@
         <source>Reached</source>
       </segment>
     </unit>
-    <unit id="mirror.bound.reached-by">
+    <unit id="mirror.bound.reached-yes">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:496</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:496,498</note>
       </notes>
       <segment>
-        <source>Yes, by</source>
+        <source>Yes</source>
+      </segment>
+    </unit>
+    <unit id="mirror.bound.reached-by">
+      <notes>
+        <note category="location">src/app/features/repositories/mirror-status.ts:499,500</note>
+      </notes>
+      <segment>
+        <source>by <ph id="0" equiv="INTERPOLATION" disp="{{ boundKind(kind) }}"/></source>
       </segment>
     </unit>
     <unit id="mirror.bound.no">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:502,504</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:504,506</note>
       </notes>
       <segment>
         <source>No</source>
@@ -33311,7 +33383,7 @@
     </unit>
     <unit id="mirror.status.loading">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:508,510</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:510,512</note>
       </notes>
       <segment>
         <source>Loading the status.</source>
@@ -33319,7 +33391,7 @@
     </unit>
     <unit id="mirror.job.link">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:514,516</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:516,518</note>
       </notes>
       <segment>
         <source>Open the mirror jobs</source>
@@ -33327,7 +33399,7 @@
     </unit>
     <unit id="mirror.job.is">
       <notes>
-        <note category="location">src/app/features/repositories/mirror-status.ts:516</note>
+        <note category="location">src/app/features/repositories/mirror-status.ts:518</note>
       </notes>
       <segment>
         <source>job</source>
@@ -46002,7 +46074,7 @@
       <notes>
         <note category="location">src/app/features/settings/storage/availability-section.html:41</note>
         <note category="location">src/app/features/settings/storage/availability-section.html:55</note>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:84</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:87</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 blob} other {<ph id="0" equiv="INTERPOLATION"/> blobs}}</source>
@@ -46165,7 +46237,7 @@
     <unit id="storage.col.connection">
       <notes>
         <note category="location">src/app/features/settings/storage/availability-section.ts:55</note>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:53</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:55</note>
         <note category="location">src/app/features/settings/storage/encryption-section.ts:38</note>
         <note category="location">src/app/features/settings/storage/integrity-section.ts:69</note>
         <note category="location">src/app/features/settings/storage/storage-history.ts:23</note>
@@ -46260,6 +46332,167 @@
       </notes>
       <segment>
         <source>Share of every blob on <ph id="0" equiv="id" disp="c.id"/></source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.heading">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:32</note>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:139</note>
+      </notes>
+      <segment>
+        <source>Capacity</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.use">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:42,43</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ size(used) }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ size(cap) }}"/></source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.state.limit">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:47,49</note>
+      </notes>
+      <segment>
+        <source>Uploads refused</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.state.warning">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:52,54</note>
+      </notes>
+      <segment>
+        <source>Nearly full</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.none">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:57,59</note>
+      </notes>
+      <segment>
+        <source>No connection states a capacity, so nothing is guarded.</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.not-stated">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:67,69</note>
+      </notes>
+      <segment>
+        <source>not stated</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.save">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:108,109</note>
+      </notes>
+      <segment>
+        <source>Save changes</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.save-for">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:109,111</note>
+      </notes>
+      <segment>
+        <source> (capacity)</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.loading">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:115,117</note>
+      </notes>
+      <segment>
+        <source>Loading the capacity.</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.help">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:140</note>
+      </notes>
+      <segment>
+        <source>Each connection&apos;s capacity is set in the Helm configuration; the smallest of the connections without drain counts.</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.warn">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:141</note>
+      </notes>
+      <segment>
+        <source>Warn at (%)</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.warn.help">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:142</note>
+      </notes>
+      <segment>
+        <source>From this share administrators see a notice, and mirrors, syncs and bulk downloads add nothing.</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.limit">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:143</note>
+      </notes>
+      <segment>
+        <source>Refuse uploads at (%)</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.limit.help">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:144</note>
+      </notes>
+      <segment>
+        <source>From this share every upload and every new download into a cache is refused. What is stored stays readable.</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.warn.declared">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:145</note>
+      </notes>
+      <segment>
+        <source>Set in the Helm configuration (config.storage.capacity.warn_percent).</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.limit.declared">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:146</note>
+      </notes>
+      <segment>
+        <source>Set in the Helm configuration (config.storage.capacity.limit_percent).</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.use-label">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:152</note>
+      </notes>
+      <segment>
+        <source>Stored bytes of the capacity</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.order">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:168</note>
+      </notes>
+      <segment>
+        <source>Warn below the share at which uploads are refused.</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.saved">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:192</note>
+      </notes>
+      <segment>
+        <source>The levels of the capacity are saved.</source>
+      </segment>
+    </unit>
+    <unit id="storage.capacity.range">
+      <notes>
+        <note category="location">src/app/features/settings/storage/capacity-section.ts:209</note>
+      </notes>
+      <segment>
+        <source>Enter a whole number of percent from 1 to 100.</source>
       </segment>
     </unit>
     <unit id="storage.state.unreachable">
@@ -46688,7 +46921,7 @@
     </unit>
     <unit id="storage.yes">
       <notes>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:48</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:50</note>
       </notes>
       <segment>
         <source>Yes</source>
@@ -46696,7 +46929,7 @@
     </unit>
     <unit id="storage.no">
       <notes>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:49</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:51</note>
       </notes>
       <segment>
         <source>No</source>
@@ -46704,7 +46937,7 @@
     </unit>
     <unit id="storage.connections.caption">
       <notes>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:50</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:52</note>
       </notes>
       <segment>
         <source>Object-store connections in the order of the Helm configuration</source>
@@ -46712,7 +46945,7 @@
     </unit>
     <unit id="storage.connections.empty">
       <notes>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:51</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:53</note>
       </notes>
       <segment>
         <source>No replica has recorded a connection yet.</source>
@@ -46720,7 +46953,7 @@
     </unit>
     <unit id="storage.col.state">
       <notes>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:54</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:56</note>
       </notes>
       <segment>
         <source>State</source>
@@ -46728,7 +46961,7 @@
     </unit>
     <unit id="storage.col.role">
       <notes>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:57</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:59</note>
       </notes>
       <segment>
         <source>Role</source>
@@ -46736,7 +46969,7 @@
     </unit>
     <unit id="storage.col.role.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:59</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:61</note>
       </notes>
       <segment>
         <source>Uploads go to the first connection that takes them, reads try the copies in this order. Links: clients get signed links. Bastion: a Bastion reads it directly.</source>
@@ -46744,7 +46977,7 @@
     </unit>
     <unit id="storage.col.region">
       <notes>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:61</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:63</note>
       </notes>
       <segment>
         <source>Region</source>
@@ -46752,7 +46985,7 @@
     </unit>
     <unit id="storage.col.use">
       <notes>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:64</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:66</note>
       </notes>
       <segment>
         <source>Use</source>
@@ -46760,15 +46993,15 @@
     </unit>
     <unit id="storage.col.use.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:66</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:68</note>
       </notes>
       <segment>
-        <source>The stored bytes against the capacity set in the connection&apos;s element (capacity). Shown, never enforced.</source>
+        <source>The stored bytes against the capacity set in the connection&apos;s element (capacity). The smallest of them guards the storage (Capacity).</source>
       </segment>
     </unit>
     <unit id="storage.col.period.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:73</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:75</note>
       </notes>
       <segment>
         <source>The cells of the period: red when clients were refused, amber when Quader absorbed it. The section Problems names each.</source>
@@ -46776,7 +47009,7 @@
     </unit>
     <unit id="storage.fold.label">
       <notes>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:95</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:97</note>
       </notes>
       <segment>
         <source>Details of the connection <ph id="0" equiv="id" disp="c.id"/></source>
@@ -46784,7 +47017,7 @@
     </unit>
     <unit id="storage.connections.strip">
       <notes>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:129</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:131</note>
       </notes>
       <segment>
         <source>Cells of <ph id="0" equiv="id" disp="c.id"/> in the period</source>
@@ -46792,7 +47025,7 @@
     </unit>
     <unit id="storage.use.meter">
       <notes>
-        <note category="location">src/app/features/settings/storage/connections-section.ts:133</note>
+        <note category="location">src/app/features/settings/storage/connections-section.ts:135</note>
       </notes>
       <segment>
         <source>Use of <ph id="0" equiv="id" disp="c.id"/></source>
@@ -48863,7 +49096,7 @@
     </unit>
     <unit id="storage.tile.connections.healthy">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:281</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:309</note>
       </notes>
       <segment>
         <source>Healthy</source>
@@ -48871,7 +49104,7 @@
     </unit>
     <unit id="storage.tile.connections.degraded">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:283</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:311</note>
       </notes>
       <segment>
         <source>Degraded</source>
@@ -48879,7 +49112,7 @@
     </unit>
     <unit id="storage.tile.connections.unreachable">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:285</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:313</note>
       </notes>
       <segment>
         <source>Unreachable</source>
@@ -48887,7 +49120,7 @@
     </unit>
     <unit id="storage.tile.availability.redundant">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:287</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:315</note>
       </notes>
       <segment>
         <source>Redundant</source>
@@ -48895,7 +49128,7 @@
     </unit>
     <unit id="storage.tile.availability.catching-up">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:289</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:317</note>
       </notes>
       <segment>
         <source>Catching up</source>
@@ -48903,7 +49136,7 @@
     </unit>
     <unit id="storage.tile.availability.at-risk">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:291</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:319</note>
       </notes>
       <segment>
         <source>At risk</source>
@@ -48911,7 +49144,7 @@
     </unit>
     <unit id="storage.tile.availability.one-store">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:293</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:321</note>
       </notes>
       <segment>
         <source>One store</source>
@@ -48919,7 +49152,7 @@
     </unit>
     <unit id="storage.tile.encryption.encrypted">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:295</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:323</note>
       </notes>
       <segment>
         <source>Encrypted</source>
@@ -48927,7 +49160,7 @@
     </unit>
     <unit id="storage.tile.encryption.partly">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:297</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:325</note>
       </notes>
       <segment>
         <source>Partly</source>
@@ -48935,7 +49168,7 @@
     </unit>
     <unit id="storage.tile.encryption.provider-only">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:299</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:327</note>
       </notes>
       <segment>
         <source>Provider only</source>
@@ -48943,7 +49176,7 @@
     </unit>
     <unit id="storage.tile.encryption.off">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:301</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:329</note>
       </notes>
       <segment>
         <source>Off</source>
@@ -48951,7 +49184,7 @@
     </unit>
     <unit id="storage.tile.integrity.verified">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:303</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:331</note>
       </notes>
       <segment>
         <source>Verified</source>
@@ -48959,7 +49192,7 @@
     </unit>
     <unit id="storage.tile.integrity.checking">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:305</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:333</note>
       </notes>
       <segment>
         <source>Checking</source>
@@ -48967,7 +49200,7 @@
     </unit>
     <unit id="storage.tile.integrity.behind">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:307</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:335</note>
       </notes>
       <segment>
         <source>Behind</source>
@@ -48975,7 +49208,7 @@
     </unit>
     <unit id="storage.tile.integrity.repairing">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:309</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:337</note>
       </notes>
       <segment>
         <source>Repairing</source>
@@ -48983,7 +49216,7 @@
     </unit>
     <unit id="storage.tile.integrity.damaged">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:311</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:339</note>
       </notes>
       <segment>
         <source>Damaged</source>
@@ -48991,7 +49224,7 @@
     </unit>
     <unit id="storage.tile.problems.none">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:313</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:341</note>
       </notes>
       <segment>
         <source>None</source>
@@ -48999,7 +49232,7 @@
     </unit>
     <unit id="storage.tile.problems.resolved">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:315</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:343</note>
       </notes>
       <segment>
         <source>Resolved</source>
@@ -49007,7 +49240,7 @@
     </unit>
     <unit id="storage.tile.problems.open">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:317</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:345</note>
       </notes>
       <segment>
         <source>Open</source>
@@ -49015,10 +49248,26 @@
     </unit>
     <unit id="storage.tile.problems.ongoing">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-model.ts:319</note>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:347</note>
       </notes>
       <segment>
         <source>Ongoing</source>
+      </segment>
+    </unit>
+    <unit id="storage.tile.stored.warning">
+      <notes>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:349</note>
+      </notes>
+      <segment>
+        <source>Nearly full</source>
+      </segment>
+    </unit>
+    <unit id="storage.tile.stored.limit">
+      <notes>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:351</note>
+      </notes>
+      <segment>
+        <source>Full</source>
       </segment>
     </unit>
     <unit id="storage.settings.heading">
@@ -49183,7 +49432,7 @@
     </unit>
     <unit id="storage.loading">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.html:155,157</note>
+        <note category="location">src/app/features/settings/storage/storage-page.html:166,168</note>
       </notes>
       <segment>
         <source>Loading the storage.</source>
@@ -49191,7 +49440,7 @@
     </unit>
     <unit id="storage.period">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:139</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:148</note>
       </notes>
       <segment>
         <source>Period</source>
@@ -49199,7 +49448,7 @@
     </unit>
     <unit id="storage.connections.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:140</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:149</note>
       </notes>
       <segment>
         <source>Set in config.storage.connections and only shown here. The manual says how to add or remove one.</source>
@@ -49207,7 +49456,7 @@
     </unit>
     <unit id="storage.availability.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:141</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:150</note>
       </notes>
       <segment>
         <source>Every connection without drain holds every blob. A blob whose only copy is lost is unavailable until a copy returns.</source>
@@ -49215,7 +49464,7 @@
     </unit>
     <unit id="storage.encryption.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:142</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:151</note>
       </notes>
       <segment>
         <source>Quader&apos;s own encryption is set per connection (encrypted). The object store&apos;s server-side encryption is the store&apos;s.</source>
@@ -49223,7 +49472,7 @@
     </unit>
     <unit id="storage.integrity.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:143</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:152</note>
       </notes>
       <segment>
         <source>Repaired by itself from another copy. A blob without a whole copy is not served.</source>
@@ -49231,7 +49480,7 @@
     </unit>
     <unit id="storage.problems.help">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:144</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:153</note>
       </notes>
       <segment>
         <source>A cell is red when clients were refused, amber when Quader absorbed it. Reads and writes that went to another copy are counted in Availability.</source>
@@ -49239,7 +49488,7 @@
     </unit>
     <unit id="storage.counted">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:263</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:273</note>
       </notes>
       <segment>
         <source>The figures are counted again.</source>
@@ -49247,7 +49496,7 @@
     </unit>
     <unit id="storage.scrubbed">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-page.ts:269</note>
+        <note category="location">src/app/features/settings/storage/storage-page.ts:279</note>
       </notes>
       <segment>
         <source>The scrub of <ph id="0" equiv="id" disp="r.connection"/> ended.</source>
@@ -49255,7 +49504,7 @@
     </unit>
     <unit id="storage.tile.connections.reachable">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:66,68</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:69,71</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ o.connections.reachable }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ o.connections.configured }}"/> reachable</source>
@@ -49263,7 +49512,7 @@
     </unit>
     <unit id="storage.tile.connections.unreachable-on">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:71,74</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:74,77</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {<pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other"><ph id="1" equiv="INTERPOLATION"/></pc> unreachable on <ph id="2" equiv="INTERPOLATION_1"/> of 1 replica} other {<pc id="3" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other"><ph id="4" equiv="INTERPOLATION"/></pc> unreachable on <ph id="5" equiv="INTERPOLATION_1"/> of <ph id="6" equiv="INTERPOLATION_2"/> replicas}}</source>
@@ -49271,7 +49520,7 @@
     </unit>
     <unit id="storage.tile.connections.detached">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:76,77</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:79,80</note>
       </notes>
       <segment>
         <source>Detached: <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ o.connections.detached.join(&apos;, &apos;) }}"/></pc></source>
@@ -49279,7 +49528,7 @@
     </unit>
     <unit id="storage.tile.availability.below">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:84,87</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:87,90</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="ICU" disp="{o.availability.belowTarget.blobs, plural, =1 {1&amp;nbsp;blob} other {{{ o.availability.belowTarget.blobs | number }}&amp;nbsp;blobs}}" subFlows="8941690115692961783"/> (<ph id="1" equiv="INTERPOLATION_1" disp="{{
@@ -49289,7 +49538,7 @@
     </unit>
     <unit id="storage.tile.availability.one">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:89,91</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:92,94</note>
       </notes>
       <segment>
         <source>No copy elsewhere</source>
@@ -49297,7 +49546,7 @@
     </unit>
     <unit id="storage.tile.availability.every">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:92,93</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:95,96</note>
       </notes>
       <segment>
         <source>Every blob on <ph id="0" equiv="INTERPOLATION" disp="{{ o.availability.target }}"/> connections</source>
@@ -49305,7 +49554,7 @@
     </unit>
     <unit id="storage.tile.encryption.connections">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:98</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:101</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {<ph id="0" equiv="INTERPOLATION"/> of 1 connection} other {<ph id="1" equiv="INTERPOLATION"/> of <ph id="2" equiv="INTERPOLATION_1"/> connections}}</source>
@@ -49313,7 +49562,7 @@
     </unit>
     <unit id="storage.tile.encryption.share">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:101,102</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:104,105</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ percent(o.encryption.encryptedShare) }}"/> % of the bytes</source>
@@ -49321,7 +49570,7 @@
     </unit>
     <unit id="storage.tile.integrity.damaged-blobs">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:108</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:111</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 blob without a whole copy} other {<ph id="0" equiv="INTERPOLATION"/> blobs without a whole copy}}</source>
@@ -49329,7 +49578,7 @@
     </unit>
     <unit id="storage.tile.integrity.damaged-copies">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:113</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:116</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 damaged copy} other {<ph id="0" equiv="INTERPOLATION"/> damaged copies}}</source>
@@ -49337,7 +49586,7 @@
     </unit>
     <unit id="storage.tile.integrity.overdue">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:118</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:121</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 copy overdue} other {<ph id="0" equiv="INTERPOLATION"/> copies overdue}}</source>
@@ -49345,7 +49594,7 @@
     </unit>
     <unit id="storage.tile.integrity.scrub">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:122,123</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:125,126</note>
       </notes>
       <segment>
         <source>Scrub <ph id="0" equiv="INTERPOLATION" disp="{{ percent(o.integrity.scrub.coverage) }}"/> %</source>
@@ -49353,7 +49602,7 @@
     </unit>
     <unit id="storage.tile.integrity.every-read">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:128,129</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:131,132</note>
       </notes>
       <segment>
         <source>Every read checked: <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ o.integrity.authenticatedReads.join(&apos;, &apos;) }}"/></pc></source>
@@ -49361,7 +49610,7 @@
     </unit>
     <unit id="storage.tile.integrity.last">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:132,133</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:135,136</note>
       </notes>
       <segment>
         <source>Last scrub <ph id="0" equiv="INTERPOLATION" disp="{{ at | time }}"/></source>
@@ -49369,7 +49618,7 @@
     </unit>
     <unit id="storage.tile.problems.unavailable">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:142</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:145</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 blob unavailable} other {<ph id="0" equiv="INTERPOLATION"/> blobs unavailable}}</source>
@@ -49377,7 +49626,7 @@
     </unit>
     <unit id="storage.tile.problems.unreachable">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:146,147</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:149,150</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ u.id }}"/></pc> unreachable</source>
@@ -49385,7 +49634,7 @@
     </unit>
     <unit id="storage.tile.problems.count">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:149,152</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:152,155</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 in <ph id="0" equiv="INTERPOLATION"/>} other {<ph id="1" equiv="INTERPOLATION_1"/> in <ph id="2" equiv="INTERPOLATION"/>}}</source>
@@ -49393,7 +49642,7 @@
     </unit>
     <unit id="storage.tile.problems.open-findings">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:154,156</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:157,159</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 damaged copy open} other {<ph id="0" equiv="INTERPOLATION"/> damaged copies open}}</source>
@@ -49401,7 +49650,7 @@
     </unit>
     <unit id="storage.tile.problems.resolved-count">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:158,161</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:161,164</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 resolved} other {<ph id="0" equiv="INTERPOLATION"/> resolved}}</source>
@@ -49409,23 +49658,39 @@
     </unit>
     <unit id="storage.tile.problems.acknowledged">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:163,164</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:166,167</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="INTERPOLATION" disp="{{ pr.acknowledged | number }}"/> acknowledged</source>
       </segment>
     </unit>
+    <unit id="storage.tile.stored.of">
+      <notes>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:176,177</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ size(o.stored.bytes) }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ size(cap) }}"/></source>
+      </segment>
+    </unit>
     <unit id="storage.tile.stored.blobs">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:174,175</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:187,188</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {in 1 blob} other {in <ph id="0" equiv="INTERPOLATION"/> blobs}}</source>
       </segment>
     </unit>
+    <unit id="storage.tile.stored.meter">
+      <notes>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:210</note>
+      </notes>
+      <segment>
+        <source>Stored bytes of the capacity</source>
+      </segment>
+    </unit>
     <unit id="storage.tile.problems.worst-unreachable">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:206</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:222</note>
       </notes>
       <segment>
         <source>Worst: <ph id="0" equiv="id" disp="id"/> unreachable <ph id="1" equiv="duration" disp="durationText(w.seconds)"/></source>
@@ -49433,7 +49698,7 @@
     </unit>
     <unit id="storage.tile.problems.worst-start-check">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:208</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:224</note>
       </notes>
       <segment>
         <source>Worst: <ph id="0" equiv="id" disp="id"/> start check failed <ph id="1" equiv="duration" disp="durationText(w.seconds)"/></source>
@@ -49441,7 +49706,7 @@
     </unit>
     <unit id="storage.tile.problems.worst-damaged">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:210</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:226</note>
       </notes>
       <segment>
         <source>Worst: <ph id="0" equiv="id" disp="id"/> copies damaged</source>
@@ -49449,7 +49714,7 @@
     </unit>
     <unit id="storage.tile.problems.worst-uploads">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:212</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:228</note>
       </notes>
       <segment>
         <source>Worst: <ph id="0" equiv="id" disp="id"/> uploads refused</source>
@@ -49457,7 +49722,7 @@
     </unit>
     <unit id="storage.tile.problems.worst-reads">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:214</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:230</note>
       </notes>
       <segment>
         <source>Worst: <ph id="0" equiv="id" disp="id"/> reads not served</source>
@@ -49465,7 +49730,7 @@
     </unit>
     <unit id="storage.tile.connections">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:228</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:244</note>
       </notes>
       <segment>
         <source>Connections</source>
@@ -49473,7 +49738,7 @@
     </unit>
     <unit id="storage.tile.availability">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:229</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:245</note>
       </notes>
       <segment>
         <source>Availability</source>
@@ -49481,7 +49746,7 @@
     </unit>
     <unit id="storage.tile.encryption">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:230</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:246</note>
       </notes>
       <segment>
         <source>Encryption</source>
@@ -49489,7 +49754,7 @@
     </unit>
     <unit id="storage.tile.integrity">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:231</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:247</note>
       </notes>
       <segment>
         <source>Integrity</source>
@@ -49497,7 +49762,7 @@
     </unit>
     <unit id="storage.tile.problems-period">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:232</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:248</note>
       </notes>
       <segment>
         <source>Problems · <ph id="0" equiv="period" disp="periodWord(o.problems.period)"/></source>
@@ -49505,7 +49770,7 @@
     </unit>
     <unit id="storage.tile.stored">
       <notes>
-        <note category="location">src/app/features/settings/storage/storage-summary.ts:233</note>
+        <note category="location">src/app/features/settings/storage/storage-summary.ts:250</note>
       </notes>
       <segment>
         <source>Stored</source>
@@ -62661,6 +62926,54 @@
       </notes>
       <segment>
         <source>Notice: <ph id="0" equiv="title" disp="title"/>.</source>
+      </segment>
+    </unit>
+    <unit id="capacity-notice.label">
+      <notes>
+        <note category="location">src/app/shared/capacity-notice.ts:25,27</note>
+      </notes>
+      <segment>
+        <source>Storage notice</source>
+      </segment>
+    </unit>
+    <unit id="capacity-notice.limit-lead">
+      <notes>
+        <note category="location">src/app/shared/capacity-notice.ts:30</note>
+      </notes>
+      <segment>
+        <source>Storage full.</source>
+      </segment>
+    </unit>
+    <unit id="capacity-notice.limit">
+      <notes>
+        <note category="location">src/app/shared/capacity-notice.ts:31</note>
+      </notes>
+      <segment>
+        <source>It holds <ph id="0" equiv="INTERPOLATION" disp="{{ size(c.usedBytes ?? 0) }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ size(c.capacityBytes ?? 0) }}"/> (<ph id="2" equiv="INTERPOLATION_2" disp="{{ share(c) }}"/> %): uploads and new downloads into a cache are refused.</source>
+      </segment>
+    </unit>
+    <unit id="capacity-notice.warning-lead">
+      <notes>
+        <note category="location">src/app/shared/capacity-notice.ts:34</note>
+      </notes>
+      <segment>
+        <source>Storage nearly full.</source>
+      </segment>
+    </unit>
+    <unit id="capacity-notice.warning">
+      <notes>
+        <note category="location">src/app/shared/capacity-notice.ts:35</note>
+      </notes>
+      <segment>
+        <source>It holds <ph id="0" equiv="INTERPOLATION" disp="{{ size(c.usedBytes ?? 0) }}"/> of <ph id="1" equiv="INTERPOLATION_1" disp="{{ size(c.capacityBytes ?? 0) }}"/> (<ph id="2" equiv="INTERPOLATION_2" disp="{{ share(c) }}"/> %): mirrors and bulk downloads add nothing, and from <ph id="3" equiv="INTERPOLATION_3" disp="{{ c.limitPercent }}"/> % uploads are refused.</source>
+      </segment>
+    </unit>
+    <unit id="capacity-notice.link">
+      <notes>
+        <note category="location">src/app/shared/capacity-notice.ts:38,41</note>
+      </notes>
+      <segment>
+        <source>Storage settings</source>
       </segment>
     </unit>
     <unit id="ci-accounts.may.github">

@@ -254,18 +254,23 @@ func (p *pass) plan(ctx context.Context, name string, st *pkgState) (plan discov
 	return plan, err
 }
 
-// admitsBytes checks the byte bound before an artifact is fetched (R-REPO-052).
+// admitsBytes checks the bounds before an artifact is fetched (R-REPO-052): maxBytes, the project's quota, the capacity guard's
+// warning level. The first bound that holds is the one the pass ends at.
 func (p *pass) admitsBytes(ctx context.Context, item discover.Item) (bool, error) {
 	if p.bound == nil {
 		return true, nil
 	}
-	ok, used, err := p.bound.admits(ctx, item.Size)
-	if err == nil {
-		p.mu.Lock()
-		p.usedBytes = max(p.usedBytes, used)
-		p.mu.Unlock()
+	v, used, err := p.bound.admits(ctx, item.Size)
+	if err != nil {
+		return false, err
 	}
-	return ok, err
+	p.mu.Lock()
+	p.usedBytes = max(p.usedBytes, used)
+	if v.kind != "" && p.reached.kind == "" {
+		p.reached = v
+	}
+	p.mu.Unlock()
+	return v.kind == "", nil
 }
 
 // count counts the result of a fill.

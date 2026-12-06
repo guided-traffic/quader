@@ -5434,6 +5434,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the capacity guard of the installation's storage
+         * @description The capacity guard (storage.md R-STOR-029): the levels in percent of the stated capacity, the smallest `capacity` a
+         *     connection without `drain` states in the answering replica's configuration (R-STOR-050); none stated is no guard and the
+         *     state `none`. From `warnPercent` Quader warns (a log line, `storage.capacity.warning`, a notice to the instance's
+         *     administrators) and mirror passes, syncs and bulk downloads add nothing; from `limitPercent` every client upload and every new
+         *     cache fill of a remote is refused with `507 quota_exceeded` (`scope: system`). 80 and 95 until an administrator changes
+         *     them; a level the configuration declares (`storage.capacity.warn_percent`, `limit_percent`) is in force and read-only, and
+         *     `declared` says which. `usedBytes` are the live blobs' plain bytes now (the folded totals and their unfolded deltas, the
+         *     storage overview's `stored`), and `state` is derived from them. Read from PostgreSQL (R-API-052).
+         */
+        get: operations["getStorageSettings"];
+        /**
+         * Set the levels of the capacity guard
+         * @description Sets the warning and the refusal level in percent, each 1 to 100 and the warning below the refusal (`422 validation_failed`
+         *     otherwise). A level the configuration declares answers `409 managed_by_config` when the body changes it; sent back unchanged it
+         *     passes. A level left out keeps its value. The levels take effect at the next upload of every replica. Writes
+         *     `storage.capacity.changed` with each level before and after, only when one changed. `declared`, `capacityBytes`, `usedBytes`
+         *     and `state` in the body are read-only and ignored. Refused in read-only maintenance mode like every other write.
+         */
+        put: operations["putStorageSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/registry-presets": {
         parameters: {
             query?: never;
@@ -11035,6 +11070,38 @@ export interface components {
             /** @description Set while the configuration declares `oci.untagged_manifest_retention`; the value is then read-only. */
             readonly declared?: boolean;
         };
+        /** @description The settings of the installation's storage that an administrator changes (storage.md R-STOR-029). */
+        StorageSettings: {
+            capacity: components["schemas"]["StorageCapacitySettings"];
+        };
+        /** @description The capacity guard (storage.md R-STOR-029): the levels in percent of the stated capacity, and the guard's figures now. */
+        StorageCapacitySettings: {
+            /** @description From this share of the capacity Quader warns, and the background additions of remote repositories stop. 80 until changed. */
+            warnPercent: number;
+            /** @description From this share every client upload and every new cache fill is refused with `507 quota_exceeded`. 95 until changed. */
+            limitPercent: number;
+            /** @description Which level the configuration declares (`storage.capacity.warn_percent`, `limit_percent`); a declared one is read-only. */
+            readonly declared?: {
+                warnPercent: boolean;
+                limitPercent: boolean;
+            };
+            /**
+             * Format: int64
+             * @description The smallest `capacity` a connection without `drain` states in the answering replica's configuration; `null` for none.
+             */
+            readonly capacityBytes?: number | null;
+            /**
+             * Format: int64
+             * @description The live blobs' plain bytes now, the storage overview's `stored.bytes`.
+             */
+            readonly usedBytes?: number;
+            /**
+             * @description `none` without a stated capacity (no guard); `ok` below the warning level; `warning` at or above it; `limit` at or above the
+             *     refusal level, where uploads and new cache fills are refused.
+             * @enum {string}
+             */
+            readonly state?: "none" | "ok" | "warning" | "limit";
+        };
         TimeFormatSetting: {
             timeFormat: components["schemas"]["TimeFormat"];
         };
@@ -11852,6 +11919,19 @@ export interface components {
                 corrupt: number;
             };
             copies: components["schemas"]["StorageCopies"];
+            /**
+             * @description The capacity guard (R-STOR-029, Q-STOR-370): the levels in force at the read and the stated capacity of the answering
+             *     replica, with `usedRatio = blobs.bytes / capacityBytes` of this snapshot; `capacityBytes` and `usedRatio` are `null` when no
+             *     capacity is stated.
+             */
+            quota: {
+                /** Format: int64 */
+                capacityBytes: number | null;
+                /** Format: double */
+                usedRatio: number | null;
+                warnPercent: number;
+                limitPercent: number;
+            };
             /** @description The figures of every connection that is not retired, by id. */
             connections: components["schemas"]["StorageSummaryConnection"][];
             /** @description Every local and remote repository and every virtual repository that holds generated items (Q-STOR-215), by project and key. */
@@ -21757,8 +21837,9 @@ export interface components {
         };
         MirrorBound: {
             /**
-             * @description The bound that stopped the pass's additions (R-REPO-052): `bytes` is `remote.mirror.maxBytes`, `quota` a quota of
-             *     the repository, `capacity` the storage's; `null` when none.
+             * @description The bound that stopped the pass's additions (R-REPO-052): `bytes` is `remote.mirror.maxBytes`, `quota` the storage
+             *     quota of the repository's project, `capacity` the warning level of the installation's capacity guard (storage.md
+             *     R-STOR-029); `null` when none.
              */
             reached: components["schemas"]["MirrorBoundKind"] | null;
             /** Format: date-time */
@@ -23403,7 +23484,8 @@ export interface components {
             /**
              * @description The engine's error code (`internal/errs/codes.go`), or a code of the queue's own: `download_timeout`, `circuit_open`,
              *     `spool_busy`, `preempted`, and for a bulk `catalogue_not_offered`, `catalogue_unavailable`, `bulk_max_versions`,
-             *     `bulk_max_bytes` and `bulk_stored_bytes` (R-CUR-011, Q-CUR-169).
+             *     `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota` (the project holds its storage quota) and `bulk_capacity` (the
+             *     installation's storage reached its warning level) (R-CUR-011, Q-CUR-169, storage.md R-STOR-029).
              */
             code: string;
             file?: string | null;
@@ -23657,7 +23739,8 @@ export interface components {
         /**
          * @description What the last look at a sync did (R-CUR-027): `started` a run; or why none started: `overlapped` (the previous run's rows had
          *     not all ended; the run starts once they have), `limited` (the upstream's rate limit held the queue), `bounded` (the repository's
-         *     folded bytes reached `remote.syncs.maxBytes`), `disabled` (the repository is disabled, offline or no longer remote), `paused`
+         *     folded bytes reached `remote.syncs.maxBytes`, its project holds its storage quota, or the installation's storage reached its
+         *     warning level, storage.md R-STOR-029), `disabled` (the repository is disabled, offline or no longer remote), `paused`
          *     (`remote.syncs.paused` holds).
          * @enum {string}
          */
@@ -36144,6 +36227,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OciInstanceSettings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getStorageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guard in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "capacity": {
+                     *         "warnPercent": 80,
+                     *         "limitPercent": 95,
+                     *         "declared": {
+                     *           "warnPercent": false,
+                     *           "limitPercent": false
+                     *         },
+                     *         "capacityBytes": 5497558138880,
+                     *         "usedBytes": 1893341184512,
+                     *         "state": "ok"
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["StorageSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    putStorageSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageSettings"];
+            };
+        };
+        responses: {
+            /** @description The guard after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageSettings"];
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -40,7 +40,7 @@
   </p>
 
   <h2 class="visually-hidden" i18n="@@storage.summary.heading">Summary</h2>
-  <quader-storage-summary [overview]="o" (go)="goTo($event)" />
+  <quader-storage-summary [overview]="o" [capacity]="capacity()?.capacity ?? null" (go)="goTo($event)" />
 
   <section id="connections" class="page-section" aria-labelledby="storage-connections-heading">
     <div class="section-head">
@@ -57,7 +57,7 @@
     @if (connectionsFailure(); as f) {
       <quader-error-notice [error]="f" (retry)="connectionsFailure.retry()" />
     } @else if (connections(); as list) {
-      <quader-storage-connections [connections]="list" [links]="links()" [history]="history()" [period]="activePeriod()" />
+      <quader-storage-connections [connections]="list" [links]="links()" [history]="history()" [period]="activePeriod()" [levels]="levels()" />
     } @else {
       <quader-loading i18n="@@storage.connections.loading">Loading the connections.</quader-loading>
     }
@@ -142,6 +142,17 @@
     </div>
     <quader-storage-problems [period]="activePeriod()" [history]="history()" />
   </section>
+
+  <!-- The capacity guard (storage.md R-STOR-029, the owner's #68): the use against the stated capacity and the guard's two levels. -->
+  <div id="capacity" class="page-section links-section">
+    <quader-storage-capacity
+      [settings]="capacity()"
+      [failure]="capacityFailure()"
+      [connections]="connections()"
+      (saved)="capacityResource.set($event)"
+      (retry)="capacityResource.reload()"
+    />
+  </div>
 
   <div class="page-section links-section">
     <quader-storage-download-links (settingsChange)="links.set($event)" />

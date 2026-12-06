@@ -23,6 +23,10 @@ type WatchResult struct {
 	// Reached and Cleared count the transitions the run recorded.
 	Reached int `json:"reached"`
 	Cleared int `json:"cleared"`
+	// Capacity is the capacity guard's state the run found (none, ok, warning, limit); CapacityChanged is set when it recorded a
+	// transition of it.
+	Capacity        string `json:"capacity"`
+	CapacityChanged bool   `json:"capacityChanged"`
 }
 
 // scopeState is one scope with a quota as a run reads it.
@@ -37,7 +41,8 @@ type scopeState struct {
 func (s scopeState) reached() bool { return s.used >= s.quota }
 
 // Watch is one run of quota-watch (R-STOR-029): it reads every repository and project with a quota and its gross size, and records
-// a transition to or from the quota once, as storage.quota.reached or storage.quota.cleared. Which run records it is decided by the
+// a transition to or from the quota once, as storage.quota.reached or storage.quota.cleared, and then the capacity guard's state
+// (watchCapacity). Which run records it is decided by the
 // row of storage_limit_state that it inserts or deletes in the event's transaction, so two runs at once record nothing twice. A
 // scope whose quota was removed, or that is gone, is cleared: with an event when it still exists, without one when it is gone.
 func (s *Service) Watch(ctx context.Context) (WatchResult, error) {
@@ -120,7 +125,7 @@ func (s *Service) Watch(ctx context.Context) (WatchResult, error) {
 			return res, err
 		}
 	}
-	return res, nil
+	return res, s.watchCapacity(ctx, &res)
 }
 
 // transition inserts or deletes the scope's state and records its event in one transaction; false when another run did it first.

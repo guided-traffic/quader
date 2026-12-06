@@ -72,6 +72,11 @@ type Notifier interface {
 }
 
 // Options configure [New].
+// FillGuard decides a cache fill before its upstream is asked (storage.md R-STOR-029); *quota.Service implements it.
+type FillGuard interface {
+	AdmitFill(ctx context.Context) error
+}
+
 type Options struct {
 	// ClientFailures records a client's failed fetch as a row of the repository's download queue (remote-curation.md R-CUR-011,
 	// Q-CUR-19); nil records none.
@@ -79,6 +84,10 @@ type Options struct {
 	// Downloads sees every download of an artifact's body from an upstream (operations-and-observability.md R-OPS-049); nil sees none.
 	// The engines of one process share one tracker.
 	Downloads DownloadTracker
+	// Capacity is the capacity guard of the installation's storage (storage.md R-STOR-029, *quota.Service): a client's cache miss of an
+	// artifact is refused with 507 quota_exceeded before its upstream is asked while the stored bytes are at the guard's refusal
+	// level; what is cached is still served. nil refuses none.
+	Capacity FillGuard
 	// HopMark is the installation's loop mark (repositories-and-proxy.md R-REPO-025): a request whose client request carries it
 	// came back from a remote's upstream, and its fetch is refused before it joins a flight; nil refuses none.
 	HopMark *hopmark.Self

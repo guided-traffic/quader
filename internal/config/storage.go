@@ -27,6 +27,15 @@ type Storage struct {
 	Orphans          StorageOrphans          `yaml:"orphans"`
 	Scrub            StorageScrub            `yaml:"scrub"`
 	History          StorageHistory          `yaml:"history" doc:"The history of the stored content: findings, outages and counts (R-STOR-108 to R-STOR-110)."`
+	Capacity         StorageCapacity         `yaml:"capacity" doc:"The capacity guard (R-STOR-029): the levels, in percent of the smallest capacity a connection without drain states, at which Quader warns and at which it refuses uploads and new cache fills. Without a stated capacity there is no guard."`
+}
+
+// StorageCapacity is the capacity guard's levels (R-STOR-029). 0 declares nothing: the administrator's setting applies (Settings,
+// Storage), 80 and 95 until changed. A declared level wins and is read-only in the UI and the API (the values file rules what it
+// declares).
+type StorageCapacity struct {
+	WarnPercent  int `yaml:"warn_percent" default:"0" validate:"min=0,max=100" doc:"The warning level in percent of the stated capacity: from it Quader logs a warning, records storage.capacity.warning, shows the instance administrators a notice, and mirror passes, syncs and bulk downloads add nothing. 0 (the default) declares nothing: the administrator's setting applies, 80 until changed."`
+	LimitPercent int `yaml:"limit_percent" default:"0" validate:"min=0,max=100" doc:"The refusal level in percent of the stated capacity: from it every client upload and every new cache fill of a remote is refused with 507 quota_exceeded (scope system); what is stored stays readable. 0 (the default) declares nothing: the administrator's setting applies, 95 until changed. Above warn_percent when both are declared."`
 }
 
 // StorageS3 is the configuration of one S3 client: the client of an object-store connection (a connection's element with the
@@ -203,7 +212,7 @@ type StorageConnection struct {
 	Drain                      bool          `yaml:"drain" doc:"Takes the connection out: no upload goes to it, its blobs are copied to the others and then deleted here (R-STOR-051)."`
 	Encrypted                  bool          `yaml:"encrypted" doc:"Quader encrypts every blob of the connection in its own format and keeps the keys, so the provider sees ciphertext only (R-STOR-075); fixed once the connection holds data."`
 	KeyedNames                 *bool         `yaml:"keyed_names" doc:"Default true on an encrypted connection: object names are a keyed MAC of the digest (R-STOR-086); refused on a connection that is not encrypted; fixed once the connection holds data."`
-	Capacity                   string        `yaml:"capacity" doc:"What the store may hold, as the operator states it (example: 5TiB), at least 1GiB; empty states none. Shown against the stored bytes, never enforced (R-STOR-106)."`
+	Capacity                   string        `yaml:"capacity" doc:"What the store may hold, as the operator states it (example: 5TiB), at least 1GiB; empty states none. Shown against the stored bytes; the smallest of the connections without drain is the base of the capacity guard (storage.capacity, R-STOR-029, R-STOR-106)."`
 }
 
 // MaxConnections is the most connections a configuration holds (Q-STOR-247).
@@ -566,4 +575,27 @@ func checkEndpointURL(r *Report, key, endpoint string, allowInsecure bool) {
 	case u.Scheme == "http" && !allowInsecure:
 		r.Add(key, "uses http: set allow_insecure_endpoint to allow it")
 	}
+}
+
+// validateCapacityLevels checks the capacity guard's declared levels (R-STOR-029): the warning level below the refusal level when both
+// are declared. A level declared alone meets the administrator's other one at the write of that one, which keeps it below (quota.Levels).
+func (c *Config) validateCapacityLevels(r *Report) {
+	w, l := c.Storage.Capacity.WarnPercent, c.Storage.Capacity.LimitPercent
+	if w > 0 && l > 0 && w >= l {
+		r.Add("storage.capacity.warn_percent", "(%d) must be below storage.capacity.limit_percent (%d) (R-STOR-029)", w, l)
+	}
+}
+
+// StatedCapacity is the base of the capacity guard (storage.md R-STOR-029): the smallest capacity a connection without drain states
+// (R-STOR-050), 0 when none states one. During a rolling update that changes a capacity, two replicas may guard by two capacities for
+// the length of the rollout.
+func (s Storage) StatedCapacity() int64 {
+	var out int64
+	for _, el := range s.Connections {
+		el = el.WithDefaults()
+		if n := el.CapacityBytes(); !el.Drain && n > 0 && (out == 0 || n < out) {
+			out = n
+		}
+	}
+	return out
 }

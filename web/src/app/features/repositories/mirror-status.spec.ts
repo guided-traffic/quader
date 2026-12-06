@@ -227,7 +227,7 @@ describe('Mirror status panel', () => {
       const bound = facts(r.root.querySelector('[data-testid="mirror-bound"]')!);
       expect(bound['Storage limit']).toBe('100.0 GiB');
       expect(bound['Stored']).toBe('8.6 GiB');
-      expect(bound['Reached']).toContain('Yes, by a quota of the repository');
+      expect(bound['Reached']).toContain('Yes by the storage quota of the project');
       const open = await render([sampleMirrorStatus()]);
       expect(text(open.r.root.querySelector('[data-testid="mirror-bound"]')!)).toContain('No limit of its own');
     });

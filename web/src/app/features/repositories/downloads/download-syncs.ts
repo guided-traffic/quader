@@ -48,7 +48,7 @@ export function syncRunWords(s: RemoteDownloadSync, upstream: string | null): Sy
           : $localize`:@@syncs.run.limited:The upstream limits how often Quader may ask it.`,
       );
     case 'bounded':
-      return notRun($localize`:@@syncs.run.bounded:The repository holds as much as its syncs may fill.`);
+      return notRun($localize`:@@syncs.run.bounded:A storage bound holds: the syncs' size limit, the project's storage quota or the storage's warning level.`);
     case 'disabled':
       return notRun($localize`:@@syncs.run.disabled:The repository is disabled or offline.`);
     case 'paused':

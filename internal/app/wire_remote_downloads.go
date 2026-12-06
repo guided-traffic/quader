@@ -80,6 +80,20 @@ func (a *App) buildDownloads() (*queue.Service, error) {
 		Syncs: syncRepositories{a: a, store: store}, Decider: part[deliveryRulesArea](a.parts).decider, OnSyncRun: a.syncRunEvent,
 		Log: a.log.With("component", "remote-downloads"),
 	}
+	if svc := a.quotaService(); svc != nil { // the project's quota and the capacity guard's warning level (R-STOR-029)
+		o.Bounds = func(ctx context.Context, repoID, size int64) (string, error) {
+			r := a.Repositories()
+			if r == nil {
+				return "", nil
+			}
+			repo, err := r.ByID(ctx, repoID)
+			if err != nil {
+				return "", err
+			}
+			kind, _, _, err := backgroundBounds{svc}.Bound(ctx, repo, size)
+			return kind, err
+		}
+	}
 	if a.tele != nil {
 		names := func(id int64) string {
 			r := a.Repositories()

@@ -9,7 +9,7 @@ import { formatSize } from '../../packages/format-size';
 import { StorageMeter } from './storage-meter';
 import { periodWord } from './storage-history';
 import { Timeline } from './timeline';
-import { capacityUse, connectionState, hostOf, partlyConfigured, retiredConnections, roleOf, shownConnections, unreachable } from './storage-model';
+import { CapacityLevels, capacityUse, connectionState, levelsOf, hostOf, partlyConfigured, retiredConnections, roleOf, shownConnections, unreachable } from './storage-model';
 
 /** A connection's marks of the delivery by links: whether clients get links to it, and whether a Bastion reads it directly. */
 export interface LinkRoles {
@@ -42,7 +42,9 @@ export class ConnectionsSection {
   protected readonly connectionState = connectionState;
   protected readonly unreachable = unreachable;
   protected readonly partlyConfigured = partlyConfigured;
-  protected readonly capacityUse = capacityUse;
+  /** The capacity guard's levels (storage.md R-STOR-029), by which a connection is nearly full and full. */
+  readonly levels = input<CapacityLevels>(levelsOf(null));
+  protected readonly capacityUse = (c: StorageConnection) => capacityUse(c, this.levels());
   protected readonly roleOf = roleOf;
 
   protected readonly yes = $localize`:@@storage.yes:Yes`;
@@ -63,7 +65,7 @@ export class ConnectionsSection {
       id: 'use',
       label: $localize`:@@storage.col.use:Use`,
       width: '12rem',
-      help: $localize`:@@storage.col.use.help:The stored bytes against the capacity set in the connection's element (capacity). Shown, never enforced.`,
+      help: $localize`:@@storage.col.use.help:The stored bytes against the capacity set in the connection's element (capacity). The smallest of them guards the storage (Capacity).`,
     },
     {
       id: 'period',

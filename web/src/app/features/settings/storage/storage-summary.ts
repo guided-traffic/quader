@@ -2,6 +2,8 @@ import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { StorageOverview } from '../../../api/storage-api';
+import { StorageCapacitySettings } from '../../../api/storage-settings-api';
+import { StorageMeter } from './storage-meter';
 import { TimePipe } from '../../../shared/time-pipe';
 import { formatSize } from '../../packages/format-size';
 import { durationText, periodWord } from './storage-history';
@@ -14,6 +16,7 @@ const SECTIONS: Partial<Record<TileKind, string>> = {
   encryption: 'encryption',
   integrity: 'integrity',
   problems: 'problems',
+  stored: 'capacity',
 };
 
 interface Tile {
@@ -35,7 +38,7 @@ interface Tile {
  */
 @Component({
   selector: 'quader-storage-summary',
-  imports: [DecimalPipe, NgTemplateOutlet, RouterLink, TimePipe],
+  imports: [DecimalPipe, NgTemplateOutlet, RouterLink, StorageMeter, TimePipe],
   template: `
     <ul class="tiles" [class.compact]="compact()" role="list">
       @for (t of tiles(); track t.kind) {
@@ -168,7 +171,17 @@ interface Tile {
           }
         }
         @case ('stored') {
-          <span class="figure strong">{{ size(o.stored.bytes) }}</span>
+          @if (capacity()?.capacityBytes; as cap) {
+            <!-- Against the capacity the connections state (storage.md R-STOR-029): the meter in the guard's tone, the share. -->
+            <span class="figure strong" i18n="@@storage.tile.stored.of">{{ size(o.stored.bytes) }} of {{ size(cap) }}</span>
+            <span class="figure meter-line"
+              ><quader-storage-meter [ratio]="o.stored.bytes / cap" [tone]="t.tone" [label]="storedLabel" /><span class="muted"
+                >{{ percent(o.stored.bytes / cap) }}&nbsp;%</span
+              ></span
+            >
+          } @else {
+            <span class="figure strong">{{ size(o.stored.bytes) }}</span>
+          }
           @if (!compact()) {
             <span class="figure muted" i18n="@@storage.tile.stored.blobs"
               >{o.stored.blobs, plural, =1 {in 1&nbsp;blob} other {in {{ o.stored.blobs | number }}&nbsp;blobs}}</span
@@ -185,6 +198,8 @@ export class StorageSummary {
   readonly overview = input.required<StorageOverview>();
   /** The dashboard's form: the state and one figure per tile (Q-UI-1589). */
   readonly compact = input(false);
+  /** The capacity guard (R-STOR-029): the tile Stored shows the stored bytes against its capacity; null shows them alone. */
+  readonly capacity = input<StorageCapacitySettings | null>(null);
   /** A tile's section was asked for: the page moves to it (the address keeps its fragment). */
   readonly go = output<string>();
 
@@ -192,6 +207,7 @@ export class StorageSummary {
   protected readonly size = formatSize;
   protected readonly percent = percentOf;
   protected readonly icon = toneIcon;
+  protected readonly storedLabel = $localize`:@@storage.tile.stored.meter:Stored bytes of the capacity`;
 
   /** The period of the problems, as the tile's figure names it. */
   protected readonly period = computed(() => periodWord(this.overview().problems.period));
@@ -230,7 +246,8 @@ export class StorageSummary {
       tile('encryption', $localize`:@@storage.tile.encryption:Encryption`, o.encryption.state),
       tile('integrity', $localize`:@@storage.tile.integrity:Integrity`, o.integrity.state),
       tile('problems', $localize`:@@storage.tile.problems-period:Problems · ${periodWord(o.problems.period)}:period:`, o.problems.state),
-      { ...tile('stored', $localize`:@@storage.tile.stored:Stored`, ''), word: '', tone: 'neutral' },
+      // Against a stated capacity the tile leads to the section Capacity; without one it is the plain figure it was.
+      { ...tile('stored', $localize`:@@storage.tile.stored:Stored`, this.capacity()?.state ?? ''), section: this.capacity()?.capacityBytes ? 'capacity' : null },
     ];
   });
 }

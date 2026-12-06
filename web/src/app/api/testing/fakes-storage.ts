@@ -1,6 +1,7 @@
 import { Injectable, Provider } from '@angular/core';
 import { ApiError } from '../problem';
 import { OciInstanceSettings, OciSettingsApi } from '../oci-settings-api';
+import { StorageSettings, StorageSettingsApi } from '../storage-settings-api';
 import { Page, PageFetcher } from '../pagination';
 import {
   DamagedBlob,
@@ -349,7 +350,43 @@ export function provideStorageFakes(): Provider[] {
   return [
     { provide: StorageApi, useClass: FakeStorageApi },
     { provide: OciSettingsApi, useClass: FakeOciSettingsApi },
+    { provide: StorageSettingsApi, useClass: FakeStorageSettingsApi },
   ];
+}
+
+/**
+ * The capacity guard in memory (storage.md R-STOR-029): no capacity stated, 80 and 95 %, nothing declared; every write is recorded and
+ * keeps the figures.
+ */
+@Injectable()
+export class FakeStorageSettingsApi extends StorageSettingsApi {
+  current: StorageSettings = {
+    capacity: {
+      warnPercent: 80,
+      limitPercent: 95,
+      declared: { warnPercent: false, limitPercent: false },
+      capacityBytes: null,
+      usedBytes: 1_893_341_184,
+      state: 'none',
+    },
+  };
+  failure: ApiError | null = null;
+  readonly puts: [number, number][] = [];
+
+  async get(): Promise<StorageSettings> {
+    return this.current;
+  }
+
+  async put(warnPercent: number, limitPercent: number): Promise<StorageSettings> {
+    this.puts.push([warnPercent, limitPercent]);
+    const f = this.failure;
+    if (f) {
+      this.failure = null;
+      throw f;
+    }
+    this.current = { capacity: { ...this.current.capacity, warnPercent, limitPercent } };
+    return this.current;
+  }
 }
 
 /** The installation's retention of untagged images in memory: 90 days, not declared; every write is recorded. */

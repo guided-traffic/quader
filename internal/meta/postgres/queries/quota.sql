@@ -5,7 +5,9 @@
 -- name: QuotaAdmission :one
 -- The figures one upload's admission decides on, in one round trip (R-STOR-029): the repository's gross size, the project's quota
 -- (0 when it has none) and, only when it has one, the project's gross size, the sum over its repositories (those being deleted
--- included), one primary-key read and one index probe of the deltas per repository. A repo_id of 0 reads the project alone.
+-- included), one primary-key read and one index probe of the deltas per repository. A repo_id of 0 reads the project alone. The
+-- capacity guard's figures ride along: the installation's folded physical bytes (its deltas have no index; the fold lags by
+-- storage.usage.fold_interval) and the administrator's levels ('' when never set), two primary-key reads.
 SELECT (COALESCE((SELECT u.logical_bytes FROM repository_usage u WHERE u.repo_id = sqlc.arg(repo_id)::bigint), 0)
       + COALESCE((SELECT sum(d.logical_bytes) FROM storage_usage_deltas d WHERE d.repo_id = sqlc.arg(repo_id)::bigint), 0))::bigint
        AS repo_used,
@@ -15,9 +17,17 @@ SELECT (COALESCE((SELECT u.logical_bytes FROM repository_usage u WHERE u.repo_id
                         + COALESCE((SELECT sum(d.logical_bytes) FROM storage_usage_deltas d WHERE d.repo_id = r.id), 0)), 0)
                      FROM repositories r LEFT JOIN repository_usage u ON u.repo_id = r.id
                     WHERE r.project_id = q.project_id)
-        END)::bigint AS project_used
+        END)::bigint AS project_used,
+       COALESCE((SELECT t.physical_bytes FROM storage_usage_totals t WHERE t.id = 1), 0)::bigint AS physical_used,
+       COALESCE((SELECT s.value::text FROM system_state s WHERE s.key = 'storage_capacity'), '')::text AS capacity_levels
   FROM (SELECT 1) AS one
   LEFT JOIN project_storage_quota q ON q.project_id = sqlc.arg(project_id)::text::uuid;
+
+-- name: CapacityAdmission :one
+-- The capacity guard's figures alone, for a remote's cache fill (R-STOR-029, P10 of #68): the folded physical bytes and the
+-- administrator's levels ('' when never set); two primary-key reads.
+SELECT COALESCE((SELECT t.physical_bytes FROM storage_usage_totals t WHERE t.id = 1), 0)::bigint AS physical_used,
+       COALESCE((SELECT s.value::text FROM system_state s WHERE s.key = 'storage_capacity'), '')::text AS capacity_levels;
 
 -- name: ProjectGrossBytes :one
 -- A project's gross size, the figure its quota is measured against, whether it has a quota or not, and the part of it its remote
@@ -87,3 +97,15 @@ SELECT COALESCE(sum(i.size), 0)::bigint AS bytes
  WHERE i.repo_id = sqlc.arg(repo_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
    AND (i.id IN (SELECT m.item_id FROM cleanup_marks m WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.item_id IS NOT NULL)
      OR i.version_id IN (SELECT m.version_id FROM cleanup_marks m WHERE m.repo_id = sqlc.arg(repo_id)::bigint AND m.version_id IS NOT NULL));
+
+-- name: CapacityStateRecorded :many
+-- The capacity guard's state quota-watch last recorded ('warning', 'limit' or 'none'); no row is none. :many, so the caller never
+-- meets the driver's no-rows error.
+SELECT (value #>> '{}')::text AS state FROM system_state WHERE key = 'storage_capacity_state';
+
+-- name: CapacityStateSwap :execrows
+-- Records the capacity guard's new state when the recorded one is still the one the run read (R-STOR-029): the run that changes the
+-- row writes the transition's event, so two runs at once record nothing twice. A key never written is the state none.
+INSERT INTO system_state (key, value) VALUES ('storage_capacity_state', to_jsonb(sqlc.arg(next)::text))
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+ WHERE system_state.value #>> '{}' = sqlc.arg(prev)::text;

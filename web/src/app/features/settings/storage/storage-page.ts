@@ -4,6 +4,7 @@ import { newIdempotencyKey } from '../../../api/client';
 import { DownloadLinkSettings } from '../../../api/download-links-api';
 import { JobsApi, jobActive } from '../../../api/jobs-api';
 import { DEFAULT_STORAGE_PERIOD, STORAGE_PERIODS, StorageApi, StoragePeriod } from '../../../api/storage-api';
+import { StorageSettingsApi } from '../../../api/storage-settings-api';
 import { EncryptionApi } from '../../../api/system-api';
 import { LIVE_FAST_MS, LIVE_SLOW_MS, live, refreshResource } from '../../../core/live-refresh';
 import { Notifier } from '../../../core/notifier';
@@ -18,6 +19,7 @@ import { Loading } from '../../../shared/ui/loading';
 import { PageHeader } from '../../../shared/ui/page-header';
 import { Tooltip } from '../../../shared/ui/tooltip';
 import { AvailabilitySection } from './availability-section';
+import { CapacitySection } from './capacity-section';
 import { DAMAGED_SHOWN, DamagedBlobs } from './damaged-blobs';
 import { ConnectionsSection } from './connections-section';
 import { DownloadLinksSection } from './download-links-section';
@@ -26,7 +28,7 @@ import { IntegritySection } from './integrity-section';
 import { ProblemsSection } from './problems-section';
 import { UntaggedImagesSection } from './untagged-images-section';
 import { periodLong, periodWord } from './storage-history';
-import { shownConnections } from './storage-model';
+import { levelsOf, shownConnections } from './storage-model';
 import { StorageSummary } from './storage-summary';
 import { docHref } from '../../../core/help-topics';
 
@@ -60,6 +62,7 @@ export function periodOf(value: string | undefined): StoragePeriod {
   selector: 'quader-storage-page',
   imports: [
     AvailabilitySection,
+    CapacitySection,
     UntaggedImagesSection,
     Busy,
     ConnectionsSection,
@@ -84,6 +87,7 @@ export class StoragePage {
   protected readonly docHref = docHref;
   private readonly api = inject(StorageApi);
   private readonly encryptionApi = inject(EncryptionApi);
+  private readonly settingsApi = inject(StorageSettingsApi);
   private readonly jobs = inject(JobsApi);
   private readonly session = inject(SessionStore);
   private readonly notifier = inject(Notifier);
@@ -99,6 +103,11 @@ export class StoragePage {
 
   protected readonly overviewResource = resource({ params: () => this.activePeriod(), loader: ({ params }) => this.api.overview(params) });
   protected readonly connectionsResource = resource({ loader: () => this.api.connections() });
+  /** The capacity guard (storage.md R-STOR-029): the tile Stored, the section Capacity and the connections' levels read it. */
+  protected readonly capacityResource = resource({ loader: () => this.settingsApi.get() });
+  protected readonly capacity = computed(() => valueOf(this.capacityResource) ?? null);
+  protected readonly capacityFailure = failureOf(this.capacityResource);
+  protected readonly levels = computed(() => levelsOf(this.capacity()?.capacity));
   protected readonly historyResource = resource({ params: () => this.activePeriod(), loader: ({ params }) => this.api.history(params) });
   protected readonly ringResource = resource({ loader: () => this.encryptionApi.status() });
   protected readonly damagedResource = resource({ loader: () => this.api.damagedBlobs(DAMAGED_SHOWN) });
@@ -145,7 +154,7 @@ export class StoragePage {
 
   constructor() {
     // A read beside the page's own that failed reads again by itself (R-UI-216).
-    readAgainWhileFailed(this.connectionsResource, this.historyResource, this.ringResource, this.damagedResource);
+    readAgainWhileFailed(this.connectionsResource, this.historyResource, this.ringResource, this.damagedResource, this.capacityResource);
     // Read again while the page is seen, fast while a run started here runs (R-UI-213, Q-UI-1583).
     live({ reload: () => this.refresh(), every: () => (this.runs().length > 0 ? LIVE_FAST_MS : LIVE_SLOW_MS) });
     // A tile of the dashboard leads here with its section as the fragment: the page shows it once the section stands.
@@ -178,6 +187,7 @@ export class StoragePage {
     await Promise.all([
       refreshResource(this.overviewResource, () => this.api.overview(period)),
       refreshResource(this.connectionsResource, () => this.api.connections()),
+      refreshResource(this.capacityResource, () => this.settingsApi.get()),
       refreshResource(this.historyResource, () => this.api.history(period)),
       refreshResource(this.ringResource, () => this.encryptionApi.status()),
       refreshResource(this.damagedResource, () => this.api.damagedBlobs(DAMAGED_SHOWN)),

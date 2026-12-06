@@ -64,6 +64,9 @@ func (a *App) wireProxyEngine(ctx context.Context, in infra, px proxyArea, inv i
 		// A request that came back from a remote's upstream is not fetched again (R-REPO-025).
 		HopMark: &a.hop,
 	}
+	if svc := a.quotaService(); svc != nil { // the capacity guard refuses a new fill at its refusal level (R-STOR-029)
+		opts.Capacity = svc
+	}
 	if in.vk != nil { // a nil *cluster.Valkey in the interface would not be nil
 		opts.Lookups = in.vk
 	}

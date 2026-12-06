@@ -9,9 +9,34 @@ import { StorageConnection } from '../../../api/storage-api';
 /** The age past which the oldest gap of a connection that is not filling is behind (the alert QuaderStorageReplicationBacklog). */
 export const BACKLOG_BEHIND_SECONDS = 3_600;
 
-/** The share of a stated capacity from which a connection is nearly full, and full (Q-UI-1586). */
+/**
+ * The share of a stated capacity from which a connection is nearly full, and full (Q-UI-1586), while the capacity guard's levels are
+ * not read: its defaults (storage.md R-STOR-029). The page passes the guard's levels in force.
+ */
 export const NEARLY_FULL = 0.8;
 export const FULL = 0.95;
+
+/** The capacity guard's levels as shares, the warning and the refusal level (R-STOR-029). */
+export interface CapacityLevels {
+  readonly nearly: number;
+  readonly full: number;
+}
+
+/** The levels of the guard's settings as shares; the defaults while they are not read. */
+export function levelsOf(c: { readonly warnPercent: number; readonly limitPercent: number } | null | undefined): CapacityLevels {
+  return c ? { nearly: c.warnPercent / 100, full: c.limitPercent / 100 } : { nearly: NEARLY_FULL, full: FULL };
+}
+
+/** The tone of the capacity guard's state (R-STOR-029): amber at the warning level, red at the refusal level, never green. */
+export function capacityTone(state: string | undefined): Tone {
+  switch (state) {
+    case 'warning':
+      return 'warn';
+    case 'limit':
+      return 'bad';
+  }
+  return 'neutral';
+}
 
 /** The tone of a state: green only for a positive one (B.14), every tone with a word; no icon for the neutral one (Q-UI-1628). */
 export type Tone = 'ok' | 'neutral' | 'warn' | 'bad';
@@ -92,13 +117,13 @@ export interface CapacityUse {
   readonly level: 'ok' | 'nearly' | 'full' | null;
 }
 
-export function capacityUse(c: StorageConnection): CapacityUse | null {
+export function capacityUse(c: StorageConnection, levels: CapacityLevels = levelsOf(null)): CapacityUse | null {
   if (!c.summary) return null;
   const used = c.summary.presentBytes;
   const capacity = c.capacityBytes;
   if (capacity === null || capacity <= 0) return { used, capacity: null, ratio: null, level: null };
   const ratio = used / capacity;
-  return { used, capacity, ratio, level: ratio >= FULL ? 'full' : ratio >= NEARLY_FULL ? 'nearly' : 'ok' };
+  return { used, capacity, ratio, level: ratio >= levels.full ? 'full' : ratio >= levels.nearly ? 'nearly' : 'ok' };
 }
 
 /** An age in its largest whole unit, for a sentence such as "oldest 4 minutes". */
@@ -269,7 +294,10 @@ export function tileTone(kind: TileKind, state: string): Tone {
     case 'connections:unreachable':
     case 'integrity:damaged':
     case 'problems:ongoing':
+    case 'stored:limit':
       return 'bad';
+    case 'stored:warning':
+      return 'warn';
   }
   return 'neutral';
 }
@@ -317,6 +345,14 @@ export function tileWord(kind: TileKind, state: string): string {
       return $localize`:@@storage.tile.problems.open:Open`;
     case 'problems:ongoing':
       return $localize`:@@storage.tile.problems.ongoing:Ongoing`;
+    case 'stored:warning':
+      return $localize`:@@storage.tile.stored.warning:Nearly full`;
+    case 'stored:limit':
+      return $localize`:@@storage.tile.stored.limit:Full`;
+    case 'stored:ok':
+    case 'stored:none':
+    case 'stored:':
+      return '';
   }
   return state;
 }

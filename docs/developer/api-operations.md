@@ -90,6 +90,8 @@ operation in this one table.
 | `GET /api/v1/storage/summary` | `getStorageSummary` | `settings:read`; the latest result of the task `storage-summary`, `404` before the first run; a read never computes, `POST /api/v1/system/tasks/storage-summary/run` starts one ([R-STOR-028](../spec/storage.md)) |
 | `GET /api/v1/settings/oci` | `getOciSettings` | `settings:read`; the installation's retention of untagged images in days and `declared` while `oci.untagged_manifest_retention` sets it ([R-OCI-018](../spec/formats/oci.md)) |
 | `PUT /api/v1/settings/oci` | `putOciSettings` | `settings:write`; `untaggedManifestRetentionDays` 1 to 3650 (`422` otherwise), `409 managed_by_config` while the configuration declares it; audited as `oci.settings.changed` |
+| `GET /api/v1/settings/storage` | `getStorageSettings` | `settings:read`; the capacity guard: its two levels in percent, `declared` per level, the answering replica's stated capacity, the stored bytes and the state (`none`, `ok`, `warning`, `limit`) ([R-STOR-029](../spec/storage.md)) |
+| `PUT /api/v1/settings/storage` | `putStorageSettings` | `settings:write`; `capacity.warnPercent` and `capacity.limitPercent` 1 to 100, the warning below the refusal (`422` otherwise), `409 managed_by_config` for a declared level the body changes; audited as `storage.capacity.changed` |
 
 **users**
 

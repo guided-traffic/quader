@@ -283,6 +283,13 @@ func TestR_CUR_027_ADueSyncStartsABulkOnceAtATime(t *testing.T) {
 				f.repos.state.MaxBytes = 100
 				f.store.usage[1] = 100
 			}, SyncBounded, nil},
+			// storage.md R-STOR-029: the project at its quota, the installation at its capacity guard's warning level.
+			{"bounded by the project's quota", func(f *syncFixture) {
+				f.svc.o.Bounds = func(context.Context, int64, int64) (string, error) { return BoundQuota, nil }
+			}, SyncBounded, nil},
+			{"bounded by the capacity", func(f *syncFixture) {
+				f.svc.o.Bounds = func(context.Context, int64, int64) (string, error) { return BoundCapacity, nil }
+			}, SyncBounded, nil},
 		}
 		for _, c := range cases {
 			t.Run(c.name, func(t *testing.T) {

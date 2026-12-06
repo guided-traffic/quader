@@ -124,6 +124,34 @@ func TestR_STOR_050_ConnectionsInTheConfiguration(t *testing.T) {
 			t.Fatalf("capacities %d and %d", cs[0].CapacityBytes(), cs[1].CapacityBytes())
 		}
 	})
+	t.Run("R-STOR-029 the guard's capacity is the smallest a connection without drain states, none stated none", func(t *testing.T) {
+		l, err := loadConnections(t, "storage:\n  connections:\n    - {id: one, bucket: a, capacity: 5TiB}\n    - {id: two, bucket: b, capacity: 2TiB}\n    - {id: old, bucket: c, capacity: 1TiB, drain: true}\n    - {id: four, bucket: d}\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := l.Config.Storage.StatedCapacity(); got != int64(2*TiB) {
+			t.Fatalf("stated capacity %d, want 2 TiB", got)
+		}
+		l, err = loadConnections(t, "storage:\n  connections:\n    - {id: one, bucket: a}\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := l.Config.Storage.StatedCapacity(); got != 0 {
+			t.Fatalf("stated capacity %d, want none", got)
+		}
+	})
+	t.Run("R-STOR-029 the declared levels of the capacity guard: each 0 to 100, the warning below the refusal", func(t *testing.T) {
+		if _, err := loadConnections(t, "storage:\n  connections:\n    - {bucket: a}\n  capacity:\n    warn_percent: 85\n    limit_percent: 98\n"); err != nil {
+			t.Fatal(err)
+		}
+		_, err := loadConnections(t, "storage:\n  connections:\n    - {bucket: a}\n  capacity:\n    warn_percent: 95\n    limit_percent: 90\n")
+		if err == nil || !strings.Contains(err.Error(), "storage.capacity.warn_percent") {
+			t.Fatalf("a warning level above the refusal level: %v", err)
+		}
+		if _, err := loadConnections(t, "storage:\n  connections:\n    - {bucket: a}\n  capacity:\n    limit_percent: 101\n"); err == nil {
+			t.Fatal("a refusal level above 100 % loaded")
+		}
+	})
 	t.Run("R-STOR-050 QUADER_STORAGE_CONNECTIONS holds the whole list as JSON and overrides the file's list", func(t *testing.T) {
 		l, err := loadConnections(t, "storage:\n  connections:\n    - {id: file, bucket: a}\n", `QUADER_STORAGE_CONNECTIONS=[{"id":"env","bucket":"b","scrub_period":"36h"}]`)
 		if err != nil {

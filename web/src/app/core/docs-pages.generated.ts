@@ -389,6 +389,7 @@ export interface DocPages {
     | 'what-an-endpoint-is';
   'operate/storage':
     | 'availability'
+    | 'capacity'
     | 'connections'
     | 'download-links'
     | 'encryption'

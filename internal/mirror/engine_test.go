@@ -560,7 +560,7 @@ func TestR_REPO_052_TheBoundCountsWhatThePassStoredOnce(t *testing.T) {
 	}
 	mustEqual(t, "outcome", fmt.Sprint(res.get("outcome")), "complete")
 	mustContain(t, "stored", g.host.stored(), "a/1", "b/1", "c/1")
-	if used, _ := newByteBound(g.store, rigRepoID, 1000).used(t.Context()); used != 1000 {
+	if used, _ := newByteBound(g.store, rigRepoID, 1000, nil, g.repo).used(t.Context()); used != 1000 {
 		t.Fatalf("used = %d, want 1000", used)
 	}
 }

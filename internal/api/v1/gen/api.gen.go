@@ -6979,6 +6979,30 @@ func (e StatusBadgeDocumentSchemaVersion) Valid() bool {
 	}
 }
 
+// Defines values for StorageCapacitySettingsState.
+const (
+	StorageCapacitySettingsStateLimit   StorageCapacitySettingsState = "limit"
+	StorageCapacitySettingsStateNone    StorageCapacitySettingsState = "none"
+	StorageCapacitySettingsStateOk      StorageCapacitySettingsState = "ok"
+	StorageCapacitySettingsStateWarning StorageCapacitySettingsState = "warning"
+)
+
+// Valid indicates whether the value is a known member of the StorageCapacitySettingsState enum.
+func (e StorageCapacitySettingsState) Valid() bool {
+	switch e {
+	case StorageCapacitySettingsStateLimit:
+		return true
+	case StorageCapacitySettingsStateNone:
+		return true
+	case StorageCapacitySettingsStateOk:
+		return true
+	case StorageCapacitySettingsStateWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StorageFindingResolution.
 const (
 	StorageFindingResolutionDeleted     StorageFindingResolution = "deleted"
@@ -17928,8 +17952,9 @@ type MirrorBound struct {
 	// MaxBytes `remote.mirror.maxBytes` of the configuration; `null` for no bound of its own.
 	MaxBytes *int64 `json:"maxBytes"`
 
-	// Reached The bound that stopped the pass's additions (R-REPO-052): `bytes` is `remote.mirror.maxBytes`, `quota` a quota of
-	// the repository, `capacity` the storage's; `null` when none.
+	// Reached The bound that stopped the pass's additions (R-REPO-052): `bytes` is `remote.mirror.maxBytes`, `quota` the storage
+	// quota of the repository's project, `capacity` the warning level of the installation's capacity guard (storage.md
+	// R-STOR-029); `null` when none.
 	Reached *MirrorBoundKind `json:"reached"`
 
 	// UsedBytes The repository's logical bytes (R-REPO-052), as the usage counters report them.
@@ -20104,7 +20129,8 @@ type RemoteDownloadFailure struct {
 
 	// Code The engine's error code (`internal/errs/codes.go`), or a code of the queue's own: `download_timeout`, `circuit_open`,
 	// `spool_busy`, `preempted`, and for a bulk `catalogue_not_offered`, `catalogue_unavailable`, `bulk_max_versions`,
-	// `bulk_max_bytes` and `bulk_stored_bytes` (R-CUR-011, Q-CUR-169).
+	// `bulk_max_bytes`, `bulk_stored_bytes`, `bulk_quota` (the project holds its storage quota) and `bulk_capacity` (the
+	// installation's storage reached its warning level) (R-CUR-011, Q-CUR-169, storage.md R-STOR-029).
 	Code    string  `json:"code"`
 	Detail  string  `json:"detail"`
 	Excerpt *string `json:"excerpt,omitempty"`
@@ -20287,7 +20313,8 @@ type RemoteDownloadSyncState string
 
 // RemoteDownloadSyncOutcome What the last look at a sync did (R-CUR-027): `started` a run; or why none started: `overlapped` (the previous run's rows had
 // not all ended; the run starts once they have), `limited` (the upstream's rate limit held the queue), `bounded` (the repository's
-// folded bytes reached `remote.syncs.maxBytes`), `disabled` (the repository is disabled, offline or no longer remote), `paused`
+// folded bytes reached `remote.syncs.maxBytes`, its project holds its storage quota, or the installation's storage reached its
+// warning level, storage.md R-STOR-029), `disabled` (the repository is disabled, offline or no longer remote), `paused`
 // (`remote.syncs.paused` holds).
 type RemoteDownloadSyncOutcome string
 
@@ -22634,6 +22661,35 @@ type StatusBadgeDocumentLabel string
 // StatusBadgeDocumentSchemaVersion defines model for StatusBadgeDocument.SchemaVersion.
 type StatusBadgeDocumentSchemaVersion int
 
+// StorageCapacitySettings The capacity guard (storage.md R-STOR-029): the levels in percent of the stated capacity, and the guard's figures now.
+type StorageCapacitySettings struct {
+	// CapacityBytes The smallest `capacity` a connection without `drain` states in the answering replica's configuration; `null` for none.
+	CapacityBytes *int64 `json:"capacityBytes,omitempty"`
+
+	// Declared Which level the configuration declares (`storage.capacity.warn_percent`, `limit_percent`); a declared one is read-only.
+	Declared *struct {
+		LimitPercent bool `json:"limitPercent"`
+		WarnPercent  bool `json:"warnPercent"`
+	} `json:"declared,omitempty"`
+
+	// LimitPercent From this share every client upload and every new cache fill is refused with `507 quota_exceeded`. 95 until changed.
+	LimitPercent int `json:"limitPercent"`
+
+	// State `none` without a stated capacity (no guard); `ok` below the warning level; `warning` at or above it; `limit` at or above the
+	// refusal level, where uploads and new cache fills are refused.
+	State *StorageCapacitySettingsState `json:"state,omitempty"`
+
+	// UsedBytes The live blobs' plain bytes now, the storage overview's `stored.bytes`.
+	UsedBytes *int64 `json:"usedBytes,omitempty"`
+
+	// WarnPercent From this share of the capacity Quader warns, and the background additions of remote repositories stop. 80 until changed.
+	WarnPercent int `json:"warnPercent"`
+}
+
+// StorageCapacitySettingsState `none` without a stated capacity (no guard); `ok` below the warning level; `warning` at or above it; `limit` at or above the
+// refusal level, where uploads and new cache fills are refused.
+type StorageCapacitySettingsState string
+
 // StorageConnection One object-store connection (storage.md R-STOR-061). `position`, `endpoint`, `credentialSource`, `drain`, `scrubPeriodSeconds`
 // and `settings` describe the answering replica's element and are `null` for a connection it does not configure; everything
 // else is the installation's, from PostgreSQL. No secret, no credential file path and no key.
@@ -23190,6 +23246,12 @@ type StorageProblemList struct {
 	NextCursor *string          `json:"nextCursor"`
 }
 
+// StorageSettings The settings of the installation's storage that an administrator changes (storage.md R-STOR-029).
+type StorageSettings struct {
+	// Capacity The capacity guard (storage.md R-STOR-029): the levels in percent of the stated capacity, and the guard's figures now.
+	Capacity StorageCapacitySettings `json:"capacity"`
+}
+
 // StorageSummary The storage summary (storage.md R-STOR-028, operations-and-observability.md R-OPS-023). Sizes are bytes, ratios numbers from 0 to 1 rounded to four decimals.
 type StorageSummary struct {
 	// Blobs The live blob rows, the physical content, with what only the trash can references and what awaits collection.
@@ -23232,6 +23294,16 @@ type StorageSummary struct {
 		Blobs int64 `json:"blobs"`
 		Bytes int64 `json:"bytes"`
 	} `json:"pendingCollection"`
+
+	// Quota The capacity guard (R-STOR-029, Q-STOR-370): the levels in force at the read and the stated capacity of the answering
+	// replica, with `usedRatio = blobs.bytes / capacityBytes` of this snapshot; `capacityBytes` and `usedRatio` are `null` when no
+	// capacity is stated.
+	Quota struct {
+		CapacityBytes *int64   `json:"capacityBytes"`
+		LimitPercent  int      `json:"limitPercent"`
+		UsedRatio     *float64 `json:"usedRatio"`
+		WarnPercent   int      `json:"warnPercent"`
+	} `json:"quota"`
 
 	// Repositories Every local and remote repository and every virtual repository that holds generated items (Q-STOR-215), by project and key.
 	Repositories []StorageSummaryRepository `json:"repositories"`
@@ -29802,6 +29874,9 @@ type PutOciSettingsJSONRequestBody = OciInstanceSettings
 // SetRegistryPresetsJSONRequestBody defines body for SetRegistryPresets for application/json ContentType.
 type SetRegistryPresetsJSONRequestBody = RegistryPresets
 
+// PutStorageSettingsJSONRequestBody defines body for PutStorageSettings for application/json ContentType.
+type PutStorageSettingsJSONRequestBody = StorageSettings
+
 // UpdateVisibilitySettingsApplicationMergePatchPlusJSONRequestBody defines body for UpdateVisibilitySettings for application/merge-patch+json ContentType.
 type UpdateVisibilitySettingsApplicationMergePatchPlusJSONRequestBody = VisibilitySettingsPatch
 
@@ -31869,6 +31944,12 @@ type ServerInterface interface {
 	// SetRegistryPresets Replace the installation's registry presets
 	// (PUT /api/v1/settings/registry-presets)
 	SetRegistryPresets(w http.ResponseWriter, r *http.Request, params SetRegistryPresetsParams)
+	// GetStorageSettings Read the capacity guard of the installation's storage
+	// (GET /api/v1/settings/storage)
+	GetStorageSettings(w http.ResponseWriter, r *http.Request)
+	// PutStorageSettings Set the levels of the capacity guard
+	// (PUT /api/v1/settings/storage)
+	PutStorageSettings(w http.ResponseWriter, r *http.Request)
 	// GetVisibilitySettings Read the installation's visibility settings
 	// (GET /api/v1/settings/visibility)
 	GetVisibilitySettings(w http.ResponseWriter, r *http.Request, params GetVisibilitySettingsParams)
@@ -52049,6 +52130,34 @@ func (siw *ServerInterfaceWrapper) SetRegistryPresets(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetStorageSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetStorageSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStorageSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutStorageSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutStorageSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutStorageSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetVisibilitySettings operation middleware
 func (siw *ServerInterfaceWrapper) GetVisibilitySettings(w http.ResponseWriter, r *http.Request) {
 
@@ -57635,6 +57744,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/upstream-tests", wrapper.TestUpstream)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/oci", wrapper.GetOciSettings)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/oci", wrapper.PutOciSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/storage", wrapper.GetStorageSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/storage", wrapper.PutStorageSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/registry-presets", wrapper.GetRegistryPresets)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/settings/registry-presets", wrapper.SetRegistryPresets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/upstream-repositories", wrapper.ListUpstreamRepositories)

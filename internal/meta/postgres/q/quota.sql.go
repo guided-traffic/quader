@@ -11,6 +11,72 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const capacityAdmission = `-- name: CapacityAdmission :one
+SELECT COALESCE((SELECT t.physical_bytes FROM storage_usage_totals t WHERE t.id = 1), 0)::bigint AS physical_used,
+       COALESCE((SELECT s.value::text FROM system_state s WHERE s.key = 'storage_capacity'), '')::text AS capacity_levels
+`
+
+type CapacityAdmissionRow struct {
+	PhysicalUsed   int64
+	CapacityLevels string
+}
+
+// The capacity guard's figures alone, for a remote's cache fill (R-STOR-029, P10 of #68): the folded physical bytes and the
+// administrator's levels (” when never set); two primary-key reads.
+func (q *Queries) CapacityAdmission(ctx context.Context) (CapacityAdmissionRow, error) {
+	row := q.db.QueryRow(ctx, capacityAdmission)
+	var i CapacityAdmissionRow
+	err := row.Scan(&i.PhysicalUsed, &i.CapacityLevels)
+	return i, err
+}
+
+const capacityStateRecorded = `-- name: CapacityStateRecorded :many
+SELECT (value #>> '{}')::text AS state FROM system_state WHERE key = 'storage_capacity_state'
+`
+
+// The capacity guard's state quota-watch last recorded ('warning', 'limit' or 'none'); no row is none. :many, so the caller never
+// meets the driver's no-rows error.
+func (q *Queries) CapacityStateRecorded(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, capacityStateRecorded)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var state string
+		if err := rows.Scan(&state); err != nil {
+			return nil, err
+		}
+		items = append(items, state)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const capacityStateSwap = `-- name: CapacityStateSwap :execrows
+INSERT INTO system_state (key, value) VALUES ('storage_capacity_state', to_jsonb($1::text))
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+ WHERE system_state.value #>> '{}' = $2::text
+`
+
+type CapacityStateSwapParams struct {
+	Next string
+	Prev string
+}
+
+// Records the capacity guard's new state when the recorded one is still the one the run read (R-STOR-029): the run that changes the
+// row writes the transition's event, so two runs at once record nothing twice. A key never written is the state none.
+func (q *Queries) CapacityStateSwap(ctx context.Context, arg CapacityStateSwapParams) (int64, error) {
+	result, err := q.db.Exec(ctx, capacityStateSwap, arg.Next, arg.Prev)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteProjectStorageQuota = `-- name: DeleteProjectStorageQuota :execrows
 DELETE FROM project_storage_quota WHERE project_id = $1::text::uuid AND version = $2::bigint
 `
@@ -100,7 +166,9 @@ SELECT (COALESCE((SELECT u.logical_bytes FROM repository_usage u WHERE u.repo_id
                         + COALESCE((SELECT sum(d.logical_bytes) FROM storage_usage_deltas d WHERE d.repo_id = r.id), 0)), 0)
                      FROM repositories r LEFT JOIN repository_usage u ON u.repo_id = r.id
                     WHERE r.project_id = q.project_id)
-        END)::bigint AS project_used
+        END)::bigint AS project_used,
+       COALESCE((SELECT t.physical_bytes FROM storage_usage_totals t WHERE t.id = 1), 0)::bigint AS physical_used,
+       COALESCE((SELECT s.value::text FROM system_state s WHERE s.key = 'storage_capacity'), '')::text AS capacity_levels
   FROM (SELECT 1) AS one
   LEFT JOIN project_storage_quota q ON q.project_id = $2::text::uuid
 `
@@ -111,9 +179,11 @@ type QuotaAdmissionParams struct {
 }
 
 type QuotaAdmissionRow struct {
-	RepoUsed     int64
-	ProjectQuota int64
-	ProjectUsed  int64
+	RepoUsed       int64
+	ProjectQuota   int64
+	ProjectUsed    int64
+	PhysicalUsed   int64
+	CapacityLevels string
 }
 
 // The storage quotas (storage.md R-STOR-029, R-STOR-049; internal/quota). A figure is the gross size of R-STOR-049: the folded
@@ -121,11 +191,19 @@ type QuotaAdmissionRow struct {
 // one snapshot covers both and a concurrent fold neither hides a stored file nor counts it twice (as MirrorUsage). IDs travel as text.
 // The figures one upload's admission decides on, in one round trip (R-STOR-029): the repository's gross size, the project's quota
 // (0 when it has none) and, only when it has one, the project's gross size, the sum over its repositories (those being deleted
-// included), one primary-key read and one index probe of the deltas per repository. A repo_id of 0 reads the project alone.
+// included), one primary-key read and one index probe of the deltas per repository. A repo_id of 0 reads the project alone. The
+// capacity guard's figures ride along: the installation's folded physical bytes (its deltas have no index; the fold lags by
+// storage.usage.fold_interval) and the administrator's levels (” when never set), two primary-key reads.
 func (q *Queries) QuotaAdmission(ctx context.Context, arg QuotaAdmissionParams) (QuotaAdmissionRow, error) {
 	row := q.db.QueryRow(ctx, quotaAdmission, arg.RepoID, arg.ProjectID)
 	var i QuotaAdmissionRow
-	err := row.Scan(&i.RepoUsed, &i.ProjectQuota, &i.ProjectUsed)
+	err := row.Scan(
+		&i.RepoUsed,
+		&i.ProjectQuota,
+		&i.ProjectUsed,
+		&i.PhysicalUsed,
+		&i.CapacityLevels,
+	)
 	return i, err
 }
 

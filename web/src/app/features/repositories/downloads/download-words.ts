@@ -324,6 +324,10 @@ export function bulkSentence(code: string): string | null {
       return $localize`:@@downloads.why.bulk-bytes:The announced sizes of the queued versions reach the bulk download's size limit; it adds no more.`;
     case 'bulk_stored_bytes':
       return $localize`:@@downloads.why.bulk-stored:The versions of the bulk download stored as much as its size limit allows; it adds no more.`;
+    case 'bulk_quota':
+      return $localize`:@@downloads.why.bulk-quota:The project holds its storage quota; the bulk download adds no more.`;
+    case 'bulk_capacity':
+      return $localize`:@@downloads.why.bulk-capacity:The installation's storage reached its warning level; the bulk download adds no more.`;
     default:
       return null;
   }

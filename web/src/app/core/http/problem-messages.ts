@@ -229,6 +229,11 @@ function quotaExceeded(error: ApiError): string {
   const used = formatSize(usedBytes);
   // Below the quota the upload itself would have crossed it.
   const crossing = usedBytes < limitBytes;
+  if (p?.['scope'] === 'system') {
+    return crossing
+      ? $localize`:@@problem.quota_exceeded_system_crossing:The upload would take the installation's storage to the level at which uploads are refused: it holds ${used}:used:, and uploads are refused from ${limit}:limit:. Delete content, or ask an administrator to raise the level or the capacity.`
+      : $localize`:@@problem.quota_exceeded_system:The installation's storage is full: it holds ${used}:used:, and uploads and new downloads into a cache are refused from ${limit}:limit:. Delete content, or ask an administrator to raise the level or the capacity.`;
+  }
   if (p?.['scope'] === 'project') {
     return crossing
       ? $localize`:@@problem.quota_exceeded_project_crossing:The upload would take the project ${name}:name: above its storage quota: it holds ${used}:used: of ${limit}:limit:. Delete content, or ask an administrator to raise the quota.`

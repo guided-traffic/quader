@@ -52,6 +52,10 @@ describe('Storage quotas on the screens (R-STOR-029)', () => {
       'The upload would take the project web above its storage quota: it holds 49.0\u00a0GiB of 50.0\u00a0GiB. Delete content, or ask an administrator to raise the quota.',
     );
     expect(describeProblem(refusal({})).text).toContain('A storage quota is reached');
+    // The capacity guard's refusal names the installation's storage and its level.
+    expect(describeProblem(refusal({ quota: 'system', scope: 'system', limitBytes: 95 * GiB, usedBytes: 96 * GiB })).text).toBe(
+      "The installation's storage is full: it holds 96.0 GiB, and uploads and new downloads into a cache are refused from 95.0 GiB. Delete content, or ask an administrator to raise the level or the capacity.",
+    );
   });
 
   it('R-STOR-029 the project settings: Size against the quota with its meter, and the section Storage quota sets, replaces and removes it', async () => {

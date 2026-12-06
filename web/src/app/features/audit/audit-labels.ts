@@ -445,6 +445,14 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.storage.quota.reached:Storage quota reached`;
     case 'storage.quota.cleared':
       return $localize`:@@audit.action.storage.quota.cleared:Storage quota no longer reached`;
+    case 'storage.capacity.changed':
+      return $localize`:@@audit.action.storage.capacity.changed:Levels of the storage capacity changed`;
+    case 'storage.capacity.warning':
+      return $localize`:@@audit.action.storage.capacity.warning:Storage nearly full`;
+    case 'storage.capacity.limit_reached':
+      return $localize`:@@audit.action.storage.capacity.limit_reached:Storage full, uploads refused`;
+    case 'storage.capacity.cleared':
+      return $localize`:@@audit.action.storage.capacity.cleared:Storage no longer nearly full`;
     case 'system.backup.completed':
       return $localize`:@@audit.action.system.backup.completed:Backup completed`;
     case 'system.backup.deleted':

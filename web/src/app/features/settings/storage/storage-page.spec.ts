@@ -113,12 +113,15 @@ describe('Admin area › Settings › Storage (R-UI-262)', () => {
     // Green only for a positive state: the tiles of a plain single store are no success.
     expect(root.querySelector('[data-tile="availability"] [data-tone]')?.getAttribute('data-tone')).toBe('neutral');
     expect(root.querySelector('[data-tile="encryption"] [data-tone]')?.getAttribute('data-tone')).toBe('neutral');
-    expect([...root.querySelectorAll('h2')].map(text).filter((h) => h !== 'Summary')).toEqual([
+    // A heading's help sign is no part of its words.
+    const heading = (h: HTMLElement): string => text(h.querySelector<HTMLElement>('.help-anchor') ?? h);
+    expect([...root.querySelectorAll<HTMLElement>('h2')].map(heading).filter((h) => h !== 'Summary')).toEqual([
       'Connections 1',
       'Availability',
       'Encryption',
       'Integrity',
       'Problems',
+      'Capacity',
       'Download links',
       'Untagged images',
     ]);

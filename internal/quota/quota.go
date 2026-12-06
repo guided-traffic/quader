@@ -29,7 +29,7 @@ const MinBytes int64 = 1 << 20
 // Scope names the limit of a refusal, the problem member scope.
 type Scope string
 
-// The scopes of A's quotas. The installation's capacity and a full object store add theirs.
+// The scopes of the quotas. The installation's capacity (ScopeSystem, capacity.go) and a full object store add theirs.
 const (
 	ScopeRepository Scope = "repository"
 	ScopeProject    Scope = "project"
@@ -62,6 +62,12 @@ type Options struct {
 	// Rejected counts a refusal by its reason ("quota"), the counter quader_storage_upload_rejections_total; nil counts none.
 	Rejected func(reason string)
 	Log      *slog.Logger
+	// CapacityBytes is the smallest capacity a connection without drain states in this process's configuration (R-STOR-050), the
+	// base of the capacity guard; 0 states none and there is no guard (capacity.go).
+	CapacityBytes int64
+	// DeclaredWarnPercent and DeclaredLimitPercent are storage.capacity.warn_percent and limit_percent: a positive value is declared
+	// by the configuration and wins over the administrator's setting; 0 declares nothing.
+	DeclaredWarnPercent, DeclaredLimitPercent int
 }
 
 // Service is the quotas' service. A nil *Service admits everything: a host whose writes are the product's own has none.
@@ -78,35 +84,82 @@ func New(o Options) *Service {
 	return &Service{o: o}
 }
 
-// Figures are what one admission read: the repository's gross size, the project's quota (0 for none) and, with one, its gross size.
+// Figures are what one admission read: the repository's gross size, the project's quota (0 for none) and, with one, its gross size;
+// and the capacity guard's: the folded physical bytes and the levels in force.
 type Figures struct {
 	RepoUsed     int64
 	ProjectQuota int64
 	ProjectUsed  int64
+	PhysicalUsed int64
+	Levels       Levels
 }
 
-// Admit decides one client upload to t before its body is read (R-STOR-029). declared is the body's length, or a negative number
-// when it is unknown (a chunked body, an upload session's start). It returns the 507 of [Exceeded] or nil.
+// figures reads one admission's figures in one statement.
+func (s *Service) figures(ctx context.Context, t Target) (Figures, error) {
+	var f Figures
+	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
+		row, err := q.New(db).QuotaAdmission(ctx, q.QuotaAdmissionParams{RepoID: t.RepoID, ProjectID: t.ProjectID})
+		f = Figures{
+			RepoUsed: row.RepoUsed, ProjectQuota: row.ProjectQuota, ProjectUsed: row.ProjectUsed,
+			PhysicalUsed: row.PhysicalUsed, Levels: s.levelsFrom(row.CapacityLevels),
+		}
+		return err
+	})
+	return f, err
+}
+
+// Admit decides one client upload to t before its body is read (R-STOR-029): the repository's and the project's quota, then the
+// capacity guard's refusal level. declared is the body's length, or a negative number when it is unknown (a chunked body, an upload
+// session's start). It returns the 507 of [Exceeded] or of [CapacityExceeded], or nil.
 func (s *Service) Admit(ctx context.Context, t Target, declared int64) error {
 	if s == nil || s.o.DB == nil {
 		return nil
 	}
-	var f Figures
-	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
-		row, err := q.New(db).QuotaAdmission(ctx, q.QuotaAdmissionParams{RepoID: t.RepoID, ProjectID: t.ProjectID})
-		f = Figures{RepoUsed: row.RepoUsed, ProjectQuota: row.ProjectQuota, ProjectUsed: row.ProjectUsed}
-		return err
-	})
+	f, err := s.figures(ctx, t)
 	if err != nil {
 		return err
 	}
 	if err := Decide(t, f, declared); err != nil {
-		if s.o.Rejected != nil {
-			s.o.Rejected("quota")
-		}
+		s.rejected("quota")
 		return err
 	}
+	c := Capacity{Bytes: s.o.CapacityBytes, Used: f.PhysicalUsed, Levels: f.Levels}
+	if _, over := decideCapacity(c.Bytes, c.Used, c.LimitPercent, declared); over {
+		s.rejected("capacity")
+		return CapacityExceeded(c, declared)
+	}
 	return nil
+}
+
+// Reached is the bound a background addition met (R-REPO-052, R-CUR-010, R-CUR-027): its scope (repository, project or system),
+// the bytes held and the bound's bytes; a zero Scope is none.
+type Reached struct {
+	Scope       Scope
+	Used, Limit int64
+}
+
+// Background decides one addition of a remote's background work (a mirror pass's artifact, a sync's look, a bulk download's step)
+// to t, of the announced size (0 or less: unknown): it stops at the repository's and the project's quota and at the capacity guard's
+// warning level, so that the background never takes the installation to the level at which client uploads are refused (R-STOR-029).
+// It never refuses with an error: the caller ends at its bound.
+func (s *Service) Background(ctx context.Context, t Target, size int64) (Reached, error) {
+	if s == nil || s.o.DB == nil {
+		return Reached{}, nil
+	}
+	f, err := s.figures(ctx, t)
+	if err != nil {
+		return Reached{}, err
+	}
+	switch {
+	case t.Quota > 0 && over(f.RepoUsed, t.Quota, size):
+		return Reached{Scope: ScopeRepository, Used: f.RepoUsed, Limit: t.Quota}, nil
+	case f.ProjectQuota > 0 && over(f.ProjectUsed, f.ProjectQuota, size):
+		return Reached{Scope: ScopeProject, Used: f.ProjectUsed, Limit: f.ProjectQuota}, nil
+	}
+	if limit, reached := decideCapacity(s.o.CapacityBytes, f.PhysicalUsed, f.Levels.WarnPercent, size); reached {
+		return Reached{Scope: ScopeSystem, Used: f.PhysicalUsed, Limit: limit}, nil
+	}
+	return Reached{}, nil
 }
 
 // Decide is the arithmetic of an admission: the repository's quota first, then the project's. A quota is reached when what is held is

@@ -75,6 +75,8 @@ import { badgeTip, cleanupTab, debRule, editorWalk, executeAsked, instanceRule, 
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import {
+  capacityConnections,
+  capacityGuard,
   damagedBlobs,
   findingsSeveral,
   findingsTwo,
@@ -90,6 +92,7 @@ import {
   problemsSeveral,
   problemsTwo,
   severalConnections,
+  storedAs,
   twoForThePage,
 } from './storage';
 import {
@@ -1376,6 +1379,75 @@ async function* mirrorMode(page: Page): AsyncGenerator<string> {
     .fill('library/nginx\nbitnami/redis\ncustomer-portal-release-delivery/frontend-assets-*\nacme/*');
   await expect(section.locator('#mirror-unbounded')).toHaveCount(0);
   yield 'mirror-scope';
+}
+
+/**
+ * The capacity guard on Settings › Storage (storage.md R-STOR-029, W68-B): as the profile runs it, without a stated capacity (nothing is
+ * guarded, the levels in their fields); then two connections that state 5 TiB and 8 TiB with 1.8 TiB stored (the tile Stored against the
+ * capacity, the section's meter); 4.3 TiB, nearly full (amber, the administrators' notice above the content); 4.9 TiB, full (red, uploads
+ * refused); and the levels declared in the Helm configuration, read only. The profile states no capacity: the answers are changed in the
+ * browser; nothing is saved.
+ */
+async function* storageCapacity(page: Page): AsyncGenerator<string> {
+  const TiB = 1024 ** 4;
+  const settings = '**/api/v1/settings/storage';
+  const overview = '**/api/v1/storage/overview**';
+  const connections = '**/api/v1/system/storage-connections';
+  const section = page.locator('main quader-storage-capacity');
+  // The next width walks the same page: the answers of the last width's states go first, and the page is read as the profile runs it.
+  for (const url of [settings, overview, connections]) await page.unroute(url);
+  await page.reload();
+  await expect(section.locator('input[name="capacity-warn"]')).toBeVisible();
+  await expect(section.locator('[data-testid="capacity-none"]')).toBeVisible();
+  yield 'unset';
+  const at = async (used: number, declared = false): Promise<void> => {
+    await routeWith(page, overview, storedAs(used));
+    await routeWith(page, connections, capacityConnections(used));
+    await answerWith(page, settings, capacityGuard(used, declared));
+    await expect(section.locator('[data-testid="capacity-use"]')).toBeVisible();
+    await expect(page.locator('main quader-storage-summary [data-tile="stored"] quader-storage-meter')).toBeVisible();
+  };
+  await at(1.8 * TiB);
+  yield 'set';
+  await at(4.3 * TiB);
+  await expect(page.locator('quader-capacity-notice .banner')).toBeVisible();
+  yield 'near-full';
+  await at(4.9 * TiB);
+  await expect(page.locator('quader-capacity-notice .banner[data-severity="critical"]')).toBeVisible();
+  yield 'full';
+  await at(4.3 * TiB, true);
+  yield 'declared';
+}
+
+/**
+ * A mirror's pass stopped by a storage bound (R-REPO-052, storage.md R-STOR-029): the project's storage quota, then the installation's
+ * capacity guard at its warning level, each in the state's sentence and the facts of the bound. The answer of the status is changed in the
+ * browser; nothing is saved.
+ */
+async function* mirrorStorageBound(page: Page): AsyncGenerator<string> {
+  const repo = `**/api/v1/projects/${mainProject}/repositories/npmjs`;
+  const status = (reached: string) => ({
+    ...scheduledStatus,
+    state: 'bound_reached',
+    lastCompletePass: { ...scheduledStatus.lastCompletePass, outcome: 'bound_reached' },
+    bound: { reached, at: '2026-11-23T08:14:37Z', maxBytes: null, usedBytes: 3_435_973_837 },
+  });
+  const section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
+  for (const reached of ['quota', 'capacity']) {
+    await page.unroute(`${repo}/mirror`);
+    await page.route(`${repo}/mirror`, (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(status(reached)) }),
+    );
+    await answerWith(page, repo, (body) => ({
+      ...body,
+      remote: { ...(body['remote'] as Record<string, unknown>), mode: 'mirror', mirror: { include: ['@acme/*'], maxBytes: null } },
+    }));
+    await section.locator('.toggle').first().click();
+    await expect(section.locator('[data-testid="mirror-state"][data-state="bound_reached"]')).toBeVisible();
+    await expect(section.locator('[data-testid="mirror-bound"]')).toBeVisible();
+    await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+    yield `bound-${reached}`;
+  }
 }
 
 /** A mirror status of the state unbounded, as the server answers it for a stored mirror of a well-known registry without a bound. */
@@ -4669,6 +4741,8 @@ export const screens: readonly Screen[] = [
     kinds: owners,
     walk: mirrorUnbounded,
   },
+  // A mirror's pass stopped by the project's storage quota and by the capacity guard (R-REPO-052, storage.md R-STOR-029).
+  { id: 'repository-settings-npm-mirror-storage-bound', path: `${P}/repositories/npmjs/settings`, kinds: ['admin'], walk: mirrorStorageBound, de: true },
   // The section Delivery opened by the tab Upstream's Change (R-CUR-018): the mode, the examination's switch and its days; the
   // remote guidedtraffic delivers only what is allowed.
   { id: 'repository-settings-npm-delivery', path: `${P}/repositories/npmjs/settings#delivery`, kinds: owners },
@@ -4977,6 +5051,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-settings-storage', path: '/ui/admin/settings/storage', kinds: admins, walk: storagePage, de: true },
   { id: 'admin-settings-storage-links', path: '/ui/admin/settings/storage', kinds: admins, walk: storageSettings },
   { id: 'admin-settings-storage-read', path: '/ui/admin/settings/storage', kinds: ['auditor'], de: true },
+  // The capacity guard (storage.md R-STOR-029, W68-B): unset, set, nearly full with the administrators' notice, full, declared.
+  { id: 'admin-settings-storage-capacity', path: '/ui/admin/settings/storage', kinds: admins, walk: storageCapacity, de: true },
   // <<< download-links
   { id: 'admin-settings-signatures-read', path: '/ui/admin/settings/signatures', kinds: ['auditor'] },
   // The section Signing identity in each state of R-SIG-056: with the controls of security-settings:write, and read-only.

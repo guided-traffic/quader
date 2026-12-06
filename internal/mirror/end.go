@@ -56,7 +56,7 @@ func (p *pass) finish(ctx context.Context, execErr error) error {
 		recheck := min(time.Duration(p.settings.Mirror.IntervalSeconds)*time.Second, OfflineRecheck)
 		return p.end(ctx, OutcomeOffline, endOpts{keep: true, next: now.Add(recheck)})
 	case haltBound:
-		return p.end(ctx, OutcomeBoundReached, endOpts{next: p.nextPass(now), advance: p.done, completed: true, resetFails: true, bound: BoundBytes})
+		return p.end(ctx, OutcomeBoundReached, endOpts{next: p.nextPass(now), advance: p.done, completed: true, resetFails: true, bound: p.reachedKind()})
 	}
 	outcome := OutcomeComplete
 	p.mu.Lock()
@@ -125,11 +125,14 @@ func (p *pass) end(ctx context.Context, outcome string, o endOpts) error {
 		"itemsStored": sum.ItemsStored, "bytesStored": sum.BytesStored, "discoveryComplete": sum.DiscoveryComplete, "job": p.fence.JobID,
 		"versionsSkipped": skipped,
 	})
-	if boundNew && p.bound != nil {
+	if boundNew {
 		p.mu.Lock()
-		used := p.usedBytes
+		v := p.reached
 		p.mu.Unlock()
-		p.record(ctx, audit.EventMirrorBoundReached, audit.Success, "", map[string]any{"bound": BoundBytes, "usedBytes": used, "limitBytes": p.bound.limit()})
+		if v.kind == "" {
+			v.kind = BoundBytes
+		}
+		p.record(ctx, audit.EventMirrorBoundReached, audit.Success, "", map[string]any{"bound": v.kind, "usedBytes": v.used, "limitBytes": v.limit})
 	}
 	return p.res.SetResult(map[string]any{
 		"outcome": outcome, "kind": sum.Kind, "method": method, "packages": sum.Packages, "packagesFailed": sum.PackagesFailed,
@@ -204,4 +207,14 @@ func sanitize(msg string) string {
 		}
 		return "<url>"
 	}))
+}
+
+// reachedKind is the bound the attempt ended at; bytes when none was recorded.
+func (p *pass) reachedKind() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.reached.kind == "" {
+		return BoundBytes
+	}
+	return p.reached.kind
 }

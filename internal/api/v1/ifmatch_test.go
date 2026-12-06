@@ -23,6 +23,7 @@ var ifMatchExempt = map[string]string{
 	"putSystemMaintenance": "sets the one maintenance mode; the last write wins and a repeat changes nothing (R-OPS-024)",
 	"putSystemTimeFormat":  "sets the one default form of a time; the last write wins and a repeat changes nothing (R-UI-251)",
 	"putOciSettings":       "sets the one retention of untagged images; the last write wins and a repeat changes nothing (R-OCI-018)",
+	"putStorageSettings":   "sets the two levels of the capacity guard; the last write wins and a repeat changes nothing (R-STOR-029)",
 	// R-AUTHZ-026: adding an administrator binds one pair and an assignment binds a repository to a
 	// project; the version of a project covers its fields only (Q-AUTHZ-185).
 	"setProjectMember": "binds one pair (R-API-012)",

@@ -73,6 +73,7 @@ type pass struct {
 	deferred   map[string]time.Time
 	rlEvent    bool
 	usedBytes  int64
+	reached    verdict // the bound that stopped the attempt
 	// admitVersion is the config version of the repository document the admission was built from; a newer snapshot rebuilds it.
 	admitVersion int64
 	// incomplete says that discovery stopped before its end, with the reason in the state's discovery note.
@@ -217,9 +218,7 @@ func (p *pass) prepare(ctx context.Context) error {
 		return &passError{code: CodeUpstream, err: err}
 	}
 	p.th = newThrottle(p.e.o.Clock, p.e.o.Jitter, p.ceiling, p.m.window)
-	if p.settings.Mirror.MaxBytes != nil {
-		p.bound = newByteBound(p.e.o.Store, p.id, *p.settings.Mirror.MaxBytes)
-	}
+	p.bound = newByteBound(p.e.o.Store, p.id, maxBytesOf(p.settings), p.e.o.Bounds, p.repo)
 	p.admitVersion = p.repo.Version
 	return nil
 }
@@ -351,20 +350,26 @@ func (p *pass) offline() bool {
 	return p.settings.Availability.Mode == repository.AvailabilityOffline || p.e.o.GlobalOffline()
 }
 
-// boundHolds reports whether the byte bound of an earlier pass still holds: the repository has a maxBytes and its bytes have
-// not fallen below it. Such a pass ends at once, without an upstream request (R-REPO-052).
+// boundHolds reports whether a bound of an earlier pass still holds: the repository's bytes at its maxBytes, the project at its
+// quota or the installation at its capacity guard's warning level. Such a pass ends at once, without an upstream request (R-REPO-052).
 func (p *pass) boundHolds(ctx context.Context) (bool, error) {
-	if p.bound == nil {
-		return false, nil
-	}
-	used, err := p.bound.used(ctx)
+	v, used, err := p.bound.admits(ctx, 0)
 	if err != nil {
 		return false, err
 	}
 	p.mu.Lock()
 	p.usedBytes = used
+	p.reached = v
 	p.mu.Unlock()
-	return used >= p.bound.limit(), nil
+	return v.kind != "", nil
+}
+
+// maxBytesOf is the mirror's maxBytes, 0 for none.
+func maxBytesOf(rs repository.RemoteSettings) int64 {
+	if rs.Mirror.MaxBytes == nil {
+		return 0
+	}
+	return *rs.Mirror.MaxBytes
 }
 
 // setHalt records why the attempt stops taking work; the first reason wins. A fatal one cancels the work in flight.
@@ -442,8 +447,8 @@ func (p *pass) applySnapshot(ctx context.Context, repo repository.Repository) {
 	if rebuild {
 		p.rebuildAdmits(ctx, repo)
 	}
-	if p.bound != nil && rs.Mirror.MaxBytes != nil {
-		p.bound.setMax(*rs.Mirror.MaxBytes)
+	if p.bound != nil {
+		p.bound.set(maxBytesOf(rs), repo)
 	}
 }
 

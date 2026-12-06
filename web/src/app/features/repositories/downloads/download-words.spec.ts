@@ -83,7 +83,7 @@ describe('The sentence of a download failure', () => {
     const unit = /<unit id="(downloads\.why\.[^"]+)">[\s\S]*?<target>([\s\S]*?)<\/target>/g;
     const ph = (s: string): string => s.replace(/<ph id="\d+" equiv="([^"]+)"[^>]*\/>/g, '{$$$1}');
     const translations = Object.fromEntries([...german.matchAll(unit)].map((m) => [m[1]!, xml(ph(m[2]!))]));
-    expect(Object.keys(translations)).toHaveLength(48);
+    expect(Object.keys(translations)).toHaveLength(50);
     loadTranslations(translations);
     try {
       expect(

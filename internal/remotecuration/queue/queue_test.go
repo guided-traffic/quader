@@ -306,6 +306,26 @@ func TestR_CUR_010_ABulkIsExpandedWithinItsBounds(t *testing.T) {
 			t.Fatalf("bulk %+v, want two versions and the bound noted", b)
 		}
 	})
+	// storage.md R-STOR-029: the project at its quota and the installation at its capacity guard's warning level stop an expansion
+	// before it queues a version, each with its own code.
+	for bound, code := range map[string]string{BoundQuota: CodeBulkQuota, BoundCapacity: CodeBulkCapacity} {
+		t.Run("a storage bound: "+bound, func(t *testing.T) {
+			f := newFixture(t, big)
+			f.svc.o.Planner = fakePlanner{versions: vs}
+			f.svc.o.Bounds = func(context.Context, int64, int64) (string, error) { return bound, nil }
+			b, err := f.svc.StartBulk(context.Background(), nil, BulkSpec{RepoID: 1, Level: LevelPackage, Subject: "@acme/a", MaxVersions: 100, MaxBytes: 1 << 30})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.svc.Dispatch(context.Background(), func(error) remotecuration.Failure { return remotecuration.Failure{} }); err != nil {
+				t.Fatal(err)
+			}
+			got, _, _, _ := f.store.GetBulk(context.Background(), b.ID, 1)
+			if got.State != BulkQueued || got.VersionsQueued != 0 || got.Failure == nil || got.Failure.Class != remotecuration.ClassBound || got.Failure.Code != code {
+				t.Fatalf("bulk %+v, want queued with nothing and the bound %s noted", got, code)
+			}
+		})
+	}
 	t.Run("the expansion pauses at the bound of waiting rows", func(t *testing.T) {
 		st := Settings{PerRepository: 1, MaxWaiting: 2, MaxAttempts: 5}
 		_, b := run(t, st, BulkSpec{RepoID: 1, Level: LevelPackage, Subject: "@acme/a", MaxVersions: 100, MaxBytes: 1 << 30}, fakePlanner{versions: vs})
