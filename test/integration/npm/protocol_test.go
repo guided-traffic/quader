@@ -50,9 +50,7 @@ func TestR_NPM_001_TheRegistryURL(t *testing.T) {
 		}{
 			{"GET", "-/v1/search?text=x", 404},
 			{"GET", "-/package/lodash/access", 404},
-			{"PUT", "-/user/org.couchdb.user:alice", 404},
-			{"DELETE", "-/user/token/abc", 404},
-			{"POST", "-/v1/login", 501},
+			{"GET", "-/npm/v1/user", 404},
 			{"POST", "-/npm/v1/security/advisories/bulk", 501},
 			{"POST", "-/stage/package/lodash", 501},
 		} {
@@ -92,6 +90,11 @@ func TestR_NPM_005_EveryRouteAnswersInTheNativeShape(t *testing.T) {
 	}
 	var n int
 	for _, r := range f.Routes() {
+		if r.Identity {
+			// npm's login routes answer a caller who holds no right yet, so no 401 without a credential (R-NPM-020, R-NPM-021);
+			// their answers are held by test/integration/login (cli_login_test.go).
+			continue
+		}
 		for _, ex := range r.Examples {
 			for who, tok := range map[string]string{"anonymous": "", "reader": e.tokC, "writer": e.tokA} {
 				ans := e.st.Do(a, r.Method, "/api/npm/it/npm-local/"+ex, tok, []byte(`{}`))
