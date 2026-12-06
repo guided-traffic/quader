@@ -8,14 +8,20 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/s3"
+	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/maintenance"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -173,6 +179,45 @@ func TestR_BAK_025_RestoreOntoAnExistingBlobStore(t *testing.T) {
 		}
 		if got := s.Text("SELECT details->>'existingBlobs' || '/' || (details->>'deletionsPaused') || '/' || (details->'connections'->0->>'orphans') FROM audit_event WHERE action = 'system.restored'"); got != "reuse/true/1" {
 			t.Errorf("system.restored = %q", got)
+		}
+	})
+	t.Run("R-BAK-025 R-HA-025 the pause carries what the restore left for the sweep, the gauge reports it, and an administrator's resume clears both and is audited as them", func(t *testing.T) {
+		if got := s.Text("SELECT value->>'backupId' || '/' || (value->>'orphans') || '/' || (value->>'orphanBytes') FROM system_state WHERE key = 'deletions_paused_restore'"); got != string(src.id)+"/1/"+strconv.Itoa(len(orphan)) {
+			t.Errorf("deletions_paused_restore = %q", got)
+		}
+		db, err := postgres.Open(ctx, s.DatabaseConfig(), "it-bak-resume", meta.RoleWeb, testenv.Quiet())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		rec, err := audit.New(audit.Options{DB: db, Replica: "it-bak-resume", Config: config.Audit{AsyncBuffer: 1000}, Log: testenv.Quiet(), AppLog: testenv.Quiet()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := maintenance.New(maintenance.Options{DB: db, Recorder: rec})
+		st, err := d.State(ctx)
+		if err != nil || !st.Set || st.Restore == nil || st.Restore.Orphans != 1 || st.Since().IsZero() {
+			t.Fatalf("state %+v, %v", st, err)
+		}
+		if g, err := maintenance.GaugeSource(d.State).Collect(ctx); err != nil || len(g) != 1 {
+			t.Fatalf("gauge %v, %v", g, err)
+		}
+		admin := audit.Actor{Kind: "user", ID: "u-admin", Name: "admin"}
+		got, err := d.ResumeAs(ctx, admin, audit.Source{ClientAddr: "192.0.2.10"})
+		if err != nil || !got.Changed || got.Restore == nil || got.Reason != st.Reason {
+			t.Fatalf("resume %+v, %v", got, err)
+		}
+		if again, err := d.ResumeAs(ctx, admin, audit.Source{}); err != nil || again.Changed {
+			t.Errorf("a second resume changed something: %+v, %v", again, err)
+		}
+		if after, err := d.State(ctx); err != nil || after.Set || after.Restore != nil {
+			t.Errorf("after the resume %+v, %v", after, err)
+		}
+		if g, err := maintenance.GaugeSource(d.State).Collect(ctx); err != nil || len(g) != 0 {
+			t.Errorf("the gauge has a series after the resume: %v, %v", g, err)
+		}
+		if got := s.Text("SELECT actor_name || '/' || (details->>'reason') FROM audit_event WHERE action = 'system.deletions_resumed'"); got != "admin/"+st.Reason {
+			t.Errorf("system.deletions_resumed = %q", got)
 		}
 	})
 	// What the orphan sweep does once deletions resume is R-STOR-026's own test (test/integration/blob/sweep_test.go).

@@ -1036,10 +1036,26 @@ async function* systemScanners(page: Page): AsyncGenerator<string> {
   await page.unroute(replicas);
 }
 
+/** The deletion pause's read (backup-and-restore.md Q-BAK-130). */
+const deletionPause = '**/api/v1/system/maintenance/deletions';
+
+/**
+ * A pause a restore onto existing blob stores left 26 hours ago, past the day of QuaderDeletionsPaused: its backup and the objects the
+ * restored database does not reference.
+ */
+function pausedByARestore(): (body: Record<string, unknown>) => Record<string, unknown> {
+  return () => ({
+    paused: true,
+    since: new Date(Date.now() - 26 * 3_600_000).toISOString(),
+    reason: 'restore of backup 20261206T020000Z-4f1c onto existing blob stores (R-BAK-025)',
+    restore: { backupId: '20261206T020000Z-4f1c', orphans: 1284, orphanBytes: 7_340_032_000 },
+  });
+}
+
 /**
  * **Settings › Storage** (R-UI-262 to R-UI-265): as the render profile answers it (one connection, perhaps before the first storage
- * summary), then answered in the browser (storage.ts): one connection with its summary and a quiet period; the plan's two connections (one
- * encrypted, one nearly full, one filling and unreachable on one replica) with both folds and the keys of the encrypted one open, an
+ * summary); the deletion pause a restore left and its Resume deletions confirmation; then answered in the browser (storage.ts): one
+ * connection with its summary and a quiet period; the plan's two connections (one encrypted, one nearly full, one filling and unreachable on one replica) with both folds and the keys of the encrypted one open, an
  * outage a week ago and three copies the scrub repaired, the Integrity marks of a plain and an encrypted connection; six connections in
  * every state, a detached one among them, with blobs no connection holds whole, an open damaged copy no other copy held, refused uploads
  * and the acknowledge dialog of a finding; the period of 24 hours.
@@ -1056,6 +1072,18 @@ async function* storagePage(page: Page): AsyncGenerator<string> {
   await expect(main.locator('#connections quader-data-table')).toBeVisible();
   await expect(main.locator('#problems quader-storage-timeline').first()).toBeVisible();
   yield '';
+  // The deletion pause a restore onto existing blob stores left (backup-and-restore.md Q-BAK-130, Q-UI-1830): the notice above the figures,
+  // then Resume deletions' confirmation. The render database holds no pause: the answer is changed in the browser, and the next state's
+  // reload reads the real one again.
+  await answerWith(page, deletionPause, pausedByARestore());
+  await expect(main.locator('[data-testid="deletions-paused"]')).toBeVisible();
+  yield 'deletions-paused';
+  await main.locator('[data-testid="deletions-paused"] button').click();
+  await expect(page.locator('quader-resume-deletions-dialog')).toBeVisible();
+  yield 'resume-deletions';
+  await page.keyboard.press('Escape');
+  await expect(page.locator('quader-resume-deletions-dialog')).toHaveCount(0);
+  await page.unroute(deletionPause);
   await routeWith(page, damaged, noDamagedBlob());
   await routeWith(page, overview, overviewOne());
   await routeWith(page, history, historyFor(['default']));
@@ -1127,6 +1155,11 @@ async function* dashboardStorage(page: Page): AsyncGenerator<string> {
   yield 'storage';
   await page.unroute(overview);
   yield* dashboardVerification(page);
+  // The deletion pause as the instance bar's warning, a link to its notice on Settings › Storage (R-UI-266, Q-BAK-130).
+  await answerWith(page, deletionPause, pausedByARestore());
+  await expect(page.locator('main [data-testid="dashboard-deletions-paused"]')).toBeVisible();
+  yield 'deletions-paused';
+  await page.unroute(deletionPause);
 }
 
 /** Opens every folded section of the explanation; false where there is none. */

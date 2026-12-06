@@ -20,6 +20,9 @@ import {
 import {
   Banner,
   BannerInput,
+  DeletionPause,
+  DeletionsApi,
+  DeletionsResumed,
   EncryptionApi,
   EncryptionStatus,
   MaintenanceInput,
@@ -262,6 +265,37 @@ export class FakeEncryptionApi extends EncryptionApi {
   override async reencrypt(idempotencyKey: string): Promise<string> {
     this.reencryptKeys.push(idempotencyKey);
     return 'job-1';
+  }
+}
+
+/** A deletion pause a restore onto existing blob stores left (Q-BAK-130, Q-BAK-131), for the tests that show one. */
+export function samplePause(over: Partial<DeletionPause> = {}): DeletionPause {
+  return {
+    paused: true,
+    since: '2026-12-07T09:12:40Z',
+    reason: 'restore of backup 20261206T020000Z-4f1c onto existing blob stores (R-BAK-025)',
+    restore: { backupId: '20261206T020000Z-4f1c', orphans: 1284, orphanBytes: 7_340_032_000 },
+    ...over,
+  };
+}
+
+/** The deletion pause in memory: not paused by default; a resume ends it and is counted, or fails with `resumeFailure`. */
+export class FakeDeletionsApi extends DeletionsApi {
+  current: DeletionPause | ApiError = { paused: false };
+  resumeFailure: ApiError | null = null;
+  resumes = 0;
+
+  override async pause(): Promise<DeletionPause> {
+    if (this.current instanceof ApiError) throw this.current;
+    return this.current;
+  }
+
+  override async resume(): Promise<DeletionsResumed> {
+    if (this.resumeFailure) throw this.resumeFailure;
+    this.resumes++;
+    const was = this.current instanceof ApiError ? { paused: false } : this.current;
+    this.current = { paused: false };
+    return was.paused ? { resumed: true, since: was.since, reason: was.reason } : { resumed: false };
   }
 }
 
@@ -562,6 +596,7 @@ export function provideFakeApis(): Provider[] {
     { provide: LegalApi, useClass: FakeLegalApi },
     { provide: PreferencesApi, useClass: FakePreferencesApi },
     { provide: EncryptionApi, useClass: FakeEncryptionApi },
+    { provide: DeletionsApi, useClass: FakeDeletionsApi },
     { provide: SystemApi, useClass: FakeSystemApi },
     // >>> M1 ui-b
     ...provideAccessFakes(),

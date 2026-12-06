@@ -5,7 +5,7 @@ import { live } from '../../core/live-refresh';
 import { RouterLink } from '@angular/router';
 import { BackupsApi } from '../../api/backups-api';
 import { StorageApi, StorageOverview } from '../../api/storage-api';
-import { EncryptionApi, SystemApi } from '../../api/system-api';
+import { DeletionsApi, EncryptionApi, SystemApi } from '../../api/system-api';
 import { SessionStore } from '../../core/session-store';
 import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
@@ -50,6 +50,7 @@ export class Dashboard {
   private readonly encryptionApi = inject(EncryptionApi);
   private readonly backups = inject(BackupsApi);
   private readonly storageApi = inject(StorageApi);
+  private readonly deletionsApi = inject(DeletionsApi);
   protected readonly session = inject(SessionStore);
   protected readonly size = formatSize;
   /** A resource's value without the throw of its error state, which would stop the whole template. */
@@ -67,6 +68,15 @@ export class Dashboard {
     params: () => (this.session.has('settings:read') ? true : undefined),
     loader: () => this.storageApi.overview('24h'),
   });
+  /**
+   * The deletion pause (Q-BAK-130), for a holder of `settings:read`: while it is set, the instance bar says so and leads to its notice on
+   * Settings › Storage; refused or failing, the bar says nothing of it.
+   */
+  protected readonly deletions = resource({
+    params: () => (this.session.has('settings:read') ? true : undefined),
+    loader: () => this.deletionsApi.pause(),
+  });
+  protected readonly deletionsPaused = computed(() => valueOf(this.deletions)?.paused === true);
   /** The Backups tab's own summary; refused or failing, the card leaves the backup out (R-UI-165). */
   protected readonly backup = resource({ loader: () => this.backups.summary() });
   protected readonly lastBackup = computed(() => {
@@ -149,6 +159,7 @@ export class Dashboard {
     this.encryption.reload();
     this.backup.reload();
     this.storage.reload();
+    this.deletions.reload();
   }
 
   protected togglePause(): void {

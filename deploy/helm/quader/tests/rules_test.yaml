@@ -1268,6 +1268,30 @@ tests:
     alert_rule_test:
       - {eval_time: 3050m, alertname: QuaderGCStale, exp_alerts: []}
 
+  # The pause was set at 1000 s: older than 86400 s from 1457 minutes on, with no hold. Every replica reports the same time.
+  - name: "QuaderDeletionsPaused fires when the pause is older than a day"
+    interval: 1m
+    input_series:
+      - {series: "quader_deletions_paused_since_timestamp_seconds{namespace=\"default\",pod=\"w1\"}", values: "1000x1600"}
+      - {series: "quader_deletions_paused_since_timestamp_seconds{namespace=\"default\",pod=\"a1\"}", values: "1000x1600"}
+    alert_rule_test:
+      - {eval_time: 1400m, alertname: QuaderDeletionsPaused, exp_alerts: []}
+      - eval_time: 1500m
+        alertname: QuaderDeletionsPaused
+        exp_alerts:
+          - exp_labels: {severity: "warning"}
+            exp_annotations:
+              summary: "Deletions have been paused for more than a day."
+              description: "The deletion pause (R-HA-025) stops garbage collection, the orphan sweep, the cleanup rules, the untagged image retention, the remote cache cleanup and a drain from deleting anything, so storage only grows. A post-restore, a restore onto existing blob stores (R-BAK-025) or quader admin maintenance pause-deletions set it. Settings › Storage says since when and why; once the restored installation is verified and the installation that wrote the blob stores before is stopped for good, an instance administrator ends it there with Resume deletions, or with quader admin maintenance resume-deletions."
+
+  - name: "QuaderDeletionsPaused stays silent on a pause of hours and once the pause ended (no series)"
+    interval: 1m
+    input_series:
+      - {series: "quader_deletions_paused_since_timestamp_seconds{namespace=\"default\",pod=\"w1\"}", values: "170000x3100"}
+      - {series: "quader_deletions_paused_since_timestamp_seconds{namespace=\"default\",pod=\"w2\"}", values: "1000x1000"}
+    alert_rule_test:
+      - {eval_time: 3050m, alertname: QuaderDeletionsPaused, exp_alerts: []}
+
   - name: "QuaderValkeyUnavailable fires when every replica is degraded for two minutes, the single-replica alert stays silent"
     interval: 1m
     input_series:

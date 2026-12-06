@@ -168,7 +168,7 @@ func (x *executor) check(ctx context.Context) bool {
 	case status == StatusStopping:
 		x.stop, x.detail = codeStopped, "A person stopped the run."
 	case paused != "":
-		x.stop, x.detail = codeDeletionsPaused, "Deletions are paused (quader admin maintenance pause-deletions, R-HA-025); nothing more is removed."
+		x.stop, x.detail = codeDeletionsPaused, "Deletions are paused (R-HA-025); nothing more is removed until an instance administrator resumes them on Settings › Storage."
 	case !x.s.o.Now().Before(x.deadline):
 		x.stop, x.detail = codeMaxDuration, "The run reached cleanup.max_run_duration; the next run goes on from what is left."
 	case x.budget() == 0:

@@ -140,6 +140,26 @@ describe('A cleanup rule\'s page (R-STOR-041, R-STOR-042)', () => {
     expect(root.querySelector('quader-cleanup-runs a[download]')!.getAttribute('href')).toBe('/api/v1/cleanup-runs/0193f000-0000-7000-8000-0000000000a1/report');
   });
 
+  it('R-STOR-040 R-HA-025 a run the deletion pause stopped says Deletions paused and leads to the pause on Settings › Storage', async () => {
+    const paused = cleanupRun({
+      status: 'stopped',
+      error: { code: 'deletions_paused', detail: 'Deletions are paused (R-HA-025); nothing more is removed until an instance administrator resumes them on Settings › Storage.' },
+    });
+    const { root } = await renderScreen(CleanupRulePage, {
+      inputs: { project: 'web', key: 'npm-internal', rule: 'stale-versions' },
+      setup: (g) => (seeded(g).runList = [paused]),
+    });
+    const runs = root.querySelector('quader-cleanup-runs')!;
+    expect(text(runs.querySelector('.badge')!)).toBe('Deletions paused');
+    expect(runs.querySelector('a[fragment="deletions"], a[href="/admin/settings/storage#deletions"]')).toBeTruthy();
+    const reader = await renderScreen(CleanupRulePage, {
+      inputs: { project: 'web', key: 'npm-internal', rule: 'stale-versions' },
+      capabilities: ['repositories:read'],
+      setup: (g) => (seeded(g).runList = [paused]),
+    });
+    expect(reader.root.querySelector('quader-cleanup-runs a[href="/admin/settings/storage#deletions"]')).toBeNull();
+  });
+
   it('R-STOR-041 asks with the count before it deletes the scheduled versions, and deletes them once confirmed', async () => {
     const confirm = confirmations({ checked: false });
     const { root, fixture, get } = await renderScreen(CleanupRulePage, {

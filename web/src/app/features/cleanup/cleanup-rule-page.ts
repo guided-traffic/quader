@@ -229,7 +229,7 @@ export class CleanupRulePage {
   });
 
   protected badge(run: CleanupRun): { text: string; cls: string } {
-    return runStatusBadge(run.status);
+    return runStatusBadge(run.status, run.error?.code);
   }
   protected outcome(run: CleanupRun): string {
     return runOutcome(run, this.unit());

@@ -5,7 +5,7 @@ import { DownloadLinkSettings } from '../../../api/download-links-api';
 import { JobsApi, jobActive } from '../../../api/jobs-api';
 import { DEFAULT_STORAGE_PERIOD, STORAGE_PERIODS, StorageApi, StoragePeriod } from '../../../api/storage-api';
 import { StorageSettingsApi } from '../../../api/storage-settings-api';
-import { EncryptionApi } from '../../../api/system-api';
+import { DeletionsApi, DeletionsResumed, EncryptionApi } from '../../../api/system-api';
 import { LIVE_FAST_MS, LIVE_SLOW_MS, live, refreshResource } from '../../../core/live-refresh';
 import { Notifier } from '../../../core/notifier';
 import { SessionStore } from '../../../core/session-store';
@@ -22,6 +22,7 @@ import { AvailabilitySection } from './availability-section';
 import { CapacitySection } from './capacity-section';
 import { DAMAGED_SHOWN, DamagedBlobs } from './damaged-blobs';
 import { ConnectionsSection } from './connections-section';
+import { DeletionsSection } from './deletions-section';
 import { DownloadLinksSection } from './download-links-section';
 import { EncryptionSection } from './encryption-section';
 import { IntegritySection } from './integrity-section';
@@ -67,6 +68,7 @@ export function periodOf(value: string | undefined): StoragePeriod {
     Busy,
     ConnectionsSection,
     DamagedBlobs,
+    DeletionsSection,
     DownloadLinksSection,
     EncryptionSection,
     ErrorNotice,
@@ -88,6 +90,7 @@ export class StoragePage {
   private readonly api = inject(StorageApi);
   private readonly encryptionApi = inject(EncryptionApi);
   private readonly settingsApi = inject(StorageSettingsApi);
+  private readonly deletionsApi = inject(DeletionsApi);
   private readonly jobs = inject(JobsApi);
   private readonly session = inject(SessionStore);
   private readonly notifier = inject(Notifier);
@@ -111,12 +114,18 @@ export class StoragePage {
   protected readonly historyResource = resource({ params: () => this.activePeriod(), loader: ({ params }) => this.api.history(params) });
   protected readonly ringResource = resource({ loader: () => this.encryptionApi.status() });
   protected readonly damagedResource = resource({ loader: () => this.api.damagedBlobs(DAMAGED_SHOWN) });
+  /** The deletion pause (Q-BAK-130): its notice stands above the figures while it is set. */
+  protected readonly pauseResource = resource({ loader: () => this.deletionsApi.pause() });
 
   protected readonly overview = computed(() => valueOf(this.overviewResource) ?? null);
   protected readonly connections = computed(() => valueOf(this.connectionsResource) ?? null);
   protected readonly history = computed(() => valueOf(this.historyResource) ?? null);
   protected readonly ring = computed(() => valueOf(this.ringResource) ?? null);
   protected readonly damaged = computed(() => valueOf(this.damagedResource) ?? null);
+  protected readonly pause = computed(() => valueOf(this.pauseResource) ?? null);
+  protected readonly pauseFailure = failureOf(this.pauseResource);
+  /** An instance administrator alone ends the pause (Q-BAK-130). */
+  protected readonly canResume = computed(() => this.session.isInstanceAdmin());
   /** The download links' settings as their section read them, for the marks Links and Bastion of the connections. */
   protected readonly links = signal<DownloadLinkSettings | null>(null);
   protected readonly shownCount = computed(() => shownConnections(this.connections() ?? []).length);
@@ -154,7 +163,14 @@ export class StoragePage {
 
   constructor() {
     // A read beside the page's own that failed reads again by itself (R-UI-216).
-    readAgainWhileFailed(this.connectionsResource, this.historyResource, this.ringResource, this.damagedResource, this.capacityResource);
+    readAgainWhileFailed(
+      this.connectionsResource,
+      this.historyResource,
+      this.ringResource,
+      this.damagedResource,
+      this.capacityResource,
+      this.pauseResource,
+    );
     // Read again while the page is seen, fast while a run started here runs (R-UI-213, Q-UI-1583).
     live({ reload: () => this.refresh(), every: () => (this.runs().length > 0 ? LIVE_FAST_MS : LIVE_SLOW_MS) });
     // A tile of the dashboard leads here with its section as the fragment: the page shows it once the section stands.
@@ -191,6 +207,7 @@ export class StoragePage {
       refreshResource(this.historyResource, () => this.api.history(period)),
       refreshResource(this.ringResource, () => this.encryptionApi.status()),
       refreshResource(this.damagedResource, () => this.api.damagedBlobs(DAMAGED_SHOWN)),
+      refreshResource(this.pauseResource, () => this.deletionsApi.pause()),
       untracked(() => this.integrity())?.refresh(),
       untracked(() => this.problems())?.refresh(),
       this.followRuns(),
@@ -214,6 +231,17 @@ export class StoragePage {
     if (this.historyResource.error()) this.historyResource.reload();
     if (this.ringResource.error()) this.ringResource.reload();
     if (this.damagedResource.error()) this.damagedResource.reload();
+    if (this.pauseResource.error()) this.pauseResource.reload();
+  }
+
+  /** **Resume deletions** ended the pause (or found none): the pause is read again and the page says what happened. */
+  protected async resumed(r: DeletionsResumed): Promise<void> {
+    this.notifier.status(
+      r.resumed
+        ? $localize`:@@storage.pause.resumed:Deletions resumed. The next runs delete again.`
+        : $localize`:@@storage.pause.not-paused:Deletions were not paused any more.`,
+    );
+    await refreshResource(this.pauseResource, () => this.deletionsApi.pause());
   }
 
   protected running(task: StorageTask): boolean {

@@ -163,8 +163,8 @@ After an exit that is not retried, fix the cause, delete the Job and repeat the 
 
 ### Only the database was lost
 
-Stop the old installation for good, then add `--set restore.existingBlobs=reuse`: the restore keeps its buckets' objects and pauses
-deletions until resumed under Settings › Storage.
+Stop the old installation for good, then add `--set restore.existingBlobs=reuse`: the restore keeps the objects and
+[pauses deletions](storage.md#deletions-paused).
 
 ## Restore to a point in time
 
@@ -180,7 +180,7 @@ window longer than the grace period without versioning stops the start. The dail
 4. If it reported missing blobs and the buckets are versioned, `quader admin storage restore-versions --before <t>` removes the newer
    delete markers.
 5. Upgrade with the normal values, which keep the new database host.
-6. Verify, then resume deletions: **Resume deletions** on Settings › Storage, or
+6. Verify, then resume deletions:
 
 ```shell
 # example: a worker pod holds the release's configuration

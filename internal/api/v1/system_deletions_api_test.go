@@ -91,7 +91,7 @@ func TestR_HA_025_DeletionPauseOperations(t *testing.T) {
 		}
 	})
 
-	t.Run("Q-BAK-130 the resume ends the pause as the calling administrator and says what it ended; a second one resumes nothing", func(t *testing.T) {
+	t.Run("R-HA-025 the resume ends the pause as the calling administrator and says what it ended; a second one resumes nothing", func(t *testing.T) {
 		m := paused()
 		s := env(t, m, nil)
 		w := post(s, resume)
@@ -113,7 +113,7 @@ func TestR_HA_025_DeletionPauseOperations(t *testing.T) {
 		}
 	})
 
-	t.Run("Q-BAK-130 a caller without the permission gets 403 and reaches neither operation", func(t *testing.T) {
+	t.Run("R-HA-025 a caller without the permission gets 403 and reaches neither operation", func(t *testing.T) {
 		m := paused()
 		s := env(t, m, denyAccess{})
 		if w := s.get(get); w.Code != http.StatusForbidden {

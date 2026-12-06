@@ -97,6 +97,7 @@ func (a *App) registerGauges() {
 	a.registerBackupGauges()
 	a.registerSummaryGauges()
 	a.registerCapacityGauge()
+	a.registerDeletionsGauge()
 	m.Registry().MustRegister(newPoolCollector(a.database))
 	jobs := newJobDescs()
 	m.DBGauges().Add(observability.GaugeSource{

@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/blob"
 	storagekeys "github.com/guided-traffic/quader/internal/blob/keys"
+	"github.com/guided-traffic/quader/internal/maintenance"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -248,17 +249,27 @@ func (r *Restorer) skew() time.Duration {
 	return DefaultWriterSkew
 }
 
-// setPause sets the deletion pause in the finishing transaction of a restore onto existing blob stores (R-BAK-025): a pause that is
-// already set keeps its time and its reason.
-func setPause(ctx context.Context, tx meta.Tx, id string) error {
+// setPause sets the deletion pause in the finishing transaction of a restore onto existing blob stores (R-BAK-025), and records
+// beside it what the walk left for the orphan sweep, which Settings › Storage shows with the pause (D-R1). A pause that is already
+// set keeps its time, its reason and what was recorded with it.
+func setPause(ctx context.Context, tx meta.Tx, id string, conns []backup.RestoreConnection) error {
 	ptx, ok := postgres.Unwrap(tx)
 	if !ok {
 		return errors.New("restore: not a PostgreSQL transaction")
 	}
-	if _, err := q.New(ptx).MaintenancePauseDeletions(ctx, pauseReason(id)); err != nil {
+	n, err := q.New(ptx).MaintenancePauseDeletions(ctx, pauseReason(id))
+	if err != nil {
 		return fmt.Errorf("setting the deletion pause: %w", err)
 	}
-	return nil
+	if n == 0 {
+		return nil
+	}
+	left := maintenance.Restore{BackupID: id}
+	for _, c := range conns {
+		left.Orphans += int64(c.Orphans)
+		left.OrphanBytes += c.OrphanBytes
+	}
+	return maintenance.SetRestore(ctx, tx, left)
 }
 
 // reportConnections is the report's line per configured connection after the checks.

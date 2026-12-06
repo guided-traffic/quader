@@ -6,8 +6,9 @@ package audit
 //
 //   - system.deletions_paused: the deletion pause was set by hand (pause-deletions). The pause a post-restore sets is part of
 //     system.restored.
-//   - system.deletions_resumed: the deletion pause was cleared (resume-deletions); the data are the time and the reason of the
-//     pause that ended.
+//   - system.deletions_resumed: the deletion pause was cleared, by resume-deletions as system:admin or by an instance administrator's
+//     Resume deletions on Settings › Storage as that administrator (POST /api/v1/system/maintenance/deletions/resume, subject
+//     system/deletions); the data are the time and the reason of the pause that ended.
 //   - system.storage.versions_restored: restore-versions removed delete markers from the blob bucket; the data are t and the
 //     counts. A run that removed nothing, and a dry run, write none.
 

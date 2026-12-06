@@ -1,12 +1,13 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CleanupException, CleanupMark, CleanupRule, CleanupRun, cleanupReportUrl } from '../../api/cleanup-api';
+import { SessionStore } from '../../core/session-store';
 import { TimePipe } from '../../shared/time-pipe';
 import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { NoValue } from '../../shared/ui/no-value';
-import { CleanupUnit, runKindText, runOpen, runOutcome, runStatusBadge, ruleSentence, unitOf, whenText } from './cleanup-model';
+import { CleanupUnit, runKindText, runOpen, runOutcome, runStatusBadge, ruleSentence, stoppedByPause, unitOf, whenText } from './cleanup-model';
 
 /**
  * The rules of a scope (storage.md R-STOR-037): each by its key, a link to its page, with what it does in one sentence, when it runs,
@@ -99,7 +100,7 @@ export class CleanupRules {
     return whenText(r);
   }
   protected badge(run: CleanupRun): { text: string; cls: string } {
-    return runStatusBadge(run.status);
+    return runStatusBadge(run.status, run.error?.code);
   }
   protected outcome(run: CleanupRun, r: CleanupRule): string {
     return runOutcome(run, this.unit(r));
@@ -134,7 +135,13 @@ export class CleanupRules {
           }
           <td>{{ kind(r) }}</td>
           <td><span [class]="badge(r).cls">{{ badge(r).text }}</span></td>
-          <td class="wrap">{{ outcome(r) }}</td>
+          <td class="wrap">
+            {{ outcome(r) }}
+            @if (pausedHere(r)) {
+              <!-- The pause that stopped the run, where it is seen and ended (Q-BAK-130). -->
+              <a class="block" routerLink="/admin/settings/storage" fragment="deletions" i18n="@@cleanup.run.deletion-pause">See the deletion pause</a>
+            }
+          </td>
           <td class="actions">
             @if (open(r)) {
               @if (canStop()) {
@@ -157,6 +164,7 @@ export class CleanupRules {
   `,
 })
 export class CleanupRuns {
+  private readonly session = inject(SessionStore);
   readonly runs = input.required<readonly CleanupRun[]>();
   readonly unit = input<CleanupUnit>('version');
   /** A list of several rules' runs names the rule and its repository in a column. */
@@ -184,8 +192,12 @@ export class CleanupRuns {
   protected kind(r: CleanupRun): string {
     return runKindText(r);
   }
+  /** A run the deletion pause stopped, for a reader who may open Settings › Storage. */
+  protected pausedHere(r: CleanupRun): boolean {
+    return stoppedByPause(r) && this.session.has('settings:read');
+  }
   protected badge(r: CleanupRun): { text: string; cls: string } {
-    return runStatusBadge(r.status);
+    return runStatusBadge(r.status, r.error?.code);
   }
   protected outcome(r: CleanupRun): string {
     return runOutcome(r, this.unit());

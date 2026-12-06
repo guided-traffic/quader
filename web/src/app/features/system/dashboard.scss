@@ -34,6 +34,17 @@ h2 {
   .push {
     margin-inline-start: auto;
   }
+
+  // A state that leads to the page where it is explained and ended (the deletion pause): the badge itself is the link.
+  .state-link {
+    display: inline-flex;
+    text-decoration: none;
+
+    &:hover > .state,
+    &:focus-visible > .state {
+      text-decoration: underline;
+    }
+  }
 }
 
 // The cards share the row; with fewer cards than columns they grow into it (auto-fit), so one component's card is no third of

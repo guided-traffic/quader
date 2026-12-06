@@ -705,7 +705,7 @@ func (r *Restorer) stepFinish(ctx context.Context, st *state, opts backup.Restor
 	}
 	return r.d.Session.Finish(ctx, func(tx meta.Tx) error {
 		if opts.Reuse() {
-			if err := setPause(ctx, tx, string(st.id)); err != nil {
+			if err := setPause(ctx, tx, string(st.id), rep.Connections); err != nil {
 				return err
 			}
 		}

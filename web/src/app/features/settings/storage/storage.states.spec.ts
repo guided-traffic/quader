@@ -1,8 +1,11 @@
 import { describe, it } from 'vitest';
 import { StorageApi } from '../../../api/storage-api';
+import { DeletionsApi } from '../../../api/system-api';
+import { samplePause } from '../../../api/testing/fakes';
 import { sampleFinding } from '../../../api/testing/fakes-storage';
-import { LONG_TEXT, expectState, failNext, fill, openDialog, serverFailure, submit } from '../../../testing/states';
+import { LONG_TEXT, click, expectState, failNext, fill, openDialog, serverFailure, submit } from '../../../testing/states';
 import { AcknowledgeDialog } from './acknowledge-dialog';
+import { ResumeDeletionsDialog } from './resume-deletions-dialog';
 
 /**
  * The acknowledge dialog of a damaged copy (api-and-ui.md R-UI-265, Q-UI-1607), as the findings' row menu opens it (findings-list.ts,
@@ -41,6 +44,32 @@ describe('the acknowledge dialog of a damaged copy in a browser (R-UI-265, R-UI-
       const { panel, get } = await openDialog(AcknowledgeDialog, { width: '32rem', data: open });
       failNext(get(StorageApi), 'acknowledge', serverFailure());
       await submit(panel);
+    });
+  });
+});
+
+/**
+ * **Resume deletions** (api-and-ui.md R-UI-262, Q-UI-1830; backup-and-restore.md Q-BAK-130), as the notice opens it (deletions-section.ts,
+ * width 34 rem): a restore's pause with its backup and orphans, an operator's long reason as written, and the server's refusal.
+ */
+describe('the confirmation of Resume deletions in a browser (R-UI-262, R-UI-173, R-UI-175)', () => {
+  it('a restore\'s pause: since, the backup, the orphans and the condition', async () => {
+    await expectState('storage-resume-deletions', async () => {
+      await openDialog(ResumeDeletionsDialog, { width: '34rem', data: samplePause() });
+    });
+  });
+
+  it('a pause set by hand with a long reason, as written', async () => {
+    await expectState('storage-resume-deletions-reason', async () => {
+      await openDialog(ResumeDeletionsDialog, { width: '34rem', data: { paused: true, since: '2026-12-07T09:12:40Z', reason: LONG_TEXT } });
+    });
+  });
+
+  it('failed: the error notice with its request ID', async () => {
+    await expectState('storage-resume-deletions-failed', async () => {
+      const { panel, get } = await openDialog(ResumeDeletionsDialog, { width: '34rem', data: samplePause() });
+      failNext(get(DeletionsApi), 'resume', serverFailure());
+      await click(panel.querySelector('.dialog-actions')!, 'Resume deletions');
     });
   });
 });

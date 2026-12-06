@@ -22,6 +22,14 @@
 }
 
 @if (overview(); as o) {
+  <!-- The deletion pause above the figures, while it is set (Q-BAK-130, Q-UI-1830); nothing while deletions run. -->
+  @if (pauseFailure(); as f) {
+    <quader-error-notice [error]="f" (retry)="pauseFailure.retry()" />
+  } @else if (pause(); as p) {
+    <quader-storage-deletions [pause]="p" [canResume]="canResume()" (resumed)="resumed($event)" />
+  } @else {
+    <quader-loading i18n="@@storage.pause.loading">Loading the deletion pause.</quader-loading>
+  }
   <p class="figures-line">
     @if (o.figuresAt; as at) {
       <span i18n="@@storage.figures-at">Figures counted {{ at | time }}</span>

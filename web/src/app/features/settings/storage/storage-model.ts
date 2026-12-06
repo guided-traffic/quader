@@ -1,4 +1,5 @@
 import { StorageConnection } from '../../../api/storage-api';
+import { DeletionPause } from '../../../api/system-api';
 
 /**
  * Pure helpers of the page Settings › Storage and the dashboard's card (api-and-ui.md R-UI-262 to R-UI-266; storage.md R-STOR-051,
@@ -355,4 +356,40 @@ export function tileWord(kind: TileKind, state: string): string {
       return '';
   }
   return state;
+}
+
+/**
+ * Why deletions are paused (backup-and-restore.md Q-BAK-130), in the reader's language where the screen knows the case: a restore onto
+ * existing blob stores (R-BAK-025) names its backup; any other reason (a post-restore's, an operator's of `pause-deletions`) is the text as
+ * it was written.
+ */
+export function pauseReason(p: DeletionPause): string {
+  const id = p.restore?.backupId;
+  if (id) return $localize`:@@storage.pause.restore:Restore of backup ${id}:backup: onto existing blob stores`;
+  return p.reason ?? '';
+}
+
+/** What a restore's pause holds back (Q-BAK-131): the objects the restored database does not reference. */
+type PauseRestore = NonNullable<DeletionPause['restore']>;
+
+function count(n: number): string {
+  return new Intl.NumberFormat((typeof $localize !== 'undefined' && $localize.locale) || 'en-US').format(n);
+}
+
+/** The notice's line of what waits after a restore's pause: nothing is deleted, and the objects the orphan sweep removes once it resumes. */
+export function pauseWaiting(r: PauseRestore, size: (bytes: number) => string): string {
+  const bytes = size(r.orphanBytes);
+  if (r.orphans === 1) {
+    return $localize`:@@storage.pause.waiting-one:Nothing is deleted. 1\u00a0object (${bytes}:size:) the restored database does not reference waits for the orphan sweep.`;
+  }
+  const n = count(r.orphans);
+  return $localize`:@@storage.pause.waiting:Nothing is deleted. ${n}:count:\u00a0objects (${bytes}:size:) the restored database does not reference wait for the orphan sweep.`;
+}
+
+/** The confirmation's fact of what waits after a restore's pause. */
+export function pauseOrphans(r: PauseRestore, size: (bytes: number) => string): string {
+  const bytes = size(r.orphanBytes);
+  if (r.orphans === 1) return $localize`:@@storage.resume.orphans-one:1\u00a0object (${bytes}:size:) the restored database does not reference`;
+  const n = count(r.orphans);
+  return $localize`:@@storage.resume.orphans:${n}:count:\u00a0objects (${bytes}:size:) the restored database does not reference`;
 }

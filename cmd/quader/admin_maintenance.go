@@ -14,7 +14,7 @@ const maintenanceUsage = `usage: quader admin maintenance pause-deletions --reas
        quader admin maintenance resume-deletions [--json] [--config <file>]
 
 pause-deletions   set the deletion pause: garbage collection, the orphan sweep, retention and cap enforcement delete nothing until it is cleared, for example before a planned restore drill (R-HA-025)
-resume-deletions  clear the deletion pause that a post-restore or pause-deletions set, after the restored installation is verified (R-HA-025 step 7)
+resume-deletions  clear the deletion pause that a post-restore, a restore onto existing blob stores or pause-deletions set, after the restored installation is verified (R-HA-025 step 7; also Resume deletions on Settings › Storage)
 
 exit codes: 0 done (also when the pause was already in the state asked for), 1 failed, 2 usage or configuration, 75 temporary (the database could not be reached)`
 

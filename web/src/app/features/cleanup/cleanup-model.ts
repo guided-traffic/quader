@@ -197,8 +197,19 @@ export function executeText(rule: Pick<CleanupRule, 'action' | 'execute'>): stri
 
 // ---- Runs ------------------------------------------------------------------------------------------------------------------------
 
-/** A run's status as a badge: green only for a run that completed (the owner's rule of 2026-11-02). */
-export function runStatusBadge(status: CleanupRun['status']): { readonly text: string; readonly cls: string } {
+/** Whether the deletion pause stopped a run (R-HA-025): its badge says so and its row leads to the pause on Settings › Storage (Q-BAK-130). */
+export function stoppedByPause(run: Pick<CleanupRun, 'status' | 'error'>): boolean {
+  return run.status === 'stopped' && run.error?.code === 'deletions_paused';
+}
+
+/**
+ * A run's status as a badge: green only for a run that completed (the owner's rule of 2026-11-02); a run the deletion pause stopped says
+ * **Deletions paused**.
+ */
+export function runStatusBadge(status: CleanupRun['status'], code?: string | null): { readonly text: string; readonly cls: string } {
+  if (status === 'stopped' && code === 'deletions_paused') {
+    return { text: $localize`:@@cleanup.status.deletions-paused:Deletions paused`, cls: 'badge warn' };
+  }
   switch (status) {
     case 'queued':
       return { text: $localize`:@@cleanup.status.queued:Queued`, cls: 'badge' };

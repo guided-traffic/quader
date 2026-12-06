@@ -89,6 +89,34 @@ export class HttpSystemApi extends SystemApi {
   }
 }
 
+/** The deletion pause (ha-and-helm.md R-HA-025) and what a resume ended (backup-and-restore.md Q-BAK-130). */
+export type DeletionPause = Schema<'DeletionPause'>;
+export type DeletionsResumed = Schema<'DeletionsResumed'>;
+
+/**
+ * The deletion pause on Settings › Storage (Q-BAK-130): `GET /api/v1/system/maintenance/deletions` for every reader of the page and
+ * `POST …/resume` for an instance administrator.
+ */
+@Injectable({ providedIn: 'root', useClass: forwardRef(() => HttpDeletionsApi) })
+export abstract class DeletionsApi {
+  abstract pause(): Promise<DeletionPause>;
+  /** Ends the pause as the caller; `resumed: false` when none was set. */
+  abstract resume(): Promise<DeletionsResumed>;
+}
+
+@Injectable()
+export class HttpDeletionsApi extends DeletionsApi {
+  private readonly client = inject(ApiClient);
+
+  async pause(): Promise<DeletionPause> {
+    return (await this.client.get('/api/v1/system/maintenance/deletions')).body;
+  }
+
+  async resume(): Promise<DeletionsResumed> {
+    return (await this.client.post<DeletionsResumed>('/api/v1/system/maintenance/deletions/resume')).body;
+  }
+}
+
 // >>> M1 ui-a
 /** `GET /api/v1/system/encryption` (R-API-049), from the generated document (Q-UI-12). */
 export type EncryptionStatus = Schema<'EncryptionStatus'>;

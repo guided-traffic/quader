@@ -94,6 +94,15 @@
           >
         }
       }
+      <!-- The deletion pause (Q-BAK-130): a warning that leads to its notice on Settings › Storage. -->
+      @if (deletionsPaused()) {
+        <a class="state-link" routerLink="/admin/settings/storage" fragment="deletions" data-testid="dashboard-deletions-paused"
+          ><span class="state warn"
+            ><span class="material-icons" aria-hidden="true">pause_circle</span
+            ><ng-container i18n="@@dashboard.state.deletions-paused">Deletions paused</ng-container></span
+          ></a
+        >
+      }
       @if (st.replacing) {
         <span class="state badge info"
           ><span class="material-icons" aria-hidden="true">autorenew</span

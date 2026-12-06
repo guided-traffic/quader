@@ -399,6 +399,7 @@ export interface DocPages {
     | 'availability'
     | 'capacity'
     | 'connections'
+    | 'deletions-paused'
     | 'download-links'
     | 'encryption'
     | 'integrity'

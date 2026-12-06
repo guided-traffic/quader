@@ -3,10 +3,19 @@ import { provideRouter } from '@angular/router';
 import { BackupsApi } from '../../api/backups-api';
 import { ApiError } from '../../api/problem';
 import { FakeBackupsApi, sampleSummary } from '../../api/testing/fakes-backups';
-import { FakeSystemApi, provideFakeApis, sampleInfo, sampleOverview as sampleSystemOverview, sampleReplica, sampleRuntime } from '../../api/testing/fakes';
+import {
+  FakeDeletionsApi,
+  FakeSystemApi,
+  provideFakeApis,
+  sampleInfo,
+  sampleOverview as sampleSystemOverview,
+  samplePause,
+  sampleReplica,
+  sampleRuntime,
+} from '../../api/testing/fakes';
 import { FakeStorageApi, sampleOverview } from '../../api/testing/fakes-storage';
 import { StorageApi, StorageOverview } from '../../api/storage-api';
-import { Replica, SystemApi } from '../../api/system-api';
+import { DeletionsApi, Replica, SystemApi } from '../../api/system-api';
 import { SessionStore } from '../../core/session-store';
 import { seriousViolations } from '../../testing/axe';
 import { Dashboard } from './dashboard';
@@ -153,6 +162,21 @@ describe('Admin dashboard (R-UI-038)', () => {
     expect(text(bar)).toContain('All roles ready');
     expect(text(bar)).toContain('Replicas are being replaced');
     expect(bar.querySelector('.state.bad, .state.warn')).toBeNull();
+  });
+
+  it('R-UI-266 R-HA-025 a deletion pause is a warning of the instance bar that leads to its notice on Settings › Storage', async () => {
+    const quiet = await render((s) => installation(s));
+    expect(quiet.root.querySelector('[data-testid="dashboard-deletions-paused"]')).toBeNull();
+    TestBed.resetTestingModule();
+    const { root } = await render((s) => {
+      installation(s);
+      (TestBed.inject(DeletionsApi) as FakeDeletionsApi).current = samplePause();
+    });
+    const link = root.querySelector<HTMLAnchorElement>('.instance-bar a[data-testid="dashboard-deletions-paused"]')!;
+    expect(text(link)).toContain('Deletions paused');
+    expect(link.querySelector('.state.warn')).toBeTruthy();
+    expect(link.getAttribute('href')).toBe('/admin/settings/storage#deletions');
+    expect(text(root.querySelector<HTMLElement>('.instance-bar')!)).toContain('All roles ready');
   });
 
   it('R-UI-038 a replica lost without draining while its role is ready is a warning that says when', async () => {
