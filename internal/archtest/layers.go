@@ -230,6 +230,11 @@ func layerTable() []layerRule {
 		{"internal/files", layerDomain},
 		// The storage quotas of repositories and projects (storage.md R-STOR-029): their admission, the project quota and quota-watch.
 		{"internal/quota", layerDomain},
+		// The model of item properties (storage.md R-STOR-020, R-STOR-009): key and value rules, the reserved namespaces, the merge
+		// patch, the header and the matrix parameters; no store, so the item store, the generic layer and the format host share it.
+		{"internal/properties", layerLeaf},
+		// The administrator's property sets (R-STOR-021) and their assignments to repositories.
+		{"internal/properties/sets", layerDomain},
 		{"internal/items", layerDomain},
 		{"internal/packages", layerDomain},
 		{"internal/uploads", layerDomain}, // the multi-request upload sessions (R-STOR-011)

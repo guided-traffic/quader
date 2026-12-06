@@ -67,6 +67,12 @@ func (i ingestor) Spool(ctx context.Context, rq *formats.Request, body io.Reader
 	if err != nil {
 		return nil, err
 	}
+	// The properties of the header, and `annotate` for them, before a byte of the body is read (R-STOR-009).
+	if st := stateOf(rq); st != nil {
+		if _, err := i.h.deployProperties(ctx, rq, st); err != nil {
+			return nil, err
+		}
+	}
 	if o.MaxSize > 0 && (limit == 0 || o.MaxSize < limit) {
 		limit = o.MaxSize
 	}
@@ -109,6 +115,10 @@ func (i ingestor) Link(ctx context.Context, rq *formats.Request, from formats.So
 	if len(c.Companions) > 0 {
 		return formats.Committed{}, errs.E(errs.Internal, errs.CodeInternal, "A linked commit takes no companions.")
 	}
+	props, err := i.h.deployProperties(ctx, rq, st)
+	if err != nil {
+		return formats.Committed{}, err
+	}
 	src, err := i.h.linkSource(ctx, rq, from)
 	if err != nil {
 		return formats.Committed{}, err
@@ -133,7 +143,7 @@ func (i ingestor) Link(ctx context.Context, rq *formats.Request, from formats.So
 		Extra: func(ctx context.Context, tx meta.Tx, _ items.Ref) error {
 			return st.record(ctx, tx, i.h.o.Decider, rq.Subject)
 		},
-		BeginCommit: func() { httpserver.BeginCommit(ctx) },
+		BeginCommit: func() { httpserver.BeginCommit(ctx) }, Properties: props,
 	}, d)
 	if errors.Is(err, items.ErrOverwriteDenied) {
 		denied := c.Path.Path
@@ -359,6 +369,11 @@ func (i ingestor) commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 	if st == nil {
 		return formats.Committed{}, errs.E(errs.Internal, errs.CodeInternal, "The request was not prepared by the format dispatcher.")
 	}
+	// A request whose body another request spooled (an upload session's last request) reads its properties here.
+	props, err := i.h.deployProperties(ctx, rq, st)
+	if err != nil {
+		return formats.Committed{}, err
+	}
 	// The body has arrived: the write is decided again on the index of this moment
 	// (R-AUTHZ-015, Q-ARCH-225).
 	if err := i.h.recheck(ctx, rq); err != nil {
@@ -389,7 +404,7 @@ func (i ingestor) commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 			}
 			return nil
 		},
-		BeginCommit: func() { httpserver.BeginCommit(ctx) },
+		BeginCommit: func() { httpserver.BeginCommit(ctx) }, Properties: props,
 	})
 	if errors.Is(err, items.ErrOverwriteDenied) {
 		// The path appeared meanwhile: the format passed MayOverwrite=false because

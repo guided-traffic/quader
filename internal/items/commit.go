@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/observability"
+	"github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -110,6 +111,12 @@ type CommitSpec struct {
 	// Companions are the other files of the same write: they commit in the one
 	// transaction of the lead, or none of them does (R-ARCH-009). See [Companion].
 	Companions []Companion
+	// Properties are the properties the deploy carries (storage.md R-STOR-009), written to the lead's item after Extra, in the commit
+	// transaction: each key named replaces that key's values, every other property of an overwritten file stays. The committer
+	// decided `annotate` and held the keys to the rules (properties.ParseHeader, properties.CutMatrix, the reserved namespaces). A
+	// stored file's artifact.deployed names them; an identical file, whose row does not change, records artifact.properties_changed.
+	// Only an upload's commit takes them.
+	Properties properties.Set
 
 	// generated and lead are set for the file of a companion: the item row is
 	// marked generated, and the event names the lead item it belongs to.
@@ -308,7 +315,7 @@ func (spec CommitSpec) files() []CommitSpec {
 	for _, c := range spec.Companions {
 		f := lead
 		f.Path, f.Spooled, f.MediaType, f.Declared, f.Payload = c.Path, c.Spooled, c.MediaType, c.Declared, c.Payload
-		f.Extra, f.BeginCommit, f.generated = nil, nil, c.Generated
+		f.Extra, f.BeginCommit, f.generated, f.Properties = nil, nil, c.Generated, nil
 		out = append(out, f)
 	}
 	return out
@@ -404,6 +411,9 @@ func (s *Store) linkFile(ctx context.Context, tx meta.Tx, repo RepoRef, spec Com
 			if err := s.extra(ctx, tx, spec, ref); err != nil {
 				return err
 			}
+			if err := s.deployProperties(ctx, tx, qs, repo, spec, ref, true); err != nil {
+				return err
+			}
 			return readCommitted(ctx, qs, repo, path, out)
 		default:
 			if !spec.MayOverwrite {
@@ -416,6 +426,9 @@ func (s *Store) linkFile(ctx context.Context, tx meta.Tx, repo RepoRef, spec Com
 			out.overwritten = true
 		}
 		if err := s.extra(ctx, tx, spec, ref); err != nil {
+			return err
+		}
+		if err := s.deployProperties(ctx, tx, qs, repo, spec, ref, false); err != nil {
 			return err
 		}
 		out.ref = ref
@@ -546,6 +559,13 @@ func (s *Store) recordCommitted(ctx context.Context, tx meta.Tx, repoKey qname.R
 	}
 	sp := spec.Spooled
 	details := map[string]any{"path": spec.Path.Path, "sha256": sp.SHA256.Hex(), "size": sp.Size, "overwritten": overwritten}
+	if len(spec.Properties) > 0 {
+		set, truncated := auditValues(spec.Properties)
+		details["properties"] = set
+		if truncated {
+			details["propertiesTruncated"] = true
+		}
+	}
 	s.nameChangeUnit(details, spec.Repo.Format, spec.Path.Path, "", false)
 	raw, err := json.Marshal(details)
 	if err != nil {

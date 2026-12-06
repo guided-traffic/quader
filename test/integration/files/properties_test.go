@@ -1,0 +1,242 @@
+//go:build integration
+
+package files
+
+import (
+	"encoding/json"
+	"net/url"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	v1 "github.com/guided-traffic/quader/internal/api/v1"
+	"github.com/guided-traffic/quader/internal/api/v1/apitest"
+	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/config"
+)
+
+// TestR_STOR_020_ItemProperties drives the properties of items, the properties at deploy and the property sets through the whole
+// chain of a web replica with the real decision point (storage.md R-STOR-009, R-STOR-020, R-STOR-021, api-and-ui.md R-API-026).
+// The bounds are made small so that crossing them costs a handful of items: max_recursive_items 3, max_values_per_item 5. Every file
+// is a few bytes.
+func TestR_STOR_020_ItemProperties(t *testing.T) {
+	e := newEnv(t)
+	e.breakGlass()
+	e.user("writer")
+	e.user("reader")
+	e.user("deployer")
+	val := apitest.New(t, v1.EmbeddedYAML())
+	r := e.newReplica("a", replicaOpts{validate: val, storage: func(s *config.Storage) {
+		s.Properties.MaxRecursiveItems, s.Properties.MaxValuesPerItem = 3, 5
+	}})
+	r.createRepository("gen", nil)
+	e.grant(r, "props", []string{"gen"}, authz.PatternLists{}, map[string][]string{
+		"user:writer": {"read", "annotate", "deploy", "overwrite"}, "user:reader": {"read"}, "user:deployer": {"read", "deploy"},
+	})
+	waitFor(t, "the policy", 10*time.Second, func() bool { return r.get("reader", "/api/v1/projects/it/repositories/gen").status == 200 })
+	for _, p := range []string{"a/one.bin", "a/two.bin", "a/b/three.bin"} {
+		if res := r.put("admin", "/files/it/gen/"+p, p); res.status != 201 {
+			t.Fatalf("deploy %s: %d %s", p, res.status, res.body)
+		}
+	}
+	const props = "/api/v1/projects/it/repositories/gen/properties"
+	patch := func(user, query, body string) response {
+		t.Helper()
+		return r.do(user, "PATCH", props+query, strings.NewReader(body), "Content-Type", "application/merge-patch+json")
+	}
+	read := func(user, query string) map[string][]string {
+		t.Helper()
+		res := r.get(user, props+query)
+		if res.status != 200 {
+			t.Fatalf("GET %s: %d %s", query, res.status, res.body)
+		}
+		var v struct{ Properties map[string][]string }
+		if err := json.Unmarshal(res.body, &v); err != nil {
+			t.Fatal(err)
+		}
+		return v.Properties
+	}
+	events := func() int { return len(r.rec.ofType(audit.EventArtifactPropertiesChanged)) }
+
+	t.Run("R-STOR-020 R-API-026 a merge patch sets, replaces and removes keys; a read returns them and the reserved namespaces", func(t *testing.T) {
+		before := events()
+		if res := patch("writer", "?path=a/one.bin", `{"stage":"qa","targets":["linux","darwin"]}`); res.status != 204 {
+			t.Fatalf("%d %s", res.status, res.body)
+		}
+		if got, want := read("reader", "?path=a/one.bin"), map[string][]string{"stage": {"qa"}, "targets": {"darwin", "linux"}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("properties = %v, want %v", got, want)
+		}
+		if res := patch("writer", "?path=a/one.bin", `{"stage":"prod","targets":null}`); res.status != 204 {
+			t.Fatalf("%d %s", res.status, res.body)
+		}
+		if got, want := read("reader", "?path=a/one.bin&keys=stage&keys=targets"), map[string][]string{"stage": {"prod"}}; !reflect.DeepEqual(got, want) {
+			t.Errorf("properties = %v, want %v", got, want)
+		}
+		var v struct{ ReservedPrefixes []string }
+		_ = json.Unmarshal(r.get("reader", props+"?path=a/one.bin").body, &v)
+		if !slices.Contains(v.ReservedPrefixes, "quader.") || !slices.Contains(v.ReservedPrefixes, "npm.") {
+			t.Errorf("reservedPrefixes = %v", v.ReservedPrefixes)
+		}
+		problemOf(t, r.get("reader", props+"?path=a/one.bin&keys=stage,targets"), 400, "malformed_request")
+		if got := events() - before; got != 2 {
+			t.Errorf("%d artifact.properties_changed for two requests", got)
+		}
+	})
+
+	t.Run("R-STOR-020 a reader is refused, a reserved key is 422, the root is no item", func(t *testing.T) {
+		problemOf(t, patch("reader", "?path=a/one.bin", `{"x":"1"}`), 403, "forbidden")
+		problemOf(t, patch("writer", "?path=a/one.bin", `{"npm.deprecated":"no"}`), 422, "reserved_property")
+		problemOf(t, r.do("writer", "DELETE", props+"?path=a/one.bin&keys=quader.x", nil), 422, "reserved_property")
+		violation(t, patch("writer", "?path=a/one.bin", `{"a=b":"1"}`), "invalid_key")
+		problemOf(t, patch("writer", "?path=", `{"x":"1"}`), 400, "invalid_path")
+		problemOf(t, patch("writer", "?path=a/none.bin", `{"x":"1"}`), 404, "not_found")
+	})
+
+	t.Run("R-STOR-020 a recursive change is bounded, and an item's values are", func(t *testing.T) {
+		m := problemOf(t, patch("writer", "?path=a&recursive=true", `{"team":"web"}`), 422, "property_subtree_too_large")
+		if m["items"] != float64(5) || m["limit"] != float64(3) {
+			t.Errorf("the problem names %v items and the limit %v", m["items"], m["limit"])
+		}
+		if res := patch("writer", "?path=a/b&recursive=true", `{"team":"web"}`); res.status != 204 {
+			t.Fatalf("%d %s", res.status, res.body)
+		}
+		for _, p := range []string{"a/b", "a/b/three.bin"} {
+			if got := read("reader", "?path="+p)["team"]; !slices.Equal(got, []string{"web"}) {
+				t.Errorf("%s team = %v", p, got)
+			}
+		}
+		problemOf(t, patch("writer", "?path=a/two.bin", `{"v":["1","2","3","4","5","6"]}`), 422, "property_values_exceeded")
+		if got := read("reader", "?path=a/two.bin"); len(got) != 0 {
+			t.Errorf("a refused change wrote %v", got)
+		}
+		if res := r.do("writer", "DELETE", props+"?path=a/b&keys=team&recursive=true", nil); res.status != 204 {
+			t.Fatalf("%d %s", res.status, res.body)
+		}
+		if got := read("reader", "?path=a/b/three.bin"); len(got) != 0 {
+			t.Errorf("after the delete: %v", got)
+		}
+	})
+
+	t.Run("R-STOR-009 a deploy carries properties by its header and its matrix parameters, with annotate", func(t *testing.T) {
+		res := r.put("writer", "/files/it/gen;build.number=17;targets=linux,darwin/c/x.bin", "x",
+			"Quader-Properties", `ci.run="8812", name=%"caf%c3%a9"`)
+		if res.status != 201 {
+			t.Fatalf("%d %s", res.status, res.body)
+		}
+		want := map[string][]string{"build.number": {"17"}, "ci.run": {"8812"}, "name": {"café"}, "targets": {"darwin", "linux"}}
+		if got := read("reader", "?path=c/x.bin"); !reflect.DeepEqual(got, want) {
+			t.Errorf("properties = %v, want %v", got, want)
+		}
+		deployed := r.rec.ofType(audit.EventArtifactDeployed)
+		var d struct{ Properties map[string][]string }
+		_ = json.Unmarshal(deployed[len(deployed)-1].Details, &d)
+		if len(d.Properties) != 4 {
+			t.Errorf("artifact.deployed names %v", d.Properties)
+		}
+		// An overwrite keeps what it does not name.
+		if res := r.put("writer", "/files/it/gen/c/x.bin", "y", "Quader-Properties", `ci.run="8813"`); res.status != 201 {
+			t.Fatalf("%d %s", res.status, res.body)
+		}
+		if got := read("reader", "?path=c/x.bin"); !slices.Equal(got["ci.run"], []string{"8813"}) || !slices.Equal(got["build.number"], []string{"17"}) {
+			t.Errorf("after the overwrite: %v", got)
+		}
+		problemOf(t, r.put("deployer", "/files/it/gen/c/y.bin", "y", "Quader-Properties", `a="1"`), 403, "forbidden")
+		problemOf(t, r.get("admin", "/files/it/gen/c/y.bin"), 404, "not_found")
+		problemOf(t, r.put("writer", "/files/it/gen/c/z.bin", "z", "Quader-Properties", `quader.x="1"`), 422, "reserved_property")
+		problemOf(t, r.put("writer", "/files/it/gen/c/z.bin", "z", "Quader-Properties", `A="1"`), 400, "invalid_header")
+		// A ; in a file name is a name, and a key with ; is no key on a read.
+		if res := r.put("writer", "/files/it/gen/c/a;b=c.txt", "n"); res.status != 201 {
+			t.Fatalf("%d %s", res.status, res.body)
+		}
+		if got := read("reader", "?path="+url.QueryEscape("c/a;b=c.txt")); len(got) != 0 {
+			t.Errorf("a file name with ; carries %v", got)
+		}
+		problemOf(t, r.get("reader", "/files/it/gen;a=b/c/x.bin"), 404, "not_found")
+	})
+
+	t.Run("R-STOR-020 through a virtual repository the serving member's properties are read and never written", func(t *testing.T) {
+		r.createRepository("npm-local", map[string]any{"format": "npm"})
+		r.createRepository("npm-virtual", map[string]any{"format": "npm", "class": "virtual", "virtual": map[string]any{"members": []string{"npm-local"}}})
+		e.exec(`INSERT INTO items (repo_id, path, parent_path, kind) SELECT id, 'acme', '', 'folder' FROM repositories WHERE key = 'npm-local'`)
+		const local, virt = "/api/v1/projects/it/repositories/npm-local/properties", "/api/v1/projects/it/repositories/npm-virtual/properties"
+		if res := r.do("admin", "PATCH", local+"?path=acme", strings.NewReader(`{"team":"web"}`), "Content-Type", "application/merge-patch+json"); res.status != 204 {
+			t.Fatalf("%d %s", res.status, res.body)
+		}
+		problemOf(t, r.do("admin", "PATCH", local+"?path=acme", strings.NewReader(`{"npm.x":"1"}`), "Content-Type", "application/merge-patch+json"), 422, "reserved_property")
+		var v struct {
+			Properties   map[string][]string
+			ResolvedFrom string
+		}
+		waitFor(t, "the virtual repository's members", 10*time.Second, func() bool {
+			res := r.get("admin", virt+"?path=acme")
+			return res.status == 200 && json.Unmarshal(res.body, &v) == nil && v.ResolvedFrom == "npm-local"
+		})
+		if !slices.Equal(v.Properties["team"], []string{"web"}) {
+			t.Errorf("through the virtual repository: %v", v.Properties)
+		}
+		res := r.do("admin", "PATCH", virt+"?path=acme", strings.NewReader(`{"team":"x"}`), "Content-Type", "application/merge-patch+json")
+		problemOf(t, res, 405, "method_not_allowed")
+		if res.hdr("Allow") != "GET" {
+			t.Errorf("Allow = %q", res.hdr("Allow"))
+		}
+	})
+
+	t.Run("R-STOR-021 property sets: create, assign, refuse a delete while assigned, delete", func(t *testing.T) {
+		const sets = "/api/v1/property-sets"
+		body := map[string]any{
+			"name": "build", "description": "What the CI records.",
+			"properties": []map[string]any{
+				{"property": "build.number", "valueType": "any", "defaultValue": nil, "allowedValues": []string{}},
+				{"property": "qa.status", "valueType": "single", "defaultValue": "pending", "allowedValues": []string{"pending", "passed"}},
+			},
+			"repositories": []string{"it/gen"},
+		}
+		res := r.postJSON("admin", sets, body)
+		if res.status != 201 || res.hdr("ETag") != `"1"` {
+			t.Fatalf("%d %s %s", res.status, res.hdr("ETag"), res.body)
+		}
+		problemOf(t, r.postJSON("admin", sets, body), 409, "already_exists")
+		problemOf(t, r.postJSON("reader", sets, body), 403, "forbidden")
+		violation(t, r.postJSON("admin", sets, map[string]any{
+			"name":       "bad",
+			"properties": []map[string]any{{"property": "npm.x", "valueType": "any", "defaultValue": nil, "allowedValues": []string{}}},
+		}), "reserved_property")
+		res = r.postJSON("admin", sets, map[string]any{"name": "bad", "properties": []map[string]any{}, "repositories": []string{"it/nope", "it/npm-virtual"}})
+		violation(t, res, "unknown_repository")
+		violation(t, res, "virtual_repository")
+		var list struct{ Items []struct{ Name string } }
+		_ = json.Unmarshal(r.get("reader", "/api/v1/projects/it/repositories/gen/property-sets").body, &list)
+		if len(list.Items) != 1 || list.Items[0].Name != "build" {
+			t.Errorf("the repository's sets: %+v", list.Items)
+		}
+		m := problemOf(t, r.do("admin", "DELETE", sets+"/build", nil), 409, "property_set_in_use")
+		if !reflect.DeepEqual(m["repositories"], []any{"it/gen"}) {
+			t.Errorf("the problem names %v", m["repositories"])
+		}
+		put := func(user string, names []string) response {
+			b, _ := json.Marshal(map[string]any{"sets": names})
+			return r.do(user, "PUT", "/api/v1/projects/it/repositories/gen/property-sets", strings.NewReader(string(b)), "Content-Type", "application/json")
+		}
+		problemOf(t, put("reader", nil), 403, "forbidden")
+		violation(t, put("admin", []string{"nope"}), "unknown_set")
+		if res := put("admin", []string{}); res.status != 200 {
+			t.Fatalf("%d %s", res.status, res.body)
+		}
+		got := r.get("admin", sets+"/build")
+		if got.hdr("ETag") != `"2"` {
+			t.Errorf("an assignment through the repository raises the set's revision: %s", got.hdr("ETag"))
+		}
+		problemOf(t, r.do("admin", "DELETE", sets+"/build", nil, "If-Match", `"1"`), 412, "precondition_failed")
+		if res := r.do("admin", "DELETE", sets+"/build", nil, "If-Match", `"2"`); res.status != 204 {
+			t.Fatalf("%d %s", res.status, res.body)
+		}
+		for _, ev := range []string{audit.EventPropertySetCreated, audit.EventPropertySetRepositoriesChanged, audit.EventPropertySetDeleted} {
+			if len(r.rec.ofType(ev)) == 0 {
+				t.Errorf("no %s", ev)
+			}
+		}
+	})
+}

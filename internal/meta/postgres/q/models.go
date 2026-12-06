@@ -1641,6 +1641,29 @@ type ProjectStorageQuotum struct {
 	UpdatedBy  pgtype.UUID
 }
 
+type PropertySet struct {
+	Name        string
+	Description string
+	Revision    int64
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	UpdatedBy   pgtype.UUID
+}
+
+type PropertySetEntry struct {
+	SetName       string
+	Position      int32
+	Property      string
+	ValueType     string
+	DefaultValue  pgtype.Text
+	AllowedValues []string
+}
+
+type PropertySetRepository struct {
+	SetName string
+	RepoID  int64
+}
+
 type RegistryPreset struct {
 	Singleton bool
 	Presets   json.RawMessage

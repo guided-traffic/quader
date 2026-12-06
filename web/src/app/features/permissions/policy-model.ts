@@ -24,7 +24,7 @@ export function actionHelp(action: string, projectPolicy = false): string {
     case 'read':
       return $localize`:@@policy.action.read:Download and list.`;
     case 'annotate':
-      return $localize`:@@policy.action.annotate:Reserved for file properties; has no effect yet.`;
+      return $localize`:@@policy.action.annotate:Set and remove the properties of files and folders.`;
     case 'deploy':
       return $localize`:@@policy.action.deploy:Publish new files and versions.`;
     case 'overwrite':

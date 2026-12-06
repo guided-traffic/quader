@@ -35,9 +35,11 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/malware/gate"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/quota"
 	"github.com/guided-traffic/quader/internal/repository"
 	sgate "github.com/guided-traffic/quader/internal/signatures/gate"
@@ -59,6 +61,8 @@ type Items interface {
 	Served(ctx context.Context, e items.ServedEvent)
 	Search(ctx context.Context, sq items.SearchQuery, visible items.HitVisibility) (items.SearchPage, error)
 	HitVersions(ctx context.Context, ids []int64) (map[int64]items.HitVersion, error)
+	Properties(ctx context.Context, itemID int64, keys []string) (properties.Set, error)
+	ChangeProperties(ctx context.Context, spec items.PropertyChange) (int, error)
 }
 
 var _ Items = (*items.Store)(nil)
@@ -111,7 +115,13 @@ type Options struct {
 	Refusals *rulestore.Recorder
 	// Quota admits a deploy before its body is read (storage.md R-STOR-029); nil admits every one.
 	Quota *quota.Service
-	Log   *slog.Logger
+	// Catalog is the registry of the formats whose property namespaces no client writes (storage.md R-STOR-020); nil is
+	// catalog.Default().
+	Catalog *catalog.Registry
+	// Router routes a read of properties through a virtual repository as a read of the repository is routed (R-REPO-019); nil
+	// consults its members in their order.
+	Router Router
+	Log    *slog.Logger
 }
 
 // WriteGate is the question the read-only maintenance mode puts to every write: nil while writes are allowed, the 503 otherwise.
@@ -131,6 +141,8 @@ type Service struct {
 	sigs     *sgate.Gate
 	refusals *rulestore.Recorder
 	quota    *quota.Service
+	catalog  *catalog.Registry
+	router   Router
 	log      *slog.Logger
 }
 
@@ -155,7 +167,7 @@ func New(o Options) (*Service, error) {
 	}
 	return &Service{
 		items: o.Items, repos: o.Repos, formats: o.Formats, enforce: o.Enforce, writes: o.Writes, malware: o.Malware, sigs: o.Signatures,
-		refusals: o.Refusals, quota: o.Quota, log: o.Log,
+		refusals: o.Refusals, quota: o.Quota, catalog: catalog.Or(o.Catalog), router: o.Router, log: o.Log,
 	}, nil
 }
 

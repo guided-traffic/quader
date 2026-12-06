@@ -210,7 +210,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `content`
 
 <details>
-<summary>50 events</summary>
+<summary>51 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -221,8 +221,9 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `ansible.version.deleted` | with the change | `job`, `name`, `sha256`, `stored`, `unit`, `version` |
 | `artifact.delete_stopped` | after the request | `job`, `path`, `reason`, `removed` |
 | `artifact.deleted` | with the change | `job`, `package`, `path`, `sha256`, `size`, `unit`, `version` |
-| `artifact.deployed` | with the change | `overwritten`, `package`, `path`, `sha256`, `size`, `unit`, `version` |
+| `artifact.deployed` | with the change | `overwritten`, `package`, `path`, `properties`, `propertiesTruncated`, `sha256`, `size`, `unit`, `version` |
 | `artifact.downloaded` | after the request | `bastion`, `connection`, `delivery`, `encrypted`, `linkExpiresAt`, `origin`, `package`, `path`, `replica`, `sha256`, `size`, `unit`, `version` |
+| `artifact.properties_changed` | with the change | `deploy`, `items`, `path`, `recursive`, `removed`, `set`, `truncated` |
 | `bastion.data_key.handed` | with the change | `bastion`, `connection`, `linkExpiresAt`, `package`, `replica`, `sha256`, `storageKeyId`, `unit`, `version` |
 | `cleanup.exception.removed` | with the change | `exception`, `key`, `mark`, `package`, `path`, `scope`, `version` |
 | `cleanup.marks.executed` | with the change | `bytes`, `bytesFreed`, `errorCode`, `evaluated`, `failed`, `key`, `kind`, `marked`, `removed`, `run`, `scope`, `selected`, `status`, `unmarked`, `unmatched` |
@@ -324,6 +325,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 
 <details>
 <summary>36 events</summary>
+<summary>39 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -345,6 +347,10 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `limits.settings.changed` | with the change | `after`, `before`, `project`, `repository` |
 | `malware.settings.changed` | with the change | `after`, `before` |
 | `oci.settings.changed` | with the change | `untaggedManifestRetentionDays` |
+| `property_set.created` | with the change | `name` |
+| `property_set.deleted` | with the change | `name` |
+| `property_set.repositories_changed` | with the change | `added`, `name`, `removed` |
+| `property_set.updated` | with the change | `name` |
 | `settings.auth.changed` | with the change | `after`, `before` |
 | `settings.registry_presets.changed` | with the change | `after`, `before` |
 | `settings.visibility.changed` | with the change | `after`, `before` |

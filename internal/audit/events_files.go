@@ -26,7 +26,10 @@ func init() {
 		Schema: `{"type":"object","properties":{` +
 			`"path":{"type":"string"},"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},` +
 			`"size":{"type":"integer","minimum":0},"overwritten":{"type":"boolean"},` +
-			`"package":{"type":"string"},"version":{"type":"string"},"unit":{"type":"string","maxLength":512}},` +
+			`"package":{"type":"string"},"version":{"type":"string"},"unit":{"type":"string","maxLength":512},` +
+			// The properties the deploy carried (storage.md R-STOR-009), each key with its values; absent for a deploy without any.
+			`"properties":{"type":"object","additionalProperties":{"type":"array","maxItems":1000,"items":{"type":"string"}}},` +
+			`"propertiesTruncated":{"type":"boolean"}},` +
 			`"required":["path","sha256","size","overwritten"],"additionalProperties":false}`,
 	})
 	Register(EventType{

@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -217,3 +218,9 @@ func TestOneIndexPerRequest(t *testing.T) {
 		}
 	})
 }
+
+func (s *store) Properties(context.Context, int64, []string) (properties.Set, error) {
+	return properties.Set{}, nil
+}
+
+func (s *store) ChangeProperties(context.Context, items.PropertyChange) (int, error) { return 0, nil }

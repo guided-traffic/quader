@@ -216,7 +216,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>89 codes</summary>
+<summary>90 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -283,6 +283,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `path_conflict` | **Path conflict.** A path names a file or a folder, never both: the deploy would put a file below an existing file, or a file or folder where the other kind exists. |
 | `priority_taken` | **Priority taken.** Another mapping of the same tier has this priority; priorities are unique per tier. |
 | `project_not_empty` | **Project not empty.** The project still has repositories (also ones being deleted), service accounts or CI mappings; unassign the repositories and delete the accounts and the CI mappings first. |
+| `property_set_in_use` | **Property set in use.** The property set is assigned to repositories; the member repositories names them. Remove it from them first. |
 | `public_not_allowed` | **Public level not allowed.** The default endpoint admits no request without a credential (endpoints.default.auth.anonymous is false), so no visibility level can be set to public. |
 | `reindex_running` | **Reindex running.** A rebuild of the repository's derived metadata is queued or running; the detail names the job. |
 | `repository_in_use` | **Repository in use.** An object of the project still references the repository: a virtual repository's members, pin rules or deployment target, a project policy, or a CI mapping. Remove the references, then move it. |
@@ -374,7 +375,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>26 codes</summary>
+<summary>29 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -398,7 +399,10 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `invalid_version` | **Invalid version.** The version is not one the repository's format can read. Write it as the format's clients name it; a range is not a version. |
 | `pick_not_supported` | **Cannot be picked.** The tokens of the issuer's CI system carry no claim for what was picked, so it cannot become a pin. |
 | `principal_not_allowed` | **Principal not allowed.** A Bastion registration holds no grant, role, ownership or group membership: it owns Bastion tokens only. Nor can anonymous or authenticated be named in a policy, a role binding, a membership or an owner record: a visibility level opens content to everyone or to every internal user. |
+| `property_subtree_too_large` | **Too many items below the path.** A recursive change of properties covers more items than storage.properties.max\_recursive\_items allows; nothing changed. The members items and limit give the count and the bound: change a smaller folder, or ask the administrator to raise the bound. |
+| `property_values_exceeded` | **Too many property values.** After the change an item would hold more property values than storage.properties.max\_values\_per\_item allows; nothing changed. The members path and limit name the item and the bound. |
 | `reserved_name` | **Reserved name.** The name is reserved because a route of the collection uses it as a literal path segment. |
+| `reserved_property` | **Reserved property.** The key is below a namespace Quader or a format writes (quader., npm., and the like): such a property is shown and never written by a client. The members key and namespace name it; choose a key outside the reserved namespaces. |
 | `signature_invalid` | **Signature invalid.** The posted signature is no OpenPGP signature within the bounds, names no issuer fingerprint, or does not match the content it signs. |
 | `signing_key_mismatch` | **Certificate for another key.** The certificate's public key is not the key of the pending certificate request. |
 | `status_not_settable` | **Status not settable.** The status resolved is set by Quader only. |

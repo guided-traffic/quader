@@ -25,6 +25,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.artifact.deployed:File deployed`;
     case 'artifact.downloaded':
       return $localize`:@@audit.action.artifact.downloaded:File downloaded`;
+    case 'artifact.properties_changed':
+      return $localize`:@@audit.action.artifact.properties_changed:Properties changed`;
     case 'audit.exported':
       return $localize`:@@audit.action.audit.exported:Audit log exported`;
     case 'audit.read':
@@ -353,6 +355,14 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.remote.rule.deleted:Delivery rule of a remote repository removed`;
     case 'remote.rule.updated':
       return $localize`:@@audit.action.remote.rule.updated:Delivery rule of a remote repository changed`;
+    case 'property_set.created':
+      return $localize`:@@audit.action.property_set.created:Property set created`;
+    case 'property_set.deleted':
+      return $localize`:@@audit.action.property_set.deleted:Property set deleted`;
+    case 'property_set.repositories_changed':
+      return $localize`:@@audit.action.property_set.repositories_changed:Repositories of a property set changed`;
+    case 'property_set.updated':
+      return $localize`:@@audit.action.property_set.updated:Property set changed`;
     case 'repository.bastion.added':
       return $localize`:@@audit.action.repository.bastion.added:Repository distributed through a Bastion`;
     case 'repository.bastion.removed':

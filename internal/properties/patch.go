@@ -1,0 +1,174 @@
+package properties
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+)
+
+// Change is what one write does to the properties of an item: the keys it sets, each to exactly the values given, and the keys
+// it removes. A key is in one of the two at most. Keys the change does not name stay as they are.
+type Change struct {
+	Set    Set
+	Remove []string
+}
+
+// Empty reports whether the change names no key.
+func (c Change) Empty() bool { return len(c.Set) == 0 && len(c.Remove) == 0 }
+
+// Keys returns every key the change names, set or removed, in byte order.
+func (c Change) Keys() []string {
+	out := c.Set.Keys()
+	out = append(out, c.Remove...)
+	sort.Strings(out)
+	return out
+}
+
+// ParsePatch reads the body of PATCH …/properties, a JSON merge patch (RFC 7396) of the properties of an item (R-STOR-020): an object
+// whose members are keys; a string sets the key to that one value, an array of strings to those values (a value twice is kept once,
+// an empty array removes the key), null removes the key, and a key the object does not name stays. A body that is no JSON object, or
+// names a key twice, is a 400 malformed_request; a key or a value against the rules of R-STOR-020 is a 422 validation_failed with one
+// entry per offender; a key below a reserved namespace is the 422 reserved_property of [Reserved.Refusal].
+func ParsePatch(body []byte, reserved Reserved) (Change, error) {
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.UseNumber()
+	malformed := func(why string) error {
+		return errs.E(errs.Invalid, errs.CodeInvalid, "The body is not a JSON merge patch of properties: "+why+".")
+	}
+	tok, err := dec.Token()
+	if err != nil {
+		return Change{}, malformed("it is not JSON")
+	}
+	if d, ok := tok.(json.Delim); !ok || d != '{' {
+		return Change{}, malformed("it is not a JSON object")
+	}
+	ch := Change{Set: Set{}}
+	seen := map[string]bool{}
+	var fields []errs.FieldError
+	for dec.More() {
+		kt, err := dec.Token()
+		if err != nil {
+			return Change{}, malformed("it is not JSON")
+		}
+		key, _ := kt.(string)
+		if seen[key] {
+			return Change{}, malformed(fmt.Sprintf("the key %q is named twice", key))
+		}
+		seen[key] = true
+		var raw json.RawMessage
+		if err := dec.Decode(&raw); err != nil {
+			return Change{}, malformed("it is not JSON")
+		}
+		ptr := "/" + pointerEscape(key)
+		if why := CheckKey(key); why != "" {
+			fields = append(fields, errs.FieldError{Pointer: ptr, Code: "invalid_key", Detail: "the key " + why})
+			continue
+		}
+		values, isNull, why := patchValues(raw)
+		switch {
+		case why != "":
+			fields = append(fields, errs.FieldError{Pointer: ptr, Code: "invalid_value", Detail: why})
+		case isNull || len(values) == 0:
+			ch.Remove = append(ch.Remove, key)
+		default:
+			for i, v := range values {
+				if w := CheckValue(v); w != "" {
+					fields = append(fields, errs.FieldError{Pointer: ptr + "/" + strconv.Itoa(i), Code: "invalid_value", Detail: "the value " + w})
+					continue
+				}
+				ch.Set.add(key, v)
+			}
+		}
+	}
+	if _, err := dec.Token(); err != nil {
+		return Change{}, malformed("it is not JSON")
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return Change{}, malformed("it holds more than one JSON value")
+	}
+	if len(fields) > 0 {
+		return Change{}, errs.E(errs.Invalid, errs.CodeValidation, "One or more properties break the rules of a key or a value.", errs.WithFields(fields...))
+	}
+	sort.Strings(ch.Remove)
+	if err := ch.CheckReserved(reserved); err != nil {
+		return Change{}, err
+	}
+	return ch, nil
+}
+
+// CheckReserved refuses a change that names a key below a reserved namespace, the first such key in byte order.
+func (c Change) CheckReserved(reserved Reserved) error {
+	for _, k := range c.Keys() {
+		if err := reserved.Refusal(k); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// patchValues reads one member of a merge patch: a string, an array of strings, or null.
+func patchValues(raw json.RawMessage) (values []string, isNull bool, why string) {
+	const shape = "must be a string, an array of strings, or null"
+	t := bytes.TrimSpace(raw)
+	switch {
+	case bytes.Equal(t, []byte("null")):
+		return nil, true, ""
+	case len(t) > 0 && t[0] == '"':
+		var s string
+		if err := json.Unmarshal(t, &s); err != nil {
+			return nil, false, shape
+		}
+		return []string{s}, false, ""
+	case len(t) > 0 && t[0] == '[':
+		var list []json.RawMessage
+		if err := json.Unmarshal(t, &list); err != nil {
+			return nil, false, shape
+		}
+		out := make([]string, 0, len(list))
+		for _, e := range list {
+			var s string
+			if e := bytes.TrimSpace(e); len(e) == 0 || e[0] != '"' {
+				return nil, false, shape
+			}
+			if err := json.Unmarshal(e, &s); err != nil {
+				return nil, false, shape
+			}
+			out = append(out, s)
+		}
+		return out, false, ""
+	}
+	return nil, false, shape
+}
+
+// pointerEscape escapes a key as one reference token of a JSON pointer (RFC 6901).
+func pointerEscape(s string) string {
+	return strings.NewReplacer("~", "~0", "/", "~1").Replace(s)
+}
+
+// ParseKeys reads the repeated query parameter keys of a properties read or delete (R-API-011, R-API-026): each one key, held to the
+// rules of a key; a comma cannot occur in a key, so `keys=a,b` is refused rather than read as two keys. A key twice is read once.
+func ParseKeys(values []string) ([]string, error) {
+	var out []string
+	for _, k := range values {
+		if strings.Contains(k, ",") {
+			return nil, errs.E(errs.Invalid, errs.CodeInvalid,
+				"The query parameter \"keys\" names one key each time it is given (keys=a&keys=b); a comma cannot occur in a key, so "+strconv.Quote(k)+" is no list.")
+		}
+		if why := CheckKey(k); why != "" {
+			return nil, errs.E(errs.Invalid, errs.CodeInvalid, "The query parameter \"keys\" holds "+strconv.Quote(k)+", whose key "+why+".")
+		}
+		if !slices.Contains(out, k) {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}

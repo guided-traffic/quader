@@ -955,6 +955,7 @@ catalog.Entry: field ImageEcosystem string
 catalog.Entry: field InPackage func(string) (string, bool)
 catalog.Entry: field Mirror bool
 catalog.Entry: field Names Names
+catalog.Entry: field PropertyPrefix string
 catalog.Entry: field SpellingRewrite func(string) []Rewrite
 catalog.Entry: field Spellings func(string, string) (string, string)
 catalog.Entry: field VersionCanon VersionCanon
@@ -1023,6 +1024,7 @@ catalog.Registry: method Freeze()
 catalog.Registry: method List() []Entry
 catalog.Registry: method Lookup(string) (Entry, bool)
 catalog.Registry: method NormalizeName(string, string) (string, bool)
+catalog.Registry: method PropertyPrefixes() map[string]string
 catalog.Registry: method Register(Entry)
 catalog.Registry: method VersionOrderOf(string) (VersionOrder, bool)
 catalog.RequestKind: type string

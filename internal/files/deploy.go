@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -36,6 +37,10 @@ type DeployRequest struct {
 	// has arrived: the server then lets the request finish past the shutdown
 	// deadline (R-ARCH-024 step 5).
 	BeginCommit func()
+	// Properties are the properties the deploy carries, from the header Quader-Properties and the matrix parameters
+	// (R-STOR-009), each held to the rules of a key and a value already; nil for none. They need `annotate` besides `deploy`,
+	// decided before the body is read, and are written to the file in the commit transaction.
+	Properties properties.Set
 }
 
 // DeployResult is the outcome of a deploy.
@@ -60,7 +65,7 @@ func (s *Service) Deploy(ctx context.Context, c Caller, req DeployRequest) (Depl
 		return DeployResult{}, errs.E(errs.Invalid, errs.CodeInvalidPath, "The repository root is neither a file nor a folder that can be created.")
 	}
 	t := s.locate(ctx, req.Repo, req.Path.Path, req.Path.Folder)
-	dec, err := c.decide(ctx, req.Repo, req.Path.Path, t.class, authz.KindWrite, authz.Deploy)
+	dec, err := c.decide(ctx, req.Repo, req.Path.Path, t.class, authz.KindWrite, req.actions()...)
 	if err != nil {
 		return DeployResult{}, err
 	}
@@ -83,6 +88,15 @@ func (s *Service) Deploy(ctx context.Context, c Caller, req DeployRequest) (Depl
 	}
 	if !admits(repo, req.Path.Path, req.Path.Folder, t.class) {
 		return DeployResult{}, errs.E(errs.Forbidden, errs.CodeNotAdmitted, "The path is not admitted by the include and exclude patterns of the repository.")
+	}
+	if len(req.Properties) > 0 {
+		if req.Path.Folder {
+			return DeployResult{}, errs.E(errs.Invalid, errs.CodeInvalid,
+				"A folder is created without properties; set a folder's properties through the properties API (PATCH …/properties?path=).")
+		}
+		if err := req.Properties.CheckReserved(s.Reserved()); err != nil {
+			return DeployResult{}, err
+		}
 	}
 	if req.Path.Folder {
 		return s.deployFolder(ctx, c, repo, req, t.class, dec)
@@ -160,7 +174,7 @@ func (s *Service) deployFile(ctx context.Context, c Caller, repo repository.Repo
 		case req.CreateOnly:
 			return DeployResult{}, items.CreateOnlyFailed()
 		case existing.Digest != sp.SHA256:
-			if dec, err = c.decide(ctx, req.Repo, path, pc, authz.KindWrite, authz.Deploy, authz.Overwrite); err != nil {
+			if dec, err = c.decide(ctx, req.Repo, path, pc, authz.KindWrite, append(req.actions(), authz.Overwrite)...); err != nil {
 				return DeployResult{}, err
 			}
 			overwriteChecked = true
@@ -171,7 +185,7 @@ func (s *Service) deployFile(ctx context.Context, c Caller, repo repository.Repo
 		// and a grant removed meanwhile stops the write, new file or identical
 		// re-upload alike. It runs before the commit transaction opens, because a
 		// stale index makes a decision wait (R-ARCH-019).
-		if dec, err = c.decide(ctx, req.Repo, path, pc, authz.KindWrite, authz.Deploy); err != nil {
+		if dec, err = c.decide(ctx, req.Repo, path, pc, authz.KindWrite, req.actions()...); err != nil {
 			return DeployResult{}, err
 		}
 	}
@@ -191,9 +205,9 @@ func (s *Service) deployFile(ctx context.Context, c Caller, repo repository.Repo
 		Origin: items.OriginUpload, CreateOnly: req.CreateOnly, MayOverwrite: overwriteOK,
 		Actor: c.Actor, Source: c.Source, Endpoint: c.Subject.Endpoint,
 		Extra: func(ctx context.Context, tx meta.Tx, _ items.Ref) error {
-			return c.Access.RecordAllowed(ctx, tx, coordinate(req.Repo, path, pc, authz.KindWrite, authz.Deploy), dec)
+			return c.Access.RecordAllowed(ctx, tx, coordinate(req.Repo, path, pc, authz.KindWrite, req.actions()...), dec)
 		},
-		BeginCommit: req.BeginCommit,
+		BeginCommit: req.BeginCommit, Properties: req.Properties,
 	})
 	if errors.Is(err, items.ErrOverwriteDenied) {
 		// The path appeared meanwhile and the caller holds `deploy` only: the
@@ -236,4 +250,12 @@ func (s *Service) deployFolder(ctx context.Context, c Caller, repo repository.Re
 		return DeployResult{}, err
 	}
 	return DeployResult{Created: res.Created, Item: res.Item}, nil
+}
+
+// actions are the actions a deploy needs: `deploy`, and `annotate` when it carries properties (R-STOR-009).
+func (req DeployRequest) actions() []authz.Action {
+	if len(req.Properties) > 0 {
+		return []authz.Action{authz.Deploy, authz.Annotate}
+	}
+	return []authz.Action{authz.Deploy}
 }

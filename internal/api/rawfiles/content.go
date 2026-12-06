@@ -79,7 +79,7 @@ func (c *Content) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
 		return
 	}
-	c.h.serve(w, r, addr.Repo, addr.Rest, c.maxUpload)
+	c.h.serve(w, r, addr.Repo, addr.Rest, c.maxUpload, nil)
 }
 
 // limitBody refuses a body above the limit of the UI's uploads. A declared length above it fails the first read, so

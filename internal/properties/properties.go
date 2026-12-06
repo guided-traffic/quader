@@ -1,0 +1,156 @@
+// Package properties is the model of item properties (storage.md R-STOR-020, R-STOR-009): the rules of a key and a value, the
+// namespaces Quader and the formats reserve, the JSON merge patch of the properties API, and the two ways a deploy carries
+// properties, the header Quader-Properties (an RFC 8941 dictionary) and the matrix parameters of a /files/ address. It holds no
+// state and reaches no store: the item store writes the rows (internal/items), the generic layer decides who may (internal/files),
+// and the administrator's property sets are internal/properties/sets.
+//
+// A property is a key with a set of string values, on a file or a folder of a local or a remote repository; the repository root
+// has no row and no properties. What a client writes is held to the same rules wherever it arrives, so the API, the header and the
+// matrix parameters refuse the same keys and values.
+package properties
+
+import (
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/guided-traffic/quader/internal/errs"
+)
+
+// The bounds of a key and a value (R-STOR-020), the CHECK constraints of item_properties (00002).
+const (
+	MaxKeyLength   = 255
+	MaxValueLength = 2400
+)
+
+// QuaderPrefix is the namespace of the properties Quader maintains itself (R-STOR-020).
+const QuaderPrefix = "quader."
+
+// forbiddenInKey are the characters a key never holds: they separate a key from its values in the matrix parameters (`;` `=`
+// `,`) and in the search's `property=key=value` (R-API-028), and `|` is kept free for a future list form.
+const forbiddenInKey = "=,;|"
+
+// Set is the properties of one item, or a part of them: each key with its values in a stable order, no value twice.
+type Set map[string][]string
+
+// Keys returns the keys in byte order.
+func (s Set) Keys() []string {
+	out := make([]string, 0, len(s))
+	for k := range s {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// add appends a value to a key unless it holds it.
+func (s Set) add(key, value string) {
+	if !slices.Contains(s[key], value) {
+		s[key] = append(s[key], value)
+	}
+}
+
+// CheckKey returns why a key cannot be a property key, "" for a valid one: 1 to 255 characters, no control character and none of
+// `= , ; |` (R-STOR-020).
+func CheckKey(k string) string {
+	switch {
+	case k == "":
+		return "is empty"
+	case !utf8.ValidString(k):
+		return "is not valid UTF-8"
+	case utf8.RuneCountInString(k) > MaxKeyLength:
+		return fmt.Sprintf("is longer than %d characters", MaxKeyLength)
+	case strings.ContainsAny(k, forbiddenInKey):
+		return "contains one of = , ; |"
+	case strings.ContainsFunc(k, isControl):
+		return "contains a control character"
+	}
+	return ""
+}
+
+// CheckValue returns why a string cannot be a property value, "" for a valid one: at most 2,400 characters and no control
+// character but tab (R-STOR-020). The empty string is a value.
+func CheckValue(v string) string {
+	switch {
+	case !utf8.ValidString(v):
+		return "is not valid UTF-8"
+	case utf8.RuneCountInString(v) > MaxValueLength:
+		return fmt.Sprintf("is longer than %d characters", MaxValueLength)
+	case strings.ContainsFunc(v, func(r rune) bool { return r != '\t' && isControl(r) }):
+		return "contains a control character other than tab"
+	}
+	return ""
+}
+
+func isControl(r rune) bool { return r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) }
+
+// Reserved is the set of namespaces no client writes: `quader.` and the namespace of every registered format (its
+// PropertyPrefix, R-STOR-020, FMT-008). A format writes its own facts there through its storage hook and replaces them on its next
+// write of the item, so a client's key below it would be lost, and a client could forge a fact the format states.
+type Reserved struct {
+	// prefixes are the namespaces with the owner each names, sorted by prefix.
+	prefixes []reservedPrefix
+}
+
+type reservedPrefix struct {
+	prefix string
+	owner  string // "Quader" or the format's ID
+}
+
+// NewReserved returns the reserved namespaces: `quader.` and, for each format, its prefix. formats maps a format's ID to its
+// PropertyPrefix; a format without one reserves nothing.
+func NewReserved(formats map[string]string) Reserved {
+	r := Reserved{prefixes: []reservedPrefix{{prefix: QuaderPrefix, owner: "Quader"}}}
+	for id, p := range formats {
+		if p == "" || p == QuaderPrefix {
+			continue
+		}
+		r.prefixes = append(r.prefixes, reservedPrefix{prefix: p, owner: id})
+	}
+	sort.Slice(r.prefixes, func(i, j int) bool { return r.prefixes[i].prefix < r.prefixes[j].prefix })
+	return r
+}
+
+// Prefixes returns the reserved namespaces in byte order, each ending in a dot.
+func (r Reserved) Prefixes() []string {
+	if len(r.prefixes) == 0 {
+		return []string{QuaderPrefix}
+	}
+	out := make([]string, len(r.prefixes))
+	for i, p := range r.prefixes {
+		out[i] = p.prefix
+	}
+	return out
+}
+
+// Owner reports who writes the namespace a key is below: "Quader" or a format's ID; ok is false for a key a client may write.
+func (r Reserved) Owner(key string) (prefix, owner string, ok bool) {
+	ps := r.prefixes
+	if len(ps) == 0 {
+		ps = []reservedPrefix{{prefix: QuaderPrefix, owner: "Quader"}}
+	}
+	for _, p := range ps {
+		if strings.HasPrefix(key, p.prefix) {
+			return p.prefix, p.owner, true
+		}
+	}
+	return "", "", false
+}
+
+// Refusal is the 422 reserved_property of a key below a reserved namespace, naming the key, the namespace and who writes it.
+func (r Reserved) Refusal(key string) error {
+	prefix, owner, ok := r.Owner(key)
+	if !ok {
+		return nil
+	}
+	who := "Quader maintains"
+	if owner != "Quader" {
+		who = "the " + owner + " format writes"
+	}
+	return errs.E(errs.Unprocessable, errs.CodeReservedProperty,
+		fmt.Sprintf("The property %q is below %s, the namespace %s; it is shown and never written by a client. Choose a key outside the reserved namespaces %s.",
+			key, prefix, who, strings.Join(r.Prefixes(), ", ")),
+		errs.WithExtension("key", key), errs.WithExtension("namespace", prefix))
+}

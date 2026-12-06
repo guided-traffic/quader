@@ -108,10 +108,14 @@ func (a *App) wireFiles(ctx context.Context, in infra, repo repositoryArea, id i
 	if err != nil {
 		return filesArea{}, err
 	}
-	svc, err := files.New(files.Options{
+	fo := files.Options{
 		Items: store, Repos: repo.reader, Formats: fm.seam, Enforce: vz.enforcer, Malware: mw.gate, Signatures: sg.gate, Writes: in.sys, Log: log,
 		Refusals: a.deliveryRecorder(), Quota: a.quotaService(),
-	})
+	}
+	if va := part[virtualArea](a.parts); va.routing != nil {
+		fo.Router = va.routing // a read of properties through a virtual repository is routed as its read (R-STOR-020)
+	}
+	svc, err := files.New(fo)
 	if err != nil {
 		return filesArea{}, err
 	}

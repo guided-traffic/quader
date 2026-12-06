@@ -29,6 +29,7 @@ unless the line is too short, and then breaks at the joint with a hyphen; withou
 | project member, project role (Reader, Developer, Maintainer, Owner) | Projektmitglied, Projektrolle (Leser, Entwickler, Maintainer, Eigentümer) |
 | move (a repository to another project) | verschieben |
 | repository | Repository |
+| property, property set | Eigenschaft, Eigenschaftsset |
 | status | Status |
 | management API | Management-API |
 | user, group | Benutzer, Gruppe |

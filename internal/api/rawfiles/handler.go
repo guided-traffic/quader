@@ -34,6 +34,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
+	"github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -101,18 +102,54 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.serveLink(w, r)
 		return
 	}
-	key, rest, ok := splitPath(r.URL.EscapedPath())
+	escaped := r.URL.EscapedPath()
+	var matrix properties.Set
+	if r.Method == http.MethodPut {
+		// Matrix parameters in the repository-key segment of a deploy (R-STOR-009); every other method keeps the answer of a
+		// key with ";", which is no key (404), so neither a read nor a Bastion's classification changes.
+		var err error
+		if escaped, matrix, err = cutMatrix(escaped); err != nil {
+			httpserver.Problem(w, r, err)
+			return
+		}
+	}
+	key, rest, ok := splitPath(escaped)
 	if !ok {
 		httpserver.Problem(w, r, errs.E(errs.NotFound, errs.CodeNotFound, "No route matches the request path."))
 		return
 	}
-	h.serve(w, r, key, rest, 0)
+	h.serve(w, r, key, rest, 0, matrix)
+}
+
+// cutMatrix removes the matrix parameters from the repository-key segment of an escaped /files/ path and returns them
+// (properties.CutMatrix): "/files/web/generic-local;build.number=17/a/b.bin" is "/files/web/generic-local/a/b.bin" with one property.
+// A path without them is returned as it is.
+func cutMatrix(escaped string) (string, properties.Set, error) {
+	tail, ok := strings.CutPrefix(escaped, Prefix)
+	if !ok {
+		return escaped, nil, nil
+	}
+	project, tail, ok := strings.Cut(tail, "/")
+	if !ok {
+		return escaped, nil, nil
+	}
+	seg, rest, hasRest := strings.Cut(tail, "/")
+	key, set, err := properties.CutMatrix(seg)
+	if err != nil || set == nil {
+		return escaped, nil, err
+	}
+	out := Prefix + project + "/" + key
+	if hasRest {
+		out += "/" + rest
+	}
+	return out, set, nil
 }
 
 // serve answers a request of repository key whose escaped path below the repository is rest: the transfer of /files/
 // and, with maxUpload set by the content routes (content.go), the same transfer behind the limit of the UI's uploads.
 // maxUpload is the largest PUT the route takes; 0 is no limit of its own.
-func (h *Handler) serve(w http.ResponseWriter, r *http.Request, key qname.Repo, rest string, maxUpload int64) {
+// matrix are the matrix parameters of a deploy's address (R-STOR-009), nil for none.
+func (h *Handler) serve(w http.ResponseWriter, r *http.Request, key qname.Repo, rest string, maxUpload int64, matrix properties.Set) {
 	if strings.HasPrefix(rest, "/") {
 		// "/files/<projectKey>/<repoKey>//x": CleanPath ignores one leading slash, which here is an
 		// empty first segment (R-GENERIC-002).
@@ -163,7 +200,7 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, key qname.Repo, 
 		case http.MethodGet, http.MethodHead:
 			h.get(w, r, caller, key, p)
 		case http.MethodPut:
-			h.put(w, r, caller, key, p, maxUpload)
+			h.put(w, r, caller, key, p, maxUpload, matrix)
 		default:
 			h.delete(w, r, caller, key, p)
 		}
@@ -356,8 +393,14 @@ func queryOf(r *http.Request) string {
 }
 
 // put deploys a file or creates a folder (R-STOR-007).
-func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Caller, key qname.Repo, p repository.Cleaned, maxUpload int64) {
+func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Caller, key qname.Repo, p repository.Cleaned, maxUpload int64, matrix properties.Set) {
 	expect, err := edge.ParseReprDigest(r.Header)
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	// The properties of the deploy, from the header and the matrix parameters (R-STOR-009); the service decides annotate for them.
+	header, err := properties.ParseHeader(r.Header.Values(properties.HeaderName))
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -379,6 +422,7 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Calle
 		Repo: key, Path: p, Body: body, ContentLength: r.ContentLength, MediaType: mt, Expect: expect,
 		CreateOnly:  strings.TrimSpace(r.Header.Get("If-None-Match")) == "*",
 		BeginCommit: func() { httpserver.BeginCommit(ctx) },
+		Properties:  properties.Merge(header, matrix),
 	})
 	if err != nil {
 		httpserver.Problem(w, r, err)

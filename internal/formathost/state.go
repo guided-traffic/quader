@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/properties"
 )
 
 // requestState is what the host keeps for one request: the decisions that allowed a
@@ -29,6 +30,12 @@ type requestState struct {
 	// admitted is set once the storage quota admitted the request's upload (quota.go): the parts of one body (an npm publish's
 	// attachments, a NuGet package and its manifest) are one upload and cost one admission.
 	admitted bool
+	// props are the properties of the header Quader-Properties, read and decided once (properties.go).
+	props struct {
+		done bool
+		set  properties.Set
+		err  error
+	}
 }
 
 // noteRead remembers the first allowed read of a version.

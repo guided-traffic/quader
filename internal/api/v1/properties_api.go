@@ -2,61 +2,352 @@ package v1
 
 import (
 	"net/http"
+	"net/url"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/properties"
+	"github.com/guided-traffic/quader/internal/properties/sets"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// The operations of the tag properties (storage.md R-STOR-020, R-STOR-021, api-and-ui.md R-API-026) are declared in api/openapi.yaml
-// ahead of their handlers, so that the screens build on the contract; until the handlers land each answers 503, as an operation
-// whose service a replica lacks does.
+// The properties of files and folders (storage.md R-STOR-020, api-and-ui.md R-API-026) and the property sets (R-STOR-021). The
+// operations on an item's properties declare `read` on the path, which the shared step decides before the handler runs; the files
+// service decides `annotate` for a write, so that a caller who reads a virtual repository is told 405 rather than 403. The sets'
+// operations declare repositories:read-config and repositories:write-config; a repository's own sets `read` and `manage` on it.
 
-func propertiesNotBuilt(w http.ResponseWriter, r *http.Request) {
-	httpserver.Problem(w, r, unavailable("The properties of items and the property sets"))
+// itemPropertiesPath validates the path of a properties operation: a file or folder, never the root.
+func itemPropertiesPath(p string) (string, error) {
+	if p == "" {
+		return "", errs.E(errs.Invalid, errs.CodeInvalidPath, "The repository root has no properties; name a file or a folder.")
+	}
+	return CheckItemPath(p, PathOptions{})
 }
 
-// GetItemProperties answers 503 until its handler lands.
-func (s *Server) GetItemProperties(w http.ResponseWriter, r *http.Request, _, _ string, _ gen.GetItemPropertiesParams) {
-	propertiesNotBuilt(w, r)
+// GetItemProperties implements GET …/repositories/{repoKey}/properties (R-STOR-020).
+func (s *Server) GetItemProperties(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, params gen.GetItemPropertiesParams) {
+	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
+	svc, err := s.filesService()
+	var path string
+	if err == nil {
+		path, err = itemPropertiesPath(params.Path)
+	}
+	var keys []string
+	if err == nil && params.Keys != nil {
+		keys, err = properties.ParseKeys(*params.Keys)
+	}
+	var view files.PropertiesView
+	if err == nil {
+		var c files.Caller
+		if c, err = s.filesCaller(r, repoKey); err == nil {
+			view, err = svc.Properties(r.Context(), c, repoKey, path, keys)
+		}
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	out := gen.ItemProperties{Path: view.Path, Properties: map[string][]string(view.Properties), ReservedPrefixes: view.Reserved}
+	if out.Properties == nil {
+		out.Properties = map[string][]string{}
+	}
+	if view.ResolvedFrom != "" {
+		from := view.ResolvedFrom
+		out.ResolvedFrom = &from
+	}
+	writeJSON(w, r, http.StatusOK, out)
 }
 
-// PatchItemProperties answers 503 until its handler lands.
-func (s *Server) PatchItemProperties(w http.ResponseWriter, r *http.Request, _, _ string, _ gen.PatchItemPropertiesParams) {
-	propertiesNotBuilt(w, r)
+// PatchItemProperties implements PATCH …/repositories/{repoKey}/properties (R-STOR-020): a JSON merge patch.
+func (s *Server) PatchItemProperties(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, params gen.PatchItemPropertiesParams) {
+	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
+	svc, err := s.filesService()
+	var path string
+	if err == nil {
+		path, err = itemPropertiesPath(params.Path)
+	}
+	var body []byte
+	if err == nil {
+		body, err = ReadMergePatch(w, r, s.bodyLimit())
+	}
+	var ch properties.Change
+	if err == nil {
+		ch, err = properties.ParsePatch(body, svc.Reserved())
+	}
+	if err == nil {
+		err = s.changeProperties(r, svc, repoKey, path, params.Recursive, ch)
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
-// DeleteItemProperties answers 503 until its handler lands.
-func (s *Server) DeleteItemProperties(w http.ResponseWriter, r *http.Request, _, _ string, _ gen.DeleteItemPropertiesParams) {
-	propertiesNotBuilt(w, r)
+// DeleteItemProperties implements DELETE …/repositories/{repoKey}/properties (R-STOR-020): a merge patch that sets each key to null.
+func (s *Server) DeleteItemProperties(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, params gen.DeleteItemPropertiesParams) {
+	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
+	svc, err := s.filesService()
+	var path string
+	if err == nil {
+		path, err = itemPropertiesPath(params.Path)
+	}
+	var keys []string
+	if err == nil {
+		keys, err = properties.ParseKeys(params.Keys)
+	}
+	if err == nil && len(keys) == 0 {
+		err = badParam("keys", "names at least one key to remove")
+	}
+	ch := properties.Change{Remove: keys}
+	if err == nil {
+		err = ch.CheckReserved(svc.Reserved())
+	}
+	if err == nil {
+		err = s.changeProperties(r, svc, repoKey, path, params.Recursive, ch)
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
-// ListPropertySets answers 503 until its handler lands.
-func (s *Server) ListPropertySets(w http.ResponseWriter, r *http.Request) { propertiesNotBuilt(w, r) }
-
-// CreatePropertySet answers 503 until its handler lands.
-func (s *Server) CreatePropertySet(w http.ResponseWriter, r *http.Request) { propertiesNotBuilt(w, r) }
-
-// GetPropertySet answers 503 until its handler lands.
-func (s *Server) GetPropertySet(w http.ResponseWriter, r *http.Request, _ string) {
-	propertiesNotBuilt(w, r)
+func (s *Server) changeProperties(r *http.Request, svc *files.Service, repoKey qname.Repo, path string, recursive *bool, ch properties.Change) error {
+	c, err := s.filesCaller(r, repoKey)
+	if err != nil {
+		return err
+	}
+	_, err = svc.ChangeProperties(r.Context(), c, files.PropertiesRequest{
+		Repo: repoKey, Path: path, Recursive: recursive != nil && *recursive, Change: ch,
+	})
+	return err
 }
 
-// ReplacePropertySet answers 503 until its handler lands.
-func (s *Server) ReplacePropertySet(w http.ResponseWriter, r *http.Request, _ string, _ gen.ReplacePropertySetParams) {
-	propertiesNotBuilt(w, r)
+// propertySets returns the sets' service, or the 503 of a replica without it.
+func (s *Server) propertySets() (*sets.Service, error) {
+	if s.o.PropertySets == nil {
+		return nil, unavailable("The property sets")
+	}
+	return s.o.PropertySets, nil
 }
 
-// DeletePropertySet answers 503 until its handler lands.
-func (s *Server) DeletePropertySet(w http.ResponseWriter, r *http.Request, _ string, _ gen.DeletePropertySetParams) {
-	propertiesNotBuilt(w, r)
+func propertySetRep(in sets.Set) gen.PropertySet {
+	out := gen.PropertySet{
+		Name: in.Name, Description: in.Description, Repositories: in.Repositories, Revision: in.Revision,
+		CreatedAt: in.CreatedAt, UpdatedAt: in.UpdatedAt, Properties: make([]gen.PropertyDefinition, len(in.Properties)),
+	}
+	for i, d := range in.Properties {
+		out.Properties[i] = gen.PropertyDefinition{
+			Property: d.Property, ValueType: gen.PropertyDefinitionValueType(d.ValueType), DefaultValue: d.Default, AllowedValues: d.Allowed,
+		}
+	}
+	return out
 }
 
-// ListRepositoryPropertySets answers 503 until its handler lands.
-func (s *Server) ListRepositoryPropertySets(w http.ResponseWriter, r *http.Request, _, _ string) {
-	propertiesNotBuilt(w, r)
+func propertySetList(in []sets.Set) gen.PropertySetList {
+	out := gen.PropertySetList{Items: make([]gen.PropertySet, len(in))}
+	for i, set := range in {
+		out.Items[i] = propertySetRep(set)
+	}
+	return out
 }
 
-// SetRepositoryPropertySets answers 503 until its handler lands.
-func (s *Server) SetRepositoryPropertySets(w http.ResponseWriter, r *http.Request, _, _ string) {
-	propertiesNotBuilt(w, r)
+func propertySetIn(in gen.PropertySetInput) sets.Set {
+	out := sets.Set{Name: in.Name, Properties: make([]sets.Definition, len(in.Properties))}
+	if in.Description != nil {
+		out.Description = *in.Description
+	}
+	if in.Repositories != nil {
+		out.Repositories = *in.Repositories
+	}
+	for i, d := range in.Properties {
+		allowed := d.AllowedValues
+		if allowed == nil {
+			allowed = []string{}
+		}
+		out.Properties[i] = sets.Definition{Property: d.Property, ValueType: string(d.ValueType), Default: d.DefaultValue, Allowed: allowed}
+	}
+	return out
+}
+
+// ListPropertySets implements GET /api/v1/property-sets.
+func (s *Server) ListPropertySets(w http.ResponseWriter, r *http.Request) {
+	svc, err := s.propertySets()
+	var list []sets.Set
+	if err == nil {
+		list, err = svc.List(r.Context())
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, propertySetList(list))
+}
+
+// CreatePropertySet implements POST /api/v1/property-sets.
+func (s *Server) CreatePropertySet(w http.ResponseWriter, r *http.Request) {
+	svc, err := s.propertySets()
+	var in gen.PropertySetInput
+	if err == nil {
+		err = DecodeJSON(w, r, &in, s.bodyLimit())
+	}
+	var set sets.Set
+	if err == nil {
+		set, err = svc.Create(r.Context(), edge.ActorFrom(httpserver.PrincipalFrom(r.Context())), propertySetIn(in))
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	SetETag(w, set.Revision, "")
+	w.Header().Set("Location", httpserver.InfoFrom(r.Context()).BaseURL+"/api/v1/property-sets/"+url.PathEscape(set.Name))
+	writeJSON(w, r, http.StatusCreated, propertySetRep(set))
+}
+
+// GetPropertySet implements GET /api/v1/property-sets/{name}.
+func (s *Server) GetPropertySet(w http.ResponseWriter, r *http.Request, name string) {
+	svc, err := s.propertySets()
+	var set sets.Set
+	if err == nil {
+		set, err = svc.Get(r.Context(), name)
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	SetETag(w, set.Revision, "")
+	writeJSON(w, r, http.StatusOK, propertySetRep(set))
+}
+
+// ReplacePropertySet implements PUT /api/v1/property-sets/{name}.
+func (s *Server) ReplacePropertySet(w http.ResponseWriter, r *http.Request, name string, _ gen.ReplacePropertySetParams) {
+	svc, err := s.propertySets()
+	var rev int64
+	if err == nil {
+		rev, err = s.propertySetRevision(r, svc, name, true)
+	}
+	var in gen.PropertySetInput
+	if err == nil {
+		err = DecodeJSON(w, r, &in, s.bodyLimit())
+	}
+	var set sets.Set
+	if err == nil {
+		set, err = svc.Replace(r.Context(), edge.ActorFrom(httpserver.PrincipalFrom(r.Context())), name, rev, propertySetIn(in))
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	SetETag(w, set.Revision, "")
+	writeJSON(w, r, http.StatusOK, propertySetRep(set))
+}
+
+// DeletePropertySet implements DELETE /api/v1/property-sets/{name}.
+func (s *Server) DeletePropertySet(w http.ResponseWriter, r *http.Request, name string, _ gen.DeletePropertySetParams) {
+	svc, err := s.propertySets()
+	var rev int64
+	if err == nil {
+		rev, err = s.propertySetRevision(r, svc, name, false)
+	}
+	if err == nil {
+		err = svc.Delete(r.Context(), edge.ActorFrom(httpserver.PrincipalFrom(r.Context())), name, rev)
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// propertySetRevision is the revision a write of a set names: its If-Match, `*` and an absent header on a delete standing for the
+// current one; a tag that names no revision of it is the 412 of a stale one.
+func (s *Server) propertySetRevision(r *http.Request, svc *sets.Service, name string, required bool) (int64, error) {
+	pre, err := ParseIfMatch(r)
+	if err != nil {
+		return 0, err
+	}
+	if required {
+		if err := pre.Require(); err != nil {
+			return 0, err
+		}
+	}
+	cur, err := svc.Get(r.Context(), name)
+	if err != nil {
+		return 0, err
+	}
+	if !pre.Present {
+		return cur.Revision, nil
+	}
+	if !pre.Matches(cur.Revision, "") {
+		return 0, Failed(cur.Revision)
+	}
+	if rev, ok := pre.Revision(""); ok {
+		return rev, nil
+	}
+	return cur.Revision, nil // If-Match: *
+}
+
+// repositoryOfSets is the repository a request names for its sets, read from the replica's snapshot after the shared step decided
+// the action of the declaration; one that is being deleted is the 404 of a missing one.
+func (s *Server) repositoryOfSets(r *http.Request, key qname.Repo) (repository.Repository, error) {
+	if s.o.Repositories.Reader == nil {
+		return repository.Repository{}, unavailable("The repository snapshot")
+	}
+	repo, err := s.o.Repositories.Reader.ByName(r.Context(), key)
+	if err != nil {
+		return repository.Repository{}, err
+	}
+	if repo.Lifecycle != repository.Active {
+		return repository.Repository{}, errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "No repository has the requested key.")
+	}
+	return repo, nil
+}
+
+// ListRepositoryPropertySets implements GET …/repositories/{repoKey}/property-sets.
+func (s *Server) ListRepositoryPropertySets(w http.ResponseWriter, r *http.Request, projectKey, repoKey string) {
+	svc, err := s.propertySets()
+	var repo repository.Repository
+	if err == nil {
+		repo, err = s.repositoryOfSets(r, qname.Repo{Project: projectKey, Key: repoKey})
+	}
+	var list []sets.Set
+	if err == nil {
+		list, err = svc.ForRepository(r.Context(), repo.NumericID())
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, propertySetList(list))
+}
+
+// SetRepositoryPropertySets implements PUT …/repositories/{repoKey}/property-sets.
+func (s *Server) SetRepositoryPropertySets(w http.ResponseWriter, r *http.Request, projectKey, repoKey string) {
+	svc, err := s.propertySets()
+	var repo repository.Repository
+	if err == nil {
+		repo, err = s.repositoryOfSets(r, qname.Repo{Project: projectKey, Key: repoKey})
+	}
+	if err == nil && repo.Class == repository.Virtual {
+		err = errs.E(errs.MethodNotAllowed, errs.CodeMethodNotAllowed,
+			"A virtual repository's properties are read only, so it takes no property sets; assign them to its members.", errs.WithAllow("GET"))
+	}
+	var in gen.RepositoryPropertySetsInput
+	if err == nil {
+		err = DecodeJSON(w, r, &in, s.bodyLimit())
+	}
+	var list []sets.Set
+	if err == nil {
+		list, err = svc.AssignRepository(r.Context(), edge.ActorFrom(httpserver.PrincipalFrom(r.Context())), repo.NumericID(), repo.Name.String(), in.Sets)
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	writeJSON(w, r, http.StatusOK, propertySetList(list))
 }

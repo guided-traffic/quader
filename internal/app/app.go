@@ -251,6 +251,8 @@ type App struct {
 	quotaState
 	// cliLoginState holds the command-line login (wire_clilogin.go).
 	cliLoginState
+	// propertySetsState holds the service of the property sets (wire_property_sets.go).
+	propertySetsState
 	// requestsState holds the requests for an allow and the retention of what was fetched for examination (wire_delivery_requests.go).
 	requestsState
 	// catalogueState holds the upstream catalogue of the remote repositories (wire_upstream_catalogue.go).
@@ -758,10 +760,12 @@ func (a *App) apiOptions(doc *v1.Document, bastion v1.BastionServices, legal *le
 		// The delivery rules of a remote repository (wire_delivery_rules.go).
 		DeliveryRules: a.deliveryRulesAPI(),
 		// The cleanup rules (wire_cleanup.go).
-		Cleanup:    a.cleanupAPI(),
-		Quota:      a.quotaService(),
-		Deb:        a.debAPI(),
-		Resolution: a.resolutionExplainer(),
+		Cleanup: a.cleanupAPI(),
+		Quota:   a.quotaService(),
+		// The administrator's property sets (wire_property_sets.go).
+		PropertySets: a.propertySets(),
+		Deb:          a.debAPI(),
+		Resolution:   a.resolutionExplainer(),
 		// The imprint and the privacy notice of ui.legal, rendered once above (R-UI-225).
 		Legal: legal,
 		// The operations of the Bastion work answer 501 until their packages are built (wire_bastion.go).

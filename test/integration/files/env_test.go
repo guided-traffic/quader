@@ -61,6 +61,8 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/outbound"
+	"github.com/guided-traffic/quader/internal/properties"
+	"github.com/guided-traffic/quader/internal/properties/sets"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -723,6 +725,9 @@ func (r *replica) serve(o replicaOpts) {
 		FilesDecider: r.engine,
 		FileLinks:    r.links,
 		Cache:        v1.CacheServices{Invalidations: inv, Repositories: r.repos, Authz: r.engine},
+		PropertySets: sets.New(sets.Options{
+			DB: r.db, Audit: r.rec, Reserved: func() properties.Reserved { return r.files.Reserved() },
+		}),
 	})
 	api.Register(router)
 	ro := rawfiles.Options{Service: r.files, Decider: r.engine, Download: r.e.s3.cfg.Download, API: apiConfig()}

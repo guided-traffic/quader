@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -366,3 +367,9 @@ type denyDelete struct{ *access }
 func (d *denyDelete) PathsAllowed(_ context.Context, _ authz.Coordinate, _ authz.Action, paths []string, _ authz.Classifier) ([]bool, error) {
 	return make([]bool, len(paths)), nil
 }
+
+func (s *store) Properties(context.Context, int64, []string) (properties.Set, error) {
+	return properties.Set{}, nil
+}
+
+func (s *store) ChangeProperties(context.Context, items.PropertyChange) (int, error) { return 0, nil }

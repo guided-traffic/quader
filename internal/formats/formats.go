@@ -533,7 +533,7 @@ func CapabilitiesFor(id ID) Capabilities {
 // path inside a package, and the exposure facts of its adapter.
 func CatalogEntry(f Format) catalog.Entry {
 	d := f.Descriptor()
-	e := catalog.Entry{Facts: d.Facts, Names: d.Names, VersionCanon: d.VersionCanon}
+	e := catalog.Entry{Facts: d.Facts, Names: d.Names, VersionCanon: d.VersionCanon, PropertyPrefix: d.PropertyPrefix}
 	if v := f.View(); v != nil {
 		e.VersionOrder = v
 	}

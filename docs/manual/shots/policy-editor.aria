@@ -21,7 +21,7 @@
 - term: read
 - definition: Download and list.
 - term: annotate
-- definition: Reserved for file properties; has no effect yet.
+- definition: Set and remove the properties of files and folders.
 - term: deploy
 - definition: Publish new files and versions.
 - term: overwrite

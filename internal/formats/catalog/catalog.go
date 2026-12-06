@@ -389,6 +389,10 @@ type Entry struct {
 	// ImageEcosystem is the ecosystem of a format whose content the image scanning reads (R-VULN-033), "" for any other: its repositories
 	// have the scanning, and nothing matches them by name.
 	ImageEcosystem string
+	// PropertyPrefix is the format's property namespace, the descriptor's PropertyPrefix ("npm."), "" for a format without one.
+	// formats.Register derives it; the properties of items read it to refuse a client's key below it (storage.md R-STOR-020, ADR-334):
+	// the format replaces its keys there on its next write of the item, and a client must not state a fact the format states.
+	PropertyPrefix string
 	// Mirror is true for a format whose remote adapter can discover the packages of its upstream (the optional mirror
 	// interface, repositories-and-proxy.md R-REPO-050, ADR-152). formats.Register derives it; the repository model reads
 	// it to refuse remote.mode mirror where it is false.
@@ -712,4 +716,16 @@ func (r *Registry) CanonicalVersion(format, version string) (string, bool) {
 		return "", false
 	}
 	return e.VersionCanon.Canonical(version)
+}
+
+// PropertyPrefixes returns the property namespace of every format that has one, by the format's ID (storage.md R-STOR-020): the
+// namespaces besides quader. that no client writes.
+func (r *Registry) PropertyPrefixes() map[string]string {
+	out := map[string]string{}
+	for _, e := range r.List() {
+		if e.PropertyPrefix != "" {
+			out[string(e.ID)] = e.PropertyPrefix
+		}
+	}
+	return out
 }
