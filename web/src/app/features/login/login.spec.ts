@@ -6,6 +6,7 @@ import { ApiError } from '../../api/problem';
 import { seriousViolations } from '../../testing/axe';
 import { FakeLoginApi, provideFakeApis } from '../../api/testing/fakes';
 import { BrowserNavigation } from '../../core/browser-navigation';
+import { SecurityKeys } from '../../core/security-key';
 import { routes } from '../../app.routes';
 import { App } from '../../app';
 
@@ -228,5 +229,100 @@ describe('Sign-in screen', () => {
     fixture.detectChanges();
     expect(root.querySelector('.local-error')?.textContent).toContain('wrong');
     expect(await seriousViolations(root)).toEqual([]);
+  });
+
+  /** The browser's security-key step, answered by the test: an assertion, or the DOMException the browser throws. */
+  function fakeKey(answer: () => Promise<unknown>): void {
+    const keys = TestBed.inject(SecurityKeys);
+    vi.spyOn(keys, 'assert').mockImplementation(answer as SecurityKeys['assert']);
+  }
+  const assertion = { credentialId: 'Xk3vQ2bN8sWm1pLr7tYc0A', clientDataJSON: 'e30', authenticatorData: 'AAAA', signature: 'MEUC' };
+
+  async function submit(root: HTMLElement, fixture: { whenStable(): Promise<unknown>; detectChanges(): void }): Promise<void> {
+    const form = root.querySelector('form.local') as HTMLFormElement;
+    const password = form.querySelector('input[type="password"]') as HTMLInputElement;
+    password.value = 'correct horse battery staple';
+    password.dispatchEvent(new Event('input'));
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+  }
+
+  it('R-AUTH-048 with a key declared the sign-in draws a challenge and sends the key\'s assertion beside the password', async () => {
+    const { root, fixture } = await open('/login?auto_sign_in=false', (api) => {
+      api.optionsResult = { ...api.optionsResult, localLogin: true, localLoginSecurityKey: true };
+    });
+    fakeKey(async () => assertion);
+    expect(root.querySelector('form.local .key-note')?.textContent?.trim()).toBe('The browser then asks for your security key or passkey.');
+    await submit(root, fixture);
+    const api = TestBed.inject(LoginApi) as FakeLoginApi;
+    expect(api.challenges).toBe(1);
+    expect(api.localLogins).toEqual([{ username: '', password: 'correct horse battery staple', securityKey: assertion }]);
+    expect(TestBed.inject(SecurityKeys).assert).toHaveBeenCalledWith(api.challengeResult);
+  });
+
+  it('R-AUTH-048 without a declared key the password alone is sent and no challenge is drawn', async () => {
+    const { root, fixture } = await open('/login?auto_sign_in=false', (api) => {
+      api.optionsResult = { ...api.optionsResult, localLogin: true };
+    });
+    expect(root.querySelector('form.local .key-note')).toBeNull();
+    await submit(root, fixture);
+    const api = TestBed.inject(LoginApi) as FakeLoginApi;
+    expect(api.challenges).toBe(0);
+    expect(api.localLogins).toEqual([{ username: '', password: 'correct horse battery staple' }]);
+  });
+
+  it('R-AUTH-048 R-UI-217 while the browser waits for the key the form says so with the spinner, and Sign in is held', async () => {
+    let answer: (a: typeof assertion) => void = () => undefined;
+    const { root, fixture } = await open('/login?auto_sign_in=false', (api) => {
+      api.optionsResult = { ...api.optionsResult, localLogin: true, localLoginSecurityKey: true };
+    });
+    fakeKey(() => new Promise((r) => (answer = r)));
+    await submit(root, fixture);
+    expect(root.querySelector('form.local quader-loading.key-waiting')?.textContent?.trim()).toBe(
+      "Waiting for your security key: touch it, or choose a passkey in the browser's window.",
+    );
+    expect((root.querySelector('form.local button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
+    answer(assertion);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.querySelector('form.local quader-loading.key-waiting')).toBeNull();
+  });
+
+  it('R-AUTH-048 R-UI-216 a failed key step shows its sentence and the browser\'s error by name and message, and sends nothing', async () => {
+    const { root, fixture } = await open('/login?auto_sign_in=false', (api) => {
+      api.optionsResult = { ...api.optionsResult, localLogin: true, localLoginSecurityKey: true };
+    });
+    fakeKey(async () => {
+      throw new DOMException('The operation either timed out or was not allowed.', 'NotAllowedError');
+    });
+    await submit(root, fixture);
+    const notice = root.querySelector('form.local quader-key-failure');
+    expect(notice?.querySelector('[role="alert"]')?.textContent).toContain('it was cancelled, it timed out, or the key is not declared');
+    const facts = [...(notice?.querySelectorAll('dt, dd') ?? [])].map((e) => e.textContent?.trim());
+    expect(facts.slice(0, 4)).toEqual(['Browser error', 'NotAllowedError', "Browser's message", 'The operation either timed out or was not allowed.']);
+    expect((TestBed.inject(LoginApi) as FakeLoginApi).localLogins).toEqual([]);
+    expect(await seriousViolations(root)).toEqual([]);
+  });
+
+  it('R-AUTH-048 a refusal after a key names the key as well as the password, as the answer does not say which failed', async () => {
+    const { root, fixture } = await open('/login?auto_sign_in=false', (api) => {
+      api.optionsResult = { ...api.optionsResult, localLogin: true, localLoginSecurityKey: true };
+      api.localLogin = async () => {
+        throw new ApiError(401, { code: 'invalid_credentials' }, 'req-1');
+      };
+    });
+    fakeKey(async () => assertion);
+    await submit(root, fixture);
+    const notice = root.querySelector('form.local quader-error-notice');
+    expect(notice?.querySelector('[role="alert"]')?.textContent?.trim()).toBe('The user name, the password or the security key was not accepted.');
+    expect(notice?.textContent).toContain('invalid_credentials');
+  });
+
+  it('R-AUTH-048 the local form links to the registration of a security key', async () => {
+    const { root } = await open('/login?auto_sign_in=false');
+    const link = [...root.querySelectorAll('form.local a')].find((a) => a.textContent?.trim() === 'Register a security key');
+    expect(link?.getAttribute('href')).toBe('/login/security-key');
   });
 });

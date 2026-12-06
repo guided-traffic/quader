@@ -29,6 +29,13 @@ export const routes: Routes = [
     // <<< M1 ui-b
   },
   {
+    // The registration of the local administrator's security key (R-AUTH-048): public, the way back with every key lost.
+    path: 'login/security-key',
+    title: $localize`:@@route.security-key.title:Register a security key`,
+    data: { bare: true },
+    loadComponent: () => import('./features/login/security-key-register').then((m) => m.SecurityKeyRegister),
+  },
+  {
     // The post-logout redirect URI registered at the identity provider (R-UI-004): a contract.
     path: 'logged-out',
     title: $localize`:@@route.logged-out.title:Signed out`,

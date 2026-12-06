@@ -4,7 +4,7 @@ import { provideOwnershipFakes } from './fakes-ownership';
 import { Provider } from '@angular/core';
 import { provideViewReads } from '../providers';
 import { LegalApi, LegalPages } from '../legal-api';
-import { LoginApi, LoginOptions } from '../login-api';
+import { LocalChallenge, LoginApi, LoginOptions, SecurityKeyAssertion } from '../login-api';
 import { ApiError } from '../problem';
 import { LoadedPreferences, PreferencesApi, Preferences, PreferencesPatch } from '../preferences-api';
 import {
@@ -163,14 +163,28 @@ export class FakeLoginApi extends LoginApi {
     publicContent: false,
     autoRedirect: null,
   };
-  localLogins: { username: string; password: string }[] = [];
+  localLogins: { username: string; password: string; securityKey?: SecurityKeyAssertion }[] = [];
+  /** The answer of `POST /auth/local/challenge`; an `ApiError` is thrown. */
+  challengeResult: LocalChallenge | ApiError = {
+    challenge: 'Y2hhbGxlbmdlLW9mLTMyLWJ5dGVzLWZvci10aGUta2V5',
+    rpId: 'quader.example.com',
+    timeoutMs: 120_000,
+    keys: ['Xk3vQ2bN8sWm1pLr7tYc0A'],
+  };
+  challenges = 0;
 
   override async options(): Promise<LoginOptions> {
     return this.optionsResult;
   }
 
-  override async localLogin(username: string, password: string): Promise<void> {
-    this.localLogins.push({ username, password });
+  override async localChallenge(): Promise<LocalChallenge> {
+    this.challenges++;
+    if (this.challengeResult instanceof ApiError) throw this.challengeResult;
+    return this.challengeResult;
+  }
+
+  override async localLogin(username: string, password: string, securityKey?: SecurityKeyAssertion): Promise<void> {
+    this.localLogins.push(securityKey ? { username, password, securityKey } : { username, password });
   }
 }
 

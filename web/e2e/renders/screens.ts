@@ -149,6 +149,7 @@ import {
 import { downloadsButtonWalk, downloadsExpected, downloadsPanelWalk } from './upstream-downloads';
 import { failureExpected, failureNotices, failureStates } from './failures';
 import { loginLoadsWalk } from './login-loads';
+import { authSettingsKeysWalk, loginKeyWalk, registerKeyWalk } from './security-keys';
 import { sessionEndDialogWalk, sessionEndExpected, sessionEndVisitorSameWalk, sessionEndVisitorWalk, sessionEndWalk } from './session-end';
 import { loadingWalk, pageLoadExpected, pageLoadNotices, pageLoadWalk, pullPanelWalk } from './loading';
 import {
@@ -3851,6 +3852,18 @@ export const screens: readonly Screen[] = [
   { id: 'login-session-ended', path: '/ui/login?returnTo=%2Fprojects&ended=1', kinds: ['anonymous'] },
   // The sign-in's states that are the whole screen (R-UI-217): the options loading, and the redirect to the provider by its name.
   { id: 'login-loads', path: '/ui/login', kinds: ['anonymous'], walk: loginLoadsWalk, only: narrowAndWide, de: true },
+  // The local administrator's security keys (R-AUTH-048, security-keys.ts): the sign-in's key step (waiting, the browser's refusal, the
+  // server's), and the public registration page from the first key to two in one snippet.
+  {
+    id: 'login-security-key',
+    path: '/ui/login?auto_sign_in=false',
+    kinds: ['anonymous'],
+    walk: loginKeyWalk,
+    expected: [...noSession, { match: /^POST \/auth\/local\/login answered 401$/, why: 'the walk answers the sign-in after the key with a refusal' }],
+    notices: [{ match: /invalid_credentials/, why: 'the refusal after the key is the state the walk renders' }],
+    de: true,
+  },
+  { id: 'security-key-register', path: '/ui/login/security-key', kinds: ['anonymous'], walk: registerKeyWalk, expected: noSession, de: true },
   { id: 'logged-out', path: '/ui/logged-out', kinds: ['anonymous'] },
   // The imprint and the privacy notice (R-UI-225, R-UI-226) of the profile's configuration (deploy/ui-dev/config.sh): the imprint in
   // both languages with an address block, a table, links and an image shown as a link; the privacy notice in German only, so the English
@@ -4950,6 +4963,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-system-backups-verification', path: '/ui/admin/system/backups', kinds: admins, walk: backupVerifications, de: true },
   // In German: the longest word of a heading, "Authentifizierungseinstellungen", which broke inside itself at 390 px (Q-UI-1091).
   { id: 'admin-settings-auth', path: '/ui/admin/settings/auth', kinds: admins, de: true },
+  // The local administrator's keys and the banner of its session (R-AUTH-048): none declared, two, and the page at another host.
+  { id: 'admin-settings-auth-keys', path: '/ui/admin/settings/auth', kinds: admins, walk: authSettingsKeysWalk, de: true },
   { id: 'admin-settings-general', path: '/ui/admin/settings/general', kinds: admins, walk: restrictedLevels },
   // The malware scanning's page (R-MAL-023): every state of the administrator's, and the auditor's read-only page with the link to the finds.
   { id: 'admin-settings-malware', path: '/ui/admin/settings/malware', kinds: admins, walk: malwareSettings, de: true },

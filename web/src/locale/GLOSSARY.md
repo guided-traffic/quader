@@ -52,6 +52,8 @@ unless the line is too short, and then breaks at the joint with a hyphen; withou
 | source (of a role binding: API, Helm configuration) | Quelle (API, Helm-Konfiguration) |
 | identity provider | Identitätsanbieter |
 | break-glass account | Break-Glass-Konto |
+| security key, passkey (the local administrator's second factor, R-AUTH-048); a key declared in the Helm configuration; register a key | Sicherheitsschlüssel, Passkey; ein in der Helm-Konfiguration hinterlegter Schlüssel; einen Schlüssel registrieren |
+| relying party ID (the host a security key answers to) | Relying-Party-ID |
 | ceiling (configuration limit) | Obergrenze |
 | transfer (one answer with a body: a layer of an image, a package of an install; a download a person asks for is many), parallel transfers, Transfers (the group of the limits' editor) | Übertragung, gleichzeitige Übertragungen, Übertragungen |
 | draft (unsaved form content) | Entwurf |

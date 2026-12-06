@@ -3,10 +3,11 @@ import { Component, computed, effect, inject, input, resource, signal, untracked
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { LoginApi, LoginOptions } from '../../api/login-api';
+import { LoginApi, LoginOptions, SecurityKeyAssertion } from '../../api/login-api';
 import { ApiError } from '../../api/problem';
 import { BrowserNavigation, safeReturnTo } from '../../core/browser-navigation';
 import { asFailure } from '../../core/http/failure';
+import { SecurityKeys } from '../../core/security-key';
 import { SessionStore } from '../../core/session-store';
 import { Banner } from '../../shared/banner';
 import { QuaderMark } from '../../shared/brand/quader-mark';
@@ -14,6 +15,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf } from '../../shared/paged-resource';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { KeyFailure, KeyFailureNotice } from './key-failure';
 
 /**
  * Sign-in (R-UI-004, Q-UI-125). A screen without the shell, laid out as one column: the wordmark, the
@@ -22,13 +24,15 @@ import { Busy } from '../../shared/ui/busy';
  * the application for the provider's `startUrl` with `return_to` set to the UI route (R-AUTH-009: a
  * path under `/ui/`). `autoRedirect` navigates at once unless the URL carries `?auto_sign_in=false`,
  * which also shows the break-glass form; without it the form shows when `localLogin` is true. There is
- * no username and password form for regular users (INV-7). `?ended=1`, which `authGuard` sets for a session that has ended,
- * shows the fixed notice that it has; while there is public content it also waives `autoRedirect`, so the caller can choose to
+ * no username and password form for regular users (INV-7). With a security key declared (`localLoginSecurityKey`, R-AUTH-048) the
+ * form's **Sign in** draws a challenge and runs the browser's security-key step before it sends the password with the key's
+ * assertion; while the browser waits for the key the form says so, and a failed step is shown with the browser's error (Q-UI-1752).
+ * `?ended=1`, which `authGuard` sets for a session that has ended, shows the fixed notice that it has; while there is public content it also waives `autoRedirect`, so the caller can choose to
  * continue without signing in (Q-UI-710 to Q-UI-712).
  */
 @Component({
   selector: 'quader-login',
-  imports: [Busy, Loading, RouterLink, Banner, ErrorNotice, QuaderMark],
+  imports: [Busy, Loading, RouterLink, Banner, ErrorNotice, QuaderMark, KeyFailureNotice],
   template: `
     <quader-banner />
     <div class="bare-panel">
@@ -92,12 +96,22 @@ import { Busy } from '../../shared/ui/busy';
                   (input)="password.set($any($event.target).value)"
                 />
               </div>
+              @if (o.localLoginSecurityKey && !keyWaiting()) {
+                <p class="key-note" i18n="@@login.local.key-note">The browser then asks for your security key or passkey.</p>
+              }
+              @if (keyWaiting()) {
+                <quader-loading class="key-waiting" i18n="@@login.local.key-waiting">Waiting for your security key: touch it, or choose a passkey in the browser's window.</quader-loading>
+              }
+              @if (keyFailure(); as f) {
+                <quader-key-failure class="local-error" [failure]="f" />
+              }
               @if (localError(); as failure) {
-                <quader-error-notice class="local-error" [error]="failure" />
+                <quader-error-notice class="local-error" [error]="failure" [text]="refusalText()" />
               }
               <button class="btn btn-confirm btn-block" type="submit" [disabled]="busy()" [quaderBusy]="busy()" i18n="@@login.local.submit">
                 Sign in
               </button>
+              <p class="register"><a routerLink="/login/security-key" i18n="@@login.local.register">Register a security key</a></p>
             </form>
           }
 
@@ -168,13 +182,20 @@ import { Busy } from '../../shared/ui/busy';
       gap: var(--quader-space-1);
     }
     .unavailable,
-    .state {
+    .state,
+    .key-note,
+    .register {
       color: var(--quader-text-muted);
       font-size: var(--quader-text-muted-size);
       text-align: center;
     }
     .local-error {
       display: block;
+    }
+    .key-note,
+    .register,
+    .key-waiting {
+      margin: 0;
     }
     .divider {
       display: flex;
@@ -202,6 +223,7 @@ export class Login {
   private readonly session = inject(SessionStore);
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
+  private readonly keys = inject(SecurityKeys);
 
   /** Query parameters, bound by the router's component input binding. */
   readonly returnTo = input<string | undefined>();
@@ -224,6 +246,17 @@ export class Login {
   protected readonly busy = signal(false);
   /** A failed sign-in, shown as every failure is (R-UI-216): its sentence, the facts of the answer, Copy report. */
   protected readonly localError = signal<ApiError | null>(null);
+  /** The browser waits for the security key of the sign-in (R-AUTH-048). */
+  protected readonly keyWaiting = signal(false);
+  /** A failed security-key step: the browser's error, never an answer of the server. */
+  protected readonly keyFailure = signal<KeyFailure | null>(null);
+  /** The refusal followed a key's assertion, so `invalid_credentials` may be the key as well as the password (Q-AUTH-617). */
+  private readonly refusedWithKey = signal(false);
+  protected readonly refusalText = computed(() =>
+    this.refusedWithKey() && this.localError()?.code === 'invalid_credentials'
+      ? $localize`:@@login.local.refused-with-key:The user name, the password or the security key was not accepted.`
+      : null,
+  );
 
   /**
    * `?auto_sign_in=false` waives the automatic sign-in at the provider for this visit and shows the
@@ -284,8 +317,16 @@ export class Login {
     event.preventDefault();
     this.busy.set(true);
     this.localError.set(null);
+    this.keyFailure.set(null);
+    this.refusedWithKey.set(false);
     try {
-      await this.api.localLogin(this.username(), this.password());
+      let assertion: SecurityKeyAssertion | undefined;
+      if (this.options.value()?.localLoginSecurityKey) {
+        assertion = await this.securityKey();
+        if (!assertion) return;
+        this.refusedWithKey.set(true);
+      }
+      await this.api.localLogin(this.username(), this.password(), assertion);
       this.password.set('');
       await this.session.reload();
       await this.router.navigateByUrl(safeReturnTo(this.returnTo()));
@@ -293,6 +334,23 @@ export class Login {
       this.localError.set(asFailure(e));
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  /**
+   * The security-key step of a sign-in (R-AUTH-048): a new challenge for every attempt, then the browser's step. A failed step is the
+   * browser's error and ends the attempt (undefined); a failed challenge is the server's answer and is thrown to the form's notice.
+   */
+  private async securityKey(): Promise<SecurityKeyAssertion | undefined> {
+    const challenge = await this.api.localChallenge();
+    this.keyWaiting.set(true);
+    try {
+      return await this.keys.assert(challenge);
+    } catch (error) {
+      this.keyFailure.set({ error, step: 'sign-in', rpId: challenge.rpId, at: new Date() });
+      return undefined;
+    } finally {
+      this.keyWaiting.set(false);
     }
   }
 }

@@ -7,6 +7,9 @@
     - text: Password
     - textbox "Password"
     - button "Sign in"
+    - paragraph:
+      - link "Register a security key":
+        - /url: /ui/login/security-key
   - paragraph: or sign in with
   - list:
     - listitem:

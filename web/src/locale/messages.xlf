@@ -259,9 +259,17 @@
         <source>Sign in</source>
       </segment>
     </unit>
-    <unit id="route.logged-out.title">
+    <unit id="route.security-key.title">
       <notes>
         <note category="location">src/app/app.routes.ts:34</note>
+      </notes>
+      <segment>
+        <source>Register a security key</source>
+      </segment>
+    </unit>
+    <unit id="route.logged-out.title">
+      <notes>
+        <note category="location">src/app/app.routes.ts:41</note>
       </notes>
       <segment>
         <source>Signed out</source>
@@ -269,7 +277,7 @@
     </unit>
     <unit id="legal.imprint">
       <notes>
-        <note category="location">src/app/app.routes.ts:44</note>
+        <note category="location">src/app/app.routes.ts:51</note>
         <note category="location">src/app/features/legal/legal-page.ts:62</note>
         <note category="location">src/app/shared/legal-bar.ts:54,56</note>
         <note category="location">src/app/shared/legal-bar.ts:165</note>
@@ -280,7 +288,7 @@
     </unit>
     <unit id="legal.privacy">
       <notes>
-        <note category="location">src/app/app.routes.ts:52</note>
+        <note category="location">src/app/app.routes.ts:59</note>
         <note category="location">src/app/features/legal/legal-page.ts:63</note>
         <note category="location">src/app/shared/legal-bar.ts:66,68</note>
         <note category="location">src/app/shared/legal-bar.ts:165</note>
@@ -291,7 +299,7 @@
     </unit>
     <unit id="route.projects.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:66</note>
+        <note category="location">src/app/app.routes.ts:73</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:20</note>
       </notes>
       <segment>
@@ -300,7 +308,7 @@
     </unit>
     <unit id="route.repositories.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:74</note>
+        <note category="location">src/app/app.routes.ts:81</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:35</note>
         <note category="location">src/app/features/repositories/repositories.routes.ts:34</note>
         <note category="location">src/app/features/repositories/repositories.routes.ts:47</note>
@@ -311,8 +319,8 @@
     </unit>
     <unit id="search.results.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:86</note>
-        <note category="location">src/app/app.routes.ts:87</note>
+        <note category="location">src/app/app.routes.ts:93</note>
+        <note category="location">src/app/app.routes.ts:94</note>
         <note category="location">src/app/features/search/search-results.ts:437</note>
       </notes>
       <segment>
@@ -321,7 +329,7 @@
     </unit>
     <unit id="nav.guides">
       <notes>
-        <note category="location">src/app/app.routes.ts:93</note>
+        <note category="location">src/app/app.routes.ts:100</note>
         <note category="location">src/app/core/navigation.ts:101</note>
         <note category="location">src/app/features/search/search-model.ts:116</note>
       </notes>
@@ -331,7 +339,7 @@
     </unit>
     <unit id="route.dashboard.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:120</note>
+        <note category="location">src/app/app.routes.ts:127</note>
       </notes>
       <segment>
         <source>Dashboard</source>
@@ -339,7 +347,7 @@
     </unit>
     <unit id="wellknown.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:126</note>
+        <note category="location">src/app/app.routes.ts:133</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:292</note>
         <note category="location">src/app/features/upstream/upstream.routes.ts:7</note>
       </notes>
@@ -349,7 +357,7 @@
     </unit>
     <unit id="route.users.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:131</note>
+        <note category="location">src/app/app.routes.ts:138</note>
         <note category="location">src/app/features/users/users.routes.ts:7</note>
       </notes>
       <segment>
@@ -358,7 +366,7 @@
     </unit>
     <unit id="route.groups.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:136</note>
+        <note category="location">src/app/app.routes.ts:143</note>
         <note category="location">src/app/features/groups/groups.routes.ts:7</note>
       </notes>
       <segment>
@@ -367,7 +375,7 @@
     </unit>
     <unit id="route.service-accounts.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:141</note>
+        <note category="location">src/app/app.routes.ts:148</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:59</note>
         <note category="location">src/app/features/projects/project-list-pages.ts:41</note>
         <note category="location">src/app/features/service-accounts/service-accounts.routes.ts:7</note>
@@ -379,7 +387,7 @@
     </unit>
     <unit id="route.permissions.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:149</note>
+        <note category="location">src/app/app.routes.ts:156</note>
         <note category="location">src/app/features/permissions/permissions.routes.ts:7</note>
         <note category="location">src/app/features/permissions/permissions.routes.ts:29</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:54</note>
@@ -391,7 +399,7 @@
     </unit>
     <unit id="route.roles.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:155</note>
+        <note category="location">src/app/app.routes.ts:162</note>
         <note category="location">src/app/features/roles/roles.routes.ts:7</note>
       </notes>
       <segment>
@@ -400,7 +408,7 @@
     </unit>
     <unit id="route.tokens.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:160</note>
+        <note category="location">src/app/app.routes.ts:167</note>
         <note category="location">src/app/features/tokens/tokens.routes.ts:7</note>
       </notes>
       <segment>
@@ -409,7 +417,7 @@
     </unit>
     <unit id="usage.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:168</note>
+        <note category="location">src/app/app.routes.ts:175</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:66</note>
         <note category="location">src/app/features/usage/usage-overview.ts:160</note>
         <note category="location">src/app/features/usage/usage.routes.ts:43</note>
@@ -421,7 +429,7 @@
     </unit>
     <unit id="limits.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:174</note>
+        <note category="location">src/app/app.routes.ts:181</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:27</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:34</note>
         <note category="location">src/app/features/limits/limits-frame.ts:23,24</note>
@@ -433,7 +441,7 @@
     </unit>
     <unit id="route.ci.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:181</note>
+        <note category="location">src/app/app.routes.ts:188</note>
         <note category="location">src/app/features/ci/ci.routes.ts:13</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:73</note>
       </notes>
@@ -443,7 +451,7 @@
     </unit>
     <unit id="route.bastions.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:188</note>
+        <note category="location">src/app/app.routes.ts:195</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:9</note>
       </notes>
       <segment>
@@ -452,7 +460,7 @@
     </unit>
     <unit id="route.endpoints.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:194</note>
+        <note category="location">src/app/app.routes.ts:201</note>
         <note category="location">src/app/features/endpoints/endpoints.routes.ts:8</note>
       </notes>
       <segment>
@@ -461,7 +469,7 @@
     </unit>
     <unit id="route.audit.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:200</note>
+        <note category="location">src/app/app.routes.ts:207</note>
         <note category="location">src/app/features/audit/audit.routes.ts:7</note>
       </notes>
       <segment>
@@ -470,7 +478,7 @@
     </unit>
     <unit id="route.vulnerabilities.sources.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:206</note>
+        <note category="location">src/app/app.routes.ts:213</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -478,7 +486,7 @@
     </unit>
     <unit id="route.system.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:212</note>
+        <note category="location">src/app/app.routes.ts:219</note>
         <note category="location">src/app/features/system/system.routes.ts:15</note>
       </notes>
       <segment>
@@ -487,7 +495,7 @@
     </unit>
     <unit id="route.cleanup.admin.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:218</note>
+        <note category="location">src/app/app.routes.ts:225</note>
         <note category="location">src/app/features/cleanup/cleanup.routes.ts:37</note>
       </notes>
       <segment>
@@ -496,7 +504,7 @@
     </unit>
     <unit id="nav.settings">
       <notes>
-        <note category="location">src/app/app.routes.ts:223</note>
+        <note category="location">src/app/app.routes.ts:230</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -504,7 +512,7 @@
     </unit>
     <unit id="route.notfound.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:233</note>
+        <note category="location">src/app/app.routes.ts:240</note>
       </notes>
       <segment>
         <source>Page not found</source>
@@ -606,9 +614,25 @@
         <source>Local sign-in is switched off.</source>
       </segment>
     </unit>
-    <unit id="problem.provider_unavailable">
+    <unit id="problem.security_key_required">
       <notes>
         <note category="location">src/app/core/http/problem-messages-access.ts:22</note>
+      </notes>
+      <segment>
+        <source>The local administrator signs in with a security key besides the password. Reload the page and sign in again.</source>
+      </segment>
+    </unit>
+    <unit id="problem.security_key_not_declared">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-access.ts:24</note>
+      </notes>
+      <segment>
+        <source>No security key is declared for the local administrator. Reload the page and sign in with the password alone.</source>
+      </segment>
+    </unit>
+    <unit id="problem.provider_unavailable">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-access.ts:26</note>
       </notes>
       <segment>
         <source>The identity provider is not available right now.</source>
@@ -616,7 +640,7 @@
     </unit>
     <unit id="problem.principal_disabled">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:24</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:28</note>
       </notes>
       <segment>
         <source>This account is disabled.</source>
@@ -624,7 +648,7 @@
     </unit>
     <unit id="problem.username_invalid">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:26</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:30</note>
       </notes>
       <segment>
         <source>The user name may contain lower-case letters, digits and . _ @ + - only, and must start with a letter or digit.</source>
@@ -632,7 +656,7 @@
     </unit>
     <unit id="problem.managed_by_scim">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:28</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:32</note>
       </notes>
       <segment>
         <source>This object is managed by SCIM and cannot be changed here.</source>
@@ -640,7 +664,7 @@
     </unit>
     <unit id="problem.managed_by_config">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:30</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:34</note>
       </notes>
       <segment>
         <source>This object is set in the Helm configuration and can only be changed there.</source>
@@ -648,7 +672,7 @@
     </unit>
     <unit id="problem.auto_join_admin_conflict">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:32</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:36</note>
       </notes>
       <segment>
         <source>An auto-join group cannot hold the administrator role.</source>
@@ -656,7 +680,7 @@
     </unit>
     <unit id="problem.auto_join_member_conflict">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:34</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:38</note>
       </notes>
       <segment>
         <source>A group that is a member of a project cannot be an auto-join group. Remove it from the projects first.</source>
@@ -664,7 +688,7 @@
     </unit>
     <unit id="problem.role_binding_managed_by_configuration">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:36</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:40</note>
       </notes>
       <segment>
         <source>This role binding is declared in config.authz.role_bindings of the Helm configuration and can only be removed there.</source>
@@ -672,7 +696,7 @@
     </unit>
     <unit id="problem.role_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:38</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:42</note>
       </notes>
       <segment>
         <source>This role cannot be bound to this kind of principal.</source>
@@ -680,7 +704,7 @@
     </unit>
     <unit id="problem.unknown_role">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:40</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:44</note>
       </notes>
       <segment>
         <source>This role does not exist.</source>
@@ -688,7 +712,7 @@
     </unit>
     <unit id="problem.invalid_member">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:42</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:46</note>
       </notes>
       <segment>
         <source>A member does not exist or cannot be added.</source>
@@ -696,7 +720,7 @@
     </unit>
     <unit id="problem.invalid_ttl">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:44</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:48</note>
       </notes>
       <segment>
         <source>The lifetime is not valid.</source>
@@ -704,7 +728,7 @@
     </unit>
     <unit id="problem.ttl_exceeds_maximum">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:46</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:50</note>
       </notes>
       <segment>
         <source>The lifetime is longer than the maximum for this kind of token.</source>
@@ -712,7 +736,7 @@
     </unit>
     <unit id="problem.default_above_maximum">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:48</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:52</note>
       </notes>
       <segment>
         <source>The default lifetime cannot be longer than the maximum.</source>
@@ -720,7 +744,7 @@
     </unit>
     <unit id="problem.exceeds_ceiling">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:50</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:54</note>
       </notes>
       <segment>
         <source>The value is above the ceiling set in the Helm configuration.</source>
@@ -728,7 +752,7 @@
     </unit>
     <unit id="problem.non_expiring_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:52</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:56</note>
       </notes>
       <segment>
         <source>A token without an expiry is not allowed here.</source>
@@ -736,7 +760,7 @@
     </unit>
     <unit id="problem.non_expiring_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:54</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:58</note>
       </notes>
       <segment>
         <source>Only a service-account token can be created without an expiry.</source>
@@ -744,7 +768,7 @@
     </unit>
     <unit id="problem.invalid_scope">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:56</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:60</note>
       </notes>
       <segment>
         <source>The scope is not valid.</source>
@@ -752,7 +776,7 @@
     </unit>
     <unit id="problem.derivation_exceeds_parent">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:58</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:62</note>
       </notes>
       <segment>
         <source>A token cannot grant more than the token that creates it.</source>
@@ -760,7 +784,7 @@
     </unit>
     <unit id="problem.description_required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:60</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:64</note>
       </notes>
       <segment>
         <source>Enter a description.</source>
@@ -768,7 +792,7 @@
     </unit>
     <unit id="problem.token_limit_reached">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:62</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:66</note>
       </notes>
       <segment>
         <source>The limit of tokens for this owner is reached. Revoke a token first.</source>
@@ -776,7 +800,7 @@
     </unit>
     <unit id="problem.pat_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:64</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:68</note>
       </notes>
       <segment>
         <source>A personal token cannot be created with this credential.</source>
@@ -784,7 +808,7 @@
     </unit>
     <unit id="problem.ci_token_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:66</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:70</note>
       </notes>
       <segment>
         <source>A token issued to a pipeline cannot do this.</source>
@@ -792,7 +816,7 @@
     </unit>
     <unit id="problem.not_a_token">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:68</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:72</note>
       </notes>
       <segment>
         <source>The current credential is not a token.</source>
@@ -800,7 +824,7 @@
     </unit>
     <unit id="problem.invalid_action">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:70</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:74</note>
       </notes>
       <segment>
         <source>An action is not valid.</source>
@@ -808,7 +832,7 @@
     </unit>
     <unit id="problem.unknown_principal">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:72</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:76</note>
       </notes>
       <segment>
         <source>A principal does not exist.</source>
@@ -816,7 +840,7 @@
     </unit>
     <unit id="problem.unknown_repository">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:74</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:78</note>
       </notes>
       <segment>
         <source>A repository selector names a repository that does not exist.</source>
@@ -824,7 +848,7 @@
     </unit>
     <unit id="problem.unknown_format">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:76</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:80</note>
       </notes>
       <segment>
         <source>A selector names a format that does not exist.</source>
@@ -832,7 +856,7 @@
     </unit>
     <unit id="problem.duplicate_principal">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:78</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:82</note>
       </notes>
       <segment>
         <source>A principal appears twice in the policy.</source>
@@ -840,7 +864,7 @@
     </unit>
     <unit id="problem.action_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:80</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:84</note>
       </notes>
       <segment>
         <source>This principal cannot hold this action.</source>
@@ -848,7 +872,7 @@
     </unit>
     <unit id="problem.virtual_action_not_applicable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:82</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:86</note>
       </notes>
       <segment>
         <source>A virtual repository accepts only read and manage.</source>
@@ -856,7 +880,7 @@
     </unit>
     <unit id="problem.repository_outside_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:84</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:88</note>
       </notes>
       <segment>
         <source>A repository named here does not belong to this project, or does not exist.</source>
@@ -864,7 +888,7 @@
     </unit>
     <unit id="problem.unknown_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:86</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:90</note>
       </notes>
       <segment>
         <source>The project does not exist, or you do not administer it.</source>
@@ -872,7 +896,7 @@
     </unit>
     <unit id="problem.principal_outside_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:88</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:92</note>
       </notes>
       <segment>
         <source>A service account of a project can only be granted by the policies of its own project.</source>
@@ -880,7 +904,7 @@
     </unit>
     <unit id="problem.project_account_not_groupable">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:90</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:94</note>
       </notes>
       <segment>
         <source>A service account of a project cannot be a member of a group.</source>
@@ -888,7 +912,7 @@
     </unit>
     <unit id="problem.project_not_empty">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:92</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:96</note>
       </notes>
       <segment>
         <source>The project still has repositories or service accounts. Move or delete the repositories and delete the service accounts first.</source>
@@ -896,7 +920,7 @@
     </unit>
     <unit id="problem.public_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:94</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:98</note>
       </notes>
       <segment>
         <source>The Helm configuration admits no request without a credential (endpoints.default.auth.anonymous), so nothing can be public.</source>
@@ -904,7 +928,7 @@
     </unit>
     <unit id="problem.visibility_level_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:96</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:100</note>
       </notes>
       <segment>
         <source>Only an administrator of Quader can choose this visibility level. A level that is already set may be kept or lowered.</source>
@@ -912,7 +936,7 @@
     </unit>
     <unit id="problem.default_level_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:98</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:102</note>
       </notes>
       <segment>
         <source>A restricted level cannot be the default project visibility.</source>
@@ -920,7 +944,7 @@
     </unit>
     <unit id="problem.visibility_above_project">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:100</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:104</note>
       </notes>
       <segment>
         <source>A repository cannot be more open than its project.</source>
@@ -928,7 +952,7 @@
     </unit>
     <unit id="problem.visibility_wiki_above_artifacts">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:102</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:106</note>
       </notes>
       <segment>
         <source>The wiki cannot be more open than the repository.</source>
@@ -936,7 +960,7 @@
     </unit>
     <unit id="problem.principal_not_allowed">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:104</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:108</note>
       </notes>
       <segment>
         <source>Only users and groups can be members of a project. A service account, a CI mapping and the principals anonymous and authenticated cannot: a visibility level opens content to everyone instead.</source>
@@ -944,7 +968,7 @@
     </unit>
     <unit id="problem.secret_value_required">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:106</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:110</note>
       </notes>
       <segment>
         <source>Enter the password or token of this upstream again.</source>
@@ -952,7 +976,7 @@
     </unit>
     <unit id="problem.outbound_path_restricted">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-access.ts:108</note>
+        <note category="location">src/app/core/http/problem-messages-access.ts:112</note>
       </notes>
       <segment>
         <source>The outbound path of this repository is set by an administrator of Quader.</source>
@@ -3059,6 +3083,14 @@
       </notes>
       <segment>
         <source><ph id="0" equiv="key" disp="key"/> in <ph id="1" equiv="project" disp="projectName"/> (<ph id="2" equiv="ref" disp="ref"/>)</source>
+      </segment>
+    </unit>
+    <unit id="security-key.account">
+      <notes>
+        <note category="location">src/app/core/security-key.ts:108</note>
+      </notes>
+      <segment>
+        <source>Local administrator · <ph id="0" equiv="name" disp="name"/></source>
       </segment>
     </unit>
     <unit id="repo.badge.system">
@@ -16844,9 +16876,10 @@
     <unit id="copy.done">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:131</note>
+        <note category="location">src/app/features/login/key-failure.ts:160</note>
         <note category="location">src/app/features/repositories/upstream-test-result.ts:170</note>
         <note category="location">src/app/shared/copy-button.ts:36</note>
-        <note category="location">src/app/shared/error-notice.ts:419</note>
+        <note category="location">src/app/shared/error-notice.ts:424</note>
       </notes>
       <segment>
         <source>Copied to the clipboard.</source>
@@ -16855,9 +16888,10 @@
     <unit id="copy.failed">
       <notes>
         <note category="location">src/app/features/endpoints/endpoint-detail.ts:133</note>
+        <note category="location">src/app/features/login/key-failure.ts:162</note>
         <note category="location">src/app/features/repositories/upstream-test-result.ts:172</note>
         <note category="location">src/app/shared/copy-button.ts:39</note>
-        <note category="location">src/app/shared/error-notice.ts:421</note>
+        <note category="location">src/app/shared/error-notice.ts:426</note>
       </notes>
       <segment>
         <source>The clipboard is not available. Select the text and copy it.</source>
@@ -22052,6 +22086,112 @@
         <source>The token gets the default limit of technical tokens from the next request on.</source>
       </segment>
     </unit>
+    <unit id="key-failure.not-allowed">
+      <notes>
+        <note category="location">src/app/features/login/key-failure.ts:39</note>
+      </notes>
+      <segment>
+        <source>The security-key step ended without a key: it was cancelled, it timed out, or the key is not declared for this installation. Sign in again and use a declared key.</source>
+      </segment>
+    </unit>
+    <unit id="key-failure.register-not-allowed">
+      <notes>
+        <note category="location">src/app/features/login/key-failure.ts:40</note>
+      </notes>
+      <segment>
+        <source>The registration ended without a key: it was cancelled or it timed out. Register again.</source>
+      </segment>
+    </unit>
+    <unit id="key-failure.security">
+      <notes>
+        <note category="location">src/app/features/login/key-failure.ts:43</note>
+      </notes>
+      <segment>
+        <source>The browser refused the security-key step at this address. The declared keys answer only at <ph id="0" equiv="host" disp="host"/> and the addresses below it: sign in there.</source>
+      </segment>
+    </unit>
+    <unit id="key-failure.register-security">
+      <notes>
+        <note category="location">src/app/features/login/key-failure.ts:44</note>
+      </notes>
+      <segment>
+        <source>The browser refused to register a key for <ph id="0" equiv="host" disp="host"/>. A key needs this page at an https address, or at localhost.</source>
+      </segment>
+    </unit>
+    <unit id="key-failure.invalid-state">
+      <notes>
+        <note category="location">src/app/features/login/key-failure.ts:46</note>
+      </notes>
+      <segment>
+        <source>This key was registered on this page already. Use another key, or copy the entry above.</source>
+      </segment>
+    </unit>
+    <unit id="key-failure.not-supported">
+      <notes>
+        <note category="location">src/app/features/login/key-failure.ts:49</note>
+      </notes>
+      <segment>
+        <source>This key offers no key type Quader accepts: P-256 (ES256), Ed25519 (EdDSA) or RSA (RS256).</source>
+      </segment>
+    </unit>
+    <unit id="key-failure.no-public-key">
+      <notes>
+        <note category="location">src/app/features/login/key-failure.ts:51</note>
+      </notes>
+      <segment>
+        <source>The browser registered the key but does not hand out its public key. Register it in another browser.</source>
+      </segment>
+    </unit>
+    <unit id="key-failure.unavailable">
+      <notes>
+        <note category="location">src/app/features/login/key-failure.ts:53</note>
+      </notes>
+      <segment>
+        <source>This browser offers no security keys or passkeys here. Use a current browser, at an https address.</source>
+      </segment>
+    </unit>
+    <unit id="key-failure.abort">
+      <notes>
+        <note category="location">src/app/features/login/key-failure.ts:55</note>
+      </notes>
+      <segment>
+        <source>The security-key step was stopped. Try again.</source>
+      </segment>
+    </unit>
+    <unit id="key-failure.other">
+      <notes>
+        <note category="location">src/app/features/login/key-failure.ts:57</note>
+      </notes>
+      <segment>
+        <source>The browser&apos;s security-key step failed. Try again; if it fails again, report it with the details below.</source>
+      </segment>
+    </unit>
+    <unit id="error.copy-report">
+      <notes>
+        <note category="location">src/app/features/login/key-failure.ts:86,87</note>
+        <note category="location">src/app/features/repositories/upstream-test-result.ts:81,82</note>
+        <note category="location">src/app/shared/error-notice.ts:208,209</note>
+      </notes>
+      <segment>
+        <source>Copy report</source>
+      </segment>
+    </unit>
+    <unit id="key-failure.error">
+      <notes>
+        <note category="location">src/app/features/login/key-failure.ts:137</note>
+      </notes>
+      <segment>
+        <source>Browser error</source>
+      </segment>
+    </unit>
+    <unit id="key-failure.message">
+      <notes>
+        <note category="location">src/app/features/login/key-failure.ts:138</note>
+      </notes>
+      <segment>
+        <source>Browser&apos;s message</source>
+      </segment>
+    </unit>
     <unit id="loggedout.heading">
       <notes>
         <note category="location">src/app/features/login/logged-out.ts:18,19</note>
@@ -22078,7 +22218,7 @@
     </unit>
     <unit id="login.heading">
       <notes>
-        <note category="location">src/app/features/login/login.ts:36,38</note>
+        <note category="location">src/app/features/login/login.ts:40,42</note>
       </notes>
       <segment>
         <source>Sign in</source>
@@ -22086,7 +22226,7 @@
     </unit>
     <unit id="login.reauth">
       <notes>
-        <note category="location">src/app/features/login/login.ts:40,42</note>
+        <note category="location">src/app/features/login/login.ts:44,46</note>
       </notes>
       <segment>
         <source> The action you tried needs a recent sign-in. Sign in again, then repeat it. Your entries are kept. </source>
@@ -22094,7 +22234,7 @@
     </unit>
     <unit id="login.session-ended">
       <notes>
-        <note category="location">src/app/features/login/login.ts:44,48</note>
+        <note category="location">src/app/features/login/login.ts:48,52</note>
       </notes>
       <segment>
         <source> Your session has ended. Sign in again to continue where you left off. </source>
@@ -22102,7 +22242,7 @@
     </unit>
     <unit id="login.loading">
       <notes>
-        <note category="location">src/app/features/login/login.ts:52,53</note>
+        <note category="location">src/app/features/login/login.ts:56,57</note>
       </notes>
       <segment>
         <source>Loading the sign-in options.</source>
@@ -22110,7 +22250,7 @@
     </unit>
     <unit id="login.redirecting-to">
       <notes>
-        <note category="location">src/app/features/login/login.ts:56</note>
+        <note category="location">src/app/features/login/login.ts:60</note>
       </notes>
       <segment>
         <source>You are being redirected to sign in at <ph id="0" equiv="INTERPOLATION" disp="{{ to.name }}"/>.</source>
@@ -22118,7 +22258,7 @@
     </unit>
     <unit id="login.redirecting">
       <notes>
-        <note category="location">src/app/features/login/login.ts:58,60</note>
+        <note category="location">src/app/features/login/login.ts:62,64</note>
       </notes>
       <segment>
         <source>You are being redirected to sign in.</source>
@@ -22126,7 +22266,7 @@
     </unit>
     <unit id="login.no-providers">
       <notes>
-        <note category="location">src/app/features/login/login.ts:62,65</note>
+        <note category="location">src/app/features/login/login.ts:66,69</note>
       </notes>
       <segment>
         <source>No sign-in method is configured.</source>
@@ -22134,7 +22274,7 @@
     </unit>
     <unit id="login.local.heading">
       <notes>
-        <note category="location">src/app/features/login/login.ts:69,70</note>
+        <note category="location">src/app/features/login/login.ts:73,74</note>
       </notes>
       <segment>
         <source>Local administrator</source>
@@ -22142,7 +22282,7 @@
     </unit>
     <unit id="login.local.username">
       <notes>
-        <note category="location">src/app/features/login/login.ts:73,75</note>
+        <note category="location">src/app/features/login/login.ts:77,79</note>
       </notes>
       <segment>
         <source>Username</source>
@@ -22150,23 +22290,47 @@
     </unit>
     <unit id="login.local.password">
       <notes>
-        <note category="location">src/app/features/login/login.ts:84,86</note>
+        <note category="location">src/app/features/login/login.ts:88,90</note>
       </notes>
       <segment>
         <source>Password</source>
       </segment>
     </unit>
+    <unit id="login.local.key-note">
+      <notes>
+        <note category="location">src/app/features/login/login.ts:100,102</note>
+      </notes>
+      <segment>
+        <source>The browser then asks for your security key or passkey.</source>
+      </segment>
+    </unit>
+    <unit id="login.local.key-waiting">
+      <notes>
+        <note category="location">src/app/features/login/login.ts:103,105</note>
+      </notes>
+      <segment>
+        <source>Waiting for your security key: touch it, or choose a passkey in the browser&apos;s window.</source>
+      </segment>
+    </unit>
     <unit id="login.local.submit">
       <notes>
-        <note category="location">src/app/features/login/login.ts:99,100</note>
+        <note category="location">src/app/features/login/login.ts:112,113</note>
       </notes>
       <segment>
         <source> Sign in </source>
       </segment>
     </unit>
+    <unit id="login.local.register">
+      <notes>
+        <note category="location">src/app/features/login/login.ts:114,116</note>
+      </notes>
+      <segment>
+        <source>Register a security key</source>
+      </segment>
+    </unit>
     <unit id="login.or">
       <notes>
-        <note category="location">src/app/features/login/login.ts:106,107</note>
+        <note category="location">src/app/features/login/login.ts:120,121</note>
       </notes>
       <segment>
         <source>or sign in with</source>
@@ -22174,7 +22338,7 @@
     </unit>
     <unit id="login.with">
       <notes>
-        <note category="location">src/app/features/login/login.ts:121,122</note>
+        <note category="location">src/app/features/login/login.ts:135,136</note>
       </notes>
       <segment>
         <source>Sign in with</source>
@@ -22182,7 +22346,7 @@
     </unit>
     <unit id="login.unavailable">
       <notes>
-        <note category="location">src/app/features/login/login.ts:126,128</note>
+        <note category="location">src/app/features/login/login.ts:140,142</note>
       </notes>
       <segment>
         <source>Currently unavailable</source>
@@ -22190,11 +22354,179 @@
     </unit>
     <unit id="login.anonymous">
       <notes>
-        <note category="location">src/app/features/login/login.ts:135,137</note>
+        <note category="location">src/app/features/login/login.ts:149,151</note>
         <note category="location">src/app/shared/session-dialog.ts:50,52</note>
       </notes>
       <segment>
         <source>Continue without signing in</source>
+      </segment>
+    </unit>
+    <unit id="login.local.refused-with-key">
+      <notes>
+        <note category="location">src/app/features/login/login.ts:257</note>
+      </notes>
+      <segment>
+        <source>The user name, the password or the security key was not accepted.</source>
+      </segment>
+    </unit>
+    <unit id="security-key.heading">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:46,47</note>
+      </notes>
+      <segment>
+        <source>Register a security key</source>
+      </segment>
+    </unit>
+    <unit id="security-key.intro">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:48,51</note>
+      </notes>
+      <segment>
+        <source> A security key or passkey for the local administrator. Nothing is sent to Quader: the page writes the entry for the Helm configuration. </source>
+      </segment>
+    </unit>
+    <unit id="security-key.for">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:52</note>
+      </notes>
+      <segment>
+        <source>Registers keys for</source>
+      </segment>
+    </unit>
+    <unit id="security-key.name">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:62</note>
+      </notes>
+      <segment>
+        <source>Name</source>
+      </segment>
+    </unit>
+    <unit id="security-key.name-hint">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:63,65</note>
+      </notes>
+      <segment>
+        <source>Lower-case letters, digits and hyphens; one name per key.</source>
+      </segment>
+    </unit>
+    <unit id="security-key.waiting">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:69,71</note>
+      </notes>
+      <segment>
+        <source>Waiting for your key: touch it, or choose where the browser saves the passkey.</source>
+      </segment>
+    </unit>
+    <unit id="security-key.register">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:76,78</note>
+      </notes>
+      <segment>
+        <source>Register a security key</source>
+      </segment>
+    </unit>
+    <unit id="security-key.register-another">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:78,80</note>
+      </notes>
+      <segment>
+        <source>Register another key</source>
+      </segment>
+    </unit>
+    <unit id="security-key.entries">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:85,87</note>
+      </notes>
+      <segment>
+        <source>Entries for the Helm configuration</source>
+      </segment>
+    </unit>
+    <unit id="security-key.one">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:88,89</note>
+      </notes>
+      <segment>
+        <source>One key registered. Register a second one as a spare: any declared key signs in.</source>
+      </segment>
+    </unit>
+    <unit id="security-key.several">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:90</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="INTERPOLATION" disp="{{ keys().length }}"/> keys registered.</source>
+      </segment>
+    </unit>
+    <unit id="security-key.paste">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:94,96</note>
+      </notes>
+      <segment>
+        <source> Add the entries to <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">config.auth.break_glass.security_keys</pc> beside the keys declared there, then roll out. The keys sign in after the rollout. </source>
+      </segment>
+    </unit>
+    <unit id="security-key.back">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:101,104</note>
+      </notes>
+      <segment>
+        <source>Back to Quader</source>
+      </segment>
+    </unit>
+    <unit id="security-key.for-about">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:144</note>
+      </notes>
+      <segment>
+        <source>the address a key answers to</source>
+      </segment>
+    </unit>
+    <unit id="security-key.for-help">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:145</note>
+      </notes>
+      <segment>
+        <source>A key signs in at this host and the hosts below it only. Open this page at the address the local administrator signs in at, the host of config.server.base_url.</source>
+      </segment>
+    </unit>
+    <unit id="security-key.copy">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:146</note>
+      </notes>
+      <segment>
+        <source>Copy entries</source>
+      </segment>
+    </unit>
+    <unit id="security-key.name-empty">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:156</note>
+      </notes>
+      <segment>
+        <source>Enter a name.</source>
+      </segment>
+    </unit>
+    <unit id="security-key.name-long">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:157</note>
+      </notes>
+      <segment>
+        <source>At most 64 characters.</source>
+      </segment>
+    </unit>
+    <unit id="security-key.name-pattern">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:158</note>
+      </notes>
+      <segment>
+        <source>Lower-case letters and digits, in words joined by single hyphens.</source>
+      </segment>
+    </unit>
+    <unit id="security-key.name-taken">
+      <notes>
+        <note category="location">src/app/features/login/security-key-register.ts:159</note>
+      </notes>
+      <segment>
+        <source>A key of this name was registered above.</source>
       </segment>
     </unit>
     <unit id="notfound.heading">
@@ -26554,7 +26886,7 @@
     <unit id="settings.loading">
       <notes>
         <note category="location">src/app/features/projects/project-settings.ts:265,268</note>
-        <note category="location">src/app/features/settings/auth-settings.html:170,172</note>
+        <note category="location">src/app/features/settings/auth-settings.html:209,211</note>
         <note category="location">src/app/features/settings/malware-settings.html:219,221</note>
         <note category="location">src/app/features/settings/signature-settings.html:195,197</note>
       </notes>
@@ -37086,15 +37418,6 @@
         <source>valid until <ph id="0" equiv="date" disp="until"/></source>
       </segment>
     </unit>
-    <unit id="error.copy-report">
-      <notes>
-        <note category="location">src/app/features/repositories/upstream-test-result.ts:81,82</note>
-        <note category="location">src/app/shared/error-notice.ts:208,209</note>
-      </notes>
-      <segment>
-        <source>Copy report</source>
-      </segment>
-    </unit>
     <unit id="upstream.test.ok-credentials">
       <notes>
         <note category="location">src/app/features/repositories/upstream-test-words.ts:42</note>
@@ -42326,7 +42649,7 @@
     <unit id="auth-settings.pat">
       <notes>
         <note category="location">src/app/features/settings/auth-settings.html:23,24</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:222</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:253</note>
       </notes>
       <segment>
         <source>Personal tokens</source>
@@ -42335,7 +42658,7 @@
     <unit id="auth-settings.pat-default">
       <notes>
         <note category="location">src/app/features/settings/auth-settings.html:27,29</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:224</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:255</note>
       </notes>
       <segment>
         <source>Default lifetime (days)</source>
@@ -42344,7 +42667,7 @@
     <unit id="auth-settings.pat-max">
       <notes>
         <note category="location">src/app/features/settings/auth-settings.html:38,40</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:225</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:256</note>
       </notes>
       <segment>
         <source>Maximum lifetime (days)</source>
@@ -42353,7 +42676,7 @@
     <unit id="auth-settings.sat">
       <notes>
         <note category="location">src/app/features/settings/auth-settings.html:46,47</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:223</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:254</note>
       </notes>
       <segment>
         <source>Service account tokens</source>
@@ -42362,7 +42685,7 @@
     <unit id="auth-settings.sat-default">
       <notes>
         <note category="location">src/app/features/settings/auth-settings.html:50,52</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:229</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:260</note>
       </notes>
       <segment>
         <source>Default lifetime (days)</source>
@@ -42371,7 +42694,7 @@
     <unit id="auth-settings.sat-max">
       <notes>
         <note category="location">src/app/features/settings/auth-settings.html:61,63</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:230</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:261</note>
       </notes>
       <segment>
         <source>Maximum lifetime (days)</source>
@@ -42388,7 +42711,7 @@
     <unit id="auth-settings.notice-lead">
       <notes>
         <note category="location">src/app/features/settings/auth-settings.html:73,75</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:231</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:262</note>
       </notes>
       <segment>
         <source>Notify this many days before a token expires</source>
@@ -42484,7 +42807,7 @@
     </unit>
     <unit id="auth-settings.break-glass-locked">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:124</note>
+        <note category="location">src/app/features/settings/auth-settings.html:124,125</note>
       </notes>
       <segment>
         <source>Locked until</source>
@@ -42514,9 +42837,57 @@
         <source>This replica still holds a replaced password. Every local sign-in here is refused until the rotated Secret reaches it.</source>
       </segment>
     </unit>
+    <unit id="auth-settings.keys-lead">
+      <notes>
+        <note category="location">src/app/features/settings/auth-settings.html:150,153</note>
+      </notes>
+      <segment>
+        <source> With the password, any one of these security keys signs in. They are declared in <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;">config.auth.break_glass.security_keys</pc> of the Helm configuration. </source>
+      </segment>
+    </unit>
+    <unit id="auth-settings.keys-register-another">
+      <notes>
+        <note category="location">src/app/features/settings/auth-settings.html:162,163</note>
+      </notes>
+      <segment>
+        <source>Register another security key</source>
+      </segment>
+    </unit>
+    <unit id="auth-settings.keys-none">
+      <notes>
+        <note category="location">src/app/features/settings/auth-settings.html:166,167</note>
+      </notes>
+      <segment>
+        <source>The password alone signs in: no security key is declared.</source>
+      </segment>
+    </unit>
+    <unit id="auth-settings.keys-register">
+      <notes>
+        <note category="location">src/app/features/settings/auth-settings.html:167,170</note>
+      </notes>
+      <segment>
+        <source>Register a security key</source>
+      </segment>
+    </unit>
+    <unit id="auth-settings.rp-id">
+      <notes>
+        <note category="location">src/app/features/settings/auth-settings.html:173</note>
+      </notes>
+      <segment>
+        <source>Security keys answer at</source>
+      </segment>
+    </unit>
+    <unit id="auth-settings.rp-id-elsewhere">
+      <notes>
+        <note category="location">src/app/features/settings/auth-settings.html:179,180</note>
+      </notes>
+      <segment>
+        <source>This page is open at <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ host }}"/></pc>,</pc> where no key signs in: register and sign in at <pc id="3" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="4" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="5" equiv="INTERPOLATION_1" disp="{{ rpId }}"/></pc>.</pc></source>
+      </segment>
+    </unit>
     <unit id="auth-settings.sessions">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:147,149</note>
+        <note category="location">src/app/features/settings/auth-settings.html:186,188</note>
       </notes>
       <segment>
         <source>Sessions</source>
@@ -42524,7 +42895,7 @@
     </unit>
     <unit id="auth-settings.idle">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:149,150</note>
+        <note category="location">src/app/features/settings/auth-settings.html:188,189</note>
       </notes>
       <segment>
         <source>Idle timeout</source>
@@ -42532,7 +42903,7 @@
     </unit>
     <unit id="auth-settings.absolute">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:151,152</note>
+        <note category="location">src/app/features/settings/auth-settings.html:190,191</note>
       </notes>
       <segment>
         <source>Absolute timeout</source>
@@ -42540,7 +42911,7 @@
     </unit>
     <unit id="auth-settings.max-sessions">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:153,154</note>
+        <note category="location">src/app/features/settings/auth-settings.html:192,193</note>
       </notes>
       <segment>
         <source>Sessions per user</source>
@@ -42548,7 +42919,7 @@
     </unit>
     <unit id="auth-settings.recent">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:155,156</note>
+        <note category="location">src/app/features/settings/auth-settings.html:194,195</note>
       </notes>
       <segment>
         <source>Recent sign-in window</source>
@@ -42556,7 +42927,7 @@
     </unit>
     <unit id="auth-settings.clients">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:159,161</note>
+        <note category="location">src/app/features/settings/auth-settings.html:198,200</note>
       </notes>
       <segment>
         <source>Clients</source>
@@ -42564,7 +42935,7 @@
     </unit>
     <unit id="auth-settings.basic-on">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:162,164</note>
+        <note category="location">src/app/features/settings/auth-settings.html:201,203</note>
       </notes>
       <segment>
         <source>HTTP Basic with a token as the password is enabled.</source>
@@ -42572,7 +42943,7 @@
     </unit>
     <unit id="auth-settings.basic-off">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.html:164,167</note>
+        <note category="location">src/app/features/settings/auth-settings.html:203,206</note>
       </notes>
       <segment>
         <source>HTTP Basic with a token as the password is disabled.</source>
@@ -42580,7 +42951,7 @@
     </unit>
     <unit id="auth-settings.break-glass-superseded-name">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.ts:78</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:90</note>
       </notes>
       <segment>
         <source>Replaced password of the local administrator</source>
@@ -42588,15 +42959,63 @@
     </unit>
     <unit id="auth-settings.break-glass-superseded-note">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.ts:79</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:91</note>
       </notes>
       <segment>
         <source>Kubernetes brings a rotated Secret to each pod within about two minutes. If this stays, restart the pod of this replica.</source>
       </segment>
     </unit>
+    <unit id="auth-settings.keys-caption">
+      <notes>
+        <note category="location">src/app/features/settings/auth-settings.ts:94</note>
+      </notes>
+      <segment>
+        <source>Security keys of the local administrator</source>
+      </segment>
+    </unit>
+    <unit id="auth-settings.key-name">
+      <notes>
+        <note category="location">src/app/features/settings/auth-settings.ts:96</note>
+      </notes>
+      <segment>
+        <source>Name</source>
+      </segment>
+    </unit>
+    <unit id="auth-settings.key-algorithm">
+      <notes>
+        <note category="location">src/app/features/settings/auth-settings.ts:97</note>
+      </notes>
+      <segment>
+        <source>Algorithm</source>
+      </segment>
+    </unit>
+    <unit id="auth-settings.key-credential">
+      <notes>
+        <note category="location">src/app/features/settings/auth-settings.ts:98</note>
+      </notes>
+      <segment>
+        <source>Credential ID</source>
+      </segment>
+    </unit>
+    <unit id="auth-settings.rp-id-name">
+      <notes>
+        <note category="location">src/app/features/settings/auth-settings.ts:100</note>
+      </notes>
+      <segment>
+        <source>Relying party ID</source>
+      </segment>
+    </unit>
+    <unit id="auth-settings.rp-id-help">
+      <notes>
+        <note category="location">src/app/features/settings/auth-settings.ts:101</note>
+      </notes>
+      <segment>
+        <source>The host of config.server.base_url. A key signs in at this host and the hosts below it only, so register it there.</source>
+      </segment>
+    </unit>
     <unit id="auth-settings.draft">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.ts:109</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:133</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save them again.</source>
@@ -42604,7 +43023,7 @@
     </unit>
     <unit id="auth-settings.ceiling">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.ts:190</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:221</note>
       </notes>
       <segment>
         <source>Ceiling from the Helm configuration: <ph id="0" equiv="duration" disp="this.duration(seconds)"/></source>
@@ -42612,8 +43031,8 @@
     </unit>
     <unit id="auth-settings.saved">
       <notes>
-        <note category="location">src/app/features/settings/auth-settings.ts:207</note>
-        <note category="location">src/app/features/settings/auth-settings.ts:246</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:238</note>
+        <note category="location">src/app/features/settings/auth-settings.ts:277</note>
       </notes>
       <segment>
         <source>Settings saved.</source>
@@ -62124,9 +62543,57 @@
         <source>Copy client address</source>
       </segment>
     </unit>
+    <unit id="banner.local-admin-label">
+      <notes>
+        <note category="location">src/app/shared/banner.ts:25,27</note>
+      </notes>
+      <segment>
+        <source>Local administrator session</source>
+      </segment>
+    </unit>
+    <unit id="banner.local-admin-lead">
+      <notes>
+        <note category="location">src/app/shared/banner.ts:30,31</note>
+      </notes>
+      <segment>
+        <source>Local administrator session.</source>
+      </segment>
+    </unit>
+    <unit id="banner.local-admin-key">
+      <notes>
+        <note category="location">src/app/shared/banner.ts:32,33</note>
+      </notes>
+      <segment>
+        <source>Signed in with the security key <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;"><pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="2" equiv="INTERPOLATION" disp="{{ key }}"/></pc>.</pc></source>
+      </segment>
+    </unit>
+    <unit id="banner.local-admin-lead-warning">
+      <notes>
+        <note category="location">src/app/shared/banner.ts:35,36</note>
+      </notes>
+      <segment>
+        <source>Warning: local administrator session.</source>
+      </segment>
+    </unit>
+    <unit id="banner.local-admin-password">
+      <notes>
+        <note category="location">src/app/shared/banner.ts:37,38</note>
+      </notes>
+      <segment>
+        <source>Signed in with the password alone.</source>
+      </segment>
+    </unit>
+    <unit id="banner.local-admin-register">
+      <notes>
+        <note category="location">src/app/shared/banner.ts:38,41</note>
+      </notes>
+      <segment>
+        <source>Register a security key</source>
+      </segment>
+    </unit>
     <unit id="banner.maintenance-label">
       <notes>
-        <note category="location">src/app/shared/banner.ts:90</note>
+        <note category="location">src/app/shared/banner.ts:127</note>
       </notes>
       <segment>
         <source>Maintenance notice</source>
@@ -62134,7 +62601,7 @@
     </unit>
     <unit id="banner.label">
       <notes>
-        <note category="location">src/app/shared/banner.ts:91</note>
+        <note category="location">src/app/shared/banner.ts:128</note>
       </notes>
       <segment>
         <source>System notice</source>
@@ -62142,7 +62609,7 @@
     </unit>
     <unit id="banner.maintenance-lead">
       <notes>
-        <note category="location">src/app/shared/banner.ts:97</note>
+        <note category="location">src/app/shared/banner.ts:134</note>
       </notes>
       <segment>
         <source>Read-only maintenance mode.</source>
@@ -62150,7 +62617,7 @@
     </unit>
     <unit id="banner.critical">
       <notes>
-        <note category="location">src/app/shared/banner.ts:103</note>
+        <note category="location">src/app/shared/banner.ts:140</note>
       </notes>
       <segment>
         <source>Critical.</source>
@@ -62158,7 +62625,7 @@
     </unit>
     <unit id="banner.critical-title">
       <notes>
-        <note category="location">src/app/shared/banner.ts:104</note>
+        <note category="location">src/app/shared/banner.ts:141</note>
       </notes>
       <segment>
         <source>Critical: <ph id="0" equiv="title" disp="title"/>.</source>
@@ -62166,7 +62633,7 @@
     </unit>
     <unit id="banner.warning">
       <notes>
-        <note category="location">src/app/shared/banner.ts:107</note>
+        <note category="location">src/app/shared/banner.ts:144</note>
       </notes>
       <segment>
         <source>Warning.</source>
@@ -62174,7 +62641,7 @@
     </unit>
     <unit id="banner.warning-title">
       <notes>
-        <note category="location">src/app/shared/banner.ts:108</note>
+        <note category="location">src/app/shared/banner.ts:145</note>
       </notes>
       <segment>
         <source>Warning: <ph id="0" equiv="title" disp="title"/>.</source>
@@ -62182,7 +62649,7 @@
     </unit>
     <unit id="banner.info">
       <notes>
-        <note category="location">src/app/shared/banner.ts:111</note>
+        <note category="location">src/app/shared/banner.ts:148</note>
       </notes>
       <segment>
         <source>Notice.</source>
@@ -62190,7 +62657,7 @@
     </unit>
     <unit id="banner.info-title">
       <notes>
-        <note category="location">src/app/shared/banner.ts:112</note>
+        <note category="location">src/app/shared/banner.ts:149</note>
       </notes>
       <segment>
         <source>Notice: <ph id="0" equiv="title" disp="title"/>.</source>
@@ -62491,7 +62958,7 @@
     </unit>
     <unit id="error.copy-request-id">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:308</note>
+        <note category="location">src/app/shared/error-notice.ts:313</note>
       </notes>
       <segment>
         <source>Copy request ID</source>
@@ -62499,7 +62966,7 @@
     </unit>
     <unit id="error.trying">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:364</note>
+        <note category="location">src/app/shared/error-notice.ts:369</note>
       </notes>
       <segment>
         <source>Trying again.</source>
@@ -62507,7 +62974,7 @@
     </unit>
     <unit id="error.tries-again">
       <notes>
-        <note category="location">src/app/shared/error-notice.ts:366</note>
+        <note category="location">src/app/shared/error-notice.ts:371</note>
       </notes>
       <segment>
         <source>This page tries again by itself in <ph id="0" equiv="wait" disp="secondsText(Math.round(retryWaitMs(this.error()) / 1000))"/>.</source>

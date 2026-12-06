@@ -1,5 +1,6 @@
 import { SystemApi } from '../api/system-api';
-import { FakeSystemApi } from '../api/testing/fakes';
+import { SessionApi } from '../api/session-api';
+import { FakeSessionApi, FakeSystemApi } from '../api/testing/fakes';
 import { expectAccessible, renderScreen, settle, text } from '../testing/screen';
 import { Banner } from './banner';
 
@@ -72,5 +73,43 @@ describe('Banner', () => {
     expect(text(regions[0]!)).toContain('Read-only maintenance mode.');
     expect(text(regions[0]!)).toContain('Storage migration until 14:00 UTC');
     expect(regions[0]!.getAttribute('aria-label')).toBe('Maintenance notice');
+  });
+
+  /** A session of the local administrator, opened with the key `key` or with the password alone (R-AUTH-048). */
+  async function localAdministrator(key: string | null) {
+    const r = await renderScreen(Banner, {
+      setup: (get) => {
+        (get(SessionApi) as FakeSessionApi).whoamiResult = {
+          principal: { kind: 'break_glass', name: 'admin', id: '00000000-0000-0000-0000-0000000000aa' },
+          credential: { type: 'session', tokenId: null, scope: null, expiresAt: null, ...(key ? { securityKey: key } : {}) },
+        };
+        (get(SystemApi) as FakeSystemApi).bannerResult = { enabled: true, message: 'Planned work' };
+      },
+    });
+    await settle(r.fixture);
+    return r;
+  }
+
+  it('R-AUTH-014 R-AUTH-048 a local administrator session stands first and names the security key it was opened with', async () => {
+    const r = await localAdministrator('safe-a');
+    const regions = [...r.root.querySelectorAll('section')];
+    expect(regions.map((s) => s.getAttribute('data-kind'))).toEqual(['local-administrator', 'banner']);
+    expect(regions[0]!.getAttribute('aria-label')).toBe('Local administrator session');
+    expect(text(regions[0]!.querySelector('p')!)).toBe('Local administrator session. Signed in with the security key safe-a.');
+    expect(regions[0]!.querySelector('a')).toBeNull();
+    await expectAccessible(r.root);
+  });
+
+  it('R-AUTH-014 R-AUTH-048 a session opened with the password alone is a warning that leads to the registration of a key', async () => {
+    const r = await localAdministrator(null);
+    const region = r.root.querySelector('section[data-kind="local-administrator"]')!;
+    expect(region.getAttribute('data-severity')).toBe('warning');
+    expect(text(region.querySelector('p')!)).toBe('Warning: local administrator session. Signed in with the password alone. Register a security key');
+    expect(region.querySelector('a')?.getAttribute('href')).toBe('/login/security-key');
+  });
+
+  it('R-AUTH-014 a session of another principal shows no local administrator notice', async () => {
+    const r = await render();
+    expect(r.root.querySelector('section[data-kind="local-administrator"]')).toBeNull();
   });
 });

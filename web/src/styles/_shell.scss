@@ -631,6 +631,10 @@ quader-root {
   // a little above the centre, as the sign-in pages of comparable tools place it.
   // The column ends with the line of the legal pages, at the window's end (R-UI-226).
   .bare {
+    // The rules of a narrow panel hold here too: on a phone a notice's facts stand under their terms, as in the shell's panel
+    // (`dl.facts`); beside each other the sign-in's error notice pushed its time past the notice's edge at 390 px.
+    container-type: inline-size;
+    container-name: content;
     box-sizing: border-box;
     min-block-size: 100%;
     display: flex;
@@ -648,6 +652,11 @@ quader-root {
     // A legal page is running text: the line length of a page, not the sign-in column's.
     > quader-legal-page {
       max-inline-size: 48rem;
+    }
+
+    // The registration of a security key shows the entries for the Helm configuration, whose public keys are long lines (R-AUTH-048).
+    > quader-security-key-register {
+      max-inline-size: 40rem;
     }
 
     // The legal bar is as wide as the window lets it be, so the support note and the legal links stand on one line where the window

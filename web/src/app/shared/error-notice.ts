@@ -289,6 +289,11 @@ export function retryWaitMs(error: ApiError): number {
 export class ErrorNotice implements OnInit {
   readonly error = input.required<ApiError>();
   /**
+   * The sentence in place of the code's, where the screen knows more than the code: the sign-in with a security key, whose refusal
+   * `invalid_credentials` may be the key as well as the password (R-AUTH-048). Null says the code's sentence.
+   */
+  readonly text = input<string | null>(null);
+  /**
    * Reads the notice's view again: by the person's **Retry**, and by itself after a failed read that may pass. A decorated output
    * of an `EventEmitter`, whose `observed` tells whether the screen bound it: without a binding there is nothing to read again, and
    * no **Retry** is offered.
@@ -330,7 +335,7 @@ export class ErrorNotice implements OnInit {
   /** The group's failures as such: another notice that joins or leaves the page elsewhere changes nothing here. */
   private readonly failures = computed(() => this.errors(), { equal: (a, b) => a.length === b.length && a.every((e, i) => e === b[i]) });
 
-  protected readonly sentence = computed(() => failureSentence(this.error()));
+  protected readonly sentence = computed(() => this.text() ?? failureSentence(this.error()));
   protected readonly status = computed(() => statusText(this.error()));
   protected readonly calls = computed(() => callsOf(this.errors()).map(callText));
   protected readonly requestIds = computed(() => requestIdsOf(this.errors()));
@@ -413,7 +418,7 @@ export class ErrorNotice implements OnInit {
   }
 
   protected async copyReport(): Promise<void> {
-    const report = failureReport(this.errors(), this.locale, this.retryNote());
+    const report = failureReport(this.errors(), this.locale, this.retryNote(), this.text());
     try {
       await navigator.clipboard.writeText(report);
       this.notifier.status($localize`:@@copy.done:Copied to the clipboard.`);

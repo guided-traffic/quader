@@ -73,6 +73,49 @@ describe('Authentication settings (R-UI-031)', () => {
     expect(text(off.root)).not.toContain('Every local sign-in is refused');
   });
 
+  it('R-AUTH-048 the declared keys of the local administrator are listed read-only from the Helm configuration, with the way to another', async () => {
+    const withKeys = (securityKeys: { name: string; credentialId: string; algorithm: 'ES256' | 'EdDSA' | 'RS256' }[], rpId: string | null) => ({
+      setup: (get: <A>(token: abstract new (...args: never[]) => A) => A) => {
+        const api = get(AuthSettingsApi) as FakeAuthSettingsApi;
+        const s = sampleAuthSettings();
+        api.stored = {
+          ...s,
+          settings: {
+            ...s.settings,
+            status: { ...s.settings.status, breakGlass: { enabled: true, passwordStatus: 'ok', lockedUntil: null, rpId, securityKeys } },
+          },
+        };
+      },
+    });
+    const two = await renderScreen(
+      AuthSettings,
+      withKeys(
+        [
+          { name: 'safe-a', credentialId: 'Xk3vQ2bN8sWm1pLr7tYc0A', algorithm: 'ES256' },
+          { name: 'team-passkey', credentialId: 'pQ9w', algorithm: 'EdDSA' },
+        ],
+        location.hostname,
+      ),
+    );
+    const rows = [...two.root.querySelectorAll('quader-data-table.security-keys tbody tr')].map((tr) =>
+      [...tr.querySelectorAll('th, td')].map((c) => text(c)).join(' '),
+    );
+    expect(rows).toEqual(['safe-a ES256 Xk3vQ2bN8sWm1pLr7tYc0A', 'team-passkey EdDSA pQ9w']);
+    expect(text(two.root)).toContain('config.auth.break_glass.security_keys of the Helm configuration');
+    expect(text(two.root)).toContain(`Security keys answer at ${location.hostname}`);
+    expect(text(two.root)).not.toContain('where no key signs in');
+    const another = [...two.root.querySelectorAll('a')].find((a) => text(a) === 'Register another security key');
+    expect(another?.getAttribute('href')).toBe('/login/security-key');
+    expect(await seriousViolations(two.root)).toEqual([]);
+
+    // Without a key the password alone signs in (Q-AUTH-616): said as a warning, with the way to the first key.
+    const none = await renderScreen(AuthSettings, withKeys([], 'quader.example.com'));
+    expect(none.root.querySelector('quader-data-table.security-keys')).toBeNull();
+    expect(text(none.root)).toContain('The password alone signs in: no security key is declared.');
+    // A page open at another host than the relying party ID: a key registered here would not sign in (H-2587).
+    expect(text(none.root)).toContain(`This page is open at ${location.hostname}, where no key signs in: register and sign in at quader.example.com.`);
+  });
+
   it('R-AUTH-040 the status section opens by itself while the break-glass account cannot sign in, and otherwise stays as it is left', async () => {
     type PasswordStatus = 'ok' | 'not_configured' | 'unusable' | 'superseded' | 'not_applicable';
     const withPassword = (passwordStatus: PasswordStatus, enabled = true) => ({

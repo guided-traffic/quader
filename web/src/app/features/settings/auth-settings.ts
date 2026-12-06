@@ -1,4 +1,6 @@
+import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, LOCALE_ID, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { Disclosure } from '../../shared/ui/disclosure';
 import {
   AuthSettings as AuthSettingsModel,
@@ -21,6 +23,8 @@ import { PageHeader } from '../../shared/ui/page-header';
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
 import { Help } from '../../shared/ui/help';
+import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { TimePipe } from '../../shared/time-pipe';
 
 /** The states of the break-glass password in which every local sign-in on the answering replica is refused (R-AUTH-040). */
 const refusesBreakGlass: ReadonlySet<string> = new Set(['not_configured', 'unusable', 'superseded']);
@@ -37,13 +41,14 @@ interface Form {
 /**
  * Authentication settings (R-UI-031, R-AUTH-040): the runtime values (token lifetimes per type and the expiry notice, a section
  * open from the start) bounded by the ceilings of the installation's configuration, which are shown next to them, and the
- * read-only status of providers, break-glass, sessions and client switches in a section. The save sends a merge patch of the
+ * read-only status of providers, break-glass (with its declared security keys and their relying party ID, R-AUTH-048), sessions and
+ * client switches in a section. The save sends a merge patch of the
  * changed members with `If-Match`; a 412 opens the conflict dialog; recent authentication applies (the draft survives the
  * sign-in).
  */
 @Component({
   selector: 'quader-auth-settings',
-  imports: [Loading, Busy, PageHeader, ErrorNotice, Needs, Disclosure, TextField, Help],
+  imports: [Loading, Busy, PageHeader, ErrorNotice, Needs, Disclosure, TextField, Help, DataTable, RouterLink, TimePipe],
   templateUrl: './auth-settings.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `
@@ -52,6 +57,13 @@ interface Form {
     }
     form {
       padding-block-end: var(--quader-space-5);
+    }
+    .security-keys {
+      display: block;
+      margin-block-end: var(--quader-space-3);
+    }
+    .credential {
+      overflow-wrap: anywhere;
     }
   `,
 })
@@ -77,6 +89,18 @@ export class AuthSettings {
   /** The help of a replica that holds a replaced break-glass password (R-AUTH-014, Q-AUTH-610): what to do about it. */
   protected readonly supersededName = $localize`:@@auth-settings.break-glass-superseded-name:Replaced password of the local administrator`;
   protected readonly supersededHelp = $localize`:@@auth-settings.break-glass-superseded-note:Kubernetes brings a rotated Secret to each pod within about two minutes. If this stays, restart the pod of this replica.`;
+
+  /** The local administrator's declared keys (R-AUTH-048): read-only, from the Helm configuration. */
+  protected readonly keysCaption = $localize`:@@auth-settings.keys-caption:Security keys of the local administrator`;
+  protected readonly keyColumns: readonly TableColumn[] = [
+    { id: 'name', label: $localize`:@@auth-settings.key-name:Name` },
+    { id: 'algorithm', label: $localize`:@@auth-settings.key-algorithm:Algorithm` },
+    { id: 'credential', label: $localize`:@@auth-settings.key-credential:Credential ID`, prefer: true },
+  ];
+  protected readonly rpIdName = $localize`:@@auth-settings.rp-id-name:Relying party ID`;
+  protected readonly rpIdHelp = $localize`:@@auth-settings.rp-id-help:The host of config.server.base_url. A key signs in at this host and the hosts below it only, so register it there.`;
+  /** The host this page is open at: a key registered or used elsewhere than under the relying party ID does not sign in. */
+  protected readonly host = inject(DOCUMENT).location.hostname;
 
   protected readonly canWrite = computed(() => this.session.has('settings:write'));
   protected readonly settings = computed<AuthSettingsModel | null>(() => this.loaded()?.settings ?? null);
@@ -179,6 +203,13 @@ export class AuthSettings {
     if (!Number.isNaN(notice) && notice !== s.tokens.expiryNoticeSeconds) tokens.expiryNoticeSeconds = notice;
     if (Object.keys(tokens).length > 0) patch.tokens = tokens;
     return patch;
+  }
+
+  /** Whether a key answers at the host this page is open at: the relying party ID itself or a host below it (R-AUTH-048). */
+  protected answersHere(rpId: string): boolean {
+    const host = this.host.toLowerCase();
+    const rp = rpId.toLowerCase();
+    return host === rp || host.endsWith(`.${rp}`);
   }
 
   protected duration(seconds: number): string {

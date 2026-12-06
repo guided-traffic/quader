@@ -1,15 +1,45 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { Component, DestroyRef, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { BannerStore, Notice } from '../core/banner-store';
+import { SessionStore } from '../core/session-store';
 import { parseBannerText } from './banner-text';
 
 /**
- * The notices above the content (R-UI-002, R-UI-033): the system banner and, while the installation is read-only, the maintenance
- * message. Renders nothing while there is none. A message is text and `https` links only, bound as text and as `href` (R-OPS-025);
+ * The notices above the content (R-UI-002, R-UI-033): the local administrator's session (R-AUTH-014, R-AUTH-048), the system banner
+ * and, while the installation is read-only, the maintenance message. Renders nothing while there is none. The local administrator's
+ * notice stands first and stays for the whole session: it names the security key the session was opened with, or says that the
+ * password alone opened it and leads to the registration of a key. A message is text and `https` links only, bound as text and as `href` (R-OPS-025);
  * the severity is an icon and a word as well as a colour (R-UI-044).
  */
 @Component({
   selector: 'quader-banner',
+  imports: [RouterLink],
   template: `
+    @if (localAdministrator(); as la) {
+      <section
+        class="banner"
+        role="region"
+        data-kind="local-administrator"
+        [attr.data-severity]="la.key === null ? 'warning' : 'info'"
+        i18n-aria-label="@@banner.local-admin-label"
+        aria-label="Local administrator session"
+      >
+        <span class="material-icons icon" aria-hidden="true">{{ la.key === null ? 'warning' : 'key' }}</span>
+        <p>
+          @if (la.key; as key) {
+            <strong class="lead" i18n="@@banner.local-admin-lead">Local administrator session.</strong>&ngsp;<ng-container
+              i18n="@@banner.local-admin-key"
+              >Signed in with the security key <span class="with-stop"><code translate="no">{{ key }}</code>.</span></ng-container
+            >
+          } @else {
+            <strong class="lead" i18n="@@banner.local-admin-lead-warning">Warning: local administrator session.</strong>&ngsp;<ng-container
+              i18n="@@banner.local-admin-password"
+              >Signed in with the password alone.</ng-container
+            >&ngsp;<a routerLink="/login/security-key" i18n="@@banner.local-admin-register">Register a security key</a>
+          }
+        </p>
+      </section>
+    }
     @for (notice of store.notices(); track notice.kind) {
       <section
         class="banner"
@@ -71,6 +101,13 @@ import { parseBannerText } from './banner-text';
 })
 export class Banner {
   protected readonly store = inject(BannerStore);
+  private readonly session = inject(SessionStore);
+
+  /** The session of the local administrator, with the key it was opened with or null for the password alone (R-AUTH-048). */
+  protected readonly localAdministrator = computed(() => {
+    const who = this.session.whoami();
+    return who?.principal.kind === 'break_glass' ? { key: who.credential.securityKey ?? null } : null;
+  });
 
   constructor() {
     this.store.watch(inject(DestroyRef));

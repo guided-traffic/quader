@@ -120,8 +120,8 @@
         } @else {
           <ng-container i18n="@@auth-settings.break-glass-off">Disabled.</ng-container>
         }
-        @if (s.status.breakGlass.lockedUntil) {
-          <span class="warn"><span class="material-icons" aria-hidden="true">lock</span> <ng-container i18n="@@auth-settings.break-glass-locked">Locked until</ng-container> {{ s.status.breakGlass.lockedUntil }}</span>
+        @if (s.status.breakGlass.lockedUntil; as until) {
+          <span class="warn"><span class="material-icons" aria-hidden="true">lock</span> <ng-container i18n="@@auth-settings.break-glass-locked">Locked until</ng-container> {{ until | time }}</span>
         }
       </p>
       @switch (s.status.breakGlass.passwordStatus) {
@@ -141,6 +141,45 @@
           <p class="bad">
             <span class="material-icons" aria-hidden="true">error</span>&ngsp;<span class="help-anchor" i18n="@@auth-settings.break-glass-superseded">This replica still holds a replaced password. Every local sign-in here is refused until the rotated Secret reaches it.</span><quader-help [text]="supersededHelp" [about]="supersededName" />
           </p>
+        }
+      }
+
+      <!-- The second factor (R-AUTH-048): the declared keys, read-only from the Helm configuration, and the way to a further key. -->
+      @if (s.status.breakGlass.securityKeys.length > 0) {
+        <p class="key-lead" i18n="@@auth-settings.keys-lead">
+          With the password, any one of these security keys signs in. They are declared in
+          <code translate="no">config.auth.break_glass.security_keys</code> of the Helm configuration.
+        </p>
+        <quader-data-table class="security-keys" [caption]="keysCaption" [columns]="keyColumns">
+          @for (k of s.status.breakGlass.securityKeys; track k.credentialId) {
+            <tr>
+              <th scope="row"><code translate="no">{{ k.name }}</code></th>
+              <td><code translate="no">{{ k.algorithm }}</code></td>
+              <td><code class="credential" translate="no">{{ k.credentialId }}</code></td>
+            </tr>
+          }
+        </quader-data-table>
+        <p><a routerLink="/login/security-key" i18n="@@auth-settings.keys-register-another">Register another security key</a></p>
+      } @else if (s.status.breakGlass.enabled) {
+        <p class="warn">
+          <span class="material-icons" aria-hidden="true">warning</span>&ngsp;<ng-container i18n="@@auth-settings.keys-none"
+            >The password alone signs in: no security key is declared.</ng-container
+          >&ngsp;<a routerLink="/login/security-key" i18n="@@auth-settings.keys-register">Register a security key</a>
+        </p>
+      }
+      @if (s.status.breakGlass.rpId; as rpId) {
+        @if (s.status.breakGlass.enabled || s.status.breakGlass.securityKeys.length > 0) {
+          <p>
+            <span class="help-anchor"><ng-container i18n="@@auth-settings.rp-id">Security keys answer at</ng-container>&ngsp;<code translate="no">{{ rpId }}</code></span
+            ><quader-help [text]="rpIdHelp" [about]="rpIdName" />
+          </p>
+          @if (!answersHere(rpId)) {
+            <p class="warn">
+              <span class="material-icons" aria-hidden="true">warning</span>&ngsp;<ng-container i18n="@@auth-settings.rp-id-elsewhere"
+                >This page is open at <span class="with-stop"><code translate="no">{{ host }}</code>,</span> where no key signs in: register and sign in at <span class="with-stop"><code translate="no">{{ rpId }}</code>.</span></ng-container
+              >
+            </p>
+          }
         }
       }
 

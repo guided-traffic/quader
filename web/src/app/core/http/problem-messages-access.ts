@@ -18,6 +18,10 @@ export function describeAccessProblem(code: string | null): string | null {
       return $localize`:@@problem.break_glass_immutable:The local administrator cannot be changed here.`;
     case 'local_login_disabled':
       return $localize`:@@problem.local_login_disabled:Local sign-in is switched off.`;
+    case 'security_key_required':
+      return $localize`:@@problem.security_key_required:The local administrator signs in with a security key besides the password. Reload the page and sign in again.`;
+    case 'security_key_not_declared':
+      return $localize`:@@problem.security_key_not_declared:No security key is declared for the local administrator. Reload the page and sign in with the password alone.`;
     case 'provider_unavailable':
       return $localize`:@@problem.provider_unavailable:The identity provider is not available right now.`;
     case 'principal_disabled':

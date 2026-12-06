@@ -137,11 +137,11 @@ export function hasTechnicalDetails(error: ApiError): boolean {
  * and the folded part. The time stands in the reader's form and in UTC, which a log is searched by. Nothing in it carries a
  * credential: the call's credential parameters and the credential headers were left out when the error was made (Q-UI-1186).
  */
-export function failureReport(errors: readonly ApiError[], locale: string, retryNote: string | null = null): string {
+export function failureReport(errors: readonly ApiError[], locale: string, retryNote: string | null = null, sentence: string | null = null): string {
   const first = errors[0];
   if (!first) return '';
   const w = FAILURE_WORDS;
-  const lines: string[] = [failureSentence(first)];
+  const lines: string[] = [sentence ?? failureSentence(first)];
   if (retryNote) lines.push(retryNote);
   lines.push('');
   const fact = (term: string, value: string): void => {
