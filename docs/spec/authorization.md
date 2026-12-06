@@ -2165,6 +2165,7 @@ an encoded `/` in that segment.
   "format": "npm",
   "package": "@acme/frontend",
   "state": "claimed",
+  "checked": true,
   "reservation": {"pattern": "@acme/*", "repository": "web/npm-internal"},
   "owners": [
     {
@@ -2181,7 +2182,9 @@ an encoded `/` in that segment.
 - Add request: `{"owner": "group:team-web"}` or `{"owner": "ci:gitlab-internal:project:4712"}`.
 - `reservation` is the most specific reservation of the repository that covers the name, `null` for
   none or while `packageOwnership` is `off`; an owner's `reason` is `first-publish`, `added`,
-  `pre-assigned` or `reserved` (R-AUTHZ-018 rule 2).
+  `pre-assigned` or `reserved` (R-AUTHZ-018 rule 2). `checked` is whether the repository's
+  `packageOwnership` is `enforce`, so that the owners decide the name's next version; a package's page names
+  owners only where it is (R-API-048, #113 A4).
 - **An owner without the right to publish changes nothing.** An owner entry outlives the rights it came with (a member removed from the
   project, a policy entry removed, the repository moved), so the owner path also asks of the principal what a publish of the name asks,
   `deploy` on the coordinate, decided on the index of the change; a token's scope is asked as "An owner's narrowed token" below says.

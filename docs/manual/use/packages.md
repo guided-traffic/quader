@@ -45,6 +45,11 @@ The table of versions lists the versions you may see, highest first, 50 at a tim
 An image's row is one image with all its tags (a version, its short forms, `latest`, a commit tag), led by the highest version, and
 its signature badge.
 
+**Details** at the end name the package's owners in each local repository that checks package ownership: only they and whoever
+manages the repository publish its next version. An owner who may publish, or whoever manages the repository, adds an owner from the
+person search or removes one; only whoever manages releases the last. They also open **Who may publish the next version**: each person,
+group, account and CI mapping with the right, and why. A namespace's page names a reservation's owners and lists who may start a new name.
+
 ## A version's page
 
 `…/<name>@<version>` points a colleague at exactly this version.

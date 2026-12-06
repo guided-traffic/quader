@@ -2176,7 +2176,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   `holders.go`) plus one read-only transaction (`Ownership.Effective`); no migration. Decided by the development agent
   (Q-AUTHZ-360): disabled principals, the local administrator and `content:metadata-read` are not listed, a group is listed as the
   group, no paging, no audit event for an answer. Open: a CI project identity that owns a name is not matched to a mapping
-  (H-2650); a group's members are not expanded (H-2651); H-2151 stays open for the screens (A4). The explainer stays not built
+  (H-2650); a group's members are not expanded (H-2651); H-2151 stays open for the screens (closed by A4). The explainer stays not built
   (Q-AUTHZ-27). Tests: unit `TestR_AUTHZ_024_TheHoldersOfACoordinate`, `TestR_AUTHZ_024_ThePublishVerdict` (`internal/authz`, an index
   fixture, no data, under 0.01 s) and `TestR_AUTHZ_024_HowAGrantPatternCoversANamespace` (`internal/repository`, no data, under
   0.01 s), `TestR_AUTHZ_024_TheEffectiveReadTakesOneCoordinate` (`internal/api/v1`, the parameters, under 0.01 s); integration `TestR_AUTHZ_024_EffectiveReadGate` (area `authz`, in process, no package bytes: its six reads 0.13 s, the
@@ -2200,6 +2200,27 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the person search open), `-none`, `-long`, `-off`, both schemes, 1,440, 1,024 and 390 px, English and German, seeded by
   [names.ts](../../web/e2e/renders/names.ts) (three claim writes and one patch, no package bytes). Per CI leg: web unit +2 s, the render
   legs +4 screens, unit 0, integration 0, e2e 0; with 25 formats the same.
+- **#113 A4 built (a package's owners and who may publish, web; on A1 to A3), in a builder's worktree, landing pending.** A package's
+  **Details** name its **Owners** in each repository that holds it and checks package ownership ([R-API-048](../spec/api-and-ui.md#r-api-048--package-ownership-surface),
+  [Q-UI-1770](../spec/api-and-ui.md#q-ui-1770--a-packages-owners-are-a-block-of-its-details-who-may-publish-a-fold-read-when-opened)):
+  each owner as a person's row, the reservation the name lies under, **Add owner** with the person field (the lookup, or the members for a
+  Maintainer, as A3's section), **Remove**, **Release** of the last owner for `manage` after a confirmation; for `policies:read` or
+  `manage` the fold **Who may publish the next version** (the effective read, ten rows, **Show all**). The page of a name shows a
+  reservation's owners with its claim and, per repository, the fold **Who may publish a new name** (R-UI-220, Q-UI-1292 changed); H-2151
+  closed with its remainder. Every format with package names gets it; the Bastion names no owner (the block is an act of
+  `views/acts.ts`). `GET …/owners` gains `checked` (whether `packageOwnership` is `enforce`), so a repository whose ownership is off names
+  no owner. Decided by the development agent (Q-UI-1770): the owners in the closed Details, not the head; the publishers a fold read when
+  opened; the verdicts in words, those who may first. Open: an owner outside the project's members shows the avatar its reference seeds
+  (H-2700). Manual: [packages.md](../manual/use/packages.md#a-packages-page) (one paragraph), no screenshot. Tests: web unit
+  `package-owners.spec.ts` (8 cases, fakes, no data, about 1 s) and two cases in `namespace-page.spec.ts` (about 0.3 s); the integration
+  assertion of `checked` in `TestR_AUTHZ_018_AReservationRefusesAndAdmits` (area `authz`, one more read, milliseconds). Renders:
+  `package-owners` (one owner under a reservation, who may publish opened, as a Maintainer and an administrator),
+  `package-owners-twelve` (twelve principals answered in the browser, ten rows and then all),
+  `package-owners-many` (five owners with long names), `package-owners-reserved` (a name published under the reservation, as a reader
+  and a Maintainer), `namespace-npm-publishers` (the scope `@acme`, who may publish a new name opened), `namespace-ansible` with a
+  reservation of three owners; both schemes, 1,440, 1,024 and 390 px, English and German, seeded by
+  [owners.ts](../../web/e2e/renders/owners.ts) (one npm publish of under 1 KiB and four owner writes). Per CI leg: web unit +1.5 s, the
+  render legs +5 screens, the shard of `authz` +0 s, unit 0, e2e 0; with 25 formats the same.
 - **The owner on W-82's preview (#82, the screens of the cleanup rules, the untagged images' retention, the remote cache cleanup),
   2026-12-06: "#82 freigeben"** — lands: W82-D (migration `00206`, `oci.untagged_manifest_retention` 90 days, a remote's cache cleanup,
   never by default) and W82-C (a repository's tab Cleanup with the previewing editor, a rule's page, the badge "Löschung geplant" with
@@ -6809,7 +6830,7 @@ records the recorder that tells such a stall apart).
   (447 ms before), the documentation search over 200,000 entries 22 ms (770 ms before), a statement count that does
   not grow with the size. The landing: the landing's tree is the builder's rebased tip; the 13 gates, the dialog states, the renders on a fresh instance (116 in English, 12 in German, no layout finding) and the whole areas `packages`, `search`, `querybudget`, `ansiblelocal`, `authz` and `postgres` green, the count of requirements 1,305; looked at: the page of the namespace `acme` with 40 collections in light at 1,440 px (tags, the badges Verified and Deprecated, and below the list who may publish into the name, per repository, in sentences). Open: a word nearly every collection holds costs in proportion to its
   matches (391 ms the find, 717 ms the list at 50,000; H-2157); the name's page names no principal, the view of
-  effective permissions is not built (H-2151); a global claim from another project's repository is not shown on this
+  effective permissions is not built (H-2151, closed by #113 A4 on 2026-12-06); a global claim from another project's repository is not shown on this
   project's page (H-2152); a Galaxy search hit has no download count, Galaxy's search answer has none (H-2155); a
   remote collection whose documentation was never opened gives no hits (H-2156); the search of roles has no index
   (few rows: only roles a client looked up). Not verified: the kind journeys; the search on a real mirror of Galaxy;

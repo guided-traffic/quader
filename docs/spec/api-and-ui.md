@@ -3810,15 +3810,32 @@ Priority: **P1** · Covers: quader-only
 Package ownership (who may publish new versions of a package name) is owned by
 [authorization.md](authorization.md):
 `GET`, `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/packages/{packageName}/owners`,
-`DELETE …/owners/{owner}` and `GET /api/v1/package-owners`. The package details screen
-(R-UI-007) shows the owners of a package in a repository where the caller holds `read`, and offers
-the owner changes to callers holding `manage`. Package names containing `/` (npm scopes) are
+`DELETE …/owners/{owner}` and `GET /api/v1/package-owners`. Package names containing `/` (npm scopes) are
 percent-encoded in `{packageName}` (`%40team-a%2Fui`); the router decodes the segment once.
+
+*Built by #113 A4 on 2026-12-06* ([Q-UI-1770](#q-ui-1770--a-packages-owners-are-a-block-of-its-details-who-may-publish-a-fold-read-when-opened)):
+a package's **Details** (R-UI-007) name its **Owners** in each repository that holds it and checks package ownership (the read's
+`checked`; a remote or a virtual repository answers 404, a repository whose ownership is off names none), each owner as a person's row
+(avatar, name, username or kind), and the reservation the name lies under. An owner who may publish the name, a holder of `manage` and
+of `content:bypass` add an owner with the person field (R-UI-150, the project's lookup or its members as Q-UI-1731 says) and remove one;
+the last one is released by a holder of `manage` alone, after a confirmation that says what a release means (R-AUTHZ-018 rule 3). A
+caller the effective read admits (`policies:read`, or `manage` on the package) opens **Who may publish the next version**: every
+principal with `deploy` there, those who may publish first, with **Through** and **May publish** (R-AUTHZ-024), ten rows and then
+**Show all**. The block reads again while it is seen (R-UI-213) and shows a refusal with everything its answer carried (R-UI-216). Every
+format whose local repositories have package names gets it: npm, NuGet, OCI, Ansible Galaxy, Debian. The Bastion's package page names no
+owner (R-UI-223: the block is the main installation's act).
 
 Acceptance criteria:
 
 - `curl -s -H "Authorization: Bearer $QUADER_TOKEN" "$QUADER_URL/api/v1/projects/web/repositories/npm-local/packages/%40team-a%2Fui/owners"`
-  answers 200 for a reader of `web/npm-local`.
+  answers 200 for a reader of `web/npm-local`, with `checked` true while its `packageOwnership` is `enforce`.
+- The web unit tests of [package-owners.spec.ts](../../web/src/app/features/packages/package-owners.spec.ts) (about a second): the
+  owners of each repository that checks them with the reservation, none where ownership is off, a reader without changes, an owner
+  through its group that adds and removes, a refused owner at the field and a refused change with its request ID, the release of the
+  last owner after its confirmation, and who may publish read when opened, ten rows and **Show all**.
+- The renders `package-owners` (one owner under a reservation with who may publish opened, as a Maintainer and an administrator),
+  `package-owners-twelve` (twelve principals who may publish, answered in the browser, ten rows and then all), `package-owners-many`
+  (five owners with long names) and `package-owners-reserved` (a name published under a reservation, as a reader and as a Maintainer), light and dark, 1,440, 1,024 and 390 px, also in German.
 
 ### R-API-049 · Stored-secret key-ring status
 Priority: **MVP** · Covers: HA-016
@@ -4574,7 +4591,8 @@ The owner's walk of 2026-11-18 (W-7): a package's page is its versions. A versio
   the first page of its documentation (R-UI-060), a link "Documentation of <version>" to the version page's Documentation tab
   stands there instead.
 - **Details** at the end of the page, closed (Q-UI-322): the repositories that hold the package (each a link to its page), its
-  keywords, its downloads and when it was first published.
+  keywords, its downloads, when it was first published and its **Owners** in each local repository that checks package ownership, with
+  who may publish its next version for a caller the effective read admits (R-API-048, Q-UI-1770).
 - No tabs, no version select and no pre-release switch: what the tabs **Metadata**, **Files** and **Repositories** showed belongs
   to one version and is on its page ([Q-UI-458](#q-ui-458--the-tabs-metadata-files-and-repositories-become-the-version-pages-details-and-files)).
 - Opening the page records it in "recently opened" (Q-UI-323).
@@ -14090,8 +14108,11 @@ description of its own. One screen for all formats."
   claims that cover names of the namespace (the pattern, every name or some names of it, in which virtual repositories, set by hand or by a
   first publish), and, where no claim covers every name, whether a first publish claims the new name. `GET /api/v1/packages/namespace`
   answers it; `publishing` is `null` for any other reader, who sees the packages only. No principal is named but the owners of a claim's
-  reservation (R-AUTHZ-018 rule 1), which the answer carries with the claim, and no repository the reader may not read the configuration of
-  is named or counted.
+  reservation (R-AUTHZ-018 rule 1), which the answer carries with the claim and the page shows after it (**Reserved for**, each owner with
+  its avatar or icon), and no repository the reader may not read the configuration of is named or counted. To a caller the effective read
+  admits (`policies:read`, or `manage` on the repository) each repository has the fold **Who may publish a new name**, read when it is
+  opened ([Q-UI-1770](#q-ui-1770--a-packages-owners-are-a-block-of-its-details-who-may-publish-a-fold-read-when-opened)): every principal
+  with `deploy` there, **Through**, **Names** (every name or some) and **May publish** a new name (R-AUTHZ-024, `namespace`).
 - **No object.** The page has no description, logo, link or owner of its own: the name is no entity and has no permission of its own
   beside the claims (H-845 stands).
 - **Links to it** ([Q-UI-1293](#q-ui-1293--a-names-namespace-is-a-link-of-its-own-in-lists-hits-and-heads)): in the package list, in the
@@ -14117,8 +14138,10 @@ Acceptance criteria:
 - `TestR_UI_220_NamespacesOfAName` and `TestR_UI_220_HowAClaimCoversANamespace` (unit, milliseconds).
 - The web unit tests: the page in a project and across projects, the publishing in plain words, a nested path's outer levels, the links of
   a name in the list and the hits.
-- The renders `namespace-ansible` (40 collections, a reader of the configuration), `namespace-ansible-reader`, `namespace-npm-one` (one
-  package), `namespace-oci-deep`, light and dark, 1,440, 1,024 and 390 px, the first also in German.
+- The renders `namespace-ansible` (40 collections, a reader of the configuration, a reservation of three owners), `namespace-ansible-reader`,
+  `namespace-npm-one` (one package), `namespace-oci-deep`, and `namespace-npm-publishers` (the scope `@acme` with npm-internal's
+  reservation and who may publish a new name opened, as a Maintainer and an administrator), light and dark, 1,440, 1,024 and 390 px,
+  the first and the last also in German.
 
 ## Decisions
 
@@ -31520,6 +31543,11 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 **Choice:** (a). The gate is the repository's own: `repositories:read-config` or the Owner of its project, and the endpoint's exposure.
 **Applied in the spec:** R-UI-220; H-2151, H-2152.
 
+*Changed on 2026-12-06 by #113 A4* ([Q-UI-1770](#q-ui-1770--a-packages-owners-are-a-block-of-its-details-who-may-publish-a-fold-read-when-opened)):
+the effective read of R-AUTHZ-024 is built, so (c)'s against no longer holds for a caller it admits. The sentences of (a) stay for every
+reader of the configuration; a holder of `policies:read` or of `manage` on a repository opens beside them the principals that may
+publish a new name there, and a reservation's owners are named with their claim.
+
 ### Q-UI-1293 · A name's namespace is a link of its own in lists, hits and heads
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
@@ -36597,6 +36625,29 @@ name and issuer, a switched-off one not offered; its chip names the mapping and 
 (`ci:<issuer>:repo:<id>`) stays a stored chip **CI identity**, set through the API (Q-UI-583). The field takes the members' rows
 (`described`) so that a member's chip shows the avatar and the display name a claim's owner list does not carry.
 
+### Q-UI-1770 · A package's owners are a block of its Details, who may publish a fold read when opened
+
+Status: **Decided by the development agent** for #113 A4 (2026-12-06), within the owner's #32-D1 "Option A" and his rules "simple by
+default, details on demand", "wherever a person is chosen, the person search", "one scrollbar per page"; it stands until the owner
+objects. R-API-048, R-UI-007, R-UI-220.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The owners a block of the package's closed **Details**, with their changes; who may publish a fold under them, read when opened (chosen) | A plain user who only fetches sees nothing new; the owners stand where the package's other facts stand; the table, a power user's detail, costs no read until asked | One click more to the owners |
+| (b) The owners in the page's head | Seen at once | A fact a plain user rarely needs, in the place every user reads first |
+| (c) A tab or a page of its own | Room for the table | A package's page has no tabs (Q-UI-458); a second place for one fact |
+
+| Question | Answer |
+|---|---|
+| Which repositories | Each that holds the package and answers its owners: a remote or a virtual repository answers 404 and is left out, one whose `packageOwnership` is `off` (`checked` false in the read, added for this) names none, since its owners decide nothing (R-AUTHZ-018). Several are named each by its repository |
+| An owner's row | The person's avatar, name and username (or the kind's icon and word: Group, Service account of a project, CI mapping of an issuer, CI identity), from what the screen knows: the project's members and the principals of the effective read; anyone else with the avatar its reference seeds (H-2700) |
+| Who changes them | Offered to a holder of `manage` (`authz/check` on the package) or `content:bypass`, and to an owner, itself or through a group (`authz/me` principals), that holds `deploy` there: R-AUTHZ-019's rule. The server decides; a refused owner stands at the field in the screen's words (the codes of Q-UI-1730), any other refusal above the owners with its request ID |
+| The last owner | Its button is **Release**, for a holder of `manage` alone, after a confirmation that says the next version then needs someone who manages the repository; an owner sees no button there (409 `last_owner` otherwise) |
+| The person field | R-UI-150 with the kinds and the source of the section **Names** (Q-UI-1731): the project's lookup for its Owner and `identities:read`, else its members; CI mapping for `ci:read` or the Owner |
+| Who may publish | A fold **Who may publish the next version** (a package) or **Who may publish a new name** (each repository of the page of a name), offered where the effective read admits the caller (`policies:read`, or `manage` on the package or the repository), read when opened and every 30 s while open. Rows: every principal with `deploy` (a verdict other than `none`), those who may publish first; **Principal**, **Through** (a role in a project, a policy as a link, the repository's service account, a system role, a CI mapping's grant with "only for the jobs whose claims match"), for a namespace **Names**, and **May publish** in words (As an owner, Manages the repository, Administrator, Yes, Only if added as an owner, Only if named in the reservation, Only through someone who manages the repository). Ten rows, then **Show all N** grows the page (R-UI-215). One line under it: a token can hold less than its owner; a group's members publish through the group (H-2651) |
+| A plain reader | Sees the owners and nothing to change or open: the read of the owners needs `read` (R-AUTHZ-019) |
+| The Bastion | No owners: the block is the main installation's act at `PACKAGE_OWNERS_ACT` (R-UI-223) |
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search
@@ -36652,6 +36703,14 @@ caller may read that holds only the ninth is not found as similar, and which wor
 reach. No row and no word the caller may not read is answered; the text is ranked among readable names only. The vocabulary keeps the
 words of deleted names (a word no live name holds leads to no row). Live; real for a text with many similar words across an
 installation. What would end it: a vocabulary per repository, at the cost of a word row per repository and word.
+### H-2700 · An owner outside the project's members shows the avatar its reference seeds
+
+Stage: a package's **Owners** (Q-UI-1770) and a reservation's owners on the page of a name. The owners' read carries the identity and the
+name it was recorded with, not a user's ID or picture; the screen takes them from the project's members and, once opened, the effective
+read's principals. A user who is neither, for a reader who has not opened who may publish, is drawn with the generated avatar of its
+reference instead of its own picture, beside its right username. Live for an owner who is no member of the project (a person added by
+name, a partner); dormant where the owners are the project's members.
+
 ### H-2660 · A Maintainer is not told that package ownership is off
 
 Stage: R-UI-087's section **Names** in the reduced view, Q-UI-1730. The reduced view of R-REPO-010 carries no `local`, so a Maintainer's
@@ -36736,11 +36795,11 @@ one. Dormant: it needs a version that two repositories hold, both without docume
 
 ### H-2151 · The page of a name names no principal who may publish
 
-Who may publish into a namespace is said as the project's roles and its permission policies, both links (R-UI-220); the principals a policy
-grants and the owners of each package (R-AUTHZ-018) are not listed on the page. The API answers them since #113: the effective read of
-R-AUTHZ-024 (`GET /api/v1/authz/effective?namespace=`, Q-AUTHZ-360) names every principal with its actions, its sources and whether it may
-publish a new name, to a holder of `policies:read` or of `manage` on the repository; the page and the package's details do not render it
-yet. Live for every reader of the configuration who wants the names; the policies' page answers it one policy at a time.
+**Closed on 2026-12-06** by #113 (A2 the effective read, A4 the screens, Q-UI-1770): the page of a name names a reservation's owners with
+its claim and opens, for a holder of `policies:read` or of `manage` on a repository, every principal that may publish a new name there;
+a package's Details name its owners and who may publish its next version. What remains: a reader of the configuration who holds neither
+reads the sentences of Q-UI-1292, which name the project's roles and its policies as links and no principal; the policies' page answers
+them one policy at a time. Live for such a reader (`repositories:read-config` without `policies:read`, an auditor).
 
 ### H-2152 · The page of a name shows the claims of the repositories whose configuration the reader may read
 
