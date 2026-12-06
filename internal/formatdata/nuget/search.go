@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
 
@@ -68,6 +70,42 @@ func tsQuery(value, weight string) string {
 		b.WriteString("'" + w + "':*" + weight)
 	}
 	return b.String()
+}
+
+// VerifiedIDs implements the verified flags of a page of hits (R-NUGET-010, R-AUTHZ-018 rule 1): the IDs an owner with the
+// reason reserved holds, of those the ones a reservation of the repository still covers. Two statements, whatever the page.
+func (s *Store) VerifiedIDs(ctx context.Context, repoID int64, lowerIDs []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(lowerIDs) == 0 {
+		return out, nil
+	}
+	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		qs, err := searchQueries(tx)
+		if err != nil {
+			return err
+		}
+		names, err := qs.OwnershipReservedNames(ctx, q.OwnershipReservedNamesParams{
+			Domain: "repo:" + strconv.FormatInt(repoID, 10), Format: "nuget", Names: lowerIDs,
+		})
+		if err != nil || len(names) == 0 {
+			return err
+		}
+		patterns, err := qs.ReservedClaimPatterns(ctx, repoID)
+		if err != nil {
+			return err
+		}
+		stored := make([]repository.StoredClaim, len(patterns))
+		for i, p := range patterns {
+			stored[i] = repository.StoredClaim{RepoID: repoID, Pattern: p}
+		}
+		for _, n := range names {
+			if len(repository.MatchClaims(stored, n)) > 0 {
+				out[n] = true
+			}
+		}
+		return nil
+	})
+	return out, err
 }
 
 // SearchCount implements the count of the matches (R-NUGET-010).

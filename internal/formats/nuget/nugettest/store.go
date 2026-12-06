@@ -72,6 +72,10 @@ type Store struct {
 	// Now is the clock of the twin; nil is the wall clock.
 	Now func() time.Time
 
+	// Verified answers VerifiedIDs: the IDs of a repository that lie under a reservation for their owners (R-AUTHZ-018
+	// rule 1), which the database store derives from the ownership rows and the claims.
+	Verified map[int64]map[string]bool
+
 	// Published, Tombstones, Promoted and Listings log what was written, in order. A write
 	// of a transaction that was rolled back is not in them.
 	Published  []rows.VersionInput
@@ -556,6 +560,19 @@ func (s *Store) Search(_ context.Context, q rows.SearchQuery) ([]rows.SearchHit,
 }
 
 // SearchCount counts the packages the terms and the filters match.
+// VerifiedIDs implements the read of the verified flags from Verified.
+func (s *Store) VerifiedIDs(_ context.Context, repoID int64, lowerIDs []string) (map[string]bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[string]bool{}
+	for _, id := range lowerIDs {
+		if s.Verified[repoID][id] {
+			out[id] = true
+		}
+	}
+	return out, nil
+}
+
 func (s *Store) SearchCount(_ context.Context, q rows.SearchQuery) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

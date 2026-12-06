@@ -126,4 +126,7 @@ type SearchHit struct {
 	// version satisfies every term of the query but the version: terms. A version without
 	// an entry matches nothing.
 	ListedMatch []bool
+	// Verified marks a local package whose ID lies under a reservation of its repository for its owners (R-NUGET-010,
+	// R-AUTHZ-018 rule 1); the format sets it after the read (Store.VerifiedIDs).
+	Verified bool
 }

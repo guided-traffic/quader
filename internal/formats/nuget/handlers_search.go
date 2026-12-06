@@ -172,7 +172,33 @@ func (a admission) compiled(f rowfilter.Repo) (rowfilter.Repo, bool) {
 // budget. The store counts and pages only for a caller who reads the repository whole when no
 // pattern and no delivery rule applies; otherwise the patterns, the rules and the scope decide
 // each version in the scan.
-func searchRepo(ctx context.Context, st Store, scope formats.ReadScope, t searchTarget, p search.Params, budget *scanBudget) (hits []rows.SearchHit, total int, err error) {
+func searchRepo(ctx context.Context, st Store, scope formats.ReadScope, t searchTarget, p search.Params, budget *scanBudget) ([]rows.SearchHit, int, error) {
+	hits, total, err := searchRepoHits(ctx, st, scope, t, p, budget)
+	if err != nil || len(hits) == 0 {
+		return hits, total, err
+	}
+	return hits, total, markVerified(ctx, st, t.id, hits)
+}
+
+// markVerified sets the verified flag of the hits whose ID lies under a reservation of the repository for its owners
+// (R-NUGET-010, R-AUTHZ-018 rule 1), with one read for the page.
+func markVerified(ctx context.Context, st Store, repoID int64, hits []rows.SearchHit) error {
+	ids := make([]string, len(hits))
+	for i, h := range hits {
+		ids[i] = h.LowerID
+	}
+	verified, err := st.VerifiedIDs(ctx, repoID, ids)
+	if err != nil {
+		return err
+	}
+	for i := range hits {
+		hits[i].Verified = verified[hits[i].LowerID]
+	}
+	return nil
+}
+
+// searchRepoHits is the page of hits of searchRepo, before the verified flags.
+func searchRepoHits(ctx context.Context, st Store, scope formats.ReadScope, t searchTarget, p search.Params, budget *scanBudget) (hits []rows.SearchHit, total int, err error) {
 	q := rows.SearchQuery{
 		RepoID: t.id, Terms: p.Terms, Prerelease: p.Prerelease, SemVer2: p.SemVer2, PackageType: p.PackageType,
 	}

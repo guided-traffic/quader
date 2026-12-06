@@ -25,9 +25,10 @@ type packageType struct {
 	Name string `json:"name"`
 }
 
-// result is one package of the data array. Owners, verified, deprecation and vulnerabilities
-// are members only of a result a remote's upstream returned: a local package has none
-// (R-NUGET-010, R-NUGET-016).
+// result is one package of the data array. Owners, deprecation and vulnerabilities are
+// members only of a result a remote's upstream returned: a local package has none
+// (R-NUGET-010, R-NUGET-016). verified is also a local package's whose ID lies under a
+// reservation for its owners (R-AUTHZ-018 rule 1), and absent for every other local one.
 type result struct {
 	ID             string        `json:"@id"`
 	Type           string        `json:"@type"`
@@ -167,6 +168,10 @@ func Render(feed string, semVer2 bool, total int, hits []rows.SearchHit) ([]byte
 		// The deprecation of the version the result names (R-NUGET-036), as nuget.org's search answers it: a stored version's own,
 		// or what an upstream's result said of it.
 		r.Deprecation = present(md.Deprecation)
+		if h.Verified {
+			verified := true
+			r.Verified = &verified
+		}
 		if fw := h.Latest.Forwarded; fw != nil {
 			owners, verified := append([]string{}, fw.Owners...), fw.Verified
 			r.Owners, r.Verified, r.TotalDownloads = &owners, &verified, fw.TotalDownloads

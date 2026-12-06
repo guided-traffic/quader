@@ -103,6 +103,11 @@ type Store interface {
 	// SearchCount counts the packages that match a query, whatever its page (R-NUGET-010:
 	// totalHits).
 	SearchCount(ctx context.Context, q rows.SearchQuery) (int, error)
+	// VerifiedIDs reports which of the IDs of a local repository a search result marks verified (R-NUGET-010, R-AUTHZ-018
+	// rule 1): the ID was claimed under a reservation of the repository (an owner with the reason reserved) and a reservation
+	// of the repository still covers it, the protocol's own meaning of the flag (the ID lies under a prefix reserved for its
+	// owner). One statement per call, whatever the number of IDs.
+	VerifiedIDs(ctx context.Context, repoID int64, lowerIDs []string) (map[string]bool, error)
 
 	// <<< M3 nuget-read
 
