@@ -90,8 +90,8 @@ export interface paths {
          * The maintenance mode
          * @description The read-only maintenance mode (R-OPS-024): `normal`, or `read_only` with the operator's message, the time it was
          *     switched on and who did it. Any authenticated caller reads it, because a client that is refused a write wants to
-         *     know why. Read from PostgreSQL (R-API-052). This is not the deletion pause of `quader admin maintenance
-         *     pause-deletions` (R-HA-025), which stops garbage collection only.
+         *     know why. Read from PostgreSQL (R-API-052). This is not the deletion pause (R-HA-025), which stops the deletions only:
+         *     `GET /api/v1/system/maintenance/deletions`.
          */
         get: operations["getSystemMaintenance"];
         /**
@@ -106,6 +106,57 @@ export interface paths {
          */
         put: operations["putSystemMaintenance"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/maintenance/deletions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The deletion pause
+         * @description Whether deletions are paused (ha-and-helm.md R-HA-025): while the pause is set, garbage collection, the orphan sweep, the
+         *     cleanup rules, the untagged image retention, the remote cache cleanup and a drain delete nothing, and storage only grows. A
+         *     post-restore, a restore onto existing blob stores (backup-and-restore.md R-BAK-025) and `quader admin maintenance
+         *     pause-deletions` set it. The answer says since when and why, and for a restore onto existing blob stores what it left for the
+         *     orphan sweep: the objects the restored database does not reference, which the sweep removes once deletions resume. Read from
+         *     PostgreSQL (R-API-052); every holder of `settings:read` reads it, because what it stops is configured in the admin area
+         *     (backup-and-restore.md Q-BAK-130). This is not the read-only mode of `GET /api/v1/system/maintenance`.
+         */
+        get: operations["getDeletionPause"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/maintenance/deletions/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume deletions
+         * @description Ends the deletion pause (ha-and-helm.md R-HA-025 step 7), as `quader admin maintenance resume-deletions` does: the next runs of
+         *     garbage collection, the orphan sweep and the cleanup rules delete again, and the sweep removes the objects the restored database
+         *     does not reference. Resume only once the installation that wrote the blob stores before a restore is stopped for good: while it
+         *     runs, the objects it uploads after the restore count as orphans here. Writes `system.deletions_resumed` as the calling instance
+         *     administrator in the transaction of the change. A pause that is not set is not an error: the answer says that nothing was
+         *     resumed and no event is written. Refused while the installation is in read-only mode, like every write.
+         */
+        post: operations["resumeDeletions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11625,6 +11676,43 @@ export interface components {
             since?: string;
             /** @description The name of the administrator who switched it on; present while the mode is `read_only`. */
             by?: string;
+        };
+        DeletionPause: {
+            /** @description Whether deletions are paused. */
+            paused: boolean;
+            /**
+             * Format: date-time
+             * @description When the pause was set; present while it is set and its time is readable.
+             */
+            since?: string;
+            /** @description Why it was set, as the restore or the operator wrote it; present while it is set. */
+            reason?: string;
+            restore?: components["schemas"]["DeletionPauseRestore"];
+        };
+        /**
+         * @description What a restore onto existing blob stores that set the pause left for the orphan sweep (backup-and-restore.md R-BAK-025); present
+         *     only while such a pause is set.
+         */
+        DeletionPauseRestore: {
+            backupId: string;
+            /**
+             * Format: int64
+             * @description The objects of the reused connections, older than `storage.orphans.min_age`, that the restored database does not reference.
+             */
+            orphans: number;
+            /** Format: int64 */
+            orphanBytes: number;
+        };
+        DeletionsResumed: {
+            /** @description True when this call ended a pause; false when none was set. */
+            resumed: boolean;
+            /**
+             * Format: date-time
+             * @description When the pause that ended had been set; present when `resumed` is true and its time was readable.
+             */
+            since?: string;
+            /** @description Why the pause that ended had been set; present when `resumed` is true. */
+            reason?: string;
         };
         MaintenanceInput: {
             /** @enum {string} */
@@ -25782,6 +25870,75 @@ export interface operations {
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getDeletionPause: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pause. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "paused": true,
+                     *       "since": "2026-12-07T09:12:40Z",
+                     *       "reason": "restore of backup 20261206T020000Z-4f1c onto existing blob stores (R-BAK-025)",
+                     *       "restore": {
+                     *         "backupId": "20261206T020000Z-4f1c",
+                     *         "orphans": 1284,
+                     *         "orphanBytes": 7340032000
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DeletionPause"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    resumeDeletions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was resumed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "resumed": true,
+                     *       "since": "2026-12-07T09:12:40Z",
+                     *       "reason": "restore of backup 20261206T020000Z-4f1c onto existing blob stores (R-BAK-025)"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DeletionsResumed"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

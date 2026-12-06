@@ -15809,6 +15809,44 @@ type DebSigningKeyList struct {
 	Keys []DebSigningKey `json:"keys"`
 }
 
+// DeletionPause defines model for DeletionPause.
+type DeletionPause struct {
+	// Paused Whether deletions are paused.
+	Paused bool `json:"paused"`
+
+	// Reason Why it was set, as the restore or the operator wrote it; present while it is set.
+	Reason *string `json:"reason,omitempty"`
+
+	// Restore What a restore onto existing blob stores that set the pause left for the orphan sweep (backup-and-restore.md R-BAK-025); present
+	// only while such a pause is set.
+	Restore *DeletionPauseRestore `json:"restore,omitempty"`
+
+	// Since When the pause was set; present while it is set and its time is readable.
+	Since *time.Time `json:"since,omitempty"`
+}
+
+// DeletionPauseRestore What a restore onto existing blob stores that set the pause left for the orphan sweep (backup-and-restore.md R-BAK-025); present
+// only while such a pause is set.
+type DeletionPauseRestore struct {
+	BackupId    string `json:"backupId"`
+	OrphanBytes int64  `json:"orphanBytes"`
+
+	// Orphans The objects of the reused connections, older than `storage.orphans.min_age`, that the restored database does not reference.
+	Orphans int64 `json:"orphans"`
+}
+
+// DeletionsResumed defines model for DeletionsResumed.
+type DeletionsResumed struct {
+	// Reason Why the pause that ended had been set; present when `resumed` is true.
+	Reason *string `json:"reason,omitempty"`
+
+	// Resumed True when this call ended a pause; false when none was set.
+	Resumed bool `json:"resumed"`
+
+	// Since When the pause that ended had been set; present when `resumed` is true and its time was readable.
+	Since *time.Time `json:"since,omitempty"`
+}
+
 // DeliveryAllowStoredResult The rules allow-stored wrote (R-CUR-025).
 type DeliveryAllowStoredResult struct {
 	Created  int   `json:"created"`
@@ -33478,6 +33516,12 @@ type ServerInterface interface {
 	// PutSystemMaintenance Switch the maintenance mode
 	// (PUT /api/v1/system/maintenance)
 	PutSystemMaintenance(w http.ResponseWriter, r *http.Request)
+	// GetDeletionPause The deletion pause
+	// (GET /api/v1/system/maintenance/deletions)
+	GetDeletionPause(w http.ResponseWriter, r *http.Request)
+	// ResumeDeletions Resume deletions
+	// (POST /api/v1/system/maintenance/deletions/resume)
+	ResumeDeletions(w http.ResponseWriter, r *http.Request)
 	// GetMigrationStatus The schema migrations and the background data migrations
 	// (GET /api/v1/system/migrations)
 	GetMigrationStatus(w http.ResponseWriter, r *http.Request)
@@ -55802,6 +55846,34 @@ func (siw *ServerInterfaceWrapper) PutSystemMaintenance(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// GetDeletionPause operation middleware
+func (siw *ServerInterfaceWrapper) GetDeletionPause(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDeletionPause(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResumeDeletions operation middleware
+func (siw *ServerInterfaceWrapper) ResumeDeletions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeDeletions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMigrationStatus operation middleware
 func (siw *ServerInterfaceWrapper) GetMigrationStatus(w http.ResponseWriter, r *http.Request) {
 
@@ -59468,6 +59540,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/banner", wrapper.PutSystemBanner)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/maintenance", wrapper.GetSystemMaintenance)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/maintenance", wrapper.PutSystemMaintenance)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/maintenance/deletions", wrapper.GetDeletionPause)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/system/maintenance/deletions/resume", wrapper.ResumeDeletions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/time-format", wrapper.GetSystemTimeFormat)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/system/time-format", wrapper.PutSystemTimeFormat)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/system/info", wrapper.GetSystemInfo)

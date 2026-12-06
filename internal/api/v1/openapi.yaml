@@ -403,8 +403,8 @@ paths:
       description: |
         The read-only maintenance mode (R-OPS-024): `normal`, or `read_only` with the operator's message, the time it was
         switched on and who did it. Any authenticated caller reads it, because a client that is refused a write wants to
-        know why. Read from PostgreSQL (R-API-052). This is not the deletion pause of `quader admin maintenance
-        pause-deletions` (R-HA-025), which stops garbage collection only.
+        know why. Read from PostgreSQL (R-API-052). This is not the deletion pause (R-HA-025), which stops the deletions only:
+        `GET /api/v1/system/maintenance/deletions`.
       x-quader-permission:
         authenticated: true
       responses:
@@ -463,6 +463,71 @@ paths:
           $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/system/maintenance/deletions:
+    get:
+      operationId: getDeletionPause
+      tags: [system]
+      summary: The deletion pause
+      description: |
+        Whether deletions are paused (ha-and-helm.md R-HA-025): while the pause is set, garbage collection, the orphan sweep, the
+        cleanup rules, the untagged image retention, the remote cache cleanup and a drain delete nothing, and storage only grows. A
+        post-restore, a restore onto existing blob stores (backup-and-restore.md R-BAK-025) and `quader admin maintenance
+        pause-deletions` set it. The answer says since when and why, and for a restore onto existing blob stores what it left for the
+        orphan sweep: the objects the restored database does not reference, which the sweep removes once deletions resume. Read from
+        PostgreSQL (R-API-052); every holder of `settings:read` reads it, because what it stops is configured in the admin area
+        (backup-and-restore.md Q-BAK-130). This is not the read-only mode of `GET /api/v1/system/maintenance`.
+      x-quader-permission:
+        permission: settings:read
+      responses:
+        "200":
+          description: The pause.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletionPause"
+              example: {paused: true, since: "2026-12-07T09:12:40Z", reason: "restore of backup 20261206T020000Z-4f1c onto existing blob stores (R-BAK-025)", restore: {backupId: 20261206T020000Z-4f1c, orphans: 1284, orphanBytes: 7340032000}}
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/system/maintenance/deletions/resume:
+    post:
+      operationId: resumeDeletions
+      tags: [system]
+      summary: Resume deletions
+      description: |
+        Ends the deletion pause (ha-and-helm.md R-HA-025 step 7), as `quader admin maintenance resume-deletions` does: the next runs of
+        garbage collection, the orphan sweep and the cleanup rules delete again, and the sweep removes the objects the restored database
+        does not reference. Resume only once the installation that wrote the blob stores before a restore is stopped for good: while it
+        runs, the objects it uploads after the restore count as orphans here. Writes `system.deletions_resumed` as the calling instance
+        administrator in the transaction of the change. A pause that is not set is not an error: the answer says that nothing was
+        resumed and no event is written. Refused while the installation is in read-only mode, like every write.
+      x-quader-permission:
+        role: admin
+      responses:
+        "200":
+          description: What was resumed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletionsResumed"
+              example: {resumed: true, since: "2026-12-07T09:12:40Z", reason: "restore of backup 20261206T020000Z-4f1c onto existing blob stores (R-BAK-025)"}
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -29235,6 +29300,57 @@ components:
         by:
           type: string
           description: The name of the administrator who switched it on; present while the mode is `read_only`.
+    DeletionPause:
+      type: object
+      required: [paused]
+      additionalProperties: false
+      properties:
+        paused:
+          type: boolean
+          description: Whether deletions are paused.
+        since:
+          type: string
+          format: date-time
+          description: When the pause was set; present while it is set and its time is readable.
+        reason:
+          type: string
+          description: Why it was set, as the restore or the operator wrote it; present while it is set.
+        restore:
+          $ref: "#/components/schemas/DeletionPauseRestore"
+    DeletionPauseRestore:
+      type: object
+      description: |
+        What a restore onto existing blob stores that set the pause left for the orphan sweep (backup-and-restore.md R-BAK-025); present
+        only while such a pause is set.
+      required: [backupId, orphans, orphanBytes]
+      additionalProperties: false
+      properties:
+        backupId:
+          type: string
+        orphans:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The objects of the reused connections, older than `storage.orphans.min_age`, that the restored database does not reference.
+        orphanBytes:
+          type: integer
+          format: int64
+          minimum: 0
+    DeletionsResumed:
+      type: object
+      required: [resumed]
+      additionalProperties: false
+      properties:
+        resumed:
+          type: boolean
+          description: True when this call ended a pause; false when none was set.
+        since:
+          type: string
+          format: date-time
+          description: When the pause that ended had been set; present when `resumed` is true and its time was readable.
+        reason:
+          type: string
+          description: Why the pause that ended had been set; present when `resumed` is true.
     MaintenanceInput:
       type: object
       required: [mode]

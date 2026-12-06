@@ -233,6 +233,9 @@ type Options struct {
 	// with 503, shows the mode `normal` and refuses nothing.
 	SystemState *sysstate.Store
 
+	// Deletions is the deletion pause (system_deletions_api.go, ha-and-helm.md R-HA-025); nil answers its operations with 503.
+	Deletions DeletionPause
+
 	// Storage holds the list of damaged blobs and the recheck of one blob (storage_damaged_api.go, storage.md R-STOR-027).
 	Storage StorageServices
 

@@ -20,7 +20,7 @@ The paths are below `/api/v1/`, the raw transfer of files below `/files/`. The O
 Liveness of the API, build facts, installation facts and the replica registry.
 
 <details>
-<summary>23 operations</summary>
+<summary>25 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -30,6 +30,8 @@ Liveness of the API, build facts, installation facts and the replica registry.
 | Set the system banner | `PUT` `/api/v1/system/banner` | `settings:write` |
 | The maintenance mode | `GET` `/api/v1/system/maintenance` | Signed in |
 | Switch the maintenance mode | `PUT` `/api/v1/system/maintenance` | `settings:write` |
+| The deletion pause | `GET` `/api/v1/system/maintenance/deletions` | `settings:read` |
+| Resume deletions | `POST` `/api/v1/system/maintenance/deletions/resume` | Administrator |
 | The installation's default form of a time | `GET` `/api/v1/system/time-format` | Anyone |
 | Set the installation's default form of a time | `PUT` `/api/v1/system/time-format` | `settings:write` |
 | Installation facts | `GET` `/api/v1/system/info` | `settings:read` |

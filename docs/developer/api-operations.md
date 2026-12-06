@@ -29,6 +29,8 @@ operation in this one table.
 | `PUT /api/v1/system/banner` | `putSystemBanner` | `settings:write`; set the system banner |
 | `GET /api/v1/system/maintenance` | `getSystemMaintenance` | authenticated; the maintenance mode |
 | `PUT /api/v1/system/maintenance` | `putSystemMaintenance` | `settings:write`; switch the maintenance mode |
+| `GET /api/v1/system/maintenance/deletions` | `getDeletionPause` | `settings:read`; the deletion pause (R-HA-025): `paused`, and while set `since`, `reason` and a restore's `restore` (`backupId`, `orphans`, `orphanBytes`, Q-BAK-131), from PostgreSQL ([system_deletions_api.go](../../internal/api/v1/system_deletions_api.go)) |
+| `POST /api/v1/system/maintenance/deletions/resume` | `resumeDeletions` | role `admin`; ends the pause as the caller, `system.deletions_resumed`; `{"resumed": false}` when none was set; refused in read-only mode (Q-BAK-130) |
 | `GET /api/v1/system/time-format` | `getSystemTimeFormat` | public; the installation's default form of a time |
 | `PUT /api/v1/system/time-format` | `putSystemTimeFormat` | `settings:write`; set the installation's default form of a time |
 | `GET /api/v1/system/info` | `getSystemInfo` | `settings:read`; the installation's facts: version, base URL, replicas per role, database and schema versions, Valkey facts, the answering replica's object-store connections in their order (`objectStore.connections[]`: id, endpoint, bucket, prefix, credential source, `encrypted`, `drain`), and `vulnerabilityData` (the enforcement mode and the state of each advisory source; never affects readiness) |
