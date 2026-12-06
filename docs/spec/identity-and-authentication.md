@@ -3901,15 +3901,16 @@ SCIM never writes the `external` flag (R-AUTH-044); an administrator keeps it.
 - `active: false` disables the user with reason `scim` as in R-AUTH-016, with `revokeTokens: true`: its sessions end and its tokens
   are refused on every replica within the revocation bound; a user already disabled stays as it is;
 - `active: true` enables a user that SCIM or the dormancy disabled; an administrator's disable stays (`409`, the reason in
-  `detail`);
+  `detail`), and an administrator lifts it;
 - DELETE deletes the user as in R-AUTH-016;
 - a changed `userName` renames the user when the name is free (`409 uniqueness` otherwise); a user a declared role binding names keeps
   its name (`409`), as at a login with `sync_username` (Q-AUTHZ-235);
 - SCIM-provisioned users are exempt from dormancy, because the IdP now owns their lifecycle.
 
-**What an administrator may still do with a SCIM user** ([Q-AUTH-663](#q-auth-663--an-administrator-disables-and-deletes-a-scim-user-and-never-edits-or-enables-it)):
-disable and delete it (taking access away is never blocked). Its name, e-mail address, display name, identity links and an enable
-answer `409 managed_by_scim`. A SCIM group refuses name, description and member changes with `409 managed_by_scim` (R-AUTH-018).
+**What an administrator may still do with a SCIM user** ([Q-AUTH-663](#q-auth-663--an-administrator-disables-and-deletes-a-scim-user-and-enables-only-what-an-administrator-disabled)):
+disable and delete it (taking access away is never blocked), and enable it after an administrator's disable, which SCIM never lifts.
+Its name, e-mail address, display name, identity links and an enable after a disable of SCIM or the dormancy answer
+`409 managed_by_scim`. A SCIM group refuses name, description and member changes with `409 managed_by_scim` (R-AUTH-018).
 
 **Linking to OIDC logins.** SCIM users are created with a pending link for `auth.scim.login_provider`. The first login completes
 the link through one of two settings:
@@ -7526,18 +7527,24 @@ Status: **Decided by the development agent** (W-ID plan P3, 2026-12-06, and the 
 
 **Applied in the spec:** R-AUTH-039.
 
-### Q-AUTH-663 · An administrator disables and deletes a SCIM user, and never edits or enables it
+### Q-AUTH-663 · An administrator disables and deletes a SCIM user, and enables only what an administrator disabled
 
-Status: **Decided by the development agent** (W-ID plan P4, 2026-12-06, and the build); it stands until the owner objects.
+Status: **Decided by the development agent** (W-ID plan P4, 2026-12-06, and the build; amended in W-ID-D the same day); it stands until
+the owner objects.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Disable and delete stay; name, e-mail, display name, identity links and enable answer `409 managed_by_scim`; SCIM's `active: true` lifts only a disable of SCIM or the dormancy (chosen) | Taking access away is never blocked; giving it back is the IdP's | The emergency path stays; the IdP owns the identity | An administrator who disabled a user by mistake enables it at the IdP |
+| (a) Disable and delete stay; name, e-mail, display name, identity links and an enable after a disable of SCIM or the dormancy answer `409 managed_by_scim`; an administrator enables after an administrator's disable; SCIM's `active: true` lifts only a disable of SCIM or the dormancy (chosen) | Taking access away is never blocked; giving back what the IdP took is the IdP's, giving back what an administrator took is an administrator's | The emergency path stays and can be undone; the IdP owns the identity | Two kinds of disable to tell apart (`disabledReason`) |
 | (b) An administrator changes everything | No refusal | Flexible | The next SCIM write overwrites the change silently; an enable gives back what the IdP took |
 | (c) An administrator changes nothing of a SCIM user | Pure ownership | Simple | An emergency disable waits on the IdP |
 
 **Choice:** (a), Q-AUTHZ-69's own rationale: ending sessions and revoking tokens only take access away. The external flag
 (R-AUTH-044) stays an administrator's: SCIM never writes it.
+
+**Amended in W-ID-D:** as first built, an administrator's enable of every SCIM user answered `409 managed_by_scim`, also after an
+administrator's own disable, which SCIM's `active: true` refuses to lift too: such a user could only be deleted, and the IdP, which still
+holds it as active, sends no `active: true` that could reach it. The enable now passes when `disabledReason` is `admin`
+([user page](api-and-ui.md#q-ui-1802--a-scim-users-page-says-so-keeps-its-fields-read-only-and-offers-enable-only-after-an-administrators-disable)).
 
 **Applied in the spec:** R-AUTH-039, R-AUTH-016.
 

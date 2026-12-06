@@ -11,7 +11,8 @@ flowchart LR
   P["Person"] -->|"signs in"| L["Login provider"] --> Q
 ```
 
-**Who:** the operator, in the Helm values, and the identity provider's administrator.
+**Who:** the operator, in the Helm values; an administrator, under **Admin area › Settings › Authentication**; the identity provider's
+administrator.
 
 ## Switch it on
 
@@ -28,18 +29,33 @@ scim:
     existingSecret: quader-scim-token   # example; empty: issue the token on the settings page
 ```
 
-1. Put a token into the Secret: `quader admin scim token generate` prints one. Or leave `existingSecret` empty and issue one under
-   **Admin area › Settings › Authentication**, shown once.
-2. Roll out. The migration creates the service account `scim`, the SCIM connector, and stores the token's hash.
-3. In the identity provider, create an enterprise application with SCIM provisioning: the tenant URL is
-   `https://quader.example.com/api/v1/scim/v2`, the secret token is the value from step 1.
-4. Map the provider's user name to `userName`. A group's `displayName` must be a valid Quader group name: lower case, digits, `.`,
-   `_`, `-`.
+Roll out. The migration creates the service account `scim`, the SCIM connector. With `existingSecret`, put a token into the Secret
+first: `quader admin scim token generate` prints one, and the migration stores its hash.
 
 | Link rule | The first sign-in completes the SCIM user's link when | Use it with |
 |---|---|---|
 | `username` | the mapped username equals `userName` | Dex and other brokers without a directory ID |
 | `external_id_claim` | the claim (Entra ID's `oid`) equals `externalId` | Entra ID or Okta as login provider |
+
+## Connect the identity provider
+
+Open **Admin area › Settings › Authentication** and the section **SCIM provisioning**.
+
+![The section SCIM provisioning with the base URL and its Copy, and the issued token with Issue new token](../shots/scim-settings.light.png)
+
+1. Copy the **Base URL**, `https://quader.example.com/api/v1/scim/v2`.
+2. Without `existingSecret`, select **Issue token** and copy the value: it is shown once. A token of the Secret reads **Token of the
+   Helm configuration**.
+3. In the identity provider, create an enterprise application with SCIM provisioning: the base URL is its tenant URL, the token its
+   secret token.
+4. Map the provider's user name to `userName`. A group's `displayName` must be a valid Quader group name: lower case, digits, `.`,
+   `_`, `-`.
+
+**Last request** shows when the provider last called, "Never" until it does. **Provisioned** counts the users and groups of origin
+SCIM; each number opens its list filtered by that origin.
+
+**Issue new token** replaces the token at once: provisioning fails until the provider has the new value. For a token of the Secret,
+put a new value into the Secret and roll out.
 
 ## What the identity provider decides
 
@@ -54,10 +70,17 @@ scim:
 - A group you bind to a role in Quader is then filled by the provider: whoever is in it there holds the role.
 - Groups you created in Quader stay yours; a SCIM group of the same name is refused.
 
-An administrator can still disable and delete a SCIM user. Its name, e-mail address, display name and **Enable** belong to the identity
-provider and answer **Managed by SCIM**.
+## A SCIM user's page
+
+The page says that SCIM manages the user. Its display name and email are read-only: the provider sets them. You can still:
+
+- disable and delete the user, and enable it again after your own disable;
+- mark it external and add it to a group you created.
+
+A user the provider disabled is enabled by the provider: the section **Advanced** says so instead of offering **Enable**.
 
 ## Keep the token safe
 
 The token changes users and groups and nothing else. Whoever holds it can put an account into a group you bound to a role. Keep it in
-the Secret and the provider only; if it leaks, revoke it by its value under **Tokens**, put a new value into the Secret and roll out.
+the Secret and the provider only; if it leaks, revoke it by its value under **Tokens**, then issue a new one or put a new value into the
+Secret and roll out.

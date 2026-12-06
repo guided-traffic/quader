@@ -2777,6 +2777,31 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   four runs of `quader migrate`'s SCIM step, two waits of the revocation bound; 9 s on a quiet host, 20 s on the loaded one, a few rows).
   CI: unit about +1 s, the identity shard about +10 to 20 s; 0 per format. Not verified: the requests of a live Entra ID or Okta (the
   integration test replays the published conversations' shape), and whether Entra's on-premises agent reaches an internal URL (H-2731).
+- **W-ID-D built (SCIM provisioning, screens: R-UI-031, R-UI-024, R-AUTH-039), in a builder's worktree on top of W-ID-C, landing
+  pending.** Settings › Authentication has a section **SCIM provisioning** of its own between the token lifetimes and the status
+  (Q-UI-1800): Off with the key `config.auth.scim.enabled` and the manual's link; on, the **Base URL** with **Copy**, the **Token** (hint,
+  created, expires; **Issue token**, or **Issue new token** after a question; the value once in `<quader-token-secret>`; a declared token
+  named **Token of the Helm configuration** with its Secret, its **Issue new token** unavailable with `scim.token.existingSecret` as the
+  reason, Q-UI-1801), **Login provider** and **Link rule** marked **Helm configuration**, **Last request** ("Never") and **Provisioned**,
+  whose counts link to `/admin/users?origin=scim` and `/admin/groups?origin=scim` (the lists read `origin` from the address now,
+  Q-UI-1803). The page's status is live (60 s and at once after an issue); the fields and the `ETag` of the load stay. A SCIM user's
+  page says so at the top, its display name and email are read-only without **Save changes**, the external flag and manual memberships
+  stay, **Disable** and **Delete** stay, and **Enable** shows after an administrator's disable only (Q-UI-1802). **Found and fixed while
+  building (Q-AUTH-663 amended):** W-ID-C refused an administrator's enable of every SCIM user, also after an administrator's own
+  disable, which SCIM's `active: true` refuses to lift too, so such a user could only be deleted; `guardSCIMEnable` lets the enable pass
+  when `disabledReason` is `admin` (the integration case `TestR_AUTH_039_SCIMProvisioning` enables carol after the administrator's
+  disable). The manual's page is a task page now (**Connect the identity provider**, **A SCIM user's page**, the docs shot
+  `scim-settings`, 200 px high so that the shots stay within their 6 MiB (the full section took them to 6,178 KiB); the shot `auth-settings` taken again for the new section). Tests: Vitest `scim-section.spec.ts` (8 cases: Off, On,
+  first issue shown once and in no storage, the question of a second issue, the declared token's reason, a refused issue in full, the
+  read-only viewer, the live status keeping a typed field and the loaded `ETag`; about 0.6 s, fixtures), `user-scim.spec.ts` (7 cases:
+  the note and read-only fields, disable, no enable after SCIM's disable, enable after the administrator's, another origin unchanged,
+  the two lists opened by origin; about 0.5 s), one case in `access-http.spec.ts` (ms); integration one more request in the existing
+  identity case (ms). Renders `admin-settings-auth-scim` (states Off, none, secret, issued, replace, declared, declared-reason) and
+  `admin-user-scim` (the page, Advanced), English and German: 57 s and 27 s on this host at a load of 40, the pictures never committed. CI: web unit about +1 s, the UI layout
+  leg that holds the two screens about +1.5 min, the German pass the same again; 0 per format. Also fixed: the lock of a SCIM group's
+  note touched its first word (Angular dropped the space), now `&ngsp;` as on the user page. **Note for landing:** W-ID-C's migration is numbered
+  `00218_scim_connector` and the binary refuses the gap after `00212`; this worktree's renders ran with it renamed to `00213` locally,
+  not committed.
 - **The owner on the last administrator and the last Owner, 2026-12-06: "LastAdminGuard ist ein Konzept das ich ablehne. Es soll
   ausgebaut werden. Es ist möglich und teilweise auch Sinnvoll eine Instanz ohne Admin zu betreiben und den lokalen Admin nur auf
   verlangen über die Helm Values zu konfigurieren. Da wir hochverfügbarkeit unterstützen, kann der lokale Admin jederzeit ein oder

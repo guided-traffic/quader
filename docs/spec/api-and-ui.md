@@ -5695,7 +5695,8 @@ Priority: **MVP** · Covers: UI-035, UI-036
 - List: username, display name, email, origin (identity provider, administrator-created, SCIM,
   local administrator), status, the badge External (R-UI-056), last sign-in (relative, R-UI-103); the search by name or email in the
   list's head, the filters status, origin, group, administrator and external in its drawer (R-UI-100, R-UI-101); the user name
-  column sorts (`sort=username`, `-username`).
+  column sorts (`sort=username`, `-username`). `/admin/users?origin=<origin>` opens the list filtered by that origin, its chip shown
+  ([Q-UI-1803](#q-ui-1803--the-lists-of-users-and-groups-open-filtered-by-the-origin-the-address-names)).
 - An address with `emailVerified: false` carries the warning badge **Not verified** in the list and on the user page, its
   tooltip saying that the identity provider did not confirm the user owns it (R-AUTH-007). The search still finds it: providers that
   never send `email_verified` would otherwise leave every address unsearchable, and the badge is what tells the account apart.
@@ -5707,6 +5708,11 @@ Priority: **MVP** · Covers: UI-035, UI-036
   user's tokens (a quiet section **Tokens** like the page's others, opened when the user holds a token and never closed by itself, [Q-UI-333](#q-ui-333--a-pages-sections-are-quiet-disclosures-tokens-too-open-while-there-is-a-token-the-profile-follows); **Revoke all
   tokens** a danger button in the page's section **Advanced**, last on the page) and sessions (list, end all); "Explain permissions" (P1); "Audit"
   (audit log filtered on this actor). The local administrator shows its lock state and "Unlock".
+- A user of origin `scim` ([Q-UI-1802](#q-ui-1802--a-scim-users-page-says-so-keeps-its-fields-read-only-and-offers-enable-only-after-an-administrators-disable)):
+  a muted line with its lock at the top says that SCIM manages it, that the identity provider sets its name, display name and email,
+  and that it can still be disabled and deleted here; display name and email are read-only with no **Save changes**; the external flag
+  and the manual memberships stay editable. **Disable** and **Delete** stay; **Enable** is offered after an administrator's disable
+  only, and otherwise a line says that the identity provider enables the user again (R-AUTH-039).
 - The group claim on the user page ([Q-UI-610](#q-ui-610--the-user-pages-notice-of-a-missing-group-claim-says-since-when-and-what-the-policy-does)): while the record carries `groupClaimMissing`, the
   section **Groups** opens with a warning that names the provider, the reason in words, the date and time since which its
   sign-ins carry no usable group claim, and what the policy does at each of them: `clear` removes the memberships synchronized
@@ -5728,7 +5734,8 @@ Acceptance criteria:
 Priority: **MVP** · Covers: UI-037
 
 - List: name, description, origin, member count; the search by name in the list's head, the origin in its drawer (R-UI-100,
-  R-UI-101); the name column sorts (`sort=name`, `-name`).
+  R-UI-101); the name column sorts (`sort=name`, `-name`). `/admin/groups?origin=<origin>` opens the list filtered by that origin
+  ([Q-UI-1803](#q-ui-1803--the-lists-of-users-and-groups-open-filtered-by-the-origin-the-address-names)).
 - Editor: name (rename allowed where the owner allows it), description, auto-join, members with
   their sources (manual, identity provider, SCIM) where only manual ones are editable, role bindings
   of the group (read-only with link to `/admin/roles`), the policies naming the group (read-only
@@ -5947,8 +5954,8 @@ Acceptance criteria:
 Priority: **MVP** · Covers: UI-043
 
 `/admin/settings/auth` (the sidebar's **Settings › Authentication**, Q-UI-326) renders `GET /api/v1/settings/auth`: token default
-and maximum lifetimes per token type, expiry notices, and the read-only status block (providers and discovery state, local administrator state, session
-timeouts, client switches including Basic, the command-line login poll binding mode, SCIM state).
+and maximum lifetimes per token type, expiry notices, SCIM provisioning, and the read-only status block (providers and discovery state, local administrator state, session
+timeouts, client switches including Basic, the command-line login poll binding mode).
 YAML-pinned and ceiling-bounded values show their source. Hiding unauthorized resources
 (`authz.hide_existence`) is shown read-only. Save sends `PATCH` with `If-Match`; recent
 authentication applies. The page is one column ([Q-UI-222](#q-ui-222--which-settings-pages-are-one-column-now-and-what-a-sections-save-button-is-called)):
@@ -5960,6 +5967,22 @@ another security key**; without a key it warns that the password alone signs in,
 party ID with its help, and warns when the page is open at a host where no key signs in (R-AUTH-048, Q-UI-1750, Q-UI-1751). **Locked
 until** stands in the one formatter of times (R-UI-250). Who is external is no setting of this
 page: a user's own flag and a group's switch (R-AUTH-044, R-UI-056). Who may read without signing in is the visibility of the general settings
+maintenance section does while the mode is on. The status is read again while the page is seen (R-UI-213), the fields and the
+`ETag` of the load untouched ([Q-UI-1800](#q-ui-1800--scim-provisioning-is-a-section-of-its-own-on-the-authentication-settings-and-its-status-is-live)).
+Who is external is no setting of this
+page: a user's own flag and a group's switch (R-AUTH-044, R-UI-056).
+
+**SCIM provisioning** (R-AUTH-039, [Q-UI-1800](#q-ui-1800--scim-provisioning-is-a-section-of-its-own-on-the-authentication-settings-and-its-status-is-live))
+is a section of its own between the token lifetimes and the status, its state (**On**, **Off**) beside its heading and its help behind
+the sign. Off: one line naming `config.auth.scim.enabled` of the Helm configuration and a link to the manual's way to switch it on. On:
+rows with their help behind the sign (R-UI-267): **Base URL** (`status.scim.endpoint`) with **Copy**; **Token**; **Login provider** and
+**Link rule**, each marked **Helm configuration**; **Last request** ("Never" until the identity provider calls); **Provisioned**, the
+users and groups of origin `scim`, each count a link to its list filtered by that origin. The token
+([Q-UI-1801](#q-ui-1801--the-scim-token-is-issued-on-the-section-and-shown-once-a-declared-one-is-named-and-its-issue-unavailable)):
+its hint, when it was created and when it expires; a declared one is named **Token of the Helm configuration** with its Secret and the
+mark, and **Issue new token** stays offered, unavailable, with `scim.token.existingSecret` as its reason (R-UI-270); otherwise **Issue
+token** with `settings:write`, or **Issue new token** after a question, since the new token stops the old one at once. The value is shown
+once (`<quader-token-secret>`, R-UI-043) and the status read again at once. Who may read without signing in is the visibility of the general settings
 (R-UI-053).
 
 The status block shows the two poll-binding warnings that the answer carries (R-AUTH-034,
@@ -10878,6 +10901,7 @@ shows state the server changes without the viewer's own act reads it again by it
   | CI issuances, tokens (profile, administration) | 60 s | an exchange, a token's use |
   | Usage (own, a subject's, the overview's first page), Bastions | 60 s | downloads, a Bastion's state |
   | The banner and the maintenance mode | 30 s, only while seen | an administrator's save |
+  | Settings › Authentication: its status, SCIM provisioning's last request and counts ([Q-UI-1800](#q-ui-1800--scim-provisioning-is-a-section-of-its-own-on-the-authentication-settings-and-its-status-is-live)); the fields stay the load's | 60 s, at once after a SCIM token was issued | the identity provider's calls, a replica's password state |
 
 - **What it costs the server**, per open tab and minute: an idle view one or two requests (a list one; a version's page, a package's
   page and the tab Upstream two, and one more per package opened in the tab Upstream); while something runs, 20 a minute per fast
@@ -36802,6 +36826,74 @@ R-AUTH-014 asks for a permanent banner during a local administrator session; it 
 | (b) A mark in the top bar | Beside the avatar | Small | Not the banner R-AUTH-014 specifies; no room for the key's name at 390 px |
 
 Applied: [banner.ts](../../web/src/app/shared/banner.ts).
+### Q-UI-1800 · SCIM provisioning is a section of its own on the authentication settings, and its status is live
+
+Status: **Decided by the development agent** (W-ID-D, 2026-12-06) under the owner's rules "settings help behind the sign, no text
+slop", "values declared in Helm are read-only and marked Helm configuration" and "no view needs a reload"; it stands until the owner
+objects. R-UI-031, R-AUTH-039, R-UI-213.
+
+The plan put SCIM under **Identity providers** inside the read-only **Status**; but the section has an act (**Issue token**) and a value
+to copy, and **Status** says "Read only: these values come from the Helm configuration".
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) A section **SCIM provisioning** of its own between the token lifetimes and the status, On or Off beside its heading; the page's status read again every minute while seen, the fields and the `ETag` of the load untouched (chosen) | Rows of the settings card with help behind the sign; a live read replaces the status alone | The act and the address stand where an administrator who connects an identity provider looks; the counts and the last request follow the provider's calls without a reload; a read never undoes a change being typed nor hides another administrator's save from the conflict dialog | One more section on the page |
+| (b) Rows inside **Status** | Under the providers | One section fewer | An act in a section that says it is read-only; the section opens by itself only for the local administrator |
+| (c) A page of its own under **Settings** | A sidebar entry | Room | A sidebar entry for one address and one token |
+
+The status was not live before: the local administrator's password state of a replica also changes without the viewer's act. One read
+a minute (`LIVE_IDLE_MS`) of `GET /api/v1/settings/auth`; the counts change with the provider's cycle (Entra ID's is 40 minutes).
+
+Applied: [scim-section.ts](../../web/src/app/features/settings/scim-section.ts), [auth-settings.ts](../../web/src/app/features/settings/auth-settings.ts).
+
+### Q-UI-1801 · The SCIM token is issued on the section and shown once; a declared one is named and its issue unavailable
+
+Status: **Decided by the development agent** (W-ID-D, 2026-12-06) under "values file rules them all" (Q-AUTH-661) and "a secret is
+shown once"; it stands until the owner objects. R-UI-031, R-UI-043, R-UI-270, R-AUTH-039.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) **Issue token** without a question while there is none; **Issue new token** after a question once there is one; the value in `<quader-token-secret>` once; a declared token named with its Secret and **Issue new token** unavailable with the key (chosen) | The Bastion card's pattern (Q-UI-1642) without the overlap: the server revokes the old token in the same transaction | The question says what the second issue costs (provisioning fails until the provider has the new value); the declared token's act is where it would be, with the key that changes it (R-UI-270) | One click more for a rotation |
+| (b) No question | One click | Faster | A misclick stops provisioning for every user |
+| (c) Hide the act while the token is declared | Less on the screen | Shorter | The administrator does not learn where the token is changed |
+
+Nothing keeps the value but the section's signal: not storage, not a draft, not the address; it goes with **I have copied it** or the
+page. A refused issue shows everything the answer carried (R-UI-216).
+
+Applied: [scim-section.html](../../web/src/app/features/settings/scim-section.html).
+
+### Q-UI-1802 · A SCIM user's page says so, keeps its fields read-only and offers Enable only after an administrator's disable
+
+Status: **Decided by the development agent** (W-ID-D, 2026-12-06); it stands until the owner objects. R-UI-024, R-AUTH-039,
+[Q-AUTH-663](identity-and-authentication.md#q-auth-663--an-administrator-disables-and-deletes-a-scim-user-and-enables-only-what-an-administrator-disabled).
+
+The server answers `409 managed_by_scim` to a change of a SCIM user's display name, email or identity links, and to an enable of one
+that SCIM or the dormancy disabled.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) The SCIM group's pattern: a muted line with its lock at the top, the two fields read-only without **Save changes**; **Disable**, **Delete**, the external flag and manual memberships stay; **Enable** after an administrator's disable, otherwise a line who enables it (chosen) | The page offers what the server accepts | No act that is refused; the line says why the fields do not change and that taking access away stays | One line more |
+| (b) The fields editable, the refusal shown after the save | Fewer conditions | The server's word | An act offered to be refused |
+| (c) Each field unavailable with the reason as its tooltip | R-UI-270's form | Per field | Three tooltips of one reason; the group page uses the line |
+
+Building it showed that W-ID-C refused an administrator's enable of every SCIM user, also after an administrator's own disable, which
+SCIM's `active: true` does not lift either: such a user could only be deleted. Q-AUTH-663 now lets an administrator enable it.
+
+Applied: [user-detail.html](../../web/src/app/features/users/user-detail.html).
+
+### Q-UI-1803 · The lists of users and groups open filtered by the origin the address names
+
+Status: **Decided by the development agent** (W-ID-D, 2026-12-06); it stands until the owner objects. R-UI-024, R-UI-025, R-UI-031.
+
+The SCIM section's counts link to the users and groups SCIM provisioned. The lists kept their filters in the page only.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) `?origin=<origin>` opens the list with that filter set, its chip shown; an origin the drawer does not offer is ignored (chosen) | The router binds the query parameter as the audit log's `actor` | The count leads to its rows; the chip says what is filtered and removes it | The other filters stay page-only |
+| (b) Every filter in the address | All lists bookmarkable | More | A change of every list's state handling for one link |
+| (c) No link | Plain numbers | Nothing to build | The reader searches the drawer for what the number counts |
+
+Applied: [user-list.ts](../../web/src/app/features/users/user-list.ts), [group-list.ts](../../web/src/app/features/groups/group-list.ts).
 
 ## What this does not cover
 

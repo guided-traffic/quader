@@ -1,6 +1,6 @@
 # SCIM provisioning
 
-Status: built (W-ID-C). The settings screen is a separate package.
+Status: built: the server (W-ID-C), the section of the authentication settings and the user page (W-ID-D).
 
 This page describes what the identity provider can do to Quader's users and groups through SCIM 2.0
 ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-039), the credential it does it with and where that
@@ -39,8 +39,10 @@ revocation bound (`auth.revocation_bound`, 2 s by default). A delete, a rename a
 way as an administrator's ([permissions.md](permissions.md)).
 
 An administrator keeps disable and delete of a SCIM user: taking access away is never blocked. Its name, e-mail address, display
-name, identity links and an enable answer `409 managed_by_scim`, so the next SCIM write does not silently overwrite a local change and
-an enable never gives back what the identity provider took.
+name and identity links answer `409 managed_by_scim`, so the next SCIM write does not silently overwrite a local change; an enable
+answers it too unless an administrator disabled the user, so an enable never gives back what the identity provider took, and an
+administrator's own disable, which SCIM never lifts, stays reversible
+([Q-AUTH-663](../spec/identity-and-authentication.md#q-auth-663--an-administrator-disables-and-deletes-a-scim-user-and-enables-only-what-an-administrator-disabled)).
 
 ## The connector and its token
 
@@ -59,7 +61,8 @@ Where the token lives:
   removed declaration revokes it, and a value Quader revoked or that expired is never stored again (the run stops). The API refuses to
   revoke, rotate or issue beside it (`409 managed_by_config`).
 - **Issued** on the settings page (`POST /api/v1/settings/auth/scim/token`, `settings:write`, a recent sign-in): shown once, with the
-  lifetime of the service-account maximum; a second issue revokes the first.
+  lifetime of the service-account maximum; a second issue revokes the first. The answer is `Cache-Control: no-store`, and the page keeps
+  the value in the section's memory only until **I have copied it** or the page goes: no storage, draft or address holds it (R-UI-043).
 - The same value sits in the identity provider's provisioning configuration; that copy is outside Quader.
 
 The token is stored, checked, cached and revoked as every token ([tokens-and-credentials.md](tokens-and-credentials.md)); a revocation by
