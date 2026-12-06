@@ -61,8 +61,13 @@ The chart mounts each Secret into the pods that need it and nowhere else ([_secr
   endpoint pools, which build the clients of the upstreams; never in a scanner, the updater, the migration Job (which applies the
   declaration from the configuration alone) or a backup, restore or post-restore Job ([R-HA-073](../spec/ha-and-helm.md));
 - the local administrator's password, the OIDC client secrets and the provider connections' client secrets (`secrets.ciProviders`) only in the
-  pods of the role `api` (the main Deployment, its path pools and its endpoint pools), which serve the login and the connects; `packages`, `worker` and the Jobs never get them. The Secret that holds the local administrator's password is an administrator credential: whoever can
-  read it through the Kubernetes API can sign in as the local administrator, so its RBAC is the access control of that account;
+  pods of the role `api` (the main Deployment, its path pools and its endpoint pools), which serve the login and the connects; `packages`, `worker` and the Jobs never get them. The Secret that holds the local administrator's password is an administrator credential: while no security key is declared,
+  whoever can read it through the Kubernetes API can sign in as the local administrator, so its RBAC is the access control of that account.
+  With a key declared in `config.auth.break_glass.security_keys`, a replica refuses the password alone: the sign-in needs an assertion of
+  a declared key too ([R-AUTH-048](../spec/identity-and-authentication.md#r-auth-048--second-factor-of-the-local-administrator)). The
+  declared keys are public keys and no secret: they stand in the values and the rendered configuration file, and the settings status
+  and `quader admin break-glass status` show their names, credential IDs and algorithms. Whoever can change the values can declare a key
+  of their own, as they can replace the password Secret;
 - the listener certificate (`tls.crt` and `tls.key`) only in the pods whose process serves a listener, and `ca.crt` only in the
   `worker`, `packages`, `vuln-scanner-trivy` and `malware-scanner-clamav` pods while a scanning is on, where the links of R-HA-066 and
   R-HA-068 verify with it.

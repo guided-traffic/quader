@@ -37,7 +37,7 @@ auth:
     # /ui/login?auto_sign_in=false shows the page anyway
     auto_redirect: true
   oidc:
-    providers:
+    providers:                 # the code flow with PKCE, state and nonce
       corp:                    # example: the ID, ^[a-z0-9][a-z0-9-]{0,31}$
         display_name: Corporate SSO # example; required: the button's text
         issuer: https://login.example.com/realms/acme  # example; required
@@ -73,7 +73,7 @@ auth:
 ```
 
 With the Helm chart, list the provider under `secrets.oidc` with its Kubernetes Secret: the chart mounts it and sets
-`client_secret_file` ([Configuration](../operate/configuration.md)). Quader uses the code flow with PKCE, `state` and `nonce`.
+`client_secret_file` ([Configuration](../operate/configuration.md)).
 
 ## Users from claims
 
@@ -122,7 +122,6 @@ auth:
 | It is back | **Group claim back at sign-in** (`user.groups.claim_returned`) |
 | A rule yields no valid group name | **Invalid group name skipped at sign-in** (`user.groups.result_skipped`), the user gets no group for it |
 
-Changes at the provider reach Quader at the user's next sign-in.
 
 ## Administrators from the Helm values
 
@@ -164,9 +163,29 @@ The local administrator (`admin` by default) signs in without OIDC, for setup an
 
 - Five failed attempts in 15 minutes from any address lock it for 15 minutes; **Unlock** (user page) or
   `quader admin break-glass unlock` ends that.
-- Every sign-in, lock and unlock is a **warning** in the audit log (`auth.breakglass.*`).
-- A rotation ends its sessions, and a replaced password never works again. **Authentication settings** says why a replica
+- Every sign-in, lock and unlock is a **warning** in the audit log (`auth.breakglass.*`); a sign-in fires
+  `QuaderLocalAdministratorSignedIn`.
+- A rotation ends its sessions; a replaced password never works again. **Authentication settings** says why a replica
   refuses: no file, an unusable one, or one the rotated Secret has not reached.
+
+### A security key
+
+Register a key at `https://quader.example.com/ui/login/security-key`; paste its entry into the values:
+
+```yaml
+config:
+  auth:
+    break_glass:
+      # Security keys or passkeys, public keys only. With one declared, the
+      # password alone no longer signs in. Any key signs in, only at the host
+      # of server.base_url and below. Declare a second key or a passkey your
+      # team shares; a key taken out ends its sessions. Without a key the
+      # password alone signs in.
+      security_keys:
+        - name: safe-a                          # example; unique
+          credential_id: Xk3vQ2bN8sWm1pLr7tYc0A # example
+          public_key: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE…  # example; public, no secret
+```
 
 ## Public content and requests without a credential
 

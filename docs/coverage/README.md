@@ -20,10 +20,12 @@ regenerated.
 | **Implemented** | in the evidence record on the branch `coverage` ([this page there](https://github.com/guided-traffic/quader/blob/coverage/docs/coverage/README.md)) | measured by the pipeline from passing tests that name requirements (Q-ROAD-4, Q-ARCH-811) |
 | **MVP features covered by spec requirements** | **100%** (395 of 395) | measured from `Covers:` lines |
 | P1 features covered by spec requirements | 68.1% (350 of 514) | measured from `Covers:` lines |
-| In-scope features covered (MVP, P1, P2, Later) | 37.2% (806 of 2,167) | measured from `Covers:` lines |
+| In-scope features covered (MVP, P1, P2, Later) | 37.2% (807 of 2,167) | measured from `Covers:` lines |
 | Catalog features | 2,239 on 60 pages | measured from catalog headings |
 | Spec requirements | 1,458 on 25 pages (752 MVP, 667 P1, 38 P2, 1 Out of scope) | measured from spec headings |
 | Requirements covering no catalog feature | 641 (`quader-only`) | measured from `Covers:` lines |
+| Spec requirements | 1,458 on 25 pages (753 MVP, 666 P1, 38 P2, 1 Out of scope) | measured from spec headings |
+| Requirements covering no catalog feature | 640 (`quader-only`) | measured from `Covers:` lines |
 <!-- coverage-gen:end headline -->
 
 **What the owner constraints of 2026-10-28 changed.** The tables were regenerated on 2026-10-29,
@@ -53,10 +55,10 @@ see [Honesty notes](#honesty-notes).
 |---|---:|---:|---:|---:|---:|
 | **MVP** | 395 | 395 | 0 | 100% | 395 |
 | **P1** | 514 | 350 | 164 | 68.1% | 70 |
-| **P2** | 884 | 59 | 825 | 6.7% | 12 |
+| **P2** | 884 | 60 | 824 | 6.8% | 13 |
 | **Later** | 374 | 2 | 372 | 0.5% | 0 |
 | **Out of scope** | 72 | 0 | 72 | 0% | 0 |
-| **Total** | 2,239 | 806 | 1,433 | 36.0% | 477 |
+| **Total** | 2,239 | 807 | 1,432 | 36.0% | 478 |
 <!-- coverage-gen:end priority -->
 
 The column *Covered by an MVP requirement* shows where the spec pulls work forward: 55 P1 features
@@ -80,7 +82,7 @@ Each page name links to that page's section of the checklist.
 | [Artifact management](checklist.md#artifact-management-art) | 53 | 10 | 20 | 22 | 0 | 1 | 33 | 20 |
 | [Search and query language](checklist.md#search-and-query-language-srch) | 64 | 0 | 24 | 35 | 5 | 0 | 3 | 61 |
 | [Builds and CI integration](checklist.md#builds-and-ci-integration-bld) | 49 | 0 | 15 | 22 | 11 | 1 | 0 | 49 |
-| [Identity and access](checklist.md#identity-and-access-iam) | 69 | 24 | 11 | 23 | 6 | 5 | 36 | 33 |
+| [Identity and access](checklist.md#identity-and-access-iam) | 69 | 24 | 11 | 23 | 6 | 5 | 37 | 32 |
 | [Authentication providers and human login](checklist.md#authentication-providers-and-human-login-authn) | 44 | 13 | 5 | 25 | 0 | 1 | 18 | 26 |
 | [Access tokens](checklist.md#access-tokens-tok) | 48 | 24 | 3 | 12 | 6 | 3 | 27 | 21 |
 | [OIDC federation for CI systems](checklist.md#oidc-federation-for-ci-systems-cioidc) | 40 | 20 | 9 | 10 | 1 | 0 | 31 | 9 |

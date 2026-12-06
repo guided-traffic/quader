@@ -1243,9 +1243,9 @@ without a role binding, so that recovery cannot depend on the state it recovers.
   cluster);
 - a plaintext password, which each replica hashes in memory at startup.
 
-Only replicas that serve the client listener read the file: `web`, and `all` in the local profile.
-A `worker` replica serves no login, neither needs nor reads the file, and does not get the Secret
-mounted (R-AUTH-042). The rules below that make a replica refuse to start apply to `web` replicas.
+Only replicas that serve the login read the file: `api`, and the development roles `web` and `all`
+(Q-ARCH-295). A `packages` or `worker` replica serves no login, neither needs nor reads the file, and does not get the Secret
+mounted (R-AUTH-042). The rules below that make a replica refuse to start apply to `api` replicas.
 
 **Hashing.** Verification uses Argon2id ([RFC 9106](https://www.rfc-editor.org/rfc/rfc9106)) with
 at least `m=65536` (KiB), `t=3` and `p=4`, which is the second recommended option of §4.
@@ -1255,7 +1255,7 @@ at most `max_concurrent_verifications` of them at a time. An attempt that cannot
 `Retry-After: 1`, like the in-flight limit of [architecture.md](architecture.md) R-ARCH-005, and
 is counted in `quader_auth_ratelimited_total{limit="break_glass_verifications"}`. Without this
 bound, concurrent attempts from many addresses, each within its per-address limit (R-AUTH-038),
-could exhaust a `web` replica's memory, and random distribution would carry them to every replica.
+could exhaust an `api` replica's memory, and random distribution would carry them to every replica.
 
 **Password strength.** A plaintext password MUST have at least 20 characters. Otherwise the replica
 refuses to start (IAM-069). The length rule subsumes a list of the 10,000 most common passwords,
@@ -1273,7 +1273,7 @@ of [ha-and-helm.md](ha-and-helm.md) R-HA-030 (2 minutes). A changed password end
 sessions (reason `password_changed`). The change is coordinated in PostgreSQL, so it does not
 depend on any replica staying alive (Q-AUTH-14,
 [Q-AUTH-610](#q-auth-610--a-local-administrator-session-carries-the-generation-of-its-password)):
-- **The ledger.** A `web` replica records its file at start and whenever the content changes, in
+- **The ledger.** An `api` replica records its file at start and whenever the content changes, in
   `break_glass_password`: the HMAC-SHA-256 of the content under a random key that the key ring seals
   (R-ARCH-021), never the password or an unkeyed hash of it. A content no replica had recorded gets the next
   generation; the highest generation is the newest password. The order is the order of the
@@ -1305,9 +1305,12 @@ request to an updated replica. Startup also ends any remaining local administrat
 login with 403 `local_login_disabled` (Q-AUTH-33).
 
 **Login.** The local login is `POST /auth/local/login` with `{"username": "...", "password":
-"..."}`:
+"..."}`, and with a security key declared also `"securityKey": {…}`, the assertion of R-AUTH-048:
 
 - The request must pass the origin check of R-AUTH-012.
+- With a security key declared, the key is checked before the password; a refused key is answered as a wrong password and is
+  neither counted toward the lockout nor given a verification slot (R-AUTH-048). Without one the password alone signs in
+  ([Q-AUTH-616](#q-auth-616--without-a-declared-security-key-the-password-alone-signs-in)).
 - The answer is 204 with the session cookies, or 401 `invalid_credentials`. On a replica that holds
   a replaced password it is 503 `break_glass_rotating`, and while the replica's verification slots
   are taken 503 `server_busy` (above).
@@ -1332,7 +1335,9 @@ Bootstrapping automation uses `quader admin` instead (R-AUTH-015).
 the local administrator is recorded as a `success`: a sign-in has the outcome `warning`, which is how the audit log says that an
 administrator should look, and a refused one `failure` (R-AUTH-041,
 [Q-AUTH-423](#q-auth-423--the-local-administrator-events-are-warnings-the-audit-model-has-no-severity)). The UI shows a permanent banner
-during a local administrator session.
+during a local administrator session; it names the security key the session was opened with, or says that it was opened with the
+password alone (R-AUTH-048, `credential.securityKey` of `GET /api/v1/auth/whoami`). Every sign-in fires the alert
+`QuaderLocalAdministratorSignedIn` ([ha-and-helm.md](ha-and-helm.md) R-HA-045).
 
 Configuration:
 
@@ -1346,6 +1351,7 @@ auth:
     idle_timeout: 15m                               # default (proposed)
     absolute_timeout: 1h                            # default (proposed)
     max_concurrent_verifications: 2                 # default (proposed); Argon2id verifications per replica at a time
+    security_keys: []                               # default; the second factor of R-AUTH-048, none: the password alone signs in
 ```
 
 Acceptance criteria:
@@ -1355,7 +1361,7 @@ Acceptance criteria:
 - Start a replica with a 12-character plaintext password. It exits with a non-zero status and
   names the strength rule.
 - `POST /api/v1/tokens` from a local administrator session gets 403 `break_glass_restricted`.
-- Rotate the Secret while three `web` replicas run and two local administrator sessions are open. The first
+- Rotate the Secret while three `api` replicas run and two local administrator sessions are open. The first
   replica that notices the new file ends both sessions (401 `session_expired` on every replica) and
   signs in with the new password at once. A replica that has not noticed it yet answers 503
   `break_glass_rotating` with `Retry-After: check_interval` to either password, and its settings
@@ -1363,7 +1369,7 @@ Acceptance criteria:
   401 on every replica. The same holds when the replica that noticed the change first is deleted
   with `--grace-period=0 --force` right after it noticed.
 - A local administrator session is open, and the Secret changes together with a rollout that replaces every
-  `web` pod before one looks at its file. The first pod that starts with the new file ends the
+  `api` pod before one looks at its file. The first pod that starts with the new file ends the
   session; a pod that still mounts the old file answers 503 `break_glass_rotating` to the local
   login, with either password.
 - A local administrator session is open, and `enabled: false` is rolled out. After the rollout, the
@@ -1373,13 +1379,15 @@ Acceptance criteria:
   memory.
 - A `worker` pod rendered by the chart has no local administrator Secret mounted and starts with
   `auth.break_glass.enabled: true`.
+- With a security key declared, the password alone gets 401 `security_key_required` (R-AUTH-048).
 
 ### R-AUTH-015 · Bootstrap and recovery commands
 Priority: **MVP** · Covers: TOK-041, IAM-010
 
 The `quader admin` subcommands (INV-2) give an operator who can run commands in a replica pod
-(`kubectl exec deploy/quader-api`, `deploy/quader-web` before phase 6a; [ha-and-helm.md](ha-and-helm.md) R-HA-030) the bootstrap and
-recovery operations. They use that pod's configuration and open their own short-lived database
+(`kubectl exec deploy/quader-api`, `deploy/quader-worker`; [ha-and-helm.md](ha-and-helm.md) R-HA-030) the bootstrap and
+recovery operations. Whoever can do so is administrator over the API without the local administrator and without its security
+keys: `service-account create --admin` and `token create` need no sign-in (H-17). They use that pod's configuration and open their own short-lived database
 connection; someone with that access already holds the database credentials. They load neither
 the OIDC providers nor the local administrator's password, so they also run in `worker` pods, which have
 neither Secret (R-AUTH-042). They need no Valkey:
@@ -1394,7 +1402,7 @@ a revocation, a disable or a session end commits through the change log
 | `quader admin service-account create <name> [--description …] [--admin]` | Creates a service account. `--admin` binds the system role `admin` ([authorization.md](authorization.md) R-AUTHZ-010) in the transaction that creates the account, and that transaction calls `cluster.Notify("authz", …)` exactly as the role-binding API does (R-AUTHZ-022, R-AUTHZ-028), so every replica rebuilds its grant index. The command is one of the writes of R-AUTHZ-028's completeness test. |
 | `quader admin token create --service-account <name\|project/name\|project/repository/name> [--name admin-cli] [--ttl 15m] [--scope-file scope.json]` | Creates a secret of the account's technical token `--name` (R-AUTH-045) and prints it once to stdout: a new technical token, or a new secret of the one of that name while it has no live secret (`409 technical_token_active` otherwise, [Q-AUTH-418](#q-auth-418--the-command-issues-a-secret-of-a-named-technical-token-and-the-migration-deletes-the-stored-sats)). A bare name is an instance-wide account, `<project>/<name>` (also `sa:<project>/<name>`) the account of a project (R-AUTHZ-026), `<project>/<repository>/<name>` the account of a repository (R-AUTH-046). The TTL defaults to 15 min; the maximum is the SAT maximum (R-AUTH-026). |
 | `quader admin token revoke --id <uuid>` or `--value-stdin` | Revokes a token (R-AUTH-029). |
-| `quader admin break-glass status` or `unlock` or `end-sessions` | Shows the lockout state, when a replica first mounted the newest password (`passwordFirstSeenAt`, R-AUTH-014) and the sessions, clears a lockout, or ends every local administrator session (reason `revoked`). |
+| `quader admin break-glass status` or `unlock` or `end-sessions` | Shows the lockout state, when a replica first mounted the newest password (`passwordFirstSeenAt`, R-AUTH-014), the sessions, the relying party ID and the declared security keys (`rpId`, `securityKeys`, R-AUTH-048), clears a lockout, or ends every local administrator session (reason `revoked`). |
 | `quader admin user disable <username> [--keep-tokens]` | Disables a user (R-AUTH-016). |
 | `quader admin sessions end --user <username>` or `--all` | Ends sessions. |
 
@@ -1428,15 +1436,105 @@ Acceptance criteria:
 - `quader admin break-glass unlock` clears an active lockout immediately, on all replicas, because
   every login attempt reads the lockout row (R-AUTH-038).
 - `kubectl exec deploy/quader-worker -- quader admin token revoke --id <id>`, run with Valkey
-  stopped, makes the token fail on every `web` replica within `auth.revocation_bound`.
+  stopped, makes the token fail on every `api` replica within `auth.revocation_bound`.
 - `quader admin service-account create ops --admin` advances the `authz` epoch in `cluster_epoch`
   in the transaction that inserts the `authz_role_binding` row. Run with Valkey stopped, a token of
-  `ops` then creates a repository through every `web` replica within the bound of
+  `ops` then creates a repository through every `api` replica within the bound of
   [authorization.md](authorization.md) R-AUTHZ-028.
 - A user signed in when a backup was taken, and still signed in when that backup is restored with
-  `quader backup restore`, gets 401 with the same session cookie on every `web` replica afterwards.
+  `quader backup restore`, gets 401 with the same session cookie on every `api` replica afterwards.
   `ui_session` and `cli_login` are empty, and the user's PAT created before the
   snapshot still authenticates.
+
+### R-AUTH-048 · Second factor of the local administrator
+Priority: **MVP** · Covers: IAM-039
+
+**The factor.** The local administrator's second factor is a security key or passkey (WebAuthn, [Web Authentication Level
+3](https://www.w3.org/TR/webauthn-3/)). Its public key is declared in the configuration, `auth.break_glass.security_keys`, beside the
+account: public material, no Secret, nothing in PostgreSQL, read-only in the API and the UI, and the values file rules it
+([Q-AUTH-615](#q-auth-615--the-second-factor-is-a-security-key-declared-by-its-public-key-in-the-values)). Several keys may be
+declared; any one of them signs in. With at least one key declared, the local sign-in needs the password **and** an assertion of a
+declared key. With none declared, the password alone signs in, and the settings status and the session's banner say so
+([Q-AUTH-616](#q-auth-616--without-a-declared-security-key-the-password-alone-signs-in)).
+
+```yaml
+auth:
+  break_glass:
+    security_keys:                                  # default []: the password alone signs in
+      - name: safe-a                                # example; ^[a-z0-9]+(-[a-z0-9]+)*$, at most 64 characters, unique
+        credential_id: Xk3vQ2bN8sWm1pLr7tYc0A       # example; base64url of the credential ID, unique
+        public_key: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE…  # example; base64 of the SubjectPublicKeyInfo
+```
+
+- At most 16 keys. The public key is a P-256 key (ES256), an Ed25519 key (EdDSA) or an RSA key of at least 2048 bits (RS256); the
+  key's type decides the algorithm, so there is no `alg` field. Every violation stops the replica and names its key in the one-pass
+  report ([operations-and-observability.md](operations-and-observability.md) R-OPS-028).
+- **Relying party ID.** The RP ID is the host of `server.base_url`, without the port, derived and not a setting
+  ([Q-AUTH-619](#q-auth-619--the-relying-party-id-is-the-host-of-the-base-url-the-registration-page-is-public-and-a-removed-key-ends-its-sessions)).
+  A declared key needs `server.base_url`, or the replica does not start. A key signs in at that host and the hosts below it only
+  (H-2587 of [login-and-sessions.md](../security/login-and-sessions.md#h-2587--a-security-key-signs-in-only-at-the-hosts-under-the-relying-party-id)).
+- **Registration.** The public page `/ui/login/security-key` (no sign-in) runs `navigator.credentials.create()` for the RP ID with
+  `attestation: "none"` and turns the credential's ID and `getPublicKey()` into the entry above, to paste into the values; it writes
+  nothing to the server. A further key is a further entry. A new key is in force after the rollout of the changed values.
+
+**Sign-in.**
+
+1. `GET /api/v1/auth/login-options` says `localLoginSecurityKey: true` while the account is usable and a key is declared.
+2. `POST /auth/local/challenge` passes the origin check of R-AUTH-012, the flow-start limit `auth.flow_starts` (R-AUTH-038) and the
+   usable-account check of the local login (403 `local_login_disabled`), and answers 200 `{challenge, rpId, timeoutMs: 120000, keys}`
+   (`keys`: the declared credential IDs, base64url) with the cookie `__Secure-qdr_local_challenge` (`Secure`, `HttpOnly`,
+   `SameSite=Strict`, `Path=/auth/local/`, 2 minutes). The cookie holds the 32-byte challenge and its expiry sealed with
+   AES-256-GCM under a key the key ring derives (R-ARCH-021), as the flow cookie of
+   [Q-AUTH-611](#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser): the challenge writes no
+   row, and any replica opens it ([Q-AUTH-618](#q-auth-618--the-challenge-travels-sealed-in-a-cookie-and-an-accepted-challenge-is-claimed-in-postgresql)).
+   With no key declared it answers 409 `security_key_not_declared`.
+3. The browser runs `navigator.credentials.get()` with the challenge, the RP ID and the declared credentials.
+4. `POST /auth/local/login` carries `securityKey: {credentialId, clientDataJSON, authenticatorData, signature}` (base64url) beside
+   the password. In order: the lockout row (429 while locked); without `securityKey`, 401 `security_key_required`; the challenge
+   cookie (missing, forged or expired: refused); the assertion: a declared credential, client data of type `webauthn.get` with the
+   cookie's challenge and the origin of the base URL the request resolved, not cross-origin, authenticator data whose RP ID hash is
+   the SHA-256 of the RP ID with the user-present flag set, and a signature of the key over the authenticator data and the SHA-256 of
+   the client data; then the challenge is claimed in `break_glass_challenge_used` in one statement, so an assertion is accepted
+   once on whichever replica (a second claim is refused). Only then is the attempt reserved and the password verified (R-AUTH-014).
+   The answer removes the challenge cookie.
+5. A refused key answers 401 `invalid_credentials`, the same answer as a wrong password, so the answer tells a guesser nothing
+   about the password; the audit event names the factor. A refused key is **not** counted toward the lockout and takes **no**
+   Argon2id verification slot ([Q-AUTH-617](#q-auth-617--a-refused-key-costs-no-lockout-count-and-no-verification-and-is-answered-as-a-wrong-password)).
+   User verification (a PIN) is not required; the password is the knowledge factor. The signature counter is not read
+   (H-2588 of [login-and-sessions.md](../security/login-and-sessions.md#h-2588--a-cloned-security-key-is-not-detected)).
+
+**Sessions.** A local administrator session stores the name of the key it was opened with (`ui_session.break_glass_key`), or none
+for a session opened with the password alone. A replica refuses with 401 `session_expired` a session whose key it does not declare,
+and one opened with the password alone while it declares a key; it does not end such a session on a request, so the older replicas
+of a rollout that declares a key cannot end the sessions the newer ones opened. At start a replica ends them (reason `revoked`) and
+withdraws them (Q-AUTHZ-262). Taking a lost key out of the values therefore ends what it opened at the first replica of the
+rollout. A password rotation (R-AUTH-014) ends every local administrator session, whatever its key.
+
+**What is seen.** `GET /api/v1/settings/auth` shows `status.breakGlass.rpId` and `securityKeys` (`name`, `credentialId`,
+`algorithm`), read-only, and `quader admin break-glass status` the same (R-AUTH-015). `GET /api/v1/auth/whoami` names the session's
+key in `credential.securityKey`. `auth.breakglass.login` names the key of a sign-in (`securityKey`) and, for a refusal, the factor
+(`factor`: `password` or `security_key`) with the check that refused a key (`check`) (R-AUTH-041). Every sign-in fires
+`QuaderLocalAdministratorSignedIn` ([ha-and-helm.md](ha-and-helm.md) R-HA-045).
+
+**Recovery.** A lost key is taken out of the values and a new one registered and declared; a rollout ends the lost key's sessions.
+With every key lost and the identity provider down, the registration page needs no sign-in: register a new key, declare it, roll
+out, sign in. Whoever can run commands in an `api` or `worker` pod has R-AUTH-015's commands besides, which need neither the
+password nor a key (H-17).
+
+Acceptance criteria:
+
+- With two keys declared on three `api` replicas, a challenge drawn on one replica and answered on another signs in with either
+  key; `whoami` names the key on every replica.
+- With a key declared, the password alone gets 401 `security_key_required`; an accepted assertion sent again, to any replica, gets
+  401 `invalid_credentials`.
+- Ten assertions of a wrong key with the right password get 401 `invalid_credentials` each and leave the lockout count at 0; one
+  wrong password with the right key counts once and gets the same answer as the wrong key.
+- An assertion for another RP ID, another origin, another challenge, of type `webauthn.create`, without user presence or signed by
+  another key is refused.
+- A replica started with the key taken out of the values refuses the key's session and ends it; the session of another declared
+  key lives on.
+- Without a declared key the local sign-in works with the password alone, the challenge answers 409
+  `security_key_not_declared`, and `status.breakGlass.securityKeys` is empty.
 
 ## Principals
 
@@ -3612,7 +3710,8 @@ fresh threshold (INV-3, R-ARCH-034):
   at the same moment are all counted and no more than `lockout.threshold` of them are verified
   before the failure that locks has committed; the attempt beyond that answers 429 unverified. A
   verified failure that brings the count to the threshold locks the account; a success resets the
-  count; an attempt that was never verified (no slot, cancelled) is taken back (Q-AUTH-171);
+  count; an attempt that was never verified (no slot, cancelled) is taken back (Q-AUTH-171); an attempt whose security key
+  was refused (R-AUTH-048) is never reserved, so it counts nothing (Q-AUTH-617);
 - every attempt reads the row, and no replica caches it, so a lock or an unlock is in force on
   every replica at once;
 - during the lock, the local login answers 429 with `Retry-After`, even for the correct
@@ -3952,7 +4051,7 @@ or authorization codes.
 | Event | Emitted by | Persisted |
 |---|---|---|
 | `auth.login.succeeded`, `auth.login.failed` | R-AUTH-006, R-AUTH-007; reasons from those pages | yes |
-| `auth.breakglass.login`, `auth.breakglass.locked`, `auth.breakglass.unlocked` | R-AUTH-014, R-AUTH-038, R-AUTH-015 (`unlocked`, Q-AUTH-37); never outcome `success`: `warning` for a sign-in, a lock and an unlock, `failure` for a refused sign-in ([Q-AUTH-423](#q-auth-423--the-local-administrator-events-are-warnings-the-audit-model-has-no-severity)); `auth.breakglass.login` carries `usernameMatched` and never the presented username | yes |
+| `auth.breakglass.login`, `auth.breakglass.locked`, `auth.breakglass.unlocked` | R-AUTH-014, R-AUTH-038, R-AUTH-015 (`unlocked`, Q-AUTH-37); never outcome `success`: `warning` for a sign-in, a lock and an unlock, `failure` for a refused sign-in ([Q-AUTH-423](#q-auth-423--the-local-administrator-events-are-warnings-the-audit-model-has-no-severity)); `auth.breakglass.login` carries `usernameMatched` and never the presented username; with security keys declared, `securityKey` (the key of a sign-in, R-AUTH-048) and for a refusal `factor` (`password` or `security_key`) with `check` | yes |
 | `auth.logout`, `auth.session.ended` (admin, evicted, principal disabled, provider removed) | R-AUTH-009, R-AUTH-010, R-AUTH-013 | yes; idle and absolute expiry are not recorded |
 | `ci_account.connected`, `ci_account.disconnected`, `ci_account.used`, `ci_account.provider_revocation` | R-AUTH-047: provider, account, login, `how`, `by` (user, admin, configuration), the call and count of a use, the `outcome` of a revocation; never a token | yes; `.used` and `.provider_revocation` asynchronous |
 | `auth.csrf_failed` | R-AUTH-012 | yes, at most one per session and minute on each replica; a log-volume bound, not a count |
@@ -4082,7 +4181,7 @@ Acceptance criteria:
 ### R-AUTH-042 · Authentication across replicas and roles
 Priority: **MVP** · Covers: AUTHN-011, HA-001, HA-009
 
-The Kubernetes Service hands every request to a random `web` replica, and a node drain can remove
+The Kubernetes Service hands every request to a random `api` replica, and a node drain can remove
 any replica at any time (INV-12). Authentication therefore keeps nothing on a replica that a later
 request needs (INV-18, [architecture.md](architecture.md) R-ARCH-032). This table is the complete
 list of authentication state; a new kind needs a row here before it ships:
@@ -4097,6 +4196,9 @@ list of authentication state; a new kind needs a row here before it ships:
 | Tokens, principal status, memberships, runtime settings | PostgreSQL | cache entries (R-AUTH-023) | change messages only | same |
 | Credential lookups while the freshness gate bypasses the caches (R-AUTH-023) | PostgreSQL | a query shared by concurrent requests for at most `auth.revocation_bound`, each waiting under its own context (Q-AUTH-181); nothing outlives it | none | unaffected |
 | Local administrator lockout (R-AUTH-038) and password ledger (R-AUTH-014) | `auth_lockout`, `break_glass_password` | nothing | none | unaffected |
+| Challenge of a local sign-in with a security key (R-AUTH-048) | the browser: the sealed cookie `__Secure-qdr_local_challenge` (Q-AUTH-618) | nothing; the key ring opens the cookie | none | unaffected |
+| Challenges whose assertion was accepted (R-AUTH-048) | `break_glass_challenge_used` | nothing | none | unaffected |
+| The local administrator's security keys (R-AUTH-048) | the configuration: public keys | the parsed keys | none | unaffected |
 | Failed-credential throttle, flow starts, wrong device codes (R-AUTH-038) | none: disposable counters | fallback buckets while Valkey is unavailable | the counters | per-replica shares of each limit |
 | Throttle exemption of recently validated credentials (R-AUTH-038) | none | its own cache | markers | only its own cache exempts |
 | Last-used times (R-AUTH-031) | `api_token` | a write-only buffer until the next flush | none | unaffected |
@@ -4113,18 +4215,19 @@ Rules:
   mints one token (R-AUTH-034, R-AUTH-036), a first login links its identity once (R-AUTH-007),
   logins of one user and the session and token limits run under the principal's row lock
   (R-AUTH-006 step 10, R-AUTH-010, R-AUTH-027), a session's deadlines are decided from its row
-  (R-AUTH-010), and a local administrator password gets its generation once (R-AUTH-014).
+  (R-AUTH-010), a local administrator password gets its generation once (R-AUTH-014), and a security key's
+  challenge is claimed once (R-AUTH-048).
 - **Valkey never decides who a caller is** (Q-AUTH-9, Q-AUTH-12). No session, token, flow, approval
   or lookup result is read from Valkey. What Valkey holds can make Quader answer 429 or run one more
   PostgreSQL lookup; it never turns a rejection into an acceptance and never keeps a revoked
   credential alive ([architecture.md](architecture.md) R-ARCH-030, H-49). A Valkey outage never
   makes a replica unready (INV-12).
-- **Roles** (INV-2). The routes of this page are served by the client listener, which runs on
-  `web` replicas (and on `all` in the local profile). Only those replicas load the OIDC providers
+- **Roles** (INV-2). The routes of this page are served by the client listener of `api` replicas (and of the development roles
+  `web` and `all`). Only those replicas load the OIDC providers
   and the local administrator's password, and the chart mounts the OIDC client-secret and the local administrator Secrets
-  into `web` pods only. `worker` replicas run the scheduled tasks of R-AUTH-043. `quader admin`
+  into `api` pods only. `worker` replicas run the scheduled tasks of R-AUTH-043. `quader admin`
   (R-AUTH-015) runs in any pod and writes through the change log.
-- **Background loops on `web` replicas** ([architecture.md](architecture.md) R-ARCH-001): the
+- **Background loops on `api` replicas** ([architecture.md](architecture.md) R-ARCH-001): the
   discovery refresh and JWKS refetch (R-AUTH-004), the re-read of the client-secret and the local administrator's
   files with the rotation check of R-AUTH-014 (R-AUTH-004, R-AUTH-014) and the last-used flush
   (R-AUTH-031). Every iteration carries a deadline, and
@@ -4198,7 +4301,8 @@ not scheduled:
 - IAM-017 (P2): groups imported from a directory realm. OIDC group sync and SCIM replace it.
 - IAM-035 (P2): encrypted client passwords. Not applicable, because there are no client
   passwords, only tokens.
-- IAM-039 (P2): TOTP second factor. For Quader it is relevant only to the local administrator (H-17).
+- IAM-039 (P2): TOTP second factor. For Quader it is relevant only to the local administrator, whose second factor is a security
+  key or passkey instead (R-AUTH-048, Q-AUTH-615); TOTP is not built.
 - IAM-041 (P2): password expiration. Local administrator rotation is a Secret rotation (R-AUTH-014).
 - IAM-050 (P2): SSH authentication.
 - AUTHN-004 (P2): fallback from a directory to the internal password. No internal passwords.
@@ -4296,10 +4400,10 @@ Handed to other pages, not deferred:
 - **Anonymous access fails toward 401.** Probing unknown repository keys reveals nothing, and
   anonymous callers can never write through the management API, whatever a policy says
   (R-AUTH-037).
-- **The local administrator** is password-only and administrator by construction. It is
-  disabled by configuration in normal operation, restricted (no tokens), loud in the audit
-  trail, and locked out cluster-wide on guessing (R-AUTH-014, R-AUTH-038). Its Secret is mounted
-  into `web` pods only (R-AUTH-042). A password rotation ends its sessions through PostgreSQL, so a
+- **The local administrator** is administrator by construction; it signs in with the password and, once one is declared, a
+  security key (R-AUTH-048). It is disabled by configuration in normal operation, restricted (no tokens), loud in the audit
+  trail and in an alert, and locked out cluster-wide on guessing (R-AUTH-014, R-AUTH-038). Its Secret is mounted
+  into `api` pods only (R-AUTH-042). A password rotation ends its sessions through PostgreSQL, so a
   drain of the replica that noticed it does not undo the end, and a replica of a rollout that starts with
   the new password ends them as well (R-AUTH-014, Q-AUTH-14, Q-AUTH-610). Residual risk: H-17.
 - **Credential-minting needs a recent IdP round trip** (R-AUTH-011), and token-authenticated
@@ -7108,6 +7212,82 @@ development agent would revisit (a) if re-authentications became frequent enough
 
 **Applied in the spec:** R-AUTH-047, R-AUTH-011.
 
+### Q-AUTH-615 · The second factor is a security key declared by its public key in the values
+
+Status: **Decided by the owner** (2026-12-06, #25-D1: "gerne Option A, sorge aber dafür, dass mehrere Security-Keys/Passkeys
+registriert werden können.").
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Security key or passkey (WebAuthn); its public key declared in the values; a public page turns a key into the snippet (chosen) | `auth.break_glass.security_keys`, several, any one signs in | Nothing read out of the cluster, the database or a backup signs in; phishing-resistant; the values rule it, recovery is a values edit | A key or passkey must be at hand in the emergency; works only under the RP ID; a browser step |
+| (b) TOTP; the seed a second key of the password's Secret | A code field on the form | Works at every address | Whoever reads the Secret reads the seed too, so it protects against a leaked password only; the seed must never rotate |
+| (c) Both, either suffices | — | Each one's protection | Twice the tests and documentation |
+
+**Choice:** (a), with several keys: each entry is named, any one signs in, and the registration page turns each further key into an
+entry of its own. A factor enrolled through the UI and kept in PostgreSQL was not an option: it would need a database command to
+recover and would be state the values cannot override (the owner's rule that the values file rules declared settings, 2026-11-30).
+
+**Applied in the spec:** R-AUTH-048, R-AUTH-014, H-17.
+
+### Q-AUTH-616 · Without a declared security key the password alone signs in
+
+Status: **Decided by the owner** (2026-12-06, #25-D2: "Option A").
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Yes; the settings status and the session's banner say "password alone" (chosen) | No key declared is the sign-in of R-AUTH-014 | Setup stays one Secret; the tests and the development profile that sign in as local administrator stay as they are | H-17 stays live where no key is declared |
+| (b) No; with the account enabled and no key, 403 `security_key_not_declared` | A key is mandatory | H-17 closes | A browser ceremony before the setup path the account exists for; every test that signs in as local administrator needs a software authenticator |
+
+**Choice:** (a). Whoever enables the account decides its strength by declaring a key.
+
+**Applied in the spec:** R-AUTH-048, R-AUTH-014, H-17.
+
+### Q-AUTH-617 · A refused key costs no lockout count and no verification, and is answered as a wrong password
+
+Status: **Decided by the development agent** (W25 plan, 2026-12-06); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The key first; a refused key is not counted and takes no Argon2id slot; one 401 `invalid_credentials` for either factor; user verification preferred, not required (chosen) | The order of R-AUTH-048 | Forging an assertion is infeasible, so counting it protects nothing and would let anyone lock the account; a flood without a key costs no 64 MiB verification; the answer is no oracle for the password | A guesser without a key learns nothing, a guesser with a stolen key still meets the lockout |
+| (b) Count a refused key like a wrong password | — | One counter | Anyone can lock the recovery account without a key (H-210 stays live) |
+| (c) Answer which factor failed | `invalid_password` and `invalid_security_key` | A clearer message | Tells a guesser with a stolen key that the password was right |
+
+**Choice:** (a). The audit event names the factor and the check, for the administrator who reads it. User verification (a PIN or a
+biometric) is not required: the password is the knowledge factor, and an emergency must not fail on a key without a PIN.
+
+**Applied in the spec:** R-AUTH-048, R-AUTH-038.
+
+### Q-AUTH-618 · The challenge travels sealed in a cookie, and an accepted challenge is claimed in PostgreSQL
+
+Status: **Decided by the development agent** (W25 plan, 2026-12-06, and the build); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The challenge sealed in a cookie; the accepted ones claimed in `break_glass_challenge_used`, before the password is verified (chosen) | The challenge route writes no row; the claim is one statement, expired claims go in the same statement | Q-AUTH-611's rule that a start writes no row; a credential's guard never lives in Valkey (INV-3); a replayed assertion takes no Argon2id slot; the session's creation stays as it is | A wrong password after an accepted key spends the challenge: the UI draws a new one for every attempt anyway |
+| (b) Claim the challenge in the session's transaction | — | A challenge is spent only by a sign-in | A replayed assertion with a guessed password reaches the verification; the session store learns of challenges |
+| (c) Challenges as rows from the start | — | — | A start that writes a row lets any address fill a table |
+
+**Choice:** (a). No WebAuthn library is added and no CBOR is parsed: the registration page hands the public key as
+SubjectPublicKeyInfo (`getPublicKey()`), so the verification is about 250 lines over the standard library's ECDSA, Ed25519 and RSA. The
+signature counter is not tracked: synced passkeys report 0, and a hardware key's private key does not leave it (H-2588 of
+[login-and-sessions.md](../security/login-and-sessions.md#h-2588--a-cloned-security-key-is-not-detected)).
+
+**Applied in the spec:** R-AUTH-048, R-AUTH-042.
+
+### Q-AUTH-619 · The relying party ID is the host of the base URL, the registration page is public, and a removed key ends its sessions
+
+Status: **Decided by the development agent** (W25 plan, 2026-12-06, and the build); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) RP ID derived from `server.base_url`; registration page without a sign-in; a replica refuses a removed key's session and ends it at start (chosen) | No setting; the page writes nothing; the rule of a removed login provider | No invented option; recovery with every key lost and the IdP down; older replicas of a rollout cannot end what newer ones opened | A key does not sign in at an additional base URL on another domain (H-2587) |
+| (b) An RP ID setting | `auth.break_glass.rp_id` | Any parent domain | A knob nobody asked for; a wrong value breaks every key |
+| (c) Every replica ends a removed key's session on a request | As a disabled account | Faster end | A replica of the older configuration would end the sessions of a newly declared key during the rollout |
+
+**Choice:** (a). The first replica of the rollout ends the removed key's sessions at its start.
+
+**Applied in the spec:** R-AUTH-048.
+
 ## What this does not cover
 
 ### H-15 · Consent phishing of command-line browser login
@@ -7132,13 +7312,22 @@ The PATs keep working until an administrator disables the user, dormancy (R-AUTH
 without a UI sign-in, or the token expires. Back-channel logout is deferred. Installations that need offboarding within
 hours must use SCIM or disable users in Quader as part of their leaver process.
 
-### H-17 · Local administrator is single-factor
+### H-17 · Without a declared security key the local administrator signs in with the password alone
 
-The local administrator login uses a password only. It is protected by Secret handling, cluster-wide
-lockout, short sessions, no token capability and audit events that are recorded as warnings, and it is meant to
-be disabled outside recovery. A TOTP or WebAuthn second factor (IAM-039, P2) is not specified.
-Anyone who can read the Kubernetes Secret and reach the login page while the account is
-enabled is administrator.
+Stage: the local sign-in (`POST /auth/local/login`, R-AUTH-014). Subject: the local administrator. Live on every installation that
+enables the account and declares no key in `auth.break_glass.security_keys`; closed where one is declared (R-AUTH-048).
+
+Without a declared key the password alone signs in, as the owner chose
+([Q-AUTH-616](#q-auth-616--without-a-declared-security-key-the-password-alone-signs-in)): the settings status and the session's banner
+say "password alone". It is protected by Secret handling, the cluster-wide lockout, short sessions, no token capability, audit
+events recorded as warnings and the alert `QuaderLocalAdministratorSignedIn`, and it is meant to be disabled outside recovery.
+Anyone who can read the Kubernetes Secret (for example everyone with `get secrets` in the namespace, where an operator generates the
+password as plaintext) and reach the sign-in page while the account is enabled is administrator. With a key declared, nothing read
+out of the cluster, the database or a backup signs in: the key's public material is no secret.
+
+Independent of any key: whoever can `kubectl exec` into an `api` or `worker` pod is administrator over the API through
+`quader admin service-account create --admin` and `quader admin token create` (R-AUTH-015), without the password and without a key.
+That access already holds the database credentials; a second factor of the local administrator cannot close it.
 
 ### H-18 · Authentication strength at the IdP is not checked
 

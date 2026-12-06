@@ -6124,7 +6124,7 @@ notices the change does that in one PostgreSQL transaction
 ([ADR-115](#adr-115--brute-force-counters-count-cluster-wide-the-local-administrator-lockout-and-rotation-stay-in-postgresql)). The account can be disabled.
 
 **Consequences.** Recovery works with an empty or broken permission configuration. The account is
-single-factor ([H-17](spec/identity-and-authentication.md#h-17--local-administrator-is-single-factor)), which is why it can be disabled and is meant for emergencies.
+single-factor without a declared security key ([H-17](spec/identity-and-authentication.md#h-17--without-a-declared-security-key-the-local-administrator-signs-in-with-the-password-alone); the key of [R-AUTH-048](spec/identity-and-authentication.md#r-auth-048--second-factor-of-the-local-administrator) is the second factor), which is why it can be disabled and is meant for emergencies.
 
 **Alternatives considered.** No local account: an identity-provider misconfiguration locks everyone
 out. A local administrator with a password in the database: recovery would depend on the database
@@ -11018,10 +11018,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-110 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+115 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 110 questions</summary>
+<summary>Q-AUTH: 115 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11135,6 +11135,11 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-612](spec/identity-and-authentication.md#q-auth-612--a-writes-credential-is-authenticated-again-when-its-body-has-arrived) | A write's credential is authenticated again when its body has arrived | Decided by the development agent under the owner's D5 rule | (a) The re-check reads the credential again by its ID | — |
 | [Q-AUTH-613](spec/identity-and-authentication.md#q-auth-613--a-provider-access-is-sealed-with-a-key-that-needs-the-session-cookie) | A provider access is sealed with a key that needs the session cookie | Decided by the development agent under the owner's words of 2026-12-04 | (a) Seal with a key derived from the session cookie and the key ring, access token only, ended with the session | — |
 | [Q-AUTH-614](spec/identity-and-authentication.md#q-auth-614--connecting-needs-no-recent-sign-in-the-break-glass-session-connects-nothing-and-a-re-authentication-drops-the-access) | Connecting needs no recent sign-in, the break-glass session connects nothing, and a re-authentication drops the access | Decided by the development agent | (a) No recent sign-in; break-glass refused; a re-authentication ends the old session's access | — |
+| [Q-AUTH-615](spec/identity-and-authentication.md#q-auth-615--the-second-factor-is-a-security-key-declared-by-its-public-key-in-the-values) | The second factor is a security key declared by its public key in the values | Decided by the owner | (a), with several keys: each entry is named, any one signs in, and the registration page turns each further key into an entry of its own. | — |
+| [Q-AUTH-616](spec/identity-and-authentication.md#q-auth-616--without-a-declared-security-key-the-password-alone-signs-in) | Without a declared security key the password alone signs in | Decided by the owner | (a) Yes; the settings status and the session's banner say "password alone" | — |
+| [Q-AUTH-617](spec/identity-and-authentication.md#q-auth-617--a-refused-key-costs-no-lockout-count-and-no-verification-and-is-answered-as-a-wrong-password) | A refused key costs no lockout count and no verification, and is answered as a wrong password | Decided by the development agent | (a) The key first; a refused key is not counted and takes no Argon2id slot; one 401 `invalid_credentials` for either factor; user verification preferred, not required | — |
+| [Q-AUTH-618](spec/identity-and-authentication.md#q-auth-618--the-challenge-travels-sealed-in-a-cookie-and-an-accepted-challenge-is-claimed-in-postgresql) | The challenge travels sealed in a cookie, and an accepted challenge is claimed in PostgreSQL | Decided by the development agent | (a) The challenge sealed in a cookie; the accepted ones claimed in `break_glass_challenge_used`, before the password is verified | — |
+| [Q-AUTH-619](spec/identity-and-authentication.md#q-auth-619--the-relying-party-id-is-the-host-of-the-base-url-the-registration-page-is-public-and-a-removed-key-ends-its-sessions) | The relying party ID is the host of the base URL, the registration page is public, and a removed key ends its sessions | Decided by the development agent | (a) RP ID derived from `server.base_url`; registration page without a sign-in; a replica refuses a removed key's session and ends it at start | — |
 
 </details>
 

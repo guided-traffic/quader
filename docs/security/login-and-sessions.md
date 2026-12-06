@@ -1,12 +1,12 @@
 # Login and sessions
 
 Status: implemented in M1 (WP1.1) for the browser login through OpenID Connect, the server-side UI session, CSRF, logout and
-the local administrator, in [internal/auth/oidc](../../internal/auth/oidc) (the flow), [internal/api/login](../../internal/api/login)
+the local administrator (its security key since R-AUTH-048), in [internal/auth/oidc](../../internal/auth/oidc) (the flow), [internal/api/login](../../internal/api/login)
 (the routes under `/auth/`: cookies, redirects, the error page, the origin check) and [internal/auth/session](../../internal/auth/session).
 The authentication stage that reads the session cookie on every request belongs to the identity area and calls
 [`session.Validator`](../../internal/auth/session/session.go); the provisioner that creates users and synchronizes groups is the
 identity area's too ([`principal.Provisioner`](../../internal/auth/principal/principal.go)). Requirements: R-AUTH-003 to R-AUTH-015,
-R-AUTH-041 to R-AUTH-043 in [identity-and-authentication.md](../spec/identity-and-authentication.md).
+R-AUTH-041 to R-AUTH-043 and R-AUTH-048 in [identity-and-authentication.md](../spec/identity-and-authentication.md).
 
 This page says whom the login trusts with what, where each login secret lives, which checks a request passes, and how an end, a
 lock or a rotation reaches every replica.
@@ -22,14 +22,24 @@ lock or a rotation reaches every replica.
                                           │──token, JWKS, userinfo──► IdP (outbound client, 10 s each)
                                           │──provisioner (identity) + session row──► PostgreSQL
      ◄──__Host-qdr_session, __Host-qdr_csrf, flow cookie removed
+
+  local administrator with a declared security key (R-AUTH-048):
+  browser ──(a) POST /auth/local/challenge──► any api replica (writes nothing)
+     │◄──challenge, rpId, credential IDs, sealed __Secure-qdr_local_challenge (2 min)
+     ├──(b) navigator.credentials.get()──► security key or passkey (signs for the rpId)
+     └──(c) POST /auth/local/login: username, password, assertion + challenge cookie──► any api replica
+                                          │──lockout read, challenge claimed, attempt, session row──► PostgreSQL
+     ◄──__Host-qdr_session, __Host-qdr_csrf, challenge cookie removed
+  Without a declared key, (c) alone with username and password.
   Valkey: change messages only; never read for a session, a flow or a lock
 ```
 
 | Party | Trusted with | Not trusted with |
 |---|---|---|
 | The IdP | the identity (`iss`, `sub`), the mapped claims, through group rules possibly administrator rights | the redirect target (Quader derives every URL from `server.base_url`), the algorithm (`allowed_signing_algs`, never `none` or `HS*`) |
-| The browser | holding the three `__Host-` cookies and, for 10 minutes, the sealed flow cookie of each sign-in it started | the `Host` header, `return_to` (only `/ui/…` paths), the origin of an unsafe request (checked) |
+| The browser | holding the three `__Host-` cookies and, for 10 minutes, the sealed flow cookie of each sign-in it started; for 2 minutes the sealed challenge cookie of a local sign-in | the `Host` header, `return_to` (only `/ui/…` paths), the origin of an unsafe request (checked) |
 | PostgreSQL | every login state but the browser flow: sessions, lockout, the order of the local administrator's passwords | — |
+| A declared security key or passkey | the second factor of the local administrator: its signature over the challenge, for the RP ID (the host of `server.base_url`) | user verification (a PIN or a biometric is not required, the password is the knowledge factor), its signature counter (not read, [H-2588](#h-2588--a-cloned-security-key-is-not-detected)), its attestation (never parsed: the operator declares the public key) |
 | Valkey | nothing of the login: it carries the change messages of the area `auth` as early evictions | sessions, flows, locks; a lost or forged message neither hides nor delays an end |
 | A sibling subdomain | nothing | planting or shadowing a cookie: the `__Host-` prefix refuses `Domain` and a path other than `/` (Q-AUTH-2) |
 
@@ -46,6 +56,8 @@ lock or a rotation reaches every replica.
 | The provider's access and refresh token | the callback's memory until userinfo has answered | anywhere afterwards (INV-8) |
 | OIDC client secret | a mounted file, read again when its modification time or size changes ([provider.go](../../internal/auth/oidc/provider.go), `secretSource`), or one environment variable | PostgreSQL, the configuration file |
 | Local administrator password | a mounted file on `api` replicas; the replica keeps the Argon2id salt and key and the SHA-256 of the file, never the plaintext ([argon.go](../../internal/auth/oidc/argon.go)); PostgreSQL keeps the file's HMAC-SHA-256 under a random key the key ring seals (`break_glass_password`, Q-AUTH-610), which without the ring gives no offline guess | the password or an unkeyed hash of it in PostgreSQL, `packages` and `worker` pods, logs and events (an event records whether the presented username was the account's, never the value, so a password typed into the username field stays out; `TestR_AUTH_014_TheBreakGlassEventDoesNotKeepThePresentedUsername`) |
+| Declared security keys (`auth.break_glass.security_keys`) | nothing secret: the values and the configuration hold each key's name, credential ID and public key (the base64 of its SubjectPublicKeyInfo); the settings status and `quader admin break-glass status` show name, credential ID and algorithm. The private key stays in the authenticator or the passkey's store ([login.go](../../internal/config/login.go), `AuthSecurityKey`) | a Secret: there is none to protect, and whoever may change the values may as well replace the password Secret |
+| Challenge of a local sign-in with a key | the cookie `__Secure-qdr_local_challenge` (`Path=/auth/local/`, `HttpOnly`, `Secure`, `SameSite=Strict`, 2 minutes), 32 random bytes and their expiry sealed with AES-256-GCM under a key the key ring derives for `quader break-glass challenge v1` ([securitykey.go](../../internal/auth/oidc/securitykey.go)); the challenge route writes no row, and a sign-in removes the cookie whatever its outcome | PostgreSQL before it is answered; once answered, only its SHA-256 and expiry in `break_glass_challenge_used` (`transient` in backups), and the claim deletes expired rows (Q-AUTH-618) |
 
 ## Checks a login passes
 
@@ -53,8 +65,9 @@ lock or a rotation reaches every replica.
   for `purpose=reauth` a live session; `state`, `nonce` and verifier from `crypto/rand`; `return_to` reduced to a `/ui/` path
   of at most 1,024 bytes ([service.go](../../internal/auth/oidc/service.go), `SafeReturnTo`); the flow sealed into its cookie.
   Nothing is written, so no number of addresses fills anything another sign-in needs (H-211, closed by [Q-AUTH-611](../spec/identity-and-authentication.md#q-auth-611--a-browser-sign-ins-flow-state-lives-in-a-sealed-cookie-bound-to-the-browser)).
-- **Rate limits** ([service.go](../../internal/auth/oidc/service.go), `allow` and `allowCallback`): `GET /auth/oidc/{providerId}/start`
-  and `POST /auth/local/login` take one count of the limiter `auth.flow_starts` per client address
+- **Rate limits** ([service.go](../../internal/auth/oidc/service.go), `allow` and `allowCallback`): `GET /auth/oidc/{providerId}/start`,
+  `POST /auth/local/challenge` and `POST /auth/local/login` each take one count of the limiter `auth.flow_starts` per client address
+  (a sign-in with a security key takes two)
   (`auth.rate_limit.starts_per_address` per minute) and answer 429 with `Retry-After` above it. The limiter is the cluster
   limiter set's, counted in Valkey and falling back to per-replica shares while Valkey is away
   (`wireLimits`, [wire_api.go](../../internal/app/wire_api.go)); a refused request still counts, so an address that keeps
@@ -134,14 +147,15 @@ whose SHA-256 is the session's (constant-time compare) and an `Origin` equal to 
 `Sec-Fetch-Site: same-origin`; `null` and both headers absent are refused. The local login applies the origin rule alone.
 `POST /auth/logout` passes both; `GET /auth/logout` is not routed and answers 405. The error page and the redirects send
 `Cache-Control: no-store`; the error page also `frame-ancestors 'none'`. The local login's origin check is made at the edge
-([login.go](../../internal/api/login/login.go), `HandleLocalLogin`), before anything else; the flow-start limit and the usable-account check
+([login.go](../../internal/api/login/login.go), `HandleLocalLogin`, and `HandleLocalChallenge` for its challenge), before anything else; the flow-start limit and the usable-account check
 (`AdmitLocalLogin`, Q-AUTH-176) come before the body is read, so a request over the limit or to a disabled login never reaches the JSON
 decoder. The tests `TestR_AUTH_014_LocalLoginEdge` pin the order.
 
 ## The local administrator
 
-An administrator who does not sign in through OIDC: one local account with a password from a mounted Secret
-([breakglass.go](../../internal/auth/oidc/breakglass.go)):
+An administrator who does not sign in through OIDC: one local account with a password from a mounted Secret and, once one is
+declared, a security key ([breakglass.go](../../internal/auth/oidc/breakglass.go),
+[R-AUTH-048](../spec/identity-and-authentication.md#r-auth-048--second-factor-of-the-local-administrator)):
 
 - Every attempt reads the `auth_lockout` row; a lock answers 429 even for the right password. An attempt is
   counted in one `INSERT … ON CONFLICT DO UPDATE` **before** its password is verified (`reserveAttempt`), so attempts on several
@@ -149,6 +163,31 @@ An administrator who does not sign in through OIDC: one local account with a pas
   429 unverified. The failure that brings the count to the threshold sets the lock (`LockOnLockoutFailure`, one winner, one event),
   a success resets the count after the row was read once more, an attempt that was never verified is taken back, and a Valkey flush
   cannot reset the count (Q-AUTH-171).
+- **The security key** (`checkKey`, [securitykey.go](../../internal/auth/oidc/securitykey.go)). With one or more keys in
+  `auth.break_glass.security_keys` an attempt runs in this order: the lockout row; the disabled and rotation checks; then the key, before
+  the attempt is reserved. A body without `securityKey` answers 401 `security_key_required`. The challenge cookie must open under the key
+  ring before its sealed expiry; the assertion must name a declared credential, client data of type `webauthn.get` with the cookie's
+  challenge, an `origin` equal to the origin of the base URL the request's endpoint resolved and `crossOrigin` false, authenticator data
+  whose `rpIdHash` is the SHA-256 of the RP ID and whose user-present flag is set, and the key's signature (ES256, EdDSA or RS256) over the
+  authenticator data and the SHA-256 of the client data. Then the challenge's SHA-256 is claimed in `break_glass_challenge_used` in one
+  statement, so an assertion signs in once, on whichever replica it reaches; a replayed one is refused. Only then is the attempt reserved
+  and the password verified. User verification is not required: the password is the knowledge factor (Q-AUTH-617). The signature counter
+  is not read ([H-2588](#h-2588--a-cloned-security-key-is-not-detected)).
+- **A refused key costs nothing a guesser could use.** It is not counted toward the lockout and takes no Argon2id slot: forging an
+  assertion is infeasible, so counting would protect nothing and would let anyone lock the account
+  ([H-210](#h-210--anyone-who-reaches-the-local-login-can-keep-the-local-administrator-locked)), and a flood without a key costs no
+  64 MiB verification. A wrong password, a refused key and a replay all answer the same 401 `invalid_credentials`, so the answer is no
+  oracle for the password; `auth.breakglass.login` names the factor that failed (`factor`: `password` or `security_key`), for a key the
+  check that refused it (`check`) and the key's name when the credential is a declared one, and a sign-in names its key (`securityKey`).
+- **The RP ID** is the host of `server.base_url` (`RPID`), derived and not a setting; the configuration check refuses declared keys
+  without a base URL. A key signs in at that host and the hosts below it only
+  ([H-2587](#h-2587--a-security-key-signs-in-only-at-the-hosts-under-the-relying-party-id)). The registration page
+  `/ui/login/security-key` needs no sign-in: it writes the entry for the values, and a key counts only once an operator declares it there.
+- **A key taken out** (`keyUndeclared` in [store.go](../../internal/auth/session/store.go)): a replica refuses a local administrator session
+  opened with a key it does not declare, and one opened with the password alone while it declares any, but does not end it, so that during
+  a rolling update a replica of the older configuration does not end what the newer one opened. A replica ends such sessions at its start
+  (`EndBreakGlassOfUndeclaredKeys` in [end.go](../../internal/auth/session/end.go): under the local administrator principal's row lock,
+  withdrawn, `auth.session.ended` with reason `revoked`), so the first replica of the rollout that takes a key out ends what it opened.
 - A session is created under the principal row lock only for an `active` principal (`session.ErrPrincipalNotActive`): a login that
   waited for a disable creates none, so no session comes back to life when the user is enabled again (Q-AUTH-172,
   `TestR_AUTH_016_ASessionIsNotCreatedForADisabledUser`).
@@ -170,7 +209,9 @@ An administrator who does not sign in through OIDC: one local account with a pas
   sign-in with it, a lock and an unlock have the outcome `warning`, which the audit log marks and its outcome filter finds, and a
   refused sign-in `failure` ([R-AUTH-041](../spec/identity-and-authentication.md#r-auth-041--authentication-audit-events)); the `quader admin` commands write their events (actor `admin-cli`,
   pod and OS user) through an audit writer of their own, in the transaction of the change.
-- The single factor and the IdP's authentication strength are gaps of the spec, linked at the end of this page.
+- Every sign-in fires `QuaderLocalAdministratorSignedIn` (warning, R-HA-045): a replica with the account enabled creates the series of
+  `quader_auth_attempts_total{method="breakglass",outcome="success"}` at 0 at its start, so the first sign-in after a start is an increase.
+- The password alone without a declared key and the IdP's authentication strength are gaps of the spec, linked at the end of this page.
 
 ## Sessions and the local administrator lock through the API
 
@@ -195,7 +236,7 @@ An administrator who does not sign in through OIDC: one local account with a pas
 The gaps of the spec pages whose mechanism this page describes:
 
 - [H-16](../spec/identity-and-authentication.md#h-16--idp-side-deactivation-without-scim): a deactivation at the identity provider does not reach Quader without SCIM; open sessions run until their timeout.
-- [H-17](../spec/identity-and-authentication.md#h-17--local-administrator-is-single-factor): the local administrator is single-factor.
+- [H-17](../spec/identity-and-authentication.md#h-17--without-a-declared-security-key-the-local-administrator-signs-in-with-the-password-alone): without a declared security key the local administrator signs in with the password alone. Since R-AUTH-048 the gap is narrowed to installations that declare no key.
 - [H-18](../spec/identity-and-authentication.md#h-18--authentication-strength-at-the-idp-is-not-checked): the authentication strength at the IdP is not checked.
 
 ### H-91 · Provisioning and the session commit in two transactions
@@ -212,12 +253,15 @@ Quader only with a completed login" (R-AUTH-008) to time a membership change.
 ### H-93 · An enabled local administrator without a password file starts silently
 
 Stage: the start of an `api` replica ([breakglass.go](../../internal/auth/oidc/breakglass.go), `newBreakGlass`). Subject: the
-recovery path. Live whenever `auth.break_glass.enabled` is true (the default) and `password_file` is empty.
+recovery path. Live whenever `auth.break_glass.enabled` is true and `password_file` is empty. `enabled: true` is the binary's default; the
+chart renders `enabled: false` without `secrets.breakGlass.existingSecret` and sets `password_file` with it
+([_helpers.tpl](../../deploy/helm/quader/templates/_helpers.tpl)), so a chart installation does not meet this gap, and a configuration file
+written by hand does.
 
 R-AUTH-014 asks the replica to refuse to start without a readable password file; it starts instead, logs a warning, and refuses
 every local login with 403 `local_login_disabled` (Q-AUTH-33). A configured file that cannot be read, a weak plaintext and a
 weak hash still stop the replica. What makes it real: an operator who believes the local administrator works because the
-default says enabled and finds out during the outage that needs it. The replica still starts; what changed is that the settings
+binary's default says enabled and finds out during the outage that needs it. The replica still starts; what changed is that the settings
 status names the cause for an administrator who looks (`status.breakGlass.passwordStatus` is `not_configured`, `unusable` after a
 rotated file that holds no usable password, or `superseded` on a replica that still holds a replaced one, Q-AUTH-179), and the member carries no part of the password.
 
@@ -246,7 +290,9 @@ five requests per lock stay far below the `starts_per_address` budget of one add
 `quader admin break-glass unlock` clears one, but an operator who needs the local administrator because no administrator can sign
 in has only the command. Exempting `auth.rate_limit.exempt_cidrs` from the lock would let guesses from those networks through
 unbounded, so the lock stays as specified. What makes it real: a local login reachable from networks other than the operators'.
-Keep the local administrator disabled outside recovery, or restrict `/auth/local/` at the edge.
+Keep the local administrator disabled outside recovery, or restrict `/auth/local/` at the edge. With a security key declared the gap is
+dormant: an attempt without a valid assertion is refused before it is counted (`checkKey` runs before `reserveAttempt`), so only the
+holder of a declared key can add failures; it is live while no key is declared.
 
 ### H-1004 · A `whoami` in flight with an ended session's cookie clears the sign-in of another tab
 
@@ -286,3 +332,37 @@ session itself ends at the rollout (a newer replica refuses a session of an unli
 tokens keep those groups' rights. Live only in the minutes of a rollout that removes a provider, and only for a user the provider still
 signs in; nothing of it reaches an installation that disables the provider at the provider first. A repair has to make the replicas'
 sync refuse a provider the stored configuration no longer lists, or run the removal again once the last older replica is gone.
+
+### H-2587 · A security key signs in only at the hosts under the relying party ID
+
+Stage: the security-key step of `POST /auth/local/login` (`keyVerifier.verify` in [securitykey.go](../../internal/auth/oidc/securitykey.go),
+which compares the `rpIdHash` with `RPID(server.base_url)` and the client data's origin with the request's resolved base URL) and the
+browser's ceremony of `POST /auth/local/challenge`. Subject: the local administrator's sign-in through a base URL on another domain than
+`server.base_url`: an entry of `server.additional_base_urls` or the base URL of a further endpoint that serves the `ui` surface. Live
+where the UI is reached through such an origin and a key is declared; dormant with one base URL, with every base URL at or below the host
+of `server.base_url`, and while no key is declared.
+
+A WebAuthn credential belongs to one relying party ID, and Quader derives it from `server.base_url` alone. A browser lets a page use that
+ID only at the host itself or a host below it, so at `https://artifacts.example.org` beside `https://quader.example.com` the browser
+refuses the ceremony. With a key declared the password alone is refused too, so the local administrator cannot sign in through that origin
+at all; the recovery path is the address of `server.base_url`. What makes it real: an outage in which only the other domain's address is
+reachable (its own ingress, DNS or certificate) and the local administrator is needed. A repair has to decide whether a key may name
+further relying party IDs (one credential per ID, registered at each) or whether the sign-in stays at the main address by design.
+
+### H-2588 · A cloned security key is not detected
+
+Stage: `keyVerifier.verify` in [securitykey.go](../../internal/auth/oidc/securitykey.go), which does not read the signature counter of
+the authenticator data (Q-AUTH-618); no table stores one. Subject: a declared key whose private key was copied. Who can use it: someone
+who holds the copy and knows the password, from an address that reaches `/auth/local/`.
+
+- **A synced passkey** (in a password manager or a platform account) reports the counter 0 on every assertion, and its copies on the
+  account's devices are by design. A counter would show nothing here; the exposure is the sync account. Dormant as far as this gap goes.
+- **A hardware security key** counts its signatures. A clone reports counters the original's later sign-ins repeat or overtake, which
+  WebAuthn lets a relying party treat as a sign of cloning; Quader keeps no counter, so it goes unnoticed. Live wherever a hardware key
+  is declared, and real only after the private key was extracted from the key, which most keys keep in a secure element.
+
+What makes it real: a key that was out of its owners' hands (lost and found, shipped, kept where others reach it) together with a known
+password. Every sign-in fires `QuaderLocalAdministratorSignedIn`, and `auth.breakglass.login` names the key (`details.securityKey`), so a
+sign-in nobody expected shows; take such a key out of `auth.break_glass.security_keys` and register a new one. A repair has to store the
+counter per key in PostgreSQL, on every replica's sign-in, and decide what a counter that does not grow does (refuse or alert) without
+refusing a passkey whose counter stays 0.

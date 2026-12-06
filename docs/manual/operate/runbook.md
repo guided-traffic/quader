@@ -42,6 +42,7 @@ commit answers `503` with its outcome unknown; repeating it is safe.
 | `QuaderSpoolNearlyFull` | W | A spool is over 90 % used; `role` names the unit | [Spool full](#without-an-alert) |
 | `QuaderGCStale` | W | No garbage collection has succeeded for two days | The `gc` jobs and the object store |
 | `QuaderAuditEventsDropped` | C | Access events did not reach the audit table this hour; they are in the log stream only (`log: audit`). `reason` says why | `buffer_full`: PostgreSQL did not take them; the database alerts, and a larger `audit.async_buffer` for longer outages. `refused`: the app log's `an event the table refuses was dropped` names the event and the error, often a replica clock months off (a missing month is created by the replica itself). `shutdown`: a drain ran out of time with PostgreSQL away; the replica's last warning holds the count |
+| `QuaderLocalAdministratorSignedIn` | W | The local administrator signed in within the last hour | Expected during a recovery; otherwise an incident. The audit log's `auth.breakglass.login` names the address, the session and the security key. End the sessions (`quader admin break-glass end-sessions`), rotate the password Secret, take a key that may be lost out of `auth.break_glass.security_keys` ([The local administrator](../administer/sign-in-and-identity.md#the-local-administrator)) |
 
 ### Valkey
 

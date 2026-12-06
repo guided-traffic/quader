@@ -17,6 +17,8 @@ requirement lists the feature in its `Covers:` line. *open*: no requirement does
 
 **Totals.** 2,239 catalog features on 60 pages: 806 specified, 1,433 open. 1,458 spec requirements:
 817 cover catalog features, 641 cover none (`quader-only`, [listed at the
+**Totals.** 2,239 catalog features on 60 pages: 807 specified, 1,432 open. 1,458 spec requirements:
+818 cover catalog features, 640 cover none (`quader-only`, [listed at the
 end](#requirements-that-cover-no-catalog-feature)).
 
 ## Pages
@@ -32,7 +34,7 @@ end](#requirements-that-cover-no-catalog-feature)).
 | [Artifact management](#artifact-management-art) | `ART` | 53 | 10 of 10 | 33 | 20 |
 | [Search and query language](#search-and-query-language-srch) | `SRCH` | 64 | – | 3 | 61 |
 | [Builds and CI integration](#builds-and-ci-integration-bld) | `BLD` | 49 | – | 0 | 49 |
-| [Identity and access](#identity-and-access-iam) | `IAM` | 69 | 24 of 24 | 36 | 33 |
+| [Identity and access](#identity-and-access-iam) | `IAM` | 69 | 24 of 24 | 37 | 32 |
 | [Authentication providers and human login](#authentication-providers-and-human-login-authn) | `AUTHN` | 44 | 13 of 13 | 18 | 26 |
 | [Access tokens](#access-tokens-tok) | `TOK` | 48 | 24 of 24 | 27 | 21 |
 | [OIDC federation for CI systems](#oidc-federation-for-ci-systems-cioidc) | `CIOIDC` | 40 | 20 of 20 | 31 | 9 |
@@ -518,10 +520,10 @@ Catalog page: [builds-and-ci.md](../features/builds-and-ci.md) · specified by p
 
 ## Identity and access (IAM)
 
-Catalog page: [identity-and-access.md](../features/identity-and-access.md) · specified by priority: MVP 24 of 24 · P1 11 of 11 · P2 1 of 23 · Later 0 of 6 · Out of scope 0 of 5
+Catalog page: [identity-and-access.md](../features/identity-and-access.md) · specified by priority: MVP 24 of 24 · P1 11 of 11 · P2 2 of 23 · Later 0 of 6 · Out of scope 0 of 5
 
 <details>
-<summary>69 features: 36 specified, 33 open</summary>
+<summary>69 features: 37 specified, 32 open</summary>
 
 | ID | Feature | Priority | Status | Covered by |
 |---|---|---|---|---|
@@ -563,7 +565,7 @@ Catalog page: [identity-and-access.md](../features/identity-and-access.md) · sp
 | IAM-036 | Basic-authentication controls | P1 | specified | [R-AUTH-014](../spec/identity-and-authentication.md), [R-AUTH-033](../spec/identity-and-authentication.md) |
 | IAM-037 | Token generation by basic-authenticated users | P1 | specified | [R-AUTH-027](../spec/identity-and-authentication.md) |
 | IAM-038 | Token lifetime limits and expiry notifications | MVP | specified | [R-AUTH-026](../spec/identity-and-authentication.md), [R-AUTH-032](../spec/identity-and-authentication.md), [R-AUTH-040](../spec/identity-and-authentication.md) |
-| IAM-039 | Multi-factor authentication (TOTP) | P2 | open | – |
+| IAM-039 | Multi-factor authentication (TOTP) | P2 | specified | [R-AUTH-048](../spec/identity-and-authentication.md) |
 | IAM-040 | Hide global identity mappings from project administrators | P2 | open | – |
 | IAM-041 | Password expiration policy | P2 | open | – |
 | IAM-069 | Password strength policy | P1 | specified | [R-AUTH-014](../spec/identity-and-authentication.md) |

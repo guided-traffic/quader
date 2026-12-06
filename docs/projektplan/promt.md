@@ -2476,6 +2476,33 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   does as well); the runtimes of the details were a second list whose values did not share the column of the sources
   (now one grid); an ended verdict wrapped as a status (now a phrase in the warning's colour). The docs shot `advisory-sources` is
   taken again (its new row).
+- **W25-A built (#25, the server of the local administrator's second factor; the owner's #25-D1 (a) with several keys and #25-D2 (a)
+  of 2026-12-06), in a builder's worktree, landing pending.** identity-and-authentication.md R-AUTH-048: security keys or passkeys
+  declared by their public keys in `auth.break_glass.security_keys` (named, at most 16, P-256, Ed25519 or RSA of 2048 bits and more;
+  any one signs in; the RP ID is the host of `server.base_url`); `POST /auth/local/challenge` (origin check, `auth.flow_starts`, sealed
+  cookie `__Secure-qdr_local_challenge`, no row); the key checked before the password, a refused key answered as a wrong password,
+  not counted and given no Argon2id slot; an accepted challenge claimed once in `break_glass_challenge_used` (migration `00207`, with
+  `ui_session.break_glass_key`); a removed key's sessions refused on every replica and ended at a replica's start; without a key the
+  password alone signs in. Status (`status.breakGlass.rpId`, `securityKeys`), `LoginOptions.localLoginSecurityKey`,
+  `credential.securityKey` of whoami, `quader admin break-glass status`, the audit details `securityKey`, `factor`, `check`, the error
+  codes `security_key_required` and `security_key_not_declared`, and the alert `QuaderLocalAdministratorSignedIn` (warning, an hour;
+  none existed). The verifier is about 250 lines over the standard library, no new dependency. The OpenAPI change is its own first
+  code commit, for W25-B. Stale fixes: R-AUTH-014 and R-AUTH-042 name `api` replicas; the metrics table's row of
+  `quader_auth_attempts_total` (label `method`, values `breakglass`, `failure`, `reason`); H-93's "default". H-17 rewritten (live only
+  without a declared key; `kubectl exec` into an `api` or `worker` pod still makes an administrator through R-AUTH-015); new gaps
+  H-2587 (a key signs in only under the RP ID) and H-2588 (no clone detection by the counter) in login-and-sessions.md. Decided by the
+  development agent beside the planner's choices (Q-AUTH-617 to Q-AUTH-619): the challenge is claimed before the password is verified,
+  not in the session's transaction (a replayed assertion takes no slot, the session store stays as it is); a replica refuses a removed
+  key's session and does not end it on a request, the start ends it (the older replicas of a rollout that declares a key must not end
+  the newer ones' sessions); the series of a sign-in is created at 0 at the start of a replica with the account enabled, so the alert
+  sees the first one; a chart test now checks that every label an alert selects is a label of the registered family (the first
+  build of the alert selected `auth_method`, which matches nothing). Tests: unit `TestR_AUTH_048_*` in `internal/auth/oidc` (the
+  verifier with a software authenticator for ES256, EdDSA, RS256 and nine refusals, the sealed cookie, the RP ID, a refused key
+  without a statement or a slot; under 1 s, bytes, RSA key generation the longest), `internal/config` (the key list's rules, about
+  0.3 s), `internal/api/login` and `internal/api/v1` (ms); integration `TestR_AUTH_048_ASecurityKeySignsInOnEveryReplica` in
+  `test/integration/login` (two replicas, about 15 Argon2id verifications, about 12 s, bytes); chart: the two rule tests of the alert and
+  the label check (promtool, about a second). CI: unit about +1 s, integration shard of `login` about +12 s, chart about +1 s; 0 per
+  format.
 - **Finding, nightly 47479778912 (2026-12-05, main 593ba055a), `e2e (ha-pooler)`: one tarball answered `503` during the switchover
   behind the poolers (product).** `TestHAPooler_Switchover`: 1 of 16,119 k6 requests, `tarball 503` after 5,008 ms, answered by the
   `packages` replica `quader-packages-5cd4766cf9-r2t74` itself (`X-Quader-Replica`), not by the edge. The request came at 06:58:12.688,
