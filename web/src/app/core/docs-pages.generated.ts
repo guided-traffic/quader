@@ -46,6 +46,7 @@ export interface DocPages {
   'use/access-tokens':
     | 'choose-the-scope'
     | 'create-a-token'
+    | 'from-a-command-line-tool-through-the-browser'
     | 'personal-and-service-account-tokens'
     | 'rotate-revoke-expire'
     | 'use-a-token'
@@ -526,6 +527,7 @@ export interface DocPages {
     | 'ci'
     | 'ci-accounts'
     | 'cleanup'
+    | 'cli-login'
     | 'deb'
     | 'download-links'
     | 'endpoints'

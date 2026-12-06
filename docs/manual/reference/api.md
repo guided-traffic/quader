@@ -347,6 +347,24 @@ The sign-in options and the caller's principal and credential.
 
 </details>
 
+## `cli-login`
+
+The browser login of command-line tools, npm's web login and the device grant.
+
+<details>
+<summary>6 operations</summary>
+
+| Summary | Operation | Permission |
+|---|---|---|
+| Start the browser login of a command-line tool (device grant) | `POST` `/api/v1/auth/device/authorize` | Anyone |
+| Collect the token of an approved device login | `POST` `/api/v1/auth/device/token` | Anyone |
+| Find the device login of a typed user code | `POST` `/api/v1/auth/device/verify` | Signed in |
+| Read a command-line login waiting for its approval | `GET` `/api/v1/auth/cli-logins/{publicId}` | Signed in |
+| Approve a command-line login | `POST` `/api/v1/auth/cli-logins/{publicId}/approve` | Signed in; a recent sign-in |
+| Deny a command-line login | `POST` `/api/v1/auth/cli-logins/{publicId}/deny` | Signed in; a recent sign-in |
+
+</details>
+
 ## `sessions`
 
 The UI sessions of a user.

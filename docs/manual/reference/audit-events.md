@@ -14,7 +14,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `auth`
 
 <details>
-<summary>16 events</summary>
+<summary>19 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -33,6 +33,9 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `ci.exchange.succeeded` | with the change | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |
 | `ci.keys.refresh_failed` | with the change | `changed`, `errorClass`, `host`, `httpStatus`, `issuer`, `kids`, `trigger` |
 | `ci.keys.refreshed` | with the change | `changed`, `errorClass`, `host`, `httpStatus`, `issuer`, `kids`, `trigger` |
+| `cli_login.approved` | with the change | `client`, `kind`, `registry`, `requestedAddress`, `scope`, `selfRotatable`, `ttlSeconds` |
+| `cli_login.denied` | with the change | `client`, `kind`, `registry`, `requestedAddress`, `scope`, `selfRotatable`, `ttlSeconds` |
+| `cli_login.poll_refused` | with the change | `refusedAddress`, `refusedPolls`, `registry`, `requestedAddress` |
 | `npm.trusted_publishing.exchange` | with the change | `issuer`, `mapping`, `package` |
 
 </details>

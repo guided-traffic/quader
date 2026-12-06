@@ -62,7 +62,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `auth`
 
 <details>
-<summary>48 keys</summary>
+<summary>57 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -81,7 +81,16 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `auth.break_glass.security_keys[].public_key` | string |  |
 | `auth.break_glass.show_on_login_page` `QUADER_AUTH_BREAK_GLASS_SHOW_ON_LOGIN_PAGE` | boolean; default `false` |  |
 | `auth.break_glass.username` `QUADER_AUTH_BREAK_GLASS_USERNAME` | string; default `admin` |  |
+| `auth.cli_login.npm_web_login` `QUADER_AUTH_CLI_LOGIN_NPM_WEB_LOGIN` | boolean; default `true` | npm's web login (POST -/v1/login); off answers 404, and npm falls back to its legacy login. |
+| `auth.cli_login.poll_binding.equivalent_ranges` `QUADER_AUTH_CLI_LOGIN_POLL_BINDING_EQUIVALENT_RANGES` | list; default `[]` | CIDR blocks of the egress pools whose addresses count as one network for the binding; an IPv4 entry at most /16 wide, an IPv6 entry at most /32 wide. |
+| `auth.cli_login.poll_binding.ipv4_prefix` `QUADER_AUTH_CLI_LOGIN_POLL_BINDING_IPV4_PREFIX` | integer, 16 to 32; default `24` | The IPv4 bits a poll shares with the starting address in mode network. |
+| `auth.cli_login.poll_binding.ipv6_prefix` `QUADER_AUTH_CLI_LOGIN_POLL_BINDING_IPV6_PREFIX` | integer, 32 to 128; default `56` | The IPv6 bits a poll shares with the starting address in mode network. |
+| `auth.cli_login.poll_binding.mode` `QUADER_AUTH_CLI_LOGIN_POLL_BINDING_MODE` | one of `network`, `exact`, `off`; default `network` | Which poll of npm's web login receives the token: network (the starting address's /24 or /56, or one entry of equivalent\_ranges), exact (the address itself or one entry), off (any poll: the poll URL is then a bearer URL). |
+| `auth.cli_login.token_ttl` `QUADER_AUTH_CLI_LOGIN_TOKEN_TTL` | duration, 1m to 876000h; default `720h` | Lifetime of the personal access token a command-line login mints, capped by the personal token maximum; the approver may choose a shorter one. |
+| `auth.cli_login.ttl` `QUADER_AUTH_CLI_LOGIN_TTL` | duration, 1m to 1h; default `10m` | How long a started command-line login waits for its approval and its poll; also the window of auth.rate\_limit.device\_code\_failures. |
 | `auth.clients.basic.enabled` `QUADER_AUTH_CLIENTS_BASIC_ENABLED` | boolean; default `true` | Off breaks NuGet restore, \_auth users and every OCI registry client (Docker, Podman, containerd: the token service takes the Quader token as Basic or as the password of the OAuth 2.0 form); Basic with a password is impossible regardless. |
+| `auth.clients.npm_legacy_login` `QUADER_AUTH_CLIENTS_NPM_LEGACY_LOGIN` | boolean; default `true` | npm's legacy login (PUT -/user/org.couchdb.user:\<name\>) accepts an existing personal or service-account token as password and hands that same token back; off answers 401. |
+| `auth.clients.npm_logout_revokes` `QUADER_AUTH_CLIENTS_NPM_LOGOUT_REVOKES` | boolean; default `true` | npm logout revokes the token it presents (reason npm-logout); a token shared by several machines then ends everywhere at one logout. |
 | `auth.clients.nuget_api_key_header` `QUADER_AUTH_CLIENTS_NUGET_API_KEY_HEADER` | boolean; default `true` | Examine X-NuGet-ApiKey on the routes that declare the API key: NuGet push, delete, relist. |
 | `auth.login_page.auto_redirect` `QUADER_AUTH_LOGIN_PAGE_AUTO_REDIRECT` | boolean; default `true` | Redirect the login page to the provider when exactly one is configured. |
 | `auth.oidc.providers` `QUADER_AUTH_OIDC_PROVIDERS` | map; default `{}` | Login providers by ID; see R-AUTH-004. Keys of an entry that are left out take the defaults of R-AUTH-004, R-AUTH-007 and R-AUTH-008. |
