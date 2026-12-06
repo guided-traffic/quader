@@ -26,6 +26,8 @@ type Auth struct {
 	RateLimit       AuthRateLimit `yaml:"rate_limit"`
 	// CLILogin is the browser login of command-line tools (R-AUTH-034, R-AUTH-036).
 	CLILogin AuthCLILogin `yaml:"cli_login"`
+	// SCIM is the SCIM 2.0 provisioning of R-AUTH-039; the type and its validation are in auth_identity.go.
+	SCIM AuthSCIM `yaml:"scim"`
 
 	// <<< M1 identity
 

@@ -436,7 +436,9 @@ func TestDocument(t *testing.T) {
 					t.Errorf("%s: no x-quader-permission", name)
 				}
 				raw, _ := json.Marshal(op["responses"])
-				if !strings.Contains(string(raw), "responses/Unauthenticated") && !strings.Contains(string(raw), "schemas/Problem") && !strings.Contains(string(raw), "responses/Internal") {
+				// The SCIM routes answer in SCIM's own error shape (RFC 7644 section 3.12, R-AUTH-039).
+				if !strings.Contains(string(raw), "responses/Unauthenticated") && !strings.Contains(string(raw), "schemas/Problem") &&
+					!strings.Contains(string(raw), "responses/Internal") && !strings.Contains(string(raw), "responses/ScimError") {
 					t.Errorf("%s: no problem response", name)
 				}
 			}
@@ -613,7 +615,11 @@ func TestAuthorizationStep(t *testing.T) {
 				}
 				continue
 			}
-			if w.Code != http.StatusUnauthorized || w.Header().Get("Content-Type") != errs.ProblemContentType || w.Header().Get("WWW-Authenticate") != "Bearer" {
+			want := errs.ProblemContentType
+			if strings.HasPrefix(path, scimPathPrefix) {
+				want = "application/scim+json" // the SCIM routes answer in SCIM's error shape (R-AUTH-039)
+			}
+			if w.Code != http.StatusUnauthorized || w.Header().Get("Content-Type") != want || w.Header().Get("WWW-Authenticate") != "Bearer" {
 				t.Errorf("%s (%s, %s): %d %s challenge %q", pattern, op.ID, op.Requirement, w.Code, w.Header().Get("Content-Type"), w.Header().Get("WWW-Authenticate"))
 			}
 		}

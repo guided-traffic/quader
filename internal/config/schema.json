@@ -554,6 +554,49 @@
           "x-quader-minimum": "500ms",
           "x-quader-type": "duration"
         },
+        "scim": {
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "default": false,
+              "description": "Serve the SCIM routes below /api/v1/scim/v2/ (R-AUTH-039); off: they answer 404. quader migrate creates the connector account scim while on.",
+              "type": "boolean",
+              "x-quader-env": "QUADER_AUTH_SCIM_ENABLED"
+            },
+            "external_id_claim": {
+              "default": "",
+              "description": "The claim that carries the SCIM externalId; required with link_by external_id_claim.",
+              "type": "string",
+              "x-quader-env": "QUADER_AUTH_SCIM_EXTERNAL_ID_CLAIM"
+            },
+            "link_by": {
+              "default": "username",
+              "description": "How the first login completes a SCIM user's pending link: username (the mapped username equals userName; works behind Dex) or external_id_claim (the claim external_id_claim equals externalId, for example Entra ID's oid).",
+              "type": "string",
+              "x-quader-env": "QUADER_AUTH_SCIM_LINK_BY"
+            },
+            "login_provider": {
+              "default": "",
+              "description": "The OIDC provider (an ID of auth.oidc.providers) a SCIM user signs in with: SCIM creates the user with a pending link of this provider. Required while enabled.",
+              "type": "string",
+              "x-quader-env": "QUADER_AUTH_SCIM_LOGIN_PROVIDER"
+            },
+            "secret_name": {
+              "default": "",
+              "description": "The Secret the chart mounts token_file from; the settings page names it. Rendered by the chart.",
+              "type": "string",
+              "x-quader-env": "QUADER_AUTH_SCIM_SECRET_NAME"
+            },
+            "token_file": {
+              "default": "",
+              "description": "File with the connector's token (qdr_sat_), read by quader migrate only: declared, it is the one token of the connector and the screen issues none; rendered by the chart from scim.token.existingSecret.",
+              "type": "string",
+              "x-quader-env": "QUADER_AUTH_SCIM_TOKEN_FILE",
+              "x-quader-secret": "file-only"
+            }
+          },
+          "type": "object"
+        },
         "sessions": {
           "additionalProperties": false,
           "properties": {

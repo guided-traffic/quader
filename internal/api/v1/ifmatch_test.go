@@ -42,6 +42,12 @@ var ifMatchExempt = map[string]string{
 	"setPackageDeprecation": "sets one state of one version or package; the last write wins and a repeat changes nothing (R-API-085)",
 	// R-BAS-134: allowing a project for a Bastion binds one pair; a repeat changes nothing.
 	"allowBastionProject": "binds one pair (R-API-012, R-BAS-134)",
+	// R-AUTH-039: SCIM is a protocol of its own; it advertises ETag as unsupported (RFC 7644 section 3.14) and the identity provider
+	// is the one writer of what it owns.
+	"replaceScimUser":  "SCIM, ETag advertised as unsupported (R-AUTH-039)",
+	"patchScimUser":    "SCIM, ETag advertised as unsupported (R-AUTH-039)",
+	"replaceScimGroup": "SCIM, ETag advertised as unsupported (R-AUTH-039)",
+	"patchScimGroup":   "SCIM, ETag advertised as unsupported (R-AUTH-039)",
 }
 
 // ifMatchOnReplace are the PUT operations that create a resource where none exists and replace it where one does (Q-API-354):

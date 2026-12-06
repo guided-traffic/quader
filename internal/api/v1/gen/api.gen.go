@@ -112,6 +112,24 @@ func (e AuditGroupAct) Valid() bool {
 	}
 }
 
+// Defines values for AuthSettingsScimLinkBy.
+const (
+	AuthSettingsScimLinkByExternalIdClaim AuthSettingsScimLinkBy = "external_id_claim"
+	AuthSettingsScimLinkByUsername        AuthSettingsScimLinkBy = "username"
+)
+
+// Valid indicates whether the value is a known member of the AuthSettingsScimLinkBy enum.
+func (e AuthSettingsScimLinkBy) Valid() bool {
+	switch e {
+	case AuthSettingsScimLinkByExternalIdClaim:
+		return true
+	case AuthSettingsScimLinkByUsername:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuthSettingsStatusBreakGlassPasswordStatus.
 const (
 	AuthSettingsStatusBreakGlassPasswordStatusNotApplicable AuthSettingsStatusBreakGlassPasswordStatus = "not_applicable"
@@ -6238,6 +6256,30 @@ func (e ScannerReplicaKind) Valid() bool {
 	}
 }
 
+// Defines values for ScimErrorScimType.
+const (
+	InvalidFilter ScimErrorScimType = "invalidFilter"
+	InvalidSyntax ScimErrorScimType = "invalidSyntax"
+	InvalidValue  ScimErrorScimType = "invalidValue"
+	Uniqueness    ScimErrorScimType = "uniqueness"
+)
+
+// Valid indicates whether the value is a known member of the ScimErrorScimType enum.
+func (e ScimErrorScimType) Valid() bool {
+	switch e {
+	case InvalidFilter:
+		return true
+	case InvalidSyntax:
+		return true
+	case InvalidValue:
+		return true
+	case Uniqueness:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SecretFieldSet.
 const (
 	SecretFieldSetTrue SecretFieldSet = true
@@ -11559,13 +11601,13 @@ func (e ListUsersParamsOrigin) Valid() bool {
 
 // Defines values for ListUsersParamsSort.
 const (
-	Username ListUsersParamsSort = "username"
+	ListUsersParamsSortUsername ListUsersParamsSort = "username"
 )
 
 // Valid indicates whether the value is a known member of the ListUsersParamsSort enum.
 func (e ListUsersParamsSort) Valid() bool {
 	switch e {
-	case Username:
+	case ListUsersParamsSortUsername:
 		return true
 	default:
 		return false
@@ -11995,6 +12037,46 @@ type AuthSettingsProvider struct {
 	Id          string `json:"id"`
 }
 
+// AuthSettingsScim SCIM provisioning (R-AUTH-039): its switch and link rule from `auth.scim` of the Helm configuration (read-only), the endpoint
+// the identity provider calls, the connector's token as a hint and its times (never the value), the identity provider's last
+// request and the users and groups SCIM provisioned.
+type AuthSettingsScim struct {
+	Enabled bool `json:"enabled"`
+
+	// Endpoint The SCIM base URL, `<server.base_url>/api/v1/scim/v2`.
+	Endpoint string `json:"endpoint"`
+
+	// Groups The groups of origin `scim`.
+	Groups int `json:"groups"`
+
+	// LastRequestAt The last use of a connector token, at the granularity of R-AUTH-031; `null` until the identity provider calls.
+	LastRequestAt *time.Time             `json:"lastRequestAt"`
+	LinkBy        AuthSettingsScimLinkBy `json:"linkBy"`
+	LoginProvider string                 `json:"loginProvider"`
+
+	// Token The connector's live token, `null` while it has none.
+	Token *AuthSettingsScimToken `json:"token"`
+
+	// Users The users of origin `scim`.
+	Users int `json:"users"`
+}
+
+// AuthSettingsScimLinkBy defines model for AuthSettingsScim.LinkBy.
+type AuthSettingsScimLinkBy string
+
+// AuthSettingsScimToken defines model for AuthSettingsScimToken.
+type AuthSettingsScimToken struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Declared The token is `auth.scim.token_file`'s, declared in the Helm configuration; the page issues none then.
+	Declared  bool       `json:"declared"`
+	ExpiresAt *time.Time `json:"expiresAt"`
+	Hint      string     `json:"hint"`
+
+	// SecretName The Secret the declared token comes from (`scim.token.existingSecret`); `null` for an issued token.
+	SecretName *string `json:"secretName"`
+}
+
 // AuthSettingsStatus Read-only status (R-AUTH-040). The local administrator's password and the issuer details are not part of it.
 type AuthSettingsStatus struct {
 	BreakGlass struct {
@@ -12053,7 +12135,12 @@ type AuthSettingsStatus struct {
 		NpmLogoutRevokes bool `json:"npmLogoutRevokes"`
 	} `json:"clients"`
 	Providers []AuthSettingsProvider `json:"providers"`
-	Sessions  struct {
+
+	// Scim SCIM provisioning (R-AUTH-039): its switch and link rule from `auth.scim` of the Helm configuration (read-only), the endpoint
+	// the identity provider calls, the connector's token as a hint and its times (never the value), the identity provider's last
+	// request and the users and groups SCIM provisioned.
+	Scim     AuthSettingsScim `json:"scim"`
+	Sessions struct {
 		AbsoluteTimeoutSeconds  int `json:"absoluteTimeoutSeconds"`
 		IdleTimeoutSeconds      int `json:"idleTimeoutSeconds"`
 		MaxPerUser              int `json:"maxPerUser"`
@@ -21722,6 +21809,58 @@ type ScannerReplica struct {
 // ScannerReplicaKind The kind the replica's client certificate names.
 type ScannerReplicaKind string
 
+// ScimDocument A SCIM resource or message (RFC 7643): a `User`, a `Group`, the service provider configuration. Its members are the RFC's;
+// `schemas` names what it is. Quader keeps of a user `userName`, `externalId`, `displayName` or `name`, the primary of
+// `emails` and `active`, of a group `displayName`, `externalId` and `members`.
+type ScimDocument struct {
+	Id                   *string                `json:"id,omitempty"`
+	Schemas              *[]string              `json:"schemas,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-"`
+}
+
+// ScimError The SCIM error response (RFC 7644 section 3.12).
+type ScimError struct {
+	Detail   string             `json:"detail"`
+	Schemas  []string           `json:"schemas"`
+	ScimType *ScimErrorScimType `json:"scimType,omitempty"`
+
+	// Status The HTTP status as a string.
+	Status string `json:"status"`
+}
+
+// ScimErrorScimType defines model for ScimError.ScimType.
+type ScimErrorScimType string
+
+// ScimListResponse A page of resources (RFC 7644 section 3.4.2).
+type ScimListResponse struct {
+	Resources    []ScimDocument `json:"Resources"`
+	ItemsPerPage int            `json:"itemsPerPage"`
+	Schemas      []string       `json:"schemas"`
+	StartIndex   int            `json:"startIndex"`
+	TotalResults int            `json:"totalResults"`
+}
+
+// ScimPatchOp A PatchOp message (RFC 7644 section 3.5.2).
+type ScimPatchOp struct {
+	Operations []struct {
+		// Op `add`, `replace` or `remove`, in any case.
+		Op    string      `json:"op"`
+		Path  *string     `json:"path,omitempty"`
+		Value interface{} `json:"value,omitempty"`
+	} `json:"Operations"`
+	Schemas *[]string `json:"schemas,omitempty"`
+}
+
+// ScimTokenIssued The SCIM connector's token, issued from the settings page (Q-AUTH-661). The value is in this answer only.
+type ScimTokenIssued struct {
+	ExpiresAt *time.Time         `json:"expiresAt"`
+	Hint      string             `json:"hint"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Value The token, `qdr_sat_` and 49 characters; give it to the identity provider as its bearer token.
+	Value string `json:"value"`
+}
+
 // ScopeSummary The ceiling of the caller's credential (R-AUTHZ-013).
 type ScopeSummary struct {
 	// Admin The credential exercises the caller's system roles.
@@ -28949,6 +29088,47 @@ type ListRoleBindingsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListScimGroupsParams defines parameters for ListScimGroups.
+type ListScimGroupsParams struct {
+	// Filter One comparison `<attribute> eq "<value>"` (`displayName`, `externalId`, `id`); the operator and the attribute in any case. Every other expression is
+	// `400 invalidFilter`.
+	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
+
+	// StartIndex The 1-based position of the first resource; below 1 counts as 1.
+	StartIndex *int `form:"startIndex,omitempty" json:"startIndex,omitempty"`
+
+	// Count How many resources at most; clamped to 0 to 1,000.
+	Count *int `form:"count,omitempty" json:"count,omitempty"`
+
+	// ExcludedAttributes `members` leaves the members out, as identity providers ask for a large group.
+	ExcludedAttributes *string `form:"excludedAttributes,omitempty" json:"excludedAttributes,omitempty"`
+}
+
+// GetScimGroupParams defines parameters for GetScimGroup.
+type GetScimGroupParams struct {
+	// ExcludedAttributes `members` leaves the members out, as identity providers ask for a large group.
+	ExcludedAttributes *string `form:"excludedAttributes,omitempty" json:"excludedAttributes,omitempty"`
+}
+
+// PatchScimGroupParams defines parameters for PatchScimGroup.
+type PatchScimGroupParams struct {
+	// ExcludedAttributes `members` leaves the members out, as identity providers ask for a large group.
+	ExcludedAttributes *string `form:"excludedAttributes,omitempty" json:"excludedAttributes,omitempty"`
+}
+
+// ListScimUsersParams defines parameters for ListScimUsers.
+type ListScimUsersParams struct {
+	// Filter One comparison `<attribute> eq "<value>"` (`userName`, `externalId`, `id`); the operator and the attribute in any case. Every other expression is
+	// `400 invalidFilter`.
+	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
+
+	// StartIndex The 1-based position of the first resource; below 1 counts as 1.
+	StartIndex *int `form:"startIndex,omitempty" json:"startIndex,omitempty"`
+
+	// Count How many resources at most; clamped to 0 to 1,000.
+	Count *int `form:"count,omitempty" json:"count,omitempty"`
+}
+
 // SearchDocumentationParams defines parameters for SearchDocumentation.
 type SearchDocumentationParams struct {
 	// Q The text, 2 to 100 characters after trimming, at most 8 terms; else `400 malformed_request`.
@@ -30228,6 +30408,42 @@ type TestUpstreamJSONRequestBody = UpstreamTestRequest
 // SetProjectVisibilityJSONRequestBody defines body for SetProjectVisibility for application/json ContentType.
 type SetProjectVisibilityJSONRequestBody = ProjectVisibilityRequest
 
+// CreateScimGroupJSONRequestBody defines body for CreateScimGroup for application/json ContentType.
+type CreateScimGroupJSONRequestBody = ScimDocument
+
+// CreateScimGroupApplicationScimPlusJSONRequestBody defines body for CreateScimGroup for application/scim+json ContentType.
+type CreateScimGroupApplicationScimPlusJSONRequestBody = ScimDocument
+
+// PatchScimGroupJSONRequestBody defines body for PatchScimGroup for application/json ContentType.
+type PatchScimGroupJSONRequestBody = ScimPatchOp
+
+// PatchScimGroupApplicationScimPlusJSONRequestBody defines body for PatchScimGroup for application/scim+json ContentType.
+type PatchScimGroupApplicationScimPlusJSONRequestBody = ScimPatchOp
+
+// ReplaceScimGroupJSONRequestBody defines body for ReplaceScimGroup for application/json ContentType.
+type ReplaceScimGroupJSONRequestBody = ScimDocument
+
+// ReplaceScimGroupApplicationScimPlusJSONRequestBody defines body for ReplaceScimGroup for application/scim+json ContentType.
+type ReplaceScimGroupApplicationScimPlusJSONRequestBody = ScimDocument
+
+// CreateScimUserJSONRequestBody defines body for CreateScimUser for application/json ContentType.
+type CreateScimUserJSONRequestBody = ScimDocument
+
+// CreateScimUserApplicationScimPlusJSONRequestBody defines body for CreateScimUser for application/scim+json ContentType.
+type CreateScimUserApplicationScimPlusJSONRequestBody = ScimDocument
+
+// PatchScimUserJSONRequestBody defines body for PatchScimUser for application/json ContentType.
+type PatchScimUserJSONRequestBody = ScimPatchOp
+
+// PatchScimUserApplicationScimPlusJSONRequestBody defines body for PatchScimUser for application/scim+json ContentType.
+type PatchScimUserApplicationScimPlusJSONRequestBody = ScimPatchOp
+
+// ReplaceScimUserJSONRequestBody defines body for ReplaceScimUser for application/json ContentType.
+type ReplaceScimUserJSONRequestBody = ScimDocument
+
+// ReplaceScimUserApplicationScimPlusJSONRequestBody defines body for ReplaceScimUser for application/scim+json ContentType.
+type ReplaceScimUserApplicationScimPlusJSONRequestBody = ScimDocument
+
 // CreateServiceAccountJSONRequestBody defines body for CreateServiceAccount for application/json ContentType.
 type CreateServiceAccountJSONRequestBody = NewServiceAccount
 
@@ -30410,6 +30626,89 @@ func (a PackageVersion_Metadata) MarshalJSON() ([]byte, error) {
 		object["docs"], err = json.Marshal(a.Docs)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'docs': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for ScimDocument. Returns the specified
+// element and whether it was found
+func (a ScimDocument) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ScimDocument
+func (a *ScimDocument) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ScimDocument to handle AdditionalProperties
+func (a *ScimDocument) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["id"]; found {
+		err = json.Unmarshal(raw, &a.Id)
+		if err != nil {
+			return fmt.Errorf("error reading 'id': %w", err)
+		}
+		delete(object, "id")
+	}
+
+	if raw, found := object["schemas"]; found {
+		err = json.Unmarshal(raw, &a.Schemas)
+		if err != nil {
+			return fmt.Errorf("error reading 'schemas': %w", err)
+		}
+		delete(object, "schemas")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ScimDocument to handle AdditionalProperties
+func (a ScimDocument) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.Id != nil {
+		object["id"], err = json.Marshal(a.Id)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'id': %w", err)
+		}
+	}
+
+	if a.Schemas != nil {
+		object["schemas"], err = json.Marshal(a.Schemas)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'schemas': %w", err)
 		}
 	}
 
@@ -32274,6 +32573,51 @@ type ServerInterface interface {
 	// ListRoles List the system roles
 	// (GET /api/v1/roles)
 	ListRoles(w http.ResponseWriter, r *http.Request)
+	// ListScimGroups List or find groups through SCIM
+	// (GET /api/v1/scim/v2/Groups)
+	ListScimGroups(w http.ResponseWriter, r *http.Request, params ListScimGroupsParams)
+	// CreateScimGroup Create a group through SCIM
+	// (POST /api/v1/scim/v2/Groups)
+	CreateScimGroup(w http.ResponseWriter, r *http.Request)
+	// DeleteScimGroup Delete a group through SCIM
+	// (DELETE /api/v1/scim/v2/Groups/{id})
+	DeleteScimGroup(w http.ResponseWriter, r *http.Request, id string)
+	// GetScimGroup Read a group through SCIM
+	// (GET /api/v1/scim/v2/Groups/{id})
+	GetScimGroup(w http.ResponseWriter, r *http.Request, id string, params GetScimGroupParams)
+	// PatchScimGroup Change a group through SCIM
+	// (PATCH /api/v1/scim/v2/Groups/{id})
+	PatchScimGroup(w http.ResponseWriter, r *http.Request, id string, params PatchScimGroupParams)
+	// ReplaceScimGroup Replace a group through SCIM
+	// (PUT /api/v1/scim/v2/Groups/{id})
+	ReplaceScimGroup(w http.ResponseWriter, r *http.Request, id string)
+	// ListScimResourceTypes List the SCIM resource types
+	// (GET /api/v1/scim/v2/ResourceTypes)
+	ListScimResourceTypes(w http.ResponseWriter, r *http.Request)
+	// ListScimSchemas List the SCIM schemas
+	// (GET /api/v1/scim/v2/Schemas)
+	ListScimSchemas(w http.ResponseWriter, r *http.Request)
+	// GetScimServiceProviderConfig Read what the SCIM endpoint supports
+	// (GET /api/v1/scim/v2/ServiceProviderConfig)
+	GetScimServiceProviderConfig(w http.ResponseWriter, r *http.Request)
+	// ListScimUsers List or find users through SCIM
+	// (GET /api/v1/scim/v2/Users)
+	ListScimUsers(w http.ResponseWriter, r *http.Request, params ListScimUsersParams)
+	// CreateScimUser Create a user through SCIM
+	// (POST /api/v1/scim/v2/Users)
+	CreateScimUser(w http.ResponseWriter, r *http.Request)
+	// DeleteScimUser Delete a user through SCIM
+	// (DELETE /api/v1/scim/v2/Users/{id})
+	DeleteScimUser(w http.ResponseWriter, r *http.Request, id string)
+	// GetScimUser Read a user through SCIM
+	// (GET /api/v1/scim/v2/Users/{id})
+	GetScimUser(w http.ResponseWriter, r *http.Request, id string)
+	// PatchScimUser Change a user through SCIM
+	// (PATCH /api/v1/scim/v2/Users/{id})
+	PatchScimUser(w http.ResponseWriter, r *http.Request, id string)
+	// ReplaceScimUser Replace a user through SCIM
+	// (PUT /api/v1/scim/v2/Users/{id})
+	ReplaceScimUser(w http.ResponseWriter, r *http.Request, id string)
 	// SearchDocumentation Find modules, plugins and roles across collections
 	// (GET /api/v1/search/documentation)
 	SearchDocumentation(w http.ResponseWriter, r *http.Request, params SearchDocumentationParams)
@@ -32331,6 +32675,9 @@ type ServerInterface interface {
 	// UpdateAuthSettings Change the runtime authentication settings
 	// (PATCH /api/v1/settings/auth)
 	UpdateAuthSettings(w http.ResponseWriter, r *http.Request, params UpdateAuthSettingsParams)
+	// IssueScimToken Issue the SCIM connector's token
+	// (POST /api/v1/settings/auth/scim/token)
+	IssueScimToken(w http.ResponseWriter, r *http.Request)
 	// GetOciSettings Read the installation's retention of untagged images
 	// (GET /api/v1/settings/oci)
 	GetOciSettings(w http.ResponseWriter, r *http.Request)
@@ -51451,6 +51798,447 @@ func (siw *ServerInterfaceWrapper) ListRoles(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListScimGroups operation middleware
+func (siw *ServerInterfaceWrapper) ListScimGroups(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListScimGroupsParams
+
+	// ------------- Optional query parameter "filter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "filter", r.URL.Query(), &params.Filter, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "filter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filter", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "startIndex" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "startIndex", r.URL.Query(), &params.StartIndex, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "startIndex"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "startIndex", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "count" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "count", r.URL.Query(), &params.Count, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "count"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "count", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "excludedAttributes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "excludedAttributes", r.URL.Query(), &params.ExcludedAttributes, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "excludedAttributes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "excludedAttributes", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListScimGroups(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateScimGroup operation middleware
+func (siw *ServerInterfaceWrapper) CreateScimGroup(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateScimGroup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteScimGroup operation middleware
+func (siw *ServerInterfaceWrapper) DeleteScimGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteScimGroup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetScimGroup operation middleware
+func (siw *ServerInterfaceWrapper) GetScimGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetScimGroupParams
+
+	// ------------- Optional query parameter "excludedAttributes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "excludedAttributes", r.URL.Query(), &params.ExcludedAttributes, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "excludedAttributes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "excludedAttributes", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetScimGroup(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PatchScimGroup operation middleware
+func (siw *ServerInterfaceWrapper) PatchScimGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PatchScimGroupParams
+
+	// ------------- Optional query parameter "excludedAttributes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "excludedAttributes", r.URL.Query(), &params.ExcludedAttributes, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "excludedAttributes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "excludedAttributes", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PatchScimGroup(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceScimGroup operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceScimGroup(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceScimGroup(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListScimResourceTypes operation middleware
+func (siw *ServerInterfaceWrapper) ListScimResourceTypes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListScimResourceTypes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListScimSchemas operation middleware
+func (siw *ServerInterfaceWrapper) ListScimSchemas(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListScimSchemas(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetScimServiceProviderConfig operation middleware
+func (siw *ServerInterfaceWrapper) GetScimServiceProviderConfig(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetScimServiceProviderConfig(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListScimUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListScimUsers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListScimUsersParams
+
+	// ------------- Optional query parameter "filter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "filter", r.URL.Query(), &params.Filter, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "filter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filter", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "startIndex" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "startIndex", r.URL.Query(), &params.StartIndex, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "startIndex"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "startIndex", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "count" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "count", r.URL.Query(), &params.Count, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "count"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "count", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListScimUsers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateScimUser operation middleware
+func (siw *ServerInterfaceWrapper) CreateScimUser(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateScimUser(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteScimUser operation middleware
+func (siw *ServerInterfaceWrapper) DeleteScimUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteScimUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetScimUser operation middleware
+func (siw *ServerInterfaceWrapper) GetScimUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetScimUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PatchScimUser operation middleware
+func (siw *ServerInterfaceWrapper) PatchScimUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PatchScimUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceScimUser operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceScimUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceScimUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SearchDocumentation operation middleware
 func (siw *ServerInterfaceWrapper) SearchDocumentation(w http.ResponseWriter, r *http.Request) {
 
@@ -52526,6 +53314,20 @@ func (siw *ServerInterfaceWrapper) UpdateAuthSettings(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAuthSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IssueScimToken operation middleware
+func (siw *ServerInterfaceWrapper) IssueScimToken(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IssueScimToken(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -58120,6 +58922,22 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/service-accounts/{name}/technical-tokens/{tokenName}/secrets", wrapper.CreateRepositoryServiceAccountTechnicalTokenSecret)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/auth", wrapper.GetAuthSettings)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/settings/auth", wrapper.UpdateAuthSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/scim/v2/ServiceProviderConfig", wrapper.GetScimServiceProviderConfig)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/scim/v2/ResourceTypes", wrapper.ListScimResourceTypes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/scim/v2/Schemas", wrapper.ListScimSchemas)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/scim/v2/Users", wrapper.ListScimUsers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/scim/v2/Users", wrapper.CreateScimUser)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/scim/v2/Users/{id}", wrapper.DeleteScimUser)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/scim/v2/Users/{id}", wrapper.GetScimUser)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/scim/v2/Users/{id}", wrapper.PatchScimUser)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/scim/v2/Users/{id}", wrapper.ReplaceScimUser)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/scim/v2/Groups", wrapper.ListScimGroups)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/scim/v2/Groups", wrapper.CreateScimGroup)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/scim/v2/Groups/{id}", wrapper.DeleteScimGroup)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/scim/v2/Groups/{id}", wrapper.GetScimGroup)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/scim/v2/Groups/{id}", wrapper.PatchScimGroup)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/scim/v2/Groups/{id}", wrapper.ReplaceScimGroup)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/settings/auth/scim/token", wrapper.IssueScimToken)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/visibility", wrapper.GetVisibilitySettings)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/settings/visibility", wrapper.UpdateVisibilitySettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/visibility-choices", wrapper.GetVisibilityChoices)

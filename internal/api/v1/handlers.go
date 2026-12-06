@@ -374,6 +374,9 @@ func (s *Server) Register(r *httpserver.Router) {
 		BaseRouter:       authorizingMux{r: r, s: s},
 		ErrorHandlerFunc: bindError,
 	})
+	// The refusals of the SCIM routes, the chain's 401 and 429 among them, in SCIM's error shape (RFC 7644 section 3.12), which an
+	// identity provider's provisioning log reads (R-AUTH-039).
+	r.HandleErrorShape(scimPathPrefix, writeSCIMError)
 }
 
 // bindError renders a parameter binding failure of the generated wrapper. A

@@ -16,7 +16,7 @@ var maintenanceAllowed = []string{
 	"createServiceAccountTechnicalToken", "createServiceAccountTechnicalTokenSecret", "createToken", "deleteProjectServiceAccountTechnicalToken",
 	"deleteRepositoryServiceAccountTechnicalToken", "deleteServiceAccountTechnicalToken", "disconnectOwnCiAccount",
 	"disconnectUserCiAccount", "endOwnSession", "endOwnSessions", "endUserSessions", "evaluateCiMappings",
-	"evaluateProjectCiMappings", "exchangeCiToken", "invalidateRepositoryCache", "projectCiConditionFromPick", "putSystemMaintenance", "revokeBastionToken",
+	"evaluateProjectCiMappings", "exchangeCiToken", "invalidateRepositoryCache", "issueScimToken", "projectCiConditionFromPick", "putSystemMaintenance", "revokeBastionToken",
 	"revokeCiIssuances", "revokeCurrentToken", "revokeOwnTokens", "revokeProjectServiceAccountTokens", "revokeServiceAccountTokens",
 	"revokeToken", "revokeTokenByValue", "revokeUserTokens", "rotateCurrentToken", "rotateToken", "testRepositoryUpstream", "testUpstream",
 	"validatePermissionPolicy",

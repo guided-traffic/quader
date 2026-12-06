@@ -82,6 +82,11 @@ tags:
     description: The download limits and the usage overview (usage-and-limits.md, R-API-082).
   - name: auth-settings
     description: The runtime authentication settings (R-AUTH-040).
+  - name: scim
+    description: |
+      SCIM 2.0 provisioning (R-AUTH-039, RFC 7643, RFC 7644): the identity provider creates, changes, disables and deletes users and
+      the groups of origin `scim` with the token of the SCIM connector. A protocol of its own: its bodies and errors are
+      `application/scim+json`.
   - name: visibility
     description: The installation's default visibility level and the visibility of a project (R-AUTHZ-033, R-API-056, R-API-057).
   # <<< M1 identity
@@ -2711,7 +2716,8 @@ paths:
         `user.external_changed` and answers `409` for the local administrator. A pending link hands the account to the next login
         that claims it and clearing the flag widens what the user reads, so a session needs recent authentication
         (`401 reauthentication_required`, R-API-007). The body is a JSON merge patch; the read-only members of the user
-        record are accepted and ignored, so a body obtained by `GET` can be sent back.
+        record are accepted and ignored, so a body obtained by `GET` can be sent back. A user of origin `scim` answers `409
+        managed_by_scim` to a change of `displayName`, `email` or `identities`: the identity provider owns them (R-AUTH-039).
       x-quader-recent-auth: true
       x-quader-permission:
         permission: identities:write
@@ -2749,6 +2755,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
         "413":
@@ -2857,7 +2865,8 @@ paths:
       summary: Enable a user
       description: |
         Enables a disabled user. Tokens revoked by the disable stay revoked (R-AUTH-016). The user's kept tokens and roles act
-        again, so a session needs recent authentication (`401 reauthentication_required`, R-API-007).
+        again, so a session needs recent authentication (`401 reauthentication_required`, R-API-007). A user of origin `scim` answers
+        `409 managed_by_scim`: the identity provider enables it (R-AUTH-039).
       x-quader-recent-auth: true
       x-quader-permission:
         permission: identities:write
@@ -2878,6 +2887,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -4294,7 +4305,8 @@ paths:
         Derived tokens are revoked with it (reason `parent_revoked`). A token whose scope does not inherit its owner's
         rights reaches only itself and the tokens derived from it; another token of its owner answers `404` like any
         token it may not see, unless the scope holds `tokens:revoke` (Q-AUTH-199). A CI token answers `403
-        ci_token_restricted`.
+        ci_token_restricted`. The SCIM connector's token that `auth.scim.token_file` declares answers `409 managed_by_config`
+        (R-AUTH-039).
       x-quader-permission:
         authenticated: true
       parameters:
@@ -4313,6 +4325,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -4333,7 +4347,7 @@ paths:
         derived from it: another token of its owner answers `404` like any token it may not see, and `403 forbidden`
         when the scope's `tokens:read` lets it see it (Q-AUTH-199). `overlapSeconds` keeps the
         old value valid for that long (0 revokes it with reason `rotated`). The answer holds the new value and is never
-        cached.
+        cached. The SCIM connector's token that `auth.scim.token_file` declares answers `409 managed_by_config` (R-AUTH-039).
       x-quader-recent-auth: true
       x-quader-permission:
         authenticated: true
@@ -5921,6 +5935,725 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  # >>> W-ID scim
+  /api/v1/scim/v2/ServiceProviderConfig:
+    get:
+      operationId: getScimServiceProviderConfig
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: Read what the SCIM endpoint supports
+      description: |
+        The service provider configuration (RFC 7643 section 5, R-AUTH-039): PATCH and filters are supported (at most 1,000 results),
+        bulk, sort, ETag and the change of a password are not.
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      responses:
+        "200":
+          description: The configuration.
+          content:
+            application/scim+json:
+              schema:
+                $ref: "#/components/schemas/ScimDocument"
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+  /api/v1/scim/v2/ResourceTypes:
+    get:
+      operationId: listScimResourceTypes
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: List the SCIM resource types
+      description: |
+        The two resource types, `User` and `Group` (RFC 7643 section 6, R-AUTH-039).
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      responses:
+        "200":
+          description: The list.
+          content:
+            application/scim+json:
+              schema:
+                $ref: "#/components/schemas/ScimListResponse"
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+  /api/v1/scim/v2/Schemas:
+    get:
+      operationId: listScimSchemas
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: List the SCIM schemas
+      description: |
+        The attributes Quader keeps of a user and a group (RFC 7643 section 7, R-AUTH-039); the others a provider sends are ignored.
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      responses:
+        "200":
+          description: The list.
+          content:
+            application/scim+json:
+              schema:
+                $ref: "#/components/schemas/ScimListResponse"
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+  /api/v1/scim/v2/Users:
+    get:
+      operationId: listScimUsers
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: List or find users through SCIM
+      description: |
+        The users SCIM sees: every user but the local administrator and the system users, in creation order (R-AUTH-039). A
+        `userName` filter value is mapped as the login provider's username claim is (R-AUTH-007).
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      parameters:
+        - name: filter
+          in: query
+          description: |
+            One comparison `<attribute> eq "<value>"` (`userName`, `externalId`, `id`); the operator and the attribute in any case. Every other expression is
+            `400 invalidFilter`.
+          schema:
+            type: string
+            maxLength: 1024
+        - name: startIndex
+          in: query
+          description: The 1-based position of the first resource; below 1 counts as 1.
+          schema:
+            type: integer
+            default: 1
+        - name: count
+          in: query
+          description: How many resources at most; clamped to 0 to 1,000.
+          schema:
+            type: integer
+            default: 100
+            minimum: 0
+      responses:
+        "200":
+          description: A page of users.
+          content:
+            application/scim+json:
+              schema:
+                $ref: "#/components/schemas/ScimListResponse"
+        "400":
+          $ref: "#/components/responses/ScimError"
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+    post:
+      operationId: createScimUser
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: Create a user through SCIM
+      description: |
+        Creates a user of origin `scim` with a pending link of `auth.scim.login_provider` (R-AUTH-039); auto-join applies.
+        `userName` maps to the username by R-AUTH-007 (`400 invalidValue` when it does not), the primary e-mail address, `displayName`
+        (or `name.formatted`, or the given and family name) and `externalId` are kept, `active: false` creates the user disabled. A
+        name or `externalId` another user holds is `409 uniqueness`. Records `user.created` with `source: scim`.
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema:
+              $ref: "#/components/schemas/ScimDocument"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScimDocument"
+      responses:
+        "201":
+          description: The user.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/scim+json:
+              schema:
+                $ref: "#/components/schemas/ScimDocument"
+        "400":
+          $ref: "#/components/responses/ScimError"
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "409":
+          $ref: "#/components/responses/ScimError"
+        "413":
+          $ref: "#/components/responses/ScimError"
+        "415":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+  /api/v1/scim/v2/Users/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The resource's `id`, the principal ID.
+        schema:
+          type: string
+          maxLength: 64
+    get:
+      operationId: getScimUser
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: Read a user through SCIM
+      description: |
+        A user SCIM sees with its SCIM groups (R-AUTH-039); the local administrator, a system user and an unknown ID are `404`.
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      responses:
+        "200":
+          description: The user.
+          content:
+            application/scim+json:
+              schema:
+                $ref: "#/components/schemas/ScimDocument"
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+    put:
+      operationId: replaceScimUser
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: Replace a user through SCIM
+      description: |
+        Makes the user what the body says (R-AUTH-039): a user of origin `jit` or `admin` is adopted (origin `scim`, `user.updated` with
+        the fields `origin` and `externalId`), a changed `userName` renames it (a name another principal holds is `409 uniqueness`, one a
+        declared role binding names `409`), `active: false` disables it with reason `scim`, ends its sessions and revokes its tokens
+        within the revocation bound, `active: true` enables a user that SCIM or the dormancy disabled (an administrator's disable is
+        `409`). Under the owner's decision of 2026-12-06 SCIM reaches every user but the local administrator, role holders included.
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema:
+              $ref: "#/components/schemas/ScimDocument"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScimDocument"
+      responses:
+        "200":
+          description: The user.
+          content:
+            application/scim+json:
+              schema:
+                $ref: "#/components/schemas/ScimDocument"
+        "400":
+          $ref: "#/components/responses/ScimError"
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "409":
+          $ref: "#/components/responses/ScimError"
+        "413":
+          $ref: "#/components/responses/ScimError"
+        "415":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+    patch:
+      operationId: patchScimUser
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: Change a user through SCIM
+      description: |
+        A PatchOp (RFC 7644 section 3.5.2) applied to the user, then written as `PUT` writes it (R-AUTH-039). Accepted beside the RFC's
+        form: the operation's name in any case, a boolean as a string, an operation without a path whose value is an object of
+        attributes, `emails[type eq "work"].value`; an attribute Quader does not keep is ignored.
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema:
+              $ref: "#/components/schemas/ScimPatchOp"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScimPatchOp"
+      responses:
+        "200":
+          description: The user.
+          content:
+            application/scim+json:
+              schema:
+                $ref: "#/components/schemas/ScimDocument"
+        "400":
+          $ref: "#/components/responses/ScimError"
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "409":
+          $ref: "#/components/responses/ScimError"
+        "413":
+          $ref: "#/components/responses/ScimError"
+        "415":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+    delete:
+      operationId: deleteScimUser
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: Delete a user through SCIM
+      description: |
+        Deletes the user as an administrator's delete does (R-AUTH-016): its sessions, tokens, links and memberships go with it. One a
+        declared role binding names is `409`.
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      responses:
+        "204":
+          description: The user is deleted.
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "409":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+  /api/v1/scim/v2/Groups:
+    get:
+      operationId: listScimGroups
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: List or find groups through SCIM
+      description: |
+        The groups of origin `scim`, in creation order (R-AUTH-039); a group of another origin is never shown, and never adopted.
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      parameters:
+        - name: filter
+          in: query
+          description: |
+            One comparison `<attribute> eq "<value>"` (`displayName`, `externalId`, `id`); the operator and the attribute in any case. Every other expression is
+            `400 invalidFilter`.
+          schema:
+            type: string
+            maxLength: 1024
+        - name: startIndex
+          in: query
+          description: The 1-based position of the first resource; below 1 counts as 1.
+          schema:
+            type: integer
+            default: 1
+        - name: count
+          in: query
+          description: How many resources at most; clamped to 0 to 1,000.
+          schema:
+            type: integer
+            default: 100
+            minimum: 0
+        - name: excludedAttributes
+          in: query
+          description: '`members` leaves the members out, as identity providers ask for a large group.'
+          schema:
+            type: string
+            maxLength: 256
+      responses:
+        "200":
+          description: A page of groups.
+          content:
+            application/scim+json:
+              schema:
+                $ref: "#/components/schemas/ScimListResponse"
+        "400":
+          $ref: "#/components/responses/ScimError"
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+    post:
+      operationId: createScimGroup
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: Create a group through SCIM
+      description: |
+        Creates a group of origin `scim` with its members, source `scim` (R-AUTH-039). `displayName` must satisfy the group-name rule
+        (`400 invalidValue`); a name another group holds is `409 uniqueness`. A member is the `id` of a user SCIM sees (`400` otherwise).
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema:
+              $ref: "#/components/schemas/ScimDocument"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScimDocument"
+      responses:
+        "201":
+          description: The group.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/scim+json:
+              schema:
+                $ref: "#/components/schemas/ScimDocument"
+        "400":
+          $ref: "#/components/responses/ScimError"
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "409":
+          $ref: "#/components/responses/ScimError"
+        "413":
+          $ref: "#/components/responses/ScimError"
+        "415":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+  /api/v1/scim/v2/Groups/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The resource's `id`, the principal ID.
+        schema:
+          type: string
+          maxLength: 64
+    get:
+      operationId: getScimGroup
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: Read a group through SCIM
+      description: |
+        A group of origin `scim` with its SCIM members (R-AUTH-039); any other group and an unknown ID are `404`.
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      parameters:
+        - name: excludedAttributes
+          in: query
+          description: '`members` leaves the members out, as identity providers ask for a large group.'
+          schema:
+            type: string
+            maxLength: 256
+      responses:
+        "200":
+          description: The group.
+          content:
+            application/scim+json:
+              schema:
+                $ref: "#/components/schemas/ScimDocument"
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+    put:
+      operationId: replaceScimGroup
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: Replace a group through SCIM
+      description: |
+        Makes the group what the body says: its name, `externalId` and exactly the listed members (R-AUTH-039). The identity provider
+        fills a group an administrator bound to a role as any other (Q-AUTHZ-380). Records `group.updated` and `group.members.changed`
+        with the source of the connector.
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema:
+              $ref: "#/components/schemas/ScimDocument"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScimDocument"
+      responses:
+        "200":
+          description: The group.
+          content:
+            application/scim+json:
+              schema:
+                $ref: "#/components/schemas/ScimDocument"
+        "400":
+          $ref: "#/components/responses/ScimError"
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "409":
+          $ref: "#/components/responses/ScimError"
+        "413":
+          $ref: "#/components/responses/ScimError"
+        "415":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+    patch:
+      operationId: patchScimGroup
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: Change a group through SCIM
+      description: |
+        A PatchOp of the group (R-AUTH-039): `members` add, remove and replace, one member removed by `members[value eq "<id>"]`,
+        `displayName` and `externalId`; an operation without a path whose value is an object of these attributes.
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      parameters:
+        - name: excludedAttributes
+          in: query
+          description: '`members` leaves the members out, as identity providers ask for a large group.'
+          schema:
+            type: string
+            maxLength: 256
+      requestBody:
+        required: true
+        content:
+          application/scim+json:
+            schema:
+              $ref: "#/components/schemas/ScimPatchOp"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScimPatchOp"
+      responses:
+        "200":
+          description: The group.
+          content:
+            application/scim+json:
+              schema:
+                $ref: "#/components/schemas/ScimDocument"
+        "400":
+          $ref: "#/components/responses/ScimError"
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "409":
+          $ref: "#/components/responses/ScimError"
+        "413":
+          $ref: "#/components/responses/ScimError"
+        "415":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+    delete:
+      operationId: deleteScimGroup
+      tags: [scim]
+      x-quader-permission:
+        authenticated: true
+      summary: Delete a group through SCIM
+      description: |
+        Deletes a group of origin `scim` with its memberships and bindings; one a declared role binding names is `409` (R-AUTH-039).
+        Only a token of the SCIM connector (the service account `scim` that `quader migrate` creates while `auth.scim.enabled`) is
+        accepted, as a bearer token; a session cookie and every other credential answer `401`, another principal's token `403`. With
+        `auth.scim.enabled: false` the route answers `404`. Answers and errors are `application/scim+json`; an error is the SCIM error
+        response (RFC 7644 section 3.12) with `status`, `scimType` and `detail`, the request ID in its header as on every answer.
+      responses:
+        "204":
+          description: The group is deleted.
+        "401":
+          $ref: "#/components/responses/ScimError"
+        "403":
+          $ref: "#/components/responses/ScimError"
+        "404":
+          $ref: "#/components/responses/ScimError"
+        "409":
+          $ref: "#/components/responses/ScimError"
+        "429":
+          $ref: "#/components/responses/ScimError"
+        "500":
+          $ref: "#/components/responses/ScimError"
+        "503":
+          $ref: "#/components/responses/ScimError"
+  /api/v1/settings/auth/scim/token:
+    post:
+      operationId: issueScimToken
+      x-quader-maintenance: allowed
+      tags: [auth-settings]
+      summary: Issue the SCIM connector's token
+      description: |
+        Issues the token the identity provider authenticates with (R-AUTH-039, Q-AUTH-661): a service-account token (`qdr_sat_`) of
+        the connector `scim`, of the technical token `scim`, with the lifetime of the service-account maximum. A second issue
+        replaces the first: every live secret of the connector is revoked with reason `rotated` in the same transaction. While
+        `auth.scim.token_file` declares the token it answers `409 managed_by_config`: the Secret is the one source then. Without
+        `auth.scim.enabled`, or before `quader migrate` created the connector, `409 conflict`. The value is in this answer only,
+        which is never cached; records `token.created`. A session needs a recent authentication (`401 reauthentication_required`).
+      x-quader-recent-auth: true
+      x-quader-permission:
+        permission: settings:write
+      responses:
+        "201":
+          description: The token with its value.
+          headers:
+            Cache-Control:
+              description: '`no-store`: the answer holds a secret.'
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScimTokenIssued"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  # <<< W-ID scim
   /api/v1/settings/visibility:
     get:
       operationId: getVisibilitySettings
@@ -27878,6 +28611,14 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    ScimError:
+      description: |
+        A refusal in the SCIM error shape (RFC 7644 section 3.12): `status` as a string, `scimType` where the RFC names one
+        (`uniqueness`, `invalidValue`, `invalidFilter`, `invalidSyntax`) and `detail`.
+      content:
+        application/scim+json:
+          schema:
+            $ref: "#/components/schemas/ScimError"
     NotFound:
       description: The target does not exist or is not visible to the caller.
       content:
@@ -32851,7 +33592,7 @@ components:
     AuthSettingsStatus:
       type: object
       description: Read-only status (R-AUTH-040). The local administrator's password and the issuer details are not part of it.
-      required: [providers, breakGlass, sessions, clients, cliLogin]
+      required: [providers, breakGlass, sessions, clients, cliLogin, scim]
       properties:
         providers:
           type: array
@@ -32942,6 +33683,8 @@ components:
               items:
                 type: string
                 enum: [poll_binding_off, no_trusted_proxies]
+        scim:
+          $ref: "#/components/schemas/AuthSettingsScim"
     AuthSettings:
       type: object
       description: |
@@ -32982,6 +33725,161 @@ components:
             tokenTtlSeconds: 2592000
             pollBinding: {mode: network, ipv4Prefix: 24, ipv6Prefix: 56, equivalentRanges: []}
             warnings: []
+          scim:
+            enabled: true
+            endpoint: https://quader.example.com/api/v1/scim/v2
+            loginProvider: corp
+            linkBy: username
+            token: {declared: true, secretName: quader-scim-token, hint: qdr_sat_…Xy3, createdAt: "2026-12-06T09:00:00Z", expiresAt: null}
+            lastRequestAt: "2026-12-06T09:40:00Z"
+            users: 412
+            groups: 37
+    ScimDocument:
+      type: object
+      description: |
+        A SCIM resource or message (RFC 7643): a `User`, a `Group`, the service provider configuration. Its members are the RFC's;
+        `schemas` names what it is. Quader keeps of a user `userName`, `externalId`, `displayName` or `name`, the primary of
+        `emails` and `active`, of a group `displayName`, `externalId` and `members`.
+      additionalProperties: true
+      properties:
+        schemas:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            maxLength: 256
+        id:
+          type: string
+          maxLength: 64
+    ScimListResponse:
+      type: object
+      description: A page of resources (RFC 7644 section 3.4.2).
+      required: [schemas, totalResults, startIndex, itemsPerPage, Resources]
+      properties:
+        schemas:
+          type: array
+          items:
+            type: string
+        totalResults:
+          type: integer
+        startIndex:
+          type: integer
+        itemsPerPage:
+          type: integer
+        Resources:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScimDocument"
+    ScimPatchOp:
+      type: object
+      description: A PatchOp message (RFC 7644 section 3.5.2).
+      required: [Operations]
+      properties:
+        schemas:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            maxLength: 256
+        Operations:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            required: [op]
+            properties:
+              op:
+                type: string
+                maxLength: 16
+                description: '`add`, `replace` or `remove`, in any case.'
+              path:
+                type: string
+                maxLength: 1024
+              value: {}
+    ScimError:
+      type: object
+      description: The SCIM error response (RFC 7644 section 3.12).
+      required: [schemas, status, detail]
+      properties:
+        schemas:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          description: The HTTP status as a string.
+        scimType:
+          type: string
+          enum: [uniqueness, invalidValue, invalidFilter, invalidSyntax]
+        detail:
+          type: string
+    ScimTokenIssued:
+      type: object
+      description: The SCIM connector's token, issued from the settings page (Q-AUTH-661). The value is in this answer only.
+      required: [id, value, hint, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        value:
+          type: string
+          description: The token, `qdr_sat_` and 49 characters; give it to the identity provider as its bearer token.
+        hint:
+          type: string
+        expiresAt:
+          type: [string, "null"]
+          format: date-time
+    AuthSettingsScim:
+      type: object
+      description: |
+        SCIM provisioning (R-AUTH-039): its switch and link rule from `auth.scim` of the Helm configuration (read-only), the endpoint
+        the identity provider calls, the connector's token as a hint and its times (never the value), the identity provider's last
+        request and the users and groups SCIM provisioned.
+      required: [enabled, endpoint, loginProvider, linkBy, token, lastRequestAt, users, groups]
+      properties:
+        enabled:
+          type: boolean
+        endpoint:
+          type: string
+          description: The SCIM base URL, `<server.base_url>/api/v1/scim/v2`.
+        loginProvider:
+          type: string
+        linkBy:
+          type: string
+          enum: [username, external_id_claim]
+        token:
+          description: The connector's live token, `null` while it has none.
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/AuthSettingsScimToken"
+        lastRequestAt:
+          type: [string, "null"]
+          format: date-time
+          description: The last use of a connector token, at the granularity of R-AUTH-031; `null` until the identity provider calls.
+        users:
+          type: integer
+          description: The users of origin `scim`.
+        groups:
+          type: integer
+          description: The groups of origin `scim`.
+    AuthSettingsScimToken:
+      type: object
+      required: [declared, secretName, hint, createdAt, expiresAt]
+      properties:
+        declared:
+          type: boolean
+          description: The token is `auth.scim.token_file`'s, declared in the Helm configuration; the page issues none then.
+        secretName:
+          type: [string, "null"]
+          description: The Secret the declared token comes from (`scim.token.existingSecret`); `null` for an issued token.
+        hint:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: [string, "null"]
+          format: date-time
     BreakGlassSecurityKey:
       type: object
       description: One declared security key or passkey of the local administrator (R-AUTH-048), by its public material only.

@@ -80,6 +80,9 @@ func (s *Server) authSettings(r *http.Request, row token.Settings) (gen.AuthSett
 	st.Clients.BasicEnabled = cfg.Clients.Basic.Enabled
 	st.Clients.NpmLegacyLogin, st.Clients.NpmLogoutRevokes = cfg.Clients.NpmLegacyLogin, cfg.Clients.NpmLogoutRevokes
 	cliLoginStatus(st, cfg.CLILogin, s.o.Auth.TrustedProxies)
+	if st.Scim, err = s.scimStatus(r.Context()); err != nil {
+		return gen.AuthSettings{}, err
+	}
 	return out, nil
 }
 

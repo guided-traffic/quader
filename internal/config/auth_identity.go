@@ -163,6 +163,37 @@ type AuthRateLimit struct {
 	ExemptCIDRs        []string      `yaml:"exempt_cidrs" default:"[]" doc:"Client addresses or CIDRs that are never throttled."`
 }
 
+// The two ways a first login completes the pending link of a SCIM user (R-AUTH-039, auth.scim.link_by).
+const (
+	SCIMLinkByUsername        = "username"
+	SCIMLinkByExternalIDClaim = "external_id_claim"
+)
+
+// AuthSCIM is auth.scim: the SCIM 2.0 provisioning of R-AUTH-039. The identity provider writes users and groups at
+// /api/v1/scim/v2/ with a token of the SCIM connector, a service account quader migrate creates while enabled; token_file and
+// secret_name are the chart's, rendered from scim.token.existingSecret.
+type AuthSCIM struct {
+	Enabled         bool   `yaml:"enabled" default:"false" doc:"Serve the SCIM routes below /api/v1/scim/v2/ (R-AUTH-039); off: they answer 404. quader migrate creates the connector account scim while on."`
+	LoginProvider   string `yaml:"login_provider" default:"" doc:"The OIDC provider (an ID of auth.oidc.providers) a SCIM user signs in with: SCIM creates the user with a pending link of this provider. Required while enabled."`
+	LinkBy          string `yaml:"link_by" default:"username" doc:"How the first login completes a SCIM user's pending link: username (the mapped username equals userName; works behind Dex) or external_id_claim (the claim external_id_claim equals externalId, for example Entra ID's oid)."`
+	ExternalIDClaim string `yaml:"external_id_claim" default:"" doc:"The claim that carries the SCIM externalId; required with link_by external_id_claim."`
+	TokenFile       string `yaml:"token_file" default:"" secret:"file" doc:"File with the connector's token (qdr_sat_), read by quader migrate only: declared, it is the one token of the connector and the screen issues none; rendered by the chart from scim.token.existingSecret."`
+	SecretName      string `yaml:"secret_name" default:"" doc:"The Secret the chart mounts token_file from; the settings page names it. Rendered by the chart."`
+}
+
+// Validate checks auth.scim: the link rule's values and the claim it needs.
+func (s *AuthSCIM) Validate(r *Report) {
+	switch s.LinkBy {
+	case SCIMLinkByUsername:
+	case SCIMLinkByExternalIDClaim:
+		if s.ExternalIDClaim == "" {
+			r.Add("external_id_claim", "is required with link_by %s", SCIMLinkByExternalIDClaim)
+		}
+	default:
+		r.Add("link_by", "%q is not %s or %s", s.LinkBy, SCIMLinkByUsername, SCIMLinkByExternalIDClaim)
+	}
+}
+
 // Validate checks the lifetime pairs (R-AUTH-026).
 func (t *AuthTokens) Validate(r *Report) {
 	if t.PAT.DefaultTTL > t.PAT.MaxTTL {
@@ -207,6 +238,11 @@ func (c *Config) validateAuthIdentity(r *Report) {
 	b, poll := c.Auth.RevocationBound, c.Cluster.EpochPollInterval
 	if b < 2*poll || b > 10*time.Second {
 		r.Add("auth.revocation_bound", "(%s) must be at least 2 x cluster.epoch_poll_interval (%s) and at most 10s (R-AUTH-023)", b, poll)
+	}
+	if sc := c.Auth.SCIM; sc.Enabled {
+		if _, ok := c.Auth.OIDC.Providers[sc.LoginProvider]; !ok {
+			r.Add("auth.scim.login_provider", "%q is not a provider of auth.oidc.providers: a SCIM user signs in through it (R-AUTH-039)", sc.LoginProvider)
+		}
 	}
 	if bg := c.Auth.BreakGlass; bg.Enabled && len(bg.SecurityKeys) > 0 {
 		if u, err := url.Parse(c.Server.BaseURL); c.Server.BaseURL == "" || err != nil || u.Hostname() == "" {

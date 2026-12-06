@@ -308,12 +308,40 @@ The download limits and the usage overview.
 The runtime authentication settings.
 
 <details>
-<summary>2 operations</summary>
+<summary>3 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
 | Read the runtime authentication settings | `GET` `/api/v1/settings/auth` | `settings:read` |
 | Change the runtime authentication settings | `PATCH` `/api/v1/settings/auth` | `settings:write`; a recent sign-in |
+| Issue the SCIM connector's token | `POST` `/api/v1/settings/auth/scim/token` | `settings:write`; a recent sign-in |
+
+</details>
+
+## `scim`
+
+SCIM 2.0 provisioning (RFC 7643, RFC 7644): the identity provider creates, changes, disables and deletes users and the groups of origin `scim` with the token of the SCIM connector. A protocol of its own: its bodies and errors are `application/scim+json`.
+
+<details>
+<summary>15 operations</summary>
+
+| Summary | Operation | Permission |
+|---|---|---|
+| Read what the SCIM endpoint supports | `GET` `/api/v1/scim/v2/ServiceProviderConfig` | Signed in |
+| List the SCIM resource types | `GET` `/api/v1/scim/v2/ResourceTypes` | Signed in |
+| List the SCIM schemas | `GET` `/api/v1/scim/v2/Schemas` | Signed in |
+| List or find users through SCIM | `GET` `/api/v1/scim/v2/Users` | Signed in |
+| Create a user through SCIM | `POST` `/api/v1/scim/v2/Users` | Signed in |
+| Read a user through SCIM | `GET` `/api/v1/scim/v2/Users/{id}` | Signed in |
+| Replace a user through SCIM | `PUT` `/api/v1/scim/v2/Users/{id}` | Signed in |
+| Change a user through SCIM | `PATCH` `/api/v1/scim/v2/Users/{id}` | Signed in |
+| Delete a user through SCIM | `DELETE` `/api/v1/scim/v2/Users/{id}` | Signed in |
+| List or find groups through SCIM | `GET` `/api/v1/scim/v2/Groups` | Signed in |
+| Create a group through SCIM | `POST` `/api/v1/scim/v2/Groups` | Signed in |
+| Read a group through SCIM | `GET` `/api/v1/scim/v2/Groups/{id}` | Signed in |
+| Replace a group through SCIM | `PUT` `/api/v1/scim/v2/Groups/{id}` | Signed in |
+| Change a group through SCIM | `PATCH` `/api/v1/scim/v2/Groups/{id}` | Signed in |
+| Delete a group through SCIM | `DELETE` `/api/v1/scim/v2/Groups/{id}` | Signed in |
 
 </details>
 

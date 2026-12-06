@@ -916,6 +916,16 @@ export function sampleAuthSettings(): LoadedAuthSettings {
           pollBinding: { mode: 'network', ipv4Prefix: 24, ipv6Prefix: 56, equivalentRanges: [] },
           warnings: [],
         },
+        scim: {
+          enabled: false,
+          endpoint: 'https://quader.example.com/api/v1/scim/v2',
+          loginProvider: '',
+          linkBy: 'username',
+          token: null,
+          lastRequestAt: null,
+          users: 0,
+          groups: 0,
+        },
       },
     },
   };

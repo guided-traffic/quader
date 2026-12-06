@@ -23,7 +23,19 @@ var ownerRightsOperations = []string{
 // ownerRightsExempt are the operations with an unsafe method that admit every authenticated caller and do not declare
 // x-quader-owner-rights, each with what bounds a token whose scope does not inherit its owner's rights there instead. A new
 // such operation either declares the attribute or is added here with its reason, read in its handler.
+// scimRule is why the SCIM routes need no owner rule.
+const scimRule = "only a token of the SCIM connector reaches the handler, which refuses every other credential (scim.Service.caller); the connector holds no grant, so a narrowed scope has nothing to narrow (R-AUTH-039, Q-AUTH-660)"
+
 var ownerRightsExempt = map[string]string{
+	// R-AUTH-039: the SCIM routes.
+	"createScimUser":   scimRule,
+	"replaceScimUser":  scimRule,
+	"patchScimUser":    scimRule,
+	"deleteScimUser":   scimRule,
+	"createScimGroup":  scimRule,
+	"replaceScimGroup": scimRule,
+	"patchScimGroup":   scimRule,
+	"deleteScimGroup":  scimRule,
 	// The command-line login (R-AUTH-034, R-AUTH-036): the token an approval mints belongs to the person in the browser.
 	"approveCliLogin":  "the handler takes a UI session only (403 session_required) before anything is read, so no token decides a login",
 	"denyCliLogin":     "the handler takes a UI session only (403 session_required) before anything is read, so no token decides a login",
@@ -117,14 +129,22 @@ var ownerRightsExempt = map[string]string{
 // token's scope, or holds nothing of the owner's account. A new authenticated read either declares the attribute or is
 // added here with its reason, read in its handler; listOwnSessions declares it.
 var ownerRightsReads = map[string]string{
-	"listCiProfiles":  "the profiles of the CI systems, product data that is the same for every caller and holds nothing of the owner's account (R-CI-031)",
-	"getMyUsage":      "the own subject's consumption and limits, which the download limits charge to the principal whatever the credential (R-LIM-029, Q-LIM-18)",
-	"getMyLimits":     "the rule that applies to the own subject on a repository the caller can read (R-LIM-035)",
-	"getCurrentUser":  "the own user record, which the credential may know about its principal and the UI of a restricted token needs (Q-API-214)",
-	"getPreferences":  "the own UI preferences, read only; the UI of a restricted token needs them (Q-API-214)",
-	"getWhoami":       "the principal and the presenting credential itself (R-AUTH-028)",
-	"getAuthzMe":      "the capabilities and memberships the decision point computes for the presenting credential, its scope included (R-AUTHZ-022)",
-	"getCurrentToken": "the presenting token itself (R-AUTH-028)",
+	// R-AUTH-039: the SCIM routes.
+	"getScimServiceProviderConfig": scimRule,
+	"listScimResourceTypes":        scimRule,
+	"listScimSchemas":              scimRule,
+	"listScimUsers":                scimRule,
+	"getScimUser":                  scimRule,
+	"listScimGroups":               scimRule,
+	"getScimGroup":                 scimRule,
+	"listCiProfiles":               "the profiles of the CI systems, product data that is the same for every caller and holds nothing of the owner's account (R-CI-031)",
+	"getMyUsage":                   "the own subject's consumption and limits, which the download limits charge to the principal whatever the credential (R-LIM-029, Q-LIM-18)",
+	"getMyLimits":                  "the rule that applies to the own subject on a repository the caller can read (R-LIM-035)",
+	"getCurrentUser":               "the own user record, which the credential may know about its principal and the UI of a restricted token needs (Q-API-214)",
+	"getPreferences":               "the own UI preferences, read only; the UI of a restricted token needs them (Q-API-214)",
+	"getWhoami":                    "the principal and the presenting credential itself (R-AUTH-028)",
+	"getAuthzMe":                   "the capabilities and memberships the decision point computes for the presenting credential, its scope included (R-AUTHZ-022)",
+	"getCurrentToken":              "the presenting token itself (R-AUTH-028)",
 	"getAuthzEffective": "policies:read or manage on the coordinate through the decision point, the token's scope included; it names who " +
 		"holds actions on a coordinate and holds nothing of the owner's account (R-AUTHZ-024)",
 	"getCliLogin": "a command-line login by its public ID, which holds nothing of the caller's account; the handler takes a UI session " +

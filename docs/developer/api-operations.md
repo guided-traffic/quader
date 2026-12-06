@@ -243,6 +243,27 @@ operation in this one table.
 |---|---|---|
 | `GET /api/v1/settings/auth` | `getAuthSettings` | `settings:read` |
 | `PATCH /api/v1/settings/auth` | `updateAuthSettings` | `settings:write` · recent sign-in |
+| `POST /api/v1/settings/auth/scim/token` | `issueScimToken` | `settings:write` · recent sign-in; the SCIM connector's token, 409 while the values declare it |
+
+**scim** (R-AUTH-039; SCIM's own media type and error shape)
+
+| Method and path | Operation | Permission |
+|---|---|---|
+| `GET /api/v1/scim/v2/ServiceProviderConfig` | `getScimServiceProviderConfig` | authenticated; the SCIM connector's token only |
+| `GET /api/v1/scim/v2/ResourceTypes` | `listScimResourceTypes` | authenticated; the SCIM connector's token only |
+| `GET /api/v1/scim/v2/Schemas` | `listScimSchemas` | authenticated; the SCIM connector's token only |
+| `GET /api/v1/scim/v2/Users` | `listScimUsers` | authenticated; the SCIM connector's token only |
+| `POST /api/v1/scim/v2/Users` | `createScimUser` | authenticated; the SCIM connector's token only |
+| `GET /api/v1/scim/v2/Users/{id}` | `getScimUser` | authenticated; the SCIM connector's token only |
+| `PUT /api/v1/scim/v2/Users/{id}` | `replaceScimUser` | authenticated; the SCIM connector's token only |
+| `PATCH /api/v1/scim/v2/Users/{id}` | `patchScimUser` | authenticated; the SCIM connector's token only |
+| `DELETE /api/v1/scim/v2/Users/{id}` | `deleteScimUser` | authenticated; the SCIM connector's token only |
+| `GET /api/v1/scim/v2/Groups` | `listScimGroups` | authenticated; the SCIM connector's token only |
+| `POST /api/v1/scim/v2/Groups` | `createScimGroup` | authenticated; the SCIM connector's token only |
+| `GET /api/v1/scim/v2/Groups/{id}` | `getScimGroup` | authenticated; the SCIM connector's token only |
+| `PUT /api/v1/scim/v2/Groups/{id}` | `replaceScimGroup` | authenticated; the SCIM connector's token only |
+| `PATCH /api/v1/scim/v2/Groups/{id}` | `patchScimGroup` | authenticated; the SCIM connector's token only |
+| `DELETE /api/v1/scim/v2/Groups/{id}` | `deleteScimGroup` | authenticated; the SCIM connector's token only |
 
 **visibility** (R-API-056, R-API-057, R-API-075, R-API-076)
 
