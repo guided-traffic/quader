@@ -3,7 +3,7 @@
 Status: the contracts of the lane are built (phase 7, first step): the schema, the on-target format, the ports, the run record with
 its lease, the configuration, the command tree, the API operations, the metric families, the audit events and the registries.
 `create`, `list`, `verify`, `delete`, `prune`, `restore` and `admin post-restore` are built, and no constructor returns `backup.NotBuilt`
-any more; the P1 part the specification's status names (R-BAK-025) is not. The
+any more, the restore onto existing blob stores (R-BAK-025, [reuse.go](../../internal/backup/restore/reuse.go)) with them. The
 specification is [backup-and-restore.md](../spec/backup-and-restore.md); the decisions behind the cut are
 [ADR-157](../decisions.md#adr-157--the-backup-lane-is-cut-into-ports-formats-and-registries-that-its-work-packages-fill-in-files-of-their-own)
 and [ADR-158](../decisions.md#adr-158--a-journal-object-is-an-envelope-around-the-producers-entry-and-replay-is-a-registry-of-handlers).
@@ -186,7 +186,9 @@ test fails otherwise (R-BAK-004).
 | [restore/checks.go](../../internal/backup/restore/checks.go) | checks 1 to 8 of R-BAK-020, each an exit 6 that names its number |
 | [restore/blobs.go](../../internal/backup/restore/blobs.go) | step 3: workers, server-side copy with the fall-back to streaming, the blob list's SHA-256 |
 | [restore/source.go](../../internal/backup/restore/source.go) | a table file as a reader that verifies size and SHA-256 on `Close`; the canary rows of check 3 |
-| [restore/ports.go](../../internal/backup/restore/ports.go) | `Session` (implemented by `postgres.RestoreSession`), `BlobStore` (`s3.BlobSink`), `Journal` |
+| [restore/ports.go](../../internal/backup/restore/ports.go) | `Session` (implemented by `postgres.RestoreSession`), `BlobStore` (`s3.BlobSink`), `Journal`, `AdoptEnv`/`AdoptReport` |
+| [restore/reuse.go](../../internal/backup/restore/reuse.go) | `--existing-blobs reuse` (R-BAK-025): check 5 on evidence, the resumed mode, the adoption walk with the writer check, the pause of the finish |
+| [app/wire_restore_adopt.go](../../internal/app/wire_restore_adopt.go) | `RestoreAdopt`: the orphan sweep over every connection with deletions forced off, on the restore's session |
 | [meta/postgres/migrate_restore.go](../../internal/meta/postgres/migrate_restore.go) | `RestoreSession`: the lock, `MigrateTo` (the runner's restore mode, R-BAK-023), the marker |
 | [meta/postgres/backup_load.go](../../internal/meta/postgres/backup_load.go) | the load transaction: order from the foreign keys, stage tables, `COPY`, sequences, damaged blobs |
 | [meta/postgres/backup_restore_state.go](../../internal/meta/postgres/backup_restore_state.go) | inspection of check 4, anchor, phases, `Fix`, `Finish`, the statements of the revision and blob fix-ups |
@@ -195,7 +197,8 @@ test fails otherwise (R-BAK-004).
 
 **Phases and resumption.** The marker `restore_in_progress` carries the phase: `blobs` (set with the last schema step), `loaded` (set by
 the load transaction), `fixed` (set with the fix-ups). A step is skipped when the phase is past it, and steps 5, 7 and 8 are idempotent.
-`Deps.Hook` names the points (`step2:anchored`, `step2:migrated:<n>`, `step3:copied:<n>`, `load:<table>`, `step5` to `step9`); the tests
+`Deps.Hook` names the points (`step2:anchored`, `step2:migrated:<n>`, `step3:copied:<n>`, `load:<table>`, `step5` to `step7`, `adopt`,
+`step8`, `step9`); the tests
 stop the restore there, and the kill tests run the binary.
 
 **The connections** (R-BAK-030). `Deps.Connections` is every connection of the restoring configuration with its `BlobSink` over the
@@ -205,6 +208,15 @@ connection, and only the sink may hold blobs after an anchor; check 7 probes eve
 of `storage_connections` per connection and a copy of every live blob on the sink under its prefix, verified when this process streamed
 and hashed every blob of step 3 and skipped none (`Restorer.streamedAll`, `fixup.Env.SinkVerified`, Q-BAK-72), and no queue row.
 `DeleteUnreferencedBlobs` of step 7 drops the copy rows of the blob rows it deletes.
+
+**Onto existing blob stores** (R-BAK-025). `RestoreOptions.ExistingBlobs` is recorded in the marker (`RestoreMarker.ExistingBlobs`, kept
+by the load's re-insert); a resumed run with another value fails before check 5. Check 5 with `reuse` calls `checkReusedPrefix`: marker,
+`FirstForeign` with the R-STOR-059 families, then `checkFixedProperties` against the backup's `storage_keys`. Step 3 decides per digest in
+`copier.sealedHas` (keep, present): plain by size and with `--deep` by `BlobSink.Matches`; encrypted by record and by `Restorer.sinkKey`,
+the key the fix-up records; counts land in `Restorer.counts`. The step `adopt` after `caches` calls `Deps.Adopt` (`app.RestoreAdopt`:
+`blob.Collector.Sweep` with `Paused` returning true and `SweepOptions.Observe` feeding `writerCheck`); `Deps.WriterSkew` is the tests'
+margin, production uses `DefaultWriterSkew`. `stepFinish` sets the pause with `MaintenancePauseDeletions` in the finishing transaction.
+Tests: `reuse_test.go` (unit), `test/integration/backup/restore_reuse_test.go`.
 
 **The journal.** `restoreJournal` in `cmd/quader/backup_restore.go` points a client at each connection of `manifest.source.connections`
 (`sourceLocations`: the client settings of the restoring connection of the same id, or of its first, at the source's bucket, prefix and

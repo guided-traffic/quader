@@ -1007,7 +1007,7 @@ The clean-up after a platform (point-in-time) restore: a post-install and post-u
 </details>
 
 <details>
-<summary>Backup CronJob and restore Job · 64 values</summary>
+<summary>Backup CronJob and restore Job · 66 values</summary>
 
 Both are Jobs of the binary's command `quader backup`, not roles. They serve nothing, open no port and mount no volume but /tmp, the extra volumes of their own values and their age key (the recipients in the backup pod, the identity in the restore Job).
 
@@ -1061,6 +1061,8 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `restore.enabled` | `false`; renders the restore Job, no migration Job and a suspended CronJob; every role and pool must have no replica |
 | `restore.backupId` | `""`; required with enabled; example: 20261028T020000Z-7f3a |
 | `restore.skipRevocationJournal` | `false`; only when the source's bucket is gone |
+| `restore.existingBlobs` | `refuse`; refuse (empty blob prefixes only) \| reuse (onto this installation's blob prefixes once the installation that wrote them is stopped; leaves deletions paused) |
+| `restore.deep` | `false`; read and hash every object the restore keeps, and write again one that is not its blob |
 | `restore.extraArgs` | `[]`; appended to quader backup restore; example: \[--check\] for a run of the preconditions only |
 | `restore.identity.existingSecret` | `""`; your Secret whose key identity.txt (age-keygen's output) opens a backup encrypted to backup.encryption's recipients; mounted in the restore Job only; example: quader-backup-identity |
 | `restore.journalCredentials.source` | `runtime`; runtime (the blob store's credential, a plain listing) \| default (the identity of the Job's ServiceAccount lists object versions) \| static (the journalReader of each entry of secrets.storageConnections); anything but runtime keeps a deletion with the runtime credential from hiding a journal entry |

@@ -2847,6 +2847,27 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   note touched its first word (Angular dropped the space), now `&ngsp;` as on the user page. **Note for landing:** W-ID-C's migration is numbered
   `00218_scim_connector` and the binary refuses the gap after `00212`; this worktree's renders ran with it renamed to `00213` locally,
   not committed.
+- **WR-A built (M11's restore onto existing blob stores, R-BAK-025: backend, chart, docs; plan `.dev/wrestore-plan.md`), in a builder's
+  worktree on W79-A's landing branch, landing pending.** As the plan decided, with D-R1 (c) as the development agent decided it: the
+  restore leaves the deletion pause; where it is seen and ended (Settings › Storage, the gauge, the alert, **Resume deletions**) is
+  WR-B's. Built: `quader backup restore --existing-blobs refuse|reuse --deep` and the chart's `restore.existingBlobs` (`refuse`, schema
+  enum) and `restore.deep` (`false`); the mode in the marker (the load's re-insert of the marker now keeps every field), a resumed
+  restore with another mode exits 6; check 5 on evidence (Q-BAK-120), its refusal naming the flag; step 3 fills the sink completely,
+  keeps an encrypted object only under the key the fix-up records, `--deep` reads and hashes what it keeps, counts kept, copied and
+  written again (Q-BAK-121, Q-BAK-72 extended); the adoption walk after step 7, `app.RestoreAdopt`, the orphan sweep with the pause
+  forced on (Q-BAK-122), and its writer check, a constant 5-minute margin, exit 6 `foreign_writer` (Q-BAK-123); the finish sets the
+  pause in its transaction (reason `restore of backup <id> onto existing blob stores (R-BAK-025)`) and `system.restored` carries the
+  counts; the sweep's result gains `orphanBytes` and `SweepOptions.Observe`. No migration. New gap H-2750 (an idle old installation's
+  deletions and a later restart of it are not seen: the marker holds no incarnation). The integration test showed a design consequence
+  the plan did not name: the walk of a pod that then fails on a writer has already adopted what it found, so the resumed walk reports
+  `adopted: 0` for those; the copy rows are there and right, the counts are per walk. Tests: unit `TestR_BAK_025_Checks`,
+  `TestR_BAK_025_KeepRules` (plain, `--deep`, an encrypted sink after a key rotation), `TestR_BAK_025_Finish` (milliseconds, in-memory
+  target and stores, bytes); the sweep's result shape (milliseconds); chart one subtest (three renders, about 1 s); integration
+  `TestR_BAK_025_RestoreOntoAnExistingBlobStore` (one source of four blobs of a few bytes, one destination with two prefixes, a restore
+  that fails on a writer and its resume: about 19 s, of which about 10 s are the restore's migrations and load every restore test pays,
+  and 3 s are waits on the store's clock, which counts in seconds). The plan's unit test of the sweep's observer moved to the
+  integration test (the sweep needs PostgreSQL); what the orphan sweep deletes after the resume is R-STOR-026's own test, not repeated.
+  Per push: unit under 1 s, chart about +1 s, the integration shard of `backup` about +19 s; per format nothing.
 - **The owner on the last administrator and the last Owner, 2026-12-06: "LastAdminGuard ist ein Konzept das ich ablehne. Es soll
   ausgebaut werden. Es ist möglich und teilweise auch Sinnvoll eine Instanz ohne Admin zu betreiben und den lokalen Admin nur auf
   verlangen über die Helm Values zu konfigurieren. Da wir hochverfügbarkeit unterstützen, kann der lokale Admin jederzeit ein oder

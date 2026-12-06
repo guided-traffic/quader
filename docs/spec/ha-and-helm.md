@@ -3564,7 +3564,9 @@ renders the Job `<fullname>-restore` and changes two other things while the valu
 
 - The Job runs `quader backup restore <restore.backupId>`, plus `--skip-revocation-journal` while
   `restore.skipRevocationJournal` is set (R-BAK-024), `--identity-file` with the Secret `restore.identity.existingSecret` mounted at
-  `/var/run/secrets/quader/backup-identity/` (R-BAK-027; no other pod mounts it) and `restore.extraArgs`. It is an ordinary
+  `/var/run/secrets/quader/backup-identity/` (R-BAK-027; no other pod mounts it), `--existing-blobs reuse` while
+  `restore.existingBlobs` is `reuse` and `--deep` while `restore.deep` is set (R-BAK-025; the schema takes `refuse` and `reuse` only),
+  and `restore.extraArgs`. It is an ordinary
   resource, not a Helm hook, so Helm does not wait for it; the operator waits with
   `kubectl wait --for=condition=complete job/<fullname>-restore`, and a restore that takes many
   hours meets no Helm or GitOps timeout.
@@ -5596,6 +5598,8 @@ restore:
   enabled: false                        # renders the restore Job, no migration Job, a suspended CronJob (Q-HA-18)
   backupId: ""                          # required with enabled; example: 20261028T020000Z-7f3a
   skipRevocationJournal: false          # only when the source bucket is gone (R-BAK-024, H-37)
+  existingBlobs: refuse                 # refuse | reuse: onto this installation's blob prefixes once the installation that wrote them is stopped; leaves deletions paused (R-BAK-025)
+  deep: false                           # read and hash every object the restore keeps (R-BAK-025)
   extraArgs: []                         # example: [--check] for a dry run of the preconditions (R-BAK-020)
   identity:
     existingSecret: ""                  # key identity.txt, mounted in the restore Job only, adds --identity-file (R-BAK-027); example: quader-backup-identity

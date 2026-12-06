@@ -1,6 +1,7 @@
 # Backup and restore
 
-Status: implemented (phase 7); the P1 part not built: restore onto an existing blob store (R-BAK-025)
+Status: implemented (phase 7), the restore onto an existing blob store (R-BAK-025) with it; where the deletion pause it leaves is seen
+and ended is built separately (D-R1, [ha-and-helm.md](ha-and-helm.md) R-HA-025)
 
 This page specifies Quader's own backup (INV-19): the commands of the `backup` role
 (`quader backup create`, `list`, `verify`, `delete` and `restore`), what a backup contains and how it
@@ -1362,8 +1363,9 @@ Acceptance criteria:
 Priority: **MVP** · Covers: OPS-035
 
 `quader backup restore <backup-id> [--check] [--skip-revocation-journal]
-[--journal-credentials-file <path>] [--identity-file <path>]` restores into an empty installation (Q-BAK-7), and it resumes
-an interrupted restore of the same backup on its own (Q-BAK-10). It first takes the migration lock
+[--journal-credentials-file <path>] [--identity-file <path>] [--existing-blobs refuse|reuse] [--deep]` restores into an empty
+installation (Q-BAK-7), or with `--existing-blobs reuse` onto the blob prefixes of this installation's stopped predecessor (R-BAK-025;
+`refuse` is the default), and it resumes an interrupted restore of the same backup on its own (Q-BAK-10). It first takes the migration lock
 `pg_advisory_lock(3, 0)` on its session connection (R-BAK-021) and then, before writing anything
 but check 7's probe object, MUST check, and exit `6` naming the first failed check:
 
@@ -1387,6 +1389,9 @@ but check 7's probe object, MUST check, and exit `6` naming the first failed che
    IDs.
 5. The blob prefix of every configured connection is empty: `ListObjectsV2` of its `<prefix>/` returns no key outside
    `_probe/` and a marker of this installation (R-BAK-030). When check 4 accepted an anchor, objects under `sha256/` are accepted too.
+   The refusal names the way out: `--existing-blobs reuse` once the installation that wrote the prefix is stopped. With
+   `--existing-blobs reuse` a prefix that holds objects passes on evidence instead (R-BAK-025). A resumed restore whose
+   `--existing-blobs` differs from the one its marker records refuses and names both.
 6. The database server's version is supported, the database is `UTF8` and its collation and character type are `C`
    ([ha-and-helm.md](ha-and-helm.md) R-HA-013), and the credential owns the schema (owner credential).
 7. The target and the blob store are reachable with the configured credentials: one `HeadObject`
@@ -1474,7 +1479,8 @@ What `quader backup restore` does:
 3. **Blobs.** Copies every digest of the blob list that is not in `blobs.damaged` from the pool to
    `<prefix>/sha256/<h0h1>/<h2h3>/<hex>` of the first configured connection with `drain: false` (R-BAK-030), server-side when the credentials allow it,
    otherwise streamed and hashed (R-BAK-006 rules, `backup.copy.*` settings). Existing objects of
-   the right size are skipped, so a resumed restore copies only what is missing. A missing pool
+   the right size are kept, so a resumed restore copies only what is missing (on an encrypted connection only an object under the key
+   the fix-up records; with `--deep` only one whose bytes hash to the digest, R-BAK-025). A missing pool
    object stops the restore with exit `1` and the digest; `verify` would have reported it. Blobs
    come first, so that the load in step 4 commits references only to objects that exist
    (R-STOR-005's invariant).
@@ -1506,7 +1512,9 @@ What `quader backup restore` does:
 6. **Fix-ups** of R-BAK-022, in one transaction that also sets the marker's phase to `fixed`, so a
    resumed restore never applies them twice.
 7. **Remote caches.** If `options.excludeRemoteCaches`, every remote repository's cache is emptied
-   as R-BAK-008 describes.
+   as R-BAK-008 describes. With `--existing-blobs reuse` the adoption walk of R-BAK-025 follows: it records the objects of live blobs
+   on every connection as copies, counts what the restored database does not reference, and fails the restore when another
+   installation still writes there.
 8. **Revocation journal and verification.** Replays the revocation journal (R-BAK-024) unless
    `--skip-revocation-journal` was given. Then: every `live` blob row with `content_status = 'ok'`
    has a copied object (a join against the copied digests); the canary check of R-ARCH-021
@@ -1514,7 +1522,8 @@ What `quader backup restore` does:
    and `restore_in_progress` in place.
 9. **Finish,** in one transaction: deletes `restore_in_progress`, sets the `system_state` key
    `restored_at` to the transaction's time (`now()`, R-BAK-022), removes the anchor
-   (`COMMENT ON SCHEMA … IS NULL`) and writes `system.restored` (R-BAK-014); then releases the
+   (`COMMENT ON SCHEMA … IS NULL`) and writes `system.restored` (R-BAK-014); with `--existing-blobs reuse` it also sets the
+   deletion pause (R-BAK-025); then releases the
    lock. It prints the summary and the next steps: if this installation shall back up into the
    old target, set `backup.adoptTarget: true` for its CronJob (R-BAK-002); review the access
    changes made after `snapshotAt` (H-37, R-BAK-024) and the versions the journal replay reports
@@ -1544,9 +1553,9 @@ What `quader backup restore` does:
   at a missing pool object. Stop its web and worker Deployments before clients are switched over,
   so that no client writes to it after the cut-over. Keep its database and bucket until the
   restored installation is verified, then remove them as [ha-and-helm.md](ha-and-helm.md) R-HA-048
-  describes. Never let the restored installation use the old blob prefix in the MVP (R-BAK-020
-  check 5; P1: R-BAK-025). A shared Valkey is harmless, because the restored installation uses a
-  new keyspace (R-BAK-022).
+  describes. The restored installation takes the old blob prefix only with `--existing-blobs reuse`, and only once the old
+  installation is stopped for good: its garbage collection would delete what the restored database references (R-BAK-025). A
+  shared Valkey is harmless, because the restored installation uses a new keyspace (R-BAK-022).
 - **What clients see.** With the same `server.base_url`, tokens that existed at `snapshotAt` keep
   working unless the journal replay revokes them; tokens created later answer `401` and must be
   issued again; UI users sign in again; packages published after `snapshotAt` are absent. For
@@ -1561,8 +1570,9 @@ What `quader backup restore` does:
   S3 store (OPS-039): the blob keys depend only on content, and the database part is version
   independent (R-BAK-023).
 - [ha-and-helm.md](ha-and-helm.md) R-HA-025's `post-restore` belongs to platform PITR restores.
-  This procedure performs the equivalent clean-up itself (R-BAK-022, R-BAK-024), except the
-  deletion pause, which an empty blob prefix holding exactly the referenced blobs does not need.
+  This procedure performs the equivalent clean-up itself (R-BAK-022, R-BAK-024), and the
+  deletion pause only with `--existing-blobs reuse` (R-BAK-025): an empty blob prefix holding exactly the referenced blobs does not
+  need it.
   It needs no Valkey flush either: the new keyspace makes old entries unreachable (R-BAK-022,
   [ha-and-helm.md](ha-and-helm.md) R-HA-057 rule 7).
 
@@ -1730,23 +1740,59 @@ Acceptance criteria:
 ### R-BAK-025 · Restore onto an existing blob store
 Priority: **P1** · Covers: OPS-039
 
-`quader backup restore <id> --existing-blobs reuse` accepts a non-empty blob prefix, typically the
-old installation's bucket after its database was lost. The database must still be empty.
+`quader backup restore <id> --existing-blobs reuse [--deep]` accepts the non-empty blob prefixes of this installation, typically the
+old installation's buckets after its database was lost. The database must still be empty (check 4). The chart sets the flags from
+`restore.existingBlobs` (`refuse` | `reuse`, default `refuse`) and `restore.deep` (default `false`, [ha-and-helm.md](ha-and-helm.md)
+R-HA-060). **Built** ([reuse.go](../../internal/backup/restore/reuse.go), [wire_restore_adopt.go](../../internal/app/wire_restore_adopt.go)).
+The flag is the operator's statement that the installation that wrote the prefixes is stopped; the restore records it in its marker,
+and a resumed restore with another value refuses (exit `6`).
 
-- For each listed digest, an object of the right size at its key is kept (with `--deep`, also
-  re-hashed); others are copied from the pool.
-- The restore sets the deletion pause of [ha-and-helm.md](ha-and-helm.md) R-HA-025 and prints
-  that the orphan sweep ([storage.md](storage.md) R-STOR-026, P1) removes objects the restored
-  database does not reference once deletions are resumed.
-- The old installation MUST be stopped first: its garbage collection would delete objects the
-  restored database references. The restore cannot detect a running installation on another
-  database and says so in its output.
+- **Check 5 on evidence** ([Q-BAK-120](#q-bak-120--a-reused-location-is-accepted-on-evidence-that-it-is-this-installations)). A
+  connection's prefix that holds objects passes only when its marker `<prefix>/_connection` names the backup's installation and this
+  connection (an absent marker with objects refuses), every key lies in a family of [storage.md](storage.md) R-STOR-059 (`sha256/`,
+  `keyed/`, `_uploads/`, `_journal/`, `_probe/`), and the connection's fixed properties agree with the backup's `storage_keys`: an
+  encrypted connection needs a storage key of its id in the backup, a plain one must have none, and keyed names go with a name key.
+  An empty prefix passes as without the flag. `--check` prints per connection `empty` or `reused: holds this installation's objects`.
+- **Step 3 fills the first connection without drain completely**
+  ([Q-BAK-121](#q-bak-121--the-restore-fills-the-sink-completely-and-keeps-an-encrypted-object-only-under-the-key-it-records)): every
+  listed digest gets an object there, kept or copied from the pool, also when another connection holds it. A plain object of the right
+  size is kept; with `--deep` it is read and hashed first, and one whose bytes are not the blob is written again. On an encrypted
+  connection an object is kept only under the storage key the fix-up records for it (the pool object's own key when it was written as
+  the pool holds it, the active key otherwise); an object under another generation is written again, so that no copy row names a key
+  its object does not use. The summary counts `kept`, `copied` and `written again`; Q-BAK-72 holds with `--deep` reads counting as
+  hashed.
+- **The adoption walk** ([Q-BAK-122](#q-bak-122--the-restore-walks-every-connection-with-deletions-forced-off-before-the-workers-start)),
+  after step 7: the orphan sweep of [storage.md](storage.md) R-STOR-026 over every configured connection on the restore's session, with
+  the deletion pause forced on. It records the objects of live blobs that no copy row names (present and not verified; corrupt with a
+  queued repair for another size; on an encrypted connection with the key its record names), so that the reconciliation copies nothing
+  again, and counts per connection the objects the restored database does not reference that are older than `storage.orphans.min_age`
+  (count and bytes) and the keys outside the layout. It deletes and aborts nothing. A resumed restore walks again.
+- **A live writer fails the restore** ([Q-BAK-123](#q-bak-123--an-object-written-after-the-restores-own-writing-fails-the-restore)).
+  An object the walk lists in a blob family whose time is more than 5 minutes (a constant) after the end of step 3 in this pod, or
+  after this pod's start when an earlier pod ran step 3, is evidence that another installation still writes there: the restore exits
+  `6` (`foreign_writer`) naming the connections, the count, the first key and its time, and finishes nothing. The Job's next pod
+  resumes once that installation is stopped.
+- **The finish leaves deletions paused.** Step 9's transaction sets the deletion pause of [ha-and-helm.md](ha-and-helm.md) R-HA-025 with
+  the reason `restore of backup <id> onto existing blob stores (R-BAK-025)` (a pause already set keeps its own), and `system.restored`
+  carries `existingBlobs`, `deletionsPaused`, step 3's counts (absent when an earlier pod ran it) and the walk's counts per connection
+  (`adopted`, `marked`, `orphans`, `orphanBytes`, `foreignKeys`; a resumed walk counts what it adopted itself). The summary prints them,
+  that nothing is deleted until an instance administrator resumes deletions (D-R1: on Settings › Storage, or
+  `quader admin maintenance resume-deletions`), that the orphan sweep then removes what the restored database does not reference, and
+  to resume only once the old installation is stopped for good. Nothing brings the orphans back: they have no rows in the restored
+  database (R-BAK-021).
+- The old installation MUST be stopped first: its garbage collection would delete objects the restored database references. The
+  writer check sees uploads, not an idle installation's deletions (H-2750).
 
-Acceptance criteria:
+Acceptance criteria (`TestR_BAK_025_Checks`, `TestR_BAK_025_KeepRules`, `TestR_BAK_025_Finish` in
+[reuse_test.go](../../internal/backup/restore/reuse_test.go); `TestR_BAK_025_RestoreOntoAnExistingBlobStore` in
+[restore_reuse_test.go](../../test/integration/backup/restore_reuse_test.go)):
 
-- After the old installation's database is dropped, `--existing-blobs reuse` against its bucket
-  copies no pool object for blobs already present, and a following orphan sweep removes objects
-  written after `snapshotAt`.
+- After the old installation's database is dropped, `--existing-blobs reuse` against its buckets keeps the objects of the blobs present
+  with the right size and copies exactly the one its garbage collection deleted and the one of another size; the second connection's
+  copy is adopted, the object uploaded after `snapshotAt` is reported and still there, and deletions are paused.
+- Without the flag the same prefix refuses check 5 and names `--existing-blobs reuse`; another installation's marker, objects without a
+  marker, a key outside the layout and fixed properties that disagree with the backup's keys refuse with the flag.
+- An object written into the reused store after step 3 fails the restore with exit `6`; the next pod resumes and finishes.
 
 ### R-BAK-030 · Backup and restore with several object-store connections
 Priority: **P1** · Covers: quader-only
@@ -1818,9 +1864,10 @@ the second half of the second criterion below needs the reconciliation (package 
   `connections: [{connection, credentials_source, …}]`, the elements of `backup.source.connections`; a connection the file names is read
   with that credential and with the listing of object versions, any other with the blob-store credential and a plain listing.
   `--skip-revocation-journal` is for the disaster in which no source connection is left.
-- **A restore onto existing blob stores** (R-BAK-025) keeps, per configured connection, an object of the right size at its key and copies
-  the others into the first connection; the orphan sweep of each connection adopts the objects of restored blobs that have no copy row
-  and removes what the restored database does not reference (storage.md R-STOR-026).
+- **A restore onto existing blob stores** (R-BAK-025) fills the first connection without drain completely, keeping what is the blob
+  there and copying the rest from the pool, also when another connection holds it; its adoption walk, the orphan sweep of every
+  connection with deletions forced off, records the objects of restored blobs that have no copy row before the workers start, and the
+  orphan sweep removes what the restored database does not reference once deletions resume (storage.md R-STOR-026).
 - **`restore-versions` and the protection reads** work per connection ([ha-and-helm.md](ha-and-helm.md) R-HA-023, R-HA-025): the check
   of versioning and lifecycle reports each connection (built: `quader_backup_check_ok{check,connection}`), and
   `restore-versions --connection <id>` (default: every connection) removes the delete markers younger than *t* from the keys of the copies
@@ -2361,7 +2408,9 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Empty database, existing blob prefix reused | Present objects of the right size are kept; the rest is copied | Fast recovery when only the database was lost | Leaves orphans that need the orphan sweep (P1); an old installation still running would delete referenced objects |
 | (c) In-place restore over a running installation | Replace data under live replicas | No new installation | Requires stopping everything anyway; mixes old and new state on failure |
 
-**Choice:** (a) at MVP; (b) at P1 as `--existing-blobs reuse` (R-BAK-025).
+**Choice:** (a) at MVP; (b) at P1 as `--existing-blobs reuse` (R-BAK-025), explicit and `refuse` by default: the flag is the
+operator's statement that the old installation is stopped, which the restore cannot check, so a marker of this installation alone does
+not switch it on. Built on 2026-12-07 with Q-BAK-120 to Q-BAK-123; check 5's refusal names the flag.
 
 **Rationale:** INV-19 asks for restore into an empty installation, and (a) has no state that two
 installations could share by accident. (b) is valuable for the database-only disaster, but it
@@ -2369,7 +2418,8 @@ needs the orphan sweep and the deletion pause, both P1, so it ships with them. (
 gain. The development agent would revisit the P1 ranking if the drill's restore time for the
 reference data set exceeds the recovery time an installation commits to.
 
-**Applied in the spec:** R-BAK-020 checks 4 and 5, R-BAK-021, R-BAK-025.
+**Applied in the spec:** R-BAK-020 checks 4 and 5, R-BAK-021, R-BAK-025. **Applied** in the code:
+[reuse.go](../../internal/backup/restore/reuse.go).
 
 ### Q-BAK-8 · Restore with a newer Quader release
 
@@ -3292,7 +3342,9 @@ millions of digests does not fit the Job's memory and has no table that survives
 | (d) Never verified | All `NULL` | Nothing to track | The scrub rereads every blob of a streamed restore at once, although each was hashed |
 
 **Choice:** (a). **Rationale:** `NULL` is never wrong, a claimed verification must be true; the flag is exact where it says verified. The
-development agent would revisit this if mixed restores turned out to be common.
+development agent would revisit this if mixed restores turned out to be common. *Extended on 2026-12-07 (R-BAK-025): an object step 3
+kept after `--deep` read and hashed it counts as hashed, so a `--deep` restore that copied nothing server-side records its copies
+verified.*
 
 **Applied in the spec:** R-BAK-030. Code: [blobs.go](../../internal/backup/restore/blobs.go),
 [storage_copies.go](../../internal/backup/fixup/storage_copies.go).
@@ -3541,6 +3593,65 @@ R-HA-031, R-HA-045, R-HA-060. Code: [verify.go](../../internal/backup/verify/ver
 [collector.go](../../internal/backup/gauges/collector.go), [backups_api.go](../../internal/api/v1/backups_api.go), the migration
 `00208_backup_verification`, the chart's [backup.yaml](../../deploy/helm/quader/templates/backup.yaml).
 
+### Q-BAK-120 · A reused location is accepted on evidence that it is this installation's
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: with `--existing-blobs reuse` check 5 accepts a prefix that holds objects (R-BAK-025). The flag says the old installation is
+stopped; it says nothing about whose objects lie at each configured connection.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Evidence per connection: the marker names the backup's installation and this connection, every key lies in a family of R-STOR-059, and the fixed properties agree with the backup's storage keys (chosen) | Three reads per connection | Never adopts another installation's objects; an encrypted connection whose objects no restored key opens, or a plain one over encrypted objects, refuses before anything is written | A location whose marker went missing must be restored into an empty prefix |
+| (b) Any non-empty prefix | No check | Simple | Adopts whatever lies there, also another installation's blobs, which its collector may delete |
+| (c) The marker only | One read | Catches the common mistake | Foreign keys and objects of another form pass |
+
+**Choice:** (a). **Rationale:** Q-STOR-262's rule that the sweep acts only on evidence a listing alone does not give; reliability first.
+**Applied in the spec:** R-BAK-020 check 5, R-BAK-025. Code: `checkReusedPrefix` and `checkFixedProperties` in
+[reuse.go](../../internal/backup/restore/reuse.go).
+
+### Q-BAK-121 · The restore fills the sink completely and keeps an encrypted object only under the key it records
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every listed digest gets an object on the first connection without drain, kept or copied from the pool; an encrypted object is kept only under the key the fix-up records (chosen) | Step 3 as without reuse | The fix-up's one-statement copy rows stay true (every live blob present on the sink, R-STOR-005); no copy row names a key its object does not use, so `storage keys destroy` (R-STOR-100) never destroys a key objects still need | A blob that only another connection holds is copied from the pool, usually server-side |
+| (b) Copy only what no connection holds | Fewer copies | Saves the copies of a sink that lost objects | The fix-up must ask every connection per blob; a copy row may point at nothing |
+| (c) Keep an encrypted object under any key of the sink's id | Fewer writes after a rotation | — | A copy row that names the wrong key lets a destroy lose data |
+
+**Choice:** (a). **Applied in the spec:** R-BAK-021 step 3, R-BAK-025, R-BAK-030. Code: `sealedHas` and `sinkKey` in
+[sealed.go](../../internal/backup/restore/sealed.go), the counts in [blobs.go](../../internal/backup/restore/blobs.go).
+
+### Q-BAK-122 · The restore walks every connection with deletions forced off before the workers start
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: `storage_connections` and `blob_copies` are transient, so after the restore only the sink has copy rows. The reconciliation
+does not look before it writes: without rows it copies every blob again onto every other connection.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The restore runs the orphan sweep of R-STOR-026 itself on every connection, on its session after the fix-ups, with the deletion pause forced on (chosen) | One listing per connection, one lookup per page | The reconciliation finds no gaps where objects exist; the same adoption rules as the sweep (present and not verified, corrupt for another size, the record's key on an encrypted connection); orphans counted, nothing deleted | The restore takes one listing of every connection longer |
+| (b) Leave it to the first orphan sweep after the start | Nothing in the restore | Shorter restore | The reconciliation starts first and copies everything again; at enterprise scale days of copies |
+
+**Choice:** (a). **Applied in the spec:** R-BAK-021 step 7, R-BAK-025. Code: `stepAdopt` in [reuse.go](../../internal/backup/restore/reuse.go),
+`RestoreAdopt` in [wire_restore_adopt.go](../../internal/app/wire_restore_adopt.go), `SweepOptions.Observe` in
+[sweep.go](../../internal/blob/sweep.go).
+
+### Q-BAK-123 · An object written after the restore's own writing fails the restore
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The walk observes each listed object's time; one in a blob family later than the end of step 3 in this pod (else this pod's start) plus 5 minutes fails the restore with exit `6`, resumable (chosen) | No extra request | Nothing of the restored installation runs on a location another installation still writes; exit `6` fails the Job without burning its retries | An idle installation's deletions are not seen (H-2750); a replication destination that writes fresh times trips it, rightly |
+| (b) Trust the flag | Nothing | — | A still running installation deletes what the restored database references |
+| (c) A setting for the margin | A knob | — | No invented options; the margin is clock skew, not a choice |
+
+**Choice:** (a), the margin a constant. **Applied in the spec:** R-BAK-025. Code: `writerCheck` in
+[reuse.go](../../internal/backup/restore/reuse.go).
+
 ## What this does not cover
 
 ### H-46 · Backup integrity is not authenticated
@@ -3625,3 +3736,16 @@ Component: the end-to-end suite (E5.12, R-BAK-024, R-HA-054, R-AUTHZ-031). Subje
 ### H-568 · The restore across releases and across PostgreSQL major versions is not run by the drill
 
 Component: the end-to-end suite (R-BAK-023 criteria, R-BAK-029 scenario 6). Subject: that a backup taken by release N−1 is restored by release N and that a backup taken on PostgreSQL 16 restores onto 18. The drill backs up and restores with one image and one PostgreSQL version. The compatibility of the schema steps is checked by the checksums of R-BAK-020 check 2 and `TestR_BAK_023_*`/`TestR_BAK_020_Preconditions` (an edited migration refuses with exit 6); the CI matrix of R-HA-013 runs the integration tier on both versions but does not restore a backup across them. Before the first stable release a changed migration file needs a new database anyway (Q-ARCH-340), so a cross-release restore has no meaning yet.
+
+### H-2750 · A restore onto existing blob stores does not see an idle old installation's deletions or a later restart of it
+
+Component: `quader backup restore --existing-blobs reuse` (R-BAK-025). Subject: the blobs the restored database references on the reused
+connections. The writer check sees only objects written into a blob family after the restore's own writing; an old installation that
+uploads nothing but still runs its garbage collection, cleanup rules or orphan sweep deletes objects the restored database references,
+and the restore does not notice. A restart of the old installation later is not refused either: the marker `<prefix>/_connection` holds
+the installation id and the connection id, no incarnation, and the restored installation keeps the installation id (R-BAK-022), so the
+old installation's start check accepts the location. Live whenever the operator gives `--existing-blobs reuse` while the old
+installation, or a GitOps controller that brings it back, still runs. What contains it: the flag is explicit and the summary says to stop
+the old installation; the restored installation deletes nothing until an administrator resumes deletions; a referenced object that
+another installation deleted is found by the reads and the scrub (storage.md R-STOR-027) and repaired from another connection where one
+holds it, else it is lost until the backup is restored again.

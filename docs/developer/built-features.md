@@ -115,7 +115,7 @@ Built since (the Bastion, Ansible Galaxy, malware scanning, signatures, download
 Not built yet (see the [roadmap](../coverage/roadmap.md)): the symbol server of NuGet; the P1 parts of vulnerability scanning
 (exploit-probability enrichment, time-limited dismissals, vulnerabilities in NuGet registrations: R-VULN-030 to R-VULN-032) and the
 pass-through of an upstream's NuGet vulnerability information (`vulnerabilityInfo: upstream`, R-NUGET-023); the P1 parts of the
-backup (client-side encryption of the database files, R-BAK-027, and a restore onto an existing blob store, R-BAK-025); what the
+backup (client-side encryption of the database files, R-BAK-027); what the
 status of [ha-and-helm.md](../spec/ha-and-helm.md) names; remote and virtual repositories for the generic format; a search over
 files, and the UI screens of trash, builds and webhooks; the exposure adapter of OCI, Debian and Ansible Galaxy (an endpoint with
 exposure rules serves none of their repositories); the curation of remote repositories (the upstream catalogue, the delivery rules,

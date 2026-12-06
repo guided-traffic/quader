@@ -38,8 +38,7 @@ config:
     expected_interval: 24h     # default: for Overdue and QuaderBackupStale
 ```
 
-The target needs a bucket of its own: the orphan sweep would delete backups in a connection's; the chart and the commands
-refuse one. Prefer another account, with Object Lock of at least `keep_last` times `expected_interval`.
+The target needs a bucket of its own, never a connection's: the chart and the commands refuse one. Prefer another account, with Object Lock of at least `keep_last` times `expected_interval`.
 
 | The backup pod reaches | With |
 |---|---|
@@ -80,8 +79,8 @@ Escrow the identity beside the key ring, never in the cluster or the target: wit
 
 ![The Backups tab: the last success, the verification and the newest runs](../shots/backups.light.png)
 
-The read-only tab shows the last success, **Overdue** past 1.5 times the expected interval, or **No backup yet**; then the
-**Last failure**, the **Run in progress** with its phase, the **Runs**, and the **Stored backups** the newest run found. **Start a backup now** gives the `kubectl` command; one backup runs at a time. A drain ends a run as
+The read-only tab shows the last success (**Overdue** past 1.5 expected intervals), the **Last failure**, the **Run in progress**, the
+**Runs** and the **Stored backups**. **Start a backup now** gives the `kubectl` command; one backup runs at a time. A drain ends a run as
 **Interrupted**; the Job retries it.
 
 **Verification** shows the newest check of the target, **Verifications** each with its findings.
@@ -162,11 +161,16 @@ After an exit that is not retried, fix the cause, delete the Job and repeat the 
 - NuGet versions deleted after the snapshot are back as `revived`; a number published after it stays reserved for its bytes.
 - OCI images deleted after it stay withheld, layers too, until reinstated.
 
+### Only the database was lost
+
+Stop the old installation for good, then add `--set restore.existingBlobs=reuse`: the restore keeps its buckets' objects and pauses
+deletions until resumed under Settings › Storage.
+
 ## Restore to a point in time
 
 This needs PostgreSQL archived to a bucket other than the connections', and each connection's bucket versioned (or a
 `storage.gc.grace_period` that covers the window). Declare the window as `config.backup.recovery_window` and `object_versioning`: a
-window longer than the grace period without versioning stops the start. The daily task `backup-check` (`quader admin backup check`) reports the archive and the versioning; a failure fires
+window longer than the grace period without versioning stops the start. The daily task `backup-check` checks both and fires
 `QuaderBackupCheckFailed`.
 
 1. Upgrade with `postRestore.hold=true` and every role and pool at zero, delete running backup Jobs, and wait 30 seconds.

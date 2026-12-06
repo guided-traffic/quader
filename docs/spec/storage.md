@@ -2974,7 +2974,8 @@ statements in [sweep.sql](../../internal/meta/postgres/queries/sweep.sql).
   optional; the values shown are the defaults, `minAge` defaulting to `storage.orphans.min_age`, an empty `connection` meaning every one)
   → `202 {"job": {…}}`, `409` with the active job. Observation and stop through `/api/v1/system/jobs/{id}` and
   `/api/v1/system/jobs/{id}/cancel`. The job `result` carries `dryRun`, `paused`, `resumedFrom` (the cursor it started after), `errors`,
-  per connection `prefixesDone`, `prefixesTotal`, `objectsSeen`, `orphansFound`, `orphansDeleted`, `bytesReclaimed`, `adopted`,
+  per connection `prefixesDone`, `prefixesTotal`, `objectsSeen`, `orphansFound`, `orphanBytes` (their listed size), `orphansDeleted`,
+  `bytesReclaimed`, `adopted`,
   `copiesMarked`, `multipartAborted`, `stagingDeleted` (Q-STOR-263) and `foreignKeys`, and the skipped connections as `{connection,
   reason}`. A dry run counts what it would adopt, mark, delete and abort and changes nothing. Permission: system administrator. The kind
   is exclusive under its own name: a sweep may run beside a collection run, both resting on the row locks of R-STOR-024.
@@ -7021,7 +7022,8 @@ leaves for storage.
 - **Key families.** Only `sha256/` objects that the snapshot references are backed up (R-STOR-001), each read from one copy
   ([backup-and-restore.md](backup-and-restore.md) R-BAK-030). A restore into an empty installation writes exactly those, on the
   first connection, so it leaves no orphans; the reconciliation fills the other connections. A restore
-  onto an existing blob prefix (R-BAK-025, P1) sets the deletion pause, and after deletions resume,
+  onto existing blob prefixes (R-BAK-025) runs the orphan sweep itself with deletions forced off, which adopts the other connections'
+  objects of restored blobs before the workers start, and leaves the deletion pause set; after deletions resume,
   the orphan sweep (R-STOR-026) removes what the restored database does not reference.
 - **Platform restores.** A point-in-time restore of the platform's database backup relies on the
   grace period or bucket versioning instead ([ha-and-helm.md](ha-and-helm.md) R-HA-024, R-STOR-024
