@@ -121,11 +121,11 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 
 | Event | Recorded | Details |
 |---|---|---|
-| `authz.denied` | after the request | `actions`, `class`, `count`, `credential`, `endpoint`, `epoch`, `format`, `package`, `path`, `permission`, `reason`, `repeat_of`, `replica`, `repository`, `required_action`, `status` |
-| `authz.ownership.added` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository` |
-| `authz.ownership.claimed` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository` |
-| `authz.ownership.released` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository` |
-| `authz.ownership.removed` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository` |
+| `authz.denied` | after the request | `actions`, `class`, `count`, `credential`, `endpoint`, `epoch`, `format`, `package`, `path`, `permission`, `reason`, `repeat_of`, `replica`, `repository`, `required_action`, `reservation`, `status` |
+| `authz.ownership.added` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
+| `authz.ownership.claimed` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
+| `authz.ownership.released` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
+| `authz.ownership.removed` | with the change | `claim`, `domain`, `format`, `owner`, `ownerId`, `owners`, `package`, `reason`, `repository`, `reservation` |
 | `authz.policy.created` | with the change | `after`, `before`, `epoch` |
 | `authz.policy.deleted` | with the change | `after`, `before`, `epoch` |
 | `authz.policy.updated` | with the change | `after`, `before`, `epoch` |
@@ -190,7 +190,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `repository.bastion.added` | with the change | `bastion`, `bastionId`, `cause` |
 | `repository.bastion.removed` | with the change | `bastion`, `bastionId`, `cause` |
 | `repository.cache_invalidated` | with the change | `count`, `path`, `scope` |
-| `repository.claims_changed` | with the change | `added`, `claimsVersion`, `removed`, `source` |
+| `repository.claims_changed` | with the change | `added`, `claimsVersion`, `removed`, `reservations`, `source` |
 | `repository.created` | with the change | `account`, `accountRemoved`, `block`, `bulkId`, `changes`, `class`, `format`, `phase`, `project`, `reason`, `weakened` |
 | `repository.deleted` | with the change | `account`, `accountRemoved`, `block`, `bulkId`, `changes`, `class`, `format`, `phase`, `project`, `reason`, `weakened` |
 | `repository.disabled` | with the change | `class`, `format`, `project` |

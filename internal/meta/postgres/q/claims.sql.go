@@ -25,12 +25,101 @@ func (q *Queries) BumpClaimsVersion(ctx context.Context, id int64) (int64, error
 	return claims_version, err
 }
 
+const claimReservationOwners = `-- name: ClaimReservationOwners :many
+SELECT o.id::text AS id, o.repo_id, o.pattern, o.owner_kind,
+       COALESCE(o.principal_id::text, '')::text AS principal_id,
+       COALESCE(o.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(o.ci_repository_id, '')::text AS ci_repository_id,
+       (CASE WHEN o.owner_kind = 'ci_repository' THEN 'ci:' || COALESCE(ci.name, o.ci_issuer_id::text) || ':repo:' || o.ci_repository_id
+             WHEN p.kind = 'service_account' THEN 'sa:' || p.name
+             WHEN p.kind = 'ci_mapping' THEN 'ci:' || p.name
+             ELSE COALESCE(p.kind || ':' || p.name, '') END)::text AS owner_ref,
+       o.display, (extract(epoch FROM o.added_at) * 1000000)::bigint AS added_us,
+       (CASE WHEN ab.kind IS NULL THEN ''
+             WHEN ab.kind = 'service_account' THEN 'sa:' || ab.name
+             WHEN ab.kind = 'ci_mapping' THEN 'ci:' || ab.name
+             ELSE ab.kind || ':' || ab.name END)::text AS added_by_ref
+  FROM namespace_claim_owners o
+  LEFT JOIN principal p ON p.id = o.principal_id
+  LEFT JOIN ci_issuers ci ON ci.id = o.ci_issuer_id
+  LEFT JOIN principal ab ON ab.id = o.added_by
+ WHERE o.repo_id = ANY($1::bigint[])
+   AND ($2::text = '' OR o.pattern = $2::text)
+ ORDER BY o.repo_id, o.pattern COLLATE "C", o.added_at, o.id
+`
+
+type ClaimReservationOwnersParams struct {
+	RepoIds []int64
+	Pattern string
+}
+
+type ClaimReservationOwnersRow struct {
+	ID             string
+	RepoID         int64
+	Pattern        string
+	OwnerKind      string
+	PrincipalID    string
+	CiIssuerID     string
+	CiRepositoryID string
+	OwnerRef       string
+	Display        string
+	AddedUs        int64
+	AddedByRef     string
+}
+
+// The owners of the reservations of the repositories, of one pattern when pattern is not empty, each with its owner reference as
+// authz writes it (refOfRow: "sa:" for a service account, "ci:" for a CI mapping, the kind otherwise; a CI repository is
+// "ci:<issuer>:repo:<id>", R-CI-015) and the reference of who added it.
+func (q *Queries) ClaimReservationOwners(ctx context.Context, arg ClaimReservationOwnersParams) ([]ClaimReservationOwnersRow, error) {
+	rows, err := q.db.Query(ctx, claimReservationOwners, arg.RepoIds, arg.Pattern)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ClaimReservationOwnersRow{}
+	for rows.Next() {
+		var i ClaimReservationOwnersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RepoID,
+			&i.Pattern,
+			&i.OwnerKind,
+			&i.PrincipalID,
+			&i.CiIssuerID,
+			&i.CiRepositoryID,
+			&i.OwnerRef,
+			&i.Display,
+			&i.AddedUs,
+			&i.AddedByRef,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countRepositoryClaims = `-- name: CountRepositoryClaims :one
 SELECT count(*)::bigint FROM namespace_claims WHERE repo_id = $1::bigint
 `
 
 func (q *Queries) CountRepositoryClaims(ctx context.Context, repoID int64) (int64, error) {
 	row := q.db.QueryRow(ctx, countRepositoryClaims, repoID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const countReservedClaims = `-- name: CountReservedClaims :one
+SELECT count(*)::bigint FROM namespace_claims WHERE repo_id = $1::bigint AND reserved
+`
+
+// The reservations of a repository: a repository that switches package ownership off is warned that they stop acting
+// (reservations_inert, R-REPO-023).
+func (q *Queries) CountReservedClaims(ctx context.Context, repoID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countReservedClaims, repoID)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -51,6 +140,30 @@ func (q *Queries) DeleteClaim(ctx context.Context, arg DeleteClaimParams) error 
 	return err
 }
 
+const deleteClaimOwner = `-- name: DeleteClaimOwner :exec
+DELETE FROM namespace_claim_owners WHERE id = $1::text::uuid
+`
+
+func (q *Queries) DeleteClaimOwner(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, deleteClaimOwner, id)
+	return err
+}
+
+const deleteClaimOwners = `-- name: DeleteClaimOwners :exec
+DELETE FROM namespace_claim_owners WHERE repo_id = $1::bigint AND pattern = $2::text
+`
+
+type DeleteClaimOwnersParams struct {
+	RepoID  int64
+	Pattern string
+}
+
+// The owners of a claim that is no reservation any more.
+func (q *Queries) DeleteClaimOwners(ctx context.Context, arg DeleteClaimOwnersParams) error {
+	_, err := q.db.Exec(ctx, deleteClaimOwners, arg.RepoID, arg.Pattern)
+	return err
+}
+
 const insertAutoClaim = `-- name: InsertAutoClaim :execrows
 INSERT INTO namespace_claims (repo_id, pattern, source, scope, created_by)
 VALUES ($1::bigint, $2::text, 'auto', 'members', NULLIF($3::text, '')::uuid)
@@ -67,6 +180,45 @@ type InsertAutoClaimParams struct {
 // as it is, so a second publish of the name changes nothing.
 func (q *Queries) InsertAutoClaim(ctx context.Context, arg InsertAutoClaimParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertAutoClaim, arg.RepoID, arg.Pattern, arg.Actor)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const insertClaimOwner = `-- name: InsertClaimOwner :execrows
+INSERT INTO namespace_claim_owners (id, repo_id, pattern, owner_kind, principal_id, ci_issuer_id, ci_repository_id, display, added_by)
+VALUES ($1::text::uuid, $2::bigint, $3::text,
+        CASE WHEN $4::text = '' THEN 'ci_repository' ELSE 'principal' END,
+        NULLIF($4::text, '')::uuid, NULLIF($5::text, '')::uuid,
+        NULLIF($6::text, ''), $7::text, NULLIF($8::text, '')::uuid)
+ON CONFLICT DO NOTHING
+`
+
+type InsertClaimOwnerParams struct {
+	ID             string
+	RepoID         int64
+	Pattern        string
+	PrincipalID    string
+	CiIssuerID     string
+	CiRepositoryID string
+	Display        string
+	AddedBy        string
+}
+
+// One owner of a reservation: a principal, or the repository of a CI issuer (R-CI-015). An owner the reservation holds already
+// is no row (namespace_claim_owners_unique).
+func (q *Queries) InsertClaimOwner(ctx context.Context, arg InsertClaimOwnerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertClaimOwner,
+		arg.ID,
+		arg.RepoID,
+		arg.Pattern,
+		arg.PrincipalID,
+		arg.CiIssuerID,
+		arg.CiRepositoryID,
+		arg.Display,
+		arg.AddedBy,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -100,17 +252,18 @@ func (q *Queries) ListClaimingRepositories(ctx context.Context, ids []int64) ([]
 }
 
 const listClaimsOfRepositories = `-- name: ListClaimsOfRepositories :many
-SELECT repo_id, pattern, source, scope
+SELECT repo_id, pattern, source, scope, reserved
   FROM namespace_claims
  WHERE repo_id = ANY($1::bigint[])
  ORDER BY repo_id, pattern COLLATE "C"
 `
 
 type ListClaimsOfRepositoriesRow struct {
-	RepoID  int64
-	Pattern string
-	Source  string
-	Scope   string
+	RepoID   int64
+	Pattern  string
+	Source   string
+	Scope    string
+	Reserved bool
 }
 
 // The claims of several repositories in one statement: the page of a namespace reads those of the local repositories whose
@@ -129,6 +282,7 @@ func (q *Queries) ListClaimsOfRepositories(ctx context.Context, repoIds []int64)
 			&i.Pattern,
 			&i.Source,
 			&i.Scope,
+			&i.Reserved,
 		); err != nil {
 			return nil, err
 		}
@@ -277,7 +431,7 @@ func (q *Queries) ListOtherClaims(ctx context.Context, arg ListOtherClaimsParams
 }
 
 const listRepositoryClaims = `-- name: ListRepositoryClaims :many
-SELECT pattern, source, scope, created_at
+SELECT pattern, source, scope, created_at, reserved
   FROM namespace_claims
  WHERE repo_id = $1::bigint
  ORDER BY pattern COLLATE "C"
@@ -288,6 +442,7 @@ type ListRepositoryClaimsRow struct {
 	Source    string
 	Scope     string
 	CreatedAt pgtype.Timestamptz
+	Reserved  bool
 }
 
 func (q *Queries) ListRepositoryClaims(ctx context.Context, repoID int64) ([]ListRepositoryClaimsRow, error) {
@@ -304,6 +459,7 @@ func (q *Queries) ListRepositoryClaims(ctx context.Context, repoID int64) ([]Lis
 			&i.Source,
 			&i.Scope,
 			&i.CreatedAt,
+			&i.Reserved,
 		); err != nil {
 			return nil, err
 		}
@@ -360,6 +516,77 @@ func (q *Queries) QueueAdvisoriesOfClaimedNames(ctx context.Context, arg QueueAd
 	return result.RowsAffected(), nil
 }
 
+const replayDeleteClaimOwner = `-- name: ReplayDeleteClaimOwner :execrows
+DELETE FROM namespace_claim_owners
+ WHERE repo_id = $1::bigint AND pattern = $2::text
+   AND (($3::text <> '' AND principal_id::text = $3::text)
+     OR ($3::text = '' AND ci_issuer_id::text = $4::text
+         AND ci_repository_id = $5::text))
+`
+
+type ReplayDeleteClaimOwnerParams struct {
+	RepoID         int64
+	Pattern        string
+	PrincipalID    string
+	CiIssuerID     string
+	CiRepositoryID string
+}
+
+// An owner the revocation journal took from a reservation, by its identity (R-REPO-061, R-AUTHZ-031).
+func (q *Queries) ReplayDeleteClaimOwner(ctx context.Context, arg ReplayDeleteClaimOwnerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, replayDeleteClaimOwner,
+		arg.RepoID,
+		arg.Pattern,
+		arg.PrincipalID,
+		arg.CiIssuerID,
+		arg.CiRepositoryID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const replayInsertClaimOwner = `-- name: ReplayInsertClaimOwner :execrows
+INSERT INTO namespace_claim_owners (id, repo_id, pattern, owner_kind, principal_id, ci_issuer_id, ci_repository_id, display)
+SELECT $1::text::uuid, $2::bigint, $3::text,
+       CASE WHEN $4::text = '' THEN 'ci_repository' ELSE 'principal' END,
+       NULLIF($4::text, '')::uuid, NULLIF($5::text, '')::uuid,
+       NULLIF($6::text, ''), $7::text
+ WHERE ($4::text <> '' AND EXISTS (SELECT 1 FROM principal WHERE id::text = $4::text))
+    OR ($4::text = '' AND $6::text <> ''
+        AND EXISTS (SELECT 1 FROM ci_issuers WHERE id::text = $5::text))
+ON CONFLICT DO NOTHING
+`
+
+type ReplayInsertClaimOwnerParams struct {
+	ID             string
+	RepoID         int64
+	Pattern        string
+	PrincipalID    string
+	CiIssuerID     string
+	CiRepositoryID string
+	Display        string
+}
+
+// An owner of a reservation the revocation journal brings back (R-REPO-061, R-AUTHZ-031): only when the restored database holds
+// its principal or its CI issuer, so a replay never fails on an identity deleted after the backup.
+func (q *Queries) ReplayInsertClaimOwner(ctx context.Context, arg ReplayInsertClaimOwnerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, replayInsertClaimOwner,
+		arg.ID,
+		arg.RepoID,
+		arg.Pattern,
+		arg.PrincipalID,
+		arg.CiIssuerID,
+		arg.CiRepositoryID,
+		arg.Display,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const repositoryIsMember = `-- name: RepositoryIsMember :one
 SELECT EXISTS (SELECT 1 FROM virtual_members WHERE member_id = $1::bigint) AS is_member
 `
@@ -371,6 +598,51 @@ func (q *Queries) RepositoryIsMember(ctx context.Context, repoID int64) (bool, e
 	var is_member bool
 	err := row.Scan(&is_member)
 	return is_member, err
+}
+
+const reservedClaimPatterns = `-- name: ReservedClaimPatterns :many
+SELECT pattern FROM namespace_claims
+ WHERE repo_id = $1::bigint AND reserved
+ ORDER BY pattern COLLATE "C"
+`
+
+// The patterns of a repository's reservations (R-AUTHZ-018 rule 1, R-REPO-023): read by the ownership check of a write in its
+// transaction, and by the search of NuGet for the verified flag. Byte order, as the claims are listed.
+func (q *Queries) ReservedClaimPatterns(ctx context.Context, repoID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, reservedClaimPatterns, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var pattern string
+		if err := rows.Scan(&pattern); err != nil {
+			return nil, err
+		}
+		items = append(items, pattern)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setClaimReserved = `-- name: SetClaimReserved :exec
+UPDATE namespace_claims SET reserved = $1::boolean
+ WHERE repo_id = $2::bigint AND pattern = $3::text
+`
+
+type SetClaimReservedParams struct {
+	Reserved bool
+	RepoID   int64
+	Pattern  string
+}
+
+// Makes a manual claim a reservation, or a reservation a plain claim again (R-REPO-023); its owners go with the second.
+func (q *Queries) SetClaimReserved(ctx context.Context, arg SetClaimReservedParams) error {
+	_, err := q.db.Exec(ctx, setClaimReserved, arg.Reserved, arg.RepoID, arg.Pattern)
+	return err
 }
 
 const upsertManualClaim = `-- name: UpsertManualClaim :exec

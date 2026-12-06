@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/meta"
@@ -50,6 +51,8 @@ type NamespaceClaim struct {
 	Source  string
 	// Covers is [CoversAll] or [CoversSome].
 	Covers string
+	// Reservation is the claim's reservation with its owners (R-AUTHZ-018 rule 1), nil for a claim without one.
+	Reservation *Reservation
 }
 
 // ClaimsWithin reads the claims of the repositories (by numeric id) and keeps those that cover names starting with prefix, by
@@ -68,21 +71,33 @@ func (s *Service) ClaimsWithin(ctx context.Context, repoIDs []int64, prefix stri
 		if err != nil {
 			return err
 		}
+		var reserving []int64
 		for _, r := range rows {
-			out[r.RepoID] = appendWithin(out[r.RepoID], r, prefix, deep)
+			if r.Reserved && !slices.Contains(reserving, r.RepoID) {
+				reserving = append(reserving, r.RepoID)
+			}
+		}
+		owners, err := reservationOwners(ctx, qs, reserving)
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			out[r.RepoID] = appendWithin(out[r.RepoID], r, prefix, deep, owners[r.RepoID][r.Pattern])
 		}
 		return nil
 	})
 	return out, err
 }
 
-func appendWithin(list []NamespaceClaim, r q.ListClaimsOfRepositoriesRow, prefix string, deep bool) []NamespaceClaim {
+func appendWithin(list []NamespaceClaim, r q.ListClaimsOfRepositoriesRow, prefix string, deep bool, owners []ClaimOwner) []NamespaceClaim {
 	pat, err := ParseClaimPattern(r.Pattern)
 	if err != nil {
 		return list // a stored claim that does not parse protects nothing (buildClaimIndex)
 	}
 	if c := pat.Within(prefix, deep); c != "" {
-		list = append(list, NamespaceClaim{Pattern: r.Pattern, Scope: r.Scope, Source: r.Source, Covers: c})
+		list = append(list, NamespaceClaim{
+			Pattern: r.Pattern, Scope: r.Scope, Source: r.Source, Covers: c, Reservation: reservationOf(r.Reserved, owners),
+		})
 	}
 	return list
 }

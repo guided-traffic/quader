@@ -465,16 +465,16 @@ func TestR_CI_015_TheClaimOfACIPublish(t *testing.T) {
 		theirs := Owner{Owner: "ci:gitlab-internal:repo:202", ciIssuerID: ciIssuerUID, ciRepositoryID: "202"}
 		mapping := Owner{Owner: "ci:gitlab-internal/acme", principalID: "elsewhere"}
 		write := OwnershipWrite{Publish: true}
-		if ok, _, _ := judge(StateClaimed, []Owner{mine}, write, f); !ok {
+		if ok, _, _ := judge(StateClaimed, []Owner{mine}, write, f, nil); !ok {
 			t.Error("the project's own name was refused")
 		}
-		if ok, _, _ := judge(StateClaimed, []Owner{theirs}, write, f); ok {
+		if ok, _, _ := judge(StateClaimed, []Owner{theirs}, write, f, nil); ok {
 			t.Error("another project's name was allowed")
 		}
-		if ok, _, _ := judge(StateClaimed, []Owner{mapping}, write, f); !ok {
+		if ok, _, _ := judge(StateClaimed, []Owner{mapping}, write, f, nil); !ok {
 			t.Error("the mapping's name was refused")
 		}
-		if ok, _, _ := judge(StateUnclaimed, nil, OwnershipWrite{Publish: true, FirstVersion: false}, f); ok {
+		if ok, _, _ := judge(StateUnclaimed, nil, OwnershipWrite{Publish: true, FirstVersion: false}, f, nil); ok {
 			t.Error("an unclaimed name with versions was allowed without manage")
 		}
 	})

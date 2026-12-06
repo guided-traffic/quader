@@ -698,7 +698,8 @@ const CodeContentRefused = "content_refused"
 // with them as well.
 const (
 	CodePackageOwnedByOtherOwner = "package_owned_by_other_owner"
-	CodeLastOwner                = "last_owner" // also the last Owner of a project (Q-AUTHZ-208)
+	CodeNameReserved             = "name_reserved" // a first publish under a reservation (R-AUTHZ-018 rule 1)
+	CodeLastOwner                = "last_owner"    // also the last Owner of a project (Q-AUTHZ-208)
 	CodePopulateNotPermitted     = "populate_not_permitted"
 )
 
@@ -1257,6 +1258,7 @@ var registry = []CodeInfo{
 	// <<< M2 untrusted
 	// >>> M2 ownership
 	{CodePackageOwnedByOtherOwner, Forbidden, "Package owned by another owner", "The action is granted, but the package name is owned and the caller is none of its owners and holds no manage on it; an owner or a holder of manage adds the caller as an owner."},
+	{CodeNameReserved, Forbidden, "Name reserved", "The action is granted, but the name is new and lies under a reservation of the repository, and the caller is none of its owners and holds no manage on it; an owner of the reservation or a holder of manage publishes it, or adds the caller to the reservation."},
 	{CodeLastOwner, Conflict, "Last owner", "Removing the only owner of a package would leave it without one; add the new owner first, or release the name with release=true (needs manage). The last Owner of a project cannot be removed or demoted either; make another member an Owner first (an administrator of Quader may)."},
 	{CodePopulateNotPermitted, Forbidden, "Populate not permitted", "The caller may read the remote repository but not bring new content into its cache: the repository's cacheFillAction is not granted, the request came with the session cookie, or the endpoint does not fill caches. What the cache holds is still served."},
 	// <<< M2 ownership

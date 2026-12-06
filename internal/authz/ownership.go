@@ -110,6 +110,8 @@ type PackageOwners struct {
 	// State is claimed, released or unclaimed.
 	State  string
 	Owners []Owner
+	// Reservation is the pattern of the reservation of Repository that covers the name (R-AUTHZ-018 rule 1), "" for none.
+	Reservation string
 }
 
 // OwnershipCheck is the answer of [Ownership.CheckTx]: whether the check applies,
@@ -127,15 +129,18 @@ type OwnershipCheck struct {
 	State  string
 	Owners []Owner
 	// Decision is the decision of the check: Allow with the source that allowed
-	// it, or the refusal (403 package_owned_by_other_owner, deny.ownership).
+	// it, or the refusal (403 package_owned_by_other_owner, or 403 name_reserved
+	// under a reservation; deny.ownership).
 	Decision Decision
 
-	key   ownKey
-	write OwnershipWrite
-	facts ownFacts
-	sub   Subject
-	c     Coordinate
-	epoch int64
+	// reservation is the reservation that covers a name without owners (R-AUTHZ-018 rule 1), nil for none.
+	reservation *reservation
+	key         ownKey
+	write       OwnershipWrite
+	facts       ownFacts
+	sub         Subject
+	c           Coordinate
+	epoch       int64
 }
 
 // ownKey is a name in its ownership domain.
@@ -346,11 +351,12 @@ func identityRefs(idx *Index, sub Subject) map[string]Ref {
 // judge applies rules 1 to 3 of R-AUTHZ-018 to the name as the transaction read
 // it. The order is the requirement's: content:bypass passes every check; a name
 // with owners needs an owner identity or manage; an unclaimed name without a
-// stored version is free to the holder of the action; every other name without
-// owners (unclaimed with versions, released with versions, claimed after its last
-// owner was deleted) needs manage (rule 3, rule 6, R-AUTHZ-031). Only a publish
-// claims, and only a name without owners.
-func judge(state string, owners []Owner, w OwnershipWrite, f ownFacts) (allowed, claim bool, sources []string) {
+// stored version is free to the holder of the action, unless a reservation covers
+// it, which admits only its owners and manage; every other name without owners
+// (unclaimed with versions, released with versions, claimed after its last owner
+// was deleted) needs manage (rule 3, rule 6, R-AUTHZ-031). Only a publish claims,
+// and only a name without owners.
+func judge(state string, owners []Owner, w OwnershipWrite, f ownFacts, res *reservation) (allowed, claim bool, sources []string) {
 	hasOwners := len(owners) > 0
 	switch {
 	case f.bypass:
@@ -365,6 +371,14 @@ func judge(state string, owners []Owner, w OwnershipWrite, f ownFacts) (allowed,
 			return true, false, f.manage.Sources
 		}
 		return false, false, nil
+	case res != nil && state != StateClaimed && w.FirstVersion:
+		if res.ownedBy(f) {
+			return true, w.Publish, []string{SourceOwnership}
+		}
+		if f.manage.Outcome == Allow {
+			return true, w.Publish, f.manage.Sources
+		}
+		return false, false, nil
 	case state != StateClaimed && w.FirstVersion:
 		return true, w.Publish, nil
 	case f.manage.Outcome == Allow:
@@ -374,11 +388,12 @@ func judge(state string, owners []Owner, w OwnershipWrite, f ownFacts) (allowed,
 }
 
 // decide turns the judgement into the check: a claim needs owners to record
-// (rule 2), so a publish that would claim and has no grant that designates one is
-// refused rather than leaving a claim nobody owns.
+// (rule 2, or the owners of the reservation that covers the name), so a publish
+// that would claim and has no grant that designates one is refused rather than
+// leaving a claim nobody owns.
 func (o *Ownership) decide(chk OwnershipCheck) OwnershipCheck {
-	allowed, claim, sources := judge(chk.State, chk.Owners, chk.write, chk.facts)
-	if allowed && claim && len(chk.facts.claimers) == 0 {
+	allowed, claim, sources := judge(chk.State, chk.Owners, chk.write, chk.facts, chk.reservation)
+	if allowed && claim && !claimsForReservation(chk) && len(chk.facts.claimers) == 0 {
 		allowed, claim = false, false
 	}
 	chk.Claim = claim
@@ -394,6 +409,9 @@ func (o *Ownership) decide(chk OwnershipCheck) OwnershipCheck {
 		missing = chk.c.Actions[0]
 	}
 	chk.Decision = Decision{Outcome: DenyVisible, Reason: ReasonOwnership, Missing: missing, Target: targetOf(chk.c), Epoch: chk.epoch}
+	if res := chk.reservation; res != nil && len(chk.Owners) == 0 && chk.State != StateClaimed && chk.write.FirstVersion {
+		chk.Decision.reserved = &reservedBy{name: chk.key.name, pattern: res.pattern, repository: chk.key.repo.Name.String()}
+	}
 	return chk
 }
 
@@ -460,7 +478,7 @@ func (o *Ownership) CheckTx(ctx context.Context, tx meta.Tx, idx *Index, sub Sub
 	if err != nil {
 		return OwnershipCheck{}, err
 	}
-	state, owners, err := readOwnership(ctx, qs, k, true)
+	state, owners, res, err := readCheckState(ctx, qs, k, true)
 	if err != nil {
 		return OwnershipCheck{}, err
 	}
@@ -469,7 +487,7 @@ func (o *Ownership) CheckTx(ctx context.Context, tx meta.Tx, idx *Index, sub Sub
 		return OwnershipCheck{}, err
 	}
 	chk := o.decide(OwnershipCheck{
-		Applies: true, State: state, Owners: owners,
+		Applies: true, State: state, Owners: owners, reservation: res,
 		key: k, write: w, facts: facts, sub: sub, c: c, epoch: idx.Epoch(),
 	})
 	if chk.Decision.Outcome != Allow {
@@ -499,7 +517,7 @@ func (o *Ownership) PrecheckWrite(ctx context.Context, idx *Index, sub Subject, 
 		if err != nil {
 			return err
 		}
-		state, owners, err := readOwnership(ctx, qs, k, false)
+		state, owners, res, err := readCheckState(ctx, qs, k, false)
 		if err != nil {
 			return err
 		}
@@ -508,7 +526,7 @@ func (o *Ownership) PrecheckWrite(ctx context.Context, idx *Index, sub Subject, 
 			return err
 		}
 		chk = o.decide(OwnershipCheck{
-			Applies: true, State: state, Owners: owners,
+			Applies: true, State: state, Owners: owners, reservation: res,
 			key: k, write: w, facts: facts, sub: sub, c: c, epoch: idx.Epoch(),
 		})
 		return nil
@@ -587,9 +605,22 @@ func (o *Ownership) ClaimTx(ctx context.Context, tx meta.Tx, chk OwnershipCheck)
 	return fmt.Errorf("authz: the claim of %s did not settle after %d attempts", targetOf(chk.c), maxClaimAttempts)
 }
 
-// recordClaim writes the owners of a claim and its audit event.
+// recordClaim writes the owners of a claim and its audit event: the owners of the
+// reservation that covers the name, or the claimers of rule 2.
 func (o *Ownership) recordClaim(ctx context.Context, tx meta.Tx, qs *q.Queries, chk OwnershipCheck, claim string) error {
 	k := chk.key
+	if claimsForReservation(chk) {
+		refs := make([]string, 0, len(chk.reservation.owners))
+		for _, ow := range chk.reservation.owners {
+			if err := recordReservedOwner(ctx, qs, k, ow); err != nil {
+				return err
+			}
+			refs = append(refs, ow.Owner)
+		}
+		return o.rec.RecordTx(ctx, tx, ownershipEvent(EventOwnershipClaimed, chk.sub, k, map[string]any{
+			"claim": claim, "reason": OwnerReserved, "owners": refs, "reservation": chk.reservation.pattern,
+		}, nil))
+	}
 	refs := make([]string, 0, len(chk.facts.claimers))
 	for _, c := range chk.facts.claimers {
 		if c.project != nil {
@@ -764,7 +795,14 @@ func (o *Ownership) Owners(ctx context.Context, idx *Index, sub Subject, repoKey
 			return err
 		}
 		state, owners, err := readOwnership(ctx, qs, k, false)
+		if err != nil {
+			return err
+		}
 		out = o.packageOwners(k, state, owners)
+		res, err := readReservation(ctx, qs, k)
+		if res != nil {
+			out.Reservation = res.pattern
+		}
 		return err
 	})
 	return out, err

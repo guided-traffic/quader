@@ -11,7 +11,7 @@ SELECT c.repo_id, r.format, c.pattern, c.source, c.scope
  ORDER BY c.repo_id, c.pattern COLLATE "C";
 
 -- name: ListRepositoryClaims :many
-SELECT pattern, source, scope, created_at
+SELECT pattern, source, scope, created_at, reserved
   FROM namespace_claims
  WHERE repo_id = sqlc.arg(repo_id)::bigint
  ORDER BY pattern COLLATE "C";
@@ -94,7 +94,7 @@ RETURNING claims_version;
 -- name: ListClaimsOfRepositories :many
 -- The claims of several repositories in one statement: the page of a namespace reads those of the local repositories whose
 -- configuration its reader may read (R-UI-220, R-REPO-023).
-SELECT repo_id, pattern, source, scope
+SELECT repo_id, pattern, source, scope, reserved
   FROM namespace_claims
  WHERE repo_id = ANY(sqlc.arg(repo_ids)::bigint[])
  ORDER BY repo_id, pattern COLLATE "C";
@@ -112,3 +112,82 @@ SELECT d.ecosystem, d.advisory_id, clock_timestamp()
            AND (a.name = ANY(sqlc.arg(names)::text[])
                 OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(prefixes)::text[]) AS p(prefix) WHERE starts_with(a.name, p.prefix)))) d
 ON CONFLICT (ecosystem, advisory_id) DO UPDATE SET enqueued_at = clock_timestamp();
+
+-- name: ReservedClaimPatterns :many
+-- The patterns of a repository's reservations (R-AUTHZ-018 rule 1, R-REPO-023): read by the ownership check of a write in its
+-- transaction, and by the search of NuGet for the verified flag. Byte order, as the claims are listed.
+SELECT pattern FROM namespace_claims
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND reserved
+ ORDER BY pattern COLLATE "C";
+
+-- name: ClaimReservationOwners :many
+-- The owners of the reservations of the repositories, of one pattern when pattern is not empty, each with its owner reference as
+-- authz writes it (refOfRow: "sa:" for a service account, "ci:" for a CI mapping, the kind otherwise; a CI repository is
+-- "ci:<issuer>:repo:<id>", R-CI-015) and the reference of who added it.
+SELECT o.id::text AS id, o.repo_id, o.pattern, o.owner_kind,
+       COALESCE(o.principal_id::text, '')::text AS principal_id,
+       COALESCE(o.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(o.ci_repository_id, '')::text AS ci_repository_id,
+       (CASE WHEN o.owner_kind = 'ci_repository' THEN 'ci:' || COALESCE(ci.name, o.ci_issuer_id::text) || ':repo:' || o.ci_repository_id
+             WHEN p.kind = 'service_account' THEN 'sa:' || p.name
+             WHEN p.kind = 'ci_mapping' THEN 'ci:' || p.name
+             ELSE COALESCE(p.kind || ':' || p.name, '') END)::text AS owner_ref,
+       o.display, (extract(epoch FROM o.added_at) * 1000000)::bigint AS added_us,
+       (CASE WHEN ab.kind IS NULL THEN ''
+             WHEN ab.kind = 'service_account' THEN 'sa:' || ab.name
+             WHEN ab.kind = 'ci_mapping' THEN 'ci:' || ab.name
+             ELSE ab.kind || ':' || ab.name END)::text AS added_by_ref
+  FROM namespace_claim_owners o
+  LEFT JOIN principal p ON p.id = o.principal_id
+  LEFT JOIN ci_issuers ci ON ci.id = o.ci_issuer_id
+  LEFT JOIN principal ab ON ab.id = o.added_by
+ WHERE o.repo_id = ANY(sqlc.arg(repo_ids)::bigint[])
+   AND (sqlc.arg(pattern)::text = '' OR o.pattern = sqlc.arg(pattern)::text)
+ ORDER BY o.repo_id, o.pattern COLLATE "C", o.added_at, o.id;
+
+-- name: SetClaimReserved :exec
+-- Makes a manual claim a reservation, or a reservation a plain claim again (R-REPO-023); its owners go with the second.
+UPDATE namespace_claims SET reserved = sqlc.arg(reserved)::boolean
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND pattern = sqlc.arg(pattern)::text;
+
+-- name: DeleteClaimOwners :exec
+-- The owners of a claim that is no reservation any more.
+DELETE FROM namespace_claim_owners WHERE repo_id = sqlc.arg(repo_id)::bigint AND pattern = sqlc.arg(pattern)::text;
+
+-- name: InsertClaimOwner :execrows
+-- One owner of a reservation: a principal, or the repository of a CI issuer (R-CI-015). An owner the reservation holds already
+-- is no row (namespace_claim_owners_unique).
+INSERT INTO namespace_claim_owners (id, repo_id, pattern, owner_kind, principal_id, ci_issuer_id, ci_repository_id, display, added_by)
+VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(pattern)::text,
+        CASE WHEN sqlc.arg(principal_id)::text = '' THEN 'ci_repository' ELSE 'principal' END,
+        NULLIF(sqlc.arg(principal_id)::text, '')::uuid, NULLIF(sqlc.arg(ci_issuer_id)::text, '')::uuid,
+        NULLIF(sqlc.arg(ci_repository_id)::text, ''), sqlc.arg(display)::text, NULLIF(sqlc.arg(added_by)::text, '')::uuid)
+ON CONFLICT DO NOTHING;
+
+-- name: DeleteClaimOwner :exec
+DELETE FROM namespace_claim_owners WHERE id = sqlc.arg(id)::text::uuid;
+
+-- name: CountReservedClaims :one
+-- The reservations of a repository: a repository that switches package ownership off is warned that they stop acting
+-- (reservations_inert, R-REPO-023).
+SELECT count(*)::bigint FROM namespace_claims WHERE repo_id = sqlc.arg(repo_id)::bigint AND reserved;
+
+-- name: ReplayInsertClaimOwner :execrows
+-- An owner of a reservation the revocation journal brings back (R-REPO-061, R-AUTHZ-031): only when the restored database holds
+-- its principal or its CI issuer, so a replay never fails on an identity deleted after the backup.
+INSERT INTO namespace_claim_owners (id, repo_id, pattern, owner_kind, principal_id, ci_issuer_id, ci_repository_id, display)
+SELECT sqlc.arg(id)::text::uuid, sqlc.arg(repo_id)::bigint, sqlc.arg(pattern)::text,
+       CASE WHEN sqlc.arg(principal_id)::text = '' THEN 'ci_repository' ELSE 'principal' END,
+       NULLIF(sqlc.arg(principal_id)::text, '')::uuid, NULLIF(sqlc.arg(ci_issuer_id)::text, '')::uuid,
+       NULLIF(sqlc.arg(ci_repository_id)::text, ''), sqlc.arg(display)::text
+ WHERE (sqlc.arg(principal_id)::text <> '' AND EXISTS (SELECT 1 FROM principal WHERE id::text = sqlc.arg(principal_id)::text))
+    OR (sqlc.arg(principal_id)::text = '' AND sqlc.arg(ci_repository_id)::text <> ''
+        AND EXISTS (SELECT 1 FROM ci_issuers WHERE id::text = sqlc.arg(ci_issuer_id)::text))
+ON CONFLICT DO NOTHING;
+
+-- name: ReplayDeleteClaimOwner :execrows
+-- An owner the revocation journal took from a reservation, by its identity (R-REPO-061, R-AUTHZ-031).
+DELETE FROM namespace_claim_owners
+ WHERE repo_id = sqlc.arg(repo_id)::bigint AND pattern = sqlc.arg(pattern)::text
+   AND ((sqlc.arg(principal_id)::text <> '' AND principal_id::text = sqlc.arg(principal_id)::text)
+     OR (sqlc.arg(principal_id)::text = '' AND ci_issuer_id::text = sqlc.arg(ci_issuer_id)::text
+         AND ci_repository_id = sqlc.arg(ci_repository_id)::text));

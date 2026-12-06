@@ -336,6 +336,55 @@ func (q *Queries) OwnershipOwners(ctx context.Context, arg OwnershipOwnersParams
 	return items, nil
 }
 
+const ownershipOwnersUnder = `-- name: OwnershipOwnersUnder :many
+SELECT o.package_name, COALESCE(o.principal_id::text, '')::text AS principal_id,
+       COALESCE(o.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(o.ci_repository_id, '')::text AS ci_repository_id
+  FROM package_owner o
+ WHERE o.domain = $1::text AND o.format = $2::text
+   AND starts_with(o.package_name, $3::text)
+ ORDER BY o.package_name COLLATE "C"
+`
+
+type OwnershipOwnersUnderParams struct {
+	Domain string
+	Format string
+	Prefix string
+}
+
+type OwnershipOwnersUnderRow struct {
+	PackageName    string
+	PrincipalID    string
+	CiIssuerID     string
+	CiRepositoryID string
+}
+
+// The owners of the claimed names of a domain that start with a literal (R-REPO-023 reservation_names_owned): the caller matches
+// the pattern and compares the owners with a reservation's.
+func (q *Queries) OwnershipOwnersUnder(ctx context.Context, arg OwnershipOwnersUnderParams) ([]OwnershipOwnersUnderRow, error) {
+	rows, err := q.db.Query(ctx, ownershipOwnersUnder, arg.Domain, arg.Format, arg.Prefix)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OwnershipOwnersUnderRow{}
+	for rows.Next() {
+		var i OwnershipOwnersUnderRow
+		if err := rows.Scan(
+			&i.PackageName,
+			&i.PrincipalID,
+			&i.CiIssuerID,
+			&i.CiRepositoryID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ownershipReclaim = `-- name: OwnershipReclaim :exec
 UPDATE package_ownership SET state = 'claimed', claimed_at = now(), claim_event = $1::text::uuid
  WHERE domain = $2::text AND format = $3::text
@@ -376,6 +425,40 @@ type OwnershipReleaseParams struct {
 func (q *Queries) OwnershipRelease(ctx context.Context, arg OwnershipReleaseParams) error {
 	_, err := q.db.Exec(ctx, ownershipRelease, arg.Domain, arg.Format, arg.PackageName)
 	return err
+}
+
+const ownershipReservedNames = `-- name: OwnershipReservedNames :many
+SELECT DISTINCT o.package_name FROM package_owner o
+ WHERE o.domain = $1::text AND o.format = $2::text
+   AND o.package_name = ANY($3::text[]) AND o.reason = 'reserved'
+`
+
+type OwnershipReservedNamesParams struct {
+	Domain string
+	Format string
+	Names  []string
+}
+
+// Which of the names a reservation's publish claimed (an owner with the reason reserved, R-AUTHZ-018): NuGet's verified flag
+// (R-NUGET-010).
+func (q *Queries) OwnershipReservedNames(ctx context.Context, arg OwnershipReservedNamesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, ownershipReservedNames, arg.Domain, arg.Format, arg.Names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var package_name string
+		if err := rows.Scan(&package_name); err != nil {
+			return nil, err
+		}
+		items = append(items, package_name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const ownershipState = `-- name: OwnershipState :many

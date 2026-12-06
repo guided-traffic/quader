@@ -94,7 +94,8 @@ func Unauthenticated() *errs.Error {
 //	                     caller sent; 403 endpoint_read_only for a write on an
 //	                     endpoint that exposes rules, populate_not_permitted for
 //	                     a refused populate, package_owned_by_other_owner for a
-//	                     refused ownership check
+//	                     refused ownership check, name_reserved for one refused
+//	                     under a reservation (R-AUTHZ-018 rule 1)
 func (d Decision) Err() error {
 	switch d.Outcome {
 	case Allow:
@@ -125,6 +126,9 @@ func (d Decision) Err() error {
 			// The caller may read the repository, so 403 reveals nothing (R-AUTHZ-016).
 			return errs.E(errs.Forbidden, errs.CodePopulateNotPermitted, "The content is not cached, and this request may not fetch it from the upstream.")
 		case ReasonOwnership:
+			if d.reserved != nil {
+				return errs.E(errs.Forbidden, errs.CodeNameReserved, d.reserved.text())
+			}
 			return errs.E(errs.Forbidden, errs.CodePackageOwnedByOtherOwner, d.ownedText())
 		}
 		return errs.E(errs.Forbidden, errs.CodeForbidden, d.forbiddenText())

@@ -250,6 +250,9 @@ type Decision struct {
 	// the 403 names it. Nil for every other decision.
 	narrowed *Narrowing
 	who      string
+	// reserved is the reservation that refused an ownership check (R-AUTHZ-018 rule 1): the 403 is name_reserved and names its
+	// pattern. Nil for every other decision.
+	reserved *reservedBy
 }
 
 // Decider is the decision point as a request uses it (R-AUTHZ-015

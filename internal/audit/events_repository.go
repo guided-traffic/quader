@@ -52,8 +52,11 @@ const repositoryEventSchema = `{
 // changed the claims of a repository and how. source is "manual" for a claims
 // write of the API and "auto" for the claim a first publish created. added lists
 // the claims that were created or whose scope changed, removed the patterns that
-// went; claimsVersion is the revision the change produced. The event is journaled
-// (R-REPO-061, Q-REPO-250): its entry carries the created and widened claims.
+// went; claimsVersion is the revision the change produced; reservations, present
+// when the write changed one (R-AUTHZ-018 rule 1), the claims that became and
+// stopped being reservations and the owners added and removed. The event is
+// journaled (R-REPO-061, Q-REPO-250): its entry carries the created and widened
+// claims, the created reservations and the owners removed from reservations.
 const claimsEventSchema = `{
   "type": "object",
   "properties": {
@@ -71,7 +74,28 @@ const claimsEventSchema = `{
       }
     },
     "removed": {"type": "array", "maxItems": 1000, "items": {"type": "string"}},
-    "claimsVersion": {"type": "integer"}
+    "claimsVersion": {"type": "integer"},
+    "reservations": {
+      "type": "object",
+      "properties": {
+        "reserved": {"type": "array", "maxItems": 1000, "items": {"type": "string"}},
+        "unreserved": {"type": "array", "maxItems": 1000, "items": {"type": "string"}},
+        "ownersAdded": {"type": "array", "maxItems": 1000, "items": {"$ref": "#/$defs/owner"}},
+        "ownersRemoved": {"type": "array", "maxItems": 1000, "items": {"$ref": "#/$defs/owner"}},
+        "ownersAddedOmitted": {"type": "integer"},
+        "ownersRemovedOmitted": {"type": "integer"}
+      },
+      "required": ["reserved", "unreserved", "ownersAdded", "ownersRemoved"],
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "owner": {
+      "type": "object",
+      "properties": {"pattern": {"type": "string"}, "owner": {"type": "string"}},
+      "required": ["pattern", "owner"],
+      "additionalProperties": false
+    }
   },
   "required": ["source", "added", "removed", "claimsVersion"],
   "additionalProperties": false

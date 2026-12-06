@@ -297,6 +297,8 @@ type Claim struct {
 	Source    string
 	Scope     string
 	CreatedAt time.Time
+	// Reservation is the claim's reservation (R-AUTHZ-018 rule 1), nil for a claim without one.
+	Reservation *Reservation
 }
 
 // ClaimSet is the claims of a repository with the revision they were read at
@@ -312,6 +314,8 @@ type ClaimEntry struct {
 	Pattern string
 	// Scope is "members" or "global"; empty means "members".
 	Scope string
+	// Reservation is the claim's reservation, nil for a claim without one (R-AUTHZ-018 rule 1).
+	Reservation *ReservationEntry
 }
 
 // ClaimInput is the body of PUT .../claims: the complete set of manual claims,
@@ -320,6 +324,9 @@ type ClaimEntry struct {
 type ClaimInput struct {
 	Claims     []ClaimEntry
 	RemoveAuto []string
+	// ResolveOwner resolves the owner references of the reservations in the write's transaction; needed when a claim
+	// names an owner.
+	ResolveOwner OwnerResolver
 }
 
 // GlobalGuard decides whether the caller may write a global claim, which needs
@@ -348,6 +355,8 @@ type claimsEventDetails struct {
 	Added         []claimChange `json:"added"`
 	Removed       []string      `json:"removed"`
 	ClaimsVersion int64         `json:"claimsVersion"`
+	// Reservations is what the write changed of the reservations (R-AUTHZ-018 rule 1); absent when it changed none.
+	Reservations *reservationEvent `json:"reservations,omitempty"`
 }
 
 // Claims implements GET .../claims: the claims of a repository from PostgreSQL
@@ -371,7 +380,11 @@ func (s *Service) Claims(ctx context.Context, name qname.Repo) (ClaimSet, error)
 		if err != nil {
 			return err
 		}
-		out = ClaimSet{Claims: toClaims(claims), Version: rows[0].ClaimsVersion}
+		owners, err := storedReservations(ctx, qs, rows[0].ID, claims)
+		if err != nil {
+			return err
+		}
+		out = ClaimSet{Claims: toClaims(claims, owners), Version: rows[0].ClaimsVersion}
 		return nil
 	})
 	if err != nil {
@@ -380,10 +393,11 @@ func (s *Service) Claims(ctx context.Context, name qname.Repo) (ClaimSet, error)
 	return out, nil
 }
 
-func toClaims(rows []q.ListRepositoryClaimsRow) []Claim {
+// toClaims is the claims as the API shows them; owners are the owners of the reservations by pattern (storedReservations).
+func toClaims(rows []q.ListRepositoryClaimsRow, owners map[string][]ClaimOwner) []Claim {
 	out := make([]Claim, len(rows))
 	for i, r := range rows {
-		out[i] = Claim{Pattern: r.Pattern, Source: r.Source, Scope: r.Scope, CreatedAt: r.CreatedAt.Time}
+		out[i] = Claim{Pattern: r.Pattern, Source: r.Source, Scope: r.Scope, CreatedAt: r.CreatedAt.Time, Reservation: reservationOf(r.Reserved, owners[r.Pattern])}
 	}
 	return out
 }
@@ -394,12 +408,16 @@ type wantClaims struct {
 	scope      map[string]string
 	order      []string
 	removeAuto []string
+	// reserve holds the owner references of the claims that carry a reservation, by pattern; index the position of a pattern
+	// in the body, for the pointers of a later check.
+	reserve map[string][]string
+	index   map[string]int
 }
 
 // parseClaimInput checks what needs no state: the shape of every pattern and
 // scope, duplicates and the count.
 func parseClaimInput(cat *catalog.Registry, format string, in ClaimInput, v *validation) wantClaims {
-	w := wantClaims{scope: map[string]string{}}
+	w := wantClaims{scope: map[string]string{}, reserve: map[string][]string{}, index: map[string]int{}}
 	for i, e := range in.Claims {
 		ptr := "/claims/" + strconv.Itoa(i)
 		pat, err := parseFolded(cat, format, e.Pattern)
@@ -423,6 +441,14 @@ func parseClaimInput(cat *catalog.Registry, format string, in ClaimInput, v *val
 		}
 		w.scope[p] = scope
 		w.order = append(w.order, p)
+		w.index[p] = i
+		if e.Reservation != nil {
+			if len(e.Reservation.Owners) > MaxReservationOwners {
+				v.add(ptr+"/reservation/owners", codeOutOfRange, "a reservation holds at most "+strconv.Itoa(MaxReservationOwners)+" owners")
+				continue
+			}
+			w.reserve[p] = e.Reservation.Owners
+		}
 	}
 	for i, raw := range in.RemoveAuto {
 		pat, err := parseFolded(cat, format, raw)
@@ -506,6 +532,16 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 	}
 	manual, auto := splitClaims(existing)
 	validateClaimWrite(v, want, auto)
+	stored, err := storedReservations(ctx, qs, row.ID, existing)
+	if err != nil {
+		return ClaimSet{}, err
+	}
+	r, _ := toRepository(row, project, s.cat)
+	wanted, err := resolveReservations(ctx, tx, v, want, stored, ReservationTarget{ID: row.ID, Project: project, Format: row.Format},
+		r.PackageOwnership() == "enforce", in.ResolveOwner)
+	if err != nil {
+		return ClaimSet{}, err
+	}
 	if err := v.err(); err != nil {
 		return ClaimSet{}, err
 	}
@@ -516,18 +552,25 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 			return ClaimSet{}, err
 		}
 	}
+	res := diffReservations(want, wanted, stored, removed)
 
 	warnings, err := s.claimOverlaps(ctx, qs, row, want)
 	if err != nil {
 		return ClaimSet{}, err
 	}
+	owned, err := namesOwnedWarnings(ctx, qs, row, want, wanted, res)
+	if err != nil {
+		return ClaimSet{}, err
+	}
+	warnings = append(warnings, owned...)
 	version := row.ClaimsVersion
-	if len(added) > 0 || len(removed) > 0 {
+	if len(added) > 0 || len(removed) > 0 || res.changes() {
 		base, sc, err := s.claimsBaseline(ctx, qs, row, existing, added, removed)
 		if err != nil {
 			return ClaimSet{}, err
 		}
-		if version, err = s.applyClaimChange(ctx, tx, qs, c, row, project, added, journaled, removed, touchesGlobal); err != nil {
+		change := claimChangeSet{added: added, journaled: journaled, removed: removed, global: touchesGlobal, reservations: res}
+		if version, err = s.applyClaimChange(ctx, tx, qs, c, row, project, change); err != nil {
 			return ClaimSet{}, err
 		}
 		if base != nil {
@@ -540,7 +583,11 @@ func (s *Service) putClaims(ctx context.Context, tx meta.Tx, qs *q.Queries, c Ca
 	if err != nil {
 		return ClaimSet{}, err
 	}
-	return ClaimSet{Claims: toClaims(after), Version: version, Warnings: warnings}, nil
+	owners, err := storedReservations(ctx, qs, row.ID, after)
+	if err != nil {
+		return ClaimSet{}, err
+	}
+	return ClaimSet{Claims: toClaims(after, owners), Version: version, Warnings: warnings}, nil
 }
 
 // claimsBaseline is the routing before a write of claims that removes a claim or narrows one from global to members: the names it
@@ -665,36 +712,53 @@ func diffClaims(want wantClaims, manual map[string]string) (added, journaled []c
 	return added, journaled, removed, touchesGlobal
 }
 
+// claimChangeSet is what a write of the manual claims changes: the claims added (new or of another scope), those of them a
+// restore brings back, the patterns removed, whether a global claim is involved, and the reservations.
+type claimChangeSet struct {
+	added, journaled []claimChange
+	removed          []string
+	global           bool
+	reservations     reservationDiff
+}
+
 // applyClaimChange writes a change of the manual claims, bumps claims_version and
 // records the audit event and the change notification, in the transaction. It
 // returns the new version.
 func (s *Service) applyClaimChange(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, row q.Repository, project string,
-	added, journaled []claimChange, removed []string, global bool,
+	ch claimChangeSet,
 ) (int64, error) {
 	actor := c.principalID()
-	for _, p := range removed {
+	for _, p := range ch.removed {
 		if err := qs.DeleteClaim(ctx, q.DeleteClaimParams{RepoID: row.ID, Pattern: p}); err != nil {
 			return 0, err
 		}
 	}
-	for _, a := range added {
+	for _, a := range ch.added {
 		if err := qs.UpsertManualClaim(ctx, q.UpsertManualClaimParams{RepoID: row.ID, Pattern: a.Pattern, Scope: a.Scope, Actor: actor}); err != nil {
 			return 0, err
 		}
+	}
+	if err := applyReservations(ctx, qs, row.ID, actor, ch.reservations); err != nil {
+		return 0, err
 	}
 	version, err := qs.BumpClaimsVersion(ctx, row.ID)
 	if err != nil {
 		return 0, err
 	}
 	r, _ := toRepository(row, project, s.cat)
-	if err := recordClaims(ctx, tx, s.rec, s.notif, c, r, SourceManual, added, journaled, removed, version); err != nil {
+	if err := recordClaims(ctx, tx, s.rec, s.notif, c, r, claimsRecord{
+		source: SourceManual, added: ch.added, journaled: ch.journaled, removed: ch.removed, version: version, reservations: ch.reservations,
+	}); err != nil {
 		return 0, err
 	}
-	if err := s.reevaluateClaimed(ctx, tx, qs, r, added, removed); err != nil {
+	if len(ch.added)+len(ch.removed) == 0 {
+		return version, nil // a change of reservations alone changes no name's resolution
+	}
+	if err := s.reevaluateClaimed(ctx, tx, qs, r, ch.added, ch.removed); err != nil {
 		return 0, err
 	}
 	// The format's data port follows the change in the same transaction (the build of Debian's virtual repositories, R-DEB-025).
-	if err := runClaimsChangedHooks(ctx, tx, CreatedRepo{ID: row.ID, Name: r.Name, Format: row.Format}, global); err != nil {
+	if err := runClaimsChangedHooks(ctx, tx, CreatedRepo{ID: row.ID, Name: r.Name, Format: row.Format}, ch.global); err != nil {
 		return 0, err
 	}
 	return version, nil
@@ -777,20 +841,31 @@ func (s *Service) claimOverlaps(ctx context.Context, qs *q.Queries, row q.Reposi
 
 // claimsEntry is the journal entry of repository.claims_changed (R-REPO-061, Q-REPO-250): the repository, who changed its
 // claims, and the claims a restore must bring back. Added is empty for a change that only removed claims or narrowed them;
-// the entry is written all the same, because a flagged event cannot be recorded without one.
+// the entry is written all the same, because a flagged event cannot be recorded without one. Reserved are the reservations the
+// change created, with their owners, and OwnersRemoved the owners it took from reservations that stayed (R-AUTHZ-031).
 type claimsEntry struct {
-	RepositoryID string        `json:"repositoryId"`
-	Key          string        `json:"key"`
-	Source       string        `json:"source"`
-	Added        []claimChange `json:"added"`
+	RepositoryID  string                `json:"repositoryId"`
+	Key           string                `json:"key"`
+	Source        string                `json:"source"`
+	Added         []claimChange         `json:"added"`
+	Reserved      []journalReservation  `json:"reserved,omitempty"`
+	OwnersRemoved []journalOwnerRemoval `json:"ownersRemoved,omitempty"`
+}
+
+// claimsRecord is a change of claims as recordClaims writes it: added is every claim that is new or has another scope (the
+// details), journaled the created and widened ones (the entry), and the reservations' difference.
+type claimsRecord struct {
+	source           string
+	added, journaled []claimChange
+	removed          []string
+	version          int64
+	reservations     reservationDiff
 }
 
 // recordClaims writes the audit event, with its journal entry, and the change-log row of a change of claims, in the
-// transaction that made it. added is every claim that is new or has another scope (the details), journaled the created and
-// widened ones (the entry).
-func recordClaims(ctx context.Context, tx meta.Tx, rec audit.Recorder, notif Notifier, c Caller, r Repository,
-	source string, added, journaled []claimChange, removed []string, version int64,
-) error {
+// transaction that made it.
+func recordClaims(ctx context.Context, tx meta.Tx, rec audit.Recorder, notif Notifier, c Caller, r Repository, ch claimsRecord) error {
+	source, added, journaled, removed := ch.source, ch.added, ch.journaled, ch.removed
 	if added == nil {
 		added = []claimChange{}
 	}
@@ -800,11 +875,16 @@ func recordClaims(ctx context.Context, tx meta.Tx, rec audit.Recorder, notif Not
 	if removed == nil {
 		removed = []string{}
 	}
-	raw, err := json.Marshal(claimsEventDetails{Source: source, Added: added, Removed: removed, ClaimsVersion: version})
+	raw, err := json.Marshal(claimsEventDetails{
+		Source: source, Added: added, Removed: removed, ClaimsVersion: ch.version, Reservations: ch.reservations.event(),
+	})
 	if err != nil {
 		return err
 	}
-	entry, err := json.Marshal(claimsEntry{RepositoryID: r.ID, Key: r.Name.String(), Source: source, Added: journaled})
+	reserved, ownersRemoved := ch.reservations.journal()
+	entry, err := json.Marshal(claimsEntry{
+		RepositoryID: r.ID, Key: r.Name.String(), Source: source, Added: journaled, Reserved: reserved, OwnersRemoved: ownersRemoved,
+	})
 	if err != nil {
 		return err
 	}

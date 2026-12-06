@@ -18,6 +18,7 @@ func init() {
 			`"package":{"type":"string"},"path":{"type":"string"},"permission":{"type":"string"},` +
 			`"credential":{"type":"string"},"endpoint":{"type":"string"},"replica":{"type":"string"},` +
 			`"epoch":{"type":"integer"},"required_action":{"type":"string"},` +
+			`"reservation":{"type":"string"},` +
 			`"count":{"type":"integer"},"repeat_of":{"type":"string"}}}`,
 	})
 	// An allowed read, written only with authz.audit.reads all (Q-AUTHZ-5). It names its unit as an allowed write does, so that the
@@ -81,7 +82,7 @@ func init() {
 	ownership := `{"type":"object","properties":{` +
 		`"repository":{"type":"string"},"domain":{"type":"string"},"format":{"type":"string"},` +
 		`"package":{"type":"string"},"claim":{"type":"string"},"reason":{"type":"string"},` +
-		`"owner":{"type":"string"},"ownerId":{"type":"string"},` +
+		`"owner":{"type":"string"},"ownerId":{"type":"string"},"reservation":{"type":"string"},` +
 		`"owners":{"type":"array","maxItems":1000,"items":{"type":"string"}}}}`
 	Register(EventType{Name: "authz.ownership.claimed", Category: CategoryAuthz, Mode: Transactional, Schema: ownership})
 	Register(EventType{Name: "authz.ownership.added", Category: CategoryAuthz, Mode: Transactional, Schema: ownership})

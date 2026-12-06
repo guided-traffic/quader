@@ -138,7 +138,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 403 Forbidden
 
 <details>
-<summary>28 codes</summary>
+<summary>29 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -154,6 +154,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `malware_found` | **Malware found.** Quader's malware scan found a signature of ClamAV in the stored bytes, and no instance auditor released them. The problem names the signature and the date of the signature database; the response is never cached. |
 | `malware_not_checked` | **Not checked for malware.** Only checked artifacts can be downloaded here, and the malware scan could not check these bytes (too large, past a limit, encrypted, or the scans failed). An instance auditor can release them on the page Malware under Security audit. The response is never cached. |
 | `malware_weakening_refused` | **Malware setting cannot be weakened.** The write would switch the repository's setting malware.onlyChecked off. That needs the capability repositories:write-config or vulnerabilities:triage; a project Owner's manageRepositories does not carry it. |
+| `name_reserved` | **Name reserved.** The action is granted, but the name is new and lies under a reservation of the repository, and the caller is none of its owners and holds no manage on it; an owner of the reservation or a holder of manage publishes it, or adds the caller to the reservation. |
 | `non_expiring_restricted` | **Non-expiring token restricted.** Only an administrator may create a non-expiring service-account token. |
 | `not_admitted` | **Path not admitted.** The path does not match the repository's include patterns, or matches an exclude pattern. |
 | `not_allowed_in_repository` | **Not allowed in this repository.** The delivery rules of the remote repository do not deliver this package or version: a rule blocks it, or the repository delivers only what is allowed. The answer's text says where to ask for it, except through a Bastion, where it says only what was refused and why; a person who may set the repository's rules can allow it. |

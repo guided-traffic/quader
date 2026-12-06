@@ -33,6 +33,8 @@ func init() {
 	tables.Register("virtual_members", tables.Data, tables.Options{})
 	tables.Register("virtual_deploy_targets", tables.Data, tables.Options{})
 	tables.Register("namespace_claims", tables.Data, tables.Options{})
+	// The owners of a reservation (00207_namespace_claim_reservations, R-AUTHZ-018, R-REPO-023).
+	tables.Register("namespace_claim_owners", tables.Data, tables.Options{})
 	tables.Register("virtual_pin_rules", tables.Data, tables.Options{})
 	tables.Register("virtual_pin_members", tables.Data, tables.Options{})
 	tables.Register("package_ownership", tables.Data, tables.Options{})

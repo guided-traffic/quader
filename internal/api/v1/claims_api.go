@@ -41,7 +41,7 @@ type claimsRep struct {
 func toClaimsRep(set repository.ClaimSet, withWarnings bool) claimsRep {
 	rep := claimsRep{Claims: make([]claimRep, len(set.Claims))}
 	for i, c := range set.Claims {
-		rep.Claims[i] = claimRep{Pattern: c.Pattern, Source: c.Source, Scope: c.Scope, CreatedAt: c.CreatedAt.UTC()}
+		rep.Claims[i] = claimRep{Pattern: c.Pattern, Source: c.Source, Scope: c.Scope, CreatedAt: c.CreatedAt.UTC(), Reservation: reservationRep(c.Reservation)}
 	}
 	if withWarnings {
 		w := set.Warnings
@@ -53,19 +53,44 @@ func toClaimsRep(set repository.ClaimSet, withWarnings bool) claimsRep {
 	return rep
 }
 
+// reservationRep is a claim's reservation as the API shows it (R-AUTHZ-018 rule 1), nil for a claim without one.
+func reservationRep(r *repository.Reservation) *gen.ClaimReservation {
+	if r == nil {
+		return nil
+	}
+	out := &gen.ClaimReservation{Owners: make([]gen.ClaimReservationOwner, 0, len(r.Owners))}
+	for _, o := range r.Owners {
+		ow := gen.ClaimReservationOwner{Owner: o.Owner, Display: o.Display, AddedAt: o.AddedAt.UTC()}
+		if o.AddedBy != "" {
+			by := o.AddedBy
+			ow.AddedBy = &by
+		}
+		out.Owners = append(out.Owners, ow)
+	}
+	return out
+}
+
 // claimsBody is the body of a replace.
 type claimsBody struct {
 	Claims []struct {
-		Pattern string `json:"pattern"`
-		Scope   string `json:"scope"`
+		Pattern     string `json:"pattern"`
+		Scope       string `json:"scope"`
+		Reservation *struct {
+			Owners []string `json:"owners"`
+		} `json:"reservation"`
 	} `json:"claims"`
 	RemoveAuto []string `json:"removeAuto"`
 }
 
+// input is the write the body asks for; the owners of its reservations are resolved by authz in the write's transaction.
 func (b claimsBody) input() repository.ClaimInput {
-	in := repository.ClaimInput{RemoveAuto: b.RemoveAuto}
+	in := repository.ClaimInput{RemoveAuto: b.RemoveAuto, ResolveOwner: authz.ResolveReservationOwner}
 	for _, c := range b.Claims {
-		in.Claims = append(in.Claims, repository.ClaimEntry{Pattern: c.Pattern, Scope: c.Scope})
+		e := repository.ClaimEntry{Pattern: c.Pattern, Scope: c.Scope}
+		if c.Reservation != nil {
+			e.Reservation = &repository.ReservationEntry{Owners: c.Reservation.Owners}
+		}
+		in.Claims = append(in.Claims, e)
 	}
 	return in
 }

@@ -75,6 +75,9 @@ func (s *Server) GetPackageOwners(w http.ResponseWriter, r *http.Request, projec
 	for _, o := range po.Owners {
 		out.Owners = append(out.Owners, packageOwnerOf(o))
 	}
+	if po.Reservation != "" {
+		out.Reservation = &gen.PackageReservation{Pattern: po.Reservation, Repository: po.Repository}
+	}
 	writeJSON(w, r, http.StatusOK, out)
 }
 

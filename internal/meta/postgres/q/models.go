@@ -1344,6 +1344,20 @@ type NamespaceClaim struct {
 	Scope     string
 	CreatedAt pgtype.Timestamptz
 	CreatedBy pgtype.UUID
+	Reserved  bool
+}
+
+type NamespaceClaimOwner struct {
+	ID             pgtype.UUID
+	RepoID         int64
+	Pattern        string
+	OwnerKind      string
+	PrincipalID    pgtype.UUID
+	CiIssuerID     pgtype.UUID
+	CiRepositoryID pgtype.Text
+	Display        string
+	AddedBy        pgtype.UUID
+	AddedAt        pgtype.Timestamptz
 }
 
 type NpmPackage struct {

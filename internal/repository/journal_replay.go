@@ -744,6 +744,9 @@ func readClaims(o journal.Object) (e claimsEntry, id int64, why string) {
 			return e, 0, "a scope is neither members nor global"
 		}
 	}
+	if why := readReservationsEntry(e); why != "" {
+		return e, 0, why
+	}
 	return e, id, ""
 }
 
@@ -776,7 +779,11 @@ func (r *replayer) claims() (journal.Result, error) {
 			return journal.Result{}, err
 		}
 	}
-	if cr.changed {
+	reserved, err := cr.reservations(e)
+	if err != nil {
+		return journal.Result{}, err
+	}
+	if cr.changed || reserved {
 		if _, err := r.qs.BumpClaimsVersion(r.ctx, r.id); err != nil {
 			return journal.Result{}, err
 		}

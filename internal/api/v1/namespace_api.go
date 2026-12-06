@@ -115,7 +115,7 @@ func (s *Server) namespacePublishing(ctx context.Context, format, prefix string,
 		for _, c := range claims[rp.NumericID()] {
 			entry.Claims = append(entry.Claims, gen.NamespaceClaim{
 				Pattern: c.Pattern, Scope: gen.NamespaceClaimScope(c.Scope), Source: gen.NamespaceClaimSource(c.Source),
-				Covers: gen.NamespaceClaimCovers(c.Covers),
+				Covers: gen.NamespaceClaimCovers(c.Covers), Reservation: reservationRep(c.Reservation),
 			})
 		}
 		out.Repositories = append(out.Repositories, entry)

@@ -546,7 +546,7 @@ func (rt *Routing) AutoClaim(ctx context.Context, tx meta.Tx, local Repository, 
 		return AutoClaimResult{}, err
 	}
 	auto := []claimChange{{Pattern: pat, Scope: ScopeMembers}}
-	if err := recordClaims(ctx, tx, rt.rec, rt.notif, by, local, SourceAuto, auto, auto, nil, version); err != nil {
+	if err := recordClaims(ctx, tx, rt.rec, rt.notif, by, local, claimsRecord{source: SourceAuto, added: auto, journaled: auto, version: version}); err != nil {
 		return AutoClaimResult{}, err
 	}
 	return AutoClaimResult{Created: true, Pattern: pat}, nil

@@ -95,3 +95,20 @@ SELECT o.domain, o.format, o.package_name, COALESCE(rp.key, '')::text AS reposit
    AND (o.domain, o.format, o.package_name) > (sqlc.arg(after_domain)::text, sqlc.arg(after_format)::text, sqlc.arg(after_name)::text)
  ORDER BY o.domain, o.format, o.package_name
  LIMIT sqlc.arg(max_rows)::int;
+
+-- name: OwnershipOwnersUnder :many
+-- The owners of the claimed names of a domain that start with a literal (R-REPO-023 reservation_names_owned): the caller matches
+-- the pattern and compares the owners with a reservation's.
+SELECT o.package_name, COALESCE(o.principal_id::text, '')::text AS principal_id,
+       COALESCE(o.ci_issuer_id::text, '')::text AS ci_issuer_id, COALESCE(o.ci_repository_id, '')::text AS ci_repository_id
+  FROM package_owner o
+ WHERE o.domain = sqlc.arg(domain)::text AND o.format = sqlc.arg(format)::text
+   AND starts_with(o.package_name, sqlc.arg(prefix)::text)
+ ORDER BY o.package_name COLLATE "C";
+
+-- name: OwnershipReservedNames :many
+-- Which of the names a reservation's publish claimed (an owner with the reason reserved, R-AUTHZ-018): NuGet's verified flag
+-- (R-NUGET-010).
+SELECT DISTINCT o.package_name FROM package_owner o
+ WHERE o.domain = sqlc.arg(domain)::text AND o.format = sqlc.arg(format)::text
+   AND o.package_name = ANY(sqlc.arg(names)::text[]) AND o.reason = 'reserved';
