@@ -94,8 +94,8 @@ is measured by [the end-to-end suite](e2e.md), which runs them under load.
 Every image a checkout builds for the profiles and every image they run carries the checkout's tag, `DEV_TAG` of
 [dev-tag.sh](../../deploy/dev/dev-tag.sh): `dev` in a repository's main checkout (and on every runner), `dev-<directory>` in a git
 worktree (`dev-agent-ad1e31c7c074a10f7`), or `QUADER_DEV_TAG` when it is set ([Q-HA-489](../spec/ha-and-helm.md#q-ha-489--every-image-of-the-development-profiles-carries-the-checkouts-tag-and-the-charts-run-the-image-they-were-given)).
-It names the Quader image (`make image`, `make image-marked` with `-marked`, `up.sh`, `bastion.sh`, `restore-ns.sh`,
-`release-values.sh`), the e2e driver and every test upstream (`make *-stub-image`, `e2e.sh`, the stubs' manifests through
+It names the Quader image (`make image`, `make image-marked` with `-marked`, `up.sh`, `restore-ns.sh`, `release-values.sh`), the
+Bastion's image (`make image-bastion`, `bastion.sh`, `QUADER_BASTION_IMAGE`), the e2e driver and every test upstream (`make *-stub-image`, `e2e.sh`, the stubs' manifests through
 `render`), every clients image (`test/e2e/*/build.sh`, `make *-clients-image`, `e2e.sh`, `client-images.sh`) and the analyser's and
 ClamAV's images of the `vuln` profile. The images live in the one Docker daemon of the machine, and before the tag a builder's
 worktree and the main checkout that built at the same time tagged over each other, and each profile ran whichever was tagged last

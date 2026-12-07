@@ -183,13 +183,13 @@ quader/
 ├── tools/github-download.sh  # downloads a GitHub release asset, with the job's token when there is one (Q-ARCH-356)
 ├── tools/neighbours/         # a nightly leg's record of the jobs of Test and Release that ran beside it on the shared runners (Q-ARCH-1062)
 ├── tools/sbom-generator/     # the BuildKit SBOM generator that runs the pinned syft (registry.sh serves it during the release build), and check-pins.sh for make versions-check
-├── Containerfile             # the release image: web build, cross-compiled Go build, distroless final stage
+├── Containerfile             # the release images: web build, cross-compiled Go builds, distroless final stage (quader), targets docs and bastion
 ├── package.json              # release tooling only (semantic-release); its lockfile is package-lock.json, web/ has its own
 ├── .releaserc.json           # semantic-release: conventional commits, releases from main
 ├── renovate.json             # Renovate: the Go, npm, GitHub Actions, Docker and tools/versions.env managers
 ├── cmd/quader/                # main.go (dispatch), serve.go, migrate.go, admin.go (dispatch), admin_login.go and admin_identity.go
 │                             # (the recovery and bootstrap commands of R-AUTH-015)
-├── cmd/quader-bastion/       # the Bastion's own binary: --config, --log-level, --version, no subcommand (R-BAS-001, Q-BAS-22)
+├── cmd/quader-bastion/       # the Bastion's own binary, the image guidedtraffic/quader-bastion: --config, --log-level, --version, no subcommand (R-BAS-001, Q-BAS-22)
 ├── cmd/quader-docs/          # the public documentation site's binary (R-ARCH-039)
 ├── api/openapi.yaml          # OpenAPI 3.1 source of truth; go generate copies it into internal/api/v1
 ├── internal/

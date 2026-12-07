@@ -2111,6 +2111,35 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   loads (milliseconds on its 3 to 6 s), `TestBastionCommand` 7 subtests in `cmd/quader-bastion` (in process, tiny YAML, under 1 s; five
   of them moved from `cmd/quader`, which keeps one for the role until B); no data, no new leg. CI: `make build` links one more binary (seconds with a warm
   cache); with 25 formats constant.
+  **W99-B built (the Bastion's image), in a builder's worktree, landing pending.** The Containerfile's target `bastion` (stage
+  `bastion-build`, the distroless base and `quader-bastion` alone, entrypoint the binary, no arguments), `make image-bastion`
+  (`IMAGE_BASTION`); `build.yml` builds, pushes by digest, asserts the SBOM attestations of, tags, writes the SPDX file of, uploads and
+  Scout-scans `guidedtraffic/quader-bastion` exactly as the documentation image, its output `bastion_digest` goes into
+  `deploy/helm/quader-bastion/values.yaml` and `chart-digests.sh` takes it as a fifth argument; the chart's default `image.repository` is
+  `guidedtraffic/quader-bastion` and its workload has no `args`. `quader serve --role bastion`, `serveBastion`, `internal/app/bastion.go`,
+  the edge `productBastionHeld` and `cmd/quader/bastion_test.go` are deleted (no alias, pre-alpha rule); `serve --role bastion` is now the
+  ordinary refusal of an unknown role. The job `image` of release.yml and performance.yml builds the image beside the product's and uploads
+  it as the artifact `quader-bastion-image`; `container-scan` builds and Trivy-gates it as well. `deploy/dev/bastion.sh` runs
+  `QUADER_BASTION_IMAGE` (default `guidedtraffic/quader-bastion:<DEV_TAG>`, `DEV_BASTION_IMAGE` of lib.sh) and loads it into the kind
+  nodes itself in `infra` and `install`; the interface-mismatch scenario builds both overlay images (`quader:iface`, `quader-bastion:iface`).
+  **Decided by the development agent:** (1) the Bastion's image travels to the kind legs as an artifact of its own,
+  `quader-bastion-image`, which `.github/actions/quader-image` loads only with `bastion: 'true'`, against the plan's "both into the
+  artifact quader-image": only the legs whose sets install a Bastion (`e2e-bastion`, `e2e-oci`; nightly `e2e-bastion`, `format-oci`)
+  download its 44.7 MB, and every other leg, one per format, downloads nothing more ("a format adds a constant"); held by
+  `TestTheBastionLegsLoadTheBastionImageOfTheRun`. (2) `bastion.sh` builds the checkout's Bastion image with `make image-bastion` when the
+  local Docker lacks it, as `up.sh` does for the profile `vuln`, and refuses any other missing image; a local `make e2e SET=bastion` needs
+  no extra step. (3) The container keeps its name `quader`. Measured (2026-12-07, details in
+  [bastion.md](../developer/bastion.md#the-bastions-image-measured-2026-12-07)): the image the Bastion runs 111.8 MB → 43.6 MB
+  (linux/arm64, with the web build), the product's image 111.8 → 107.9 MB, the product's binary (linux/amd64, `-s -w`, no UI bundles)
+  107.1 → 105.2 MB and 1,189 → 1,169 packages; the image started with a minimal volume configuration answered `/healthz` and `/readyz`.
+  Tests: `TestTheBastionLegsLoadTheBastionImageOfTheRun` (unit, milliseconds), the chart's and release workflow's assertions changed in
+  place (chart job, unchanged time), `TestAProfileScriptRunsTheImageItsCallerGave` and `TestAnImageAmongTheExtraHelmArgumentsIsRefused`
+  changed in place (stubs, under a second), the archtest fixture of the reverse rule (unit, milliseconds); no data, no new leg. CI: the job
+  `image` compiles one more binary (36.6 s wall on the development machine with the web stage shared; the plan's cold measurement 88
+  CPU-s) and uploads 44.7 MB more; `container-scan` one more build and two Trivy runs (not measured); a release two more platform builds,
+  push, attestations, SBOM and Scout (not measured). With 25 formats constant. Docker Hub creates the repository `guidedtraffic/quader-bastion`
+  on the first push, as it did for the documentation image. Only the first release shows the push, the attestations, the tags, the Scout
+  scan and the chart's digest; until then they are held by the workflow tests, not run.
 - **#32 A1 built (reservations, backend; the owner's #32-D1 "Option A" and #32-D2 "Option A" of 2026-12-06), in a builder's worktree,
   landing pending.** A manual claim of a local repository may name owners ([Q-AUTHZ-344](../spec/authorization.md#q-authz-344--a-name-reservation-is-a-manual-claim-with-owners)):
   a new name under it is published by its owners, `manage` or `content:bypass` (anyone else 403 `name_reserved`) and claimed for the

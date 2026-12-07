@@ -178,8 +178,8 @@ detail: [Install](docs/manual/operate/installation.md).
 
 ## 🏰 Bastion
 
-Bastion by Quader is a second, small deployment of the same image that serves your packages on the internet, to partners, customers
-and anonymous visitors, while your main installation stays inside your network.
+Bastion by Quader is a second, small deployment with an image of its own, `guidedtraffic/quader-bastion`, that serves your packages on
+the internet, to partners, customers and anonymous visitors, while your main installation stays inside your network.
 
 - **Read-only by construction:** it accepts no upload, holds no repository list and no permission, and has no database.
 - **Shields the main installation:** it serves from its own cache, blocks abusive clients in two stages, and bears the load alone.

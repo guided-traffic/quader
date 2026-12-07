@@ -835,7 +835,7 @@ marked [derived] are calculated from the defaults, not measured.
 - [H-472](../spec/bastion.md#h-472--a-fill-goes-on-after-its-client-has-left): a fill goes on after its client has left;
 - [H-473](../spec/bastion.md#h-473--the-bastions-binary-links-packages-of-the-main-installation-it-never-starts): the Bastion's own binary
   still links packages of the main installation it never starts, through the platform packages it shares (live until their split; the
-  chart runs the product image until the Bastion's image ships);
+  chart runs the binary from its own image, `guidedtraffic/quader-bastion`, since 2026-12-07);
 - [H-2585](../spec/bastion.md#h-2585--the-bastions-binary-carries-the-main-installations-configuration-types-and-their-validation): the
   Bastion's binary carries the main installation's configuration types and their validation (live; read once at start from the chart's
   file, reached by no request);

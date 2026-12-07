@@ -275,6 +275,9 @@ Locally `make e2e` builds what a set needs. A CI leg builds none of the images t
 - **The Quader image** is the one the job `image` of the same run built: the leg needs that job and loads the artifact `quader-image`
   through [quader-image](../../.github/actions/quader-image/action.yml) ([Q-ARCH-522](../spec/architecture.md#q-arch-522--the-kind-legs-load-the-quader-image-the-job-image-of-their-run-built-and-need-that-job)).
   Only the set `upgrade` still builds its second image, `make image-marked`.
+- **The Bastion's image** (`guidedtraffic/quader-bastion:dev`, R-BAS-001) comes from the same job as the artifact `quader-bastion-image`;
+  only the legs whose sets install a Bastion (`bastion`, `bastion-long`, `oci`) load it, through the same action with `bastion: 'true'`, and
+  name it as `QUADER_BASTION_IMAGE` (`TestTheBastionLegsLoadTheBastionImageOfTheRun`).
 
 ### The image of the end-to-end legs
 
@@ -3590,7 +3593,8 @@ their forwarders), and the first test calls `basFx` ([bastion_env_test.go](../..
    `10.244.0.0/16` as its `egress` (`basEgress` in [bastion_env_test.go](../../test/e2e/bastion_env_test.go)), so the Bastions' forwarded
    client address counts. The profile is returned to `default` at the end of the run, like
    the scatter profile, unless `QUADER_E2E_BASTION_KEEP=1`.
-2. `deploy/dev/bastion.sh infra`: the namespace `quader-bastion` (Pod Security `restricted`), the dev CA as an Issuer and as the trust bundle, the bucket credentials copied from
+2. `deploy/dev/bastion.sh infra`: the Bastion's own image (`QUADER_BASTION_IMAGE`, default `guidedtraffic/quader-bastion:<DEV_TAG>`, which
+   `make image-bastion` builds when the local Docker lacks it) loaded into the kind nodes, the namespace `quader-bastion` (Pod Security `restricted`), the dev CA as an Issuer and as the trust bundle, the bucket credentials copied from
    `quader-s3`, and [bastion.yaml](../../deploy/dev/bastion.yaml): the certificates of the two hosts, the signing key and Valkey password (internal-secrets-operator), the Valkey
    `bastion-valkey` with its NetworkPolicy, and the Job that makes the bucket `quader-bastion-partners`.
 3. The registrations `partners` and `partners-bucket` through the management API, their old tokens revoked, one `bst` token each, written into the Secrets `bastion-token-volume`

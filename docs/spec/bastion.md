@@ -38,7 +38,8 @@ This page specifies the Bastion ("Bastion by Quader"): a second, smaller deploym
 parties read access to the content of a main installation with the main installation's own tokens, keeps a cache of what it
 served, and takes as much load as possible off the main installation. It covers:
 
-- the deployment profile: a role of the Quader image, its own Helm chart `quader-bastion`, no PostgreSQL, no web interface, no
+- the deployment profile: a binary and image of its own (`guidedtraffic/quader-bastion`), its own Helm chart `quader-bastion`, no
+  PostgreSQL, no web interface, no
   settings outside the chart (*revised on 2026-11-26:* a Bastion's limits, throughput and switches come from its registration, R-BAS-093;
   not built);
 - the trust between the Bastion and the main installation: the Bastion token an administrator of the main installation issues,
@@ -191,10 +192,11 @@ Priority: **MVP** · Covers: DIST-024
   a ban names the third-party libraries the binary never contains; a reverse rule keeps the product's binary free of the Bastion's
   tree but its wire contract (`internal/bastion/iface`, `internal/bastion/cataloguebounds`); a test of the Bastion proves that it
   opens no connection to a PostgreSQL address.
-- *Until the Bastion's image ships (W99-B):* the chart `quader-bastion` runs the product image, which holds no `quader-bastion`,
-  with `quader serve --role bastion`. The product's binary keeps that path (`internal/app/bastion.go`) for exactly that long, and
-  the reverse rule admits that one edge by name; the image of its own, its digest in the chart and the deletion of the role's path
-  are one change.
+- The binary ships in an image of its own, `guidedtraffic/quader-bastion` (the Containerfile's target `bastion`: the distroless base
+  and `quader-bastion` alone, `ENTRYPOINT ["/usr/local/bin/quader-bastion"]`), built, attested, tagged and scanned with the release as
+  the product's image is, at the same version ([releasing.md](../developer/releasing.md#the-release-pipeline)). The chart
+  `quader-bastion` runs it with no arguments and pulls it by the digest the same release pushed (R-HA-047). The product's binary has
+  no path to the Bastion: `quader serve` knows no role `bastion`, and the reverse rule admits no edge into the Bastion's server.
 - The role is deployed only by the chart `quader-bastion` in `deploy/helm/quader-bastion` (R-BAS-045), never by the chart
   `quader`, and the chart `quader-bastion` renders no other role. Several Bastions in front of one main installation are several
   releases of that chart, each with a registration of its own (R-BAS-004).
@@ -2943,7 +2945,7 @@ A second Helm chart for this instance type (owner, [Q-BAS-5](#q-bas-5--a-second-
 
 | Resource | Name | Note |
 |---|---|---|
-| Deployment, or StatefulSet with `cacheVolume.type: persistent` | `<fullname>` | `quader serve --role bastion`; container ports `https` 8443 and `ops` 8081 |
+| Deployment, or StatefulSet with `cacheVolume.type: persistent` | `<fullname>` | the image `guidedtraffic/quader-bastion` (`quader-bastion`, no arguments); container ports `https` 8443 and `ops` 8081 |
 | ConfigMap | `<fullname>-config` | `/etc/quader/quader.yaml` from `config`, with the chart-managed keys |
 | Service | `<fullname>` (`https`, no session affinity), `<fullname>-ops` | — |
 | Ingress | `<fullname>` | host of `config.server.base_url`; `ingress.tls`; the annotations of `edgeLimit`, `cacheVolume.routeByPath` and `ingress.backendTLS` |
@@ -3035,7 +3037,7 @@ commonAnnotations: {}
 
 image:
   registry: docker.io                   # Docker Hub, as the chart quader
-  repository: guidedtraffic/quader       # the one Quader image
+  repository: guidedtraffic/quader-bastion # the Bastion's own image: quader-bastion and nothing else
   tag: ""                               # empty = chart appVersion
   digest: ""                            # example: sha256:<64 hex>; wins over tag
   pullPolicy: IfNotPresent
@@ -3043,7 +3045,7 @@ image:
 highAvailability:
   enforce: true                         # ≥ 2 replicas, a PDB, DoNotSchedule host spreading
 
-# ── Bastion pods: quader serve --role bastion ─────────────────────────────────
+# ── Bastion pods: quader-bastion ────────────────────────────────────────────
 replicaCount: 2                         # ignored when autoscaling.enabled; rendered into bastion.replicas
 minReadySeconds: 10
 revisionHistoryLimit: 5
@@ -9239,7 +9241,9 @@ Its entry in the decision log: [ADR-142](../decisions.md#adr-142--the-bastion-an
 (vulnerability reports of dependencies the role never runs) the module count met. Built in three packages: W99-A the binary and the
 archtest's guards (rooted at the binary, the ban of third-party libraries, the reverse rule for the product's binary); W99-B its
 image, the chart's default image and the deletion of `quader serve --role bastion`; W99-S the split of `internal/cluster`,
-`internal/httpserver`, `internal/blob` and `internal/blob/s3`, which empties the guard's lists of exceptions (H-473).
+`internal/httpserver`, `internal/blob` and `internal/blob/s3`, which empties the guard's lists of exceptions (H-473). *Built:* W99-A
+(2026-12-06) and W99-B (2026-12-07): the image `guidedtraffic/quader-bastion` of the Containerfile's target `bastion` is released with
+the product's, the chart `quader-bastion` runs it by its digest, and `quader serve` has no role `bastion` any more.
 
 **Rationale:** the owner's Bastion principle of 2026-11-26, "Je kleiner der Footprint, desto besser!": one binary with roles
 cannot be without the main installation's code. The Go linker drops most of the main-only packages from a Bastion-only binary
@@ -9789,8 +9793,8 @@ Status: **Decided by the development agent** — selected from the options below
 | (a) A second root struct `BastionConfig` loaded by `LoadBastion`, with its own generated JSON Schema (chosen) | Same loader, tags and units; a key of another section is unknown to the tree | The refusal of R-BAS-001 is the loader's own unknown-key error, naming key and role; the chart validates `config` against exactly the role's schema (R-HA-029) | Two trees and two schema files |
 | (b) The main tree with a role check per section | One tree | One file | The role's schema would list every key of the main installation; the refusal is a second mechanism |
 
-**Choice:** (a). Details: the binary `quader-bastion` loads this tree and no other (Q-BAS-22; until the Bastion's image ships,
-`quader serve --role bastion` of the product's binary chooses it before the main tree, by `--role` alone); `process.role` is not a
+**Choice:** (a). Details: the binary `quader-bastion` loads this tree and no other (Q-BAS-22; the product's binary has no role `bastion`
+since the Bastion's image shipped, W99-B); `process.role` is not a
 key of the tree, so a file that holds it is refused; the one configuration flag is `--log-level`; a file key or an environment variable of
 another section is refused with the key and the role in the message, and a mapping is walked, so `database.host` is named rather than
 `database`; the keys the chart renders carry the tag `chart:"managed"`, which the schema exports as `x-quader-chart-managed: true`
@@ -9896,8 +9900,8 @@ without an `Endpoint`: it is the one place besides `internal/app` that the endpo
 because the role has no endpoints, no host set and no surface (`internal/archtest/endpoint.go`). The development agent would revisit the exclusion of `admin
 config validate` when the first operator asks for an offline check of a Bastion file.
 
-**Applied in the spec:** R-BAS-001, R-BAS-006, R-BAS-043, R-BAS-044; code: `internal/bastion/server`, `internal/app/bastion.go`,
-`cmd/quader/serve.go`.
+**Applied in the spec:** R-BAS-001, R-BAS-006, R-BAS-043, R-BAS-044; code: `internal/bastion/server`,
+`cmd/quader-bastion/main.go` (`internal/app/bastion.go` and the role's branch of `cmd/quader/serve.go` until W99-B).
 
 ### Q-BAS-55 · What a render needs, and what the values file left open
 
@@ -11065,13 +11069,13 @@ checkout must not change for a test.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `go build -overlay` replaces `internal/bastion/iface/version.go` and the embedded `internal/api/v1/openapi.yaml` by copies that say 2; the binary goes into the release image as `guidedtraffic/quader:iface` (chosen) | Nothing in the tree changes; the real release code runs on both sides at versions 1 and 2 | No seam in production code; the test fails with a clear message when the line it replaces moves | The build takes a minute on a cold cache; the embedded OpenAPI document names the version too and the main installation refuses to start when it differs, so the overlay replaces that copy as well |
+| (a) `go build -overlay` replaces `internal/bastion/iface/version.go` and the embedded `internal/api/v1/openapi.yaml` by copies that say 2; the binaries go into the release images as `guidedtraffic/quader:iface` and `guidedtraffic/quader-bastion:iface` (chosen) | Nothing in the tree changes; the real release code runs on both sides at versions 1 and 2 | No seam in production code; the test fails with a clear message when the line it replaces moves | The build takes a minute on a cold cache; the embedded OpenAPI document names the version too and the main installation refuses to start when it differs, so the overlay replaces that copy as well |
 | (b) A build tag or an environment variable that raises the version | A seam in the binary | Faster | A way to run a Bastion at a wrong version in production |
 | (c) The integration tier only | No cluster | Cheap | The rolling upgrade of the main installation and the Bastion's upgrade are not shown |
 
 **Choice:** (a). The scenario upgrades the main installation to the `iface` image (`up.sh` with `QUADER_IMAGE`), waits for both replicas to report `quader_bastion_interface_mismatch 1`
-with the main installation's version 2, serves warm content, upgrades the Bastion to the same image (`bastion.sh install` with `QUADER_IMAGE`), and waits for the mismatch to clear; its cleanup returns both to the checkout's image. The image is
-never an extra helm argument: the scripts set it from `QUADER_IMAGE` with `--set-string`, which helm applies after every `--set`, and a `--set image.tag=iface` there left
+with the main installation's version 2, serves warm content, upgrades the Bastion to the build of the same overlay (`bastion.sh install` with `QUADER_BASTION_IMAGE=guidedtraffic/quader-bastion:iface`; the Bastion has an image of its own since W99-B), and waits for the mismatch to clear; its cleanup returns both to the checkout's images. The image is
+never an extra helm argument: the scripts set it from `QUADER_IMAGE` (`bastion.sh` from `QUADER_BASTION_IMAGE`) with `--set-string`, which helm applies after every `--set`, and a `--set image.tag=iface` there left
 both installations at the checkout's image ([Q-HA-489](ha-and-helm.md#q-ha-489--every-image-of-the-development-profiles-carries-the-checkouts-tag-and-the-charts-run-the-image-they-were-given)).
 
 **Rationale:** the property is that two real builds refuse each other and recover when both move. The development agent would revisit the choice if the version becomes a variable.
@@ -11637,8 +11641,8 @@ and never saw that the deployed binary was `cmd/quader`, the whole product. `Che
 the main installation's subsystems (PostgreSQL's driver, the backups' encryption, the signing libraries, the management API's,
 a local database file), naming the chain, with the two that the platform packages still bring in held by name until W99-S
 (`github.com/jackc` through `internal/cluster` and the PostgreSQL store, `filippo.io/age` through `internal/backup/format`);
-`CheckProductHoldsNoBastion` keeps every package of the Bastion's tree but the wire contract out of `cmd/quader`, past the one
-held edge of `quader serve --role bastion` (until W99-B). A format adds no Bastion code (R-BAS-057), and the exact allowlist
+`CheckProductHoldsNoBastion` keeps every package of the Bastion's tree but the wire contract out of `cmd/quader`, with no held edge
+since W99-B deleted `quader serve --role bastion` (2026-12-07). A format adds no Bastion code (R-BAS-057), and the exact allowlist
 refuses a format's package in the binary whatever the format.
 
 **Applied in the spec:** R-BAS-001, H-473, H-2585; code: [archtest/bastion.go](../../internal/archtest/bastion.go), `TestR_BAS_001_TheRoleOpensNoConnectionToPostgreSQL`, [developer page](../developer/bastion.md).
@@ -18426,7 +18430,8 @@ Stage: R-BAS-001 (the dependency closure of `cmd/quader-bastion`, [Q-BAS-129](#q
 
 Live on every Bastion, narrowed on 2026-12-06 (W99-A): the Bastion has its own binary, which holds no command, subsystem or bundle of
 the main installation (44 MB instead of 117 MB, 687 packages instead of 1,179, 65 modules instead of 124, measured for linux/amd64 with
-a release's UI bundles), and until its image ships the chart still runs the product image (Q-BAS-22). What is left: through `internal/cluster` (the Valkey client shares a package with the change log, the leases and the
+a release's UI bundles), and since 2026-12-07 (W99-B) the chart runs that binary from an image of its own, `guidedtraffic/quader-bastion`
+(Q-BAS-22). What is left: through `internal/cluster` (the Valkey client shares a package with the change log, the leases and the
 replica registry), `internal/httpserver` (the request context carries the audit source and the principal's scope and CI claims) and
 `internal/blob/s3` (the S3 client implements the blob store interface and the backup target) the binary's closure holds the PostgreSQL
 store (`internal/meta`, `meta/postgres`, `meta/postgres/q`, `backup/tables`) with PostgreSQL's driver (`github.com/jackc/pgx`),

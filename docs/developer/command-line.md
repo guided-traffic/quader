@@ -7,7 +7,7 @@ the manual's pages under [Install and operate](../manual/operate/overview.md).
 
 | Command | Flags | Behaviour |
 |---|---|---|
-| `quader serve` | `--role api\|packages\|worker\|web\|all` (overrides `process.role`, which has no default), `--config <file>`, `--log-level <level>` | Runs one replica until `SIGTERM` or `SIGINT`. A second signal ends the process at once. `--role bastion` runs the Bastion from the product's binary while the chart `quader-bastion` runs the product image; it goes when the Bastion's image ships. |
+| `quader serve` | `--role api\|packages\|worker\|web\|all` (overrides `process.role`, which has no default), `--config <file>`, `--log-level <level>` | Runs one replica until `SIGTERM` or `SIGINT`. A second signal ends the process at once. There is no role `bastion`: the Bastion is the binary `quader-bastion` of its own image. |
 | `quader migrate [up\|status]` | `--config <file>`, `--log-level <level>` | `up` (the default) applies the embedded migrations under the migration lock. `status` prints the state as JSON. |
 | `quader admin config validate` | `--format table\|json` (default `table`), `--config <file>`, `--log-level <level>` | Validates the file and the environment and prints the effective configuration with each value's source. Secrets are redacted. A map or a list prints as one JSON value, such as `server.endpoints`. |
 | `quader version`, `quader --version` | none | Version, commit and build date |

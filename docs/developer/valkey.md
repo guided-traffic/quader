@@ -215,7 +215,7 @@ e, found, err := store.Lookup(ctx, repoID, f)  // found == false: none, or a mal
 
 ## The Bastion's keys
 
-The Bastion (`quader serve --role bastion`, [bastion.md](bastion.md)) has an optional Valkey of its own (R-BAS-034). Its configuration
+The Bastion (the binary `quader-bastion`, [bastion.md](bastion.md)) has an optional Valkey of its own (R-BAS-034). Its configuration
 section `valkey` is the main installation's, and `BastionValkey.Valkey()` turns it into the client's configuration with the key prefix
 `quader-bastion:<valkey.key_prefix>:` (the host of `server.base_url` when empty). Only `internal/bastion/shared` imports `internal/cluster` for
 it, and what it calls are typed methods; nothing outside this package forms a key (Q-ARCH-16).

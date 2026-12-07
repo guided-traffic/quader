@@ -39,8 +39,8 @@ parallel: it says which package owns which file, which seams join them, how a re
   Two more rules hold the binary: `CheckBastionModules` follows its closure into third-party code and refuses the libraries of
   `bastionModuleBans()` (PostgreSQL's driver, `filippo.io/age`, the signing libraries, the management API's, `bbolt`), naming the chain,
   with `github.com/jackc` and `filippo.io/age` held by name through `bastionModuleHeld()` until W99-S; `CheckProductHoldsNoBastion`
-  keeps every package of `internal/bastion/**` but `iface` and `cataloguebounds` out of `cmd/quader`, past the one edge
-  `internal/app` → `internal/bastion/server` that `quader serve --role bastion` needs while the chart runs the product image (until W99-B).
+  keeps every package of `internal/bastion/**` but `iface` and `cataloguebounds` out of `cmd/quader`, with no exception: the Bastion runs
+  only from its own image, `guidedtraffic/quader-bastion`, and `quader serve` has no role `bastion` (W99-B).
   A main-side decision that reads the wire contract lives under `internal/bastionmain` (`servedknown` moved there for this rule).
 - **The role builds real components only.** There is no placeholder client, cache, download buffer, guard or engine, and `engine.Deps` has no
   `Stubbed`: `server.New` fails when a component cannot be built, and `engine.New` refuses a missing dependency except `Deps.Shared`: a nil one is replaced by the local form (`shared.NewLocal`, one replica's worth), which is what the engine tests rely on; `server.New` always passes the real one. The operations of the
@@ -1278,8 +1278,28 @@ else. A measurement, taken once and not a test (linux/amd64, `CGO_ENABLED=0 -tri
 | modules in the build information (what an image scanner reads) | 124 | 65 |
 | commands | `serve` (every role), `migrate`, `backup`, `admin`, `version` | none: it serves |
 
-The product's binary still links the Bastion's server through `quader serve --role bastion` until the Bastion's image ships (W99-B);
-the split of the platform packages (W99-S) takes the Bastion's remaining main-only packages and the modules `pgx`, `puddle`,
+## The Bastion's image (measured 2026-12-07)
+
+The image `guidedtraffic/quader-bastion` is the [Containerfile](../../Containerfile)'s target `bastion`: the distroless base of
+`RUNTIME_BASE_IMAGE` and `/usr/local/bin/quader-bastion`, `USER 65532:65532`, ports 8443 and 8081, the binary as the entrypoint with no
+arguments. `make image-bastion` builds it locally, the job `image` of both workflows for the kind legs, `build.yml` for a release (pushed,
+attested, tagged, SBOM'd and scanned as the product's image, its digest into the chart `quader-bastion`). With it W99-B deleted
+`quader serve --role bastion`, `internal/app/bastion.go` and the reverse rule's held edge, so the product's binary no longer links the
+Bastion's server or its web interface. A measurement, taken once and not a test:
+
+| | before W99-B (`a34211bc9`) | after W99-B |
+|---|---|---|
+| image the Bastion runs, linux/arm64, `make image`/`make image-bastion` with the web build | `guidedtraffic/quader`, 111.8 MB | `guidedtraffic/quader-bastion`, 43.6 MB |
+| the product's image, the same build | 111.8 MB | 107.9 MB |
+| the product's binary in its image, linux/arm64 | 109.4 MB | 105.5 MB |
+| the product's binary, linux/amd64, `-s -w`, no UI bundles | 107.1 MB, 1,189 packages (273 of this module) | 105.2 MB, 1,169 packages (254 of this module) |
+| `quader-bastion`, linux/amd64, `-s -w`, no UI bundles | 41.5 MB, 65 modules | unchanged |
+
+The product's modules stay 124: the Bastion's tree brings no third-party module the product lacks. The image was started once with a
+configuration of the volume backend and an unreachable main installation: `--version` printed the version line, `/healthz` and `/readyz`
+answered 200, the client listener answered, and `quader_bastion_main_reachable` was 0.
+
+The split of the platform packages (W99-S) takes the Bastion's remaining main-only packages and the modules `pgx`, `puddle`,
 `pgpassfile`, `pgservicefile`, `age`, `hpke`, `klauspost/compress` and `jsonschema` out of it (H-473).
 
 ## How the role is wired (package 4c)

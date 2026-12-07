@@ -6587,8 +6587,8 @@ Priority: **P1** · Covers: HA-056
   The chart's defaults are `image.registry: docker.io` and `image.repository: guidedtraffic/quader`
   ([values.yaml](../../deploy/helm/quader/values.yaml)). In the packaged charts the release job sets
   `image.tag` to the release version and `image.digest` to the digest of the image index the same release pushed (both
-  architectures and the attestations): `guidedtraffic/quader`'s in `quader` and `quader-bastion`, `guidedtraffic/quader-docs`'s in
-  `quader-docs`. An installation pulls by digest by default, so a tag moved on Docker Hub reaches no one; the chart job asserts the
+  architectures and the attestations): `guidedtraffic/quader`'s in `quader`, `guidedtraffic/quader-bastion`'s in `quader-bastion`
+  (the Bastion's own image, [bastion.md](bastion.md) R-BAS-001), `guidedtraffic/quader-docs`'s in `quader-docs`. An installation pulls by digest by default, so a tag moved on Docker Hub reaches no one; the chart job asserts the
   digest in every package before it publishes (`.github/scripts/chart-digests.sh`). Anonymous pulls from Docker Hub are subject to its
   rate limits (Q-HA-11, option (d)). Mirrors are the operator's (air-gapped, below).
 - **Attestations, no signatures (owner decision of 2026-10-29).** The image index of each release
@@ -12327,7 +12327,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 Context: every role of the binary (`api`, `packages`, `worker`, and the development roles `web` and `all`) starts the Valkey
 client at step 7 and runs step 10, so all of them wait (Q-HA-330); the `shell` has no client. The quader Bastion
-(`--role bastion`) uses the same client, `cluster.NewValkey` with `WithoutKeyspace`, from
+(the binary `quader-bastion`) uses the same client, `cluster.NewValkey` with `WithoutKeyspace`, from
 [shared/valkey.go](../../internal/bastion/shared/valkey.go) (`Open`), and its Valkey is optional: "Valkey being unavailable never
 makes a replica unready" ([bastion.md](bastion.md) R-BAS-034), and that includes a refusal, which `Open` only logs.
 
@@ -13509,6 +13509,9 @@ interface-mismatch scenario (Q-BAS-111) passed `--set image.tag=iface`, both ins
 runs after this change). The scripts refuse an `image`, `image.registry`, `image.repository`, `image.tag` or `image.digest` among their
 extra arguments and name `QUADER_IMAGE` (`refuse_image_extra` of [lib.sh](../../deploy/dev/lib.sh)), and the scenario gives its image
 as `QUADER_IMAGE`; `TestAnImageAmongTheExtraHelmArgumentsIsRefused` and `TestAProfileScriptRunsTheImageItsCallerGave` hold both.
+Since the Bastion has an image of its own (W99-B, 2026-12-07), `bastion.sh` runs `QUADER_BASTION_IMAGE` (default
+`guidedtraffic/quader-bastion:<DEV_TAG>`, built by `make image-bastion` when the local Docker lacks it), loads it into the kind nodes
+itself, and names `QUADER_BASTION_IMAGE` in its refusal; `e2e.sh` hands it to the tests beside `QUADER_IMAGE`.
 
 **Applied in the spec:** none (development tooling). Code: [dev-tag.sh](../../deploy/dev/dev-tag.sh), `image_values` and
 `release_values` of [lib.sh](../../deploy/dev/lib.sh), [up.sh](../../deploy/dev/up.sh), [bastion.sh](../../deploy/dev/bastion.sh),

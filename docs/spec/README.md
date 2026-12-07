@@ -95,7 +95,7 @@ download list both showed go1.27.3 as current stable; raised to the patch releas
 one container image serves UI, management API and package protocols.
 
 **INV-2 · Process model and roles.** One binary and one container image, `quader`, with roles. Two internet-facing
-units have a binary of their own and link none of the product's subsystems: the public documentation site, `quader-docs`
+units have a binary and a container image of their own and link none of the product's subsystems: the public documentation site, `quader-docs`
 ([architecture.md](architecture.md) R-ARCH-039), and the Bastion, `quader-bastion` ([bastion.md](bastion.md)
 [Q-BAS-22](bastion.md#q-bas-22--the-bastion-is-a-binary-of-its-own-that-links-none-of-the-main-installations-subsystems), #99). A
 role is a set of enabled subsystems and wiring areas chosen by configuration, not a separate build,
@@ -125,12 +125,12 @@ built in phase 6a). Roles:
   runs one;
 - `backup` (the backup and restore commands, run as Kubernetes Job or CronJob) and `bastion` (the internet-facing
   read-only cache instance of [bastion.md](bastion.md), deployed only by the chart `quader-bastion`, without
-  PostgreSQL; Q-BAS-22), both unchanged by the cut. The Bastion's process is the binary `quader-bastion`; `quader serve --role
-  bastion` stays in the product's binary only while the chart runs the product image, until the Bastion's image ships.
+  PostgreSQL; Q-BAS-22), both unchanged by the cut. The Bastion's process is the binary `quader-bastion` of the image
+  `guidedtraffic/quader-bastion`; `quader serve` has no role `bastion`.
 
 A variant of a role by path prefix or by queue is a pool of that role, rendered from chart values without code
 ([ha-and-helm.md](ha-and-helm.md) R-HA-062). The configuration key `process.role` selects the role of `quader serve`:
-`api`, `packages`, `worker`, `scanner`, `bastion`, `web` or `all`, with no default ([architecture.md](architecture.md)
+`api`, `packages`, `worker`, `scanner`, `web` or `all`, with no default ([architecture.md](architecture.md)
 R-ARCH-001). `web` is `api` and `packages` in one process, the role of the releases before the cut; the binary keeps it
 for development and as the replica of the integration tests ([ha-and-helm.md](ha-and-helm.md) Q-HA-315). `all` is every
 role but `bastion` in one process, for a binary started outside the chart during development; the chart renders

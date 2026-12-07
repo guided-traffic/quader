@@ -904,8 +904,8 @@ needs a migration plan for the existing Deployments.
 
 ## The Bastion chart
 
-The second chart, [deploy/helm/quader-bastion](../../deploy/helm/quader-bastion), deploys the Bastion: `quader serve --role bastion`,
-a read-only, internet-facing cache in front of a main installation ([spec/bastion.md](../spec/bastion.md), R-BAS-001, R-BAS-002,
+The second chart, [deploy/helm/quader-bastion](../../deploy/helm/quader-bastion), deploys the Bastion: the image `guidedtraffic/quader-bastion`
+(the binary `quader-bastion`, run with no arguments; the release writes its digest into `image.digest`), a read-only, internet-facing cache in front of a main installation ([spec/bastion.md](../spec/bastion.md), R-BAS-001, R-BAS-002,
 R-BAS-025, R-BAS-030, R-BAS-033, R-BAS-038, R-BAS-040 to R-BAS-047; the security view is
 [security/bastion.md](../security/bastion.md)). It is separate from the chart `quader` on purpose (Q-BAS-5): no PostgreSQL, no
 object store of the main installation, no migration Job, no second role, no Secret, no Role and no RoleBinding. The helper
