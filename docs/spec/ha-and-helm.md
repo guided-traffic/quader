@@ -1868,7 +1868,10 @@ The two download probes of the table start with the load and take about 512 s; o
 a condition: that probe is cut exactly once, by that pod, and resumes with `206`. The other takes the replica the edge gives it. A
 cut on a pod that was not evicted, two cuts on one evicted pod, a refused request (`429`, `5xx`) or a SHA-256 that does not match fail the
 test. Four upload probes of 400 MiB at 2 MiB/s (200 s) start right before the fault, so the cut of a receiving pod that is evicted (about 115 s after the
-fault) falls into them; the client repeats a cut upload from the start, at most once, and the stored file must match.
+fault) falls into them; the client repeats a cut upload from the start, at most once, and the stored file must match. The four are four
+clients, each a service account of its own: one caller's uploads hold at most its share of a replica's spool
+([storage.md](storage.md) R-STOR-004, H-14), which is 1 GiB in the test profiles, so three probes of one caller that the edge puts on
+one replica would be refused with `503` before their body, as the product must.
 
 **A drain per role** (phase 6a). For each of `api`, `packages` and `worker` (and a worker pool of the queue `vuln` when the
 run configures one), the pods of that role alone are evicted one after the other through the eviction API, each after the

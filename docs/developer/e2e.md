@@ -2289,7 +2289,9 @@ passes to `up.sh` in place of `scatter`.
 4. Extras `begin` (the download probes start), then the warm-up: 2 minutes from the start of the load.
 5. Six `system.probe` jobs of 450 steps start, and the test waits until both main workers run one (they start after the warm-up: forcing the
    collection run took 3 minutes in the first run, and probe jobs started with the load had ended by the eviction). Extras `beforeDrain`: the full
-   collection run is started until the evicted worker holds it (a run the other worker claims is cancelled), then the upload probes start.
+   collection run is started until the evicted worker holds it (a run the other worker claims is cancelled), then the upload probes start,
+   each with a token of a service account of its own (`e2e-xfer-up0` to `e2e-xfer-up3`): one caller's uploads hold at most its share of a
+   replica's spool (R-STOR-004, H-14; 1 GiB in the profiles), so three 400 MiB probes of one caller on one replica are refused.
 6. `d.Run`: `drain.sh [--also ...] <node>`. Then 3 minutes of load, the load stops, every probe job ends.
 7. `d.Verify` (the variant's own condition and the shared ones), then the load's conditions (every command exits `0`, k6 only `2xx` and
    `304`, the p99 from the first eviction until 2 minutes after the drain at most twice the warm-up's, every acknowledged publish

@@ -4775,6 +4775,25 @@ order is what a user or an operator meets first. The state is kept here.
 
 ### Tests and tools
 
+- **Read on 2026-12-07: the nightly HA and Performance run 47813066560 (head d7b7bfbda), seven red legs against the green run
+  47638922542 (head 2f2bf9f7c), three causes.** (1) **The upload probes of the drain under load, a test made outdated by W68-C**
+  (cd40bcc2c, one caller's share of a replica's spool, R-STOR-004, H-14): `drain-load-b`, `-c`, `-e` and `nuget-ha` failed R-HA-059's
+  "a refused request fails the test" on upload probes answered `503` in under a second. The four probes of 400 MiB ran under one
+  token of `e2e-xfer`; the share in the profiles is 1 GiB (spool 4Gi less 2GiB headroom, 50 %, raised to `upload.max_size` 1GiB), and
+  in variant B the evicted pod's log shows probes 1 and 3 on it and probe 0 refused there 430 ms later (1.2 GiB of one caller). The
+  product does what the spec says; the probes are four clients now, each a service account of its own (`drain_transfers_test.go`).
+  Not run on a kind cluster before landing: the next nightly shows it. (2) **CPU taken by neighbours, no product cause**: `ha-suite`
+  (both object-store outages stopped at the health check before the fault: warm-up p99 27.6 s against 567 ms green; the leg's pod got
+  12.9 cores of a host at 29.8 of 32, green 23 of 23.5), `drain-load-pooler` (the kernel-memory gate answered `503 server_busy` to the
+  setup's DELETE when every packages pod held 110 to 120 MiB of socket buffers; the leg's pod got 14.2 cores of a host at 29.4, three
+  Test and Release kind legs beside it; green held 3 MiB at most) and `nuget-ha`'s p99 after the drain (3.3 s against twice 728 ms; the
+  pod went from 23 cores in the warm-up to 16.6 with three kind legs beside it). The same load took 23.0 cores in the red warm-up of
+  `nuget-ha` and 24.5 in the green one: no rise of the product's CPU. (3) **`npm-ha`**: R-HA-057's clearing after the Valkey outage took
+  15.03 s against a bound of 15 s (earlier nightlies 10.3, 13.0, 13.1, 14.4 s), measured by a poll whose step is a kubectl call and a
+  `/readyz` per pod; the Sentinel mode's reconnect did not change in substance since the green run (b28bdb1e8 added the endpoint mode and changed only
+  how the Sentinel mode records the primary's address). No artifacts:
+  the runner received a shutdown signal after the test had ended. A finding for a recurrence read, not a change.
+
 - **Closed, as read on 2026-11-30:** the layout checks run in five parts now (job names "UI layout checks (screens, part n of 5)" in run 46409145704, verified); shard b repaired in the entry; B-1126c changed both checks' methods (closed 22:55); Bastion connected at 21:00. As it stood: **Read on 2026-11-26 from 17:00 (the pipeline window): the runs of the day's pushes, the nightly, and the owner's installation
   after v0.154.0.** (1) `UI layout checks` was cancelled by its timeout of 75 minutes in every Test and Release run since 08:00
   (seven runs); its duration grew from 60 minutes on 2026-11-25 19:00 to 74 on 2026-11-26 07:29 with every landed UI package; the render
