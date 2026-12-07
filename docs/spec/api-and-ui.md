@@ -24848,6 +24848,14 @@ lower-case letters, not of the line), a mark on the last baseline 3.5 px high, t
 this kind the owner or the checks found is larger. The development agent revisits the value if the fonts or their sizes change (the
 test logs the largest distance on every run).
 
+**The face a line is measured in (2026-12-07):** a line is measured on its first text in the face of the block that holds it, and on
+its first box only where it has no such text. The monospace face is the system's (Q-UI-1211), and its glyphs sit on the line's
+baseline while its ascent and descent stand around it by the face's own metrics: a value that starts a line (`deploy is granted by
+one source:` of the permission explanation) stood within the tolerance with Menlo on macOS and 1.5 px off with the monospace face of
+the CI runners (run 47758159114), though the row is the same. The fixture of
+[layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts) holds the case with a face of Liberation Mono's ascent and
+descent on every system. The tolerance stays 1 px.
+
 **Applied in the spec:** R-UI-172, R-UI-175. Code: [layout.ts](../../web/e2e/renders/layout.ts) (`LINE_TOLERANCE`). Tests:
 [layout-checks.spec.ts](../../web/e2e/renders/layout-checks.spec.ts) (the sweep, and 1.5 px found, 0.5 px not).
 

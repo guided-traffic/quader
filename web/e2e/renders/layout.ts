@@ -153,7 +153,8 @@ export function layoutFindings(): LayoutFinding[] {
   //     bar's name at its start and its actions at its end, the Bastion's name of two lines among them), and the search stops;
   //   - running text (inline boxes in a block): one row, unless the line broke between them;
   //   - a table's cell bounds the search: the row of a table is the check `row-offset`'s.
-  // Its middle must be the middle of the text's first line within LINE_TOLERANCE px; a unit after its text may instead stand on
+  // Its middle must be the middle of the text's first line within LINE_TOLERANCE px, the line measured on its text in the face of the
+  // text's block (lineBox: a value in the system's monospace face that starts the line stands by that face's metrics); a unit after its text may instead stand on
   // the text's last line (it continues the text: a "new window" mark after a link of two lines); a picture (an avatar, a project's
   // mark, a grade's shield) at least 1.5 lines high beside a text of two lines or more is centred on the first two lines or on the
   // whole text (a card's figure); a control beside a framed box (a code block, a list of members) stands on the box, not on the
@@ -222,6 +223,19 @@ export function layoutFindings(): LayoutFinding[] {
     const right = Math.max(...rects.map((r) => r.right));
     return new DOMRect(left, top, right - left, bottom - top);
   };
+  /** The font family of the text a box of lines() holds. */
+  const faceOf = new WeakMap<DOMRect, string>();
+  /**
+   * The box a line is measured on: its first box in the face of the block that holds the text (`of`), else its first box. A value in
+   * another face (a `code` in the system's monospace face, Q-UI-1211) sits on the line's baseline, but its face's content area
+   * stands around that baseline by the face's own ascent and descent, which differ per system: measured on such a box, the
+   * permission explanation's row stood within the tolerance with Menlo on macOS and 1.5 px off on the CI runners (Q-UI-722).
+   */
+  const lineBox = (line: DOMRect[], of: Node): DOMRect | undefined => {
+    const el = of.nodeType === Node.ELEMENT_NODE ? (of as Element) : of.parentElement;
+    const face = el ? getComputedStyle(el).fontFamily : '';
+    return line.find((r) => faceOf.get(r) === face) ?? line[0];
+  };
   /** The visible text of a node outside every unit and every positioned box, as its lines (top to bottom), each a list of boxes. */
   function lines(node: Node): DOMRect[][] {
     const rects: DOMRect[] = [];
@@ -232,8 +246,12 @@ export function layoutFindings(): LayoutFinding[] {
       for (let e: Element | null = p; e && e !== node; e = e.parentElement)
         if (positioned(e)) return;
       range.selectNodeContents(t);
+      const face = getComputedStyle(p).fontFamily;
       for (const r of Array.from(range.getClientRects()))
-        if (r.width > 0.5 && r.height > 0) rects.push(r);
+        if (r.width > 0.5 && r.height > 0) {
+          rects.push(r);
+          faceOf.set(r, face);
+        }
     };
     if (node.nodeType === Node.TEXT_NODE) take(node);
     else if (node.nodeType === Node.ELEMENT_NODE) {
@@ -453,9 +471,10 @@ export function layoutFindings(): LayoutFinding[] {
       continue;
     }
     const m = middle(box);
-    const targets = [middle(firstBox)];
+    // Each line on its box in the face of its text's block (lineBox): a value in the monospace face that starts it is no measure.
+    const targets = [middle(lineBox(first, found.node) ?? firstBox)];
     if (found.side === 'before') {
-      const lastBox = last[last.length - 1];
+      const lastBox = lineBox(last.slice().reverse(), found.node);
       if (lastBox) targets.push(middle(lastBox));
     }
     // A picture of two lines and more: centred on the first two lines (a name and its key), or on its whole text (a card's figure).

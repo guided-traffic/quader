@@ -72,6 +72,8 @@ async function check(
   await page.evaluate(async () => {
     await document.fonts.load('16px "Material Icons"', 'expand_more');
     await document.fonts.load('600 14px "Inter Variable"', 'a');
+    // A fixture's face of its own (the monospace face of the explanation's fixture); nothing where no fixture declares it.
+    await document.fonts.load('14px "Fixture Mono"', 'a');
     await document.fonts.ready;
   });
   return page.evaluate(layoutFindings);
@@ -762,6 +764,32 @@ test.describe('a control or an icon beside its text (R-UI-170, R-UI-175)', () =>
     expect(low[0]!.detail).toMatch(/1\.\d px below/);
     const ok = await check(page, icon('vertical-align:top;margin-block:calc((21px - 18px) / 2)'));
     expect(ok, describe(ok)).toEqual([]);
+  });
+
+  test("R-UI-175 a line that starts with a value in the monospace face is measured on its own face's text, whatever the system's monospace face measures", async ({
+    page,
+  }) => {
+    // The monospace face is the system's (Q-UI-1211): Menlo on macOS, another on the Linux runners of CI. Their glyphs sit on the
+    // line's baseline as Inter's do, but their content areas stand differently around it, by each face's ascent and descent: the
+    // explanation's row stood within the tolerance on macOS and 1.5 px off in CI (Q-UI-722). The face below is Inter with about Liberation
+    // Mono's ascent and descent (0.8335 and 0.3003 of the em), so the fixture measures the same on every system: 2 px off on the
+    // value's box. The row is the explanation's step (web/src/app/features/permissions/explanation.ts).
+    const mono = `@font-face { font-family: 'Fixture Mono'; src: url(${dataUrl('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')}) format('woff2');
+      ascent-override: 83.35%; descent-override: 30.03%; line-gap-override: 0%; }`;
+    const step = (icon: string, line: string): [string, string] => [
+      `<div class="row"><span class="material-icons step-icon"${icon}>check</span><div class="step-text"><p class="line">${line}</p></div></div>`,
+      `${mono} .row { display: flex; align-items: flex-start; gap: 8px; } .step-icon { flex: none; font-size: 20px; } p { margin: 0; }
+       code { font-family: 'Fixture Mono'; } code[translate='no'] { display: inline-block; }`,
+    ];
+    const value = '<code translate="no">deploy</code> is granted by one source:';
+    const ok = await check(page, ...step('', value));
+    expect(ok, describe(ok)).toEqual([]);
+    // The same row with the icon 4 px low is found: the line is still measured, on the text in the row's face.
+    const low = await check(page, ...step(' style="margin-block-start:4px"', value));
+    expect(only(low, 'off-line'), describe(low)).toHaveLength(1);
+    // A line in the monospace face alone has no other text to stand on: its own box is the line, and the icon off it is found.
+    const alone = await check(page, ...step(' style="margin-block-start:4px"', '<code translate="no">deploy</code>'));
+    expect(only(alone, 'off-line'), describe(alone)).toHaveLength(1);
   });
 
   test('R-UI-175 a picture of two lines (a 32 px avatar beside a name and its user name) is centred on both lines', async ({
