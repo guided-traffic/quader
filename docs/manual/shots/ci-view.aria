@@ -193,12 +193,12 @@
           - button "Actions for 4711, 4712, 4713"
       - row:
         - cell
-      - row "Grants of acme/customer-portal/web-frontend acme/customer-portal/web-frontend ID 4711 web-frontend/web-frontend-release-tags read 4 repositories <time> Actions for acme/customer-portal/web-frontend":
+      - row "Grants of acme/customer-portal/web-frontend acme/customer-portal/web-frontend ID 4711 web-frontend/web-frontend-release-tags web-frontend/web-frontend-group-scopes-publish deploy, read 4 repositories <time> Actions for acme/customer-portal/web-frontend":
         - rowheader "Grants of acme/customer-portal/web-frontend acme/customer-portal/web-frontend ID 4711":
           - button "Grants of acme/customer-portal/web-frontend"
           - text: acme/customer-portal/web-frontend ID 4711
-        - cell "web-frontend/web-frontend-release-tags"
-        - cell "read 4 repositories"
+        - cell "web-frontend/web-frontend-release-tags web-frontend/web-frontend-group-scopes-publish"
+        - cell "deploy, read 4 repositories"
         - cell "<time>":
           - time: <time>
         - cell "Actions for acme/customer-portal/web-frontend":
