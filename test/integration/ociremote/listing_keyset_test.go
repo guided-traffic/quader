@@ -15,8 +15,11 @@ import (
 // page, on one deep in the list and oldest or lowest first, and the image's latest tag reads one entry of each kind: its highest release
 // before a higher pre-release (Q-API-433, Q-OCI-270). The sort key PostgreSQL derives from a tag (oci_tag_sort_key, migration 00116) and
 // whether it calls the tag a pre-release (oci_tag_prerelease, migration 00126) are the format's, byte for byte and answer for answer,
-// over one table of tags. 2,201 tiny tag entries of one pulled image are written by SQL, listed as a background download lists them;
-// about 2 s on the stack.
+// over one table of tags. 3,001 tiny tag entries of one pulled image are written by SQL, listed as a background download lists them;
+// about 2 s on the stack. A thousand of them are versions: the planner calls about a fifth of the entries an index range returns kept
+// by the checks per entry (each EXISTS half), so with 200 versions it expected fewer than a page and read the whole range and sorted
+// it, a plan as cheap by its estimate as the walk in the order of the index, which a column added to items (00214) tipped. With a
+// thousand the page ends in the range, and a page deep in the list starts at 0.500.
 func TestR_API_010_APageOfARemotesTagsReadsNoTagPastItsLimit(t *testing.T) {
 	e := newEnv(t, options{})
 	rep := e.start(1)[0]
@@ -24,10 +27,10 @@ func TestR_API_010_APageOfARemotesTagsReadsNoTagPastItsLimit(t *testing.T) {
 	e.st.Exec(`INSERT INTO remote_cache_entries (repo_id, path, variant, kind, blob_sha256, upstream_url, fetched_at, validated_at, expires_at,
 	                                              last_used_at, background_sha256)
 		SELECT c.repo_id, 'library/alpine/_tags/' || CASE WHEN g <= 2000 THEN 'm' || lpad(g::text, 4, '0')
-		                                                  WHEN g <= 2200 THEN '0.' || (g - 2000)::text ELSE '3.20-rc.1' END,
+		                                                  WHEN g <= 3000 THEN '0.' || (g - 2000)::text ELSE '3.20-rc.1' END,
 		       '', 'metadata', c.blob_sha256, c.upstream_url,
 		       c.fetched_at + make_interval(secs => g), c.validated_at, c.expires_at, c.last_used_at, c.blob_sha256
-		  FROM remote_cache_entries c, generate_series(1, 2201) g
+		  FROM remote_cache_entries c, generate_series(1, 3001) g
 		 WHERE c.path = 'library/alpine/_tags/3.19' AND c.kind = 'metadata'`)
 	e.st.Exec("ANALYZE remote_cache_entries")
 	repo := e.st.Text(`SELECT id::text FROM repositories WHERE key = $1`, rAnon)
@@ -69,7 +72,7 @@ func TestR_API_010_APageOfARemotesTagsReadsNoTagPastItsLimit(t *testing.T) {
 		"max_rows": "51",
 	}
 	kFirst := testenv.QueryText(t, "package_view.sql", "PackageViewTagKeyDesc", keyArgs)
-	midKey, _ := e.st.VersionKey("oci", "0.100")
+	midKey, _ := e.st.VersionKey("oci", "0.500")
 	keyArgs["after_key"] = fmt.Sprintf(`'\x%x'::bytea`, midKey)
 	kDeep := testenv.QueryText(t, "package_view.sql", "PackageViewTagKeyDesc", keyArgs)
 	keyArgs["after_key"] = `''::bytea`
