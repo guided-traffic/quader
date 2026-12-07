@@ -2512,6 +2512,26 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   symbols 5; about 0.2 s, payloads of bytes); integration `test/integration/nuget` 4 new or changed tests: autocomplete 10.5 s, the
   local symbol server 5.3 s, the remote and virtual symbol proxy 5.6 s (each one stack, one worker for the indexing, the 8 KB package),
   the indexing job's existing test 4.5 s as before; the integration leg gains about 21 s, no e2e leg and no other format's leg changes.
+- **NuGet autocomplete and search find a typo, built 2026-12-07 in a builder's worktree (H-2850 closed).** **Decided by the development
+  agent under the owner's rule of 2026-12-06** ("the best possible search"): the similar rung of every search of names (Q-API-500) is the
+  last rung of autocomplete and of the protocol's search (Q-NUGET-180): a free-text term or an autocomplete word of one word of 4
+  characters or more reads the 8 words of the vocabulary `search_words` most like it at the ladder's threshold 0.4
+  (`textfold.SimilarityThreshold`, the one the file search and the package searches use), and an ID that holds one as a whole word
+  matches, ranked after exact, prefix, token prefix and substring (and in the search after a match by another field): `newtonsfot` finds
+  `Newtonsoft.Json`. Reused, not rebuilt: `view.SimilarRe`, `SearchSimilarWords`, `textfold.WholeWords`. **No migration:** every NuGet
+  package has its `packages` row, whose trigger of 00214 puts the words of its ID into the vocabulary, and the words are read through
+  `search_words_trgm`; a trigram index on `nuget_version.lower_id` would never be read, since the statements pick the latest row of
+  every package before they test a term (Q-NUGET-12), so the rung costs one regular expression over a short ID per latest row, only for
+  a term with similar words. A remote that forwards keeps the upstream's matching; a remote's cache-only answer, a virtual repository's
+  local members and the scan of a caller who reads row by row run the same statements and get the rung. The gaps of the vocabulary
+  (H-2614 swapped letters in a short word, H-2616 the 8 words of all names) now name NuGet too. **Test cost:** no unit test (the rung is
+  SQL; the fakes have no vocabulary); integration `test/integration/nuget`: `TestR_NUGET_011_AutocompleteCompletesIDsAndListsVersions`
+  gains two typo cases, two pushed packages of a few hundred bytes and four requests for the ladder of one word (completion, search, the
+  row-level scan), `TestR_NUGET_010_IDTokensAndSubstringsMatch` two cases on its existing stack; no new stack, the two tests ran 2.3 s
+  and 1.8 s in the package's run (the leg gains well under a second), no e2e leg and no other format's leg changes. In the same run
+  `TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers` failed at random: it pushed the package and its symbol
+  package in a map's order, and the symbol package first answers 404; fixed in its own commit (a slice). H-2853 (the lag gauge) was left: the table keeps no time a symbol package was
+  stored, and the packages no job reached (H-2854) would keep the gauge rising, so it needs a decision of what it counts.
 - **Storage O1 presented, 2026-12-06 (what a repository cap adds beside the cleanup rules' "keep the newest N"):** (a) no separate
   caps — "keep the newest N" is the one way, the cap settings and their spec (R-REPO-007, R-STOR-044) go, Maven snapshots become units of
   the cleanup engine when Maven arrives, recommended (removing an OCI tag frees its layers only after the untagged window of 90 days, so

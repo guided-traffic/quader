@@ -1,7 +1,8 @@
 # Searching names
 
 The searches of names that run on trigrams: the file search (`GET /api/v1/search/items`, R-API-028), the suggestions' kinds `file` and
-`package` (R-API-060 to R-API-064) and the package list's text (`GET /api/v1/packages?q=`, R-API-029). The rules are in
+`package` (R-API-060 to R-API-064), the package list's text (`GET /api/v1/packages?q=`, R-API-029), and the similar rung of NuGet's
+protocol search and autocomplete ([nuget.md](nuget.md#search), Q-NUGET-180). The rules are in
 [api-and-ui.md](../spec/api-and-ui.md) (R-API-028, Q-API-274, Q-API-500 to Q-API-503); what a caller may learn through them is in
 [security/search.md](../security/search.md).
 

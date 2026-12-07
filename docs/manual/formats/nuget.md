@@ -57,7 +57,7 @@ Restoring needs read, pushing and relisting deploy, unlisting and deleting delet
 
 `packages.lock.json` (switched on with `RestorePackagesWithLockFile`) records each package's content hash and no source, so it moves to another repository that serves the same bytes. A failed push prints the status only; `curl` shows the code in the body, and the guide's troubleshooting table explains each.
 
-Visual Studio and the package page show the icon, licence and README a package embeds; a remote has them for the versions it cached. Autocomplete completes package IDs as you type in Visual Studio's package manager and lists the versions of an ID; it finds a word anywhere in an ID and ranks exact and leading matches first.
+Visual Studio and the package page show the icon, licence and README a package embeds; a remote has them for the versions it cached. Autocomplete completes package IDs as you type in Visual Studio's package manager and lists the versions of an ID; it finds a word anywhere in an ID and ranks exact and leading matches first. Search and autocomplete forgive a typo in a text of one word of four letters or more (`newtonsfot` finds `Newtonsoft.Json`) and list such a match last.
 
 ## Debug with symbols
 

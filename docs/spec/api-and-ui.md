@@ -22336,7 +22336,7 @@ one word: compared with single words, `team-a` is like `team` (0.71) and would f
 a typo is another word, and two characters inside words match too much to rank (`re`), so a part starts at 3. The rung is each row's
 `match` in the file search, which the UI can show ("similar names").
 
-**Applied in the spec:** R-API-028, R-API-029, R-API-062, R-API-064.
+**Applied in the spec:** R-API-028, R-API-029, R-API-062, R-API-064; [formats/nuget.md](formats/nuget.md) R-NUGET-010, R-NUGET-011 (Q-NUGET-180).
 
 ### Q-API-501 · A file is suggested by its name beside packages only when its format has no package names
 
@@ -37260,8 +37260,8 @@ found), while a letter left out of a word of six letters is found (`plugn`: 0.44
 
 ### H-2616 · The similar rung follows the 8 words of all names most like the text, readable or not
 
-Stage: the similar rung of the file search and of the package searches (Q-API-500). The words like the text are chosen from the
-vocabulary of every name (`search_words`), also of names the caller may not read, and only the 8 most similar are followed; a name the
+Stage: the similar rung of the file search, of the package searches (Q-API-500) and of NuGet's search and autocomplete
+([formats/nuget.md](formats/nuget.md) Q-NUGET-180). The words like the text are chosen from the vocabulary of every name (`search_words`), also of names the caller may not read, and only the 8 most similar are followed; a name the
 caller may read that holds only the ninth is not found as similar, and which words fill the 8 depends on names outside the caller's
 reach. No row and no word the caller may not read is answered; the text is ranked among readable names only. The vocabulary keeps the
 words of deleted names (a word no live name holds leads to no row). Live; real for a text with many similar words across an

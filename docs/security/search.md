@@ -90,6 +90,8 @@ format. Subject: the names, paths, sizes, digests and times of files, which the 
 - **The vocabulary is not answered.** The similar rung picks its words from the words of every name (`search_words`, readable or
   not) and answers only the caller's rows that hold them; no word is in the answer, and which 8 words are followed depends on names
   outside the caller's reach ([H-2616](../spec/api-and-ui.md#h-2616--the-similar-rung-follows-the-8-words-of-all-names-most-like-the-text-readable-or-not)).
+  NuGet's protocol search and autocomplete follow the same words into one repository's IDs (Q-NUGET-180 of
+  [formats/nuget.md](../spec/formats/nuget.md)): the answer holds the packages the caller may read there, as without the rung.
 - **Bounded work.** A page reads at most 10,000 rows while it skips files the caller may not list, one statement per rung until the
   page is full, in the `read` or `anonymous` rate class. The repositories of the request are a list of ids in the statement, so a
   repository the caller does not read is not read at all.

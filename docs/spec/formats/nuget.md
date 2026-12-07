@@ -1059,7 +1059,9 @@ Supported fields, matched case-insensitively:
 
 A `field:` prefix that is not in the table leaves the whole word as free text, and a field without a
 value is dropped. Every term must match (AND). A free-text term matches when it is contained in the
-lower-case ID, or when its words, as prefixes in the order written, are found in `search_doc`: an ID
+lower-case ID, when the ID holds as a whole word one of the 8 words of the installation's names most like
+a term of one word of 4 characters or more (the similar rung of every search of names, [Q-NUGET-180](#q-nuget-180--a-word-of-an-id-like-the-text-is-the-last-rung-of-autocomplete-and-of-the-search)),
+or when its words, as prefixes in the order written, are found in `search_doc`: an ID
 token (tokens of the ID as the version's `.nuspec` declares it, split at `.`, `-`, `_` and where a capital follows a lower-case
 letter or a digit, so `Newtonsoft.Json` and `NewtonsoftJson` are found by `json` and `NewtonsoftJsonSchema` by the phrase
 `"json schema"`), title, tags, authors, summary or description. The words are folded (NFC and simple case folding, [ha-and-helm.md](../ha-and-helm.md) Q-HA-511) when the row is
@@ -1074,7 +1076,7 @@ counted, as its documents answer 404 (Q-NUGET-77).
 
 Ranking: a package takes the best tier over its free-text terms, in this order: the lower-case ID
 equals the term; the ID starts with it; the ID contains it or an ID token starts with it; any other
-field. Inside a tier, more downloads first (0 for every package until R-STOR-015 ships, so that
+field; a word of the ID like the term. Inside a tier, more downloads first (0 for every package until R-STOR-015 ships, so that
 changes nothing yet), and ties are broken by `lower_id` in byte order, so paging is stable on every
 installation whatever its database collation. A query without a free-text term, and so an empty
 query, ranks every package equally: the order is downloads descending, then `lower_id`.
@@ -1103,7 +1105,8 @@ package whose latest version under the filters is visible:
 - **Implementation.** One statement per request reads the latest visible version of every package
   of the repository (`DISTINCT ON (lower_id) … ORDER BY lower_id, sort_key DESC` over
   `nuget_version_latest`), tests the terms against that row (`search_doc`, the metadata fields, the
-  ID for the substring tests) and ranks, counts and pages in SQL; no trigram index (Q-NUGET-12). The
+  ID for the substring tests and the similar words) and ranks, counts and pages in SQL; no trigram index
+  on its rows (Q-NUGET-12): the words like a term are read before, from `search_words_trgm` (Q-NUGET-180). The
   cost is linear in the packages of the repository, not in the matches: a term in the middle of a
   word of a description matches nothing, a substring of the ID does (Q-NUGET-46). The `verified` flags of a page are one more
   read of the page's IDs (`Store.VerifiedIDs`: the owners with the reason `reserved`, then the reservations of the repository).
@@ -1159,6 +1162,8 @@ Acceptance criteria:
   `q=version:1.1.0` finds the packages that have that version, `q=owner:acme` returns nothing.
 - `curl "<feed>/search?q=json"` finds `Newtonsoft.Json` and `NewtonsoftJsonSchema`; `q=tonsoft`
   finds both by the substring of the ID; `q=%22json+schema%22` finds `NewtonsoftJsonSchema` by the words of its ID.
+- `curl "<feed>/search?q=newtonsfot"` finds `Newtonsoft.Json` by the word `newtonsoft` of its ID; `q=newtonsoftjson` lists
+  `NewtonsoftJsonSchema` (the ID starts with it) before `Newtonsoft.Json` (a word like it).
 
 ### R-NUGET-011 · Autocomplete
 Priority: **P1** · Covers: PKG-NUGET-048
@@ -1168,7 +1173,7 @@ permission and result filtering as R-NUGET-010:
 
 | Request | Response |
 |---|---|
-| `GET <feed>/autocomplete?q=&skip=&take=&prerelease=&semVerLevel=&packageType=` | `totalHits`, `data`: display names of packages with at least one listed visible version whose `lower_id` holds every word of `q` ([Q-NUGET-172](#q-nuget-172--autocomplete-reads-the-id-alone-and-ranks-exact-prefix-token-prefix-substring)): ranked the ID equal to the word, the ID starting with it, an ID token starting with it, the word inside the ID; then `lower_id`. Downloads do not rank until R-STOR-015 counts them, as in R-NUGET-010; an empty `q` lists every package by `lower_id` |
+| `GET <feed>/autocomplete?q=&skip=&take=&prerelease=&semVerLevel=&packageType=` | `totalHits`, `data`: display names of packages with at least one listed visible version whose `lower_id` holds every word of `q` ([Q-NUGET-172](#q-nuget-172--autocomplete-reads-the-id-alone-and-ranks-exact-prefix-token-prefix-substring)) or, for a word of 4 characters or more, holds a word like it ([Q-NUGET-180](#q-nuget-180--a-word-of-an-id-like-the-text-is-the-last-rung-of-autocomplete-and-of-the-search)): ranked the ID equal to the word, the ID starting with it, an ID token starting with it, the word inside the ID, a word of the ID like it; then `lower_id`. Downloads do not rank until R-STOR-015 counts them, as in R-NUGET-010; an empty `q` lists every package by `lower_id` |
 | `GET <feed>/autocomplete?id=&prerelease=&semVerLevel=` | `data` alone: listed visible versions of that ID (full form) the caller may read, ascending ([Q-NUGET-173](#q-nuget-173--the-id-form-is-a-search-for-that-one-id)); empty array for an unknown ID or a text that is no ID, never 404 |
 
 `skip` and `take` follow R-NUGET-010, and so do the bounds of `q` (1,024 bytes, 16 words; a 400 beyond them). `q` is split at white
@@ -1180,7 +1185,7 @@ an endpoint that fills no caches, the withheld-query rule on every word or the I
 ([Q-NUGET-174](#q-nuget-174--a-forwarded-completion-is-filtered-by-the-rules-of-the-forwarded-search)), and an upstream without the
 resource, or one that fails, leaves the cache-only answer. Virtual merging is R-NUGET-018: the ID equal to a word first, then member by
 member; the id form lists the union of the members' versions. The service index lists the resource in every class under
-`SearchAutocompleteService`, `/3.0.0-beta`, `/3.0.0-rc` and `/3.5.0` (R-NUGET-002). Typo tolerance is not built ([H-2850](#h-2850--autocomplete-and-search-do-not-tolerate-a-typo)).
+`SearchAutocompleteService`, `/3.0.0-beta`, `/3.0.0-rc` and `/3.5.0` (R-NUGET-002).
 
 Acceptance criteria:
 
@@ -1188,6 +1193,8 @@ Acceptance criteria:
   prefix).
 - `curl "<feed>/autocomplete?q=on"` ranks `Contoso.OnTime` (token prefix) before `Newtonsoft.Json` (the word inside the ID); a package
   whose description holds the word and whose ID does not is no completion.
+- `curl "<feed>/autocomplete?q=newtonsfot"` returns `["Newtonsoft.Json"]`; `q=widgets` ranks `Widgets`, `Widgets.Extra`,
+  `Acme.Widgets`, `Superwidgets`, `Contoso.Widgetz` (exact, prefix, token prefix, substring, similar word).
 - `curl "<feed>/autocomplete?id=acme.widgets&prerelease=true&semVerLevel=2.0.0"` lists every
   listed version, including build metadata where present.
 - Through a remote, `q` and `id` reach the upstream's autocomplete resource; an ID a claim keeps away from the remote is removed and
@@ -3590,7 +3597,8 @@ managed PostgreSQL may run the application's migrations with a role that is not 
 - Since migration 00214 Quader requires and creates `pg_trgm` (the owner's decision of 2026-12-06,
   [Q-API-274](../api-and-ui.md#q-api-274--names-are-matched-on-trigrams-pg_trgm-beside-the-name-prefix-and-the-word-prefixes)). The
   protocol's search keeps (b), the words the clients send; the UI's package list and suggestions find the middle of an ID through
-  `packages_name_trgm`.
+  `packages_name_trgm`. The protocol's search and autocomplete find a typo through the vocabulary's trigrams (`search_words_trgm`)
+  and still read no trigram index of NuGet's rows ([Q-NUGET-180](#q-nuget-180--a-word-of-an-id-like-the-text-is-the-last-rung-of-autocomplete-and-of-the-search)).
 
 **Applied in the spec:** R-NUGET-005: the sketch drops `nuget_version_id_trgm`. R-NUGET-010: the
 implementation hint names `search_doc` and `nuget_version_latest` as the candidate sources.
@@ -6246,8 +6254,8 @@ counts them (R-NUGET-010). `pg_trgm` is required since that decision and not yet
 | (c) A statement of its own over `lower_id` | Separate SQL | Simpler statement | Every rule of who sees what written twice |
 
 **Choice:** (a). `q`'s words are split at white space and folded like an ID; the query syntax of R-NUGET-010 is not read, and the field
-`name` is not one of its fields, so a user's search never reaches it. Typo tolerance is the open part of the rule
-([H-2850](#h-2850--autocomplete-and-search-do-not-tolerate-a-typo)). **Applied in the spec:** R-NUGET-011. Code:
+`name` is not one of its fields, so a user's search never reaches it. A typo is found by the rung below the substring
+([Q-NUGET-180](#q-nuget-180--a-word-of-an-id-like-the-text-is-the-last-rung-of-autocomplete-and-of-the-search)). **Applied in the spec:** R-NUGET-011. Code:
 [autocomplete.go](../../../internal/formats/nuget/search/autocomplete.go), the field `name` of
 [nuget_search.sql](../../../internal/meta/postgres/queries/nuget_search.sql), [handlers_autocomplete.go](../../../internal/formats/nuget/handlers_autocomplete.go).
 
@@ -6379,6 +6387,34 @@ Tests: `TestR_NUGET_021_ThePortablePdbKeyAndChecksumAreTheOnesADebuggerAsksFor`,
 `TestR_NUGET_021_ABrokenPdbIsUnparseable`, `TestR_NUGET_021_ADebuggerGetsThePdbOfAnIndexedSymbolPackageByItsKey`,
 `TestR_NUGET_020_TheIndexingJobRunsOnAWorkerAndRecordsWhatItFound`.
 
+### Q-NUGET-180 · A word of an ID like the text is the last rung of autocomplete and of the search
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-06** (the best possible search: a typo still finds,
+ranked after exact, prefix, word start and substring) — a question whose answer follows from a rule he gave is decided, not presented.
+
+Context: R-NUGET-010, R-NUGET-011, Q-NUGET-172. Autocomplete and the search found the word inside an ID, not a typo of it. Since
+migration 00214 Quader requires `pg_trgm` and keeps the words of every package's and file's name with their trigrams (`search_words`,
+[api-and-ui.md](../api-and-ui.md#q-api-500--every-search-of-names-matches-on-one-ladder-equal-prefix-word-start-part-similar)
+Q-API-500); every NuGet package has its row in `packages`, so the words of its ID are in that vocabulary. The NuGet statements read the
+latest row of every package of the repository (`DISTINCT ON` over `nuget_version_latest`, Q-NUGET-12) and test the terms on it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The similar rung of every search of names: for a free-text term or an autocomplete word of one word of 4 characters or more (`textfold.HasSimilar`), the 8 words of the vocabulary most like it at pg_trgm's `similarity` of at least 0.4 (`SearchSimilarWords`, `textfold.SimilarityThreshold`, `textfold.SimilarWords`), and an ID that holds one of them as a whole word matches (`view.SimilarRe`, `textfold.WholeWords`); ranked last (chosen) | Two reads more per transaction for such a term (the threshold, the words, under a millisecond through `search_words_trgm`); the statements test one regular expression of escapes per latest row | One ladder and one threshold for every search; a typo is found and ranked below every exact, prefix, word-start, substring and other-field match; no new index and no migration: the statements read every latest row anyway, and the words come from an index that exists | The 8 words come from every name of the installation (H-2616); two letters swapped in a short word stay below the threshold (H-2614); a text of several words (`newtonsfot.json`) has no similar word |
+| (b) A trigram index on `nuget_version.lower_id` and `similarity(lower_id, term)` per row | A migration with `gin_trgm_ops` | The ID's own similarity | The index is never read: the statement picks the latest version per package before it tests a term, so the similarity is computed per row anyway; the similarity of a whole ID (`newtonsoft.json`) to one word is low, a second threshold would be needed |
+| (c) `word_similarity` of the term to the ID per row | No vocabulary | No table read | A second rule beside the ladder's; a common word's typo checks every row with no bound on what it finds |
+
+**Choice:** (a). In the search the similar ID ranks below a match by another field (tier 4 after tier 3: a word of the description that
+equals the text is a surer match than an ID like it); in autocomplete below the substring (tier 4 after tier 3). The forwarded search of
+a remote and its forwarded completion keep the upstream's matching (R-NUGET-016); a remote's cache-only answer, the members' searches
+of a virtual repository and the scan of a caller who reads row by row run the same statements and get the rung. **Cost at scale:** the
+statements stay linear in the packages of the repository, as Q-NUGET-12 has them; the rung adds a regular expression over a short ID per
+latest row, and only for a term with similar words, while the words are read from `search_words_trgm` whatever the number of names.
+**Applied in the spec:** R-NUGET-010, R-NUGET-011. Code: `termsJSON` of [search.go](../../../internal/formatdata/nuget/search.go), the
+member `sim` of [nuget_search.sql](../../../internal/meta/postgres/queries/nuget_search.sql). Tests:
+`TestR_NUGET_011_AutocompleteCompletesIDsAndListsVersions` (the whole ladder of one word, completion and search, and the scan of a
+caller who reads row by row), `TestR_NUGET_010_IDTokensAndSubstringsMatch` (`newtonsfot`, and `newtonsoftjson` after its prefix match).
+
 ## What this does not cover
 
 ### H-1680 · A remote shows no README and no license of a package it has not cached
@@ -6406,14 +6442,6 @@ documented resources; that was not checked against a request log. The manual che
 The end-to-end set of NuGet asks the README route for a package `dotnet pack` built with its README file and expects 200 (its status
 only, `TestNuGetVisibility_R_AUTHZ_034` in [nuget_visibility_test.go](../../../test/e2e/nuget_visibility_test.go)); that leg was not run
 for this change on the development machine.
-
-### H-2850 · Autocomplete and search do not tolerate a typo
-
-The owner's rule of 2026-12-06 asks every search to find a name despite a typo, ranked after the exact, prefix, word-start and
-substring matches. Autocomplete (Q-NUGET-172) and the search of R-NUGET-010 find the word inside an ID, but `q=newtonsfot` finds
-nothing: the similarity needs `pg_trgm`, which Q-API-274 now requires and no migration creates yet. Live today for every NuGet
-repository of every class (a remote that forwards gets the upstream's own matching); it closes when the trigram index lands and the
-field `name` adds a similarity arm below the substring.
 
 ### H-2853 · No metric shows how far the symbol indexing lags
 
