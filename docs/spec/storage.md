@@ -6571,7 +6571,7 @@ Priority: **P1** · Covers: RET-001, RET-013, RET-019
   | `POST` | `R/{ruleKey}/execute` | `202` with the execution of every mark (the button) |
   | `GET` | `R/{ruleKey}/marks`, `R/{ruleKey}/exceptions` | the marks oldest first, the exceptions newest first |
   | `DELETE` | `R/{ruleKey}/exceptions/{exceptionId}` | `204` |
-  | `POST` | `/api/v1/cleanup-rules/disable-all` | `200 {"disabled": n}`: every enabled rule of every scope (role `admin`) |
+  | `POST` | `/api/v1/cleanup-rules/disable-all` | `200 {"disabled": n, "stopped": m}`: every enabled rule of every scope, and every open run stopped (role `admin`) |
   | `GET` | `/api/v1/cleanup-runs`, `…/{runId}`, `…/{runId}/items`, `…/{runId}/report` | every run (role `admin`); one run, its items, its CSV report (`manage` on its repository, or `admin`) |
   | `POST` | `/api/v1/cleanup-runs/{runId}/stop` | `202` (`manage` and `delete` on its repository, or `admin`) |
   | `POST` | `/api/v1/cleanup-marks/{markId}/keep` | `200 {"exceptionId"}` (`delete` on the marked version) |
@@ -6754,8 +6754,11 @@ Priority: **P1** · Covers: RET-014, RET-015, RET-016, RET-017
   loses its mark and stays (`unmatched`, "no longer matches" in the report). An execution only ever deletes less than the marks said.
 - **Stop.** `POST …/stop` ends a queued run `stopped` at once and tells a running one, which ends `stopped` before its next batch on
   whichever worker runs it.
-- **Disable all.** `POST /api/v1/cleanup-rules/disable-all` disables every enabled rule (`cleanup.rules.disabled`); open runs go on
-  and are stopped one by one.
+- **Disable all.** `POST /api/v1/cleanup-rules/disable-all` disables every enabled rule and stops every open run, in one transaction
+  (the owner, 2026-12-07: "R-API-043: Option A"). Each run stops as by its own `…/stop`: a queued one ends `stopped` at once, a running
+  one is told to stop and ends `stopped` before its next batch. The rules are disabled first, so a run that a trigger queued while it
+  held the rule is read and stopped too. Audit: `cleanup.rules.disabled` with both counts, and one `cleanup.run.stopped` per stopped
+  run with the same actor.
 - **Audit**: `cleanup.rule.created`, `cleanup.rule.changed`, `cleanup.rule.deleted`, `cleanup.rules.disabled`, `cleanup.run.started`
   (a person's or the schedule's trigger), `cleanup.marks.executed`, `cleanup.run.stopped`, `cleanup.run.finished` (status and
   counts), `cleanup.version.marked`, `cleanup.version.kept`, `cleanup.exception.removed`; every removed file is recorded by the item
@@ -6778,6 +6781,8 @@ Acceptance criteria (built, test/integration/cleanup):
 - A kept version is not selected by the next run; the execution of the button removes the other marked versions through npm's own
   removal (the package document no longer lists them).
 - A mark whose time came is executed by the dispatch.
+- With a queued and a running run open, `disable-all` answers `"stopped": 2`; the queued run is `stopped` at once, the running one
+  `stopping` until its worker ends it `stopped` before its next batch; `cleanup.run.stopped` is written for both.
 
 ### R-STOR-042 · Run history, report and metrics
 Priority: **P1** · Covers: RET-020, RET-021

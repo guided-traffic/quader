@@ -37,7 +37,8 @@ the mark and keeps the version against that rule; the rule's page lists the kept
 the rule's page deletes the rest; each is checked again first, and one downloaded since stays.
 
 Every run is listed with its counts and a **Report (CSV)** of what it selected, scheduled or deleted. **Disable all** under **Admin area ›
-Settings › Cleanup rules** stops every rule at once.
+Settings › Cleanup rules** disables every rule and stops every open run at once: a waiting run ends at once, a running one before its next
+batch.
 
 ## Related settings
 

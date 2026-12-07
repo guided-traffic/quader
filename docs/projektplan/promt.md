@@ -2366,6 +2366,31 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   abarbeiten und dann die Arbeit beenden. Keine ausufernden CI-Begleitungen heute Nacht."** — that night: no new builder; the four
   running (R-API-043, W99-B, R-CI-023/024, H-2855) are landed with the lander's gate, one look at the last push's CI, only blockers
   fixed, then the run ends. W99-S waits for the next day.
+- **The owner, 2026-12-07, just before the decision R-API-043: "Lege Entscheidung \"R-API-043\" vor. Zu W99-B: ich habe noch nie auch
+  nur ein Image angelegt. Das passiert beim push automatisch. Das ich das erklären muss ist lächerlich. R-CI-023 und R-CI-024: DANN
+  PRÜFE !!!! WARAUF WARTEST DU DENN??? H-2855: DANN TESTE!!! WORAUF WARTEST DU DENN./"** — the development agent had listed W99-B as
+  blocked on the owner creating the Docker Hub repository, which Docker Hub creates on the first push (as it did for the docs image), and
+  had listed R-CI-023/024 and H-2855 as open without starting them. All three were started at once the same day.
+- **The owner on R-API-043, 2026-12-07: "R-API-043: Option A"** — presented: R-API-043 listed as not built "one operation that stops
+  every open run at once (`disable-all` lets the open runs finish, R-STOR-041; each run stops by its own `…/stop`)". Options: (a)
+  "Disable all" also stops every open run: one button, one confirmation; queued runs end at once, running ones before their next batch
+  as with a single stop; audit `cleanup.rules.disabled` and per run `cleanup.run.stopped`; the dialog text changes; (b) a separate
+  `POST /api/v1/cleanup-runs/stop-all` and a second button; (c) nothing. Recommended (a). **Built 2026-12-07 in a builder's worktree,
+  lands after the owner's approval of the preview:** `POST /api/v1/cleanup-rules/disable-all` disables every enabled rule and then stops
+  every open run through the single stop's path (`stopRun` of `internal/cleanup/service.go`), in one transaction, and answers
+  `{"disabled": n, "stopped": m}`; `cleanup.rules.disabled` carries both counts, each stopped run writes `cleanup.run.stopped` with the
+  same actor. The admin page's question says open runs stop too ("Disable every cleanup rule and stop every run?", **Disable all and
+  stop runs**) and the answer names both counts ("3 cleanup rules are disabled. 2 open runs stop."). No migration. Tests: the web spec of
+  the admin page (dialog text, both counts, the fake's runs; milliseconds) and one case in `TestR_STOR_040_DeleteRulesTimesAndTheGate`
+  of `test/integration/cleanup` (a queued and a running run with a real job, both end `stopped`, two `cleanup.run.stopped`; 0.14 s, no
+  new stack, no data). No unit test of the service: `internal/cleanup` has no database below the integration tier, and the
+  integration case is the cheapest that shows the statement's effect.
+- **The owner on the preview of R-API-043, 2026-12-07: "R-API-043 freigabe"** — lands: Disable all stops every open cleanup run as
+  well and names both counts; the dialog's button "Disable all and stop runs" / "Alle deaktivieren und Läufe stoppen" stays (on 390 px
+  in German the two buttons stack, which the owner saw in the preview).
+- **Finding (2026-12-07, the builder of R-API-043):** `test/integration/cleanup/` was red once while `make test` ran beside it at host
+  load 58: the dispatch and gate subtests got `503 database_unavailable` with the replica's connection pool exhausted, before the new
+  case ran; alone it passed (95 s at load about 50). Host load, not the change; no action.
 - **The owner on #68-O1 (a remote's cache fill against a quota), 2026-12-06: "#68-O1: Wie du empfohlen hast"** — option (a): a fill
   is never refused by a quota but counts; uploads, publishes, pushes, imports, mirror passes, syncs and bulk downloads stop at it;
   repository quotas exist on local repositories only; a project may go over its quota through its own remotes, and the screen says so.

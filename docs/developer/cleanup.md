@@ -36,7 +36,7 @@ flowchart LR
 | [internal/cleanup/model.go](../../internal/cleanup/model.go) | Rule, Spec, Conditions, Run, Mark and the constants of lifetimes, actions, executions, kinds and statuses |
 | [internal/cleanup/validate.go](../../internal/cleanup/validate.go) | The validation of a rule in its scope (`validate`), `Eligible`, the warnings |
 | [internal/cleanup/select.go](../../internal/cleanup/select.go) | The engine's port of a format (`Format`, `NoFormat`), the order, the latest version, the conditions and the release lines: pure functions |
-| [internal/cleanup/service.go](../../internal/cleanup/service.go) | Create, replace, delete, disable all, trigger, the gate (`enqueueRun`, `startQueued`), stop, the reads |
+| [internal/cleanup/service.go](../../internal/cleanup/service.go) | Create, replace, delete, disable all (the rules, then every open run through `stopRun`, the path of a single stop), trigger, the gate (`enqueueRun`, `startQueued`), stop, the reads |
 | [internal/cleanup/draft.go](../../internal/cleanup/draft.go) | The preview of an unsaved rule (`PreviewDraft`, Q-STOR-554): the executor of a stored preview with its items kept in memory, nothing written |
 | [internal/cleanup/run.go](../../internal/cleanup/run.go) | The job's handler: the executor, its checks before every batch, preview, mark, the removal of a package, files, finish, the report |
 | [internal/cleanup/marks.go](../../internal/cleanup/marks.go) | Marks, Keep, exceptions, the marks of versions for their reads, the selectors of an instance-wide rule |
@@ -83,7 +83,7 @@ sentence (`422 not_applicable`); without a protector it protects nothing of its 
 |---|---|---|---|
 | [select_test.go](../../internal/cleanup/select_test.go): each condition, their AND, the latest, keep newest, protected and kept versions, release lines per line, patterns, the order of unranked strings, files, the execution's re-check | unit | milliseconds | none |
 | [validate_test.go](../../internal/cleanup/validate_test.go): the defaults, the required condition, schedules, executions per lifetime, conditions per format, scopes, the reserved key, the remote warning | unit | milliseconds | none |
-| [test/integration/cleanup](../../test/integration/cleanup): preview, mark, the badge, Keep, the execution with a download since; a deleting rule, a mark whose time came through the dispatch, the gate at one run, a generic repository, an instance-wide rule, disable-all | integration | about 20 s with two replica starts | 11 npm versions and 2 files of a few hundred bytes |
+| [test/integration/cleanup](../../test/integration/cleanup): preview, mark, the badge, Keep, the execution with a download since; a deleting rule, a mark whose time came through the dispatch, the gate at one run, a generic repository, an instance-wide rule, disable-all with a queued and a running run | integration | about 20 s with two replica starts | 11 npm versions and 2 files of a few hundred bytes |
 
 ## The screens
 

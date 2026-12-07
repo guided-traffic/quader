@@ -588,7 +588,7 @@ its scheduled runs and the executions whose time came run as `system:cleanup` an
 `items-delete`, which decides every batch on the subject that asked (Q-STOR-190). A maintainer who leaves the project leaves the rules
 they wrote running. Live from the cleanup rules for every permanent rule and every timed execution. What bounds it: the rule acts
 only within its own repository and conditions, it is listed on the repository with its author, a holder of `manage` and `delete` can
-disable or delete it, and `POST /api/v1/cleanup-rules/disable-all` stops every rule at once.
+disable or delete it, and `POST /api/v1/cleanup-rules/disable-all` disables every rule and stops every open run at once.
 
 ### H-686 · A removal refused for a file its route does not name tells that the file exists
 

@@ -3720,10 +3720,11 @@ permission: a repository's rules under `/api/v1/projects/{projectKey}/repositori
 ones under `/api/v1/cleanup-rules` (list, create, read, replace, delete, `…/preview`, `…/{ruleKey}/runs` with `{"dryRun": true}` for a
 preview, `…/execute`, `…/marks`, `…/exceptions`), `POST /api/v1/cleanup-rules/disable-all`, the runs under `/api/v1/cleanup-runs`
 (list, read, `…/items`, `…/report` as `text/csv`, `…/stop`) and `POST /api/v1/cleanup-marks/{markId}/keep`. A rule is enabled and
-disabled by its member `enabled` in a replace. Built ([cleanup_api.go](../../internal/api/v1/cleanup_api.go), tag `cleanup`).
+disabled by its member `enabled` in a replace. `disable-all` also stops every open run, each as its own `…/stop` would, and answers
+both counts (the owner, 2026-12-07: "R-API-043: Option A"; R-STOR-041). Built ([cleanup_api.go](../../internal/api/v1/cleanup_api.go),
+tag `cleanup`).
 
-Not built: the rules of build records, which wait for the build records of R-STOR-043, and one operation that stops every open
-run at once (`disable-all` lets the open runs finish, R-STOR-041; each run stops by its own `…/stop`).
+Not built: the rules of build records, which wait for the build records of R-STOR-043.
 
 Acceptance criteria:
 
