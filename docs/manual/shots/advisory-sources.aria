@@ -24,7 +24,7 @@
         - button "About the column Unevaluable"
       - columnheader "Next run"
   - rowgroup:
-    - row "Runtime end of life endoflife.date Mode Mirror repository State Current Last sync <time> Failures 0 Records 25 Rejected 0 Unevaluable 0 Next run <time>":
+    - row "Runtime end of life endoflife.date Mode Mirror repository State Current Last sync <time> Failures 0 Records 37 Rejected 0 Unevaluable 0 Next run <time>":
       - rowheader "Runtime end of life endoflife.date"
       - cell "Mode Mirror repository"
       - cell "State Current"
@@ -32,7 +32,7 @@
         - text: Last sync
         - time: <time>
       - cell "Failures 0"
-      - cell "Records 25"
+      - cell "Records 37"
       - cell "Rejected 0"
       - cell "Unevaluable 0"
       - cell "Next run <time>":

@@ -48,7 +48,7 @@
           - 'button "0.3.0: Pull"'
       - row:
         - cell
-      - 'row "Show the versions of charts/web-api-legacy charts/web-api-legacy Deprecated 0.3.0 <time> 1 Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details 0 0.3.0: Pull"':
+      - 'row "Show the versions of charts/web-api-legacy charts/web-api-legacy Deprecated 0.3.0 <time> 1 Grade N/A · Vulnerabilities not scanned (no image) · runtime end of life Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details 0 0.3.0: Pull"':
         - rowheader "Show the versions of charts/web-api-legacy charts/web-api-legacy Deprecated":
           - button "Show the versions of charts/web-api-legacy"
           - link "charts/web-api-legacy":
@@ -58,8 +58,8 @@
           - text: 0.3.0
           - time: <time>
         - cell "1"
-        - 'cell "Grade N/A · Vulnerabilities not scanned (no image) Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details"':
-          - button "Grade N/A · Vulnerabilities not scanned (no image)"
+        - 'cell "Grade N/A · Vulnerabilities not scanned (no image) · runtime end of life Not a container image: this kind of artifact is not scanned for vulnerabilities. Malware scan: No malware, under <time>''s signatures. Details"':
+          - button "Grade N/A · Vulnerabilities not scanned (no image) · runtime end of life"
           - text: "Not a container image: this kind of artifact is not scanned for vulnerabilities."
           - 'button "Malware scan: No malware, under <time>''s signatures. Details"': No malware
         - cell "0"
