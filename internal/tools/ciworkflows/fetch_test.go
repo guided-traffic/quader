@@ -98,7 +98,8 @@ func TestFetchWrongArgumentsAreAUsageError(t *testing.T) {
 // Every fetch of a clients image's build goes through the two scripts of the build context `ci` (Q-ARCH-639): apt-get through
 // apt-install.sh, curl, wget, npm, pip and the like through fetch.sh, so that a stalled mirror ends an attempt within its bound
 // and the build names the fetch. A RUN that calls one of those tools by itself, or a Dockerfile that mounts `ci` while its
-// build.sh does not pass that context, fails this test.
+// build.sh does not pass that context, fails this test. A RUN with `--network=none` reaches no host, so what it calls fetches
+// nothing: the install of dotnet-symbol from the package an earlier RUN fetched and checked (test/e2e/nugetclients/Dockerfile).
 func TestEveryFetchOfAClientsImageBuildIsBounded(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob(filepath.Join(repoRoot, "test", "e2e", "*", "Dockerfile*"))
@@ -112,6 +113,9 @@ func TestEveryFetchOfAClientsImageBuildIsBounded(t *testing.T) {
 		rel, _ := filepath.Rel(repoRoot, f)
 		text := readRepoFile(t, rel)
 		for _, run := range dockerRuns(text) {
+			if strings.HasPrefix(run, "--network=none ") {
+				continue
+			}
 			cmd := run
 			// The commands the two scripts run are their arguments, not fetches of the RUN itself.
 			for _, s := range []string{"/ci/fetch.sh", "/ci/apt-install.sh"} {

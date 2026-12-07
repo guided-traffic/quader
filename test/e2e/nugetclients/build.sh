@@ -13,7 +13,7 @@ set -euo pipefail
 
 image="${1:-quader-e2e-nugetclients:$DEV_TAG}"
 arch="${QUADER_E2E_CLIENTS_ARCH:-$(arch)}"
-for v in E2E_NUGETCLIENTS_SDK_IMAGE E2E_NUGETCLIENTS_SDK8_IMAGE E2E_NUGETCLIENTS_SDK9_IMAGE E2E_NUGETCLIENTS_MONO_VERSION E2E_NUGETCLIENTS_JQ_VERSION E2E_NUGETCLIENTS_NUGET_EXE_VERSION E2E_NUGETCLIENTS_NUGET_EXE_SHA256; do
+for v in E2E_NUGETCLIENTS_SDK_IMAGE E2E_NUGETCLIENTS_SDK8_IMAGE E2E_NUGETCLIENTS_SDK9_IMAGE E2E_NUGETCLIENTS_MONO_VERSION E2E_NUGETCLIENTS_JQ_VERSION E2E_NUGETCLIENTS_NUGET_EXE_VERSION E2E_NUGETCLIENTS_NUGET_EXE_SHA256 E2E_NUGETCLIENTS_DOTNET_SYMBOL_VERSION E2E_NUGETCLIENTS_DOTNET_SYMBOL_SHA256; do
   [ -n "${!v:-}" ] || die "$v is not set in tools/versions.env"
 done
 command -v docker >/dev/null 2>&1 || die "docker is required"
@@ -28,6 +28,7 @@ docker buildx build --load --label quader.build=e2e-image --platform "linux/$arc
   --build-arg SDK_IMAGE="$E2E_NUGETCLIENTS_SDK_IMAGE" --build-arg SDK8_IMAGE="$E2E_NUGETCLIENTS_SDK8_IMAGE" --build-arg SDK9_IMAGE="$E2E_NUGETCLIENTS_SDK9_IMAGE" \
   --build-arg MONO_VERSION="$E2E_NUGETCLIENTS_MONO_VERSION" --build-arg JQ_VERSION="$E2E_NUGETCLIENTS_JQ_VERSION" \
   --build-arg NUGET_EXE_VERSION="$E2E_NUGETCLIENTS_NUGET_EXE_VERSION" --build-arg NUGET_EXE_SHA256="$E2E_NUGETCLIENTS_NUGET_EXE_SHA256" \
+  --build-arg DOTNET_SYMBOL_VERSION="$E2E_NUGETCLIENTS_DOTNET_SYMBOL_VERSION" --build-arg DOTNET_SYMBOL_SHA256="$E2E_NUGETCLIENTS_DOTNET_SYMBOL_SHA256" \
   --build-context "fwd=$build" --build-context "ci=$build/ci" \
   -f "$REPO_ROOT/test/e2e/nugetclients/Dockerfile" -t "$image" "$REPO_ROOT/test/e2e/nugetclients"
 # The images the tags named before are untagged now; the label (the Makefile's E2E_IMAGE_BUILD_LABEL) keeps the prune to them.

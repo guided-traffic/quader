@@ -3,7 +3,7 @@
 # the image runs as the pod does (non-root, read-only root filesystem, /tmp and /work writable, the CA mounted), and
 # the checks are
 #   1. `dotnet --info` runs and names the pinned SDK,
-#   2. nuget.exe on Mono prints the pinned version,
+#   2. nuget.exe on Mono prints the pinned version, and the pinned dotnet-symbol is installed and runs,
 #   3. the entrypoint built the CA bundle (system roots plus the CA) and filled the Mono store,
 #   4. both runtimes verify a TLS server of that CA through the forwarder at https://localhost:<port>: `dotnet restore`
 #      and `nuget install` fetch a package from the counting NuGet test upstream (test/nugetstub),
@@ -75,6 +75,8 @@ check "dotnet --info names SDK $(printf '%s' "$E2E_NUGETCLIENTS_SDK_IMAGE" | sed
   "docker exec $run-clients dotnet --info | grep -E '^ Version: +$(printf '%s' "$E2E_NUGETCLIENTS_SDK_IMAGE" | sed 's/.*sdk:\([^@]*\)@.*/\1/' | sed 's/\./\\./g')\$'"
 check "nuget.exe on Mono prints $E2E_NUGETCLIENTS_NUGET_EXE_VERSION" bash -c \
   "docker exec $run-clients nuget help | head -1 | grep -F 'NuGet Version: $E2E_NUGETCLIENTS_NUGET_EXE_VERSION.'"
+check "dotnet-symbol $E2E_NUGETCLIENTS_DOTNET_SYMBOL_VERSION is installed and runs" bash -c \
+  "docker exec $run-clients test -d /opt/dotnet-symbol/.store/dotnet-symbol/$E2E_NUGETCLIENTS_DOTNET_SYMBOL_VERSION && docker exec $run-clients dotnet-symbol --help | grep -qF -- '--authenticated-server-path'"
 check "the bundle holds the system roots and the CA" bash -c \
   "docker exec $run-clients cat /tmp/quader-ca/bundle.crt | grep -c 'BEGIN CERTIFICATE' | awk '{exit !(\$1 > 50)}' && docker exec $run-clients grep -qF \"\$(sed -n 2p '$tmp/ca.crt')\" /tmp/quader-ca/bundle.crt"
 check "the Mono store was filled for the pod user" bash -c \

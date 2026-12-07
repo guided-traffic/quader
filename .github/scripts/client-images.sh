@@ -71,7 +71,8 @@ case "$set_name" in
     dir=test/e2e/nugetclients
     images=("quader-e2e-nugetclients:$tag")
     pins=(E2E_NUGETCLIENTS_SDK_IMAGE E2E_NUGETCLIENTS_SDK8_IMAGE E2E_NUGETCLIENTS_SDK9_IMAGE E2E_NUGETCLIENTS_MONO_VERSION
-      E2E_NUGETCLIENTS_JQ_VERSION E2E_NUGETCLIENTS_NUGET_EXE_VERSION E2E_NUGETCLIENTS_NUGET_EXE_SHA256)
+      E2E_NUGETCLIENTS_JQ_VERSION E2E_NUGETCLIENTS_NUGET_EXE_VERSION E2E_NUGETCLIENTS_NUGET_EXE_SHA256
+      E2E_NUGETCLIENTS_DOTNET_SYMBOL_VERSION E2E_NUGETCLIENTS_DOTNET_SYMBOL_SHA256)
     scripts=(.github/scripts/apt-install.sh .github/scripts/fetch.sh)
     build() { "$repo_root/test/e2e/nugetclients/build.sh" "${images[0]}"; } ;;
   oci)
