@@ -17507,7 +17507,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:38,41</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:82,84</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:51,53</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:197,199</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:200,202</note>
         <note category="location">src/app/features/repositories/repository-signatures.ts:212,214</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:51,53</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:103,105</note>
@@ -23543,7 +23543,7 @@
     </unit>
     <unit id="owners.none">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:53,55</note>
+        <note category="location">src/app/features/packages/package-owners.ts:56,58</note>
       </notes>
       <segment>
         <source>Nobody owns the name: its next version needs someone who manages the repository.</source>
@@ -23551,8 +23551,8 @@
     </unit>
     <unit id="owners.release">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:69,70</note>
-        <note category="location">src/app/features/packages/package-owners.ts:291</note>
+        <note category="location">src/app/features/packages/package-owners.ts:72,73</note>
+        <note category="location">src/app/features/packages/package-owners.ts:294</note>
       </notes>
       <segment>
         <source>Release</source>
@@ -23560,7 +23560,7 @@
     </unit>
     <unit id="owners.remove">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:71,72</note>
+        <note category="location">src/app/features/packages/package-owners.ts:74,75</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -23568,7 +23568,7 @@
     </unit>
     <unit id="owners.reservation">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:82,83</note>
+        <note category="location">src/app/features/packages/package-owners.ts:85,86</note>
       </notes>
       <segment>
         <source>Under the reservation <pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code translate=&quot;no&quot;&gt;" dispEnd="&lt;/code&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ res.pattern }}"/></pc> of <ph id="2" equiv="INTERPOLATION_1" disp="{{ res.repository }}"/>: a new name under it belongs to the reservation&apos;s owners.</source>
@@ -23576,7 +23576,7 @@
     </unit>
     <unit id="owners.add-label">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:89,91</note>
+        <note category="location">src/app/features/packages/package-owners.ts:92,94</note>
       </notes>
       <segment>
         <source>Add an owner</source>
@@ -23584,7 +23584,7 @@
     </unit>
     <unit id="owners.add">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:101,102</note>
+        <note category="location">src/app/features/packages/package-owners.ts:104,105</note>
       </notes>
       <segment>
         <source> Add owner </source>
@@ -23592,7 +23592,7 @@
     </unit>
     <unit id="owners.publishers.heading">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:110,112</note>
+        <note category="location">src/app/features/packages/package-owners.ts:113,115</note>
       </notes>
       <segment>
         <source>Who may publish the next version</source>
@@ -23600,7 +23600,7 @@
     </unit>
     <unit id="owners.problem.already">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:242</note>
+        <note category="location">src/app/features/packages/package-owners.ts:245</note>
       </notes>
       <segment>
         <source>Already an owner.</source>
@@ -23608,7 +23608,7 @@
     </unit>
     <unit id="owners.list">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:248</note>
+        <note category="location">src/app/features/packages/package-owners.ts:251</note>
       </notes>
       <segment>
         <source>Owners in <ph id="0" equiv="repository" disp="this.repository()"/></source>
@@ -23616,7 +23616,7 @@
     </unit>
     <unit id="owners.added">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:269</note>
+        <note category="location">src/app/features/packages/package-owners.ts:272</note>
       </notes>
       <segment>
         <source>Owner added.</source>
@@ -23624,7 +23624,7 @@
     </unit>
     <unit id="owners.release.title">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:287</note>
+        <note category="location">src/app/features/packages/package-owners.ts:290</note>
       </notes>
       <segment>
         <source>Release <ph id="0" equiv="name" disp="this.name()"/>?</source>
@@ -23632,7 +23632,7 @@
     </unit>
     <unit id="owners.release.line">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:289</note>
+        <note category="location">src/app/features/packages/package-owners.ts:292</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="owner" disp="this.nameOf(o)"/> is its last owner in <ph id="1" equiv="repository" disp="this.repository()"/>. Released, the name has no owner: its next version needs someone who manages the repository, whose publish makes them its owners.</source>
@@ -23640,7 +23640,7 @@
     </unit>
     <unit id="owners.released">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:299</note>
+        <note category="location">src/app/features/packages/package-owners.ts:302</note>
       </notes>
       <segment>
         <source>Name released.</source>
@@ -23648,7 +23648,7 @@
     </unit>
     <unit id="owners.removed">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:299</note>
+        <note category="location">src/app/features/packages/package-owners.ts:302</note>
       </notes>
       <segment>
         <source>Owner removed.</source>
@@ -23656,8 +23656,8 @@
     </unit>
     <unit id="owners.heading">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:321,322</note>
-        <note category="location">src/app/features/packages/package-owners.ts:328,329</note>
+        <note category="location">src/app/features/packages/package-owners.ts:325,326</note>
+        <note category="location">src/app/features/packages/package-owners.ts:332,333</note>
       </notes>
       <segment>
         <source>Owners</source>
@@ -23665,7 +23665,7 @@
     </unit>
     <unit id="owners.loading">
       <notes>
-        <note category="location">src/app/features/packages/package-owners.ts:325,326</note>
+        <note category="location">src/app/features/packages/package-owners.ts:329,330</note>
       </notes>
       <segment>
         <source>Reading the package&apos;s owners.</source>
@@ -27277,7 +27277,7 @@
         <note category="location">src/app/features/repositories/repository-detail.ts:471</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:131</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:95</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:281</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:284</note>
         <note category="location">src/app/features/repositories/repository-signatures.ts:323</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:101</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:163</note>
@@ -33998,7 +33998,7 @@
         <note category="location">src/app/features/repositories/repository-detail.html:32,33</note>
         <note category="location">src/app/features/repositories/repository-download-links.ts:78,79</note>
         <note category="location">src/app/features/repositories/repository-malware.ts:47,48</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:193,194</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:196,197</note>
         <note category="location">src/app/features/repositories/repository-signatures.ts:208,209</note>
         <note category="location">src/app/features/repositories/repository-storage-quota.ts:47,48</note>
         <note category="location">src/app/features/repositories/repository-syncs.ts:99,100</note>
@@ -35432,7 +35432,7 @@
     <unit id="repo.names.heading">
       <notes>
         <note category="location">src/app/features/repositories/repository-names.ts:68</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:280</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:283</note>
       </notes>
       <segment>
         <source>Names</source>
@@ -35448,7 +35448,7 @@
     </unit>
     <unit id="repo.names.loading">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:77,78</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:79,81</note>
       </notes>
       <segment>
         <source>Loading the names.</source>
@@ -35456,7 +35456,7 @@
     </unit>
     <unit id="repo.names.ownership-off">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:82,85</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:85,88</note>
       </notes>
       <segment>
         <source>A reservation needs package ownership; it is off here.</source>
@@ -35464,7 +35464,7 @@
     </unit>
     <unit id="repo.names.global-locked">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:87,89</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:90,92</note>
       </notes>
       <segment>
         <source> A claim here applies in every virtual repository, so only an administrator changes the names of this repository. </source>
@@ -35472,7 +35472,7 @@
     </unit>
     <unit id="repo.names.none">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:103,105</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:106,108</note>
       </notes>
       <segment>
         <source>No name or prefix is claimed by hand yet.</source>
@@ -35480,8 +35480,8 @@
     </unit>
     <unit id="repo.names.pattern">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:117,118</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:403</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:120,121</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:411</note>
       </notes>
       <segment>
         <source>Name or prefix</source>
@@ -35489,9 +35489,9 @@
     </unit>
     <unit id="repo.names.scope">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:129</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:136</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:405</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:132</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:139</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:413</note>
       </notes>
       <segment>
         <source>Applies</source>
@@ -35499,8 +35499,8 @@
     </unit>
     <unit id="repo.names.reserved-for">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:143,144</note>
-        <note category="location">src/app/features/repositories/repository-names.ts:407</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:146,147</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:415</note>
       </notes>
       <segment>
         <source>Reserved for</source>
@@ -35508,7 +35508,7 @@
     </unit>
     <unit id="repo.names.closed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:159,160</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:162,163</note>
       </notes>
       <segment>
         <source>No owner is left: only those who manage the repository publish a new name under it.</source>
@@ -35516,7 +35516,7 @@
     </unit>
     <unit id="repo.names.lift">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:161,162</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:164,165</note>
       </notes>
       <segment>
         <source>Lift the reservation</source>
@@ -35524,7 +35524,7 @@
     </unit>
     <unit id="repo.names.remove">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:169,170</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:172,173</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -35532,7 +35532,7 @@
     </unit>
     <unit id="repo.names.add">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:183,184</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:186,187</note>
       </notes>
       <segment>
         <source>Add a name</source>
@@ -35540,7 +35540,7 @@
     </unit>
     <unit id="repo.names.reserved-help">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:282</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:285</note>
       </notes>
       <segment>
         <source>Only these may publish a new name under the pattern; names that already have owners keep them.</source>
@@ -35548,7 +35548,7 @@
     </unit>
     <unit id="repo.names.scope.members">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:284</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:287</note>
       </notes>
       <segment>
         <source>In the virtual repositories that contain this one</source>
@@ -35556,7 +35556,7 @@
     </unit>
     <unit id="repo.names.scope.global">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:285</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:288</note>
       </notes>
       <segment>
         <source>In every virtual repository</source>
@@ -35564,7 +35564,7 @@
     </unit>
     <unit id="repo.names.pattern-hint">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:311</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:316</note>
       </notes>
       <segment>
         <source>A name, or the start of names followed by * or **, such as <ph id="0" equiv="example" disp="example"/>.</source>
@@ -35572,7 +35572,7 @@
     </unit>
     <unit id="repo.names.auto-one">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:329</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:334</note>
       </notes>
       <segment>
         <source>1 name was claimed by its first publish.</source>
@@ -35580,7 +35580,7 @@
     </unit>
     <unit id="repo.names.auto-many">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:330</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:335</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> names were claimed by their first publish.</source>
@@ -35588,7 +35588,7 @@
     </unit>
     <unit id="repo.names.row-new">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:397</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:405</note>
       </notes>
       <segment>
         <source>New name <ph id="0" equiv="n" disp="i + 1"/></source>
@@ -35596,7 +35596,7 @@
     </unit>
     <unit id="repo.names.problem.empty">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:431</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:439</note>
       </notes>
       <segment>
         <source>Enter a name or a prefix.</source>
@@ -35604,7 +35604,7 @@
     </unit>
     <unit id="repo.names.saved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:493</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:501</note>
       </notes>
       <segment>
         <source>Names saved.</source>
@@ -35612,7 +35612,7 @@
     </unit>
     <unit id="repo.names.conflict-reserved">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:542</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:550</note>
       </notes>
       <segment>
         <source>Reserved for <ph id="0" equiv="owners" disp="names"/></source>
@@ -35620,7 +35620,7 @@
     </unit>
     <unit id="repo.names.conflict-closed">
       <notes>
-        <note category="location">src/app/features/repositories/repository-names.ts:543</note>
+        <note category="location">src/app/features/repositories/repository-names.ts:551</note>
       </notes>
       <segment>
         <source>Reserved, no owner left</source>
@@ -70539,7 +70539,7 @@
     </unit>
     <unit id="pkg.details-hint-no-repositories">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:321</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:319</note>
       </notes>
       <segment>
         <source>The package&apos;s keywords and when it was first published.</source>
@@ -70547,7 +70547,7 @@
     </unit>
     <unit id="pkg.details-hint-owners">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:324</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:322</note>
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords, its downloads and its owners.</source>
@@ -70555,7 +70555,7 @@
     </unit>
     <unit id="pkg.details-hint-owners-no-downloads">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:325</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:323</note>
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords and its owners.</source>
@@ -70563,7 +70563,7 @@
     </unit>
     <unit id="pkg.details-hint">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:328</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:326</note>
       </notes>
       <segment>
         <source>The repositories that hold the package, its keywords and its downloads.</source>
@@ -70571,7 +70571,7 @@
     </unit>
     <unit id="pkg.details-hint-no-downloads">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:329</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:327</note>
       </notes>
       <segment>
         <source>The repositories that hold the package and its keywords.</source>
@@ -70579,7 +70579,7 @@
     </unit>
     <unit id="pkg.ver.none-matching-tags">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:333</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:331</note>
       </notes>
       <segment>
         <source>No image has a tag that matches “<ph id="0" equiv="text" disp="this.draft().trim()"/>”.</source>
@@ -70587,7 +70587,7 @@
     </unit>
     <unit id="pkg.ver.none-matching">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:334</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:332</note>
       </notes>
       <segment>
         <source>No version matches “<ph id="0" equiv="text" disp="this.draft().trim()"/>”.</source>
@@ -70595,7 +70595,7 @@
     </unit>
     <unit id="pkg.ver.never-title">
       <notes>
-        <note category="location">src/app/views/packages/package-detail-view.ts:337</note>
+        <note category="location">src/app/views/packages/package-detail-view.ts:335</note>
         <note category="location">src/app/views/packages/package-version-view.ts:1084</note>
       </notes>
       <segment>
