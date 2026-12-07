@@ -115,6 +115,26 @@
           - 'button "2.3.0: Install"'
       - row:
         - cell
+      - 'row "Show the versions of @acme/design-tokens @acme/design-tokens @acme/design-tokens, published by the seed of the renders Show more of the description of @acme/design-tokens 1.0.0 <time> 1 Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 0 1.0.0: Install"':
+        - rowheader "Show the versions of @acme/design-tokens @acme/design-tokens @acme/design-tokens, published by the seed of the renders Show more of the description of @acme/design-tokens":
+          - button "Show the versions of @acme/design-tokens"
+          - link "@acme/design-tokens":
+            - /url: /ui/projects/web-frontend/packages/npm/@acme/design-tokens
+          - text: "@acme/design-tokens, published by the seed of the renders"
+          - button "Show more of the description of @acme/design-tokens": Show more
+        - cell "1.0.0 <time>":
+          - text: 1.0.0
+          - time: <time>
+        - cell "1"
+        - 'cell "Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details"':
+          - button "Grade N/A · Vulnerabilities not matched"
+          - text: "An internal name: public advisories do not apply."
+          - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
+        - cell "0"
+        - 'cell "1.0.0: Install"':
+          - 'button "1.0.0: Install"'
+      - row:
+        - cell
       - 'row "Show the versions of @acme/edge-widget @acme/edge-widget @acme/edge-widget, published by the seed of the renders Show more of the description of @acme/edge-widget 0.2.0 <time> 1 Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 0 0.2.0: Install"':
         - rowheader "Show the versions of @acme/edge-widget @acme/edge-widget @acme/edge-widget, published by the seed of the renders Show more of the description of @acme/edge-widget":
           - button "Show the versions of @acme/edge-widget"
@@ -1053,26 +1073,6 @@
         - cell "0"
         - 'cell "1.0.0: Install"':
           - 'button "1.0.0: Install"'
-      - row:
-        - cell
-      - 'row "Show the versions of @acme/widget-42 @acme/widget-42 @acme/widget-42, published by the seed of the renders Show more of the description of @acme/widget-42 1.1.0 <time> 1 Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details 0 1.1.0: Install"':
-        - rowheader "Show the versions of @acme/widget-42 @acme/widget-42 @acme/widget-42, published by the seed of the renders Show more of the description of @acme/widget-42":
-          - button "Show the versions of @acme/widget-42"
-          - link "@acme/widget-42":
-            - /url: /ui/projects/web-frontend/packages/npm/@acme/widget-42
-          - text: "@acme/widget-42, published by the seed of the renders"
-          - button "Show more of the description of @acme/widget-42": Show more
-        - cell "1.1.0 <time>":
-          - text: 1.1.0
-          - time: <time>
-        - cell "1"
-        - 'cell "Grade N/A · Vulnerabilities not matched An internal name: public advisories do not apply. Malware scan: Malware unchecked. Details"':
-          - button "Grade N/A · Vulnerabilities not matched"
-          - text: "An internal name: public advisories do not apply."
-          - 'button "Malware scan: Malware unchecked. Details"': Malware unchecked
-        - cell "0"
-        - 'cell "1.1.0: Install"':
-          - 'button "1.1.0: Install"'
       - row:
         - cell
   - paragraph:
