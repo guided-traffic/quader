@@ -62,7 +62,9 @@ func TestR_ARCH_008_TheSettingsSchemaIsEnforcedPerClass(t *testing.T) {
 		{"deleteMode unlist on a local repository", catalog.Local, `{"deleteMode":"unlist"}`, nil},
 		{"an empty member", catalog.Local, `{}`, nil},
 		{"deleteMode of another value", catalog.Local, `{"deleteMode":"purge"}`, []string{catalog.SettingInvalid}},
-		{"an unknown member", catalog.Local, `{"symbolServerUrl":"https://symbols.nuget.org/download/symbols"}`, []string{catalog.SettingInvalid}},
+		{"an unknown member", catalog.Local, `{"symbolServer":"https://symbols.nuget.org/download/symbols"}`, []string{catalog.SettingInvalid}},
+		{"the symbol server on a local repository", catalog.Local, `{"symbolServerUrl":"https://symbols.nuget.org/download/symbols"}`, []string{catalog.SettingNotApplicable}},
+		{"a symbol server that is no http(s) address", catalog.Remote, `{"symbolServerUrl":"ftp://symbols.example"}`, []string{catalog.SettingInvalid}},
 		{"forwardSearch on a local repository", catalog.Local, `{"forwardSearch":true}`, []string{catalog.SettingNotApplicable}},
 		{"deleteMode on a remote repository", catalog.Remote, `{"deleteMode":"delete"}`, []string{catalog.SettingNotApplicable}},
 		{"forwardSearch on a remote repository", catalog.Remote, `{"forwardSearch":false}`, nil},
@@ -94,7 +96,9 @@ func TestR_NUGET_001_TheDescriptorCarriesTheCatalogFacts(t *testing.T) {
 	}
 	want := []catalog.UpstreamPreset{{
 		ID: "nuget-org", DisplayName: "nuget.org", URL: "https://api.nuget.org/v3/index.json", Default: true,
-		ExtraHosts: []catalog.PresetHost{{Pattern: "*.nuget.org"}},
+		ExtraHosts: []catalog.PresetHost{{Pattern: "*.nuget.org"}, {Pattern: "*.blob.core.windows.net"}},
+		// R-NUGET-022, Q-NUGET-178: a remote of nuget.org asks its symbol server.
+		Settings: json.RawMessage(`{"symbolServerUrl":"https://symbols.nuget.org/download/symbols"}`),
 	}}
 	if !reflect.DeepEqual(d.UpstreamPresets, want) || d.ProbePath != "" {
 		t.Errorf("R-REPO-062 presets = %+v probe %q", d.UpstreamPresets, d.ProbePath)

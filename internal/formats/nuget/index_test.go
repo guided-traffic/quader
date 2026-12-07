@@ -77,19 +77,23 @@ func TestR_NUGET_002_TheServiceIndexListsEveryResourceUnderEveryAlias(t *testing
 		t.Errorf("version = %q", doc.Version)
 	}
 	want := map[string]string{
-		"PackageBaseAddress/3.0.0":        "flatcontainer/",
-		"PackagePublish/2.0.0":            "package",
-		"SymbolPackagePublish/4.9.0":      "symbolpackage",
-		"RegistrationsBaseUrl":            "registration/",
-		"RegistrationsBaseUrl/3.0.0-beta": "registration/",
-		"RegistrationsBaseUrl/3.0.0-rc":   "registration/",
-		"RegistrationsBaseUrl/3.4.0":      "registration-gz/",
-		"RegistrationsBaseUrl/3.6.0":      "registration-semver2/",
-		"SearchQueryService":              "search",
-		"SearchQueryService/3.0.0-beta":   "search",
-		"SearchQueryService/3.0.0-rc":     "search",
-		"SearchQueryService/3.5.0":        "search",
-		"ReadmeUriTemplate/6.13.0":        "flatcontainer/{lower_id}/{lower_version}/readme",
+		"PackageBaseAddress/3.0.0":             "flatcontainer/",
+		"PackagePublish/2.0.0":                 "package",
+		"SymbolPackagePublish/4.9.0":           "symbolpackage",
+		"RegistrationsBaseUrl":                 "registration/",
+		"RegistrationsBaseUrl/3.0.0-beta":      "registration/",
+		"RegistrationsBaseUrl/3.0.0-rc":        "registration/",
+		"RegistrationsBaseUrl/3.4.0":           "registration-gz/",
+		"RegistrationsBaseUrl/3.6.0":           "registration-semver2/",
+		"SearchQueryService":                   "search",
+		"SearchQueryService/3.0.0-beta":        "search",
+		"SearchQueryService/3.0.0-rc":          "search",
+		"SearchQueryService/3.5.0":             "search",
+		"SearchAutocompleteService":            "autocomplete",
+		"SearchAutocompleteService/3.0.0-beta": "autocomplete",
+		"SearchAutocompleteService/3.0.0-rc":   "autocomplete",
+		"SearchAutocompleteService/3.5.0":      "autocomplete",
+		"ReadmeUriTemplate/6.13.0":             "flatcontainer/{lower_id}/{lower_version}/readme",
 	}
 	got := map[string]string{}
 	for _, r := range doc.Resources {
@@ -204,29 +208,5 @@ func TestR_NUGET_002_TheETagFollowsItsInputs(t *testing.T) {
 	rq.Endpoint.Name = "customers"
 	if indexETag(rq, base2, true, false) == orig {
 		t.Error("another endpoint keeps the ETag")
-	}
-}
-
-// TestR_NUGET_001_AnOperationThatIsNotBuiltAnswers501: every route of the table that has no
-// handler yet answers 501 nuget_not_implemented in the native shape, never a 404 that a client
-// would read as "no such package".
-func TestR_NUGET_001_AnOperationThatIsNotBuiltAnswers501(t *testing.T) {
-	h := newHost(t, formattest.HostOptions{})
-	for _, c := range []struct{ method, path string }{
-		{http.MethodGet, "v3/autocomplete"},
-		{http.MethodGet, "v3/symbols/acme.widgets.pdb/0123456789abcdef0123456789abcdefFFFFFFFF/acme.widgets.pdb"},
-	} {
-		t.Run(c.method+" "+c.path, func(t *testing.T) {
-			r := get(t, h, c.method, c.path)
-			if r.Code != http.StatusNotImplemented {
-				t.Fatalf("status %d, want 501", r.Code)
-			}
-			if ct := r.Header().Get("Content-Type"); ct != "text/plain; charset=utf-8" {
-				t.Errorf("Content-Type = %q", ct)
-			}
-			if !strings.HasPrefix(r.Body.String(), "nuget_not_implemented: ") {
-				t.Errorf("body = %q", r.Body.String())
-			}
-		})
 	}
 }

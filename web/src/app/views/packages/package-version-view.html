@@ -833,11 +833,15 @@
                         </span>
                       </dd>
                     }
-                    <!-- A symbol package held beside the package (R-NUGET-020): debuggers cannot read it from Quader yet (R-NUGET-021). -->
-                    @if (symbols(); as file) {
+                    <!-- A symbol package held beside the package (R-NUGET-020): debuggers read its PDBs from the repository's symbol server (R-NUGET-021). -->
+                    @if (symbols(); as sym) {
                       <dt i18n="@@pkg.meta.symbols">Symbols</dt>
                       <dd data-testid="symbols">
-                        <ng-container i18n="@@pkg.meta.symbols-held">Symbol package held: <span class="with-stop"><code translate="no">{{ file }}</code>.</span> Quader does not serve symbols to a debugger yet; download the file from the tab Files.</ng-container>
+                        @if (sym.server; as server) {
+                          <ng-container i18n="@@pkg.meta.symbols-served">Symbol package held: <span class="with-stop"><code translate="no">{{ sym.file }}</code>.</span> The symbol server <code translate="no">{{ server }}</code> serves its symbols to a debugger.</ng-container>
+                        } @else {
+                          <ng-container i18n="@@pkg.meta.symbols-held">Symbol package held: <span class="with-stop"><code translate="no">{{ sym.file }}</code>.</span></ng-container>
+                        }
                       </dd>
                     }
                     <!-- The source package lists its binaries: the package list filtered by it (R-DEB-038, Q-DEB-142). -->

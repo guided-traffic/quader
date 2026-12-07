@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/nuget/nupkg"
 	"github.com/guided-traffic/quader/internal/formats/nuget/nuspec"
 	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
+	"github.com/guided-traffic/quader/internal/formats/nuget/symbols"
 	"github.com/guided-traffic/quader/internal/formats/nuget/version"
 	"github.com/guided-traffic/quader/internal/observability"
 )
@@ -28,11 +29,12 @@ import (
 // client before it ran (Q-ARCH-267); a package that fails it answers 502 to every request of
 // the fetch and leaves no blob, no item and no row.
 
-// InspectsFill declares the hook for the .nupkg of a version. Nothing else a remote repository
-// caches is read: a .nuspec has no identity check of its own (Q-NUGET-54).
+// InspectsFill declares the hook for the .nupkg of a version and for a symbol file fetched with checksums (R-NUGET-022).
+// Nothing else a remote repository caches is read: a .nuspec has no identity check of its own (Q-NUGET-54), and a symbol
+// file fetched without checksums is served to every request without them as it came (R-NUGET-021).
 func (remoteAdapter) InspectsFill(p formats.Path) bool {
 	t, err := parseTarget(p)
-	return err == nil && t.kind == kindPackage
+	return err == nil && (t.kind == kindPackage || (t.kind == kindSymbol && t.sums != ""))
 }
 
 // InspectFill reads the spooled package like an upload (R-NUGET-005 steps 1 to 3, with the
@@ -59,8 +61,11 @@ func (remoteAdapter) InspectsFill(p formats.Path) bool {
 // of the remote context: a remote caches what a push to a local repository accepts.
 func (a remoteAdapter) InspectFill(ctx context.Context, rc formats.RemoteContext, p formats.Path, sp formats.Spooled) (*formats.Inspection, error) {
 	t, err := parseTarget(p)
+	if err == nil && t.kind == kindSymbol {
+		return nil, inspectSymbolFill(ctx, t, sp)
+	}
 	if err != nil || t.kind != kindPackage {
-		return nil, errs.E(errs.Internal, errs.CodeInternal, "NuGet inspects the packages of a remote repository only.", errs.WithCause(err))
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "NuGet inspects the packages and the symbol files of a remote repository only.", errs.WithCause(err))
 	}
 	got, err := readCached(ctx, sp, a.f.replicaOfPort(rc.Data).archiveLimits())
 	if err != nil {
@@ -298,6 +303,43 @@ func (f *Format) onCacheRemoved(ctx context.Context, e formats.ItemsEvent) error
 		if _, _, err := e.Packages.BumpRevision(ctx, pkg); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// checksumsOrNone reads the checksums of a cache path's segment; none for "" or a segment that does not read.
+func checksumsOrNone(seg string) symbolChecksums {
+	sums, _ := checksumsOfSegment(seg)
+	return sums
+}
+
+// inspectSymbolFill holds a symbol file fetched for a set of checksums to them before it is stored (R-NUGET-022, Q-NUGET-176):
+// a Portable PDB whose checksum is none of the path's, or that cannot be read, is the upstream's mistake, answered 502 to every
+// request of the fetch and not stored, so the cache path of a set of checksums never holds a file they do not name. A Windows
+// PDB, whose checksum R-NUGET-021 does not check, and a file that is no PDB (a compressed or a pointer file) are stored as they
+// came.
+func inspectSymbolFill(ctx context.Context, t target, sp formats.Spooled) error {
+	ra, err := sp.ReaderAt()
+	if err != nil {
+		return err
+	}
+	head := make([]byte, min(sp.Size(), symbols.HeadBytes))
+	if _, err := ra.ReadAt(head, 0); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	if kind, ok := symbols.Sniff(head); !ok || kind != symbols.Portable {
+		return nil
+	}
+	id, err := symbols.Identify(ctx, ra, sp.Size())
+	switch {
+	case errors.Is(err, symbols.ErrUnparseable):
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
+			"The symbol server answered the request for "+t.key+" with a Portable PDB that cannot be read; it is not stored.", errs.WithCause(err))
+	case err != nil:
+		return err
+	case !checksumsOrNone(t.sums).admits(string(symbols.Portable), id.Checksum):
+		return errs.E(errs.UpstreamFailed, errs.CodeUpstreamPackageMismatch,
+			"The symbol server answered the request for "+t.key+" with a Portable PDB whose checksum is none the request named; it is not stored.")
 	}
 	return nil
 }

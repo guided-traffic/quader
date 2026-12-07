@@ -254,7 +254,9 @@ func CanonicalPath(route string, p formats.Params) (string, bool) {
 	case routeRegistrationIndex, routeRegistrationPage, routeRegistrationLeaf:
 		return p["id"] + "/" + canonRegistration + "/" + indexFile, true
 	case routeSymbols:
-		return canonSymbols + "/" + p["key"], true
+		// Keys are compared case-insensitively (R-NUGET-021); a request with checksums is cached under the path of its
+		// checksums (SymbolCachePath), which the route's parameters do not carry.
+		return canonSymbols + "/" + strings.ToLower(p["key"]), true
 	}
 	return "", false
 }

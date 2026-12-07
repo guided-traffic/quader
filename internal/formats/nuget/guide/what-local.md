@@ -16,4 +16,4 @@ IDs in a local repository follow Quader's stricter rule: ASCII letters, digits a
 
 ### What Quader checks in a push
 
-The package must be a valid ZIP archive with exactly one `.nuspec` at its root, within the limits an administrator set for entries and unpacked size; a package that breaks a rule answers `400` `nuget_invalid_package` and the message names the rule. A symbol package (`.snupkg`) does not go to the package resource. Package signatures stay inside the file and are not verified.
+The package must be a valid ZIP archive with exactly one `.nuspec` at its root, within the limits an administrator set for entries and unpacked size; a package that breaks a rule answers `400` `nuget_invalid_package` and the message names the rule. A symbol package (`.snupkg`) does not go to the package resource: push it beside the package, and within seconds a debugger reads its PDBs from the symbol location `v3/symbols/` below the service index's address. Package signatures stay inside the file and are not verified.

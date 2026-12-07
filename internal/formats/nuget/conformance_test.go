@@ -166,11 +166,9 @@ func seedVersions(lowerID string, versions ...string) func(h *formattest.Host) e
 // conformance is the fixture of the NuGet format for the kit (R-ARCH-010). Every check runs
 // and none is skipped: the stored remote documents of check 4, the member documents of check 5
 // (merge, R-NUGET-017), the crafted packages of check 6 (which the fill hook of the remote
-// adapter reads as well, R-NUGET-015) and the view of check 11 are below. What the kit does not
-// check is listed with its reason: the content routes of P1 operations, which answer 501 until
-// they are built (NoContent).
+// adapter reads as well, R-NUGET-015) and the view of check 11 are below; every content route has
+// a case that serves it.
 func conformance(f *Format) formattest.Fixture {
-	const notBuilt = http.StatusNotImplemented
 	feed := func(p string) string { return "v3/" + p }
 	return formattest.Fixture{
 		// The README is the text of a file inside the stored nupkg, which the view's port and the README route read (seedEmbedded).
@@ -227,15 +225,8 @@ func conformance(f *Format) formattest.Fixture {
 			{Name: "search", Path: feed("search")},
 			{Name: "vulnerability index", Path: feed("vulnerabilities/index.json")},
 			{Name: "vulnerability page", Path: feed("vulnerabilities/quader.json")},
-			{Name: "autocomplete", Path: feed("autocomplete"), Status: notBuilt},
-			{Name: "symbols", Path: feed("symbols/acme.widgets.pdb/0123456789abcdef0123456789abcdefFFFFFFFF/acme.widgets.pdb"), Status: notBuilt},
-		},
-		// The content routes of P1 operations, which answer 501 nuget_not_implemented until they are
-		// built (M6); check 7 checks the headers of what a route serves, and refuses an entry once a
-		// case serves the route.
-		NoContent: map[string]string{
-			"nuget.autocomplete": "autocomplete is P1 (R-NUGET-011) and answers 501 until built",
-			"nuget.symbols":      "the symbol server is P1 (R-NUGET-021) and answers 501 until built; the symbol push is served (R-NUGET-020)",
+			{Name: "autocomplete", Path: feed("autocomplete")},
+			{Name: "symbols", Path: feed("symbols/acme.widgets.pdb/0123456789abcdef0123456789abcdefFFFFFFFF/acme.widgets.pdb"), Seed: seedSymbols},
 		},
 		Changes: nugetChanges(f),
 		// The package beside every content case's own, for check 21 (R-BAS-086): no case reads it.
@@ -433,6 +424,20 @@ func seedWidgets(h *formattest.Host) error {
 		return err
 	}
 	putFiles(h)
+	return nil
+}
+
+// seedSymbols stores version 1.2.3 of acme.widgets with the PDB its indexed symbol package holds (R-NUGET-021): the extracted
+// file as an item and its key in the twin, as the job nuget-symbol-index leaves them.
+func seedSymbols(h *formattest.Host) error {
+	if err := seedWidgets(h); err != nil {
+		return err
+	}
+	st := h.FormatData(ID).(*docStore)
+	path := "acme.widgets/1.2.3/.symbols/lib/net8.0/Acme.Widgets.pdb"
+	h.PutItem(path, "application/octet-stream", []byte("BSJB-kit"))
+	st.AddSymbolFile(h.Ref().ID, "acme.widgets.pdb/0123456789abcdef0123456789abcdefffffffff/acme.widgets.pdb",
+		rows.SymbolFile{LowerID: "acme.widgets", LowerVersion: "1.2.3", Path: path, Kind: "portable", Checksum: make([]byte, 32)})
 	return nil
 }
 

@@ -632,7 +632,10 @@ describe('The page of a version (R-UI-111)', () => {
           [expect.stringContaining('Commit 0123456789ab'), 'https://github.com/contoso/logging/commit/0123456789abcdef0123456789abcdef01234567'],
         ]),
       );
-      expect(text(r.root.querySelector('[data-testid="symbols"]')!)).toContain('contoso.logging.2.3.1.snupkg');
+      // R-NUGET-021: the symbol server of the repository that holds the symbol package, the address a debugger is given.
+      const symbols = text(r.root.querySelector('[data-testid="symbols"]')!);
+      expect(symbols).toContain('contoso.logging.2.3.1.snupkg');
+      expect(symbols).toMatch(/The symbol server https?:\/\/[^ ]+\/api\/nuget\/[^/ ]+\/[^/ ]+\/v3\/symbols\/ serves its symbols to a debugger\./);
       const notes = r.root.querySelector<HTMLElement>('[data-testid="release-notes"]')!;
       expect(notes.textContent).toBe('First line\nSecond line <b>not markup</b>');
       expect(notes.querySelector('b')).toBeNull();

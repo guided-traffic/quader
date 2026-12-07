@@ -4,9 +4,8 @@
 // and the delete of a version, the tombstones that keep a removed number from returning, and
 // the serve check (handlers_publish.go, handlers_delete.go, hooks.go, hooks_remove.go,
 // servecheck.go). The operations behind the other routes - package content, registrations,
-// search and symbols - are written by the work packages that own them; until then their
-// handlers (handlers_stub.go) answer 501 nuget_not_implemented, so the format registers, the
-// conformance kit runs and no route is missing from the table (WP3.1c).
+// search and autocomplete, and the symbol server - have handler files of their own
+// (handlers_*.go); every route of the table has its handler.
 //
 // Like every format it imports the format contract and almost nothing else (R-ARCH-008): its
 // tables are reached through the [Store] port, its generic package rows through the
@@ -20,6 +19,7 @@ package nuget
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"reflect"
 
@@ -82,7 +82,12 @@ func (f *Format) Descriptor() formats.Descriptor {
 			UpstreamPresets: []catalog.UpstreamPreset{
 				{
 					ID: "nuget-org", DisplayName: "nuget.org", URL: "https://api.nuget.org/v3/index.json", Default: true,
-					ExtraHosts: []catalog.PresetHost{{Pattern: "*.nuget.org"}},
+					// nuget.org's symbol server redirects a found file to Azure's blob storage (measured on 2026-12-07), which a
+					// remote of nuget.org must be allowed to follow without its credentials (R-NUGET-022, Q-NUGET-178).
+					ExtraHosts: []catalog.PresetHost{{Pattern: "*.nuget.org"}, {Pattern: "*.blob.core.windows.net"}},
+					// nuget.org's symbol server, on a host of the family above: a remote of nuget.org answers debuggers' symbol
+					// requests from it (R-NUGET-022, Q-NUGET-178), and a remote of another upstream asks none until it is set.
+					Settings: json.RawMessage(`{"symbolServerUrl":"` + NuGetOrgSymbolServer + `"}`),
 				},
 			},
 			// 300 s for the service index, version lists, registrations and vulnerability

@@ -47,3 +47,33 @@ func (a *Archive) Head(ctx context.Context, e Entry, n int64) ([]byte, error) {
 	}
 	return buf, nil
 }
+
+// Stream opens one entry for a reader that takes its content whole without holding it in memory: the job that extracts
+// the .pdb files of a symbol package spools each from it (R-NUGET-021). The entry is held to the declaration of the
+// archive as in [Archive.Head]: a declared compression ratio above Limits.MaxRatio is refused before a byte is inflated,
+// and the standard library's reader fails a stream whose length or CRC-32 differs from the declaration at its end, so a
+// reader that read to EOF without an error has the declared bytes. The caller closes the reader. Not safe for concurrent
+// use with the archive's other reads.
+func (a *Archive) Stream(ctx context.Context, e Entry) (io.ReadCloser, error) {
+	if e.index < 0 || e.index >= len(a.entries) || a.entries[e.index].Name != e.Name {
+		return nil, invalid(ErrEntry, "the entry is not one of this archive")
+	}
+	e = a.entries[e.index]
+	if e.Dir {
+		return nil, invalid(ErrEntry, "the entry has no content")
+	}
+	if e.Size > int64(a.lim.MaxRatio)*e.CompressedSize+ratioSlack {
+		return nil, invalid(ErrLimit, fmt.Sprintf("entry %q compresses by more than %d:1", shorten(e.Name), a.lim.MaxRatio))
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	rc, err := a.zr.File[e.index].Open()
+	if err != nil {
+		return nil, invalid(ErrEntry, "the entry cannot be opened: "+shorten(err.Error()))
+	}
+	return struct {
+		io.Reader
+		io.Closer
+	}{&ctxReader{ctx: ctx, r: rc}, rc}, nil
+}

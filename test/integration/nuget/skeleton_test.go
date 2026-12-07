@@ -134,7 +134,8 @@ func TestR_NUGET_001_ARepositoryCanBeCreatedAndItsServiceIndexAnswers(t *testing
 		if err := json.Unmarshal(first.Body, &doc); err != nil {
 			t.Fatal(err)
 		}
-		if doc.Version != "3.0.0" || len(doc.Resources) != 13 {
+		// 13 resources and the four aliases of autocomplete (R-NUGET-011).
+		if doc.Version != "3.0.0" || len(doc.Resources) != 17 {
 			t.Errorf("version %q with %d resources", doc.Version, len(doc.Resources))
 		}
 		types := map[string]bool{}
@@ -247,21 +248,17 @@ func TestR_NUGET_001_PathsThatAreNoV3ResourceAnswer404(t *testing.T) {
 	})
 }
 
-// TestR_NUGET_001_OperationsThatAreNotBuiltAnswer501: a route of the table whose handler is
-// written by a later work package answers 501 nuget_not_implemented to a caller who may read,
-// so the format registers whole and a client reads a failure of the server, not a missing
-// package (WP3.1c).
-func TestR_NUGET_001_OperationsThatAreNotBuiltAnswer501(t *testing.T) {
+// TestR_NUGET_001_EveryOperationOfTheTableAnswers: the last two routes that answered 501
+// nuget_not_implemented are built (R-NUGET-011, R-NUGET-021): autocomplete answers an empty
+// repository with no completion, the symbol server a key it does not hold with 404.
+func TestR_NUGET_001_EveryOperationOfTheTableAnswers(t *testing.T) {
 	e := newEnv(t)
 	a := e.replica("web-a")
-	for _, path := range []string{
-		"v3/autocomplete",
-	} {
-		t.Run("R-NUGET-001 "+path, func(t *testing.T) {
-			ans := e.get(a, "nuget-local", path, e.tokReader)
-			if ans.Status != 501 || line(t, ans) != "nuget_not_implemented" {
-				t.Fatalf("%d %s", ans.Status, ans.Body)
-			}
-		})
+	if ans := e.get(a, "nuget-local", "v3/autocomplete", e.tokReader); ans.Status != 200 || string(ans.Body) != `{"totalHits":0,"data":[]}` {
+		t.Errorf("autocomplete: %d %s", ans.Status, ans.Body)
+	}
+	ans := e.get(a, "nuget-local", "v3/symbols/a.pdb/0123456789abcdef0123456789abcdefffffffff/a.pdb", e.tokReader)
+	if ans.Status != 404 || ans.Header.Get("Vary") != "SymbolChecksum" {
+		t.Errorf("symbols: %d, Vary %q: %s", ans.Status, ans.Header.Get("Vary"), ans.Body)
 	}
 }

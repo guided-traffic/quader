@@ -253,9 +253,10 @@ func TestR_NUGET_020_ASymbolPackageGoesWithItsVersion(t *testing.T) {
 }
 
 // TestR_NUGET_020_TheIndexingJobRunsOnAWorkerAndRecordsWhatItFound: with a worker the queued job
-// succeeds on the index queue and records the state of the package; the package stays pending
-// (indexed_at unset) because the symbol server that serves keys is R-NUGET-021. The job of a
-// package whose version was deleted meanwhile succeeds with state gone (Q-NUGET-60).
+// succeeds on the index queue and records the state of the package. The package's .pdb carries the
+// signature of a Portable PDB and no stream that reads, so the package ends with index_error
+// unparseable and indexed_at, keeps no key and no extracted file, and is not retried (R-NUGET-021).
+// The job of a package whose version was deleted meanwhile succeeds with state gone.
 func TestR_NUGET_020_TheIndexingJobRunsOnAWorkerAndRecordsWhatItFound(t *testing.T) {
 	e := newWriteEnv(t)
 	a := e.replica("web-a")
@@ -276,13 +277,16 @@ func TestR_NUGET_020_TheIndexingJobRunsOnAWorkerAndRecordsWhatItFound(t *testing
 	}
 	e.st.Start(t, testenv.ReplicaOptions{Name: "worker-a", Role: "worker"})
 	testenv.WaitFor(t, "the indexing jobs", 30*time.Second, func() bool { return e.indexJobs("succeeded") == 2 })
-	if got := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'nuget-symbol-index' AND result->>'state' = 'stored' AND (result->>'files')::int = 0 AND args->>'repository_id' = (SELECT id::text FROM repositories WHERE key = 'nuget-local')`); got != 1 {
-		t.Errorf("%d jobs recorded the stored package", got)
+	if got := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'nuget-symbol-index' AND result->>'state' = 'failed' AND result->>'reason' = 'unparseable' AND args->>'repository_id' = (SELECT id::text FROM repositories WHERE key = 'nuget-local')`); got != 1 {
+		t.Errorf("%d jobs recorded the package that cannot be indexed", got)
 	}
 	if got := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'nuget-symbol-index' AND result->>'state' = 'gone'`); got != 1 {
 		t.Errorf("%d jobs recorded the gone package", got)
 	}
-	if got := e.st.Number(`SELECT count(*) FROM nuget_symbol_package WHERE indexed_at IS NULL`); got != 1 {
-		t.Errorf("%d pending symbol packages, want the stored one to stay pending", got)
+	if got := e.st.Text(`SELECT (indexed_at IS NOT NULL)::text || '|' || COALESCE(index_error, '') FROM nuget_symbol_package`); got != "true|unparseable" {
+		t.Errorf("the symbol package: %q", got)
+	}
+	if got := e.st.Number(`SELECT count(*) FROM nuget_symbol_file`) + e.st.Number(`SELECT count(*) FROM items WHERE path LIKE '%/.symbols/%'`); got != 0 {
+		t.Errorf("%d keys and extracted files of a package that cannot be indexed", got)
 	}
 }

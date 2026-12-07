@@ -95,6 +95,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		if err := a.startRemoteDescribe(ctx, in, ports); err != nil {
 			return formatPortsArea{}, err
 		}
+		a.startNuGetSymbols(in, ports)
 		a.startSignatureFetch(in)
 	}
 	ociStore, _ := ports[ociformat.ID].(*ocidata.Store)
@@ -212,6 +213,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	ocidata.RegisterDescribeJob(r, a.ociDescribe.handler("OCI describe", runLate))
 	nugetdata.RegisterContentsJob(r, a.nugetContents.handler("the reading of a NuGet package's file list", runLate))
 	nugetdata.RegisterDescribeJob(r, a.nugetDescribe.handler("NuGet remote describe", runLate))
+	nugetdata.RegisterIndexJob(r, a.nugetSymbols.handler("NuGet symbol indexing", runLate))
 	a.registerRemoteDescribeTask(r)
 	a.registerDownloadJobs(r)
 	a.registerCleanupJobs(r)
@@ -249,6 +251,9 @@ var _ nugetformat.Scanner = (*nugetdata.Store)(nil)
 
 // The PostgreSQL store reads the embedded files of a version (R-NUGET-024); the route of the embedded files fails without it.
 var _ nugetformat.EmbeddedReader = (*nugetdata.Store)(nil)
+
+// The PostgreSQL store reads the symbol files of a key (R-NUGET-021); the symbol server fails without it.
+var _ nugetformat.SymbolReader = (*nugetdata.Store)(nil)
 
 // The PostgreSQL store implements the Debian data port the format declares (D-1): the format cannot be checked against the store from
 // either package, because neither imports the other.

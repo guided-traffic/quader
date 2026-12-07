@@ -1,7 +1,7 @@
 import { CleanupBadge } from './cleanup-badge';
 import { DownloadLink } from '../../shared/download-link';
 import { NamespaceOf } from './namespace-of';
-import { DecimalPipe, NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, DecimalPipe, NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import { TimePipe } from '../../shared/time-pipe';
 import { ValueTextView } from '../../shared/value-list';
 import { Component, computed, effect, inject, input, output, resource, signal, untracked } from '@angular/core';
@@ -596,13 +596,16 @@ export class PackageVersionView {
   /** NuGet's target frameworks, the folders' and the dependency groups' beside them where they differ (R-NUGET-038). */
   protected readonly frameworks = computed(() => (this.format() === 'nuget' ? nugetFrameworks(this.metadata()) : { folders: [], dependencies: [] }));
   /**
-   * The symbol package the version holds (NuGet's `.snupkg`, R-NUGET-020, R-NUGET-038): its file's name, for the fact **Symbols**; null
-   * for none.
+   * The symbol package the version holds (NuGet's `.snupkg`, R-NUGET-020, R-NUGET-038): its file's name and the symbol server of the
+   * repository that holds it, the address a debugger is given as a symbol location (R-NUGET-021), for the fact **Symbols**; null for none.
    */
   protected readonly symbols = computed(() => {
     const f = this.format() === 'nuget' ? this.detail()?.files.find((x) => x.path.toLowerCase().endsWith('.snupkg')) : undefined;
-    return f ? this.fileName(f.path) : null;
+    if (!f) return null;
+    const repository = repositoryOfContent(f.contentUrl);
+    return { file: this.fileName(f.path), server: repository ? `${this.pageOrigin}/api/nuget/${repository}/v3/symbols/` : null };
   });
+  private readonly pageOrigin = inject(DOCUMENT).location.origin;
   /** The release notes of a NuGet version (R-NUGET-038): a section of their own, their line breaks kept, as text. */
   protected readonly releaseNotes = computed(() => (this.format() === 'nuget' ? releaseNotes(this.metadata()) : ''));
   /**

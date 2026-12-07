@@ -139,6 +139,9 @@ func (f *Format) runVirtualSearch(ctx context.Context, rq *formats.Request, st S
 				continue
 			}
 			h, exposed := exposedHit(view, hit)
+			if p.Mode == search.ModeVersions {
+				h, exposed = exposedVersions(view, hit)
+			}
 			if !exposed {
 				removed++
 				continue
@@ -193,6 +196,26 @@ func memberPatterns(rq *formats.Request, plan *formats.VirtualPlan) (map[string]
 	return out, nil
 }
 
+// exposedVersions is exposedHit for the id form of autocomplete (R-NUGET-011): the answer is the
+// versions alone and shows no package-level field, so the versions outside the view are dropped
+// and a hidden latest version does not take the others with it.
+func exposedVersions(view formats.ExposureView, h rows.SearchHit) (rows.SearchHit, bool) {
+	if view == nil {
+		return h, true
+	}
+	if !view.Package(h.LowerID) {
+		return h, false
+	}
+	out := h
+	out.Listed, out.ListedTypes, out.ListedMatch = nil, nil, nil
+	for _, v := range h.Listed {
+		if view.Version(h.LowerID, v.LowerVersion) {
+			out.Listed = append(out.Listed, v)
+		}
+	}
+	return out, len(out.Listed) > 0
+}
+
 // exposedHit narrows a member's hit to what the endpoint exposes of the virtual repository the
 // client addressed (R-NUGET-034, Q-NUGET-75). A local member's hit holds only versions its read
 // scope admitted, which decided them under the same rules, so nothing changes there; this is
@@ -202,6 +225,11 @@ func memberPatterns(rq *formats.Request, plan *formats.VirtualPlan) (map[string]
 func exposedHit(view formats.ExposureView, h rows.SearchHit) (rows.SearchHit, bool) {
 	if view == nil {
 		return h, true
+	}
+	if len(h.Listed) == 0 {
+		// An ID a remote member's upstream completed names no version (R-NUGET-011): the package
+		// decides it.
+		return h, view.Package(h.LowerID)
 	}
 	if !view.Package(h.LowerID) || !view.Version(h.LowerID, h.Latest.LowerVersion) {
 		return h, false
@@ -247,7 +275,7 @@ func (f *Format) searchRemote(ctx context.Context, rq *formats.Request, st Store
 func exactIDs(terms []rows.SearchTerm) map[string]bool {
 	out := map[string]bool{}
 	for _, t := range terms {
-		if t.Field == "" || t.Field == search.FieldID || t.Field == search.FieldPackageID {
+		if t.Field == "" || t.Field == search.FieldID || t.Field == search.FieldPackageID || t.Field == search.FieldName {
 			out[t.Value] = true
 		}
 	}

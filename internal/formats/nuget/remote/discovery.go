@@ -208,6 +208,19 @@ func (d *Discovery) SearchURL(params url.Values) (u *url.URL, ok bool) {
 	return &c, true
 }
 
+// AutocompleteURL returns the address of the autocomplete resource for a request of either form
+// (R-NUGET-011), the parameters sorted by name like SearchURL's. ok is false when the upstream
+// announced no autocomplete resource.
+func (d *Discovery) AutocompleteURL(params url.Values) (u *url.URL, ok bool) {
+	if d == nil || d.Autocomplete == nil {
+		return nil, false
+	}
+	c := *d.Autocomplete
+	c.Path, c.RawPath = strings.TrimSuffix(c.Path, "/"), strings.TrimSuffix(c.RawPath, "/")
+	c.RawQuery = params.Encode()
+	return &c, true
+}
+
 // CatalogURL returns the address of the catalog index, nil when the upstream announced none.
 func (d *Discovery) CatalogURL() *url.URL {
 	if d == nil || d.Catalog == nil {

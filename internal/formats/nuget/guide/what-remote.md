@@ -8,6 +8,7 @@ The repository is read-only: `dotnet nuget push`, `nuget push`, delete and relis
 - An ID the upstream does not have is remembered for the negative period (30 minutes unless the repository sets another).
 - A `.nupkg` is cached for good, because its bytes never change. Quader checks that the package inside is the ID and version the client asked for; a package that is not, or whose ID and version Quader cannot read, answers `502` `upstream_package_mismatch` and nothing is stored.
 - Search is forwarded to the upstream while the repository's `forwardSearch` setting is on, and the answer is kept for a short time. A search term that an administrator protects, a claimed internal name for instance, is never forwarded.
+- A symbol file a debugger asks for at the repository's symbol location (`v3/symbols/`) comes from the symbol server the repository's `symbolServerUrl` names, nuget.org's for a repository of nuget.org, and is cached for good. nuget.org serves a file only to a debugger that sends its checksum; without one the answer is `404`.
 
 ### While the upstream is down
 

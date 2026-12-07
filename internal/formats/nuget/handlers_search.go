@@ -61,14 +61,7 @@ func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.R
 		total int
 	)
 	if !p.NoMatch {
-		run := f.runSearch
-		switch rq.Repo.Class {
-		case formats.Virtual:
-			run = f.runVirtualSearch
-		case formats.Remote:
-			run = f.runRemoteSearch // the forwarded search, search_remote.go (R-NUGET-016)
-		}
-		if hits, total, err = run(ctx, rq, st, p); err != nil {
+		if hits, total, err = f.searchRunner(rq)(ctx, rq, st, p); err != nil {
 			return err
 		}
 	}
@@ -87,6 +80,19 @@ func (f *Format) handleSearch(ctx context.Context, rq *formats.Request, w http.R
 	}
 	_, err = w.Write(body)
 	return err
+}
+
+// searchRunner is the search of the class of the repository the request addressed: the local
+// search, the merge of a virtual repository's members, or a remote's forwarded search
+// (search_remote.go, R-NUGET-016). Autocomplete runs on it too (R-NUGET-011).
+func (f *Format) searchRunner(rq *formats.Request) func(context.Context, *formats.Request, Store, search.Params) ([]rows.SearchHit, int, error) {
+	switch rq.Repo.Class {
+	case formats.Virtual:
+		return f.runVirtualSearch
+	case formats.Remote:
+		return f.runRemoteSearch
+	}
+	return f.runSearch
 }
 
 // runSearch returns the page of hits and the number of packages the caller may read that

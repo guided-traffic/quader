@@ -182,7 +182,7 @@ func notIDRune(r rune) bool {
 func (f *Format) forwardSearch(ctx context.Context, s searchSource, scope formats.ReadScope, p search.Params) (hits []rows.SearchHit, total int, answered bool, err error) {
 	asked := p
 	var up upstreamSearch
-	if rowLevel(scope, s.ref) {
+	if rowLevel(scope, s.ref) && p.Mode != search.ModeVersions {
 		asked, up, err = f.countedPage(ctx, s, p)
 	} else {
 		up, err = f.askUpstream(ctx, s, p)
@@ -207,8 +207,12 @@ func (f *Format) forwardSearch(ctx context.Context, s searchSource, scope format
 // askUpstream sends one page of a query to the upstream through the engine's pass-through and
 // reads the answer.
 func (f *Format) askUpstream(ctx context.Context, s searchSource, p search.Params) (upstreamSearch, error) {
+	resource := resSearch
+	if p.Mode != search.ModeSearch {
+		resource = resAutocomplete // the upstream's autocomplete resource (R-NUGET-011)
+	}
 	res, err := s.rq.Host.Remote().Query(ctx, s.call, formats.Query{
-		Path: formats.Path{Path: FeedSegment + "/" + resSearch}, Params: forwardParams(p), TTL: f.replicaOf(s.rq.Host).cfg.Search.RemoteResultTTL,
+		Path: formats.Path{Path: FeedSegment + "/" + resource}, Params: forwardParams(p), TTL: f.replicaOf(s.rq.Host).cfg.Search.RemoteResultTTL,
 	})
 	if err != nil {
 		return upstreamSearch{}, err
@@ -263,6 +267,17 @@ func logOf(rq *formats.Request) *slog.Logger {
 // cached answer.
 func forwardParams(p search.Params) url.Values {
 	v := url.Values{}
+	if p.Mode == search.ModeVersions {
+		// The id form of autocomplete names one ID and takes no page (R-NUGET-011).
+		for _, t := range p.Terms {
+			v.Set("id", t.Value)
+		}
+		v.Set("prerelease", strconv.FormatBool(p.Prerelease))
+		if p.SemVer2 {
+			v.Set("semVerLevel", "2.0.0")
+		}
+		return v
+	}
 	if q := forwardedQ(p.Terms); q != "" {
 		v.Set("q", q)
 	}
@@ -289,7 +304,7 @@ func forwardedQ(terms []rows.SearchTerm) string {
 		if t.Phrase || strings.ContainsAny(v, " \t") {
 			v = `"` + v + `"`
 		}
-		if t.Field != "" {
+		if t.Field != "" && t.Field != search.FieldName { // an autocomplete word is sent as the word
 			v = t.Field + ":" + v
 		}
 		parts = append(parts, v)
@@ -365,6 +380,15 @@ type upstreamResult struct {
 // results removed from the page. A row-level caller's count is rowLevelCount, and it sees hits
 // only when asked is the page of the request.
 func (f *Format) keepForCaller(ctx context.Context, s searchSource, scope formats.ReadScope, p, asked search.Params, up upstreamSearch) ([]rows.SearchHit, int, error) {
+	keep := func(raw json.RawMessage) (rows.SearchHit, bool, error) {
+		return f.forwardedHit(ctx, s, scope, p.Terms, raw)
+	}
+	switch p.Mode {
+	case search.ModeVersions:
+		return f.forwardedVersions(ctx, s, scope, p, up)
+	case search.ModeNames:
+		keep = func(raw json.RawMessage) (rows.SearchHit, bool, error) { return f.forwardedName(ctx, s, scope, raw) }
+	}
 	data := up.Data[:min(len(up.Data), asked.Take)]
 	hits := make([]rows.SearchHit, 0, len(data))
 	removed := 0
@@ -372,7 +396,7 @@ func (f *Format) keepForCaller(ctx context.Context, s searchSource, scope format
 		if err := ctx.Err(); err != nil {
 			return nil, 0, err
 		}
-		h, ok, err := f.forwardedHit(ctx, s, scope, p.Terms, raw)
+		h, ok, err := keep(raw)
 		if err != nil {
 			return nil, 0, err
 		}

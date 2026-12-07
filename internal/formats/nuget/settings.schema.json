@@ -22,6 +22,14 @@
       "default": true,
       "x-quader-classes": ["remote"]
     },
+    "symbolServerUrl": {
+      "title": "Symbol server URL",
+      "description": "Where debuggers' requests for symbol files (.pdb) go when the cache does not hold them; a repository of the public gallery has the gallery's symbol server here. Leave it empty to serve only what this repository has cached.",
+      "type": "string",
+      "pattern": "^https?://",
+      "maxLength": 2048,
+      "x-quader-classes": ["remote"]
+    },
     "vulnerabilityInfo": {
       "title": "Vulnerability information",
       "description": "Whether NuGet clients warn about known vulnerabilities of packages from this repository, using Quader's advisory data. Automatic gives the warnings while vulnerability scanning is on.",

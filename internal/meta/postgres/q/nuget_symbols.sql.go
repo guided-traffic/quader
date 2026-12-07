@@ -11,35 +11,245 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const nuGetFinishSymbolIndex = `-- name: NuGetFinishSymbolIndex :many
+WITH pkg AS (
+    SELECT version_id, indexed_at FROM nuget_symbol_package WHERE version_id = $1::bigint FOR UPDATE
+), gone AS (
+    DELETE FROM nuget_symbol_file sf
+     USING pkg
+     WHERE sf.version_id = pkg.version_id AND pkg.indexed_at IS NULL AND $2::text <> ''
+), done AS (
+    UPDATE nuget_symbol_package sp
+       SET indexed_at = now(), index_error = NULLIF($2::text, '')
+      FROM pkg
+     WHERE sp.version_id = pkg.version_id AND pkg.indexed_at IS NULL
+    RETURNING sp.version_id
+)
+SELECT (SELECT count(*) FROM done) > 0 AS set_now FROM pkg
+`
+
+type NuGetFinishSymbolIndexParams struct {
+	VersionID  int64
+	IndexError string
+}
+
+// The end of an indexing run: the symbol package's row is locked and, unless an earlier run set it, indexed_at is set with
+// the reason the package could not be indexed (empty for none). A package that ended with an error keeps no key: its rows go,
+// and the generated items of its PDBs are removed by the same publication (R-NUGET-021). The row returned says whether this
+// run set it; none that the package is gone.
+func (q *Queries) NuGetFinishSymbolIndex(ctx context.Context, arg NuGetFinishSymbolIndexParams) ([]bool, error) {
+	rows, err := q.db.Query(ctx, nuGetFinishSymbolIndex, arg.VersionID, arg.IndexError)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []bool{}
+	for rows.Next() {
+		var set_now bool
+		if err := rows.Scan(&set_now); err != nil {
+			return nil, err
+		}
+		items = append(items, set_now)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nuGetItemPropertyValue = `-- name: NuGetItemPropertyValue :many
+SELECT value FROM item_properties WHERE item_id = $1::bigint AND key = $2::text
+`
+
+type NuGetItemPropertyValueParams struct {
+	ItemID int64
+	Key    string
+}
+
+// One property of an item: the kind and the checksum a remote recorded of a PDB it cached (R-NUGET-022).
+func (q *Queries) NuGetItemPropertyValue(ctx context.Context, arg NuGetItemPropertyValueParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, nuGetItemPropertyValue, arg.ItemID, arg.Key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var value string
+		if err := rows.Scan(&value); err != nil {
+			return nil, err
+		}
+		items = append(items, value)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nuGetLinkSymbolFile = `-- name: NuGetLinkSymbolFile :many
+WITH pkg AS (
+    SELECT version_id FROM nuget_symbol_package WHERE version_id = $3::bigint FOR SHARE
+), it AS (
+    UPDATE items i SET version_id = pkg.version_id
+      FROM pkg
+     WHERE i.repo_id = $1::bigint AND i.path = $6::text AND i.trashed_at IS NULL
+       AND i.kind = 'file' AND i.generated
+    RETURNING i.id
+)
+INSERT INTO nuget_symbol_file (repository_id, symbol_key, version_id, item_id, pdb_kind, checksum)
+SELECT $1::bigint, $2::text, $3::bigint, it.id,
+       $4::text, $5::bytea
+  FROM it
+ON CONFLICT (repository_id, symbol_key, version_id)
+DO UPDATE SET item_id = EXCLUDED.item_id, pdb_kind = EXCLUDED.pdb_kind, checksum = EXCLUDED.checksum
+RETURNING item_id
+`
+
+type NuGetLinkSymbolFileParams struct {
+	RepositoryID int64
+	SymbolKey    string
+	VersionID    int64
+	PdbKind      string
+	Checksum     []byte
+	Path         string
+}
+
+// In the transaction that published one extracted PDB as a generated item (the publication port, Q-STOR-182): the item is
+// linked to its version, so that it goes to the trash, comes back and is removed with the version as the version's other files
+// do (R-NUGET-007), and its key is recorded. A run that is retried writes the same row again. No row: the symbol package is
+// gone (its version was removed while the job ran), and the publication is rolled back.
+func (q *Queries) NuGetLinkSymbolFile(ctx context.Context, arg NuGetLinkSymbolFileParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, nuGetLinkSymbolFile,
+		arg.RepositoryID,
+		arg.SymbolKey,
+		arg.VersionID,
+		arg.PdbKind,
+		arg.Checksum,
+		arg.Path,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var item_id int64
+		if err := rows.Scan(&item_id); err != nil {
+			return nil, err
+		}
+		items = append(items, item_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nuGetSymbolFiles = `-- name: NuGetSymbolFiles :many
+SELECT p.name AS lower_id,
+       pv.version AS lower_version,
+       i.path,
+       sf.pdb_kind,
+       sf.checksum
+  FROM nuget_symbol_file sf
+  JOIN nuget_symbol_package sp ON sp.version_id = sf.version_id
+  JOIN nuget_version nv ON nv.version_id = sf.version_id
+  JOIN package_versions pv ON pv.id = sf.version_id
+  JOIN packages p ON p.id = pv.package_id
+  JOIN items i ON i.id = sf.item_id
+ WHERE sf.repository_id = $1::bigint AND sf.symbol_key = $2::text
+   AND sp.indexed_at IS NOT NULL AND sp.index_error IS NULL
+   AND pv.trashed_at IS NULL AND i.trashed_at IS NULL
+ ORDER BY nv.sort_key DESC
+ LIMIT 100
+`
+
+type NuGetSymbolFilesParams struct {
+	RepositoryID int64
+	SymbolKey    string
+}
+
+type NuGetSymbolFilesRow struct {
+	LowerID      string
+	LowerVersion string
+	Path         string
+	PdbKind      string
+	Checksum     []byte
+}
+
+// The files of a symbol key in one repository (R-NUGET-021): the key's PDB in every version whose symbol package is indexed
+// without an error and whose version and item are not in the trash, the newest version first (by precedence, the sort key of
+// R-NUGET-004), so that the serving picks the newest one the caller may read and whose checksum the request names. A key a
+// debugger asks for is in a handful of versions; the bound keeps a key pushed in every version of a long history cheap.
+func (q *Queries) NuGetSymbolFiles(ctx context.Context, arg NuGetSymbolFilesParams) ([]NuGetSymbolFilesRow, error) {
+	rows, err := q.db.Query(ctx, nuGetSymbolFiles, arg.RepositoryID, arg.SymbolKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NuGetSymbolFilesRow{}
+	for rows.Next() {
+		var i NuGetSymbolFilesRow
+		if err := rows.Scan(
+			&i.LowerID,
+			&i.LowerVersion,
+			&i.Path,
+			&i.PdbKind,
+			&i.Checksum,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const nuGetSymbolPackageForIndex = `-- name: NuGetSymbolPackageForIndex :many
 
 SELECT sp.item_id,
+       i.blob_sha256,
+       i.size,
        p.repo_id AS repository_id,
+       r.class AS repository_class,
+       pr.key AS project_key,
+       r.key AS repository_key,
        p.name AS lower_id,
        pv.version AS lower_version,
        sp.indexed_at,
        COALESCE(sp.index_error, '')::text AS index_error
   FROM nuget_symbol_package sp
+  JOIN items i ON i.id = sp.item_id
   JOIN package_versions pv ON pv.id = sp.version_id
   JOIN packages p ON p.id = pv.package_id
+  JOIN repositories r ON r.id = p.repo_id
+  JOIN project pr ON pr.id = r.project_id
  WHERE sp.version_id = $1::bigint
 `
 
 type NuGetSymbolPackageForIndexRow struct {
-	ItemID       int64
-	RepositoryID int64
-	LowerID      string
-	LowerVersion string
-	IndexedAt    pgtype.Timestamptz
-	IndexError   string
+	ItemID          int64
+	BlobSha256      []byte
+	Size            pgtype.Int8
+	RepositoryID    int64
+	RepositoryClass string
+	ProjectKey      string
+	RepositoryKey   string
+	LowerID         string
+	LowerVersion    string
+	IndexedAt       pgtype.Timestamptz
+	IndexError      string
 }
 
-// The statements of the symbol package indexing job (internal/formatdata/nuget; R-NUGET-020,
-// R-NUGET-021, Q-NUGET-11). The push's own statement, NuGetInsertSymbolPackage, is in
-// nuget_local.sql: it runs in the transaction of the push.
-// What the indexing job of one symbol package reads: the item, the repository and the ID
-// and version of the package it belongs to, and the indexing state. No row: the version
-// (or its symbol package) is gone, and the job has nothing to do.
+// The statements of the symbol server (internal/formatdata/nuget; R-NUGET-020, R-NUGET-021, R-NUGET-022, Q-NUGET-11): the
+// indexing job of a symbol package, the lookup of a symbol key, and the checksum a remote recorded of a cached PDB. The push's
+// own statement, NuGetInsertSymbolPackage, is in nuget_local.sql: it runs in the transaction of the push.
+// What the indexing job of one symbol package reads: the stored .snupkg (its blob and size), the repository and the ID and
+// version of the package it belongs to, and the indexing state. No row: the version (or its symbol package) is gone, and the job
+// has nothing to do.
 func (q *Queries) NuGetSymbolPackageForIndex(ctx context.Context, versionID int64) ([]NuGetSymbolPackageForIndexRow, error) {
 	rows, err := q.db.Query(ctx, nuGetSymbolPackageForIndex, versionID)
 	if err != nil {
@@ -51,7 +261,12 @@ func (q *Queries) NuGetSymbolPackageForIndex(ctx context.Context, versionID int6
 		var i NuGetSymbolPackageForIndexRow
 		if err := rows.Scan(
 			&i.ItemID,
+			&i.BlobSha256,
+			&i.Size,
 			&i.RepositoryID,
+			&i.RepositoryClass,
+			&i.ProjectKey,
+			&i.RepositoryKey,
 			&i.LowerID,
 			&i.LowerVersion,
 			&i.IndexedAt,

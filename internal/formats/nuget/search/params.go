@@ -29,6 +29,9 @@ type Params struct {
 	// matches then.
 	PackageType string
 	NoMatch     bool
+	// Mode says what the request asks for: a search, or one of the two forms of autocomplete
+	// (R-NUGET-011). The zero value is a search.
+	Mode Mode
 }
 
 // MaxPackageTypeBytes bounds the packageType parameter.

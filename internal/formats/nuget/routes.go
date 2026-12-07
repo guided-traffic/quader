@@ -29,8 +29,7 @@ const (
 )
 
 // buildRoutes is the whole endpoint map of R-NUGET-001, written once with the name of every
-// handler, so that a work package that adds a handler moves its method out of handlers_stub.go
-// into a file of its own and never edits this table.
+// handler, each in a file of its own (handlers_<topic>.go).
 //
 // A route name is the handler name of R-NUGET-028 ("nuget.index", "nuget.flatcontainer", …)
 // and, after a dot, the operation: "nuget.flatcontainer.nupkg". The request log and the

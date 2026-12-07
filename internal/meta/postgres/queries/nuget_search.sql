@@ -23,11 +23,18 @@
 -- order of an empty query: lower_id (R-NUGET-010; the downloads of R-STOR-015 are 0 until
 -- they ship). Ties break by lower_id in byte order (COLLATE "C"), so a page is stable and the
 -- order does not depend on the collation of the installation's database.
+--
+-- The field 'name' is autocomplete's (R-NUGET-011, Q-NUGET-172), never a field of the query
+-- syntax: it reads the ID alone. It matches when the ID contains the word or has an ID token that
+-- starts with it, and ranks the ID equal to the word (0), the ID starting with it (1), an ID token
+-- starting with it (2), the word inside the ID (3). An autocomplete request holds 'name' terms
+-- only, so its order is that rank, then lower_id.
 
 -- name: NuGetSearchCount :one
 -- How many packages match (totalHits for a caller who reads the repository whole).
 WITH terms AS MATERIALIZED (
-    SELECT e ->> 'field' AS field, e ->> 'value' AS value, NULLIF(e ->> 'tsq', '')::tsquery AS tsq
+    SELECT e ->> 'field' AS field, e ->> 'value' AS value, NULLIF(e ->> 'tsq', '')::tsquery AS tsq,
+           NULLIF(e ->> 'tsq_id', '')::tsquery AS tsq_id
       FROM jsonb_array_elements(sqlc.arg(terms)::text::jsonb) AS e
 ), latest AS (
     SELECT DISTINCT ON (nv.lower_id)
@@ -48,6 +55,7 @@ SELECT count(*)::bigint AS total
         WHERE NOT COALESCE(CASE t.field
               WHEN '' THEN strpos(l.lower_id, t.value) > 0 OR l.search_doc @@ t.tsq
               WHEN 'id' THEN strpos(l.lower_id, t.value) > 0
+              WHEN 'name' THEN strpos(l.lower_id, t.value) > 0 OR COALESCE(l.search_doc @@ t.tsq_id, false)
               WHEN 'packageid' THEN l.lower_id = t.value
               WHEN 'version' THEN t.value <> '' AND EXISTS (
                    SELECT 1 FROM nuget_version v JOIN package_versions p ON p.id = v.version_id
@@ -90,9 +98,11 @@ WITH terms AS MATERIALIZED (
            COALESCE((SELECT min(CASE
                           WHEN l.lower_id = t.value THEN 0
                           WHEN starts_with(l.lower_id, t.value) THEN 1
+                          WHEN t.field = 'name' AND COALESCE(l.search_doc @@ t.tsq_id, false) THEN 2
+                          WHEN t.field = 'name' THEN 3
                           WHEN strpos(l.lower_id, t.value) > 0 OR COALESCE(l.search_doc @@ t.tsq_id, false) THEN 2
                           ELSE 3 END)
-                       FROM terms t WHERE t.field = ''), 3) AS tier
+                       FROM terms t WHERE t.field IN ('', 'name')), 3) AS tier
       FROM latest l
      WHERE (sqlc.arg(package_type)::text = '' OR sqlc.arg(package_type)::text = ANY (l.package_types))
        AND NOT EXISTS (
@@ -100,6 +110,7 @@ WITH terms AS MATERIALIZED (
             WHERE NOT COALESCE(CASE t.field
                   WHEN '' THEN strpos(l.lower_id, t.value) > 0 OR l.search_doc @@ t.tsq
                   WHEN 'id' THEN strpos(l.lower_id, t.value) > 0
+                  WHEN 'name' THEN strpos(l.lower_id, t.value) > 0 OR COALESCE(l.search_doc @@ t.tsq_id, false)
                   WHEN 'packageid' THEN l.lower_id = t.value
                   WHEN 'version' THEN t.value <> '' AND EXISTS (
                        SELECT 1 FROM nuget_version v JOIN package_versions p ON p.id = v.version_id
@@ -192,6 +203,7 @@ WITH terms AS MATERIALIZED (
                 WHERE t.field <> 'version' AND NOT COALESCE(CASE t.field
                       WHEN '' THEN strpos(nv.lower_id, t.value) > 0 OR nv.search_doc @@ t.tsq
                       WHEN 'id' THEN strpos(nv.lower_id, t.value) > 0
+                      WHEN 'name' THEN strpos(nv.lower_id, t.value) > 0 OR COALESCE(nv.search_doc @@ t.tsq_id, false)
                       WHEN 'packageid' THEN nv.lower_id = t.value
                       WHEN 'title' THEN to_tsvector('simple', COALESCE(nv.search_fields ->> 'title', '')) @@ t.tsq
                       WHEN 'tags' THEN to_tsvector('simple', COALESCE(nv.search_fields ->> 'tags', '')) @@ t.tsq
@@ -226,9 +238,11 @@ WITH terms AS MATERIALIZED (
            COALESCE((SELECT min(CASE
                           WHEN c.lower_id = t.value THEN 0
                           WHEN starts_with(c.lower_id, t.value) THEN 1
+                          WHEN t.field = 'name' AND COALESCE(c.latest_doc @@ t.tsq_id, false) THEN 2
+                          WHEN t.field = 'name' THEN 3
                           WHEN strpos(c.lower_id, t.value) > 0 OR COALESCE(c.latest_doc @@ t.tsq_id, false) THEN 2
                           ELSE 3 END)
-                       FROM terms t WHERE t.field = ''), 3) AS tier
+                       FROM terms t WHERE t.field IN ('', 'name')), 3) AS tier
       FROM candidates c
      WHERE NOT EXISTS (
            SELECT 1 FROM terms t

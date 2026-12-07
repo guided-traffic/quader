@@ -126,6 +126,9 @@ func layerTable() []layerRule {
 		{"internal/formats/nuget/version", layerLeaf},
 		{"internal/formats/nuget/nupkg", layerLeaf},
 		{"internal/formats/nuget/nuspec", layerLeaf},
+		// The symbol package rules and the PDB reader (R-NUGET-020, R-NUGET-021) import only the libraries above and the standard
+		// library: a leaf so that the symbol push (edge) checks the signatures and the indexing job (domain) reads the keys one way.
+		{"internal/formats/nuget/symbols", layerLeaf},
 		// The npm version order imports only errs and the standard library. It is a leaf so that the format (edge) and its data
 		// port (domain) apply one dist-tag rule: the restore's journal replay withholds a version and moves the tags off it
 		// (R-NPM-016, R-NPM-047).

@@ -142,6 +142,10 @@ export function settingTexts(): Readonly<Record<string, SettingTexts>> {
       title: $localize`:@@format-setting.nuget.forwardSearch.title:Forward search`,
       description: $localize`:@@format-setting.nuget.forwardSearch.description:Pass searches on to the upstream, so that clients also find packages nobody has fetched through Quader yet. Turn it off to search only what this repository has cached and to keep search terms inside your network.`,
     },
+    '/nuget/symbolServerUrl': {
+      title: $localize`:@@format-setting.nuget.symbolServerUrl.title:Symbol server URL`,
+      description: $localize`:@@format-setting.nuget.symbolServerUrl.description:Where debuggers' requests for symbol files (.pdb) go when the cache does not hold them; a repository of the public gallery has the gallery's symbol server here. Leave it empty to serve only what this repository has cached.`,
+    },
     '/nuget/vulnerabilityInfo': {
       title: $localize`:@@format-setting.nuget.vulnerabilityInfo.title:Vulnerability information`,
       description: $localize`:@@format-setting.nuget.vulnerabilityInfo.description:Whether NuGet clients warn about known vulnerabilities of packages from this repository, using Quader's advisory data. Automatic gives the warnings while vulnerability scanning is on.`,

@@ -50,14 +50,16 @@ type tombRec struct {
 
 // Store is the in-memory data port.
 type Store struct {
-	mu       sync.Mutex
-	versions map[vkey]*verRec
-	byID     map[int64]*verRec
-	tombs    map[vkey]tombRec
-	blobs    map[string][]byte // hex SHA-256 -> SHA-512
-	symbols  map[int64]int64
-	revs     map[string]int64
-	view     viewState
+	mu sync.Mutex
+	// symbolFiles are the PDBs of AddSymbolFile.
+	symbolFiles map[symbolKey][]rows.SymbolFile
+	versions    map[vkey]*verRec
+	byID        map[int64]*verRec
+	tombs       map[vkey]tombRec
+	blobs       map[string][]byte // hex SHA-256 -> SHA-512
+	symbols     map[int64]int64
+	revs        map[string]int64
+	view        viewState
 	// packages are the bytes of the packages a test put, by hex SHA-256, and packageReads the reads of one (embedded.go).
 	packages     map[string][]byte
 	packageReads int
@@ -461,6 +463,32 @@ func (s *Store) InsertSymbolPackage(_ context.Context, tx formats.Tx, in rows.Sy
 	return true, nil
 }
 
+// AddSymbolFile records a PDB the indexing job would have extracted (R-NUGET-021): the file of a lower-cased key in a
+// repository. Files of one key are answered in the order they were added, which a test gives newest first, as the database
+// store orders them.
+func (s *Store) AddSymbolFile(repoID int64, key string, f rows.SymbolFile) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.symbolFiles == nil {
+		s.symbolFiles = map[symbolKey][]rows.SymbolFile{}
+	}
+	k := symbolKey{repoID, key}
+	s.symbolFiles[k] = append(s.symbolFiles[k], f)
+}
+
+// SymbolFiles implements the symbol server's read (nuget.SymbolReader).
+func (s *Store) SymbolFiles(_ context.Context, repoID int64, key string) ([]rows.SymbolFile, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.symbolFiles[symbolKey{repoID, key}]), nil
+}
+
+// symbolKey is a key in a repository.
+type symbolKey struct {
+	repo int64
+	key  string
+}
+
 // entry is the list form of a stored version.
 func entry(r *verRec) rows.VersionEntry {
 	return rows.VersionEntry{
@@ -698,10 +726,22 @@ func namesVisible(visible []*verRec, terms []rows.SearchTerm) (text []rows.Searc
 
 func matches(in rows.VersionInput, id string, terms []rows.SearchTerm) bool {
 	text := strings.ToLower(strings.Join([]string{id, nugetid.Tokens(in.DeclaredID), in.Title, in.Tags, in.Authors, in.Summary, in.Description}, " "))
+	ids := strings.ToLower(id + " " + nugetid.Tokens(in.DeclaredID))
 	for _, t := range terms {
 		v := strings.ToLower(t.Value)
-		if !strings.Contains(text, v) {
-			return false
+		switch t.Field {
+		case "packageid": // the ID whole, as the statement compares it
+			if id != v {
+				return false
+			}
+		case "name": // autocomplete's word reads the ID and its tokens alone (R-NUGET-011)
+			if !strings.Contains(ids, v) {
+				return false
+			}
+		default:
+			if !strings.Contains(text, v) {
+				return false
+			}
 		}
 	}
 	return true

@@ -8,9 +8,9 @@ import (
 // settingsSchema is the JSON Schema 2020-12 of the nuget member of a repository document
 // (R-ARCH-008, R-NUGET-007, R-NUGET-016). The repository service validates the member
 // against it when a document is written, and GET /api/v1/formats serves it to the create
-// form. The settings of the symbol server and of the pass-through of vulnerability
-// information (R-NUGET-022, R-NUGET-023) are added with their requirements; nuget.vulnerabilityInfo
-// takes local and off until then (R-VULN-018).
+// form. The setting of the pass-through of vulnerability information (R-NUGET-023) is added with its requirement;
+// nuget.vulnerabilityInfo takes local and off until then (R-VULN-018). nuget.symbolServerUrl has no default: a remote
+// created from nuget.org's preset stores nuget.org's symbol server, any other has none until it is set (R-NUGET-022).
 //
 //go:embed settings.schema.json
 var settingsSchema []byte
@@ -30,6 +30,9 @@ type settings struct {
 	DeleteMode string
 	// ForwardSearch is nuget.forwardSearch of a remote repository.
 	ForwardSearch bool
+	// SymbolServerURL is nuget.symbolServerUrl of a remote repository, "" for a remote that asks no symbol server
+	// (R-NUGET-022).
+	SymbolServerURL string
 	// VulnerabilityInfo is nuget.vulnerabilityInfo of every class: local or off, "" when the document leaves it out, which
 	// [vulnInfoModeOf] resolves because the default depends on the installation (R-VULN-018, Q-VULN-44).
 	VulnerabilityInfo string
@@ -48,6 +51,8 @@ func settingsOf(config []byte) settings {
 		NuGet struct {
 			DeleteMode    string `json:"deleteMode"`
 			ForwardSearch *bool  `json:"forwardSearch"`
+			// SymbolServerURL is nuget.symbolServerUrl (R-NUGET-022).
+			SymbolServerURL string `json:"symbolServerUrl"`
 			// VulnerabilityInfo is nuget.vulnerabilityInfo (R-VULN-018).
 			VulnerabilityInfo string `json:"vulnerabilityInfo"`
 		} `json:"nuget"`
@@ -66,5 +71,6 @@ func settingsOf(config []byte) settings {
 	if doc.NuGet.ForwardSearch != nil {
 		out.ForwardSearch = *doc.NuGet.ForwardSearch
 	}
+	out.SymbolServerURL = doc.NuGet.SymbolServerURL
 	return out
 }

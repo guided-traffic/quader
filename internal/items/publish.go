@@ -18,7 +18,11 @@ import (
 type GeneratedFile struct {
 	Path repository.Cleaned
 	// Body is read once; the port spools and hashes it.
-	Body      io.Reader
+	Body io.Reader
+	// Spooled is a body the caller spooled already ([Store.Spool]), in place of Body: a job that reads a file before it
+	// publishes it (the .pdb of a symbol package, formats/nuget.md R-NUGET-021) spools it once. The port neither spools it
+	// again nor closes it.
+	Spooled   *Spooled
 	Size      int64
 	MediaType string
 	// ModifiedAt is the Release Date for every file of a generation, so that two generations never share a Last-Modified and a
@@ -70,17 +74,22 @@ func (s *Store) Publish(ctx context.Context, repo RepoRef, files []GeneratedFile
 		return err
 	}
 	spooled := make([]*Spooled, 0, len(files))
+	var own []*Spooled
 	defer func() {
-		for _, sp := range spooled {
+		for _, sp := range own {
 			_ = sp.Close()
 		}
 	}()
 	for _, f := range files {
+		if f.Spooled != nil {
+			spooled = append(spooled, f.Spooled)
+			continue
+		}
 		sp, err := s.Spool(ctx, f.Body, IngestOptions{ContentLength: f.Size, MaxSize: f.Size})
 		if err != nil {
 			return err
 		}
-		spooled = append(spooled, sp)
+		spooled, own = append(spooled, sp), append(own, sp)
 	}
 	link := func(ctx context.Context, tx meta.Tx) error {
 		qs, err := queries(tx)
@@ -131,7 +140,7 @@ func checkPublication(files []GeneratedFile, remove []repository.Cleaned) error 
 		switch {
 		case f.Path.Path == "" || f.Path.Folder:
 			return errs.E(errs.Invalid, errs.CodeInvalidPath, "A generated file is published at a path that names a file.")
-		case f.Body == nil || f.Size < 0:
+		case (f.Body == nil && f.Spooled == nil) || f.Size < 0:
 			return errs.E(errs.Internal, errs.CodeInternal, "items: a generated file has no body")
 		case seen[f.Path.Path]:
 			return errs.E(errs.Internal, errs.CodeInternal, "items: two generated files take the path "+f.Path.Path)

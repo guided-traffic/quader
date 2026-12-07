@@ -229,6 +229,9 @@ type App struct {
 	// nugetDescribe is the handler of the job nuget-remote-describe, which writes a cached version's deprecation from the registration
 	// (wire_remote_describe.go).
 	nugetDescribe late[jobs.Handler]
+	// nugetSymbols is the handler of the job nuget-symbol-index, which extracts and keys the PDBs of a symbol package
+	// (formats/nuget.md R-NUGET-021, wire_nuget_symbols.go).
+	nugetSymbols late[jobs.Handler]
 	// ociDescribe is the handler of the job oci-describe (wire_remote_describe.go).
 	ociDescribe late[jobs.Handler]
 	// remoteDescribe is the task describe (wire_remote_describe.go).

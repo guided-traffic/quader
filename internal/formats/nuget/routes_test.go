@@ -271,7 +271,7 @@ func TestR_NUGET_001_CanonicalPathOfARoute(t *testing.T) {
 		{"v3/flatcontainer/acme.widgets/1.2.3/acme.widgets.nuspec", "acme.widgets/1.2.3/acme.widgets.nuspec"},
 		{"v3/flatcontainer/acme.widgets/1.2.3/icon", "acme.widgets/1.2.3/.embedded/icon"},
 		{"v3/registration-gz/acme.widgets/1.2.3.json", "acme.widgets/.registration/index.json"},
-		{"v3/symbols/a.pdb/ABC/a.pdb", ".symbols/a.pdb/ABC/a.pdb"},
+		{"v3/symbols/a.pdb/ABC/a.pdb", ".symbols/a.pdb/abc/a.pdb"},
 	}
 	for _, c := range cases {
 		r, p, err := f.Match(http.MethodGet, c.path)

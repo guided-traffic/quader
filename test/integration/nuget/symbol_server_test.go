@@ -1,0 +1,212 @@
+//go:build integration
+
+package nuget
+
+import (
+	"archive/zip"
+	"bytes"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/test/integration/testenv"
+)
+
+// The symbol server (R-NUGET-021) and the symbol proxy (R-NUGET-022) against the stack. The symbol package is the one a .NET 10 SDK
+// built for the unit tests (internal/formats/nuget/symbols/testdata, 8 KB with its package): the key and the checksum below are the
+// ones its assembly's CodeView and PDB checksum entries lead a debugger to, which the unit test of the parser reads from the assembly.
+const (
+	symKey      = "acme.symbols.pdb/b5a2f77ed5ce4919a0f1bf1dd94f925cffffffff/acme.symbols.pdb"
+	symChecksum = "SHA256:7EF7A2B5CED519E9E0F1BF1DD94F925CB26D3B6035005047E03902814DFE9D87"
+	// otherChecksum names no file anywhere.
+	otherChecksum = "SHA256:0000000000000000000000000000000000000000000000000000000000000000"
+)
+
+// symbolTestdata reads a file of the parser's test data.
+func symbolTestdata(t testing.TB, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "internal", "formats", "nuget", "symbols", "testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// pdbIn takes the .pdb out of a symbol package.
+func pdbIn(t testing.TB, snupkg []byte) []byte {
+	t.Helper()
+	zr, err := zip.NewReader(bytes.NewReader(snupkg), int64(len(snupkg)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range zr.File {
+		if strings.HasSuffix(f.Name, ".pdb") {
+			rc, err := f.Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, err := io.ReadAll(rc)
+			_ = rc.Close()
+			if err != nil {
+				t.Fatal(err)
+			}
+			return b
+		}
+	}
+	t.Fatal("no .pdb in the symbol package")
+	return nil
+}
+
+// TestR_NUGET_021_ADebuggerGetsThePdbOfAnIndexedSymbolPackageByItsKey: after the push of a package and its symbol package a key
+// answers 404 until a worker indexed the package, then 200 with the PDB's bytes as an octet stream that names SymbolChecksum in Vary,
+// whatever the key's case. The checksum the assembly names picks it, another answers 404; an anonymous caller is challenged as on a
+// download. The extracted PDB is a generated item of the version, and the hard delete of the version takes it and its key.
+func TestR_NUGET_021_ADebuggerGetsThePdbOfAnIndexedSymbolPackageByItsKey(t *testing.T) {
+	e := newWriteEnv(t)
+	a := e.replica("web-a")
+	nup, sym := symbolTestdata(t, "Acme.Symbols.1.0.0.nupkg"), symbolTestdata(t, "Acme.Symbols.1.0.0.snupkg")
+	pdb := pdbIn(t, sym)
+	for _, repo := range []string{"nuget-local", "nuget-hard"} {
+		e.mustPush(a, repo, e.tokDev, nup)
+		if ans := e.pushSymbols(a, repo, e.tokDev, sym); ans.Status != 201 {
+			t.Fatalf("%s: %d %s", repo, ans.Status, ans.Body)
+		}
+	}
+	get := func(repo, key, token string, hdr ...string) testenv.Answer {
+		return e.st.Do(a, "GET", "/api/nuget/it/"+repo+"/v3/symbols/"+key, token, nil, hdr...)
+	}
+	if ans := get("nuget-local", symKey, e.tokReader); ans.Status != 404 {
+		t.Fatalf("before the indexing: %d %s", ans.Status, ans.Body)
+	}
+	e.st.Start(t, testenv.ReplicaOptions{Name: "worker-a", Role: "worker"})
+	testenv.WaitFor(t, "the indexing jobs", 60*time.Second, func() bool { return e.indexJobs("succeeded") == 2 })
+	if got := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'nuget-symbol-index' AND result->>'state' = 'indexed_now' AND (result->>'files')::int = 1`); got != 2 {
+		t.Errorf("%d jobs recorded one indexed file", got)
+	}
+	for name, c := range map[string]struct {
+		key    string
+		hdr    []string
+		status int
+	}{
+		"no checksum":             {symKey, nil, 200},
+		"the assembly's checksum": {symKey, []string{"SymbolChecksum", symChecksum}, 200},
+		"another checksum":        {symKey, []string{"SymbolChecksum", otherChecksum}, 404},
+		"an upper-case key":       {strings.ToUpper(symKey), nil, 200},
+		"a compressed probe":      {strings.ReplaceAll(symKey, ".pdb", ".pd_"), nil, 404},
+	} {
+		ans := get("nuget-local", c.key, e.tokReader, c.hdr...)
+		if ans.Status != c.status || ans.Header.Get("Vary") != "SymbolChecksum" {
+			t.Errorf("%s: %d, Vary %q: %s", name, ans.Status, ans.Header.Get("Vary"), ans.Body)
+			continue
+		}
+		if c.status == 200 && (!bytes.Equal(ans.Body, pdb) || ans.Header.Get("Content-Type") != "application/octet-stream") {
+			t.Errorf("%s: %d bytes of %s, want the PDB of the symbol package", name, len(ans.Body), ans.Header.Get("Content-Type"))
+		}
+	}
+	if ans := get("nuget-local", symKey, ""); ans.Status != 401 || ans.Header.Get("WWW-Authenticate") != `Basic realm="quader"` {
+		t.Errorf("anonymous: %d %q", ans.Status, ans.Header.Get("WWW-Authenticate"))
+	}
+	if got := e.st.Text(`SELECT (generated AND version_id IS NOT NULL)::text FROM items i JOIN repositories r ON r.id = i.repo_id
+		WHERE r.key = 'nuget-local' AND i.path = 'acme.symbols/1.0.0/.symbols/lib/net10.0/Acme.Symbols.pdb'`); got != "true" {
+		t.Errorf("the extracted PDB is no generated item of its version: %q", got)
+	}
+	// R-NUGET-007: the removal of the version takes its PDB and its key.
+	if ans := e.send(a, "DELETE", "nuget-hard", "acme.symbols/1.0.0", e.tokDev); ans.Status != 204 {
+		t.Fatalf("delete: %d %s", ans.Status, ans.Body)
+	}
+	if ans := get("nuget-hard", symKey, e.tokReader); ans.Status != 404 {
+		t.Errorf("the key of a deleted version: %d", ans.Status)
+	}
+	if got := e.st.Number(`SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = 'nuget-hard' AND i.path LIKE 'acme.symbols/%'`); got != 0 {
+		t.Errorf("%d items of the deleted version stay", got)
+	}
+}
+
+// symbolUpstream is a symbol server in front of the test upstream: the PDB of symKey to a request that names its checksum, 403 to a
+// request without SymbolChecksum whatever the key (nuget.org's answer, measured on 2026-12-07), 404 otherwise. It counts what it was
+// asked.
+type symbolUpstream struct {
+	pdb   []byte
+	asked atomic.Int64
+}
+
+func (s *symbolUpstream) wrap(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key, ok := strings.CutPrefix(r.URL.Path, "/symbols/")
+		if !ok {
+			next.ServeHTTP(w, r)
+			return
+		}
+		s.asked.Add(1)
+		switch sums := r.Header.Get("SymbolChecksum"); {
+		case sums == "":
+			http.Error(w, "forbidden", http.StatusForbidden)
+		case strings.EqualFold(key, symKey) && strings.EqualFold(sums, symChecksum):
+			w.Header().Set("Content-Type", "application/octet-stream")
+			_, _ = w.Write(s.pdb)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers: a remote passes a key on to nuget.symbolServerUrl with the
+// request's checksums and keeps the file, so the second request is served from its cache; a key the symbol server does not have is
+// asked once within the not-found period; a request without checksums that the symbol server refuses is the debugger's 404. Through a
+// virtual repository the remote member's cached file is served and named, a key whose name a local member claims never reaches the
+// symbol server, and a key the local member holds is served from it first.
+func TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers(t *testing.T) {
+	up := &symbolUpstream{pdb: pdbIn(t, symbolTestdata(t, "Acme.Symbols.1.0.0.snupkg"))}
+	e := newRemoteEnv(t, remoteOptions{Valkey: true, Wrap: up.wrap})
+	content := []any{map[string]any{"pattern": "localhost", "sendCredentials": false}}
+	e.st.Repository("nuget-sym", "remote", "nuget", withMember(t, e.remoteConfig(300, content), "nuget", map[string]any{"symbolServerUrl": e.srv.URL + "/symbols"}))
+	e.mixedVirtual("nuget-symall", `{}`, rLocal, "nuget-sym")
+	e.st.Exec(`INSERT INTO namespace_claims (repo_id, pattern, source, scope) SELECT id, 'contoso.*', 'manual', 'members' FROM repositories WHERE key = $1`, rLocal)
+	a := e.start(1)[0]
+	get := func(repo, key string, hdr ...string) testenv.Answer {
+		return e.st.Do(a, "GET", "/api/nuget/it/"+repo+"/v3/symbols/"+key, e.tokAdmin, nil, hdr...)
+	}
+	step := func(name, repo, key string, hdr []string, status int, asked int64) testenv.Answer {
+		t.Helper()
+		ans := get(repo, key, hdr...)
+		if ans.Status != status || up.asked.Load() != asked {
+			t.Fatalf("%s: %d after %d requests to the symbol server, want %d after %d: %s", name, ans.Status, up.asked.Load(), status, asked, ans.Body)
+		}
+		return ans
+	}
+	step("no checksum, refused by the symbol server", "nuget-sym", symKey, nil, 404, 1)
+	ans := step("the checksum", "nuget-sym", symKey, []string{"SymbolChecksum", symChecksum}, 200, 2)
+	if !bytes.Equal(ans.Body, up.pdb) {
+		t.Fatalf("%d bytes, want the PDB", len(ans.Body))
+	}
+	step("the checksum again, from the cache", "nuget-sym", symKey, []string{"SymbolChecksum", symChecksum}, 200, 2)
+	other := strings.ReplaceAll(symKey, "acme.symbols", "acme.other")
+	step("a key the symbol server does not have", "nuget-sym", other, []string{"SymbolChecksum", symChecksum}, 404, 3)
+	step("the same key again, within the not-found period", "nuget-sym", other, []string{"SymbolChecksum", symChecksum}, 404, 3)
+	ans = step("through the virtual repository, from the member's cache", "nuget-symall", symKey, []string{"SymbolChecksum", symChecksum}, 200, 3)
+	if got := ans.Header.Get("Quader-Resolved-From"); got != "nuget-sym" || !bytes.Equal(ans.Body, up.pdb) {
+		t.Errorf("resolved from %q, %d bytes", got, len(ans.Body))
+	}
+	claimed := strings.ReplaceAll(symKey, "acme.symbols", "contoso.secret")
+	step("a claimed name through the virtual repository", "nuget-symall", claimed, []string{"SymbolChecksum", symChecksum}, 404, 3)
+	// The local member's own symbol package, once a worker indexed it, comes first: served and named without the symbol server.
+	for path, pkg := range map[string][]byte{"package": symbolTestdata(t, "Acme.Symbols.1.0.0.nupkg"), "symbolpackage": symbolTestdata(t, "Acme.Symbols.1.0.0.snupkg")} {
+		body, ct := form(t, pkg)
+		if ans := e.st.Do(a, "PUT", "/api/nuget/it/"+rLocal+"/v3/"+path, e.tokAdmin, body, "Content-Type", ct); ans.Status != 201 {
+			t.Fatalf("%s: %d %s", path, ans.Status, ans.Body)
+		}
+	}
+	e.st.Start(t, testenv.ReplicaOptions{Name: "worker-a", Role: "worker"})
+	testenv.WaitFor(t, "the indexing", 60*time.Second, func() bool {
+		return e.st.Number(`SELECT count(*) FROM nuget_symbol_package WHERE indexed_at IS NOT NULL`) == 1
+	})
+	ans = step("through the virtual repository, from the local member", "nuget-symall", symKey, []string{"SymbolChecksum", symChecksum}, 200, 3)
+	if got := ans.Header.Get("Quader-Resolved-From"); got != rLocal || !bytes.Equal(ans.Body, up.pdb) {
+		t.Errorf("resolved from %q, %d bytes", got, len(ans.Body))
+	}
+}

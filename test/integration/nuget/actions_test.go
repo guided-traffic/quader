@@ -93,6 +93,9 @@ func TestR_AUTHZ_007_NuGetActionMap(t *testing.T) {
 		{"search: read", feed, e.readOnly, e.noRead, 404, func(id, lower, tok string) testenv.Answer {
 			return e.get(r, feed, "v3/search?q=act", tok)
 		}},
+		{"autocomplete: read", feed, e.readOnly, e.noRead, 404, func(id, lower, tok string) testenv.Answer {
+			return e.get(r, feed, "v3/autocomplete?q=act", tok)
+		}},
 		{"dotnet nuget push of a new version: deploy", feed, e.readDeploy, e.readDelete, 403, func(id, lower, tok string) testenv.Answer {
 			return e.push(r, feed, tok, nupkg(t, pkgSpec{id: id, version: "2.0.0"}))
 		}},
@@ -161,15 +164,6 @@ func TestR_AUTHZ_007_NuGetActionMap(t *testing.T) {
 		a := e.push(r, "nuget-act-hard", e.setup, nupkg(t, pkgSpec{id: id, version: "1.0.0"}))
 		if a.Status != http.StatusConflict || code(t, a) != "nuget_version_deleted" {
 			t.Fatalf("deleted: %d %s", a.Status, a.Body)
-		}
-	})
-
-	// Autocomplete is not built (P1): with every action held, the feed answers 501 nuget_not_implemented for a resource it does not
-	// have, so the action map has nothing to show. The assertion fails the day it is built and then gains
-	// the with/without pair of the search row.
-	t.Run("R-AUTHZ-007 autocomplete is not built: 501 nuget_not_implemented with every action", func(t *testing.T) {
-		if a := e.get(r, feed, "v3/autocomplete?q=act", e.setup); a.Status != http.StatusNotImplemented || code(t, a) != "nuget_not_implemented" {
-			t.Fatalf("%d %s", a.Status, a.Body)
 		}
 	})
 }

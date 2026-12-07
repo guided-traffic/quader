@@ -17096,6 +17096,13 @@ export interface components {
              */
             forwardSearch: boolean;
             /**
+             * @description Remote repositories (R-NUGET-022, Q-NUGET-178). The symbol server a debugger's request for a symbol file is
+             *     passed on to, `<symbolServerUrl>/<key>`, when the cache does not hold the file; its host must be the upstream's
+             *     or one of `remote.extraHosts`. No default: a remote created from nuget.org's preset stores
+             *     `https://symbols.nuget.org/download/symbols`, any other asks no symbol server until it is set.
+             */
+            symbolServerUrl?: string;
+            /**
              * @description The vulnerability information of the service index (R-VULN-018): `local` lists VulnerabilityInfo/6.7.0 and serves Quader's
              *     own NuGet advisory data while that data is complete (every class; answers like `off` while `vulnerabilities.enabled` is
              *     false); `off` lists nothing. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not

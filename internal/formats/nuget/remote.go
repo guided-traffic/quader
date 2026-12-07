@@ -68,25 +68,37 @@ const (
 	kindRegPage
 	kindPackage
 	kindSpec
+	// kindSymbol is a symbol file of the remote's symbol server (R-NUGET-022).
+	kindSymbol
 )
 
 // target is a canonical path taken apart.
 type target struct {
 	kind docKind
-	// id is the lower-case ID of every kind but the discovery document, version the URL form of
+	// id is the lower-case ID of every kind but the discovery document and a symbol file, version the URL form of
 	// a package file, lower and upper the bounds of a registration page.
 	id, version, lower, upper string
+	// key and sums are a symbol file's key and the checksums its fetch names, as the segment of its cache path writes them
+	// (SymbolCachePath; "" for none). A text, so that a target stays comparable.
+	key, sums string
 }
 
-// parseTarget resolves a canonical path of a remote repository. A path no document of the
-// remote class lives at (symbol files, embedded files and the vulnerability documents are later
-// work packages) is the 404 of a missing resource.
+// parseTarget resolves a canonical path of a remote repository. A path no document or file of the
+// remote class lives at (embedded files and the vulnerability documents are read another way) is the
+// 404 of a missing resource.
 func parseTarget(p formats.Path) (target, error) {
 	missing := errs.E(errs.NotFound, errs.CodeNotFound, "The resource does not exist.")
 	if p.Path == canonDiscovery+"/"+indexFile {
 		return target{kind: kindDiscovery}, nil
 	}
 	segs := strings.Split(p.Path, "/")
+	if segs[0] == canonSymbols {
+		key, sums, ok := symbolCacheTarget(segs)
+		if !ok {
+			return target{}, missing
+		}
+		return target{kind: kindSymbol, key: key, sums: sums.segment()}, nil
+	}
 	if len(segs) < 2 {
 		return target{}, missing
 	}
@@ -171,6 +183,9 @@ func (a remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteCon
 	if err != nil {
 		return nil, err
 	}
+	if t.kind == kindSymbol {
+		return symbolRequest(ctx, rc, t)
+	}
 	var u *url.URL
 	if t.kind == kindDiscovery {
 		c := *rc.Upstream
@@ -195,6 +210,36 @@ func (a remoteAdapter) UpstreamRequest(ctx context.Context, rc formats.RemoteCon
 	return req, nil
 }
 
+// symbolRequest is the request for a symbol file at the remote's symbol server (R-NUGET-022): nuget.symbolServerUrl and the
+// lower-cased key, with the checksums of the cache path in SymbolChecksum. A remote without a symbol server has no symbol
+// file: the 404 of a member that does not have it, so a virtual repository asks its next member. The host of the address is
+// checked by the remote request path, which allows the upstream's origin and remote.extraHosts (R-REPO-043).
+func symbolRequest(ctx context.Context, rc formats.RemoteContext, t target) (*http.Request, error) {
+	server := ""
+	if rc.Repo != nil {
+		server = settingsOf(rc.Repo.Config).SymbolServerURL
+	}
+	if server == "" {
+		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "This remote repository asks no symbol server (nuget.symbolServerUrl).")
+	}
+	base, err := url.Parse(server)
+	if err != nil || (base.Scheme != "https" && base.Scheme != "http") || base.Host == "" {
+		return nil, errs.E(errs.UpstreamFailed, errs.CodeUpstreamError, "nuget.symbolServerUrl is no http(s) address.")
+	}
+	u, err := upstreamurl.Join(base, strings.Split(t.key, "/")...)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithCause(err))
+	}
+	if sums, ok := checksumsOfSegment(t.sums); ok {
+		req.Header.Set(symbolChecksumHeader, sums.header())
+	}
+	return req, nil
+}
+
 // upstreamURL is the address of a document or file below the resource that serves it.
 func upstreamURL(d *remote.Discovery, t target) (*url.URL, error) {
 	switch t.kind {
@@ -213,17 +258,22 @@ func upstreamURL(d *remote.Discovery, t target) (*url.URL, error) {
 }
 
 // UpstreamQuery maps a pass-through search to the upstream request (R-NUGET-016): the search
-// resource of the service index with the parameters the format cleaned. It needs the resolved
-// service index; the road of Query hands the adapter none yet, which is where the work package
-// that forwards the search extends it (Q-NUGET-55).
+// resource of the service index with the parameters the format cleaned, or for the path
+// "v3/autocomplete" its autocomplete resource (R-NUGET-011). It needs the resolved service index,
+// which the host resolves on the road of Query (Q-ARCH-282).
 func (remoteAdapter) UpstreamQuery(ctx context.Context, rc formats.RemoteContext, q formats.Query) (*http.Request, error) {
 	d, err := discovery(rc)
 	if err != nil {
 		return nil, err
 	}
 	u, ok := d.SearchURL(q.Params)
+	what := "search"
+	if q.Path.Path == FeedSegment+"/"+resAutocomplete {
+		u, ok = d.AutocompleteURL(q.Params)
+		what = "autocomplete"
+	}
 	if !ok {
-		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream announces no search resource.")
+		return nil, errs.E(errs.NotFound, errs.CodeNotFound, "The upstream announces no "+what+" resource.")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
@@ -245,6 +295,11 @@ func (remoteAdapter) ExpectsType(p formats.Path, mediaType string) bool {
 	t, err := parseTarget(p)
 	if err != nil {
 		return false
+	}
+	if t.kind == kindSymbol {
+		// A symbol server answers with the file's bytes (nuget.org's storage as application/octet-stream); any other type
+		// meets the engine's block list as it is.
+		return strings.EqualFold(mediaType, "application/octet-stream")
 	}
 	switch strings.ToLower(mediaType) {
 	case "application/json":

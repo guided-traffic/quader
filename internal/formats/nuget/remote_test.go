@@ -57,7 +57,7 @@ func TestR_NUGET_015_ACanonicalPathIsTakenApartOrIsNoResourceOfARemote(t *testin
 	for _, p := range []string{
 		"", "acme.widgets", "Acme.Widgets/index.json", "acme.widgets/1.2.3", "acme.widgets/1.2.3.0/acme.widgets.1.2.3.0.nupkg",
 		"acme.widgets/1.2.3/other.1.2.3.nupkg", "acme.widgets/1.2.3/acme.widgets.1.2.3.snupkg", "acme.widgets/.registration/page/1.0.0.json",
-		"acme.widgets/.registration/page/1.0/2.0.json", "acme.widgets/.registration/page/x/y.json", ".symbols/a.pdb/0/a.pdb",
+		"acme.widgets/.registration/page/1.0/2.0.json", "acme.widgets/.registration/page/x/y.json", ".symbols/a.pdb/0",
 		".vulnerabilities/index.json", "acme.widgets/.embedded/icon", "acme.widgets/1.2.3/acme.widgets.nupkg/extra",
 		// IDs no client sends: it lowercases every character (id.ClientForm).
 		"Ünïcode.pkg/1.0.0/Ünïcode.pkg.1.0.0.nupkg", "\u212Aontoso.lib/index.json", "\u212Aontoso.lib/1.0.0/\u212Aontoso.lib.1.0.0.nupkg",
@@ -98,8 +98,9 @@ func TestR_NUGET_015_TheUpstreamRequestComesFromTheServiceIndexAndThePath(t *tes
 	if req, err := a.UpstreamRequest(context.Background(), bare, formats.Path{Path: ".nuget/index.json"}, documentVariant); err != nil || req.URL.String() != "https://api.up.test/v3/index.json" {
 		t.Errorf("service index request: %v %v", req, err)
 	}
-	if _, err := a.UpstreamRequest(context.Background(), rc, formats.Path{Path: ".symbols/a.pdb/1/a.pdb"}, ""); err == nil {
-		t.Error("a symbol file was mapped before symbols exist")
+	// A symbol file is asked of nuget.symbolServerUrl, which a remote without the setting does not have (R-NUGET-022).
+	if _, err := a.UpstreamRequest(context.Background(), rc, formats.Path{Path: ".symbols/a.pdb/1/a.pdb"}, ""); errs.KindOf(err) != errs.NotFound {
+		t.Errorf("a symbol file of a remote without a symbol server: %v", err)
 	}
 }
 

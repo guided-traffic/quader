@@ -133,6 +133,18 @@ type Tombstone struct {
 	Kind string
 }
 
+// SymbolFile is one PDB a symbol key names in a repository (R-NUGET-021): the version that holds it, the path of the
+// extracted file, its kind and, for a Portable PDB, its checksum.
+type SymbolFile struct {
+	LowerID, LowerVersion string
+	// Path is the canonical path of the extracted PDB, "{lower_id}/{lower_version}/.symbols/<entry path>".
+	Path string
+	// Kind is "portable" or "windows".
+	Kind string
+	// Checksum is the SHA-256 of a Portable PDB with its PDB ID zeroed; nil for a Windows PDB.
+	Checksum []byte
+}
+
 // SymbolPackageInput is the symbol package of a version to store (R-NUGET-020).
 type SymbolPackageInput struct {
 	VersionID int64
