@@ -2355,6 +2355,13 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   oder?"** — the lander had widened its own gate to every screen after one landing's shared seed broke others; it renders again only
   the screens a landing touches (English and German), as decided 2026-12-06; CI's layout legs check every screen after the push
   without holding the release.
+- **Finding, run 47792845800 (2026-12-07, head d7b7bfbda, the landing of NuGet, the properties screens and W43-C):** the UI layout
+  checks found the Details of a file in the system repository `clamav` showing an error notice — the properties block asked the server,
+  which holds nothing for a file only the render walk fakes — and two stale docs shots (`repository-images`, `advisory-sources`). The
+  lander's narrowed render selection had missed `files-system`: a selection by guessed names, not by the touched components. **Decided
+  by the development agent:** files, folders and versions of a system repository show no block **Properties** and do not ask for it
+  (Q-UI-1840); a folder there loses its **Details**, which held only the properties.
+- **The owner on that fix's preview, 2026-12-07: "Fix bei den System-Repositories freigeben"** — lands with the two retaken shots.
 - **The owner on #68-O1 (a remote's cache fill against a quota), 2026-12-06: "#68-O1: Wie du empfohlen hast"** — option (a): a fill
   is never refused by a quota but counts; uploads, publishes, pushes, imports, mirror passes, syncs and bulk downloads stop at it;
   repository quotas exist on local repositories only; a project may go over its quota through its own remotes, and the screen says so.
