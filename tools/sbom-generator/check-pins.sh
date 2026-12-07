@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# One syft for the release images (Q-HA-166; quader and quader-docs, R-ARCH-039): the SPDX files of the release and the SBOM
+# One syft for the release images (Q-HA-166; every image build.yml builds: quader, quader-docs of R-ARCH-039, quader-bastion of
+# R-BAS-001): the SPDX files of the release and the SBOM
 # attestations in the image indexes both come from SYFT_VERSION of tools/versions.env. `make versions-check` runs this; it exits 1 and names each place that
 # could bring a second version in.
 set -euo pipefail
@@ -28,15 +29,30 @@ if grep -rnE '^[^#]*anchore/syft' "$root/Containerfile" "$root/Makefile" "$root/
   bad "the files above name a syft image of their own: take SYFT_IMAGE from tools/versions.env"
 fi
 
-# The SPDX file runs the syft image of the pin (SYFT_IMAGE, Q-HA-204) on the registry tag of the release, and the attestation comes from the
-# generator, not from BuildKit's own scanner. No step downloads syft from GitHub (F-120).
-for image in quader quader-docs; do
+# Every image build step of build.yml (a step that uses docker/build-push-action) attests its image with the generator, not with
+# BuildKit's own scanner. The images are the ones those steps push, so a new build step needs no change here.
+gen_re='^[[:space:]]+sbom: generator=\$\{\{ steps\.[a-z_]+\.outputs\.[a-z_]+ \}\}$'
+steps="$(grep -cE '^[[:space:]]+uses: docker/build-push-action@' "$wf" || true)"
+[ "$steps" -gt 0 ] || bad "$wf: no build step uses docker/build-push-action"
+# The pattern reaches awk through the environment: -v would process its backslashes.
+missing="$(GEN_RE="$gen_re" awk '
+  function flush() { if (build && !sbom) print name; build = 0; sbom = 0; name = "" }
+  /^[[:space:]]+- name:/ { flush(); name = $0; sub(/^[[:space:]]+- name:[[:space:]]*/, "", name) }
+  /^[[:space:]]+uses: docker\/build-push-action@/ { build = 1 }
+  $0 ~ ENVIRON["GEN_RE"] { sbom = 1 }
+  END { flush() }
+' "$wf")"
+[ -z "$missing" ] || bad "$wf: every build step must set sbom to the generator of tools/sbom-generator; these do not: $(printf '%s' "$missing" | paste -sd ',' -)"
+images="$(sed -nE 's/^[[:space:]]+outputs: type=image,name=guidedtraffic\/([a-z0-9-]+),.*/\1/p' "$wf")"
+[ "$(printf '%s\n' "$images" | grep -c .)" -eq "$steps" ] \
+  || bad "$wf: each of the $steps build steps must push one image named guidedtraffic/<name> by its outputs"
+
+# The SPDX file of each of those images runs the syft image of the pin (SYFT_IMAGE, Q-HA-204) on the registry tag of the release.
+# No step downloads syft from GitHub (F-120).
+for image in $images; do
   grep -qE '^\s+docker run --rm( -e SYFT_REGISTRY_AUTH_[A-Z]+)* "\$\{SYFT_IMAGE\}" "registry:guidedtraffic/'"$image"':\$\{VERSION\}" -o spdx-json > ' "$wf" \
     || bad "$wf: the SPDX step must run the image SYFT_IMAGE on the release tag of guidedtraffic/$image"
 done
-# Both images of the release (the product's and the documentation's, R-ARCH-039) are attested by the generator.
-[ "$(grep -cE '^\s+sbom: generator=\$\{\{ steps\.[a-z_]+\.outputs\.[a-z_]+ \}\}$' "$wf")" -eq 2 ] \
-  || bad "$wf: both build steps must set sbom to the generator of tools/sbom-generator"
 if grep -nE '^\s+sbom:' "$wf" | grep -vE 'sbom: generator=\$\{\{ steps\.[a-z_]+\.outputs\.[a-z_]+ \}\}$'; then
   bad "$wf: a build step sets sbom to something other than the generator"
 fi
