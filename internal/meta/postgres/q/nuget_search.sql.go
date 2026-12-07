@@ -14,7 +14,7 @@ const nuGetSearchCount = `-- name: NuGetSearchCount :one
 
 WITH terms AS MATERIALIZED (
     SELECT e ->> 'field' AS field, e ->> 'value' AS value, NULLIF(e ->> 'tsq', '')::tsquery AS tsq,
-           NULLIF(e ->> 'tsq_id', '')::tsquery AS tsq_id
+           NULLIF(e ->> 'tsq_id', '')::tsquery AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
       FROM jsonb_array_elements($5::text::jsonb) AS e
 ), latest AS (
     SELECT DISTINCT ON (nv.lower_id)
@@ -33,9 +33,9 @@ SELECT count(*)::bigint AS total
    AND NOT EXISTS (
        SELECT 1 FROM terms t
         WHERE NOT COALESCE(CASE t.field
-              WHEN '' THEN strpos(l.lower_id, t.value) > 0 OR l.search_doc @@ t.tsq
+              WHEN '' THEN strpos(l.lower_id, t.value) > 0 OR l.search_doc @@ t.tsq OR l.lower_id ~ t.sim
               WHEN 'id' THEN strpos(l.lower_id, t.value) > 0
-              WHEN 'name' THEN strpos(l.lower_id, t.value) > 0 OR COALESCE(l.search_doc @@ t.tsq_id, false)
+              WHEN 'name' THEN strpos(l.lower_id, t.value) > 0 OR COALESCE(l.search_doc @@ t.tsq_id, false) OR l.lower_id ~ t.sim
               WHEN 'packageid' THEN l.lower_id = t.value
               WHEN 'version' THEN t.value <> '' AND EXISTS (
                    SELECT 1 FROM nuget_version v JOIN package_versions p ON p.id = v.version_id
@@ -68,29 +68,36 @@ type NuGetSearchCountParams struct {
 // the result shows.
 //
 // The terms travel as one JSON array (sqlc has no multi-array unnest), each
-// {"field", "value", "tsq", "tsq_id"}: value is the folded text of the term, tsq a
+// {"field", "value", "tsq", "tsq_id", "sim"}: value is the folded text of the term, tsq a
 // to_tsquery text of prefix words joined by the phrase operator, tsq_id the same limited
-// to weight A, the ID tokens of search_doc. An empty tsq is a term without a word (only
-// punctuation); the substring test on the ID still serves it.
+// to weight A, the ID tokens of search_doc, and sim the regular expression of an ID that holds
+// a word of the vocabulary like the term as a whole word (SearchSimilarWords,
+// textfold.WholeWords; Q-NUGET-180), ” for a term without similar words. An empty tsq is a
+// term without a word (only punctuation); the substring test on the ID still serves it.
 //
 // A free-text term matches when the ID contains it, or search_doc has the words as ID
-// token prefixes, title, tags, authors, summary or description (Q-NUGET-12, Q-NUGET-46). A
-// field term reads the same field of search_fields, the folded words of the metadata's
-// fields; search_doc is built of folded words too (Q-HA-511). 'owner' and any other field
-// match nothing: a local package has no owners to match (Q-NUGET-46).
+// token prefixes, title, tags, authors, summary or description (Q-NUGET-12, Q-NUGET-46), or
+// the ID holds a word like it (sim). A field term reads the same field of search_fields, the
+// folded words of the metadata's fields; search_doc is built of folded words too (Q-HA-511).
+// 'owner' and any other field match nothing: a local package has no owners to match
+// (Q-NUGET-46).
 //
 // The rank is the best tier over the free-text terms: the ID equals the term (0), the ID
 // starts with it (1), the ID contains it or has an ID token that starts with it (2), any
-// other field (3). A query without a free-text term ranks every package 3, which is the
-// order of an empty query: lower_id (R-NUGET-010; the downloads of R-STOR-015 are 0 until
-// they ship). Ties break by lower_id in byte order (COLLATE "C"), so a page is stable and the
-// order does not depend on the collation of the installation's database.
+// other field (3), a similar word of the ID (4). A query without a free-text term ranks every
+// package 3, which is the order of an empty query: lower_id (R-NUGET-010; the downloads of
+// R-STOR-015 are 0 until they ship). Ties break by lower_id in byte order (COLLATE "C"), so a
+// page is stable and the order does not depend on the collation of the installation's database.
 //
 // The field 'name' is autocomplete's (R-NUGET-011, Q-NUGET-172), never a field of the query
-// syntax: it reads the ID alone. It matches when the ID contains the word or has an ID token that
-// starts with it, and ranks the ID equal to the word (0), the ID starting with it (1), an ID token
-// starting with it (2), the word inside the ID (3). An autocomplete request holds 'name' terms
-// only, so its order is that rank, then lower_id.
+// syntax: it reads the ID alone. It matches when the ID contains the word, has an ID token that
+// starts with it or holds a word like it (sim), and ranks the ID equal to the word (0), the ID
+// starting with it (1), an ID token starting with it (2), the word inside the ID (3), a similar
+// word (4). An autocomplete request holds 'name' terms only, so its order is that rank, then
+// lower_id.
+//
+// sim needs no index of this file's: the statements read the latest row of every package of
+// the repository anyway, and the words like the term come from search_words_trgm (00214).
 // How many packages match (totalHits for a caller who reads the repository whole).
 func (q *Queries) NuGetSearchCount(ctx context.Context, arg NuGetSearchCountParams) (int64, error) {
 	row := q.db.QueryRow(ctx, nuGetSearchCount,
@@ -108,7 +115,7 @@ func (q *Queries) NuGetSearchCount(ctx context.Context, arg NuGetSearchCountPara
 const nuGetSearchPage = `-- name: NuGetSearchPage :many
 WITH terms AS MATERIALIZED (
     SELECT e ->> 'field' AS field, e ->> 'value' AS value, NULLIF(e ->> 'tsq', '')::tsquery AS tsq,
-           NULLIF(e ->> 'tsq_id', '')::tsquery AS tsq_id
+           NULLIF(e ->> 'tsq_id', '')::tsquery AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
       FROM jsonb_array_elements($5::text::jsonb) AS e
 ), latest AS (
     SELECT DISTINCT ON (nv.lower_id)
@@ -129,8 +136,10 @@ WITH terms AS MATERIALIZED (
                           WHEN l.lower_id = t.value THEN 0
                           WHEN starts_with(l.lower_id, t.value) THEN 1
                           WHEN t.field = 'name' AND COALESCE(l.search_doc @@ t.tsq_id, false) THEN 2
-                          WHEN t.field = 'name' THEN 3
+                          WHEN strpos(l.lower_id, t.value) > 0 AND t.field = 'name' THEN 3
                           WHEN strpos(l.lower_id, t.value) > 0 OR COALESCE(l.search_doc @@ t.tsq_id, false) THEN 2
+                          WHEN t.field = '' AND COALESCE(l.search_doc @@ t.tsq, false) THEN 3
+                          WHEN COALESCE(l.lower_id ~ t.sim, false) THEN 4
                           ELSE 3 END)
                        FROM terms t WHERE t.field IN ('', 'name')), 3) AS tier
       FROM latest l
@@ -138,9 +147,9 @@ WITH terms AS MATERIALIZED (
        AND NOT EXISTS (
            SELECT 1 FROM terms t
             WHERE NOT COALESCE(CASE t.field
-                  WHEN '' THEN strpos(l.lower_id, t.value) > 0 OR l.search_doc @@ t.tsq
+                  WHEN '' THEN strpos(l.lower_id, t.value) > 0 OR l.search_doc @@ t.tsq OR l.lower_id ~ t.sim
                   WHEN 'id' THEN strpos(l.lower_id, t.value) > 0
-                  WHEN 'name' THEN strpos(l.lower_id, t.value) > 0 OR COALESCE(l.search_doc @@ t.tsq_id, false)
+                  WHEN 'name' THEN strpos(l.lower_id, t.value) > 0 OR COALESCE(l.search_doc @@ t.tsq_id, false) OR l.lower_id ~ t.sim
                   WHEN 'packageid' THEN l.lower_id = t.value
                   WHEN 'version' THEN t.value <> '' AND EXISTS (
                        SELECT 1 FROM nuget_version v JOIN package_versions p ON p.id = v.version_id
@@ -249,7 +258,7 @@ func (q *Queries) NuGetSearchPage(ctx context.Context, arg NuGetSearchPageParams
 const nuGetSearchScan = `-- name: NuGetSearchScan :many
 WITH terms AS MATERIALIZED (
     SELECT e ->> 'field' AS field, e ->> 'value' AS value, NULLIF(e ->> 'tsq', '')::tsquery AS tsq,
-           NULLIF(e ->> 'tsq_id', '')::tsquery AS tsq_id
+           NULLIF(e ->> 'tsq_id', '')::tsquery AS tsq_id, NULLIF(e ->> 'sim', '') AS sim
       FROM jsonb_array_elements($3::text::jsonb) AS e
 ), visible AS (
     SELECT nv.version_id, nv.lower_id, nv.declared_id, nv.sort_key, nv.package_types, nv.search_doc,
@@ -257,9 +266,9 @@ WITH terms AS MATERIALIZED (
            NOT EXISTS (
                SELECT 1 FROM terms t
                 WHERE t.field <> 'version' AND NOT COALESCE(CASE t.field
-                      WHEN '' THEN strpos(nv.lower_id, t.value) > 0 OR nv.search_doc @@ t.tsq
+                      WHEN '' THEN strpos(nv.lower_id, t.value) > 0 OR nv.search_doc @@ t.tsq OR nv.lower_id ~ t.sim
                       WHEN 'id' THEN strpos(nv.lower_id, t.value) > 0
-                      WHEN 'name' THEN strpos(nv.lower_id, t.value) > 0 OR COALESCE(nv.search_doc @@ t.tsq_id, false)
+                      WHEN 'name' THEN strpos(nv.lower_id, t.value) > 0 OR COALESCE(nv.search_doc @@ t.tsq_id, false) OR nv.lower_id ~ t.sim
                       WHEN 'packageid' THEN nv.lower_id = t.value
                       WHEN 'title' THEN to_tsvector('simple', COALESCE(nv.search_fields ->> 'title', '')) @@ t.tsq
                       WHEN 'tags' THEN to_tsvector('simple', COALESCE(nv.search_fields ->> 'tags', '')) @@ t.tsq
@@ -295,8 +304,10 @@ WITH terms AS MATERIALIZED (
                           WHEN c.lower_id = t.value THEN 0
                           WHEN starts_with(c.lower_id, t.value) THEN 1
                           WHEN t.field = 'name' AND COALESCE(c.latest_doc @@ t.tsq_id, false) THEN 2
-                          WHEN t.field = 'name' THEN 3
+                          WHEN strpos(c.lower_id, t.value) > 0 AND t.field = 'name' THEN 3
                           WHEN strpos(c.lower_id, t.value) > 0 OR COALESCE(c.latest_doc @@ t.tsq_id, false) THEN 2
+                          WHEN t.field = '' AND COALESCE(c.latest_doc @@ t.tsq, false) THEN 3
+                          WHEN COALESCE(c.lower_id ~ t.sim, false) THEN 4
                           ELSE 3 END)
                        FROM terms t WHERE t.field IN ('', 'name')), 3) AS tier
       FROM candidates c
@@ -367,6 +378,17 @@ func (q *Queries) NuGetSearchScan(ctx context.Context, arg NuGetSearchScanParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const nuGetSearchSettings = `-- name: NuGetSearchSettings :exec
+SELECT set_config('pg_trgm.similarity_threshold', $1::text, true)
+`
+
+// The similarity of a similar word in a search's transaction (threshold, textfold.SimilarityThreshold), which the operator % of
+// SearchSimilarWords reads; set before the words of a term are read (Q-NUGET-180).
+func (q *Queries) NuGetSearchSettings(ctx context.Context, threshold string) error {
+	_, err := q.db.Exec(ctx, nuGetSearchSettings, threshold)
+	return err
 }
 
 const nuGetSearchVersions = `-- name: NuGetSearchVersions :many

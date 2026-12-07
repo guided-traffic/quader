@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/textfold"
 )
@@ -30,20 +31,47 @@ func searchQueries(tx meta.Tx) (*q.Queries, error) {
 	return q.New(ptx), nil
 }
 
-// searchTerm is a term as the statements read it: the folded text for the ID tests and the
-// tsquery texts for search_doc and the metadata fields.
+// searchTerm is a term as the statements read it: the folded text for the ID tests, the
+// tsquery texts for search_doc and the metadata fields, and the expression of the IDs that hold
+// a word like the term (Sim, "" for none).
 type searchTerm struct {
 	Field string `json:"field"`
 	Value string `json:"value"`
 	TSQ   string `json:"tsq"`
 	TSQID string `json:"tsq_id"`
+	Sim   string `json:"sim"`
 }
 
-// termsJSON renders the terms of a query as the JSON array the statements take.
-func termsJSON(terms []rows.SearchTerm) (string, error) {
+// fieldName is autocomplete's field as the statements read it (search.FieldName, Q-NUGET-172):
+// the ID alone, the similar word included.
+const fieldName = "name"
+
+// termsJSON renders the terms of a query as the JSON array the statements take, in the
+// transaction of the read. A free-text term and an autocomplete word that can have similar
+// words (textfold.HasSimilar: one word of four characters or more) carry the expression of the
+// IDs that hold a word of the vocabulary like it as a whole word: the similar rung of every
+// search of names (view.SimilarRe, search_words; Q-NUGET-180), ranked below the substring. The
+// similarity threshold of the transaction is set before the first such word is read; a query
+// without one reads nothing more.
+func termsJSON(ctx context.Context, qs *q.Queries, terms []rows.SearchTerm) (string, error) {
 	out := make([]searchTerm, 0, len(terms))
+	set := false
 	for _, t := range terms {
-		out = append(out, searchTerm{Field: t.Field, Value: t.Value, TSQ: tsQuery(t.Value, ""), TSQID: tsQuery(t.Value, "A")})
+		st := searchTerm{Field: t.Field, Value: t.Value, TSQ: tsQuery(t.Value, ""), TSQID: tsQuery(t.Value, "A")}
+		if (t.Field == "" || t.Field == fieldName) && textfold.HasSimilar(t.Value) {
+			if !set {
+				if err := qs.NuGetSearchSettings(ctx, textfold.SimilarityThreshold); err != nil {
+					return "", err
+				}
+				set = true
+			}
+			re, err := view.SimilarRe(ctx, qs, t.Value)
+			if err != nil {
+				return "", err
+			}
+			st.Sim = re
+		}
+		out = append(out, st)
 	}
 	b, err := json.Marshal(out)
 	if err != nil {
@@ -110,13 +138,13 @@ func (s *Store) VerifiedIDs(ctx context.Context, repoID int64, lowerIDs []string
 
 // SearchCount implements the count of the matches (R-NUGET-010).
 func (s *Store) SearchCount(ctx context.Context, query rows.SearchQuery) (int, error) {
-	terms, err := termsJSON(query.Terms)
-	if err != nil {
-		return 0, err
-	}
 	var total int64
-	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := searchQueries(tx)
+		if err != nil {
+			return err
+		}
+		terms, err := termsJSON(ctx, qs, query.Terms)
 		if err != nil {
 			return err
 		}
@@ -141,14 +169,14 @@ func (s *Store) Search(ctx context.Context, query rows.SearchQuery) ([]rows.Sear
 	if query.PerVersion {
 		return s.searchScan(ctx, query)
 	}
-	terms, err := termsJSON(query.Terms)
-	if err != nil {
-		return nil, err
-	}
 	var out []rows.SearchHit
-	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		out = nil
 		qs, err := searchQueries(tx)
+		if err != nil {
+			return err
+		}
+		terms, err := termsJSON(ctx, qs, query.Terms)
 		if err != nil {
 			return err
 		}
@@ -211,14 +239,14 @@ func (s *Store) searchVersions(ctx context.Context, query rows.SearchQuery) ([]r
 // searchScan runs the scan of a caller who may read only some versions (Q-NUGET-74): every
 // listed visible version of a candidate with whether it satisfies the terms, keys only.
 func (s *Store) searchScan(ctx context.Context, query rows.SearchQuery) ([]rows.SearchHit, error) {
-	terms, err := termsJSON(query.Terms)
-	if err != nil {
-		return nil, err
-	}
 	var out []rows.SearchHit
-	err = s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		out = nil
 		qs, err := searchQueries(tx)
+		if err != nil {
+			return err
+		}
+		terms, err := termsJSON(ctx, qs, query.Terms)
 		if err != nil {
 			return err
 		}
@@ -249,16 +277,16 @@ func (s *Store) searchScan(ctx context.Context, query rows.SearchQuery) ([]rows.
 // at the beginning of every attempt, because a retried transaction starts over; visit gets each
 // batch, which it must not keep, and returns false to stop.
 func (s *Store) SearchScan(ctx context.Context, query rows.SearchQuery, batch int, start func(), visit func([]rows.SearchHit) (bool, error)) error {
-	terms, err := termsJSON(query.Terms)
-	if err != nil {
-		return err
-	}
 	batch = max(batch, 1)
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		start()
 		ptx, ok := postgres.Unwrap(tx)
 		if !ok {
 			return errs.E(errs.Internal, errs.CodeInternal, "nuget: the transaction is not the database's")
+		}
+		terms, err := termsJSON(ctx, q.New(ptx), query.Terms)
+		if err != nil {
+			return err
 		}
 		filtered, readable := readableOf(query)
 		rs, err := ptx.Query(ctx, q.NuGetSearchScanSQL, int64(0), int64(math.MaxInt64), terms, query.RepoID, query.Prerelease, query.SemVer2,

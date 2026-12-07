@@ -225,7 +225,7 @@ func TestR_NUGET_010_RankingFollowsExactPrefixTokenAndOtherFields(t *testing.T) 
 }
 
 // TestR_NUGET_010_IDTokensAndSubstringsMatch: the words of an ID, a prefix of a word, the split
-// at a case change, and a substring of the ID all find the package.
+// at a case change, a substring of the ID and a word like a word of the ID all find the package.
 func TestR_NUGET_010_IDTokensAndSubstringsMatch(t *testing.T) {
 	e := newSearchEnv(t)
 	for _, c := range []struct {
@@ -238,7 +238,9 @@ func TestR_NUGET_010_IDTokensAndSubstringsMatch(t *testing.T) {
 		{"newtonsoft.json", []string{"Newtonsoft.Json", "NewtonsoftJsonSchema"}},
 		{"schema", []string{"NewtonsoftJsonSchema"}},
 		{"tonsoft", []string{"Newtonsoft.Json", "NewtonsoftJsonSchema"}},
-		{"newtonsoftjson", []string{"NewtonsoftJsonSchema"}},
+		// The prefix, then the ID that holds a word like the text (Q-NUGET-180).
+		{"newtonsoftjson", []string{"NewtonsoftJsonSchema", "Newtonsoft.Json"}},
+		{"newtonsfot", []string{"Newtonsoft.Json"}},
 		{"nomatch", nil},
 		{"json schema", []string{"NewtonsoftJsonSchema"}},
 		// No part of an ID: these find the package only by the words of the ID as published, split where a capital follows.
