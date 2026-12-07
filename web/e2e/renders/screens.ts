@@ -73,6 +73,18 @@ import { namesLong, namesNone, namesOff, namesOpened, namesReserved, namesSearch
 import { namespacePublishers, ownersMany, ownersOne, ownersOpened, ownersPublishers, ownersReserved, ownersTwelve } from './owners';
 import { explainAnswers, ownVerdictCan, ownVerdictCannot, userExplainAccess } from './explain';
 import { badgeTip, cleanupTab, debRule, editorWalk, executeAsked, instanceRule, npmOnceRule, npmRule, ociRule } from './cleanup';
+import {
+  buildSet,
+  fileProperties,
+  folderProperties,
+  propertiesFile,
+  propertiesFolder,
+  propertiesTarball,
+  repositorySets,
+  setEditor,
+  versionProperties,
+  virtualProperties,
+} from './properties';
 import { badgeHead, formsHead, headLoading, longReadmeHead, manyVersionsHead, rowCommand, rowCommandFromList, threeRepositoriesHead, versionHead } from './version-heads';
 import { deprecatedCollection, deprecationActs } from './deprecations';
 import {
@@ -4579,6 +4591,27 @@ export const screens: readonly Screen[] = [
   { id: 'files-many', path: `${P}/repositories/assets/files/icons/material`, kinds: ['plain'], walk: manyEntries },
   { id: 'files-empty-folder', path: `${P}/repositories/assets/files/drafts`, kinds: all },
   { id: 'files-file', path: `${P}/repositories/assets/files/README.md`, kinds: all, walk: fileView },
+  // The properties of a file, a folder and a version (storage.md R-STOR-020, Q-UI-1840, Q-UI-1841): the block in Details with a
+  // collection's keys beside Ansible Galaxy's below ansible., its editor with a set's key taken, a folder's with the box for everything
+  // below, a version's tab Details, and a version read through its virtual repository, read only and named by its member.
+  {
+    id: 'properties-file',
+    path: `${O}/repositories/collections/files/${propertiesFile.path}`,
+    kinds: admins,
+    walk: fileProperties,
+    states: overlays('editor'),
+    de: true,
+  },
+  { id: 'properties-folder', path: `${P}/repositories/assets/files/${propertiesFolder.path}`, kinds: admins, walk: folderProperties, states: overlays('editor'), de: true },
+  { id: 'properties-version', path: `${ver(O, { format: 'ansible', name: `${ansiblePackage.namespace}.${ansiblePackage.name}` }, ansiblePackage.versions[1])}?tab=details`, kinds: ['plain', 'admin'], walk: versionProperties, de: true },
+  {
+    id: 'properties-virtual',
+    path: `${ver(P, npmPackage, propertiesTarball.version)}?tab=details`,
+    kinds: admins,
+    walk: virtualProperties,
+    expected: [{ match: /^GET \/api\/v1\/projects\/web-frontend\/repositories\/npm-internal\/properties\?\S* answered 404$/, why: "a reader of the virtual repository alone, which the walk answers in the browser" }],
+    de: true,
+  },
   // Details stays open across a visit (Q-UI-319, Q-UI-967).
   { id: 'file-details-remembered', path: `${P}/repositories/assets/files/README.md`, kinds: ['power'], walk: detailsRemembered },
   // A file of a disabled repository: no Download, no address, one sentence (Q-UI-965).
@@ -5115,6 +5148,11 @@ export const screens: readonly Screen[] = [
   { id: 'admin-settings-vulnerabilities-read', path: '/ui/admin/settings/vulnerabilities', kinds: ['auditor'], walk: vulnScanningSettings },
   { id: 'admin-settings-signatures', path: '/ui/admin/settings/signatures', kinds: admins, walk: signatureSettings, tables: 'quader-data-table', de: true },
   // >>> download-links
+  // Settings › Property sets (storage.md R-STOR-021, Q-UI-1842): the list, a set's editor, and a repository's choice in its settings,
+  // every set for the administrator, the assigned ones for an Owner who may not read the others (Q-UI-1843, H-2830).
+  { id: 'admin-property-sets', path: '/ui/admin/settings/property-sets', kinds: admins, de: true },
+  { id: 'admin-property-set-editor', path: `/ui/admin/settings/property-sets/${buildSet}`, kinds: admins, walk: setEditor, de: true },
+  { id: 'repository-settings-property-sets', path: `${P}/repositories/assets/settings`, kinds: owners, walk: repositorySets, de: true },
   { id: 'admin-settings-storage', path: '/ui/admin/settings/storage', kinds: admins, walk: storagePage, de: true },
   { id: 'admin-settings-storage-links', path: '/ui/admin/settings/storage', kinds: admins, walk: storageSettings },
   { id: 'admin-settings-storage-read', path: '/ui/admin/settings/storage', kinds: ['auditor'], de: true },

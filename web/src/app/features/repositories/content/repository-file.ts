@@ -10,6 +10,7 @@ import { Loading } from '../../../shared/ui/loading';
 import { TimeAgo } from '../../../shared/ui/time-ago';
 import { GATE_ACT } from '../../../views/acts';
 import { FileView } from '../../../views/files/file-view';
+import { ItemPropertiesBlock } from '../../properties/item-properties';
 import { nameOf } from './file-paths';
 
 /** The local name of a download: `./` before a name that starts with `-`, which curl would read as an option or standard output. */
@@ -22,12 +23,13 @@ const shellQuote = (value: string): string => `'${value.replaceAll("'", "'\\''")
  * The page of one file of a repository at the main installation (R-UI-010, Q-UI-514), below its path, which names it and holds
  * **Download** and, for a holder of `delete`, **Delete** (the page's): the shared view of the file (views/files/file-view.ts, R-UI-223)
  * with the gate's release where its decision is shown (R-SIG-070), and in its closed section **Details**, after every checksum, what only
- * the management API answers: the download statistics and the item as the API describes it, with its requests by curl. They are for
+ * the main installation answers: the file's properties (Q-UI-1840), the download statistics and the item as the API describes it, with
+ * its requests by curl. They are for
  * who checks a file, not for who fetches it.
  */
 @Component({
   selector: 'quader-repository-file',
-  imports: [DocumentBlock, ErrorNotice, FileView, Loading, TimeAgo],
+  imports: [DocumentBlock, ErrorNotice, FileView, ItemPropertiesBlock, Loading, TimeAgo],
   // The gate's release and withdrawal at the place the view of its decision offers them (R-SIG-070, R-UI-223).
   providers: [{ provide: GATE_ACT, useFactory: gateActSlot }],
   template: `
@@ -40,6 +42,11 @@ const shellQuote = (value: string): string => `'${value.replaceAll("'", "'\\''")
       (changed)="changed.emit()"
     >
       <ng-container ngProjectAs="[fileDetails]">
+        <!-- The file's properties, the same block in every format (R-STOR-020, Q-UI-1840); a virtual repository holds only what it
+             generates, which carries none. -->
+        @if (!virtual()) {
+          <quader-item-properties [repository]="item().repository" [path]="item().path" [shown]="detailsOpen()" />
+        }
         <h3 i18n="@@files.stats.heading">Downloads</h3>
         @if (statsFailure(); as f) {
           <quader-error-notice [error]="f" (retry)="statsFailure.retry()" />
@@ -100,10 +107,12 @@ export class RepositoryFile {
   readonly format = input('generic');
   /** The repository is disabled: the file has no address, no download and no download with curl (Q-UI-965). */
   readonly disabled = input(false);
+  /** The repository is virtual: its files are the ones it generates, without properties (Q-STOR-626). */
+  readonly virtual = input(false);
   /** A release was granted or withdrawn in the section Signatures: the page reads the file again for its fact and its Download. */
   readonly changed = output<void>();
 
-  protected readonly detailsHint = $localize`:@@files.details-hint:Every checksum, the downloads, and the file as the API describes it.`;
+  protected readonly detailsHint = $localize`:@@files.details-hint:Every checksum, the properties, the downloads, and the file as the API describes it.`;
   protected readonly detailsOpen = signal(false);
   protected readonly name = computed(() => nameOf(this.item().path));
   /** The download statistics, read once Details is open. */

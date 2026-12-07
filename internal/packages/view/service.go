@@ -1645,7 +1645,7 @@ func (s *Service) Version(ctx context.Context, sc Scope, format, name, version s
 	err = s.read(ctx, func(qs *q.Queries) error {
 		files, err := qs.PackageViewFiles(ctx, pri.VersionID)
 		for _, f := range files {
-			d.Files = append(d.Files, File{Path: f.Path, SizeBytes: f.Size.Int64, SHA256: f.Sha256, Repo: sc.topo.Name(pri.RepoID)})
+			d.Files = append(d.Files, File{Path: f.Path, SizeBytes: f.Size.Int64, SHA256: f.Sha256, Repo: sc.topo.Name(pri.RepoID), Lead: f.Lead})
 		}
 		return err
 	})

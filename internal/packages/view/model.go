@@ -256,6 +256,8 @@ type File struct {
 	SHA256    string
 	// Repo is the repository whose copy the file is.
 	Repo qname.Repo
+	// Lead marks the version's lead item, whose properties are the version's (storage.md R-STOR-020, Q-STOR-621).
+	Lead bool
 }
 
 // VersionDetail is a version with everything the details page shows.

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Provider, input, signal } from '@angular/core';
 import { gateActSlot } from '../../shared/signatures/gate-act';
-import { CLEANUP_KEEP_ACT, FILE_LINK_ACT, GATE_ACT, PACKAGE_OWNERS_ACT, ROLE_UPLOAD_ACT, SIGNATURE_ADD_ACT, VERSION_IMPORT_LOG } from '../../views/acts';
+import { CLEANUP_KEEP_ACT, FILE_LINK_ACT, GATE_ACT, PACKAGE_OWNERS_ACT, ROLE_UPLOAD_ACT, SIGNATURE_ADD_ACT, VERSION_IMPORT_LOG, VERSION_PROPERTIES } from '../../views/acts';
+import { VersionPropertiesAct } from '../properties/version-properties-act';
 import { CleanupKeepAct } from './cleanup-keep-act';
 import { FileLinkAct } from '../file-links/file-link-act';
 import { collectionUpload } from '../repositories/content/ansible-upload-targets';
@@ -47,7 +48,7 @@ export class RoleUploadAct {
 /**
  * The acts the package pages of the main installation offer in their views (R-UI-223, views/acts.ts): the signature gate's release and
  * withdrawal, Add signature to a refused version, a role's Upload collection, an Ansible collection's Import log, Share by link of a
- * version's file, and Keep of a version scheduled for deletion. A page lists them in its `providers`.
+ * version's file, Keep of a version scheduled for deletion, and the properties of a version's lead file. A page lists them in its `providers`.
  */
 export function providePackageActs(): Provider[] {
   return [
@@ -60,6 +61,8 @@ export function providePackageActs(): Provider[] {
     { provide: FILE_LINK_ACT, useValue: { component: FileLinkAct, offered: signal(true) } },
     // Keep beside a version's Deletion scheduled (storage.md R-STOR-041); the act draws itself only for a reader who may delete it.
     cleanupKeepAct(),
+    // The properties of the version's lead file in its tab Details (Q-UI-1840); Edit properties only for a holder of annotate.
+    { provide: VERSION_PROPERTIES, useValue: { component: VersionPropertiesAct, offered: signal(true) } },
   ];
 }
 

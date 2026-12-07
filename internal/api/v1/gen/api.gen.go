@@ -20057,6 +20057,11 @@ type PackageFile struct {
 	// DownloadUrl Absolute, built on the public base URL.
 	DownloadUrl string `json:"downloadUrl"`
 
+	// Lead The version's lead file (the npm tarball, the NuGet package, an image's tag item), whose properties are the version's
+	// (storage.md R-STOR-020, Q-STOR-621); false for every other file and for each file of a remote image tag, which has no
+	// lead file (H-2811).
+	Lead *bool `json:"lead,omitempty"`
+
 	// Malware The member `malware` of a stored file (R-MAL-022, R-MAL-024): the verdict of its blob, the release that passes it and
 	// whether the gate refuses it in the file's repository now. Absent for a generated item and while the scanning is off.
 	// A signature is text and is never rendered as markup.

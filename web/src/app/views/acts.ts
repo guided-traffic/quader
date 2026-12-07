@@ -104,6 +104,25 @@ export interface SignatureAddActInputs extends Readonly<Record<string, unknown>>
  */
 export const CLEANUP_KEEP_ACT = new InjectionToken<ActSlot>('CLEANUP_KEEP_ACT');
 
+/**
+ * The block **Properties** of a version in its tab Details (storage.md R-STOR-020, Q-STOR-621, Q-UI-1840): the properties of the
+ * version's lead file, which the main installation shows and lets a holder of `annotate` edit. A Bastion carries no properties
+ * (bastion.md Q-BAS-338) and provides no slot, so its view draws none. The component receives {@link VersionPropertiesInputs}.
+ */
+export const VERSION_PROPERTIES = new InjectionToken<ActSlot>('VERSION_PROPERTIES');
+
+/** The inputs of the component at {@link VERSION_PROPERTIES}. */
+export interface VersionPropertiesInputs extends Readonly<Record<string, unknown>> {
+  /** `<project>/<key>` of the repository that holds the lead file. */
+  readonly repository: string;
+  /** The lead file's path there. */
+  readonly path: string;
+  /** The virtual repositories that hold the version and are available: read where the holder refuses the reader. */
+  readonly through: readonly string[];
+  /** The tab Details is open: the block reads only then. */
+  readonly shown: boolean;
+}
+
 /** The inputs of the component at {@link CLEANUP_KEEP_ACT}; `changed` is called once the version was kept, and the view reads again. */
 export interface CleanupKeepActInputs extends Readonly<Record<string, unknown>> {
   readonly markId: string;

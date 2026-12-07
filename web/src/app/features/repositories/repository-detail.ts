@@ -88,6 +88,7 @@ import { RepositorySyncsSection, SyncSettings } from './repository-syncs';
 import { DeliveryRulesApi } from '../../api/delivery-rules-api';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { RepositoryPropertySets } from '../property-sets/repository-property-sets';
 // <<< T-24 delivery
 
 /** The closed sections whose content loads when it is first opened (a list read from the server). */
@@ -129,6 +130,7 @@ type LazySection = 'deb-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombs
     RepositoryDeliverySection,
     RepositorySyncsSection,
     RepositoryLimitsSection,
+    RepositoryPropertySets,
     RepositoryMalwareSection,
     RepositoryNamesSection,
     RepositorySignaturesSection,
@@ -982,6 +984,15 @@ export class RepositoryDetail implements HasUnsavedChanges {
 
   /** The section on a local repository that is no system repository: the member is taken on a local repository only. */
   protected readonly storageQuotaShown = computed(() => this.stored()?.class === 'local' && !this.systemRepository());
+
+  /**
+   * The property sets of a local or a remote repository (storage.md R-STOR-021, Q-UI-1842): a virtual repository takes none (`405`), and a
+   * system repository's files are Quader's.
+   */
+  protected readonly propertySetsShown = computed(() => {
+    const c = this.stored()?.class;
+    return (c === 'local' || c === 'remote') && !this.systemRepository();
+  });
   protected readonly storageQuotaSaving = signal(false);
   protected readonly storageQuotaFailure = signal<ApiError | null>(null);
 

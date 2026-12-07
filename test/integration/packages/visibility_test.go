@@ -201,6 +201,10 @@ func TestR_EP_014_PackagesOfAnEndpointWithRules(t *testing.T) {
 	if len(tags) != 1 || tags["latest"] != "1.4.0" {
 		t.Fatalf("a dist-tag names a hidden version: %v", tags)
 	}
+	// The tarball is the version's lead file, whose properties are the version's (storage.md R-STOR-020, Q-STOR-621).
+	if files, _ := d["files"].([]any); len(files) != 1 || files[0].(map[string]any)["lead"] != true {
+		t.Fatalf("the version's tarball is not marked as its lead file: %v", d["files"])
+	}
 
 	// The same caller on the default endpoint sees everything and the tag of the
 	// pre-release.

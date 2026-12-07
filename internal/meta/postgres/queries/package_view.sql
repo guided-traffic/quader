@@ -1053,12 +1053,14 @@ SELECT i.blob_sha256::bytea AS digest, COALESCE(sum(st.downloads), 0)::bigint AS
 -- The files of a version: the live file items linked to it. A remote repository's image tag is a version of oci_remote_tags, whose id
 -- is the negative id of its cache entry (00067), and owns no item: its file is the live item of the manifest document the tag names, as
 -- a local tag's file is the tag item whose content is that document, so that its malware scan and its signature stand where a local
--- image's do (malware-scanning.md R-MAL-024, Q-MAL-111; formats/oci.md R-OCI-036).
-SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256
+-- image's do (malware-scanning.md R-MAL-024, Q-MAL-111; formats/oci.md R-OCI-036). `lead` marks the version's lead item, whose
+-- properties are the version's (storage.md R-STOR-020, Q-STOR-621); a remote tag has none (H-2811).
+SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256,
+       COALESCE(i.id = (SELECT pv.lead_item_id FROM package_versions pv WHERE pv.id = sqlc.arg(version_id)::bigint), false)::boolean AS lead
   FROM items i
  WHERE i.version_id = sqlc.arg(version_id)::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
 UNION ALL
-SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256
+SELECT i.path, i.size, encode(i.blob_sha256, 'hex')::text AS sha256, false AS lead
   FROM remote_cache_entries e
   JOIN items i ON i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
               AND i.kind = 'file' AND i.trashed_at IS NULL

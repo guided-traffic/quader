@@ -253,6 +253,13 @@ export const NAV_AREAS: readonly NavArea[] = [
               // The fifth page of the group (R-UI-200, Q-UI-950): the storage settings, with the switch of the signed links.
               { route: '/admin/settings/storage', icon: 'cloud_download', label: $localize`:@@nav.settings.storage:Storage`, capability: 'settings:read' },
               // <<< download-links
+              // After Storage (storage.md R-STOR-021, Q-UI-1842): the property sets, read with repositories:read-config.
+              {
+                route: '/admin/settings/property-sets',
+                icon: 'sell',
+                label: $localize`:@@nav.settings.property-sets:Property sets`,
+                capability: 'repositories:read-config',
+              },
               // After Storage (storage.md R-STOR-037): the instance-wide cleanup rules and every run, the system role admin's.
               {
                 route: '/admin/cleanup',

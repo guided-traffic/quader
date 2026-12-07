@@ -1,11 +1,12 @@
 import { Routes } from '@angular/router';
+import { unsavedChangesGuard } from '../../shared/unsaved-guard';
 
 /**
  * The group Settings of the admin area (Q-UI-326): General (R-UI-033) first, where `/admin/settings` leads, then Authentication
  * (R-UI-031), then Malware scanning (R-MAL-023, Q-UI-870), whose entry the side bar shows while the scanning is on, Vulnerability
  * scanning (R-VULN-053), Signatures
- * (R-SIG-036) and Storage (R-UI-262, with its section Download links of R-UI-200). The other P1 pages join the group when they are
- * built.
+ * (R-SIG-036), Storage (R-UI-262, with its section Download links of R-UI-200) and Property sets (Q-UI-1842). The other P1 pages join the
+ * group when they are built.
  */
 export const SETTINGS_ROUTES: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'general' },
@@ -41,5 +42,23 @@ export const SETTINGS_ROUTES: Routes = [
     path: 'storage',
     title: $localize`:@@route.settings.storage.title:Storage settings`,
     loadComponent: () => import('./storage/storage-page').then((m) => m.StoragePage),
+  },
+  {
+    // After Storage (storage.md R-STOR-021, Q-UI-1842): the property sets the editor of a file's properties offers, and a set's editor.
+    path: 'property-sets',
+    title: $localize`:@@route.settings.property-sets.title:Property sets`,
+    loadComponent: () => import('../property-sets/property-sets-page').then((m) => m.PropertySetsPage),
+  },
+  {
+    path: 'property-sets/new',
+    title: $localize`:@@route.settings.property-sets.new.title:New property set`,
+    loadComponent: () => import('../property-sets/property-set-editor').then((m) => m.PropertySetEditor),
+    canDeactivate: [unsavedChangesGuard],
+  },
+  {
+    path: 'property-sets/:name',
+    title: (route) => route.paramMap.get('name') ?? '',
+    loadComponent: () => import('../property-sets/property-set-editor').then((m) => m.PropertySetEditor),
+    canDeactivate: [unsavedChangesGuard],
   },
 ];

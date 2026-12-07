@@ -37,6 +37,7 @@ import { seedRoles } from './roles';
 import { seedFileLinks } from './file-links';
 import { seedSizes } from './sizes';
 import { seedCleanup } from './cleanup';
+import { seedProperties } from './properties';
 import { clearStorageQuotas, seedStorageQuotas } from './quotas';
 import { seedNames } from './names';
 import { seedOwners } from './owners';
@@ -114,6 +115,8 @@ export default async function setup(): Promise<void> {
     await seedOwners(admin, browser);
     // The power user's read-only token and a CI mapping whose grant renders from a job's claims, which the explainer explains.
     await seedExplain(admin, browser);
+    // The property sets and the properties of a file, a folder and a version's file, after the content they annotate (R-STOR-020, R-STOR-021).
+    await seedProperties(admin);
     // The remotes of public registries were offline through the seed, which so reached no public registry.
     await publicRemotesOnline(admin);
     // The profile's Bastion mirrors the public catalogue of the seed (R-UI-230): after everything the catalogue shows.

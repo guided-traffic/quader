@@ -1,5 +1,5 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, computed, inject, input, output, viewChild } from '@angular/core';
+import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Notifier } from '../../../core/notifier';
 import { QuaderDialog } from '../../../shared/ui/dialog';
@@ -7,6 +7,8 @@ import { ContentShape, contentShapeOf } from '../../../views/repositories/conten
 import { FilePermissions, NO_FILE_PERMISSIONS, nameOf } from './file-paths';
 import { ClientCommandMenu } from '../../../views/packages/client-command-menu';
 import { FolderView } from '../../../views/files/folder-view';
+import { Disclosure } from '../../../shared/ui/disclosure';
+import { ItemPropertiesBlock } from '../../properties/item-properties';
 import { FolderDialog, FolderDialogData } from './folder-dialog';
 import { UploadDialog, UploadDialogData } from './upload-dialog';
 
@@ -15,10 +17,11 @@ import { UploadDialog, UploadDialogData } from './upload-dialog';
  * (views/files/folder-view.ts, R-UI-223) with the operations the caller may use here at the end of its toolbar (R-UI-011, Q-UI-512):
  * **Upload files** and **New folder** for a holder of `deploy` in a local repository that takes raw uploads, **Upload files** of a
  * generic repository with the chevron of the upload's commands for the folder (Q-UI-1334), and **Delete folder**, which the page runs.
+ * Under the entries, a folder below the root has the closed section **Details** with its properties (Q-UI-1840).
  */
 @Component({
   selector: 'quader-repository-files',
-  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, ClientCommandMenu, FolderView],
+  imports: [CdkMenu, CdkMenuItem, CdkMenuTrigger, ClientCommandMenu, Disclosure, FolderView, ItemPropertiesBlock],
   template: `
     <quader-folder-view
       [repository]="repository()"
@@ -86,8 +89,31 @@ import { UploadDialog, UploadDialogData } from './upload-dialog';
         </div>
       }
     </quader-folder-view>
+    <!-- The folder's properties in its closed section Details (R-STOR-020, Q-UI-1840): a detail on demand, read once it is open. The
+         root has no item and no properties; a virtual repository holds only what it generates. -->
+    @if (path() !== '' && !virtual()) {
+      <quader-disclosure
+        class="details folder-details"
+        remember="folder.details"
+        i18n-heading="@@files.details"
+        heading="Details"
+        [hint]="detailsHint"
+        (expandedChange)="detailsOpen.set($event)"
+      >
+        <div class="fact-groups">
+          <quader-item-properties [repository]="repository()" [path]="path()" [folder]="true" [shown]="detailsOpen()" />
+        </div>
+      </quader-disclosure>
+    }
   `,
   styleUrl: '../../../views/repositories/repository-lists.scss',
+  // The folder's Details at the end of the page, as a file's (file-view.scss).
+  styles: `
+    .folder-details {
+      display: block;
+      margin-block-start: var(--quader-space-6);
+    }
+  `,
 })
 export class RepositoryFiles {
   private readonly dialog = inject(QuaderDialog);
@@ -122,6 +148,11 @@ export class RepositoryFiles {
   readonly generic = input(false);
   /** The repository is unlisted: a refused listing says what it is (R-GENERIC-018). */
   readonly unlisted = input(false);
+  /** The repository is virtual: its folders hold what it generates and carry no properties (Q-STOR-626). */
+  readonly virtual = input(false);
+
+  protected readonly detailsOpen = signal(false);
+  protected readonly detailsHint = $localize`:@@files.folder-details-hint:The folder's properties.`;
 
   /** The verb of the upload's commands. */
   protected readonly uploadVerb = $localize`:@@files.upload-verb:Upload`;

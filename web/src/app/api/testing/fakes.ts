@@ -3,6 +3,7 @@ import { provideClaimsFakes } from './fakes-claims';
 import { provideOwnershipFakes } from './fakes-ownership';
 import { provideCliLoginFakes } from './fakes-cli-login';
 import { provideExplainFakes } from './fakes-explain';
+import { providePropertiesFakes } from './fakes-properties';
 import { Provider } from '@angular/core';
 import { provideViewReads } from '../providers';
 import { LegalApi, LegalPages } from '../legal-api';
@@ -663,5 +664,6 @@ export function provideFakeApis(): Provider[] {
     ...provideOwnershipFakes(),
     ...provideCliLoginFakes(),
     ...provideExplainFakes(),
+    ...providePropertiesFakes(),
   ];
 }

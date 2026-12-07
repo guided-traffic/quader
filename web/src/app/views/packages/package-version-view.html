@@ -627,6 +627,11 @@
                   <h2><span class="help-anchor">{{ usedByName }}</span><quader-help [text]="usedByHelp" [about]="usedByName" /></h2>
                   <quader-used-by [packageId]="d.packageId" [version]="d.version" [name]="packageKey()" [format]="d.format" [project]="project()" />
                 }
+                <!-- The properties of the version's lead file (R-STOR-020, Q-UI-1840), where the page provides them: a Bastion's view has
+                     none. The same block in every format. -->
+                @if (propertiesAct?.offered() && propertiesInputs(); as pi) {
+                  <ng-container *ngComponentOutlet="propertiesAct!.component; inputs: pi" />
+                }
                 <!-- Every field of a definition container's header (R-UI-194, R-CLAMAV-003), as text, never as markup. -->
                 @if (clamav(); as c) {
                   <h2 i18n="@@clamav.details.heading">Definitions</h2>

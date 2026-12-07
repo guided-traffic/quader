@@ -81,7 +81,17 @@ import { malwareReasonText } from '../../shared/malware/malware-words';
 import { MalwareStatus, MalwareSummary } from '../../api/malware-api';
 import { SignatureGateRefusedReason, SignatureGateReason, SignatureStatus } from '../../api/signatures-api';
 import { contentPath, repositoryOfContent } from '../../api/refs';
-import { FILE_LINK_ACT, FileLinkActInputs, GATE_ACT, GateActInputs, SIGNATURE_ADD_ACT, SignatureAddActInputs, VERSION_IMPORT_LOG } from '../acts';
+import {
+  FILE_LINK_ACT,
+  FileLinkActInputs,
+  GATE_ACT,
+  GateActInputs,
+  SIGNATURE_ADD_ACT,
+  SignatureAddActInputs,
+  VERSION_IMPORT_LOG,
+  VERSION_PROPERTIES,
+  VersionPropertiesInputs,
+} from '../acts';
 import { gateReasonWord } from '../signatures/gate-words';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { hasSignatureBadge } from '../signatures/signature-words';
@@ -1025,6 +1035,20 @@ export class PackageVersionView {
     if (f.contentUrl.startsWith(CLAMAV_CONTENT)) return this.clamavClosed();
     return SYSTEM_CONTENT.some((prefix) => f.contentUrl.startsWith(prefix));
   }
+  /** The block Properties of the version's lead file in its tab Details, where the page provides it (Q-UI-1840): a Bastion's none. */
+  protected readonly propertiesAct = inject(VERSION_PROPERTIES, { optional: true });
+  /**
+   * The inputs of the block: the lead file and the repository that holds it, the available virtual repositories that hold the version;
+   * null for a version without a lead file (a remote image tag, H-2811) and one of a system repository, whose files Quader writes.
+   */
+  protected readonly propertiesInputs = computed<VersionPropertiesInputs | null>(() => {
+    const d = this.detail();
+    const lead = d?.files.find((f) => f.lead === true);
+    const repository = lead ? repositoryOfContent(lead.contentUrl) : null;
+    if (!d || !lead || repository === null || this.inSystemRepository(lead)) return null;
+    const through = d.repositories.filter((r) => r.class === 'virtual' && r.available).map((r) => r.key);
+    return { repository, path: lead.path, through, shown: this.activeTab() === 'details' };
+  });
   /** Share by link of a version's file, where the page provides it (R-UI-278): the Bastion's page provides none. */
   protected readonly linkAct = inject(FILE_LINK_ACT, { optional: true });
   /** The local repositories that hold the version: a link opens a stored file of one (storage.md R-STOR-112, Q-STOR-538). */

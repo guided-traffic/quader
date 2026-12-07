@@ -17883,6 +17883,12 @@ export interface components {
             downloadUrl: string;
             /** @description The relative URL of the content route of the file item (`/api/v1/projects/{projectKey}/repositories/{repoKey}/content/{path}`), which the session cookie authenticates on the role `api`; the UI's downloads use it (R-API-025, R-API-029, Q-UI-106). */
             contentUrl: string;
+            /**
+             * @description The version's lead file (the npm tarball, the NuGet package, an image's tag item), whose properties are the version's
+             *     (storage.md R-STOR-020, Q-STOR-621); false for every other file and for each file of a remote image tag, which has no
+             *     lead file (H-2811).
+             */
+            lead?: boolean;
             malware?: components["schemas"]["MalwareStatus"];
             signatures?: components["schemas"]["SignatureStatus"];
         };

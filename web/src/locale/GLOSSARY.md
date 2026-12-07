@@ -30,6 +30,7 @@ unless the line is too short, and then breaks at the joint with a hyphen; withou
 | move (a repository to another project) | verschieben |
 | repository | Repository |
 | property, property set | Eigenschaft, Eigenschaftsset |
+| a property's key, allowed value, "Set by Quader" | Schlüssel, zulässiger Wert, "Von Quader gesetzt" |
 | status | Status |
 | management API | Management-API |
 | user, group | Benutzer, Gruppe |

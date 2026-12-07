@@ -233,12 +233,13 @@
           [generic]="isGeneric()"
           [disabled]="disabled()"
           [unlisted]="r.unlisted ?? false"
+          [virtual]="r.class === 'virtual'"
           (remove)="remove()"
         />
       }
       @case ('file') {
         @if (item(); as it) {
-          <quader-repository-file [item]="it" [format]="repository()?.format ?? 'generic'" [disabled]="disabled()" (changed)="itemRead.reload()" />
+          <quader-repository-file [item]="it" [format]="repository()?.format ?? 'generic'" [disabled]="disabled()" [virtual]="r.class === 'virtual'" (changed)="itemRead.reload()" />
         }
       }
       @default {

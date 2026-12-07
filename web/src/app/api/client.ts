@@ -153,6 +153,11 @@ export class ApiClient {
     });
   }
 
+  /** JSON Merge Patch of a resource that has no `ETag` (an item's properties, R-STOR-020); `params` as for `patch`. */
+  mergePatch<T>(url: string, patch: unknown, params?: QueryParams): Promise<ApiResponse<T>> {
+    return this.send<T>('PATCH', url, patch, { params, headers: { 'Content-Type': 'application/merge-patch+json' } });
+  }
+
   // >>> M1 ui-b
   /** PATCH with a plain JSON body: the membership changes (`add`, `remove`) are not merge patches. */
   patchJson<T>(url: string, body: unknown): Promise<ApiResponse<T>> {
