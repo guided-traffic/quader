@@ -37,6 +37,8 @@ type actsWorld struct {
 	st          *testenv.Stack
 	pkgs, api   *testenv.Replica
 	admin, read string
+	// browser is ops's signed-in browser: the screen's upload goes through the content route, which serves a session alone.
+	browser []string
 }
 
 const (
@@ -45,12 +47,13 @@ const (
 
 func newActsWorld(t *testing.T) *actsWorld {
 	t.Helper()
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "auditacts", Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "auditacts", SignIn: true, Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
 	w := &actsWorld{t: t, st: st}
 	ops, reader := st.User("ops"), st.User("reader")
 	st.Bind("admin", ops)
 	w.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	w.read = st.Token(reader, scope.Default())
+	w.browser = st.BrowserSession(ops).Headers()
 	st.Repository(actsOCI, "local", "oci", "{}")
 	st.Repository(actsNPM, "local", "npm", "{}")
 	st.Repository(actsNuGet, "local", "nuget", `{"local":{"packageOwnership":"off"},"nuget":{"deleteMode":"delete"}}`)
@@ -197,13 +200,17 @@ func (w *actsWorld) publishAnsible(version string) {
 	})
 }
 
-// uploadFiles uploads files into a folder one after another, as the screen's upload dialog does. The dialog's content route serves a
-// session alone; a token's upload goes through /files/, which commits through the same files service.
+// uploadFiles uploads files into a folder one after another, as the screen's upload dialog does: through the content route with the
+// browser's session. The route stores every body as the file it names, a name that ends in .sha256 too (storage.md R-STOR-010),
+// where a client's upload through /files/ declares a checksum file instead.
 func (w *actsWorld) uploadFiles(folder string, names ...string) {
 	w.t.Helper()
+	content := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/" + actsGeneric + "/content/"
 	for _, n := range names {
-		w.must("PUT", "/files/"+testenv.DefaultProject+"/"+actsGeneric+"/"+folder+"/"+n, []byte("bytes of "+n),
-			[]int{http.StatusCreated}, "Content-Type", "application/octet-stream")
+		hdr := append([]string{"Content-Type", "application/octet-stream"}, w.browser...)
+		if a := w.st.Do(w.pkgs, "PUT", content+folder+"/"+n, "", []byte("bytes of "+n), hdr...); a.Status != http.StatusCreated {
+			w.t.Fatalf("PUT %s%s/%s: %d %s", content, folder, n, a.Status, a.Body)
+		}
 	}
 }
 
