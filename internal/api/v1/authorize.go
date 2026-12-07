@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
+	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 )
@@ -51,6 +53,11 @@ type Requirement struct {
 	// value expression names, {..., delegatedManager: any} a manager of any policy of the project. The handler tells
 	// a delegate from a full writer and narrows what it may do.
 	DelegatedManager string
+	// CIDelegation widens a Permission declaration to the delegate of a CI delegation (R-CI-023): {permission: <capability>,
+	// ciDelegation: query.tier} admits a caller whose user or group is the delegate of the delegation the value names
+	// ("delegation:<id>" or the bare ID) on the issuer of the path's {issuer}. The handler addresses that delegation's
+	// tier only, and the service bounds every save by it.
+	CIDelegation string
 	// Role is the system role the caller must hold: {role: admin}.
 	Role string
 	// Action is a repository action on the coordinate the request names:
@@ -77,6 +84,8 @@ func (q Requirement) String() string {
 		return "authenticated"
 	case q.Permission != "" && q.DelegatedManager != "":
 		return "permission " + q.Permission + ", or " + q.ProjectRole + " of a project, or a manager of its policy"
+	case q.Permission != "" && q.CIDelegation != "":
+		return "permission " + q.Permission + ", or the delegate of the CI delegation"
 	case q.Permission != "" && q.ProjectRole != "":
 		return "permission " + q.Permission + ", or " + q.ProjectRole + " of a project"
 	case q.Permission != "":
@@ -133,6 +142,8 @@ func parseRequirement(raw map[string]any) (Requirement, error) {
 			q.PublicSwitch = name
 		}
 		return q, nil
+	case "ciDelegation,permission":
+		return parseCIDelegation(raw)
 	case "permission", "permission,projectRole", "permission,project,projectRole", "delegatedManager,permission,project,projectRole":
 		name, ok := raw["permission"].(string)
 		if !ok || name == "" {
@@ -177,7 +188,21 @@ func parseRequirement(raw map[string]any) (Requirement, error) {
 		}
 		return Requirement{Role: name}, nil
 	}
-	return Requirement{}, fmt.Errorf("the declaration %v has a form this build does not enforce (public, authenticated[+publicSwitch], permission[+project][+projectRole][+delegatedManager], role, action+project+repository[+package][+path])", raw)
+	return Requirement{}, fmt.Errorf("the declaration %v has a form this build does not enforce (public, authenticated[+publicSwitch], permission[+project][+projectRole][+delegatedManager], permission+ciDelegation, role, action+project+repository[+package][+path])", raw)
+}
+
+// parseCIDelegation decodes {permission, ciDelegation} (R-CI-023): a capability and the value expression of the
+// delegation's ID.
+func parseCIDelegation(raw map[string]any) (Requirement, error) {
+	name, ok := raw["permission"].(string)
+	if !ok || !authz.Capability(name).Valid() {
+		return Requirement{}, fmt.Errorf("permission %v is not a capability of R-AUTHZ-010", raw["permission"])
+	}
+	src, _ := raw["ciDelegation"].(string)
+	if !sourceRE.MatchString(src) {
+		return Requirement{}, fmt.Errorf("ciDelegation %v is not a value expression (query.<name> or path.<name>)", raw["ciDelegation"])
+	}
+	return Requirement{Permission: name, CIDelegation: src}, nil
 }
 
 // parseActionForm decodes {action, repository[, project][, package][, path]}.
@@ -409,6 +434,9 @@ func (s *Server) decide(r *http.Request, q Requirement) error {
 		if q.DelegatedManager != "" && s.delegateAdmits(r, q) {
 			return nil
 		}
+		if q.CIDelegation != "" && s.ciDelegateAdmits(r, q) {
+			return nil
+		}
 		// The project the operation names goes into the event of a refusal (R-AUTHZ-029).
 		err := s.o.Access.Require(authz.WithRequestProject(ctx, valueOf(r, q.Project)), q.Permission)
 		if err != nil && q.ProjectRole != "" && q.Project != "" && errs.KindOf(err) == errs.Forbidden {
@@ -568,6 +596,28 @@ func (s *Server) projectRoleAdmits(r *http.Request, q Requirement) bool {
 		}
 	}
 	return false
+}
+
+// ciDelegateAdmits is the extra way in of a declaration that names ciDelegation (R-CI-023): the caller does not hold the
+// capability, and its user or one of its groups is the delegate of the delegation the value names, on the issuer of the
+// path, through a credential that may act as a delegate (a session or a token with admin: true). It is a question without
+// an audit event; a caller it does not admit is left to Access.Require, so the refusal is the one of the capability. A
+// request without the value (the system tier, or a list of every tier) admits no delegate.
+func (s *Server) ciDelegateAdmits(r *http.Request, q Requirement) bool {
+	ctx := r.Context()
+	id := strings.TrimPrefix(valueOf(r, q.CIDelegation), ci.DelegationTier(""))
+	issuer := r.PathValue("issuer")
+	if id == "" || issuer == "" || s.o.CI.Delegations == nil {
+		return false
+	}
+	if held, err := s.holds(ctx, q.Permission); err != nil || held {
+		return false
+	}
+	refs, err := s.o.CI.Delegations.DelegationsOf(ctx, caller(r))
+	if err != nil {
+		return false
+	}
+	return slices.Contains(refs, ci.DelegationRef{Issuer: issuer, ID: id})
 }
 
 // delegateAdmits is the extra way in of a declaration that names delegatedManager (R-AUTHZ-025): the caller holds

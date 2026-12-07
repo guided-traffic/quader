@@ -36,6 +36,12 @@ const (
 	EventCIKeysRefreshFailed = "ci.keys.refresh_failed"
 	EventCIOwnershipClaimed  = "ci.package_ownership.claimed"
 	EventCIOwnershipConflict = "ci.package_ownership.conflict"
+	// The delegations of an issuer's mappings (R-CI-023): identity, written in the transaction of the change. Not
+	// journaled: a delegation grants nothing itself; the deletion of its mappings writes their ci.mapping.deleted with
+	// the journal entry of each.
+	EventCIDelegationCreated = "ci.delegation.created"
+	EventCIDelegationUpdated = "ci.delegation.updated"
+	EventCIDelegationDeleted = "ci.delegation.deleted"
 )
 
 func init() {
@@ -60,7 +66,7 @@ func init() {
 	// Issuers and mappings: the full record before and after the change; no secret is in it
 	// (ca_bundle_ref is a reference, R-CI-020). version is the record's version after the change.
 	record := `{"type":"object","properties":{"name":{"type":"string"},"id":{"type":"string"},"issuer":{"type":"string"},"tier":{"type":"string"},` +
-		`"priority":{"type":"integer"},"project":{"type":"string"},"version":{"type":"integer"},"source":{"type":"string"},"cascade":{"type":"boolean"},` +
+		`"priority":{"type":"integer"},"project":{"type":"string"},"delegation":{"type":"string"},"version":{"type":"integer"},"source":{"type":"string"},"cascade":{"type":"boolean"},` +
 		`"before":{"type":["object","null"]},"after":{"type":["object","null"]}}}`
 	Register(EventType{Name: EventCIIssuerCreated, Category: CategoryIdentity, Mode: Transactional, Schema: record})
 	Register(EventType{Name: EventCIIssuerEnabled, Category: CategoryIdentity, Mode: Transactional, Schema: record})
@@ -71,6 +77,12 @@ func init() {
 	Register(EventType{Name: EventCIMappingEnabled, Category: CategoryIdentity, Mode: Transactional, Schema: record})
 	for _, n := range []string{EventCIMappingUpdated, EventCIMappingDisabled, EventCIMappingDeleted} {
 		Register(EventType{Name: n, Category: CategoryIdentity, Mode: Transactional, Journal: JournalRevocation, Schema: record})
+	}
+	// A delegation (R-CI-023): its record before and after; mappings is the number of mappings its deletion deleted.
+	delegation := `{"type":"object","properties":{"id":{"type":"string"},"issuer":{"type":"string"},"delegate":{"type":"string"},` +
+		`"version":{"type":"integer"},"mappings":{"type":"integer"},"before":{"type":["object","null"]},"after":{"type":["object","null"]}}}`
+	for _, n := range []string{EventCIDelegationCreated, EventCIDelegationUpdated, EventCIDelegationDeleted} {
+		Register(EventType{Name: n, Category: CategoryIdentity, Mode: Transactional, Schema: delegation})
 	}
 
 	// The key fetch: the key IDs on success, the failure class, the HTTP status and the host of the URL

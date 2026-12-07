@@ -133,6 +133,12 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.cli_login.denied:Command-line login denied`;
     case 'cli_login.poll_refused':
       return $localize`:@@audit.action.cli_login.poll_refused:Command-line login refused to another network`;
+    case 'ci.delegation.created':
+      return $localize`:@@audit.action.ci.delegation.created:CI mapping delegation created`;
+    case 'ci.delegation.deleted':
+      return $localize`:@@audit.action.ci.delegation.deleted:CI mapping delegation deleted`;
+    case 'ci.delegation.updated':
+      return $localize`:@@audit.action.ci.delegation.updated:CI mapping delegation changed`;
     case 'ci.exchange.denied':
       return $localize`:@@audit.action.ci.exchange.denied:CI token exchange refused`;
     case 'ci.exchange.repeated':

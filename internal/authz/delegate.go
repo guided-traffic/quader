@@ -91,6 +91,9 @@ type delegateRule struct {
 	own  map[string]bool
 	// groups names the groups of the set by ID, for the refusal that names the group the caller is a member of.
 	groups map[string]string
+	// controls holds the principal IDs of the credentials the manager controls beyond its set: the CI mappings of the CI
+	// delegations whose delegate is in its set (R-CI-023). An entry of one of them is its own as well.
+	controls map[string]bool
 }
 
 // stored is one entry of the policy as it is stored: the principal's reference and its actions.
@@ -201,7 +204,7 @@ func (r delegateRule) checkEntries(entries map[string]stored, next []resolvedEnt
 		if touched == 0 {
 			continue
 		}
-		if r.own[id] {
+		if r.own[id] || r.controls[id] {
 			return r.ownEntry(id, ref)
 		}
 		if bad := touched &^ grantable; bad != 0 {
@@ -212,6 +215,10 @@ func (r delegateRule) checkEntries(entries map[string]stored, next []resolvedEnt
 }
 
 func (r delegateRule) ownEntry(id, ref string) error {
+	if r.controls[id] && !r.own[id] {
+		return errs.E(errs.Forbidden, errs.CodeDelegateOwnEntry, fmt.Sprintf(
+			"The entry of %s is your own: it is a mapping of your CI delegation, and a manager does not change the rights of a credential it controls.", ref))
+	}
 	if name, group := r.groups[id]; group {
 		return errs.E(errs.Forbidden, errs.CodeDelegateOwnEntry, fmt.Sprintf(
 			"The entry of %s is your own: you are a member of %s, and a manager does not change its own rights.", ref, name))
@@ -273,6 +280,16 @@ func delegateWrite(ctx context.Context, qs *q.Queries, actor Subject, current Po
 	rule, err := delegateOf(actor, current, had)
 	if err != nil {
 		return nil, nil, err
+	}
+	// The credentials the manager controls (R-AUTHZ-025): the mappings of its CI delegations (R-CI-023). Service-account
+	// owners (R-AUTH-020) are not built.
+	controlled, err := qs.CiDelegatedMappingPrincipals(ctx, principalSet(actor))
+	if err != nil {
+		return nil, nil, err
+	}
+	rule.controls = make(map[string]bool, len(controlled))
+	for _, id := range controlled {
+		rule.controls[id] = true
 	}
 	if err := fixedUnchanged(current, *in); err != nil {
 		return nil, nil, err

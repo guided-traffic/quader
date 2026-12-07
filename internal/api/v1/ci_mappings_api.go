@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -52,6 +53,7 @@ type ciMappingIn struct {
 	// The members a read shows and a client may send back; they are ignored.
 	ReadOnlyTier      json.RawMessage `json:"tier"`
 	ReadOnlyProject   json.RawMessage `json:"project"`
+	ReadOnlyDelegate  json.RawMessage `json:"delegation"`
 	ReadOnlyVersion   json.RawMessage `json:"version"`
 	ReadOnlyCreatedBy json.RawMessage `json:"createdBy"`
 	ReadOnlyCreatedAt json.RawMessage `json:"createdAt"`
@@ -178,6 +180,7 @@ type ciMappingOut struct {
 	Labels        map[string]string `json:"labels"`
 	Tier          string            `json:"tier"`
 	Project       string            `json:"project,omitempty"`
+	Delegation    string            `json:"delegation,omitempty"`
 	Issuer        string            `json:"issuer"`
 	Suspended     bool              `json:"suspended,omitempty"`
 	Version       int64             `json:"version"`
@@ -195,7 +198,7 @@ func mappingOut(m ci.Mapping, warnings []claims.Warning, saved bool) ciMappingOu
 		Match: m.Match, Grants: grantsOut(m.Grants), MaxTTLSeconds: m.MaxTTLSeconds,
 		Options: ciOptionsOut{CrossProjectSource: m.Options.CrossProjectSource, AllowUnprotectedRefs: m.Options.AllowUnprotectedRefs},
 		Labels:  m.Labels,
-		Tier:    m.Tier, Project: m.Project, Issuer: m.Issuer, Suspended: m.Suspended, Version: m.Version, CreatedBy: m.CreatedBy,
+		Tier:    m.Tier, Project: m.Project, Delegation: m.Delegation, Issuer: m.Issuer, Suspended: m.Suspended, Version: m.Version, CreatedBy: m.CreatedBy,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 	if out.Labels == nil {
@@ -222,16 +225,55 @@ func mappingListOut(ms []ci.Mapping) map[string]any {
 	return map[string]any{"items": items}
 }
 
-func mappingHref(r *http.Request, issuer, name string) string {
-	return location(r, "/api/v1/ci/issuers/"+issuer+"/mappings/"+name)
+func mappingHref(r *http.Request, issuer, delegation, name string) string {
+	href := "/api/v1/ci/issuers/" + issuer + "/mappings/" + name
+	if delegation != "" {
+		href += "?tier=" + ci.DelegationTier(delegation)
+	}
+	return location(r, href)
 }
 
-// ListCiMappings implements GET /api/v1/ci/issuers/{issuer}/mappings.
-func (s *Server) ListCiMappings(w http.ResponseWriter, r *http.Request, issuer string) {
-	svc, err := s.ciMappingService()
+// tierParam reads the tier of the issuer's mapping routes (R-CI-019, R-CI-023): "" for the system tier (no parameter or
+// `system`), the delegation's ID for `delegation:<id>`. A project's tier is addressed under the project's routes, and the
+// every-job mapping under its own; any other value is 400.
+func tierParam(t *gen.CiTier) (string, error) {
+	switch {
+	case t == nil || *t == "" || *t == ci.TierSystem:
+		return "", nil
+	}
+	id, ok := strings.CutPrefix(*t, ci.DelegationTier(""))
+	if !ok || id == "" {
+		return "", errs.E(errs.Invalid, errs.CodeValidation, "The tier is system or delegation:<id>; a project's mappings are under /api/v1/projects/{projectKey}/ci.",
+			errs.WithFields(errs.FieldError{Pointer: "/tier", Code: "invalid_value", Detail: "tier is system or delegation:<id>."}))
+	}
+	return id, nil
+}
+
+// ciDelegationService is the service of the delegations' tiers; nil answers 503.
+func (s *Server) ciDelegationService() (ci.Delegations, error) {
+	if s.o.CI.Delegations == nil {
+		return nil, unavailable("The CI delegation service")
+	}
+	return s.o.CI.Delegations, nil
+}
+
+// ListCiMappings implements GET /api/v1/ci/issuers/{issuer}/mappings: every tier, or with ?tier=delegation:<id> that
+// delegation's alone (R-CI-023).
+func (s *Server) ListCiMappings(w http.ResponseWriter, r *http.Request, issuer string, params gen.ListCiMappingsParams) {
+	delegation, err := tierParam(params.Tier)
 	var list []ci.Mapping
-	if err == nil {
-		list, err = svc.List(r.Context(), issuer)
+	switch {
+	case err != nil:
+	case delegation != "":
+		var d ci.Delegations
+		if d, err = s.ciDelegationService(); err == nil {
+			list, err = d.ListDelegated(r.Context(), issuer, delegation)
+		}
+	default:
+		var svc ci.Mappings
+		if svc, err = s.ciMappingService(); err == nil {
+			list, err = svc.List(r.Context(), issuer)
+		}
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -240,9 +282,10 @@ func (s *Server) ListCiMappings(w http.ResponseWriter, r *http.Request, issuer s
 	writeJSON(w, r, http.StatusOK, mappingListOut(list))
 }
 
-// CreateCiMapping implements POST /api/v1/ci/issuers/{issuer}/mappings.
-func (s *Server) CreateCiMapping(w http.ResponseWriter, r *http.Request, issuer string) {
-	svc, err := s.ciMappingService()
+// CreateCiMapping implements POST /api/v1/ci/issuers/{issuer}/mappings: a system mapping, or with ?tier=delegation:<id> a
+// mapping of the delegation's tier within its bounds (403 outside_delegation, R-CI-023).
+func (s *Server) CreateCiMapping(w http.ResponseWriter, r *http.Request, issuer string, params gen.CreateCiMappingParams) {
+	delegation, err := tierParam(params.Tier)
 	var in ci.MappingInput
 	if err == nil {
 		in, err = s.decodeMapping(w, r)
@@ -251,24 +294,44 @@ func (s *Server) CreateCiMapping(w http.ResponseWriter, r *http.Request, issuer 
 		err = s.refuseInlinePaths(in, "")
 	}
 	var res ci.MappingResult
-	if err == nil {
-		res, err = svc.Create(r.Context(), caller(r), issuer, in)
+	switch {
+	case err != nil:
+	case delegation != "":
+		var d ci.Delegations
+		if d, err = s.ciDelegationService(); err == nil {
+			res, err = d.CreateDelegated(r.Context(), caller(r), issuer, delegation, in)
+		}
+	default:
+		var svc ci.Mappings
+		if svc, err = s.ciMappingService(); err == nil {
+			res, err = svc.Create(r.Context(), caller(r), issuer, in)
+		}
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	w.Header().Set("Location", mappingHref(r, issuer, res.Mapping.Name))
+	w.Header().Set("Location", mappingHref(r, issuer, delegation, res.Mapping.Name))
 	SetETag(w, res.Mapping.Version, "")
 	writeJSON(w, r, http.StatusCreated, mappingOut(res.Mapping, res.Warnings, true))
 }
 
 // GetCiMapping implements GET /api/v1/ci/issuers/{issuer}/mappings/{name}.
-func (s *Server) GetCiMapping(w http.ResponseWriter, r *http.Request, issuer, name string) {
-	svc, err := s.ciMappingService()
+func (s *Server) GetCiMapping(w http.ResponseWriter, r *http.Request, issuer, name string, params gen.GetCiMappingParams) {
+	delegation, err := tierParam(params.Tier)
 	var m ci.Mapping
-	if err == nil {
-		m, err = svc.Get(r.Context(), issuer, name)
+	switch {
+	case err != nil:
+	case delegation != "":
+		var d ci.Delegations
+		if d, err = s.ciDelegationService(); err == nil {
+			m, err = d.GetDelegated(r.Context(), issuer, delegation, name)
+		}
+	default:
+		var svc ci.Mappings
+		if svc, err = s.ciMappingService(); err == nil {
+			m, err = svc.Get(r.Context(), issuer, name)
+		}
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -282,8 +345,8 @@ func (s *Server) GetCiMapping(w http.ResponseWriter, r *http.Request, issuer, na
 }
 
 // ReplaceCiMapping implements PUT /api/v1/ci/issuers/{issuer}/mappings/{name}.
-func (s *Server) ReplaceCiMapping(w http.ResponseWriter, r *http.Request, issuer, name string, _ gen.ReplaceCiMappingParams) {
-	svc, err := s.ciMappingService()
+func (s *Server) ReplaceCiMapping(w http.ResponseWriter, r *http.Request, issuer, name string, params gen.ReplaceCiMappingParams) {
+	delegation, err := tierParam(params.Tier)
 	var pre Precondition
 	if err == nil {
 		pre, err = ParseIfMatch(r)
@@ -299,8 +362,18 @@ func (s *Server) ReplaceCiMapping(w http.ResponseWriter, r *http.Request, issuer
 		err = s.refuseInlinePaths(in, "")
 	}
 	var res ci.MappingResult
-	if err == nil {
-		res, err = svc.Replace(r.Context(), caller(r), issuer, name, expectedRevision(pre), in)
+	switch {
+	case err != nil:
+	case delegation != "":
+		var d ci.Delegations
+		if d, err = s.ciDelegationService(); err == nil {
+			res, err = d.ReplaceDelegated(r.Context(), caller(r), issuer, delegation, name, expectedRevision(pre), in)
+		}
+	default:
+		var svc ci.Mappings
+		if svc, err = s.ciMappingService(); err == nil {
+			res, err = svc.Replace(r.Context(), caller(r), issuer, name, expectedRevision(pre), in)
+		}
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -311,14 +384,24 @@ func (s *Server) ReplaceCiMapping(w http.ResponseWriter, r *http.Request, issuer
 }
 
 // DeleteCiMapping implements DELETE /api/v1/ci/issuers/{issuer}/mappings/{name}.
-func (s *Server) DeleteCiMapping(w http.ResponseWriter, r *http.Request, issuer, name string, _ gen.DeleteCiMappingParams) {
-	svc, err := s.ciMappingService()
+func (s *Server) DeleteCiMapping(w http.ResponseWriter, r *http.Request, issuer, name string, params gen.DeleteCiMappingParams) {
+	delegation, err := tierParam(params.Tier)
 	var pre Precondition
 	if err == nil {
 		pre, err = ParseIfMatch(r)
 	}
-	if err == nil {
-		err = svc.Delete(r.Context(), caller(r), issuer, name, expectedRevision(pre))
+	switch {
+	case err != nil:
+	case delegation != "":
+		var d ci.Delegations
+		if d, err = s.ciDelegationService(); err == nil {
+			err = d.DeleteDelegated(r.Context(), caller(r), issuer, delegation, name, expectedRevision(pre))
+		}
+	default:
+		var svc ci.Mappings
+		if svc, err = s.ciMappingService(); err == nil {
+			err = svc.Delete(r.Context(), caller(r), issuer, name, expectedRevision(pre))
+		}
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -412,15 +495,25 @@ func evaluateOut(res ci.EvaluateResult) ciEvaluateOut {
 }
 
 // EvaluateCiMappings implements POST /api/v1/ci/issuers/{issuer}/evaluate.
-func (s *Server) EvaluateCiMappings(w http.ResponseWriter, r *http.Request, issuer string) {
-	svc, err := s.ciMappingService()
+func (s *Server) EvaluateCiMappings(w http.ResponseWriter, r *http.Request, issuer string, params gen.EvaluateCiMappingsParams) {
+	delegation, err := tierParam(params.Tier)
 	var req ci.EvaluateRequest
 	if err == nil {
 		req, err = s.decodeEvaluate(w, r)
 	}
 	var res ci.EvaluateResult
-	if err == nil {
-		res, err = svc.Evaluate(r.Context(), issuer, req)
+	switch {
+	case err != nil:
+	case delegation != "":
+		var d ci.Delegations
+		if d, err = s.ciDelegationService(); err == nil {
+			res, err = d.EvaluateDelegated(r.Context(), issuer, delegation, req)
+		}
+	default:
+		var svc ci.Mappings
+		if svc, err = s.ciMappingService(); err == nil {
+			res, err = svc.Evaluate(r.Context(), issuer, req)
+		}
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

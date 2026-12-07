@@ -118,6 +118,26 @@ func TestR_AUTHZ_025_TheGroupOfTheRefusalIsNamed(t *testing.T) {
 	}
 }
 
+// The credentials a manager controls (R-AUTHZ-025): a mapping of a CI delegation whose delegate is in the manager's set
+// (R-CI-023) is its own, so the manager neither adds nor changes an entry of it. Another mapping is not.
+func TestR_AUTHZ_025_AMappingOfTheManagersCIDelegationIsItsOwn(t *testing.T) {
+	lead, current, had := delegateFixture()
+	rule, err := delegateOf(lead, current, had)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule.controls = map[string]bool{"m-team-a": true}
+	mine := append(unchanged(t, had), entry(t, "ci:gitlab-acme/delegation:0190f1d2-0000-7000-8000-000000000001/team-a", "m-team-a", Read))
+	err = rule.checkEntries(had, mine)
+	if codeOf(err) != errs.CodeDelegateOwnEntry || !strings.Contains(err.Error(), "mapping of your CI delegation") {
+		t.Fatalf("adding its delegation's mapping: got %v, want 403 delegate_own_entry", err)
+	}
+	other := append(unchanged(t, had), entry(t, "ci:gitlab-acme/release", "m-release", Read))
+	if err := rule.checkEntries(had, other); err != nil {
+		t.Fatalf("adding another mapping: %v", err)
+	}
+}
+
 func TestR_AUTHZ_025_OnlyTheEntriesChange(t *testing.T) {
 	_, current, _ := delegateFixture()
 	same := current.PolicyInput

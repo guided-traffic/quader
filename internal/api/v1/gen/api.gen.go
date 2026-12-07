@@ -913,6 +913,60 @@ func (e CiConditionEveryJob) Valid() bool {
 	}
 }
 
+// Defines values for CiDelegationAllowedActions.
+const (
+	CiDelegationAllowedActionsAnnotate  CiDelegationAllowedActions = "annotate"
+	CiDelegationAllowedActionsDelete    CiDelegationAllowedActions = "delete"
+	CiDelegationAllowedActionsDeploy    CiDelegationAllowedActions = "deploy"
+	CiDelegationAllowedActionsOverwrite CiDelegationAllowedActions = "overwrite"
+	CiDelegationAllowedActionsRead      CiDelegationAllowedActions = "read"
+)
+
+// Valid indicates whether the value is a known member of the CiDelegationAllowedActions enum.
+func (e CiDelegationAllowedActions) Valid() bool {
+	switch e {
+	case CiDelegationAllowedActionsAnnotate:
+		return true
+	case CiDelegationAllowedActionsDelete:
+		return true
+	case CiDelegationAllowedActionsDeploy:
+		return true
+	case CiDelegationAllowedActionsOverwrite:
+		return true
+	case CiDelegationAllowedActionsRead:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CiDelegationInputAllowedActions.
+const (
+	CiDelegationInputAllowedActionsAnnotate  CiDelegationInputAllowedActions = "annotate"
+	CiDelegationInputAllowedActionsDelete    CiDelegationInputAllowedActions = "delete"
+	CiDelegationInputAllowedActionsDeploy    CiDelegationInputAllowedActions = "deploy"
+	CiDelegationInputAllowedActionsOverwrite CiDelegationInputAllowedActions = "overwrite"
+	CiDelegationInputAllowedActionsRead      CiDelegationInputAllowedActions = "read"
+)
+
+// Valid indicates whether the value is a known member of the CiDelegationInputAllowedActions enum.
+func (e CiDelegationInputAllowedActions) Valid() bool {
+	switch e {
+	case CiDelegationInputAllowedActionsAnnotate:
+		return true
+	case CiDelegationInputAllowedActionsDelete:
+		return true
+	case CiDelegationInputAllowedActionsDeploy:
+		return true
+	case CiDelegationInputAllowedActionsOverwrite:
+		return true
+	case CiDelegationInputAllowedActionsRead:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CiExchangeErrorError.
 const (
 	CiExchangeErrorErrorInvalidRequest         CiExchangeErrorError = "invalid_request"
@@ -12632,6 +12686,9 @@ type AuthzMe struct {
 	// Capabilities The system capabilities the credential exercises (R-AUTHZ-010), for example `settings:read`.
 	Capabilities []string `json:"capabilities"`
 
+	// CiDelegations The delegations of CI mappings whose delegate the caller is, through its user or one of its groups (R-CI-023). Empty for a credential that cannot act as a delegate (anything but a session or a token with `admin: true`).
+	CiDelegations []CiDelegationRef `json:"ciDelegations"`
+
 	// DelegatedPolicies The project policies the caller manages as a delegated manager (R-AUTHZ-025): an entry of its user or of one of its groups lists `manage`. Empty for a credential that cannot manage one (anything but a session or a token with `admin: true`). The UI offers a project's policies from it to a manager who is no Owner.
 	DelegatedPolicies []PolicyRef `json:"delegatedPolicies"`
 	Epoch             int64       `json:"epoch"`
@@ -14012,6 +14069,77 @@ type CiCondition struct {
 // CiConditionEveryJob The condition of an issuer's every-job mapping, alone: it matches every valid job of the issuer (R-CI-039).
 type CiConditionEveryJob bool
 
+// CiDelegation A delegation of an issuer's mappings (R-CI-023).
+type CiDelegation struct {
+	AllowedActions       []CiDelegationAllowedActions `json:"allowedActions"`
+	AllowedRepositories  []string                     `json:"allowedRepositories"`
+	AllowedRepositoryIds []string                     `json:"allowedRepositoryIds"`
+	AllowedTenantIds     []string                     `json:"allowedTenantIds"`
+	CreatedAt            time.Time                    `json:"createdAt"`
+	CreatedBy            string                       `json:"createdBy"`
+
+	// Delegate `user:<name>` or `group:<name>`; null once that user or group was deleted: the delegation and its mappings stay, and nobody manages them until an administrator names a delegate again or deletes the delegation.
+	Delegate    *string `json:"delegate"`
+	Description string  `json:"description"`
+	Id          string  `json:"id"`
+	Issuer      string  `json:"issuer"`
+
+	// MappingCount The number of mappings of the delegation's tier.
+	MappingCount  int    `json:"mappingCount"`
+	MaxTtlSeconds *int64 `json:"maxTtlSeconds"`
+
+	// Tier `delegation:<id>`, the value of `?tier=` on the issuer's mapping routes.
+	Tier      string    `json:"tier"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	Version   int64     `json:"version"`
+}
+
+// CiDelegationAllowedActions defines model for CiDelegation.AllowedActions.
+type CiDelegationAllowedActions string
+
+// CiDelegationInput A delegation of an issuer's mappings (R-CI-023) as a create or a replace sends it.
+type CiDelegationInput struct {
+	AllowedActions []CiDelegationInputAllowedActions `json:"allowedActions"`
+
+	// AllowedRepositories Instance selectors (R-AUTHZ-004) of the repositories a mapping of the delegation may grant on, for example `web/npm-team-*`.
+	AllowedRepositories []string `json:"allowedRepositories"`
+
+	// AllowedRepositoryIds The CI repository IDs a mapping of the delegation may pin (GitLab `project_id`, GitHub `repository_id`, Bitbucket `repositoryUuid`). At least one of these or of `allowedTenantIds`.
+	AllowedRepositoryIds *[]string `json:"allowedRepositoryIds,omitempty"`
+
+	// AllowedTenantIds The CI tenant IDs a mapping of the delegation may pin (GitLab `namespace_id`, GitHub `repository_owner_id`, Bitbucket `workspaceUuid`).
+	AllowedTenantIds *[]string  `json:"allowedTenantIds,omitempty"`
+	CreatedAt        *time.Time `json:"createdAt,omitempty"`
+	CreatedBy        *string    `json:"createdBy,omitempty"`
+
+	// Delegate The delegate: `user:<name>` or `group:<name>`.
+	Delegate     string  `json:"delegate"`
+	Description  *string `json:"description,omitempty"`
+	Id           *string `json:"id,omitempty"`
+	Issuer       *string `json:"issuer,omitempty"`
+	MappingCount *int    `json:"mappingCount,omitempty"`
+
+	// MaxTtlSeconds The longest lifetime a mapping of the delegation gives; a mapping that names none takes this one. Between `ci.token.min_ttl` and `ci.token.max_ttl`.
+	MaxTtlSeconds *int64     `json:"maxTtlSeconds,omitempty"`
+	Tier          *string    `json:"tier,omitempty"`
+	UpdatedAt     *time.Time `json:"updatedAt,omitempty"`
+	Version       *int64     `json:"version,omitempty"`
+}
+
+// CiDelegationInputAllowedActions defines model for CiDelegationInput.AllowedActions.
+type CiDelegationInputAllowedActions string
+
+// CiDelegationList defines model for CiDelegationList.
+type CiDelegationList struct {
+	Items []CiDelegation `json:"items"`
+}
+
+// CiDelegationRef defines model for CiDelegationRef.
+type CiDelegationRef struct {
+	Id     string `json:"id"`
+	Issuer string `json:"issuer"`
+}
+
 // CiEvaluateRequest A claim set, never a token (R-CI-019).
 type CiEvaluateRequest struct {
 	Claims map[string]interface{} `json:"claims"`
@@ -14544,10 +14672,13 @@ type CiLeafResult struct {
 
 // CiMapping An identity mapping with its resolved defaults (R-CI-009). `warnings` is present on the answer of a save only.
 type CiMapping struct {
-	CreatedAt   time.Time `json:"createdAt"`
-	CreatedBy   string    `json:"createdBy"`
-	Description string    `json:"description"`
-	Enabled     bool      `json:"enabled"`
+	CreatedAt time.Time `json:"createdAt"`
+	CreatedBy string    `json:"createdBy"`
+
+	// Delegation The ID of the delegation of a mapping of the tier `delegation:<id>` (R-CI-023).
+	Delegation  *string `json:"delegation,omitempty"`
+	Description string  `json:"description"`
+	Enabled     bool    `json:"enabled"`
 
 	// Grants The grant specification of a mapping (R-CI-013). `manage` is never grantable.
 	Grants CiGrants `json:"grants"`
@@ -14578,7 +14709,7 @@ type CiMapping struct {
 	// Suspended Derived, present and `true` only on a project mapping whose issuer is not available to projects: it is kept and contributes nothing until the issuer is available again (R-CI-035).
 	Suspended *bool `json:"suspended,omitempty"`
 
-	// Tier `system`, `every-job` (the issuer's every-job mapping, R-CI-039) or `project:<key>`; `delegation:<id>` from P1.
+	// Tier `system`, `every-job` (the issuer's every-job mapping, R-CI-039), `project:<key>` or `delegation:<id>` (R-CI-023).
 	Tier string `json:"tier"`
 
 	// UnconfirmedProtection The note of R-CI-032, derived: the mapping writes and its issuer's CI system confirms no branch protection. `branch`: the repository and branch are pinned, everyone who can push to the branch can publish; `identity`: the token names no repository or branch, every pipeline that may use the pinned identity can publish. null otherwise.
@@ -14595,6 +14726,7 @@ type CiMappingOptionsCrossProjectSource string
 type CiMappingInput struct {
 	CreatedAt   *time.Time `json:"createdAt,omitempty"`
 	CreatedBy   *string    `json:"createdBy,omitempty"`
+	Delegation  *string    `json:"delegation,omitempty"`
 	Description *string    `json:"description,omitempty"`
 	Enabled     *bool      `json:"enabled,omitempty"`
 
@@ -27574,6 +27706,9 @@ type BackupRunId = openapi_types.UUID
 // BastionInterface defines model for BastionInterface.
 type BastionInterface = int
 
+// CiTier defines model for CiTier.
+type CiTier = string
+
 // CleanupExceptionId defines model for CleanupExceptionId.
 type CleanupExceptionId = openapi_types.UUID
 
@@ -28074,6 +28209,24 @@ type ListCiIssuancesParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// DeleteCiDelegationParams defines parameters for DeleteCiDelegation.
+type DeleteCiDelegationParams struct {
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+}
+
+// ReplaceCiDelegationParams defines parameters for ReplaceCiDelegation.
+type ReplaceCiDelegationParams struct {
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// EvaluateCiMappingsParams defines parameters for EvaluateCiMappings.
+type EvaluateCiMappingsParams struct {
+	// Tier The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes.
+	Tier *CiTier `form:"tier,omitempty" json:"tier,omitempty"`
+}
+
 // DeleteCiEveryJobParams defines parameters for DeleteCiEveryJob.
 type DeleteCiEveryJobParams struct {
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
@@ -28086,14 +28239,38 @@ type PutCiEveryJobParams struct {
 	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
 }
 
+// ListCiMappingsParams defines parameters for ListCiMappings.
+type ListCiMappingsParams struct {
+	// Tier The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes.
+	Tier *CiTier `form:"tier,omitempty" json:"tier,omitempty"`
+}
+
+// CreateCiMappingParams defines parameters for CreateCiMapping.
+type CreateCiMappingParams struct {
+	// Tier The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes.
+	Tier *CiTier `form:"tier,omitempty" json:"tier,omitempty"`
+}
+
 // DeleteCiMappingParams defines parameters for DeleteCiMapping.
 type DeleteCiMappingParams struct {
+	// Tier The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes.
+	Tier *CiTier `form:"tier,omitempty" json:"tier,omitempty"`
+
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
 	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
 }
 
+// GetCiMappingParams defines parameters for GetCiMapping.
+type GetCiMappingParams struct {
+	// Tier The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes.
+	Tier *CiTier `form:"tier,omitempty" json:"tier,omitempty"`
+}
+
 // ReplaceCiMappingParams defines parameters for ReplaceCiMapping.
 type ReplaceCiMappingParams struct {
+	// Tier The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes.
+	Tier *CiTier `form:"tier,omitempty" json:"tier,omitempty"`
+
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
 	IfMatch IfMatch `json:"If-Match"`
 }
@@ -31043,6 +31220,12 @@ type CreateCiIssuerJSONRequestBody = CiIssuerCreate
 // CiConditionFromPickJSONRequestBody defines body for CiConditionFromPick for application/json ContentType.
 type CiConditionFromPickJSONRequestBody = CiPick
 
+// CreateCiDelegationJSONRequestBody defines body for CreateCiDelegation for application/json ContentType.
+type CreateCiDelegationJSONRequestBody = CiDelegationInput
+
+// ReplaceCiDelegationJSONRequestBody defines body for ReplaceCiDelegation for application/json ContentType.
+type ReplaceCiDelegationJSONRequestBody = CiDelegationInput
+
 // EvaluateCiMappingsJSONRequestBody defines body for EvaluateCiMappings for application/json ContentType.
 type EvaluateCiMappingsJSONRequestBody = CiEvaluateRequest
 
@@ -32643,9 +32826,24 @@ type ServerInterface interface {
 	// CiConditionFromPick Turn a pick at the provider into a mapping's condition
 	// (POST /api/v1/ci/issuers/{issuer}/conditions:from-pick)
 	CiConditionFromPick(w http.ResponseWriter, r *http.Request, issuer string)
+	// ListCiDelegations List the delegations of a CI issuer
+	// (GET /api/v1/ci/issuers/{issuer}/delegations)
+	ListCiDelegations(w http.ResponseWriter, r *http.Request, issuer string)
+	// CreateCiDelegation Delegate mappings of the issuer to a user or a group
+	// (POST /api/v1/ci/issuers/{issuer}/delegations)
+	CreateCiDelegation(w http.ResponseWriter, r *http.Request, issuer string)
+	// DeleteCiDelegation Delete a delegation and its mappings
+	// (DELETE /api/v1/ci/issuers/{issuer}/delegations/{id})
+	DeleteCiDelegation(w http.ResponseWriter, r *http.Request, issuer string, id string, params DeleteCiDelegationParams)
+	// GetCiDelegation Read a delegation
+	// (GET /api/v1/ci/issuers/{issuer}/delegations/{id})
+	GetCiDelegation(w http.ResponseWriter, r *http.Request, issuer string, id string)
+	// ReplaceCiDelegation Replace a delegation
+	// (PUT /api/v1/ci/issuers/{issuer}/delegations/{id})
+	ReplaceCiDelegation(w http.ResponseWriter, r *http.Request, issuer string, id string, params ReplaceCiDelegationParams)
 	// EvaluateCiMappings Dry-run the mappings of a CI issuer against a claim set
 	// (POST /api/v1/ci/issuers/{issuer}/evaluate)
-	EvaluateCiMappings(w http.ResponseWriter, r *http.Request, issuer string)
+	EvaluateCiMappings(w http.ResponseWriter, r *http.Request, issuer string, params EvaluateCiMappingsParams)
 	// DeleteCiEveryJob Stop letting every job of a CI issuer read
 	// (DELETE /api/v1/ci/issuers/{issuer}/every-job)
 	DeleteCiEveryJob(w http.ResponseWriter, r *http.Request, issuer string, params DeleteCiEveryJobParams)
@@ -32657,16 +32855,16 @@ type ServerInterface interface {
 	PutCiEveryJob(w http.ResponseWriter, r *http.Request, issuer string, params PutCiEveryJobParams)
 	// ListCiMappings List the mappings of a CI issuer
 	// (GET /api/v1/ci/issuers/{issuer}/mappings)
-	ListCiMappings(w http.ResponseWriter, r *http.Request, issuer string)
+	ListCiMappings(w http.ResponseWriter, r *http.Request, issuer string, params ListCiMappingsParams)
 	// CreateCiMapping Create a mapping
 	// (POST /api/v1/ci/issuers/{issuer}/mappings)
-	CreateCiMapping(w http.ResponseWriter, r *http.Request, issuer string)
+	CreateCiMapping(w http.ResponseWriter, r *http.Request, issuer string, params CreateCiMappingParams)
 	// DeleteCiMapping Delete a mapping
 	// (DELETE /api/v1/ci/issuers/{issuer}/mappings/{name})
 	DeleteCiMapping(w http.ResponseWriter, r *http.Request, issuer string, name string, params DeleteCiMappingParams)
 	// GetCiMapping Read a mapping
 	// (GET /api/v1/ci/issuers/{issuer}/mappings/{name})
-	GetCiMapping(w http.ResponseWriter, r *http.Request, issuer string, name string)
+	GetCiMapping(w http.ResponseWriter, r *http.Request, issuer string, name string, params GetCiMappingParams)
 	// ReplaceCiMapping Replace a mapping
 	// (PUT /api/v1/ci/issuers/{issuer}/mappings/{name})
 	ReplaceCiMapping(w http.ResponseWriter, r *http.Request, issuer string, name string, params ReplaceCiMappingParams)
@@ -36648,6 +36846,215 @@ func (siw *ServerInterfaceWrapper) CiConditionFromPick(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListCiDelegations operation middleware
+func (siw *ServerInterfaceWrapper) ListCiDelegations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCiDelegations(w, r, issuer)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCiDelegation operation middleware
+func (siw *ServerInterfaceWrapper) CreateCiDelegation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCiDelegation(w, r, issuer)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCiDelegation operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCiDelegation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteCiDelegationParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchOptional
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCiDelegation(w, r, issuer, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCiDelegation operation middleware
+func (siw *ServerInterfaceWrapper) GetCiDelegation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCiDelegation(w, r, issuer, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceCiDelegation operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceCiDelegation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "issuer" -------------
+	var issuer string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "issuer", r.PathValue("issuer"), &issuer, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "issuer", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplaceCiDelegationParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceCiDelegation(w, r, issuer, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // EvaluateCiMappings operation middleware
 func (siw *ServerInterfaceWrapper) EvaluateCiMappings(w http.ResponseWriter, r *http.Request) {
 
@@ -36663,8 +37070,24 @@ func (siw *ServerInterfaceWrapper) EvaluateCiMappings(w http.ResponseWriter, r *
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params EvaluateCiMappingsParams
+
+	// ------------- Optional query parameter "tier" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tier", r.URL.Query(), &params.Tier, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tier"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tier", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.EvaluateCiMappings(w, r, issuer)
+		siw.Handler.EvaluateCiMappings(w, r, issuer, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36815,8 +37238,24 @@ func (siw *ServerInterfaceWrapper) ListCiMappings(w http.ResponseWriter, r *http
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCiMappingsParams
+
+	// ------------- Optional query parameter "tier" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tier", r.URL.Query(), &params.Tier, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tier"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tier", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListCiMappings(w, r, issuer)
+		siw.Handler.ListCiMappings(w, r, issuer, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36841,8 +37280,24 @@ func (siw *ServerInterfaceWrapper) CreateCiMapping(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateCiMappingParams
+
+	// ------------- Optional query parameter "tier" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tier", r.URL.Query(), &params.Tier, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tier"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tier", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateCiMapping(w, r, issuer)
+		siw.Handler.CreateCiMapping(w, r, issuer, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36878,6 +37333,19 @@ func (siw *ServerInterfaceWrapper) DeleteCiMapping(w http.ResponseWriter, r *htt
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params DeleteCiMappingParams
+
+	// ------------- Optional query parameter "tier" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tier", r.URL.Query(), &params.Tier, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tier"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tier", Err: err})
+		}
+		return
+	}
 
 	headers := r.Header
 
@@ -36935,8 +37403,24 @@ func (siw *ServerInterfaceWrapper) GetCiMapping(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCiMappingParams
+
+	// ------------- Optional query parameter "tier" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tier", r.URL.Query(), &params.Tier, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tier"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tier", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetCiMapping(w, r, issuer, name)
+		siw.Handler.GetCiMapping(w, r, issuer, name, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36972,6 +37456,19 @@ func (siw *ServerInterfaceWrapper) ReplaceCiMapping(w http.ResponseWriter, r *ht
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ReplaceCiMappingParams
+
+	// ------------- Optional query parameter "tier" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tier", r.URL.Query(), &params.Tier, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tier"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tier", Err: err})
+		}
+		return
+	}
 
 	headers := r.Header
 
@@ -60521,6 +61018,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/mappings/{name}", wrapper.DeleteCiMapping)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/mappings/{name}", wrapper.GetCiMapping)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/mappings/{name}", wrapper.ReplaceCiMapping)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/delegations", wrapper.ListCiDelegations)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/delegations", wrapper.CreateCiDelegation)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/delegations/{id}", wrapper.DeleteCiDelegation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/delegations/{id}", wrapper.GetCiDelegation)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/delegations/{id}", wrapper.ReplaceCiDelegation)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/every-job", wrapper.DeleteCiEveryJob)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/every-job", wrapper.GetCiEveryJob)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/ci/issuers/{issuer}/every-job", wrapper.PutCiEveryJob)

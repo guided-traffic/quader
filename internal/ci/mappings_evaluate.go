@@ -24,7 +24,7 @@ const WarnScopeNotChecked reason.Reason = "scope_policy_grants_not_checked"
 
 // Evaluate is the dry run over every tier of the issuer.
 func (s *MappingService) Evaluate(ctx context.Context, issuer string, req EvaluateRequest) (EvaluateResult, error) {
-	return s.evaluate(ctx, issuer, "", req)
+	return s.evaluate(ctx, issuer, "", "", req)
 }
 
 // EvaluateIn is the dry run over the project's tier only, so the trace shows nothing of another tier
@@ -42,10 +42,12 @@ func (s *MappingService) EvaluateIn(ctx context.Context, project, issuer string,
 	if !found {
 		return EvaluateResult{}, projectNotFound(project)
 	}
-	return s.evaluate(ctx, issuer, project, req)
+	return s.evaluate(ctx, issuer, project, ProjectTier(project), req)
 }
 
-func (s *MappingService) evaluate(ctx context.Context, issuerName, project string, req EvaluateRequest) (EvaluateResult, error) {
+// evaluate is the dry run on the issuer's mapping set, restricted to the tier only where it names one; project names the
+// project of a project's dry run, whose issuer must be available to projects.
+func (s *MappingService) evaluate(ctx context.Context, issuerName, project, only string, req EvaluateRequest) (EvaluateResult, error) {
 	var is Issuer
 	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
 		rows, err := q.New(db).CiIssuerByName(ctx, issuerName)
@@ -75,8 +77,8 @@ func (s *MappingService) evaluate(ctx context.Context, issuerName, project strin
 	if err != nil {
 		return EvaluateResult{}, err
 	}
-	if project != "" {
-		set = set.OnlyTier(ProjectTier(project))
+	if only != "" {
+		set = set.OnlyTier(only)
 	}
 	sel := SelectTraced(set, is.Profile().Roles, req.Claims)
 	res.CrossProject, res.Trace = sel.CrossProject, append(res.Trace, sel.Trace...)

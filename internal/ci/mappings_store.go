@@ -36,7 +36,8 @@ func toMapping(r q.CiMappingListRow) (Mapping, error) {
 	if key, ok := strings.CutPrefix(r.Tier, "project:"); ok {
 		m.Project = key
 	}
-	m.Ref = claims.MappingRef(r.Issuer, m.Project, r.Name)
+	m.Delegation = delegationOf(r.Tier)
+	m.Ref = claims.MappingRef(r.Issuer, m.segment(), r.Name)
 	if r.MaxTtlSecs > 0 {
 		v := r.MaxTtlSecs
 		m.MaxTTLSeconds = &v
@@ -128,6 +129,9 @@ func mappingEvent(name string, actor audit.Actor, before, after *Mapping, cascad
 	}
 	if subj.Project != "" {
 		details["project"] = subj.Project
+	}
+	if subj.Delegation != "" {
+		details["delegation"] = subj.Delegation
 	}
 	if name == audit.EventCIMappingDeleted {
 		details["cascade"] = cascade

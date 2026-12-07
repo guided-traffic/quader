@@ -4173,6 +4173,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ci/issuers/{issuer}/delegations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the delegations of a CI issuer
+         * @description The delegations of the issuer's mappings, oldest first (R-CI-023), each with the number of mappings of its tier.
+         */
+        get: operations["listCiDelegations"];
+        put?: never;
+        /**
+         * Delegate mappings of the issuer to a user or a group
+         * @description Creates a delegation (R-CI-023): its delegate, a user or a group, manages the mappings of the tier
+         *     `delegation:<id>` through the issuer's mapping routes with `?tier=delegation:<id>`. Each such mapping pins one of
+         *     `allowedRepositoryIds` or `allowedTenantIds` (the IDs of the issuer profile's repository and tenant claims,
+         *     R-CI-031), grants inline only, on repositories `allowedRepositories` covers and with `allowedActions`, and within
+         *     `maxTtlSeconds`; anything else answers `403 outside_delegation`. `manage` is never allowed (`422 action_not_allowed`).
+         */
+        post: operations["createCiDelegation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ci/issuers/{issuer}/delegations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+                /** @description The delegation's ID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a delegation
+         * @description The delegation with its bounds; the `ETag` is its `version`. Its delegate reads it too, so it knows what its mappings
+         *     may pin and grant.
+         */
+        get: operations["getCiDelegation"];
+        /**
+         * Replace a delegation
+         * @description Replaces the full representation under `If-Match` (R-CI-002's concurrency): the bounds are lists replaced whole, so a
+         *     stale `PUT` must not restore an ID or a repository another administrator removed. A change that does not only widen
+         *     is refused with `409 mappings_outside_delegation` while a mapping of the delegation's tier would fall outside the new
+         *     bounds; the problem lists them in `mappings`.
+         */
+        put: operations["replaceCiDelegation"];
+        post?: never;
+        /**
+         * Delete a delegation and its mappings
+         * @description Deletes the mappings of the delegation's tier, each with `ci.mapping.deleted` and the revocation of its tokens, then
+         *     the delegation (R-CI-023). `If-Match` is optional.
+         */
+        delete: operations["deleteCiDelegation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ci/issuers/{issuer}/every-job": {
         parameters: {
             query?: never;
@@ -14212,6 +14281,7 @@ export interface components {
             };
             readonly tier?: string;
             readonly project?: string;
+            readonly delegation?: string;
             /** @description Required to create a project mapping; the issuer routes take it from the path. */
             issuer?: string;
             /** Format: int64 */
@@ -14252,10 +14322,12 @@ export interface components {
             labels: {
                 [key: string]: string;
             };
-            /** @description `system`, `every-job` (the issuer's every-job mapping, R-CI-039) or `project:<key>`; `delegation:<id>` from P1. */
+            /** @description `system`, `every-job` (the issuer's every-job mapping, R-CI-039), `project:<key>` or `delegation:<id>` (R-CI-023). */
             tier: string;
             /** @description The project key of a project mapping. */
             project?: string;
+            /** @description The ID of the delegation of a mapping of the tier `delegation:<id>` (R-CI-023). */
+            delegation?: string;
             issuer: string;
             /** @description Derived, present and `true` only on a project mapping whose issuer is not available to projects: it is kept and contributes nothing until the issuer is available again (R-CI-035). */
             suspended?: boolean;
@@ -14383,6 +14455,70 @@ export interface components {
         CiViewRepositoryList: {
             items: components["schemas"]["CiViewRepository"][];
             nextCursor: string | null;
+        };
+        /** @description A delegation of an issuer's mappings (R-CI-023) as a create or a replace sends it. */
+        CiDelegationInput: {
+            /**
+             * @description The delegate: `user:<name>` or `group:<name>`.
+             * @example group:team-web-ci
+             */
+            delegate: string;
+            /** @description The CI repository IDs a mapping of the delegation may pin (GitLab `project_id`, GitHub `repository_id`, Bitbucket `repositoryUuid`). At least one of these or of `allowedTenantIds`. */
+            allowedRepositoryIds?: string[];
+            /** @description The CI tenant IDs a mapping of the delegation may pin (GitLab `namespace_id`, GitHub `repository_owner_id`, Bitbucket `workspaceUuid`). */
+            allowedTenantIds?: string[];
+            /** @description Instance selectors (R-AUTHZ-004) of the repositories a mapping of the delegation may grant on, for example `web/npm-team-*`. */
+            allowedRepositories: string[];
+            allowedActions: ("read" | "annotate" | "deploy" | "overwrite" | "delete")[];
+            /**
+             * Format: int64
+             * @description The longest lifetime a mapping of the delegation gives; a mapping that names none takes this one. Between `ci.token.min_ttl` and `ci.token.max_ttl`.
+             */
+            maxTtlSeconds?: number | null;
+            description?: string;
+            readonly id?: string;
+            readonly issuer?: string;
+            readonly tier?: string;
+            readonly mappingCount?: number;
+            /** Format: int64 */
+            readonly version?: number;
+            readonly createdBy?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        /** @description A delegation of an issuer's mappings (R-CI-023). */
+        CiDelegation: {
+            id: string;
+            issuer: string;
+            /** @description `delegation:<id>`, the value of `?tier=` on the issuer's mapping routes. */
+            tier: string;
+            /** @description `user:<name>` or `group:<name>`; null once that user or group was deleted: the delegation and its mappings stay, and nobody manages them until an administrator names a delegate again or deletes the delegation. */
+            delegate: string | null;
+            allowedRepositoryIds: string[];
+            allowedTenantIds: string[];
+            allowedRepositories: string[];
+            allowedActions: ("read" | "annotate" | "deploy" | "overwrite" | "delete")[];
+            /** Format: int64 */
+            maxTtlSeconds: number | null;
+            description: string;
+            /** @description The number of mappings of the delegation's tier. */
+            mappingCount: number;
+            /** Format: int64 */
+            version: number;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CiDelegationList: {
+            items: components["schemas"]["CiDelegation"][];
+        };
+        CiDelegationRef: {
+            issuer: string;
+            id: string;
         };
         CiMappingList: {
             items: components["schemas"]["CiMapping"][];
@@ -16061,6 +16197,8 @@ export interface components {
             projects: components["schemas"]["Membership"][];
             /** @description The project policies the caller manages as a delegated manager (R-AUTHZ-025): an entry of its user or of one of its groups lists `manage`. Empty for a credential that cannot manage one (anything but a session or a token with `admin: true`). The UI offers a project's policies from it to a manager who is no Owner. */
             delegatedPolicies: components["schemas"]["PolicyRef"][];
+            /** @description The delegations of CI mappings whose delegate the caller is, through its user or one of its groups (R-CI-023). Empty for a credential that cannot act as a delegate (anything but a session or a token with `admin: true`). */
+            ciDelegations: components["schemas"]["CiDelegationRef"][];
             scope: components["schemas"]["ScopeSummary"] | null;
             /** Format: int64 */
             epoch: number;
@@ -25921,6 +26059,8 @@ export interface components {
          *     `confirmation`. A change that shadows nothing ignores it.
          */
         ConfirmShadowing: string;
+        /** @description The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes. */
+        CiTier: string;
         /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
         IfMatchOptional: string;
         /** @description An ETag the client holds; a match answers `304` (R-API-012). */
@@ -32671,6 +32811,7 @@ export interface operations {
                      *           "name": "team-web-publish"
                      *         }
                      *       ],
+                     *       "ciDelegations": [],
                      *       "scope": null,
                      *       "epoch": 1842
                      *     }
@@ -34593,7 +34734,10 @@ export interface operations {
     };
     listCiMappings: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes. */
+                tier?: components["parameters"]["CiTier"];
+            };
             header?: never;
             path: {
                 /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
@@ -34622,7 +34766,10 @@ export interface operations {
     };
     createCiMapping: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes. */
+                tier?: components["parameters"]["CiTier"];
+            };
             header?: never;
             path: {
                 /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
@@ -34662,7 +34809,10 @@ export interface operations {
     };
     getCiMapping: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes. */
+                tier?: components["parameters"]["CiTier"];
+            };
             header?: never;
             path: {
                 /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
@@ -34694,7 +34844,10 @@ export interface operations {
     };
     replaceCiMapping: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes. */
+                tier?: components["parameters"]["CiTier"];
+            };
             header: {
                 /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
                 "If-Match": components["parameters"]["IfMatch"];
@@ -34740,7 +34893,10 @@ export interface operations {
     };
     deleteCiMapping: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes. */
+                tier?: components["parameters"]["CiTier"];
+            };
             header?: {
                 /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
                 "If-Match"?: components["parameters"]["IfMatchOptional"];
@@ -34756,6 +34912,186 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description The mapping is deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCiDelegations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delegations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiDelegationList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createCiDelegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiDelegationInput"];
+            };
+        };
+        responses: {
+            /** @description The delegation was created. */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiDelegation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getCiDelegation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+                /** @description The delegation's ID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delegation. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiDelegation"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    replaceCiDelegation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012). */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+                /** @description The delegation's ID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CiDelegationInput"];
+            };
+        };
+        responses: {
+            /** @description The delegation after the change. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiDelegation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteCiDelegation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012). */
+                "If-Match"?: components["parameters"]["IfMatchOptional"];
+            };
+            path: {
+                /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */
+                issuer: string;
+                /** @description The delegation's ID. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The delegation and its mappings are deleted. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -34891,7 +35227,10 @@ export interface operations {
     };
     evaluateCiMappings: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the project's routes. */
+                tier?: components["parameters"]["CiTier"];
+            };
             header?: never;
             path: {
                 /** @description The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable. */

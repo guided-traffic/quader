@@ -2,6 +2,7 @@ package ci
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/authz"
@@ -28,8 +29,20 @@ const (
 	SourceConfiguration = "configuration"
 )
 
-// The tier of administrator mappings; P1 adds "delegation:<uuid>" (R-CI-023).
+// The tier of administrator mappings.
 const TierSystem = "system"
+
+// DelegationTier is the tier of the mappings of one delegation (R-CI-023): "delegation:<id>". Tiers combine by union and
+// each is first-match inside, so a delegate's mapping can neither shadow a system mapping nor reduce what it gives.
+func DelegationTier(id string) string { return claims.TierDelegationPrefix + id }
+
+// delegationOf returns the delegation ID of a tier, "" for a tier of another kind.
+func delegationOf(tier string) string {
+	if id, ok := strings.CutPrefix(tier, claims.TierDelegationPrefix); ok {
+		return id
+	}
+	return ""
+}
 
 // TierEveryJob is the tier of an issuer's every-job mapping (R-CI-039): at most one mapping, named EveryJobName, whose
 // condition {"everyJob": true} matches every token of the issuer. Tiers combine by union, so it shadows no system
@@ -239,10 +252,12 @@ type Mapping struct {
 	// Project is the project key of a project-tier mapping and ProjectID its ID, "" otherwise.
 	Project   string
 	ProjectID string
-	Priority  int
-	Enabled   bool
-	Match     claims.Node
-	Grants    claims.Spec
+	// Delegation is the ID of the delegation of a mapping of the tier "delegation:<id>" (R-CI-023), "" otherwise.
+	Delegation string
+	Priority   int
+	Enabled    bool
+	Match      claims.Node
+	Grants     claims.Spec
 	// GroupIDs are the principal IDs of the groups of Grants.Groups, in the same order; the token's bundle
 	// carries them (R-AUTHZ-002: a group created again under a listed name is another principal).
 	GroupIDs      []string
@@ -272,16 +287,26 @@ type Mapping struct {
 // PrincipalName is the name of the mapping's principal: "<issuer>/<name>" for a mapping of the system
 // tier, "<issuer>/<project>/<name>" for one of a project's tier (R-CI-009, Q-AUTHZ-214).
 func (m Mapping) PrincipalName() string {
-	return principalNameOf(m.Issuer, m.Project, m.Name)
+	return principalNameOf(m.Issuer, m.segment(), m.Name)
+}
+
+// segment is the middle part of the principal's name: the project key of a project's tier, the tier "delegation:<id>" of a
+// delegation's (Q-CI-94), "" for the system and the every-job tier.
+func (m Mapping) segment() string {
+	if m.Delegation != "" {
+		return DelegationTier(m.Delegation)
+	}
+	return m.Project
 }
 
 // ShortName is the mapping's name without its issuer, as the exchange response and the issuance filters
-// write it: "<name>", or "<project>/<name>" for a mapping of a project's tier (R-CI-007).
+// write it: "<name>", "<project>/<name>" for a mapping of a project's tier, or "delegation:<id>/<name>" for one of a
+// delegation's (R-CI-007).
 func (m Mapping) ShortName() string {
-	if m.Project == "" {
-		return m.Name
+	if seg := m.segment(); seg != "" {
+		return seg + "/" + m.Name
 	}
-	return m.Project + "/" + m.Name
+	return m.Name
 }
 
 // MappingOptions are the options of a mapping (R-CI-011, R-CI-012).

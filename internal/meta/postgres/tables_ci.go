@@ -26,6 +26,11 @@ func init() {
 	tables.Register("user_ci_account", tables.Data, tables.Options{})
 	tables.Register("user_ci_account_token", tables.Transient, tables.Options{})
 
+	// 00220_ci_delegations (R-CI-023): a delegation is data like the mappings of its tier, which name it; its version is the
+	// ETag of R-CI-002's concurrency, raised by a restore like every client-held revision (R-BAK-022).
+	tables.Register("ci_delegations", tables.Data, tables.Options{})
+	meta.RegisterRevisionColumn("ci_delegations", "version")
+
 	// version is the ETag of an issuer and of a mapping (R-CI-002, R-CI-019); mappings_version is
 	// the counter the exchange compares (R-CI-007, Q-CI-15). A restore raises each by 2^32 like
 	// every client-held revision (R-BAK-022).

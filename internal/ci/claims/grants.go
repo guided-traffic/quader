@@ -305,7 +305,7 @@ type FrozenMapping struct {
 	// Ref is "ci:<issuer>/<mapping>" and ID the mapping's ID.
 	Ref string `json:"ref"`
 	ID  string `json:"id"`
-	// Tier is "system", "every-job" (R-CI-039) or "project:<key>" (Q-CI-26).
+	// Tier is "system", "every-job" (R-CI-039), "project:<key>" (Q-CI-26) or "delegation:<id>" (R-CI-023).
 	Tier string `json:"tier"`
 	// Project is the quader project of a project tier, nil for the system tier. The evaluator compiles
 	// Inline only against that project's repositories, so `@any` means "every repository of the
@@ -403,6 +403,11 @@ func (f Frozen) Check() error {
 			if len(m.Groups) > 0 {
 				return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " of a project tier lists groups")
 			}
+		case strings.HasPrefix(m.Tier, TierDelegationPrefix) && len(m.Tier) > len(TierDelegationPrefix):
+			// A delegation's mapping grants inline only (R-CI-023): no project, no group.
+			if m.Project != nil || len(m.Groups) > 0 {
+				return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " of a delegation's tier names a project or groups")
+			}
 		default:
 			return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " of an unknown tier")
 		}
@@ -429,9 +434,13 @@ func DecodeFrozen(raw []byte) (*Frozen, error) {
 // issuer ID.
 func (f Frozen) OwnerRef() string { return "ci:" + f.Issuer + ":repo:" + f.RepositoryID }
 
+// TierDelegationPrefix starts the tier of a delegation's mappings, "delegation:<id>" (R-CI-023).
+const TierDelegationPrefix = "delegation:"
+
 // MappingRef is the reference of a mapping principal, "ci:<issuer>/<mapping>" for a mapping of the
 // system tier and "ci:<issuer>/<project>/<mapping>" for one of a project's tier (R-CI-009,
-// Q-AUTHZ-214); project is "" for the system tier.
+// Q-AUTHZ-214); project is "" for the system tier. A delegation's mapping passes its tier,
+// "delegation:<id>", as project: "ci:<issuer>/delegation:<id>/<mapping>" (Q-CI-94).
 func MappingRef(issuer, project, mapping string) string {
 	if project == "" {
 		return "ci:" + issuer + "/" + mapping

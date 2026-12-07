@@ -153,6 +153,10 @@ func (a *App) wireCIExchange(ctx context.Context, in infra, cs ciArea, id identi
 func (a *App) ciAPI() v1.CIServices {
 	s := part[ciArea](a.parts)
 	out := v1.CIServices{Issuers: s.issuers, Mappings: s.mappings, Issuances: s.issuances, Revoker: s.revoker, Exchange: a.cfg.CI.Exchange}
+	// The delegations of mappings (R-CI-023) are the mapping service's.
+	if d, ok := s.mappings.(ci.Delegations); ok {
+		out.Delegations = d
+	}
 	// The CI view resolves the grants from the decision point's index (R-CI-036); a replica without one answers it with 503.
 	if az := part[authzArea](a.parts); az.engine != nil && s.mappings != nil {
 		if view, err := ci.NewView(ci.ViewOptions{DB: a.database(), Grants: ci.EngineGrants{Engine: az.engine}}); err == nil {

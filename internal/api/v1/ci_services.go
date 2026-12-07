@@ -20,11 +20,13 @@ import (
 
 // CIServices are the services behind the CI operations; a nil member answers its operations with 503.
 type CIServices struct {
-	Issuers   ci.Issuers
-	Mappings  ci.Mappings
-	Issuances ci.Issuances
-	Revoker   ci.Revoker
-	Exchanger ci.Exchanger
+	Issuers  ci.Issuers
+	Mappings ci.Mappings
+	// Delegations are the delegations of mappings and the mappings of their tiers (R-CI-023).
+	Delegations ci.Delegations
+	Issuances   ci.Issuances
+	Revoker     ci.Revoker
+	Exchanger   ci.Exchanger
 	// View is the CI view (R-CI-036).
 	View ci.View
 	// Exchange is ci.exchange: the switch, expose_reason and the body limit the handler applies (R-CI-007,

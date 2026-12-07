@@ -8816,6 +8816,7 @@ paths:
                   - {key: web, role: developer}
                 delegatedPolicies:
                   - {project: web, name: team-web-publish}
+                ciDelegations: []
                 scope: null
                 epoch: 1842
         "401":
@@ -11066,6 +11067,9 @@ paths:
         In evaluation order: tier, then ascending priority (R-CI-009, R-CI-019).
       x-quader-permission:
         permission: ci:read
+        ciDelegation: query.tier
+      parameters:
+        - $ref: "#/components/parameters/CiTier"
       responses:
         "200":
           description: The mappings.
@@ -11098,6 +11102,9 @@ paths:
       x-quader-recent-auth: true
       x-quader-permission:
         permission: ci:write
+        ciDelegation: query.tier
+      parameters:
+        - $ref: "#/components/parameters/CiTier"
       requestBody:
         required: true
         content:
@@ -11162,6 +11169,9 @@ paths:
         The mapping with its resolved defaults. The `ETag` is the mapping's `version`.
       x-quader-permission:
         permission: ci:read
+        ciDelegation: query.tier
+      parameters:
+        - $ref: "#/components/parameters/CiTier"
       responses:
         "200":
           description: The mapping.
@@ -11198,8 +11208,10 @@ paths:
       x-quader-recent-auth: true
       x-quader-permission:
         permission: ci:write
+        ciDelegation: query.tier
       x-quader-if-match: required
       parameters:
+        - $ref: "#/components/parameters/CiTier"
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
@@ -11252,11 +11264,236 @@ paths:
       x-quader-recent-auth: true
       x-quader-permission:
         permission: ci:write
+        ciDelegation: query.tier
       parameters:
+        - $ref: "#/components/parameters/CiTier"
         - $ref: "#/components/parameters/IfMatchOptional"
       responses:
         "204":
           description: The mapping is deleted.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/ci/issuers/{issuer}/delegations:
+    parameters:
+      - name: issuer
+        in: path
+        required: true
+        description: The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable.
+        schema:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"
+    get:
+      operationId: listCiDelegations
+      tags: [ci]
+      summary: List the delegations of a CI issuer
+      description: |
+        The delegations of the issuer's mappings, oldest first (R-CI-023), each with the number of mappings of its tier.
+      x-quader-permission:
+        permission: ci:read
+      responses:
+        "200":
+          description: The delegations.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiDelegationList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    post:
+      operationId: createCiDelegation
+      tags: [ci]
+      summary: Delegate mappings of the issuer to a user or a group
+      description: |
+        Creates a delegation (R-CI-023): its delegate, a user or a group, manages the mappings of the tier
+        `delegation:<id>` through the issuer's mapping routes with `?tier=delegation:<id>`. Each such mapping pins one of
+        `allowedRepositoryIds` or `allowedTenantIds` (the IDs of the issuer profile's repository and tenant claims,
+        R-CI-031), grants inline only, on repositories `allowedRepositories` covers and with `allowedActions`, and within
+        `maxTtlSeconds`; anything else answers `403 outside_delegation`. `manage` is never allowed (`422 action_not_allowed`).
+      x-quader-recent-auth: true
+      x-quader-permission:
+        permission: ci:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CiDelegationInput"
+      responses:
+        "201":
+          description: The delegation was created.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiDelegation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/ci/issuers/{issuer}/delegations/{id}:
+    parameters:
+      - name: issuer
+        in: path
+        required: true
+        description: The CI issuer name (`^[a-z0-9][a-z0-9._-]{1,63}$`), immutable.
+        schema:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"
+      - name: id
+        in: path
+        required: true
+        description: The delegation's ID.
+        schema:
+          type: string
+          pattern: "^[0-9a-f-]{36}$"
+    get:
+      operationId: getCiDelegation
+      tags: [ci]
+      summary: Read a delegation
+      description: |
+        The delegation with its bounds; the `ETag` is its `version`. Its delegate reads it too, so it knows what its mappings
+        may pin and grant.
+      x-quader-permission:
+        permission: ci:read
+        ciDelegation: path.id
+      responses:
+        "200":
+          description: The delegation.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiDelegation"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: replaceCiDelegation
+      tags: [ci]
+      summary: Replace a delegation
+      description: |
+        Replaces the full representation under `If-Match` (R-CI-002's concurrency): the bounds are lists replaced whole, so a
+        stale `PUT` must not restore an ID or a repository another administrator removed. A change that does not only widen
+        is refused with `409 mappings_outside_delegation` while a mapping of the delegation's tier would fall outside the new
+        bounds; the problem lists them in `mappings`.
+      x-quader-recent-auth: true
+      x-quader-permission:
+        permission: ci:write
+      x-quader-if-match: required
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CiDelegationInput"
+      responses:
+        "200":
+          description: The delegation after the change.
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CiDelegation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: deleteCiDelegation
+      tags: [ci]
+      summary: Delete a delegation and its mappings
+      description: |
+        Deletes the mappings of the delegation's tier, each with `ci.mapping.deleted` and the revocation of its tokens, then
+        the delegation (R-CI-023). `If-Match` is optional.
+      x-quader-recent-auth: true
+      x-quader-permission:
+        permission: ci:write
+      parameters:
+        - $ref: "#/components/parameters/IfMatchOptional"
+      responses:
+        "204":
+          description: The delegation and its mappings are deleted.
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -11437,6 +11674,9 @@ paths:
         value, the selected mappings, the rendered grants and the lifetime. It issues nothing and records no `jti`.
       x-quader-permission:
         permission: ci:read
+        ciDelegation: query.tier
+      parameters:
+        - $ref: "#/components/parameters/CiTier"
       requestBody:
         required: true
         content:
@@ -29288,6 +29528,18 @@ components:
       schema:
         type: string
         pattern: "^[0-9a-f]{64}$"
+    CiTier:
+      name: tier
+      in: query
+      required: false
+      description: >-
+        The tier the operation addresses: `system` (the default) or `delegation:<id>`, the mappings of one delegation
+        (R-CI-019, R-CI-023). A delegate of the delegation is admitted with this parameter only, and only on its own
+        delegation's tier; the list and the dry run then show that tier alone. A project's mappings are addressed under the
+        project's routes.
+      schema:
+        type: string
+        pattern: "^(system|delegation:[0-9a-f-]{36})$"
     IfMatchOptional:
       name: If-Match
       in: header
@@ -33148,6 +33400,7 @@ components:
           description: "The picker's display texts of the values the condition compares, such as a repository's ID and its path (R-CI-038, Q-CI-84): shown beside the ID, never evaluated. At most 16, each key and text 1 to 256 characters (`422 invalid_labels`)."
         tier: {type: string, readOnly: true, maxLength: 64}
         project: {type: string, readOnly: true, maxLength: 32}
+        delegation: {type: string, readOnly: true, maxLength: 36}
         issuer: {type: string, description: "Required to create a project mapping; the issuer routes take it from the path.", maxLength: 64}
         version: {type: integer, format: int64, readOnly: true}
         createdBy: {type: string, readOnly: true, maxLength: 256}
@@ -33178,8 +33431,9 @@ components:
           type: object
           additionalProperties: {type: string}
           description: "The picker's display texts of the values the condition compares (R-CI-038), empty for none."
-        tier: {type: string, description: "`system`, `every-job` (the issuer's every-job mapping, R-CI-039) or `project:<key>`; `delegation:<id>` from P1."}
+        tier: {type: string, description: "`system`, `every-job` (the issuer's every-job mapping, R-CI-039), `project:<key>` or `delegation:<id>` (R-CI-023)."}
         project: {type: string, description: The project key of a project mapping.}
+        delegation: {type: string, description: "The ID of the delegation of a mapping of the tier `delegation:<id>` (R-CI-023)."}
         issuer: {type: string}
         suspended: {type: boolean, description: "Derived, present and `true` only on a project mapping whose issuer is not available to projects: it is kept and contributes nothing until the issuer is available again (R-CI-035)."}
         version: {type: integer, format: int64}
@@ -33292,6 +33546,81 @@ components:
       properties:
         items: {type: array, items: {$ref: "#/components/schemas/CiViewRepository"}}
         nextCursor: {type: [string, "null"]}
+    CiDelegationInput:
+      type: object
+      description: A delegation of an issuer's mappings (R-CI-023) as a create or a replace sends it.
+      additionalProperties: false
+      required: [delegate, allowedRepositories, allowedActions]
+      properties:
+        delegate: {type: string, maxLength: 256, description: "The delegate: `user:<name>` or `group:<name>`.", example: "group:team-web-ci"}
+        allowedRepositoryIds:
+          type: array
+          maxItems: 256
+          description: The CI repository IDs a mapping of the delegation may pin (GitLab `project_id`, GitHub `repository_id`, Bitbucket `repositoryUuid`). At least one of these or of `allowedTenantIds`.
+          items: {type: string, minLength: 1, maxLength: 256}
+        allowedTenantIds:
+          type: array
+          maxItems: 256
+          description: The CI tenant IDs a mapping of the delegation may pin (GitLab `namespace_id`, GitHub `repository_owner_id`, Bitbucket `workspaceUuid`).
+          items: {type: string, minLength: 1, maxLength: 256}
+        allowedRepositories:
+          type: array
+          minItems: 1
+          maxItems: 256
+          description: Instance selectors (R-AUTHZ-004) of the repositories a mapping of the delegation may grant on, for example `web/npm-team-*`.
+          items: {type: string, minLength: 1, maxLength: 1024}
+        allowedActions:
+          type: array
+          minItems: 1
+          items: {type: string, enum: [read, annotate, deploy, overwrite, delete]}
+        maxTtlSeconds: {type: [integer, "null"], format: int64, minimum: 1, description: "The longest lifetime a mapping of the delegation gives; a mapping that names none takes this one. Between `ci.token.min_ttl` and `ci.token.max_ttl`."}
+        description: {type: string, maxLength: 1024}
+        # The members a read shows and a client may send back; they are ignored.
+        id: {type: string, readOnly: true, maxLength: 36}
+        issuer: {type: string, readOnly: true, maxLength: 64}
+        tier: {type: string, readOnly: true, maxLength: 64}
+        mappingCount: {type: integer, readOnly: true}
+        version: {type: integer, format: int64, readOnly: true}
+        createdBy: {type: string, readOnly: true, maxLength: 256}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CiDelegation:
+      type: object
+      description: A delegation of an issuer's mappings (R-CI-023).
+      additionalProperties: false
+      required: [id, issuer, tier, delegate, allowedRepositoryIds, allowedTenantIds, allowedRepositories, allowedActions, maxTtlSeconds, description, mappingCount, version, createdBy, createdAt, updatedAt]
+      properties:
+        id: {type: string}
+        issuer: {type: string}
+        tier: {type: string, description: "`delegation:<id>`, the value of `?tier=` on the issuer's mapping routes."}
+        delegate: {type: [string, "null"], description: "`user:<name>` or `group:<name>`; null once that user or group was deleted: the delegation and its mappings stay, and nobody manages them until an administrator names a delegate again or deletes the delegation."}
+        allowedRepositoryIds: {type: array, items: {type: string}}
+        allowedTenantIds: {type: array, items: {type: string}}
+        allowedRepositories: {type: array, items: {type: string}}
+        allowedActions: {type: array, items: {type: string, enum: [read, annotate, deploy, overwrite, delete]}}
+        maxTtlSeconds: {type: [integer, "null"], format: int64}
+        description: {type: string}
+        mappingCount: {type: integer, description: The number of mappings of the delegation's tier.}
+        version: {type: integer, format: int64}
+        createdBy: {type: string}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CiDelegationList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CiDelegation"
+    CiDelegationRef:
+      type: object
+      additionalProperties: false
+      required: [issuer, id]
+      properties:
+        issuer: {type: string}
+        id: {type: string}
     CiMappingList:
       type: object
       additionalProperties: false
@@ -35482,7 +35811,7 @@ components:
     AuthzMe:
       type: object
       additionalProperties: false
-      required: [roles, capabilities, principals, internal, projects, delegatedPolicies, scope, epoch]
+      required: [roles, capabilities, principals, internal, projects, delegatedPolicies, ciDelegations, scope, epoch]
       properties:
         roles:
           type: array
@@ -35517,6 +35846,13 @@ components:
             `admin: true`). The UI offers a project's policies from it to a manager who is no Owner.
           items:
             $ref: "#/components/schemas/PolicyRef"
+        ciDelegations:
+          type: array
+          description: >-
+            The delegations of CI mappings whose delegate the caller is, through its user or one of its groups (R-CI-023).
+            Empty for a credential that cannot act as a delegate (anything but a session or a token with `admin: true`).
+          items:
+            $ref: "#/components/schemas/CiDelegationRef"
         scope:
           oneOf:
             - $ref: "#/components/schemas/ScopeSummary"

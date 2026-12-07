@@ -16,6 +16,8 @@ operation in this one table.
 
 "or Owner of the project" and "or a member of the project" are the second way in of a declaration with `project: path.projectKey` and `projectRole: owner` or `reader` (R-AUTHZ-026, Q-AUTHZ-207): the shared step admits the holder of the capability, or a member of the project the path names whose role is at least the declared one; the Owner's administration needs a session or a token with `admin: true`, through any other token an Owner counts as a Maintainer. A project the caller is no member of answers `404` like a missing one, a role below the declared one `403`. The repository-content operations declare their action on `path.projectKey`/`path.repoKey` and are decided with the roles, the policies and the token scope.
 
+"or the delegate of the delegation" is the second way in of a declaration with `ciDelegation: query.tier` or `path.id` (R-CI-023): the shared step admits the holder of the capability, or a caller whose user or one of whose groups is the delegate of the delegation the value names on the path's issuer, through a session or a token with `admin: true`. The handler then addresses that delegation's tier only, and the service bounds every save by it (`403 outside_delegation`).
+
 <details>
 <summary>Every operation with its permission (checked against api/openapi.yaml)</summary>
 
@@ -386,15 +388,20 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `DELETE /api/v1/ci/issuers/{name}` | `deleteCiIssuer` | `ci:write` · recent sign-in |
 | `GET /api/v1/ci/issuers/{name}/keys` | `getCiIssuerKeys` | `ci:read` |
 | `POST /api/v1/ci/issuers/{name}/keys/refresh` | `refreshCiIssuerKeys` | `ci:write` |
-| `GET /api/v1/ci/issuers/{issuer}/mappings` | `listCiMappings` | `ci:read` |
-| `POST /api/v1/ci/issuers/{issuer}/mappings` | `createCiMapping` | `ci:write` · recent sign-in |
-| `GET /api/v1/ci/issuers/{issuer}/mappings/{name}` | `getCiMapping` | `ci:read` |
-| `PUT /api/v1/ci/issuers/{issuer}/mappings/{name}` | `replaceCiMapping` | `ci:write` · recent sign-in |
-| `DELETE /api/v1/ci/issuers/{issuer}/mappings/{name}` | `deleteCiMapping` | `ci:write` · recent sign-in |
+| `GET /api/v1/ci/issuers/{issuer}/mappings` | `listCiMappings` | `ci:read`, or the delegate of the delegation `?tier=delegation:<id>` names |
+| `POST /api/v1/ci/issuers/{issuer}/mappings` | `createCiMapping` | `ci:write`, or the delegate of the delegation `?tier=delegation:<id>` names · recent sign-in |
+| `GET /api/v1/ci/issuers/{issuer}/mappings/{name}` | `getCiMapping` | `ci:read`, or the delegate of the delegation `?tier=delegation:<id>` names |
+| `PUT /api/v1/ci/issuers/{issuer}/mappings/{name}` | `replaceCiMapping` | `ci:write`, or the delegate of the delegation `?tier=delegation:<id>` names · recent sign-in |
+| `DELETE /api/v1/ci/issuers/{issuer}/mappings/{name}` | `deleteCiMapping` | `ci:write`, or the delegate of the delegation `?tier=delegation:<id>` names · recent sign-in |
+| `GET /api/v1/ci/issuers/{issuer}/delegations` | `listCiDelegations` | `ci:read` |
+| `POST /api/v1/ci/issuers/{issuer}/delegations` | `createCiDelegation` | `ci:write` · recent sign-in |
+| `GET /api/v1/ci/issuers/{issuer}/delegations/{id}` | `getCiDelegation` | `ci:read`, or the delegation's delegate |
+| `PUT /api/v1/ci/issuers/{issuer}/delegations/{id}` | `replaceCiDelegation` | `ci:write` · recent sign-in |
+| `DELETE /api/v1/ci/issuers/{issuer}/delegations/{id}` | `deleteCiDelegation` | `ci:write` · recent sign-in |
 | `GET /api/v1/ci/issuers/{issuer}/every-job` | `getCiEveryJob` | `ci:read` |
 | `PUT /api/v1/ci/issuers/{issuer}/every-job` | `putCiEveryJob` | `ci:write` · recent sign-in; creates without `If-Match`, replaces with it |
 | `DELETE /api/v1/ci/issuers/{issuer}/every-job` | `deleteCiEveryJob` | `ci:write` · recent sign-in |
-| `POST /api/v1/ci/issuers/{issuer}/evaluate` | `evaluateCiMappings` | `ci:read` |
+| `POST /api/v1/ci/issuers/{issuer}/evaluate` | `evaluateCiMappings` | `ci:read`, or the delegate of the delegation `?tier=delegation:<id>` names |
 | `POST /api/v1/ci/issuers/{issuer}/conditions:from-pick` | `ciConditionFromPick` | `ci:read` |
 | `GET /api/v1/ci/issuers/{issuer}/snippets/{kind}` | `getCiSnippet` | `ci:read` |
 | `GET /api/v1/ci/view/pipelines` | `listCiViewPipelines` | `ci:read` |

@@ -20,15 +20,32 @@ import (
 // disabled, deleted or edited in any way but a pure widening (endGrants) and records its audit event, all in
 // that transaction.
 
-// tierRef is the tier a save addresses: the administrators' or one project's.
+// tierRef is the tier a save addresses: the administrators', one project's or one delegation's.
 type tierRef struct {
 	tier    string
 	project string // the key, "" for the system tier
+	// delegation is the ID of a delegation's tier (R-CI-023), "" otherwise.
+	delegation string
 }
 
 func systemTier() tierRef { return tierRef{tier: TierSystem} }
 
 func projectTier(key string) tierRef { return tierRef{tier: ProjectTier(key), project: key} }
+
+func delegationTier(id string) tierRef { return tierRef{tier: DelegationTier(id), delegation: id} }
+
+// tierOf is the tier of a saved mapping.
+func tierOf(m Mapping) tierRef {
+	return tierRef{tier: m.Tier, project: m.Project, delegation: m.Delegation}
+}
+
+// segment is the middle part of the principal name of a mapping of the tier (Mapping.segment).
+func (tr tierRef) segment() string {
+	if tr.delegation != "" {
+		return tr.tier
+	}
+	return tr.project
+}
 
 // mappingByName reads one mapping of the tier inside a write, with its policies; ok is false when there is none.
 // A name is unique within the issuer's tier, so the tier is part of the address.
@@ -67,12 +84,53 @@ type saved struct {
 	enabled  bool
 	// unconfirmed is the note of R-CI-032 the saved mapping carries.
 	unconfirmed claims.UnconfirmedCase
+	// maxTTL is the lifetime bound to store: the input's, or a delegation's own where the input of a delegated mapping
+	// names none (R-CI-023, Q-CI-95).
+	maxTTL *int64
 }
 
 // check applies every save-time rule to an input inside the transaction: the policies and groups exist
 // and, in a project, are the project's; the rules of claims.Check with the actions the policies and groups
-// give; the repositories of a project's inline grants are the project's.
+// give; the repositories of a project's inline grants are the project's; a delegation's mapping stays within the
+// delegation's bounds (R-CI-023), whose row it reads FOR SHARE.
 func (s *MappingService) check(ctx context.Context, qs *q.Queries, is Issuer, tr tierRef, projectID, principalID string, in MappingInput) (saved, error) {
+	var bounds *claims.Bounds
+	if tr.delegation != "" {
+		d, err := delegationShareTx(ctx, qs, is, tr.delegation)
+		if err != nil {
+			return saved{}, err
+		}
+		b := d.Bounds()
+		bounds = &b
+		if len(in.Grants.Policies)+len(in.Grants.Groups) > 0 {
+			return saved{}, outsideDelegation(claims.CheckDelegated(is.Profile().Roles, b, in.Match, claims.Spec{Policies: in.Grants.Policies, Groups: in.Grants.Groups}, in.MaxTTLSeconds)[:1])
+		}
+		if in.MaxTTLSeconds == nil {
+			in.MaxTTLSeconds = b.MaxTTLSeconds
+		}
+	}
+	sv, err := s.checkRules(ctx, qs, is, tr, projectID, principalID, in)
+	if err != nil || bounds == nil {
+		return sv, err
+	}
+	if v := claims.CheckDelegated(is.Profile().Roles, *bounds, in.Match, sv.checked.Grants, in.MaxTTLSeconds); len(v) > 0 {
+		return saved{}, outsideDelegation(v)
+	}
+	return sv, nil
+}
+
+// outsideDelegation is the 403 outside_delegation of a delegated mapping's violations (R-CI-023), with every violation in
+// errors[]: the save is well formed, and its author may not make it.
+func outsideDelegation(v []*claims.Error) error {
+	fields := make([]errs.FieldError, 0, len(v))
+	for _, e := range v {
+		fields = append(fields, errs.FieldError{Pointer: e.Pointer, Code: string(e.Reason), Detail: e.Detail})
+	}
+	return errs.E(errs.Forbidden, errs.CodeOutsideDelegation, fields[0].Detail, errs.WithFields(fields...))
+}
+
+// checkRules is check without the bounds of a delegation.
+func (s *MappingService) checkRules(ctx context.Context, qs *q.Queries, is Issuer, tr tierRef, projectID, principalID string, in MappingInput) (saved, error) {
 	enabled, opts := withDefaults(in)
 	rg, fields, err := s.resolveGrants(ctx, qs, tr.project, principalID, in.Grants)
 	if err != nil {
@@ -102,7 +160,7 @@ func (s *MappingService) check(ctx context.Context, qs *q.Queries, is Issuer, tr
 		}
 	}
 	unconfirmed := claims.Unconfirmed(facts, claims.SaveInput{Match: in.Match, Grants: checked.Grants, PolicyActions: rg.actions})
-	return saved{checked: checked, warnings: warnings, grants: rg, enabled: enabled, unconfirmed: unconfirmed}, nil
+	return saved{checked: checked, warnings: warnings, grants: rg, enabled: enabled, unconfirmed: unconfirmed, maxTTL: in.MaxTTLSeconds}, nil
 }
 
 // Create creates a system-tier mapping and returns it with the warnings of the save.
@@ -196,13 +254,13 @@ func (s *MappingService) createTx(ctx context.Context, tx meta.Tx, qs *q.Queries
 		if err := s.checkPriority(ctx, qs, is.ID, tr.tier, in.Priority, id); err != nil {
 			return err
 		}
-		if _, err := qs.CiMappingPrincipalInsert(ctx, q.CiMappingPrincipalInsertParams{ID: principalID, Name: principalNameOf(is.Name, tr.project, in.Name), Actor: principal.IDOrEmpty(caller.ID)}); err != nil {
+		if _, err := qs.CiMappingPrincipalInsert(ctx, q.CiMappingPrincipalInsertParams{ID: principalID, Name: principalNameOf(is.Name, tr.segment(), in.Name), Actor: principal.IDOrEmpty(caller.ID)}); err != nil {
 			return err
 		}
 		rows, err := qs.CiMappingInsert(ctx, q.CiMappingInsertParams{
-			ID: id, IssuerID: is.ID, PrincipalID: principalID, Tier: tr.tier, ProjectID: projectID, Name: in.Name,
+			ID: id, IssuerID: is.ID, PrincipalID: principalID, Tier: tr.tier, ProjectID: projectID, DelegationID: tr.delegation, Name: in.Name,
 			Priority: int32(in.Priority), Enabled: sv.enabled, //nolint:gosec // 1 to 1000000, checked
-			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs), MaxTtlSecs: derefInt(in.MaxTTLSeconds),
+			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs), MaxTtlSecs: derefInt(sv.maxTTL),
 			Options: optionsJSON(sv.checked.Options), Labels: labelsJSON(in.Labels), Description: in.Description, CreatedBy: mappingLabel(caller),
 		})
 		if err != nil {
@@ -262,10 +320,10 @@ func (s *MappingService) bump(ctx context.Context, tx meta.Tx, qs *q.Queries, is
 // checkProjectQuota is the 422 of a project's tier that holds ci.mappings.max_per_project mappings of the issuer
 // (Q-CI-49): every exchange of the issuer evaluates every tier, so one project's mappings must neither fill the
 // issuer's limit nor make the exchanges of every other project's jobs expensive. The issuer row is locked, so the
-// count holds until the write commits.
+// count holds until the write commits. A delegation's tier has the same bound, for the same reason (R-CI-023, Q-CI-95).
 func (s *MappingService) checkProjectQuota(ctx context.Context, qs *q.Queries, issuerID string, tr tierRef) error {
 	limit := s.o.Config.Mappings.MaxPerProject
-	if tr.project == "" || limit <= 0 {
+	if (tr.project == "" && tr.delegation == "") || limit <= 0 {
 		return nil
 	}
 	n, err := qs.CiMappingCountOfTier(ctx, q.CiMappingCountOfTierParams{IssuerID: issuerID, Tier: tr.tier})
@@ -273,8 +331,12 @@ func (s *MappingService) checkProjectQuota(ctx context.Context, qs *q.Queries, i
 		return err
 	}
 	if int(n) >= limit {
+		holder := fmt.Sprintf("The project %q", tr.project)
+		if tr.delegation != "" {
+			holder = fmt.Sprintf("The delegation %s", tr.delegation)
+		}
 		return mappingViolation([]errs.FieldError{field("", errs.CodeMappingLimitReached,
-			fmt.Sprintf("The project %q holds %d mappings of this issuer, the limit ci.mappings.max_per_project.", tr.project, limit))})
+			fmt.Sprintf("%s holds %d mappings of this issuer, the limit ci.mappings.max_per_project.", holder, limit))})
 	}
 	return nil
 }
@@ -342,19 +404,9 @@ func (s *MappingService) revokeTokens(ctx context.Context, tx meta.Tx, qs *q.Que
 	return err
 }
 
-// lockMapping takes the issuer row FOR UPDATE and reads the mapping under it, in the issuer's system tier or,
-// with `project`, in that project's tier: the same name in the other tier is another mapping. expected is the version the client saw
-// (errs.AnyRevision for none).
-func (s *MappingService) lockMapping(ctx context.Context, qs *q.Queries, issuer, name, project string, expected int64) (Issuer, Mapping, error) {
-	tier := systemTier().tier
-	if project != "" {
-		tier = ProjectTier(project)
-	}
-	return s.lockMappingOf(ctx, qs, issuer, tier, name, expected)
-}
-
-// lockMappingOf is lockMapping for a tier named in full: the every-job mapping's (R-CI-039) beside the system's and the
-// projects'.
+// lockMappingOf takes the issuer row FOR UPDATE and reads the mapping name of the tier under it: the same name in another tier
+// is another mapping. expected is the version the client saw (errs.AnyRevision for none). The tiers are the system's, the
+// every-job mapping's (R-CI-039), a delegation's (R-CI-023) and the projects'.
 func (s *MappingService) lockMappingOf(ctx context.Context, qs *q.Queries, issuer, tier, name string, expected int64) (Issuer, Mapping, error) {
 	lock, err := lockIssuer(ctx, qs, issuer, errs.AnyRevision)
 	if err != nil {
@@ -381,15 +433,15 @@ func (s *MappingService) lockMappingOf(ctx context.Context, qs *q.Queries, issue
 // a project's tier keeps the bounds of its tier when a system administrator replaces it. Every replacement that
 // is not a pure widening (widens) ends the grants of the tokens already issued through the mapping (endGrants).
 func (s *MappingService) Replace(ctx context.Context, caller Actor, issuer, name string, expected int64, in MappingInput) (MappingResult, error) {
-	return s.replace(ctx, caller, issuer, name, "", expected, in)
+	return s.replace(ctx, caller, issuer, name, TierSystem, expected, in)
 }
 
 // ReplaceIn is the full replacement of a project's mapping under If-Match; name and issuer are immutable.
 func (s *MappingService) ReplaceIn(ctx context.Context, caller Actor, project, issuer, name string, expected int64, in MappingInput) (MappingResult, error) {
-	return s.replace(ctx, caller, issuer, name, project, expected, in)
+	return s.replace(ctx, caller, issuer, name, ProjectTier(project), expected, in)
 }
 
-func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name, project string, expected int64, in MappingInput) (MappingResult, error) {
+func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name, tier string, expected int64, in MappingInput) (MappingResult, error) {
 	if in.Name == "" {
 		in.Name = name
 	}
@@ -409,7 +461,7 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 		if err != nil {
 			return err
 		}
-		is, before, err := s.lockMapping(ctx, qs, issuer, name, project, expected)
+		is, before, err := s.lockMappingOf(ctx, qs, issuer, tier, name, expected)
 		if err != nil {
 			return err
 		}
@@ -428,7 +480,7 @@ func (s *MappingService) replaceTx(ctx context.Context, tx meta.Tx, qs *q.Querie
 	actor := actorOf(caller)
 	var out MappingResult
 	err := func() error {
-		tr := tierRef{tier: before.Tier, project: before.Project}
+		tr := tierOf(before)
 		if err := availableTo(is, tr); err != nil {
 			return err
 		}
@@ -449,7 +501,7 @@ func (s *MappingService) replaceTx(ctx context.Context, tx meta.Tx, qs *q.Querie
 		}
 		rows, err := qs.CiMappingUpdate(ctx, q.CiMappingUpdateParams{
 			ID: before.ID, Priority: int32(in.Priority), Enabled: sv.enabled, //nolint:gosec // 1 to 1000000, checked
-			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs), MaxTtlSecs: derefInt(in.MaxTTLSeconds),
+			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs), MaxTtlSecs: derefInt(sv.maxTTL),
 			Options: optionsJSON(sv.checked.Options), Labels: labelsJSON(in.Labels), Description: in.Description,
 		})
 		if err != nil {

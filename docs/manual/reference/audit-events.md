@@ -59,7 +59,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `identity`
 
 <details>
-<summary>51 events</summary>
+<summary>54 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -73,16 +73,19 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `bastion.project.allowed` | with the change | `project`, `projectId`, `repositories` |
 | `bastion.project.removed` | with the change | `project`, `projectId`, `repositories` |
 | `bastion.updated` | with the change | `fields`, `reason`, `tokenId` |
-| `ci.issuer.created` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.issuer.deleted` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.issuer.disabled` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.issuer.enabled` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.issuer.updated` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.mapping.created` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.mapping.deleted` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.mapping.disabled` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.mapping.enabled` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
-| `ci.mapping.updated` | with the change | `after`, `before`, `cascade`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.delegation.created` | with the change | `after`, `before`, `delegate`, `id`, `issuer`, `mappings`, `version` |
+| `ci.delegation.deleted` | with the change | `after`, `before`, `delegate`, `id`, `issuer`, `mappings`, `version` |
+| `ci.delegation.updated` | with the change | `after`, `before`, `delegate`, `id`, `issuer`, `mappings`, `version` |
+| `ci.issuer.created` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.issuer.deleted` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.issuer.disabled` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.issuer.enabled` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.issuer.updated` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.created` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.deleted` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.disabled` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.enabled` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
+| `ci.mapping.updated` | with the change | `after`, `before`, `cascade`, `delegation`, `id`, `issuer`, `name`, `priority`, `project`, `source`, `tier`, `version` |
 | `ci_account.connected` | with the change | `accountId`, `by`, `call`, `count`, `how`, `login`, `object`, `outcome`, `provider`, `providerAccountId`, `status`, `trigger` |
 | `ci_account.disconnected` | with the change | `accountId`, `by`, `call`, `count`, `how`, `login`, `object`, `outcome`, `provider`, `providerAccountId`, `status`, `trigger` |
 | `ci_account.provider_revocation` | after the request | `accountId`, `by`, `call`, `count`, `how`, `login`, `object`, `outcome`, `provider`, `providerAccountId`, `status`, `trigger` |

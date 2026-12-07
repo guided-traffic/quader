@@ -551,6 +551,23 @@ type BreakGlassPassword struct {
 	FirstSeenAt pgtype.Timestamptz
 }
 
+type CiDelegation struct {
+	ID                   pgtype.UUID
+	IssuerID             pgtype.UUID
+	PrincipalKind        string
+	PrincipalID          pgtype.UUID
+	AllowedRepositoryIds []string
+	AllowedTenantIds     []string
+	AllowedRepositories  []string
+	AllowedActions       []string
+	MaxTtl               pgtype.Interval
+	Description          string
+	Version              int64
+	CreatedBy            string
+	CreatedAt            pgtype.Timestamptz
+	UpdatedAt            pgtype.Timestamptz
+}
+
 type CiIssuer struct {
 	ID                       pgtype.UUID
 	Name                     string

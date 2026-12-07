@@ -46,6 +46,8 @@ var recentAuthOperations = []string{
 	"createServiceAccountTechnicalToken", "createServiceAccountTechnicalTokenSecret", "createToken",
 	// R-AUTH-039: the SCIM connector's token from the settings page.
 	"issueScimToken",
+	// R-CI-023: the delegations of CI mappings.
+	"createCiDelegation", "replaceCiDelegation", "deleteCiDelegation",
 	"deleteCiIssuer", "deleteCiMapping", "deleteProjectCiMapping", "deleteProjectPermissionPolicy", "putCiEveryJob", "deleteCiEveryJob",
 	"deleteExposureRule", "deletePermissionPolicy", "deleteProject", "deleteRepository", "moveRepository", "patchExposureRule", "patchPermissionPolicy", "patchProjectPermissionPolicy",
 	"putRepositoryClaims", "removePackageOwner", "removeProjectMember", "replaceCiIssuer", "replaceCiMapping", "replaceProjectCiMapping", "replaceExposureRule",

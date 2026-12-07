@@ -293,6 +293,12 @@ const (
 	// CodeMappingsWidened: a policy write would give CI mappings that the policy or one of its groups lists writes that
 	// their save rules refuse (R-CI-013); the problem names the mappings in `mappings` that the caller may read.
 	CodeMappingsWidened = "mappings_widened"
+	// CodeOutsideDelegation: a mapping of a delegation's tier pins no ID of the delegation, grants on a repository or an
+	// action outside it, names a policy or a group, or exceeds its lifetime bound (R-CI-023); 403 with errors[].
+	CodeOutsideDelegation = "outside_delegation"
+	// CodeMappingsOutsideDelegation: a delegation change would leave mappings of its tier outside the new bounds
+	// (R-CI-023, Q-CI-96); the problem lists them in `mappings`.
+	CodeMappingsOutsideDelegation = "mappings_outside_delegation"
 )
 
 // <<< M4 ci
@@ -1107,6 +1113,8 @@ var registry = []CodeInfo{
 	{CodeIssuerNotAvailable, Invalid, "Issuer not available to projects", "A project's mapping can be created or changed only on a CI issuer that an administrator made available to projects."},
 	{CodeMappingsUnpinned, Conflict, "Mappings unpinned", "The issuer change would leave mappings that pin none of the issuer's pin_claims where the pin rules require one (pin_required on a public issuer, unpinned_write on a private one), or would make public an issuer that has an every-job mapping; the problem lists them in mappings. Pin them, or delete them, first."},
 	{CodeMappingsWidened, Conflict, "Mappings widened", "The policy change would give CI mappings that the policy or one of its groups lists deploy, overwrite or delete that their save rules refuse (pin_required, unprotected_write, unpinned_write), or an every-job mapping anything but read (every_job_read_only); the problem names those the caller may read in mappings. Change the mappings first, or leave the policy as it is."},
+	{CodeOutsideDelegation, Forbidden, "Outside the delegation", "A mapping of a delegation's tier pins one of the delegation's repository or tenant IDs at the top level of its condition, grants inline only, on repositories the delegation's selectors cover and with its actions, and within its lifetime bound; errors[] names every member outside it."},
+	{CodeMappingsOutsideDelegation, Conflict, "Mappings outside the delegation", "The change of a delegation would leave mappings of its tier outside its new bounds; the problem lists them in mappings. Change or delete them first."},
 	// <<< M4 ci
 	//
 	// >>> M4b vulnerabilities

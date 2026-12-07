@@ -455,12 +455,12 @@ func (w ciReplayWriter) validMapping(ctx context.Context, qs *q.Queries, m Mappi
 	if err != nil || !ok {
 		return false, resolvedGrants{}, err
 	}
-	sv, err := w.mappings.check(ctx, qs, is, tierRef{tier: m.Tier, project: m.Project}, m.ProjectID, m.PrincipalID, in)
+	sv, err := w.mappings.check(ctx, qs, is, tierOf(m), m.ProjectID, m.PrincipalID, in)
 	var ce *claims.Error
 	switch e, isErr := errs.As(err); {
 	case err == nil:
 		return true, sv.grants, nil
-	case isErr && e.Kind == errs.Invalid, errors.As(err, &ce):
+	case isErr && (e.Kind == errs.Invalid || e.Kind == errs.Forbidden), errors.As(err, &ce): // Forbidden: outside its delegation (R-CI-023)
 		return false, resolvedGrants{}, nil
 	}
 	return false, resolvedGrants{}, err

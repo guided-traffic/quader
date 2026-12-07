@@ -435,33 +435,35 @@ func (q *Queries) CiMappingHasIssuances(ctx context.Context, arg CiMappingHasIss
 }
 
 const ciMappingInsert = `-- name: CiMappingInsert :many
-INSERT INTO ci_mappings (id, issuer_id, principal_id, tier, project_id, name, priority, enabled, match, grants, max_ttl,
+INSERT INTO ci_mappings (id, issuer_id, principal_id, tier, project_id, delegation_id, name, priority, enabled, match, grants, max_ttl,
                          options, labels, description, created_by)
-VALUES ($1::text::uuid, $2::text::uuid, $3::text::uuid, $4::text, NULLIF($5::text, '')::uuid, $6::text,
-        $7::int, $8::boolean, $9::text::jsonb,
-        $10::text::jsonb,
-        CASE WHEN $11::bigint > 0 THEN make_interval(secs => $11::bigint::float8) END,
-        $12::text::jsonb, $13::text::jsonb, $14::text, $15::text)
+VALUES ($1::text::uuid, $2::text::uuid, $3::text::uuid, $4::text, NULLIF($5::text, '')::uuid,
+        NULLIF($6::text, '')::uuid, $7::text,
+        $8::int, $9::boolean, $10::text::jsonb,
+        $11::text::jsonb,
+        CASE WHEN $12::bigint > 0 THEN make_interval(secs => $12::bigint::float8) END,
+        $13::text::jsonb, $14::text::jsonb, $15::text, $16::text)
 ON CONFLICT DO NOTHING
 RETURNING id::text AS id, version
 `
 
 type CiMappingInsertParams struct {
-	ID          string
-	IssuerID    string
-	PrincipalID string
-	Tier        string
-	ProjectID   string
-	Name        string
-	Priority    int32
-	Enabled     bool
-	Match       string
-	Grants      string
-	MaxTtlSecs  int64
-	Options     string
-	Labels      string
-	Description string
-	CreatedBy   string
+	ID           string
+	IssuerID     string
+	PrincipalID  string
+	Tier         string
+	ProjectID    string
+	DelegationID string
+	Name         string
+	Priority     int32
+	Enabled      bool
+	Match        string
+	Grants       string
+	MaxTtlSecs   int64
+	Options      string
+	Labels       string
+	Description  string
+	CreatedBy    string
 }
 
 type CiMappingInsertRow struct {
@@ -478,6 +480,7 @@ func (q *Queries) CiMappingInsert(ctx context.Context, arg CiMappingInsertParams
 		arg.PrincipalID,
 		arg.Tier,
 		arg.ProjectID,
+		arg.DelegationID,
 		arg.Name,
 		arg.Priority,
 		arg.Enabled,

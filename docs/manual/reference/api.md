@@ -511,7 +511,7 @@ Projects, the container of repositories and the unit of delegated administration
 GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity mappings, the dry run, the issued CI tokens, and the token exchange at `POST /api/v1/auth/oidc/token`.
 
 <details>
-<summary>37 operations</summary>
+<summary>42 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -527,15 +527,20 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 | Delete a CI issuer | `DELETE` `/api/v1/ci/issuers/{name}` | `ci:write`; a recent sign-in |
 | Read the cached key set of a CI issuer | `GET` `/api/v1/ci/issuers/{name}/keys` | `ci:read` |
 | Fetch the discovery document and keys of a CI issuer now | `POST` `/api/v1/ci/issuers/{name}/keys/refresh` | `ci:write` |
-| List the mappings of a CI issuer | `GET` `/api/v1/ci/issuers/{issuer}/mappings` | `ci:read` |
-| Create a mapping | `POST` `/api/v1/ci/issuers/{issuer}/mappings` | `ci:write`; a recent sign-in |
-| Read a mapping | `GET` `/api/v1/ci/issuers/{issuer}/mappings/{name}` | `ci:read` |
-| Replace a mapping | `PUT` `/api/v1/ci/issuers/{issuer}/mappings/{name}` | `ci:write`; a recent sign-in |
-| Delete a mapping | `DELETE` `/api/v1/ci/issuers/{issuer}/mappings/{name}` | `ci:write`; a recent sign-in |
+| List the mappings of a CI issuer | `GET` `/api/v1/ci/issuers/{issuer}/mappings` | `ci:read`, or the delegate of the CI delegation |
+| Create a mapping | `POST` `/api/v1/ci/issuers/{issuer}/mappings` | `ci:write`, or the delegate of the CI delegation; a recent sign-in |
+| Read a mapping | `GET` `/api/v1/ci/issuers/{issuer}/mappings/{name}` | `ci:read`, or the delegate of the CI delegation |
+| Replace a mapping | `PUT` `/api/v1/ci/issuers/{issuer}/mappings/{name}` | `ci:write`, or the delegate of the CI delegation; a recent sign-in |
+| Delete a mapping | `DELETE` `/api/v1/ci/issuers/{issuer}/mappings/{name}` | `ci:write`, or the delegate of the CI delegation; a recent sign-in |
+| List the delegations of a CI issuer | `GET` `/api/v1/ci/issuers/{issuer}/delegations` | `ci:read` |
+| Delegate mappings of the issuer to a user or a group | `POST` `/api/v1/ci/issuers/{issuer}/delegations` | `ci:write`; a recent sign-in |
+| Read a delegation | `GET` `/api/v1/ci/issuers/{issuer}/delegations/{id}` | `ci:read`, or the delegate of the CI delegation |
+| Replace a delegation | `PUT` `/api/v1/ci/issuers/{issuer}/delegations/{id}` | `ci:write`; a recent sign-in |
+| Delete a delegation and its mappings | `DELETE` `/api/v1/ci/issuers/{issuer}/delegations/{id}` | `ci:write`; a recent sign-in |
 | Read what every job of a CI issuer reads | `GET` `/api/v1/ci/issuers/{issuer}/every-job` | `ci:read` |
 | Let every job of a CI issuer read | `PUT` `/api/v1/ci/issuers/{issuer}/every-job` | `ci:write`; a recent sign-in |
 | Stop letting every job of a CI issuer read | `DELETE` `/api/v1/ci/issuers/{issuer}/every-job` | `ci:write`; a recent sign-in |
-| Dry-run the mappings of a CI issuer against a claim set | `POST` `/api/v1/ci/issuers/{issuer}/evaluate` | `ci:read` |
+| Dry-run the mappings of a CI issuer against a claim set | `POST` `/api/v1/ci/issuers/{issuer}/evaluate` | `ci:read`, or the delegate of the CI delegation |
 | Turn a pick at the provider into a mapping's condition | `POST` `/api/v1/ci/issuers/{issuer}/conditions:from-pick` | `ci:read` |
 | Read a ready-to-paste CI snippet | `GET` `/api/v1/ci/issuers/{issuer}/snippets/{kind}` | `ci:read` |
 | List the issued CI tokens | `GET` `/api/v1/ci/issuances` | `tokens:read` |

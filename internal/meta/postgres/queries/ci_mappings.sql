@@ -81,9 +81,10 @@ UPDATE ci_mappings SET grant_version = grant_version + 1 WHERE id = sqlc.arg(id)
 -- name: CiMappingInsert :many
 -- No row back means the name or the priority of the tier is taken; the caller tells them apart
 -- (409 already_exists or priority_taken).
-INSERT INTO ci_mappings (id, issuer_id, principal_id, tier, project_id, name, priority, enabled, match, grants, max_ttl,
+INSERT INTO ci_mappings (id, issuer_id, principal_id, tier, project_id, delegation_id, name, priority, enabled, match, grants, max_ttl,
                          options, labels, description, created_by)
-VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(issuer_id)::text::uuid, sqlc.arg(principal_id)::text::uuid, sqlc.arg(tier)::text, NULLIF(sqlc.arg(project_id)::text, '')::uuid, sqlc.arg(name)::text,
+VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(issuer_id)::text::uuid, sqlc.arg(principal_id)::text::uuid, sqlc.arg(tier)::text, NULLIF(sqlc.arg(project_id)::text, '')::uuid,
+        NULLIF(sqlc.arg(delegation_id)::text, '')::uuid, sqlc.arg(name)::text,
         sqlc.arg(priority)::int, sqlc.arg(enabled)::boolean, sqlc.arg(match)::text::jsonb,
         sqlc.arg(grants)::text::jsonb,
         CASE WHEN sqlc.arg(max_ttl_secs)::bigint > 0 THEN make_interval(secs => sqlc.arg(max_ttl_secs)::bigint::float8) END,

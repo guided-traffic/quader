@@ -49,6 +49,9 @@ func (PolicyGuard) CheckPolicyTx(ctx context.Context, tx meta.Tx, policyID, proj
 	if err != nil {
 		return err
 	}
+	if err := delegatedNamed(ms); err != nil {
+		return err
+	}
 	acts, err := mappingActions(ctx, qs, ms, false)
 	if err != nil {
 		return err
@@ -77,6 +80,20 @@ func (PolicyGuard) CheckPolicyTx(ctx context.Context, tx meta.Tx, policyID, proj
 		}
 	}
 	return widenedError(found, project, showSystem)
+}
+
+// delegatedNamed is the 422 principal_not_allowed of a policy entry that names a mapping of a delegation's tier (R-CI-023,
+// Q-CI-95): such a mapping grants inline only, within its delegation's bounds, and its delegate rewrites its condition at
+// will, so a policy grant to it would reach beyond the delegation through a door its delegate holds. A delegated mapping
+// lists no group, so every one among the mappings the policy reaches is named by an entry.
+func delegatedNamed(ms []Mapping) error {
+	for _, m := range ms {
+		if m.Delegation != "" {
+			return errs.E(errs.Unprocessable, errs.CodePrincipalNotAllowed, fmt.Sprintf(
+				"The CI mapping ci:%s belongs to a delegation and grants inline only, within the delegation's bounds; no policy names it.", m.PrincipalName()))
+		}
+	}
+	return nil
 }
 
 // widenedError is the refusal of a policy write that widens mappings, nil for none. It names a mapping only to a caller

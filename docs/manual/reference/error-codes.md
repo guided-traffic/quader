@@ -139,7 +139,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 403 Forbidden
 
 <details>
-<summary>32 codes</summary>
+<summary>33 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -162,6 +162,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `non_expiring_restricted` | **Non-expiring token restricted.** Only an administrator may create a non-expiring service-account token. |
 | `not_admitted` | **Path not admitted.** The path does not match the repository's include patterns, or matches an exclude pattern. |
 | `not_allowed_in_repository` | **Not allowed in this repository.** The delivery rules of the remote repository do not deliver this package or version: a rule blocks it, or the repository delivers only what is allowed. The answer's text says where to ask for it, except through a Bastion, where it says only what was refused and why; a person who may set the repository's rules can allow it. |
+| `outside_delegation` | **Outside the delegation.** A mapping of a delegation's tier pins one of the delegation's repository or tenant IDs at the top level of its condition, grants inline only, on repositories the delegation's selectors cover and with its actions, and within its lifetime bound; errors\[\] names every member outside it. |
 | `package_owned_by_other_owner` | **Package owned by another owner.** The action is granted, but the package name is owned and the caller is none of its owners and holds no manage on it; an owner or a holder of manage adds the caller as an owner. |
 | `pat_not_allowed` | **Personal tokens not allowed.** Personal tokens are restricted to members of the configured groups. |
 | `populate_not_permitted` | **Populate not permitted.** The caller may read the remote repository but not bring new content into its cache: the repository's cacheFillAction is not granted, the request came with the session cookie, or the endpoint does not fill caches. What the cache holds is still served. |
@@ -217,7 +218,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>91 codes</summary>
+<summary>92 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -264,6 +265,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `managed_by_config` | **Managed by the Helm configuration.** The value is set in the Helm configuration and cannot be changed through the API; change it there. |
 | `managed_by_product` | **Managed by the product.** The object, or the member, belongs to the product: the project upstream and its repositories are maintained by Quader. Nothing is created, moved or deleted there, and the project holds no members, policies, service accounts or CI mappings. An administrator switches a well-known repository on and off, sets its level, its address and its account through the operations of /api/v1/upstream-repositories, and the settings that narrow what it serves through its document. In a 422 the code stands at each member the request may not change. |
 | `managed_by_scim` | **Managed by SCIM.** The object is owned by the identity provider and cannot be changed here. |
+| `mappings_outside_delegation` | **Mappings outside the delegation.** The change of a delegation would leave mappings of its tier outside its new bounds; the problem lists them in mappings. Change or delete them first. |
 | `mappings_unpinned` | **Mappings unpinned.** The issuer change would leave mappings that pin none of the issuer's pin\_claims where the pin rules require one (pin\_required on a public issuer, unpinned\_write on a private one), or would make public an issuer that has an every-job mapping; the problem lists them in mappings. Pin them, or delete them, first. |
 | `mappings_widened` | **Mappings widened.** The policy change would give CI mappings that the policy or one of its groups lists deploy, overwrite or delete that their save rules refuse (pin\_required, unprotected\_write, unpinned\_write), or an every-job mapping anything but read (every\_job\_read\_only); the problem names those the caller may read in mappings. Change the mappings first, or leave the policy as it is. |
 | `mirror_off` | **Mirror off.** The remote repository runs in mode pullThrough, so it has no mirror to run. Set remote.mode to mirror first. |

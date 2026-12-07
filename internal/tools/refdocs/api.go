@@ -174,6 +174,8 @@ func permissionText(p map[string]any) (string, error) {
 			managed = "a manager of one of its policies"
 		}
 		return "`" + s("permission") + "`, or " + role + " of the project, or " + managed, nil
+	case "ciDelegation,permission":
+		return "`" + s("permission") + "`, or the delegate of the CI delegation", nil
 	case "action,project,repository", "action,path,project,repository", "action,package,project,repository":
 		return "`" + s("action") + "` on the repository", nil
 	case "bastion":

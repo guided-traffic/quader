@@ -588,8 +588,16 @@ type authzMe struct {
 	// DelegatedPolicies are the project policies the caller manages as a delegated manager (R-AUTHZ-025): an entry of
 	// its user or of one of its groups lists manage; [] for none, and for a credential that cannot manage one.
 	DelegatedPolicies []authz.PolicyRef `json:"delegatedPolicies"`
-	Scope             *scopeSummary     `json:"scope"`
-	Epoch             int64             `json:"epoch"`
+	// CIDelegations are the delegations of CI mappings whose delegate the caller is (R-CI-023); [] for none, and for a
+	// credential that cannot act as a delegate.
+	CIDelegations []ciDelegationRef `json:"ciDelegations"`
+	Scope         *scopeSummary     `json:"scope"`
+	Epoch         int64             `json:"epoch"`
+}
+
+type ciDelegationRef struct {
+	Issuer string `json:"issuer"`
+	ID     string `json:"id"`
 }
 
 // GetAuthzMe implements GET /api/v1/authz/me (R-AUTHZ-022).
@@ -616,6 +624,17 @@ func (s *Server) GetAuthzMe(w http.ResponseWriter, r *http.Request) {
 		if out.DelegatedPolicies, err = svc.DelegatedPolicies(r.Context(), sub, ""); err != nil {
 			httpserver.Problem(w, r, err)
 			return
+		}
+	}
+	out.CIDelegations = []ciDelegationRef{}
+	if d := s.o.CI.Delegations; d != nil && !sub.Anonymous {
+		refs, err := d.DelegationsOf(r.Context(), sub)
+		if err != nil {
+			httpserver.Problem(w, r, err)
+			return
+		}
+		for _, ref := range refs {
+			out.CIDelegations = append(out.CIDelegations, ciDelegationRef{Issuer: ref.Issuer, ID: ref.ID})
 		}
 	}
 	for _, role := range me.Roles {

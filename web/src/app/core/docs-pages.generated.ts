@@ -229,6 +229,7 @@ export interface DocPages {
     | 'tokens-of-users-and-service-accounts';
   'administer/ci-systems':
     | 'configuration-keys'
+    | 'delegate-a-ci-systems-mappings-to-a-team'
     | 'how-the-exchange-works'
     | 'issuance-records'
     | 'limits'

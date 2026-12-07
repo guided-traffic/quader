@@ -150,3 +150,8 @@ const (
 	GroupsNotAllowedInProject Reason = "groups_not_allowed_in_project"
 	PolicyOutsideProject      Reason = "policy_outside_project"
 )
+
+// OutsideDelegation: a mapping of a delegation's tier pins no repository or tenant ID of the delegation, grants on a
+// repository or an action the delegation does not hold, names a policy or a group, or asks for a longer lifetime than the
+// delegation allows (R-CI-023). The answer is 403: the save is well formed, its author may not make it.
+const OutsideDelegation Reason = "outside_delegation"
