@@ -87,13 +87,13 @@ count.
 | **Scan failed** | Tried again, or waits for raised limits; the code is under **Technical details** |
 | **Scanning off**, **Not matched**, **Internal**, **Not scanned**, **Not an image** | Never by itself: a setting, or what the artifact is |
 
-A version whose runtime has ended says **runtime end of life** after its counts, also beside N/A, which it never changes. A NuGet
-target such as `net6.0` whose own release ended runs on .NET 10 and is not capped; its card says so.
+A version whose runtime ended (a Helm chart's is the Kubernetes of its `kubeVersion`) says **runtime end of life** after its counts,
+also beside N/A, which it never changes. A NuGet target such as `net6.0` whose release ended runs on .NET 10, uncapped; its card says so.
 
 An image's details name the scanner and its Trivy version, the database of the scan and today's, and **How current** it is; of a
-multi-platform image, the platform scanned longest ago decides. A package's grade is computed from today's advisories each time it is
-shown. A version in several repositories shows the worst grade; a package in a list shows its latest version's, so check the versions
-table before you pin an old one.
+multi-platform image, the platform scanned longest ago decides. A package's grade is computed from today's advisories whenever shown.
+A version in several repositories shows the worst grade; a package in a list shows its latest version's: check the versions table
+before pinning an old one.
 
 ## A version's tab Vulnerabilities
 

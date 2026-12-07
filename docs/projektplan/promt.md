@@ -2772,6 +2772,38 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the plain user, English and German, measured locally 41 s and 20 s per language (three widths, both schemes, 78 pictures per language; the
   walks start four logins at the server per width and write nothing else). CI: web unit about +1.5 s; the legs of ui-layout render English only, so the parts holding the
   two screens gain about 41 s and 20 s; 0 per format.
+- **W43-C built (#43, charts and Debian suites; H-2600 closed), in a builder's worktree, landing pending; the owner approves the UI
+  change himself before it lands (since 2026-12-07).** Decided by the development agent as
+  [Q-VULN-340](../spec/vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename)
+  and [Q-UI-1850](../spec/api-and-ui.md#q-ui-1850--a-debian-suites-release-is-a-column-of-the-index-state-in-the-words-of-a-runtime).
+  A Helm chart's `kubeVersion` is the runtime `kubernetes` of its grade, read at every answer through the tag's manifest digest from the
+  chart's facts (`VulnChartRuntimeNeeds`, `runtimes.FactProductsOf`), so a remote's tags are covered; it is never copied into
+  `package_runtimes`, a chart stays N/A and a line's end makes no grade due; the Bastion renders a package with such a chart again by the
+  ended lines' digest. `kubeVersion` is read by node-semver in loose mode with its commas as spaces (an approximation of Helm's library,
+  proven on the forms charts write; a form it misreads is `unknown`, never a cap). A Debian repository's suite names a release by its
+  codename (`bookworm`, `bullseye-security`, `jammy-updates`; own names, `stable`, `testing`, `sid` none): the index state answers it as
+  `release` (the shape of a runtime, `name` "Debian 12") and the screen shows it in a column **End of life** after **State**, in W43-B's
+  words ("Debian 11: end of life since 31.08.2026" in the warning's colour, a dash for an own name). The source `eol` keeps `kubernetes`,
+  `debian` and `ubuntu` too, each line with its codename (migration `00218_runtime_eol_codename`); stored lines that
+  lack a kept product are read again whole, whatever the ETag or the mirror file's digest, so an upgraded installation gets the new
+  products on the next run. New gap H-2840 (a Debian remote has no index state, so its suites name no release; a version's card names
+  none). Tests, each at its cheapest tier: the verdict table gains six `kubeVersion` cases and `TestR_VULN_056_ASuiteIsJudgedByTheReleaseItsCodenameNames`
+  (unit, milliseconds, the 5 KB cut of endoflife.date's document with Kubernetes, Debian and Ubuntu); the stub's document and its codenames
+  (unit, 10 ms, 2.5 KB); `vulnsync` `TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses` gains the re-read of a stored set without
+  `kubernetes` (integration, one run more, under a second); `oci` `TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues` gains the
+  chart's grade (one request more, milliseconds); `ociremote` `TestR_VULN_056_ARemotesChartTagNamesTheKubernetesItDeclares` (integration,
+  about 3 s beside the stack's start, a chart of a few hundred bytes through the stub); `deblocal`
+  `TestR_DEB_014_ASuiteNamesItsReleaseWithItsEndOfLife` (integration, about 2 s beside the stack's start, one upload of a few hundred
+  bytes to three suites); a Vitest case of the index state (milliseconds). CI: the unit job gains well under a second, the integration
+  shards of `oci`, `ociremote`, `deblocal` and `vulnsync` about 6 s together, the web unit job nothing measurable. No e2e: no client
+  behaves differently; a new format adds nothing here. The renders gain one screen, `package-version-runtime-chart` (the deprecated
+  chart's card, as the plain user, about 10 s); the seed uploads its Debian package's newest version also to `bookworm` and
+  `bullseye-security` and gives its deprecated chart `kubeVersion: >=1.16.0-0 <1.20.0-0`. **Looked at by the development agent** (rule 11),
+  English and German, both schemes, 390, 1,024 and 1,440 px: the Debian repository's settings with **Indexes** open, the two charts'
+  pages, the chart's card and its details. The index state stacks its rows at all three widths (eight columns); a suite without a release
+  leaves the field out in the stacked row, as every dash does; the ended verdict wraps between its words at 390 px. Nothing found to fix.
+  Left as it is: the stacked row reads "End of life: Debian 11: end of life since …" ("Support-Ende: … Support-Ende seit …"), the label
+  and the verdict saying the words twice.
 - **W25-A built (#25, the server of the local administrator's second factor; the owner's #25-D1 (a) with several keys and #25-D2 (a)
   of 2026-12-06), in a builder's worktree, landing pending.** identity-and-authentication.md R-AUTH-048: security keys or passkeys
   declared by their public keys in `auth.break_glass.security_keys` (named, at most 16, P-256, Ed25519 or RSA of 2048 bits and more;

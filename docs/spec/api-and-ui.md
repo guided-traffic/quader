@@ -5580,8 +5580,8 @@ Priority: **MVP** · Covers: UI-031
 - Debian (APT) repositories ([formats/debian.md](formats/debian.md) R-DEB-030, Q-DEB-100 to Q-DEB-102): the settings page of a local
   or virtual repository has the closed sections **Signing keys** (the keys in every state with fingerprint in groups of four, state in words, type, origin, times and
   the public certificate; **Generate a next key**, **Import a key** with a write-only secret key and passphrase, **Promote**,
-  **Remove**, **Reinstate** and **Confirm retirement**; a private key is never shown) and **Indexes** (the state of each suite and
-  **Rebuild all indexes**, R-UI-087). The calls act at once and are not part of "Save changes"; the destructive ones ask first.
+  **Remove**, **Reinstate** and **Confirm retirement**; a private key is never shown) and **Indexes** (the state of each suite, the
+  release its codename names with its end of life (Q-UI-1850), and **Rebuild all indexes**, R-UI-087). The calls act at once and are not part of "Save changes"; the destructive ones ask first.
 - Key: starts with the suggested key (R-REPO-063); check of the INV-5 pattern and of availability within the chosen project (a `GET`
   of `/api/v1/projects/{projectKey}/repositories/{repoKey}` answering 404), shown as R-UI-086 says; the same key may exist in
   another project.
@@ -37135,6 +37135,23 @@ The API refuses both decisions to the local administrator (`403 break_glass_rest
 **Choice:** (a). The device page shows the same sentence in place of its field.
 
 Applied: [cli-login.ts](../../web/src/app/features/cli-login/cli-login.ts), [device-code.ts](../../web/src/app/features/cli-login/device-code.ts).
+### Q-UI-1850 · A Debian suite's release is a column of the index state, in the words of a runtime
+
+Status: **Decided by the development agent** under the owner's rules "a pattern decided at one format holds for every format", "facts in
+the same words" and "column help never row-specific"; it stands until the owner objects. R-DEB-014, R-VULN-056,
+[Q-VULN-340](vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename) (W43-C).
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) A column **End of life** in the index state, after **State**: "Debian 12: supported", "Debian 11: end of life since 31.08.2026" in the warning's colour, a dash for an own name (chosen) | The release and the verdict of Q-UI-1710 in one cell | The suite is the row the fact belongs to; the words and the colour are a runtime's | One column more on a table of seven |
+| (b) A line under the suite's name | The fact in the first cell | No new column | Two facts in one cell, and the dash of an own name has nowhere to stand |
+| (c) A section of its own beside **Indexes** | A list of suites and releases | Room | The suites twice on one page |
+
+The help of the column says for every row what it holds: "The release of Debian or Ubuntu whose codename the suite's name is, and whether
+it is still supported, by the data of endoflife.date. A dash: the name is no codename of a release." A Helm chart's Kubernetes needs no
+screen of its own: the card, the details and the lists of Q-UI-1710 show it as any runtime ("Runtime Kubernetes >=1.16.0-0 <1.20.0-0: end
+of life since 28.10.2021" beside N/A). Applied: [deb-index-state.ts](../../web/src/app/features/repositories/deb-index-state.ts), the
+render seed's suites `bookworm` and `bullseye-security` and its deprecated chart's `kubeVersion`.
 
 ## What this does not cover
 

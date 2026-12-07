@@ -1969,7 +1969,10 @@ a Helm chart an OCI repository holds is shown as a chart, read-only, with Helm's
   the description and the address as annotations already); the version page shows them where every format shows them, the
   dependencies as a list. `deprecated` alone is read with every summary, outside the gated configuration: a deprecated chart carries the
   mark and the banner every format's deprecated version carries ("Deprecated.") in every list, the switch, the search suggestions and on
-  its page, and the filter `deprecated` finds it ([api-and-ui.md](../api-and-ui.md) R-API-085, Q-API-444).
+  its page, and the filter `deprecated` finds it ([api-and-ui.md](../api-and-ui.md) R-API-085, Q-API-444). The Kubernetes version
+  (`kubeVersion`) is read the same way by the grades, a local tag's and a remote's alike: it is the runtime of the chart's grade, which
+  names Kubernetes with its end of life beside N/A ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-056,
+  [Q-VULN-340](../vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename)).
 - **Its README and its `values.yaml`** are read on demand from the content layer the repository holds, never unpacked to disk, by the
   bounded reader of untrusted archives (R-ARCH-028, `internal/formats/oci/chart`): at most 10,000 entries, 256 MiB declared and 256 KiB
   read, the first `README.md` (else `README.markdown`, `README.txt`, `README`) and the first `values.yaml` at the chart's root only (a

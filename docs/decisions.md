@@ -14393,10 +14393,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-938 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+939 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 938 questions</summary>
+<summary>Q-UI: 939 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15338,15 +15338,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1811](spec/api-and-ui.md#q-ui-1811--an-explanation-is-said-in-the-readers-words-and-the-trace-is-a-detail) | An explanation is said in the reader's words, and the trace is a detail | Decided by the development agent for the permission explainer's screens (2026-12-06, X2), within the owner's rules "simple by default, details on demand", "every load shows the spinner", "errors show all available info" and "no view needs a reload" | (a) The steps as sentences built from their codes, in the reader's language; the short form shows the deciding step and folds the trace | — |
 | [Q-UI-1820](spec/api-and-ui.md#q-ui-1820--a-delegated-manager-sees-every-entry-and-changes-those-within-its-rule) | A delegated manager sees every entry and changes those within its rule | Decided by the development agent on 2026-12-06 with R-AUTHZ-025 ([Q-AUTHZ-420](spec/authorization.md#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies)) | (a) Every entry shown; what the rule refuses read-only with its reason | — |
 | [Q-UI-1830](spec/api-and-ui.md#q-ui-1830--the-deletion-pause-is-a-notice-above-the-figures-and-its-resume-a-confirmation-that-sends-the-request) | The deletion pause is a notice above the figures, and its resume a confirmation that sends the request | Decided by the development agent under D-R1 of the restore onto existing blob stores ([backup-and-restore.md](spec/backup-and-restore.md) Q-BAK-130) and the owner's rules "errors show all available info", "every load shows the spinner" and "settings help behind an info sign" | (a) A warning notice above the figures line, only while the pause is set; the button on it; the dialog sends the request with the spinner and keeps a refusal | — |
+| [Q-UI-1850](spec/api-and-ui.md#q-ui-1850--a-debian-suites-release-is-a-column-of-the-index-state-in-the-words-of-a-runtime) | A Debian suite's release is a column of the index state, in the words of a runtime | Decided by the development agent under the owner's rules "a pattern decided at one format holds for every format", "facts in the same words" and "column help never row-specific" | (a) A column **End of life** in the index state, after **State**: "Debian 12: supported", "Debian 11: end of life since 31.08.2026" in the warning's colour, a dash for an own name | — |
 
 </details>
 
 ### Q-VULN
 
-220 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+221 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 220 questions</summary>
+<summary>Q-VULN: 221 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15570,6 +15571,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-320](spec/vulnerability-scanning.md#q-vuln-320--a-finding-whose-dismissal-ends-returns-to-the-status-it-had-before-it-was-dismissed) | A finding whose dismissal ends returns to the status it had before it was dismissed | Decided by the development agent in the planning round of 2026-12-06, under the owner's rules (W-DM, D2; recorded in [promt.md](projektplan/promt.md) with the entry "Valkey D1 presented, 2026-12-06") | (b) The status before the dismissal | — |
 | [Q-VULN-321](spec/vulnerability-scanning.md#q-vuln-321--a-dismissal-for-an-accepted-risk-ends-after-90-days-every-other-reason-is-permanent) | A dismissal for an accepted risk ends after 90 days, every other reason is permanent | Decided by the development agent in the planning round of 2026-12-06, under the owner's rules (W-DM, D1; recorded in [promt.md](projektplan/promt.md) with the entry "Valkey D1 presented, 2026-12-06") | (c) By reason: *90 days* for *Risk accepted*, *Permanently* for the four others | — |
 | [Q-VULN-322](spec/vulnerability-scanning.md#q-vuln-322--a-dismissal-ends-by-an-hourly-task-in-the-shape-of-a-reopen-and-tells-nobody-in-advance) | A dismissal ends by an hourly task in the shape of a reopen, and tells nobody in advance | Decided by the development agent | (a) The task of the specification, hourly, each return the evaluation's reopen in shape | — |
+| [Q-VULN-340](spec/vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename) | A chart's kubeVersion is read from its facts, and a Debian suite is judged by its codename | Decided by the development agent | — | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

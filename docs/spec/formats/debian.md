@@ -706,6 +706,13 @@ Priority: **P2** · Covers: PKG-DEB-016
   (`deb_suites.inputs`), `[{"member": "debian", "date": "2026-11-19T08:00:00Z"}]`. A member frozen on an old release shows there, since a
   build that cannot ask its upstream merges the stored copy and fails nothing. The member list is configuration (R-REPO-010): the field goes
   to a caller who may read it and is absent for anyone else and for a local repository.
+- **The release a suite names** ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-056,
+  [Q-VULN-340](../vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename)).
+  A suite whose name before `-` or `/` is the codename of a release of Debian or Ubuntu in the end-of-life data (`bookworm`,
+  `bullseye-security`, `jammy-updates`) carries `release`, the shape of a runtime of R-VULN-039:
+  `{"product": "debian", "name": "Debian 11", "declared": "bullseye-security", "state": "end_of_life", "since": "2026-08-31"}`, judged on
+  the server's day; `supported` while the release is. An own name (`stable`, `internal`), `testing`, `sid` and a suite before the data's
+  first import have none. A fact, not a gate: nothing is refused for it. The screen says it in the suite's row (Q-UI-1850).
 - The wait holds no transaction: it reads the suite rows at most every 250 ms. It is a read and no upload waits for it
   (Q-DEB-25).
 - The reindex endpoint is built with this phase; a format without a job-built index answers 405 `not_applicable` until its own
@@ -721,6 +728,9 @@ Acceptance criteria:
   ≥ n; for a suite that no change reaches it answers after `deb.index_wait_max` with the current state.
 - After a build of `apt`, its `stable` names `debian` in `memberReleases` with the `Date` of the release `debian` stored, and not
   `deb-local`; a principal with `read` on `apt` alone gets no `memberReleases`.
+- With the lines of Debian 11 (ended) and 12 stored, a file in `bookworm`, `bullseye-security` and `internal` gives `bookworm` the release
+  Debian 12 `supported`, `bullseye-security` Debian 11 `end_of_life` since its day, and `internal` none
+  (`TestR_DEB_014_ASuiteNamesItsReleaseWithItsEndOfLife`, integration `deblocal`, about 2 s).
 - A second `POST …/reindex` while the first is queued or running answers 409 `reindex_running`; a reindex while an automatic
   build waits with a delay of 60 s answers 202 with that job, which runs at once as a full build; after the last file of `testing`
   was deleted, a reindex makes `dists/testing/InRelease` answer 404.

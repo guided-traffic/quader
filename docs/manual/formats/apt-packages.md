@@ -89,7 +89,7 @@ Quader cannot tell which clients replaced their key file: announce a promotion. 
 
 **Who:** the project's Owner, and holders of `repositories:write-config`; the signing keys need manage on the repository, whose holder finds **Signing keys** and **Indexes** on the repository's settings page also without reading its configuration
 
-A local or virtual repository gets its first key when it is created. Its sections **Signing keys** and **Indexes** show the keys and each suite's state: **current**, **pending** or **failed** with a reason, such as `no_signing_key` after a restore. **Rebuild all indexes** rebuilds every suite from the stored rows. The format's own settings are in **Debian (APT) settings**:
+A local or virtual repository gets its first key when it is created. Its sections **Signing keys** and **Indexes** show the keys and each suite's state: **current**, **pending** or **failed** with a reason, such as `no_signing_key` after a restore. **End of life** names the release of Debian or Ubuntu a suite such as `bookworm` names, and whether it is supported. **Rebuild all indexes** rebuilds every suite from the stored rows. The format's own settings are in **Debian (APT) settings**:
 
 | Class | Setting | Default | What it does |
 |---|---|---|---|
