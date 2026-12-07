@@ -57618,6 +57618,15 @@
         <target>Voll</target>
       </segment>
     </unit>
+    <unit id="storage.pause.restore">
+      <notes>
+        <note category="location">src/app/features/settings/storage/storage-model.ts:368</note>
+      </notes>
+      <segment>
+        <source>Restore of backup <ph id="0" equiv="backup" disp="id"/> onto existing blob stores</source>
+        <target>Wiederherstellung des Backups <ph id="0" equiv="backup" disp="id"/> auf vorhandene Blob-Speicher</target>
+      </segment>
+    </unit>
     <unit id="storage.pause.waiting-one">
       <notes>
         <note category="location">src/app/features/settings/storage/storage-model.ts:383</note>
