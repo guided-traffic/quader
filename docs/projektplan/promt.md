@@ -2328,6 +2328,18 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   (Option A) and a list shows Vulnerabilities and Malware scan in two columns where its own room holds them, the joint column Security
   where it does not, stacked rows below that (Option a); the German npm list with Downloads and the NuGet table with the widest row stay
   tables at 1,024 px with 3 px to spare (shown in the preview). Status badges keep their words (decided by the development agent).
+- **The owner on the NuGet preview (package-ID completion and the symbol server), 2026-12-07: "NuGet freigegeben,"** — lands: NuGet
+  clients complete package IDs (R-NUGET-011), and debuggers load symbols from a repository's symbol server, a remote's symbol server
+  through its new setting **Symbol server URL** and a virtual repository's members (R-NUGET-021, R-NUGET-022); the version page names
+  the symbol server. No migration.
+- **The owner, same message, 2026-12-07: "Die anderen offenen Freigaben sind auch frei"** — covers the open previews of W43-C (a Helm
+  chart's Kubernetes and a Debian suite's release with their end of life) and the properties screens (Details of a file, a folder and a
+  version, the property-set editor, property sets in Settings). Lands: W43-C, a Helm chart's `kubeVersion` named as the runtime
+  Kubernetes with its end of life on the version's card, its details and the lists, and the column **End of life** of a Debian
+  repository's index state naming the release each suite's codename stands for (Q-VULN-340, Q-UI-1850; migration
+  `00218_runtime_eol_codename`); WS-B, the block **Properties** in the Details of a file, a folder and a version with **Edit
+  properties** offering the repository's sets' keys, **Settings › Property sets** with a page per set, and the closed section
+  **Property sets** of a repository's settings (Q-UI-1840 to Q-UI-1843; no migration).
 - **The owner on #68-O1 (a remote's cache fill against a quota), 2026-12-06: "#68-O1: Wie du empfohlen hast"** — option (a): a fill
   is never refused by a quota but counts; uploads, publishes, pushes, imports, mirror passes, syncs and bulk downloads stop at it;
   repository quotas exist on local repositories only; a project may go over its quota through its own remotes, and the screen says so.
@@ -2467,7 +2479,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   provenance, NuGet metadata reindex; NuGet autocomplete, symbol server and symbol proxy were built on 2026-12-07, the entry below);
   GitLab subgroup IDs (his "to be discussed").
   FULL.md's block C statuses are updated when FULL.md is opened again with the new formats.
-- **NuGet finished: autocomplete and the symbol server, built 2026-12-07 in a builder's worktree, landing pending.** Autocomplete
+- **NuGet finished: autocomplete and the symbol server, built 2026-12-07 in a builder's worktree, landed 2026-12-07 after the owner's approval.** Autocomplete
   (R-NUGET-011) runs on the search's road: the q form ranks the ID exact, prefix, token prefix, substring (Q-NUGET-172, the owner's
   best-search rule; typo tolerance waits for `pg_trgm`, H-2850), the id form is a search for that one ID (Q-NUGET-173), a remote forwards
   both to the upstream's autocomplete under the forwarded search's rules (Q-NUGET-174), a virtual merges; the service index lists
@@ -2539,7 +2551,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   inserted by one statement for the bound: about 4 s). Per push: unit under a second, the `files` shard about +4 s. Per format: one that
   opts in adds the fact and, with a protocol of its own, one sidecar case per route that serves a file (milliseconds); one that does
   not adds nothing.
-- **WS-B built (2026-12-07), in a builder's worktree on top of WS-A, landing pending: the screens of properties and property sets**
+- **WS-B built (2026-12-07), in a builder's worktree on top of WS-A, landed 2026-12-07 after the owner's approval: the screens of properties and property sets**
   ([R-STOR-020](../spec/storage.md#r-stor-020--item-properties), [R-STOR-021](../spec/storage.md#r-stor-021--property-sets); plan
   `.dev/wstorage-plan.md`, package WS-B). The block **Properties** in the closed **Details** of a file, in a new closed **Details** of a
   folder below the root, and in a version's tab **Details** for its lead file (an act of the main installation, `VERSION_PROPERTIES`: a
@@ -2810,8 +2822,8 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the plain user, English and German, measured locally 41 s and 20 s per language (three widths, both schemes, 78 pictures per language; the
   walks start four logins at the server per width and write nothing else). CI: web unit about +1.5 s; the legs of ui-layout render English only, so the parts holding the
   two screens gain about 41 s and 20 s; 0 per format.
-- **W43-C built (#43, charts and Debian suites; H-2600 closed), in a builder's worktree, landing pending; the owner approves the UI
-  change himself before it lands (since 2026-12-07).** Decided by the development agent as
+- **W43-C built (#43, charts and Debian suites; H-2600 closed), in a builder's worktree; landed 2026-12-07 after the owner's
+  approval of its preview.** Decided by the development agent as
   [Q-VULN-340](../spec/vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename)
   and [Q-UI-1850](../spec/api-and-ui.md#q-ui-1850--a-debian-suites-release-is-a-column-of-the-index-state-in-the-words-of-a-runtime).
   A Helm chart's `kubeVersion` is the runtime `kubernetes` of its grade, read at every answer through the tag's manifest digest from the
