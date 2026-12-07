@@ -216,7 +216,7 @@ test('R-VULN-023 R-VULN-022 the package page shows the finding on the affected v
       await expect(panel.locator('quader-grade-card')).not.toContainText('no known vulnerabilities');
       // The grade is the button of its details (R-UI-256), found as a reader finds it: in the facts, by what it says.
       const facts = page.getByRole('region', { name: 'Facts of this version', exact: true });
-      await expect(facts.getByRole('button', { name: /^Grade / })).toContainText('1 finding');
+      await expect(facts.getByRole('button', { name: /^Grade / })).toContainText('1 vulnerability');
       await expectAccessible(page, 'the package page, Vulnerabilities tab');
       await page.goto(packagePage('1.0.1', 'vulnerabilities'));
       await expect(page.locator('quader-package-vulnerabilities')).toContainText('S · no known vulnerabilities');
