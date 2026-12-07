@@ -74,7 +74,10 @@ export function ownerProblemText(problem: FieldProblem): string {
         @if (loadFailure(); as e) {
           <quader-error-notice [error]="e" (retry)="load()" />
         } @else if (claims() === null) {
-          <quader-loading i18n="@@repo.names.loading">Loading the names.</quader-loading>
+          <!-- Only while the first read runs: a closed section that has read nothing shows no spinner, which would turn forever. -->
+          @if (loading()) {
+            <quader-loading i18n="@@repo.names.loading">Loading the names.</quader-loading>
+          }
         } @else {
           @if (ownership() === 'off') {
             <!-- Why a reservation is not offered, nothing to act on here: no icon, as ⓘ is the help sign alone (Q-UI-1628). -->
@@ -294,6 +297,8 @@ export class RepositoryNamesSection {
   private etag = '';
   protected readonly rows = signal<readonly NameRow[]>([]);
   protected readonly loadFailure = signal<ApiError | null>(null);
+  /** The first read (or a Retry of it) runs. */
+  protected readonly loading = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
   protected readonly saving = signal(false);
   protected readonly warnings = signal<readonly string[]>([]);
@@ -361,11 +366,14 @@ export class RepositoryNamesSection {
 
   /** The first read, when the section is first opened; again by the notice's Retry, whose notice stays while it reads (R-UI-216). */
   protected async load(): Promise<void> {
+    this.loading.set(true);
     try {
       await this.read();
       this.loadFailure.set(null);
     } catch (e) {
       this.loadFailure.set(asApiError(e));
+    } finally {
+      this.loading.set(false);
     }
   }
 

@@ -107,6 +107,21 @@ describe('The section Names of a repository (R-UI-087)', () => {
     await expectAccessible(r.section);
   });
 
+  it('R-UI-217 a closed section that has read nothing shows no spinner: it would turn forever, as nothing loads', async () => {
+    const r = await renderScreen(RepositoryDetail, {
+      inputs: { project: 'web', key: 'npm-internal' },
+      setup: (get) => {
+        const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+        repos.formatsResult = [GENERIC_FORMAT, NPM];
+        repos.repositories.push(NPM_LOCAL);
+      },
+    });
+    await settle(r.fixture);
+    const section = r.root.querySelector<HTMLElement>('quader-repository-names')!;
+    expect(section).not.toBeNull();
+    expect(section.querySelector('quader-loading')).toBeNull();
+  });
+
   it('R-UI-087 a new reserved prefix is written with every manual claim and the loaded tag, and the section says so', async () => {
     const r = await openNames({ claims: [claim({ pattern: '@partner/*' })] });
     button(r.section, /Add a name/).click();
