@@ -17,7 +17,7 @@ import (
 // stubAnalyser stands for the pinned binary in a scanner whose start is under test.
 type stubAnalyser struct{}
 
-func (stubAnalyser) Version() string { return "0.76.2" }
+func (stubAnalyser) Version() string { return "0.77.0" }
 func (stubAnalyser) Analyse(context.Context, string, string, string, imagescan.Limits) error {
 	return errors.New("not called")
 }

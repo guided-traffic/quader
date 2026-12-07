@@ -131,7 +131,7 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 	case "/api/v1/packages/" + pkgID + "/vulnerabilities":
 		return `{"packageId":"` + pkgID + `","versions":[{"version":"1.0.0","grade":{"grade":"B","open":{"critical":0,"high":0,"medium":1,
 			"low":0,"none":0,"unknown":0},"fixable":1,"eosl":false,"checkedAt":"` + f.now + `","state":"checked","stateSince":null,
-			"stateCode":null,"repository":"acme/npm-local","scanner":"vuln-scanner-trivy","scannerVersion":"0.76.2",
+			"stateCode":null,"repository":"acme/npm-local","scanner":"vuln-scanner-trivy","scannerVersion":"0.77.0",
 			"database":{"digest":"sha256:d1","builtAt":"` + f.now + `"}}}]}`, true
 	case "/api/v1/packages/" + pkgID + "/versions":
 		return `{"items":[{"version":"1.0.0","downloadCount":3,"lastDownloadedAt":"` + f.now + `","malware":` + unit + `}]}`, true
@@ -151,8 +151,8 @@ func (f *fakeAPI) body(base string, u *url.URL) (string, bool) {
 		return `{"html":"<p>See <a href=\"` + otherBase + `/api/v1/packages\">the API</a></p>"}`, true
 	case v + "/vulnerabilities":
 		return `{"syncedAt":"` + f.now + `","grade":{"grade":"B","open":1,"checkedAt":"` + f.now + `","stateCode":"evaluated",
-			"scanner":"vuln-scanner-trivy","scannerVersion":"0.76.2","database":{"digest":"sha256:d1","builtAt":"` + f.now + `"}},
-			"images":[{"digest":"sha256:aa","state":"scanned","scannedAt":"` + f.now + `","scannerVersion":"0.76.2",
+			"scanner":"vuln-scanner-trivy","scannerVersion":"0.77.0","database":{"digest":"sha256:d1","builtAt":"` + f.now + `"}},
+			"images":[{"digest":"sha256:aa","state":"scanned","scannedAt":"` + f.now + `","scannerVersion":"0.77.0",
 				"database":{"digest":"sha256:d1","builtAt":"` + f.now + `"}}],
 			"findings":[{"id":"GHSA-1","status":"confirmed","statusChangedBy":"user:bob","comment":"we know","history":[]}]}`, true
 	case v + "/signatures":

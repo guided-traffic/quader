@@ -40,7 +40,7 @@ function scannedImage(g: Grade, letter: string, open: Partial<typeof zero>, data
     stateSince: null,
     stateCode: null,
     scanner: 'vuln-scanner-trivy',
-    scannerVersion: '0.76.2',
+    scannerVersion: '0.77.0',
     database,
   };
 }

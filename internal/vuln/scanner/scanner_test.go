@@ -140,7 +140,7 @@ type fakeAnalyser struct {
 	detected struct{ analysis, scratch, database string }
 }
 
-func (a *fakeAnalyser) Version() string { return "0.76.2" }
+func (a *fakeAnalyser) Version() string { return "0.77.0" }
 
 func (a *fakeAnalyser) Analyse(ctx context.Context, layout, sbom, _ string, _ imagescan.Limits) error {
 	a.runs.Add(1)
@@ -275,7 +275,7 @@ func TestR_VULN_041_TheScannerAnswersTheAnalysisOfTheManifestOfACall(t *testing.
 		t.Fatal(err)
 	}
 	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK || res.Header.Get("Content-Encoding") != "gzip" || res.Header.Get(imagescan.AnalyserVersionHeader) != "0.76.2" ||
+	if res.StatusCode != http.StatusOK || res.Header.Get("Content-Encoding") != "gzip" || res.Header.Get(imagescan.AnalyserVersionHeader) != "0.77.0" ||
 		res.Header.Get("Content-Type") != imagescan.AnalysisMediaType || res.Header.Get(imagescan.JavaArchivesHeader) != "false" {
 		t.Fatalf("%d %v", res.StatusCode, res.Header)
 	}
@@ -347,7 +347,7 @@ func TestR_VULN_041_ACallWhoseClientGoesAwayKillsTheAnalysersProcessGroupAndFree
 		t.Fatal(err)
 	}
 	r := newRig(t, 1)
-	r.svc.o.Analyser = &imagescan.Trivy{Binary: script, AnalyserVersion: "0.76.2"}
+	r.svc.o.Analyser = &imagescan.Trivy{Binary: script, AnalyserVersion: "0.77.0"}
 	d := r.reg.add(imageOf(t, tarOf(t, map[string]string{"a": "1"})))
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})

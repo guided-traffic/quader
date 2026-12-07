@@ -23,7 +23,7 @@ import (
 
 const (
 	testDB       = "sha256:" + "db0000000000000000000000000000000000000000000000000000000000beef"
-	testAnalyser = "0.76.2"
+	testAnalyser = "0.77.0"
 )
 
 func gzipOf(t *testing.T, b []byte) []byte {
@@ -79,7 +79,7 @@ func TestR_VULN_043_TheAnalysisIsCheckedUnderLimitsAndItsPackagesCounted(t *test
 	if _, err := checkAnalysis([]byte(`{"bomFormat":"CycloneDX","specVersion":"1.6"}`), 16); !isCode(err, CodeReportTooLarge) {
 		t.Errorf("above the bound: %v", err)
 	}
-	for v, ok := range map[string]bool{"0.76.2": true, "0.76.2+dev_1~rc-2": true, strings.Repeat("1", 32): true, "": false, strings.Repeat("1", 33): false, "0.76 2": false, "<b>": false} {
+	for v, ok := range map[string]bool{"0.77.0": true, "0.77.0+dev_1~rc-2": true, strings.Repeat("1", 32): true, "": false, strings.Repeat("1", 33): false, "0.77 0": false, "<b>": false} {
 		if ValidAnalyserVersion(v) != ok {
 			t.Errorf("analyser version %q: %v", v, !ok)
 		}
@@ -136,7 +136,7 @@ func TestR_VULN_048_EveryAnswerOfADetectionMapsToItsCodeAttemptAndWait(t *testin
 		{"422 spool_too_small", problem(422, CodeSpoolTooSmall, false), CodeSpoolTooSmall, false, time.Hour, false},
 		{"an unknown status", problem(418, "teapot", false), CodeAnalyserFailed, true, 0, false},
 		{"another database", reportAnswer("sha256:"+strings.Repeat("0", 64), testAnalyser, "not a report"), CodeAnalyserFailed, true, 0, false},
-		{"another analyser version", reportAnswer(testDB, "0.77.0", "not a report"), CodeAnalyserFailed, true, 0, false},
+		{"another analyser version", reportAnswer(testDB, "0.78.0", "not a report"), CodeAnalyserFailed, true, 0, false},
 		{"a report of another schema", reportAnswer(testDB, testAnalyser, `{"SchemaVersion":3}`), CodeAnalyserFailed, true, 0, false},
 	}
 	for _, tc := range cases {

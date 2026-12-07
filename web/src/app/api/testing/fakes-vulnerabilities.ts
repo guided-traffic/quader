@@ -609,9 +609,9 @@ export const SAMPLE_DATABASE_TODAY: VulnerabilityDatabase = {
   stale: false,
 };
 
-/** An image's scan facts on its grade (R-VULN-051): Trivy 0.76.2 against the database of `builtAt`, today's when no date is given. */
+/** An image's scan facts on its grade (R-VULN-051): Trivy 0.77.0 against the database of `builtAt`, today's when no date is given. */
 export function sampleImageScan(builtAt = SAMPLE_DATABASE_TODAY.builtAt!, digest = SAMPLE_DATABASE_TODAY.digest!): Partial<VulnerabilityGrade> {
-  return { scanner: 'vuln-scanner-trivy', scannerVersion: '0.76.2', database: { digest, builtAt } };
+  return { scanner: 'vuln-scanner-trivy', scannerVersion: '0.77.0', database: { digest, builtAt } };
 }
 
 /**

@@ -398,10 +398,10 @@ func TestR_HA_070_TheLoaderWritesTheDatabaseThatTheScannerReadsReadOnly(t *testi
 		}
 	}
 	// A mirror changes the image and keeps the digest; the pull secrets of the release reach the init container with the pod (Q-HA-383).
-	_, mirrored := render(t, required(), "trivy.image=registry.example.com/mirror/aquasec/trivy:0.76.2@sha256:"+strings.Repeat("a", 64),
+	_, mirrored := render(t, required(), "trivy.image=registry.example.com/mirror/aquasec/trivy:0.77.0@sha256:"+strings.Repeat("a", 64),
 		"trivy.pullPolicy=Always", "global.imagePullSecrets[0].name=registry-pull")
 	mp := scannerPod(t, mirrored)
-	if str(mp, "initContainers", "0", "image") != "registry.example.com/mirror/aquasec/trivy:0.76.2@sha256:"+strings.Repeat("a", 64) ||
+	if str(mp, "initContainers", "0", "image") != "registry.example.com/mirror/aquasec/trivy:0.77.0@sha256:"+strings.Repeat("a", 64) ||
 		str(mp, "initContainers", "0", "imagePullPolicy") != "Always" || str(mp, "imagePullSecrets", "0", "name") != "registry-pull" {
 		t.Fatalf("with a mirror the init container is %v and the pull secrets %v", at(mp, "initContainers", "0"), at(mp, "imagePullSecrets"))
 	}

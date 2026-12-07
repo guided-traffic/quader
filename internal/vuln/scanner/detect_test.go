@@ -106,12 +106,12 @@ func TestR_VULN_048_TheScannerAnswersTheReportOfADetection(t *testing.T) {
 	r := newRig(t, 1)
 	r.load(testDBHex, "2026-11-21T07:02:51Z")
 	body := gz(t, testAnalysis)
-	res, p, raw := r.detect(t.Context(), detectQuery(testDB, "0.76.2", testImage), bytes.NewReader(body), int64(len(body)))
+	res, p, raw := r.detect(t.Context(), detectQuery(testDB, "0.77.0", testImage), bytes.NewReader(body), int64(len(body)))
 	if res == nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("%v %+v", res, p)
 	}
 	if res.Header.Get("Content-Type") != imagescan.ReportMediaType || res.Header.Get("Content-Encoding") != "gzip" ||
-		res.Header.Get(imagescan.AnalyserVersionHeader) != "0.76.2" || res.Header.Get(imagescan.DatabaseHeader) != testDB {
+		res.Header.Get(imagescan.AnalyserVersionHeader) != "0.77.0" || res.Header.Get(imagescan.DatabaseHeader) != testDB {
 		t.Fatalf("%v", res.Header)
 	}
 	zr, err := gzip.NewReader(bytes.NewReader(raw))
@@ -161,12 +161,12 @@ func TestR_VULN_048_TheScannerRefusesADetectionBeforeItReadsTheBody(t *testing.T
 		size  int64
 		hdr   []string
 	}{
-		"an unknown member":         {detectQuery(testDB, "0.76.2", testImage) + "&registry=evil", good, int64(len(good)), nil},
-		"a database of no digest":   {detectQuery("sha256:latest", "0.76.2", testImage), good, int64(len(good)), nil},
-		"an analyser of no version": {detectQuery(testDB, "0.76 2", testImage), good, int64(len(good)), nil},
-		"a member twice":            {detectQuery(testDB, "0.76.2", testImage) + "&database=" + url.QueryEscape(testDB), good, int64(len(good)), nil},
-		"a body without gzip":       {detectQuery(testDB, "0.76.2", testImage), []byte(testAnalysis), int64(len(testAnalysis)), []string{"Content-Encoding", "identity"}},
-		"a body that is no gzip":    {detectQuery(testDB, "0.76.2", testImage), []byte(testAnalysis), int64(len(testAnalysis)), nil},
+		"an unknown member":         {detectQuery(testDB, "0.77.0", testImage) + "&registry=evil", good, int64(len(good)), nil},
+		"a database of no digest":   {detectQuery("sha256:latest", "0.77.0", testImage), good, int64(len(good)), nil},
+		"an analyser of no version": {detectQuery(testDB, "0.77 0", testImage), good, int64(len(good)), nil},
+		"a member twice":            {detectQuery(testDB, "0.77.0", testImage) + "&database=" + url.QueryEscape(testDB), good, int64(len(good)), nil},
+		"a body without gzip":       {detectQuery(testDB, "0.77.0", testImage), []byte(testAnalysis), int64(len(testAnalysis)), []string{"Content-Encoding", "identity"}},
+		"a body that is no gzip":    {detectQuery(testDB, "0.77.0", testImage), []byte(testAnalysis), int64(len(testAnalysis)), nil},
 	} {
 		res, p, _ := r.detect(t.Context(), tc.query, bytes.NewReader(tc.body), tc.size, tc.hdr...)
 		if res == nil || res.StatusCode != http.StatusBadRequest || p.Code != imagescan.CodeMalformedRequest {
@@ -175,7 +175,7 @@ func TestR_VULN_048_TheScannerRefusesADetectionBeforeItReadsTheBody(t *testing.T
 	}
 	t.Run("a body above 64 MiB", func(t *testing.T) {
 		big := &readCounter{r: io.LimitReader(zeros{}, imagescan.MaxStoredAnalysisBytes+1)}
-		res, p, _ := r.detect(t.Context(), detectQuery(testDB, "0.76.2", testImage), big, imagescan.MaxStoredAnalysisBytes+1)
+		res, p, _ := r.detect(t.Context(), detectQuery(testDB, "0.77.0", testImage), big, imagescan.MaxStoredAnalysisBytes+1)
 		if res == nil || res.StatusCode != http.StatusBadRequest || p.Code != imagescan.CodeMalformedRequest {
 			t.Fatalf("%v %+v", res, p)
 		}
@@ -183,7 +183,7 @@ func TestR_VULN_048_TheScannerRefusesADetectionBeforeItReadsTheBody(t *testing.T
 	t.Run("an analysis of another analyser version is 409 before the body is read", func(t *testing.T) {
 		body := &readCounter{r: bytes.NewReader(good)}
 		res, p, _ := r.detect(t.Context(), detectQuery(testDB, "0.75.0", testImage), body, -1)
-		if res == nil || res.StatusCode != http.StatusConflict || p.Code != imagescan.CodeAnalysisOutdated || res.Header.Get(imagescan.AnalyserVersionHeader) != "0.76.2" {
+		if res == nil || res.StatusCode != http.StatusConflict || p.Code != imagescan.CodeAnalysisOutdated || res.Header.Get(imagescan.AnalyserVersionHeader) != "0.77.0" {
 			t.Fatalf("%v %+v", res, p)
 		}
 		if r.an.runs.Load() != 0 {
@@ -191,7 +191,7 @@ func TestR_VULN_048_TheScannerRefusesADetectionBeforeItReadsTheBody(t *testing.T
 		}
 	})
 	t.Run("a database the pod does not hold is 503 database_loading", func(t *testing.T) {
-		res, p, _ := r.detect(t.Context(), detectQuery("sha256:"+strings.Repeat("c", 64), "0.76.2", testImage), bytes.NewReader(good), int64(len(good)))
+		res, p, _ := r.detect(t.Context(), detectQuery("sha256:"+strings.Repeat("c", 64), "0.77.0", testImage), bytes.NewReader(good), int64(len(good)))
 		if res == nil || res.StatusCode != http.StatusServiceUnavailable || p.Code != imagescan.CodeDatabaseLoading {
 			t.Fatalf("%v %+v", res, p)
 		}
@@ -205,7 +205,7 @@ func TestR_VULN_048_TheScannerRefusesADetectionBeforeItReadsTheBody(t *testing.T
 			first <- code
 		}()
 		<-r.an.started
-		res, p, _ := r.detect(t.Context(), detectQuery(testDB, "0.76.2", testImage), bytes.NewReader(good), int64(len(good)))
+		res, p, _ := r.detect(t.Context(), detectQuery(testDB, "0.77.0", testImage), bytes.NewReader(good), int64(len(good)))
 		if res == nil || res.StatusCode != http.StatusServiceUnavailable || p.Code != imagescan.CodeScannerBusy {
 			t.Fatalf("%v %+v", res, p)
 		}
@@ -238,10 +238,10 @@ func TestR_VULN_048_TheDetectionRunsTheAnalyserOnTheNamedDatabase(t *testing.T) 
 		t.Fatal(err)
 	}
 	r := newRig(t, 1)
-	r.svc.o.Analyser = &imagescan.Trivy{Binary: script, AnalyserVersion: "0.76.2"}
+	r.svc.o.Analyser = &imagescan.Trivy{Binary: script, AnalyserVersion: "0.77.0"}
 	r.load(testDBHex, "2026-11-21T07:02:51Z")
 	good := gz(t, testAnalysis)
-	if res, p, _ := r.detect(t.Context(), detectQuery(testDB, "0.76.2", testImage), bytes.NewReader(good), int64(len(good))); res == nil || res.StatusCode != http.StatusOK {
+	if res, p, _ := r.detect(t.Context(), detectQuery(testDB, "0.77.0", testImage), bytes.NewReader(good), int64(len(good))); res == nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("%v %+v", res, p)
 	}
 	args, _ := os.ReadFile(argsFile) //nolint:gosec // the test's own directory
@@ -273,7 +273,7 @@ func TestR_VULN_048_TheDetectionRunsTheAnalyserOnTheNamedDatabase(t *testing.T) 
 		done := make(chan struct{})
 		go func() {
 			defer close(done)
-			_, _, _ = r.detect(ctx, detectQuery(testDB, "0.76.2", testImage), bytes.NewReader(good), int64(len(good)))
+			_, _, _ = r.detect(ctx, detectQuery(testDB, "0.77.0", testImage), bytes.NewReader(good), int64(len(good)))
 		}()
 		<-r.an.started
 		cancel()

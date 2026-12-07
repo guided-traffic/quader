@@ -166,7 +166,7 @@ func TestR_VULN_051_AGradeNamesWhenByWhichScannerAndAgainstWhichDatabase(t *test
 	older, newer := time.Date(2026, 11, 20, 6, 0, 0, 0, time.UTC), time.Date(2026, 11, 26, 6, 0, 0, 0, time.UTC)
 	builtThen, builtToday := time.Date(2026, 11, 20, 0, 12, 0, 0, time.UTC), time.Date(2026, 11, 26, 0, 12, 0, 0, time.UTC)
 	images := []ImageState{
-		{Platform: "linux/amd64", State: store.ImageScanScanned, ScannedAt: &newer, ToolVersion: "0.76.2", Database: Database{Digest: "sha256:b", BuiltAt: &builtToday}},
+		{Platform: "linux/amd64", State: store.ImageScanScanned, ScannedAt: &newer, ToolVersion: "0.77.0", Database: Database{Digest: "sha256:b", BuiltAt: &builtToday}},
 		{Platform: "linux/arm64", State: store.ImageScanScanned, ScannedAt: &older, ToolVersion: "0.76.1", Database: Database{Digest: "sha256:a", BuiltAt: &builtThen}},
 	}
 	g := gradeIn("web/images", vuln.EvaluationEvaluated, tally{}, images, runtimeeol.Judgement{}, nil)

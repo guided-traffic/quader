@@ -185,9 +185,9 @@ The package protocols and the raw file transfer, tokens only; no login secret mo
 
 | Value | Default and description |
 |---|---|
-| `trivy.image` | `docker.io/aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb`; the TRIVY\_IMAGE of tools/versions.env, which a chart test holds it to: the publisher's multi-arch image; a mirror keeps the digest |
+| `trivy.image` | `docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36`; the TRIVY\_IMAGE of tools/versions.env, which a chart test holds it to: the publisher's multi-arch image; a mirror keeps the digest |
 | `trivy.pullPolicy` | `IfNotPresent` |
-| `trivy.resources` | the copy of one binary of 163 MB (not measured) |
+| `trivy.resources` | the copy of one binary of 164 MB (not measured) |
 | `trivy.resources.requests.cpu` | `10m` |
 | `trivy.resources.requests.memory` | `32Mi` |
 | `trivy.resources.limits.memory` | `128Mi` |

@@ -88,7 +88,7 @@ func TestR_OPS_048_AScannerReportsItselfToItsScanListenerAndSignsOff(t *testing.
 	mu.Lock()
 	first := puts[0]
 	mu.Unlock()
-	if first.Name != "quader-vuln-scanner-trivy-7d9f6c5b8-abcde" || first.Node != "pool-a-7x2k" || first.ToolVersion != "0.76.2" ||
+	if first.Name != "quader-vuln-scanner-trivy-7d9f6c5b8-abcde" || first.Node != "pool-a-7x2k" || first.ToolVersion != "0.77.0" ||
 		first.Slots != (scanreport.Slots{InUse: 0, Total: 1}) || first.Database != "" || first.State == scanreport.StateDraining {
 		t.Fatalf("the first report: %+v", first)
 	}

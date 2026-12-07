@@ -292,7 +292,7 @@ spec:
         - name: database-tmp
           emptyDir:
             sizeLimit: {{ $.Values.tmp.sizeLimit }}
-        {{- /* The analyser's binary (163,184,800 bytes at the pin), written once by the init container and read-only in quader (R-HA-070). */}}
+        {{- /* The analyser's binary (164,036,768 bytes at the pin), written once by the init container and read-only in quader (R-HA-070). */}}
         - name: trivy-bin
           emptyDir:
             sizeLimit: 256Mi
