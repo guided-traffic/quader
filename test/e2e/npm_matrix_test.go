@@ -243,6 +243,9 @@ var npmScenarios = []npmScenario{
 		if c.row == "yarn1" {
 			return "yarn login only stores the user name and e-mail address in the client's configuration and sends no request to the registry (verified: the command exits 0 and the registry logs nothing)"
 		}
+		if c.row == "pnpm11" || c.row == "pnpm12" {
+			return "pnpm 11 and 12 log in with their own web login and ask for a password only when the registry answers its start with 404 or 405 (pnpm 11.28.9's login, verified in its source; pnpm 12.16.1 has no option to choose); Quader answers the start (R-AUTH-034), so a token is never typed as a password"
+		}
 		return ""
 	}, run: scenarioLogin},
 	{id: "audit", reqs: "R-NPM-038 R-NPM-043 R-NPM-045", na: func(c *npmClient) string {
@@ -531,19 +534,28 @@ func scenarioUnpublish(t *testing.T, c *npmClient) {
 }
 
 // scenarioLogin (R-NPM-021, R-AUTH-035): every client's own login command takes a token as password and stores it: npm's
-// legacy login, pnpm's login and Yarn 4's npm login, under a pseudo-terminal with typed answers because the clients ask for the
-// user name and the password only at a terminal. A password that is no token stays an immediate refusal. npm's web login, whose
-// approval happens in a browser, is shown by the protocol test of test/integration/login (R-AUTH-034): it differs from the legacy
-// login only in what the server does, which is tested once at the cheaper tier.
+// legacy login (pnpm 10 hands its login to npm, flags and all) and Yarn 4's npm login, under a pseudo-terminal with typed answers
+// because the clients ask for the user name and the password only at a terminal. A password that is no token stays an immediate
+// refusal. npm's web login, whose approval happens in a browser, is shown by the protocol test of test/integration/login
+// (R-AUTH-034): it differs from the legacy login only in what the server does, which is tested once at the cheaper tier.
+//
+// The login runs with a home of its own: what it stores there must not reach the row's later scenarios. Yarn 4's login writes the
+// token under npmRegistries of the registry in ~/.yarnrc.yml, and that entry's npmAlwaysAuth, false unless set, then outweighs the
+// project's npmAlwaysAuth: true, so every later read of the row went out anonymous and got 401.
 func scenarioLogin(t *testing.T, c *npmClient) {
+	own := *c
+	own.tag += "-login"
+	c = &own
 	dir := c.project("login", nil)
+	c.sh("/work", `mkdir -p "`+c.home()+`"`)
 	c.configure(dir)
 	var argv []string
 	switch c.family() {
 	case "npm":
 		argv = []string{c.row, "login", "--auth-type=legacy"}
 	case "pnpm":
-		argv = []string{c.row, "login"}
+		// Only pnpm 10 is left here (the na of the scenario): it passes `login` with its flags to npm, whose default is the web login.
+		argv = []string{c.row, "login", "--auth-type=legacy"}
 	case "yarn4":
 		argv = []string{c.row, "npm", "login"}
 	default:
@@ -573,8 +585,9 @@ func scenarioLogin(t *testing.T, c *npmClient) {
 // "attempt 2"). A Yarn error dump that lists its own retry settings is not one.
 var retryNotice = regexp.MustCompile(`(?i)will retry|retrying|retry in|attempt \d`)
 
-// loginRefusal matches what a client prints of the registry's refusal of a login: the status, the registry's text, or Yarn's text.
-var loginRefusal = regexp.MustCompile(`\b401\b|use an access token as password|Invalid authentication|requires an authenticated`)
+// loginRefusal matches what a client prints of the registry's refusal of a login: the status (npm prints it as its error code
+// E401, with a text of its own in place of the registry's), the registry's text, or Yarn's text.
+var loginRefusal = regexp.MustCompile(`\bE?401\b|use an access token as password|Invalid authentication|requires an authenticated`)
 
 // scenarioAudit (R-NPM-038): the row's audit through npm-all reports the test upstream's advisories for the remote
 // packages it installed (left-pad 1900001, @cobalt/dusky-gauge 1900003, test/npmstub/testdata/advisories.json), and the

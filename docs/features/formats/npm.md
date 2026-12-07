@@ -1013,7 +1013,9 @@ registry …`, `pnpm login --auth-type=web`, `pnpm login --registry=<url> --scop
 - pnpm checks the response `Content-Type` of package documents to decide whether it got the
   abbreviated form (PKG-NPM-026).
 - `pnpm login` sends the legacy login body together with a Basic `Authorization` header
-  (PKG-NPM-009).
+  (PKG-NPM-009). pnpm 10 hands `login` with its flags to npm; pnpm 11 and 12 run their own web
+  login first and ask for a user name and password only when the registry answers the web login's
+  start with 404 or 405 (pnpm 11.28.9's source; pnpm 12.16.1 offers no flag to choose).
 - `pnpm audit` posts an uncompressed JSON body to the bulk endpoint. It rejects the whole response
   unless it is an object keyed by package name whose advisories each carry a string
   `vulnerable_versions`, and it counts only advisories with a numeric `id` and a severity from
