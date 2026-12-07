@@ -777,7 +777,7 @@ Q-HA-387, the platform matrix by Q-HA-386).
 
 - **When.** Everything below renders with `<fullname>-vuln-scanner-trivy`, while the image scanning is on, and nothing of it otherwise.
 - **The init container `trivy`** ([Q-HA-378](#q-ha-378--the-analysers-binary-is-copied-by-an-init-container-of-its-own-image-into-a-volume-the-scanner-mounts-read-only)):
-  the image `trivy.image` (default `docker.io/aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb`,
+  the image `trivy.image` (default `docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36`,
   the pin `TRIVY_IMAGE`), `imagePullPolicy` `trivy.pullPolicy` (`IfNotPresent`), the command `["cp", "/usr/local/bin/trivy",
   "/opt/trivy/trivy"]` in place of the image's entry point `trivy`; the security context of R-HA-033 (the pod's user 65532, which the
   image does not set itself, a read-only root file system, no privilege escalation, every capability dropped, seccomp `RuntimeDefault`);
@@ -787,7 +787,7 @@ Q-HA-387, the platform matrix by Q-HA-386).
   same day (arm64, under the load of other builders): the init container ran as user and group 65532 with a read-only root file system, no
   capability, no new privileges and the runtime's seccomp profile, its process took 0.33 and 0.95 s, and the copy is 163,184,800 bytes owned
   by 65532 with mode 0755 ([developer/vulnerabilities.md](../developer/vulnerabilities.md#the-analyser-from-its-own-image-r-ha-070)).
-- **The volume `trivy-bin`**: an `emptyDir` on the node's disk, `sizeLimit` 256 MiB (the binary is 163,184,800 bytes), read-only in the
+- **The volume `trivy-bin`**: an `emptyDir` on the node's disk, `sizeLimit` 256 MiB (the binary is 164,036,768 bytes at the pin), read-only in the
   container `quader` at `/opt/trivy`, where `vulnerabilities.images.binary` points by default (`/opt/trivy/trivy`). The copy belongs to the
   pod's user, so only the read-only mount keeps an analyser from replacing the binary that the pod's later analyses and detections run.
 - **The container `database`** (the loader of [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-049; [architecture.md](architecture.md)
@@ -4725,9 +4725,9 @@ worker:
 
 # ── Trivy: the init container trivy of vuln-scanner-trivy, which copies the analyser into the pod (R-HA-070) ────
 trivy:
-  image: docker.io/aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb  # the TRIVY_IMAGE of tools/versions.env, which a chart test holds it to: the publisher's multi-arch image; a mirror keeps the digest
+  image: docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36  # the TRIVY_IMAGE of tools/versions.env, which a chart test holds it to: the publisher's multi-arch image; a mirror keeps the digest
   pullPolicy: IfNotPresent
-  resources:                            # the copy of one binary of 163 MB (not measured)
+  resources:                            # the copy of one binary of 164 MB (not measured)
     requests:
       cpu: 10m
       memory: 32Mi

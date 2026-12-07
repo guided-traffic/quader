@@ -34516,7 +34516,7 @@ owner objects. R-UI-091.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The rule and every count; an image: **Scanned** (how long ago, with the time), **Scanner** (`vuln-scanner-trivy · Trivy 0.76.2`), **Database then** (built on its date), **Database today** (built on its date, fetched at its time), **How current** ("Under today's database", "Under a database 6 days older"), the two digests under **Technical details**; a package: "Checked against the advisories of <time>." and **Sources**; N/A: its sentence and a failed scan's code (chosen) | The malware card's lines for the same questions | One form; the owner's "welcher Stand damals, welcher heute, wann heruntergeladen" answered for images | Two digests a reader rarely needs, folded |
+| (a) The rule and every count; an image: **Scanned** (how long ago, with the time), **Scanner** (`vuln-scanner-trivy · Trivy 0.77.0`), **Database then** (built on its date), **Database today** (built on its date, fetched at its time), **How current** ("Under today's database", "Under a database 6 days older"), the two digests under **Technical details**; a package: "Checked against the advisories of <time>." and **Sources**; N/A: its sentence and a failed scan's code (chosen) | The malware card's lines for the same questions | One form; the owner's "welcher Stand damals, welcher heute, wann heruntergeladen" answered for images | Two digests a reader rarely needs, folded |
 | (b) The digests in the lines | | Exact | Seventy characters a line on a phone |
 
 **Choice:** (a). No colour but the warning's for a stale database ("No newer database has arrived for a while."); the grade's shield keeps

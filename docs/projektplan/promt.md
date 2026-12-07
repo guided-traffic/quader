@@ -105,6 +105,16 @@ stay runnable, simple by default with details on demand ([CLAUDE.md](../../CLAUD
   manner. A release with the repair: the pin is raised, the fixture must scan clean, the digests it held are scanned again, and
   the note on Go programs leaves the release dialog and the security page. Last read: 2026-11-25, 14:45, open, his comment the
   third.
+- **An older tool is raised to the newer version, on the machine and in CI** (the owner, 2026-12-07: "Lokale Werkzeuge die älter
+  sind immer updaten. Älte CI immer auf neuere Version updaten"): where the development machine and a pin of the repository differ,
+  the older side moves to the newer version, never the reverse and never a second version beside it. First applied the same day:
+  the machine's `trivy` became Homebrew core's 0.77.0 (the coordinator replaced the 0.69.3 of the aquasecurity tap), and
+  `make versions-check` failed with `trivy: /opt/homebrew/bin/trivy is 0.77.0, TRIVY_IMAGE is 0.76.2`, so `TRIVY_IMAGE` and the
+  chart's `trivy.image` moved to `docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36`
+  (the index digest, read with `docker buildx imagetools inspect`). The coordinator also replaced Docker Desktop's Buildx v0.28.0 in
+  `~/.docker/cli-plugins` by the release binary v0.38.1, verified against the digest of the GitHub release asset, which is the pin
+  (F-17). Both open items of section 11 on these two tools are closed with it. The new analyser version makes every scanner analyse
+  each stored image again, because the analyses of another version are refused; the database schema stays 2.
 - **One question at a time** (the owner's review of 2026-11-06): a new question during the run is asked one at a time, with
   options and a recommendation, and what depends on it is not built before the answer.
 - **This plan is kept current, always** (owner, 2026-11-20: "halte bitte immer die docs/projektplan/promt.md auf Stand"): every
@@ -19222,15 +19232,6 @@ three released and on his installation, the last one tests and manual (run recor
   projects (its web service dials Gitaly under a name its certificate does not carry). Done when, after the certificate is fixed
   in his GitOps repository, `make oidc-fixtures` against his instance records the fixtures again (the licensed
   `environment_protected: "true"` included) and the double still reproduces them.
-- **F-17:** on the development machine `~/.docker/cli-plugins/docker-buildx` points at Docker Desktop's own buildx
-  (v0.28.0-desktop.1, pin v0.38.1), so `make versions-check` fails locally on that line; the Homebrew copy is in place
-  (`ln -sf /opt/homebrew/bin/docker-buildx ~/.docker/cli-plugins/docker-buildx`, no admin password; Docker Desktop may relink it on
-  its next update unless its CLI plugin management is turned off). Checked on 2026-11-08: unchanged.
-- **A `trivy` of Homebrew (0.69.3) is on the development machine's path, the pin is 0.76.2.** With package 3 of the
-  analyser's move `make versions-check` refuses a `trivy` of another version on the path (one version of every tool), so
-  it fails locally on that line beside the buildx line of F-17 until the machine's copy is the pinned version or gone:
-  `brew upgrade trivy`, or `brew uninstall trivy`. Not changed by the development agent, because it is the owner's tool on
-  the owner's machine; told to him in the chat on 2026-11-21. The pipeline's runners carry no `trivy` of their own.
 - **The development machine's default kubeconfig has no current context since 2026-11-21, 17:41.** A builder's removal of its
   kind cluster took the current context with it; the file (`~/.kube/config`) still holds its one context
   `kubernetes-admin@wds18-k8s-runner` and was not changed by the development agent, because it is the owner's. To set it

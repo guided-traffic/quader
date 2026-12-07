@@ -400,8 +400,8 @@ Component: the init container `trivy` of [R-HA-070](../spec/ha-and-helm.md#r-ha-
 Subject: the availability of the image scanning, and the integrity of the analyser every scanner pod runs. Live with the defaults since
 2026-11-21 (the init container is built); dormant where the image scanning is off or the image comes from a mirror of the installation. The image is the publisher's, `docker.io/aquasec/trivy` by its index digest, so the bytes a node runs
 are the pinned ones whatever the registry serves (a tag that was replaced, as the publisher's malicious releases of 2026-03 were, does not
-reach a digest pin); the risk left is availability. A node without the image pulls it when a scanner pod is scheduled there (58.5 MB on
-arm64, 63.4 MB on amd64; 13.5 and 15.6 s by the nodes of a kind cluster of the development machine, measured 2026-11-21): a registry outage, a limit of anonymous pulls per address, or a node without a way to the registry keeps the pod in
+reach a digest pin); the risk left is availability. A node without the image pulls it when a scanner pod is scheduled there (62.4 MB on
+arm64, 67.0 MB on amd64 at the pin 0.77.0; the 58.5 and 63.4 MB of 0.76.2 took 13.5 and 15.6 s by the nodes of a kind cluster of the development machine, measured 2026-11-21): a registry outage, a limit of anonymous pulls per address, or a node without a way to the registry keeps the pod in
 its init phase, and the images wait as `scanner_unavailable` (the alert of R-VULN-024). The pull is the node's, outside every egress rule of
 the chart, as the pull of ClamAV's image is. What makes it real: rescheduled scanner pods on nodes that never ran one, during an outage or
 behind a registry's limit; a mirror or images loaded on the nodes beforehand avoids it (Q-HA-383).

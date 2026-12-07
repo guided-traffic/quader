@@ -504,7 +504,7 @@ inputs determine, from where, and what caches it; the development agent read it 
 | Node.js, Helm, kubectl | the jobs that use them | the actions' own hosts (Helm: get.helm.sh, kubectl: dl.k8s.io) | the pins | none | unchanged; 5-minute step bounds in gating jobs |
 | Docker Buildx | every job that builds an image | the runner's copy, else github.com | the pin | the archive cached by pin and digest | unchanged ([Pinned tools in the jobs](#pinned-tools-in-the-jobs)) |
 | promtool | chart | github.com release assets | the pin | none | unchanged ([tools/github-download.sh](../../tools/github-download.sh), bounded) |
-| Trivy (`make trivy`) | container-scan and upstream-image-scan; the `vuln` legs load the same image into kind | Docker Hub (`TRIVY_IMAGE`, by digest; 58.5 MB for arm64, 63.4 MB for amd64) | the pin | none | the binary out of the analyser's image since 2026-11-21 (R-HA-070), no GitHub download |
+| Trivy (`make trivy`) | container-scan and upstream-image-scan; the `vuln` legs load the same image into kind | Docker Hub (`TRIVY_IMAGE`, by digest; 62.4 MB for arm64, 67.0 MB for amd64) | the pin | none | the binary out of the analyser's image since 2026-11-21 (R-HA-070), no GitHub download |
 | Playwright's browser | ui-layout-fixtures (three engines), ui-layout (Chromium), the kind legs with browser journeys | Playwright's download host | the locked Playwright | none | unchanged (Q-ARCH-526) |
 | OS packages | through [apt-install.sh](../../.github/scripts/apt-install.sh) | the Ubuntu archive | the runner image | the runner image carries them since 2026-11-19 | unchanged ([OS packages in the jobs](#os-packages-in-the-jobs)) |
 

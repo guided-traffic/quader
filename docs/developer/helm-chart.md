@@ -1099,7 +1099,7 @@ topology spreading, the pooler, Ingress and HTTPRoute, ingress policies, Service
 Images from a mirror of your own, or nodes without a registry ([Q-HA-383](../spec/ha-and-helm.md#q-ha-383--a-private-mirror-changes-one-value-per-image-and-nodes-without-a-registry-load-the-images-beforehand)).
 The chart runs up to three images: the Quader image, `trivy.image` while the image scanning is on and `clamav.image` while the malware
 scanning is on; the defaults are the pins `TRIVY_IMAGE` and `CLAMAV_IMAGE` of [tools/versions.env](../../tools/versions.env). Copy each by its
-index digest, so that the digest stays (for example `skopeo copy --all docker://docker.io/aquasec/trivy@sha256:<digest> docker://registry.example.com/mirror/aquasec/trivy:0.76.2`
+index digest, so that the digest stays (for example `skopeo copy --all docker://docker.io/aquasec/trivy@sha256:<digest> docker://registry.example.com/mirror/aquasec/trivy:0.77.0`
 or `crane copy`), and set the mirror's names with the same digests:
 
 ```yaml
@@ -1107,7 +1107,7 @@ image:
   registry: registry.example.com        # example
   repository: mirror/guidedtraffic/quader   # example
 trivy:
-  image: registry.example.com/mirror/aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb   # example: the default's digest under the mirror's name
+  image: registry.example.com/mirror/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36   # example: the default's digest under the mirror's name
 clamav:
   image: registry.example.com/mirror/clamav/clamav-debian:1.5.5_base@sha256:739c5ec70212e2d3e0c7719af2fba8776fb435f9932d7d3a3de2a95fcd6adde7   # example
 global:
