@@ -138,16 +138,18 @@ func TestR_VULN_010_ARemoteWithAnUnrecognisedUpstreamIsNotCoveredUntilItSetsAlwa
 	}
 
 	// The setting change enqueues the rescan in its own transaction (R-VULN-002): the finding appears without a manual rescan.
-	if a := e.patch("npm-mirror", `{"vulnerabilities":{"matchPublicAdvisories":"always"}}`); a.Status != 200 {
-		t.Fatalf("patch: %d %s", a.Status, a.Body)
+	// Each step waits for the rescan its patch left (patchRescanned), then the state must hold at once: a change the rescans
+	// lost (Q-VULN-18) fails here, not after a timeout.
+	e.patchRescanned("npm-mirror", `{"vulnerabilities":{"matchPublicAdvisories":"always"}}`)
+	if got := e.findings("npm-mirror", "left-pad", "1.0.0", ""); got != 1 {
+		t.Fatalf("the mirror has %d findings after its rescan with always, want 1", got)
 	}
-	testenv.WaitFor(t, "the finding of the mirror", 30*time.Second, func() bool { return e.findings("npm-mirror", "left-pad", "1.0.0", "") == 1 })
 
 	// never resolves it again: the repository is then not covered.
-	if a := e.patch("npm-mirror", `{"vulnerabilities":{"matchPublicAdvisories":"never"}}`); a.Status != 200 {
-		t.Fatalf("patch: %d %s", a.Status, a.Body)
+	e.patchRescanned("npm-mirror", `{"vulnerabilities":{"matchPublicAdvisories":"never"}}`)
+	if got := e.status("npm-mirror", "left-pad", "1.0.0"); got != "resolved" {
+		t.Fatalf("the finding is %q after the rescan with never, want resolved", got)
 	}
-	testenv.WaitFor(t, "the resolution", 30*time.Second, func() bool { return e.status("npm-mirror", "left-pad", "1.0.0") == "resolved" })
 	if got := e.st.Text(`SELECT resolved_reason FROM vuln_finding f JOIN repositories r ON r.id = f.repo_id WHERE r.key = 'npm-mirror'`); got != "no_longer_affected" {
 		t.Errorf("resolved_reason %q", got)
 	}

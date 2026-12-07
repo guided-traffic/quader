@@ -218,6 +218,23 @@ func (e *env) patch(repo, body string) testenv.Answer {
 	return e.st.Do(e.rep, "PATCH", "/api/v1/projects/it/repositories/"+repo, e.adm, body, "Content-Type", "application/merge-patch+json", "If-Match", "*")
 }
 
+// patchRescanned sends a merge patch that changes the repository's scanning inputs, which enqueues its rescan in the same
+// transaction (R-VULN-002), and waits until that rescan ended: the newest job of the repository's key, which is the one waiting
+// behind a running rescan when the patch met one (Q-VULN-18). The wait is on the job, not on what it writes, so a rescan that
+// ended without applying the change fails the caller's next assertion at once.
+func (e *env) patchRescanned(repo, body string) {
+	e.t.Helper()
+	if a := e.patch(repo, body); a.Status != 200 {
+		e.t.Fatalf("patch %s: %d %s", repo, a.Status, a.Body)
+	}
+	key := vuln.RescanKey(e.st.Number(`SELECT id FROM repositories WHERE key = $1`, repo))
+	id := e.st.Text(`SELECT COALESCE((SELECT id::text FROM job WHERE dedup_key = $1 ORDER BY created_at DESC, (state = 'queued') DESC LIMIT 1), '')`, key)
+	if id == "" {
+		e.t.Fatalf("the change of %s enqueued no rescan", repo)
+	}
+	e.waitJob(id, vuln.KindRescan)
+}
+
 // publish publishes an npm package version and requires 201.
 func (e *env) publish(repo, name, version string) {
 	e.t.Helper()

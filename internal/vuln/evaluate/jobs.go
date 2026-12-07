@@ -405,7 +405,7 @@ func (s *Service) readInputs(ctx context.Context, repoID int64) (rescanInputs, e
 // RunRescan is the handler of vuln-rescan (R-VULN-011): every stored version of one repository is evaluated in batches of
 // package names; with `enabled: false` the repository's findings resolve with scanning_disabled. The inputs are read at the
 // start and again after the last batch, and the job runs once more from the start when they differ, so a setting changed while
-// it ran, whose enqueue returned the running job, is applied (Q-VULN-18).
+// it ran is applied in this run; one changed after that last read waits as the coalesced job behind it (Q-VULN-18).
 func (s *Service) RunRescan(ctx context.Context, run JobRun, args json.RawMessage) error {
 	var a vuln.RescanArgs
 	if err := json.Unmarshal(args, &a); err != nil {

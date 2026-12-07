@@ -599,7 +599,7 @@ func (s *Server) RescanRepositoryVulnerabilities(w http.ResponseWriter, r *http.
 		}
 		ref := jobReference(res.Job.ID, res.Job.Kind, res.Job.State)
 		if !res.Created {
-			return Outcome{}, errs.E(errs.Conflict, errs.CodeConflict, "A rescan of this repository is queued or running.", errs.WithExtension("job", ref))
+			return Outcome{}, errs.E(errs.Conflict, errs.CodeConflict, "A rescan of this repository is queued.", errs.WithExtension("job", ref))
 		}
 		return Outcome{Status: http.StatusAccepted, Header: map[string]string{"Location": jobLocation(r, res.Job.ID)}, Body: gen.JobReferenceEnvelope{Job: ref}}, nil
 	}})

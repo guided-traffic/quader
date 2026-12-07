@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -92,6 +93,43 @@ func TestR_VULN_011_ARescanIsExclusivePerRepository(t *testing.T) {
 	third, err := e.rep.App.Queue().EnqueueNow(context.Background(), jobs.EnqueueSpec{Kind: vuln.KindRescan, Args: vuln.RescanArgs{Repository: "npm-mirror", RepositoryID: other}, DedupKey: vuln.RescanKey(other)})
 	if err != nil || !third.Created {
 		t.Fatalf("another repository's rescan: %+v, %v", third, err)
+	}
+}
+
+// R-VULN-011, Q-VULN-18: a setting changed while a rescan of the repository runs is never lost. The rescan stands as running with
+// no worker to end it (a web replica claims no job), as a run past its last read of the inputs does; the change's enqueue leaves one
+// job waiting behind it, which reads the inputs at its start, and a second change joins that waiting job. Under an exclusive key the
+// enqueue returned the running job and the change was never evaluated. Seconds, no package.
+func TestR_VULN_011_AChangeWhileARescanRunsWaitsBehindIt(t *testing.T) {
+	e := newEnvRole(t, "web")
+	id := e.st.Number(`SELECT id FROM repositories WHERE key = 'npm-mirror'`)
+	running, err := e.rep.App.Queue().EnqueueNow(context.Background(), jobs.EnqueueSpec{
+		Kind: vuln.KindRescan, Args: vuln.RescanArgs{Repository: "npm-mirror", RepositoryID: id}, DedupKey: vuln.RescanKey(id),
+	})
+	if err != nil || !running.Created {
+		t.Fatalf("the first rescan: %+v, %v", running, err)
+	}
+	e.st.Exec(`UPDATE job SET state = 'running', attempt = 1, locked_by = gen_random_uuid(), locked_until = now() + interval '1 hour',
+		started_at = now() WHERE id = $1::uuid`, running.Job.ID)
+
+	waiting := func() []string {
+		t.Helper()
+		ids := e.st.Text(`SELECT COALESCE(string_agg(id::text, ','), '') FROM job WHERE dedup_key = $1 AND state = 'queued'`, vuln.RescanKey(id))
+		if ids == "" {
+			return nil
+		}
+		return strings.Split(ids, ",")
+	}
+	for _, mode := range []string{"always", "never"} {
+		if a := e.patch("npm-mirror", `{"vulnerabilities":{"matchPublicAdvisories":"`+mode+`"}}`); a.Status != 200 {
+			t.Fatalf("patch %s: %d %s", mode, a.Status, a.Body)
+		}
+		if w := waiting(); len(w) != 1 || w[0] == running.Job.ID {
+			t.Fatalf("after the change to %s, the jobs waiting behind the running rescan are %v, want one new job", mode, w)
+		}
+	}
+	if n := e.st.Number(`SELECT count(*) FROM job WHERE dedup_key = $1`, vuln.RescanKey(id)); n != 2 {
+		t.Errorf("%d rescans of the repository, want the running one and one waiting", n)
 	}
 }
 

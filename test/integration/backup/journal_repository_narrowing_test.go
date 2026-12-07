@@ -540,7 +540,7 @@ func TestR_REPO_061_AStrongerVulnerabilitiesMemberIsReplayedAndARescanIsQueued(t
 	}
 	t.Run("R-HA-054 a rescan row exists in the restored database, written without a wake-up", func(t *testing.T) {
 		key := vuln.RescanKey(npmjsID)
-		if n := rst.number("SELECT count(*) FROM job WHERE kind = 'vuln-rescan' AND dedup_key = $1 AND state = 'queued' AND queue = 'default' AND dedup_mode = 'exclusive'", key); n != 1 {
+		if n := rst.number("SELECT count(*) FROM job WHERE kind = 'vuln-rescan' AND dedup_key = $1 AND state = 'queued' AND queue = 'default' AND dedup_mode = 'coalesce'", key); n != 1 {
 			t.Fatalf("%d queued rescan rows for %s", n, key)
 		}
 		if n := rst.number("SELECT count(*) FROM job WHERE kind = 'vuln-rescan' AND dedup_key = $1", vuln.RescanKey(mirrorID)); n != 0 {

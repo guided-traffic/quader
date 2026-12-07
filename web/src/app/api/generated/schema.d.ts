@@ -7550,9 +7550,9 @@ export interface paths {
         put?: never;
         /**
          * Evaluate every stored version of a repository again
-         * @description Enqueues a `vuln-rescan` job of the repository and answers `202` with the job (R-VULN-011); `409` with the running job
-         *     while one is queued or running. A change of the repository's scanning settings enqueues the same job itself. Needs
-         *     `manage` on the repository.
+         * @description Enqueues a `vuln-rescan` job of the repository and answers `202` with the job (R-VULN-011), which waits behind a rescan that
+         *     runs; `409` with the waiting job while one waits. A change of the repository's scanning settings enqueues the same job
+         *     itself. Needs `manage` on the repository.
          */
         post: operations["rescanRepositoryVulnerabilities"];
         delete?: never;

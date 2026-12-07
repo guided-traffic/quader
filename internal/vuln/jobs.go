@@ -22,7 +22,8 @@ const (
 	// KindEvaluate works off the changed advisories and the requested full evaluations (work package B): queue
 	// default, dedup key DedupEvaluate, coalesce (work is read from tables, Q-VULN-18).
 	KindEvaluate = "vuln-evaluate"
-	// KindRescan evaluates one repository (work package B): queue default, dedup key RescanKey(id), exclusive.
+	// KindRescan evaluates one repository (work package B): queue default, dedup key RescanKey(id), coalesce (a change that arrives
+	// during a run waits as the one job behind it, Q-VULN-18).
 	KindRescan = "vuln-rescan"
 	// KindImageScan works off the manifests of images that are due (R-VULN-034): queue vuln, dedup key DedupImageScan, coalesce (the work
 	// is read from a table). KindSyncTrivyDB imports the analyser's vulnerability database (R-VULN-035): queue vuln, exclusive, MaxAttempts 1.
@@ -57,11 +58,14 @@ const (
 // RescanKey is the dedup key of the rescan of one repository, "vuln-rescan:<repository id>" (R-VULN-011).
 func RescanKey(repoID int64) string { return KindRescan + ":" + strconv.FormatInt(repoID, 10) }
 
-// RescanKindSpec is the spec of the kind KindRescan without its handler: queue default, exclusive. The application registers
+// RescanKindSpec is the spec of the kind KindRescan without its handler: queue default, coalesce. The application registers
 // the kind with it plus the handler (internal/app/wire_vuln_eval.go), and a replay handler that starts a rescan in its own
 // transaction passes it to [jobs.EnqueueTx], so the two rows are one (R-HA-054, Q-HA-180).
+//
+// Coalesce, not exclusive: under an exclusive key a setting changed after a run's last read of its inputs, before the run ended,
+// found the running job and was never evaluated (Q-VULN-18). Two rescans of one repository still never run together.
 func RescanKindSpec() jobs.KindSpec {
-	return jobs.KindSpec{Queue: QueueDefault, DedupMode: jobs.Exclusive}
+	return jobs.KindSpec{Queue: QueueDefault, DedupMode: jobs.Coalesce}
 }
 
 // The tasks (R-OPS-019) with their default schedules (R-VULN-004, R-VULN-014, R-VULN-025, R-VULN-031; cron, UTC). A task has the name
