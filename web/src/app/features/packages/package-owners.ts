@@ -2,8 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, resource, 
 import { RouterLink } from '@angular/router';
 import { newIdempotencyKey } from '../../api/client';
 import { EffectivePermissions, OwnershipApi, PackageOwner, PackageOwners } from '../../api/ownership-api';
+import { collectAll } from '../../api/pagination';
 import { ApiError } from '../../api/problem';
 import { splitRef } from '../../api/refs';
+import { RepositoriesApi } from '../../api/repositories-api';
+import { FormatCatalog } from '../../core/format-names';
 import { LIVE_IDLE_MS, live, refreshResource } from '../../core/live-refresh';
 import { Notifier } from '../../core/notifier';
 import { SessionStore } from '../../core/session-store';
@@ -308,8 +311,9 @@ export class PackageOwnersOf {
 
 /**
  * **Owners** in a package's Details (R-API-048, `PACKAGE_OWNERS_ACT` of views/acts.ts): the owners in each repository that holds the
- * package and has ownership (a local repository of a format with names; a remote or virtual repository answers 404 and is left out),
- * read when the Details show, again while they are seen (R-UI-213). Nothing is drawn where no repository has ownership.
+ * package and has ownership, read when the Details show, again while they are seen (R-UI-213). Only a local repository of a format
+ * whose names are claimed (`pinsAndClaims`, R-AUTHZ-018) keeps owners: a remote or virtual repository and the system's repository
+ * of the ClamAV definitions would answer 404, so they are never asked. Nothing is drawn where no repository has ownership.
  */
 @Component({
   selector: 'quader-package-owners',
@@ -357,6 +361,8 @@ export class PackageOwnersOf {
 })
 export class PackageOwnersAct {
   private readonly api = inject(OwnershipApi);
+  private readonly repositoriesApi = inject(RepositoriesApi);
+  private readonly catalog = inject(FormatCatalog);
 
   readonly name = input.required<string>();
   readonly repositories = input.required<readonly string[]>();
@@ -380,15 +386,53 @@ export class PackageOwnersAct {
     live({ reload: () => this.reread(), every: () => (this.held.hasValue() ? LIVE_IDLE_MS : null) });
   }
 
-  /** The owners in each repository; one without ownership (404, off) or one the reader may not read is left out. */
+  /** The owners in each repository that keeps them; one where ownership is off or one the reader may not read is left out. */
   private async read(name: string, repositories: readonly string[]): Promise<readonly HeldOwners[]> {
+    const owning = await this.owningOf(repositories);
     const answers = await Promise.all(
-      repositories.map(async (repository) => {
+      owning.map(async (repository) => {
         const owners = await noneOnRefusal(this.api.owners(repository, name));
         return owners ? { repository, owners } : null;
       }),
     );
     // Where package ownership is off its owners decide nothing (R-AUTHZ-018): such a repository names none.
     return answers.filter((a): a is HeldOwners => a !== null && a.owners.checked);
+  }
+
+  /** The repositories of the last {@link owningOf} and what it found; a repository's class and format do not change while it is seen. */
+  private owning: { readonly key: string; readonly found: Promise<readonly string[]> } | null = null;
+
+  /**
+   * The repositories among `repositories` that keep owners, in their order: the local ones of a format whose names are claimed, by
+   * the list of the named repositories (R-API-063, 50 names a request) and the formats. Read once per set of repositories; a failed
+   * read is read again by the next call.
+   */
+  private owningOf(repositories: readonly string[]): Promise<readonly string[]> {
+    const key = repositories.join('\n');
+    if (this.owning?.key === key) return this.owning.found;
+    const found = this.readOwning(repositories);
+    this.owning = { key, found };
+    found.catch(() => {
+      if (this.owning?.found === found) this.owning = null;
+    });
+    return found;
+  }
+
+  private async readOwning(repositories: readonly string[]): Promise<readonly string[]> {
+    if (repositories.length === 0) return [];
+    const [formats, rows] = await Promise.all([
+      this.catalog.formats(),
+      (async () => {
+        const out: { readonly project: string; readonly key: string; readonly format: string }[] = [];
+        for (let i = 0; i < repositories.length; i += 50) {
+          // A refused list leaves the owners out, as a refused read of them does.
+          out.push(...((await noneOnRefusal(collectAll(this.repositoriesApi.list({ name: repositories.slice(i, i + 50), class: 'local' })))) ?? []));
+        }
+        return out;
+      })(),
+    ]);
+    const claimed = new Set(formats.filter((f) => f.pinsAndClaims && !f.systemOnly).map((f) => f.name));
+    const local = new Set(rows.filter((r) => claimed.has(r.format)).map((r) => `${r.project}/${r.key}`));
+    return repositories.filter((r) => local.has(r));
   }
 }

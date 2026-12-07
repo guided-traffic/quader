@@ -1,5 +1,9 @@
 import { ApiError } from '../../api/problem';
 import { OwnershipApi } from '../../api/ownership-api';
+import { RepositoriesApi } from '../../api/repositories-api';
+import { CLAMAV_DEFINITIONS_FORMAT, FakeRepositoriesApi, GENERIC_FORMAT, PACKAGE_FORMAT } from '../../api/testing/fakes-catalog';
+import { FakePackagesApi, NPM_REPOSITORIES } from '../../api/testing/fakes-packages';
+import { PackagesApi } from '../../api/packages-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeOwnershipApi, effective, holder, packageOwner, packageOwners } from '../../api/testing/fakes-ownership';
@@ -19,6 +23,8 @@ interface Options {
   /** The actions the session's checks allow on the package. */
   readonly allow?: readonly string[];
   readonly setup?: (fake: FakeOwnershipApi) => void;
+  /** Changes the package's repositories. */
+  readonly repositories?: readonly string[];
 }
 
 /** The package page of `@team-a/ui` (held by web/npm-local and web/npm-all) with its Details open. */
@@ -36,6 +42,14 @@ async function open(options: Options = {}) {
         if (options.allow) {
           const allowed = options.allow;
           session.allow = (c) => allowed.includes(c.action);
+        }
+        // npm claims its names: its local repository keeps owners, its remote and virtual ones none (R-AUTHZ-018).
+        const repos = get(RepositoriesApi) as FakeRepositoriesApi;
+        repos.formatsResult = [GENERIC_FORMAT, CLAMAV_DEFINITIONS_FORMAT, { ...PACKAGE_FORMAT, pinsAndClaims: true }];
+        repos.repositories.push(...NPM_REPOSITORIES);
+        if (options.repositories) {
+          const pkg = (get(PackagesApi) as FakePackagesApi).packages.find((p) => p.name === NAME)!;
+          pkg.repositories = [...options.repositories];
         }
         const fake = get(OwnershipApi) as FakeOwnershipApi;
         options.setup?.(fake);
@@ -65,7 +79,7 @@ describe("A package's owners in its Details (R-API-048)", () => {
     });
     const details = r.root.querySelector('quader-disclosure.pkg-details')!;
     expect(text(details.querySelector('.hint')!)).toContain('its owners');
-    // web/npm-all is virtual, as the newest version's holders say: it has no owners and is not asked.
+    // web/npm-all is virtual, as the list of the named repositories says: it has no owners and is not asked.
     expect(r.fake.ownerReads).toEqual([`${LOCAL}|${NAME}`]);
     const blocks = details.querySelectorAll('[data-testid="package-owners"]');
     expect(blocks.length).toBe(1);
@@ -77,6 +91,15 @@ describe("A package's owners in its Details (R-API-048)", () => {
     // One repository: the block names none of its own.
     expect(details.querySelector('.repo')).toBeNull();
     await expectAccessible(r.root);
+  });
+
+  it('R-AUTHZ-018 a remote repository is never asked for owners, also one that holds an older version and not the newest', async () => {
+    const r = await open({
+      repositories: ['web/npm-local', 'web/npm-remote', 'web/npm-all'],
+      setup: (fake) => owned(fake, ['user:alice']),
+    });
+    expect(r.fake.ownerReads).toEqual([`${LOCAL}|${NAME}`]);
+    expect(ownerRows(r.root).length).toBe(1);
   });
 
   it('R-AUTHZ-018 where package ownership is off, or the reader may not read the owners, no owner is named', async () => {

@@ -303,17 +303,15 @@ export class PackageDetailView {
   /** The package's owners in its Details, where the page provides them (the main installation's, R-API-048). */
   protected readonly ownersAct = inject(PACKAGE_OWNERS_ACT, { optional: true });
   /**
-   * The repositories whose owners the act reads: a remote or a virtual repository has none (R-AUTHZ-018), which the newest version's
-   * holders say of the repositories that hold it. By value: reading the package again (R-UI-213) gives the act no new inputs unless its
-   * name or its repositories changed.
+   * The package and every repository that holds it: the act asks only those that keep owners (R-AUTHZ-018), by their class and
+   * format, as a repository that holds no newest version is no less local. By value: reading the package again (R-UI-213) gives the
+   * act no new inputs unless its name or its repositories changed.
    */
   protected readonly ownersInputs = computed<PackageOwnersActInputs | null>(
     () => {
       const p = this.pkg();
-      const latest = valueOf(this.latest);
-      if (!p || !latest) return null;
-      const elsewhere = new Set(latest.repositories.filter((r) => r.class !== 'local').map((r) => r.key));
-      return { name: p.key ?? p.name, repositories: p.repositories.filter((r) => !elsewhere.has(r)) };
+      if (!p) return null;
+      return { name: p.key ?? p.name, repositories: p.repositories };
     },
     { equal: (a, b) => a === b || (!!a && !!b && a.name === b.name && a.repositories.join('\n') === b.repositories.join('\n')) },
   );
