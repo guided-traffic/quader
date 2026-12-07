@@ -11314,9 +11314,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Disable every cleanup rule
-         * @description Disables every enabled cleanup rule of every scope at once (R-STOR-041); runs already queued or running go on and can be stopped
-         *     through `POST /api/v1/cleanup-runs/{runId}/stop`. Writes `cleanup.rules.disabled`. System role `admin`.
+         * Disable every cleanup rule and stop every open run
+         * @description Disables every enabled cleanup rule of every scope and stops every open cleanup run at once (R-STOR-041, R-API-043): a queued
+         *     run ends `stopped` at once, a running one is told to stop and ends `stopped` before its next batch, as through
+         *     `POST /api/v1/cleanup-runs/{runId}/stop`. Writes `cleanup.rules.disabled` and one `cleanup.run.stopped` per stopped run.
+         *     System role `admin`.
          */
         post: operations["disableAllCleanupRules"];
         delete?: never;
@@ -25641,7 +25643,10 @@ export interface components {
             nextCursor: string | null;
         };
         CleanupRulesDisabled: {
+            /** @description The rules that were enabled and are disabled now. */
             disabled: number;
+            /** @description The open runs that were stopped; a running one ends `stopped` before its next batch. */
+            stopped: number;
         };
         CleanupKept: {
             /** Format: uuid */
@@ -48891,7 +48896,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description How many rules were disabled. */
+            /** @description How many rules were disabled and how many open runs were stopped. */
             200: {
                 headers: {
                     [name: string]: unknown;

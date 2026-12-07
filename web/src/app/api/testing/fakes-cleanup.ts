@@ -6,6 +6,7 @@ import {
   CleanupMark,
   CleanupRule,
   CleanupRuleInput,
+  CleanupRulesDisabled,
   CleanupRun,
   CleanupRunItem,
   CleanupScope,
@@ -262,12 +263,17 @@ export class FakeCleanupApi extends CleanupApi {
     this.markList = this.markList.filter((m) => m.id !== markId);
   }
 
-  async disableAll(): Promise<number> {
+  async disableAll(): Promise<CleanupRulesDisabled> {
     this.calls.push({ op: 'disableAll' });
     this.fail();
-    const n = this.stored.filter((r) => r.enabled).length;
+    const disabled = this.stored.filter((r) => r.enabled).length;
     this.stored = this.stored.map((r) => ({ ...r, enabled: false }));
-    return n;
+    // As the server: a waiting run ends stopped at once, a running one is told to stop.
+    const stopped = this.runList.filter((r) => r.status === 'queued' || r.status === 'running').length;
+    this.runList = this.runList.map((r) =>
+      r.status === 'queued' ? { ...r, status: 'stopped' as const } : r.status === 'running' ? { ...r, status: 'stopping' as const } : r,
+    );
+    return { disabled, stopped };
   }
 }
 

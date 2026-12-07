@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
@@ -270,8 +271,8 @@ func TestR_STOR_041_PreviewMarkKeepExecute(t *testing.T) {
 
 // TestR_STOR_040_DeleteRulesTimesAndTheGate: a deleting rule removes in its run and keeps the newest N; a mark whose time came is
 // executed by the dispatch; a rule with an open run answers 409; with cleanup.max_concurrent_runs 1 a second rule's run waits queued
-// until the first ended; a generic repository's rule selects files, and a version condition there is refused. Integration, about 5 s,
-// 6 npm versions and 2 generic files of a few bytes.
+// until the first ended; a generic repository's rule selects files, and a version condition there is refused; disable-all stops a
+// queued and a running run (R-API-043). Integration, about 7 s, 6 npm versions and 2 generic files of a few bytes.
 func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 	e := newEnv(t, "QUADER_CLEANUP_MAX_CONCURRENT_RUNS=1")
 	for i, v := range []string{"1.0.0", "1.1.0", "1.2.0", "1.3.0"} {
@@ -425,6 +426,48 @@ func TestR_STOR_040_DeleteRulesTimesAndTheGate(t *testing.T) {
 		d := e.must(e.do("POST", "/api/v1/cleanup-rules/disable-all", e.tokA, nil), 200)
 		if num(d["disabled"]) < 3 || e.st.Number(`SELECT count(*) FROM cleanup_rules WHERE enabled`) != 0 {
 			t.Fatalf("%v", d)
+		}
+	})
+
+	// R-API-043 (the owner, 2026-12-07: option a): disable-all also stops every open run, as …/stop stops one. The running run is a row
+	// with a real job whose start lies an hour ahead, so it is still running when disable-all answers; its job is then let go and the
+	// worker ends it stopped before its first batch.
+	t.Run("disable-all stops every open run: a queued one at once, a running one before its next batch", func(t *testing.T) {
+		running, job := uuid.NewString(), uuid.NewString()
+		e.st.Exec(`WITH j AS (
+				INSERT INTO job (id, kind, args, run_at, dedup_key, dedup_mode, target_kind, target_key)
+				VALUES ($2::uuid, 'cleanup-run', jsonb_build_object('run', $1::text), now() + interval '1 hour', 'cleanup-run:' || $1::text,
+				        'exclusive', 'cleanup-run', $1::text)
+				RETURNING id)
+			INSERT INTO cleanup_runs (id, rule_id, scope, repo_id, rule_key, rule_snapshot, kind, trigger, status, started_at, job_id)
+			SELECT $1::uuid, r.id, 'repository', r.repo_id, r.key,
+			       (SELECT rule_snapshot FROM cleanup_runs WHERE rule_key = 'keep-two' AND rule_snapshot <> '{}' LIMIT 1),
+			       'preview', 'person', 'running', now(), j.id
+			  FROM cleanup_rules r, j WHERE r.key = 'keep-two'`, running, job)
+		queued := e.must(e.do("POST", rules+"/old-right/runs", e.tokMaint, map[string]any{"dryRun": true}), 202)
+		if queued["status"] != "queued" {
+			t.Fatalf("the preview started beside a running run: %v", queued)
+		}
+		d := e.must(e.do("POST", "/api/v1/cleanup-rules/disable-all", e.tokA, nil), 200)
+		if num(d["stopped"]) != 2 {
+			t.Fatalf("%v", d)
+		}
+		if run := e.must(e.do("GET", "/api/v1/cleanup-runs/"+queued["id"].(string), e.tokA, nil), 200); run["status"] != "stopped" {
+			t.Fatalf("the queued run: %v", run)
+		}
+		if run := e.must(e.do("GET", "/api/v1/cleanup-runs/"+running, e.tokA, nil), 200); run["status"] != "stopping" {
+			t.Fatalf("the running run: %v", run)
+		}
+		e.st.Exec(`UPDATE job SET run_at = now() WHERE id = $1::uuid`, job)
+		if run := e.waitRun(running); run["status"] != "stopped" {
+			t.Fatalf("the running run ended %v", run)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'cleanup.run.stopped' AND details->>'run' IN ($1, $2)`,
+			running, queued["id"].(string)); n != 2 {
+			t.Fatalf("%d events cleanup.run.stopped", n)
+		}
+		if n := e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'cleanup.rules.disabled' AND (details->>'stopped')::int = 2`); n != 1 {
+			t.Fatalf("%d events cleanup.rules.disabled with two stopped runs", n)
 		}
 	})
 }

@@ -18,6 +18,8 @@ export type CleanupRunStatus = CleanupRun['status'];
 export type CleanupRunKind = CleanupRun['kind'];
 /** A version (or a file) a run selected, marked, removed or found no longer matching (R-STOR-042). */
 export type CleanupRunItem = Schema<'CleanupRunItem'>;
+/** The answer of Disable all: the rules disabled and the open runs stopped (R-API-043). */
+export type CleanupRulesDisabled = Schema<'CleanupRulesDisabled'>;
 /** What an unsaved rule would select now (Q-STOR-554): the counts, the bytes, its first 20 units and its warnings; nothing is stored. */
 export type CleanupDraftPreview = Schema<'CleanupDraftPreview'>;
 /** A version a rule scheduled for deletion (R-STOR-041). */
@@ -86,8 +88,8 @@ export abstract class CleanupApi {
   abstract stop(runId: string): Promise<CleanupRun>;
   /** Keep: removes the mark and keeps the version against its rule (`delete` on the version). */
   abstract keep(markId: string): Promise<void>;
-  /** Disables every enabled rule of every scope; answers how many. */
-  abstract disableAll(): Promise<number>;
+  /** Disables every enabled rule of every scope and stops every open run (R-API-043); answers how many of each. */
+  abstract disableAll(): Promise<CleanupRulesDisabled>;
 }
 
 interface Paged<T> {
@@ -176,7 +178,7 @@ export class HttpCleanupApi extends CleanupApi {
     await this.client.post<unknown>(`/api/v1/cleanup-marks/${seg(markId)}/keep`, undefined, { idempotencyKey: newIdempotencyKey() });
   }
 
-  async disableAll(): Promise<number> {
-    return (await this.client.post<{ disabled: number }>('/api/v1/cleanup-rules/disable-all', undefined, { idempotencyKey: newIdempotencyKey() })).body.disabled;
+  async disableAll(): Promise<CleanupRulesDisabled> {
+    return (await this.client.post<CleanupRulesDisabled>('/api/v1/cleanup-rules/disable-all', undefined, { idempotencyKey: newIdempotencyKey() })).body;
   }
 }

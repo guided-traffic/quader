@@ -686,18 +686,18 @@ func (s *Server) CreateCleanupRule(w http.ResponseWriter, r *http.Request) {
 	s.cleanupCreateRule(w, r, cleanup.Target{})
 }
 
-// DisableAllCleanupRules implements POST /api/v1/cleanup-rules/disable-all.
+// DisableAllCleanupRules implements POST /api/v1/cleanup-rules/disable-all: every enabled rule is disabled, every open run stopped.
 func (s *Server) DisableAllCleanupRules(w http.ResponseWriter, r *http.Request) {
 	svc, _, err := s.cleanupSvc()
-	var n int64
+	var d cleanup.Disabled
 	if err == nil {
-		n, err = svc.DisableAll(r.Context(), cleanupCaller(r))
+		d, err = svc.DisableAll(r.Context(), cleanupCaller(r))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, map[string]int64{"disabled": n})
+	writeJSON(w, r, http.StatusOK, gen.CleanupRulesDisabled{Disabled: int(d.Rules), Stopped: int(d.Runs)})
 }
 
 // GetCleanupRule implements GET /api/v1/cleanup-rules/{ruleKey}.

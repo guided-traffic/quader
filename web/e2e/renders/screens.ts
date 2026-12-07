@@ -72,7 +72,7 @@ import { mirrorFilled } from './mirror';
 import { namesLong, namesNone, namesOff, namesOpened, namesReserved, namesSearch } from './names';
 import { namespacePublishers, ownersMany, ownersOne, ownersOpened, ownersPublishers, ownersReserved, ownersTwelve } from './owners';
 import { explainAnswers, ownVerdictCan, ownVerdictCannot, userExplainAccess } from './explain';
-import { badgeTip, cleanupTab, debRule, editorWalk, executeAsked, instanceRule, npmOnceRule, npmRule, ociRule } from './cleanup';
+import { badgeTip, cleanupTab, debRule, disableAllAsked, editorWalk, executeAsked, instanceRule, npmOnceRule, npmRule, ociRule } from './cleanup';
 import {
   buildSet,
   fileProperties,
@@ -4317,8 +4317,9 @@ export const screens: readonly Screen[] = [
   { id: 'package-deb', path: pkg(O, debPackage), kinds: all, de: ['plain'], tables: versionList },
   // The cleanup rules (storage.md R-STOR-037 to R-STOR-042, the owner's #82): a repository's tab Cleanup with its rules, scheduled
   // deletions and runs; a rule's page with the question of Delete scheduled versions now, and one with its preview; the editor of npm, of
-  // Debian (no order conditions, O3 "a"), of a remote repository (its warning) and of the admin area; the admin area's page; the badge
-  // Deletion scheduled with Keep on the version lists of npm, Debian and OCI and on a version's page.
+  // Debian (no order conditions, O3 "a"), of a remote repository (its warning) and of the admin area; the admin area's page with the
+  // question of Disable all and its answer (R-API-043); the badge Deletion scheduled with Keep on the version lists of npm, Debian and OCI
+  // and on a version's page.
   { id: 'cleanup-tab-npm', path: cleanupTab(mainProject, npmRule.repository), kinds: owners, de: ['power'] },
   { id: 'cleanup-tab-oci', path: cleanupTab(mainProject, ociRule.repository), kinds: ['power'] },
   { id: 'cleanup-tab-deb', path: cleanupTab(otherProject, debRule.repository), kinds: admins },
@@ -4336,7 +4337,7 @@ export const screens: readonly Screen[] = [
   { id: 'cleanup-editor-deb', path: `${cleanupTab(otherProject, debRule.repository)}/new`, kinds: admins },
   { id: 'cleanup-editor-remote', path: `${cleanupTab(mainProject, 'npmjs')}/new`, kinds: ['power'] },
   { id: 'cleanup-editor-edit', path: `${cleanupTab(mainProject, npmRule.repository)}/${npmRule.key}/edit`, kinds: ['power'] },
-  { id: 'cleanup-admin', path: '/ui/admin/cleanup', kinds: admins, de: true },
+  { id: 'cleanup-admin', path: '/ui/admin/cleanup', kinds: admins, walk: disableAllAsked, states: overlays('disable-all-confirm', 'disable-all-done'), de: true },
   { id: 'cleanup-admin-rule', path: `/ui/admin/cleanup/${instanceRule.key}`, kinds: admins },
   { id: 'cleanup-admin-editor', path: '/ui/admin/cleanup/new', kinds: admins, de: true },
   { id: 'cleanup-badge-npm', path: table(P, { format: 'npm', name: npmRule.package }), kinds: ['plain', 'power'], walk: badgeTip, states: overlays('badge-tip'), de: true, tables: versionList },

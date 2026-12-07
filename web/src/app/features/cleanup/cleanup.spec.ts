@@ -4,6 +4,7 @@ import { CleanupApi } from '../../api/cleanup-api';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { FakeCleanupApi, cleanupMark, cleanupRule, cleanupRun, cleanupRunItem } from '../../api/testing/fakes-cleanup';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
+import { Notifier } from '../../core/notifier';
 import { Confirm, ConfirmData } from '../../shared/confirm-dialog';
 import { button, renderScreen, sleep, text } from '../../testing/screen';
 import { CLEANUP_KEEP_ACT } from '../../views/acts';
@@ -197,16 +198,24 @@ describe('The tab Cleanup and the admin area\'s page (R-STOR-037)', () => {
     expect(text(root)).toContain('New cleanup rule');
   });
 
-  it('R-STOR-041 disables every rule after asking, and says how many', async () => {
+  it('R-API-043 disables every rule and stops every open run after asking, and says how many of each', async () => {
     const confirm = confirmations({ checked: false });
     const { root, fixture, get } = await renderScreen(CleanupAdmin, {
       providers: [confirm.provider],
-      setup: (g) => (cleanup(g).stored = [cleanupRule({ scope: 'instance', repository: null })]),
+      setup: (g) => {
+        cleanup(g).stored = [cleanupRule({ scope: 'instance', repository: null })];
+        cleanup(g).runList = [cleanupRun({ id: 'r1', status: 'running' }), cleanupRun({ id: 'r2', status: 'queued' }), cleanupRun({ id: 'r3' })];
+      },
     });
     root.querySelector<HTMLButtonElement>('[data-testid="cleanup-disable-all"]')!.click();
     await sleep(fixture);
-    expect(confirm.asked[0]!.title).toBe('Disable every cleanup rule?');
+    expect(confirm.asked[0]!.title).toBe('Disable every cleanup rule and stop every run?');
+    expect(confirm.asked[0]!.lines).toEqual([
+      'Every enabled rule of every repository and of the instance stops running and deleting scheduled versions. Every open run stops too: a waiting run at once, a running one before its next batch.',
+    ]);
     expect(cleanup(get).calls.map((c) => c.op)).toEqual(['disableAll']);
+    expect(get(Notifier).notices().map((n) => n.text)).toContain('1\u00a0cleanup rule is disabled. 2\u00a0open runs stop.');
+    expect(cleanup(get).runList.map((r) => r.status)).toEqual(['stopping', 'stopped', 'completed']);
   });
 });
 

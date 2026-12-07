@@ -331,7 +331,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `cleanup.rule.changed` | with the change | `key`, `revision`, `rule`, `scope` |
 | `cleanup.rule.created` | with the change | `key`, `revision`, `rule`, `scope` |
 | `cleanup.rule.deleted` | with the change | `key`, `revision`, `rule`, `scope` |
-| `cleanup.rules.disabled` | with the change | `disabled` |
+| `cleanup.rules.disabled` | with the change | `disabled`, `stopped` |
 | `limits.assignment.created` | with the change | `capped`, `id`, `overrides`, `place`, `profile`, `reason`, `who` |
 | `limits.assignment.deleted` | with the change | `capped`, `id`, `overrides`, `place`, `profile`, `reason`, `who` |
 | `limits.assignment.updated` | with the change | `capped`, `id`, `overrides`, `place`, `profile`, `reason`, `who` |

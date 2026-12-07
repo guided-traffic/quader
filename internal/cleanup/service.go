@@ -422,15 +422,37 @@ func (s *Service) Delete(ctx context.Context, cur Rule, c Caller, expected int64
 	})
 }
 
-// DisableAll disables every enabled rule, of every scope (R-STOR-041), and answers how many.
-func (s *Service) DisableAll(ctx context.Context, c Caller) (int64, error) {
-	var n int64
+// Disabled is the answer of [Service.DisableAll]: how many rules it disabled and how many open runs it stopped.
+type Disabled struct {
+	Rules int64
+	Runs  int64
+}
+
+// DisableAll disables every enabled rule, of every scope, and stops every open run the way POST …/stop stops one (R-STOR-041,
+// R-API-043): a queued run ends stopped at once, a running one before its next batch. The rules are disabled first, in the same
+// transaction, so a run a trigger queued while the rule was locked is read and stopped too, and no new run of a disabled rule follows.
+func (s *Service) DisableAll(ctx context.Context, c Caller) (Disabled, error) {
+	var d Disabled
 	err := s.inTx(ctx, func(tx meta.Tx, qs *q.Queries) error {
+		d = Disabled{}
 		var err error
-		if n, err = qs.CleanupRulesDisableAll(ctx, q.CleanupRulesDisableAllParams{Actor: c.PrincipalID, NowUs: s.o.Now().UnixMicro()}); err != nil {
+		if d.Rules, err = qs.CleanupRulesDisableAll(ctx, q.CleanupRulesDisableAllParams{Actor: c.PrincipalID, NowUs: s.o.Now().UnixMicro()}); err != nil {
 			return err
 		}
-		raw, err := json.Marshal(map[string]any{"disabled": n})
+		ids, err := qs.CleanupRunsOpen(ctx)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			_, stopped, err := s.stopRun(ctx, tx, qs, id, c)
+			if err != nil {
+				return err
+			}
+			if stopped {
+				d.Runs++
+			}
+		}
+		raw, err := json.Marshal(map[string]any{"disabled": d.Rules, "stopped": d.Runs})
 		if err != nil {
 			return err
 		}
@@ -439,7 +461,7 @@ func (s *Service) DisableAll(ctx context.Context, c Caller) (int64, error) {
 			Source: c.Source, Subject: audit.Subject{Kind: "cleanup-rule", Name: ReservedKey}, Details: raw,
 		})
 	})
-	return n, err
+	return d, err
 }
 
 // Trigger asks for a run of a rule by a person: a preview (allowed on a disabled rule), an apply of its action, or the execution of all
@@ -568,30 +590,38 @@ func (s *Service) startQueued(ctx context.Context, tx meta.Tx, qs *q.Queries) er
 func (s *Service) Stop(ctx context.Context, runID string, c Caller) (Run, error) {
 	var run Run
 	err := s.inTx(ctx, func(tx meta.Tx, qs *q.Queries) error {
-		docs, err := qs.CleanupRunStop(ctx, q.CleanupRunStopParams{ID: runID, NowUs: s.o.Now().UnixMicro()})
-		if err != nil {
-			return err
-		}
-		var found bool
-		if run, found, err = one(docs, parseRun); err != nil {
-			return err
-		}
-		if !found {
-			docs, err := qs.CleanupRunGet(ctx, runID)
-			if err != nil {
-				return err
-			}
-			if run, found, err = one(docs, parseRun); err != nil || !found {
-				if err == nil {
-					err = notFound("The cleanup run")
-				}
-				return err
-			}
-			return nil // it ended already, or stops already: nothing to do
-		}
-		return s.runEvent(ctx, tx, c, audit.EventCleanupRunStopped, run)
+		var err error
+		run, _, err = s.stopRun(ctx, tx, qs, runID, c)
+		return err
 	})
 	return run, err
+}
+
+// stopRun stops one run in the caller's transaction and records cleanup.run.stopped; stopped is false for a run that had ended
+// already or stops already, which it answers as it is.
+func (s *Service) stopRun(ctx context.Context, tx meta.Tx, qs *q.Queries, runID string, c Caller) (Run, bool, error) {
+	docs, err := qs.CleanupRunStop(ctx, q.CleanupRunStopParams{ID: runID, NowUs: s.o.Now().UnixMicro()})
+	if err != nil {
+		return Run{}, false, err
+	}
+	run, found, err := one(docs, parseRun)
+	if err != nil {
+		return Run{}, false, err
+	}
+	if !found {
+		docs, err := qs.CleanupRunGet(ctx, runID)
+		if err != nil {
+			return Run{}, false, err
+		}
+		if run, found, err = one(docs, parseRun); err != nil || !found {
+			if err == nil {
+				err = notFound("The cleanup run")
+			}
+			return Run{}, false, err
+		}
+		return run, false, nil // it ended already, or stops already: nothing to do
+	}
+	return run, true, s.runEvent(ctx, tx, c, audit.EventCleanupRunStopped, run)
 }
 
 // runEvent records an event of a run, of the rule its snapshot names.

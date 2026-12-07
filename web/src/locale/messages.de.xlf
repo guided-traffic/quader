@@ -16574,9 +16574,54 @@
         <target><ph id="0" equiv="units" disp="n"/> löschen</target>
       </segment>
     </unit>
+    <unit id="cleanup.disabled-one">
+      <notes>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:26</note>
+      </notes>
+      <segment>
+        <source>1 cleanup rule is disabled.</source>
+        <target>1 Bereinigungsregel ist deaktiviert.</target>
+      </segment>
+    </unit>
+    <unit id="cleanup.disabled-n">
+      <notes>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:26</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="n"/> cleanup rules are disabled.</source>
+        <target><ph id="0" equiv="count" disp="n"/> Bereinigungsregeln sind deaktiviert.</target>
+      </segment>
+    </unit>
+    <unit id="cleanup.stopped-none">
+      <notes>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:31</note>
+      </notes>
+      <segment>
+        <source>No run was open.</source>
+        <target>Kein Lauf war offen.</target>
+      </segment>
+    </unit>
+    <unit id="cleanup.stopped-one">
+      <notes>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:32</note>
+      </notes>
+      <segment>
+        <source>1 open run stops.</source>
+        <target>1 offener Lauf stoppt.</target>
+      </segment>
+    </unit>
+    <unit id="cleanup.stopped-n">
+      <notes>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:32</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="n"/> open runs stop.</source>
+        <target><ph id="0" equiv="count" disp="n"/> offene Läufe stoppen.</target>
+      </segment>
+    </unit>
     <unit id="cleanup.admin.heading">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:41,43</note>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:53,55</note>
       </notes>
       <segment>
         <source>Cleanup rules</source>
@@ -16585,7 +16630,7 @@
     </unit>
     <unit id="cleanup.new">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:44,45</note>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:56,57</note>
         <note category="location">src/app/features/cleanup/repository-cleanup.ts:81,83</note>
       </notes>
       <segment>
@@ -16595,7 +16640,7 @@
     </unit>
     <unit id="cleanup.disable-all">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:46,47</note>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:58,59</note>
       </notes>
       <segment>
         <source>Disable all</source>
@@ -16604,8 +16649,8 @@
     </unit>
     <unit id="cleanup.admin.rules">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:59</note>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:100</note>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:71</note>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:112</note>
       </notes>
       <segment>
         <source>Instance-wide rules</source>
@@ -16614,8 +16659,8 @@
     </unit>
     <unit id="cleanup.admin.runs">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:69</note>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:102</note>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:81</note>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:114</note>
       </notes>
       <segment>
         <source>Runs of every rule</source>
@@ -16624,7 +16669,7 @@
     </unit>
     <unit id="cleanup.loading">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:74,77</note>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:86,89</note>
         <note category="location">src/app/features/cleanup/repository-cleanup.ts:116,119</note>
       </notes>
       <segment>
@@ -16634,7 +16679,7 @@
     </unit>
     <unit id="cleanup.admin.rules-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:101</note>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:113</note>
       </notes>
       <segment>
         <source>A rule here reaches every repository of its formats that its selectors name. A repository&apos;s own rules are made in its tab Cleanup.</source>
@@ -16643,7 +16688,7 @@
     </unit>
     <unit id="cleanup.admin.runs-help">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:103</note>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:115</note>
       </notes>
       <segment>
         <source>The newest runs of the instance-wide rules and of every repository&apos;s rules.</source>
@@ -16652,7 +16697,7 @@
     </unit>
     <unit id="cleanup.admin.empty">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:104</note>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:116</note>
       </notes>
       <segment>
         <source>No instance-wide cleanup rule yet.</source>
@@ -16661,47 +16706,29 @@
     </unit>
     <unit id="cleanup.disable-all.title">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:122</note>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:134</note>
       </notes>
       <segment>
-        <source>Disable every cleanup rule?</source>
-        <target>Alle Bereinigungsregeln deaktivieren?</target>
+        <source>Disable every cleanup rule and stop every run?</source>
+        <target>Alle Bereinigungsregeln deaktivieren und alle Läufe stoppen?</target>
       </segment>
     </unit>
     <unit id="cleanup.disable-all.text">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:124</note>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:136</note>
       </notes>
       <segment>
-        <source>Every enabled rule of every repository and of the instance stops running and deleting scheduled versions. Runs that already started go on; stop them in the list of runs.</source>
-        <target>Jede aktive Regel aller Repositories und der Instanz läuft nicht mehr und löscht keine vorgemerkten Versionen mehr. Bereits gestartete Läufe laufen weiter; stoppen Sie sie in der Liste der Läufe.</target>
+        <source>Every enabled rule of every repository and of the instance stops running and deleting scheduled versions. Every open run stops too: a waiting run at once, a running one before its next batch.</source>
+        <target>Jede aktive Regel aller Repositories und der Instanz läuft nicht mehr und löscht keine vorgemerkten Versionen mehr. Auch jeder offene Lauf stoppt: ein wartender sofort, ein laufender vor seinem nächsten Stapel.</target>
       </segment>
     </unit>
     <unit id="cleanup.disable-all.action">
       <notes>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:126</note>
+        <note category="location">src/app/features/cleanup/cleanup-admin.ts:138</note>
       </notes>
       <segment>
-        <source>Disable all rules</source>
-        <target>Alle Regeln deaktivieren</target>
-      </segment>
-    </unit>
-    <unit id="cleanup.disabled-one">
-      <notes>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:134</note>
-      </notes>
-      <segment>
-        <source>1 cleanup rule is disabled.</source>
-        <target>1 Bereinigungsregel ist deaktiviert.</target>
-      </segment>
-    </unit>
-    <unit id="cleanup.disabled-n">
-      <notes>
-        <note category="location">src/app/features/cleanup/cleanup-admin.ts:134</note>
-      </notes>
-      <segment>
-        <source><ph id="0" equiv="count" disp="n"/> cleanup rules are disabled.</source>
-        <target><ph id="0" equiv="count" disp="n"/> Bereinigungsregeln sind deaktiviert.</target>
+        <source>Disable all and stop runs</source>
+        <target>Alle deaktivieren und Läufe stoppen</target>
       </segment>
     </unit>
     <unit id="cleanup.unit.day-one">

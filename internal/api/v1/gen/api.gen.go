@@ -15298,7 +15298,11 @@ type CleanupRulePage struct {
 
 // CleanupRulesDisabled defines model for CleanupRulesDisabled.
 type CleanupRulesDisabled struct {
+	// Disabled The rules that were enabled and are disabled now.
 	Disabled int `json:"disabled"`
+
+	// Stopped The open runs that were stopped; a running one ends `stopped` before its next batch.
+	Stopped int `json:"stopped"`
 }
 
 // CleanupRun defines model for CleanupRun.
@@ -32708,7 +32712,7 @@ type ServerInterface interface {
 	// CreateCleanupRule Create an instance-wide cleanup rule
 	// (POST /api/v1/cleanup-rules)
 	CreateCleanupRule(w http.ResponseWriter, r *http.Request)
-	// DisableAllCleanupRules Disable every cleanup rule
+	// DisableAllCleanupRules Disable every cleanup rule and stop every open run
 	// (POST /api/v1/cleanup-rules/disable-all)
 	DisableAllCleanupRules(w http.ResponseWriter, r *http.Request)
 	// PreviewCleanupRule Preview an instance-wide cleanup rule that is not stored

@@ -21,6 +21,17 @@ interface AdminData {
   readonly runs: readonly CleanupRun[];
 }
 
+/** The sentence of Disable all's rules. */
+function disabledText(n: number): string {
+  return n === 1 ? $localize`:@@cleanup.disabled-one:1\u00a0cleanup rule is disabled.` : $localize`:@@cleanup.disabled-n:${n}:count:\u00a0cleanup rules are disabled.`;
+}
+
+/** The sentence of Disable all's runs: the waiting ones ended, the running ones end before their next batch. */
+function stoppedText(n: number): string {
+  if (n === 0) return $localize`:@@cleanup.stopped-none:No run was open.`;
+  return n === 1 ? $localize`:@@cleanup.stopped-one:1\u00a0open run stops.` : $localize`:@@cleanup.stopped-n:${n}:count:\u00a0open runs stop.`;
+}
+
 /** At most so many runs of every scope the page lists, newest first. */
 const ADMIN_RUNS = 50;
 
@@ -31,7 +42,8 @@ async function readAdmin(api: CleanupApi): Promise<AdminData> {
 
 /**
  * **Cleanup rules** of the admin area (storage.md R-STOR-037, R-STOR-041; the system role `admin`): the instance-wide rules, which reach
- * repositories by their formats and selectors, **New cleanup rule**, **Disable all** (every enabled rule of every scope, asking first),
+ * repositories by their formats and selectors, **New cleanup rule**, **Disable all** (every enabled rule of every scope and every open run,
+ * asking first, R-API-043),
  * and the runs of every rule, the repositories' too, each with its rule and report. Live (R-UI-213): fast while a run is open.
  */
 @Component({
@@ -119,20 +131,18 @@ export class CleanupAdmin {
 
   protected async disableAll(): Promise<void> {
     const ok = await this.confirm.ask({
-      title: $localize`:@@cleanup.disable-all.title:Disable every cleanup rule?`,
+      title: $localize`:@@cleanup.disable-all.title:Disable every cleanup rule and stop every run?`,
       lines: [
-        $localize`:@@cleanup.disable-all.text:Every enabled rule of every repository and of the instance stops running and deleting scheduled versions. Runs that already started go on; stop them in the list of runs.`,
+        $localize`:@@cleanup.disable-all.text:Every enabled rule of every repository and of the instance stops running and deleting scheduled versions. Every open run stops too: a waiting run at once, a running one before its next batch.`,
       ],
-      confirmLabel: $localize`:@@cleanup.disable-all.action:Disable all rules`,
+      confirmLabel: $localize`:@@cleanup.disable-all.action:Disable all and stop runs`,
     });
     if (!ok) return;
     this.busy.set(true);
     try {
-      const n = await this.api.disableAll();
+      const d = await this.api.disableAll();
       this.actFailure.set(null);
-      this.notifier.status(
-        n === 1 ? $localize`:@@cleanup.disabled-one:1\u00a0cleanup rule is disabled.` : $localize`:@@cleanup.disabled-n:${n}:count:\u00a0cleanup rules are disabled.`,
-      );
+      this.notifier.status(`${disabledText(d.disabled)} ${stoppedText(d.stopped)}`);
     } catch (e) {
       if (!isApiError(e)) throw e;
       this.actFailure.set(e);

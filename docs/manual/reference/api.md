@@ -725,7 +725,7 @@ The cleanup rules of the repositories: rules over the versions of every format t
 | Remove a kept version's exception from a cleanup rule of a repository | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cleanup-rules/{ruleKey}/exceptions/{exceptionId}` | Signed in |
 | List the instance-wide cleanup rules | `GET` `/api/v1/cleanup-rules` | Administrator |
 | Create an instance-wide cleanup rule | `POST` `/api/v1/cleanup-rules` | Administrator |
-| Disable every cleanup rule | `POST` `/api/v1/cleanup-rules/disable-all` | Administrator |
+| Disable every cleanup rule and stop every open run | `POST` `/api/v1/cleanup-rules/disable-all` | Administrator |
 | Preview an instance-wide cleanup rule that is not stored | `POST` `/api/v1/cleanup-rules/preview` | Administrator |
 | Read an instance-wide cleanup rule | `GET` `/api/v1/cleanup-rules/{ruleKey}` | Administrator |
 | Replace an instance-wide cleanup rule | `PUT` `/api/v1/cleanup-rules/{ruleKey}` | Administrator |

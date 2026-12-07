@@ -168,6 +168,13 @@ UPDATE cleanup_runs
  WHERE id = sqlc.arg(id)::text::uuid AND status IN ('queued', 'running')
 RETURNING to_jsonb(cleanup_runs.*)::text AS doc;
 
+-- name: CleanupRunsOpen :many
+-- The runs that wait or run, the oldest first: what disable-all stops (R-STOR-041).
+SELECT id::text AS id
+  FROM cleanup_runs
+ WHERE status IN ('queued', 'running')
+ ORDER BY queued_at, id;
+
 -- name: CleanupRunStatus :one
 -- The status of a run, which it reads before every batch.
 SELECT status FROM cleanup_runs WHERE id = sqlc.arg(id)::text::uuid;

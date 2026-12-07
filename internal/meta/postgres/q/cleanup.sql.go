@@ -1541,6 +1541,34 @@ func (q *Queries) CleanupRunsLost(ctx context.Context, nowUs int64) ([]string, e
 	return items, nil
 }
 
+const cleanupRunsOpen = `-- name: CleanupRunsOpen :many
+SELECT id::text AS id
+  FROM cleanup_runs
+ WHERE status IN ('queued', 'running')
+ ORDER BY queued_at, id
+`
+
+// The runs that wait or run, the oldest first: what disable-all stops (R-STOR-041).
+func (q *Queries) CleanupRunsOpen(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, cleanupRunsOpen)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const cleanupRunsOpenCounts = `-- name: CleanupRunsOpenCounts :one
 SELECT count(*) FILTER (WHERE status IN ('running', 'stopping'))::int AS running,
        count(*) FILTER (WHERE status = 'queued')::int AS queued

@@ -1,4 +1,4 @@
-import { Page, expect } from '@playwright/test';
+import { Page, Route, expect } from '@playwright/test';
 import { Api, expectStatus, longDebKey, mainProject, otherProject } from './seed';
 import { malwarePackage } from './malware';
 
@@ -177,4 +177,23 @@ export async function* badgeTip(page: Page): AsyncGenerator<string> {
   await badge.hover();
   await expect(page.locator('quader-tooltip').first()).toBeVisible();
   yield 'badge-tip';
+}
+
+/**
+ * The admin area's page, the question of Disable all (every rule and every open run, R-API-043), and its answer in words. The walk
+ * answers the call itself with three rules and two runs, so that no other screen of the pass loses its enabled rules or its runs.
+ */
+export async function* disableAllAsked(page: Page): AsyncGenerator<string> {
+  yield '';
+  await page.locator('[data-testid="cleanup-disable-all"]').click();
+  await expect(page.locator('quader-confirm-dialog')).toBeVisible();
+  yield 'disable-all-confirm';
+  await page.route('**/api/v1/cleanup-rules/disable-all', (route: Route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ disabled: 3, stopped: 2 }) }),
+  );
+  await page.locator('quader-confirm-dialog .btn-confirm').click();
+  await expect(page.locator('quader-confirm-dialog')).toBeHidden();
+  await expect(page.locator('quader-notices .toast').first()).toBeVisible();
+  yield 'disable-all-done';
+  await page.unroute('**/api/v1/cleanup-rules/disable-all');
 }

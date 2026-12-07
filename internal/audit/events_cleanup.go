@@ -11,11 +11,12 @@ const (
 	EventCleanupRuleChanged = "cleanup.rule.changed"
 	// EventCleanupRuleDeleted: a cleanup rule was deleted with its marks and exceptions; its runs stay.
 	EventCleanupRuleDeleted = "cleanup.rule.deleted"
-	// EventCleanupRulesDisabled: an administrator disabled every enabled rule at once (R-STOR-041).
+	// EventCleanupRulesDisabled: an administrator disabled every enabled rule and stopped every open run at once (R-STOR-041,
+	// R-API-043); each stopped run has its own cleanup.run.stopped.
 	EventCleanupRulesDisabled = "cleanup.rules.disabled"
 	// EventCleanupRunStarted: a run was asked for, by a person or by the rule's schedule; it waits until a slot is free.
 	EventCleanupRunStarted = "cleanup.run.started"
-	// EventCleanupRunStopped: a person stopped a run.
+	// EventCleanupRunStopped: a person stopped a run, by its own stop or by disable-all.
 	EventCleanupRunStopped = "cleanup.run.stopped"
 	// EventCleanupRunFinished: a run ended, with its status and counts.
 	EventCleanupRunFinished = "cleanup.run.finished"
@@ -40,7 +41,8 @@ func init() {
 	}
 	Register(EventType{
 		Name: EventCleanupRulesDisabled, Category: CategoryConfig, Mode: Transactional,
-		Schema: `{"type":"object","properties":{"disabled":{"type":"integer","minimum":0}},"required":["disabled"],"additionalProperties":false}`,
+		Schema: `{"type":"object","properties":{"disabled":{"type":"integer","minimum":0},"stopped":{"type":"integer","minimum":0}},` +
+			`"required":["disabled","stopped"],"additionalProperties":false}`,
 	})
 	count := `{"type":"integer","minimum":0}`
 	run := `{"type":"object","properties":{` + key + `,` + scope + `,"run":{"type":"string"},` +
