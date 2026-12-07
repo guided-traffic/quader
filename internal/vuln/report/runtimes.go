@@ -10,13 +10,20 @@ import (
 
 // judgements judges the runtimes the holders declare against the release lines of the source eol on the server's day (R-VULN-038,
 // Q-VULN-304), by holder: at most two statements per answer, the needs of the holders and, when they declare any, the lines of their
-// products (R-VULN-039's cost rule). Nil for a format whose versions declare no runtime.
+// products (R-VULN-039's cost rule). The needs are package_runtimes' for a format that keeps them there, and for OCI the kubeVersion of
+// the charts the tags stand for (Q-VULN-340). Nil for a format whose versions declare no runtime.
 func (s *Service) judgements(ctx context.Context, format string, holders []store.Candidate) (map[holderKey]runtimeeol.Judgement, error) {
-	products := runtimes.ProductsOf(format)
-	if len(products) == 0 || len(holders) == 0 {
+	if len(holders) == 0 {
 		return nil, nil
 	}
-	needs, err := s.st.RuntimeNeeds(ctx, holders)
+	products, read := runtimes.ProductsOf(format), s.st.RuntimeNeeds
+	if facts := runtimes.FactProductsOf(format); len(facts) > 0 {
+		products, read = facts, s.st.ChartRuntimeNeeds
+	}
+	if len(products) == 0 {
+		return nil, nil
+	}
+	needs, err := read(ctx, holders)
 	if err != nil || len(needs) == 0 {
 		return nil, err
 	}

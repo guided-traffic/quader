@@ -9337,7 +9337,8 @@ export interface paths {
          * Read the state of the indexes of a Debian repository
          * @description Each suite's state (R-DEB-014): the `changeSeq` an upload answered with, the `publishedSeq` the published generation was built
          *     from, the generation, the release date, the keys that signed it, for a failed build the reason and, for a virtual repository,
-         *     the release `Date` each remote member contributed (`memberReleases`, to a configuration reader). With `waitFor`
+         *     the release `Date` each remote member contributed (`memberReleases`, to a configuration reader), and the release of Debian or
+         *     Ubuntu the suite's codename names with its end of life (`release`, Q-VULN-340). With `waitFor`
          *     (`<suite>:<changeSeq>[,…]`) the answer waits until every named suite's `publishedSeq` reaches its value or `deb.index_wait_max`
          *     has passed, and reports the state either way. The wait holds no transaction. Needs `read` on the repository.
          */
@@ -22292,13 +22293,13 @@ export interface components {
              */
             since: string | null;
         };
-        /** @description A runtime a version declares, judged against the end-of-life data (R-VULN-038). */
+        /** @description A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a Debian repository's suite names (Q-VULN-340). */
         VulnerabilityRuntime: {
-            /** @description The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core. */
+            /** @description The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes; debian or ubuntu for a suite. */
             product: string;
-            /** @description The runtime's name: Node.js, .NET, .NET Framework, ansible-core. */
+            /** @description The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes; for a suite the release it names (Debian 12, Ubuntu 22.04). */
             name: string;
-            /** @description The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`) or a target framework (`net6.0`, `net462`). */
+            /** @description The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`, a Helm chart's kubeVersion `>=1.19.0-0`) or a target framework (`net6.0`, `net462`); for a suite its name (`bookworm-security`). */
             declared: string;
             /**
              * @description `supported`: a release line that runs the version is supported today; `end_of_life`: every release line that runs it has ended; `unknown`: no line of the data runs it (a range only a release newer than the data admits, a declaration that does not parse, no data yet), never a cap.
@@ -23677,6 +23678,7 @@ export interface components {
                 /** @description Why the last build failed (`no_signing_key`, `member_unverified: <key>`, ...), while the state is `failed`. */
                 reason?: string | null;
                 signedBy?: string[];
+                release?: components["schemas"]["VulnerabilityRuntime"];
                 /**
                  * @description A virtual repository's suite, to a caller who may read the repository's configuration (H-727): for each remote
                  *     member, in member order, the `Date` of the member's release of the suite that the last successful build merged. A

@@ -44,12 +44,18 @@ SELECT i.version_id::bigint AS version_id, a.requires_ansible
  WHERE i.version_id = ANY(sqlc.arg(version_ids)::bigint[]);
 
 -- name: RuntimeEOLLines :many
--- The release lines of the products (R-VULN-056), in the order of product and line; the days as YYYY-MM-DD, '' for none.
+-- The release lines of the products (R-VULN-056), in the order of product and line; the days as YYYY-MM-DD, '' for none; the codename
+-- '' for none (00218).
 SELECT product, line, COALESCE(to_char(release_date, 'YYYY-MM-DD'), '')::text AS release_date,
-       COALESCE(to_char(eol_from, 'YYYY-MM-DD'), '')::text AS eol_from, latest
+       COALESCE(to_char(eol_from, 'YYYY-MM-DD'), '')::text AS eol_from, latest, codename
   FROM runtime_eol_line
  WHERE product = ANY(sqlc.arg(products)::text[])
  ORDER BY product, line;
+
+-- name: RuntimeEOLStoredProducts :many
+-- The products the stored lines hold: a product the source keeps and the stored data lacks (one added to the table since the last import)
+-- makes the next run read the whole document again, whatever its ETag or the mirror file's digest says (R-VULN-056).
+SELECT DISTINCT product FROM runtime_eol_line ORDER BY product;
 
 -- name: RuntimeEOLClear :exec
 -- The stored lines before an import writes the new ones: the data is replaced as a whole.
@@ -57,11 +63,11 @@ DELETE FROM runtime_eol_line;
 
 -- name: RuntimeEOLPut :exec
 -- The lines of an import, the lists side by side; a date '' is NULL.
-INSERT INTO runtime_eol_line (product, line, release_date, eol_from, latest)
-SELECT u.product, u.line, NULLIF(u.release_date, '')::date, NULLIF(u.eol_from, '')::date, u.latest
+INSERT INTO runtime_eol_line (product, line, release_date, eol_from, latest, codename)
+SELECT u.product, u.line, NULLIF(u.release_date, '')::date, NULLIF(u.eol_from, '')::date, u.latest, u.codename
   FROM (SELECT unnest(sqlc.arg(products)::text[]) AS product, unnest(sqlc.arg(lines)::text[]) AS line,
                unnest(sqlc.arg(release_dates)::text[]) AS release_date, unnest(sqlc.arg(eol_froms)::text[]) AS eol_from,
-               unnest(sqlc.arg(latests)::text[]) AS latest) u;
+               unnest(sqlc.arg(latests)::text[]) AS latest, unnest(sqlc.arg(codenames)::text[]) AS codename) u;
 
 -- name: RuntimeEOLEndedDigest :one
 -- The digest of the lines that had ended on the day of the source eol's last comparison; NULL before one (00209).

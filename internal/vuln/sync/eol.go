@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"io"
+	"slices"
 	"sort"
 	"time"
 
@@ -79,11 +80,21 @@ func (s *Service) syncEOL(ctx context.Context, p Params, at *attempt) (EOLResult
 		return EOLResult{}, err
 	}
 	var st store.SyncState
+	var stored []string
 	if err := s.o.DB.Read(ctx, func(db q.DBTX) (err error) {
-		st, _, err = s.st.Get(ctx, db, store.SourceEOL, "")
+		if st, _, err = s.st.Get(ctx, db, store.SourceEOL, ""); err != nil {
+			return err
+		}
+		stored, err = q.New(db).RuntimeEOLStoredProducts(ctx)
 		return err
 	}); err != nil {
 		return EOLResult{}, err
+	}
+	// The stored data answers for the document only while it holds every product kept now: a product added to the table since the last
+	// import makes the run read the whole document, whatever its ETag or the mirror file's digest says (Q-VULN-340).
+	current := st.Complete()
+	for _, p := range runtimeeol.Products() {
+		current = current && slices.Contains(stored, p)
 	}
 	var body []byte
 	var etag string
@@ -99,7 +110,7 @@ func (s *Service) syncEOL(ctx context.Context, p Params, at *attempt) (EOLResult
 			s.countRun(store.SourceEOL, "", kindFull, outcomeUnchanged)
 			return EOLResult{Outcome: outcomeUnchanged, GradesDue: due, Note: eolPath + " is not in the mirror repository"}, err
 		}
-		if st.Complete() && bytes.Equal(st.ArchiveSHA256, item.SHA256[:]) {
+		if current && bytes.Equal(st.ArchiveSHA256, item.SHA256[:]) {
 			return s.eolUnchanged(ctx)
 		}
 		if item.Size > runtimeeol.MaxDumpBytes {
@@ -116,7 +127,7 @@ func (s *Service) syncEOL(ctx context.Context, p Params, at *attempt) (EOLResult
 		mirror = &mirrorFacts{sha256: item.SHA256, deployedBy: item.DeployedBy}
 	default:
 		ifNone := ""
-		if st.Complete() {
+		if current {
 			ifNone = st.ETag
 		}
 		dctx, cancel := context.WithTimeout(ctx, s.o.Config.Sources.OSV.Timeout)
@@ -181,6 +192,7 @@ func (s *Service) applyEOL(ctx context.Context, p Params, st store.SyncState, li
 			put.ReleaseDates = append(put.ReleaseDates, dayText(l.ReleaseDate))
 			put.EolFroms = append(put.EolFroms, dayText(l.EOLFrom))
 			put.Latests = append(put.Latests, l.Latest)
+			put.Codenames = append(put.Codenames, l.Codename)
 		}
 	}
 	res := EOLResult{Lines: len(put.Lines)}

@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
 )
 
 // DebSuiteState is the state of one suite of a Debian repository as the index state read reports it (R-DEB-014).
@@ -27,6 +28,9 @@ type DebSuiteState struct {
 	// MergedDates is, for a virtual suite, the Date of each remote member's release its last build merged, by the member's full name, as
 	// the member list writes it (repository.MemberRef, H-727).
 	MergedDates map[string]time.Time
+	// Release is the release of Debian or Ubuntu the suite's codename names, judged against the end-of-life data (Q-VULN-340); nil for a
+	// suite whose name names none.
+	Release *runtimeeol.Verdict
 }
 
 // DebIndexService reads the index state of a local Debian repository. The composition root implements it over the data port.
@@ -82,6 +86,8 @@ type suiteJSON struct {
 	SignedBy     *[]string  `json:"signedBy,omitempty"`
 	// MemberReleases is set for a virtual repository's suite and a caller who may read its configuration only.
 	MemberReleases *[]memberReleaseJSON `json:"memberReleases,omitempty"`
+	// Release is the release the suite's codename names with its end of life (Q-VULN-340).
+	Release *gen.VulnerabilityRuntime `json:"release,omitempty"`
 }
 
 type memberReleaseJSON struct {
@@ -109,6 +115,10 @@ func suiteBody(s DebSuiteState) suiteJSON {
 	}
 	if len(s.SignedBy) > 0 {
 		out.SignedBy = &s.SignedBy
+	}
+	if s.Release != nil {
+		r := toRuntime(*s.Release)
+		out.Release = &r
 	}
 	return out
 }

@@ -27,7 +27,7 @@ describe('Debian index state panel', () => {
     expect(text(stable!)).toContain('stable');
     expect(text(stable!)).toContain('Current');
     expect(stable!.querySelector('.badge')?.classList.contains('ok')).toBe(true);
-    expect(stable!.querySelectorAll('td')[1]!.textContent).toContain('42');
+    expect(stable!.querySelectorAll('td')[2]!.textContent).toContain('42');
     expect(text(stable!.querySelector('code')!)).toBe('00000000000090C0');
     expect(text(testing!)).toContain('Waiting for a build');
     expect(text(testing!)).toContain('behind by 1');
@@ -57,6 +57,29 @@ describe('Debian index state panel', () => {
     expect(failureReasonText('plain')).toBe('plain');
     expect(suiteStateText('failed')).toBe('Failed');
     expect(behindBy({ distribution: 's', changeSeq: 5, publishedSeq: 9, generation: 1, state: 'current' })).toBe(0);
+  });
+
+  it('R-DEB-014 R-VULN-056 a suite names the release its codename names with the verdict in the words of a runtime, a dash for an own name', async () => {
+    const suite = { changeSeq: 1, publishedSeq: 1, generation: 1, state: 'current' as const };
+    const { r } = await render({
+      suites: [
+        { ...suite, distribution: 'bookworm', release: { product: 'debian', name: 'Debian 12', declared: 'bookworm', state: 'supported', since: null } },
+        {
+          ...suite,
+          distribution: 'bullseye-security',
+          release: { product: 'debian', name: 'Debian 11', declared: 'bullseye-security', state: 'end_of_life', since: '2026-08-31' },
+        },
+        { ...suite, distribution: 'internal' },
+      ],
+    });
+    const cells = [...r.root.querySelectorAll('[data-testid="deb-index-release"]')];
+    expect(text(cells[0]!)).toBe('Debian 12: supported');
+    expect(text(cells[1]!)).toBe('Debian 11: end of life since 31.08.2026 (Mon.)');
+    expect(cells[1]!.querySelector('.ended')).not.toBeNull();
+    expect(cells[0]!.querySelector('.ended')).toBeNull();
+    expect(text(cells[2]!)).toBe('–');
+    const help = [...r.root.querySelectorAll('thead th')].map((h) => h.textContent ?? '').join(' ');
+    expect(help).toContain('End of life');
   });
 
   it('R-DEB-014 a repository without suites says so', async () => {

@@ -1019,12 +1019,17 @@ function deb(name: string, version: string): Buffer {
   ]);
 }
 
-/** The Debian package of {@link debPackage}, uploaded to the suite stable (R-DEB-006). */
+/**
+ * The Debian package of {@link debPackage}, uploaded to the suite stable (R-DEB-006); its newest version also to bookworm and to
+ * bullseye-security, whose names are codenames of a supported and of an ended release, so that the index state names both (Q-VULN-340).
+ */
 async function publishDeb(ctx: APIRequestContext, auth: Record<string, string>): Promise<void> {
   for (const version of debPackage.versions) {
     const file = `${debPackage.name}_${version}_amd64.deb`;
+    const suites = version === debPackage.versions.at(-1) ? ['stable', 'bookworm', 'bullseye-security'] : ['stable'];
+    const query = `${suites.map((s) => `distribution=${s}`).join('&')}&component=main`;
     const res = await patient(() =>
-      ctx.put(`/api/deb/${otherProject}/${debPackage.repo}/upload/${file}?distribution=stable&component=main`, {
+      ctx.put(`/api/deb/${otherProject}/${debPackage.repo}/upload/${file}?${query}`, {
       data: deb(debPackage.name, version),
       headers: { ...auth, 'Content-Type': 'application/vnd.debian.binary-package' },
     }),
@@ -1878,7 +1883,7 @@ export async function seedImageFacts(ctx: APIRequestContext, edge: string, pat: 
       appVersion: '2.4.1',
       description: deprecated ? 'The web API of the portal, as a chart of the old layout.' : "The portal's web API for Kubernetes.",
       type: 'application',
-      kubeVersion: '>=1.29.0-0',
+      kubeVersion: deprecated ? '>=1.16.0-0 <1.20.0-0' : '>=1.29.0-0',
       keywords: ['portal', 'api', 'graphql'],
       home: 'https://portal.example-company.com/developers/web-api',
       sources: ['https://git.example-company.com/portal/web-api'],

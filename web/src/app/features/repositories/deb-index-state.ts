@@ -13,6 +13,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { Loading } from '../../shared/ui/loading';
 import { Busy } from '../../shared/ui/busy';
+import { runtimeVerdict } from '../../shared/vulnerability/runtime-words';
 
 /** The state is read again this often while a suite waits for its build (R-DEB-014). */
 export const DEB_INDEX_POLL_INTERVAL_MS = 3_000;
@@ -61,7 +62,8 @@ export function behindBy(suite: DebSuiteState): number {
 /**
  * The index state of a local or virtual Debian repository (R-DEB-014, R-DEB-029): for each suite the change number an upload
  * answered with, the number the published generation was built from, the generation, its release date, the keys that signed it and,
- * for a failed build, the reason in words (the member reasons of a virtual repository included). While a suite waits for its build the
+ * for a failed build, the reason in words (the member reasons of a virtual repository included), and the release of Debian or Ubuntu the
+ * suite's codename names with the server's verdict on its end of life (Q-VULN-340). While a suite waits for its build the
  * state is read again every few seconds; the polling ends when the panel is left. **Rebuild all indexes** requests the full build of
  * `POST …/reindex` and answers the refusals in words.
  */
@@ -90,6 +92,17 @@ export function behindBy(suite: DebSuiteState): number {
                 </span>
                 @if (suite.state === 'failed' && suite.reason; as reason) {
                   <p class="reason" data-testid="deb-index-reason">{{ reasonText(reason) }}</p>
+                }
+              </td>
+              <!-- The release the suite's name names, with the server's verdict in the words of a version's runtime (Q-VULN-340, Q-UI-1850):
+                   "Debian 11: end of life since 31.08.2026", the verdict in the warning's colour once the release has ended. -->
+              <td data-testid="deb-index-release">
+                @if (suite.release; as r) {
+                  <span class="release"
+                    ><span translate="no">{{ r.name }}</span>:&ngsp;<span [class.ended]="r.state === 'end_of_life'">{{ verdict(r) }}</span></span
+                  >
+                } @else {
+                  –
                 }
               </td>
               <td class="num">{{ suite.changeSeq }}</td>
@@ -157,6 +170,9 @@ export function behindBy(suite: DebSuiteState): number {
       margin: var(--quader-space-1) 0 0;
       max-width: 40rem;
     }
+    .ended {
+      color: var(--quader-status-warn);
+    }
     .buttons {
       display: flex;
       gap: var(--quader-space-3);
@@ -188,6 +204,11 @@ export class DebIndexStatePanel {
     { id: 'suite', label: $localize`:@@deb.index.col.suite:Suite` },
     { id: 'state', label: $localize`:@@deb.index.col.state:State` },
     {
+      id: 'release',
+      label: $localize`:@@deb.index.col.end-of-life:End of life`,
+      help: $localize`:@@deb.index.help.end-of-life:The release of Debian or Ubuntu whose codename the suite's name is, and whether it is still supported, by the data of endoflife.date. A dash: the name is no codename of a release.`,
+    },
+    {
       id: 'change',
       label: $localize`:@@deb.index.col.change:Change number`,
       numeric: true,
@@ -209,6 +230,7 @@ export class DebIndexStatePanel {
   ];
 
   protected readonly stateText = suiteStateText;
+  protected readonly verdict = runtimeVerdict;
   protected readonly reasonText = failureReasonText;
   protected readonly behind = behindBy;
   protected readonly waiting = computed(() => (this.state()?.suites ?? []).some((s) => s.state === 'pending'));

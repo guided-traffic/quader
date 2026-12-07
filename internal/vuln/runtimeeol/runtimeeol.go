@@ -1,7 +1,8 @@
 // Package runtimeeol judges the runtimes package versions declare against the end-of-life data of the source eol (vulnerability-scanning.md
 // R-VULN-038, R-VULN-056, Q-VULN-304): a version is at its runtime's end of life when at least one release line of the runtime runs it and
 // none of those lines is supported today, so it cannot run on a supported release. The grade of such a version is C at best, as an image's
-// on an operating system at its end of life.
+// on an operating system at its end of life. A Debian repository's suite is judged the same way, by the release its codename names
+// ([SuiteVerdict], Q-VULN-340): a fact of the repository's index state, which never changes a grade.
 //
 // The products are a table (products): the end-of-life data's name of each runtime, its name on a screen and the rule by which a version's
 // declaration admits a release line. A format declares its versions' runtimes by an extractor in internal/formatdata/<id> that writes
@@ -28,6 +29,10 @@ const (
 	ProductDotNet        = "dotnet"
 	ProductDotNetFx      = "dotnetfx"
 	ProductAnsibleCore   = "ansible-core"
+	ProductKubernetes    = "kubernetes"
+	ProductDebian        = "debian"
+	ProductUbuntu        = "ubuntu"
+	maxCodename          = 32
 	maxDeclared          = 256
 	maxNeedsPerVersion   = 20
 	maxLineSegments      = 8
@@ -40,12 +45,14 @@ type Need struct {
 }
 
 // Line is a release line of a product as the end-of-life data lists it: its name ("24", "3.1", "4.6.2", "3.5-sp1"), the day it was
-// released, the day its support ended or ends (zero for none announced) and its newest version ("24.11.1", "" for none).
+// released, the day its support ended or ends (zero for none announced), its newest version ("24.11.1", "" for none) and its codename as
+// the data writes it ("Bookworm", "Noble Numbat", "" for none), by which a Debian or an Ubuntu suite names it.
 type Line struct {
 	Product, Line string
 	ReleaseDate   time.Time
 	EOLFrom       time.Time
 	Latest        string
+	Codename      string
 }
 
 // State is the verdict on one need.
@@ -71,6 +78,8 @@ type Verdict struct {
 	// TargetEndOfLife is, for a declaration that names one release line (a NuGet target framework), the day that line ended, also when
 	// a newer supported line runs the version; zero for a range and for a line that has not ended.
 	TargetEndOfLife time.Time
+	// Release is, for a suite ([SuiteVerdict]), the release line its codename names ("12", "22.04"); "" otherwise.
+	Release string
 }
 
 // Judgement is the verdict on a version: each need's, and whether the version is at its runtime's end of life.
@@ -122,7 +131,75 @@ func products() []product {
 			}
 			return sp.Contains, true
 		})},
+		// A Helm chart's kubeVersion, a constraint of the semantic versions Helm reads: commas and spaces join comparators, "||"
+		// separates alternatives. Read in node-semver's loose mode once the commas are spaces, which reads the forms charts write
+		// (">=1.19.0-0", ">= 1.21.0-0 < 1.30.0-0", "^1.20", "~1.22", ">=v1.19") as Helm does (Q-VULN-340).
+		{ProductKubernetes, "Kubernetes", rangeRule(func(s string) (func(string) bool, bool) {
+			r, err := semver.ParseRange(strings.ReplaceAll(s, ",", " "), semver.Options{Loose: true})
+			if err != nil {
+				return nil, false
+			}
+			return r.SatisfiesString, true
+		})},
+		// A Debian or an Ubuntu suite ("bookworm", "jammy-security"): the one line whose codename's first word is the suite's codename.
+		{ProductDebian, "Debian", suiteRule},
+		{ProductUbuntu, "Ubuntu", suiteRule},
 	}
+}
+
+// suiteRule is the rule of a suite: the line whose codename the suite names runs it, and no other.
+func suiteRule(declared string) (rule, bool) {
+	code := SuiteCodename(declared)
+	if code == "" {
+		return rule{}, false
+	}
+	return rule{admits: func(l Line) bool { return codenameKey(l.Codename) == code }}, true
+}
+
+// SuiteCodename is the codename a Debian suite's name names, lower-cased: the name before its first "-" or "/" ("bookworm-security",
+// "buster/updates" and "jammy-updates" name bookworm, buster and jammy). "" for a name that is no codename (letters only, 2 to 32 of
+// them), such as "main-2"; an own name such as "internal" or "stable" passes here and names no line of the data.
+func SuiteCodename(suite string) string {
+	s := strings.ToLower(strings.TrimSpace(suite))
+	if i := strings.IndexAny(s, "-/"); i >= 0 {
+		s = s[:i]
+	}
+	if len(s) < 2 || len(s) > maxCodename {
+		return ""
+	}
+	for _, c := range s {
+		if c < 'a' || c > 'z' {
+			return ""
+		}
+	}
+	return s
+}
+
+// codenameKey is the first word of a line's codename, lower-cased: "Noble Numbat" is noble, "Bookworm" bookworm.
+func codenameKey(codename string) string {
+	first, _, _ := strings.Cut(strings.TrimSpace(codename), " ")
+	return strings.ToLower(first)
+}
+
+// SuiteVerdict judges a Debian repository's suite by the release its codename names (Q-VULN-340): the line of Debian or Ubuntu whose
+// codename it is, supported or at its end of life on the day today. ok is false for a suite whose name names no release of the data (an
+// own name, testing or unstable before their release, no data yet): it has no fact.
+func SuiteVerdict(suite string, lines map[string][]Line, today time.Time) (v Verdict, ok bool) {
+	code := SuiteCodename(suite)
+	if code == "" {
+		return Verdict{}, false
+	}
+	for _, product := range []string{ProductDebian, ProductUbuntu} {
+		for _, l := range lines[product] {
+			if codenameKey(l.Codename) != code {
+				continue
+			}
+			v = judge(Need{Product: product, Declared: suite}, lines[product], today)
+			v.Release = l.Line
+			return v, true
+		}
+	}
+	return Verdict{}, false
 }
 
 // Products returns the names of the products the formats declare, the products the source eol keeps.

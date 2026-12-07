@@ -1946,6 +1946,7 @@ type RuntimeEolLine struct {
 	ReleaseDate pgtype.Date
 	EolFrom     pgtype.Date
 	Latest      string
+	Codename    string
 }
 
 type ScannerReplica struct {

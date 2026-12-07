@@ -1130,7 +1130,7 @@ func TestPad(t *testing.T) {
 }
 
 // TestR_VULN_056_TheEndOfLifeDataReadsAsTheSourcesDocument: the stub's end-of-life data is a document the sync's reader takes, with the
-// four products the formats declare; a change serves a new ETag. About 1.5 KB, milliseconds.
+// products the source keeps; a change serves a new ETag. About 2.5 KB, milliseconds.
 func TestR_VULN_056_TheEndOfLifeDataReadsAsTheSourcesDocument(t *testing.T) {
 	f := newServer(t, Config{})
 	r := f.get(EOLPath)
@@ -1138,7 +1138,7 @@ func TestR_VULN_056_TheEndOfLifeDataReadsAsTheSourcesDocument(t *testing.T) {
 	if r.status != 200 || err != nil || len(lines[runtimeeol.ProductNodeJS]) != 4 || lines["python"] != nil {
 		t.Fatalf("%d %v: %v", r.status, err, lines)
 	}
-	f.stub.SetEOL(map[string][]EOLRelease{"nodejs": {{"24", "2025-05-06", "", ""}}})
+	f.stub.SetEOL(map[string][]EOLRelease{"nodejs": {{"24", "2025-05-06", "", "", ""}}})
 	if r2 := f.get(EOLPath, "If-None-Match", r.header.Get("ETag")); r2.status != 200 {
 		t.Errorf("after a change: %d", r2.status)
 	}

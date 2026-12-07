@@ -118,7 +118,8 @@ SELECT c.path, c.sha256, d.size, d.gzip
 -- with their status and what the page shows of them, the files' verdicts and releases, the Debian contents' state, the signatures with
 -- their trust, the Ansible documentation built for the versions (its generator, its entries and its bytes, so a rebuild that changes
 -- the search words changes it too) and the state of a role's documentation, the image scans' outcome, the runtimes the versions declare
--- with the lines of the end-of-life data that have ended (R-VULN-056).
+-- with the lines of the end-of-life data that have ended (R-VULN-056), and those lines for an OCI package with a chart that declares a
+-- kubeVersion (Q-VULN-340).
 -- No time of a check (scanned_at, checked_at, synced_at, computed_at) enters it: a rescan that finds the same renders no package whole.
 -- checks is apart from it: the malware checks of the package's files (when, under which set and its date), which the lists of versions
 -- and the versions' states carry (malware-scanning.md Q-MAL-133): a change of checks alone renders those again, nothing else.
@@ -150,7 +151,14 @@ SELECT r.format, p.name,
          -- the packages that declare a runtime again, the day it comes, with no other write.
          COALESCE((SELECT string_agg(pv.id::text || ' ' || n.product || ' ' || n.declared, ',' ORDER BY pv.id, n.product, n.declared)
                      FROM package_versions pv JOIN package_runtimes n ON n.version_id = pv.id WHERE pv.package_id = p.id)
-                  || (SELECT encode(es.ended_digest, 'hex') FROM vuln_source_state es WHERE es.source = 'eol' AND es.ecosystem = ''), ''),
+                  || (SELECT encode(es.ended_digest, 'hex') FROM vuln_source_state es WHERE es.source = 'eol' AND es.ecosystem = ''), '')
+         -- A Helm chart's kubeVersion, which its manifest's facts hold (Q-VULN-340): the same line's end renders an OCI package that
+         -- holds a chart that declares one.
+         || '/' ||
+         COALESCE((SELECT encode(es.ended_digest, 'hex') FROM vuln_source_state es
+                    WHERE es.source = 'eol' AND es.ecosystem = '' AND r.format = 'oci'
+                      AND EXISTS (SELECT 1 FROM oci_manifests m
+                                   WHERE m.repo_id = p.repo_id AND m.name = p.name AND m.config_facts -> 'chart' ->> 'kubeVersion' <> '')), ''),
          '|' ORDER BY p.id)) AS fingerprint,
        md5(string_agg(COALESCE(fl.checks, ''), '|' ORDER BY p.id)) AS checks
   FROM packages p JOIN repositories r ON r.id = p.repo_id

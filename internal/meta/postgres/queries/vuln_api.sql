@@ -405,6 +405,33 @@ SELECT p.repo_id, p.name, pv.version, n.product, n.declared
  WHERE pv.trashed_at IS NULL
  ORDER BY p.repo_id, p.name, pv.version, n.product, n.declared;
 
+-- name: VulnChartRuntimeNeeds :many
+-- The kubeVersion of the Helm charts the given holders of OCI tags stand for (R-VULN-038, Q-VULN-340): read through the digest of the tag's
+-- manifest from the chart's facts of its configuration (oci_manifests.config_facts, R-OCI-042), so that a local tag and a remote's tag,
+-- which has no version row, are read alike, as VulnImageGradeScans reads their scans. The parallel arrays are VulnRuntimeNeeds'; one
+-- statement however many holders (R-VULN-039). A tag of an image, of another artifact or of a chart without kubeVersion has no row.
+WITH h AS (
+    SELECT unnest(sqlc.arg(repo_ids)::bigint[]) AS repo_id, unnest(sqlc.arg(names)::text[]) AS name,
+           unnest(sqlc.arg(versions)::text[]) AS version
+), tagged AS (
+    SELECT h.repo_id, h.name, h.version, i.blob_sha256 AS digest
+      FROM h
+      JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
+      JOIN package_versions pv ON pv.package_id = p.id AND pv.version = h.version
+      JOIN items i ON i.id = pv.lead_item_id
+     WHERE pv.trashed_at IS NULL
+    UNION ALL
+    SELECT h.repo_id, h.name, h.version, t.manifest_sha256
+      FROM h
+      JOIN oci_remote_tags t ON t.repo_id = h.repo_id AND t.name = h.name AND t.version = h.version
+)
+SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.version::text AS version,
+       (m.config_facts -> 'chart' ->> 'kubeVersion')::text AS declared
+  FROM tagged g
+  JOIN oci_manifests m ON m.repo_id = g.repo_id AND m.name = g.name AND m.digest = g.digest
+ WHERE m.config_facts ->> 'kind' = 'chart' AND COALESCE(m.config_facts -> 'chart' ->> 'kubeVersion', '') <> ''
+ ORDER BY 1, 2, 3, 4;
+
 -- name: VulnGradeCounts :many
 -- The open findings of the given (name, version) pairs of one format that the caller can read, per repository, version and severity:
 -- the counts behind the grades of a page of the packages list and of a package's versions (R-VULN-039), one statement however many

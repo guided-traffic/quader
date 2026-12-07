@@ -96,6 +96,72 @@ func (q *Queries) VulnAdvisoryResolve(ctx context.Context, arg VulnAdvisoryResol
 	return i, err
 }
 
+const vulnChartRuntimeNeeds = `-- name: VulnChartRuntimeNeeds :many
+WITH h AS (
+    SELECT unnest($1::bigint[]) AS repo_id, unnest($2::text[]) AS name,
+           unnest($3::text[]) AS version
+), tagged AS (
+    SELECT h.repo_id, h.name, h.version, i.blob_sha256 AS digest
+      FROM h
+      JOIN packages p ON p.repo_id = h.repo_id AND p.name = h.name
+      JOIN package_versions pv ON pv.package_id = p.id AND pv.version = h.version
+      JOIN items i ON i.id = pv.lead_item_id
+     WHERE pv.trashed_at IS NULL
+    UNION ALL
+    SELECT h.repo_id, h.name, h.version, t.manifest_sha256
+      FROM h
+      JOIN oci_remote_tags t ON t.repo_id = h.repo_id AND t.name = h.name AND t.version = h.version
+)
+SELECT g.repo_id::bigint AS repo_id, g.name::text AS name, g.version::text AS version,
+       (m.config_facts -> 'chart' ->> 'kubeVersion')::text AS declared
+  FROM tagged g
+  JOIN oci_manifests m ON m.repo_id = g.repo_id AND m.name = g.name AND m.digest = g.digest
+ WHERE m.config_facts ->> 'kind' = 'chart' AND COALESCE(m.config_facts -> 'chart' ->> 'kubeVersion', '') <> ''
+ ORDER BY 1, 2, 3, 4
+`
+
+type VulnChartRuntimeNeedsParams struct {
+	RepoIds  []int64
+	Names    []string
+	Versions []string
+}
+
+type VulnChartRuntimeNeedsRow struct {
+	RepoID   int64
+	Name     string
+	Version  string
+	Declared string
+}
+
+// The kubeVersion of the Helm charts the given holders of OCI tags stand for (R-VULN-038, Q-VULN-340): read through the digest of the tag's
+// manifest from the chart's facts of its configuration (oci_manifests.config_facts, R-OCI-042), so that a local tag and a remote's tag,
+// which has no version row, are read alike, as VulnImageGradeScans reads their scans. The parallel arrays are VulnRuntimeNeeds'; one
+// statement however many holders (R-VULN-039). A tag of an image, of another artifact or of a chart without kubeVersion has no row.
+func (q *Queries) VulnChartRuntimeNeeds(ctx context.Context, arg VulnChartRuntimeNeedsParams) ([]VulnChartRuntimeNeedsRow, error) {
+	rows, err := q.db.Query(ctx, vulnChartRuntimeNeeds, arg.RepoIds, arg.Names, arg.Versions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VulnChartRuntimeNeedsRow{}
+	for rows.Next() {
+		var i VulnChartRuntimeNeedsRow
+		if err := rows.Scan(
+			&i.RepoID,
+			&i.Name,
+			&i.Version,
+			&i.Declared,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const vulnClaimedMatches = `-- name: VulnClaimedMatches :many
 SELECT ecosystem, advisory_id, name, kind, first_seen_at
   FROM vuln_claimed_match

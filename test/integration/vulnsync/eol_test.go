@@ -9,13 +9,14 @@ import (
 	"github.com/guided-traffic/quader/test/osvstub"
 )
 
-// eolLines is the number of release lines of the products the formats declare in the stub's data (osvstub.DefaultEOL without python).
-const eolLines = 13
+// eolLines is the number of release lines of the products the source keeps in the stub's data (osvstub.DefaultEOL without python).
+const eolLines = 19
 
-// TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses: vuln-sync-eol imports the lines of the four products the formats declare and
+// TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses: vuln-sync-eol imports the lines of the products the source keeps and
 // leaves the others; the next run asks with If-None-Match and changes nothing; a line whose day has come (the stored date moved to today,
 // as the clock would move past it) makes the graded formats' packages due on the next run, a 304 included; a document that lacks a product
-// is refused and the stored lines stay. The stub's data of 1.5 KB, about 4 s with the stack.
+// is refused and the stored lines stay; a stored set that lacks a kept product is read again whole (Q-VULN-340). The stub's data of
+// 2.5 KB, about 4 s with the stack.
 func TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses(t *testing.T) {
 	e := newEnv(t, options{})
 	e.st.Repository("npm-local", "local", "npm", "{}")
@@ -61,6 +62,18 @@ func TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses(t *testing.T) {
 		t.Errorf("a line that ended today: %s, %d due", j.Result, due())
 	}
 
+	// Stored data that lacks a product kept now (one added to the table since the last import) is read again whole, without
+	// If-None-Match (Q-VULN-340).
+	e.st.Exec(`DELETE FROM runtime_eol_line WHERE product = 'kubernetes'`)
+	e.stub.ResetCounts()
+	e.mustSucceed(taskEOL, nil)
+	if c := e.stub.Counts().Path(osvstub.EOLPath); c.Conditional != 0 || e.number(`SELECT count(*) FROM runtime_eol_line WHERE product = 'kubernetes'`) != 2 {
+		t.Errorf("a stored set without kubernetes: %+v\n%s", c, e.requestLog())
+	}
+	if got := e.text(`SELECT codename FROM runtime_eol_line WHERE product = 'ubuntu' AND line = '24.04'`); got != "Noble Numbat" {
+		t.Errorf("the codename of Ubuntu 24.04: %q", got)
+	}
+
 	// A document without the other products is refused; the stored lines stay.
 	e.stub.SetEOL(map[string][]osvstub.EOLRelease{"nodejs": {{Name: "24", ReleaseDate: "2025-05-06"}}})
 	if got := e.mustFail(taskEOL, "eol", "", nil); got != "upstream_error" {
@@ -72,7 +85,7 @@ func TestR_VULN_056_TheEndOfLifeDataIsImportedAndADayPasses(t *testing.T) {
 }
 
 // TestR_VULN_056_TheEndOfLifeDataIsReadFromTheMirrorRepository: in mode repository the run reads eol/products-full.json of the mirror
-// repository, makes no request, records the import, and reads the same bytes once (R-VULN-005). About 3 s with the stack, 1.5 KB.
+// repository, makes no request, records the import, and reads the same bytes once (R-VULN-005). About 3 s with the stack, 2.5 KB.
 func TestR_VULN_056_TheEndOfLifeDataIsReadFromTheMirrorRepository(t *testing.T) {
 	e := newEnv(t, options{Env: []string{
 		"QUADER_VULNERABILITIES_SOURCES_EOL_MODE=repository", "QUADER_VULNERABILITIES_SOURCES_EOL_REPOSITORY=" + mirrorName,

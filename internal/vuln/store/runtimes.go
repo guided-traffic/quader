@@ -23,15 +23,10 @@ func (a *API) RuntimeNeeds(ctx context.Context, holders []Candidate) ([]RuntimeN
 	if len(holders) == 0 {
 		return nil, nil
 	}
-	p := q.VulnRuntimeNeedsParams{
-		RepoIds: make([]int64, len(holders)), Names: make([]string, len(holders)), Versions: make([]string, len(holders)),
-	}
-	for i, h := range holders {
-		p.RepoIds[i], p.Names[i], p.Versions[i] = h.RepoID, h.Package, h.Version
-	}
+	repos, names, versions := holderArrays(holders)
 	var rows []q.VulnRuntimeNeedsRow
 	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
-		rows, err = q.New(db).VulnRuntimeNeeds(ctx, p)
+		rows, err = q.New(db).VulnRuntimeNeeds(ctx, q.VulnRuntimeNeedsParams{RepoIds: repos, Names: names, Versions: versions})
 		return err
 	})
 	out := make([]RuntimeNeed, 0, len(rows))
@@ -39,6 +34,34 @@ func (a *API) RuntimeNeeds(ctx context.Context, holders []Candidate) ([]RuntimeN
 		out = append(out, RuntimeNeed{RepoID: r.RepoID, Name: r.Name, Version: r.Version, Need: runtimeeol.Need{Product: r.Product, Declared: r.Declared}})
 	}
 	return out, err
+}
+
+// ChartRuntimeNeeds returns the Kubernetes the Helm charts the holders' OCI tags stand for declare by their kubeVersion, read through
+// each tag's manifest digest from the chart's facts, a remote's tags included (Q-VULN-340); one statement however many holders.
+func (a *API) ChartRuntimeNeeds(ctx context.Context, holders []Candidate) ([]RuntimeNeed, error) {
+	if len(holders) == 0 {
+		return nil, nil
+	}
+	repos, names, versions := holderArrays(holders)
+	var rows []q.VulnChartRuntimeNeedsRow
+	err := a.db.Read(ctx, func(db q.DBTX) (err error) {
+		rows, err = q.New(db).VulnChartRuntimeNeeds(ctx, q.VulnChartRuntimeNeedsParams{RepoIds: repos, Names: names, Versions: versions})
+		return err
+	})
+	out := make([]RuntimeNeed, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, RuntimeNeed{RepoID: r.RepoID, Name: r.Name, Version: r.Version, Need: runtimeeol.Need{Product: runtimeeol.ProductKubernetes, Declared: r.Declared}})
+	}
+	return out, err
+}
+
+// holderArrays are the holders as the statements' parallel arrays.
+func holderArrays(holders []Candidate) (repos []int64, names, versions []string) {
+	repos, names, versions = make([]int64, len(holders)), make([]string, len(holders)), make([]string, len(holders))
+	for i, h := range holders {
+		repos[i], names[i], versions[i] = h.RepoID, h.Package, h.Version
+	}
+	return repos, names, versions
 }
 
 // RuntimeLines returns the release lines of the products the source eol stored, by product.
@@ -57,6 +80,7 @@ func LinesOf(rows []q.RuntimeEOLLinesRow) map[string][]runtimeeol.Line {
 	for _, r := range rows {
 		out[r.Product] = append(out[r.Product], runtimeeol.Line{
 			Product: r.Product, Line: r.Line, ReleaseDate: dayOf(r.ReleaseDate), EOLFrom: dayOf(r.EolFrom), Latest: r.Latest,
+			Codename: r.Codename,
 		})
 	}
 	return out

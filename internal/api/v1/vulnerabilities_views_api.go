@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 	"github.com/guided-traffic/quader/internal/vuln/report"
+	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 )
 
@@ -49,14 +50,7 @@ func toGrade(g report.VersionGrade) gen.VulnerabilityGrade {
 	if len(g.Runtimes) > 0 {
 		rs := make([]gen.VulnerabilityRuntime, 0, len(g.Runtimes))
 		for _, v := range g.Runtimes {
-			r := gen.VulnerabilityRuntime{Product: v.Product, Name: v.Label, Declared: v.Declared, State: gen.VulnerabilityRuntimeState(v.State)}
-			if !v.Since.IsZero() {
-				r.Since = &openapi_types.Date{Time: v.Since}
-			}
-			if !v.TargetEndOfLife.IsZero() {
-				r.TargetEndOfLife = &openapi_types.Date{Time: v.TargetEndOfLife}
-			}
-			rs = append(rs, r)
+			rs = append(rs, toRuntime(v))
 		}
 		out.Runtimes = &rs
 	}
@@ -67,6 +61,23 @@ func toGrade(g report.VersionGrade) gen.VulnerabilityGrade {
 		out.Scanner, out.ScannerVersion, out.Database = &f.Scanner, optionalText(f.ToolVersion), toDatabaseRef(f.Database)
 	}
 	return out
+}
+
+// toRuntime is a verdict on a runtime in the answer (R-VULN-038): a version's need, or the release a Debian suite names, whose name is
+// the release's (Debian 12, Q-VULN-340).
+func toRuntime(v runtimeeol.Verdict) gen.VulnerabilityRuntime {
+	name := v.Label
+	if v.Release != "" {
+		name += " " + v.Release
+	}
+	r := gen.VulnerabilityRuntime{Product: v.Product, Name: name, Declared: v.Declared, State: gen.VulnerabilityRuntimeState(v.State)}
+	if !v.Since.IsZero() {
+		r.Since = &openapi_types.Date{Time: v.Since}
+	}
+	if !v.TargetEndOfLife.IsZero() {
+		r.TargetEndOfLife = &openapi_types.Date{Time: v.TargetEndOfLife}
+	}
+	return r
 }
 
 // dayOf is a day of the answer; nil for none.

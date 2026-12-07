@@ -54,6 +54,7 @@ func TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues(t *testing.T) {
 	cfg, _ := json.Marshal(map[string]any{
 		"apiVersion": "v2", "name": "web", "version": "0.3.0", "appVersion": "2.4.1", "description": "The portal's web API.",
 		"type": "application", "deprecated": true, "keywords": []string{"web", "api"}, "home": "https://example.com/web",
+		"kubeVersion":  ">=1.16.0-0, <1.20.0-0",
 		"dependencies": []map[string]string{{"name": "redis", "version": "^19.0.0", "repository": "oci://registry.example.com/charts"}},
 	})
 	content := chartArchive(t, map[string]string{
@@ -119,5 +120,30 @@ func TestR_OCI_042_AChartsPageShowsItsFactsReadmeAndValues(t *testing.T) {
 	items, _ := vs.JSON(t)["items"].([]any)
 	if len(items) != 1 || items[0].(map[string]any)["kind"] != "helm-chart" || items[0].(map[string]any)["deprecation"] == nil {
 		t.Errorf("the list by content's kind: %d %s", vs.Status, vs.Body)
+	}
+
+	// Q-VULN-340: the chart's kubeVersion is a runtime of its grade, read through the tag's manifest from the chart's facts; only Kubernetes
+	// lines that have ended admit it, so it is at its end of life, a fact beside N/A, which it never changes (a chart is not an image).
+	// The lines are written as the source eol stores them (its import is test/integration/vulnsync's).
+	p.st.Exec(`INSERT INTO runtime_eol_line (product, line, release_date, eol_from, latest) VALUES
+		('kubernetes', '1.35', '2025-12-17', '2099-02-28', '1.35.11'), ('kubernetes', '1.19', '2020-08-26', '2021-10-28', '1.19.16')`)
+	g := p.st.Do(apiRep, http.MethodGet, "/api/v1/packages/"+id+"/versions/0.3.0/vulnerabilities", p.admin, nil)
+	var gv struct {
+		Repositories []struct {
+			Grade struct {
+				Grade     string
+				EndOfLife *struct{ Kind, Name, Since string }
+				Runtimes  []struct{ Product, Name, Declared, State, Since string }
+			}
+		}
+	}
+	if err := json.Unmarshal(g.Body, &gv); err != nil || g.Status != http.StatusOK || len(gv.Repositories) != 1 {
+		t.Fatalf("the chart's grade: %d %s", g.Status, g.Body)
+	}
+	cg := gv.Repositories[0].Grade
+	if cg.Grade != "N/A" || cg.EndOfLife == nil || cg.EndOfLife.Kind != "runtime" || cg.EndOfLife.Name != "Kubernetes" || len(cg.Runtimes) != 1 ||
+		cg.Runtimes[0].Product != "kubernetes" || cg.Runtimes[0].Declared != ">=1.16.0-0, <1.20.0-0" || cg.Runtimes[0].State != "end_of_life" ||
+		cg.Runtimes[0].Since != "2021-10-28" {
+		t.Errorf("the chart's grade: %s", g.Body)
 	}
 }

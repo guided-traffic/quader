@@ -30851,7 +30851,7 @@
     </unit>
     <unit id="deb.index.state.current">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:24</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:25</note>
       </notes>
       <segment>
         <source>Current</source>
@@ -30859,7 +30859,7 @@
     </unit>
     <unit id="deb.index.state.failed">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:26</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:27</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -30867,7 +30867,7 @@
     </unit>
     <unit id="deb.index.state.pending">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:28</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:29</note>
       </notes>
       <segment>
         <source>Waiting for a build</source>
@@ -30875,7 +30875,7 @@
     </unit>
     <unit id="deb.index.reason.no-key">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:42</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:43</note>
       </notes>
       <segment>
         <source>The repository has no primary signing key, so nothing can be signed. Reinstate a withheld key, or create a next key and promote it.</source>
@@ -30883,7 +30883,7 @@
     </unit>
     <unit id="deb.index.reason.unverified">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:44</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:45</note>
       </notes>
       <segment>
         <source>A member&apos;s release could not be verified against its upstream keys: <ph id="0" equiv="member" disp="detail"/>.</source>
@@ -30891,7 +30891,7 @@
     </unit>
     <unit id="deb.index.reason.expired">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:46</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:47</note>
       </notes>
       <segment>
         <source>A member&apos;s release has expired: <ph id="0" equiv="member" disp="detail"/>.</source>
@@ -30899,7 +30899,7 @@
     </unit>
     <unit id="deb.index.reason.rollback">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:48</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:49</note>
       </notes>
       <segment>
         <source>A member&apos;s release is older than the one already merged: <ph id="0" equiv="member" disp="detail"/>. Take the member out and add it back to accept the older release.</source>
@@ -30907,7 +30907,7 @@
     </unit>
     <unit id="deb.index.reason.unreadable">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:50</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:51</note>
       </notes>
       <segment>
         <source>A member of this virtual repository cannot be read with your permissions: <ph id="0" equiv="member" disp="detail"/>.</source>
@@ -30915,7 +30915,7 @@
     </unit>
     <unit id="deb.index.heading">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:73,74</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:75,76</note>
       </notes>
       <segment>
         <source>Index state</source>
@@ -30923,7 +30923,7 @@
     </unit>
     <unit id="deb.index.intro">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:75,79</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:77,81</note>
       </notes>
       <segment>
         <source> The indexes of each suite are built from the stored packages a moment after a change. A client that must see an upload at once waits for the change number the upload answered with. </source>
@@ -30931,7 +30931,7 @@
     </unit>
     <unit id="deb.index.behind">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:99</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:112</note>
       </notes>
       <segment>
         <source>behind by</source>
@@ -30939,7 +30939,7 @@
     </unit>
     <unit id="deb.index.reindex">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:124,125</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:137,138</note>
       </notes>
       <segment>
         <source> Rebuild all indexes </source>
@@ -30947,7 +30947,7 @@
     </unit>
     <unit id="deb.index.reindex-hint">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:128,131</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:141,144</note>
       </notes>
       <segment>
         <source> Rebuilds every suite from the stored packages, drops suites without packages and removes rows of items that no longer exist. </source>
@@ -30955,7 +30955,7 @@
     </unit>
     <unit id="deb.index.started">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:134,135</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:147,148</note>
       </notes>
       <segment>
         <source>The rebuild is queued.</source>
@@ -30963,7 +30963,7 @@
     </unit>
     <unit id="deb.index.running">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:136,138</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:149,151</note>
       </notes>
       <segment>
         <source>A rebuild is already queued or running.</source>
@@ -30971,7 +30971,7 @@
     </unit>
     <unit id="deb.index.job-link">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:139,140</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:152,153</note>
       </notes>
       <segment>
         <source>Open the jobs</source>
@@ -30979,7 +30979,7 @@
     </unit>
     <unit id="deb.index.loading">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:148,150</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:161,163</note>
       </notes>
       <segment>
         <source>Loading the index state.</source>
@@ -30987,7 +30987,7 @@
     </unit>
     <unit id="deb.index.caption">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:185</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:201</note>
       </notes>
       <segment>
         <source>Suites of this repository</source>
@@ -30995,7 +30995,7 @@
     </unit>
     <unit id="deb.index.empty">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:186</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:202</note>
       </notes>
       <segment>
         <source>No suite has packages yet. A suite appears with the first package uploaded to it.</source>
@@ -31003,7 +31003,7 @@
     </unit>
     <unit id="deb.index.col.suite">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:188</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:204</note>
       </notes>
       <segment>
         <source>Suite</source>
@@ -31011,15 +31011,31 @@
     </unit>
     <unit id="deb.index.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:189</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:205</note>
       </notes>
       <segment>
         <source>State</source>
       </segment>
     </unit>
+    <unit id="deb.index.col.end-of-life">
+      <notes>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:208</note>
+      </notes>
+      <segment>
+        <source>End of life</source>
+      </segment>
+    </unit>
+    <unit id="deb.index.help.end-of-life">
+      <notes>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:209</note>
+      </notes>
+      <segment>
+        <source>The release of Debian or Ubuntu whose codename the suite&apos;s name is, and whether it is still supported, by the data of endoflife.date. A dash: the name is no codename of a release.</source>
+      </segment>
+    </unit>
     <unit id="deb.index.col.change">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:192</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:213</note>
       </notes>
       <segment>
         <source>Change number</source>
@@ -31027,7 +31043,7 @@
     </unit>
     <unit id="deb.index.help.change">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:194</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:215</note>
       </notes>
       <segment>
         <source>The number an upload answered with. It rises with every change of the suite.</source>
@@ -31035,7 +31051,7 @@
     </unit>
     <unit id="deb.index.col.published">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:198</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:219</note>
       </notes>
       <segment>
         <source>Published number</source>
@@ -31043,7 +31059,7 @@
     </unit>
     <unit id="deb.index.help.published">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:200</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:221</note>
       </notes>
       <segment>
         <source>The change number the published indexes were built from. The suite is current when it reaches the change number.</source>
@@ -31051,7 +31067,7 @@
     </unit>
     <unit id="deb.index.col.generation">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:202</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:223</note>
       </notes>
       <segment>
         <source>Generation</source>
@@ -31059,7 +31075,7 @@
     </unit>
     <unit id="deb.index.col.release">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:203</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:224</note>
       </notes>
       <segment>
         <source>Release date</source>
@@ -31067,7 +31083,7 @@
     </unit>
     <unit id="deb.index.col.signed">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:206</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:227</note>
       </notes>
       <segment>
         <source>Signed by</source>
@@ -31075,7 +31091,7 @@
     </unit>
     <unit id="deb.index.help.signed">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:207</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:228</note>
       </notes>
       <segment>
         <source>The fingerprints of the keys that signed the published release, shortened to their last sixteen digits.</source>
@@ -31083,7 +31099,7 @@
     </unit>
     <unit id="deb.index.reindex.title">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:278</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:300</note>
       </notes>
       <segment>
         <source>Rebuild all indexes</source>
@@ -31091,7 +31107,7 @@
     </unit>
     <unit id="deb.index.reindex.line">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:280</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:302</note>
       </notes>
       <segment>
         <source>Every suite is built again from the stored packages. Suites without packages are dropped. Clients keep reading the published indexes until the new ones are ready.</source>
@@ -31099,7 +31115,7 @@
     </unit>
     <unit id="deb.index.reindex.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:282</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:304</note>
       </notes>
       <segment>
         <source>Rebuild</source>
@@ -31107,7 +31123,7 @@
     </unit>
     <unit id="deb.index.reindex.done">
       <notes>
-        <note category="location">src/app/features/repositories/deb-index-state.ts:291</note>
+        <note category="location">src/app/features/repositories/deb-index-state.ts:313</note>
       </notes>
       <segment>
         <source>The rebuild was requested.</source>

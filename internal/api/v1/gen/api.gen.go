@@ -15736,7 +15736,10 @@ type DebIndexState struct {
 		PublishedSeq int64 `json:"publishedSeq"`
 
 		// Reason Why the last build failed (`no_signing_key`, `member_unverified: <key>`, ...), while the state is `failed`.
-		Reason      *string                  `json:"reason,omitempty"`
+		Reason *string `json:"reason,omitempty"`
+
+		// Release A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a Debian repository's suite names (Q-VULN-340).
+		Release     *VulnerabilityRuntime    `json:"release,omitempty"`
 		ReleaseDate *time.Time               `json:"releaseDate,omitempty"`
 		SignedBy    *[]string                `json:"signedBy,omitempty"`
 		State       DebIndexStateSuitesState `json:"state"`
@@ -27258,15 +27261,15 @@ type VulnerabilityPackageReport struct {
 // VulnerabilityResolvedReason defines model for VulnerabilityResolvedReason.
 type VulnerabilityResolvedReason string
 
-// VulnerabilityRuntime A runtime a version declares, judged against the end-of-life data (R-VULN-038).
+// VulnerabilityRuntime A runtime a version declares, judged against the end-of-life data (R-VULN-038); also the release a Debian repository's suite names (Q-VULN-340).
 type VulnerabilityRuntime struct {
-	// Declared The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`) or a target framework (`net6.0`, `net462`).
+	// Declared The declaration as the version writes it: a range (`^14`, `>=2.9,<2.11`, a Helm chart's kubeVersion `>=1.19.0-0`) or a target framework (`net6.0`, `net462`); for a suite its name (`bookworm-security`).
 	Declared string `json:"declared"`
 
-	// Name The runtime's name: Node.js, .NET, .NET Framework, ansible-core.
+	// Name The runtime's name: Node.js, .NET, .NET Framework, ansible-core, Kubernetes; for a suite the release it names (Debian 12, Ubuntu 22.04).
 	Name string `json:"name"`
 
-	// Product The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core.
+	// Product The product of the end-of-life data: nodejs, dotnet, dotnetfx, ansible-core, kubernetes; debian or ubuntu for a suite.
 	Product string `json:"product"`
 
 	// Since `end_of_life`: the day the last line that runs the version ended; null otherwise.

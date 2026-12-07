@@ -62,6 +62,13 @@ func TestR_VULN_038_TheVerdictOnARuntime(t *testing.T) {
 		{Need{ProductAnsibleCore, ">=2.9,<2.11"}, StateEndOfLife, "2022-05-23", ""},
 		{Need{ProductAnsibleCore, ">=2.15.0"}, StateSupported, "", ""},
 		{Need{ProductAnsibleCore, ">=3.0"}, StateUnknown, "", ""},
+		// A Helm chart's kubeVersion (Q-VULN-340): commas join comparators, as Helm reads them.
+		{Need{ProductKubernetes, ">=1.19.0-0"}, StateSupported, "", ""},
+		{Need{ProductKubernetes, "<1.20.0-0"}, StateEndOfLife, "2021-10-28", ""},
+		{Need{ProductKubernetes, ">=1.16.0-0, <1.30.0-0"}, StateEndOfLife, "2025-02-28", ""},
+		{Need{ProductKubernetes, ">= 1.21.0-0 < 1.35.0-0"}, StateEndOfLife, "2026-10-27", ""},
+		{Need{ProductKubernetes, "^1.20"}, StateSupported, "", ""},
+		{Need{ProductKubernetes, ">=v1.40"}, StateUnknown, "", ""},
 		// A product the table does not know has no verdict.
 		{Need{"python", ">=3.8"}, StateUnknown, "", ""},
 	} {
@@ -135,8 +142,11 @@ func TestR_VULN_038_TheTargetFrameworksOfNuGet(t *testing.T) {
 // refuse the document as a whole; a product nobody keeps is not read. The fixture and a few hundred bytes, milliseconds.
 func TestR_VULN_056_TheDocumentIsReadWithinItsBounds(t *testing.T) {
 	lines := fixture(t)
-	if len(lines) != 4 || len(lines[ProductNodeJS]) != 9 || lines["python"] != nil {
+	if len(lines) != 7 || len(lines[ProductNodeJS]) != 9 || lines["python"] != nil {
 		t.Fatalf("the products: %d, nodejs %d", len(lines), len(lines[ProductNodeJS]))
+	}
+	if u := lines[ProductUbuntu][2]; u.Line != "22.04" || u.Codename != "Jammy Jellyfish" || lines[ProductKubernetes][0].Codename != "" {
+		t.Fatalf("the codenames: %+v", u)
 	}
 	n24 := lines[ProductNodeJS][1]
 	if n24.Line != "24" || fmtDay(n24.EOLFrom) != "2028-04-30" || fmtDay(n24.ReleaseDate) != "2025-05-06" || n24.Latest == "" {
@@ -177,9 +187,44 @@ func TestR_VULN_056_TheDocumentIsReadWithinItsBounds(t *testing.T) {
 		"a product twice":    []byte(strings.Replace(string(doc(`[{"name":"24","releaseDate":"2025-05-06","eolFrom":null}]`)), `{"name":"other"`, `{"name":"nodejs","releases":[{"name":"1","releaseDate":"2020-01-01"}]},{"name":"other"`, 1)),
 		"too deeply nested":  []byte(strings.Repeat("[", 100) + strings.Repeat("]", 100)),
 		"a release not read": doc(`{"name":"24"}`),
+		"a codename":         doc(`[{"name":"24","releaseDate":"2025-05-06","eolFrom":null,"codename":"` + strings.Repeat("x", 65) + `"}]`),
 	} {
 		if _, err := Decode(bad, Products()); err == nil {
 			t.Errorf("%s: decoded", name)
 		}
+	}
+}
+
+// TestR_VULN_056_ASuiteIsJudgedByTheReleaseItsCodenameNames: a Debian repository's suite names a release of Debian or Ubuntu by its
+// codename, a suffix of updates, security or backports included; an own name, a suite of no released codename and no data have no fact.
+// The 5 KB fixture, microseconds.
+func TestR_VULN_056_ASuiteIsJudgedByTheReleaseItsCodenameNames(t *testing.T) {
+	lines := fixture(t)
+	for _, tc := range []struct {
+		suite, product, release string
+		state                   State
+		since                   string
+	}{
+		{"bookworm", ProductDebian, "12", StateSupported, ""},
+		{"bookworm-security", ProductDebian, "12", StateSupported, ""},
+		{"Bullseye-backports", ProductDebian, "11", StateEndOfLife, "2026-08-31"},
+		{"buster/updates", ProductDebian, "10", StateEndOfLife, "2024-06-30"},
+		{"jammy-updates", ProductUbuntu, "22.04", StateSupported, ""},
+		{"noble", ProductUbuntu, "24.04", StateSupported, ""},
+		{"focal", ProductUbuntu, "20.04", StateEndOfLife, "2025-05-31"},
+	} {
+		v, ok := SuiteVerdict(tc.suite, lines, today)
+		if !ok || v.Product != tc.product || v.Release != tc.release || v.State != tc.state || fmtDay(v.Since) != tc.since ||
+			v.Declared != tc.suite || !v.TargetEndOfLife.IsZero() {
+			t.Errorf("%s: %+v (%v)", tc.suite, v, ok)
+		}
+	}
+	for _, suite := range []string{"stable", "internal", "forky", "sid", "main-2", "x", "release2", ""} {
+		if v, ok := SuiteVerdict(suite, lines, today); ok {
+			t.Errorf("%q has a fact: %+v", suite, v)
+		}
+	}
+	if _, ok := SuiteVerdict("bookworm", nil, today); ok {
+		t.Error("a fact without data")
 	}
 }

@@ -37,9 +37,9 @@ const (
 type Need = runtimeeol.Need
 
 // declarations is the table of the formats whose versions declare a runtime, with the products they declare: npm's engines.node, a NuGet
-// package's target frameworks (.NET and .NET Framework), an Ansible collection's requires_ansible. Debian (a suite, not a field of a
-// version), OCI (an image's OS comes from its scan; a Helm chart's kubeVersion is not read yet), generic files and ClamAV
-// definitions declare none.
+// package's target frameworks (.NET and .NET Framework), an Ansible collection's requires_ansible. OCI declares in its facts
+// ([FactProductsOf]); Debian names a release by a repository's suite, not by a field of a version (runtimeeol.SuiteVerdict, the index
+// state); generic files and ClamAV definitions declare none.
 func declarations() map[string][]string {
 	return map[string][]string{
 		"ansible": {runtimeeol.ProductAnsibleCore},
@@ -58,8 +58,19 @@ func Formats() []string {
 	return out
 }
 
-// ProductsOf returns the products a format's versions declare; nil for a format that declares none.
+// ProductsOf returns the products a format's versions declare and this table keeps; nil for a format that declares none here.
 func ProductsOf(format string) []string { return declarations()[format] }
+
+// FactProductsOf returns the products a format's versions declare in facts the format keeps of its own, which the grades read at every
+// answer instead of this table (Q-VULN-340): an OCI tag of a Helm chart declares Kubernetes by its kubeVersion, read through the tag's
+// manifest digest from the chart's facts, so that a remote's tags, which have no version row, are read as a local one's. A chart is never
+// graded by it (N/A, not an image), so a line's end makes no grade due. Nil for every other format.
+func FactProductsOf(format string) []string {
+	if format == "oci" {
+		return []string{runtimeeol.ProductKubernetes}
+	}
+	return nil
+}
 
 // clean drops the needs that are no rows of the table (an empty or overlong product or declaration), trims them and keeps each once, at
 // most maxPerItem of them.

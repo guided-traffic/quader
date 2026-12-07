@@ -12,6 +12,8 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages"
+	"github.com/guided-traffic/quader/internal/vuln/runtimeeol"
+	vulnstore "github.com/guided-traffic/quader/internal/vuln/store"
 )
 
 // debAPI is the services of the Debian operations of the management API (wire_deb_api.go). Without a database or without the Debian
@@ -29,13 +31,20 @@ func (a *App) debAPI() v1.DebServices {
 	if !ok {
 		return v1.DebServices{}
 	}
-	return v1.DebServices{Coordinates: debCoordinates{st: st, run: db}, Index: debIndex{st: st, max: a.cfg.Deb.IndexWaitMax}}
+	vs := vulnstore.NewAPI(db)
+	lines := func(ctx context.Context) (map[string][]runtimeeol.Line, error) {
+		return vs.RuntimeLines(ctx, []string{runtimeeol.ProductDebian, runtimeeol.ProductUbuntu})
+	}
+	return v1.DebServices{Coordinates: debCoordinates{st: st, run: db}, Index: debIndex{st: st, max: a.cfg.Deb.IndexWaitMax, lines: lines, now: time.Now}}
 }
 
-// debIndex reads the index state of a local repository (R-DEB-014).
+// debIndex reads the index state of a local repository (R-DEB-014), each suite with the release its codename names (Q-VULN-340).
 type debIndex struct {
 	st  debformat.Store
 	max time.Duration
+	// lines reads the release lines of Debian and Ubuntu the source eol stored, one statement per answer; now is the server's clock.
+	lines func(ctx context.Context) (map[string][]runtimeeol.Line, error)
+	now   func() time.Time
 }
 
 var _ v1.DebIndexService = debIndex{}
@@ -47,14 +56,28 @@ func stateOf(s rows.Suite) v1.DebSuiteState {
 	}
 }
 
-// State lists the suites of the repository.
+// State lists the suites of the repository, each with the release its codename names, judged on the server's day (Q-VULN-340). The lines
+// are read only when a suite's name can be a codename.
 func (d debIndex) State(ctx context.Context, repoID int64) ([]v1.DebSuiteState, error) {
 	list, err := d.st.Suites(ctx, repoID)
+	if err != nil {
+		return nil, err
+	}
+	var lines map[string][]runtimeeol.Line
+	if d.lines != nil && slices.ContainsFunc(list, func(s rows.Suite) bool { return runtimeeol.SuiteCodename(s.Suite) != "" }) {
+		if lines, err = d.lines(ctx); err != nil {
+			return nil, err
+		}
+	}
 	out := make([]v1.DebSuiteState, 0, len(list))
 	for _, s := range list {
-		out = append(out, stateOf(s))
+		st := stateOf(s)
+		if v, ok := runtimeeol.SuiteVerdict(s.Suite, lines, d.now()); ok {
+			st.Release = &v
+		}
+		out = append(out, st)
 	}
-	return out, err
+	return out, nil
 }
 
 // Wait waits for the suite's published number without holding a transaction.

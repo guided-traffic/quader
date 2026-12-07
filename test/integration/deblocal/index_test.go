@@ -45,6 +45,11 @@ type suiteState struct {
 	State        string `json:"state"`
 	Reason       string `json:"reason"`
 	SignedBy     []string
+	// Release is the release the suite's codename names (Q-VULN-340).
+	Release *struct {
+		Product, Name, Declared, State string
+		Since                          *string
+	} `json:"release"`
 }
 
 // waitIndex reads the index state with waitFor until the suite published seq (R-DEB-014) and returns the suite's state.
@@ -482,3 +487,29 @@ func TestR_DEB_016_CoSignedWhileANextKeyExists(t *testing.T) {
 }
 
 func sha256sum(b []byte) [32]byte { return sha256.Sum256(b) }
+
+// TestR_DEB_014_ASuiteNamesItsReleaseWithItsEndOfLife: the index state names, for a suite whose name is a codename of the end-of-life data,
+// the release of Debian it names and whether it is supported on the server's day (bookworm supported, bullseye-security ended), and nothing
+// for an own name. The lines are written as the source eol stores them (its import is test/integration/vulnsync's). One upload of a few
+// hundred bytes to three suites; about 2 s.
+func TestR_DEB_014_ASuiteNamesItsReleaseWithItsEndOfLife(t *testing.T) {
+	e := newEnv(t)
+	e.st.Exec(`INSERT INTO runtime_eol_line (product, line, release_date, eol_from, latest, codename) VALUES
+		('debian', '12', '2023-06-10', '2099-06-30', '12.15', 'Bookworm'), ('debian', '11', '2021-08-14', '2026-08-31', '11.11', 'Bullseye'),
+		('ubuntu', '22.04', '2022-04-21', '2099-06-01', '22.04.5', 'Jammy Jellyfish')`)
+	suites := []string{"bookworm", "bullseye-security", "internal"}
+	a := e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", build(t, "hello", "2.10-3", nil), 201, suites)
+	got := map[string]suiteState{}
+	for _, s := range suites {
+		got[s] = e.waitIndex(s, seqOf(e, a, s))
+	}
+	if r := got["bookworm"].Release; r == nil || r.Product != "debian" || r.Name != "Debian 12" || r.Declared != "bookworm" || r.State != "supported" || r.Since != nil {
+		t.Errorf("bookworm: %+v", r)
+	}
+	if r := got["bullseye-security"].Release; r == nil || r.Name != "Debian 11" || r.State != "end_of_life" || r.Since == nil || *r.Since != "2026-08-31" {
+		t.Errorf("bullseye-security: %+v", r)
+	}
+	if r := got["internal"].Release; r != nil {
+		t.Errorf("internal names a release: %+v", r)
+	}
+}

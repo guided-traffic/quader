@@ -4363,6 +4363,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-runtime-ended', path: `${ver(P, runtimeEndedPackage, runtimeEndedPackage.version)}?tab=vulnerabilities`, kinds: ['plain'], walk: gradeDetailsVersion(false), de: true },
   { id: 'package-version-runtime-nuget', path: `${ver(O, nugetPackage, nugetPackage.versions[0])}?tab=vulnerabilities`, kinds: ['plain'], walk: gradeDetailsVersion(false), de: true },
   { id: 'package-version-runtime-ansible', path: `${ver(O, { format: 'ansible', name: notesName }, ansibleNotesPackage.versions[0])}?tab=vulnerabilities`, kinds: ['plain'], walk: gradeDetailsVersion(false), de: true },
+  // A Helm chart's kubeVersion (Q-VULN-340): the card of the deprecated chart, whose Kubernetes has ended (N/A, the fact beside it).
+  { id: 'package-version-runtime-chart', path: `${ver(P, { format: 'oci', name: factsImages.oldChart }, '0.3.0')}?tab=vulnerabilities`, kinds: ['plain'], walk: gradeDetailsVersion(false), de: true },
   { id: 'package-runtime-versions', path: table(P, runtimeEndedPackage), kinds: ['plain'], de: true, tables: versionList },
   { id: 'package-version-npm-many', path: ver(P, manyVersionsPackage, '3.7.0'), kinds: ['plain'] },
   { id: 'package-version-npm-fixed', path: ver(P, { format: 'npm', name: 'xml-stream-parser' }, '0.9.2'), kinds: ['plain'] },

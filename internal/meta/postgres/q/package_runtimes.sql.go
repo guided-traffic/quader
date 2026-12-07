@@ -166,7 +166,7 @@ func (q *Queries) RuntimeEOLEndedDigest(ctx context.Context) ([]byte, error) {
 
 const runtimeEOLLines = `-- name: RuntimeEOLLines :many
 SELECT product, line, COALESCE(to_char(release_date, 'YYYY-MM-DD'), '')::text AS release_date,
-       COALESCE(to_char(eol_from, 'YYYY-MM-DD'), '')::text AS eol_from, latest
+       COALESCE(to_char(eol_from, 'YYYY-MM-DD'), '')::text AS eol_from, latest, codename
   FROM runtime_eol_line
  WHERE product = ANY($1::text[])
  ORDER BY product, line
@@ -178,9 +178,11 @@ type RuntimeEOLLinesRow struct {
 	ReleaseDate string
 	EolFrom     string
 	Latest      string
+	Codename    string
 }
 
-// The release lines of the products (R-VULN-056), in the order of product and line; the days as YYYY-MM-DD, ” for none.
+// The release lines of the products (R-VULN-056), in the order of product and line; the days as YYYY-MM-DD, ” for none; the codename
+// ” for none (00218).
 func (q *Queries) RuntimeEOLLines(ctx context.Context, products []string) ([]RuntimeEOLLinesRow, error) {
 	rows, err := q.db.Query(ctx, runtimeEOLLines, products)
 	if err != nil {
@@ -196,6 +198,7 @@ func (q *Queries) RuntimeEOLLines(ctx context.Context, products []string) ([]Run
 			&i.ReleaseDate,
 			&i.EolFrom,
 			&i.Latest,
+			&i.Codename,
 		); err != nil {
 			return nil, err
 		}
@@ -208,11 +211,11 @@ func (q *Queries) RuntimeEOLLines(ctx context.Context, products []string) ([]Run
 }
 
 const runtimeEOLPut = `-- name: RuntimeEOLPut :exec
-INSERT INTO runtime_eol_line (product, line, release_date, eol_from, latest)
-SELECT u.product, u.line, NULLIF(u.release_date, '')::date, NULLIF(u.eol_from, '')::date, u.latest
+INSERT INTO runtime_eol_line (product, line, release_date, eol_from, latest, codename)
+SELECT u.product, u.line, NULLIF(u.release_date, '')::date, NULLIF(u.eol_from, '')::date, u.latest, u.codename
   FROM (SELECT unnest($1::text[]) AS product, unnest($2::text[]) AS line,
                unnest($3::text[]) AS release_date, unnest($4::text[]) AS eol_from,
-               unnest($5::text[]) AS latest) u
+               unnest($5::text[]) AS latest, unnest($6::text[]) AS codename) u
 `
 
 type RuntimeEOLPutParams struct {
@@ -221,6 +224,7 @@ type RuntimeEOLPutParams struct {
 	ReleaseDates []string
 	EolFroms     []string
 	Latests      []string
+	Codenames    []string
 }
 
 // The lines of an import, the lists side by side; a date ” is NULL.
@@ -231,6 +235,7 @@ func (q *Queries) RuntimeEOLPut(ctx context.Context, arg RuntimeEOLPutParams) er
 		arg.ReleaseDates,
 		arg.EolFroms,
 		arg.Latests,
+		arg.Codenames,
 	)
 	return err
 }
@@ -243,4 +248,30 @@ UPDATE vuln_source_state SET ended_digest = $1::bytea WHERE source = 'eol' AND e
 func (q *Queries) RuntimeEOLSetEndedDigest(ctx context.Context, digest []byte) error {
 	_, err := q.db.Exec(ctx, runtimeEOLSetEndedDigest, digest)
 	return err
+}
+
+const runtimeEOLStoredProducts = `-- name: RuntimeEOLStoredProducts :many
+SELECT DISTINCT product FROM runtime_eol_line ORDER BY product
+`
+
+// The products the stored lines hold: a product the source keeps and the stored data lacks (one added to the table since the last import)
+// makes the next run read the whole document again, whatever its ETag or the mirror file's digest says (R-VULN-056).
+func (q *Queries) RuntimeEOLStoredProducts(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, runtimeEOLStoredProducts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var product string
+		if err := rows.Scan(&product); err != nil {
+			return nil, err
+		}
+		items = append(items, product)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

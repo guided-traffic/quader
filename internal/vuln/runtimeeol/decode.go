@@ -45,6 +45,7 @@ type wireRelease struct {
 	Latest      *struct {
 		Name string `json:"name"`
 	} `json:"latest"`
+	Codename *string `json:"codename"`
 }
 
 // Decode reads the end-of-life data (R-VULN-056) and returns the lines of the kept products, by product, in the document's order. A
@@ -115,6 +116,12 @@ func decodeReleases(product string, raw json.RawMessage) ([]Line, error) {
 				return nil, fmt.Errorf("release %s of %s: latest.name %q is no version", r.Name, product, clip(r.Latest.Name))
 			}
 			l.Latest = r.Latest.Name
+		}
+		if r.Codename != nil {
+			if len(*r.Codename) > maxText || !utf8.ValidString(*r.Codename) {
+				return nil, fmt.Errorf("release %s of %s: codename %q is no codename", r.Name, product, clip(*r.Codename))
+			}
+			l.Codename = *r.Codename
 		}
 		out = append(out, l)
 	}

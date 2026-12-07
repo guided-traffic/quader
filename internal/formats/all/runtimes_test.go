@@ -13,16 +13,20 @@ import (
 // end of life caps a graded version at C (R-VULN-038, Q-VULN-304). A format added to Quader is in this list or the test fails: its row
 // names the products of the end-of-life data its extractor writes (internal/packages/runtimes, an extractor in internal/formatdata/<id> with
 // one unit case, and its Source in startRemoteDescribe), or nothing with the reason. Every product named must be one the verdict knows
-// (internal/vuln/runtimeeol, one row of its table and one case of its verdict test for a new one). Microseconds.
+// (internal/vuln/runtimeeol, one row of its table and one case of its verdict test for a new one). A format whose versions declare in facts
+// of its own, read at every answer (runtimes.FactProductsOf: OCI's charts, Q-VULN-340), is named by those. Microseconds.
 func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 	want := map[formats.ID][]string{
 		"npm":     {runtimeeol.ProductNodeJS},                             // engines.node of the manifest
 		"nuget":   {runtimeeol.ProductDotNet, runtimeeol.ProductDotNetFx}, // the target frameworks of the package's folders
 		"ansible": {runtimeeol.ProductAnsibleCore},                        // requires_ansible of meta/runtime.yml
-		"deb":     nil,                                                    // a package names no release; its repository's suite does, not read yet
-		"oci":     nil,                                                    // an image's OS comes from its scan; a chart's kubeVersion is not read yet
+		"deb":     nil,                                                    // a package names no release; its repository's suite does (runtimeeol.SuiteVerdict)
+		"oci":     {runtimeeol.ProductKubernetes},                         // a chart's kubeVersion of its manifest's facts; an image's OS comes from its scan
 		"generic": nil,                                                    // a file declares nothing
 		"clamav":  nil,                                                    // definitions declare nothing
+	}
+	declared := func(id formats.ID) []string {
+		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -32,8 +36,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		switch {
 		case !ok:
 			t.Errorf("%s is not in this list: name the runtimes its versions declare, or none with the reason (R-VULN-038)", id)
-		case !slices.Equal(runtimes.ProductsOf(string(id)), rule):
-			t.Errorf("%s declares %v, want %v", id, runtimes.ProductsOf(string(id)), rule)
+		case !slices.Equal(declared(id), rule):
+			t.Errorf("%s declares %v, want %v", id, declared(id), rule)
 		}
 		for _, p := range rule {
 			if !slices.Contains(runtimeeol.Products(), p) {
