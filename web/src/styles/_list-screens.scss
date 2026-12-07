@@ -398,7 +398,9 @@ td.class-cell .material-icons {
 // format after the name and the time under the version, the German list of a project needed 551 px of the 697 at 1,024 px. Only the
 // list's own cells: the versions opened in a repository's row keep theirs. The row's command (R-UI-269) needs no gap of its own before
 // it, the cell before ends with its padding, and half the end's: in German a repository's npm list needed 722 px with 12 px there too.
-.quader-data-table.package-list:not(.stacked) > .table-frame > .table-scroll > table.data > :is(thead, tbody) > tr:not(.expansion) {
+// The search's files keep them as its packages do (Q-UI-1764): with where each is and the column Malware scan, whose widest word names
+// its subject ("Malware not checkable"), the hits needed 732 px of the 697 with 16 px each side.
+.quader-data-table:is(.package-list, .file-hits):not(.stacked) > .table-frame > .table-scroll > table.data > :is(thead, tbody) > tr:not(.expansion) {
   > :is(th, td):not(.actions) {
     padding-inline: var(--quader-space-3);
   }

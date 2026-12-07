@@ -50,12 +50,27 @@
   }
 }
 
-.hit-folder {
+// The folder's icon has a column of its own and the path the rest, as an icon before a name (.icon-name): a path longer than the cell
+// breaks beside the icon, never leaving the icon alone on a line above it (a hit's row at 1,024 px). As specific as the content's rule
+// that makes a table's link an inline block.
+.quader-data-table th .hit-facts .hit-folder {
+  display: inline-grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: var(--quader-space-1);
+  max-inline-size: 100%;
+  vertical-align: top;
+
   .material-icons {
+    display: flex;
+    align-items: center;
+    block-size: 1lh;
     font-size: 1rem;
-    vertical-align: -0.2em;
-    margin-inline-end: var(--quader-space-1);
   }
+}
+
+.hit-folder-text {
+  min-inline-size: 0;
 }
 
 .hit-package {

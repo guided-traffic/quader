@@ -186,7 +186,7 @@ no screen carries a Material control or a `--mat-sys-*` token. Their measures an
 the confirm button, the default button with its grey fill, the quiet one in the text colour, all 32 px and 8 px round
 with the label at weight 400; a tab's label is in the text colour at 14 px, the current one at weight 600 over a 2 px line
 in `--quader-tab-indicator` (`#1f75cb`, `#428fdc`), the strip on a hairline. The shared data table has the reference's shape: no frame, on the
-page's fill, 16 px in every cell (12 px each side in a package's table of versions and in every list of packages, H-2173, Q-UI-1702), the head in the heading colour at weight 600 between two hairlines, a hairline under
+page's fill, 16 px in every cell (12 px each side in a package's table of versions, in every list of packages and in the search's files, H-2173, Q-UI-1702, Q-UI-1764), the head in the heading colour at weight 600 between two hairlines, a hairline under
 every row. Tables stacked on one page (one per role, pool, kind or part) name one `group` and share their column lines, a
 column starting at the same x in each: every column where their columns are the same, the first n ≥ 2 where they agree only
 there (the System page's roles and scanner kinds: name, node, version, state)

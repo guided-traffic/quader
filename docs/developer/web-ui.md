@@ -1921,7 +1921,7 @@ A dialog's test opens it through `QuaderDialog` (or the screen's own action) and
 ### The data table
 
 [shared/ui/data-table.ts](../../web/src/app/shared/ui/data-table.ts), `<quader-data-table>`. It owns the frame; the rows stay in the screen.
-Its look is the reference's table (Q-UI-128, `_list-screens.scss`): no border around it, 16 px in every cell (12 px each side in a package's table of versions, H-2173), the
+Its look is the reference's table (Q-UI-128, `_list-screens.scss`): no border around it, 16 px in every cell (12 px each side in a package's table of versions, in every list of packages and in the search's files, H-2173, Q-UI-1764), the
 head in the heading colour at weight 600 between two hairlines, scrolling with the page (R-UI-215, Q-UI-1110), a hairline under every row. It also owns the layout of every
 list (Q-UI-308): a column's `width` is its least width, carried by the header cell; a column that `prefer`s takes every pixel the
 others leave at their natural widths, measured with the stacking (`measure` sets its size in pixels; the others with a `width` keep

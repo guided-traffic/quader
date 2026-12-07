@@ -5099,7 +5099,8 @@ and [search-model.ts](../../web/src/app/features/search/search-model.ts); nothin
   **Where** (`<project>/<repository>`, each part a link), **Malware scan** (R-UI-255), **Last change** (relative, the reader's form of
   the time as its title, R-UI-250) and the row's act: the terminal sign (H-2173) with the file's download address and the clients'
   commands that fetch it by its path, the same in every row whatever the format (R-GENERIC-017, R-API-025), none in a system repository
-  (Q-UI-898). The size stands under the name, not in a column, so that the hits stay a table at 1,024 px with the side bar pinned
+  (Q-UI-898). The size stands under the name, not in a column, and the cells keep 12 px each side, so that the hits stay a table at
+  1,024 px with the side bar pinned
   ([Q-UI-1764](#q-ui-1764--a-file-hit-is-a-table-row-at-1024-px-its-size-under-its-name-and-one-act-for-every-format)).
   **Name** sorts by the name and, chosen again, returns to the best match; **Last change** sorts newest first, then oldest first
   (Q-API-503). 25 rows at a time with **Load more**.
@@ -36622,7 +36623,9 @@ R-UI-015, Q-UI-969.
 | (a) The size on the name's second line with the folder; the act the terminal sign of a list's row for every file (chosen) | Name, Where, Malware scan, Last change and the act | A table at 1,024 px with the side bar pinned (Q-UI-969); every row's act built one way (`row-actions`); every format's file downloads by its path anyway | The size is not a column of its own |
 | (b) A folder's columns as they are, Size among them, a generic file's **Download** menu and another format's copy button | The folder's look | The same as a folder | The hits stood as blocks at 1,024 px, and the rows' acts were built two ways |
 
-**Choice:** (a).
+**Choice:** (a). Its cells keep 12 px each side, as the search's packages do (H-2173's exception, Q-UI-1702): once the malware mark named its
+subject ("Malware not checkable"), the hits needed 732 px of the 697 with 16 px; with 12 px 676. The folder's icon has a column of its own
+beside the folder's path, so a path that breaks never leaves the icon alone on the line above it.
 
 ### Q-UI-1730 · A repository's names are a closed section of its settings, one row per claim
 

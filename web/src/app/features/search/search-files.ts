@@ -206,7 +206,7 @@ interface Chip extends ListChip {
                      the size here, not in a column of its own, keeps the hits a table at 1,024 px with where each is. -->
                 <span class="secondary hit-facts" translate="no"
                   ><a class="hit-folder" [routerLink]="folderLink(h)" [attr.aria-label]="folderLabel(h)"
-                    ><span class="material-icons" aria-hidden="true">folder</span>{{ folder ? folder + '/' : '/' }}</a
+                    ><span class="material-icons" aria-hidden="true">folder</span><span class="hit-folder-text">{{ folder ? folder + '/' : '/' }}</span></a
                   ><span class="hit-size">&ngsp;·&ngsp;{{ size(h.size) }}</span
                   >@if (h.package; as p) {<span class="hit-package"
                       >&ngsp;·&ngsp;<a [routerLink]="versionLink(h)">{{ p.name }}&nbsp;{{ p.version }}</a></span
