@@ -15,7 +15,6 @@ This page lists what a user meets; the open gaps with their causes end each page
 | npm 6's legacy audit (`501`) | npm 7 or later, pnpm, Yarn |
 | Uploading an npm tarball or a Debian package on the screen | `npm publish`; Debian's [upload through the API](../formats/apt-packages.md#upload-and-install) |
 | Giving an Ansible collection's signature on the screen | [Post it through the API](../formats/ansible-collections.md#sign-a-collection), from CI for example |
-| NuGet's symbol server for debuggers (`501`) | — |
 | Mounting a container image layer from another repository while its malware or signature check is pending: the client uploads it again | — |
 | What the formats leave out | [Container images](../formats/container-images.md#not-available), [Debian](../formats/apt-packages.md#not-available), [Ansible](../formats/ansible-collections.md#not-available), [NuGet](../formats/nuget.md#not-available) |
 

@@ -2492,7 +2492,8 @@ nuget.exe against the `scatter` profile, from pods built like the npm client pod
 
 ```
 test/e2e/nugetclients/
-  Dockerfile       FROM the pinned .NET SDK image; Mono at an exact apt version; nuget.exe by version and SHA-256 (a build stage)
+  Dockerfile       FROM the pinned .NET SDK image; Mono at an exact apt version; nuget.exe by version and SHA-256 (a build stage);
+                   dotnet-symbol, its package by version and SHA-256, installed with no network (a build stage)
   bin/nuget        the nuget.exe row: `mono /opt/nuget/nuget.exe "$@"` (`dotnet` is the SDK's own)
   entrypoint.sh    PID 1: builds the trust of .NET and Mono from the mounted dev CA, writes the ready file, becomes fwd
   build.sh         builds fwd (the forwarder of the npm clients, test/e2e/clients/fwd) and the image (make nuget-clients-image, e2e.sh)
@@ -2502,11 +2503,17 @@ test/e2e/nugetclients/
 
 - **The pins live once** in [tools/versions.env](../../tools/versions.env): `E2E_NUGETCLIENTS_SDK_IMAGE` (the same value as
   `NUGETVECTORS_SDK_IMAGE`: one .NET SDK), `E2E_NUGETCLIENTS_MONO_VERSION` (exact apt version, `6.8.0.105+dfsg-3.6ubuntu2`),
-  `E2E_NUGETCLIENTS_NUGET_EXE_VERSION` and `_SHA256`. `make versions-check` runs `check-pins.mjs`: the SDK tag is a .NET 10
+  `E2E_NUGETCLIENTS_NUGET_EXE_VERSION` and `_SHA256`, `E2E_NUGETCLIENTS_DOTNET_SYMBOL_VERSION` and `_SHA256`. `make versions-check` runs `check-pins.mjs`: the SDK tag is a .NET 10
   tag and equals the vectors' pin, the Mono version and the digest have their shapes, the Dockerfile takes every pin as a build
   argument without a default and has no `FROM` but the pinned image, and `bin/nuget` runs the file the Dockerfile installs.
   A new nuget.exe is a new version and its SHA-256 in one edit (`curl -L https://dist.nuget.org/win-x86-commandline/v<ver>/nuget.exe | shasum -a 256`);
   the build fails on a digest that does not match.
+- **dotnet-symbol** (R-NUGET-021) is the .NET tool's package from nuget.org, fetched through `fetch.sh` and checked by its SHA-256 in
+  one stage, then installed by `dotnet tool install --tool-path /opt/dotnet-symbol` from a source of that one file in a
+  `RUN --network=none`, so what runs is the package the digest names (`TestEveryFetchOfAClientsImageBuildIsBounded` passes such a RUN:
+  it reaches no host). `/opt/dotnet-symbol` is on `PATH`. A new version is its version and the SHA-256 of
+  `https://api.nuget.org/v3-flatcontainer/dotnet-symbol/<ver>/dotnet-symbol.<ver>.nupkg` in one edit; `smoke.sh` checks that the
+  pinned version is installed and runs. It adds about 5 MB to the image.
 - **Mono is the Ubuntu package** of the SDK image (24.04: 6.8.0.105), `mono-complete` plus `ca-certificates-mono` for `cert-sync`.
   The apt version is exact, so a superseded package fails the build. Mono's TLS stack ends at TLS 1.2: a listener with
   `min_version: "1.3"` is not reachable by nuget.exe here (the defaults are 1.2). Verified: nuget.exe 7.9.0.83 starts, installs from
@@ -2573,6 +2580,7 @@ different web replicas. Verified on the dev cluster (linux/arm64, .NET SDK of `E
 | [nuget_virtual_test.go](../../test/e2e/nuget_virtual_test.go) | `TestNuGetVirtual`: push through the virtual repository into its deployment target, restores and installs of local and uncached remote packages, search (the local package, and the counting upstream's package through the remote's forwarded search and the virtual repository's merge), the documents on every replica, no deployment target |
 | [nuget_collapse_test.go](../../test/e2e/nuget_collapse_test.go) | `TestNuGetCollapse` (E3.2), `coldRestoreOfReference` (shared with the closing run) |
 | [nuget_endpoint_test.go](../../test/e2e/nuget_endpoint_test.go) | `TestNuGetEndpoint` (E3.7) |
+| [nuget_symbols_test.go](../../test/e2e/nuget_symbols_test.go) | `TestNuGetSymbolsDotnetSymbol`: a library packed with its `.snupkg`, pushed, and its PDB fetched by dotnet-symbol with the token as PAT (the SHA-256 of the build's PDB) and refused without it (R-NUGET-021) |
 | [nuget_search_claims_test.go](../../test/e2e/nuget_search_claims_test.go) | `TestNuGetSearchClaimTiming`: R-NUGET-016's claim criterion with Valkey (no replica lists a package of the upstream for a cached forwarded query within 1 s of a claim, plus one second for the poll; no new upstream search); `claimTiming`, shared with `TestNuGetClosing` for the case with Valkey stopped |
 | [nuget_project_test.go](../../test/e2e/nuget_project_test.go) | `TestNuGetProjectPartner`: a project service account with `dotnet nuget push` and `dotnet restore` ([The project tests](#the-project-tests)) |
 | [nuget_closing_test.go](../../test/e2e/nuget_closing_test.go) | `TestNuGetClosing`: the closing run's additions |
@@ -2711,8 +2719,8 @@ both registrations through the virtual repository answered `502 upstream_failed`
 index and refused pages listed by address).
 
 **Not covered here:** the digest check of a cached package against the upstream (R-NUGET-029, P1; not built, so a
-`packageHash` mismatch is not tested), the symbol packages beyond the push (the symbol server is P1, against nuget.org too), the Windows row
-and Visual Studio, and the drain and failover part of E3.6 (phase 7).
+`packageHash` mismatch is not tested), the symbol server against nuget.org's (a measurement of R-NUGET-022, run once), the Windows row
+and Visual Studio (H-2855 for the symbol server), and the drain and failover part of E3.6 (phase 7).
 
 ## The OIDC issuer double
 

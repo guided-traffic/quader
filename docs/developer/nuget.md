@@ -377,7 +377,11 @@ the job on a `worker`, two replicas, the delete), [symbol_server_test.go](../../
 real symbol package indexed and served, a remote of a symbol server that answers as nuget.org's does, the virtual walk) and
 [symbol_reindex_test.go](../../test/integration/nuget/symbol_reindex_test.go) (the gauge's rows, the task's selection, the reindex of a
 failed package through the API and a worker); the reindex's steps and the gauge's folding under the label cap are unit tests of
-[symbols_reindex_test.go](../../internal/formatdata/nuget/symbols_reindex_test.go).
+[symbols_reindex_test.go](../../internal/formatdata/nuget/symbols_reindex_test.go). A debugger's own tool runs in the end-to-end set
+`nuget`: [nuget_symbols_test.go](../../test/e2e/nuget_symbols_test.go) packs a library with its `.snupkg`, pushes both and fetches the
+PDB with dotnet-symbol of the clients image, with the token as PAT and without it. What dotnet-symbol sends (one key shape, a PAT as
+Basic) and the measurement against nuget.org's live symbol server are in R-NUGET-021 and R-NUGET-022; Visual Studio and WinDbg were
+not run (H-2855).
 
 ## Rendered documents and package files
 

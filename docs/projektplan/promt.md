@@ -2362,6 +2362,10 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   by the development agent:** files, folders and versions of a system repository show no block **Properties** and do not ask for it
   (Q-UI-1840); a folder there loses its **Details**, which held only the properties.
 - **The owner on that fix's preview, 2026-12-07: "Fix bei den System-Repositories freigeben"** — lands with the two retaken shots.
+- **The owner, 2026-12-07 evening: "Heute Nacht bitte keinen Ausgedehnten Nachlauf, bitte alle Arbeiten so schnell wie möglich
+  abarbeiten und dann die Arbeit beenden. Keine ausufernden CI-Begleitungen heute Nacht."** — that night: no new builder; the four
+  running (R-API-043, W99-B, R-CI-023/024, H-2855) are landed with the lander's gate, one look at the last push's CI, only blockers
+  fixed, then the run ends. W99-S waits for the next day.
 - **The owner on #68-O1 (a remote's cache fill against a quota), 2026-12-06: "#68-O1: Wie du empfohlen hast"** — option (a): a fill
   is never refused by a quota but counts; uploads, publishes, pushes, imports, mirror passes, syncs and bulk downloads stop at it;
   repository quotas exist on local repositories only; a project may go over its quota through its own remotes, and the screen says so.
@@ -2513,7 +2517,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   a remote caches per set of checksums and reads nuget.org's 403 to a request without checksums as a miss (Q-NUGET-176, Q-NUGET-178);
   a virtual repository walks its local members, then the core's walk for its remotes. The version page names the symbol server; the
   setting **Symbol server URL** is new in the remote's NuGet settings (renders for the owner's approval). Gap: H-2855 (no debugger
-  run); the lag gauge and the reindex were closed the same day (the entry after the next). No migration (the pre-alpha rule: symbol
+  run; narrowed the same day to Visual Studio and WinDbg, below); the lag gauge and the reindex were closed the same day (the entry after the next). No migration (the pre-alpha rule: symbol
   packages stored before are not indexed, Q-NUGET-60 revisited; the task `describe` queues them since Q-NUGET-181). **Test cost:** unit `internal/formats/nuget/symbols` 3 tests (a .NET 10 SDK's 12 KB
   package and assembly in testdata, synthetic 3.5 KB MSF files; under 0.1 s), `internal/formats/nuget` 12 new tests (autocomplete 7,
   symbols 5; about 0.2 s, payloads of bytes); integration `test/integration/nuget` 4 new or changed tests: autocomplete 10.5 s, the
@@ -2558,6 +2562,27 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   `TestR_NUGET_025_AReindexAndTheTaskDescribeBringSymbolPackagesToTheirIndexing`, 5.4 s on one stack with one worker (the 8 KB package
   of the parser's test data pushed to two repositories): the gauge's rows, the task's selection, the reindex through the API; the
   integration leg gains about 5 s, no e2e leg and no other format's leg changes.
+- **A debugger's tool against the NuGet symbol server, run 2026-12-07 in a builder's worktree (H-2855 narrowed to Visual Studio and
+  WinDbg).** dotnet-symbol 10.0.750501 was run on Linux against a local profile (ui-dev instance) with a local, a public local, a
+  virtual and a remote repository of nuget.org's preset: it asks one key per module, `<file>/<index>/<file>` (file lowercased, the
+  index's `FFFFFFFF` in upper case, matched without regard to case), with `SymbolChecksum` and `X-TFS-FedAuthRedirect: Suppress`;
+  `--authenticated-server-path` sends Basic with an empty user name and the PAT on the first request, `--server-path` sends none and
+  reports a 401 without answering it; `--windows-pdbs` and `--modules` add the Windows PDB's and the module's keys, both 404 as on
+  nuget.org (which serves no module). The PDB it wrote equals the build's (SHA-256) through the private repository with a PAT, the
+  public one without, and the virtual one. **R-NUGET-022's criterion against the live symbol server** was run once and written into
+  the spec as a measurement, not a test (Newtonsoft.Json 13.0.4: 1.9 s through `nuget-org` with one 302 and one blob fetch, 0.14 s
+  from the cache, 0.09 s through `nuget-all`, the same SHA-256 as from nuget.org directly). No key shape a debugger sent got a 404 it
+  should not, so the server is unchanged. **Decided by the development agent:** dotnet-symbol joins the NuGet clients image, its
+  package by version and SHA-256 (`E2E_NUGETCLIENTS_DOTNET_SYMBOL_*`) and installed in a `RUN --network=none`, which
+  `TestEveryFetchOfAClientsImageBuildIsBounded` now passes (it reaches no host); the manual says `--authenticated-server-path` for a
+  private repository and no longer claims Visual Studio; the stale limitation "NuGet's symbol server (`501`)" is gone. What stays
+  open is H-2855: Visual Studio and WinDbg need Windows, which no machine of the project runs. **Test cost:** e2e set `nuget` 1 new
+  test, `TestNuGetSymbolsDotnetSymbol` in its own file (one library packed into a 3 KB `.nupkg` and an 8 KB `.snupkg`, one push, two
+  dotnet-symbol runs of 1.6 s and 0.9 s): run alone on the dev cluster it took 54 s, most of it the fixture the set builds once for
+  every test (the scatter profile, the repositories, the token); its own steps are about 10 s (a warm `dotnet pack` 1.7 s in the pod,
+  the push, the two runs), estimated, not separated by a clean run: two more runs at a host load of 50 to 60 on 20 cores took 105 s
+  and 205 s, and two before them failed on the kube API's TLS handshake under that load. The `e2e (nuget)` leg gains about 10 s, no other format's leg changes; the NuGet clients image grows by about 5 MB and its build by the
+  1.2 MB fetch; unit `internal/tools/ciworkflows` unchanged in time.
 - **Storage O1 presented, 2026-12-06 (what a repository cap adds beside the cleanup rules' "keep the newest N"):** (a) no separate
   caps — "keep the newest N" is the one way, the cap settings and their spec (R-REPO-007, R-STOR-044) go, Maven snapshots become units of
   the cleanup engine when Maven arrives, recommended (removing an OCI tag frees its layers only after the untagged window of 90 days, so

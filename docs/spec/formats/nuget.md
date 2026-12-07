@@ -1946,8 +1946,20 @@ eight bytes. Verified against the assembly and the symbol package a .NET 10 SDK 
   the file. On an endpoint with `exposure: rules` a file of a version the rules hide is not found (R-NUGET-034,
   [Q-NUGET-177](#q-nuget-177--a-symbol-file-is-exposed-by-its-version-and-a-remotes-not-at-all-on-an-endpoint-with-rules)).
 - The version's page names the address beside the symbol package it holds (R-NUGET-038).
-- Users configure `<feed>/symbols/` as a symbol location in the debugger. Whether Visual Studio
-  answers the Basic challenge for symbol servers was not verified; the acceptance test settles it.
+- Users configure `<feed>/symbols/` as a symbol location in the debugger. What a debugger's tool sends, measured with dotnet-symbol
+  10.0.750501 on Linux on 2026-12-07 against a local, a virtual and a remote repository (the request log of the replica and a listener
+  that printed the headers):
+
+  | What | dotnet-symbol sends |
+  |---|---|
+  | The PDB of a module (the default, `--symbols`) | one `GET <feed>/symbols/<file>/<index>/<file>`: the file name lowercased, the index as it writes it (`0d6c02e7d25d499ab3d72a996ed88799FFFFFFFF`, the GUID in lower case and the age part `FFFFFFFF` in upper case), with `SymbolChecksum: SHA256:<hex>` and `X-TFS-FedAuthRedirect: Suppress`, no `User-Agent`; no other shape, no `.pd_` or `file.ptr` probe, no retry of a 404 |
+  | `--windows-pdbs` | also the key of a Windows PDB, `<file>.pdb/<guid><age>/<file>.pdb`: 404 for a module built with a Portable PDB, which has none |
+  | `--modules` | the module's own key, `<file>.dll/<TIMESTAMP><size of image>/<file>.dll`: 404, since a repository serves the PDBs of its symbol packages only; nuget.org's symbol server serves no module either (it answers the key 403, which a remote reports as 404, Q-NUGET-176) |
+  | `--authenticated-server-path <PAT> <url>` | `Authorization: Basic` of an empty user name and the PAT, sent with the first request; a token passes it as any Basic password (R-NUGET-012) |
+  | `--server-path <url>` | no credential; a repository's 401 (`WWW-Authenticate: Basic realm="quader"`) is reported as `401 Unauthorized` and not answered |
+
+  A private repository is therefore set up in dotnet-symbol with `--authenticated-server-path`. Visual Studio and WinDbg were not
+  run: whether they answer the Basic challenge, and which shapes beyond the key they send, is open (H-2855).
 
 Data model:
 
@@ -1966,8 +1978,10 @@ CREATE TABLE nuget_symbol_file (
 Acceptance criteria:
 
 - `curl -u x:$TOKEN <feed>/symbols/acme.widgets.pdb/<guid>ffffffff/acme.widgets.pdb` downloads the
-  PDB whose bytes equal the entry in the `.snupkg`; `dotnet-symbol --server-path <feed>/symbols/
-  -o out Acme.Widgets.dll` against a repository with anonymous read does the same.
+  PDB whose bytes equal the entry in the `.snupkg`; `dotnet-symbol --authenticated-server-path $TOKEN <feed>/symbols/ -o out
+  Acme.Widgets.dll` against a private repository writes the PDB the build made, byte for byte, and without the PAT reports the 401
+  and writes nothing (`TestNuGetSymbolsDotnetSymbol`, set `nuget`); `dotnet-symbol --server-path <feed>/symbols/ -o out
+  Acme.Widgets.dll` against a repository with anonymous read does the same (measured on 2026-12-07, the table above).
 - The same request with a wrong `SymbolChecksum` answers 404; with the right one 200.
 - After `dotnet nuget push` of a `.nupkg` with its `.snupkg`, the PDB's key answers 200 within
   30 s. With the `worker` Deployment scaled to zero, the push still answers 201 and the key answers
@@ -1981,7 +1995,7 @@ Acceptance criteria:
   with `index_error = 'unparseable'`; a valid symbol package pushed after it is servable within the
   bound above.
 - Visual Studio 2022 with Just My Code off and `<feed>/symbols/` as symbol location steps into
-  `Acme.Widgets` source when debugging a consumer (manual check, recorded per release).
+  `Acme.Widgets` source when debugging a consumer (manual check, recorded per release; not run, H-2855).
 
 ### R-NUGET-022 · Symbol proxy and symbol resolution through virtual repositories
 Priority: **P1** · Covers: PKG-NUGET-031, PKG-NUGET-032
@@ -2020,9 +2034,23 @@ Priority: **P1** · Covers: PKG-NUGET-031, PKG-NUGET-032
 
 Acceptance criteria:
 
-- `curl` through `nuget-org` for the key and `SymbolChecksum` of a known nuget.org portable PDB
-  returns the file (the full run of Test and Release on the commit that closes the phase, against the live symbol server); the second request is served from
-  the cache.
+- Through `nuget-org`, the key and `SymbolChecksum` of a known nuget.org portable PDB return the file, and the second request is
+  served from the cache. Against the live symbol server this is a measurement, run once and written down here, not a test of any
+  run: what it shows of Quader is held on every change by the integration test of a remote whose symbol server answers as nuget.org's
+  does (`symbol_server_test.go`), and nuget.org's own answers are recorded above (403 without checksums, the redirect to Azure's blob
+  storage). Measured on 2026-12-07 with dotnet-symbol 10.0.750501 on `lib/net6.0/Newtonsoft.Json.dll` of Newtonsoft.Json 13.0.4,
+  fetched through the same remote, against a local profile with the nuget.org preset's remote `nuget-org` and a virtual
+  `nuget-all` of a local repository and `nuget-org`:
+
+  | Request of the key `newtonsoft.json.pdb/21150728e03a4fd3a96be9f796f7de9bFFFFFFFF/newtonsoft.json.pdb` | Status | Time | Upstream requests |
+  |---|---|---|---|
+  | dotnet-symbol to symbols.nuget.org directly (the reference) | 200 | — | — |
+  | through `nuget-org`, first | 200 | 1.9 s | symbols.nuget.org 302 (0.7 s), then the redirect's Azure blob storage 200 (0.9 s) |
+  | through `nuget-org`, second | 200 | 0.14 s | none: from the cache |
+  | through `nuget-all` | 200 | 0.09 s | none: from `nuget-org`'s cache |
+
+  The four PDBs dotnet-symbol wrote have one SHA-256, `bc4d88ef5e8bef9c68a25900a04c73cfc1cde776a0dba86daf1acc1c15bd9e36`, and each
+  passed its own check of the `SymbolChecksum` it sent.
 - Through `nuget-all`, a key present in `nuget-local` is served locally without an upstream
   request; an unknown key requested with `SymbolChecksum` answers 404 and is not requested upstream
   again within the negative cache period.
@@ -2296,7 +2324,7 @@ the Helm chart.
 | Linux, Valkey stopped | .NET 10 SDK | R-NUGET-031, full run of Test and Release on the commit that closes the phase |
 | Linux, pooler overlay (`POOLER=1`, R-HA-051: transaction-mode pooler) | .NET 10 SDK | every MVP criterion, in the same full run, so no NuGet path depends on session state ([architecture.md](../architecture.md) R-ARCH-019) |
 | Windows | nuget.exe, version pinned in the harness, and .NET 10 SDK | push, install, delete, search, `nuget.config` with credentials |
-| Linux, full run of Test and Release on the commit that closes the phase | .NET 10 SDK, nuget.exe on Mono | remote, search and virtual criteria against nuget.org, read-only (`TestNuGetClosingPublic`, Q-NUGET-91); the symbol criteria against its symbol server join with R-NUGET-022 (P1) |
+| Linux, full run of Test and Release on the commit that closes the phase | .NET 10 SDK, nuget.exe on Mono | remote, search and virtual criteria against nuget.org, read-only (`TestNuGetClosingPublic`, Q-NUGET-91); the symbol criterion against its symbol server is a measurement of R-NUGET-022, written down there, not a test of this run |
 | Manual, per release | Visual Studio 2022 | criteria marked manual |
 
 - The NuGet loads of the node-drain test ([ha-and-helm.md](../ha-and-helm.md) R-HA-059) and the
@@ -6491,13 +6519,16 @@ The end-to-end set of NuGet asks the README route for a package `dotnet pack` bu
 only, `TestNuGetVisibility_R_AUTHZ_034` in [nuget_visibility_test.go](../../../test/e2e/nuget_visibility_test.go)); that leg was not run
 for this change on the development machine.
 
-### H-2855 · No debugger was run against the symbol server
+### H-2855 · Visual Studio and WinDbg were not run against the symbol server
 
-The keys and the checksums are verified against what a .NET 10 SDK's assembly names (the CodeView and the PDB checksum entries) and
-against nuget.org's answers measured with curl, not against a debugger's requests: `dotnet-symbol`, Visual Studio and WinDbg were not
-run, so whether Visual Studio answers the Basic challenge of a symbol location (R-NUGET-021) and the manual check of its last criterion
-are open, and the criterion against nuget.org's live symbol server (R-NUGET-022, the closing run of Test and Release) was not run. A
-debugger that sends a key shape other than `<file>/<index>/<file>` gets 404. Live today.
+dotnet-symbol, the debugger tool of .NET on Linux, runs against a local repository on every change of NuGet's code
+(`TestNuGetSymbolsDotnetSymbol`) and was run once against a local, a virtual and a remote repository with nuget.org's live symbol
+server behind it (R-NUGET-021, R-NUGET-022): it sends one key shape, `<file>/<index>/<file>`, and a PAT as Basic. Visual Studio and
+WinDbg run on Windows only, and no machine of this project runs Windows (the rows Windows and Manual of R-NUGET-027, Q-NUGET-72). Not
+known therefore: whether Visual Studio answers the Basic challenge of a symbol location or needs its credential some other way, which
+requests their symbol client sends beyond the key and the `.pd_` and `file.ptr` probes (every other shape answers 404), and the manual
+check of R-NUGET-021's last criterion. Live today for anyone who debugs against a private repository in Visual Studio or WinDbg; a
+repository anyone may read needs no credential.
 
 ### H-35 · Cached NuGet packages are not checked against an upstream digest
 
