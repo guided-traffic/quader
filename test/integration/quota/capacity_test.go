@@ -5,7 +5,6 @@ package quota
 import (
 	"encoding/json"
 	"testing"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -88,14 +87,8 @@ func TestR_STOR_029_TheCapacityGuard(t *testing.T) {
 	})
 
 	t.Run("R-STOR-029 the summary carries the levels and the use of the capacity", func(t *testing.T) {
-		e.must(e.do("POST", "/api/v1/system/tasks/storage-summary/run", e.tokAdm, nil), 202)
-		deadline := time.Now().Add(20 * time.Second)
-		var a testenv.Answer
-		for a = e.do("GET", "/api/v1/storage/summary", e.tokAdm, nil); a.Status == 404 && time.Now().Before(deadline); {
-			time.Sleep(100 * time.Millisecond)
-			a = e.do("GET", "/api/v1/storage/summary", e.tokAdm, nil)
-		}
-		q := e.must(a, 200)["quota"].(map[string]any)
+		e.runTask("storage-summary")
+		q := e.must(e.do("GET", "/api/v1/storage/summary", e.tokAdm, nil), 200)["quota"].(map[string]any)
 		if q["capacityBytes"] != float64(gib) || q["warnPercent"] != 70.0 || q["limitPercent"] != 95.0 || q["usedRatio"] == nil {
 			t.Fatalf("quota = %v", q)
 		}

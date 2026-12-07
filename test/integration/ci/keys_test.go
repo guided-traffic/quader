@@ -71,6 +71,26 @@ func TestR_CI_003_ARotationCausesOneFetchAndRandomKidsCauseNone(t *testing.T) {
 	// The replica's own reads of the stored set are counted as it sends them (keyReads), so the window's ends are exact
 	// however slow the host. The table's statistics counted them before, which a backend publishes up to 1.5 s late and a
 	// loaded host later still, and every reader of the table with them.
+	//
+	// The rotation's stored set reaches the replica's copy three times (its own commit, the change message, the change-log poll),
+	// and each arrival empties the copy, which the next lookup fills with one read. On a loaded host the message and the poll
+	// land inside the window, so those fills are allowed on top of the throttle's reads, one per change the replica applied in its
+	// key area during the window, counted from its metrics. One lookup before the window fills an emptied copy and takes the
+	// re-read that is due, so both are outside it. A throttle that let random kids through costs a read per kid and still fails.
+	applied := func() int64 {
+		t.Helper()
+		m, n := a.Metrics(t), int64(0)
+		for _, source := range []string{"local", "message", "poll"} {
+			if v := testenv.MetricValue(m, `quader_cluster_changes_applied_total{area="ci_issuer_keys",source="`+source+`"}`); v > 0 {
+				n += int64(v)
+			}
+		}
+		return n
+	}
+	changesBefore := applied()
+	if err := keyLookup(t, a, is, mint(t, d, oidcstub.MintOptions{HeaderKID: "random-warm"})); !errors.Is(err, subject.ErrUnknownKey) {
+		t.Fatalf("the lookup before the window: %v, want unknown_signing_key", err)
+	}
 	before := reads.n.Load()
 	start := time.Now()
 	for i := range 100 {
@@ -81,11 +101,14 @@ func TestR_CI_003_ARotationCausesOneFetchAndRandomKidsCauseNone(t *testing.T) {
 	}
 	window := time.Since(start)
 	got := reads.n.Load() - before
+	changes := applied() - changesBefore
 	if c := d.stub.Counts(); c.JWKS != 0 || c.Discovery != 0 {
 		t.Errorf("100 random kids caused fetches: %+v", c)
 	}
-	if allowed := int64(window/(500*time.Millisecond)) + 2; got > allowed {
-		t.Errorf("100 random kids in %v caused %d reads of the stored set, want at most one per cluster.epoch_poll_interval (%d)", window, got, allowed)
+	// One re-read per started interval, the first at most one interval after the lookup before the window, and one fill per change.
+	if allowed := int64(window/epochPollInterval) + 1 + changes; got > allowed {
+		t.Errorf("100 random kids in %v caused %d reads of the stored set, want at most one per cluster.epoch_poll_interval (%v) "+
+			"and one per change of the key area the replica applied meanwhile (%d): %d", window, got, epochPollInterval, changes, allowed)
 	}
 }
 

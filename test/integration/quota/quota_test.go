@@ -94,26 +94,37 @@ func (e *env) audits(action string) int64 {
 	return e.st.Number(`SELECT count(*) FROM audit_event WHERE action = $1`, action)
 }
 
-// runWatch runs quota-watch once and waits for its audit events to reach the counts.
+// runTask asks for one run of a task and waits until that run's job ended successfully. The wait is on the job the 202 names, as long
+// as any job of the suites may take on a loaded host (jobWait), not on what the run writes: the caller asserts that at once.
+func (e *env) runTask(task string) {
+	e.t.Helper()
+	job, _ := e.must(e.do("POST", "/api/v1/system/tasks/"+task+"/run", e.tokAdm, nil), 202)["job"].(map[string]any)
+	id, _ := job["id"].(string)
+	if id == "" {
+		e.t.Fatalf("the run of %s names no job: %v", task, job)
+	}
+	var state string
+	testenv.WaitFor(e.t, "the run of "+task, jobWait, func() bool {
+		state = e.st.Text(`SELECT state FROM job WHERE id = $1::uuid`, id)
+		return state == "succeeded" || state == "failed" || state == "dead"
+	})
+	if state != "succeeded" {
+		e.t.Fatalf("the run of %s ended %s: %s", task, state, e.st.Text(`SELECT COALESCE(error::text, '') FROM job WHERE id = $1::uuid`, id))
+	}
+}
+
+// jobWait bounds the wait for one job to end: the job polls every 200 ms and runs in milliseconds, so only a loaded host comes near it.
+const jobWait = 60 * time.Second
+
+// runWatch runs quota-watch once and requires its audit events to be at the counts once the run ended: a transition recorded twice,
+// or not at all, fails at once.
 func (e *env) runWatch(want map[string]int64) {
 	e.t.Helper()
-	e.must(e.do("POST", "/api/v1/system/tasks/quota-watch/run", e.tokAdm, nil), 202)
-	deadline := time.Now().Add(20 * time.Second)
-	for {
-		ok := true
-		for action, n := range want {
-			if e.audits(action) != n {
-				ok = false
-			}
+	e.runTask("quota-watch")
+	for action, n := range want {
+		if got := e.audits(action); got != n {
+			e.t.Fatalf("after the run of quota-watch, %s was recorded %d times, want %d (all wanted: %v)", action, got, n, want)
 		}
-		// The run has recorded its events; it ends before the next run is asked for, which an exclusive task would refuse meanwhile.
-		if ok && e.st.Number(`SELECT count(*) FROM job WHERE kind = 'quota-watch' AND state IN ('queued', 'running')`) == 0 {
-			return
-		}
-		if time.Now().After(deadline) {
-			e.t.Fatalf("quota-watch did not record %v: reached %d, cleared %d", want, e.audits("storage.quota.reached"), e.audits("storage.quota.cleared"))
-		}
-		time.Sleep(100 * time.Millisecond)
 	}
 }
 
