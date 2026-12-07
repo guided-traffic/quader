@@ -9369,7 +9369,9 @@ export interface paths {
          * Rebuild the derived metadata of a repository
          * @description A full build of the repository's derived metadata from the rows (R-REPO-016): for a Debian repository every suite is rebuilt,
          *     suites without files are dropped and rows of items that no longer exist are removed; for a virtual repository the members are
-         *     read again. A reindex while an automatic build waits upgrades that job to a full build and answers `202` with it; a reindex
+         *     read again. An Ansible Galaxy repository rereads its archives (R-ANS-012). A local NuGet repository clears `index_error` of its
+         *     symbol packages and queues their indexing again (R-NUGET-025, Q-NUGET-181); a virtual NuGet repository's job does nothing. A
+         *     reindex while an automatic build waits upgrades that job to a full build and answers `202` with it; a reindex
          *     that meets a waiting or running reindex answers `409 reindex_running` naming the job. A format without a job-built index
          *     answers `405 not_applicable`. Needs `manage` on the repository.
          */

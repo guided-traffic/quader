@@ -75,6 +75,7 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	if err != nil {
 		return formatPortsArea{}, err
 	}
+	a.registerNuGetSymbolLag(ports)
 	if a.sub.JobLoops {
 		if err := a.startFormatMigrations(ctx, in); err != nil {
 			return formatPortsArea{}, err
@@ -214,6 +215,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	nugetdata.RegisterContentsJob(r, a.nugetContents.handler("the reading of a NuGet package's file list", runLate))
 	nugetdata.RegisterDescribeJob(r, a.nugetDescribe.handler("NuGet remote describe", runLate))
 	nugetdata.RegisterIndexJob(r, a.nugetSymbols.handler("NuGet symbol indexing", runLate))
+	nugetdata.RegisterReindexJob(r, a.nugetReindex.handler("NuGet reindex", runLate))
 	a.registerRemoteDescribeTask(r)
 	a.registerDownloadJobs(r)
 	a.registerCleanupJobs(r)

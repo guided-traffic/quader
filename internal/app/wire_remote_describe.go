@@ -34,8 +34,9 @@ import (
 // ports, and the task describe, which it queues when a remote holds a cached version or file without its row (R-NPM-050,
 // R-DEB-037), a Debian repository a package file whose data archive the current reader has not read (R-DEB-039), or an OCI repository a
 // stored manifest without its blobs or with a stored configuration not read (R-OCI-040), or an Ansible Galaxy repository a version whose
-// documentation or changelog an older generator made or never read (R-ANS-044, R-ANS-053; the job is ansible-reindex): what was stored
-// before the jobs existed is described after the upgrade without a change at the upstream.
+// documentation or changelog an older generator made or never read (R-ANS-044, R-ANS-053; the job is ansible-reindex), or a NuGet
+// symbol package that waits for its indexing without a job (R-NUGET-021, Q-NUGET-181): what was stored before the jobs existed is
+// described after the upgrade without a change at the upstream.
 func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[formats.ID]any) error {
 	npm, ok := ports[npmformat.ID].(*npmdata.Store)
 	if !ok {
@@ -91,6 +92,9 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 			// The file lists of NuGet packages a local or a remote repository stored before the ingestion read them: the frameworks of
 			// their folders and the files that run code when a project uses them (R-NUGET-038, R-NUGET-039).
 			{Kind: nugetdata.ContentsJobKind, Port: nugetdata.ContentsPort{S: nuget}},
+			// The NuGet symbol packages that wait for their indexing without a job: stored before the job existed, or their job failed
+			// after its attempts (R-NUGET-021, Q-NUGET-181).
+			{Kind: nugetdata.IndexJobKind, Port: nugetdata.SymbolIndexPort{S: nuget}},
 		},
 	})
 	if err != nil {

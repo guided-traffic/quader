@@ -15,7 +15,8 @@ import (
 // Reindexer is what a format with a job-built index offers the reindex endpoint (R-REPO-016, R-ARCH-012 item 2, Q-ARCH-384). The
 // composition root offers every data port that implements it, by format ID (Options.Reindexers); a format that does not has no
 // reindex and answers 405 not_applicable. The Debian data port implements it (formatdata/deb/enqueue.go) and the index builder's job
-// does the work.
+// does the work; the Ansible Galaxy and NuGet data ports implement it with a reindex job of their own (formatdata/ansible/reindex.go,
+// formatdata/nuget/symbols_reindex.go).
 type Reindexer interface {
 	// Reindex enqueues, in tx, the full rebuild of the repository's index and returns its job. A build that waits automatically is
 	// upgraded to the full one and moved to now (the job it returns is that one); a reindex that meets a waiting or running reindex
@@ -28,7 +29,8 @@ type Reindexer interface {
 // a repository without one (another format, or a remote repository, whose index is the upstream's). The permission, `manage`, is
 // declared in api/openapi.yaml and enforced before the handler runs.
 //
-// The rebuild of the derived rows of npm and NuGet (R-REPO-016's first rule) is not built: those formats answer 405 here.
+// The rebuild of the derived rows of npm and NuGet (R-REPO-016's first rule) is not built: npm answers 405 here, and NuGet's data
+// port does the symbol part of R-NUGET-025 only (Q-NUGET-181).
 func (s *Server) ReindexRepository(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKey gen.RepoKey, _ gen.ReindexRepositoryParams) {
 	if s.idem == nil || s.o.Repositories.Reader == nil {
 		httpserver.Problem(w, r, unavailable("The reindex"))

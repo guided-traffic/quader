@@ -57,6 +57,10 @@ func (refusedJobs) Enqueue(context.Context, meta.Tx, jobs.EnqueueSpec) (jobs.Res
 	return jobs.Result{}, errRestoreOnly
 }
 
+func (refusedJobs) Running(context.Context, meta.Tx, string) (jobs.Job, bool, error) {
+	return jobs.Job{}, false, errRestoreOnly
+}
+
 // refusedBlobs is the blob store of the restore's item store: it reads and writes no object.
 type refusedBlobs struct{}
 

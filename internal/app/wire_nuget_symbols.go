@@ -1,15 +1,21 @@
 package app
 
 import (
+	"context"
+
+	"github.com/prometheus/client_golang/prometheus"
+
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	"github.com/guided-traffic/quader/internal/formats"
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
+	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
-// startNuGetSymbols builds the handler of the job nuget-symbol-index (formats/nuget.md R-NUGET-021) on a replica that claims jobs:
-// the indexer over the NuGet data port, the item store (built later by the files area, so it is found when a run starts), the spool
-// budget that decides which .pdb can never be spooled, and the counter of the packages that end with index_error (R-NUGET-028).
+// startNuGetSymbols builds the handlers of the jobs nuget-symbol-index (formats/nuget.md R-NUGET-021) and nuget-reindex (R-NUGET-025)
+// on a replica that claims jobs: the indexer over the NuGet data port, the item store (built later by the files area, so it is found
+// when a run starts), the spool budget that decides which .pdb can never be spooled, and the counter of the packages that end with
+// index_error (R-NUGET-028); the reindex clears index_error and queues the indexing again.
 func (a *App) startNuGetSymbols(in infra, ports map[formats.ID]any) {
 	st, ok := ports[nugetformat.ID].(*nugetdata.Store)
 	if !ok {
@@ -38,4 +44,48 @@ func (a *App) startNuGetSymbols(in infra, ports map[formats.ID]any) {
 		x.SpoolBudget = in.blobs.Spool().Budget()
 	}
 	a.nugetSymbols.set(x.Run)
+	a.nugetReindex.set(nugetdata.ReindexHandler(st))
+}
+
+// nugetSymbolLagMetric is the gauge of R-NUGET-028.
+const nugetSymbolLagMetric = "quader_nuget_symbol_index_lag_seconds"
+
+// registerNuGetSymbolLag adds quader_nuget_symbol_index_lag_seconds{repo} to the gauges read from PostgreSQL once per
+// metrics.db_gauge_interval (Q-OPS-18), on every replica with the main pool: per local NuGet repository the age of the oldest symbol
+// package that waits for its indexing, 0 where none waits (Q-NUGET-181). The label is the capped repository label (R-OPS-007); the
+// repositories beyond the cap share "_other" with the largest of their values.
+func (a *App) registerNuGetSymbolLag(ports map[formats.ID]any) {
+	if a.sub.Shell || !a.sub.MainPool {
+		return
+	}
+	st, ok := ports[nugetformat.ID].(*nugetdata.Store)
+	if !ok {
+		return
+	}
+	repos := a.tele.metrics.Repos()
+	a.tele.metrics.DBGauges().Add(nugetSymbolLagSource(st.SymbolIndexLags, func(r qname.Repo) string {
+		return repos.Value(nugetSymbolLagMetric, r.String())
+	}))
+}
+
+// nugetSymbolLagSource is the gauge source over the read of the rows and the label of a repository.
+func nugetSymbolLagSource(read func(context.Context) ([]nugetdata.SymbolIndexLag, error), label func(qname.Repo) string) observability.GaugeSource {
+	desc := prometheus.NewDesc(nugetSymbolLagMetric,
+		"Age in seconds of the oldest NuGet symbol package of a local repository that waits for its indexing (no indexed_at), from "+
+			"PostgreSQL; 0 when none waits (R-NUGET-028). Aggregate with max across replicas.", []string{"repo"}, nil)
+	return observability.GaugeSource{
+		Name: "nuget-symbol-index-lag", Descs: []*prometheus.Desc{desc},
+		Collect: func(ctx context.Context) ([]prometheus.Metric, error) {
+			rows, err := read(ctx)
+			if err != nil {
+				return nil, err
+			}
+			byLabel := nugetdata.LagByLabel(rows, label)
+			out := make([]prometheus.Metric, 0, len(byLabel))
+			for l, v := range byLabel {
+				out = append(out, prometheus.MustNewConstMetric(desc, prometheus.GaugeValue, v, l))
+			}
+			return out, nil
+		},
+	}
 }

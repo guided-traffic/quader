@@ -92,3 +92,74 @@ SELECT p.name AS lower_id,
 -- name: NuGetItemPropertyValue :many
 -- One property of an item: the kind and the checksum a remote recorded of a PDB it cached (R-NUGET-022).
 SELECT value FROM item_properties WHERE item_id = sqlc.arg(item_id)::bigint AND key = sqlc.arg(key)::text;
+
+-- name: NuGetSymbolPackagesUnreached :many
+-- The task describe's selection (R-NUGET-021, Q-NUGET-181): symbol packages after the cursor that wait for their indexing (no
+-- indexed_at, so no index_error either) and have no indexing job queued or running, in version order, at most row_limit, with their
+-- repository. They were stored before the job existed, or their job failed for good after its attempts; a package whose push queued
+-- its job is not selected while that job waits or runs. The pending rows are read through nuget_symbol_package_pending, the job by its
+-- dedup key through job_one_active.
+SELECT sp.version_id, p.repo_id AS repository_id
+  FROM nuget_symbol_package sp
+  JOIN package_versions pv ON pv.id = sp.version_id
+  JOIN packages p ON p.id = pv.package_id
+ WHERE sp.indexed_at IS NULL
+   AND sp.version_id > sqlc.arg(after)::bigint
+   AND NOT EXISTS (
+       SELECT 1 FROM job j
+        WHERE j.dedup_key = 'nuget-symbol-index:' || sp.version_id::text AND j.dedup_mode = 'exclusive'
+          AND j.state IN ('queued', 'running', 'cancelling'))
+ ORDER BY sp.version_id
+ LIMIT sqlc.arg(row_limit)::int;
+
+-- name: NuGetSymbolReindexBatch :many
+-- One step of a repository's reindex (R-NUGET-025): the symbol packages of the repository after the cursor that wait for their
+-- indexing or ended with index_error, in version order, at most row_limit. A package with index_error loses it and indexed_at, and
+-- waits again from now on (pending_since); the rows are locked, so a run of the indexing job that finishes one meanwhile waits for
+-- this transaction. The caller queues the indexing job of every row in the same transaction.
+WITH sel AS (
+    SELECT sp.version_id, sp.index_error IS NOT NULL AS failed
+      FROM nuget_symbol_package sp
+      JOIN package_versions pv ON pv.id = sp.version_id
+      JOIN packages p ON p.id = pv.package_id
+     WHERE p.repo_id = sqlc.arg(repository_id)::bigint
+       AND sp.version_id > sqlc.arg(after)::bigint
+       AND (sp.indexed_at IS NULL OR sp.index_error IS NOT NULL)
+     ORDER BY sp.version_id
+     LIMIT sqlc.arg(row_limit)::int
+       FOR UPDATE OF sp
+), cleared AS (
+    UPDATE nuget_symbol_package sp
+       SET indexed_at = NULL, index_error = NULL, pending_since = now()
+      FROM sel
+     WHERE sp.version_id = sel.version_id AND sel.failed
+    RETURNING sp.version_id
+)
+SELECT sel.version_id, sel.failed::boolean AS failed FROM sel ORDER BY sel.version_id;
+
+-- name: NuGetReindexRepositoryClass :many
+-- The class of the NuGet repository a reindex job names; a job about any other repository finds nothing.
+SELECT r.class::text AS class
+  FROM repositories r
+ WHERE r.id = sqlc.arg(repository_id)::bigint AND r.format = 'nuget';
+
+-- name: NuGetSymbolIndexLag :many
+-- quader_nuget_symbol_index_lag_seconds (R-NUGET-028, Q-NUGET-181): per local NuGet repository the age of the oldest symbol package
+-- that waits for its indexing (no indexed_at; a package that ended with index_error has indexed_at and does not count), measured from
+-- pending_since; 0 for a repository with none. The pending rows are read through nuget_symbol_package_pending, so the statement costs
+-- the pending packages and the local NuGet repositories, not the indexed ones.
+SELECT pr.key AS project_key,
+       r.key AS repository_key,
+       COALESCE(EXTRACT(EPOCH FROM now() - w.oldest), 0)::float8 AS lag_seconds
+  FROM repositories r
+  JOIN project pr ON pr.id = r.project_id
+  LEFT JOIN (
+      SELECT p.repo_id, min(sp.pending_since) AS oldest
+        FROM nuget_symbol_package sp
+        JOIN package_versions pv ON pv.id = sp.version_id
+        JOIN packages p ON p.id = pv.package_id
+       WHERE sp.indexed_at IS NULL
+       GROUP BY p.repo_id
+  ) w ON w.repo_id = r.id
+ WHERE r.format = 'nuget' AND r.class = 'local'
+ ORDER BY r.id;

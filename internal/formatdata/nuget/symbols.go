@@ -76,19 +76,27 @@ func RegisterIndexJob(r *jobs.Registry, run jobs.Handler) {
 }
 
 // Jobs is the part of the job queue the store uses: an enqueue in the caller's transaction, so the job exists exactly if the
-// symbol package commits (R-ARCH-016). *jobs.Queue implements it.
+// symbol package commits (R-ARCH-016), and the job that runs under a dedup key, which the reindex endpoint reports as its
+// conflict (R-REPO-016). *jobs.Queue implements it.
 type Jobs interface {
 	Enqueue(ctx context.Context, tx meta.Tx, e jobs.EnqueueSpec) (jobs.Result, error)
+	Running(ctx context.Context, tx meta.Tx, key string) (jobs.Job, bool, error)
 }
 
-// enqueueIndex enqueues the indexing job of one symbol package in the transaction of its push. An enqueue that meets a queued
-// or running job of the package returns that job.
-func (s *Store) enqueueIndex(ctx context.Context, tx meta.Tx, versionID, repoID int64) error {
-	_, err := s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
-		Kind: IndexJobKind, DedupKey: IndexJobKind + ":" + strconv.FormatInt(versionID, 10),
+// IndexDedupKey is the dedup key of the indexing job of one symbol package: "nuget-symbol-index:<version id>".
+func IndexDedupKey(versionID int64) string {
+	return IndexJobKind + ":" + strconv.FormatInt(versionID, 10)
+}
+
+// enqueueIndex enqueues the indexing job of one symbol package in the caller's transaction (the push's, a reindex step's or a
+// batch of the task describe) at the priority given, 0 for the queue's default. An enqueue that meets a queued or running job
+// of the package returns that job and reports false.
+func (s *Store) enqueueIndex(ctx context.Context, tx meta.Tx, versionID, repoID int64, priority int) (bool, error) {
+	r, err := s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{
+		Kind: IndexJobKind, DedupKey: IndexDedupKey(versionID), Priority: priority,
 		Args: IndexArgs{VersionID: versionID, RepositoryID: repoID},
 	})
-	return err
+	return r.Created, err
 }
 
 // ItemStore is what the indexing writes through: the spool of the replica, from which each extracted PDB is read before it is

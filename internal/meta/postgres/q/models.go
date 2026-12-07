@@ -1422,10 +1422,11 @@ type NugetSymbolFile struct {
 }
 
 type NugetSymbolPackage struct {
-	VersionID  int64
-	ItemID     int64
-	IndexedAt  pgtype.Timestamptz
-	IndexError pgtype.Text
+	VersionID    int64
+	ItemID       int64
+	IndexedAt    pgtype.Timestamptz
+	IndexError   pgtype.Text
+	PendingSince pgtype.Timestamptz
 }
 
 type NugetTombstone struct {

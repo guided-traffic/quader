@@ -415,7 +415,8 @@ func (s *Store) InsertSymbolPackage(ctx context.Context, tx meta.Tx, in rows.Sym
 		return false, err
 	}
 	// The job exists exactly if the symbol package commits (Q-NUGET-11).
-	return true, s.enqueueIndex(ctx, tx, in.VersionID, in.RepositoryID)
+	_, err = s.enqueueIndex(ctx, tx, in.VersionID, in.RepositoryID, 0)
+	return true, err
 }
 
 // record writes a transactional event of a package. version is "" for an event of the ID.

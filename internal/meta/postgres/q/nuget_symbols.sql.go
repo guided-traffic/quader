@@ -146,6 +146,33 @@ func (q *Queries) NuGetLinkSymbolFile(ctx context.Context, arg NuGetLinkSymbolFi
 	return items, nil
 }
 
+const nuGetReindexRepositoryClass = `-- name: NuGetReindexRepositoryClass :many
+SELECT r.class::text AS class
+  FROM repositories r
+ WHERE r.id = $1::bigint AND r.format = 'nuget'
+`
+
+// The class of the NuGet repository a reindex job names; a job about any other repository finds nothing.
+func (q *Queries) NuGetReindexRepositoryClass(ctx context.Context, repositoryID int64) ([]string, error) {
+	rows, err := q.db.Query(ctx, nuGetReindexRepositoryClass, repositoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var class string
+		if err := rows.Scan(&class); err != nil {
+			return nil, err
+		}
+		items = append(items, class)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const nuGetSymbolFiles = `-- name: NuGetSymbolFiles :many
 SELECT p.name AS lower_id,
        pv.version AS lower_version,
@@ -198,6 +225,54 @@ func (q *Queries) NuGetSymbolFiles(ctx context.Context, arg NuGetSymbolFilesPara
 			&i.PdbKind,
 			&i.Checksum,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nuGetSymbolIndexLag = `-- name: NuGetSymbolIndexLag :many
+SELECT pr.key AS project_key,
+       r.key AS repository_key,
+       COALESCE(EXTRACT(EPOCH FROM now() - w.oldest), 0)::float8 AS lag_seconds
+  FROM repositories r
+  JOIN project pr ON pr.id = r.project_id
+  LEFT JOIN (
+      SELECT p.repo_id, min(sp.pending_since) AS oldest
+        FROM nuget_symbol_package sp
+        JOIN package_versions pv ON pv.id = sp.version_id
+        JOIN packages p ON p.id = pv.package_id
+       WHERE sp.indexed_at IS NULL
+       GROUP BY p.repo_id
+  ) w ON w.repo_id = r.id
+ WHERE r.format = 'nuget' AND r.class = 'local'
+ ORDER BY r.id
+`
+
+type NuGetSymbolIndexLagRow struct {
+	ProjectKey    string
+	RepositoryKey string
+	LagSeconds    float64
+}
+
+// quader_nuget_symbol_index_lag_seconds (R-NUGET-028, Q-NUGET-181): per local NuGet repository the age of the oldest symbol package
+// that waits for its indexing (no indexed_at; a package that ended with index_error has indexed_at and does not count), measured from
+// pending_since; 0 for a repository with none. The pending rows are read through nuget_symbol_package_pending, so the statement costs
+// the pending packages and the local NuGet repositories, not the indexed ones.
+func (q *Queries) NuGetSymbolIndexLag(ctx context.Context) ([]NuGetSymbolIndexLagRow, error) {
+	rows, err := q.db.Query(ctx, nuGetSymbolIndexLag)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NuGetSymbolIndexLagRow{}
+	for rows.Next() {
+		var i NuGetSymbolIndexLagRow
+		if err := rows.Scan(&i.ProjectKey, &i.RepositoryKey, &i.LagSeconds); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -272,6 +347,113 @@ func (q *Queries) NuGetSymbolPackageForIndex(ctx context.Context, versionID int6
 			&i.IndexedAt,
 			&i.IndexError,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nuGetSymbolPackagesUnreached = `-- name: NuGetSymbolPackagesUnreached :many
+SELECT sp.version_id, p.repo_id AS repository_id
+  FROM nuget_symbol_package sp
+  JOIN package_versions pv ON pv.id = sp.version_id
+  JOIN packages p ON p.id = pv.package_id
+ WHERE sp.indexed_at IS NULL
+   AND sp.version_id > $1::bigint
+   AND NOT EXISTS (
+       SELECT 1 FROM job j
+        WHERE j.dedup_key = 'nuget-symbol-index:' || sp.version_id::text AND j.dedup_mode = 'exclusive'
+          AND j.state IN ('queued', 'running', 'cancelling'))
+ ORDER BY sp.version_id
+ LIMIT $2::int
+`
+
+type NuGetSymbolPackagesUnreachedParams struct {
+	After    int64
+	RowLimit int32
+}
+
+type NuGetSymbolPackagesUnreachedRow struct {
+	VersionID    int64
+	RepositoryID int64
+}
+
+// The task describe's selection (R-NUGET-021, Q-NUGET-181): symbol packages after the cursor that wait for their indexing (no
+// indexed_at, so no index_error either) and have no indexing job queued or running, in version order, at most row_limit, with their
+// repository. They were stored before the job existed, or their job failed for good after its attempts; a package whose push queued
+// its job is not selected while that job waits or runs. The pending rows are read through nuget_symbol_package_pending, the job by its
+// dedup key through job_one_active.
+func (q *Queries) NuGetSymbolPackagesUnreached(ctx context.Context, arg NuGetSymbolPackagesUnreachedParams) ([]NuGetSymbolPackagesUnreachedRow, error) {
+	rows, err := q.db.Query(ctx, nuGetSymbolPackagesUnreached, arg.After, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NuGetSymbolPackagesUnreachedRow{}
+	for rows.Next() {
+		var i NuGetSymbolPackagesUnreachedRow
+		if err := rows.Scan(&i.VersionID, &i.RepositoryID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const nuGetSymbolReindexBatch = `-- name: NuGetSymbolReindexBatch :many
+WITH sel AS (
+    SELECT sp.version_id, sp.index_error IS NOT NULL AS failed
+      FROM nuget_symbol_package sp
+      JOIN package_versions pv ON pv.id = sp.version_id
+      JOIN packages p ON p.id = pv.package_id
+     WHERE p.repo_id = $1::bigint
+       AND sp.version_id > $2::bigint
+       AND (sp.indexed_at IS NULL OR sp.index_error IS NOT NULL)
+     ORDER BY sp.version_id
+     LIMIT $3::int
+       FOR UPDATE OF sp
+), cleared AS (
+    UPDATE nuget_symbol_package sp
+       SET indexed_at = NULL, index_error = NULL, pending_since = now()
+      FROM sel
+     WHERE sp.version_id = sel.version_id AND sel.failed
+    RETURNING sp.version_id
+)
+SELECT sel.version_id, sel.failed::boolean AS failed FROM sel ORDER BY sel.version_id
+`
+
+type NuGetSymbolReindexBatchParams struct {
+	RepositoryID int64
+	After        int64
+	RowLimit     int32
+}
+
+type NuGetSymbolReindexBatchRow struct {
+	VersionID int64
+	Failed    bool
+}
+
+// One step of a repository's reindex (R-NUGET-025): the symbol packages of the repository after the cursor that wait for their
+// indexing or ended with index_error, in version order, at most row_limit. A package with index_error loses it and indexed_at, and
+// waits again from now on (pending_since); the rows are locked, so a run of the indexing job that finishes one meanwhile waits for
+// this transaction. The caller queues the indexing job of every row in the same transaction.
+func (q *Queries) NuGetSymbolReindexBatch(ctx context.Context, arg NuGetSymbolReindexBatchParams) ([]NuGetSymbolReindexBatchRow, error) {
+	rows, err := q.db.Query(ctx, nuGetSymbolReindexBatch, arg.RepositoryID, arg.After, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NuGetSymbolReindexBatchRow{}
+	for rows.Next() {
+		var i NuGetSymbolReindexBatchRow
+		if err := rows.Scan(&i.VersionID, &i.Failed); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
