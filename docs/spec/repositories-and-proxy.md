@@ -1067,8 +1067,10 @@ Priority: **P1** · Covers: REPO-009
   same time (one key). Neither takes an advisory-lock lease: leases carry registered numbers only (R-ARCH-017). Clients are served the
   previous metadata until the rebuilt metadata commits.
 - The endpoint answers `405 not_applicable` for a repository whose format has no job-built index and for a remote repository (its
-  index is the upstream's). The rebuild of the package and version rows of npm and NuGet described above is not built: those formats
-  answer 405 as well. The request is recorded as the job (its target is the repository and its creator the caller); there is no audit
+  index is the upstream's). The rebuild of the package and version rows of npm and NuGet described above is not built: npm answers
+  405 as well, and a NuGet repository answers 202 with the job `nuget-reindex`, which does the symbol part of
+  [formats/nuget.md](formats/nuget.md) R-NUGET-025 only (it clears `index_error` and queues the indexing of the symbol packages again,
+  Q-NUGET-181). The request is recorded as the job (its target is the repository and its creator the caller); there is no audit
   event of its own.
 
 Acceptance criteria:

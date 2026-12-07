@@ -1,6 +1,6 @@
 # NuGet
 
-Status: built, except the pass-through of an upstream's vulnerability information of R-NUGET-023 (`nuget.vulnerabilityInfo: upstream`), R-NUGET-025 (the metadata reindex),
+Status: built, except the pass-through of an upstream's vulnerability information of R-NUGET-023 (`nuget.vulnerabilityInfo: upstream`), R-NUGET-025's rebuild of the version rows (its symbol part is built),
 and R-NUGET-029 (upstream package digests from catalog leaves); R-NUGET-035 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) is built; NuGet v2 is deferred (INV-14)
 
@@ -1849,19 +1849,23 @@ an API-key endpoint (R-NUGET-012):
   `nuget-symbol-index:<version id>` in mode `exclusive`, arguments `version_id` and
   `repository_id`. The job extracts and keys the PDBs (R-NUGET-021) and records its result: `indexed_now` with the
   number of files, `failed` with the reason of `index_error`, `indexed` for a package an earlier run indexed, `gone` for one
-  whose version went. A symbol package stored before the job indexed (when it only recorded the package, Q-NUGET-60) is not
-  indexed by a data migration: Quader is pre-alpha and keeps no migration path, so such a package's keys answer 404 until it is
-  pushed again into a fresh repository or the reindex of R-NUGET-025 enqueues it
-  ([Q-NUGET-179](#q-nuget-179--a-symbol-packages-pdbs-are-generated-items-of-its-version-published-one-by-one-and-served-once-indexed_at-is-set)).
+  whose version went. A symbol package that waits for its indexing without a job, because it was stored before the job indexed
+  (when it only recorded the package, Q-NUGET-60) or its job failed after its attempts, is queued by the task `describe`
+  ([npm.md](npm.md) R-NPM-050; a worker queues it at its start while such a package exists, the scheduler runs it once a day and
+  an operator through [operations-and-observability.md](../operations-and-observability.md) R-OPS-019), at the task's low
+  priority; a package that ended with `index_error` is tried again only by the
+  reindex of R-NUGET-025
+  ([Q-NUGET-181](#q-nuget-181--a-reindex-and-the-task-describe-bring-a-symbol-package-to-its-indexing-and-the-lag-counts-from-pending_since)).
 
 Data model:
 
 ```sql
 CREATE TABLE nuget_symbol_package (
-    version_id  bigint PRIMARY KEY REFERENCES package_versions (id) ON DELETE CASCADE,
-    item_id     bigint NOT NULL REFERENCES items (id) ON DELETE CASCADE,   -- the .snupkg
-    indexed_at  timestamptz,                                               -- set by R-NUGET-021
-    index_error text                                                       -- R-NUGET-021: why a package could not be indexed
+    version_id    bigint PRIMARY KEY REFERENCES package_versions (id) ON DELETE CASCADE,
+    item_id       bigint NOT NULL REFERENCES items (id) ON DELETE CASCADE,   -- the .snupkg
+    indexed_at    timestamptz,                                               -- set by R-NUGET-021
+    index_error   text,                                                      -- R-NUGET-021: why a package could not be indexed
+    pending_since timestamptz NOT NULL DEFAULT now()                         -- since when it waits: the push, or a reindex that cleared index_error
 );
 ```
 
@@ -1924,8 +1928,8 @@ eight bytes. Verified against the assembly and the symbol package a .NET 10 SDK 
     succeeds; that package's keys answer 404, and the PDBs the run published of it are removed in the transaction that sets
     `index_error`. `too_large` is a `.pdb` larger than the worker's spool budget or the installation's largest upload. Transient
     failures (object storage, a spool reservation that may succeed later) fail the attempt, and R-ARCH-016 retries it with backoff.
-    A reindex (R-NUGET-025, not built: [H-2854](#h-2854--a-symbol-package-that-ended-with-index_error-cannot-be-indexed-again))
-    clears `index_error` and tries again.
+    A reindex (R-NUGET-025) clears `index_error` and tries again; a package whose job failed after its attempts is queued again by
+    the task `describe` (R-NUGET-020).
   - Until its symbol package is indexed, a key answers 404. Proposed bound: a key is servable
     within 30 s at p99 after the symbol push's 201, under the reference load of
     [architecture.md](../architecture.md) R-ARCH-027.
@@ -2161,8 +2165,18 @@ NuGet repositories the plug-in:
 
 On a virtual repository the operation only drops the merged-metadata cache (R-REPO-016).
 
+What is built: the job `nuget-reindex` (queue `index`, `coalesce` on R-REPO-016's key `index:<repository id>`) does the symbol part
+of a local repository. In steps of 100 symbol packages in version order, one transaction each, it clears `index_error` and
+`indexed_at` of every package that ended with an error, sets its `pending_since` to now, and enqueues the indexing job of it and of
+every package that waits; it checkpoints the last version id with the counts, and records `cleared` and `queued` as its result. On a
+remote or a virtual repository the job ends with nothing done; the endpoint answers `405` for a remote repository as for every format.
+The re-parsing of the `.nupkg`, the missing rows and the revision bump above are not built
+([Q-NUGET-181](#q-nuget-181--a-reindex-and-the-task-describe-bring-a-symbol-package-to-its-indexing-and-the-lag-counts-from-pending_since)).
+
 Acceptance criteria:
 
+- A symbol package that ended with `index_error` is served by its key after a reindex of its repository and a worker's run
+  (`TestR_NUGET_025_AReindexAndTheTaskDescribeBringSymbolPackagesToTheirIndexing`).
 - After corrupting `metadata` of a fixture version in the database, the reindex restores it and
   search returns the original description.
 - Killing the replica that runs the job resumes it elsewhere without reprocessing finished IDs.
@@ -2324,7 +2338,7 @@ Event catalog, schema and metric conventions are owned by
 | Symbol push accepted | `artifact.deployed` for the `.snupkg` |
 | Unlist, relist | `package.metadata_changed` with `change` = `unlist` or `relist` |
 | Hard delete | `package.deleted` and `artifact.deleted` |
-| Reindex started | `system.task_triggered` |
+| Reindex started | none of its own: the request is recorded as the job, whose creator is the caller (R-REPO-016) |
 | Refused push, delete or relist | the authentication or `authz.denied` events of the owning pages |
 
 - Handler names for the HTTP metrics: `nuget.index`, `nuget.flatcontainer`, `nuget.registration`,
@@ -2339,11 +2353,14 @@ Event catalog, schema and metric conventions are owned by
   `quader_nuget_remote_unparseable_packages_total{repo}` (the label is `repo`, as for the replay counter),
   `quader_nuget_search_forward_failures_total{repository}`,
   `quader_nuget_search_withheld_total{repository}` (R-NUGET-016),
-  `quader_nuget_push_replayed_total{repo}` (R-NUGET-006; `repo` is the repository label R-OPS-007 allows) and
-  `quader_nuget_symbol_index_failures_total{repo,reason}` (packages that ended with `index_error`, R-NUGET-021; the gauge of the age
-  of the oldest symbol package without `indexed_at` is not built,
-  [H-2853](#h-2853--no-metric-shows-how-far-the-symbol-indexing-lags)). The forwarded-search cache reports through the core's
-  `quader_cache_requests_total{cache="proxy_query_results"}`.
+  `quader_nuget_push_replayed_total{repo}` (R-NUGET-006; `repo` is the repository label R-OPS-007 allows),
+  `quader_nuget_symbol_index_failures_total{repo,reason}` (packages that ended with `index_error`, R-NUGET-021) and the gauge
+  `quader_nuget_symbol_index_lag_seconds{repo}`: per local repository the age of the oldest symbol package that waits for its
+  indexing (no `indexed_at`), measured from its `pending_since`, 0 when none waits. A package that ended with `index_error` does not
+  wait and is counted by the failures counter. The gauge is read from PostgreSQL once per `metrics.db_gauge_interval` on every replica
+  with the main pool; aggregate it with `max`
+  ([Q-NUGET-181](#q-nuget-181--a-reindex-and-the-task-describe-bring-a-symbol-package-to-its-indexing-and-the-lag-counts-from-pending_since)).
+  The forwarded-search cache reports through the core's `quader_cache_requests_total{cache="proxy_query_results"}`.
 - `package.published` and `package.deleted` of local NuGet repositories go to the revocation
   journal of [ha-and-helm.md](../ha-and-helm.md) R-HA-054, with the entry of R-NUGET-033. Both
   event types are shared with npm, which journals neither ([formats/npm.md](npm.md) Q-NPM-12), and
@@ -4626,6 +4643,8 @@ Revisited on 2026-12-07, when R-NUGET-021 was built: the handler extracts and se
 migration it named is not written. Quader is pre-alpha and keeps no migration path (the owner's rule of 2026-11-06, CLAUDE.md), so a
 symbol package an installation stored before is not indexed by the upgrade
 ([Q-NUGET-179](#q-nuget-179--a-symbol-packages-pdbs-are-generated-items-of-its-version-published-one-by-one-and-served-once-indexed_at-is-set)).
+Since Q-NUGET-181 the task `describe` queues the job of every such package: not a migration path, but the road of every package
+that waits without a job, also one whose job failed after its attempts.
 
 ### Q-NUGET-61 · How deep a symbol push looks, and what it writes
 
@@ -6378,7 +6397,7 @@ package-less item would stay when its version is removed. A Windows PDB carries 
 
 **Choice:** (a). The age of a Windows PDB's key is the DBI stream's when its header is valid, else the info stream's, as
 dotnet/symstore's key generator reads it (its `PDBFile` and `PDBFileKeyGenerator`; read on 2026-12-07). No data migration enqueues the
-symbol packages stored before (Q-NUGET-60, the pre-alpha rule).
+symbol packages stored before (Q-NUGET-60, the pre-alpha rule); the task `describe` queues them since Q-NUGET-181.
 
 **Applied in the spec:** R-NUGET-005 (the storage layout), R-NUGET-020, R-NUGET-021. Code:
 [symbols.go](../../../internal/formatdata/nuget/symbols.go) `Indexer`, [pdb.go](../../../internal/formats/nuget/symbols/pdb.go),
@@ -6415,6 +6434,35 @@ member `sim` of [nuget_search.sql](../../../internal/meta/postgres/queries/nuget
 `TestR_NUGET_011_AutocompleteCompletesIDsAndListsVersions` (the whole ladder of one word, completion and search, and the scan of a
 caller who reads row by row), `TestR_NUGET_010_IDTokensAndSubstringsMatch` (`newtonsfot`, and `newtonsoftjson` after its prefix match).
 
+### Q-NUGET-181 · A reindex and the task describe bring a symbol package to its indexing, and the lag counts from pending_since
+
+Status: **Decided by the development agent** on 2026-12-07 — selected from the options below; it stands until the owner objects.
+
+Context: the symbol server shipped without the reindex of R-NUGET-025 and without the gauge of R-NUGET-028. A package that ended with
+`index_error` kept answering 404 for good, also after its cause went (a parser fix, a larger spool); a package stored before the job
+indexed (Q-NUGET-60), or whose job failed after its attempts, waited with no job at all. The gauge named "the age of the oldest symbol
+package without `indexed_at`", but the table kept no time a package began to wait, and the packages no job reached would have made it
+rise for ever. The endpoint of R-REPO-016 exists (Debian, Ansible Galaxy) and dispatches to a format's data port by `Reindexer`; the task
+`describe` already queues the jobs of what was stored before a job existed (npm, Debian, OCI, Ansible Galaxy, NuGet's file lists), in
+batches with a cursor, below the priority of a push's job, stopping while many of its jobs wait.
+
+| Decision | Options | Choice and why |
+|---|---|---|
+| Which packages a reindex queues | (a) R-NUGET-025's rule: every package without `indexed_at`, and every one with `index_error` after clearing it, in steps of 100 by version id, one transaction each, with a checkpoint (chosen); (b) only the failed ones | (a): the rule as written; a package that waits with a job is not queued twice (the job's key is `exclusive`), so the step costs one lookup per package |
+| What the job of the reindex is | (a) A kind of its own, `nuget-reindex`, `coalesce` on R-REPO-016's key `index:<repository id>`, as `ansible-reindex` (chosen); (b) the clearing in the request's transaction | (a): a repository with many failed packages is cleared in bounded steps on a `worker`, and a second request meets the waiting or running job as `409 reindex_running` |
+| How a package without a job gets one | (a) An entry of the task `describe` (chosen); (b) a sweep of its own at start-up; (c) only the reindex | (a): the task's bounds, cursor, low priority, start-up queueing and daily schedule already exist; the selection is a package without `indexed_at` and without a queued or running job of its key, so a package a push just queued is left alone and a second run over an indexed store queues nothing; a failed package is not selected, so the task never retries what the parser refuses |
+| Since when a package waits | (a) A column `pending_since`, set by the push (its default) and by a reindex that clears `index_error` (chosen; migration 00219); (b) the time the `.snupkg` item was stored | (a): after a reindex a package that failed months ago waits from that moment; with (b) the gauge would report months of lag at once. The rows the migration finds get the time of the migration, which the pre-alpha rule allows |
+| What the gauge counts | (a) Per local NuGet repository the age of the oldest package without `indexed_at`, 0 when none waits; a package with `index_error` does not count (chosen); (b) the failed ones too | (a): a failed package is counted by `quader_nuget_symbol_index_failures_total` and waits for nobody; with the task `describe` no package waits without a job for longer than a day, so the gauge cannot rise for ever. It is a database gauge (Q-OPS-18), read through the partial index `nuget_symbol_package_pending`, so it costs the waiting packages and the local NuGet repositories |
+| An alert | (a) None (chosen); (b) one on the gauge | (a): the chart has no alert per format (`quader_deb_index_delay_seconds` has none), and a waiting indexing job is already covered by `QuaderJobsStuck` (the oldest due job of any kind older than 15 minutes); what the gauge adds, a package without a job, the task `describe` repairs within a day |
+
+**Applied in the spec:** R-NUGET-020 (the packages without a job), R-NUGET-021 (the reindex), R-NUGET-025 (what is built),
+R-NUGET-028 (the gauge, the audit row of the reindex), [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016 (NuGet
+answers 202). Code: [symbols_reindex.go](../../../internal/formatdata/nuget/symbols_reindex.go),
+[wire_nuget_symbols.go](../../../internal/app/wire_nuget_symbols.go), [nuget_symbols.sql](../../../internal/meta/postgres/queries/nuget_symbols.sql),
+[00219_nuget_symbol_pending_since.sql](../../../internal/meta/postgres/migrations/00219_nuget_symbol_pending_since.sql). Tests:
+`TestR_NUGET_025_AReindexAndTheTaskDescribeBringSymbolPackagesToTheirIndexing`, `TestR_NUGET_025_TheReindexStepsToTheEndAndCountsAcrossAResume`,
+`TestR_NUGET_028_TheLagIsTheLargestPerLabel`.
+
 ## What this does not cover
 
 ### H-1680 · A remote shows no README and no license of a package it has not cached
@@ -6442,20 +6490,6 @@ documented resources; that was not checked against a request log. The manual che
 The end-to-end set of NuGet asks the README route for a package `dotnet pack` built with its README file and expects 200 (its status
 only, `TestNuGetVisibility_R_AUTHZ_034` in [nuget_visibility_test.go](../../../test/e2e/nuget_visibility_test.go)); that leg was not run
 for this change on the development machine.
-
-### H-2853 · No metric shows how far the symbol indexing lags
-
-R-NUGET-028 names `quader_nuget_symbol_index_lag_seconds`, the age of the oldest symbol package without `indexed_at`; it is not built.
-The failures are counted (`quader_nuget_symbol_index_failures_total{repo,reason}`) and the jobs are visible in the job API and in
-`quader_jobs_*`, but a worker pool that falls behind shows only as debuggers' 404s for fresh pushes. Live today for every local
-repository that takes symbol packages.
-
-### H-2854 · A symbol package that ended with index_error cannot be indexed again
-
-The reindex of R-NUGET-025, which clears `index_error` and enqueues the job again, is not built, and nothing else enqueues it: a package
-that ended `unparseable` or `too_large` keeps answering 404 for its keys, also after the cause is gone (a parser fix, a larger spool). The
-same holds for a symbol package stored before the job indexed (Q-NUGET-60, Q-NUGET-179). Live today; real where an installation held
-symbol packages before 2026-12-07 or meets a PDB the parser refuses.
 
 ### H-2855 · No debugger was run against the symbol server
 

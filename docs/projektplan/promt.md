@@ -2512,9 +2512,9 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   has no default, nuget.org's preset stores nuget.org's symbol server and adds `*.blob.core.windows.net` (its redirect, measured);
   a remote caches per set of checksums and reads nuget.org's 403 to a request without checksums as a miss (Q-NUGET-176, Q-NUGET-178);
   a virtual repository walks its local members, then the core's walk for its remotes. The version page names the symbol server; the
-  setting **Symbol server URL** is new in the remote's NuGet settings (renders for the owner's approval). Gaps: H-2853 (no lag gauge),
-  H-2854 (no reindex, so no second indexing), H-2855 (no debugger run). No migration (the pre-alpha rule: symbol packages stored before
-  are not indexed, Q-NUGET-60 revisited). **Test cost:** unit `internal/formats/nuget/symbols` 3 tests (a .NET 10 SDK's 12 KB
+  setting **Symbol server URL** is new in the remote's NuGet settings (renders for the owner's approval). Gap: H-2855 (no debugger
+  run); the lag gauge and the reindex were closed the same day (the entry after the next). No migration (the pre-alpha rule: symbol
+  packages stored before are not indexed, Q-NUGET-60 revisited; the task `describe` queues them since Q-NUGET-181). **Test cost:** unit `internal/formats/nuget/symbols` 3 tests (a .NET 10 SDK's 12 KB
   package and assembly in testdata, synthetic 3.5 KB MSF files; under 0.1 s), `internal/formats/nuget` 12 new tests (autocomplete 7,
   symbols 5; about 0.2 s, payloads of bytes); integration `test/integration/nuget` 4 new or changed tests: autocomplete 10.5 s, the
   local symbol server 5.3 s, the remote and virtual symbol proxy 5.6 s (each one stack, one worker for the indexing, the 8 KB package),
@@ -2537,8 +2537,27 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   row-level scan), `TestR_NUGET_010_IDTokensAndSubstringsMatch` two cases on its existing stack; no new stack, the two tests ran 2.3 s
   and 1.8 s in the package's run (the leg gains well under a second), no e2e leg and no other format's leg changes. In the same run
   `TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers` failed at random: it pushed the package and its symbol
-  package in a map's order, and the symbol package first answers 404; fixed in its own commit (a slice). H-2853 (the lag gauge) was left: the table keeps no time a symbol package was
-  stored, and the packages no job reached (H-2854) would keep the gauge rising, so it needs a decision of what it counts.
+  package in a map's order, and the symbol package first answers 404; fixed in its own commit (a slice).
+- **NuGet symbol reindex, the task describe's symbol entry and the lag gauge, built 2026-12-07 in a builder's worktree (H-2853 and
+  H-2854 closed, Q-NUGET-181).** **Decided by the development agent** (the gauge's definition by the lead, the rest by the builder):
+  `POST …/reindex` of a NuGet repository answers 202 with the job `nuget-reindex` (queue `index`, coalesce on `index:<repository id>`,
+  409 `reindex_running` while one waits or runs), which on a local repository clears `index_error` and `indexed_at` of every symbol
+  package that ended with one and queues the indexing of it and of every package that waits, 100 per transaction with a checkpoint; a
+  virtual repository's job does nothing, a remote stays 405; the re-parsing of the `.nupkg` R-NUGET-025 also names stays unbuilt. The
+  task `describe` gains a NuGet entry that queues `nuget-symbol-index` for every package without `indexed_at` and without a queued or
+  running job of its key, at priority 200 (stored before the job existed, or its job failed after its attempts); a failed package is
+  never selected. `quader_nuget_symbol_index_lag_seconds{repo}`: per local NuGet repository the age of the oldest package without
+  `indexed_at`, from the new column `pending_since` (migration **00219**, set by the push and by a reindex that clears `index_error`:
+  the item's stored time would report months of lag right after a reindex of an old failure), 0 when none waits, a database gauge
+  through the partial index `nuget_symbol_package_pending`, the capped `repo` label with the largest value for `_other`. No alert: the
+  chart has none per format, and a waiting indexing job is `QuaderJobsStuck`'s. R-NUGET-028's audit row for a reindex follows
+  R-REPO-016 (the job records it, no event). **No screen:** the reindex is an API operation; a NuGet repository's detail view has no
+  reindex action (the Debian index state has one), which would be the screen to add. **Test cost:** unit
+  `internal/formatdata/nuget` 2 tests (the reindex's steps across a resume, the gauge's folding under the label cap; well under a
+  second, no data); integration `test/integration/nuget` 1 new test,
+  `TestR_NUGET_025_AReindexAndTheTaskDescribeBringSymbolPackagesToTheirIndexing`, 5.4 s on one stack with one worker (the 8 KB package
+  of the parser's test data pushed to two repositories): the gauge's rows, the task's selection, the reindex through the API; the
+  integration leg gains about 5 s, no e2e leg and no other format's leg changes.
 - **Storage O1 presented, 2026-12-06 (what a repository cap adds beside the cleanup rules' "keep the newest N"):** (a) no separate
   caps — "keep the newest N" is the one way, the cap settings and their spec (R-REPO-007, R-STOR-044) go, Maven snapshots become units of
   the cleanup engine when Maven arrives, recommended (removing an OCI tag frees its layers only after the untagged window of 90 days, so

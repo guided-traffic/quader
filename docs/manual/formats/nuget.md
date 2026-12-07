@@ -61,7 +61,7 @@ Visual Studio and the package page show the icon, licence and README a package e
 
 ## Debug with symbols
 
-Push the `.snupkg` beside the package, as `dotnet pack -p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg` builds it. Within seconds the repository's symbol server serves its PDBs: add `<base URL>/api/nuget/<project>/<repository>/v3/symbols/` as a symbol location (Visual Studio: **Tools › Options › Debugging › Symbols**; `dotnet-symbol --server-path`). The version's page names the address.
+Push the `.snupkg` beside the package, as `dotnet pack -p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg` builds it. Within seconds the repository's symbol server serves its PDBs: add `<base URL>/api/nuget/<project>/<repository>/v3/symbols/` as a symbol location (Visual Studio: **Tools › Options › Debugging › Symbols**; `dotnet-symbol --server-path`). The version's page names the address. A symbol package whose PDB Quader cannot read is logged and its symbols answer 404; once the cause is gone (a newer Quader, a larger worker spool), `POST …/reindex` of the repository tries it again ([API](../reference/api.md#repositories), `manage` on the repository).
 
 | Class | Symbols from |
 |---|---|

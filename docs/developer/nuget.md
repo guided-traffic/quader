@@ -320,7 +320,8 @@ search, a second worker, a second run and a run resumed from a saved cursor, and
 ## Symbol packages
 
 The symbol push `PUT v3/symbolpackage` (WP3.3; R-NUGET-020, Q-NUGET-11, Q-NUGET-60, Q-NUGET-61), the indexing job and the symbol server
-`GET v3/symbols/{key...}` (R-NUGET-021, R-NUGET-022, Q-NUGET-176 to Q-NUGET-179).
+`GET v3/symbols/{key...}` (R-NUGET-021, R-NUGET-022, Q-NUGET-176 to Q-NUGET-179), the reindex, the task `describe`'s entry and the lag
+gauge (R-NUGET-025, R-NUGET-028, Q-NUGET-181).
 
 | File | Responsibility |
 |---|---|
@@ -328,6 +329,7 @@ The symbol push `PUT v3/symbolpackage` (WP3.3; R-NUGET-020, Q-NUGET-11, Q-NUGET-
 | [symbols](../../internal/formats/nuget/symbols/symbols.go) | A leaf: the allowed entry extensions, the `.pdb` signatures (`Sniff`: `BSJB`, `Microsoft C/C++ MSF 7.00`), `Validate` over an opened archive; [pdb.go](../../internal/formats/nuget/symbols/pdb.go) `Identify`: the key's index of a Portable PDB (the `#Pdb` stream's PDB ID, `ffffffff`) and its checksum (SHA-256 with the PDB ID zeroed), of a Windows PDB (the MSF directory, the info stream's GUID, the DBI stream's age), every offset checked against the file; `FilePath`, the path of an extracted PDB. Its testdata is a symbol package and its assembly a .NET 10 SDK built (12 KB) |
 | [nupkg/head.go](../../internal/formats/nuget/nupkg/head.go) | `Archive.Head`: the first bytes of one entry, held to the compression ratio, not counted against the read budget |
 | [internal/formatdata/nuget/symbols.go](../../internal/formatdata/nuget/symbols.go) | The job kind `nuget-symbol-index` (`RegisterIndexJob`, queue `index`, exclusive; the handler built by [wire_nuget_symbols.go](../../internal/app/wire_nuget_symbols.go) on a replica that claims jobs), the enqueue in the transaction of `Store.InsertSymbolPackage`, `Indexer.Run`, and `Store.SymbolFiles`, the server's read; the statements are [nuget_symbols.sql](../../internal/meta/postgres/queries/nuget_symbols.sql) |
+| [internal/formatdata/nuget/symbols_reindex.go](../../internal/formatdata/nuget/symbols_reindex.go) | The reindex: `Store.Reindex` (the `api/v1.Reindexer` the endpoint `POST …/reindex` finds), the job kind `nuget-reindex` (`RegisterReindexJob`, queue `index`, coalesce on `index:<repository id>`), `ReindexHandler` and `Store.ReindexSymbols`, one step of 100 packages (`NuGetSymbolReindexBatch`); `SymbolIndexPort`, the entry of the task `describe` (`NuGetSymbolPackagesUnreached`); `Store.SymbolIndexLags` and `LagByLabel`, the gauge's rows (`NuGetSymbolIndexLag`), rendered by `nugetSymbolLagSource` of [wire_nuget_symbols.go](../../internal/app/wire_nuget_symbols.go) |
 
 How a symbol push goes, in the order of the code:
 
@@ -346,6 +348,23 @@ publication locks the row and sets `indexed_at` (`NuGetFinishSymbolIndex`). A PD
 `index_error` instead, removes what the run published, logs and counts it (`quader_nuget_symbol_index_failures_total`); an object store or
 a spool that is full for now fails the attempt. A key is served only once `indexed_at` is set (`NuGetSymbolFiles`).
 
+What else queues an indexing job (Q-NUGET-181):
+
+- **The reindex** of a local repository (`POST …/reindex`, R-REPO-016, R-NUGET-025): `nuget-reindex` walks the repository's symbol
+  packages in version order, 100 per transaction (`ReindexSymbols`); a package with `index_error` loses it and `indexed_at` and gets
+  `pending_since = now()`, and every package of the step that waits gets its job. The checkpoint holds the cursor and the counts, the
+  result is `{"cleared": n, "queued": m}`. A remote is refused with 405 by the endpoint; a virtual repository's job does nothing. The
+  re-parsing of the `.nupkg` R-NUGET-025 also names is not built.
+- **The task `describe`** ([remotedescribe.go](../../internal/packages/remotedescribe/remotedescribe.go)): `SymbolIndexPort` selects the
+  packages without `indexed_at` whose key `nuget-symbol-index:<version id>` has no queued or running job, and queues them at priority
+  200. A package that ended with `index_error` has `indexed_at` and is never selected.
+
+The column `pending_since` (migration
+[00219_nuget_symbol_pending_since.sql](../../internal/meta/postgres/migrations/00219_nuget_symbol_pending_since.sql)) is since when a
+package waits; `quader_nuget_symbol_index_lag_seconds{repo}` is the age of the oldest waiting one per local repository, 0 for none, read
+once per `metrics.db_gauge_interval` through the partial index `nuget_symbol_package_pending`. There is no alert of its own: a queued
+indexing job that waits is `QuaderJobsStuck`'s.
+
 How a request is answered (`handleSymbols`): the key is validated and lower-cased, `SymbolChecksum` read; a local repository serves the
 newest file the checksums admit and the caller may read (`localSymbol`); a remote asks the engine for `SymbolCachePath(key, sums)`, which
 `UpstreamRequest` turns into `<symbolServerUrl>/<key>` with the checksums, and its fill hook holds a Portable PDB to them
@@ -354,8 +373,11 @@ members. Every answer names `SymbolChecksum` in `Vary`.
 
 Tests: `go test ./internal/formats/nuget/ ./internal/formats/nuget/symbols/ ./internal/formats/nuget/nupkg/` (`TestR_NUGET_020_*`,
 `TestR_NUGET_021_*`, `TestR_NUGET_022_*`), [test/integration/nuget/symbols_test.go](../../test/integration/nuget/symbols_test.go) (the rows,
-the job on a `worker`, two replicas, the delete) and [symbol_server_test.go](../../test/integration/nuget/symbol_server_test.go) (the
-real symbol package indexed and served, a remote of a symbol server that answers as nuget.org's does, the virtual walk).
+the job on a `worker`, two replicas, the delete), [symbol_server_test.go](../../test/integration/nuget/symbol_server_test.go) (the
+real symbol package indexed and served, a remote of a symbol server that answers as nuget.org's does, the virtual walk) and
+[symbol_reindex_test.go](../../test/integration/nuget/symbol_reindex_test.go) (the gauge's rows, the task's selection, the reindex of a
+failed package through the API and a worker); the reindex's steps and the gauge's folding under the label cap are unit tests of
+[symbols_reindex_test.go](../../internal/formatdata/nuget/symbols_reindex_test.go).
 
 ## Rendered documents and package files
 
