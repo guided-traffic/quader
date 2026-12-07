@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { PackagesApi } from '../../api/packages-api';
+import { PropertiesApi } from '../../api/properties-api';
+import { FakePropertiesApi } from '../../api/testing/fakes-properties';
 import { DEB_PACKAGE, FakePackagesApi, ansibleFixture, debFixture, ociFixture } from '../../api/testing/fakes-packages';
 import { clamavFixture } from '../../api/testing/fakes-clamav';
 import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstream';
@@ -1025,6 +1027,32 @@ describe('The page of a version (R-UI-111)', () => {
       expect(root.querySelector('quader-page-header quader-client-command-menu')).toBeNull();
       const setup = [...root.querySelectorAll('quader-page-header a')].find((a) => text(a) === 'Set up client')!;
       expect(setup.getAttribute('href')).toBe('/projects/upstream/repositories/clamav/setup?client=freshclam');
+    });
+
+    it('R-STOR-020 R-UI-194 Details has no block Properties for a version Quader writes, also while the switch is on, and asks no properties', async () => {
+      const lead = (fake: FakePackagesApi) =>
+        (fake.versionList = fake.versionList.map((v) => ({ ...v, files: v.files.map((f, i) => ({ ...f, lead: i === 0 })) })));
+      // An npm version's lead file: the block stands among Details' sections and reads its properties.
+      const npm = await open({ tab: 'details' }, (fake) => lead(fake));
+      expect(npm.root.querySelector('quader-item-properties')).not.toBeNull();
+      expect((npm.get(PropertiesApi) as FakePropertiesApi).calls.some((c) => c.op === 'read')).toBe(true);
+      const r = await renderScreen(
+        PackageVersionPage,
+        inProject(
+          {
+            inputs: { format: 'clamav', name: 'daily', version: '28190', tab: 'details' },
+            setup: (get) => {
+              clamavFixture(get(PackagesApi) as FakePackagesApi);
+              lead(get(PackagesApi) as FakePackagesApi);
+              (get(UpstreamApi) as FakeUpstreamApi).set('clamav', { clients: { enabled: true, address: CLAMAV_ENDPOINT, certificateAddresses: [] }, visibility: 'public' });
+            },
+          },
+          '/projects/upstream/packages',
+        ),
+      );
+      expect(r.root.querySelector('.clamav-facts')).not.toBeNull();
+      expect(r.root.querySelector('quader-item-properties')).toBeNull();
+      expect((r.get(PropertiesApi) as FakePropertiesApi).calls).toEqual([]);
     });
 
     it('R-UI-194 R-CLAMAV-003 Details shows every field of the header as text and the two MD5 in a closed fold', async () => {

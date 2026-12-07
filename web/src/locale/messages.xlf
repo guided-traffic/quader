@@ -31206,7 +31206,7 @@
     </unit>
     <unit id="files.stats.heading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:50,51</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:51,52</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -31214,7 +31214,7 @@
     </unit>
     <unit id="files.stats.downloads">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:55,56</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:56,57</note>
       </notes>
       <segment>
         <source>Downloads</source>
@@ -31222,7 +31222,7 @@
     </unit>
     <unit id="files.stats.last">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:57,59</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:58,60</note>
       </notes>
       <segment>
         <source>Last download</source>
@@ -31230,7 +31230,7 @@
     </unit>
     <unit id="files.stats.by">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:65,66</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:66,67</note>
       </notes>
       <segment>
         <source>Last downloader</source>
@@ -31238,7 +31238,7 @@
     </unit>
     <unit id="files.stats.hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:68,69</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:69,70</note>
       </notes>
       <segment>
         <source>Counts reach the database within a minute of a download.</source>
@@ -31246,7 +31246,7 @@
     </unit>
     <unit id="files.details.loading">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:70,72</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:71,73</note>
       </notes>
       <segment>
         <source>Loading the file&apos;s details.</source>
@@ -31254,7 +31254,7 @@
     </unit>
     <unit id="files.api.json">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:72,73</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:73,74</note>
       </notes>
       <segment>
         <source>The file as the API describes it</source>
@@ -31262,7 +31262,7 @@
     </unit>
     <unit id="files.api.curl">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:74,75</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:75,76</note>
       </notes>
       <segment>
         <source>The same request with curl</source>
@@ -31270,7 +31270,7 @@
     </unit>
     <unit id="files.api.download">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:77,78</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:78,79</note>
       </notes>
       <segment>
         <source>Download with curl</source>
@@ -31278,7 +31278,7 @@
     </unit>
     <unit id="files.api.function-hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:82,85</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:83,86</note>
       </notes>
       <segment>
         <source><pc id="0" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">quader_curl</pc> is the function of Set up client of a generic repository and of the manual&apos;s Personal access tokens: it hands curl the token from <pc id="1" equivStart="START_TAG_CODE" equivEnd="CLOSE_TAG_CODE" type="other" dispStart="&lt;code&gt;" dispEnd="&lt;/code&gt;">QUADER_TOKEN</pc> on standard input, so no process list shows it. </source>
@@ -31286,15 +31286,23 @@
     </unit>
     <unit id="files.details-hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-file.ts:115</note>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:123</note>
       </notes>
       <segment>
         <source>Every checksum, the properties, the downloads, and the file as the API describes it.</source>
       </segment>
     </unit>
-    <unit id="files.api.copy-json">
+    <unit id="files.details-hint-no-properties">
       <notes>
         <note category="location">src/app/features/repositories/content/repository-file.ts:124</note>
+      </notes>
+      <segment>
+        <source>Every checksum, the downloads, and the file as the API describes it.</source>
+      </segment>
+    </unit>
+    <unit id="files.api.copy-json">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:134</note>
       </notes>
       <segment>
         <source>Copy the description</source>
@@ -31302,8 +31310,8 @@
     </unit>
     <unit id="files.upload">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:57,58</note>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:63,64</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:58,59</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:64,65</note>
       </notes>
       <segment>
         <source>Upload files</source>
@@ -31311,7 +31319,7 @@
     </unit>
     <unit id="files.new-folder">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:69,70</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:70,71</note>
       </notes>
       <segment>
         <source>New folder</source>
@@ -31319,7 +31327,7 @@
     </unit>
     <unit id="files.delete-folder">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:85,87</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:86,88</note>
       </notes>
       <segment>
         <source>Delete folder</source>
@@ -31327,7 +31335,7 @@
     </unit>
     <unit id="files.details">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:100</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:102</note>
         <note category="location">src/app/views/files/file-view.ts:175</note>
       </notes>
       <segment>
@@ -31336,7 +31344,7 @@
     </unit>
     <unit id="files.folder-details-hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:155</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:159</note>
       </notes>
       <segment>
         <source>The folder&apos;s properties.</source>
@@ -31344,7 +31352,7 @@
     </unit>
     <unit id="files.upload-verb">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:158</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:162</note>
       </notes>
       <segment>
         <source>Upload</source>
@@ -31352,7 +31360,7 @@
     </unit>
     <unit id="files.folder-actions">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:161</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:165</note>
       </notes>
       <segment>
         <source>More actions for this folder</source>
@@ -31360,7 +31368,7 @@
     </unit>
     <unit id="files.folder-created">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-files.ts:179</note>
+        <note category="location">src/app/features/repositories/content/repository-files.ts:183</note>
       </notes>
       <segment>
         <source>Folder <ph id="0" equiv="path" disp="created"/> created.</source>
@@ -72900,8 +72908,8 @@
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:259</note>
         <note category="location">src/app/views/packages/package-version-view.html:713,715</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1094</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1101</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1095</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1102</note>
       </notes>
       <segment>
         <source>Digest</source>
@@ -72911,7 +72919,7 @@
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:260</note>
         <note category="location">src/app/views/packages/package-version-view.html:719,720</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1095</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1096</note>
       </notes>
       <segment>
         <source>Media type</source>
@@ -72921,8 +72929,8 @@
       <notes>
         <note category="location">src/app/views/packages/image-details.ts:261</note>
         <note category="location">src/app/views/packages/image-details.ts:266</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1096</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1102</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1097</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1103</note>
       </notes>
       <segment>
         <source>Size</source>
@@ -73640,7 +73648,7 @@
     <unit id="pkg.ver.never-title">
       <notes>
         <note category="location">src/app/views/packages/package-detail-view.ts:335</note>
-        <note category="location">src/app/views/packages/package-version-view.ts:1111</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1112</note>
       </notes>
       <segment>
         <source>No client has downloaded this version through Quader yet.</source>
@@ -74540,7 +74548,7 @@
     </unit>
     <unit id="pkg.file.download-link">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1086</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1087</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -74548,7 +74556,7 @@
     </unit>
     <unit id="pkg.repo.repository">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1088</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1089</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -74556,7 +74564,7 @@
     </unit>
     <unit id="pkg.repo.class">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1089</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1090</note>
       </notes>
       <segment>
         <source>Class</source>
@@ -74564,7 +74572,7 @@
     </unit>
     <unit id="pkg.image.platform">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1093</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1094</note>
       </notes>
       <segment>
         <source>Platform</source>
@@ -74572,7 +74580,7 @@
     </unit>
     <unit id="pkg.image.platforms-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1098</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1099</note>
       </notes>
       <segment>
         <source>Platforms of this image index</source>
@@ -74580,7 +74588,7 @@
     </unit>
     <unit id="pkg.file.part">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1100</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1101</note>
       </notes>
       <segment>
         <source>Part</source>
@@ -74588,7 +74596,7 @@
     </unit>
     <unit id="pkg.file.image-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1107</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1108</note>
       </notes>
       <segment>
         <source>Manifest, config and layers of the image</source>
@@ -74596,7 +74604,7 @@
     </unit>
     <unit id="pkg.file.platform-caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1108</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1109</note>
       </notes>
       <segment>
         <source>Manifest, config and layers of <ph id="0" equiv="platform" disp="platform"/></source>
@@ -74604,7 +74612,7 @@
     </unit>
     <unit id="pkg.image.not-fetched-title">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1110</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1111</note>
       </notes>
       <segment>
         <source>No client has fetched this platform through Quader yet, so its manifest and its size are not held.</source>
@@ -74612,7 +74620,7 @@
     </unit>
     <unit id="pkg.image.copy-digest">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1112</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1113</note>
       </notes>
       <segment>
         <source>Copy digest</source>
@@ -74620,7 +74628,7 @@
     </unit>
     <unit id="pkg.file.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1113</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1114</note>
       </notes>
       <segment>
         <source>Files of this version</source>
@@ -74628,7 +74636,7 @@
     </unit>
     <unit id="pkg.repo.caption">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1116</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1117</note>
       </notes>
       <segment>
         <source>Repositories that hold this version</source>
@@ -74636,7 +74644,7 @@
     </unit>
     <unit id="pkg.file.copy-sha">
       <notes>
-        <note category="location">src/app/views/packages/package-version-view.ts:1117</note>
+        <note category="location">src/app/views/packages/package-version-view.ts:1118</note>
       </notes>
       <segment>
         <source>Copy SHA-256</source>

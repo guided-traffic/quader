@@ -2,6 +2,7 @@ import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { Component, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Notifier } from '../../../core/notifier';
+import { isSystemRepositoryName } from '../../../core/upstream-project';
 import { QuaderDialog } from '../../../shared/ui/dialog';
 import { ContentShape, contentShapeOf } from '../../../views/repositories/content-shape';
 import { FilePermissions, NO_FILE_PERMISSIONS, nameOf } from './file-paths';
@@ -90,8 +91,9 @@ import { UploadDialog, UploadDialogData } from './upload-dialog';
       }
     </quader-folder-view>
     <!-- The folder's properties in its closed section Details (R-STOR-020, Q-UI-1840): a detail on demand, read once it is open. The
-         root has no item and no properties; a virtual repository holds only what it generates. -->
-    @if (path() !== '' && !virtual()) {
+         root has no item and no properties; a virtual repository holds only what it generates, a system repository only what Quader
+         writes. -->
+    @if (path() !== '' && !virtual() && !system()) {
       <quader-disclosure
         class="details folder-details"
         remember="folder.details"
@@ -151,6 +153,8 @@ export class RepositoryFiles {
   /** The repository is virtual: its folders hold what it generates and carry no properties (Q-STOR-626). */
   readonly virtual = input(false);
 
+  /** A system repository: Quader writes its folders for its own work, and they carry no key a person sets (R-REPO-070, R-REPO-075). */
+  protected readonly system = computed(() => isSystemRepositoryName(this.repository()));
   protected readonly detailsOpen = signal(false);
   protected readonly detailsHint = $localize`:@@files.folder-details-hint:The folder's properties.`;
 

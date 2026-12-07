@@ -121,6 +121,8 @@ describe('The files of a repository', () => {
     ]);
     expect(trail.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe('1.0');
     expect(names(root)).toEqual(['app.zip', 'app.zip.sha256']);
+    // A folder below the root has its properties in the closed section Details (Q-UI-1840).
+    expect(root.querySelector('quader-disclosure.folder-details quader-item-properties')).not.toBeNull();
     await expectAccessible(root);
   });
 
@@ -302,6 +304,9 @@ describe('The files of a repository', () => {
     await settle(fixture);
     expect(text(details)).toContain('SHA-1');
     expect(text(details)).toContain('CI job of acme/web');
+    // The file's properties stand in Details, and its hint names them (Q-UI-1840).
+    expect(details.querySelector('quader-item-properties')).not.toBeNull();
+    expect(text(details)).toContain('Every checksum, the properties, the downloads, and the file as the API describes it.');
     // The request of the item's description stays; the download's commands are the panel's.
     const commands = [...details.querySelectorAll('pre.code-block')].map((e) => e.textContent ?? '').filter((b) => b.startsWith('quader_curl'));
     expect(commands).toHaveLength(1);

@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output, resource, signal } from '@angular/core';
 import { FilesApi, Item } from '../../../api/files-api';
 import { systemClosed } from '../../../core/system-clients';
+import { isSystemRepositoryName } from '../../../core/upstream-project';
 import { DocumentBlock } from '../../../shared/document-block';
 import { ErrorNotice } from '../../../shared/error-notice';
 import { failureOf, valueOf } from '../../../shared/paged-resource';
@@ -37,14 +38,14 @@ const shellQuote = (value: string): string => `'${value.replaceAll("'", "'\\''")
       [item]="item()"
       [format]="format()"
       [disabled]="disabled()"
-      [detailsHint]="detailsHint"
+      [detailsHint]="detailsHint()"
       (detailsChange)="detailsOpen.set($event)"
       (changed)="changed.emit()"
     >
       <ng-container ngProjectAs="[fileDetails]">
         <!-- The file's properties, the same block in every format (R-STOR-020, Q-UI-1840); a virtual repository holds only what it
-             generates, which carries none. -->
-        @if (!virtual()) {
+             generates, which carries none, and a system repository only what Quader writes. -->
+        @if (properties()) {
           <quader-item-properties [repository]="item().repository" [path]="item().path" [shown]="detailsOpen()" />
         }
         <h3 i18n="@@files.stats.heading">Downloads</h3>
@@ -112,7 +113,16 @@ export class RepositoryFile {
   /** A release was granted or withdrawn in the section Signatures: the page reads the file again for its fact and its Download. */
   readonly changed = output<void>();
 
-  protected readonly detailsHint = $localize`:@@files.details-hint:Every checksum, the properties, the downloads, and the file as the API describes it.`;
+  /**
+   * The block Properties stands in Details (Q-UI-1840): not for a file a virtual repository generates (Q-STOR-626), and not for a file of
+   * a system repository, which Quader writes for its own work and which carries no key a person sets (R-REPO-070, R-REPO-075).
+   */
+  protected readonly properties = computed(() => !this.virtual() && !isSystemRepositoryName(this.item().repository));
+  protected readonly detailsHint = computed(() =>
+    this.properties()
+      ? $localize`:@@files.details-hint:Every checksum, the properties, the downloads, and the file as the API describes it.`
+      : $localize`:@@files.details-hint-no-properties:Every checksum, the downloads, and the file as the API describes it.`,
+  );
   protected readonly detailsOpen = signal(false);
   protected readonly name = computed(() => nameOf(this.item().path));
   /** The download statistics, read once Details is open. */

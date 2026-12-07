@@ -37153,7 +37153,10 @@ format when discussing one" (2026-11-19); it stands until the owner objects. [st
 (R-UI-213). The version's block is an act of the main installation (`VERSION_PROPERTIES` of
 [acts.ts](../../web/src/app/views/acts.ts)): a Bastion's view draws none (Q-BAS-338). A virtual repository's own files and folders, which
 it generates, show none; a version whose holder answers its properties `404` to the reader is read through a virtual repository that holds
-it, and the block names the member it read and offers no edit (Q-STOR-626).
+it, and the block names the member it read and offers no edit (Q-STOR-626). The files, folders and versions of a system repository
+(`upstream/scanner-trivy`, `upstream/clamav`, R-REPO-070, R-REPO-075) show none either, whether `clamav` serves its clients or not, and the
+screens ask the server for none: Quader writes them for its own work and no person sets a key on them, so the block would only ever say
+"No properties." on a page only an administrator opens. The API reads and writes them as R-STOR-020 says.
 
 ### Q-UI-1841 · The editor offers a set's keys as one click each, in the set's form, with its default in the field
 

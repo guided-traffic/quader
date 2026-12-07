@@ -8,6 +8,8 @@ import { ANSIBLE_FORMAT, FakeRepositoriesApi, GENERIC_FORMAT, OCI_FORMAT, PACKAG
 import { FakeFilesApi } from '../../../api/testing/fakes-catalog';
 import { FakeVulnerabilitiesApi, sampleEndOfLife, sampleGrade } from '../../../api/testing/fakes-vulnerabilities';
 import { FilesApi } from '../../../api/files-api';
+import { PropertiesApi } from '../../../api/properties-api';
+import { FakePropertiesApi } from '../../../api/testing/fakes-properties';
 import { UpstreamApi } from '../../../api/upstream-api';
 import { FakeUpstreamApi } from '../../../api/testing/fakes-upstream';
 import { SessionApi } from '../../../api/session-api';
@@ -651,12 +653,20 @@ describe('Repository content page', () => {
     expect(commands).toHaveLength(1);
     expect(commands[0]).toContain('/items?path=');
     expect(text(details)).not.toContain('Download with curl');
+    // Quader writes the file for its own work: Details has no block Properties and its hint names none, and nothing asks the server for
+    // them (R-STOR-020, Q-UI-1840).
+    expect(details.querySelector('quader-item-properties')).toBeNull();
+    expect(text(details)).toContain('Every checksum, the downloads, and the file as the API describes it.');
+    expect((file.get(PropertiesApi) as FakePropertiesApi).calls).toEqual([]);
     await expectAccessible(file.root);
 
     const folder = await at('main');
     expect(folder.root.querySelectorAll('quader-data-table tbody tr')).toHaveLength(1);
     expect(folder.root.querySelector('quader-data-table quader-copy-button')).toBeNull();
     expect([...folder.root.querySelectorAll('quader-data-table thead th')].map((th) => text(th))).toEqual(['Name', 'Size', 'Last change']);
+    // Nor does its folder have the section Details, which holds only the properties.
+    expect(folder.root.querySelector('quader-disclosure.folder-details')).toBeNull();
+    expect((folder.get(PropertiesApi) as FakePropertiesApi).calls).toEqual([]);
   });
 
   it('R-UI-144 an empty package repository shows Set up client once, in its header, and its empty state says what fills it and for whom', async () => {

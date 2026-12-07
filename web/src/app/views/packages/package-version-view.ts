@@ -96,7 +96,7 @@ import { gateReasonWord } from '../signatures/gate-words';
 import { SignatureBadge } from '../signatures/signature-badge';
 import { hasSignatureBadge } from '../signatures/signature-words';
 import { VersionSignatures } from './version-signatures';
-import { systemRepositoryNames, upstreamName, CLAMAV_KEY } from '../../core/upstream-project';
+import { isSystemRepositoryName, systemRepositoryNames, upstreamName, CLAMAV_KEY } from '../../core/upstream-project';
 import { systemClosed } from '../../core/system-clients';
 import { live, refreshResource, slowingWhile } from '../../core/live-refresh';
 import { Disclosure } from '../../shared/ui/disclosure';
@@ -1042,13 +1042,14 @@ export class PackageVersionView {
   protected readonly propertiesAct = inject(VERSION_PROPERTIES, { optional: true });
   /**
    * The inputs of the block: the lead file and the repository that holds it, the available virtual repositories that hold the version;
-   * null for a version without a lead file (a remote image tag, H-2811) and one of a system repository, whose files Quader writes.
+   * null for a version without a lead file (a remote image tag, H-2811) and one of a system repository, whose files Quader writes,
+   * whether or not it serves clients (R-REPO-070, R-REPO-075): the same rule as a file's and a folder's Details.
    */
   protected readonly propertiesInputs = computed<VersionPropertiesInputs | null>(() => {
     const d = this.detail();
     const lead = d?.files.find((f) => f.lead === true);
     const repository = lead ? repositoryOfContent(lead.contentUrl) : null;
-    if (!d || !lead || repository === null || this.inSystemRepository(lead)) return null;
+    if (!d || !lead || repository === null || isSystemRepositoryName(repository)) return null;
     const through = d.repositories.filter((r) => r.class === 'virtual' && r.available).map((r) => r.key);
     return { repository, path: lead.path, through, shown: this.activeTab() === 'details' };
   });
