@@ -15,7 +15,10 @@ package e2e
 // nothing, and the test would pass without the path having run. Download probe 0 therefore starts again until the packages pod of the
 // drained node answers it (X-Quader-Replica), so that it is in flight on the evicted pod when the drain starts: its cut is a
 // precondition the test proves (exactly one cut, on that pod). Probe 1 takes whichever replica the edge gives it. An upload cannot be held
-// on a pod (its answer comes at the end), so four upload probes run and the cuts that happen are judged.
+// on a pod (its answer comes at the end), so four upload probes run and the cuts that happen are judged. They are four clients, each
+// with a service account of its own: one caller's uploads hold at most its share of a replica's spool (storage.md R-STOR-004, H-14),
+// 1 GiB in the profiles (a 2 GiB budget, the share raised to upload.max_size), so three 400 MiB probes of one caller that the edge put
+// on one replica were refused with 503 before their body (run 47813066560, variants A, B, C and E).
 //
 // Both download probes start with the load and take about 512 s; the drain is the third to fifth minute of the load and the test
 // waits for the probes to finish after the load stops. The upload probes start right before the fault and last 200 s at 2 MiB/s, so
@@ -50,6 +53,7 @@ var (
 // longTransfers are the probes of one drain.
 type longTransfers struct {
 	auth, adminAuth, base string
+	ulAuth                []string // one per upload probe, of a service account of its own (uploaderAuths)
 	dlFile, dlSum         string
 	ulFile, ulSum         string
 	run                   string
@@ -65,6 +69,7 @@ func (x *longTransfers) prepare(t *testing.T) {
 	t.Helper()
 	x.base = cfg.edgeURL + filesBase + "generic-local/"
 	x.auth = "Authorization: Bearer " + transferToken(t)
+	x.ulAuth = uploaderAuths(t)
 	x.adminAuth = "Authorization: Bearer " + adminToken(t)
 	x.run = bakRun()
 	x.dlFile, x.dlSum = dataFile(t, "xfer-1gib.bin", dlProbeBytes)
@@ -80,6 +85,27 @@ func (x *longTransfers) prepare(t *testing.T) {
 	if transferSeedErr != nil {
 		t.Fatal(transferSeedErr)
 	}
+}
+
+// uploaderAuths are the Authorization headers of the upload probes, each of a service account of its own with full access to
+// generic-local: the probes stand for four clients, and the share of one caller's uploads (R-STOR-004, H-14) bounds what one
+// client holds on a replica, not what four do.
+func uploaderAuths(t *testing.T) []string {
+	t.Helper()
+	adm := adminAPI(t)
+	names := make([]string, ulProbes)
+	entries := make([][2]any, ulProbes)
+	for i := range ulProbes {
+		names[i] = fmt.Sprintf("e2e-xfer-up%d", i)
+		ensureSA(t, adm, names[i])
+		entries[i] = [2]any{"sa:" + names[i], []string{"full"}}
+	}
+	ensurePolicy(t, adm, "e2e-xfer-up", []string{"generic-local"}, entries...)
+	out := make([]string, ulProbes)
+	for i, n := range names {
+		out[i] = "Authorization: Bearer " + newSAToken(t, adm, n, 4*3600, map[string]any{"inherit": true}).Token
+	}
+	return out
 }
 
 // dlProbe is one download probe: curl -C - at 2 MiB/s, run again by the client when it ends without the whole file (at most six
@@ -242,6 +268,7 @@ func responseBlocks(raw []byte) []responseBlock {
 type ulProbe struct {
 	idx  int
 	path string
+	auth string // the probe's own caller (uploaderAuths)
 	done chan struct{}
 
 	mu       sync.Mutex
@@ -260,7 +287,7 @@ func (u *ulAttempt) ok() bool { return u.exit == 0 && (u.code == "200" || u.code
 func (p *ulProbe) run(x *longTransfers) {
 	defer close(p.done)
 	for range 3 {
-		args := []string{"-sS", "--cacert", cfg.caFile, "-T", x.ulFile, "--limit-rate", "2M", "-H", x.auth, "-o", "/dev/null", "-w", "%{http_code}", x.base + p.path}
+		args := []string{"-sS", "--cacert", cfg.caFile, "-T", x.ulFile, "--limit-rate", "2M", "-H", p.auth, "-o", "/dev/null", "-w", "%{http_code}", x.base + p.path}
 		cmd := exec.Command("curl", args...)
 		var out, errb bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &out, &errb
@@ -311,7 +338,7 @@ func (x *longTransfers) begin(t *testing.T, d *variantDrain, started time.Time) 
 func (x *longTransfers) beforeDrain(t *testing.T, d *variantDrain) {
 	t.Helper()
 	for i := range ulProbes {
-		p := &ulProbe{idx: i, path: fmt.Sprintf("drain-load/up-%s-%s-%d.bin", x.run, d.V, i), done: make(chan struct{})}
+		p := &ulProbe{idx: i, path: fmt.Sprintf("drain-load/up-%s-%s-%d.bin", x.run, d.V, i), auth: x.ulAuth[i], done: make(chan struct{})}
 		x.ups = append(x.ups, p)
 		go p.run(x)
 	}
