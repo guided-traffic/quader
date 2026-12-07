@@ -1,9 +1,6 @@
 # Authorization
 
-Status: built, except the decision explanation of R-AUTHZ-024 (`POST /authz/explain`; its effective read is built, Q-AUTHZ-361),
-R-AUTHZ-025 (delegated policy management) and R-AUTHZ-027 (build resources), all P1.
-Status: built, except R-AUTHZ-025 (delegated policy management) and R-AUTHZ-027 (build resources), both P1.
-Status: built, except R-AUTHZ-024 (effective permissions and the decision explanation) and R-AUTHZ-027 (build resources), both P1.
+Status: built, except R-AUTHZ-027 (build resources), P1.
 
 This page specifies how Quader decides whether a request may go ahead once the caller is known.
 It covers the principals, the resources a grant can name, the package-name and path patterns that
@@ -2453,8 +2450,7 @@ Acceptance criteria: for Alice the example returns `[true, false, true]`; for Ca
 ### R-AUTHZ-024 · Effective permissions and decision explanation
 Priority: **P1** · Covers: IAM-030, ART-031
 
-The effective read is built (#113, Q-AUTHZ-361); the explanation is not (Q-AUTHZ-27).
-Both halves are built: the effective read (#113, Q-AUTHZ-360) and the explanation (Q-AUTHZ-400, Q-AUTHZ-401).
+Both halves are built: the effective read (#113, Q-AUTHZ-361) and the explanation (Q-AUTHZ-400, Q-AUTHZ-401).
 
 - `GET /api/v1/authz/effective?repository={projectKey}/{repoKey}&package={name}` (or `&path={path}`, or
   `&namespace={namespace}`, or none of the three for the repository itself) lists every
@@ -4704,7 +4700,7 @@ The beta plan lists "Permission policy editor with 'why can X do Y' explainer" u
 
 **Applied in the spec:** none. The effective read of R-AUTHZ-024 was built for #113 on 2026-12-06 (Q-AUTHZ-361); the explainer
 stays not built.
-**Applied in the spec:** none. The effective read of R-AUTHZ-024 was built for #113 on 2026-12-06 (Q-AUTHZ-360), the explainer on
+**Applied in the spec:** none. The effective read of R-AUTHZ-024 was built for #113 on 2026-12-06 (Q-AUTHZ-361), the explainer on
 the same day for its screens (Q-AUTHZ-400, Q-AUTHZ-401); this entry stands for the record.
 
 ### Q-AUTHZ-28 · The shapes the requirements leave open
@@ -8163,7 +8159,7 @@ the trace must be the evaluator's own.
 | A CI mapping without a token | Its policy grants, directly and through its groups, are definite; an inline grant whose selectors or patterns render from a job's claims is a `conditional` source, and a refused action it may give is `conditional`. A publish under a `bind_project` grant claims for the job's project, which only a token names: a refusal for that alone is `conditional` |
 | A principal or a token without a working credential | A disabled or locked principal, a revoked or expired token: status 401 with the one step that says so |
 | The words of a step | Each step carries a short English sentence (`detail`) besides its codes, for a copy as text and a client without the screens |
-| Audit and metrics | None: an explanation reads the policies as the effective read does (Q-AUTHZ-360), and counting it would falsify `quader_authz_decisions` |
+| Audit and metrics | None: an explanation reads the policies as the effective read does (Q-AUTHZ-361), and counting it would falsify `quader_authz_decisions` |
 | Bound | At most six actions, each one decision's work on the index; one principal or token lookup; at most two read-only transactions |
 
 **Applied:** R-AUTHZ-024, [api-and-ui.md](api-and-ui.md) R-API-034, [endpoints.md](endpoints.md) R-EP-013. Code:
@@ -8191,7 +8187,7 @@ explain the caller to itself, and an explanation of another principal names that
 
 `identities:read` beside `policies:read`: every role that holds `policies:read` holds `identities:read` too, but a token's scope can
 carry `policies:read` alone, and the explanation of a person names the person's groups, which only `identities:read` reads
-(R-AUTH-018). A project's Owner or Maintainer reads who holds what on a coordinate through the effective read (Q-AUTHZ-360) and does
+(R-AUTH-018). A project's Owner or Maintainer reads who holds what on a coordinate through the effective read (Q-AUTHZ-361) and does
 not explain a person: that would name its groups (H-392 is not widened).
 
 **Applied:** R-AUTHZ-024, [api-and-ui.md](api-and-ui.md) R-API-034, the security page

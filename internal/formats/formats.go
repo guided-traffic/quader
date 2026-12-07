@@ -60,7 +60,7 @@ import (
 // served like any other. Version 20 is the partial merge's (repositories-and-proxy.md R-REPO-020, ADR-325): [VirtualAdapter.Merge]
 // returns a [MergeResult] that names the remote members it left out because it could not read them ([LeavesOut]), and the engine
 // serves the others as a partial merge; [LeftOutMember.Held], an addition (Q-REPO-500), says that the merge still lists what such a
-// member holds. Version 21 trades catalog.Facts.Caps for ChecksumSidecars (storage.md R-STOR-010, Q-STOR-643, ADR-334): the
+// member holds. Version 21 trades catalog.Facts.Caps for ChecksumSidecars (storage.md R-STOR-010, Q-STOR-643, ADR-336): the
 // repository caps are gone, and a format states whether its protocol answers checksum files beside a file. A format declares the
 // literal it was written against in [Descriptor.ContractVersion], and Register panics on a mismatch.
 const ContractVersion = 21

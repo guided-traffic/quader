@@ -446,7 +446,7 @@ show depends on who asks about whom ([Q-AUTHZ-401](../spec/authorization.md#q-au
 The explanation is the evaluator's own trace: the evaluation state of an explanation carries a trace, a request's carries none, and
 the property test `TestR_AUTHZ_024_TheExplanationIsTheDecision` holds the decision of every explained action to the decision of the
 request over random policies and scopes, so the page never shows an allow that the enforcement refuses. It changes nothing, contacts
-no upstream (the shadowing check is stated, not probed), records no audit event (as no read of the policies does, Q-AUTHZ-360) and is not
+no upstream (the shadowing check is stated, not probed), records no audit event (as no read of the policies does, Q-AUTHZ-361) and is not
 counted in `quader_authz_decisions`; its ownership step reads the name's rows without the precheck's count and audit. One explanation
 is bounded: six evaluations of the subject on the index, one principal or token lookup, two read-only transactions. The Bastion never
 serves it: it serves no path below `/api/v1/` and imports no part of the decision point (the architecture checks of R-BAS-001).

@@ -10,11 +10,8 @@ deletion hook ([below](#package-ownership)). The callers are the remote engine's
 and the format writers' ownership check in their commit ([formathost/writer.go](../../internal/formathost/writer.go)). Phase 5a adds
 projects ([below](#projects)), phase 5 the CI inline grants and the CI project owner
 ([ci.go](../../internal/authz/ci.go), [ownership_ci.go](../../internal/authz/ownership_ci.go)); #113 the effective read of R-AUTHZ-024
-([below](#the-effective-read)), and its decision explanation ([below](#the-decision-explanation)). Not built yet: delegated managers of
-single policies (R-AUTHZ-025), P1.
-([ci.go](../../internal/authz/ci.go), [ownership_ci.go](../../internal/authz/ownership_ci.go)), and the delegated managers of a
-project's policies (R-AUTHZ-025, [below](#delegated-managers)). Not built yet: the effective-permissions and explain operations of
-R-AUTHZ-024, which are P1 (Q-AUTHZ-27).
+([below](#the-effective-read)) and its decision explanation ([below](#the-decision-explanation)); the delegated managers of a project's
+policies (R-AUTHZ-025, [below](#delegated-managers)).
 
 The specification is [authorization.md](../spec/authorization.md); this page says where each rule lives in the code. The
 security view is [permissions.md](../security/permissions.md).

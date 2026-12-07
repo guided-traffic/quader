@@ -1,6 +1,6 @@
 -- The checksum files beside a stored file (storage.md R-STOR-010; internal/items/sidecars.go). A checksum file is no item: one
 -- uploaded after its file is checked against the digests of the file's blob and recorded as the file's declared digest, one
--- uploaded before it waits in pending_sidecars (00224) for the commit of the file. ttl_seconds is storage.sidecars.pending_ttl.
+-- uploaded before it waits in pending_sidecars (00217) for the commit of the file. ttl_seconds is storage.sidecars.pending_ttl.
 
 -- name: LockSidecarFile :many
 -- The live item at the file's path, locked so that an overwrite of the file waits until the declaration is recorded, with the

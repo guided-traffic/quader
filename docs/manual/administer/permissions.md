@@ -47,7 +47,6 @@ for troubleshooting ([`authz`](../reference/configuration.md#authz)).
 
 Every replica applies a change within about a second; one that cannot confirm its copy for `authz.cache.max_staleness` answers
 `503 authz_stale`.
-Every replica applies a change within about a second; one that cannot confirm its copy for `authz.cache.max_staleness` answers `503 authz_stale`.
 
 ## Principals
 
@@ -142,7 +141,7 @@ Fixed roles, bound to users, groups and service accounts of no project on **Admi
 
 ## Write a policy
 
-**Who:** holders of `policies:write`; Owners for their project's policies; a project policy's manager (`manage` in its entry) its entries, within the actions it holds
+**Who:** holders of `policies:write`; Owners for their project's policies; a policy's manager (`manage`) its entries, within its actions
 
 1. **New policy** in a project's **Permission policies** writes a project policy; in **Admin area › Access › Permission policies** a
    global one.
@@ -162,7 +161,7 @@ policy** in the editor), choose **Who**, **Action**, **Repository** and **Packag
 
 ![The checks of an answer in order, the one that decided marked](../shots/explain-access.light.png)
 
-**Decides** marks the check that decided. For yourself: **Why?** under a package's **Owners**, **Check access** at a token.
+For yourself: **Why?** under a package's **Owners**, **Check access** at a token.
 
 ## Typical setups
 

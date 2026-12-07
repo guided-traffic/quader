@@ -5,7 +5,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
-// Registration of the tables of 00223_property_sets (storage.md R-STOR-021): an administrator's property sets, their definitions
+// Registration of the tables of 00216_property_sets (storage.md R-STOR-021): an administrator's property sets, their definitions
 // and their assignments to repositories are configuration a backup keeps.
 func init() {
 	tables.Register("property_sets", tables.Data, tables.Options{})

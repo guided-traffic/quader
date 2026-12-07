@@ -394,7 +394,7 @@ type Entry struct {
 	// have the scanning, and nothing matches them by name.
 	ImageEcosystem string
 	// PropertyPrefix is the format's property namespace, the descriptor's PropertyPrefix ("npm."), "" for a format without one.
-	// formats.Register derives it; the properties of items read it to refuse a client's key below it (storage.md R-STOR-020, ADR-334):
+	// formats.Register derives it; the properties of items read it to refuse a client's key below it (storage.md R-STOR-020, ADR-335):
 	// the format replaces its keys there on its next write of the item, and a client must not state a fact the format states.
 	PropertyPrefix string
 	// Mirror is true for a format whose remote adapter can discover the packages of its upstream (the optional mirror

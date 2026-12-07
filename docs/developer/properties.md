@@ -7,7 +7,7 @@ offers ([R-STOR-021](../spec/storage.md#r-stor-021--property-sets)). The securit
 | What | Where it lives |
 |---|---|
 | The properties | `item_properties` (migration `00002`), one row per key and value; a format's own keys below its namespace (`npm.`), written by `packages.Writer.SetProperties` |
-| The property sets | `property_sets`, `property_set_entries`, `property_set_repositories` (migration `00223_property_sets`) |
+| The property sets | `property_sets`, `property_set_entries`, `property_set_repositories` (migration `00216_property_sets`) |
 | The bounds | `storage.properties.max_values_per_item` (1,000), `storage.properties.max_recursive_items` (100,000), both `# default` |
 
 ## The paths of a write
@@ -24,7 +24,7 @@ format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, 
 ```
 
 - **One model, no store** ([internal/properties](../../internal/properties)): `CheckKey`, `CheckValue`, `Reserved` (`quader.` and every
-  format's `PropertyPrefix`, read from the catalogue's `Entry.PropertyPrefix`, ADR-334), `ParsePatch` (RFC 7396), `ParseKeys`,
+  format's `PropertyPrefix`, read from the catalogue's `Entry.PropertyPrefix`, ADR-335), `ParsePatch` (RFC 7396), `ParseKeys`,
   `ParseHeader` (RFC 8941 with RFC 9651 display strings, fuzzed: `FuzzR_STOR_009_Header`), `CutMatrix`, `Merge`.
 - **The decisions** ([files/properties.go](../../internal/files/properties.go)): a read decides `read` like the item's description; a
   write decides `annotate` on the path, then on every item of a recursive change inside the store's transaction (`Check`). A virtual

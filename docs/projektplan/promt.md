@@ -2481,8 +2481,8 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   …/repositories/{repoKey}/properties` (merge patch, `204`, `recursive`, `keys` repeated), `/api/v1/property-sets` (list, create, read,
   replace with `If-Match`, delete with `409 property_set_in_use`) and `GET/PUT …/repositories/{repoKey}/property-sets` (`read`,
   `manage`): the OpenAPI is the commit WS-B's screens build on. `internal/properties` (rules, `Reserved` from the catalogue's new
-  `PropertyPrefix`, ADR-334, merge patch, the header `Quader-Properties` as RFC 8941 with display strings, fuzzed, the matrix parameters of a
-  `/files/` PUT), `internal/properties/sets`, migration `00223_property_sets` (the lead renumbers it at landing), audit
+  `PropertyPrefix`, ADR-335, merge patch, the header `Quader-Properties` as RFC 8941 with display strings, fuzzed, the matrix parameters of a
+  `/files/` PUT), `internal/properties/sets`, migration `00216_property_sets` (renumbered at the landing), audit
   `artifact.properties_changed` (one per request), `property_set.*`, `artifact.deployed` with `properties`, four problem codes
   (`reserved_property`, `property_values_exceeded`, `property_subtree_too_large`, `property_set_in_use`). The header works on every
   format's upload through the format host (spool, link, commit); `annotate` is decided before a body is read. The spec contradictions
@@ -2510,8 +2510,8 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   answered from the blob row, `PUT` checked (201, `409 checksum_mismatch` with both digests, `400 checksum_invalid`), one before its
   file kept in `pending_sidecars` (202) and checked in the file's commit, at most 10,000 per uploader and repository (`429
   pending_checksums_limit`), the task `sidecar-sweep` (`*/10 * * * *`), kit check 26, `declared_mismatch` and `declaredMismatch`
-  dropped; the format contract goes to version 21 (`Caps` traded for `ChecksumSidecars`, ADR-334); migration
-  `00224_checksum_sidecars` (renumbered at landing; `pending_sidecars` has no foreign key, its rows of a deleted repository expire). Decided by the development agent: Q-STOR-640 (no policy, O2),
+  dropped; the format contract goes to version 21 (`Caps` traded for `ChecksumSidecars`, ADR-336); migration
+  `00217_checksum_sidecars` (renumbered at the landing; `pending_sidecars` has no foreign key, its rows of a deleted repository expire). Decided by the development agent: Q-STOR-640 (no policy, O2),
   Q-STOR-641 (a declaration binds only its uploader's upload), Q-STOR-642 (decided on both paths; metadata, no gate, not listed; the UI's upload stores a name like `notes.md5` as a file); gap
   H-2820 (a checksum read through a Bastion is forwarded every time). Tests: unit `internal/sidecar` (3 tests, strings), `internal/files`
   (9 subtests in memory), kit check 26 (`kit_sidecars_test.go`, 6 subtests; generic's run of it), `internal/bastion/engine` (a checksum file forwarded each time,

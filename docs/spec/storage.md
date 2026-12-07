@@ -1,17 +1,12 @@
 # Storage
 
-Status: built, except R-STOR-010 (the client checksum policy and digest sidecars), R-STOR-019
-(copy and move), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-029's
-Status: built, except R-STOR-009 (properties at deploy time), R-STOR-019 (copy and move), R-STOR-020 and R-STOR-021 (item properties and property sets), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-029's
+Status: built, except R-STOR-019 (copy and move), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-029's
 capacity thresholds (and with them the member `quota` of the storage summary, Q-STOR-370; its repository and project quotas are built),
-R-STOR-043 and R-STOR-045
-(build cleanup, the unused remote-cache expiry) and R-STOR-034's `proxy_credentials_file`, which a replica refuses at start. The
-cleanup rules (R-STOR-037 to R-STOR-042) are built; there are no repository caps beside them, a rule's `keepNewest` bounds what a
-repository keeps ([Q-STOR-643](#q-stor-643--no-repository-caps-a-cleanup-rules-keepnewest-is-the-one-way-to-bound-versions), the
-owner's O1 of 2026-12-06).
-R-STOR-043 and R-STOR-044 (build cleanup, repository caps) and R-STOR-034's `proxy_credentials_file`, which a replica refuses at
-start; the format hook `VersionGroup` is not in the contract (below). The cleanup rules (R-STOR-037 to R-STOR-042) and the
-unused remote-cache expiry (R-STOR-045, its cached files; the metadata entries are H-2583) are built.
+R-STOR-043 (build cleanup) and R-STOR-034's `proxy_credentials_file`, which a replica refuses at start. The cleanup rules (R-STOR-037
+to R-STOR-042) and the unused remote-cache expiry (R-STOR-045, its cached files; the metadata entries are H-2583) are built; there are no
+repository caps beside them, a rule's `keepNewest` bounds what a repository keeps
+([Q-STOR-643](#q-stor-643--no-repository-caps-a-cleanup-rules-keepnewest-is-the-one-way-to-bound-versions), the owner's O1 of
+2026-12-06).
 
 This page specifies how Quader keeps package content and the metadata that describes it: the
 content-addressed blob store on one or several S3-compatible object-store connections (INV-4,
@@ -12527,7 +12522,7 @@ objects. Built: [capacity-notice.ts](../../web/src/app/shared/capacity-notice.ts
 
 Status: **Decided by the development agent** (the plan of W-STOR, P1); it stands until the owner objects. Built:
 [R-STOR-020](#r-stor-020--item-properties), [properties.go](../../internal/properties/properties.go) (`Reserved`), the catalogue's
-`PropertyPrefix` ([decisions.md](../decisions.md) ADR-334).
+`PropertyPrefix` ([decisions.md](../decisions.md) ADR-335).
 
 Context: every format writes its facts below its own namespace (`npm.`, `nuget.`, `oci.`, `ansible.`, `deb.`, `clamav.`) and replaces
 them on its next write of the item (`packages.Writer.SetProperties` deletes the keys below its prefix first); R-STOR-020 reserved only
@@ -12656,7 +12651,7 @@ declaration that differs is ever stored), R-STOR-016, R-STOR-017 (checksum files
 ### Q-STOR-641 · A checksum file sent before its file binds only its uploader's upload
 
 Status: **Decided by the development agent** (WS-C of the storage plan); it stands until the owner objects. Built:
-[sidecars.go](../../internal/items/sidecars.go), `00224_checksum_sidecars.sql`.
+[sidecars.go](../../internal/items/sidecars.go), `00217_checksum_sidecars.sql`.
 
 Context: a declaration uploaded before its file refuses the file's upload with `409` when it differs. Applied to every upload of the path,
 a holder of `deploy` could block another's upload of a file it may not overwrite, for the lifetime of its declaration, by uploading a wrong

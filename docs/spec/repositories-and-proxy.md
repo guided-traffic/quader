@@ -1,10 +1,6 @@
 # Repositories and pull-through proxy
 
 Status: built, except R-REPO-014 (batch operations), R-REPO-015 (quick setup), R-REPO-018 (nested virtual
-repositories), R-REPO-034 (client certificates for upstreams), R-REPO-044 (pass-through mode), R-REPO-046 (the cleanup of unused cache
-content), the rebuild of npm's and NuGet's derived rows of R-REPO-016, the runtime switch of R-REPO-031, the custom headers of
-R-REPO-036 and the named proxies of R-REPO-037, all P1.
-Status: built, except R-REPO-007 (repository caps), R-REPO-014 (batch operations), R-REPO-015 (quick setup), R-REPO-018 (nested virtual
 repositories), R-REPO-034 (client certificates for upstreams), R-REPO-044 (pass-through mode), R-REPO-046's removal of unused metadata
 entries (H-2583; its cached files go), the rebuild of npm's and NuGet's derived rows of R-REPO-016, the runtime switch of R-REPO-031,
 R-REPO-036 (custom upstream headers) and the named proxies of R-REPO-037, all P1.

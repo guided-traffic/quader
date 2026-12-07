@@ -2,23 +2,14 @@
 
 Status: built, except R-API-017 (response compression, the 30 s bound of a synchronous handler), R-API-023 (batch operations and
 quick setup; their keys are reserved), R-API-024 (the reindex of npm and NuGet), R-API-026 (deploy by checksum, item properties),
-R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is built), R-API-029 (the README cache table), R-API-034 (the explanation;
-the effective read is built), R-API-036 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (retention
-R-API-027 (copy, move, trash can), R-API-028 (artifact search), R-API-029 (the README cache table), R-API-036 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (retention
-policies), R-API-044 (configuration as code), R-API-045 (diagnostics), R-API-046 (SCIM), R-API-048 (the owners on the package page;
-the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images embedded in a README), R-UI-011 (the control that
-invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-023 (quick setup),
-R-UI-028 (explainer), R-UI-032 (the page `/admin/settings/sign-in`), R-UI-034 (trash can and offline mode in the storage settings),
-invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-015 (file search), R-UI-023 (quick setup),
-R-UI-028 (the explainer's entry points in a file's Details, the no-access state and the claim tester), R-UI-032 (the page `/admin/settings/sign-in`), R-UI-034 (trash can and offline mode in the storage settings),
-R-UI-039 (webhooks), R-UI-040 (builds) and R-UI-279 to R-UI-281 (the CI view, connected accounts, picking a pipeline); the decision blocks record the state at the time of their decision.
-R-API-027 (copy, move, trash can), R-API-028 (artifact search), R-API-029 (the README cache table), R-API-034 (effective permissions
-and explanation), R-API-036 (format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the
-cleanup rules of build records and one stop of every open run; the cleanup rules' operations are built), R-API-044 (configuration as
-code), R-API-045 (diagnostics), R-API-046 (SCIM), R-API-048 (the owners on the package page; the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images embedded in a README), R-UI-011 (the control that
-invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-015 (file search), R-UI-023 (quick setup),
-R-UI-028 (explainer), R-UI-032 (the page `/admin/settings/sign-in`), R-UI-034 (trash can and offline mode in the storage settings),
-R-UI-039 (webhooks) and R-UI-040 (builds); the decision blocks record the state at the time of their decision.
+R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is built), R-API-029 (the README cache table), R-API-036
+(format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records and one
+stop of every open run; the cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (diagnostics), R-API-046
+(SCIM), R-API-048 (the owners on the package page; the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images
+embedded in a README), R-UI-011 (the control that invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-023
+(quick setup), R-UI-028 (the explainer's entry points in a file's Details, the no-access state and the claim tester), R-UI-032 (the page
+`/admin/settings/sign-in`), R-UI-034 (trash can and offline mode in the storage settings), R-UI-039 (webhooks) and R-UI-040 (builds); the
+decision blocks record the state at the time of their decision.
 
 This page specifies Quader's management HTTP API and the Angular UI built on it. Part A fixes the
 conventions every management endpoint follows: base path and versioning, the OpenAPI 3.1 contract,
@@ -3425,8 +3416,6 @@ Owned by [authorization.md](authorization.md) (R-AUTHZ-024):
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
 | GET | `/api/v1/authz/effective?repository=&package=`, `&path=` or `&namespace=` (`repository` is the qualified name `<projectKey>/<repoKey>`) | Every principal holding actions on a coordinate or on the names of a namespace, members of the repository's project by their role included, with the granting policies and, in a local repository, whether each may publish (`publish`, R-AUTHZ-018 with the name's reservation); CI mappings whose templates could render to it marked `conditional`. Built (Q-AUTHZ-361) | `policies:read`, or `manage` on the coordinate |
-| POST | `/api/v1/authz/explain` | Decision trace for a principal or token on a coordinate | `policies:read` (plus `tokens:read` for a token) |
-| GET | `/api/v1/authz/effective?repository=&package=`, `&path=` or `&namespace=` (`repository` is the qualified name `<projectKey>/<repoKey>`) | Every principal holding actions on a coordinate or on the names of a namespace, members of the repository's project by their role included, with the granting policies and, in a local repository, whether each may publish (`publish`, R-AUTHZ-018 with the name's reservation); CI mappings whose templates could render to it marked `conditional`. Built (Q-AUTHZ-360) | `policies:read`, or `manage` on the coordinate |
 | POST | `/api/v1/authz/explain` | The decision and its trace for the caller itself, one of its tokens, another principal or another's token on a coordinate, one to six actions, an endpoint's exposure optional. Built (Q-AUTHZ-400) | Any signed-in caller about itself and its own tokens; another principal `policies:read` and `identities:read`, another's token `tokens:read` as well (Q-AUTHZ-401); a CI token 403 `ci_token_restricted` |
 
 The UI explainer (R-UI-028) and the effective permissions in the Details of a file's page (R-UI-010, P1) render these answers.
@@ -6018,9 +6007,7 @@ maintenance section does while the mode is on. Under **Local administrator** the
 algorithm, credential ID) read-only, as declared in `config.auth.break_glass.security_keys` of the Helm configuration, with **Register
 another security key**; without a key it warns that the password alone signs in, with **Register a security key**; it names the relying
 party ID with its help, and warns when the page is open at a host where no key signs in (R-AUTH-048, Q-UI-1750, Q-UI-1751). **Locked
-until** stands in the one formatter of times (R-UI-250). Who is external is no setting of this
-page: a user's own flag and a group's switch (R-AUTH-044, R-UI-056). Who may read without signing in is the visibility of the general settings
-maintenance section does while the mode is on. The status is read again while the page is seen (R-UI-213), the fields and the
+until** stands in the one formatter of times (R-UI-250). The status is read again while the page is seen (R-UI-213), the fields and the
 `ETag` of the load untouched ([Q-UI-1800](#q-ui-1800--scim-provisioning-is-a-section-of-its-own-on-the-authentication-settings-and-its-status-is-live)).
 Who is external is no setting of this
 page: a user's own flag and a group's switch (R-AUTH-044, R-UI-056).
@@ -37061,81 +37048,6 @@ Applied: [deletions-section.ts](../../web/src/app/features/settings/storage/dele
 ([dashboard.ts](../../web/src/app/features/system/dashboard.ts)), `runStatusBadge` and `stoppedByPause` in
 [cleanup-model.ts](../../web/src/app/features/cleanup/cleanup-model.ts).
 
-## What this does not cover
-
-### H-2690 · A file of a disabled repository offers its address in the search
-
-Stage: R-UI-015, the tab Files. A disabled repository answers every download by path 404, so its folder offers no file's address
-(Q-UI-965); a row of the file search does not know that its repository is disabled (`FileHit` carries no such member) and offers the
-address or the clients' commands, which then answer 404. Live for every disabled repository's files a reader may still list. What would
-end it: a member `disabled` of `FileHit`, or the scope leaving disabled repositories out.
-
-### H-2691 · The drawer's repositories are a list of every readable repository
-
-Stage: R-UI-015, the filter **Repository** of the tab Files: every repository the reader may read is a check box, read when the drawer
-opens (`GET /api/v1/repositories`, every page). Live; it grows with the installation: at hundreds of repositories the list is long and
-its read costs one page per 100 of them. The project filter narrows the search without it. What would end it: the person search's pattern
-(a field that lists the matching repositories, R-UI-150).
-
-### H-2610 · An image's layer found by its checksum is its blob row, not the images that use it
-
-Stage: the file search by checksum (R-API-028). An OCI layer is stored once per repository as `<image>/_blobs/sha256:<hex>`; a search
-by its digest finds that row, and no join from a layer to the manifests that list it names the images. Live; what makes it real is a
-reader who wants to know which images carry a layer with a known vulnerability, who has the vulnerability view for that.
-
-### H-2611 · The description of a file names no package; only the search does
-
-Stage: `GET /api/v1/repositories/{repoKey}/items` keeps `package: null` (R-UI-010 links a file to its version "when the API reports
-one"); the file search fills `package` from `items.version_id` with the same join. Live; a small later change of the description.
-
-### H-2612 · A name of letters outside ASCII is matched as a part through a wider read
-
-Stage: the trigram index under the database's C character type (Q-HA-510): pg_trgm counts only ASCII letters and digits as word
-characters, so `ölmann` is indexed as the trigrams of `lmann`, and a name wholly outside ASCII has none. The answer stays right (every
-candidate is checked against the folded name), but such a part is found by a read the index does not narrow, and a similar name outside
-ASCII is not found. Live for such names; measured at 1,000,000 rows of ASCII names only ([search.md](../developer/search.md)).
-
-### H-2613 · The other searches are not on the ladder yet
-
-Stage: the repositories, projects, users, groups, service accounts and tokens of the suggestions (R-API-062: every term a part, no
-similar name) and the documentation searched across collections (R-ANS-058: full text). The owner's bar of 2026-12-06 ("die best
-mögliche Suche") holds for every search; the file search and the package searches meet it (Q-API-500), these do not find a typo. Live.
-
-### H-2614 · Two letters swapped in a short word are not found as a similar name
-
-Stage: the similar rung of every search on the ladder (Q-API-500). Trigrams count the pieces of three letters two texts share; a
-swap of two neighbouring letters breaks three of them, so `pluign` scores 0.27 against `plugin` (measured at 1,000,000 files: nothing
-found), while a letter left out of a word of six letters is found (`plugn`: 0.44, above the threshold of 0.4). Live; an edit distance
-(the extension `fuzzystrmatch`) over the vocabulary's words would find a swap, at a cost not measured.
-
-### H-2616 · The similar rung follows the 8 words of all names most like the text, readable or not
-
-Stage: the similar rung of the file search and of the package searches (Q-API-500). The words like the text are chosen from the
-vocabulary of every name (`search_words`), also of names the caller may not read, and only the 8 most similar are followed; a name the
-caller may read that holds only the ninth is not found as similar, and which words fill the 8 depends on names outside the caller's
-reach. No row and no word the caller may not read is answered; the text is ranked among readable names only. The vocabulary keeps the
-words of deleted names (a word no live name holds leads to no row). Live; real for a text with many similar words across an
-installation. What would end it: a vocabulary per repository, at the cost of a word row per repository and word.
-
-### H-2700 · An owner outside the project's members shows the avatar its reference seeds
-
-Stage: a package's **Owners** (Q-UI-1770) and a reservation's owners on the page of a name. The owners' read carries the identity and the
-name it was recorded with, not a user's ID or picture; the screen takes them from the project's members and, once opened, the effective
-read's principals. A user who is neither, for a reader who has not opened who may publish, is drawn with the generated avatar of its
-reference instead of its own picture, beside its right username. Live for an owner who is no member of the project (a person added by
-name, a partner); dormant where the owners are the project's members.
-
-### H-2660 · A Maintainer is not told that package ownership is off
-
-Stage: R-UI-087's section **Names** in the reduced view, Q-UI-1730. The reduced view of R-REPO-010 carries no `local`, so a Maintainer's
-section cannot say "A reservation needs package ownership; it is off here." and offers **Reserved for** on every row; a new reservation
-there is refused with `422 not_applicable`, which the row then shows in the screen's words. Live for a Maintainer of a repository whose
-ownership is off; an Owner and an administrator read the full document and see the sentence.
-
-### H-2661 · A Maintainer's person field loads every member of the project at once
-
-Stage: R-UI-150's members source (Q-UI-1731). `GET /api/v1/projects/{key}/members` has no paging, so the field of a Maintainer reads every
-member when **Names** opens and searches them in the browser. Not measured for a project of hundreds of members; dormant until one exists.
 ### Q-UI-1790 · The device page leads to the approval page of the login it found
 
 Status: **Decided by the development agent** on 2026-12-06 (W-ID-B); it stands until the owner objects. R-UI-004, R-AUTH-036.
@@ -37217,6 +37129,80 @@ The API refuses both decisions to the local administrator (`403 break_glass_rest
 Applied: [cli-login.ts](../../web/src/app/features/cli-login/cli-login.ts), [device-code.ts](../../web/src/app/features/cli-login/device-code.ts).
 
 ## What this does not cover
+
+### H-2690 · A file of a disabled repository offers its address in the search
+
+Stage: R-UI-015, the tab Files. A disabled repository answers every download by path 404, so its folder offers no file's address
+(Q-UI-965); a row of the file search does not know that its repository is disabled (`FileHit` carries no such member) and offers the
+address or the clients' commands, which then answer 404. Live for every disabled repository's files a reader may still list. What would
+end it: a member `disabled` of `FileHit`, or the scope leaving disabled repositories out.
+
+### H-2691 · The drawer's repositories are a list of every readable repository
+
+Stage: R-UI-015, the filter **Repository** of the tab Files: every repository the reader may read is a check box, read when the drawer
+opens (`GET /api/v1/repositories`, every page). Live; it grows with the installation: at hundreds of repositories the list is long and
+its read costs one page per 100 of them. The project filter narrows the search without it. What would end it: the person search's pattern
+(a field that lists the matching repositories, R-UI-150).
+
+### H-2610 · An image's layer found by its checksum is its blob row, not the images that use it
+
+Stage: the file search by checksum (R-API-028). An OCI layer is stored once per repository as `<image>/_blobs/sha256:<hex>`; a search
+by its digest finds that row, and no join from a layer to the manifests that list it names the images. Live; what makes it real is a
+reader who wants to know which images carry a layer with a known vulnerability, who has the vulnerability view for that.
+
+### H-2611 · The description of a file names no package; only the search does
+
+Stage: `GET /api/v1/repositories/{repoKey}/items` keeps `package: null` (R-UI-010 links a file to its version "when the API reports
+one"); the file search fills `package` from `items.version_id` with the same join. Live; a small later change of the description.
+
+### H-2612 · A name of letters outside ASCII is matched as a part through a wider read
+
+Stage: the trigram index under the database's C character type (Q-HA-510): pg_trgm counts only ASCII letters and digits as word
+characters, so `ölmann` is indexed as the trigrams of `lmann`, and a name wholly outside ASCII has none. The answer stays right (every
+candidate is checked against the folded name), but such a part is found by a read the index does not narrow, and a similar name outside
+ASCII is not found. Live for such names; measured at 1,000,000 rows of ASCII names only ([search.md](../developer/search.md)).
+
+### H-2613 · The other searches are not on the ladder yet
+
+Stage: the repositories, projects, users, groups, service accounts and tokens of the suggestions (R-API-062: every term a part, no
+similar name) and the documentation searched across collections (R-ANS-058: full text). The owner's bar of 2026-12-06 ("die best
+mögliche Suche") holds for every search; the file search and the package searches meet it (Q-API-500), these do not find a typo. Live.
+
+### H-2614 · Two letters swapped in a short word are not found as a similar name
+
+Stage: the similar rung of every search on the ladder (Q-API-500). Trigrams count the pieces of three letters two texts share; a
+swap of two neighbouring letters breaks three of them, so `pluign` scores 0.27 against `plugin` (measured at 1,000,000 files: nothing
+found), while a letter left out of a word of six letters is found (`plugn`: 0.44, above the threshold of 0.4). Live; an edit distance
+(the extension `fuzzystrmatch`) over the vocabulary's words would find a swap, at a cost not measured.
+
+### H-2616 · The similar rung follows the 8 words of all names most like the text, readable or not
+
+Stage: the similar rung of the file search and of the package searches (Q-API-500). The words like the text are chosen from the
+vocabulary of every name (`search_words`), also of names the caller may not read, and only the 8 most similar are followed; a name the
+caller may read that holds only the ninth is not found as similar, and which words fill the 8 depends on names outside the caller's
+reach. No row and no word the caller may not read is answered; the text is ranked among readable names only. The vocabulary keeps the
+words of deleted names (a word no live name holds leads to no row). Live; real for a text with many similar words across an
+installation. What would end it: a vocabulary per repository, at the cost of a word row per repository and word.
+
+### H-2700 · An owner outside the project's members shows the avatar its reference seeds
+
+Stage: a package's **Owners** (Q-UI-1770) and a reservation's owners on the page of a name. The owners' read carries the identity and the
+name it was recorded with, not a user's ID or picture; the screen takes them from the project's members and, once opened, the effective
+read's principals. A user who is neither, for a reader who has not opened who may publish, is drawn with the generated avatar of its
+reference instead of its own picture, beside its right username. Live for an owner who is no member of the project (a person added by
+name, a partner); dormant where the owners are the project's members.
+
+### H-2660 · A Maintainer is not told that package ownership is off
+
+Stage: R-UI-087's section **Names** in the reduced view, Q-UI-1730. The reduced view of R-REPO-010 carries no `local`, so a Maintainer's
+section cannot say "A reservation needs package ownership; it is off here." and offers **Reserved for** on every row; a new reservation
+there is refused with `422 not_applicable`, which the row then shows in the screen's words. Live for a Maintainer of a repository whose
+ownership is off; an Owner and an administrator read the full document and see the sentence.
+
+### H-2661 · A Maintainer's person field loads every member of the project at once
+
+Stage: R-UI-150's members source (Q-UI-1731). `GET /api/v1/projects/{key}/members` has no paging, so the field of a Maintainer reads every
+member when **Names** opens and searches them in the browser. Not measured for a project of hundreds of members; dormant until one exists.
 
 ### H-2760 · The approval page's warning of another address compares exact addresses
 

@@ -324,8 +324,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `config`
 
 <details>
-<summary>36 events</summary>
-<summary>39 events</summary>
+<summary>40 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
