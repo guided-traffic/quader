@@ -2340,6 +2340,21 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   `00218_runtime_eol_codename`); WS-B, the block **Properties** in the Details of a file, a folder and a version with **Edit
   properties** offering the repository's sets' keys, **Settings › Property sets** with a page per set, and the closed section
   **Property sets** of a repository's settings (Q-UI-1840 to Q-UI-1843; no migration).
+- **The owner on the preview of the Backups tab's two text faults, 2026-12-07: "Textfehler freigegeben"** — lands: the Backups tab keeps
+  a space between two translated sentences (the stored backups' note and the note after a restore, English and German) and shows the
+  trigger `schedule` of a manual run as the value it is.
+- **Findings batch of 2026-12-07, landed with the tab's fix (no UI beyond it).** The npm guide says how each client logs in (npm and
+  pnpm 10 through the browser or a token as password, pnpm 11 and 12 through the browser, Yarn with a token and `npmAlwaysAuth`; pnpm
+  12's native login trusts only the system store or `SSL_CERT_FILE`, not `NODE_EXTRA_CA_CERTS`). The NuGet and npm guides no longer
+  say a remote loses what the upstream removed: the product already kept it (the owner's D11 of 2026-12-02). The manual's screenshots
+  take their accessibility snapshot in the light scheme. The quota and CI key integration tests wait for their job instead of a tight
+  time bound. **Decided by the development agent: Q-VULN-18 amended** — a repository's rescan runs under the job framework's
+  coalescing mode, so a vulnerability setting changed while a rescan ends waits as the next rescan instead of being lost; a manual
+  rescan while one runs answers `202` (queued behind it), `409` only while one already waits.
+- **The owner, 2026-12-07, on the lander's gate: "Wozu die ganzen UI-Renders? Wir haben doch nicht das komplette Programm überarbeitet
+  oder?"** — the lander had widened its own gate to every screen after one landing's shared seed broke others; it renders again only
+  the screens a landing touches (English and German), as decided 2026-12-06; CI's layout legs check every screen after the push
+  without holding the release.
 - **The owner on #68-O1 (a remote's cache fill against a quota), 2026-12-06: "#68-O1: Wie du empfohlen hast"** — option (a): a fill
   is never refused by a quota but counts; uploads, publishes, pushes, imports, mirror passes, syncs and bulk downloads stop at it;
   repository quotas exist on local repositories only; a project may go over its quota through its own remotes, and the screen says so.
