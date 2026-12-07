@@ -27,7 +27,18 @@ npmAlwaysAuth: true            # only when the repository is not public
 npmAuthToken: "${QUADER_TOKEN}"
 ```
 
-The credential line names the registry without its scheme, so the token goes to this repository only. Yarn needs `npmAlwaysAuth: true` (Classic: `always-auth=true`) for a repository that is not public, or it sends the token for scoped packages only; the snippets add it. To take one scope from Quader, write `@your-scope:registry=<address>` instead of `registry=` (Yarn Berry: `npmScopes`). `npm login` opens a page of Quader in your browser and stores the token you approve there; pnpm, Yarn and `npm login --auth-type=legacy` take an existing token as password ([From a command-line tool](../use/access-tokens.md#from-a-command-line-tool-through-the-browser)). `npm logout` revokes the token. `npm whoami` prints your user name, `sa:<name>` for a service account.
+The credential line names the registry without its scheme, so the token goes to this repository only. Yarn needs `npmAlwaysAuth: true` (Classic: `always-auth=true`) for a repository that is not public, or it sends the token for scoped packages only; the snippets add it. To take one scope from Quader, write `@your-scope:registry=<address>` instead of `registry=` (Yarn Berry: `npmScopes`).
+
+Or let the client log in ([From a command-line tool](../use/access-tokens.md#from-a-command-line-tool-through-the-browser)):
+
+| Client | Login |
+|---|---|
+| npm, pnpm 10 | `npm login` (pnpm 10 hands `pnpm login` to npm) opens a page of Quader in your browser and stores the token you approve; with `--auth-type=legacy`, type an existing token as the password |
+| pnpm 11, 12 | `pnpm login`, through the browser only. pnpm 12 trusts the system's store or `SSL_CERT_FILE`, not `NODE_EXTRA_CA_CERTS`: a private CA goes there |
+| Yarn Berry | `yarn npm login` with an existing token as the password; then add `npmAlwaysAuth: true` to the entry it writes under `npmRegistries` in `~/.yarnrc.yml`, or Yarn reads anonymously |
+| Yarn Classic | none: `yarn login` signs nothing in, use the snippet |
+
+`npm logout` revokes the token. `npm whoami` prints your user name, `sa:<name>` for a service account.
 
 ## Install, publish and maintain
 

@@ -118,6 +118,7 @@ func TestR_NPM_041_TheGuideQuotesWhatQuaderSends(t *testing.T) {
 		strings.ReplaceAll(strings.Replace(strings.Replace(strings.Replace(auditPartialNotice, "%d", "<n>", 1), "%d", "<m>", 1), "%d", "<k>", 1), "%%", "%"),
 		strings.ReplaceAll(strings.Replace(strings.Replace(strings.Replace(auditLocalNotice, "%d", "<n>", 1), "%d", "<m>", 1), "%d", "<k>", 1), "%%", "%"),
 		strings.Split(auditUnavailableText, "%s")[0],
+		legacyRefused().(*errs.Error).Detail,
 	} {
 		if !strings.Contains(all, want) {
 			t.Errorf("the guide does not quote %q", want)
@@ -196,6 +197,29 @@ func TestR_UI_049_AnAnonymousReaderGetsNoCredentialSteps(t *testing.T) {
 				if strings.Contains(text, formats.SetupTokenRef) && id != "npm.configure" {
 					t.Errorf("%s %s: %s names the credential", class, c.ID, id)
 				}
+			}
+		}
+	}
+}
+
+// TestR_NPM_021_TheGuideSaysHowEachClientLogsIn (R-NPM-020, R-NPM-021): the sign-in section tells each client how its own
+// login command reaches Quader, as test/e2e/npm_matrix_test.go's login case and the protocol test of test/integration/login
+// show it, and no client is told that its login does not work.
+func TestR_NPM_021_TheGuideSaysHowEachClientLogsIn(t *testing.T) {
+	want := map[string][]string{
+		"npm":          {"`npm login --registry=<address>` opens a page of Quader", "`npm login --auth-type=legacy`", "`npm logout` revokes"},
+		"pnpm":         {"pnpm 10 hands `pnpm login` to npm", "pnpm 11 and 12 log in through the browser only", "`SSL_CERT_FILE`"},
+		"yarn":         {"`yarn npm login`", "`npmAlwaysAuth: true` to that entry"},
+		"yarn-classic": {"`yarn login` only stores a name"},
+	}
+	for _, c := range New().Descriptor().Clients {
+		got := renderGuide(t, guideData(formats.Virtual, c.ID, false, false))["npm.authenticate"]
+		if strings.Contains(got, "does not work") {
+			t.Errorf("%s: the guide says a login does not work:\n%s", c.ID, got)
+		}
+		for _, s := range want[c.ID] {
+			if !strings.Contains(got, s) {
+				t.Errorf("%s: %q is missing:\n%s", c.ID, s, got)
 			}
 		}
 	}

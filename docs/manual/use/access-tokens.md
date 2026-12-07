@@ -93,7 +93,7 @@ The token operations, such as revoking the token of the request as a job's last 
 
 ### From a command-line tool, through the browser
 
-`npm login` opens a page of Quader in your browser. Check that you started the login, then **Approve**: npm receives a token of yours
+`npm login` and `pnpm login` open a page of Quader in your browser. Check that you started the login, then **Approve**: npm receives a token of yours
 that lasts 30 days, or the shorter lifetime you choose; **Only this registry** narrows it to reading and publishing there. A script or
 another tool gets a token the same way through the device grant of RFC 8628:
 
@@ -105,8 +105,8 @@ curl --silent --data grant_type=urn:ietf:params:oauth:grant-type:device_code --d
 ```
 
 Open the `verification_uri` in your browser, enter the `user_code` and press **Continue**; the page shows the tool and its code to
-compare before you **Approve**. Approve only a login you just started: whoever made the page can receive the token. pnpm, Yarn and
-`npm login --auth-type=legacy` take an existing token as password instead.
+compare before you **Approve**. Approve only a login you just started: whoever made the page can receive the token. `npm login --auth-type=legacy`
+and `yarn npm login` take an existing token as password instead ([npm, per client](../formats/npm.md#configure-the-client)).
 
 ## Personal and service-account tokens
 

@@ -1223,7 +1223,7 @@ Acceptance criteria:
 
 - `npm login --registry=https://quader.example.com/api/npm/web/npm-all/ --auth-type=web`, `pnpm login
   --auth-type=web` and `yarn npm login --web-login` (Yarn 4) each complete after approval in the
-  browser and write a working token into `~/.npmrc` or `~/.yarnrc.yml`; also in the `scatter`
+  browser and write a working token into the client's file (`~/.npmrc`; pnpm 12: `~/.config/pnpm/auth.ini`; Yarn: `~/.yarnrc.yml`); also in the `scatter`
   profile of [architecture.md](../architecture.md) R-ARCH-032, where the access logs show the
   start, the approval page's requests and the polls on all three replicas.
 - After an approval, two polls of the same `doneUrl` sent at the same moment to two replicas yield
@@ -1242,8 +1242,10 @@ revokes the token when it equals the presented credential and always answers 200
   enumerate users.
 - The three routes and the start of R-NPM-020 are identity routes: no coarse check, the format host's command-line login answers
   (ADR-334); the legacy `PUT` is reachable without a credential (R-AUTH-037).
-- `yarn npm login` (Yarn 2+ without `--web-login`) and pnpm's legacy login, which adds Basic
-  credentials to the body, use the same route.
+- `yarn npm login` (Yarn 2+ without `--web-login`) and pnpm 10's login (npm's, with `--auth-type=legacy`) use the same route.
+  pnpm 11 and 12 start their own web login and ask for a password only when the start answers 404 or 405, which it never does
+  while the command-line login is on. Yarn 4 writes the token into an entry of `npmRegistries` in `~/.yarnrc.yml` whose
+  `npmAlwaysAuth`, false unless set, outweighs the project's: the guide tells the user to set it there (R-NPM-041).
 - The logout path carries a token; its redaction is R-AUTH-001.
 
 Acceptance criteria:
@@ -1251,8 +1253,8 @@ Acceptance criteria:
 - `yarn npm login` (Yarn 4) with any user name and a PAT as password writes `npmAuthToken`;
   `yarn npm whoami` prints the PAT's owner.
 - `npm login --auth-type=legacy` with a wrong password fails with `E401` at once: npm sends the name and the password as Basic
-  credentials too, which the authentication stage refuses before the route runs. pnpm's and Yarn 4's login, which send the password
-  in the body only, fail with the error text "use an access token as password".
+  credentials too, which the authentication stage refuses before the route runs (so does pnpm 10, whose login is npm's). Yarn 4's login, which sends the password
+  in the body only, fails with the error text "use an access token as password".
 - `npm logout` removes the token from `~/.npmrc`, and within 2 s the token answers 401 on every
   replica (R-AUTH-023, [architecture.md](../architecture.md) R-ARCH-018).
 
