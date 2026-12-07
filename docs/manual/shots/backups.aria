@@ -156,7 +156,7 @@
     - code: <id>
     - text: at
     - time: <time>
-    - text: .Backups written or removed outside Quader appear after the next run;
+    - text: . Backups written or removed outside Quader appear after the next run;
     - code: quader backup list
     - text: reads the target itself.
   - table "Complete backups found in the target":
@@ -218,5 +218,8 @@
   - paragraph: The installation does not say its namespace or its CronJob name. Replace the placeholders in angle brackets.
   - list:
     - listitem: The run appears in the list below once its pod has started.
-    - listitem: It records the trigger schedule, like a scheduled run, and is told apart by its pod name, which is the name of the Job.
+    - listitem:
+      - text: It records the trigger
+      - code: schedule
+      - text: ", like a scheduled run, and is told apart by its pod name, which is the name of the Job."
     - listitem: One backup runs at a time. A run started while another is active ends without writing.

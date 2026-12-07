@@ -277,6 +277,8 @@ describe('The backups screen: stored backups, the manual command and a restore (
     const t = text(card);
     expect(t).toContain('As recorded by run 01933a1b-8c22-7e41-b0f3-2a6d9e4c7b10 at');
     expect(t).toContain('quader backup list');
+    // The two sentences are two messages: a space stands between them.
+    expect(t).toMatch(/\. Backups written or removed outside Quader/);
     expect(t).toContain('20261027T020000Z-1c9e');
     expect(t).toContain('0.4.0');
     expect(t).toContain('42');
@@ -308,6 +310,8 @@ describe('The backups screen: stored backups, the manual command and a restore (
     expect(writeText).toHaveBeenCalledWith(command);
     expect(text(panel)).toContain('One backup runs at a time');
     expect(text(panel)).toContain('pod name');
+    // The trigger is the value a run records, not a word of the sentence: it stays code in every language.
+    expect([...panel.querySelectorAll('li code')].map((c) => text(c))).toContain('schedule');
     const labels = [...root.querySelectorAll('button, a')].map((b) => text(b));
     expect(labels.filter((l) => /^(start|run|create|delete|verify|restore)\b/i.test(l))).toEqual([]);
   });
@@ -351,6 +355,8 @@ describe('The backups screen: stored backups, the manual command and a restore (
     const notice = root.querySelector('.restored')!;
     expect(text(notice)).toContain('20261020T020000Z-aaaa');
     expect(text(notice)).toContain('this screen offers no restore action');
+    // Two messages and a link: a space stands between each.
+    expect(text(notice)).toMatch(/\)\. Restoring is .* restore action\. Operator documentation/);
     expect(notice.querySelector('a')?.getAttribute('href')).toBe('/docs/operate/backup-and-restore');
     expect([...root.querySelectorAll('button')].some((b) => /restore/i.test(text(b)) && !/restored/i.test(text(b)))).toBe(false);
   });

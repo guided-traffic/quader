@@ -33,7 +33,7 @@ import { manualRunCommand } from './backups-model';
       <ul>
         <li i18n="@@backups.manual.appears">The run appears in the list below once its pod has started.</li>
         <li i18n="@@backups.manual.trigger">
-          It records the trigger schedule, like a scheduled run, and is told apart by its pod name, which is the name of the Job.
+          It records the trigger <span class="with-stop"><code translate="no">schedule</code>,</span> like a scheduled run, and is told apart by its pod name, which is the name of the Job.
         </li>
         <li i18n="@@backups.manual.one-at-a-time">
           One backup runs at a time. A run started while another is active ends without writing.

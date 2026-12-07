@@ -10,11 +10,9 @@
         <ng-container i18n="@@backups.restored"
           >This installation was restored from backup <code translate="no">{{ r.backupId }}</code> (snapshot of
           <time [attr.datetime]="r.snapshotAt">{{ r.snapshotAt | time }}</time>).</ng-container
-        >
-        <ng-container i18n="@@backups.restored-docs"
+        >&ngsp;<ng-container i18n="@@backups.restored-docs"
           >Restoring is a Helm operation on an empty installation; this screen offers no restore action.</ng-container
-        >
-        <a [href]="docHref('operate/backup-and-restore')" target="_blank" rel="noopener" i18n="@@backups.docs-link">Operator documentation</a>
+        >&ngsp;<a [href]="docHref('operate/backup-and-restore')" target="_blank" rel="noopener" i18n="@@backups.docs-link">Operator documentation</a>
       </span>
     </p>
   }
@@ -512,8 +510,7 @@
         <ng-container i18n="@@backups.stored.as-of"
           >As recorded by run <code translate="no">{{ stored.runId }}</code> at
           <time [attr.datetime]="stored.asOf">{{ stored.asOf | time }}</time>.</ng-container
-        >
-        <ng-container i18n="@@backups.stored.note"
+        >&ngsp;<ng-container i18n="@@backups.stored.note"
           >Backups written or removed outside Quader appear after the next run; <code translate="no">quader backup list</code> reads
           the target itself.</ng-container
         >
