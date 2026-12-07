@@ -197,9 +197,16 @@ func TestR_VULN_026_FailSafeBeforeTheFirstSync(t *testing.T) {
 		if v == nil {
 			t.Fatal("the system information has no vulnerabilityData block")
 		}
-		// The image scanning is on by default, so its database is a source here as on the sources API (R-VULN-045).
-		if v.Enforcement != "enforce" || len(v.Sources) != 3 {
-			t.Fatalf("vulnerabilityData = %+v, want enforcement enforce and the sources osv/npm, kev and trivy/OCI", v)
+		// The image scanning is on by default, so its database is a source here as on the sources API (R-VULN-045), and so is the
+		// end-of-life data of the runtimes (R-VULN-056). A restore empties runtime_eol_line as it empties the advisories: until eol
+		// has synced no version gets a verdict on its runtime and none is capped (R-VULN-038), and an end of life blocks nothing, so
+		// the fail-safe of R-VULN-011 is the advisories' alone.
+		var names []string
+		for _, s := range v.Sources {
+			names = append(names, s.Source+"/"+s.Ecosystem)
+		}
+		if got := strings.Join(sorted(names), ","); v.Enforcement != "enforce" || got != "eol/,kev/,osv/npm,trivy/OCI" {
+			t.Fatalf("vulnerabilityData = %+v, want enforcement enforce and the sources eol, kev, osv/npm and trivy/OCI", v)
 		}
 		for _, s := range v.Sources {
 			if s.State != "empty" || s.Stale || s.SyncedAt != nil || s.Failures != 0 {
