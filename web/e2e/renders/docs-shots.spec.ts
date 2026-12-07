@@ -48,12 +48,14 @@ for (const shot of docsShots) {
     const region = page.locator(shot.region);
     await expect(region).toHaveCount(1);
     mkdirSync(shotDir, { recursive: true });
+    // The snapshot first, in the light scheme the renders compare it in (staleDocsShots): taken after the dark picture, a region that
+    // holds the scheme's switch (search-open, region body) recorded the dark scheme's label, which the app had not yet set back.
+    writeFileSync(join(shotDir, `${shot.id}.aria`), await ariaOf(region, shot));
     for (const scheme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: scheme });
       await settle(page);
       await shootRegion(page, region, join(shotDir, `${shot.id}.${scheme}.png`), shot.height ?? MAX_SHOT_HEIGHT);
     }
     await page.emulateMedia({ colorScheme: 'light' });
-    writeFileSync(join(shotDir, `${shot.id}.aria`), await ariaOf(region, shot));
   });
 }
