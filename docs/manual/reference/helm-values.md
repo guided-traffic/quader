@@ -1109,7 +1109,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 | `commonLabels` | `{}` |
 | `commonAnnotations` | `{}` |
 | `image.registry` | `docker.io`; Docker Hub, as the chart quader |
-| `image.repository` | `guidedtraffic/quader`; the one quader image |
+| `image.repository` | `guidedtraffic/quader-bastion`; the Bastion's own image: quader-bastion and nothing else |
 | `image.tag` | `""`; empty = chart appVersion |
 | `image.digest` | `""`; a released chart: its image's index digest (build.yml); wins over tag |
 | `image.pullPolicy` | `IfNotPresent` |
@@ -1118,7 +1118,7 @@ Both are Jobs of the binary's command `quader backup`, not roles. They serve not
 </details>
 
 <details>
-<summary>Bastion pods: quader serve --role bastion · 35 values</summary>
+<summary>Bastion pods: quader-bastion · 35 values</summary>
 
 | Value | Default and description |
 |---|---|

@@ -9,8 +9,9 @@ import (
 	"testing"
 )
 
-// The image a caller gives a profile script is the image Helm runs (Q-HA-489). up.sh, bastion.sh and restore-ns.sh set the chart's
-// image.registry, image.repository and image.tag from QUADER_IMAGE (image_values of deploy/dev/lib.sh, the tag with --set-string),
+// The image a caller gives a profile script is the image Helm runs (Q-HA-489). up.sh and restore-ns.sh set the chart's
+// image.registry, image.repository and image.tag from QUADER_IMAGE, bastion.sh from QUADER_BASTION_IMAGE, the Bastion's own image
+// (image_values of deploy/dev/lib.sh, the tag with --set-string),
 // and Helm applies every --set-json, then every --set, then every --set-string, whatever their order on the command line. A
 // `--set image.tag=iface` among a script's extra arguments therefore lost to the script's own `--set-string image.tag=dev`: the
 // interface-mismatch scenario's main installation kept the checkout's image and TestBastion_R_BAS_049_InterfaceMismatch waited six
@@ -110,11 +111,13 @@ func runDevScript(t *testing.T, fail bool, env []string, script string, args ...
 	return r
 }
 
-// The image given as QUADER_IMAGE is the image the Bastion's chart runs: the one value of image.tag that reaches helm is its tag, and
-// the pod annotation that rolls the pods carries its ID. The interface-mismatch scenario upgrades the Bastion this way.
+// The image given as QUADER_BASTION_IMAGE is the image the Bastion's chart runs (R-BAS-001): the one value of image.tag that reaches
+// helm is its tag, the pod annotation that rolls the pods carries its ID, and the image is put onto the kind nodes before the upgrade.
+// QUADER_IMAGE, the main installation's, is not the Bastion's. The interface-mismatch scenario upgrades the Bastion this way.
 func TestAProfileScriptRunsTheImageItsCallerGave(t *testing.T) {
 	t.Parallel()
-	r := runDevScript(t, false, []string{"QUADER_IMAGE=guidedtraffic/quader:iface"}, "bastion.sh", "install", "bucket")
+	r := runDevScript(t, false, []string{"QUADER_BASTION_IMAGE=guidedtraffic/quader-bastion:iface", "QUADER_IMAGE=guidedtraffic/quader:iface"},
+		"bastion.sh", "install", "bucket")
 	if r.err != nil {
 		t.Fatalf("bastion.sh install bucket: %v\n%s", r.err, r.stderr)
 	}
@@ -128,9 +131,9 @@ func TestAProfileScriptRunsTheImageItsCallerGave(t *testing.T) {
 	}
 	for _, want := range [][2]string{
 		{"--set", "image.registry=docker.io"},
-		{"--set", "image.repository=guidedtraffic/quader"},
+		{"--set", "image.repository=guidedtraffic/quader-bastion"},
 		{"--set-string", "image.tag=iface"},
-		{"--set-string", "podAnnotations.quader-dev/image-id=sha256:id-of-guidedtraffic/quader:iface"},
+		{"--set-string", "podAnnotations.quader-dev/image-id=sha256:id-of-guidedtraffic/quader-bastion:iface"},
 	} {
 		if !pair(want[0], want[1]) {
 			t.Errorf("helm did not receive %s %s:\n%s", want[0], want[1], strings.Join(r.helmArgs, "\n"))
@@ -138,12 +141,24 @@ func TestAProfileScriptRunsTheImageItsCallerGave(t *testing.T) {
 	}
 	tags := slices.DeleteFunc(slices.Clone(r.helmArgs), func(a string) bool { return !strings.Contains(a, "image.tag=") })
 	if len(tags) != 1 {
-		t.Errorf("helm received %d values of image.tag, want the one of QUADER_IMAGE: %q", len(tags), tags)
+		t.Errorf("helm received %d values of image.tag, want the one of QUADER_BASTION_IMAGE: %q", len(tags), tags)
+	}
+	load, upgrade := -1, -1
+	for i, c := range r.calls {
+		if strings.HasPrefix(c, "kind load docker-image guidedtraffic/quader-bastion:iface ") && load < 0 {
+			load = i
+		}
+		if strings.HasPrefix(c, "helm ") && strings.Contains(c, "upgrade --install") {
+			upgrade = i
+		}
+	}
+	if load < 0 || upgrade < load {
+		t.Errorf("the Bastion's image is not loaded into the kind nodes before the helm upgrade:\n%s", strings.Join(r.calls, "\n"))
 	}
 }
 
-// An image value among a script's extra helm arguments is refused before any tool runs, with the variable named and QUADER_IMAGE as the
-// way to give another image: Helm would apply it before the script's own --set-string and drop it without a word. Other extra values
+// An image value among a script's extra helm arguments is refused before any tool runs, with the variable named and the script's image
+// variable (QUADER_IMAGE, bastion.sh's QUADER_BASTION_IMAGE) as the way to give another image: Helm would apply it before the script's own --set-string and drop it without a word. Other extra values
 // pass, among them the pull policy of the image and the pod annotation the Bastion's long set rolls the pods with.
 func TestAnImageAmongTheExtraHelmArgumentsIsRefused(t *testing.T) {
 	t.Parallel()
@@ -152,12 +167,13 @@ func TestAnImageAmongTheExtraHelmArgumentsIsRefused(t *testing.T) {
 		args   []string
 		name   string
 		extra  string
+		image  string
 	}{
-		{"up.sh", nil, "QUADER_HELM_EXTRA", "--set image.tag=iface"},
-		{"up.sh", nil, "QUADER_HELM_EXTRA", "--set config.x=1,image.repository=library/quader-x"},
-		{"bastion.sh", []string{"install", "bucket"}, "QUADER_BASTION_HELM_EXTRA", "--set image.tag=iface"},
-		{"bastion.sh", []string{"install", "bucket"}, "QUADER_BASTION_HELM_EXTRA", "--set-string=image.tag=iface"},
-		{"restore-ns.sh", []string{"install", "b1"}, "QUADER_RESTORE_HELM_EXTRA", "--set-json image={\"tag\":\"iface\"}"},
+		{"up.sh", nil, "QUADER_HELM_EXTRA", "--set image.tag=iface", "QUADER_IMAGE"},
+		{"up.sh", nil, "QUADER_HELM_EXTRA", "--set config.x=1,image.repository=library/quader-x", "QUADER_IMAGE"},
+		{"bastion.sh", []string{"install", "bucket"}, "QUADER_BASTION_HELM_EXTRA", "--set image.tag=iface", "QUADER_BASTION_IMAGE"},
+		{"bastion.sh", []string{"install", "bucket"}, "QUADER_BASTION_HELM_EXTRA", "--set-string=image.tag=iface", "QUADER_BASTION_IMAGE"},
+		{"restore-ns.sh", []string{"install", "b1"}, "QUADER_RESTORE_HELM_EXTRA", "--set-json image={\"tag\":\"iface\"}", "QUADER_IMAGE"},
 	} {
 		t.Run(c.script+" "+c.extra, func(t *testing.T) {
 			t.Parallel()
@@ -165,8 +181,8 @@ func TestAnImageAmongTheExtraHelmArgumentsIsRefused(t *testing.T) {
 			if r.err == nil {
 				t.Fatalf("%s accepted %s=%q", c.script, c.name, c.extra)
 			}
-			if !strings.Contains(r.stderr, c.name) || !strings.Contains(r.stderr, "QUADER_IMAGE") {
-				t.Errorf("%s did not refuse %s=%q naming the variable and QUADER_IMAGE:\n%s", c.script, c.name, c.extra, r.stderr)
+			if !strings.Contains(r.stderr, c.name) || !strings.Contains(r.stderr, "from "+c.image+";") {
+				t.Errorf("%s did not refuse %s=%q naming the variable and %s:\n%s", c.script, c.name, c.extra, c.image, r.stderr)
 			}
 			if len(r.calls) != 0 {
 				t.Errorf("%s ran tools before the refusal: %q", c.script, r.calls)

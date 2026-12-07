@@ -3,7 +3,8 @@
 // internal/bastion/server until SIGTERM or SIGINT. It takes three flags and no subcommand: it only serves. It is not the product's
 // binary and links none of the main installation's subsystems; internal/archtest walks its dependency closure from this package
 // (CheckBastionBinary, CheckBastionModules), and the product's binary links no package of the Bastion's but the wire contract
-// (CheckProductHoldsNoBastion) and, until the Bastion's image ships (W99-B), the server behind `quader serve --role bastion`.
+// (CheckProductHoldsNoBastion). The image guidedtraffic/quader-bastion (the Containerfile's target bastion) holds this binary and
+// nothing else, and the chart deploy/helm/quader-bastion runs it with no arguments.
 package main
 
 import (

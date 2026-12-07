@@ -20,7 +20,8 @@ import (
 // replica count): the schema has them so that the binary can read them, and the chart refuses a value for them
 // under `config`. Their schema nodes carry x-quader-chart-managed.
 
-// BastionRole is the value of --role that selects the Bastion (R-BAS-001).
+// BastionRole is the Bastion's role name (R-BAS-001): the `role` of its log records, metrics and traces and of the errors of its
+// configuration. The Bastion is the binary quader-bastion; no `--role` of the product's binary selects it.
 const BastionRole = "bastion"
 
 // BastionConfig is the root of the Bastion's configuration (R-BAS-001).

@@ -21,16 +21,20 @@
 #   bastion.sh status             the releases and pods
 #   bastion.sh down               uninstall the releases and delete the namespace
 #
-# Environment: QUADER_E2E_BASTION_NAMESPACE (default quader-bastion), QUADER_IMAGE (default guidedtraffic/quader:dev, as up.sh),
-# QUADER_BASTION_HELM_EXTRA (extra arguments of the helm upgrade; they may not set the image, which is QUADER_IMAGE's: the interface-
-# mismatch scenario installs its image as QUADER_IMAGE), QUADER_DEV_HTTP_PORT.
+# The Bastions run the Bastion's own image (R-BAS-001), QUADER_BASTION_IMAGE, which infra and install load into the kind nodes; the
+# checkout's image (guidedtraffic/quader-bastion:<DEV_TAG>, `dev` in the main checkout) is built with `make image-bastion` when the
+# local Docker lacks it, any other image must be there.
+#
+# Environment: QUADER_E2E_BASTION_NAMESPACE (default quader-bastion), QUADER_BASTION_IMAGE (default
+# guidedtraffic/quader-bastion:<DEV_TAG>), QUADER_BASTION_HELM_EXTRA (extra arguments of the helm upgrade; they may not set the image,
+# which is QUADER_BASTION_IMAGE's: the interface-mismatch scenario installs its image as QUADER_BASTION_IMAGE), QUADER_DEV_HTTP_PORT.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 BNS="${QUADER_E2E_BASTION_NAMESPACE:-quader-bastion}"
-IMAGE="${QUADER_IMAGE:-$DEV_IMAGE}"
-refuse_image_extra QUADER_BASTION_HELM_EXTRA
+IMAGE="${QUADER_BASTION_IMAGE:-$DEV_BASTION_IMAGE}"
+refuse_image_extra QUADER_BASTION_HELM_EXTRA QUADER_BASTION_IMAGE
 EDGE_PORT="$(docker port "${CLUSTER}-control-plane" 30443/tcp 2>/dev/null | head -1 | sed 's/.*://' || true)"
 EDGE_PORT="${EDGE_PORT:-$DEV_HTTP_PORT}"
 bn() { kubectl --context "$CTX" -n "$BNS" "$@"; }
@@ -68,6 +72,20 @@ NSYAML
   copy_secret quader-dev-ca quader-dev-ca kubernetes.io/tls tls.crt:tls.crt tls.key:tls.key ca.crt:ca.crt
   # The trust of the Bastion (trustedCA): the dev CA as one bundle file.
   copy_secret quader-dev-ca bastion-ca-bundle Opaque ca.crt:ca-bundle.crt
+  load_image
+}
+
+# load_image puts the Bastion's image onto the kind nodes: the checkout's is built first when the local Docker lacks it. infra loads it
+# before the installs, which may run side by side (the set bastion installs both variants at once); install loads it again, which
+# kind skips while every node holds the image's ID, so that an image given to one install alone (the interface-mismatch scenario's)
+# reaches the nodes too.
+load_image() {
+  if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    [ "$IMAGE" = "$DEV_BASTION_IMAGE" ] || die "the image $IMAGE is not in the local Docker"
+    log "building $IMAGE (make image-bastion)"
+    make -C "$REPO_ROOT" image-bastion IMAGE_BASTION="$IMAGE" >&2 || die "make image-bastion failed"
+  fi
+  kind load docker-image "$IMAGE" --name "$CLUSTER" >/dev/null 2>&1 || die "kind load docker-image $IMAGE failed"
 }
 
 # infra_oci: what the Bastion of the set oci needs besides: the Issuer and the edge certificate of its host (oci-bastion.yaml).
@@ -115,9 +133,10 @@ install() {
   local probe="[" sep="" c
   for c in $(docker network inspect kind -f '{{range .IPAM.Config}}{{.Subnet}} {{end}}' 2>/dev/null || true); do probe="$probe$sep\"$c\""; sep=","; done
   probe="$probe]"
+  load_image
   # The image keeps its tag while the image behind it changes (kind load): the ID as a pod annotation rolls the pods exactly then.
   local image_id; image_id="$(docker image inspect -f '{{.Id}}' "$IMAGE")"
-  # The chart runs $IMAGE, the checkout's tag or the caller's QUADER_IMAGE, not the tag of bastion-chart-common.yaml (F-077).
+  # The chart runs $IMAGE, the checkout's tag or the caller's QUADER_BASTION_IMAGE, not the tag of bastion-chart-common.yaml (F-077).
   RELEASE_VALUES=(); image_values image "$IMAGE"
   log "helm upgrade --install bastion-$variant ($BNS)"
   # shellcheck disable=SC2086

@@ -73,6 +73,8 @@ IMAGE       ?= guidedtraffic/quader:$(DEV_TAG)
 IMAGE_MARKED ?= guidedtraffic/quader:$(DEV_TAG)-marked
 # The public documentation's image of the working tree (make image-docs, R-ARCH-039).
 IMAGE_DOCS  ?= guidedtraffic/quader-docs:$(DEV_TAG)
+# The Bastion's image of the working tree (make image-bastion, R-BAS-001): what deploy/dev/bastion.sh runs in the chart quader-bastion.
+IMAGE_BASTION ?= guidedtraffic/quader-bastion:$(DEV_TAG)
 UI_BUNDLE_MARK ?=
 IMAGE_ARCH  ?= $(shell go env GOARCH)
 # Runs one fetch with a wall-clock bound per attempt and three attempts, and names it when the last fails
@@ -269,6 +271,19 @@ image-docs: ## Build the public documentation's image (IMAGE_DOCS, VERSION, IMAG
 		--build-arg DATE=$(DATE) \
 		--label $(IMAGE_BUILD_LABEL) \
 		-f Containerfile -t $(IMAGE_DOCS) .
+	-docker image prune --force --filter dangling=true --filter label=$(IMAGE_BUILD_LABEL)
+
+.PHONY: image-bastion
+image-bastion: ## Build the Bastion's image (IMAGE_BASTION, VERSION, IMAGE_ARCH) with the Containerfile's target bastion, loaded into the local Docker (R-BAS-001); the e2e Bastions of deploy/dev/bastion.sh run it
+	docker buildx build --load --platform linux/$(IMAGE_ARCH) --target bastion \
+		--build-arg NODE_VERSION=$(NODE_VERSION) \
+		--build-arg GO_VERSION=$(GO_MOD_GO) \
+		--build-arg RUNTIME_BASE_IMAGE=$(RUNTIME_BASE_IMAGE) \
+		--build-arg VERSION=$(VERSION) \
+		--build-arg COMMIT=$(COMMIT) \
+		--build-arg DATE=$(DATE) \
+		--label $(IMAGE_BUILD_LABEL) \
+		-f Containerfile -t $(IMAGE_BASTION) .
 	-docker image prune --force --filter dangling=true --filter label=$(IMAGE_BUILD_LABEL)
 
 .PHONY: image-e2e

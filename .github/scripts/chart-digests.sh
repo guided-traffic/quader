@@ -5,13 +5,14 @@
 # anything is published; it runs locally against packages made with `helm package`.
 #
 # Usage: chart-digests.sh <directory of the packages> <version> <digest of guidedtraffic/quader> <digest of guidedtraffic/quader-docs>
+#        <digest of guidedtraffic/quader-bastion>
 set -euo pipefail
 
-[ "$#" -eq 4 ] || { echo "usage: $0 <packages> <version> <quader digest> <quader-docs digest>" >&2; exit 2; }
-dir="$1" version="$2" image="$3" docs="$4"
+[ "$#" -eq 5 ] || { echo "usage: $0 <packages> <version> <quader digest> <quader-docs digest> <quader-bastion digest>" >&2; exit 2; }
+dir="$1" version="$2" image="$3" docs="$4" bastion="$5"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
-for d in "$image" "$docs"; do
+for d in "$image" "$docs" "$bastion"; do
   [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::not an image digest: ${d:-<empty>}"; exit 1; }
 done
 
@@ -39,6 +40,6 @@ check() {
 }
 
 check quader guidedtraffic/quader "$image"
-check quader-bastion guidedtraffic/quader "$image"
+check quader-bastion guidedtraffic/quader-bastion "$bastion"
 check quader-docs guidedtraffic/quader-docs "$docs"
 exit "$failed"

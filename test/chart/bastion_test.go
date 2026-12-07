@@ -183,11 +183,10 @@ func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
 			t.Errorf("the pod automounts the service account token")
 		}
 	})
-	t.Run("ports https and ops, the role bastion, the one image at the appVersion", func(t *testing.T) {
+	t.Run("R-BAS-001 ports https and ops, the Bastion's own image at the appVersion, no arguments", func(t *testing.T) {
 		pod := at(bstWorkload(t, docs), "spec", "template", "spec")
-		args := containerArgs(pod)
-		if strings.Join(args, " ") != "serve --role bastion" {
-			t.Errorf("args = %v", args)
+		if args := containerArgs(pod); len(args) != 0 || at(pod, "containers", "0", "command") != nil {
+			t.Errorf("args = %v, command = %v: the image's entrypoint quader-bastion takes no subcommand", args, at(pod, "containers", "0", "command"))
 		}
 		ports := map[string]any{}
 		for _, p := range list(pod, "containers", "0", "ports") {
@@ -196,7 +195,7 @@ func TestR_BAS_045_RequiredValuesRenderTheResources(t *testing.T) {
 		if ports["https"] != 8443 || ports["ops"] != 8081 {
 			t.Errorf("ports = %v", ports)
 		}
-		if got := str(pod, "containers", "0", "image"); got != "docker.io/guidedtraffic/quader:0.0.0-dev" {
+		if got := str(pod, "containers", "0", "image"); got != "docker.io/guidedtraffic/quader-bastion:0.0.0-dev" {
 			t.Errorf("image = %q", got)
 		}
 	})

@@ -1,7 +1,7 @@
 {{- /*
 The Bastion pods (R-BAS-045): a Deployment <fullname>, or a StatefulSet <fullname> with
 cacheVolume.type: persistent, which gives every pod a claim of its own (R-BAS-030). Both run
-"quader serve --role bastion"; no other role is rendered (R-BAS-001).
+the image quader-bastion, whose one binary serves the Bastion and nothing else, with no arguments (R-BAS-001).
 */ -}}
 {{- $kind := include "quader-bastion.workloadKind" . -}}
 {{- $backend := dig "bastion" "cache" "backend" "volume" .Values.config -}}
@@ -80,10 +80,6 @@ spec:
         - name: quader
           image: {{ include "quader-bastion.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          args:
-            - serve
-            - --role
-            - bastion
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           ports:

@@ -1,5 +1,5 @@
 // Package roletest is the end-to-end scenario of the whole Bastion role in one process (R-BAS-048): the server
-// is started from a configuration file exactly as `quader serve --role bastion` starts it (config.LoadBastion on
+// is started from a configuration file exactly as the binary quader-bastion starts it (config.LoadBastion on
 // the file, then the server of internal/bastion/server), against the in-process main installation of
 // internal/bastion/maintest over TLS. The scenario is the same for every cache backend; a test supplies the
 // backend's part of the configuration. It is a test helper and nothing in the role imports it.
@@ -190,7 +190,7 @@ bastion:
     flush_interval: 1h
 %s`, hostName, main.URL(), tokenFile, main.CAFile(dir), period, grace, b.YAML(dir)))
 
-	// What `quader serve --role bastion` does with the file, then the server of the role.
+	// What quader-bastion does with the file, then the server of the role.
 	loaded, err := config.LoadBastion(config.Options{File: cfgFile, Command: config.CommandServe})
 	if err != nil {
 		t.Fatalf("config: %v", err)

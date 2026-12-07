@@ -212,10 +212,10 @@ func TestBastionBinaryGuards(t *testing.T) {
 			}
 		}
 	})
-	t.Run("R-BAS-001 the product's binary links of the Bastion only the wire contract, past the role's held edge", func(t *testing.T) {
+	t.Run("R-BAS-001 the product's binary links of the Bastion only the wire contract", func(t *testing.T) {
 		vs := CheckProductHoldsNoBastion(mod, []Package{
 			pkg("cmd/quader", "internal/app", "internal/bastion/iface"),
-			pkg("internal/app", "internal/bastion/server", "internal/api/v1"),
+			pkg("internal/app", "internal/api/v1"),
 			pkg("internal/api/v1", "internal/bastion/cataloguebounds", "internal/bastion/engine"),
 			pkg("internal/bastion/server", "internal/bastion/engine", "internal/bastion/gui"),
 			pkg("internal/tools/probe", "internal/bastion/server"),
@@ -225,6 +225,16 @@ func TestBastionBinaryGuards(t *testing.T) {
 		wantEdge(t, vs, "R-BAS-001", "internal/tools/probe", "internal/bastion/server")
 		if len(vs) != 2 || !strings.Contains(Strings(vs)[0], "cmd/quader -> internal/app -> internal/api/v1 -> internal/bastion/engine") {
 			t.Fatalf("want the chain from cmd/quader and the stray import, got %v", Strings(vs))
+		}
+		// The edge the role `quader serve --role bastion` took until the Bastion's image shipped is refused like any other.
+		vs = CheckProductHoldsNoBastion(mod, []Package{
+			pkg("cmd/quader", "internal/app"),
+			pkg("internal/app", "internal/bastion/server"),
+			pkg("internal/bastion/server", "internal/bastion/engine"),
+		})
+		wantEdge(t, vs, "R-BAS-001", "internal/app", "internal/bastion/server")
+		if !strings.Contains(strings.Join(Strings(vs), "\n"), "cmd/quader -> internal/app -> internal/bastion/server") {
+			t.Fatalf("want the chain from cmd/quader through internal/app, got %v", Strings(vs))
 		}
 		vs = CheckProductHoldsNoBastion(mod, []Package{
 			pkg("cmd/quader", "internal/app"),

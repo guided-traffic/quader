@@ -3,10 +3,12 @@
 package e2e
 
 // The interface mismatch (R-BAS-028, R-BAS-049): the main installation is upgraded to a build with InterfaceVersion + 1.
-// There is no build seam for the version: it is a constant. The build here is the release binary compiled with go build
-// -overlay, which replaces internal/bastion/iface/version.go by a copy that says InterfaceVersion + 1 (nothing in the tree changes), put into
-// the release image as the tag guidedtraffic/quader:iface (Q-BAS-111). Both installations are given that image as QUADER_IMAGE, the
-// image a profile script runs (Q-HA-489); the scripts refuse an image among their extra helm arguments, which helm would drop.
+// There is no build seam for the version: it is a constant. The builds here are the release binaries compiled with go build
+// -overlay, which replaces internal/bastion/iface/version.go by a copy that says InterfaceVersion + 1 (nothing in the tree changes):
+// quader into the release image as the tag guidedtraffic/quader:iface, and quader-bastion into the Bastion's image as
+// guidedtraffic/quader-bastion:iface (Q-BAS-111, R-BAS-001). The main installation is given the first as QUADER_IMAGE, the Bastion the
+// second as QUADER_BASTION_IMAGE, the images the profile scripts run (Q-HA-489); the scripts refuse an image among their extra helm
+// arguments, which helm would drop.
 
 import (
 	"encoding/json"
@@ -23,12 +25,22 @@ import (
 )
 
 const (
-	basIfaceTag   = "iface"
-	basIfaceImage = "guidedtraffic/quader:" + basIfaceTag
+	basIfaceTag          = "iface"
+	basIfaceImage        = "guidedtraffic/quader:" + basIfaceTag
+	basIfaceBastionImage = "guidedtraffic/quader-bastion:" + basIfaceTag
 )
 
-// buildIfaceImage builds guidedtraffic/quader:iface from the release image with the binary of the overlay and loads it into the
-// kind cluster.
+// upBastionImage is the Bastion's image under test, the one `make image-bastion` builds and deploy/dev/bastion.sh loads;
+// deploy/dev/e2e.sh sets QUADER_BASTION_IMAGE to the checkout's tag (deploy/dev/dev-tag.sh), and the default is the main checkout's.
+func upBastionImage() string {
+	if v := os.Getenv("QUADER_BASTION_IMAGE"); v != "" {
+		return v
+	}
+	return "guidedtraffic/quader-bastion:dev"
+}
+
+// buildIfaceImage builds guidedtraffic/quader:iface from the release image and guidedtraffic/quader-bastion:iface from the Bastion's
+// image, each with its binary of the overlay, and loads both into the kind cluster.
 func buildIfaceImage(t testing.TB) {
 	t.Helper()
 	src, err := os.ReadFile(filepath.Join(cfg.repo, "internal/bastion/iface/version.go"))
@@ -74,13 +86,23 @@ func buildIfaceImage(t testing.TB) {
 			t.Fatalf("%s %s: %v\n%s", name, strings.Join(args, " "), err, tail(string(out), 1500))
 		}
 	}
-	run([]string{"CGO_ENABLED=0", "GOOS=linux", "GOARCH=" + runtime.GOARCH}, "go", "build", "-overlay", filepath.Join(tmp, "overlay.json"),
-		"-trimpath", "-buildvcs=false", "-o", filepath.Join(ctx, "quader"), "./cmd/quader")
-	if err := os.WriteFile(filepath.Join(ctx, "Dockerfile"), []byte("FROM "+upImage()+"\nCOPY quader /usr/local/bin/quader\n"), 0o644); err != nil {
-		t.Fatal(err)
+	for _, img := range []struct{ binary, from, tag string }{
+		{"quader", upImage(), basIfaceImage},
+		{"quader-bastion", upBastionImage(), basIfaceBastionImage},
+	} {
+		dir := filepath.Join(ctx, img.binary)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		run([]string{"CGO_ENABLED=0", "GOOS=linux", "GOARCH=" + runtime.GOARCH}, "go", "build", "-overlay", filepath.Join(tmp, "overlay.json"),
+			"-trimpath", "-buildvcs=false", "-o", filepath.Join(dir, img.binary), "./cmd/"+img.binary)
+		dockerfile := "FROM " + img.from + "\nCOPY " + img.binary + " /usr/local/bin/" + img.binary + "\n"
+		if err := os.WriteFile(filepath.Join(dir, "Dockerfile"), []byte(dockerfile), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		run(nil, "docker", "build", "-t", img.tag, dir)
+		run(nil, "kind", "load", "docker-image", img.tag, "--name", strings.TrimPrefix(cfg.kubeContext, "kind-"))
 	}
-	run(nil, "docker", "build", "-t", basIfaceImage, ctx)
-	run(nil, "kind", "load", "docker-image", basIfaceImage, "--name", strings.TrimPrefix(cfg.kubeContext, "kind-"))
 }
 
 // upMainTry runs up.sh in the bastion profile with more environment (QUADER_HELM_EXTRA, or QUADER_IMAGE for another image); it
@@ -229,7 +251,7 @@ func TestBastion_R_BAS_049_InterfaceMismatch(t *testing.T) {
 	})
 
 	// the Bastion is upgraded as well
-	out, err := basScriptTryEnv([]string{"QUADER_IMAGE=" + basIfaceImage}, "install", site.variant)
+	out, err := basScriptTryEnv([]string{"QUADER_BASTION_IMAGE=" + basIfaceBastionImage}, "install", site.variant)
 	if err != nil {
 		t.Fatalf("upgrading the Bastion: %v\n%s", err, tail(out, 1500))
 	}

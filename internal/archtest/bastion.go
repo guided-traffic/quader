@@ -340,31 +340,14 @@ func productBastionAllowed() []string {
 	return []string{"internal/bastion/iface", "internal/bastion/cataloguebounds"}
 }
 
-// productBastionHeld is the one edge from the product's binary into the Bastion's server the reverse rule admits, with its
-// reason: `quader serve --role bastion` (internal/app/bastion.go) runs the Bastion from the product image while the chart
-// quader-bastion has no image of its own. W99-B ships that image and deletes the role and this edge.
-func productBastionHeld() map[string]transitiveEntry {
-	return map[string]transitiveEntry{
-		"internal/bastion/server": {
-			[]string{"internal/app"},
-			"the chart quader-bastion runs `quader serve --role bastion` from the product image until the Bastion's image ships (W99-B)",
-		},
-	}
-}
-
 // CheckProductHoldsNoBastion implements the reverse rule of R-BAS-001: the dependency closure of the product's binary holds of the
-// Bastion's tree only productBastionAllowed, past the edges of productBastionHeld, and no package of this module outside the
-// Bastion's tree and its binary imports the Bastion's server but through those edges. A violation names the chain from
-// cmd/quader or the edge.
+// Bastion's tree only productBastionAllowed, and no package of this module outside the Bastion's tree and its binary imports the
+// Bastion's server. The Bastion runs only from its own image (guidedtraffic/quader-bastion); the product's binary has no path to it.
+// A violation names the chain from cmd/quader or the import.
 func CheckProductHoldsNoBastion(module string, pkgs []Package) []Violation {
 	byRel := make(map[string]Package, len(pkgs))
 	for _, p := range pkgs {
 		byRel[p.Rel] = p
-	}
-	held := productBastionHeld()
-	isHeld := func(from, to string) bool {
-		e, ok := held[to]
-		return ok && inList(from, e.importers)
 	}
 	var out []Violation
 	for _, p := range pkgs {
@@ -372,7 +355,7 @@ func CheckProductHoldsNoBastion(module string, pkgs []Package) []Violation {
 			continue
 		}
 		for _, imp := range p.Imports {
-			if target := rel(module, imp); target == "internal/bastion/server" && !isHeld(p.Rel, target) {
+			if target := rel(module, imp); target == "internal/bastion/server" {
 				out = append(out, Violation{
 					Rule: "R-BAS-001", From: p.Rel, To: target,
 					Detail: "the Bastion's server is the binary quader-bastion's alone; the product's packages never link it",
@@ -387,7 +370,7 @@ func CheckProductHoldsNoBastion(module string, pkgs []Package) []Violation {
 		queue = queue[1:]
 		for _, imp := range byRel[cur].Imports {
 			target := rel(module, imp)
-			if target == imp || isHeld(cur, target) {
+			if target == imp {
 				continue
 			}
 			if _, seen := via[target]; seen {

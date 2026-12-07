@@ -123,13 +123,15 @@ func TestR_HA_047_TheImageAttestationUsesThePinnedSyft(t *testing.T) {
 }
 
 // TestR_HA_047_TheChartsPullTheReleasesImagesByDigest guards that the charts a release publishes name the image indexes the same
-// release pushed: the job build hands the digests of its two build steps on, the chart job writes them into the one digest line of
-// each chart's values.yaml, and its check of the packages runs before the push to gh-pages.
+// release pushed: the job build hands the digests of its three build steps on, the chart job writes each into the one digest line
+// of its chart's values.yaml (quader-bastion takes the Bastion's own image, R-BAS-001), and its check of the packages runs before the
+// push to gh-pages.
 func TestR_HA_047_TheChartsPullTheReleasesImagesByDigest(t *testing.T) {
 	w := loadBuildWorkflow(t)
 	for out, want := range map[string]string{
-		"image_digest": "${{ steps.build.outputs.digest }}",
-		"docs_digest":  "${{ steps.build_docs.outputs.digest }}",
+		"image_digest":   "${{ steps.build.outputs.digest }}",
+		"docs_digest":    "${{ steps.build_docs.outputs.digest }}",
+		"bastion_digest": "${{ steps.build_bastion.outputs.digest }}",
 	} {
 		if got := w.Jobs["build"].Outputs[out]; got != want {
 			t.Errorf("job build output %s is %q, want %q", out, got, want)
@@ -144,11 +146,13 @@ func TestR_HA_047_TheChartsPullTheReleasesImagesByDigest(t *testing.T) {
 		switch {
 		case s.ID == "version":
 			at["version"] = i
-			if s.Env["IMAGE_DIGEST"] != "${{ needs.build.outputs.image_digest }}" || s.Env["DOCS_DIGEST"] != "${{ needs.build.outputs.docs_digest }}" {
+			if s.Env["IMAGE_DIGEST"] != "${{ needs.build.outputs.image_digest }}" || s.Env["DOCS_DIGEST"] != "${{ needs.build.outputs.docs_digest }}" ||
+				s.Env["BASTION_DIGEST"] != "${{ needs.build.outputs.bastion_digest }}" {
 				t.Errorf("the step version takes the digests %v, want the outputs of the job build", s.Env)
 			}
 			for _, sed := range []string{
-				`sed -i "s/^  digest:.*$/  digest: \"${IMAGE_DIGEST}\"/" deploy/helm/quader/values.yaml deploy/helm/quader-bastion/values.yaml`,
+				`sed -i "s/^  digest:.*$/  digest: \"${IMAGE_DIGEST}\"/" deploy/helm/quader/values.yaml` + "\n",
+				`sed -i "s/^  digest:.*$/  digest: \"${BASTION_DIGEST}\"/" deploy/helm/quader-bastion/values.yaml`,
 				`sed -i "s/^  digest:.*$/  digest: \"${DOCS_DIGEST}\"/" deploy/helm/quader-docs/values.yaml`,
 			} {
 				if !strings.Contains(s.Run, sed) {
@@ -159,6 +163,9 @@ func TestR_HA_047_TheChartsPullTheReleasesImagesByDigest(t *testing.T) {
 			at["package"] = i
 		case strings.Contains(s.Run, ".github/scripts/chart-digests.sh deploy/helm/repo"):
 			at["check"] = i
+			if !strings.Contains(s.Run, `"$IMAGE_DIGEST" "$DOCS_DIGEST" "$BASTION_DIGEST"`) || s.Env["BASTION_DIGEST"] != "${{ needs.build.outputs.bastion_digest }}" {
+				t.Errorf("the digest check does not take the Bastion image's digest: %q, %v", s.Run, s.Env)
+			}
 		case strings.Contains(s.Run, "git push"):
 			at["publish"] = i
 		}

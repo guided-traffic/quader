@@ -9,6 +9,8 @@
 #               emulation is needed for the other architecture (CGO_ENABLED=0)
 #   docs-build  the binary quader-docs of the public documentation site (R-ARCH-039), cross-compiled the same way
 #   docs        the image guidedtraffic/quader-docs (--target docs): the same distroless base, quader-docs and nothing else
+#   bastion-build  the Bastion's own binary quader-bastion (R-BAS-001, Q-BAS-22), cross-compiled the same way
+#   bastion     the image guidedtraffic/quader-bastion (--target bastion): the same distroless base, quader-bastion and nothing else
 #   final       the distroless base of RUNTIME_BASE_IMAGE (tools/versions.env), the binary and nothing else; the default target
 #
 # The analyser of the image scanning is not in this image: the scanner pods copy it from its own image, TRIVY_IMAGE of
@@ -83,6 +85,27 @@ COPY --from=docs-build /out/quader-docs /usr/local/bin/quader-docs
 USER 65532:65532
 EXPOSE 8443 8081
 ENTRYPOINT ["/usr/local/bin/quader-docs"]
+
+FROM source AS bastion-build
+ARG TARGETOS
+ARG TARGETARCH
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG DATE=unknown
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false \
+      -ldflags "-s -w \
+        -X github.com/guided-traffic/quader/internal/buildinfo.version=${VERSION} \
+        -X github.com/guided-traffic/quader/internal/buildinfo.commit=${COMMIT} \
+        -X github.com/guided-traffic/quader/internal/buildinfo.date=${DATE}" \
+      -o /out/quader-bastion ./cmd/quader-bastion
+
+# The Bastion (R-BAS-001): one binary that serves the Bastion's routes, 8443 with TLS, 8081 the probes and the metrics. The chart
+# quader-bastion runs it with no arguments; its configuration is the chart's file at config.DefaultFile.
+FROM ${RUNTIME_BASE_IMAGE} AS bastion
+COPY --from=bastion-build /out/quader-bastion /usr/local/bin/quader-bastion
+USER 65532:65532
+EXPOSE 8443 8081
+ENTRYPOINT ["/usr/local/bin/quader-bastion"]
 
 FROM ${RUNTIME_BASE_IMAGE}
 COPY --from=build /out/quader /usr/local/bin/quader

@@ -1,7 +1,7 @@
 # Release Docker & Helm: runs on every published release (semantic-release publishes it on main, see
-# release.yml). The release's tag is the version: the images guidedtraffic/quader and guidedtraffic/quader-docs (the public
-# documentation site, R-ARCH-039; the Containerfile's target docs) on Docker Hub for linux/amd64 and linux/arm64, built from the
-# Containerfile, and the Helm charts quader, quader-bastion and quader-docs in the gh-pages branch (the chart repository
+# release.yml). The release's tag is the version: the images guidedtraffic/quader, guidedtraffic/quader-docs (the public
+# documentation site, R-ARCH-039; the Containerfile's target docs) and guidedtraffic/quader-bastion (the Bastion, R-BAS-001; the
+# target bastion) on Docker Hub for linux/amd64 and linux/arm64, built from the Containerfile, and the Helm charts quader, quader-bastion and quader-docs in the gh-pages branch (the chart repository
 # https://guided-traffic.github.io/quader/) with the release's assets.
 # docs/developer/releasing.md (The release pipeline) describes the jobs and the secrets.
 name: Release Docker & Helm
@@ -26,10 +26,11 @@ jobs:
     # Nothing else of the token is used: no OIDC token, no attestation API, no pages.
     permissions:
       contents: write
-    # The digests of the two image indexes this job pushed, asserted and tagged: release-helm-gh writes them into the charts.
+    # The digests of the three image indexes this job pushed, asserted and tagged: release-helm-gh writes them into the charts.
     outputs:
       image_digest: ${{ steps.build.outputs.digest }}
       docs_digest: ${{ steps.build_docs.outputs.digest }}
+      bastion_digest: ${{ steps.build_bastion.outputs.digest }}
     env:
       QUADER_SBOM_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
@@ -211,6 +212,48 @@ jobs:
           sbom: generator=${{ steps.sbom_generator.outputs.image }}
           outputs: type=image,name=guidedtraffic/quader-docs,push-by-digest=true,name-canonical=true,push=true,annotation-index.org.opencontainers.image.description=Quader documentation
 
+      # The Bastion of this release (R-BAS-001, Q-BAS-22): the Containerfile's target bastion, built by the same builder, so the stages
+      # web and source come from the build above and only the binary quader-bastion is compiled. Tagged, described and scanned as the
+      # product's image below; the chart quader-bastion pulls it by the digest this step pushes.
+      - name: Docker meta of the Bastion image
+        id: tag_names_bastion
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            guidedtraffic/quader-bastion
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=sha
+          labels: |
+            org.opencontainers.image.title=quader-bastion
+            org.opencontainers.image.description=Bastion by Quader, a read-only, internet-facing cache in front of a Quader installation
+            org.opencontainers.image.vendor=Guided Traffic
+            org.opencontainers.image.licenses=Apache-2.0
+            org.opencontainers.image.documentation=https://github.com/guided-traffic/quader
+            org.opencontainers.image.source=https://github.com/guided-traffic/quader
+
+      - name: Build and push the Bastion image
+        uses: docker/build-push-action@v7
+        id: build_bastion
+        with:
+          file: Containerfile
+          context: .
+          target: bastion
+          build-args: |
+            NODE_VERSION=${{ steps.pins.outputs.node }}
+            GO_VERSION=${{ steps.pins.outputs.go }}
+            RUNTIME_BASE_IMAGE=${{ env.RUNTIME_BASE_IMAGE }}
+            VERSION=${{ steps.version.outputs.version }}
+            COMMIT=${{ github.sha }}
+            DATE=${{ steps.time.outputs.date }}
+          platforms: linux/amd64,linux/arm64
+          labels: ${{ steps.tag_names_bastion.outputs.labels }}
+          provenance: true
+          sbom: generator=${{ steps.sbom_generator.outputs.image }}
+          outputs: type=image,name=guidedtraffic/quader-bastion,push-by-digest=true,name-canonical=true,push=true,annotation-index.org.opencontainers.image.description=Bastion by Quader
+
       - name: Remove the SBOM generator registry
         if: always()
         run: tools/sbom-generator/registry.sh down
@@ -267,6 +310,29 @@ jobs:
           docker buildx imagetools inspect "guidedtraffic/quader-docs:${GITHUB_REF_NAME#v}" --format '{{ json .Manifest }}' | jq -e --arg d "$DIGEST" '.digest == $d' >/dev/null \
             || { echo "::error::the documentation image's version tag does not resolve to the asserted digest"; exit 1; }
 
+      - name: The Bastion image's SBOM attestations name the pinned syft
+        env:
+          DIGEST: ${{ steps.build_bastion.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the Bastion image's build wrote no digest"; exit 1; }
+          tools/sbom-generator/creators.sh image "guidedtraffic/quader-bastion@${DIGEST}"
+
+      - name: Tag the asserted Bastion image
+        env:
+          DIGEST: ${{ steps.build_bastion.outputs.digest }}
+          TAGS: ${{ steps.tag_names_bastion.outputs.tags }}
+        run: |
+          set -euo pipefail
+          args=()
+          while IFS= read -r tag; do
+            [ -z "$tag" ] || args+=(-t "$tag")
+          done <<< "$TAGS"
+          [ "${#args[@]}" -gt 0 ] || { echo "::error::docker/metadata-action wrote no tag"; exit 1; }
+          docker buildx imagetools create "${args[@]}" "guidedtraffic/quader-bastion@${DIGEST}"
+          docker buildx imagetools inspect "guidedtraffic/quader-bastion:${GITHUB_REF_NAME#v}" --format '{{ json .Manifest }}' | jq -e --arg d "$DIGEST" '.digest == $d' >/dev/null \
+            || { echo "::error::the Bastion image's version tag does not resolve to the asserted digest"; exit 1; }
+
       # The SPDX file of the release is written by the pinned syft image (SYFT_IMAGE, the same version as the attestation above,
       # Q-HA-204). The image is read from the registry by the tag asserted above (`registry:` keeps syft off the runner's Docker
       # daemon), and nothing is downloaded from GitHub at release time (F-120). The output is the file of the former
@@ -288,6 +354,9 @@ jobs:
           docs="${GITHUB_WORKSPACE}/guidedtraffic-quader-docs_${VERSION}.spdx.json"
           docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader-docs:${VERSION}" -o spdx-json > "$docs"
           test -s "$docs"
+          bastion="${GITHUB_WORKSPACE}/guidedtraffic-quader-bastion_${VERSION}.spdx.json"
+          docker run --rm -e SYFT_REGISTRY_AUTH_AUTHORITY -e SYFT_REGISTRY_AUTH_USERNAME -e SYFT_REGISTRY_AUTH_PASSWORD "${SYFT_IMAGE}" "registry:guidedtraffic/quader-bastion:${VERSION}" -o spdx-json > "$bastion"
+          test -s "$bastion"
 
       - name: Upload the SPDX SBOM as a workflow artifact
         uses: actions/upload-artifact@v7
@@ -303,12 +372,20 @@ jobs:
           path: ${{ github.workspace }}/guidedtraffic-quader-docs_${{ steps.version.outputs.version }}.spdx.json
           if-no-files-found: error
 
+      - name: Upload the Bastion image's SPDX SBOM as a workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: guidedtraffic-quader-bastion_${{ steps.version.outputs.version }}.spdx.json
+          path: ${{ github.workspace }}/guidedtraffic-quader-bastion_${{ steps.version.outputs.version }}.spdx.json
+          if-no-files-found: error
+
       - name: Upload SBOM to release
         uses: softprops/action-gh-release@v3
         with:
           files: |
             ${{ github.workspace }}/guidedtraffic-quader_*.spdx.json
             ${{ github.workspace }}/guidedtraffic-quader-docs_*.spdx.json
+            ${{ github.workspace }}/guidedtraffic-quader-bastion_*.spdx.json
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -329,6 +406,16 @@ jobs:
           command: cves
           image: guidedtraffic/quader-docs:${{ steps.version.outputs.version }}
           sarif-file: scout-report-docs.sarif
+          summary: true
+          dockerhub-user: guidedtraffic
+          dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
+
+      - name: Docker Scout scan of the Bastion image
+        uses: docker/scout-action@v1
+        with:
+          command: cves
+          image: guidedtraffic/quader-bastion:${{ steps.version.outputs.version }}
+          sarif-file: scout-report-bastion.sarif
           summary: true
           dockerhub-user: guidedtraffic
           dockerhub-password: ${{ secrets.DOCKERHUB_PAT }}
@@ -360,20 +447,21 @@ jobs:
       # Update the chart version and the app version of the three charts to the release (R-ARCH-025, R-BAS-045, R-ARCH-039),
       # the image tag in the values.yaml of the chart quader (the only line that starts with two spaces
       # and "tag:", see test/chart/image_test.go), and image.digest of each chart to the index the job build pushed (the only
-      # line that starts with two spaces and "digest:"): quader and quader-bastion run guidedtraffic/quader, quader-docs runs
-      # guidedtraffic/quader-docs, so an installation pulls by digest and a moved tag reaches no one (R-HA-047). The charts
+      # line that starts with two spaces and "digest:"): quader runs guidedtraffic/quader, quader-bastion guidedtraffic/quader-bastion,
+      # quader-docs guidedtraffic/quader-docs, so an installation pulls by digest and a moved tag reaches no one (R-HA-047). The charts
       # quader-bastion and quader-docs keep image.tag empty, which means their appVersion.
       - name: Update Chart Versions
         id: version
         env:
           IMAGE_DIGEST: ${{ needs.build.outputs.image_digest }}
           DOCS_DIGEST: ${{ needs.build.outputs.docs_digest }}
+          BASTION_DIGEST: ${{ needs.build.outputs.bastion_digest }}
         run: |
           set -euo pipefail
           # The tag is a plain vX.Y.Z before it reaches sed
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::the release tag is not vX.Y.Z"; exit 1; }
           # The digests are plain sha256:<64 hex> before they reach sed; a chart without one is never published
-          for d in "$IMAGE_DIGEST" "$DOCS_DIGEST"; do
+          for d in "$IMAGE_DIGEST" "$DOCS_DIGEST" "$BASTION_DIGEST"; do
             [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the job build passed no image digest"; exit 1; }
           done
           # Extract the version from the release tag (without the 'v' prefix)
@@ -387,7 +475,8 @@ jobs:
           # Update the image tag in values.yaml
           sed -i "s/^  tag:.*$/  tag: \"${VERSION}\"/" deploy/helm/quader/values.yaml
           # Pull by the digest of the release's image
-          sed -i "s/^  digest:.*$/  digest: \"${IMAGE_DIGEST}\"/" deploy/helm/quader/values.yaml deploy/helm/quader-bastion/values.yaml
+          sed -i "s/^  digest:.*$/  digest: \"${IMAGE_DIGEST}\"/" deploy/helm/quader/values.yaml
+          sed -i "s/^  digest:.*$/  digest: \"${BASTION_DIGEST}\"/" deploy/helm/quader-bastion/values.yaml
           sed -i "s/^  digest:.*$/  digest: \"${DOCS_DIGEST}\"/" deploy/helm/quader-docs/values.yaml
 
       - name: Create Helm Packages
@@ -406,7 +495,8 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           IMAGE_DIGEST: ${{ needs.build.outputs.image_digest }}
           DOCS_DIGEST: ${{ needs.build.outputs.docs_digest }}
-        run: .github/scripts/chart-digests.sh deploy/helm/repo "$VERSION" "$IMAGE_DIGEST" "$DOCS_DIGEST"
+          BASTION_DIGEST: ${{ needs.build.outputs.bastion_digest }}
+        run: .github/scripts/chart-digests.sh deploy/helm/repo "$VERSION" "$IMAGE_DIGEST" "$DOCS_DIGEST" "$BASTION_DIGEST"
 
       - name: Configure Git
         run: |

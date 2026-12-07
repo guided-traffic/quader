@@ -30,7 +30,7 @@ func (e usageError) Error() string { return e.msg }
 const usageText = `usage: quader <command> [flags]
 
 commands:
-  serve --role api|packages|worker|web|all|bastion   run one replica of a role (bastion: the read-only cache until its chart runs quader-bastion)
+  serve --role api|packages|worker|web|all   run one replica of a role (the Bastion is the binary quader-bastion of its own image)
   migrate [up|status]           apply or list the embedded migrations
   backup <command>              create, list, verify, delete, prune and restore backups (quader backup lists them)
   admin <command>               bootstrap and recovery commands (quader admin lists them)

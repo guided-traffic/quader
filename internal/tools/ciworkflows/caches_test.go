@@ -474,3 +474,56 @@ func TestTheKindLegsLoadTheQuaderImageOfTheRun(t *testing.T) {
 		}
 	}
 }
+
+// bastionSets are the sets of deploy/dev/e2e.sh that install a Bastion with deploy/dev/bastion.sh: the Bastion's suites and the set
+// oci, whose case TestOCI_R_BAS_051_ThroughABastion installs one (R-BAS-049, R-BAS-060).
+var bastionSets = []string{"bastion", "bastion-long", "oci"}
+
+// legSets are the values of `set` in a job's matrix, whether written as a list or as the JSON of a fromJSON expression.
+func legSets(j job) []string {
+	raw, err := yaml.Marshal(&j.Strategy)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, m := range regexp.MustCompile(`(?:\bset: |"set":")([a-z-]+)`).FindAllStringSubmatch(string(raw), -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
+
+// The Bastion runs its own image (R-BAS-001): the job image of each workflow builds it with make image-bastion beside the Quader
+// image and uploads it as the artifact quader-bastion-image; the kind legs whose sets install a Bastion load it through
+// .github/actions/quader-image with bastion: 'true' and name it as QUADER_BASTION_IMAGE, which deploy/dev/bastion.sh runs, and no
+// other leg downloads it. Milliseconds.
+func TestTheBastionLegsLoadTheBastionImageOfTheRun(t *testing.T) {
+	t.Parallel()
+	for file, w := range loadWorkflows(t) {
+		img, hasImageJob := w.Jobs["image"]
+		uploads := hasImageJob && slices.ContainsFunc(img.Steps, func(s step) bool {
+			return strings.HasPrefix(s.Uses, "actions/upload-artifact@") && s.With["name"] == "quader-bastion-image"
+		}) && slices.ContainsFunc(img.Steps, func(s step) bool {
+			return strings.Contains(s.Run, "make image-bastion IMAGE_BASTION=guidedtraffic/quader-bastion:dev")
+		})
+		for name, j := range w.Jobs {
+			at := stepIndex(j, func(s step) bool { return s.Uses == "./.github/actions/quader-image" })
+			if at < 0 {
+				continue
+			}
+			where := file + " job " + name
+			sets := legSets(j)
+			wants := slices.ContainsFunc(sets, func(set string) bool { return slices.Contains(bastionSets, set) })
+			loads := j.Steps[at].With["bastion"] == "true"
+			switch {
+			case wants && !loads:
+				t.Errorf("%s runs a set that installs a Bastion (%v) without loading the Bastion's image (bastion: 'true')", where, sets)
+			case !wants && loads:
+				t.Errorf("%s loads the Bastion's image but runs no set that installs a Bastion (%v)", where, sets)
+			case wants && j.Env["QUADER_BASTION_IMAGE"] != "guidedtraffic/quader-bastion:dev":
+				t.Errorf("%s: QUADER_BASTION_IMAGE is %q, want the tag the job image saved", where, j.Env["QUADER_BASTION_IMAGE"])
+			case wants && !uploads:
+				t.Errorf("%s: the job image builds and uploads no artifact quader-bastion-image for %s", file, name)
+			}
+		}
+	}
+}

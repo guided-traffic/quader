@@ -140,9 +140,11 @@
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
-# The tests read the images under test from these (test/e2e/upgrade_env_test.go, upgrade_bundles_test.go): the checkout's tag,
-# as `make image` and `make image-marked` build them (deploy/dev/dev-tag.sh).
+# The tests read the images under test from these (test/e2e/upgrade_env_test.go, upgrade_bundles_test.go, bastion_upgrade_test.go):
+# the checkout's tag, as `make image`, `make image-marked` and `make image-bastion` build them (deploy/dev/dev-tag.sh); bastion.sh runs
+# QUADER_BASTION_IMAGE.
 export QUADER_IMAGE="${QUADER_IMAGE:-$DEV_IMAGE}" QUADER_IMAGE_MARKED="${QUADER_IMAGE_MARKED:-guidedtraffic/quader:$DEV_TAG-marked}"
+export QUADER_BASTION_IMAGE="${QUADER_BASTION_IMAGE:-$DEV_BASTION_IMAGE}"
 for tool in docker jq go helm kubectl; do command -v "$tool" >/dev/null 2>&1 || die "$tool is required"; done
 
 set_name="${1:-default}"

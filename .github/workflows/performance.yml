@@ -161,12 +161,18 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         run: make image-e2e IMAGE=guidedtraffic/quader:dev VERSION=dev
 
-      - name: Save the image for the kind legs
+      # The Bastion's image (R-BAS-001) as in release.yml's job image: the legs that install a Bastion (e2e-bastion, format-oci) load it.
+      - name: make image-bastion
+        if: steps.leg.outputs.run == 'true'
+        run: make image-bastion IMAGE_BASTION=guidedtraffic/quader-bastion:dev VERSION=dev
+
+      - name: Save the images for the kind legs
         if: steps.leg.outputs.run == 'true'
         run: |
           set -euo pipefail
           mkdir -p .out
           docker save -o .out/quader-image.tar guidedtraffic/quader:dev
+          docker save -o .out/quader-bastion-image.tar guidedtraffic/quader-bastion:dev
 
       - name: Upload the image for the kind legs
         if: steps.leg.outputs.run == 'true'
@@ -175,6 +181,16 @@ jobs:
         with:
           name: quader-image
           path: .out/quader-image.tar
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload the Bastion's image for the kind legs
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 10
+        uses: actions/upload-artifact@v7
+        with:
+          name: quader-bastion-image
+          path: .out/quader-bastion-image.tar
           if-no-files-found: error
           retention-days: 1
 
@@ -1929,6 +1945,7 @@ jobs:
             port: "8109"
     env:
       QUADER_IMAGE: guidedtraffic/quader:dev
+      QUADER_BASTION_IMAGE: guidedtraffic/quader-bastion:dev
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
@@ -2033,10 +2050,12 @@ jobs:
             curl -fsSL --connect-timeout 20 --max-time 60 --retry 3 -o /dev/null "$u/index.yaml" || { echo "::error::chart repository $u is not reachable"; exit 1; }
           done
 
-      - name: Load the Quader image of this run
+      - name: Load the Quader and Bastion images of this run
         if: steps.leg.outputs.run == 'true'
         timeout-minutes: 10
         uses: ./.github/actions/quader-image
+        with:
+          bastion: 'true'
 
       - name: Fetch the dev charts that are GitHub release assets
         if: steps.leg.outputs.run == 'true'
@@ -3072,6 +3091,7 @@ jobs:
             port: "8094"
     env:
       QUADER_IMAGE: guidedtraffic/quader:dev
+      QUADER_BASTION_IMAGE: guidedtraffic/quader-bastion:dev
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
@@ -3209,10 +3229,12 @@ jobs:
         with:
           set: nuget
 
-      - name: Load the Quader image of this run
+      - name: Load the Quader and Bastion images of this run
         if: steps.leg.outputs.run == 'true'
         timeout-minutes: 10
         uses: ./.github/actions/quader-image
+        with:
+          bastion: 'true'
 
       - name: Fetch the dev charts that are GitHub release assets
         timeout-minutes: 16

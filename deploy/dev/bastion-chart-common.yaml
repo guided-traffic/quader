@@ -4,8 +4,8 @@
 # set oci; bastion.sh adds the Docker network ranges as networkPolicy.ingress.probeCIDRs and the image ID as a pod annotation.
 image:
   registry: docker.io
-  repository: guidedtraffic/quader
-  tag: dev                       # built by `make image`, loaded by up.sh; the interface-mismatch scenario installs another tag
+  repository: guidedtraffic/quader-bastion
+  tag: dev                       # built by `make image-bastion`, loaded by bastion.sh; the interface-mismatch scenario installs another tag
   pullPolicy: IfNotPresent
 
 # Two replicas as the chart's default; the dev nodes are small.

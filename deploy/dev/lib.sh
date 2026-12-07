@@ -46,6 +46,9 @@ DEV_TAG="$("$DEV_DIR/dev-tag.sh")"
 export DEV_TAG
 DEV_IMAGE="guidedtraffic/quader:$DEV_TAG"
 export DEV_IMAGE
+# The Bastion's image of the checkout (make image-bastion, the Containerfile's target bastion, R-BAS-001): what bastion.sh runs.
+DEV_BASTION_IMAGE="guidedtraffic/quader-bastion:$DEV_TAG"
+export DEV_BASTION_IMAGE
 
 # image_values PREFIX REF appends to RELEASE_VALUES the chart values that make a chart run the image REF (repository:tag): the
 # registry, the repository and the tag under PREFIX (image, or a sub-chart's). Without them the chart ran its values' tag `dev`
@@ -64,20 +67,21 @@ image_values() {
   RELEASE_VALUES+=(--set "$prefix.registry=$registry" --set "$prefix.repository=$repo" --set-string "$prefix.tag=$tag" --set "$prefix.digest=")
 }
 
-# refuse_image_extra NAME refuses the extra helm arguments in the variable NAME (QUADER_HELM_EXTRA, QUADER_BASTION_HELM_EXTRA,
-# QUADER_RESTORE_HELM_EXTRA) when they set the chart's image (image, image.registry, image.repository, image.tag, image.digest). The
-# script sets those from QUADER_IMAGE (image_values), and helm applies every --set-json, then every --set, then every --set-string,
-# whatever their order on the command line: a `--set image.tag=x` after the script's `--set-string image.tag=dev` lost to it without
-# a word, and the interface-mismatch scenario's main installation kept the checkout's image (2026-11-23). Another image is QUADER_IMAGE.
+# refuse_image_extra NAME [IMAGE_VAR] refuses the extra helm arguments in the variable NAME (QUADER_HELM_EXTRA,
+# QUADER_BASTION_HELM_EXTRA, QUADER_RESTORE_HELM_EXTRA) when they set the chart's image (image, image.registry, image.repository,
+# image.tag, image.digest). The script sets those from IMAGE_VAR (QUADER_IMAGE, or bastion.sh's QUADER_BASTION_IMAGE; image_values),
+# and helm applies every --set-json, then every --set, then every --set-string, whatever their order on the command line: a `--set
+# image.tag=x` after the script's `--set-string image.tag=dev` lost to it without a word, and the interface-mismatch scenario's main
+# installation kept the checkout's image (2026-11-23). Another image is IMAGE_VAR.
 refuse_image_extra() {
-  local name="$1" value words w
+  local name="$1" image_var="${2:-QUADER_IMAGE}" value words w
   value="${!name:-}"
   # a --set takes a comma-separated list of key=value pairs
   read -r -a words <<<"${value//,/ }"
   for w in "${words[@]}"; do
     case "${w#--set*=}" in
       image=* | image.registry=* | image.repository=* | image.tag=* | image.digest=*)
-        die "$name sets the chart's image ($w): helm would drop it for the image the script sets from QUADER_IMAGE; give the image as QUADER_IMAGE=<repository>:<tag>" ;;
+        die "$name sets the chart's image ($w): helm would drop it for the image the script sets from $image_var; give the image as $image_var=<repository>:<tag>" ;;
     esac
   done
 }

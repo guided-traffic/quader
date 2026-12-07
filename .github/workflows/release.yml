@@ -985,18 +985,27 @@ jobs:
       - name: make image-e2e
         run: make image-e2e IMAGE=guidedtraffic/quader:dev VERSION=dev
 
-      - name: The image runs as a non-root user
+      # The Bastion's image (R-BAS-001), the Containerfile's target bastion: the stages web and source come from the build above, only
+      # the binary quader-bastion is compiled. The legs that install a Bastion (e2e-bastion, e2e-oci) load it from the artifact
+      # quader-bastion-image (.github/actions/quader-image with bastion: 'true'); no other leg downloads it.
+      - name: make image-bastion
+        run: make image-bastion IMAGE_BASTION=guidedtraffic/quader-bastion:dev VERSION=dev
+
+      - name: The images run as a non-root user
         run: |
           set -euo pipefail
-          user="$(docker image inspect guidedtraffic/quader:dev --format '{{.Config.User}}')"
-          echo "user: $user"
-          test "$user" = "65532:65532"
+          for image in guidedtraffic/quader:dev guidedtraffic/quader-bastion:dev; do
+            user="$(docker image inspect "$image" --format '{{.Config.User}}')"
+            echo "$image user: $user"
+            test "$user" = "65532:65532"
+          done
 
-      - name: Save the image for the kind legs
+      - name: Save the images for the kind legs
         run: |
           set -euo pipefail
           mkdir -p .out
           docker save -o .out/quader-image.tar guidedtraffic/quader:dev
+          docker save -o .out/quader-bastion-image.tar guidedtraffic/quader-bastion:dev
 
       - name: Upload the image for the kind legs
         timeout-minutes: 10
@@ -1004,6 +1013,15 @@ jobs:
         with:
           name: quader-image
           path: .out/quader-image.tar
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload the Bastion's image for the kind legs
+        timeout-minutes: 10
+        uses: actions/upload-artifact@v7
+        with:
+          name: quader-bastion-image
+          path: .out/quader-bastion-image.tar
           if-no-files-found: error
           retention-days: 1
 
@@ -1052,7 +1070,7 @@ jobs:
       - name: make sbom-generator-check
         run: make sbom-generator-check
 
-  # Trivy on the built image, as valkey-operator's container job runs it: vulnerabilities of the OS
+  # Trivy on the built images (the product's and the Bastion's), as valkey-operator's container job runs it: vulnerabilities of the OS
   # and the libraries (fixed ones only), secrets and misconfigurations. A finding of CRITICAL or HIGH
   # fails the job.
   container-scan:
@@ -1099,6 +1117,11 @@ jobs:
       - name: make image (for the scan)
         run: make image IMAGE=quader:scan
 
+      # The Bastion's own image (R-BAS-001) is scanned as the product's is, before any release (Q-HA-281): the target bastion of the
+      # same Containerfile, whose stages web and source come from the build above.
+      - name: make image-bastion (for the scan)
+        run: make image-bastion IMAGE_BASTION=quader-bastion:scan
+
       # The scanner's own analyser: make trivy takes the binary out of TRIVY_IMAGE of tools/versions.env by its index digest (the
       # image the chart's init container copies into every scanner pod, R-HA-070) and checks that it names the pin's tag; trivy-action
       # then installs nothing (skip-setup-trivy), so the scan does not depend on setup-trivy's cache or its silent download.
@@ -1125,6 +1148,23 @@ jobs:
           scanners: vuln,secret,misconfig
           skip-setup-trivy: true
 
+      # The same gate on the Bastion's image; it runs after a failed scan of the product's image too, so that one run names the
+      # findings of both.
+      - name: Run Trivy vulnerability scan of the Bastion image
+        if: always() && steps.trivy_install.outcome == 'success'
+        uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_IGNOREFILE: .trivyignore.yaml
+        with:
+          image-ref: quader-bastion:scan
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+          scanners: vuln,secret,misconfig
+          skip-setup-trivy: true
+
       # Runs after a failed scan too (the report is wanted), but not when the Trivy install failed: then no trivy is on PATH,
       # and this step would add an exit 127 beside the install's own failure, which is the cause.
       - name: Run Trivy scan (SARIF output)
@@ -1139,12 +1179,26 @@ jobs:
           scanners: vuln,secret,misconfig
           skip-setup-trivy: true
 
+      - name: Run Trivy scan of the Bastion image (SARIF output)
+        if: always() && steps.trivy_install.outcome == 'success'
+        uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_IGNOREFILE: .trivyignore.yaml
+        with:
+          image-ref: quader-bastion:scan
+          format: sarif
+          output: trivy-results-bastion.sarif
+          scanners: vuln,secret,misconfig
+          skip-setup-trivy: true
+
       - name: Upload Trivy scan results
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: trivy-container-report
-          path: trivy-results.sarif
+          path: |
+            trivy-results.sarif
+            trivy-results-bastion.sarif
           if-no-files-found: warn
           retention-days: 30
 
@@ -2098,6 +2152,7 @@ jobs:
         include: ${{ fromJSON(inputs.closing && '[{"set":"oci","port":"8104"},{"set":"oci-closing","port":"8105"}]' || '[{"set":"oci","port":"8104"}]') }}
     env:
       QUADER_IMAGE: guidedtraffic/quader:dev
+      QUADER_BASTION_IMAGE: guidedtraffic/quader-bastion:dev
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
@@ -2181,9 +2236,11 @@ jobs:
             curl -fsSL --connect-timeout 20 --max-time 60 --retry 3 -o /dev/null "$u/index.yaml" || { echo "::error::chart repository $u is not reachable"; exit 1; }
           done
 
-      - name: Load the Quader image of this run
+      - name: Load the Quader and Bastion images of this run
         timeout-minutes: 10
         uses: ./.github/actions/quader-image
+        with:
+          bastion: 'true'
 
       - name: Fetch the dev charts that are GitHub release assets
         timeout-minutes: 16
@@ -2759,6 +2816,7 @@ jobs:
             port: "8093"
     env:
       QUADER_IMAGE: guidedtraffic/quader:dev
+      QUADER_BASTION_IMAGE: guidedtraffic/quader-bastion:dev
       QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
@@ -2871,9 +2929,11 @@ jobs:
             curl -fsSL --connect-timeout 20 --max-time 60 --retry 3 -o /dev/null "$u/index.yaml" || { echo "::error::chart repository $u is not reachable"; exit 1; }
           done
 
-      - name: Load the Quader image of this run
+      - name: Load the Quader and Bastion images of this run
         timeout-minutes: 10
         uses: ./.github/actions/quader-image
+        with:
+          bastion: 'true'
 
       - name: Fetch the dev charts that are GitHub release assets
         timeout-minutes: 16

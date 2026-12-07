@@ -10,7 +10,7 @@ commonAnnotations: {}
 
 image:
   registry: docker.io                   # Docker Hub, as the chart quader
-  repository: guidedtraffic/quader      # the one quader image
+  repository: guidedtraffic/quader-bastion # the Bastion's own image: quader-bastion and nothing else
   tag: ""                               # empty = chart appVersion
   digest: ""                            # a released chart: its image's index digest (build.yml); wins over tag
   pullPolicy: IfNotPresent
@@ -18,7 +18,7 @@ image:
 highAvailability:
   enforce: true                         # ≥ 2 replicas, a PDB, DoNotSchedule host spreading
 
-# ── Bastion pods: quader serve --role bastion ─────────────────────────────────
+# ── Bastion pods: quader-bastion ────────────────────────────────────────────
 replicaCount: 2                         # ignored when autoscaling.enabled; rendered into bastion.replicas
 minReadySeconds: 10
 revisionHistoryLimit: 5
