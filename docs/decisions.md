@@ -14393,10 +14393,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-939 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+943 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 939 questions</summary>
+<summary>Q-UI: 943 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15338,6 +15338,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1811](spec/api-and-ui.md#q-ui-1811--an-explanation-is-said-in-the-readers-words-and-the-trace-is-a-detail) | An explanation is said in the reader's words, and the trace is a detail | Decided by the development agent for the permission explainer's screens (2026-12-06, X2), within the owner's rules "simple by default, details on demand", "every load shows the spinner", "errors show all available info" and "no view needs a reload" | (a) The steps as sentences built from their codes, in the reader's language; the short form shows the deciding step and folds the trace | — |
 | [Q-UI-1820](spec/api-and-ui.md#q-ui-1820--a-delegated-manager-sees-every-entry-and-changes-those-within-its-rule) | A delegated manager sees every entry and changes those within its rule | Decided by the development agent on 2026-12-06 with R-AUTHZ-025 ([Q-AUTHZ-420](spec/authorization.md#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies)) | (a) Every entry shown; what the rule refuses read-only with its reason | — |
 | [Q-UI-1830](spec/api-and-ui.md#q-ui-1830--the-deletion-pause-is-a-notice-above-the-figures-and-its-resume-a-confirmation-that-sends-the-request) | The deletion pause is a notice above the figures, and its resume a confirmation that sends the request | Decided by the development agent under D-R1 of the restore onto existing blob stores ([backup-and-restore.md](spec/backup-and-restore.md) Q-BAK-130) and the owner's rules "errors show all available info", "every load shows the spinner" and "settings help behind an info sign" | (a) A warning notice above the figures line, only while the pause is set; the button on it; the dialog sends the request with the spinner and keeps a refusal | — |
+| [Q-UI-1840](spec/api-and-ui.md#q-ui-1840--properties-stand-in-details-the-same-block-for-a-file-a-folder-and-a-version) | Properties stand in Details, the same block for a file, a folder and a version | Decided by the development agent under the owner's rules "simple by default, details on demand" (2026-11-12) and "every format when discussing one" (2026-11-19) | (a): [item-properties.ts](../web/src/app/features/properties/item-properties.ts). | — |
+| [Q-UI-1841](spec/api-and-ui.md#q-ui-1841--the-editor-offers-a-sets-keys-as-one-click-each-in-the-sets-form-with-its-default-in-the-field) | The editor offers a set's keys as one click each, in the set's form, with its default in the field | Decided by the development agent under the owner's rules "a default is a value in the field" and "settings help behind an info sign" (2026-11-12, 2026-11-27) | (a): [properties-dialog.ts](../web/src/app/features/properties/properties-dialog.ts). | — |
+| [Q-UI-1842](spec/api-and-ui.md#q-ui-1842--property-sets-are-a-page-of-settings-with-a-page-per-set) | Property sets are a page of Settings with a page per set | Decided by the development agent | — | — |
+| [Q-UI-1843](spec/api-and-ui.md#q-ui-1843--a-repositorys-sets-are-a-closed-section-of-its-settings) | A repository's sets are a closed section of its settings | Decided by the development agent under "details on demand" | — | — |
 | [Q-UI-1850](spec/api-and-ui.md#q-ui-1850--a-debian-suites-release-is-a-column-of-the-index-state-in-the-words-of-a-runtime) | A Debian suite's release is a column of the index state, in the words of a runtime | Decided by the development agent under the owner's rules "a pattern decided at one format holds for every format", "facts in the same words" and "column help never row-specific" | (a) A column **End of life** in the index state, after **State**: "Debian 12: supported", "Debian 11: end of life since 31.08.2026" in the warning's colour, a dash for an own name | — |
 
 </details>

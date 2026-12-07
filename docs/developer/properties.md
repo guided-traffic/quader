@@ -53,12 +53,30 @@ format upload (header)     ──► formathost Spool/Link/commit: ParseHeader, 
 | [v1/properties_api.go](../../internal/api/v1/properties_api.go) | the ten operations of the tag `properties` |
 | [queries/properties.sql](../../internal/meta/postgres/queries/properties.sql) | every statement |
 
+## The screens
+
+| File | Responsibility |
+|---|---|
+| [properties-api.ts](../../web/src/app/api/properties-api.ts) | the ten operations for the screens; `mergePatch` of [client.ts](../../web/src/app/api/client.ts) sends a patch without `ETag` |
+| [item-properties.ts](../../web/src/app/features/properties/item-properties.ts) | the block **Properties**: read when shown and while seen (`live()`), own keys and **Set by Quader**, `annotate` checked through the session, the read through a virtual holder on `404` |
+| [properties-dialog.ts](../../web/src/app/features/properties/properties-dialog.ts), [property-rules.ts](../../web/src/app/features/properties/property-rules.ts) | the editor and its rules: rows, the sets' forms and defaults, the merge patch of what changed |
+| [version-properties-act.ts](../../web/src/app/features/properties/version-properties-act.ts) | the block in a version's tab Details, provided at `VERSION_PROPERTIES` of [acts.ts](../../web/src/app/views/acts.ts) by `providePackageActs`; the version's lead file is `PackageFile.lead` |
+| [property-sets/](../../web/src/app/features/property-sets/) | **Settings › Property sets** (the list and a set's page, [property-set-model.ts](../../web/src/app/features/property-sets/property-set-model.ts) its draft) and a repository's section **Property sets** |
+
+The file page projects the block into its Details ([repository-file.ts](../../web/src/app/features/repositories/content/repository-file.ts)),
+a folder below the root gets a closed Details of its own ([repository-files.ts](../../web/src/app/features/repositories/content/repository-files.ts)),
+and a virtual repository's own items get none. The renders seed two sets and the properties of a collection's archive, a folder and an
+npm tarball ([properties.ts](../../web/e2e/renders/properties.ts)).
+
 ## Tests
 
 | Tier | What | Data | Time |
 |---|---|---|---|
 | unit `internal/properties` | key and value rules, reserved namespaces, merge patch, `keys`, header (with the fuzz seeds), matrix | strings | < 1 s |
 | integration `test/integration/files` `TestR_STOR_020_ItemProperties` | the API, `recursive` against bounds of 3 items and 5 values, reserved keys, deploy by header and matrix, `annotate` refused, a virtual repository's read and `405`, the property sets | three files of a few bytes | about 6 s |
+| web unit `features/properties`, `features/property-sets` | the rules and the merge patch, the block (own and reserved keys, no read while closed, no edit without `annotate`, the read through a virtual repository), the editor (a set's key with its default, a reserved key refused, the server's refusal, a folder's `recursive`), the sets' list, a set's page and a repository's section | fixtures | about 2 s |
+| dialog states `properties.states.spec.ts` | the editor of a file, of a folder, a reserved key and the server's refusal, at 390 and 1440 px | fixtures | about 7 s per language |
+| renders | `properties-file`, `-folder`, `-version`, `-virtual`, `admin-property-sets`, `admin-property-set-editor`, `repository-settings-property-sets` | the seed's two sets and three items | seven screens of the layout legs |
 
 ## What a new format adds
 

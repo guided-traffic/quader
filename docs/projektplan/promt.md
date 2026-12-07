@@ -2520,6 +2520,25 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   inserted by one statement for the bound: about 4 s). Per push: unit under a second, the `files` shard about +4 s. Per format: one that
   opts in adds the fact and, with a protocol of its own, one sidecar case per route that serves a file (milliseconds); one that does
   not adds nothing.
+- **WS-B built (2026-12-07), in a builder's worktree on top of WS-A, landing pending: the screens of properties and property sets**
+  ([R-STOR-020](../spec/storage.md#r-stor-020--item-properties), [R-STOR-021](../spec/storage.md#r-stor-021--property-sets); plan
+  `.dev/wstorage-plan.md`, package WS-B). The block **Properties** in the closed **Details** of a file, in a new closed **Details** of a
+  folder below the root, and in a version's tab **Details** for its lead file (an act of the main installation, `VERSION_PROPERTIES`: a
+  Bastion's view draws none), the same in every format, a format's keys read only under **Set by Quader**, read when opened and again while
+  seen; **Edit properties** for a holder of `annotate`: rows per key, the repository's sets' keys as one click each in the set's form with
+  its default in the field, a folder's change for everything below; **Settings › Property sets** (list, a page per set) and the closed
+  section **Property sets** of a local or remote repository's settings. The API gained `PackageFile.lead` (the version's lead file, one
+  column of `PackageViewFiles`), since the version page could not tell it. The manual's line "the screens … are not built yet" is gone.
+  **Decided by the development agent** (api-and-ui.md, one line each): Q-UI-1840 (Details, one block, a version read through its virtual
+  holder where the holder answers `404`), Q-UI-1841 (the editor; a field left empty is no value), Q-UI-1842 (Settings page and a page per
+  set), Q-UI-1843 (a repository's closed section). Gaps: H-2830 (a project's Owner sees only the repository's own sets: the list needs
+  `repositories:read-config`), H-2831 (a folder's change below it names no count). **Tests:** web unit `features/properties` and
+  `features/property-sets` (16 cases, fixtures, about 2 s); dialog states `properties.states.spec.ts` (4 states at 390 and 1440 px, about
+  7 s per language); renders, seven screens (`properties-file`, `-folder`, `-version`, `-virtual`, `admin-property-sets`,
+  `admin-property-set-editor`, `repository-settings-property-sets`, all in the German pass), seeded with three sets and three items of a
+  few bytes; integration: one assertion of `lead` in `TestR_EP_014_PackagesOfAnEndpointWithRules` of `packages` (no new request). Per CI leg: web +2 s, ui-states
+  +14 s, the layout legs seven screens (a few seconds each, spread over the five parts), integration +0, e2e 0; with 25 formats the same,
+  since the block and the editor are format-free.
 - **Search D-S1 presented, 2026-12-06 (find a piece inside a word, "setup" in `QuaderSetup.msi`):** (a) yes, with PostgreSQL's
   extension `pg_trgm` (trusted in the pinned `postgres:18.6`), recommended — Q-API-274 (the development agent's own rule of no
   extension) named this as its reason to reconsider; (b) an index Quader builds itself; (c) no, whole name or start of a word. **The

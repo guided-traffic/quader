@@ -12,6 +12,15 @@ flowchart LR
   F --> R["Everyone who reads the file"]
 ```
 
+## On the screens
+
+Open **Details** of a file or a folder, or the tab **Details** of a package version, which shows the properties of its main file. The
+keys Quader and the format write stand under **Set by Quader**. **Edit properties** opens the editor: change a value, add a key, or take
+a key of the repository's property sets with one click; a folder's change can reach everything below it. Through a virtual repository you
+see the member's properties, named, and change them in that member.
+
+## In the API
+
 | What | How |
 |---|---|
 | Read | `GET …/repositories/<repository>/properties?path=<path>`; `keys=a&keys=b` for some of them |
@@ -36,8 +45,9 @@ flowchart LR
 
 ## Property sets
 
-An administrator defines property sets (`/api/v1/property-sets`): the keys a team uses, each free, one of a list, or several of a
-list, with a default. A repository's manager chooses its sets (`PUT …/repositories/<repository>/property-sets`). A set checks nothing on
-its own; the screens that offer its keys while you edit are not built yet.
+An administrator defines property sets in **Settings › Property sets** or through `/api/v1/property-sets`: the keys a team uses, each
+free, one of a list, or several of a list, with a default. A repository's manager chooses its sets in the repository's settings, section
+**Property sets** (`PUT …/repositories/<repository>/property-sets`); a project's Owner sees there only the sets the repository has. A set
+checks nothing on its own: the editor offers its keys, in its form, with the default in the field.
 
 The API is in the reference ([properties](../reference/api.md#properties)), the codes in [Error codes](../reference/error-codes.md).

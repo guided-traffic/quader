@@ -1832,7 +1832,9 @@ remain as their owners define them.)
   that holds it where the format has a protocol, else its `/files/` URL, built on the configured base URL of the
   endpoint and never on the `Host` of the request. Its `contentUrl` is the relative URL of the content route of R-API-025
   for the item that holds the file (Q-UI-106): `PackageFile.path` is the path of the file item in the repository that
-  holds it (`PackageFile.contentUrl` is built from the pair, and so is `downloadUrl`).
+  holds it (`PackageFile.contentUrl` is built from the pair, and so is `downloadUrl`). `PackageFile.lead` is true on the version's lead
+  file, whose properties are the version's ([storage.md](storage.md) R-STOR-020, Q-STOR-621), and false on every other file and on a
+  remote image tag's, which has none (H-2811).
 - The package summary, the version details and the README carry a strong `ETag` (a hash of the representation sent
   for the details and the summary, so two callers who see different versions never share one) and answer `304`
   for `If-None-Match`. The README tag is computed from its source, the renderer version and the hash of the
@@ -4369,6 +4371,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/endpoints`, `/admin/endpoints/{endpoint}`, `/admin/endpoints/{endpoint}/rules/new`, `/admin/endpoints/{endpoint}/rules/{name}` | Endpoints and exposure rules | [endpoints.md](endpoints.md) R-EP-017 |
 | `/admin/system`, `/admin/system/jobs`, `/admin/system/backups` | System status and its tabs: jobs and backups (the tab Storage moved to Settings › Storage, ADR-316) | R-UI-038, R-UI-048, R-UI-164 |
 | `/admin/settings` (leads to `general`), `/admin/settings/general`, `/admin/settings/auth`, `/admin/settings/storage` | The group Settings: General, Authentication (Q-UI-326); Storage, the page of the stored content with its section **Download links** (R-UI-262, R-UI-200) | R-UI-031 to R-UI-034, R-UI-200, R-UI-262 |
+| `/admin/settings/property-sets`, `/admin/settings/property-sets/new`, `/admin/settings/property-sets/{name}` | Property sets of the group Settings: the list and a set's page ([storage.md](storage.md) R-STOR-021, Q-UI-1842) | R-STOR-021 |
 | `/admin/cleanup`, `/admin/cleanup/new`, `/admin/cleanup/{rule}`, `/admin/cleanup/{rule}/edit` | Cleanup rules of the group Settings (the role `admin`): the instance-wide rules and every run, the editor, a rule's page | R-UI-282 |
 | `/admin/settings/sign-in` | The group Settings: Sign-in (P1, specified, not built) | R-UI-031 to R-UI-034 |
 | `/admin/settings/malware` | The group Settings: Malware scanning, the switch **Only checked artifacts can be downloaded**, the backlog, the scanners and the signature database ([malware-scanning.md](malware-scanning.md) R-MAL-023) | R-MAL-023 |
@@ -37135,6 +37138,61 @@ The API refuses both decisions to the local administrator (`403 break_glass_rest
 **Choice:** (a). The device page shows the same sentence in place of its field.
 
 Applied: [cli-login.ts](../../web/src/app/features/cli-login/cli-login.ts), [device-code.ts](../../web/src/app/features/cli-login/device-code.ts).
+
+### Q-UI-1840 · Properties stand in Details, the same block for a file, a folder and a version
+
+Status: **Decided by the development agent** under the owner's rules "simple by default, details on demand" (2026-11-12) and "every
+format when discussing one" (2026-11-19); it stands until the owner objects. [storage.md](storage.md) R-STOR-020, Q-STOR-621.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One block **Properties** in the closed section **Details** of a file and of a folder (a folder gets the section, below its entries), and among the sections of a version's tab **Details** for its lead file; the item's own keys first, a format's keys below their namespace under **Set by Quader**, read only; **Edit properties** for a holder of `annotate` (chosen) | The plain path never shows them; one block in every format and every place; read only when its section is open | A folder's properties are one click further than its entries |
+| (b) A tab or a column of their own | Seen at once | A setting of experts on the plain path; a column of keys no list has room for |
+
+**Choice:** (a): [item-properties.ts](../../web/src/app/features/properties/item-properties.ts). The block reads again while it is seen
+(R-UI-213). The version's block is an act of the main installation (`VERSION_PROPERTIES` of
+[acts.ts](../../web/src/app/views/acts.ts)): a Bastion's view draws none (Q-BAS-338). A virtual repository's own files and folders, which
+it generates, show none; a version whose holder answers its properties `404` to the reader is read through a virtual repository that holds
+it, and the block names the member it read and offers no edit (Q-STOR-626).
+
+### Q-UI-1841 · The editor offers a set's keys as one click each, in the set's form, with its default in the field
+
+Status: **Decided by the development agent** under the owner's rules "a default is a value in the field" and "settings help behind an
+info sign" (2026-11-12, 2026-11-27); it stands until the owner objects. [storage.md](storage.md) R-STOR-021.
+
+| Option | For | Against |
+|---|---|---|
+| (a) A row per key with its values; the keys of the repository's sets not yet set as buttons under the rows, and in the key field's suggestions; a set's `single` key a choice of its values, a `multi` key a box per value, a free key a field per value with **Add value**; a folder's change can reach everything below it, one box (chosen) | What a team agreed on is one click; nothing is enforced, as the set says | A key of a set renamed later shows as a free key |
+| (b) Only a free field with suggestions while typing | Fewer controls | The allowed values and the default are not seen |
+
+**Choice:** (a): [properties-dialog.ts](../../web/src/app/features/properties/properties-dialog.ts). It saves one merge patch of what
+changed (a field left empty is no value; a key without values is removed), so that a folder's change below it changes only the keys the
+person changed. A key below a reserved namespace is refused under its row before the server is asked; the server's refusal stays in the
+dialog, whole. The box for everything below names no count of the items it reaches (H-2831).
+
+### Q-UI-1842 · Property sets are a page of Settings with a page per set
+
+Status: **Decided by the development agent**; it stands until the owner objects. [storage.md](storage.md) R-STOR-021.
+
+**Settings › Property sets** lists every set (its name and description, its keys, how many repositories offer it, when it changed) for a
+reader of `repositories:read-config` and offers **New property set** to a writer; a set's name opens its page: its name (fixed once
+created), description, each property's key, kind of value (free, one of a list, several of a list), the allowed values one per line, the
+default as a choice of them, and the repositories that offer it, chosen from the local and remote ones by name; **Delete** asks first, and a
+set still offered is refused with the repositories named, shown whole. A page, not a dialog: a set of many properties needs the page's
+room. [property-sets-page.ts](../../web/src/app/features/property-sets/property-sets-page.ts),
+[property-set-editor.ts](../../web/src/app/features/property-sets/property-set-editor.ts).
+
+### Q-UI-1843 · A repository's sets are a closed section of its settings
+
+Status: **Decided by the development agent** under "details on demand"; it stands until the owner objects. [storage.md](storage.md)
+R-STOR-021, Q-STOR-625.
+
+A local or a remote repository's settings have the closed section **Property sets** after Storage quota: a box per set with its keys, and
+**Save changes** for a holder of `manage`; never a step of the creation flow. A reader of `repositories:read-config` sees every set; a
+project's Owner without it sees and may remove the assigned ones (H-2830).
+[repository-property-sets.ts](../../web/src/app/features/property-sets/repository-property-sets.ts).
+
+
 ### Q-UI-1850 · A Debian suite's release is a column of the index state, in the words of a runtime
 
 Status: **Decided by the development agent** under the owner's rules "a pattern decided at one format holds for every format", "facts in

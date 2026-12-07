@@ -2477,6 +2477,9 @@ Priority: **P1** · Covers: ART-021, ART-022, ART-023, ART-024, ART-025
 - Search by property is R-API-028's (`property=key=value`), which reads `item_properties` directly; reserved keys are searchable.
 - Visibility: whoever reads an item reads its properties, by the repository's visibility level too
   ([docs/security/item-properties.md](../security/item-properties.md)).
+- UI ([api-and-ui.md](api-and-ui.md) Q-UI-1840, Q-UI-1841): the block **Properties** in the closed section **Details** of a file and of a
+  folder, and in a version's tab **Details** for its lead file (`PackageFile.lead`), the same in every format, a format's keys read only
+  under **Set by Quader**; **Edit properties** for a holder of `annotate`, the editor with the repository's sets. A Bastion shows none.
 
 Configuration:
 
@@ -2515,6 +2518,8 @@ Priority: **P1** · Covers: ART-026
   | `PUT` | `/api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets` | `manage` on the repository | `{"sets": [names]}` replaces the repository's choice; each set added or removed takes a new revision; a virtual repository answers `405` |
 
 - Audit: `property_set.created`, `property_set.updated`, `property_set.deleted`, `property_set.repositories_changed` (R-OPS-016).
+- UI ([api-and-ui.md](api-and-ui.md) Q-UI-1842, Q-UI-1843): **Settings › Property sets** of the admin area with a page per set, and the
+  closed section **Property sets** of a local or a remote repository's settings.
 
 ```sql
 CREATE TABLE property_sets (
@@ -12821,6 +12826,7 @@ week of W-STOR did not take. Closed when matrix parameters are read in a format'
 Component: the properties of a package version (R-STOR-020, Q-STOR-621). Subject: a tag of a remote OCI repository, which owns no
 version row and therefore no lead item. Live today: the version page offers no properties for such a tag; its manifest's file has its
 own (`…/properties?path=<the manifest's path>`). What makes it real: a team that annotates images pulled through a remote by their tag.
+
 ### H-2820 · A checksum file read through a Bastion reaches the main installation every time
 
 Component: the checksum files of `/files/` (R-STOR-010) through a Bastion ([bastion.md](bastion.md) R-BAS-058). Subject: a build that
@@ -12828,3 +12834,18 @@ fetches `<file>.sha1` after each download of a generic repository a Bastion dist
 (2026-12-06). The answer is Quader's rendering of the blob row and carries no content address, so the Bastion keeps nothing and forwards
 every such read; the file itself it serves from its cache. What makes it real: many builds behind a Bastion that fetch the checksum files
 of a large file set; each read is some 100 bytes and one decision on the main installation. Not measured.
+
+### H-2830 · A project's Owner chooses a repository's sets only among those it already has
+
+Component: the section **Property sets** of a repository's settings (R-STOR-021, Q-STOR-625, [api-and-ui.md](api-and-ui.md) Q-UI-1843).
+Subject: a holder of `manage` on a repository without `repositories:read-config` (a project's Owner). Live today: `GET /api/v1/property-sets`
+needs `repositories:read-config`, since each set names its repositories in every project, so such a reader is shown the repository's own
+sets and may remove one, but cannot see a set to add; an administrator adds it in the set's page or the repository's settings. Closed when
+the sets can be listed without their repositories to whoever manages a repository.
+
+### H-2831 · A folder's change below it names no count before it is saved
+
+Component: **Also apply to everything below** of the editor of a folder's properties (R-STOR-020, [api-and-ui.md](api-and-ui.md)
+Q-UI-1841). Subject: whoever changes a large folder. Live today: no operation counts a folder's subtree, so the box says what it does but not
+how many items it reaches; a change past `storage.properties.max_recursive_items` is refused whole with `422 property_subtree_too_large`
+and its count, which the dialog shows. Closed when the API answers the count of a subtree.
