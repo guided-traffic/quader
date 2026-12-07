@@ -195,10 +195,11 @@ func TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers(t
 	claimed := strings.ReplaceAll(symKey, "acme.symbols", "contoso.secret")
 	step("a claimed name through the virtual repository", "nuget-symall", claimed, []string{"SymbolChecksum", symChecksum}, 404, 3)
 	// The local member's own symbol package, once a worker indexed it, comes first: served and named without the symbol server.
-	for path, pkg := range map[string][]byte{"package": symbolTestdata(t, "Acme.Symbols.1.0.0.nupkg"), "symbolpackage": symbolTestdata(t, "Acme.Symbols.1.0.0.snupkg")} {
-		body, ct := form(t, pkg)
-		if ans := e.st.Do(a, "PUT", "/api/nuget/it/"+rLocal+"/v3/"+path, e.tokAdmin, body, "Content-Type", ct); ans.Status != 201 {
-			t.Fatalf("%s: %d %s", path, ans.Status, ans.Body)
+	// The package before its symbol package, which needs it: a slice, since a map's order is random.
+	for _, p := range []struct{ path, file string }{{"package", "Acme.Symbols.1.0.0.nupkg"}, {"symbolpackage", "Acme.Symbols.1.0.0.snupkg"}} {
+		body, ct := form(t, symbolTestdata(t, p.file))
+		if ans := e.st.Do(a, "PUT", "/api/nuget/it/"+rLocal+"/v3/"+p.path, e.tokAdmin, body, "Content-Type", ct); ans.Status != 201 {
+			t.Fatalf("%s: %d %s", p.path, ans.Status, ans.Body)
 		}
 	}
 	e.st.Start(t, testenv.ReplicaOptions{Name: "worker-a", Role: "worker"})
