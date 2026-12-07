@@ -3,8 +3,9 @@
 Status: the package screens, the setup snippets and the guide of the format are written (phase 4, WP3.1h; see "The package view, the setup snippets and the guide" below). The format is registered with its skeleton (phase 4, WP3.1c): the route table of the whole NuGet v3 protocol, the matching
 and the classification of paths, the service index, the error shape, the settings and the configuration section, and the data port interface.
 The push, the unlist, the relist and the delete are built ([the write side](#the-write-side)). The symbol push is built ([symbol packages](#symbol-packages)). The embedded files of a version are built
-([the embedded files](#the-embedded-files)). Two routes answer 501 `nuget_not_implemented` ([handlers_stub.go](../../internal/formats/nuget/handlers_stub.go)): autocomplete (R-NUGET-011, a query over the search's
-rows) and the symbol server (R-NUGET-021, which needs the PDB index the `nuget-symbol-index` job does not build yet).
+([the embedded files](#the-embedded-files)). Autocomplete (R-NUGET-011) runs on the search's road, and the symbol server and the
+symbol proxy (R-NUGET-021, R-NUGET-022) serve the PDBs the job `nuget-symbol-index` extracts ([symbol packages](#symbol-packages)): every
+route of the table has its handler.
 The requirements are in [spec/formats/nuget.md](../spec/formats/nuget.md); the contract the format implements is in [formats.md](formats.md).
 
 ## The format
@@ -29,7 +30,7 @@ imports the format contract and the leaf packages below, and reaches its tables 
 | [guide.go](../../internal/formats/nuget/guide.go), [guide/](../../internal/formats/nuget/guide) | `Guide` and its Markdown templates, one file per section (Q-NUGET-50) |
 | [exposure.go](../../internal/formats/nuget/exposure.go) | The exposure adapter: packages and versions, no tags; NuGet's range grammar. `hiddenVersion` and `onRulesEndpoint` are the questions the handlers ask (R-NUGET-034, [NuGet on a customer endpoint](#nuget-on-a-customer-endpoint)) |
 | [remote.go](../../internal/formats/nuget/remote.go), [remote_fill.go](../../internal/formats/nuget/remote_fill.go), [handlers_remote.go](../../internal/formats/nuget/handlers_remote.go) | The remote class ([below](#the-remote-class)) |
-| [handlers_stub.go](../../internal/formats/nuget/handlers_stub.go) | One method per route that is not built (autocomplete, the symbol server); the package that builds it moves the method into a file of its own |
+| [handlers_symbols_serve.go](../../internal/formats/nuget/handlers_symbols_serve.go) | The symbol server (R-NUGET-021, R-NUGET-022): the key and the `SymbolChecksum` header, `SymbolCachePath` (a remote's cache path per set of checksums, Q-NUGET-176), the local, remote and virtual answers, `symbolMiss` (a symbol server's 403 to a request without checksums is a 404) |
 | [handlers_embedded.go](../../internal/formats/nuget/handlers_embedded.go) | The icon, the license and the README of a version, read out of the stored `.nupkg` ([the embedded files](#the-embedded-files)) |
 | [nugettest](../../internal/formats/nuget/nugettest/store.go), [view.go](../../internal/formats/nuget/nugettest/view.go) | The in-memory twin of the port, for the conformance kit and unit tests; it records the versions `InsertVersion` is handed and answers the view reads over them |
 
@@ -52,12 +53,12 @@ Names are the handler names of R-NUGET-028; paths are relative to `/api/nuget/<p
 | `nuget.flatcontainer.nuspec` | GET `v3/flatcontainer/{id}/{version}/{id}.nuspec` | download, read |
 | `nuget.flatcontainer.embedded`, `nuget.flatcontainer.readme` | GET `v3/flatcontainer/{id}/{version}/{icon,license}`, `…/readme` (the README route declared `Wiki`) | metadata, read |
 | `nuget.registration.index`, `.page`, `.leaf` | GET `v3/{registration,registration-gz,registration-semver2}/{id}/index.json`, `…/page/{lower}/{upper}.json`, `…/{version}.json` | metadata, read |
-| `nuget.search`, `nuget.autocomplete` (P1) | GET `v3/search`, `v3/autocomplete` | volatile, read |
+| `nuget.search`, `nuget.autocomplete` | GET `v3/search`, `v3/autocomplete` | volatile, read |
 | `nuget.push` | PUT `v3/package`, `v3/package/` | upload, deploy, API key |
 | `nuget.delete` | DELETE `v3/package/{id}/{version}` | delete, delete, API key |
 | `nuget.relist` | POST `v3/package/{id}/{version}` | admin, deploy, API key |
 | `nuget.symbolpush` | PUT `v3/symbolpackage`, `v3/symbolpackage/` | upload, deploy, API key |
-| `nuget.symbols` (P1) | GET `v3/symbols/{key...}` | download, read |
+| `nuget.symbols` | GET `v3/symbols/{key...}` | download, read |
 
 The two publish routes take one trailing slash (`matchPublish`): the .NET SDK sends `PUT <feed>/v3/package/` for the index entry `<feed>/v3/package` ([Q-NUGET-66](../spec/formats/nuget.md#q-nuget-66--the-publish-resources-accept-a-trailing-slash)).
 Every other route keeps the strict match, in which a trailing slash is a refusal.
@@ -70,7 +71,7 @@ classes that serve them.
 
 ### Adding a handler
 
-1. Move the method of the route out of `handlers_stub.go` into `handlers_<topic>.go` and write it; the route table is not edited.
+1. Name the method in the route table ([routes.go](../../internal/formats/nuget/routes.go)) and write it in `handlers_<topic>.go`.
 2. Read the replica's settings with `f.replicaOf(rq.Host)`; read the repository's member with `settingsOf(rq.Repo.Config)`.
 3. Map the route to canonical paths with `CanonicalPath`, never by string surgery on `rq.Path`.
 4. Answer errors with `errs` codes; `WriteError` renders them. Add a `ContentCase` with the real status to [conformance_test.go](../../internal/formats/nuget/conformance_test.go).
@@ -86,8 +87,8 @@ search packages need are typed in [rows/read.go](../../internal/formats/nuget/ro
 
 ### Settings and configuration
 
-The member `nuget` of a repository document holds `deleteMode` (`unlist` default, `delete`; local), `forwardSearch` (`true` default; remote) and, from M4b, `vulnerabilityInfo` (`local` or `off`, every class; the default follows the installation, `vulnInfoModeOf`, R-VULN-018, Q-VULN-44); the symbol member and the pass-through `upstream` of the vulnerability information
-arrive with R-NUGET-022 and R-NUGET-023 (Q-NUGET-31). The system file has `nuget.archive`, `nuget.registration` and `nuget.search`
+The member `nuget` of a repository document holds `deleteMode` (`unlist` default, `delete`; local), `forwardSearch` (`true` default; remote), `symbolServerUrl` (remote, no default: the nuget.org preset stores nuget.org's symbol server, Q-NUGET-178) and, from M4b, `vulnerabilityInfo` (`local` or `off`, every class; the default follows the installation, `vulnInfoModeOf`, R-VULN-018, Q-VULN-44); the pass-through `upstream` of the vulnerability information
+arrives with R-NUGET-023 (Q-NUGET-31). The system file has `nuget.archive`, `nuget.registration` and `nuget.search`
 ([configuration.md](configuration.md#m2-keys)). The metadata period of Q-NUGET-2 is the generic `cache.metadataTtlSeconds` of a remote repository with the format's default of 300 s.
 
 ### The package view, the setup snippets and the guide
@@ -139,8 +140,8 @@ when the code exists). To add a section: a file in `guide/`, a line in `guideSec
 ### Tests
 
 `go test ./internal/formats/nuget/` runs the conformance kit (all thirteen checks run and none is skipped; check 13 holds every handler's target to the canonical path of what it serves or writes, Q-NUGET-113; `TestR_ARCH_010_NoCheckIsSkipped`; check 6 runs the crafted
-packages through the remote adapter's fill hook as well, and crafted service indexes (`discoveryFixture`) through `ParseDiscovery`, the embedded files are content cases seeded with a real package (`seedEmbedded`), and the two P1 routes that answer 501, autocomplete and the symbol server, are the
-fixture's `NoContent` entries, Q-ARCH-281), the route and matching tables, the classification, the error shape and the service index. [test/integration/nuget](../../test/integration/nuget) creates repositories through the management
+packages through the remote adapter's fill hook as well, and crafted service indexes (`discoveryFixture`) through `ParseDiscovery`, the embedded files are content cases seeded with a real package (`seedEmbedded`), the symbol server a content case seeded with an extracted PDB and its key (`seedSymbols`), and no route
+is a `NoContent` entry, Q-ARCH-281), the route and matching tables, the classification, the error shape and the service index. [test/integration/nuget](../../test/integration/nuget) creates repositories through the management
 API, reads the service index over HTTP with every credential form, and asserts the 404, 405, 409 and 501 answers; [view_store_test.go](../../test/integration/nuget/view_store_test.go) runs the view reads against PostgreSQL and [view_api_test.go](../../test/integration/nuget/view_api_test.go) the package screens of the management API over NuGet rows.
 
 ### The embedded files
@@ -318,14 +319,15 @@ search, a second worker, a second run and a run resumed from a saved cursor, and
 
 ## Symbol packages
 
-The symbol push `PUT v3/symbolpackage` (WP3.3; R-NUGET-020, Q-NUGET-11, Q-NUGET-60, Q-NUGET-61). The symbol server (R-NUGET-021) is P1 and not built: `GET v3/symbols/{key...}` still answers 501.
+The symbol push `PUT v3/symbolpackage` (WP3.3; R-NUGET-020, Q-NUGET-11, Q-NUGET-60, Q-NUGET-61), the indexing job and the symbol server
+`GET v3/symbols/{key...}` (R-NUGET-021, R-NUGET-022, Q-NUGET-176 to Q-NUGET-179).
 
 | File | Responsibility |
 |---|---|
 | [handlers_symbols.go](../../internal/formats/nuget/handlers_symbols.go) | `readSymbols` (the archive and `.nuspec` rules, the `SymbolsPackage` type, then `symbols.Validate`), `handleSymbolPush` (the spool, the permission on the declared ID, the lookup of the version, the replay or the 409, the commit), `commitSymbols` (the `OnCommit` of the `.snupkg`: package row lock, the live version, the claim, the link to the version, the symbol row) |
-| [symbols](../../internal/formats/nuget/symbols/symbols.go) | A leaf: the allowed entry extensions, the `.pdb` signatures (`Sniff`: `BSJB`, `Microsoft C/C++ MSF 7.00`), `Validate` over an opened archive |
+| [symbols](../../internal/formats/nuget/symbols/symbols.go) | A leaf: the allowed entry extensions, the `.pdb` signatures (`Sniff`: `BSJB`, `Microsoft C/C++ MSF 7.00`), `Validate` over an opened archive; [pdb.go](../../internal/formats/nuget/symbols/pdb.go) `Identify`: the key's index of a Portable PDB (the `#Pdb` stream's PDB ID, `ffffffff`) and its checksum (SHA-256 with the PDB ID zeroed), of a Windows PDB (the MSF directory, the info stream's GUID, the DBI stream's age), every offset checked against the file; `FilePath`, the path of an extracted PDB. Its testdata is a symbol package and its assembly a .NET 10 SDK built (12 KB) |
 | [nupkg/head.go](../../internal/formats/nuget/nupkg/head.go) | `Archive.Head`: the first bytes of one entry, held to the compression ratio, not counted against the read budget |
-| [internal/formatdata/nuget/symbols.go](../../internal/formatdata/nuget/symbols.go) | The job kind `nuget-symbol-index` (registered in `jobs.Default` at initialisation, queue `index`, exclusive), the enqueue in the transaction of `Store.InsertSymbolPackage`, the handler `RunIndexJob`; the read is [nuget_symbols.sql](../../internal/meta/postgres/queries/nuget_symbols.sql) |
+| [internal/formatdata/nuget/symbols.go](../../internal/formatdata/nuget/symbols.go) | The job kind `nuget-symbol-index` (`RegisterIndexJob`, queue `index`, exclusive; the handler built by [wire_nuget_symbols.go](../../internal/app/wire_nuget_symbols.go) on a replica that claims jobs), the enqueue in the transaction of `Store.InsertSymbolPackage`, `Indexer.Run`, and `Store.SymbolFiles`, the server's read; the statements are [nuget_symbols.sql](../../internal/meta/postgres/queries/nuget_symbols.sql) |
 
 How a symbol push goes, in the order of the code:
 
@@ -334,9 +336,26 @@ How a symbol push goes, in the order of the code:
 3. `symbolsStored` compares the SHA-256 of the item at the `.snupkg` path with the body: equal is 201 without a write, different is 409 `nuget_symbol_package_exists`. The row and the item are one fact (the row cascades from the item), so the item alone decides.
 4. `Ingest().Commit` stores the item; `commitSymbols` links it to the version, so the hard delete of the version removes it, and `InsertSymbolPackage` writes the row and enqueues the job in the same transaction. Linking raises the package revision (the generic rule).
 
-The twin (`nugettest.Store`) logs the rows in `SymbolJobs`. `RunIndexJob` reads one row through `run.DB()` and records `gone`, `indexed` or `stored` as the result; it leaves `indexed_at` unset until R-NUGET-021 extracts the files. How to extend: the extraction goes into `RunIndexJob` (ranged reads of the `.snupkg`, one PDB spooled at a time), together with the migration that enqueues the packages with `indexed_at IS NULL`.
+The twin (`nugettest.Store`) logs the rows in `SymbolJobs`, and answers `SymbolFiles` from `AddSymbolFile`.
 
-Tests: `go test ./internal/formats/nuget/ ./internal/formats/nuget/symbols/ ./internal/formats/nuget/nupkg/` (`TestR_NUGET_020_*`), and [test/integration/nuget/symbols_test.go](../../test/integration/nuget/symbols_test.go) (the rows, the job on a `worker`, two replicas, the delete).
+How an indexing run goes (`Indexer.Run`): it reads the symbol package's row (gone, or indexed already, ends it); opens the stored
+`.snupkg` with ranged reads (`nupkg.Open` over the blob reader); for each `.pdb` entry spools it from `Archive.Stream`, reads its identity
+(`symbols.Identify`) and publishes it as a generated item at `symbols.FilePath` through the publication port with the spooled body
+(`items.GeneratedFile.Spooled`), whose transaction links the item to its version and writes its key (`NuGetLinkSymbolFile`); then a last
+publication locks the row and sets `indexed_at` (`NuGetFinishSymbolIndex`). A PDB that does not parse, or that no spool can take, sets
+`index_error` instead, removes what the run published, logs and counts it (`quader_nuget_symbol_index_failures_total`); an object store or
+a spool that is full for now fails the attempt. A key is served only once `indexed_at` is set (`NuGetSymbolFiles`).
+
+How a request is answered (`handleSymbols`): the key is validated and lower-cased, `SymbolChecksum` read; a local repository serves the
+newest file the checksums admit and the caller may read (`localSymbol`); a remote asks the engine for `SymbolCachePath(key, sums)`, which
+`UpstreamRequest` turns into `<symbolServerUrl>/<key>` with the checksums, and its fill hook holds a Portable PDB to them
+(`inspectSymbolFill`); a virtual repository walks its local members itself, then hands the cache path to the core's walk for its remote
+members. Every answer names `SymbolChecksum` in `Vary`.
+
+Tests: `go test ./internal/formats/nuget/ ./internal/formats/nuget/symbols/ ./internal/formats/nuget/nupkg/` (`TestR_NUGET_020_*`,
+`TestR_NUGET_021_*`, `TestR_NUGET_022_*`), [test/integration/nuget/symbols_test.go](../../test/integration/nuget/symbols_test.go) (the rows,
+the job on a `worker`, two replicas, the delete) and [symbol_server_test.go](../../test/integration/nuget/symbol_server_test.go) (the
+real symbol package indexed and served, a remote of a symbol server that answers as nuget.org's does, the virtual walk).
 
 ## Rendered documents and package files
 
@@ -404,7 +423,7 @@ Rules for a handler that serves a list or a version, in the order they matter:
 1. Ask the view with `lower_id` and the URL form of the version (Q-NUGET-62); never with the original spelling. The decision point compares version names letter by letter with what the format passes; a rule's entry in another spelling is refused at its write (Q-EP-69).
 2. A package the view does not expose answers the 404 of a missing package before any lookup (`serveDocument` does this for every document).
 3. The rendition key and the validator include `rq.Endpoint.Name` and `rq.Endpoint.ExposureFingerprint`; `serveDocument` and `indexETag` do. A new document that bypasses `serveDocument` must add both, or a rule change leaves the old document valid. Its validator must not follow an input that moves with hidden versions (a revision, a merge fingerprint, an upstream digest): `serveFiltered`, `serveRemoteFiltered` and `serveVirtualFiltered` hash the filtered rendering instead (Q-NUGET-87).
-4. The embedded files call `hiddenVersion` for the version they serve; the symbol server and autocomplete, when built, do too; the symbol server answers 404 on `onRulesEndpoint(rq)` until its filter is specified (R-NUGET-034).
+4. The embedded files and a local symbol file call `hiddenVersion` for the version they serve; a remote's symbol file answers 404 wherever `viewOf(rq)` is set (Q-NUGET-177); autocomplete takes the exposure from the read scope, as the search does.
 5. A remote or virtual handler that merges versions filters the rows, not the merged bytes (Q-NUGET-63, H-295).
 
 Tests. Adapter, documents, paging, the service index and search over the real adapter's semantics:

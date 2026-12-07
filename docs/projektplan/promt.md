@@ -2464,8 +2464,27 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   boundary (spec page to write; Q-VULN-20's severity threshold); further risk facts for curation (licences, project health); a
   separate content origin in the browser; CI-mapping delegations outside projects (R-CI-023); the format-specific rest of M6 (npm
   login and search, external dependency rewrite, metadata recalculation, upload without the npm client, npm trusted publishing and
-  provenance, NuGet autocomplete, symbol server and symbol proxy, metadata reindex); GitLab subgroup IDs (his "to be discussed").
+  provenance, NuGet metadata reindex; NuGet autocomplete, symbol server and symbol proxy were built on 2026-12-07, the entry below);
+  GitLab subgroup IDs (his "to be discussed").
   FULL.md's block C statuses are updated when FULL.md is opened again with the new formats.
+- **NuGet finished: autocomplete and the symbol server, built 2026-12-07 in a builder's worktree, landing pending.** Autocomplete
+  (R-NUGET-011) runs on the search's road: the q form ranks the ID exact, prefix, token prefix, substring (Q-NUGET-172, the owner's
+  best-search rule; typo tolerance waits for `pg_trgm`, H-2850), the id form is a search for that one ID (Q-NUGET-173), a remote forwards
+  both to the upstream's autocomplete under the forwarded search's rules (Q-NUGET-174), a virtual merges; the service index lists
+  `SearchAutocompleteService`, `RenderVersion` 3. The symbol server (R-NUGET-021): the job `nuget-symbol-index` extracts each `.pdb`
+  with ranged reads, one spooled at a time, keys it (Portable: the `#Pdb` ID and `ffffffff`, with the PE/COFF checksum; Windows: the
+  MSF info stream's GUID and the DBI age) and publishes it as a generated item of its version; a key is served once `indexed_at` is set,
+  `SymbolChecksum` picks the file, `Vary: SymbolChecksum` (Q-NUGET-179, Q-NUGET-177). The symbol proxy (R-NUGET-022): `symbolServerUrl`
+  has no default, nuget.org's preset stores nuget.org's symbol server and adds `*.blob.core.windows.net` (its redirect, measured);
+  a remote caches per set of checksums and reads nuget.org's 403 to a request without checksums as a miss (Q-NUGET-176, Q-NUGET-178);
+  a virtual repository walks its local members, then the core's walk for its remotes. The version page names the symbol server; the
+  setting **Symbol server URL** is new in the remote's NuGet settings (renders for the owner's approval). Gaps: H-2853 (no lag gauge),
+  H-2854 (no reindex, so no second indexing), H-2855 (no debugger run). No migration (the pre-alpha rule: symbol packages stored before
+  are not indexed, Q-NUGET-60 revisited). **Test cost:** unit `internal/formats/nuget/symbols` 3 tests (a .NET 10 SDK's 12 KB
+  package and assembly in testdata, synthetic 3.5 KB MSF files; under 0.1 s), `internal/formats/nuget` 12 new tests (autocomplete 7,
+  symbols 5; about 0.2 s, payloads of bytes); integration `test/integration/nuget` 4 new or changed tests: autocomplete 10.5 s, the
+  local symbol server 5.3 s, the remote and virtual symbol proxy 5.6 s (each one stack, one worker for the indexing, the 8 KB package),
+  the indexing job's existing test 4.5 s as before; the integration leg gains about 21 s, no e2e leg and no other format's leg changes.
 - **Storage O1 presented, 2026-12-06 (what a repository cap adds beside the cleanup rules' "keep the newest N"):** (a) no separate
   caps — "keep the newest N" is the one way, the cap settings and their spec (R-REPO-007, R-STOR-044) go, Maven snapshots become units of
   the cleanup engine when Maven arrives, recommended (removing an OCI tag frees its layers only after the untagged window of 90 days, so

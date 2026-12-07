@@ -5,8 +5,8 @@ of NuGet is built and merges a remote member's documents (R-NUGET-017). The forw
 its upstream unless a name of the query is protected, and a virtual repository merges a remote member's forwarded results (R-NUGET-018). Quader's own
 vulnerability documents are built on every class and come from Quader's advisory data, not from the upstream
 ([vuln_documents.go](../../internal/formats/nuget/vuln_documents.go), [vulnerability-scanning.md](vulnerability-scanning.md)); not built are the pass-through
-of the upstream's vulnerability information (`nuget.vulnerabilityInfo: upstream`, R-NUGET-023, P1, which the settings schema refuses), the symbol files
-(R-NUGET-021, R-NUGET-022), whose route answers as not implemented ([handlers_stub.go](../../internal/formats/nuget/handlers_stub.go)). The embedded
+of the upstream's vulnerability information (`nuget.vulnerabilityInfo: upstream`, R-NUGET-023, P1, which the settings schema refuses). The symbol proxy is
+built (R-NUGET-022, 2026-12-07, [symbol files](#symbol-files)). The embedded
 files (R-NUGET-024) are read out of the `.nupkg` the cache holds, after the checks of that package's download, and never fetched from the upstream
 (Q-NUGET-137).
 
@@ -135,6 +135,22 @@ An upstream failure, an open circuit, a missing search resource and an answer th
 counted in `quader_nuget_search_forward_failures_total{repo}`. Searches have a circuit and a slot share of their own in the engine: failures of the search host
 open only the searches' circuit, and the searches hold at most a quarter of the remote's fetch slots, so the downloads of the remote are not affected (H-353
 closed on 2026-12-03, [Q-REPO-498](../spec/repositories-and-proxy.md#q-repo-498--the-circuit-counts-distinct-paths-and-pass-through-queries-have-a-circuit-and-a-slot-share-of-their-own)).
+
+## Symbol files
+
+A remote answers a debugger's request for a symbol file from its cache or from the symbol server `nuget.symbolServerUrl` names (R-NUGET-022). The setting
+has no default; a remote created from nuget.org's preset stores nuget.org's symbol server (Q-NUGET-178).
+
+| Step | What is decided | Where | Answer |
+|---|---|---|---|
+| 1 | The key is three path segments without a backslash or a control character, lower-cased; the address is `<symbolServerUrl>/<key>`, each segment escaped, never a host the client named | `symbolKeyOf`, `symbolRequest` of [remote.go](../../internal/formats/nuget/remote.go) | 404 |
+| 2 | The remote's include and exclude patterns, and through a virtual repository its claims and pin rules, see the key's routing name (its file name without the extension), so a protected assembly name is never asked for upstream | `remoteSymbols`, `virtualSymbols` of [handlers_symbols_serve.go](../../internal/formats/nuget/handlers_symbols_serve.go), the virtual plan | 404, no upstream request |
+| 3 | The host of the address, and of every redirect, is the upstream's or one of `remote.extraHosts`; nuget.org's preset adds `*.blob.core.windows.net`, where nuget.org's symbol server redirects a found file, without the repository's credential | the engine (R-REPO-043, R-REPO-038) | 502 `foreign_host_denied` |
+| 4 | The request's `SymbolChecksum` goes upstream as the client sent it, normalized; the file of a set of checksums is cached under a path of its own, and a Portable PDB whose checksum is none of the set is not stored | `SymbolCachePath`, `inspectSymbolFill` of [remote_fill.go](../../internal/formats/nuget/remote_fill.go) (Q-NUGET-176) | 502 `upstream_package_mismatch`, nothing stored |
+| 5 | On an endpoint with exposure rules a remote's symbol file belongs to no version the rules expose | `remoteSymbols` (Q-NUGET-177) | 404 |
+
+A symbol file fetched without checksums is stored as the symbol server sent it and served only to requests without checksums; a debugger then checks the
+PDB's ID against the module itself. A Windows PDB is never checked against a checksum (R-NUGET-021).
 
 ## What this does not cover
 

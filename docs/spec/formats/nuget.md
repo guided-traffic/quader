@@ -1,7 +1,6 @@
 # NuGet
 
-Status: built, except R-NUGET-011 (autocomplete), R-NUGET-021 and R-NUGET-022 (the symbol server and the symbol proxy), the pass-through
-of an upstream's vulnerability information of R-NUGET-023 (`nuget.vulnerabilityInfo: upstream`), R-NUGET-025 (the metadata reindex),
+Status: built, except the pass-through of an upstream's vulnerability information of R-NUGET-023 (`nuget.vulnerabilityInfo: upstream`), R-NUGET-025 (the metadata reindex),
 and R-NUGET-029 (upstream package digests from catalog leaves); R-NUGET-035 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) is built; NuGet v2 is deferred (INV-14)
 
@@ -95,10 +94,10 @@ acceptance suite draws that round trip all the same (R-NUGET-012).
 | Package metadata, SemVer 1 hive, gzip | `<feed>/registration-gz/` | GET, HEAD | yes | yes | yes | R-NUGET-009 |
 | Package metadata, SemVer 2 hive, gzip | `<feed>/registration-semver2/` | GET, HEAD | yes | yes | yes | R-NUGET-009 |
 | Search | `<feed>/search` | GET, HEAD | yes | yes | yes | R-NUGET-010 |
-| Autocomplete (P1) | `<feed>/autocomplete` | GET, HEAD | yes | yes | yes | R-NUGET-011 |
+| Autocomplete | `<feed>/autocomplete` | GET, HEAD | yes | yes | yes | R-NUGET-011 |
 | Package publish | `<feed>/package`, `<feed>/package/{id}/{version}` | PUT; DELETE, POST | yes | no | with deploy target | R-NUGET-006, R-NUGET-007 |
 | Symbol package publish | `<feed>/symbolpackage` | PUT | yes | no | with deploy target | R-NUGET-020 |
-| Symbol server (P1) | `<feed>/symbols/` | GET, HEAD | yes | yes | yes | R-NUGET-021, R-NUGET-022 |
+| Symbol server | `<feed>/symbols/` | GET, HEAD | yes | yes | yes | R-NUGET-021, R-NUGET-022 |
 | Vulnerability information (P1) | `<feed>/vulnerabilities/` | GET, HEAD | no | yes | yes | R-NUGET-023 |
 
 - The service index MUST be answered with an identical body at all three spellings, without a
@@ -146,14 +145,13 @@ values it knows, each resource MUST be listed under every alias in the table.
 | Metadata, SemVer 1, gzip | `RegistrationsBaseUrl/3.4.0` | `<feed>/registration-gz/` |
 | Metadata, SemVer 2, gzip | `RegistrationsBaseUrl/3.6.0` | `<feed>/registration-semver2/` |
 | Search | `SearchQueryService`, `SearchQueryService/3.0.0-beta`, `SearchQueryService/3.0.0-rc`, `SearchQueryService/3.5.0` | `<feed>/search` |
-| Autocomplete (P1) | `SearchAutocompleteService`, `…/3.0.0-beta`, `…/3.0.0-rc`, `…/3.5.0` | `<feed>/autocomplete` |
+| Autocomplete | `SearchAutocompleteService`, `…/3.0.0-beta`, `…/3.0.0-rc`, `…/3.5.0` | `<feed>/autocomplete` |
 | Vulnerability information (from M4b; the pass-through P1) | `VulnerabilityInfo/6.7.0` | `<feed>/vulnerabilities/index.json` |
 | README template (P1) | `ReadmeUriTemplate/6.13.0` | `<feed>/flatcontainer/{lower_id}/{lower_version}/readme` |
 
 - Publish and symbol publish entries appear only on local repositories and on virtual
   repositories with a deploy target (R-NUGET-019). Remote repositories never list them.
-- Autocomplete, vulnerability information and the README template appear once their P1
-  requirements are implemented; the vulnerability entry only when R-NUGET-023 has data to offer.
+- Autocomplete and the README template are listed in every class; the vulnerability entry only when R-NUGET-023 has data to offer.
   From M4b the vulnerability entry is listed on every repository class, local included, while
   `nuget.vulnerabilityInfo` is `local` and Quader's NuGet advisory data is complete
   ([vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-018).
@@ -163,8 +161,9 @@ values it knows, each resource MUST be listed under every alias in the table.
   ([signatures.md](../signatures.md) Q-SIG-36); also with stage 2 a package's bytes are never countersigned, and its receipt attestation
   is served by the management API (R-SIG-044, R-SIG-054).
 - The service index is rendered by `nuget.ServiceIndex` from the repository's base URL, key and class
-  alone. The MVP resources of the table are listed and served; the routes of an operation that is not built (autocomplete and the
-  symbol server, both P1) answer 501 `nuget_not_implemented` (Q-NUGET-32).
+  alone. The MVP resources of the table are listed and served; the routes of an operation that is not built (the
+  symbol server, P1) answer 501 `nuget_not_implemented` (Q-NUGET-32). Listing autocomplete raised `RenderVersion` to 3, so a client's
+  cached service index is not confirmed by a `304` (Q-NUGET-9).
 
 HTTP conventions for every NuGet endpoint:
 
@@ -582,7 +581,7 @@ the bytes live once in the blob store under their content address (INV-4).
 | `{lower_id}/{lower_version}/{lower_id}.{lower_version}.nupkg` | lead item: the package as received | ingestion; remote cache fill |
 | `{lower_id}/{lower_version}/{lower_id}.nuspec` | generated: the `.nuspec` bytes from inside the package | ingestion |
 | `{lower_id}/{lower_version}/{lower_id}.{lower_version}.snupkg` | the symbol package | R-NUGET-020 |
-| `{lower_id}/{lower_version}/.symbols/<entry path>` | generated: PDB files from the symbol package (P1) | R-NUGET-021 |
+| `{lower_id}/{lower_version}/.symbols/<entry path>` | generated, linked to the version: a PDB extracted from the symbol package by the job `nuget-symbol-index` | R-NUGET-021 |
 | `{lower_id}/{lower_version}/.embedded/icon`, `…/license`, `…/readme` | no item: the canonical path the read of an embedded file is decided on; the bytes are read out of the `.nupkg` (Q-NUGET-135) | — |
 
 Include and exclude patterns, claims and pin rules are name patterns matched against `lower_id`
@@ -1169,19 +1168,30 @@ permission and result filtering as R-NUGET-010:
 
 | Request | Response |
 |---|---|
-| `GET <feed>/autocomplete?q=&skip=&take=&prerelease=&semVerLevel=&packageType=` | `totalHits`, `data`: display names whose `lower_id` starts with `q` or has an ID token starting with `q`, among packages with at least one listed visible version; ordered by downloads descending, then `lower_id` |
-| `GET <feed>/autocomplete?id=&prerelease=&semVerLevel=` | `data`: listed visible versions of that ID (full form), ascending; empty array for an unknown ID |
+| `GET <feed>/autocomplete?q=&skip=&take=&prerelease=&semVerLevel=&packageType=` | `totalHits`, `data`: display names of packages with at least one listed visible version whose `lower_id` holds every word of `q` ([Q-NUGET-172](#q-nuget-172--autocomplete-reads-the-id-alone-and-ranks-exact-prefix-token-prefix-substring)): ranked the ID equal to the word, the ID starting with it, an ID token starting with it, the word inside the ID; then `lower_id`. Downloads do not rank until R-STOR-015 counts them, as in R-NUGET-010; an empty `q` lists every package by `lower_id` |
+| `GET <feed>/autocomplete?id=&prerelease=&semVerLevel=` | `data` alone: listed visible versions of that ID (full form) the caller may read, ascending ([Q-NUGET-173](#q-nuget-173--the-id-form-is-a-search-for-that-one-id)); empty array for an unknown ID or a text that is no ID, never 404 |
 
-`skip` and `take` follow R-NUGET-010. Remote repositories forward both forms to the upstream's
-autocomplete resource when it has one and `forwardSearch` is on (R-NUGET-016); virtual merging is
-R-NUGET-018.
+`skip` and `take` follow R-NUGET-010, and so do the bounds of `q` (1,024 bytes, 16 words; a 400 beyond them). `q` is split at white
+space into words, each folded like an ID; the query syntax of R-NUGET-010 (`field:value`, quotes) is not read: `title:x` is the word
+`title:x`. Both forms run on the road of the search: the read scope, the include and exclude patterns, the exposure of the endpoint
+(R-NUGET-034) and a remote's delivery rules (R-NUGET-035) decide them as they decide a search. Remote repositories forward both forms to
+the upstream's autocomplete resource when it has one and the forwarded search would be sent (R-NUGET-016: `forwardSearch`, the cache view,
+an endpoint that fills no caches, the withheld-query rule on every word or the ID); its answer is filtered as a forwarded search's
+([Q-NUGET-174](#q-nuget-174--a-forwarded-completion-is-filtered-by-the-rules-of-the-forwarded-search)), and an upstream without the
+resource, or one that fails, leaves the cache-only answer. Virtual merging is R-NUGET-018: the ID equal to a word first, then member by
+member; the id form lists the union of the members' versions. The service index lists the resource in every class under
+`SearchAutocompleteService`, `/3.0.0-beta`, `/3.0.0-rc` and `/3.5.0` (R-NUGET-002). Typo tolerance is not built ([H-2850](#h-2850--autocomplete-and-search-do-not-tolerate-a-typo)).
 
 Acceptance criteria:
 
 - `curl "<feed>/autocomplete?q=acme.w"` returns `["Acme.Widgets"]`; `q=widg` returns it too (token
   prefix).
+- `curl "<feed>/autocomplete?q=on"` ranks `Contoso.OnTime` (token prefix) before `Newtonsoft.Json` (the word inside the ID); a package
+  whose description holds the word and whose ID does not is no completion.
 - `curl "<feed>/autocomplete?id=acme.widgets&prerelease=true&semVerLevel=2.0.0"` lists every
   listed version, including build metadata where present.
+- Through a remote, `q` and `id` reach the upstream's autocomplete resource; an ID a claim keeps away from the remote is removed and
+  `totalHits` reduced; a withheld word is answered from the cache.
 - Typing `Acme` in the Visual Studio 2022 package manager search box offers `Acme.Widgets`
   (manual check, recorded per release).
 
@@ -1321,9 +1331,10 @@ Remote settings shared by all formats are fields of the `remote` section owned b
   their host is the upstream origin or matches `remote.extraHosts`; otherwise 502
   `foreign_host_denied` (R-REPO-043). `extraHosts` is the generic member of R-REPO-024 (Q-REPO-5);
   NuGet defines no host list of its own. For its default upstream the NuGet format registers the
-  proposed entry `{"pattern": "*.nuget.org", "sendCredentials": false}` in the format catalog
-  (R-NUGET-001, R-REPO-003), because nuget.org serves search and symbols from other `nuget.org`
-  hosts.
+  entries `{"pattern": "*.nuget.org", "sendCredentials": false}` and `{"pattern": "*.blob.core.windows.net",
+  "sendCredentials": false}` in the format catalog (R-NUGET-001, R-REPO-003), because nuget.org serves search and symbols from
+  other `nuget.org` hosts and its symbol server redirects a found file to Azure's blob storage (measured on 2026-12-07,
+  [Q-NUGET-178](#q-nuget-178--a-remote-of-nugetorg-asks-nugetorgs-symbol-server-any-other-remote-none-until-it-is-set)).
 - A Quader repository on another instance is a valid upstream: its service index is a plain v3
   index, so no special mode is needed.
 - The remote's own service index lists Quader URLs only (R-NUGET-002); it never lists publish
@@ -1339,12 +1350,14 @@ class: remote
 format: nuget
 remote:
   url: https://api.nuget.org/v3/index.json       # default (proposed) for NuGet remotes
-  extraHosts:                                    # proposed by the format for nuget.org (R-REPO-003)
+  extraHosts:                                    # the nuget.org preset's (R-REPO-003, R-REPO-062)
     - pattern: "*.nuget.org"
+      sendCredentials: false
+    - pattern: "*.blob.core.windows.net"
       sendCredentials: false
 nuget:
   forwardSearch: true                            # default (proposed); R-NUGET-016, decided in Q-NUGET-4
-  symbolServerUrl: https://symbols.nuget.org/download/symbols   # default (proposed); empty disables; P1
+  symbolServerUrl: https://symbols.nuget.org/download/symbols   # the nuget.org preset's; no default, omitted asks no symbol server (Q-NUGET-178)
   vulnerabilityInfo: local                       # default (proposed) while scanning is on, from M4b; local | upstream (P1) | off (R-NUGET-023)
 ```
 
@@ -1373,7 +1386,7 @@ time (R-REPO-043) apply. The NuGet plug-in classifies requests into descriptors 
 | `.nuspec` | artifact | `{lower_id}/{lower_version}/{lower_id}.nuspec` | upstream package content `.nuspec`, cached as an item of its own (Q-NUGET-54) |
 | any registration document | metadata | `{lower_id}/.registration/index.json` and `{lower_id}/.registration/page/{lower}/{upper}.json` (the bounds of the page in URL form, Q-NUGET-51) | upstream registration index of the discovered hive, plus every non-inlined page |
 | search, autocomplete | search | — | R-NUGET-016 |
-| symbol file (P1) | artifact; routing name = first segment of the key (the file name the debugger looks for) without its last extension, lowercased | `.symbols/<key>` | R-NUGET-022 |
+| symbol file | artifact; routing name = first segment of the key (the file name the debugger looks for) without its last extension, lowercased | `.symbols/<key>` without checksums, `.symbols/<file>/<index>/<checksums>/<file>` with them ([Q-NUGET-176](#q-nuget-176--a-remote-caches-a-symbol-file-per-set-of-checksums-and-a-refusal-without-checksums-is-a-miss)) | R-NUGET-022 |
 | vulnerability index and pages (P1) | metadata | `.vulnerabilities/index.json`, `.vulnerabilities/<name>.json` | R-NUGET-023 |
 
 - Stored upstream documents stay unchanged. Registration documents are not passed through: at
@@ -1827,11 +1840,12 @@ an API-key endpoint (R-NUGET-012):
 - The symbol push's commit transaction enqueues the indexing job of that one symbol package
   (Q-NUGET-11): kind `nuget-symbol-index` on queue `index`, dedup key
   `nuget-symbol-index:<version id>` in mode `exclusive`, arguments `version_id` and
-  `repository_id`. Serving PDBs to debuggers is P1 (R-NUGET-021); until it ships, the job reads
-  the state of the symbol package, records it as its result (`gone`, `indexed`, `stored`) and
-  leaves `indexed_at` unset (Q-NUGET-60). The release that ships R-NUGET-021 enqueues the same
-  job for every symbol package whose `indexed_at` is unset, through a data migration
-  ([architecture.md](../architecture.md) R-ARCH-026).
+  `repository_id`. The job extracts and keys the PDBs (R-NUGET-021) and records its result: `indexed_now` with the
+  number of files, `failed` with the reason of `index_error`, `indexed` for a package an earlier run indexed, `gone` for one
+  whose version went. A symbol package stored before the job indexed (when it only recorded the package, Q-NUGET-60) is not
+  indexed by a data migration: Quader is pre-alpha and keeps no migration path, so such a package's keys answer 404 until it is
+  pushed again into a fresh repository or the reindex of R-NUGET-025 enqueues it
+  ([Q-NUGET-179](#q-nuget-179--a-symbol-packages-pdbs-are-generated-items-of-its-version-published-one-by-one-and-served-once-indexed_at-is-set)).
 
 Data model:
 
@@ -1857,7 +1871,7 @@ Acceptance criteria:
   answers 409 `nuget_symbol_package_exists`.
 - The push enqueues exactly one `nuget-symbol-index` job, also when it is repeated; with the
   `worker` Deployment running, the job succeeds on the `index` queue and its result names the
-  state of the package.
+  state of the package (`indexed_now`, `failed`, `indexed` or `gone`).
 
 ### R-NUGET-021 · Symbol server for local repositories
 Priority: **P1** · Covers: PKG-NUGET-030
@@ -1870,7 +1884,12 @@ Protocol ([SSQP](https://github.com/dotnet/symstore/blob/main/docs/specs/Simple_
 | PDB kind | Index part of the key | Taken from |
 |---|---|---|
 | Portable PDB | GUID (32 lowercase hex) followed by `FFFFFFFF` | the PDB ID in the `#Pdb` stream |
-| Windows PDB | GUID (32 lowercase hex) followed by the age in hex without leading zeros | the PDB info stream of the MSF container |
+| Windows PDB | GUID (32 lowercase hex) followed by the age in hex without leading zeros | the GUID of the PDB info stream (stream 1) of the MSF container, the age of its DBI stream (stream 3) when that stream's header is valid, else the info stream's, as dotnet/symstore's key generator reads them ([Q-NUGET-179](#q-nuget-179--a-symbol-packages-pdbs-are-generated-items-of-its-version-published-one-by-one-and-served-once-indexed_at-is-set)) |
+
+The GUID is written as .NET's `Guid.ToString("N")` writes it: the first three fields as little-endian integers, then the last
+eight bytes. Verified against the assembly and the symbol package a .NET 10 SDK built: the key and the checksum read from the
+`.pdb` are the ones the assembly's CodeView and PDB checksum entries lead a debugger to
+(`TestR_NUGET_021_ThePortablePdbKeyAndChecksumAreTheOnesADebuggerAsksFor`).
 
 - Indexing runs as a job on the `worker` role, never in the push request (Q-NUGET-11).
   - One job per symbol package. The symbol push's commit transaction enqueues kind
@@ -1881,32 +1900,41 @@ Protocol ([SSQP](https://github.com/dotnet/symstore/blob/main/docs/specs/Simple_
     first, then each `.pdb` entry. It spools one extracted PDB at a time, with the spool
     reservation of [storage.md](../storage.md) R-STOR-004, and never the whole archive, so a symbol
     package larger than the worker's spool ([ha-and-helm.md](../ha-and-helm.md) R-HA-035) can
-    still be indexed. Each `.pdb` becomes a generated item (storage layout of R-NUGET-005), and its
-    key is computed and stored lowercased. For a Portable PDB the job also computes the checksum:
-    SHA-256 over the file with the 20-byte PDB ID zeroed
+    still be indexed. Each `.pdb` becomes a generated item linked to its version (storage layout of R-NUGET-005), published with its
+    key in one transaction of the publication port ([storage.md](../storage.md) Q-STOR-182), so it goes to the trash, comes back and
+    is removed with the version's other files. Its key is computed and stored lowercased. For a Portable PDB the job also computes
+    the checksum: SHA-256 over the file with the 20-byte PDB ID zeroed
     ([PE/COFF PDB checksum entry](https://github.com/dotnet/runtime/blob/main/docs/design/specs/PE-COFF.md)).
-  - One transaction inserts the package's rows and sets `indexed_at`. It first locks the
-    `nuget_symbol_package` row and skips the package when `indexed_at` is already set. A job
-    released by a drain ([ha-and-helm.md](../ha-and-helm.md) R-HA-011), retried after a crash or
-    started by a reindex therefore commits nothing twice. Objects written by a run that did not
-    commit are orphans, removed by the orphan sweep from P1 on
-    ([storage.md](../storage.md) R-STOR-026).
+  - The last transaction locks the `nuget_symbol_package` row and sets `indexed_at`, unless it is set already; a key is served
+    only once it is set. A job released by a drain ([ha-and-helm.md](../ha-and-helm.md) R-HA-011), retried after a crash or started
+    by a reindex therefore serves nothing it did not finish, and a run that starts again publishes the same items (an identical file
+    changes nothing) and writes the same rows. Objects written by a run that did not commit are orphans, removed by the orphan
+    sweep ([storage.md](../storage.md) R-STOR-026)
+    ([Q-NUGET-179](#q-nuget-179--a-symbol-packages-pdbs-are-generated-items-of-its-version-published-one-by-one-and-served-once-indexed_at-is-set)).
   - A package that cannot be indexed is not retried forever. A `.pdb` whose streams cannot be
     parsed, or one larger than the worker's spool can reserve, sets `index_error` (`unparseable`,
     `too_large`) together with `indexed_at`, is logged and counted (R-NUGET-028), and the job
-    succeeds; that package's keys answer 404. Transient failures (object storage, a spool
-    reservation that may succeed later) fail the attempt, and R-ARCH-016 retries it with backoff.
-    A reindex (R-NUGET-025) clears `index_error` and tries again.
+    succeeds; that package's keys answer 404, and the PDBs the run published of it are removed in the transaction that sets
+    `index_error`. `too_large` is a `.pdb` larger than the worker's spool budget or the installation's largest upload. Transient
+    failures (object storage, a spool reservation that may succeed later) fail the attempt, and R-ARCH-016 retries it with backoff.
+    A reindex (R-NUGET-025, not built: [H-2854](#h-2854--a-symbol-package-that-ended-with-index_error-cannot-be-indexed-again))
+    clears `index_error` and tries again.
   - Until its symbol package is indexed, a key answers 404. Proposed bound: a key is servable
     within 30 s at p99 after the symbol push's 201, under the reference load of
     [architecture.md](../architecture.md) R-ARCH-027.
 - Keys are compared case-insensitively. When several versions hold the same key, the newest
-  version's file is served.
-- When the request carries a `SymbolChecksum` header (`SHA256:<hex>`, several separated by `;`)
+  version's file is served: the newest by precedence whose PDB the request's checksums admit, that the caller may read and that
+  the endpoint exposes.
+- When the request carries a `SymbolChecksum` header (`SHA256:<hex>`, several separated by `;`, the algorithm and the hex read
+  without regard to case; an entry that does not read is left out)
   and the PDB is portable, the file is served only if one listed checksum matches; otherwise 404.
-- Response: 200 `application/octet-stream`; 404 for unknown keys, including the compressed
-  (`.pd_`) and pointer (`file.ptr`) probes debuggers send.
-- Authentication and permission as for package downloads (R-NUGET-012, R-NUGET-013).
+- Response: 200 `application/octet-stream` with `Vary: SymbolChecksum`, so a cache in front of the repository (a Bastion's, bastion.md
+  R-BAS-021) keeps the answers apart per checksum; 404 for unknown keys, including the compressed
+  (`.pd_`) and pointer (`file.ptr`) probes debuggers send, and for a key that is not three segments.
+- Authentication and permission as for package downloads (R-NUGET-012, R-NUGET-013): the read is decided on the version that holds
+  the file. On an endpoint with `exposure: rules` a file of a version the rules hide is not found (R-NUGET-034,
+  [Q-NUGET-177](#q-nuget-177--a-symbol-file-is-exposed-by-its-version-and-a-remotes-not-at-all-on-an-endpoint-with-rules)).
+- The version's page names the address beside the symbol package it holds (R-NUGET-038).
 - Users configure `<feed>/symbols/` as a symbol location in the debugger. Whether Visual Studio
   answers the Basic challenge for symbol servers was not verified; the acceptance test settles it.
 
@@ -1949,20 +1977,24 @@ Priority: **P1** · Covers: PKG-NUGET-031, PKG-NUGET-032
 
 - A remote repository with a non-empty `nuget.symbolServerUrl` answers
   `GET <feed>/symbols/<key>` by requesting `<symbolServerUrl>/<key>` (key lowercased) through the
-  remote request path, forwarding a `SymbolChecksum` header when present; the public gallery's
-  symbol server reportedly requires that header for Portable PDBs (not verified against Microsoft
-  documentation). The host must be the upstream origin or in `remote.extraHosts` (R-NUGET-014). Results
-  are cached as immutable artifacts under `.symbols/<key>`; a cached Portable PDB is checked
-  against the request's `SymbolChecksum` as in R-NUGET-021.
-- An upstream 404 enters the negative cache only for requests that carried a `SymbolChecksum`
-  header or for Windows PDB keys, so a probe without header cannot hide a file from a later
-  request with header.
-- The descriptor's variant (R-REPO-026) is the request's `SymbolChecksum` value, normalized
-  (lowercased, the checksums sorted and joined with `;`; empty without the header). Flight locks
-  and negative entries, which live in Valkey under keys hashed from it
-  ([architecture.md](../architecture.md) R-ARCH-030), are therefore kept apart per checksum. A miss
-  under one checksum never hides the file from a request with another. A cached file is served to
-  every request whose checksum it matches (R-NUGET-021).
+  remote request path, forwarding a `SymbolChecksum` header when present (written as debuggers write it, `SHA256:<HEX>`). The
+  setting has no default: a remote created from nuget.org's preset stores `https://symbols.nuget.org/download/symbols`, any other
+  asks no symbol server until it is set, and its keys answer 404
+  ([Q-NUGET-178](#q-nuget-178--a-remote-of-nugetorg-asks-nugetorgs-symbol-server-any-other-remote-none-until-it-is-set)). The
+  host must be the upstream origin or in `remote.extraHosts` (R-NUGET-014). Results are cached as immutable artifacts, and a cached
+  file stays when the symbol server no longer has it (R-REPO-029).
+- nuget.org's symbol server answers a request without `SymbolChecksum` with 403 whatever the key, and redirects a request whose
+  checksum it has to Azure's blob storage (measured on 2026-12-07). The remote request path reports the 403 as a refused credential
+  (502 `upstream_auth_failed`); for a symbol request without checksums it is the debugger's 404, which the debugger neither retries
+  nor counts against the symbol location
+  ([Q-NUGET-176](#q-nuget-176--a-remote-caches-a-symbol-file-per-set-of-checksums-and-a-refusal-without-checksums-is-a-miss)).
+- The checksums of a request are part of the cache path, normalized (lowercased, sorted, without duplicates):
+  `.symbols/<key>` without them, `.symbols/<file>/<index>/<algorithm>-<hex>[+…]/<file>` with them. The cache entry, its flight
+  lock and its negative entry, which live in Valkey under keys hashed from the path
+  ([architecture.md](../architecture.md) R-ARCH-030), are therefore kept apart per set of checksums: a miss under one set never
+  hides the file from a request with another, and a probe without checksums never hides it from a request with them. A Portable
+  PDB fetched for a set of checksums is stored only when one of them is its checksum (502 `upstream_package_mismatch` otherwise,
+  nothing stored), so a cached file is served only to requests whose checksum it matches (R-NUGET-021).
 - Patterns, claims and pin rules see the routing name of a symbol request (the key's first segment
   without its last extension, R-NUGET-015). A remote with `excludePatterns: ["Acme.*"]`, or a
   virtual repository in which `Acme.*` is claimed or pinned to local members, never asks the
@@ -1971,7 +2003,9 @@ Priority: **P1** · Covers: PKG-NUGET-031, PKG-NUGET-032
   covers is still requested upstream when a local member does not hold it (Security notes).
 - Symbol packages cannot be pushed into a remote repository (405).
 - A virtual repository answers symbol requests from its members in tier order: local symbol
-  files first, then remote caches, then remote upstreams.
+  files first, then remote caches, then remote upstreams, and names the member that answered in `Quader-Resolved-From`
+  (R-REPO-019). On an endpoint with `exposure: rules` its remote members' symbol files are not found
+  ([Q-NUGET-177](#q-nuget-177--a-symbol-file-is-exposed-by-its-version-and-a-remotes-not-at-all-on-an-endpoint-with-rules)).
 
 Acceptance criteria:
 
@@ -1983,6 +2017,8 @@ Acceptance criteria:
   again within the negative cache period.
 - With `Acme.*` claimed by `nuget-local`, a request through `nuget-all` for an `acme.payments.pdb`
   key that no local member holds answers 404 and the stub symbol server records no request.
+- A request without `SymbolChecksum` that the symbol server answers 403 (nuget.org's answer) answers 404, and a Portable PDB the
+  symbol server sends for a checksum that is not its own is not stored (502 `upstream_package_mismatch`).
 
 ### R-NUGET-023 · Vulnerability information
 Priority: **P1** · Covers: PKG-NUGET-051
@@ -2296,10 +2332,10 @@ Event catalog, schema and metric conventions are owned by
   `quader_nuget_remote_unparseable_packages_total{repo}` (the label is `repo`, as for the replay counter),
   `quader_nuget_search_forward_failures_total{repository}`,
   `quader_nuget_search_withheld_total{repository}` (R-NUGET-016),
-  `quader_nuget_push_replayed_total{repo}` (R-NUGET-006; `repo` is the repository label R-OPS-007 allows) and, from P1,
-  `quader_nuget_symbol_index_lag_seconds` (age of the oldest symbol package without `indexed_at`,
-  R-NUGET-021) and `quader_nuget_symbol_index_failures_total{repository,reason}` (packages that
-  ended with `index_error`). The forwarded-search cache reports through the core's
+  `quader_nuget_push_replayed_total{repo}` (R-NUGET-006; `repo` is the repository label R-OPS-007 allows) and
+  `quader_nuget_symbol_index_failures_total{repo,reason}` (packages that ended with `index_error`, R-NUGET-021; the gauge of the age
+  of the oldest symbol package without `indexed_at` is not built,
+  [H-2853](#h-2853--no-metric-shows-how-far-the-symbol-indexing-lags)). The forwarded-search cache reports through the core's
   `quader_cache_requests_total{cache="proxy_query_results"}`.
 - `package.published` and `package.deleted` of local NuGet repositories go to the revocation
   journal of [ha-and-helm.md](../ha-and-helm.md) R-HA-054, with the entry of R-NUGET-033. Both
@@ -2705,8 +2741,11 @@ document:
   remains. Exposure does not change a version's listed state.
 - **Service index.** On an endpoint with `exposure: rules` it lists no publish and no symbol publish
   resource, because the endpoint accepts no writes (Q-EP-68); a push, delete or relist sent to the
-  package URL answers 403 `endpoint_read_only`. The symbol server and vulnerability resources (P1) are not listed there and
+  package URL answers 403 `endpoint_read_only`. The vulnerability resources (P1) are not listed there and
   answer 404 until their requirements specify their filter.
+- **Symbol files.** A local file is served when the rules expose the version that holds it, as the package's files are; a remote's
+  symbol file belongs to no version the rules could expose and is not found, directly and through a virtual repository
+  ([Q-NUGET-177](#q-nuget-177--a-symbol-file-is-exposed-by-its-version-and-a-remotes-not-at-all-on-an-endpoint-with-rules)).
 - **Version ranges** in rules use NuGet's interval notation (`[2.0,4.0)`; a bare `2.0` means "2.0
   or higher"), compared after the normalization of R-NUGET-003; `ValidateRange` refuses what the
   NuGet client's range parser refuses, floating versions included. The version names of a rule's
@@ -2890,9 +2929,10 @@ notwendigen Metainformationen vorhanden sind, soll sie von uns verwendet und dar
   details. The frameworks of the dependency groups that no folder names (compared in the folders' short form: `.NETStandard2.0` is
   `netstandard2.0`) stand beside them under **Frameworks of the dependencies**, so a meta-package without folders still names its
   frameworks ([Q-NUGET-158](#q-nuget-158--the-file-list-is-read-from-the-central-directory-at-ingestion-and-by-a-job-for-a-version-stored-before)).
-- **Symbols**: a version that holds a `.snupkg` (R-NUGET-020) says **Symbols** in Package details, with the file's name and that no
-  debugger can read them from Quader yet: the symbol server (R-NUGET-021) is not built
-  ([Q-NUGET-160](#q-nuget-160--symbols-are-read-from-the-versions-files-and-the-page-says-that-no-debugger-reads-them-yet)).
+- **Symbols**: a version that holds a `.snupkg` (R-NUGET-020) says **Symbols** in Package details, with the file's name and the
+  address of the symbol server of the repository that holds it, `<base>/api/nuget/<projectKey>/<repoKey>/v3/symbols/`, the symbol
+  location a debugger is given (R-NUGET-021,
+  [Q-NUGET-160](#q-nuget-160--symbols-are-read-from-the-versions-files-and-the-page-says-that-no-debugger-reads-them-yet)).
 - **The repository's branch and commit** of the `.nuspec`'s `repository` element stand in the version's row of links after the source
   ("Branch main", "Commit 4b7e2a9c1d3f"), links where the repository's address is an https address of a host whose addresses of a branch and a commit the page knows (GitHub, GitLab, Bitbucket,
   Azure DevOps), the text elsewhere ([api-and-ui.md](../api-and-ui.md) Q-UI-1362).
@@ -3975,7 +4015,7 @@ Context: R-NUGET-028 names eleven handlers for the HTTP metrics. The route name 
 | (b) One route per handler name, dispatching inside | A matcher per resource and a handler that looks at the path | Exactly the names of the table | The route table stops being the list of operations; the coarse check, `Kind` and `Action` differ per operation and a route has one of each |
 | (c) Free names and a mapping to the eleven for the metric | The metric label is derived | Both lists as they are | A second list to keep in step |
 
-**Choice:** (a). Every operation of the table is one route with its own kind and action; the handlers are methods named in the table and live in `handlers_stub.go` until the package that builds them moves them into a file of its own, so the table is written once.
+**Choice:** (a). Every operation of the table is one route with its own kind and action; the handlers are methods named in the table and live in `handlers_stub.go` until the package that builds them moves them into a file of its own, so the table is written once. Since autocomplete and the symbol server were built (2026-12-07) every route has its handler, and the file is gone.
 
 **Applied in the spec:** R-NUGET-028 (the handler names). Code: [routes.go](../../../internal/formats/nuget/routes.go). Tests: `TestR_NUGET_028_RouteNamesAreTheHandlerNames`.
 
@@ -4013,7 +4053,7 @@ Context: the skeleton routes every operation of the table and serves the service
 
 **Rationale:** the window is one phase on a development branch. The development agent revisits this if a release is cut with a handler still a stub, which the roadmap does not plan.
 
-**Applied in the spec:** R-NUGET-002 (the note on the resources). Code: [handlers_stub.go](../../../internal/formats/nuget/handlers_stub.go), [format.go](../../../internal/formats/nuget/format.go) `Inspect`. Tests: `TestR_NUGET_001_AnOperationThatIsNotBuiltAnswers501`. The `Inspect` clause is replaced by [Q-NUGET-38](#q-nuget-38--the-roads-around-the-push-route-inspect-reads-the-package-the-commit-refuses-it): `Inspect` reads the package, and the 501 moved to the commit of an upload that is not a push; the push, the unlist, the relist and the delete are built.
+**Applied in the spec:** R-NUGET-002 (the note on the resources). Code: [format.go](../../../internal/formats/nuget/format.go) `Inspect`, [errors.go](../../../internal/formats/nuget/errors.go) `notImplemented`. The route stubs and their test `TestR_NUGET_001_AnOperationThatIsNotBuiltAnswers501` went when the last two routes were built (2026-12-07). The `Inspect` clause is replaced by [Q-NUGET-38](#q-nuget-38--the-roads-around-the-push-route-inspect-reads-the-package-the-commit-refuses-it): `Inspect` reads the package, and the 501 moved to the commit of an upload that is not a push; the push, the unlist, the relist and the delete are built.
 
 ### Q-NUGET-33 · The clients image: one .NET SDK, and nuget.exe on Mono
 
@@ -4573,6 +4613,11 @@ Context: Q-NUGET-11 decided that the symbol push enqueues one `nuget-symbol-inde
 **Rationale:** it keeps the one property that matters for the later work, that `indexed_at IS NULL` means "not yet indexed", and it makes the transactional enqueue and the worker path a tested fact now. The handler is idempotent and reads one row. The development agent revisits this when R-NUGET-021 is built: the handler then gains the extraction and sets `indexed_at`, and the data migration enqueues the packages with `indexed_at` unset.
 
 **Applied in the spec:** R-NUGET-020 (the job paragraph and the acceptance criteria). Code: [symbols.go](../../../internal/formatdata/nuget/symbols.go), [handlers_symbols.go](../../../internal/formats/nuget/handlers_symbols.go). Tests: `TestR_NUGET_020_TheIndexingJobRunsOnAWorkerAndRecordsWhatItFound`, `TestR_NUGET_020_ASymbolPushIsStoredLinkedAndQueuedForIndexing`.
+
+Revisited on 2026-12-07, when R-NUGET-021 was built: the handler extracts and sets `indexed_at` as the rationale said, and the data
+migration it named is not written. Quader is pre-alpha and keeps no migration path (the owner's rule of 2026-11-06, CLAUDE.md), so a
+symbol package an installation stored before is not indexed by the upgrade
+([Q-NUGET-179](#q-nuget-179--a-symbol-packages-pdbs-are-generated-items-of-its-version-published-one-by-one-and-served-once-indexed_at-is-set)).
 
 ### Q-NUGET-61 · How deep a symbol push looks, and what it writes
 
@@ -6080,6 +6125,11 @@ Context: R-NUGET-038. A `.snupkg` is linked to its version (R-NUGET-020), so it 
 
 **Choice:** (a). **Revisit** when R-NUGET-021 ships: the fact then names the address of Visual Studio's symbol location.
 
+Revisited on 2026-12-07, when R-NUGET-021 was built: the fact names the symbol server of the repository that holds the symbol package,
+`<origin>/api/nuget/<projectKey>/<repoKey>/v3/symbols/`, the address taken from the file's content address and the page's origin;
+without a repository in that address it names the file alone. Code: `symbols` of
+[package-version-view.ts](../../../web/src/app/views/packages/package-version-view.ts).
+
 ### Q-NUGET-161 · An install command writes the ID in its declared casing
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
@@ -6180,6 +6230,155 @@ fixed bounds, OCI a manifest within `MaxDocumentBytes`; the gap was NuGet's alon
 **Applied in the spec:** R-NUGET-015. Code: `InspectFill` of [remote_fill.go](../../../internal/formats/nuget/remote_fill.go),
 `context` and `remoteContext` of [remote.go](../../../internal/formathost/remote.go).
 
+### Q-NUGET-172 · Autocomplete reads the ID alone and ranks exact, prefix, token prefix, substring
+
+Status: **Decided by the development agent under the owner's rule of 2026-12-06** (the best possible search: a piece inside a word is
+found, results ranked by how well they match) — a question whose answer follows from a rule he gave is decided, not presented.
+
+Context: R-NUGET-011 named an ID that starts with `q` or has an ID token starting with `q`, ordered by downloads. The owner's rule asks
+every search to find a piece inside a word and to rank exact, prefix, word start, substring, similarity. Downloads are 0 until R-STOR-015
+counts them (R-NUGET-010). `pg_trgm` is required since that decision and not yet in the database.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The search's statements with a field `name` of autocomplete's own: a word matches the ID that contains it or has an ID token starting with it; rank equal, prefix, token prefix, substring, then `lower_id` (chosen) | One road for search and autocomplete | The owner's order; `q=tonsoft` completes `Newtonsoft.Json`; the read scope, the patterns, the delivery rules, the exposure and the virtual merge are the search's and need no second test; the scan of a row-level caller is the search's | Three statements grow by one `CASE` arm each |
+| (b) The spec as written: prefix and token prefix only, by downloads | nuget.org's behaviour | Fewer matches to rank | Below the owner's rule; the order would be `lower_id` alone while downloads are 0 |
+| (c) A statement of its own over `lower_id` | Separate SQL | Simpler statement | Every rule of who sees what written twice |
+
+**Choice:** (a). `q`'s words are split at white space and folded like an ID; the query syntax of R-NUGET-010 is not read, and the field
+`name` is not one of its fields, so a user's search never reaches it. Typo tolerance is the open part of the rule
+([H-2850](#h-2850--autocomplete-and-search-do-not-tolerate-a-typo)). **Applied in the spec:** R-NUGET-011. Code:
+[autocomplete.go](../../../internal/formats/nuget/search/autocomplete.go), the field `name` of
+[nuget_search.sql](../../../internal/meta/postgres/queries/nuget_search.sql), [handlers_autocomplete.go](../../../internal/formats/nuget/handlers_autocomplete.go).
+
+### Q-NUGET-173 · The id form is a search for that one ID
+
+Status: **Decided by the development agent** on 2026-12-07 — selected from the options below; it stands until the owner objects.
+
+Context: R-NUGET-011. The id form lists the versions of one ID; R-NUGET-034 decides per version what a caller may read, and a virtual
+repository unites its members' versions.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A search with the term `packageid:<id>` and a page of one package; the hit's listed versions are the answer (chosen) | The search's road | The caller's read per version, the exposure, the delivery rules and the virtual union of versions (R-NUGET-018 step 4) as the search decides them; a remote member forwards it like a search | The answer is read through a search hit |
+| (b) The flat container's version list | `FlatIndex` | Cached | Lists unlisted versions, which autocomplete must not; a remote's list would cost a metadata fetch where the protocol forwards |
+
+**Choice:** (a). An `id` that cannot be an ID answers an empty list without a read. Through a virtual repository a remote member's version
+outside the endpoint's view is dropped alone, since the answer shows no package-level field of the latest version. **Applied in the
+spec:** R-NUGET-011.
+
+### Q-NUGET-174 · A forwarded completion is filtered by the rules of the forwarded search
+
+Status: **Decided by the development agent** on 2026-12-07 — selected from the options below; it stands until the owner objects.
+
+Context: R-NUGET-011, R-NUGET-016. An upstream's autocomplete answers with bare strings: IDs without versions for the q form, versions
+for the id form. The forwarded search decides each result by its versions (Q-NUGET-74, Q-NUGET-78), which an ID completion does not carry.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) An ID is kept when it is an ID a client requests, the remote's patterns admit it, its delivery rules do not refuse it whole, no claim or pin rule keeps it away, and the caller may read the package (`MayRead` without a version); the counts are the search's (Q-NUGET-163). The id form's versions go through the forwarded search's filter as one result, then the request's pre-release and SemVer 2.0.0 filters again (chosen) | The search's rules on what the answer holds | Nothing a search would remove is completed; the match rests on the ID alone, so no hidden version's text decides it | A caller who may read the package but none of its versions upstream sees the ID |
+| (b) Fetch each completed ID's registration to decide per version | Exact | — | One upstream request per completion, inside a keystroke's answer |
+
+**Choice:** (a). The forward reuses the search's pass-through, cache period (`nuget.search.remote_result_ttl`), counters
+(`quader_nuget_search_withheld_total`, `quader_nuget_search_forward_failures_total`) and fall back to the cache-only answer.
+**Applied in the spec:** R-NUGET-011. Code: [search_autocomplete.go](../../../internal/formats/nuget/search_autocomplete.go),
+`UpstreamQuery` of [remote.go](../../../internal/formats/nuget/remote.go).
+
+### Q-NUGET-176 · A remote caches a symbol file per set of checksums, and a refusal without checksums is a miss
+
+Status: **Decided by the development agent** on 2026-12-07 — selected from the options below; it stands until the owner objects.
+
+Context: R-NUGET-022 asked for the request's `SymbolChecksum` as the descriptor's variant (R-REPO-026), so that the flight locks and the
+negative entries of one set of checksums are kept apart from another's, and for no negative entry from a probe without checksums. The
+core's road of a remote artifact carries no variant: `formats.RemoteFetcher.Artifact` takes a path and the digests, the engine asks
+the format's `UpstreamRequest` with an empty variant, and records a negative entry for every 404 it meets. Measured on 2026-12-07
+against nuget.org's symbol server: a request without `SymbolChecksum` answers 403 whatever the key, a wrong checksum 404, the right one
+302 to Azure's blob storage, key and checksum in any case.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The checksums in the cache path (chosen) | `.symbols/<key>` without checksums, `.symbols/<file>/<index>/<algorithm>-<hex>[+…]/<file>` with them; `UpstreamRequest` reads them back from the path into `SymbolChecksum`; a Portable PDB fetched for a set is stored only when one of the set is its checksum; a 403 of the symbol server to a request without checksums is the debugger's 404 | Everything R-NUGET-022 asks of the variant (entries, locks, negative entries apart per set) with the core as it is; a probe without checksums can no longer hide a file from a request with them, so its negative entry harms nothing; the routing name stays the key's first segment | A file asked for with and without checksums is cached twice (one blob, two items); a cached file fetched without checksums is not served to a request with them, which fetches again once |
+| (b) A variant argument on the artifact road | As R-NUGET-022 wrote it | One cache entry per key | A change of the frozen contract and of every format's call for one format's need |
+| (c) Bypass the engine for symbol files (`Exchange`, a cache of the format's own) | Full control | — | The collapsing, the circuit, the egress rules and the immutable cache rebuilt for one route |
+
+**Choice:** (a). The 403 is mapped only for a request without checksums: with checksums nuget.org answers a miss with 404, and a 403
+there stays the refused credential it says.
+
+**Applied in the spec:** R-NUGET-015 (the symbol row of the descriptor table), R-NUGET-022. Code: `SymbolCachePath`,
+`symbolMiss` of [handlers_symbols_serve.go](../../../internal/formats/nuget/handlers_symbols_serve.go), `symbolRequest` of
+[remote.go](../../../internal/formats/nuget/remote.go), `inspectSymbolFill` of
+[remote_fill.go](../../../internal/formats/nuget/remote_fill.go). Tests: `TestR_NUGET_022_TheCachePathOfASymbolRequestNamesItsChecksums`,
+`TestR_NUGET_022_AFileFetchedForChecksumsIsHeldToThem`, `TestR_NUGET_022_ASymbolServerThatRefusesARequestWithoutChecksumsIsAMiss`,
+`TestR_NUGET_022_ARemoteAsksItsSymbolServerAndAVirtualRepositoryItsMembers`.
+
+### Q-NUGET-177 · A symbol file is exposed by its version, and a remote's not at all, on an endpoint with rules
+
+Status: **Decided by the development agent** on 2026-12-07 — selected from the options below; it stands until the owner objects.
+
+Context: R-NUGET-034 left the symbol server unlisted and 404 on an endpoint with `exposure: rules` "until its requirement specifies its
+filter". A local symbol file belongs to the version whose symbol package held it; a file a remote caches from its symbol server belongs
+to no version: the key names an assembly, not a package.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A local file by its version's exposure; a remote's file not found (chosen) | The rule of the package's files for what has a version; nothing that has none | Nothing reaches an endpoint's customers that its rules did not name; the published symbols of an exposed version work there | A customer whose rules expose `Newtonsoft.Json` gets no symbols of it from nuget.org through Quader |
+| (b) A remote's file by the routing name as a package name | Assembly names taken as IDs | More symbols on such endpoints | The rules name packages; an assembly name that equals an exposed ID would expose a file of another package |
+| (c) Nothing on such an endpoint | Simplest | — | The symbols of the exposed packages are withheld too |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-NUGET-021, R-NUGET-022, R-NUGET-034. Code: `localSymbol`, `remoteSymbols`, `virtualSymbols` of
+[handlers_symbols_serve.go](../../../internal/formats/nuget/handlers_symbols_serve.go).
+
+### Q-NUGET-178 · A remote of nuget.org asks nuget.org's symbol server, any other remote none until it is set
+
+Status: **Decided by the development agent** on 2026-12-07 — selected from the options below; it stands until the owner objects.
+
+Context: R-NUGET-014 proposed `nuget.symbolServerUrl: https://symbols.nuget.org/download/symbols` as the default. A default in the
+schema applies to every remote, also one whose upstream is an Azure Artifacts feed or another Quader, whose `remote.extraHosts` does not
+admit nuget.org's hosts: each debugger probe through it would be refused with 502 `foreign_host_denied`, and through a virtual
+repository that 502 is the walk's answer when no member has the file (R-REPO-019 step 7). nuget.org's symbol server also redirects a
+found file to `*.blob.core.windows.net` (measured on 2026-12-07), outside `*.nuget.org`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) No default; nuget.org's preset stores the address with its URL, and its hosts include `*.blob.core.windows.net` (chosen) | The preset's `Settings` (R-REPO-062, Q-REPO-379), as Debian's presets carry their keys | The field shows what the remote asks, a value or nothing (the owner's rule: a default is a value in the field); a remote of another upstream asks nothing it cannot reach; a remote of nuget.org follows the redirect | An administrator who wants symbols from another server sets the address and its host |
+| (b) The schema's default, as proposed | Every remote asks nuget.org | No setting to write for nuget.org | Every remote of another upstream answers debuggers 502 |
+| (c) A default derived from the upstream URL when the document leaves it out | Right for both | — | A hidden rule the field does not show |
+
+**Choice:** (a). The setting is an expert one: the creation form shows it in Advanced settings, the settings page in the format's
+section, with the schema's description.
+
+**Applied in the spec:** R-NUGET-014 (the hosts and the configuration example), R-NUGET-022. Code:
+[format.go](../../../internal/formats/nuget/format.go) (the preset), [settings.schema.json](../../../internal/formats/nuget/settings.schema.json),
+[openapi.yaml](../../../api/openapi.yaml) `NugetSettings`. Tests: `TestR_NUGET_001_TheDescriptorCarriesTheCatalogFacts`,
+`TestR_ARCH_008_TheSettingsSchemaIsEnforcedPerClass`.
+
+### Q-NUGET-179 · A symbol package's PDBs are generated items of its version, published one by one and served once indexed_at is set
+
+Status: **Decided by the development agent** on 2026-12-07 — selected from the options below; it stands until the owner objects.
+
+Context: R-NUGET-021 asked for each `.pdb` as a generated item, one PDB spooled at a time, and "one transaction" that inserts the rows
+and sets `indexed_at`. The publication port (Q-STOR-182) writes package-less generated items in its own transaction per call; a
+package-less item would stay when its version is removed. A Windows PDB carries its age twice, in the info stream and the DBI stream.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One publication per PDB that links the item to its version and writes its key; a last transaction under the package's row lock sets `indexed_at` (or `index_error`, removing what the run published); a key is served only once `indexed_at` is set (chosen) | Each PDB spooled once (the port takes a spooled body) and published with its row; the version owns the files, as it owns its generated `.nuspec` | One PDB on the spool at a time; the trash, the restore and the removal of the version take the files with no code of the format; a run cut off serves nothing, a retry writes the same items and rows | A key's rows exist before `indexed_at` and are not served until then |
+| (b) Spool every PDB, one publication for all | One transaction | Literal | Every PDB of the package on the spool at once |
+| (c) Package-less items, removed by the format's removal hook | The port as it is | — | A second removal road beside the version's, and the trash would miss them |
+
+**Choice:** (a). The age of a Windows PDB's key is the DBI stream's when its header is valid, else the info stream's, as
+dotnet/symstore's key generator reads it (its `PDBFile` and `PDBFileKeyGenerator`; read on 2026-12-07). No data migration enqueues the
+symbol packages stored before (Q-NUGET-60, the pre-alpha rule).
+
+**Applied in the spec:** R-NUGET-005 (the storage layout), R-NUGET-020, R-NUGET-021. Code:
+[symbols.go](../../../internal/formatdata/nuget/symbols.go) `Indexer`, [pdb.go](../../../internal/formats/nuget/symbols/pdb.go),
+[publish.go](../../../internal/items/publish.go) (`GeneratedFile.Spooled`), [nuget_symbols.sql](../../../internal/meta/postgres/queries/nuget_symbols.sql).
+Tests: `TestR_NUGET_021_ThePortablePdbKeyAndChecksumAreTheOnesADebuggerAsksFor`, `TestR_NUGET_021_TheWindowsPdbKeyIsItsGuidAndTheDbiAge`,
+`TestR_NUGET_021_ABrokenPdbIsUnparseable`, `TestR_NUGET_021_ADebuggerGetsThePdbOfAnIndexedSymbolPackageByItsKey`,
+`TestR_NUGET_020_TheIndexingJobRunsOnAWorkerAndRecordsWhatItFound`.
+
 ## What this does not cover
 
 ### H-1680 · A remote shows no README and no license of a package it has not cached
@@ -6207,6 +6406,36 @@ documented resources; that was not checked against a request log. The manual che
 The end-to-end set of NuGet asks the README route for a package `dotnet pack` built with its README file and expects 200 (its status
 only, `TestNuGetVisibility_R_AUTHZ_034` in [nuget_visibility_test.go](../../../test/e2e/nuget_visibility_test.go)); that leg was not run
 for this change on the development machine.
+
+### H-2850 · Autocomplete and search do not tolerate a typo
+
+The owner's rule of 2026-12-06 asks every search to find a name despite a typo, ranked after the exact, prefix, word-start and
+substring matches. Autocomplete (Q-NUGET-172) and the search of R-NUGET-010 find the word inside an ID, but `q=newtonsfot` finds
+nothing: the similarity needs `pg_trgm`, which Q-API-274 now requires and no migration creates yet. Live today for every NuGet
+repository of every class (a remote that forwards gets the upstream's own matching); it closes when the trigram index lands and the
+field `name` adds a similarity arm below the substring.
+
+### H-2853 · No metric shows how far the symbol indexing lags
+
+R-NUGET-028 names `quader_nuget_symbol_index_lag_seconds`, the age of the oldest symbol package without `indexed_at`; it is not built.
+The failures are counted (`quader_nuget_symbol_index_failures_total{repo,reason}`) and the jobs are visible in the job API and in
+`quader_jobs_*`, but a worker pool that falls behind shows only as debuggers' 404s for fresh pushes. Live today for every local
+repository that takes symbol packages.
+
+### H-2854 · A symbol package that ended with index_error cannot be indexed again
+
+The reindex of R-NUGET-025, which clears `index_error` and enqueues the job again, is not built, and nothing else enqueues it: a package
+that ended `unparseable` or `too_large` keeps answering 404 for its keys, also after the cause is gone (a parser fix, a larger spool). The
+same holds for a symbol package stored before the job indexed (Q-NUGET-60, Q-NUGET-179). Live today; real where an installation held
+symbol packages before 2026-12-07 or meets a PDB the parser refuses.
+
+### H-2855 · No debugger was run against the symbol server
+
+The keys and the checksums are verified against what a .NET 10 SDK's assembly names (the CodeView and the PDB checksum entries) and
+against nuget.org's answers measured with curl, not against a debugger's requests: `dotnet-symbol`, Visual Studio and WinDbg were not
+run, so whether Visual Studio answers the Basic challenge of a symbol location (R-NUGET-021) and the manual check of its last criterion
+are open, and the criterion against nuget.org's live symbol server (R-NUGET-022, the closing run of Test and Release) was not run. A
+debugger that sends a key shape other than `<file>/<index>/<file>` gets 404. Live today.
 
 ### H-35 · Cached NuGet packages are not checked against an upstream digest
 

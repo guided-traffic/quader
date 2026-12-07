@@ -57,7 +57,17 @@ Restoring needs read, pushing and relisting deploy, unlisting and deleting delet
 
 `packages.lock.json` (switched on with `RestorePackagesWithLockFile`) records each package's content hash and no source, so it moves to another repository that serves the same bytes. A failed push prints the status only; `curl` shows the code in the body, and the guide's troubleshooting table explains each.
 
-Visual Studio and the package page show the icon, licence and README a package embeds; a remote has them for the versions it cached.
+Visual Studio and the package page show the icon, licence and README a package embeds; a remote has them for the versions it cached. Autocomplete completes package IDs as you type in Visual Studio's package manager and lists the versions of an ID; it finds a word anywhere in an ID and ranks exact and leading matches first.
+
+## Debug with symbols
+
+Push the `.snupkg` beside the package, as `dotnet pack -p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg` builds it. Within seconds the repository's symbol server serves its PDBs: add `<base URL>/api/nuget/<project>/<repository>/v3/symbols/` as a symbol location (Visual Studio: **Tools › Options › Debugging › Symbols**; `dotnet-symbol --server-path`). The version's page names the address.
+
+| Class | Symbols from |
+|---|---|
+| Local | The symbol packages pushed to it |
+| Remote | Its **Symbol server URL**: a remote of nuget.org asks nuget.org's symbol server and keeps what it fetched |
+| Virtual | Its local members first, then its remotes; a name a local member claims is never asked for upstream |
 
 What an endpoint with exposure rules serves of NuGet is on [Endpoints](../operate/endpoints.md#nuget-through-a-customer-endpoint).
 
@@ -65,12 +75,13 @@ What an endpoint with exposure rules serves of NuGet is on [Endpoints](../operat
 
 **Who:** the project's Owner, and holders of `repositories:write-config`
 
-A remote starts at **nuget.org** (`https://api.nuget.org/v3/index.json`, further hosts `*.nuget.org`), with a metadata period of 300 seconds and a remembered "not found" of 1,800 seconds. The format's own settings are in **NuGet settings**:
+A remote starts at **nuget.org** (`https://api.nuget.org/v3/index.json`, further hosts `*.nuget.org` and `*.blob.core.windows.net`), with a metadata period of 300 seconds and a remembered "not found" of 1,800 seconds. The format's own settings are in **NuGet settings**:
 
 | Class | Setting | Default | What it does |
 |---|---|---|---|
 | Local | **Delete mode** | **Unlist** | What a client's delete does: **Unlist**, or **Delete for good**, which keeps the number blocked. A delete in the UI or the API always removes |
 | Remote | **Forward search** | on | Passes searches to the upstream, so clients find packages nobody fetched yet; off answers from the cache and no search term leaves your network |
+| Remote | **Symbol server URL** | nuget.org's for a remote of nuget.org, else empty | Where debuggers' symbol requests go when the cache lacks the file; empty serves only the cache |
 | Every class | **Vulnerability information** | **Automatic** | **From Quader's advisory data** lists it in the service index, so `dotnet restore` reports known vulnerabilities (NU1901 to NU1904); **Off** lists nothing |
 
 **Automatic** takes Quader's advisory data while vulnerability scanning is on and its OSV source is not off. The installation's limits of a package and of search are the keys of [`nuget`](../reference/configuration.md#nuget).
@@ -78,4 +89,3 @@ A remote starts at **nuget.org** (`https://api.nuget.org/v3/index.json`, further
 ## Not available
 
 - NuGet v2 addresses.
-- Autocomplete and the symbol server for debuggers answer `501`.

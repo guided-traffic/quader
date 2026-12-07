@@ -13132,10 +13132,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-133 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+140 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 133 questions</summary>
+<summary>Q-NUGET: 140 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13272,6 +13272,13 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-163](spec/formats/nuget.md#q-nuget-163--a-row-level-callers-count-of-a-forwarded-search-is-what-the-pages-seen-support) | A row-level caller's count of a forwarded search is what the pages seen support | Decided by the development agent under the owner's rule of 2026-12-02 | (a), no new setting. | — |
 | [Q-NUGET-170](spec/formats/nuget.md#q-nuget-170--a-fill-of-a-package-queues-a-job-that-reads-its-registration-through-the-remote) | A fill of a package queues a job that reads its registration through the remote | Decided by the development agent under the owner's rule of 2026-12-02 | (a), no new setting. | — |
 | [Q-NUGET-171](spec/formats/nuget.md#q-nuget-171--a-cached-package-is-read-within-the-replicas-archive-limits) | A cached package is read within the replica's archive limits | Decided by the development agent under the owner's rule of 2026-12-02 | (a), an addition to the frozen contract that keeps `ContractVersion` ([ADR-326](#adr-326--a-remote-adapter-call-carries-the-replicas-data-port)). | [ADR-326](#adr-326--a-remote-adapter-call-carries-the-replicas-data-port) |
+| [Q-NUGET-172](spec/formats/nuget.md#q-nuget-172--autocomplete-reads-the-id-alone-and-ranks-exact-prefix-token-prefix-substring) | Autocomplete reads the ID alone and ranks exact, prefix, token prefix, substring | Decided by the development agent under the owner's rule of 2026-12-06 | (a) The search's statements with a field `name` of autocomplete's own: a word matches the ID that contains it or has an ID token starting with it; rank equal, prefix, token prefix, substring, then `lower_id` | — |
+| [Q-NUGET-173](spec/formats/nuget.md#q-nuget-173--the-id-form-is-a-search-for-that-one-id) | The id form is a search for that one ID | Decided by the development agent on 2026-12-07 | (a) A search with the term `packageid:<id>` and a page of one package; the hit's listed versions are the answer | — |
+| [Q-NUGET-174](spec/formats/nuget.md#q-nuget-174--a-forwarded-completion-is-filtered-by-the-rules-of-the-forwarded-search) | A forwarded completion is filtered by the rules of the forwarded search | Decided by the development agent on 2026-12-07 | (a) An ID is kept when it is an ID a client requests, the remote's patterns admit it, its delivery rules do not refuse it whole, no claim or pin rule keeps it away, and the caller may read the package (`MayRead` without a version); the counts are the search's (Q-NUGET-163). The id form's versions go through the forwarded search's filter as one result, then the request's pre-release and SemVer 2.0.0 filters again | — |
+| [Q-NUGET-176](spec/formats/nuget.md#q-nuget-176--a-remote-caches-a-symbol-file-per-set-of-checksums-and-a-refusal-without-checksums-is-a-miss) | A remote caches a symbol file per set of checksums, and a refusal without checksums is a miss | Decided by the development agent on 2026-12-07 | (a) The checksums in the cache path | — |
+| [Q-NUGET-177](spec/formats/nuget.md#q-nuget-177--a-symbol-file-is-exposed-by-its-version-and-a-remotes-not-at-all-on-an-endpoint-with-rules) | A symbol file is exposed by its version, and a remote's not at all, on an endpoint with rules | Decided by the development agent on 2026-12-07 | (a) A local file by its version's exposure; a remote's file not found | — |
+| [Q-NUGET-178](spec/formats/nuget.md#q-nuget-178--a-remote-of-nugetorg-asks-nugetorgs-symbol-server-any-other-remote-none-until-it-is-set) | A remote of nuget.org asks nuget.org's symbol server, any other remote none until it is set | Decided by the development agent on 2026-12-07 | (a) No default; nuget.org's preset stores the address with its URL, and its hosts include `*.blob.core.windows.net` | — |
+| [Q-NUGET-179](spec/formats/nuget.md#q-nuget-179--a-symbol-packages-pdbs-are-generated-items-of-its-version-published-one-by-one-and-served-once-indexed_at-is-set) | A symbol package's PDBs are generated items of its version, published one by one and served once indexed_at is set | Decided by the development agent on 2026-12-07 | (a) One publication per PDB that links the item to its version and writes its key; a last transaction under the package's row lock sets `indexed_at` (or `index_error`, removing what the run published); a key is served only once `indexed_at` is set | — |
 
 </details>
 
