@@ -6248,7 +6248,21 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
   (for a project's mapping `GET /api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}`, which an Owner of the
   project may read) for the chosen format (npm or NuGet) with a copy button. This covers the GitLab counterpart of
   CIOIDC-024 ([GitLab ID tokens](https://docs.gitlab.com/ci/secrets/id_token_authentication/)).
-- Delegations (P1) and issuances (R-UI-030) are tabs of the issuer.
+- Delegations ([ci-federation.md](ci-federation.md) R-CI-023; the API is built 2026-12-07, **the screens are not built**) and issuances
+  (R-UI-030) are tabs of the issuer. What the screens would show, on the API that exists:
+  - the issuer's **Delegations** tab (`GET …/delegations`, for `ci:read`): one row per delegation with its delegate (person or group
+    from the person search, R-UI-150; "No delegate" where the user or group was deleted), the IDs it may pin (labelled by the picker,
+    R-CI-038, where it labels them), the repositories, the actions, the lifetime bound and its number of mappings; **New delegation**
+    and, per row, **Edit** and **Delete** (asked first, naming the mappings the delete takes with it);
+  - the delegation's form: the delegate (person search), the IDs as one-click picks of the provider connection where the issuer has
+    one (R-CI-038) or one per line, the repositories as selectors (the project and key picker of a policy), the actions as checkboxes
+    without `manage`, the lifetime with the delegation's default in the field; a `409 mappings_outside_delegation` lists the mappings
+    in the way;
+  - for the delegate, an entry of its own (from `ciDelegations` of `/api/v1/authz/me`): the delegation's mappings in the mapping list
+    and editor of R-UI-035 with `?tier=delegation:<id>`, the editor's pin offering only the delegation's IDs, its repositories only
+    the delegation's selectors, its actions only the delegation's, no policies and no groups, and a `403 outside_delegation` shown
+    at each member it names; the claim tester over the delegation's tier.
+  Until they are built, the administrators and the delegates use the API.
 - The mapping list shows the note of R-CI-032 at each mapping that carries `unconfirmedProtection` (package P1). The issuance list
   and its detail name the normalised identity: repository (path and ID), run and job, the actor.
 - The issuers available to projects ([ci-federation.md](ci-federation.md) R-CI-035, built 2026-12-04, package P2): the issuer's
@@ -15870,7 +15884,8 @@ breadcrumb a step that is no page. The project card is shown for `ci:read` and f
 that is off answers `403 project_switch_off` on the first read and the screen shows that message alone.
 
 **Rationale:** the editor and the tester are the parts of the feature that carry the rules; two copies would drift. Revisit
-when a third tier (delegations to a group, R-CI-023, P1) needs its own screen shape.
+when a third tier (delegations to a user or a group, R-CI-023, whose API is built and whose screens are not) needs its own screen
+shape.
 
 **Applied in the spec:** R-UI-035 (routes and the project card); [web-ui.md](../developer/web-ui.md#ci-identity).
 

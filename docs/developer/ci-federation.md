@@ -13,7 +13,8 @@ to projects (R-CI-035) are built by package P2 ([below](#issuers-available-to-pr
 P3 ([below](#the-ci-view-package-p3)), the provider connections (R-CI-037) by package P4 and the read of every job of an issuer
 (R-CI-039) by package P7 ([below](#p7-every-job-of-an-issuer-reads)). The CI systems beside GitLab
 (R-CI-031 to R-CI-034) are built by package P1 ([below](#p1-ci-systems-beside-gitlab)), which also removed the code of the withdrawn
-R-CI-022.
+R-CI-022. The delegations of mappings (R-CI-023) are built in the server and the API ([below](#delegations-of-mappings-r-ci-023)); R-CI-024
+is not built.
 
 ## What has to be in your head
 
@@ -45,7 +46,8 @@ R-CI-022.
   the bare name under `UNIQUE (issuer_id, tier, name)`, the principal is `<issuer>/<name>` for the system tier and `<issuer>/<projectKey>/<name>` for a project's
   (Q-AUTHZ-214; `Mapping.PrincipalName`, `claims.MappingRef(issuer, project, name)`), and the exchange and the issuance filters write a project's mapping as
   `<projectKey>/<name>` (`Mapping.ShortName`). Issuers are the system administrators' and the Helm values' (`ci.issuers`, Q-CI-16); a project Owner lists them
-  read-only.
+  read-only. A delegation's tier `delegation:<id>` (R-CI-023) is the delegate's: inline grants only, within the delegation's bounds, principal
+  `<issuer>/delegation:<id>/<name>`, short name `delegation:<id>/<name>` ([below](#delegations-of-mappings-r-ci-023)).
 - **One selector grammar.** `claims` has no grammar of its own: `claims/selector.go` reads every selector with `qname.ParseSelector` in a context
   (R-CI-007, Q-AUTHZ-216). The scope items of the exchange and the grants of a system mapping are instance selectors (`<projectGlob>/<keyGlob>[:<format>]`,
   `@any…`); the grants of a project mapping are bare keys of the project. A bare key in an instance context is `scope_malformed` in the exchange and
@@ -65,7 +67,8 @@ R-CI-022.
 | [00027](../../internal/meta/postgres/migrations/00027_ci_oidc_owner_index.sql), [00028](../../internal/meta/postgres/migrations/00028_ci_oidc_validate.sql) | the index `CONCURRENTLY`, the validation (R-HA-018) |
 | [00029](../../internal/meta/postgres/migrations/00029_ci_issuances_issued_index.sql), [00030](../../internal/meta/postgres/migrations/00030_ci_issuances_issuer_index.sql), [00031](../../internal/meta/postgres/migrations/00031_ci_issuances_contributions_index.sql) | the three indexes of the issuance statements, each its own `CONCURRENTLY` step (Q-CI-53): `(issued_at DESC, token_id DESC)`, `(issuer_id, issued_at DESC, token_id DESC)`, a GIN on `grants -> 'contributions'`; none on `audit_event` (it is partitioned) |
 | the migration `ci_bounds` in [migrations](../../internal/meta/postgres/migrations) | `CHECK (clock_skew >= 0)` on `ci_issuers` and `CHECK (max_ttl > 0)` on `ci_issuers` and `ci_mappings`, `NULL` being unbounded (Q-CI-69) |
-| [tables_ci.go](../../internal/meta/postgres/tables_ci.go) | export classes (`ci_issuer_keys` transient, the rest data) and the revision columns `ci_issuers.version`, `.mappings_version`, `ci_mappings.version`, `.grant_version` |
+| [00220_ci_delegations.sql](../../internal/meta/postgres/migrations/00220_ci_delegations.sql) | `ci_delegations` (R-CI-023), the foreign key of `ci_mappings.delegation_id` (`ON DELETE RESTRICT`) with the check that the tier names it, and the principal name `<issuer>/delegation:<id>/<mapping>` |
+| [tables_ci.go](../../internal/meta/postgres/tables_ci.go) | export classes (`ci_issuer_keys` transient, the rest data) and the revision columns `ci_issuers.version`, `.mappings_version`, `ci_mappings.version`, `.grant_version`, `ci_delegations.version` |
 
 Deviations from the spec's data models are Q-CI-20 and Q-CI-26: no key on `ci_token_issuances.token_id`, `ON DELETE CASCADE` on its issuer, `project_id` on mappings.
 Queries (one file per work package; add yours there, `make generate`): [ci_issuers.sql](../../internal/meta/postgres/queries/ci_issuers.sql) (W1),
@@ -107,7 +110,8 @@ tier `project:<projectKey>`, the work behind them W1, W3, W5). Declarations: `ci
 | Operation | Path | Package |
 |---|---|---|
 | issuers | `GET/POST /ci/issuers`, `GET/PUT/DELETE /ci/issuers/{name}`, `GET …/keys`, `POST …/keys/refresh` | W1 |
-| mappings, dry run, snippet | `…/ci/issuers/{issuer}/mappings[/{name}]`, `POST …/evaluate`, `GET …/snippets/{kind}` | W3 |
+| mappings, dry run, snippet | `…/ci/issuers/{issuer}/mappings[/{name}]`, `POST …/evaluate`, `GET …/snippets/{kind}`; `?tier=delegation:<id>` for a delegation's tier | W3, R-CI-023 |
+| delegations | `GET/POST /ci/issuers/{issuer}/delegations`, `GET/PUT/DELETE …/delegations/{id}` | R-CI-023 |
 | issuances | `GET /ci/issuances[/{tokenId}]`, `POST /ci/issuances/revoke` | W5 |
 | exchange | `POST /api/v1/auth/oidc/token` | W4 |
 | a project's | `/projects/{key}/ci/issuers`, `…/ci/mappings[/{issuer}/{name}]`, `…/ci/issuers/{issuer}/evaluate`, `…/ci/issuances` | W1, W3, W5 |
@@ -873,6 +877,49 @@ To add a browsable kind: its file in `internal/ci/browse` with a fixture per cal
 | `TestR_CI_038_BrowseGitHubThroughTheApp`, `…BrowseGitLabAndBitbucket`, `…BrowseForgejoWithAPastedToken`, `…BrowsingNeedsThisSignInsAccess` ([ci_browse_test.go](../../test/integration/login/ci_browse_test.go)) | integration, area `login`, two replicas | about 4.7 s, 4.4 s, 3.7 s and 4 s; bytes |
 | `TestR_CI_038_APickSavesAWriteMappingThatMatchesItsJob` ([pick_test.go](../../test/integration/ci/pick_test.go)) | integration, area `ci` | about 3.2 s; one ID token |
 | [pipeline-picker.spec.ts](../../web/src/app/features/ci/pipeline-picker.spec.ts) | web | about 3 s |
+
+## Delegations of mappings (R-CI-023)
+
+[R-CI-023](../spec/ci-federation.md#r-ci-023--delegated-mapping-management), decisions Q-CI-94 to Q-CI-96. Built 2026-12-07 in the
+server and the API; the screens are not built (what they would show: [R-UI-035](../spec/api-and-ui.md#r-ui-035--ci-identity)). A
+delegation is a row of `ci_delegations` (migration [00220](../../internal/meta/postgres/migrations/00220_ci_delegations.sql)); its
+mappings are ordinary rows of `ci_mappings` with `tier = 'delegation:<id>'` and `delegation_id`, so the evaluation, the exchange, the
+bundle and the evaluator handle them like any tier: `Select` decides each tier on its own, `tokenOwner` treats the tier like a
+project's, and a contribution of the tier is an inline-only contribution of the instance context (`Frozen.Check` refuses one with a
+project or groups).
+
+### Files
+
+| File | Responsibility |
+|---|---|
+| [delegations.go](../../internal/ci/delegations.go) | `Delegation`, `DelegationInput`, the interface `Delegations` (implemented by `MappingService`, wired in `ciAPI` of [wire_ci.go](../../internal/app/wire_ci.go)), the CRUD of a delegation with its events `ci.delegation.*`, the cascade of a delete, `DelegationsOf` (the admission and `/authz/me`), and the mapping operations of a delegation's tier (`…Delegated`) |
+| [claims/delegation.go](../../internal/ci/claims/delegation.go) | `Bounds`, `CheckDelegated` (every violation with its pointer, reason `outside_delegation`), `BoundsWiden` |
+| [mappings_write.go](../../internal/ci/mappings_write.go) | `tierRef.delegation`; `check` reads the delegation `FOR SHARE` (`delegationShareTx`), refuses policies and groups first, fills the delegation's lifetime, runs the rules of every mapping (`checkRules`), then `CheckDelegated`; the tier's quota is a project's (`checkProjectQuota`) |
+| [policy_guard.go](../../internal/ci/policy_guard.go) | `delegatedNamed`: a policy write whose entry names a delegated mapping is `422 principal_not_allowed` |
+| [authz/delegate.go](../../internal/authz/delegate.go) | `delegateRule.controls`: a delegated policy manager's CI-delegated mappings are its own (`delegate_own_entry`) |
+| [authorize.go](../../internal/api/v1/authorize.go) | the declaration member `ciDelegation` and `ciDelegateAdmits` |
+| [ci_delegations_api.go](../../internal/api/v1/ci_delegations_api.go), [ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go) | the delegation routes; `tierParam` and the `tier` parameter of the six mapping operations |
+| [ci_delegations.sql](../../internal/meta/postgres/queries/ci_delegations.sql) | the statements of the delegations and `CiMappingListOfTier` |
+
+### What the other packages rely on
+
+- A delegated mapping's principal is `<issuer>/delegation:<id>/<name>` (`Mapping.segment`, `tierRef.segment`); `Mapping.Project` stays
+  empty for it, so every `m.Project == ""` of the system tier also holds for a delegation's mapping: no project bound, no
+  suspension. A delegated mapping lists no groups and no policy names it, so nothing that reads groups or policy entries meets one.
+- Every write of a delegation takes the issuer row `FOR UPDATE` first, then the delegation's row; a save of a delegated mapping takes
+  the issuer row `FOR UPDATE` and the delegation's `FOR SHARE`. A delegation change that does not only widen reads the tier's
+  mappings under those locks and refuses with `409 mappings_outside_delegation` (Q-CI-96), so no stored mapping is ever outside.
+- A deleted delegate sets `principal_id` NULL (`delegate: null`); the delegation and its mappings stay.
+- The journal replay (`validMapping`) treats a `403` of the bounds like a `422`: an after-state outside its delegation is not written.
+
+### Tests
+
+| Test | Tier | Time, data |
+|---|---|---|
+| `TestR_CI_023_*` of [claims/delegation_test.go](../../internal/ci/claims/delegation_test.go) | unit | milliseconds; the pin, the selectors, the actions, policies and groups, the lifetime, `BoundsWiden`, the bundle |
+| `TestR_CI_023_TheTierParameter`, `TestR_CI_024_TheDerivedGrantKindsAreRefusedUntilBuilt` of [ci_delegations_api_test.go](../../internal/api/v1/ci_delegations_api_test.go); the `ciDelegation` cases of `TestR_API_008_ParseRequirementForms` | unit | milliseconds |
+| `TestR_AUTHZ_025_AMappingOfTheManagersCIDelegationIsItsOwn` of [delegate_test.go](../../internal/authz/delegate_test.go) | unit | milliseconds |
+| `TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation` of [delegations_test.go](../../test/integration/ci/delegations_test.go) | integration, one web replica | about 6 s on an idle host; three npm repositories, two packages of a few hundred bytes, one exchange: both acceptance criteria, the admission, the 403s, the policy entry, the narrowing, the delete and a deleted delegate |
 
 ## The CI entries of the revocation journal
 

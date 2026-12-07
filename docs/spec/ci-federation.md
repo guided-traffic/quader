@@ -4,7 +4,7 @@ Status: built in beta phase 5 (2026-11-03) for GitLab: R-CI-001 to R-CI-021 and 
 [ci-federation.md](../developer/ci-federation.md); GitHub, Bitbucket and every other CI system (R-CI-025, R-CI-026, R-CI-031 to
 R-CI-034) by package P1, the issuers available to projects (R-CI-035) by package P2, the CI view (R-CI-036) by package P3, the
 provider connections (R-CI-037) by package P4, the pipeline picker (R-CI-038) by package P5 and the read of every job of an issuer
-(R-CI-039) by package P7. R-CI-023, R-CI-024 and R-CI-027 beyond GitLab stay P1. R-CI-022
+(R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07, without its screens. R-CI-024 and R-CI-027 beyond GitLab stay P1. R-CI-022
 is withdrawn by the owner
 ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)).
 
@@ -1039,7 +1039,7 @@ Evaluation per exchange:
 1. Consider the enabled mappings of the selected CI issuer.
 2. Group them into tiers: `system` (administrator mappings), `every-job` (the issuer's every-job mapping, at most one, whose
    condition `{"everyJob": true}` matches every token of the issuer; R-CI-039) and one tier `project:<projectKey>` per project
-   that has mappings of the issuer, managed by the project's Owners (Q-CI-26, [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)). P1 adds one tier per delegation to a group (R-CI-023).
+   that has mappings of the issuer, managed by the project's Owners (Q-CI-26, [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)). One tier `delegation:<id>` per delegation of the issuer's mappings to a user or a group (R-CI-023).
    The `every-job` tier is a tier of its own so that it only adds: in the system tier an always-matching mapping would be the
    tier's first match and shadow every system mapping after it ([Q-CI-87](#q-ci-87--every-valid-job-of-a-private-issuer-may-read-a-set-of-repositories-named-once)).
 3. Within a tier, evaluate in ascending `priority`. The first mapping whose condition is true is
@@ -1104,7 +1104,7 @@ CREATE TABLE ci_mappings (
                                                      -- or '<issuer>/<projectKey>/<mapping>' (project tier)
   tier           text NOT NULL DEFAULT 'system',      -- 'system', 'every-job' (R-CI-039), 'project:<projectKey>' or 'delegation:<uuid>' (P1)
   project_id     uuid REFERENCES project(id) ON DELETE RESTRICT,  -- the project of a 'project:<projectKey>' tier
-  delegation_id  uuid,                                -- R-CI-023, NULL for the system tier
+  delegation_id  uuid REFERENCES ci_delegations(id) ON DELETE RESTRICT,  -- the delegation of a 'delegation:<id>' tier (R-CI-023)
   name           text NOT NULL CHECK (name ~ '^[a-z0-9][a-z0-9._-]{1,63}$'),
   priority       integer NOT NULL CHECK (priority BETWEEN 1 AND 1000000),
   enabled        boolean NOT NULL DEFAULT true,
@@ -1129,7 +1129,7 @@ mapping per issuer, named `every-job` (a check and the partial unique index `ci_
 [00200](../../internal/meta/postgres/migrations/00200_ci_every_job.sql)); the name `every-job` is refused in the system tier
 (422 `invalid_name`), whose principal `<issuer>/every-job` it would take. A project tier names its project in `project_id`
 (a foreign key `ON DELETE RESTRICT`, so a project with mappings cannot be deleted; the project service answers 409
-`project_not_empty` first), and `delegation_id` has no foreign key until R-CI-023 adds its table.
+`project_not_empty` first), and a delegation's tier names its delegation in `delegation_id` (a foreign key `ON DELETE RESTRICT`, migration 00220: the service deletes a delegation's mappings, each with its event, before the delegation, R-CI-023).
 
 Mappings are cached in memory per replica, per CI issuer, together with the issuer's
 `mappings_version` they were read at. The cache is invalidated through the change area
@@ -1991,7 +1991,7 @@ ci:
 ### R-CI-019 · Mapping management API and dry-run evaluation
 Priority: **MVP** · Covers: CIOIDC-017, ADMAPI-029
 
-System administrators manage mappings (delegates in P1, R-CI-023):
+System administrators manage mappings, and the delegate of a delegation those of its tier (R-CI-023):
 
 | Method and path | Purpose | Success | Errors |
 |---|---|---|---|
@@ -2482,32 +2482,62 @@ and H-29) went with it; their numbers are not reused.
 ### R-CI-023 · Delegated mapping management
 Priority: **P1** · Covers: CIOIDC-006, CIOIDC-015, ADMAPI-030
 
-Projects exist (R-AUTHZ-026) and their Owners manage the CI mappings of their project in the MVP (R-CI-019, Q-CI-26).
-What stays P1 is delegation to a user or group *outside* a project, tied to a CI issuer and to explicit bounds:
+Built (2026-12-07, server and API; the screens are not built, see below): the table `ci_delegations` and the foreign key of
+`ci_mappings.delegation_id` (migration [00220](../../internal/meta/postgres/migrations/00220_ci_delegations.sql)), the service
+([delegations.go](../../internal/ci/delegations.go)), the bounds of a save (`claims.CheckDelegated`,
+[delegation.go](../../internal/ci/claims/delegation.go), called by `MappingService.check`), the admission of a delegate (`ciDelegation`
+of the declaration, `ciDelegateAdmits` in [authorize.go](../../internal/api/v1/authorize.go)) and the routes
+([ci_delegations_api.go](../../internal/api/v1/ci_delegations_api.go), the `tier` parameter of
+[ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go)). Tested by `TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation`
+(integration, [delegations_test.go](../../test/integration/ci/delegations_test.go)) and the unit tests `TestR_CI_023_*` of
+[delegation_test.go](../../internal/ci/claims/delegation_test.go). The decisions are
+[Q-CI-94](#q-ci-94--a-delegated-mapping-is-named-in-its-delegations-tier-and-its-delegate-is-admitted-by-the-declaration) to
+[Q-CI-96](#q-ci-96--a-delegation-change-that-would-leave-a-mapping-outside-is-refused).
 
-- A system administrator creates a *delegation* on a CI issuer for a user or group. It lists:
+Projects exist (R-AUTHZ-026) and their Owners manage the CI mappings of their project in the MVP (R-CI-019, Q-CI-26).
+Delegation reaches a user or group *outside* a project, tied to a CI issuer and to explicit bounds:
+
+- A system administrator creates a *delegation* on a CI issuer for a user or group (`delegate`: `user:<name>` or `group:<name>`;
+  `422 unknown_principal` for one that does not exist). It lists:
   - the repository IDs and/or tenant IDs the delegate may write mappings for, in the normalised identity of the issuer's
     profile (R-CI-031): a GitLab `project_id` or `namespace_id`, a GitHub `repository_id` or `repository_owner_id`, a
     Bitbucket `repositoryUuid` or `workspaceUuid`;
   - the repositories the delegate may grant on, as selectors of an instance context (`web/npm-team-*`,
     [authorization.md](authorization.md) R-AUTHZ-004);
-  - the maximum actions (a subset of `read`, `annotate`, `deploy`, `overwrite`, `delete`);
-  - a maximum TTL.
+  - the maximum actions (a subset of `read`, `annotate`, `deploy`, `overwrite`, `delete`; `manage` is `422 action_not_allowed`);
+  - a maximum TTL, which a delegated mapping that names none takes (Q-CI-95).
 - The delegate manages mappings in the delegation's own tier through the same mapping API, with
-  `?tier=delegation:<id>`. A delegated mapping:
-  - MUST pin, at the top level, one of the delegation's IDs on the profile's repository or tenant claim;
-  - may contain inline grants only, within the delegation's repositories and actions;
-  - MUST NOT reference policies or groups;
-  - is subject to every save-time rule of R-CI-010 and R-CI-011.
+  `?tier=delegation:<id>`. The shared authorization step admits it there (`ciDelegation: query.tier`, Q-CI-94): a caller whose user
+  or one of whose groups is the delegate, through a session or a token with `admin: true`; without the parameter, or on another
+  delegation, it is refused like any caller without `ci:read` or `ci:write`. A delegated mapping:
+  - MUST pin, at the top level, one of the delegation's IDs on the profile's repository or tenant claim: an `equals` or `in` leaf whose
+    values are all the delegation's;
+  - may contain inline grants only, within the delegation's repositories and actions: a repository selector is literal, and one of the
+    delegation's selectors certainly covers it (the same text, `@any`, or a format-free pattern that matches a key); a template in a
+    repository selector is refused, one in a package or path pattern is not (Q-CI-95);
+  - MUST NOT reference policies or groups, and no policy entry names it (`422 principal_not_allowed` on the policy write, Q-CI-95);
+  - asks for no longer lifetime than the delegation allows;
+  - is subject to every save-time rule of R-CI-010 and R-CI-011, and the tier holds at most `ci.mappings.max_per_project` mappings of
+    the issuer, as a project's (Q-CI-49).
 
-  A violation answers 403 `outside_delegation`.
+  A violation answers 403 `outside_delegation`, with every member outside in `errors[]` (pointer and code). The save-time rules of
+  R-CI-010 and R-CI-011 answer their own 422 first.
 - Evaluation: first match within each tier, union across tiers (R-CI-009). A delegate can
   therefore only add grants within their bounds for their own repositories. They can neither
-  shadow nor reduce what system mappings give.
+  shadow nor reduce what system mappings give. A delegated mapping owns a token only when no system, every-job or longer project
+  contribution does (R-CI-009 step 4), and its contribution's lifetime is its own bound (R-CI-016).
 - Visibility: delegates list only the mappings of their own delegations. The catalog's switch for
-  hiding global mappings (CIOIDC-016, IAM-040) is therefore unnecessary.
+  hiding global mappings (CIOIDC-016, IAM-040) is therefore unnecessary. A delegate reads its delegation
+  (`GET …/delegations/{id}`) and finds it in `/api/v1/authz/me` (`ciDelegations`).
+- A mapping's principal is `<issuer>/delegation:<id>/<name>`, its reference `ci:<issuer>/delegation:<id>/<name>` and its short name
+  in the exchange's `mappings` `delegation:<id>/<name>` (Q-CI-94).
+- A change of a delegation that does not only widen is refused with `409 mappings_outside_delegation` while a mapping of its tier would
+  fall outside the new bounds; the problem names them in `mappings` (Q-CI-96). Every stored delegated mapping is therefore inside its
+  delegation, and so is every token issued through one.
 - Deleting a delegation deletes its mappings and revokes their tokens. It writes one
-  `ci.mapping.deleted` per mapping, so the revocation journal covers them (R-CI-020).
+  `ci.mapping.deleted` per mapping (with `cascade: true` and the delegation), so the revocation journal covers them (R-CI-020), and
+  `ci.delegation.deleted`. A create and a replace write `ci.delegation.created` and `ci.delegation.updated` with the record before and
+  after (category `identity`, not journaled: a delegation grants nothing itself).
 
 **Data model**
 
@@ -2516,28 +2546,40 @@ CREATE TABLE ci_delegations (
   id                     uuid PRIMARY KEY,
   issuer_id              uuid NOT NULL REFERENCES ci_issuers(id) ON DELETE CASCADE,
   principal_kind         text NOT NULL CHECK (principal_kind IN ('user', 'group')),
-  principal_id           uuid NOT NULL,
+  principal_id           uuid REFERENCES principal(id) ON DELETE SET NULL,  -- NULL once the delegate was deleted
   allowed_repository_ids text[] NOT NULL DEFAULT '{}',
   allowed_tenant_ids     text[] NOT NULL DEFAULT '{}',
   allowed_repositories   text[] NOT NULL,
   allowed_actions        text[] NOT NULL,
-  max_ttl                interval,
+  max_ttl                interval CHECK (max_ttl > interval '0 seconds'),
+  description            text NOT NULL DEFAULT '',
   version                bigint NOT NULL DEFAULT 1,      -- ETag, R-API-012
   created_by             text NOT NULL,
   created_at             timestamptz NOT NULL DEFAULT now(),
+  updated_at             timestamptz NOT NULL DEFAULT now(),
   CHECK (cardinality(allowed_repository_ids) + cardinality(allowed_tenant_ids) >= 1),
-  CHECK (NOT ('manage' = ANY (allowed_actions)))
+  CHECK (allowed_actions <@ ARRAY['read', 'annotate', 'deploy', 'overwrite', 'delete'])
 );
+-- ci_mappings.delegation_id REFERENCES ci_delegations(id) ON DELETE RESTRICT; tier = 'delegation:' || delegation_id
 ```
 
+When the delegate, a user or a group, is deleted, the delegation keeps its bounds and its mappings with `principal_id` NULL (`delegate:
+null` in the API): nobody manages them until an administrator names a delegate again or deletes the delegation. The mappings stay
+within the bounds the administrators approved and keep giving what they give; deleting a person is no decision about its pipelines.
+
 **API**: `GET|POST /api/v1/ci/issuers/{issuer}/delegations` and
-`GET|PUT|DELETE /api/v1/ci/issuers/{issuer}/delegations/{id}` (system administrator). A
+`GET|PUT|DELETE /api/v1/ci/issuers/{issuer}/delegations/{id}` (system administrator; the delegate reads its own). A
 delegation follows R-CI-002's concurrency rules: `GET` returns `ETag: "<version>"`, `PUT` replaces
 it and requires `If-Match` (428 `precondition_required` without it, 412 `precondition_failed` when
 stale, `If-Match: *` for a deliberate blind write), and `DELETE` accepts it. The bounds are arrays
 replaced whole, so a stale `PUT` could silently restore a project or repository another
-administrator had just removed. The mapping endpoints of R-CI-019 accept the `tier` query
-parameter for delegates.
+administrator had just removed. The mapping endpoints of R-CI-019 (list, create, read, replace, delete and the dry run) accept the
+`tier` query parameter (`system` or `delegation:<id>`) for delegates and administrators alike; the dry run with it traces the
+delegation's tier alone.
+
+**Screens: not built.** The administrators' issuer page has no list of its delegations and no form for one, and a delegate has no
+screen of its delegated mappings; both use the API. What they would show is in [api-and-ui.md](api-and-ui.md) R-UI-035 (the note on
+delegations).
 
 **Acceptance criteria**
 
@@ -2549,6 +2591,16 @@ parameter for delegates.
 
 ### R-CI-024 · Grants derived from the job's subject
 Priority: **P1** · Covers: CIOIDC-012, CIOIDC-010
+
+Not built (checked against the code on 2026-12-07). None of the three grant kinds exists in `claims.Spec`, the save, the exchange or the
+evaluator, and none of the acceptance criteria below holds. A mapping body that names one is refused with `400` as an unknown member
+(`TestR_CI_024_TheDerivedGrantKindsAreRefusedUntilBuilt`), so no save stores a narrowing that is not in force. What each needs beyond
+what exists: `triggering_user` a use-time subject of another principal (the triggering user's groups, project roles, status and
+external flag, which the authentication stage resolves for a user's own credential only) and its intersection in every decision of
+the evaluator (`Allowed`, the read shape, the ownership claim, the explanation); `service_accounts` the live groups and repository
+grants of a service account at use time, which only the stage resolves for the account's own token; `groups_from_claim` the `value`
+source of the template language, a group lookup in the exchange's transaction, the ignored names in the issuance record, and a decision
+of how the write rules of R-CI-010 and R-CI-011 count groups that are only known at the exchange.
 
 Three additional grant kinds. They combine with R-CI-013 by union, except `triggering_user`,
 which narrows:
@@ -5785,6 +5837,74 @@ last exchange read the index `ci_issuances_repository` (issuer, repository ID), 
 a row pinned by path should show the last exchange too.
 
 **Applied in the spec:** R-CI-036; [api-and-ui.md](api-and-ui.md) R-UI-279.
+
+### Q-CI-94 · A delegated mapping is named in its delegation's tier, and its delegate is admitted by the declaration
+
+Status: **Decided by the development agent** (2026-12-07, when R-CI-023 was built) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-CI-023 names the tier `delegation:<id>` and the parameter `?tier=delegation:<id>` on the issuer's mapping routes, but neither
+the principal's name of a delegated mapping (R-CI-009 gives two parts to a system mapping and three to a project's) nor how the shared
+authorization step admits a delegate who holds no `ci:write`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `<issuer>/delegation:<id>/<name>`, admitted by `ciDelegation: query.tier` (chosen) | The middle part is the tier itself; the declaration names where the delegation's ID stands, and the step admits a caller whose user or group is that delegation's delegate on the path's issuer, through a session or a token with `admin: true` | The segment can never be a project key (it holds `:` and is 45 characters), so a delegated name never meets a project's or a system mapping's, and a delegate learns no other tier's names from a `409`; the admission is the step's, as a project Owner's and a delegated policy manager's are (R-API-008), so no handler checks it | A long principal name; the step reads a query parameter, which Q-CI-26 avoided for projects |
+| (b) `<issuer>/<name>`, unique across the system tier and every delegation | Short names | One name space for the administrators and the delegates | A delegate's `409 already_exists` tells it the names of mappings it may not read |
+| (c) A route family `/ci/issuers/{issuer}/delegations/{id}/mappings` | The tier in the path | No query in the step | R-CI-023 names the parameter; a second route family for the same operations |
+
+**Choice:** (a). The parameter is `system` or `delegation:<id>`; a project's tier stays under the project's routes (Q-CI-26), and any other
+value answers `400`. A delegate is admitted only with the parameter, so it cannot list every tier, and the list and the dry run then show
+its delegation's tier alone. It reads its delegation (`GET …/delegations/{id}`, `ciDelegation: path.id`) and finds it in `/authz/me`
+(`ciDelegations`). A token of any other scope, a service account and a CI token are never a delegate, as for every delegated
+administration (Q-AUTHZ-215).
+**Rationale:** a delegation is the administrators' grant to a person or a team; naming the tier in the principal keeps every principal of
+a delegated mapping visibly a delegation's in the audit, the token's `mappings` and a policy's refusal. The development agent would
+revisit (c) if a second parameter of the issuer routes joins the tier.
+**Applied:** R-CI-023; migration 00220 (the principal check); `internal/api/v1/authorize.go` (`ciDelegateAdmits`).
+
+### Q-CI-95 · A delegated mapping's bounds are proven at its save
+
+Status: **Decided by the development agent** (2026-12-07, when R-CI-023 was built) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-CI-023 bounds a delegated mapping by the delegation's IDs, repositories, actions and lifetime, and refuses policies and groups.
+It does not say whether the bound is proven at the save, enforced again at use time, or both, nor how a templated repository selector,
+a mapping without a lifetime and a policy entry an administrator writes are treated.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Proven at the save, every stored mapping inside (chosen) | A repository selector is literal and one of the delegation's selectors certainly covers it (the same text, `@any`, or a format-free pattern that matches a key); the pin is a top-level `equals` or `in` whose values are all the delegation's; a mapping that names no lifetime takes the delegation's; a policy entry never names a delegated mapping (`422 principal_not_allowed`); the tier holds at most `ci.mappings.max_per_project` mappings | The evaluator needs nothing new: a delegated contribution is an inline-only contribution of the instance context; every check runs where the delegate gets its answer | A template in a repository selector is refused, though at use time it could be bounded |
+| (b) Templates allowed, the token carries the delegation's bounds and the evaluator intersects | More expressive | Templates | A second bound in the token's bundle and in every decision for one rarely needed shape; the token would grow with the delegation |
+
+**Choice:** (a). A template in a package or path pattern stays allowed: it renders inside the repositories the save proved. The quota is the
+project tier's (Q-CI-49): every exchange of the issuer evaluates every tier, so a delegate must not make it expensive or fill the issuer.
+A policy entry is refused because a delegate rewrites its mapping's condition at will within its pins; a policy grant to the mapping
+would reach beyond the delegation through a door the delegate holds, and the delegate's next save would have to carry or drop it.
+**Rationale:** one proof at the one place that answers the delegate. The development agent would revisit (b) if delegates ask for
+templated repositories.
+**Applied:** R-CI-023; `claims.CheckDelegated`, `PolicyGuard.CheckPolicyTx` (`delegatedNamed`).
+
+### Q-CI-96 · A delegation change that would leave a mapping outside is refused
+
+Status: **Decided by the development agent** (2026-12-07, when R-CI-023 was built) — selected from the options below; it stands
+until the owner objects.
+
+Context: R-CI-023 says what a delegation's deletion does, not what a narrowing `PUT` does to the mappings of its tier and to the tokens
+issued through them.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Refused while a mapping of the tier would fall outside the new bounds: `409 mappings_outside_delegation` naming them (chosen) | The administrator, or the delegate, narrows or deletes those mappings first | The shape of Q-CI-50 (`mappings_unpinned`): no stored mapping ever holds a grant its save would refuse, so the tokens issued through the tier stay inside the bounds too, and the change ends no token | One more step for an administrator who narrows a busy delegation |
+| (b) The change disables the mappings outside and ends their tokens | One step | — | A change of bounds silently takes pipelines away |
+| (c) The change stands; the exchange skips the mappings outside | — | — | Stored mappings that no longer mean what they say |
+
+**Choice:** (a). A change that only widens (every ID, selector and action kept, the lifetime not shorter) is not checked; a change of the
+delegate alone moves nothing, because a token depends on the mapping, not on who wrote it. Deleting a delegation deletes its mappings,
+each with `ci.mapping.deleted` (cascade) and the end of what its tokens hold of it, then the delegation, in one transaction.
+**Rationale:** the delegation is the bound and must stay true of what it bounds. The development agent would revisit (b) if
+administrators want one switch that cuts a delegation down.
+**Applied:** R-CI-023; `MappingService.ReplaceDelegation`, `claims.BoundsWiden`.
 
 ## What this does not cover
 

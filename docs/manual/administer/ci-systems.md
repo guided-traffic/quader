@@ -35,6 +35,7 @@ every signed-in caller it reads what is **Internal**.
 | Trust a CI system, offer it to projects | The Helm values, or holders of `ci:write` (`admin`, `security-admin`) |
 | Mappings of the tier `system` | Holders of `ci:write`; holders of `ci:read` read them |
 | Mappings of a project's tier | Its Owners, on issuers available to projects, and holders of `ci:write` |
+| Mappings of a delegation's tier | Its delegate, a user or a group, within the delegation's bounds, and holders of `ci:write` |
 | Issuance records, revoking tokens | Holders of `tokens:read`, `tokens:revoke`; Owners read their project's records |
 | Provider connections | [CI provider connections](ci-provider-connections.md) |
 
@@ -104,6 +105,23 @@ Off by default: a new issuer serves the tier `system` alone. **Projects** in the
 | Not available | Neither (`issuer_not_available`), but may delete | **Suspended**: kept, give nothing; their tokens' grants end at once |
 
 Making it available again restores the mappings, not the ended tokens: the jobs exchange again.
+
+## Delegate a CI system's mappings to a team
+
+**Who:** holders of `ci:write` create the delegation; its delegate manages its mappings. API only, no screen yet.
+
+A delegation lets a user or a group outside a project write mappings for some CI repositories, within bounds you set:
+
+```json
+POST /api/v1/ci/issuers/gitlab-main/delegations
+{"delegate": "group:team-web-ci", "allowedRepositoryIds": ["4242"],
+ "allowedRepositories": ["web/npm-team-*"], "allowedActions": ["read", "deploy"], "maxTtlSeconds": 1800}
+```
+
+The delegate (session or `admin: true` token) uses the mapping routes with `?tier=delegation:<id>`; `/api/v1/authz/me` lists
+`ciDelegations`. Its mappings pin the delegation's IDs and grant inline only, within its repositories, actions and lifetime, else
+`403 outside_delegation`. A change that would leave a mapping outside is `409 mappings_outside_delegation`; deleting the delegation
+deletes its mappings.
 
 ## Where no branch is confirmed as protected
 

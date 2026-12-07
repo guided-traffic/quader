@@ -134,6 +134,7 @@ through to the next one of the tier, which can grant more; the event of the disa
 | a system administrator (`ci:write`, recent authentication) | create, replace and delete mappings of every tier; a project's mapping keeps the bounds of its tier | the declarations; [mappings_write.go](../../internal/ci/mappings_write.go) |
 | an auditor or security administrator (`ci:read`) | read the mappings, run the dry run, read the snippet | the declarations |
 | an Owner of a project | the same for the tier of its project, within the bounds below, on an issuer available to projects | [ci_project_api.go](../../internal/api/v1/ci_project_api.go) (`requireProject`), [mappings_bind.go](../../internal/ci/mappings_bind.go), `availableTo` of [mappings_write.go](../../internal/ci/mappings_write.go) |
+| the delegate of a delegation (a user, or a member of a group, through a session or an `admin: true` token) | the same for the tier `delegation:<id>` of its delegation, within the delegation's bounds (below) | `ciDelegateAdmits` of [authorize.go](../../internal/api/v1/authorize.go), `check` of [mappings_write.go](../../internal/ci/mappings_write.go) with `claims.CheckDelegated` |
 | a holder of `policies:write`, a project's Owner on its project's policies | change what a policy gives a mapping it reaches, directly or through a listed group, within the mapping's write rules (below) | the policy store and its CI guard ([policy_guard.go](../../internal/ci/policy_guard.go)) |
 | a CI token | nothing: the management API refuses it ([Q-CI-18](../spec/ci-federation.md)) | `ciGate` |
 
@@ -179,6 +180,28 @@ against the project's repositories only; the token carries the selectors in thei
 (`policy_outside_project`). A create in the tier locks the project row, so a project cannot be deleted under a mapping. A name is unique within
 the issuer's tier, so `409 already_exists` answers only for a name of the caller's own tier and tells nothing of the system tier's or another project's
 mappings.
+
+**A delegation's mapping** ([R-CI-023](../spec/ci-federation.md#r-ci-023--delegated-mapping-management)) is bounded by what a system
+administrator wrote into the delegation, and every bound is proven at the save, in the transaction that holds the issuer row and reads
+the delegation `FOR SHARE` ([Q-CI-95](../spec/ci-federation.md#q-ci-95--a-delegated-mappings-bounds-are-proven-at-its-save)):
+
+- the condition pins, at its top level, only the delegation's CI repository or tenant IDs (an `in` that adds a stranger's ID does not
+  count), so the mapping matches no job of another repository of the CI system;
+- it grants inline only: no policy, no group, and no policy entry ever names it (`422 principal_not_allowed` on the policy write), so the
+  delegate, who rewrites its condition at will within the pins, holds no door to an administrator's grant;
+- each repository selector is literal and covered by one of the delegation's selectors; a template is refused, because its rendering
+  is known only at the exchange; the actions are the delegation's, never `manage`; the lifetime is within the delegation's;
+- R-CI-010 and R-CI-011 apply unchanged, so a delegated write still needs the protection claim.
+
+A violation answers `403 outside_delegation`. A change of the delegation that would leave a mapping outside its new bounds is refused
+(`409 mappings_outside_delegation`, [Q-CI-96](../spec/ci-federation.md#q-ci-96--a-delegation-change-that-would-leave-a-mapping-outside-is-refused)),
+so every stored delegated mapping, and every token issued through one, stays inside; deleting a delegation deletes its mappings with
+their events and ends their tokens' share. The tier adds like a project's: it neither shadows nor reduces what the system tier gives,
+and it holds at most `ci.mappings.max_per_project` mappings. A delegate is admitted only with `?tier=delegation:<id>` of its own
+delegation, so it lists and tests no other tier; it learns no other tier's names from a `409`, because a delegated mapping's principal
+`<issuer>/delegation:<id>/<name>` lives in a name space of its own ([Q-CI-94](../spec/ci-federation.md#q-ci-94--a-delegated-mapping-is-named-in-its-delegations-tier-and-its-delegate-is-admitted-by-the-declaration)).
+A delegated manager of a project's policy never names a mapping of its own CI delegation in that policy (`delegate_own_entry`,
+R-AUTHZ-025). Whoever controls a delegate group's members controls the delegation (H-2856).
 
 **Which issuers a project may reference** is the administrator's approval per issuer, `available_to_projects`
 ([R-CI-035](../spec/ci-federation.md#r-ci-035--issuers-available-to-projects)), off by default: an issuer a system administrator or the
@@ -501,3 +524,16 @@ What makes it real: a writer of the mapping (`ci:write`, or an Owner of the proj
 another repository, or a rename at the provider, misleads a reader of the list or the CI view about which repository the pin names.
 What bounds it: only those who may change the mapping's grants write its labels, the ID stands beside the label wherever it is shown,
 and a pick writes the label again.
+
+### H-2856 · Whoever controls a delegate group writes the delegation's mappings
+
+Component: the delegate of [R-CI-023](../spec/ci-federation.md#r-ci-023--delegated-mapping-management) and its admission
+(`ciDelegateAdmits`, [Q-CI-94](../spec/ci-federation.md#q-ci-94--a-delegated-mapping-is-named-in-its-delegations-tier-and-its-delegate-is-admitted-by-the-declaration)).
+Subject: a delegation whose delegate is a group. Every member of the group, through a session or an `admin: true` token, creates,
+changes and deletes the mappings of the delegation's tier, and so decides which pipelines of the delegation's CI repositories get which
+of its grants; for a group of the identity provider, whoever controls its members there does (as for a project's administrators,
+[H-394](../spec/authorization.md#h-394--whoever-controls-a-project-administrator-group-administers-the-project)). Live once a delegation
+names a group. What makes it real: a member added at the identity provider, or a stolen session of a member. What bounds it: the
+delegation's bounds, proven at every save (only its CI IDs, its repositories, its actions, its lifetime; no policy, no group), the
+protection rules of R-CI-011 for a write, the events of every save with the member as the actor, and an administrator who names a
+user instead of a group where one person should decide.

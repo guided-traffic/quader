@@ -265,9 +265,12 @@ replaces ([store.go](../../internal/authz/store.go) `Update` with `AsDelegate`):
   group's members (the identity provider for a federated group, [H-394](../spec/authorization.md#h-394--whoever-controls-a-project-administrator-group-administers-the-project))
   controls who manages the policy. An Owner who wants one person to manage names the user.
 - **Instance-wide policies** have no manager, whatever their entries say: they stay with `policies:write`.
-- **Credentials it controls.** Service-account owners (R-AUTH-020) and CI delegations (R-CI-023) are not built, so the manager's own set
-  is its user and its groups; a project's service accounts get their tokens from the Owner. Dormant: each clause of R-AUTHZ-025 gets its
-  check when its feature is built.
+- **Credentials it controls.** The manager's own set is its user, its groups and the CI mappings of the CI delegations whose delegate is
+  in that set (R-CI-023): an entry of such a mapping is its own (`403 delegate_own_entry`), so a manager who is also a CI delegate grants
+  its pipelines nothing through the policy. Every policy write refuses an entry of a delegated mapping anyway (`422
+  principal_not_allowed`, [ci-federation.md](ci-federation.md)), so this check is the second line. Service-account owners (R-AUTH-020)
+  are not built; a project's service accounts get their tokens from the Owner. Dormant: that clause gets its check when its feature
+  is built.
 
 ## What this does not cover
 

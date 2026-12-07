@@ -2564,7 +2564,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   CI mappings declared); build metadata (spec page `builds.md` to write); notifications (needs SMTP; with them the e-mail invitation
   he set to later, "Option c, aber erst später"); a trash can; copy and move of files and packages; curation policies at the remote
   boundary (spec page to write; Q-VULN-20's severity threshold); further risk facts for curation (licences, project health); a
-  separate content origin in the browser; CI-mapping delegations outside projects (R-CI-023); the format-specific rest of M6 (npm
+  separate content origin in the browser; CI-mapping delegations outside projects (R-CI-023: server and API built 2026-12-07, the entry below; its screens remain); the format-specific rest of M6 (npm
   login and search, external dependency rewrite, metadata recalculation, upload without the npm client, npm trusted publishing and
   provenance, NuGet metadata reindex; NuGet autocomplete, symbol server and symbol proxy were built on 2026-12-07, the entry below);
   GitLab subgroup IDs (his "to be discussed").
@@ -2647,6 +2647,36 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   the push, the two runs), estimated, not separated by a clean run: two more runs at a host load of 50 to 60 on 20 cores took 105 s
   and 205 s, and two before them failed on the kube API's TLS handshake under that load. The `e2e (nuget)` leg gains about 10 s, no other format's leg changes; the NuGet clients image grows by about 5 MB and its build by the
   1.2 MB fetch; unit `internal/tools/ciworkflows` unchanged in time.
+- **The owner on the three audit names of R-CI-023 (`ci.delegation.created` "CI mapping delegation created" / "Delegation von
+  CI-Zuordnungen angelegt", `…updated` "…changed" / "…geändert", `…deleted` "…deleted" / "…gelöscht"), shown as a table because no render
+  state shows such an event, 2026-12-08: "R-CI-023: freigegeben"** — lands R-CI-023 (server and API, migration 00220).
+- **Finding, run 47928314186 (2026-12-07, head 89fa899aa, R-API-043, W99-B and the Trivy pin):** `versions` (gating, the release held)
+  failed because `tools/sbom-generator/check-pins.sh` counted two image build steps and W99-B added the Bastion's third; and
+  `clients images (nuget, ubuntu-24.04)` (and the e2e legs that load it) failed because jq `1.7.1-3ubuntu0.24.04.2` left Ubuntu 24.04's
+  archive. Fixed in 613ffcc55 (the check finds every build step) and 13e92947c (jq `…04.3`); the lander's gate runs `make
+  versions-check` since. v0.232.0 runs on the owner's installation, the Bastion from `guidedtraffic/quader-bastion`.
+- **CI delegations (R-CI-023) checked against the code and built in the server and the API, 2026-12-07 in a builder's worktree, landed
+  2026-12-08 after the owner's approval of its audit names; R-CI-024 checked and not built.** Neither requirement had code (no table, no route, no check; `delegation_id` without a key, the
+  tier `delegation:<id>` allowed by the schema only). Built for R-CI-023: migration 00220 (`ci_delegations`, the key of
+  `ci_mappings.delegation_id`, the principal name `<issuer>/delegation:<id>/<mapping>`), the delegation routes
+  (`…/ci/issuers/{issuer}/delegations[/{id}]`, events `ci.delegation.*`), `?tier=delegation:<id>` on the six mapping operations with
+  the declaration member `ciDelegation` (a delegate through a session or an `admin: true` token), `403 outside_delegation` with every
+  member outside in `errors[]`, `409 mappings_outside_delegation` for a narrowing that would leave a mapping outside, the delete
+  cascade with one `ci.mapping.deleted` per mapping, `ciDelegations` in `/authz/me`, `422 principal_not_allowed` for a policy entry that
+  names a delegated mapping, and the "credentials it controls" clause of R-AUTHZ-025 for CI delegations (`delegate_own_entry`).
+  **Decided by the development agent:** Q-CI-94 (the principal name and the admission by the declaration), Q-CI-95 (every bound proven at
+  the save: literal selectors a delegation's selector covers, templates refused, the delegation's lifetime as the default, no policy
+  entry, the project tier's quota), Q-CI-96 (a narrowing is refused while a mapping would fall outside); and a deleted delegate leaves
+  its delegation with `delegate: null` (the mappings stay). New gap H-2856 (whoever controls a delegate group writes the delegation's
+  mappings). **Not built, UI:** the issuer's **Delegations** tab and form and the delegate's own entry to its mappings (described in
+  R-UI-035); the delegations are API-only until then. **R-CI-024 not built:** each grant kind needs machinery that does not exist (a
+  use-time subject of the triggering user for `triggering_user`, the live groups of a service account for `service_accounts`, the `value`
+  template source, an exchange-time group lookup and a rule for writes through groups known only at the exchange for
+  `groups_from_claim`); a mapping that names one is refused with `400` as an unknown member, so none is stored and ignored. **Test cost:**
+  unit `internal/ci/claims` 4 tests, `internal/api/v1` 2 tests and 4 declaration cases, `internal/authz` 1 test (each in milliseconds, no
+  data); integration `test/integration/ci` 1 test, `TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation` (one web replica, three
+  npm repositories, two packages of a few hundred bytes, one exchange; about 6 s on an idle host, 28 s while another worktree linted);
+  the ci integration leg gains about 6 s, no e2e leg and no format's leg changes.
 - **Storage O1 presented, 2026-12-06 (what a repository cap adds beside the cleanup rules' "keep the newest N"):** (a) no separate
   caps — "keep the newest N" is the one way, the cap settings and their spec (R-REPO-007, R-STOR-044) go, Maven snapshots become units of
   the cleanup engine when Maven arrives, recommended (removing an OCI tag frees its layers only after the untagged window of 90 days, so
@@ -3323,7 +3353,7 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   a project policy says it manages who is in the policy. No migration (one query over `authz_project_policy_entry` by principal,
   served by its index). New gap [H-2790](../security/delegated-administration.md#h-2790--a-delegated-manager-reads-the-installations-names-by-prefix)
   (a manager reads names by prefix as an Owner does). Not built, dormant: the "credentials it controls" clauses (service-account
-  owners R-AUTH-020, CI delegations R-CI-023) get their checks with their features; policies are not declared in the Helm values, so
+  owners R-AUTH-020, CI delegations R-CI-023) get their checks with their features (the CI delegations' got it on 2026-12-07 with R-CI-023); policies are not declared in the Helm values, so
   there is no declared policy a manager could meet. Tests: unit `TestR_AUTHZ_025_*` in `internal/authz` (the rule on the entries, the
   fixed members, who is a manager; no database, under 10 ms) and `TestR_API_008_ParseRequirementForms` (two forms, five refusals,
   ms); integration `TestR_AUTHZ_025_ADelegateWritesThroughTheAPI` in `test/integration/authz` (three replicas, two policies of a few

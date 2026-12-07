@@ -12000,10 +12000,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-78 questions on [spec/ci-federation.md](spec/ci-federation.md).
+81 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 78 questions</summary>
+<summary>Q-CI: 81 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12085,6 +12085,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-91](spec/ci-federation.md#q-ci-91--the-screen-edits-what-every-job-reads-and-keeps-what-only-the-api-set) | The screen edits what every job reads, and keeps what only the API set | Decided by the development agent | (a) The section asks for repositories (one per line, `upstream/*` filled in for the first one) and policies; it writes the repositories as the first inline grant over every package (`**`), and keeps the groups, further inline grants, the paths of the first, the lifetime and the options as stored | — |
 | [Q-CI-92](spec/ci-federation.md#q-ci-92--withdrawing-an-issuer-from-projects-leaves-its-every-job-mapping) | Withdrawing an issuer from projects leaves its every-job mapping | Decided by the development agent | (a) Untouched: it stays live like a system mapping | — |
 | [Q-CI-93](spec/ci-federation.md#q-ci-93--a-pipeline-of-the-ci-view-is-what-the-pin-rules-read-at-the-top-of-a-condition) | A pipeline of the CI view is what the pin rules read at the top of a condition | Decided by the development agent | (a) The top-level pins the pin rules read | — |
+| [Q-CI-94](spec/ci-federation.md#q-ci-94--a-delegated-mapping-is-named-in-its-delegations-tier-and-its-delegate-is-admitted-by-the-declaration) | A delegated mapping is named in its delegation's tier, and its delegate is admitted by the declaration | Decided by the development agent | (a) `<issuer>/delegation:<id>/<name>`, admitted by `ciDelegation: query.tier` | — |
+| [Q-CI-95](spec/ci-federation.md#q-ci-95--a-delegated-mappings-bounds-are-proven-at-its-save) | A delegated mapping's bounds are proven at its save | Decided by the development agent | (a) Proven at the save, every stored mapping inside | — |
+| [Q-CI-96](spec/ci-federation.md#q-ci-96--a-delegation-change-that-would-leave-a-mapping-outside-is-refused) | A delegation change that would leave a mapping outside is refused | Decided by the development agent | (a) Refused while a mapping of the tier would fall outside the new bounds: `409 mappings_outside_delegation` naming them | — |
 
 </details>
 

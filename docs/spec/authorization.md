@@ -2617,9 +2617,12 @@ then changes who is in the policy without asking the Owner for each person. One 
   every write (R-AUTHZ-031).
 - **Instance-wide policies** have no manager: they stay with the holders of `policies:write`, whatever their entries say.
 - **Credentials it controls.** The spec's own set also holds every service account the manager owns or may create tokens for
-  (R-AUTH-020, P1) and every CI mapping of a CI delegation whose delegate is in its set (R-CI-023, P1). Neither feature is built,
-  and a project's service accounts get their tokens from the project's Owner, who is no manager, so the set is the user and its
-  groups today; each clause gets its check when its feature is built.
+  (R-AUTH-020, P1) and every CI mapping of a CI delegation whose delegate is in its set (R-CI-023). The second is built: an entry
+  that names such a mapping is the manager's own (403 `delegate_own_entry`, `delegateWrite` in
+  [delegate.go](../../internal/authz/delegate.go), `TestR_AUTHZ_025_AMappingOfTheManagersCIDelegationIsItsOwn`); every policy write
+  refuses an entry of a delegated mapping anyway (422 `principal_not_allowed`, [Q-CI-95](ci-federation.md#q-ci-95--a-delegated-mappings-bounds-are-proven-at-its-save)),
+  so the clause is the second line. Service-account owners are not built, and a project's service accounts get their tokens from the
+  project's Owner, who is no manager; that clause gets its check when its feature is built.
 
 Acceptance criteria: `lead-web` (holding `deploy`, `manage` and `read` in `team-web-publish` of project `web`, member of the group
 `web-pub` that holds `annotate`, `deploy` and `read` there, and no member of the project) adds `user:dave` with `["deploy",
@@ -2649,7 +2652,7 @@ accounts and CI mappings are named within the project
 
 A project is the unit in which a team holds and administers its repositories, their policies and the technical accounts
 of its partners without a system administrator. Delegation per policy (`manage`, R-AUTHZ-025) and per CI issuer
-(R-CI-023) stay P1. The catalog's custom project roles, global roles, environments, repository sharing and project quotas
+(R-CI-023) are built beside it. The catalog's custom project roles, global roles, environments, repository sharing and project quotas
 (IAM-053 to IAM-064, IAM-068) remain P2: Quader's project roles are the four fixed ones below, and no repository is shared.
 
 **The project.**
@@ -2739,8 +2742,8 @@ What the Owner may do, within its project and nowhere else:
 
 An Owner cannot bind system roles, see policies of no project (unless it holds `policies:read`), see or change anything of
 a project beyond what its role there allows, create or delete projects, create users, groups or service accounts of no
-project, or change the project's level (R-AUTHZ-033). Delegation of CI mappings to a group
-outside projects stays with R-CI-023 (P1).
+project, or change the project's level (R-AUTHZ-033). Delegation of CI mappings to a user or a group
+outside projects is R-CI-023's, an administrator's grant on a CI issuer.
 
 **Project policies.**
 
