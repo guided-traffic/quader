@@ -219,6 +219,26 @@ func TestR_NUGET_026_TheGuideStatesTheDefaults(t *testing.T) {
 	}
 }
 
+// TestR_NUGET_015_R_REPO_029_TheGuideSaysTheCacheKeepsWhatTheUpstreamRemoved (Q-REPO-494): the remote and the lock-file sections say
+// that what the cache holds stays served when the upstream removes an ID or a version, as test/integration/nuget's
+// TestR_NUGET_015_R_REPO_029_* show it, and no section says that a removal upstream stops a restore.
+func TestR_NUGET_015_R_REPO_029_TheGuideSaysTheCacheKeepsWhatTheUpstreamRemoved(t *testing.T) {
+	for _, class := range []formats.Class{formats.Remote, formats.Virtual} {
+		got := renderGuide(t, guideData(class, ClientDotnet, false, false))
+		if class == formats.Remote && !strings.Contains(got["nuget.remote.what"], "What the cache holds stays served") {
+			t.Errorf("the remote section does not say that the cache keeps what the upstream removed:\n%s", got["nuget.remote.what"])
+		}
+		if !strings.Contains(got["nuget.lockfiles"], "keeps restoring from the cache") {
+			t.Errorf("%s: the lock-file section does not say that a removed package keeps restoring:\n%s", class, got["nuget.lockfiles"])
+		}
+		for id, text := range got {
+			if strings.Contains(text, "stops serving") || strings.Contains(text, "does not keep a withdrawn") {
+				t.Errorf("%s %s says a removal upstream stops what the cache holds", class, id)
+			}
+		}
+	}
+}
+
 // TestR_UI_049_TheNuGetGuideNamesTheAddressAndThePackageSourceMapping: the configure section shows the address of
 // the service index, never a v2 address, and the mapping against dependency confusion with <clear />.
 func TestR_UI_049_TheNuGetGuideNamesTheAddressAndThePackageSourceMapping(t *testing.T) {
