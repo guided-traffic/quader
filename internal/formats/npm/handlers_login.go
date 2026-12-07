@@ -91,9 +91,12 @@ func (f *Format) handleLegacyLogin(ctx context.Context, rq *formats.Request, w h
 	return writeJSON(w, http.StatusCreated, map[string]any{"ok": true, "id": id, "token": tok})
 }
 
+// legacyRefusedText is the text of legacyRefused, which the guide quotes.
+const legacyRefusedText = "use an access token as password"
+
 // legacyRefused is the 401 of R-AUTH-035 in npm's error shape (R-NPM-005), whose text npm prints: the password must be a token.
 func legacyRefused() error {
-	return errs.E(errs.Unauthenticated, errs.CodeInvalidCredentials, "use an access token as password")
+	return errs.E(errs.Unauthenticated, errs.CodeInvalidCredentials, legacyRefusedText)
 }
 
 // handleUser is GET -/user/org.couchdb.user:{name}, the user document npm reads around its legacy login (R-NPM-021): 200 with the

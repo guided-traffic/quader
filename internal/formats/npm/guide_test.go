@@ -118,7 +118,7 @@ func TestR_NPM_041_TheGuideQuotesWhatQuaderSends(t *testing.T) {
 		strings.ReplaceAll(strings.Replace(strings.Replace(strings.Replace(auditPartialNotice, "%d", "<n>", 1), "%d", "<m>", 1), "%d", "<k>", 1), "%%", "%"),
 		strings.ReplaceAll(strings.Replace(strings.Replace(strings.Replace(auditLocalNotice, "%d", "<n>", 1), "%d", "<m>", 1), "%d", "<k>", 1), "%%", "%"),
 		strings.Split(auditUnavailableText, "%s")[0],
-		legacyRefused().(*errs.Error).Detail,
+		legacyRefusedText,
 	} {
 		if !strings.Contains(all, want) {
 			t.Errorf("the guide does not quote %q", want)
