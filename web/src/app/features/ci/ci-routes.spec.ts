@@ -4,16 +4,22 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi, provideFakeApis } from '../../api/testing/fakes';
+import { CiApi } from '../../api/ci-api';
+import { FakeCiApi, sampleDelegation, sampleMapping } from '../../api/testing/fakes-ci';
 import { SessionStore } from '../../core/session-store';
 import { text } from '../../testing/screen';
-import { CI_ROUTES, PROJECT_CI_ROUTES } from './ci.routes';
+import { CI_ROUTES, DELEGATE_CI_ROUTES, PROJECT_CI_ROUTES } from './ci.routes';
 
 /**
  * The routes bind path and query parameters to the inputs of the screens (`withComponentInputBinding`).
  * A screen tested with inputs set by hand cannot catch a parameter that is named differently in the
  * route, so every route of the CI area is navigated here as the router would.
  */
-async function harness(routes: typeof CI_ROUTES, capabilities: string[] = ['ci:read', 'ci:write', 'tokens:read', 'tokens:revoke', 'policies:read', 'identities:read']) {
+async function harness(
+  routes: typeof CI_ROUTES,
+  capabilities: string[] = ['ci:read', 'ci:write', 'tokens:read', 'tokens:revoke', 'policies:read', 'identities:read'],
+  ciDelegations: { issuer: string; id: string }[] = [],
+) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -26,10 +32,16 @@ async function harness(routes: typeof CI_ROUTES, capabilities: string[] = ['ci:r
     capabilities,
     principals: ['user:alice'],
     projects: [{ key: 'web', role: 'owner' }],
+    ciDelegations,
   };
+  const ci = TestBed.inject(CiApi) as FakeCiApi;
+  ci.delegations = [DELEGATION];
+  ci.mappings = [...ci.mappings, sampleMapping({ name: 'portal-read', tier: DELEGATION.tier, delegation: DELEGATION.id, match: { claim: 'project_id', in: ['4242'] } })];
   await TestBed.inject(SessionStore).load();
   return RouterTestingHarness.create();
 }
+
+const DELEGATION = sampleDelegation();
 
 async function open(h: RouterTestingHarness, url: string): Promise<HTMLElement> {
   await h.navigateByUrl(url);
@@ -70,6 +82,20 @@ describe('The routes of the CI area (R-UI-035, R-UI-036)', () => {
       expect((tester.querySelector('#ci-t-claims') as HTMLTextAreaElement).value).toContain('"namespace_id": "4711"');
     });
 
+    it('R-UI-035 the form of a delegation takes the issuer and the delegation from the path', async () => {
+      const created = await open(h, '/gitlab-com/delegations/new');
+      expect(created.querySelector('h1')!.textContent).toContain('New delegation');
+      const stored = await open(h, `/gitlab-com/delegations/${DELEGATION.id}`);
+      expect(stored.querySelector('h1')!.textContent).toContain('Delegation to team-a');
+      expect(stored.querySelector<HTMLTextAreaElement>('textarea[name="repositoryIds"]')!.value).toBe('4242');
+    });
+
+    it("R-UI-035 a delegation's mapping opens with the delegation from the query", async () => {
+      const editor = await open(h, `/gitlab-com/mappings/portal-read?delegation=${DELEGATION.id}`);
+      expect(editor.querySelector('h1')!.textContent).toContain('gitlab-com/portal-read');
+      expect(text(editor)).toContain("The delegation's project_id:");
+    });
+
     it('R-UI-035 the mapping editor takes the issuer and the mapping from the path', async () => {
       const editor = await open(h, '/gitlab-com/mappings/team-a-release');
       expect(editor.querySelector('h1')!.textContent).toContain('gitlab-com/team-a-release');
@@ -98,6 +124,24 @@ describe('The routes of the CI area (R-UI-035, R-UI-036)', () => {
       const editor = await open(h, '/web/ci/mappings/web-x?issuer=gitlab-com');
       // The mapping does not exist in the fake: the load error shows, which proves the parameters were bound.
       expect(text(editor)).toContain('does not exist');
+    });
+  });
+
+  describe('of a delegate', () => {
+    beforeEach(async () => {
+      h = await harness([{ path: 'ci', children: DELEGATE_CI_ROUTES }], [], [{ issuer: DELEGATION.issuer, id: DELEGATION.id }]);
+    });
+
+    it('R-UI-035 the page, the editor and the claim tester take the issuer and the delegation from the query', async () => {
+      expect(text(await open(h, '/ci'))).toContain('portal-read');
+      const editor = await open(h, `/ci/mappings/portal-read?issuer=gitlab-com&delegation=${DELEGATION.id}`);
+      expect(editor.querySelector('h1')!.textContent).toContain('gitlab-com/portal-read');
+      expect(text(editor)).not.toContain('Read only:');
+      const created = await open(h, `/ci/mappings/new?issuer=gitlab-com&delegation=${DELEGATION.id}`);
+      expect(text(created)).toContain('Reads as: project_id in [4242]');
+      const tester = await open(h, `/ci/test?issuer=gitlab-com&delegation=${DELEGATION.id}&mapping=portal-read`);
+      expect(tester.querySelector('.subject')!.textContent).toContain('Delegation');
+      expect((tester.querySelector('#ci-t-claims') as HTMLTextAreaElement).value).toContain('"project_id": "4242"');
     });
   });
 });

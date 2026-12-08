@@ -13,6 +13,7 @@ import { IssuerForm } from './issuer-form';
 import { IssuerKeys } from './issuer-keys';
 import { EveryJob } from './every-job';
 import { MappingList } from './mapping-list';
+import { DelegationList } from './delegation-list';
 import { ErrorNotice } from '../../shared/error-notice';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { PageHeader } from '../../shared/ui/page-header';
@@ -21,18 +22,35 @@ import { Loading } from '../../shared/ui/loading';
 import { Unavailable } from '../../shared/ui/unavailable';
 
 /** The tabs of the issuer page, in this order; the query parameter `tab` names the open one. */
-export const ISSUER_TABS = ['settings', 'keys', 'mappings', 'issuances'] as const;
+export const ISSUER_TABS = ['settings', 'keys', 'mappings', 'delegations', 'issuances'] as const;
 export type IssuerTab = (typeof ISSUER_TABS)[number];
 
 /**
  * One CI issuer (R-UI-035): its settings (an editor for an issuer that API created, read-only with the
  * configuration named as the source for one declared in the Helm values), its signing keys, its mappings
- * in evaluation order and the tokens issued through it. The tab shows in the address (`?tab=`), so a link
+ * in evaluation order, the delegations of its mappings to users and groups (R-CI-023) and the tokens issued through it. The tab
+ * shows in the address (`?tab=`), so a link
  * opens it. Deleting asks for the name and says what goes with the issuer.
  */
 @Component({
   selector: 'quader-ci-issuer-detail',
-  imports: [Loading, Busy, PageHeader, TabContent, TabGroup, TabPage, ErrorNotice, IssuanceList, IssuerForm, IssuerKeys, EveryJob, MappingList, Disclosure, Unavailable],
+  imports: [
+    Loading,
+    Busy,
+    PageHeader,
+    TabContent,
+    TabGroup,
+    TabPage,
+    ErrorNotice,
+    IssuanceList,
+    IssuerForm,
+    IssuerKeys,
+    EveryJob,
+    MappingList,
+    DelegationList,
+    Disclosure,
+    Unavailable,
+  ],
   template: `
     <quader-page-header [heading]="issuer()" [name]="true">
       <span meta class="badge" i18n="@@ci.issuer.heading">CI issuer</span>
@@ -86,6 +104,14 @@ export type IssuerTab = (typeof ISSUER_TABS)[number];
             <section aria-labelledby="ci-mappings">
               <h2 id="ci-mappings" i18n="@@ci.issuer.mappings">Mappings</h2>
               <quader-ci-mapping-list [issuer]="i.name" />
+            </section>
+          </ng-template>
+        </quader-tab>
+        <quader-tab label="Delegations" i18n-label="@@ci.issuer.tab.delegations">
+          <ng-template quaderTabContent>
+            <section aria-labelledby="ci-delegations">
+              <h2 id="ci-delegations" i18n="@@ci.issuer.delegations">Delegations</h2>
+              <quader-ci-delegation-list [issuer]="i.name" [issuerFacts]="i" />
             </section>
           </ng-template>
         </quader-tab>

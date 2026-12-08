@@ -94,6 +94,13 @@ export const routes: Routes = [
         data: wrapper($localize`:@@search.results.heading:Search`),
         loadComponent: () => import('./features/search/search-results').then((m) => m.SearchResults),
       },
+      // The CI mappings an administrator delegated to the caller (R-CI-023, Q-UI-1860): a page of the main area, since a delegate has
+      // no admin area; the API admits the delegate on its delegation's tier alone.
+      {
+        path: 'ci',
+        data: { ...wrapper($localize`:@@nav.ci-delegations:CI mappings`), sessionOnly: true },
+        loadChildren: () => import('./features/ci/ci.routes').then((m) => m.DELEGATE_CI_ROUTES),
+      },
       {
         path: 'guides',
         data: {

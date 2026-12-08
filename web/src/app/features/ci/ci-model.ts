@@ -151,6 +151,7 @@ export function tierLabel(tier: string): string {
   if (tier === 'system') return $localize`:@@ci.tier.system:System`;
   if (tier === 'every-job') return $localize`:@@ci.tier.every-job:Every job`;
   if (tier.startsWith('project:')) return $localize`:@@ci.tier.project:Project ${tier.slice('project:'.length)}:project:`;
+  if (tier.startsWith('delegation:')) return $localize`:@@ci.tier.delegation:Delegation`;
   return tier;
 }
 
@@ -348,6 +349,29 @@ export function missingWritePins(f: MappingForm, facts: ProfileFacts): readonly 
 export function withProtectedRef(root: CondNode, protection: ClaimPath): CondNode {
   const leaf = protection.length === 1 ? newLeaf(protection[0], { value: 'true' }) : newLeaf('', { path: [...protection], value: 'true' });
   return root.kind === 'all' ? { ...root, children: [...root.children, leaf] } : newGroup('all', [root, leaf]);
+}
+
+/**
+ * The condition with `id` among the values of its top-level pin on `claim` (R-CI-023): the `in` or `equals` leaf at the top of the
+ * root `all` that reads the claim takes the ID beside its values; without one, an `in` leaf on the claim is put first. A delegated
+ * mapping's pin is such a leaf whose values are all its delegation's IDs.
+ */
+export function withPin(root: CondNode, claim: string, id: string): CondNode {
+  const top = root.kind === 'all' ? root.children : [root];
+  const pin = top.find((n): n is LeafNode => n.kind === 'leaf' && n.path === null && n.claim.trim() === claim && (n.operator === 'in' || n.operator === 'equals'));
+  if (pin) {
+    const values = pin.operator === 'in' ? splitValues(pin.value) : pin.value.trim() === '' ? [] : [pin.value.trim()];
+    if (values.includes(id)) return root;
+    const next: LeafNode = { ...pin, operator: 'in', value: [...values, id].join('\n') };
+    return root.kind === 'all' ? { ...root, children: root.children.map((c) => (c === pin ? next : c)) } : next;
+  }
+  // An empty leaf of a new mapping on the claim (the editor's first condition) takes the ID; otherwise a leaf goes first.
+  const leaf = newLeaf(claim, { operator: 'in', value: id });
+  if (root.kind !== 'all') return newGroup('all', [leaf, root]);
+  const blank = root.children.find((n) => n.kind === 'leaf' && n.path === null && n.value.trim() === '' && n.operator !== 'present');
+  return blank
+    ? { ...root, children: root.children.map((c) => (c === blank ? { ...leaf, id: c.id } : c)) }
+    : { ...root, children: [leaf, ...root.children] };
 }
 
 /* ---- tree edits by path ---- */

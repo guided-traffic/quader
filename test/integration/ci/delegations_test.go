@@ -52,7 +52,12 @@ func TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation(t *testing.T) {
 	t.Run("the delegate is admitted on its own delegation's tier only", func(t *testing.T) {
 		wantStatus(t, bob("GET", mappingsOf(xIssuer), nil), 403, "forbidden")
 		wantStatus(t, bob("GET", delegationsOf(xIssuer), nil), 403, "forbidden")
-		wantStatus(t, bob("GET", delegationsOf(xIssuer)+"/"+id, nil), 200, "")
+		own := bob("GET", delegationsOf(xIssuer)+"/"+id, nil)
+		wantStatus(t, own, 200, "")
+		// The delegate reads no issuer: its delegation says what a mapping of the issuer needs (R-UI-035).
+		if p, _ := own.JSON(t)["issuerProfile"].(map[string]any); p["name"] != xIssuer || p["kind"] == "" {
+			t.Errorf("the delegate's delegation names the issuer profile %v", own.JSON(t)["issuerProfile"])
+		}
 		wantStatus(t, x.as(a, x.alicePAT, "GET", inTier, nil), 403, "forbidden")
 		me := bob("GET", "/api/v1/authz/me", nil)
 		wantStatus(t, me, 200, "")

@@ -14487,11 +14487,15 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+            /** @description What a read shows of the issuer; ignored. */
+            readonly issuerProfile?: Record<string, never>;
         };
         /** @description A delegation of an issuer's mappings (R-CI-023). */
         CiDelegation: {
             id: string;
             issuer: string;
+            /** @description What the delegate sees of the issuer, as a project Owner sees an issuer it may use (Q-CI-26): its kind, issuer URL, pin and role claims and the picker's provider connection, which a mapping of the delegation needs (R-CI-031). A delegate holds no `ci:read` and reads no issuer; the screens build the pin of a delegated mapping from it (R-UI-035). */
+            issuerProfile: components["schemas"]["CiIssuerChoice"];
             /** @description `delegation:<id>`, the value of `?tier=` on the issuer's mapping routes. */
             tier: string;
             /** @description `user:<name>` or `group:<name>`; null once that user or group was deleted: the delegation and its mappings stay, and nobody manages them until an administrator names a delegate again or deletes the delegation. */

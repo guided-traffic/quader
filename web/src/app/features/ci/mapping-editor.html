@@ -4,6 +4,8 @@
   <quader-page-header heading="New mapping" i18n-heading="@@ci.editor.heading-new" />
   @if (project()) {
     <p class="subject" translate="no">{{ project() }}</p>
+  } @else if (delegation()) {
+    <p class="subject dot-separated"><span translate="no">{{ issuerName() }}</span><span i18n="@@ci.editor.subject-delegation">Delegation</span></p>
   }
 } @else {
   <quader-page-header [heading]="issuerName() + '/' + mapping()" [name]="true">
@@ -11,7 +13,9 @@
   </quader-page-header>
 }
 
-@if (project()) {
+@if (scope()?.delegate) {
+  <!-- The delegate writes its delegation's mappings; the server bounds each save (R-CI-023). -->
+} @else if (project()) {
   <quader-project-needs [state]="state()" capability="ci:write" />
 } @else {
   <quader-needs capability="ci:write" />
@@ -94,6 +98,17 @@
         <p class="muted" i18n="@@ci.editor.condition-hint">
           The mapping applies to a job when this is true of the claims of its ID token. Pin a repository or a group by its ID, which a rename cannot change.
         </p>
+        @if (pins().length > 0 && writable()) {
+          <!-- A delegated mapping pins one of its delegation's IDs: each one click (R-CI-023). -->
+          @for (pin of pins(); track pin.claim) {
+            <div class="quick pins" role="group" [attr.aria-label]="pinGroupLabel(pin.claim)" data-testid="ci-delegation-pins">
+              <span class="muted">{{ pinGroupLabel(pin.claim) }}</span>
+              @for (id of pin.ids; track id) {
+                <button class="btn btn-default" type="button" translate="no" (click)="addPin(pin.claim, id)">{{ id }}</button>
+              }
+            </div>
+          }
+        }
         @if (browse() && writable()) {
           <div class="pick-row">
             <button type="button" class="btn btn-default" data-testid="ci-pick" (click)="openPicker()">
@@ -172,6 +187,11 @@
 
       <section class="card" aria-labelledby="ci-m-grants">
         <h2 id="ci-m-grants" tabindex="-1" i18n="@@ci.editor.grants">Grants</h2>
+        @if (delegation()) {
+          <p class="muted" i18n="@@ci.editor.grants-hint-delegation">
+            A mapping of a delegation grants inline only, on the delegation's repositories and with its actions. Inline grants are frozen when the token is issued.
+          </p>
+        } @else {
         <p class="muted" i18n="@@ci.editor.grants-hint">
           A matching job receives the union of its policies, groups and inline grants. Manage is never granted. Policies and groups are evaluated when the token is used; inline grants are frozen when the token is issued.
         </p>
@@ -207,10 +227,14 @@
             />
           }
         </div>
+        }
 
         <h3 i18n="@@ci.editor.inline">Inline grants</h3>
         @if (project()) {
           <p class="muted" i18n="@@ci.editor.inline-project">Inline grants reach the repositories of this project only; &#64;any means every one of them.</p>
+        }
+        @if (delegation() ? (underError('/grants/policies') ?? underError('/grants/groups')) : null; as text) {
+          <p class="field-error">{{ text }}</p>
         }
         @for (row of form().inline; track row.id; let i = $index) {
           <div class="inline-grant" role="group" [attr.aria-label]="rowLabel(i)">
@@ -232,7 +256,17 @@
               [value]="row.repositories"
               (valueChange)="setRow(row.id, { repositories: $event })"
               [hint]="repositoriesHint()"
+              [error]="underError('/grants/inline/' + i + '/repositories')"
             />
+            @if (bounds(); as b) {
+              @if (writable() && b.allowedRepositories.length > 0) {
+                <div class="quick" role="group" aria-label="Repositories of the delegation" i18n-aria-label="@@ci.editor.delegation-repos">
+                  @for (r of b.allowedRepositories; track r) {
+                    <button class="btn btn-default" type="button" translate="no" [title]="r" (click)="addRepository(row, r)">{{ r }}</button>
+                  }
+                </div>
+              }
+            }
             @if (project() && projectRepositories().length > 0 && writable()) {
               <div class="quick" role="group" aria-label="Repositories of the project" i18n-aria-label="@@ci.editor.project-repos">
                 @for (r of projectRepositories(); track r) {
@@ -256,8 +290,11 @@
             <quader-text-field width="full" i18n-label="@@ci.editor.exclude" label="Exclude" [name]="'exclude-' + i" type="textarea" [value]="row.exclude" (valueChange)="setRow(row.id, { exclude: $event })" [error]="listError(i, 'exclude')" />
             <fieldset class="actions-set">
               <legend class="field-label" i18n="@@ci.editor.actions">Actions</legend>
-              @for (a of actions; track a) {
+              @for (a of actionChoices(); track a) {
                 <quader-checkbox [checked]="row.actions.includes(a)" (checkedChange)="toggleAction(row, a, $event)">{{ a }}</quader-checkbox>
+              }
+              @if (underError('/grants/inline/' + i + '/actions'); as text) {
+                <p class="field-error">{{ text }}</p>
               }
             </fieldset>
             <quader-select-field i18n-label="@@ci.editor.ownership" label="Ownership of package names" [name]="'ownership-' + i" [options]="ownershipOptions" [value]="row.ownership" (valueChange)="setRow(row.id, { ownership: $any($event) })" />
@@ -286,8 +323,7 @@
             [value]="form().maxTtlSeconds"
             (valueChange)="patch({ maxTtlSeconds: $event })"
             [error]="fieldError('/maxTtlSeconds')"
-            i18n-hint="@@ci.editor.max-ttl-hint"
-            hint="Empty: the limit of the issuer and of the installation."
+            [hint]="ttlHint()"
           />
           <quader-select-field
             i18n-label="@@ci.editor.cross"

@@ -42,6 +42,7 @@ import { clearStorageQuotas, seedStorageQuotas } from './quotas';
 import { seedNames } from './names';
 import { seedOwners } from './owners';
 import { seedExplain } from './explain';
+import { seedDelegations } from './ci-delegations';
 
 /**
  * The global setup of `make ui-renders`: waits for the edge (the dev server of the UI development profile), seeds the data
@@ -80,6 +81,8 @@ export default async function setup(): Promise<void> {
     // After the CI issuer (seedLimits) and the group and service accounts (seedGrants) their entries and grants name.
     await seedPoliciesAndMappings(admin);
     await seedCiView(admin);
+    // After the issuer and its system mappings: the delegations of its mappings and the power user's mappings (R-CI-023).
+    await seedDelegations(admin);
     await publishAsPowerUser(browser);
     await removeCachedSources(admin);
     await plainUserToken(browser);

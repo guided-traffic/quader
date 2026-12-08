@@ -2,6 +2,8 @@ import { Provider } from '@angular/core';
 import {
   CiApi,
   CiCondition,
+  CiDelegation,
+  CiDelegationInput,
   CiEvaluateRequest,
   CiEvaluateResult,
   CiGrants,
@@ -128,6 +130,72 @@ export function sampleMapping(over: Partial<CiMapping> = {}): CiMapping {
     updatedAt: '2026-11-01T09:00:00Z',
     ...over,
   };
+}
+
+/** A delegation of the sample issuer's mappings (R-CI-023): GitLab project 4242 of team A publishes on web/npm-team-*. */
+export function sampleDelegation(over: Partial<CiDelegation> = {}): CiDelegation {
+  const id = over.id ?? '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1d21';
+  return {
+    id,
+    issuer: 'gitlab-com',
+    tier: `delegation:${id}`,
+    delegate: 'group:team-a',
+    allowedRepositoryIds: ['4242'],
+    allowedTenantIds: [],
+    allowedRepositories: ['web/npm-team-*'],
+    allowedActions: ['read', 'deploy'],
+    maxTtlSeconds: 900,
+    description: 'Team A publishes its packages from its own pipelines.',
+    mappingCount: 0,
+    version: 1,
+    createdBy: 'user:alice',
+    createdAt: '2026-12-07T09:00:00Z',
+    updatedAt: '2026-12-07T09:00:00Z',
+    issuerProfile: {
+      name: 'gitlab-com',
+      kind: 'gitlab',
+      issuer: 'https://gitlab.example.com',
+      publicIssuer: false,
+      recipe: null,
+      pinClaims: ['project_id', 'namespace_id'],
+      protectionClaim: null,
+      repositoryClaim: null,
+      refClaim: null,
+      environmentClaim: null,
+      browseProvider: null,
+    },
+    ...over,
+  };
+}
+
+/** The pins, repositories, actions and lifetime of a delegated mapping outside its delegation, as the server finds them (Q-CI-95). */
+export function outsideDelegation(d: CiDelegation, input: CiMappingInput): { pointer: string; code: string; detail: string }[] {
+  const out: { pointer: string; code: string; detail: string }[] = [];
+  const add = (pointer: string, detail: string): void => void out.push({ pointer, code: 'outside_delegation', detail });
+  const g = input.grants;
+  if ((g.policies ?? []).length > 0) add('/grants/policies', 'a delegated mapping grants inline only: it names no policy');
+  if ((g.groups ?? []).length > 0) add('/grants/groups', 'a delegated mapping grants inline only: it names no group');
+  const top = input.match.all ?? [input.match];
+  const pins = (claim: string, ids: readonly string[]): boolean =>
+    ids.length > 0 &&
+    top.some((n) => n.claim === claim && (n.equals !== undefined || n.in !== undefined) && [...(n.in ?? [n.equals])].every((v) => ids.includes(String(v))));
+  if (!pins('project_id', d.allowedRepositoryIds) && !pins('namespace_id', d.allowedTenantIds)) {
+    add('/match', "the condition pins none of the delegation's IDs");
+  }
+  const covers = (sel: string): boolean =>
+    d.allowedRepositories.some((b) => b === sel || b === '@any' || (b.endsWith('*') && !sel.includes('*') && sel.startsWith(b.slice(0, -1))));
+  (g.inline ?? []).forEach((row, i) => {
+    row.repositories.forEach((r, j) => {
+      if (!covers(r)) add(`/grants/inline/${i}/repositories/${j}`, `the delegation grants on ${d.allowedRepositories.join(', ')}`);
+    });
+    row.actions.forEach((a, j) => {
+      if (!(d.allowedActions as string[]).includes(a)) add(`/grants/inline/${i}/actions/${j}`, `the delegation allows the actions ${d.allowedActions.join(', ')}`);
+    });
+  });
+  if (d.maxTtlSeconds !== null && (input.maxTtlSeconds == null || input.maxTtlSeconds > d.maxTtlSeconds)) {
+    add('/maxTtlSeconds', `the delegation bounds a token's lifetime to ${d.maxTtlSeconds} seconds`);
+  }
+  return out;
 }
 
 export function sampleIssuance(over: Partial<CiIssuance> = {}): CiIssuance {
@@ -379,7 +447,7 @@ export class FakeCiApi extends CiApi {
   /** Every mutating call, for assertions. */
   readonly calls: string[] = [];
   /** The body of every dry run, to prove what leaves the browser (R-UI-036). */
-  readonly evaluations: { issuer: string; project: string | null; request: CiEvaluateRequest }[] = [];
+  readonly evaluations: { issuer: string; project: string | null; delegation?: string | null; request: CiEvaluateRequest }[] = [];
   /** The filters of every issuance list read, in order. */
   readonly listFilters: IssuanceFilters[] = [];
   /** `ETag` of every replace, in order. */
@@ -399,6 +467,8 @@ export class FakeCiApi extends CiApi {
   ];
   mappings: CiMapping[] = [sampleMapping()];
   issuances: CiIssuance[] = [sampleIssuance()];
+  /** The delegations of R-CI-023; none until a spec adds one. */
+  delegations: CiDelegation[] = [];
   /** The repositories of each project, for the bound of a project's inline grants. */
   projectRepositories: Record<string, readonly string[]> = { web: ['generic-local'] };
   projectPolicies: Record<string, readonly string[]> = { web: ['web-read'] };
@@ -541,12 +611,22 @@ export class FakeCiApi extends CiApi {
       }));
   }
 
-  private tierOf(project: string | null): string {
-    return project ? `project:${project}` : 'system';
+  private tierOf(project: string | null, delegation: string | null = null): string {
+    return project ? `project:${project}` : delegation ? `delegation:${delegation}` : 'system';
   }
 
-  override async listMappings(issuer: string, project: string | null): Promise<readonly CiMapping[]> {
+  private delegation(issuer: string, id: string): CiDelegation {
+    const d = this.delegations.find((x) => x.issuer === issuer && x.id === id);
+    if (!d) throw problem(404, 'not_found');
+    return { ...d, mappingCount: this.mappings.filter((m) => m.tier === d.tier).length };
+  }
+
+  override async listMappings(issuer: string, project: string | null, delegation: string | null = null): Promise<readonly CiMapping[]> {
     this.gate();
+    if (delegation) {
+      const tier = this.delegation(issuer, delegation).tier;
+      return this.mappings.filter((m) => m.tier === tier).sort((a, b) => a.priority - b.priority);
+    }
     if (!project) this.issuer(issuer);
     // An issuer's list holds every tier of the issuer, the system tier first (R-CI-019); a project's holds its own tier.
     const rank = (m: CiMapping): string => (m.tier === 'system' ? '' : m.tier);
@@ -555,16 +635,21 @@ export class FakeCiApi extends CiApi {
       .sort((a, b) => rank(a).localeCompare(rank(b)) || a.priority - b.priority);
   }
 
-  override async getMapping(issuer: string, name: string, project: string | null): Promise<Versioned<CiMapping>> {
+  override async getMapping(issuer: string, name: string, project: string | null, delegation: string | null = null): Promise<Versioned<CiMapping>> {
     this.gate();
-    const m = this.mappings.find((x) => x.issuer === issuer && x.name === name && x.tier === this.tierOf(project));
+    const m = this.mappings.find((x) => x.issuer === issuer && x.name === name && x.tier === this.tierOf(project, delegation));
     if (!m) throw problem(404, 'not_found');
     return { value: m, etag: `"${m.version}"` };
   }
 
   /** The save-time rules of R-CI-009 to R-CI-013 and the bounds of Q-CI-26, as far as the screens depend on them. */
-  private check(input: CiMappingInput, project: string | null, own?: string): { warnings: CiWarning[] } {
+  private check(input: CiMappingInput, project: string | null, own?: string, delegation: string | null = null, issuer = ''): { warnings: CiWarning[] } {
     const warnings: CiWarning[] = [];
+    if (delegation) {
+      // The bounds of the delegation answer 403 with every member outside (R-CI-023); the save-time rules below still apply.
+      const outside = outsideDelegation(this.delegation(issuer, delegation), input);
+      if (outside.length > 0) throw new ApiError(403, { code: 'outside_delegation', errors: outside }, 'req-1');
+    }
     const g = input.grants;
     if (project && (g.groups ?? []).length > 0) throw invalid('/grants/groups', 'groups_not_allowed_in_project');
     const policies = project ? this.projectPolicies[project] ?? [] : this.systemPolicies;
@@ -598,24 +683,25 @@ export class FakeCiApi extends CiApi {
       warnings.push({ code: 'write_without_event_condition', pointer: '/match', names: ['pipeline_source'], detail: 'Add a pipeline_source condition such as push, web or schedule.' });
     }
     if (input.match.all?.length === 0) throw invalid('/match/all', 'condition_invalid');
-    if (this.mappings.some((m) => m.tier === this.tierOf(project) && m.priority === input.priority && m.name !== own)) {
+    if (this.mappings.some((m) => m.tier === this.tierOf(project, delegation) && m.priority === input.priority && m.name !== own)) {
       throw problem(409, 'priority_taken');
     }
     return { warnings };
   }
 
-  override async createMapping(issuer: string, input: CiMappingInput, project: string | null): Promise<Versioned<CiMapping>> {
+  override async createMapping(issuer: string, input: CiMappingInput, project: string | null, delegation: string | null = null): Promise<Versioned<CiMapping>> {
     this.gate();
-    this.calls.push(`createMapping ${project ?? 'system'} ${issuer}/${input.name}`);
+    this.calls.push(`createMapping ${this.tierOf(project, delegation).replace(/^project:/, '')} ${issuer}/${input.name}`);
     this.issuer(issuer);
-    if (this.mappings.some((m) => m.issuer === issuer && m.name === input.name)) throw problem(409, 'already_exists');
-    const { warnings } = this.check(input, project);
+    if (this.mappings.some((m) => m.issuer === issuer && m.tier === this.tierOf(project, delegation) && m.name === input.name)) throw problem(409, 'already_exists');
+    const { warnings } = this.check(input, project, undefined, delegation, issuer);
     const created: CiMapping = sampleMapping({
       ...(input as Partial<CiMapping>),
       description: input.description ?? '',
       maxTtlSeconds: input.maxTtlSeconds ?? null,
       options: { crossProjectSource: 'deny', allowUnprotectedRefs: false, ...input.options },
-      tier: this.tierOf(project),
+      tier: this.tierOf(project, delegation),
+      ...(delegation ? { delegation } : {}),
       issuer,
       version: 1,
       warnings,
@@ -630,22 +716,23 @@ export class FakeCiApi extends CiApi {
     input: CiMappingInput,
     etag: string,
     project: string | null,
+    delegation: string | null = null,
   ): Promise<Versioned<CiMapping>> {
     this.gate();
-    this.calls.push(`replaceMapping ${project ?? 'system'} ${issuer}/${name}`);
+    this.calls.push(`replaceMapping ${this.tierOf(project, delegation).replace(/^project:/, '')} ${issuer}/${name}`);
     this.ifMatch.push(etag);
-    const current = (await this.getMapping(issuer, name, project)).value;
+    const current = (await this.getMapping(issuer, name, project, delegation)).value;
     if (etag !== `"${current.version}"`) throw problem(412, 'precondition_failed', { currentEtag: `"${current.version}"` });
-    const { warnings } = this.check({ ...input, name }, project, name);
+    const { warnings } = this.check({ ...input, name }, project, name, delegation, issuer);
     const next: CiMapping = { ...current, ...(input as Partial<CiMapping>), name, version: current.version + 1, warnings };
     this.mappings = this.mappings.map((m) => (m === current ? { ...next, warnings: undefined } : m));
     return { value: next, etag: `"${next.version}"` };
   }
 
-  override async deleteMapping(issuer: string, name: string, project: string | null): Promise<void> {
+  override async deleteMapping(issuer: string, name: string, project: string | null, delegation: string | null = null): Promise<void> {
     this.gate();
-    this.calls.push(`deleteMapping ${project ?? 'system'} ${issuer}/${name}`);
-    const m = (await this.getMapping(issuer, name, project)).value;
+    this.calls.push(`deleteMapping ${this.tierOf(project, delegation).replace(/^project:/, '')} ${issuer}/${name}`);
+    const m = (await this.getMapping(issuer, name, project, delegation)).value;
     this.mappings = this.mappings.filter((x) => x !== m);
   }
 
@@ -726,12 +813,16 @@ export class FakeCiApi extends CiApi {
     return { match: { all }, labels };
   }
 
-  override async evaluate(issuer: string, request: CiEvaluateRequest, project: string | null): Promise<CiEvaluateResult> {
+  override async evaluate(issuer: string, request: CiEvaluateRequest, project: string | null, delegation: string | null = null): Promise<CiEvaluateResult> {
     this.gate();
-    this.evaluations.push({ issuer, project, request });
+    this.evaluations.push({ issuer, project, delegation, request });
     this.issuer(issuer);
     const claims = request.claims;
-    const tiers = project ? [`project:${project}`] : ['system', ...new Set(this.mappings.filter((m) => m.tier !== 'system').map((m) => m.tier))];
+    const tiers = project
+      ? [`project:${project}`]
+      : delegation
+        ? [`delegation:${delegation}`]
+        : ['system', ...new Set(this.mappings.filter((m) => m.tier !== 'system').map((m) => m.tier))];
     const trace: CiTraceEntry[] = [];
     const selected: CiMapping[] = [];
     for (const tier of tiers) {
@@ -790,6 +881,88 @@ export class FakeCiApi extends CiApi {
       this.snippets.get(`${issuer}/${mapping}/${format}`) ??
       `# ${format} snippet for ${issuer}/${mapping}\nid_tokens:\n  QUADER_ID_TOKEN:\n    aud: https://quader.example.com\n`
     );
+  }
+
+  override async listDelegations(issuer: string): Promise<readonly CiDelegation[]> {
+    this.gate();
+    this.issuer(issuer);
+    return this.delegations.filter((d) => d.issuer === issuer).map((d) => this.delegation(issuer, d.id));
+  }
+
+  override async getDelegation(issuer: string, id: string): Promise<Versioned<CiDelegation>> {
+    this.gate();
+    const d = this.delegation(issuer, id);
+    return { value: d, etag: `"${d.version}"` };
+  }
+
+  /** As the server: a delegate is `user:` or `group:`, `manage` is never allowed, a delegation pins an ID and grants on a repository. */
+  private checkDelegation(input: CiDelegationInput): void {
+    if (!/^(user|group):.+/.test(input.delegate ?? '')) throw invalid('/delegate', 'unknown_principal');
+    if ((input.allowedRepositoryIds ?? []).length + (input.allowedTenantIds ?? []).length === 0) throw invalid('/allowedRepositoryIds', 'invalid_value');
+    if (input.allowedRepositories.length === 0) throw invalid('/allowedRepositories', 'invalid_value');
+    if ((input.allowedActions as string[]).includes('manage')) throw invalid('/allowedActions', 'action_not_allowed');
+    if (input.allowedActions.length === 0) throw invalid('/allowedActions', 'invalid_value');
+  }
+
+  private nextDelegation = 1;
+
+  override async createDelegation(issuer: string, input: CiDelegationInput): Promise<Versioned<CiDelegation>> {
+    this.gate();
+    this.calls.push(`createDelegation ${issuer} ${input.delegate}`);
+    this.issuer(issuer);
+    this.checkDelegation(input);
+    const id = `0192f0c4-7a7e-7b51-9b1e-${String(this.nextDelegation++).padStart(12, '0')}`;
+    const created = sampleDelegation({
+      ...(input as Partial<CiDelegation>),
+      id,
+      tier: `delegation:${id}`,
+      issuer,
+      allowedRepositoryIds: input.allowedRepositoryIds ?? [],
+      allowedTenantIds: input.allowedTenantIds ?? [],
+      maxTtlSeconds: input.maxTtlSeconds ?? null,
+      description: input.description ?? '',
+      mappingCount: 0,
+      version: 1,
+    });
+    this.delegations = [...this.delegations, created];
+    return { value: created, etag: '"1"' };
+  }
+
+  override async replaceDelegation(issuer: string, id: string, input: CiDelegationInput, etag: string): Promise<Versioned<CiDelegation>> {
+    this.gate();
+    this.calls.push(`replaceDelegation ${issuer} ${id}`);
+    this.ifMatch.push(etag);
+    const current = this.delegation(issuer, id);
+    if (etag !== `"${current.version}"`) throw problem(412, 'precondition_failed', { currentEtag: `"${current.version}"` });
+    this.checkDelegation(input);
+    const next: CiDelegation = {
+      ...current,
+      ...(input as Partial<CiDelegation>),
+      id,
+      issuer,
+      tier: current.tier,
+      issuerProfile: current.issuerProfile,
+      allowedRepositoryIds: input.allowedRepositoryIds ?? [],
+      allowedTenantIds: input.allowedTenantIds ?? [],
+      maxTtlSeconds: input.maxTtlSeconds ?? null,
+      description: input.description ?? '',
+      version: current.version + 1,
+    };
+    // A narrowing that would leave a mapping of the tier outside is refused, naming them by their principal names (Q-CI-96).
+    const outside = this.mappings
+      .filter((m) => m.tier === current.tier && outsideDelegation(next, m as unknown as CiMappingInput).length > 0)
+      .map((m) => [issuer, current.tier, m.name].join('/'));
+    if (outside.length > 0) throw problem(409, 'mappings_outside_delegation', { mappings: outside });
+    this.delegations = this.delegations.map((d) => (d.id === id ? next : d));
+    return { value: this.delegation(issuer, id), etag: `"${next.version}"` };
+  }
+
+  override async deleteDelegation(issuer: string, id: string): Promise<void> {
+    this.gate();
+    this.calls.push(`deleteDelegation ${issuer} ${id}`);
+    const d = this.delegation(issuer, id);
+    this.mappings = this.mappings.filter((m) => m.tier !== d.tier);
+    this.delegations = this.delegations.filter((x) => x.id !== id);
   }
 
   override listIssuances(filters: IssuanceFilters, project: string | null): PageFetcher<CiIssuance> {

@@ -104,6 +104,11 @@ h3 {
   gap: var(--quader-space-2);
   margin-block-end: var(--quader-space-3);
 
+  // The delegation's IDs (R-CI-023): their label stands on the middle of the buttons beside it.
+  &.pins {
+    align-items: center;
+  }
+
   // A repository's key can be longer than a narrow column: its button is cut with an ellipsis at the edge, its title names it whole.
   .btn {
     display: block;

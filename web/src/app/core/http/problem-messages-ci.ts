@@ -76,6 +76,10 @@ export function describeCiProblem(code: string | null): string | null {
       return $localize`:@@problem.ci.pick-not-supported:The tokens of this CI system carry no claim for what was picked, so it cannot become a condition.`;
     case 'browse_provider_invalid':
       return $localize`:@@problem.ci.browse-provider-invalid:Choose a provider connection of this CI system's kind, or none.`;
+    case 'outside_delegation':
+      return $localize`:@@problem.ci.outside-delegation:This is outside what the delegation allows: its CI repositories, its repositories, its actions and its lifetime.`;
+    case 'mappings_outside_delegation':
+      return $localize`:@@problem.ci.mappings-outside-delegation:The change would leave mappings of the delegation outside it. Change or delete them first.`;
     case 'invalid_labels':
       return $localize`:@@problem.ci.invalid-labels:A mapping keeps at most 16\u00a0labels of the picker, each of 1 to 256\u00a0characters.`;
     case 'invalid_snippet':

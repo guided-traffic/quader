@@ -14084,6 +14084,9 @@ type CiDelegation struct {
 	Id          string  `json:"id"`
 	Issuer      string  `json:"issuer"`
 
+	// IssuerProfile What the delegate sees of the issuer, as a project Owner sees an issuer it may use (Q-CI-26): its kind, issuer URL, pin and role claims and the picker's provider connection, which a mapping of the delegation needs (R-CI-031). A delegate holds no `ci:read` and reads no issuer; the screens build the pin of a delegated mapping from it (R-UI-035).
+	IssuerProfile CiIssuerChoice `json:"issuerProfile"`
+
 	// MappingCount The number of mappings of the delegation's tier.
 	MappingCount  int    `json:"mappingCount"`
 	MaxTtlSeconds *int64 `json:"maxTtlSeconds"`
@@ -14113,11 +14116,14 @@ type CiDelegationInput struct {
 	CreatedBy        *string    `json:"createdBy,omitempty"`
 
 	// Delegate The delegate: `user:<name>` or `group:<name>`.
-	Delegate     string  `json:"delegate"`
-	Description  *string `json:"description,omitempty"`
-	Id           *string `json:"id,omitempty"`
-	Issuer       *string `json:"issuer,omitempty"`
-	MappingCount *int    `json:"mappingCount,omitempty"`
+	Delegate    string  `json:"delegate"`
+	Description *string `json:"description,omitempty"`
+	Id          *string `json:"id,omitempty"`
+	Issuer      *string `json:"issuer,omitempty"`
+
+	// IssuerProfile What a read shows of the issuer; ignored.
+	IssuerProfile *map[string]interface{} `json:"issuerProfile,omitempty"`
+	MappingCount  *int                    `json:"mappingCount,omitempty"`
 
 	// MaxTtlSeconds The longest lifetime a mapping of the delegation gives; a mapping that names none takes this one. Between `ci.token.min_ttl` and `ci.token.max_ttl`.
 	MaxTtlSeconds *int64     `json:"maxTtlSeconds,omitempty"`

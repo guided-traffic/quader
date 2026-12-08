@@ -36,6 +36,7 @@ type ciDelegationIn struct {
 	ReadOnlyCreatedBy    json.RawMessage `json:"createdBy"`
 	ReadOnlyCreatedAt    json.RawMessage `json:"createdAt"`
 	ReadOnlyUpdatedAt    json.RawMessage `json:"updatedAt"`
+	ReadOnlyProfile      json.RawMessage `json:"issuerProfile"`
 }
 
 func (s *Server) decodeDelegation(w http.ResponseWriter, r *http.Request) (ci.DelegationInput, error) {
@@ -68,15 +69,31 @@ type ciDelegationOut struct {
 	CreatedBy            string          `json:"createdBy"`
 	CreatedAt            time.Time       `json:"createdAt"`
 	UpdatedAt            time.Time       `json:"updatedAt"`
+	// IssuerProfile is what the delegate sees of the issuer (a project Owner's view, Q-CI-26): the delegate holds no ci:read, and
+	// the screens build a delegated mapping's pin from the issuer's kind and role claims (R-UI-035).
+	IssuerProfile gen.CiIssuerChoice `json:"issuerProfile"`
 }
 
-func delegationOut(d ci.Delegation) ciDelegationOut {
+func delegationOut(d ci.Delegation, profile gen.CiIssuerChoice) ciDelegationOut {
 	return ciDelegationOut{
 		ID: d.ID, Issuer: d.Issuer, Tier: d.Tier(), Delegate: optString(d.Delegate), AllowedRepositoryIDs: orEmpty(d.AllowedRepositoryIDs),
 		AllowedTenantIDs: orEmpty(d.AllowedTenantIDs), AllowedRepositories: orEmpty(d.AllowedRepositories), AllowedActions: d.AllowedActions,
 		MaxTTLSeconds: d.MaxTTLSeconds, Description: d.Description, MappingCount: d.MappingCount, Version: d.Version,
-		CreatedBy: d.CreatedBy, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		CreatedBy: d.CreatedBy, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, IssuerProfile: profile,
 	}
+}
+
+// issuerProfile reads the issuer of a delegation's answer and shows what its delegate sees of it.
+func (s *Server) issuerProfile(r *http.Request, issuer string) (gen.CiIssuerChoice, error) {
+	svc, err := s.ciIssuerService()
+	if err != nil {
+		return gen.CiIssuerChoice{}, err
+	}
+	is, err := svc.Get(r.Context(), issuer)
+	if err != nil {
+		return gen.CiIssuerChoice{}, err
+	}
+	return issuerChoiceOut(ci.ChoiceOf(is)), nil
 }
 
 // ListCiDelegations implements GET /api/v1/ci/issuers/{issuer}/delegations.
@@ -86,13 +103,17 @@ func (s *Server) ListCiDelegations(w http.ResponseWriter, r *http.Request, issue
 	if err == nil {
 		list, err = svc.ListDelegations(r.Context(), issuer)
 	}
+	var profile gen.CiIssuerChoice
+	if err == nil {
+		profile, err = s.issuerProfile(r, issuer)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
 	items := make([]ciDelegationOut, 0, len(list))
 	for _, d := range list {
-		items = append(items, delegationOut(d))
+		items = append(items, delegationOut(d, profile))
 	}
 	writeJSON(w, r, http.StatusOK, map[string]any{"items": items})
 }
@@ -108,13 +129,17 @@ func (s *Server) CreateCiDelegation(w http.ResponseWriter, r *http.Request, issu
 	if err == nil {
 		d, err = svc.CreateDelegation(r.Context(), caller(r), issuer, in)
 	}
+	var profile gen.CiIssuerChoice
+	if err == nil {
+		profile, err = s.issuerProfile(r, issuer)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
 	w.Header().Set("Location", location(r, "/api/v1/ci/issuers/"+issuer+"/delegations/"+d.ID))
 	SetETag(w, d.Version, "")
-	writeJSON(w, r, http.StatusCreated, delegationOut(d))
+	writeJSON(w, r, http.StatusCreated, delegationOut(d, profile))
 }
 
 // GetCiDelegation implements GET /api/v1/ci/issuers/{issuer}/delegations/{id}.
@@ -124,6 +149,10 @@ func (s *Server) GetCiDelegation(w http.ResponseWriter, r *http.Request, issuer,
 	if err == nil {
 		d, err = svc.GetDelegation(r.Context(), issuer, id)
 	}
+	var profile gen.CiIssuerChoice
+	if err == nil {
+		profile, err = s.issuerProfile(r, issuer)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
@@ -132,7 +161,7 @@ func (s *Server) GetCiDelegation(w http.ResponseWriter, r *http.Request, issuer,
 		return
 	}
 	SetETag(w, d.Version, "")
-	writeJSON(w, r, http.StatusOK, delegationOut(d))
+	writeJSON(w, r, http.StatusOK, delegationOut(d, profile))
 }
 
 // ReplaceCiDelegation implements PUT /api/v1/ci/issuers/{issuer}/delegations/{id}.
@@ -153,12 +182,16 @@ func (s *Server) ReplaceCiDelegation(w http.ResponseWriter, r *http.Request, iss
 	if err == nil {
 		d, err = svc.ReplaceDelegation(r.Context(), caller(r), issuer, id, expectedRevision(pre), in)
 	}
+	var profile gen.CiIssuerChoice
+	if err == nil {
+		profile, err = s.issuerProfile(r, issuer)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
 	SetETag(w, d.Version, "")
-	writeJSON(w, r, http.StatusOK, delegationOut(d))
+	writeJSON(w, r, http.StatusOK, delegationOut(d, profile))
 }
 
 // DeleteCiDelegation implements DELETE /api/v1/ci/issuers/{issuer}/delegations/{id}.

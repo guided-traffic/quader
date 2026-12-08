@@ -118,6 +118,12 @@ export class SessionStore {
     return (this._me()?.delegatedPolicies ?? []).some((p) => p.project === project && (name === undefined || p.name === name));
   }
 
+  /**
+   * The delegations of CI mappings whose delegate the caller is, through its user or one of its groups (`authz/me` `ciDelegations`,
+   * R-CI-023): each its issuer and its ID. The home side bar's **CI mappings** leads to them.
+   */
+  readonly ciDelegations = computed<readonly { readonly issuer: string; readonly id: string }[]>(() => this._me()?.ciDelegations ?? []);
+
   /** The principals the caller acts as (`authz/me` `principals`): its user and its groups, as references. */
   readonly principals = computed<readonly string[]>(() => this._me()?.principals ?? []);
 

@@ -111,14 +111,19 @@ func choicesOf(list []Issuer) []IssuerChoice {
 		if !is.Enabled || !is.AvailableToProjects {
 			continue
 		}
-		out = append(out, IssuerChoice{
-			Name: is.Name, Kind: is.Kind, Issuer: is.Issuer, PublicIssuer: is.PublicIssuer, Recipe: is.Recipe, PinClaims: is.PinClaims,
-			ProtectionClaim: is.ProtectionClaim, RepositoryClaim: is.RepositoryClaim, RefClaim: is.RefClaim, EnvironmentClaim: is.EnvironmentClaim,
-			BrowseProvider: is.BrowseProvider,
-		})
+		out = append(out, ChoiceOf(is))
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
+}
+
+// ChoiceOf is what a project Owner, and a delegate of R-CI-023, sees of an issuer: what a mapping of it needs (R-CI-031).
+func ChoiceOf(is Issuer) IssuerChoice {
+	return IssuerChoice{
+		Name: is.Name, Kind: is.Kind, Issuer: is.Issuer, PublicIssuer: is.PublicIssuer, Recipe: is.Recipe, PinClaims: is.PinClaims,
+		ProtectionClaim: is.ProtectionClaim, RepositoryClaim: is.RepositoryClaim, RefClaim: is.RefClaim, EnvironmentClaim: is.EnvironmentClaim,
+		BrowseProvider: is.BrowseProvider,
+	}
 }
 
 // Resolve returns the issuer whose `issuer` equals iss exactly (R-CI-004 step 5), from the in-process

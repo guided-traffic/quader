@@ -33584,14 +33584,22 @@ components:
         createdBy: {type: string, readOnly: true, maxLength: 256}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+        issuerProfile: {type: object, readOnly: true, description: "What a read shows of the issuer; ignored."}
     CiDelegation:
       type: object
       description: A delegation of an issuer's mappings (R-CI-023).
       additionalProperties: false
-      required: [id, issuer, tier, delegate, allowedRepositoryIds, allowedTenantIds, allowedRepositories, allowedActions, maxTtlSeconds, description, mappingCount, version, createdBy, createdAt, updatedAt]
+      required: [id, issuer, tier, delegate, allowedRepositoryIds, allowedTenantIds, allowedRepositories, allowedActions, maxTtlSeconds, description, mappingCount, version, createdBy, createdAt, updatedAt, issuerProfile]
       properties:
         id: {type: string}
         issuer: {type: string}
+        issuerProfile:
+          allOf:
+            - $ref: "#/components/schemas/CiIssuerChoice"
+          description: >-
+            What the delegate sees of the issuer, as a project Owner sees an issuer it may use (Q-CI-26): its kind, issuer URL, pin
+            and role claims and the picker's provider connection, which a mapping of the delegation needs (R-CI-031). A delegate holds
+            no `ci:read` and reads no issuer; the screens build the pin of a delegated mapping from it (R-UI-035).
         tier: {type: string, description: "`delegation:<id>`, the value of `?tier=` on the issuer's mapping routes."}
         delegate: {type: [string, "null"], description: "`user:<name>` or `group:<name>`; null once that user or group was deleted: the delegation and its mappings stay, and nobody manages them until an administrator names a delegate again or deletes the delegation."}
         allowedRepositoryIds: {type: array, items: {type: string}}

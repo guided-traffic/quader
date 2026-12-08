@@ -68,6 +68,7 @@ import { routeTooMany } from './suggestions';
 import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
 import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConnections, userAccounts } from './ci-accounts';
 import { pickerBitbucket, pickerBounce, pickerEmpty, pickerErrors, pickerGitLab, pickerSetting, pickerSteps } from './ci-picker';
+import { delegateEditor, delegateNew, delegateTester, delegationRefused, delegationsTab } from './ci-delegations';
 import { mirrorFilled } from './mirror';
 import { namesLong, namesNone, namesOff, namesOpened, namesReserved, namesSearch } from './names';
 import { namespacePublishers, ownersMany, ownersOne, ownersOpened, ownersPublishers, ownersReserved, ownersTwelve } from './owners';
@@ -5249,6 +5250,34 @@ export const screens: readonly Screen[] = [
   { id: 'finding-dismiss', path: `${P}/vulnerabilities`, kinds: ['admin'], walk: dismissFinding, de: true },
   { id: 'security-dismissed', path: '/ui/security?status=dismissed', kinds: ['auditor'], walk: dismissedFindings, de: true, tables: 'quader-vulnerability-report > quader-data-table' },
   { id: 'admin-ci-issuer', path: `/ui/admin/ci/${ciIssuer}`, kinds: ['admin'] },
+  // The delegations of the issuer's mappings (R-CI-023, R-UI-035): the tab with two, the question of Delete, the empty tab, the form of
+  // a new one and a narrowing the server refuses; the delegate's page, its editor with a refusal, a new mapping and the claim tester.
+  { id: 'admin-ci-delegations', path: `/ui/admin/ci/${ciIssuer}?tab=delegations`, kinds: ['admin'], walk: delegationsTab, de: true, states: overlays('delete') },
+  { id: 'admin-ci-delegations-empty', path: `/ui/admin/ci/${bitbucketIssuer}?tab=delegations`, kinds: ['admin'], de: true },
+  { id: 'admin-ci-delegation-new', path: `/ui/admin/ci/${ciIssuer}/delegations/new`, kinds: ['admin'], de: true },
+  {
+    id: 'admin-ci-delegation-refused',
+    path: `/ui/admin/ci/${ciIssuer}?tab=delegations`,
+    kinds: ['admin'],
+    walk: delegationRefused,
+    de: true,
+    expected: [{ match: /^PUT \/api\/v1\/ci\/issuers\/[^/]+\/delegations\/\S+ answered 409$/, why: 'the narrowing the walk refuses in the browser (Q-CI-96)' }],
+    notices: [{ match: /./, why: 'the refused narrowing, the state the walk renders' }],
+    states: overlays('refused'),
+  },
+  { id: 'delegate-ci', path: '/ui/ci', kinds: ['power'], de: true },
+  {
+    id: 'delegate-ci-editor',
+    path: '/ui/ci',
+    kinds: ['power'],
+    walk: delegateEditor,
+    de: true,
+    expected: [{ match: /^PUT \/api\/v1\/ci\/issuers\/[^/]+\/mappings\/\S+ answered 403$/, why: 'the save outside the delegation the walk refuses in the browser (R-CI-023)' }],
+    notices: [{ match: /./, why: 'the refused save, the state the walk renders' }],
+    states: overlays('refused'),
+  },
+  { id: 'delegate-ci-new', path: '/ui/ci', kinds: ['power'], walk: delegateNew, de: true },
+  { id: 'delegate-ci-test', path: '/ui/ci', kinds: ['power'], walk: delegateTester },
   { id: 'admin-ci-issuer-states', path: `/ui/admin/ci/${ciIssuer}`, kinds: ['admin'], walk: issuerStates, states: { ...sections, ...overlays('mapping-menu') } },
   // The issuer as one of the Helm configuration: its mark and Delete issuer unavailable, the reason tapped (R-UI-270, renders/helm-fixed.ts).
   { id: 'admin-ci-issuer-helm', path: `/ui/admin/ci/${ciIssuer}?tab=settings`, kinds: ['admin'], walk: helmIssuer, de: true, states: overlays('delete') },

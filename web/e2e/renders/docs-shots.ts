@@ -128,6 +128,8 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'ci-issuer-new', screen: 'admin-ci-new-systems', kind: 'admin', state: 'github', region: 'main quader-ci-issuer-form', height: 520 },
   { id: 'ci-issuer-recipe', screen: 'admin-ci-new-systems', kind: 'admin', state: 'generic', region: 'main quader-ci-issuer-form', height: 520 },
   { id: 'ci-mapping-unconfirmed', screen: 'admin-ci-issuer-unconfirmed', kind: 'admin', state: '', region: 'main quader-ci-mapping-list', height: 420 },
+  // The delegations of an issuer's mappings (docs/manual/administer/ci-systems.md, R-CI-023): the tab with the seed's two.
+  { id: 'ci-delegations', screen: 'admin-ci-delegations', kind: 'admin', state: '', region: 'main quader-ci-delegation-list', height: 360 },
   // The provider connections (docs/manual/administer/ci-provider-connections.md); the callback URLs carry the instance's origin.
   {
     id: 'ci-provider-connections',

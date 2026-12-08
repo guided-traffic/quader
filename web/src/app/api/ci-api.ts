@@ -45,6 +45,11 @@ export type CiViewPin = Schema<'CiViewPin'>;
 export type CiViewRepository = Schema<'CiViewRepository'>;
 export type CiViewPipelineReach = Schema<'CiViewPipelineReach'>;
 export type CiViewRepositoryFact = Schema<'CiViewRepositoryFact'>;
+/** A delegation of an issuer's mappings to a user or a group (R-CI-023), with what its delegate sees of the issuer. */
+export type CiDelegation = Schema<'CiDelegation'>;
+export type CiDelegationInput = Schema<'CiDelegationInput'>;
+/** The actions a delegation may allow: every inline action but `manage` (R-CI-023). */
+export type CiDelegationAction = CiDelegation['allowedActions'][number];
 
 /** The filters of the CI view's two lists (R-CI-036): every member is optional. */
 export interface CiViewFilters {
@@ -93,25 +98,29 @@ export abstract class CiApi {
   /** What a project Owner sees of the issuers (Q-CI-26). */
   abstract projectIssuers(project: string): Promise<readonly CiIssuerChoice[]>;
 
-  /** In evaluation order. With a project: the project's mappings of every issuer; without: the system tier's of `issuer`. */
-  abstract listMappings(issuer: string, project: string | null): Promise<readonly CiMapping[]>;
-  abstract getMapping(issuer: string, name: string, project: string | null): Promise<Versioned<CiMapping>>;
+  /**
+   * In evaluation order. With a project: the project's mappings of every issuer; without: every tier of `issuer`, or with a
+   * delegation's ID that delegation's tier alone (`?tier=delegation:<id>`, R-CI-023), which is all its delegate may read.
+   */
+  abstract listMappings(issuer: string, project: string | null, delegation?: string | null): Promise<readonly CiMapping[]>;
+  abstract getMapping(issuer: string, name: string, project: string | null, delegation?: string | null): Promise<Versioned<CiMapping>>;
   /** The project route takes the issuer from the body. */
-  abstract createMapping(issuer: string, input: CiMappingInput, project: string | null): Promise<Versioned<CiMapping>>;
+  abstract createMapping(issuer: string, input: CiMappingInput, project: string | null, delegation?: string | null): Promise<Versioned<CiMapping>>;
   abstract replaceMapping(
     issuer: string,
     name: string,
     input: CiMappingInput,
     etag: string,
     project: string | null,
+    delegation?: string | null,
   ): Promise<Versioned<CiMapping>>;
-  abstract deleteMapping(issuer: string, name: string, project: string | null): Promise<void>;
+  abstract deleteMapping(issuer: string, name: string, project: string | null, delegation?: string | null): Promise<void>;
   /** The issuer's every-job mapping (R-CI-039): what every job of the issuer reads; null when it has none. */
   abstract getEveryJob(issuer: string): Promise<Versioned<CiMapping> | null>;
   /** Creates it without an `ETag` (none exists) and replaces it with the loaded one (Q-API-354). */
   abstract putEveryJob(issuer: string, input: CiMappingInput, etag: string | null): Promise<Versioned<CiMapping>>;
   abstract deleteEveryJob(issuer: string, etag: string): Promise<void>;
-  abstract evaluate(issuer: string, request: CiEvaluateRequest, project: string | null): Promise<CiEvaluateResult>;
+  abstract evaluate(issuer: string, request: CiEvaluateRequest, project: string | null, delegation?: string | null): Promise<CiEvaluateResult>;
   /** The condition of a pick at the provider and its labels (R-CI-038); stores nothing. */
   abstract fromPick(issuer: string, pick: CiPick, project: string | null): Promise<CiPickCondition>;
   /**
@@ -119,6 +128,16 @@ export abstract class CiApi {
    * route (`getProjectCiSnippet`, readable by the project's administrators) with a project key.
    */
   abstract snippet(issuer: string, mapping: string, format: SnippetFormat, project: string | null, kind?: string): Promise<string>;
+
+  /** The delegations of an issuer, oldest first, each with its number of mappings (R-CI-023). */
+  abstract listDelegations(issuer: string): Promise<readonly CiDelegation[]>;
+  /** One delegation; its delegate reads its own too, so its screens know what a mapping may pin and grant. */
+  abstract getDelegation(issuer: string, id: string): Promise<Versioned<CiDelegation>>;
+  abstract createDelegation(issuer: string, input: CiDelegationInput): Promise<Versioned<CiDelegation>>;
+  /** Replaces it under `If-Match`; a narrowing that would leave a mapping outside answers `409 mappings_outside_delegation`. */
+  abstract replaceDelegation(issuer: string, id: string, input: CiDelegationInput, etag: string): Promise<Versioned<CiDelegation>>;
+  /** Deletes its mappings, which revokes their tokens, and the delegation. */
+  abstract deleteDelegation(issuer: string, id: string): Promise<void>;
 
   abstract listIssuances(filters: IssuanceFilters, project: string | null): PageFetcher<CiIssuance>;
   /** The CI view by pipeline (R-CI-036): each pipeline with its mappings, their routes and ETags, and the grants they give. */
@@ -191,21 +210,23 @@ export class HttpCiApi extends CiApi {
       .items;
   }
 
-  override async listMappings(issuer: string, project: string | null): Promise<readonly CiMapping[]> {
+  override async listMappings(issuer: string, project: string | null, delegation: string | null = null): Promise<readonly CiMapping[]> {
     const url = project
       ? `/api/v1/projects/${seg(project)}/ci/mappings`
       : `/api/v1/ci/issuers/${seg(issuer)}/mappings`;
-    const items = (await this.client.getJson<{ items: CiMapping[] }>(url)).body.items;
+    const items = (await this.client.getJson<{ items: CiMapping[] }>(url, { params: tierParams(delegation) })).body.items;
     return project && issuer ? items.filter((m) => m.issuer === issuer) : items;
   }
 
-  override async getMapping(issuer: string, name: string, project: string | null): Promise<Versioned<CiMapping>> {
-    return versioned(await this.client.getJson<CiMapping>(mappingUrl(issuer, name, project)));
+  override async getMapping(issuer: string, name: string, project: string | null, delegation: string | null = null): Promise<Versioned<CiMapping>> {
+    return versioned(await this.client.getJson<CiMapping>(mappingUrl(issuer, name, project), { params: tierParams(delegation) }));
   }
 
-  override async createMapping(issuer: string, input: CiMappingInput, project: string | null): Promise<Versioned<CiMapping>> {
-    const url = project ? `/api/v1/projects/${seg(project)}/ci/mappings` : `/api/v1/ci/issuers/${seg(issuer)}/mappings`;
-    return versioned(await this.client.post<CiMapping>(url, project ? { ...input, issuer } : input));
+  override async createMapping(issuer: string, input: CiMappingInput, project: string | null, delegation: string | null = null): Promise<Versioned<CiMapping>> {
+    const url = project
+      ? `/api/v1/projects/${seg(project)}/ci/mappings`
+      : `/api/v1/ci/issuers/${seg(issuer)}/mappings`;
+    return versioned(await this.client.post<CiMapping>(url, project ? { ...input, issuer } : input, { params: tierParams(delegation) }));
   }
 
   override async replaceMapping(
@@ -214,12 +235,13 @@ export class HttpCiApi extends CiApi {
     input: CiMappingInput,
     etag: string,
     project: string | null,
+    delegation: string | null = null,
   ): Promise<Versioned<CiMapping>> {
-    return versioned(await this.client.put<CiMapping>(mappingUrl(issuer, name, project), input, etag));
+    return versioned(await this.client.put<CiMapping>(mappingUrl(issuer, name, project), input, etag, tierParams(delegation)));
   }
 
-  override async deleteMapping(issuer: string, name: string, project: string | null): Promise<void> {
-    await this.client.delete(mappingUrl(issuer, name, project));
+  override async deleteMapping(issuer: string, name: string, project: string | null, delegation: string | null = null): Promise<void> {
+    await this.client.delete(mappingUrl(issuer, name, project), { params: tierParams(delegation) });
   }
 
   override async getEveryJob(issuer: string): Promise<Versioned<CiMapping> | null> {
@@ -240,11 +262,11 @@ export class HttpCiApi extends CiApi {
     await this.client.delete(everyJobUrl(issuer), { etag });
   }
 
-  override async evaluate(issuer: string, request: CiEvaluateRequest, project: string | null): Promise<CiEvaluateResult> {
+  override async evaluate(issuer: string, request: CiEvaluateRequest, project: string | null, delegation: string | null = null): Promise<CiEvaluateResult> {
     const url = project
       ? `/api/v1/projects/${seg(project)}/ci/issuers/${seg(issuer)}/evaluate`
       : `/api/v1/ci/issuers/${seg(issuer)}/evaluate`;
-    return (await this.client.post<CiEvaluateResult>(url, request)).body;
+    return (await this.client.post<CiEvaluateResult>(url, request, { params: tierParams(delegation) })).body;
   }
 
   override async fromPick(issuer: string, pick: CiPick, project: string | null): Promise<CiPickCondition> {
@@ -261,6 +283,26 @@ export class HttpCiApi extends CiApi {
         params: { mapping, format },
       })
     ).body;
+  }
+
+  override async listDelegations(issuer: string): Promise<readonly CiDelegation[]> {
+    return (await this.client.getJson<{ items: CiDelegation[] }>(delegationsUrl(issuer))).body.items;
+  }
+
+  override async getDelegation(issuer: string, id: string): Promise<Versioned<CiDelegation>> {
+    return versioned(await this.client.getJson<CiDelegation>(`${delegationsUrl(issuer)}/${seg(id)}`));
+  }
+
+  override async createDelegation(issuer: string, input: CiDelegationInput): Promise<Versioned<CiDelegation>> {
+    return versioned(await this.client.post<CiDelegation>(delegationsUrl(issuer), input));
+  }
+
+  override async replaceDelegation(issuer: string, id: string, input: CiDelegationInput, etag: string): Promise<Versioned<CiDelegation>> {
+    return versioned(await this.client.put<CiDelegation>(`${delegationsUrl(issuer)}/${seg(id)}`, input, etag));
+  }
+
+  override async deleteDelegation(issuer: string, id: string): Promise<void> {
+    await this.client.delete(`${delegationsUrl(issuer)}/${seg(id)}`);
   }
 
   override listIssuances(filters: IssuanceFilters, project: string | null): PageFetcher<CiIssuance> {
@@ -283,6 +325,15 @@ export class HttpCiApi extends CiApi {
   override async revokeIssuances(request: CiRevokeRequest): Promise<number> {
     return (await this.client.post<{ revoked: number }>('/api/v1/ci/issuances/revoke', request)).body.revoked;
   }
+}
+
+function delegationsUrl(issuer: string): string {
+  return `/api/v1/ci/issuers/${seg(issuer)}/delegations`;
+}
+
+/** The tier of the issuer's mapping routes (R-CI-023): a delegation's, or none for the system tier. */
+function tierParams(delegation: string | null): Record<string, string> {
+  return delegation ? { tier: `delegation:${delegation}` } : {};
 }
 
 function everyJobUrl(issuer: string): string {

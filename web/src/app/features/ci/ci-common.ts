@@ -195,20 +195,34 @@ export class CiWarnings {
   protected readonly text = ciWarningText;
 }
 
-/** The router commands of the CI screens, which exist once for the system tier and once under a project (Q-CI-26). */
+/**
+ * The tier of a delegation (R-CI-023) a CI screen addresses: the delegation's ID, and whether the screen is its delegate's own (under
+ * `/ci`, Q-UI-1860) or an administrator's under the issuer (`/admin/ci/{issuer}/…?delegation=`).
+ */
+export interface DelegationScope {
+  readonly id: string;
+  readonly delegate: boolean;
+}
+
+/** The router commands of the CI screens, which exist once for the system tier, once under a project (Q-CI-26) and once for a delegate. */
 export const ciRoutes = {
   issuer: (issuer: string): string[] => ['/admin/ci', issuer],
-  mapping: (project: string | null, issuer: string, name: string | null): string[] =>
-    project
-      ? ['/projects', project, 'ci', 'mappings', name ?? 'new']
-      : ['/admin/ci', issuer, 'mappings', name ?? 'new'],
-  /** A project's mapping routes carry the issuer in the query; the system routes carry it in the path. */
-  mappingQuery: (project: string | null, issuer: string): Record<string, string> | null =>
-    project && issuer ? { issuer } : null,
-  test: (project: string | null, issuer: string): string[] =>
-    project ? ['/projects', project, 'ci', 'test'] : ['/admin/ci', issuer, 'test'],
-  overview: (project: string | null, issuer: string | null): string[] =>
-    project ? ['/projects', project, 'ci'] : issuer ? ['/admin/ci', issuer] : ['/admin/ci'],
+  mapping: (project: string | null, issuer: string, name: string | null, d: DelegationScope | null = null): string[] =>
+    d?.delegate
+      ? ['/ci', 'mappings', name ?? 'new']
+      : project
+        ? ['/projects', project, 'ci', 'mappings', name ?? 'new']
+        : ['/admin/ci', issuer, 'mappings', name ?? 'new'],
+  /**
+   * A project's mapping routes carry the issuer in the query, the system routes in the path; a delegation's routes carry its ID, and
+   * the delegate's also the issuer, in the query.
+   */
+  mappingQuery: (project: string | null, issuer: string, d: DelegationScope | null = null): Record<string, string> | null =>
+    d ? (d.delegate ? { issuer, delegation: d.id } : { delegation: d.id }) : project && issuer ? { issuer } : null,
+  test: (project: string | null, issuer: string, d: DelegationScope | null = null): string[] =>
+    d?.delegate ? ['/ci', 'test'] : project ? ['/projects', project, 'ci', 'test'] : ['/admin/ci', issuer, 'test'],
+  overview: (project: string | null, issuer: string | null, d: DelegationScope | null = null): string[] =>
+    d?.delegate ? ['/ci'] : project ? ['/projects', project, 'ci'] : issuer ? ['/admin/ci', issuer] : ['/admin/ci'],
 };
 
 /** The changed top-level members of a write body against the stored record: what the conflict dialog compares. */

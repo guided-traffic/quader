@@ -254,7 +254,7 @@
     <unit id="nav.context.admin">
       <notes>
         <note category="location">src/app/app.routes.ts:11</note>
-        <note category="location">src/app/core/navigation.ts:169</note>
+        <note category="location">src/app/core/navigation.ts:173</note>
       </notes>
       <segment>
         <source>Admin area</source>
@@ -264,7 +264,7 @@
     <unit id="nav.section.security-audit">
       <notes>
         <note category="location">src/app/app.routes.ts:12</note>
-        <note category="location">src/app/core/navigation.ts:109</note>
+        <note category="location">src/app/core/navigation.ts:113</note>
       </notes>
       <segment>
         <source>Security audit</source>
@@ -274,7 +274,7 @@
     <unit id="nav.context.user-settings">
       <notes>
         <note category="location">src/app/app.routes.ts:13</note>
-        <note category="location">src/app/core/navigation.ts:145</note>
+        <note category="location">src/app/core/navigation.ts:149</note>
       </notes>
       <segment>
         <source>User settings</source>
@@ -365,10 +365,20 @@
         <target>Suche</target>
       </segment>
     </unit>
+    <unit id="nav.ci-delegations">
+      <notes>
+        <note category="location">src/app/app.routes.ts:101</note>
+        <note category="location">src/app/core/navigation.ts:105</note>
+      </notes>
+      <segment>
+        <source>CI mappings</source>
+        <target>CI-Zuordnungen</target>
+      </segment>
+    </unit>
     <unit id="nav.guides">
       <notes>
-        <note category="location">src/app/app.routes.ts:100</note>
-        <note category="location">src/app/core/navigation.ts:101</note>
+        <note category="location">src/app/app.routes.ts:107</note>
+        <note category="location">src/app/core/navigation.ts:102</note>
         <note category="location">src/app/features/search/search-model.ts:116</note>
       </notes>
       <segment>
@@ -378,7 +388,7 @@
     </unit>
     <unit id="route.cli-login.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:108</note>
+        <note category="location">src/app/app.routes.ts:115</note>
       </notes>
       <segment>
         <source>Approve command-line login</source>
@@ -387,7 +397,7 @@
     </unit>
     <unit id="route.device.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:115</note>
+        <note category="location">src/app/app.routes.ts:122</note>
       </notes>
       <segment>
         <source>Sign in a command-line tool</source>
@@ -396,7 +406,7 @@
     </unit>
     <unit id="route.dashboard.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:143</note>
+        <note category="location">src/app/app.routes.ts:150</note>
       </notes>
       <segment>
         <source>Dashboard</source>
@@ -405,7 +415,7 @@
     </unit>
     <unit id="wellknown.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:149</note>
+        <note category="location">src/app/app.routes.ts:156</note>
         <note category="location">src/app/features/upstream/upstream-registries.ts:292</note>
         <note category="location">src/app/features/upstream/upstream.routes.ts:7</note>
       </notes>
@@ -416,7 +426,7 @@
     </unit>
     <unit id="route.users.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:154</note>
+        <note category="location">src/app/app.routes.ts:161</note>
         <note category="location">src/app/features/users/users.routes.ts:7</note>
       </notes>
       <segment>
@@ -426,7 +436,7 @@
     </unit>
     <unit id="route.groups.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:159</note>
+        <note category="location">src/app/app.routes.ts:166</note>
         <note category="location">src/app/features/groups/groups.routes.ts:7</note>
       </notes>
       <segment>
@@ -436,7 +446,7 @@
     </unit>
     <unit id="route.service-accounts.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:164</note>
+        <note category="location">src/app/app.routes.ts:171</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:59</note>
         <note category="location">src/app/features/projects/project-list-pages.ts:41</note>
         <note category="location">src/app/features/service-accounts/service-accounts.routes.ts:7</note>
@@ -449,7 +459,7 @@
     </unit>
     <unit id="route.permissions.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:172</note>
+        <note category="location">src/app/app.routes.ts:179</note>
         <note category="location">src/app/features/permissions/permissions.routes.ts:10</note>
         <note category="location">src/app/features/permissions/permissions.routes.ts:37</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:54</note>
@@ -462,7 +472,7 @@
     </unit>
     <unit id="route.roles.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:178</note>
+        <note category="location">src/app/app.routes.ts:185</note>
         <note category="location">src/app/features/roles/roles.routes.ts:7</note>
       </notes>
       <segment>
@@ -472,7 +482,7 @@
     </unit>
     <unit id="route.tokens.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:183</note>
+        <note category="location">src/app/app.routes.ts:190</note>
         <note category="location">src/app/features/tokens/tokens.routes.ts:7</note>
       </notes>
       <segment>
@@ -482,7 +492,7 @@
     </unit>
     <unit id="usage.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:191</note>
+        <note category="location">src/app/app.routes.ts:198</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:66</note>
         <note category="location">src/app/features/usage/usage-overview.ts:160</note>
         <note category="location">src/app/features/usage/usage.routes.ts:43</note>
@@ -495,7 +505,7 @@
     </unit>
     <unit id="limits.heading">
       <notes>
-        <note category="location">src/app/app.routes.ts:197</note>
+        <note category="location">src/app/app.routes.ts:204</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:27</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:34</note>
         <note category="location">src/app/features/limits/limits-frame.ts:23,24</note>
@@ -508,7 +518,7 @@
     </unit>
     <unit id="route.ci.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:204</note>
+        <note category="location">src/app/app.routes.ts:211</note>
         <note category="location">src/app/features/ci/ci.routes.ts:13</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:73</note>
       </notes>
@@ -519,7 +529,7 @@
     </unit>
     <unit id="route.bastions.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:211</note>
+        <note category="location">src/app/app.routes.ts:218</note>
         <note category="location">src/app/features/bastions/bastions.routes.ts:9</note>
       </notes>
       <segment>
@@ -529,7 +539,7 @@
     </unit>
     <unit id="route.endpoints.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:217</note>
+        <note category="location">src/app/app.routes.ts:224</note>
         <note category="location">src/app/features/endpoints/endpoints.routes.ts:8</note>
       </notes>
       <segment>
@@ -539,7 +549,7 @@
     </unit>
     <unit id="route.audit.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:223</note>
+        <note category="location">src/app/app.routes.ts:230</note>
         <note category="location">src/app/features/audit/audit.routes.ts:7</note>
       </notes>
       <segment>
@@ -549,7 +559,7 @@
     </unit>
     <unit id="route.vulnerabilities.sources.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:229</note>
+        <note category="location">src/app/app.routes.ts:236</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -558,7 +568,7 @@
     </unit>
     <unit id="route.system.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:235</note>
+        <note category="location">src/app/app.routes.ts:242</note>
         <note category="location">src/app/features/system/system.routes.ts:15</note>
       </notes>
       <segment>
@@ -568,7 +578,7 @@
     </unit>
     <unit id="route.cleanup.admin.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:241</note>
+        <note category="location">src/app/app.routes.ts:248</note>
         <note category="location">src/app/features/cleanup/cleanup.routes.ts:37</note>
       </notes>
       <segment>
@@ -578,7 +588,7 @@
     </unit>
     <unit id="nav.settings">
       <notes>
-        <note category="location">src/app/app.routes.ts:246</note>
+        <note category="location">src/app/app.routes.ts:253</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -587,7 +597,7 @@
     </unit>
     <unit id="route.notfound.title">
       <notes>
-        <note category="location">src/app/app.routes.ts:256</note>
+        <note category="location">src/app/app.routes.ts:263</note>
       </notes>
       <segment>
         <source>Page not found</source>
@@ -1809,9 +1819,27 @@
         <target>Wählen Sie eine Anbieterverbindung der Art dieses CI-Systems oder keine.</target>
       </segment>
     </unit>
-    <unit id="problem.ci.invalid-labels">
+    <unit id="problem.ci.outside-delegation">
       <notes>
         <note category="location">src/app/core/http/problem-messages-ci.ts:80</note>
+      </notes>
+      <segment>
+        <source>This is outside what the delegation allows: its CI repositories, its repositories, its actions and its lifetime.</source>
+        <target>Das liegt außerhalb dessen, was die Delegation erlaubt: ihre CI-Repositories, ihre Repositories, ihre Aktionen und ihre Lebensdauer.</target>
+      </segment>
+    </unit>
+    <unit id="problem.ci.mappings-outside-delegation">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:82</note>
+      </notes>
+      <segment>
+        <source>The change would leave mappings of the delegation outside it. Change or delete them first.</source>
+        <target>Die Änderung ließe Zuordnungen der Delegation außerhalb von ihr. Ändern oder löschen Sie diese zuerst.</target>
+      </segment>
+    </unit>
+    <unit id="problem.ci.invalid-labels">
+      <notes>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:84</note>
       </notes>
       <segment>
         <source>A mapping keeps at most 16 labels of the picker, each of 1 to 256 characters.</source>
@@ -1820,7 +1848,7 @@
     </unit>
     <unit id="problem.ci.invalid-snippet">
       <notes>
-        <note category="location">src/app/core/http/problem-messages-ci.ts:82</note>
+        <note category="location">src/app/core/http/problem-messages-ci.ts:86</note>
       </notes>
       <segment>
         <source>No snippet can be made for this mapping and client.</source>
@@ -3086,7 +3114,7 @@
     </unit>
     <unit id="nav.context.home">
       <notes>
-        <note category="location">src/app/core/navigation.ts:96</note>
+        <note category="location">src/app/core/navigation.ts:97</note>
       </notes>
       <segment>
         <source>Your work</source>
@@ -3095,7 +3123,7 @@
     </unit>
     <unit id="nav.projects">
       <notes>
-        <note category="location">src/app/core/navigation.ts:98</note>
+        <note category="location">src/app/core/navigation.ts:99</note>
         <note category="location">src/app/features/search/search-model.ts:113</note>
       </notes>
       <segment>
@@ -3105,8 +3133,8 @@
     </unit>
     <unit id="nav.repositories">
       <notes>
-        <note category="location">src/app/core/navigation.ts:100</note>
-        <note category="location">src/app/core/navigation.ts:312</note>
+        <note category="location">src/app/core/navigation.ts:101</note>
+        <note category="location">src/app/core/navigation.ts:316</note>
         <note category="location">src/app/features/search/search-model.ts:115</note>
       </notes>
       <segment>
@@ -3116,7 +3144,7 @@
     </unit>
     <unit id="nav.security-dashboard">
       <notes>
-        <note category="location">src/app/core/navigation.ts:115</note>
+        <note category="location">src/app/core/navigation.ts:119</note>
       </notes>
       <segment>
         <source>Security dashboard</source>
@@ -3125,7 +3153,7 @@
     </unit>
     <unit id="nav.security-malware">
       <notes>
-        <note category="location">src/app/core/navigation.ts:122</note>
+        <note category="location">src/app/core/navigation.ts:126</note>
       </notes>
       <segment>
         <source>Malware</source>
@@ -3134,7 +3162,7 @@
     </unit>
     <unit id="nav.security-signatures">
       <notes>
-        <note category="location">src/app/core/navigation.ts:129</note>
+        <note category="location">src/app/core/navigation.ts:133</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -3143,8 +3171,8 @@
     </unit>
     <unit id="nav.audit">
       <notes>
-        <note category="location">src/app/core/navigation.ts:133</note>
-        <note category="location">src/app/core/navigation.ts:217</note>
+        <note category="location">src/app/core/navigation.ts:137</note>
+        <note category="location">src/app/core/navigation.ts:221</note>
       </notes>
       <segment>
         <source>Audit log</source>
@@ -3153,7 +3181,7 @@
     </unit>
     <unit id="nav.user-settings.profile">
       <notes>
-        <note category="location">src/app/core/navigation.ts:147</note>
+        <note category="location">src/app/core/navigation.ts:151</note>
       </notes>
       <segment>
         <source>Profile</source>
@@ -3162,7 +3190,7 @@
     </unit>
     <unit id="nav.user-settings.tokens">
       <notes>
-        <note category="location">src/app/core/navigation.ts:148</note>
+        <note category="location">src/app/core/navigation.ts:152</note>
       </notes>
       <segment>
         <source>Personal tokens</source>
@@ -3171,7 +3199,7 @@
     </unit>
     <unit id="nav.user-settings.preferences">
       <notes>
-        <note category="location">src/app/core/navigation.ts:149</note>
+        <note category="location">src/app/core/navigation.ts:153</note>
       </notes>
       <segment>
         <source>Preferences</source>
@@ -3180,7 +3208,7 @@
     </unit>
     <unit id="nav.user-settings.sessions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:150</note>
+        <note category="location">src/app/core/navigation.ts:154</note>
       </notes>
       <segment>
         <source>Sessions</source>
@@ -3189,7 +3217,7 @@
     </unit>
     <unit id="nav.user-settings.connected-accounts">
       <notes>
-        <note category="location">src/app/core/navigation.ts:156</note>
+        <note category="location">src/app/core/navigation.ts:160</note>
       </notes>
       <segment>
         <source>Connected accounts</source>
@@ -3198,7 +3226,7 @@
     </unit>
     <unit id="nav.user-settings.usage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:159</note>
+        <note category="location">src/app/core/navigation.ts:163</note>
       </notes>
       <segment>
         <source>Usage</source>
@@ -3207,7 +3235,7 @@
     </unit>
     <unit id="nav.dashboard">
       <notes>
-        <note category="location">src/app/core/navigation.ts:171</note>
+        <note category="location">src/app/core/navigation.ts:175</note>
       </notes>
       <segment>
         <source>Dashboard</source>
@@ -3216,7 +3244,7 @@
     </unit>
     <unit id="nav.upstream">
       <notes>
-        <note category="location">src/app/core/navigation.ts:173</note>
+        <note category="location">src/app/core/navigation.ts:177</note>
       </notes>
       <segment>
         <source>Upstream registries</source>
@@ -3225,7 +3253,7 @@
     </unit>
     <unit id="nav.endpoints">
       <notes>
-        <note category="location">src/app/core/navigation.ts:174</note>
+        <note category="location">src/app/core/navigation.ts:178</note>
       </notes>
       <segment>
         <source>Endpoints</source>
@@ -3234,7 +3262,7 @@
     </unit>
     <unit id="nav.bastions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:176</note>
+        <note category="location">src/app/core/navigation.ts:180</note>
       </notes>
       <segment>
         <source>Bastions</source>
@@ -3243,7 +3271,7 @@
     </unit>
     <unit id="nav.section.identity">
       <notes>
-        <note category="location">src/app/core/navigation.ts:182</note>
+        <note category="location">src/app/core/navigation.ts:186</note>
       </notes>
       <segment>
         <source>Identity</source>
@@ -3252,7 +3280,7 @@
     </unit>
     <unit id="nav.users">
       <notes>
-        <note category="location">src/app/core/navigation.ts:184</note>
+        <note category="location">src/app/core/navigation.ts:188</note>
       </notes>
       <segment>
         <source>Users</source>
@@ -3261,7 +3289,7 @@
     </unit>
     <unit id="nav.groups">
       <notes>
-        <note category="location">src/app/core/navigation.ts:185</note>
+        <note category="location">src/app/core/navigation.ts:189</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -3270,8 +3298,8 @@
     </unit>
     <unit id="nav.service-accounts">
       <notes>
-        <note category="location">src/app/core/navigation.ts:186</note>
-        <note category="location">src/app/core/navigation.ts:301</note>
+        <note category="location">src/app/core/navigation.ts:190</note>
+        <note category="location">src/app/core/navigation.ts:305</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -3280,7 +3308,7 @@
     </unit>
     <unit id="nav.tokens">
       <notes>
-        <note category="location">src/app/core/navigation.ts:187</note>
+        <note category="location">src/app/core/navigation.ts:191</note>
       </notes>
       <segment>
         <source>Tokens</source>
@@ -3289,8 +3317,8 @@
     </unit>
     <unit id="nav.usage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:190</note>
-        <note category="location">src/app/core/navigation.ts:305</note>
+        <note category="location">src/app/core/navigation.ts:194</note>
+        <note category="location">src/app/core/navigation.ts:309</note>
       </notes>
       <segment>
         <source>Usage</source>
@@ -3299,7 +3327,7 @@
     </unit>
     <unit id="nav.limits">
       <notes>
-        <note category="location">src/app/core/navigation.ts:191</note>
+        <note category="location">src/app/core/navigation.ts:195</note>
       </notes>
       <segment>
         <source>Download limits</source>
@@ -3308,8 +3336,8 @@
     </unit>
     <unit id="nav.ci">
       <notes>
-        <note category="location">src/app/core/navigation.ts:194</note>
-        <note category="location">src/app/core/navigation.ts:308</note>
+        <note category="location">src/app/core/navigation.ts:198</note>
+        <note category="location">src/app/core/navigation.ts:312</note>
       </notes>
       <segment>
         <source>CI identity</source>
@@ -3318,7 +3346,7 @@
     </unit>
     <unit id="nav.section.access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:202</note>
+        <note category="location">src/app/core/navigation.ts:206</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -3327,8 +3355,8 @@
     </unit>
     <unit id="nav.permissions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:204</note>
-        <note category="location">src/app/core/navigation.ts:298</note>
+        <note category="location">src/app/core/navigation.ts:208</note>
+        <note category="location">src/app/core/navigation.ts:302</note>
       </notes>
       <segment>
         <source>Permission policies</source>
@@ -3337,7 +3365,7 @@
     </unit>
     <unit id="nav.explain">
       <notes>
-        <note category="location">src/app/core/navigation.ts:206</note>
+        <note category="location">src/app/core/navigation.ts:210</note>
       </notes>
       <segment>
         <source>Explain access</source>
@@ -3346,7 +3374,7 @@
     </unit>
     <unit id="nav.roles">
       <notes>
-        <note category="location">src/app/core/navigation.ts:207</note>
+        <note category="location">src/app/core/navigation.ts:211</note>
       </notes>
       <segment>
         <source>System roles</source>
@@ -3355,7 +3383,7 @@
     </unit>
     <unit id="nav.section.system">
       <notes>
-        <note category="location">src/app/core/navigation.ts:214</note>
+        <note category="location">src/app/core/navigation.ts:218</note>
       </notes>
       <segment>
         <source>System</source>
@@ -3364,7 +3392,7 @@
     </unit>
     <unit id="nav.system">
       <notes>
-        <note category="location">src/app/core/navigation.ts:216</note>
+        <note category="location">src/app/core/navigation.ts:220</note>
       </notes>
       <segment>
         <source>System status</source>
@@ -3373,7 +3401,7 @@
     </unit>
     <unit id="nav.advisory-sources">
       <notes>
-        <note category="location">src/app/core/navigation.ts:219</note>
+        <note category="location">src/app/core/navigation.ts:223</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -3382,7 +3410,7 @@
     </unit>
     <unit id="nav.section.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:228</note>
+        <note category="location">src/app/core/navigation.ts:232</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -3391,7 +3419,7 @@
     </unit>
     <unit id="nav.settings.general">
       <notes>
-        <note category="location">src/app/core/navigation.ts:230</note>
+        <note category="location">src/app/core/navigation.ts:234</note>
       </notes>
       <segment>
         <source>General</source>
@@ -3400,7 +3428,7 @@
     </unit>
     <unit id="nav.settings.auth">
       <notes>
-        <note category="location">src/app/core/navigation.ts:231</note>
+        <note category="location">src/app/core/navigation.ts:235</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -3409,7 +3437,7 @@
     </unit>
     <unit id="nav.settings.malware">
       <notes>
-        <note category="location">src/app/core/navigation.ts:237</note>
+        <note category="location">src/app/core/navigation.ts:241</note>
       </notes>
       <segment>
         <source>Malware scanning</source>
@@ -3418,7 +3446,7 @@
     </unit>
     <unit id="nav.settings.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:247</note>
+        <note category="location">src/app/core/navigation.ts:251</note>
       </notes>
       <segment>
         <source>Vulnerability scanning</source>
@@ -3427,7 +3455,7 @@
     </unit>
     <unit id="nav.settings.signatures">
       <notes>
-        <note category="location">src/app/core/navigation.ts:251</note>
+        <note category="location">src/app/core/navigation.ts:255</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -3436,7 +3464,7 @@
     </unit>
     <unit id="nav.settings.storage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:254</note>
+        <note category="location">src/app/core/navigation.ts:258</note>
       </notes>
       <segment>
         <source>Storage</source>
@@ -3445,7 +3473,7 @@
     </unit>
     <unit id="nav.settings.property-sets">
       <notes>
-        <note category="location">src/app/core/navigation.ts:260</note>
+        <note category="location">src/app/core/navigation.ts:264</note>
       </notes>
       <segment>
         <source>Property sets</source>
@@ -3454,7 +3482,7 @@
     </unit>
     <unit id="nav.cleanup">
       <notes>
-        <note category="location">src/app/core/navigation.ts:267</note>
+        <note category="location">src/app/core/navigation.ts:271</note>
       </notes>
       <segment>
         <source>Cleanup rules</source>
@@ -3463,7 +3491,7 @@
     </unit>
     <unit id="nav.project.members">
       <notes>
-        <note category="location">src/app/core/navigation.ts:295</note>
+        <note category="location">src/app/core/navigation.ts:299</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -3472,7 +3500,7 @@
     </unit>
     <unit id="nav.packages">
       <notes>
-        <note category="location">src/app/core/navigation.ts:314</note>
+        <note category="location">src/app/core/navigation.ts:318</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:30</note>
       </notes>
       <segment>
@@ -3482,7 +3510,7 @@
     </unit>
     <unit id="nav.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:320</note>
+        <note category="location">src/app/core/navigation.ts:324</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -3491,7 +3519,7 @@
     </unit>
     <unit id="nav.section.project-access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:329</note>
+        <note category="location">src/app/core/navigation.ts:333</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -3500,7 +3528,7 @@
     </unit>
     <unit id="nav.project.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:335</note>
+        <note category="location">src/app/core/navigation.ts:339</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -10855,6 +10883,15 @@
         <target>Projekt <ph id="0" equiv="project" disp="tier.slice(&apos;project:&apos;.length)"/></target>
       </segment>
     </unit>
+    <unit id="ci.tier.delegation">
+      <notes>
+        <note category="location">src/app/features/ci/ci-model.ts:154</note>
+      </notes>
+      <segment>
+        <source>Delegation</source>
+        <target>Delegation</target>
+      </segment>
+    </unit>
     <unit id="ci.system.other">
       <notes>
         <note category="location">src/app/features/ci/ci-system-names.ts:16</note>
@@ -11039,7 +11076,7 @@
     <unit id="ci.editor.actions">
       <notes>
         <note category="location">src/app/features/ci/ci-view-dialogs.ts:115,116</note>
-        <note category="location">src/app/features/ci/mapping-editor.html:258,259</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:292,293</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -11334,9 +11371,63 @@
         <target>Zuordnung</target>
       </segment>
     </unit>
+    <unit id="route.ci.delegation.new.title">
+      <notes>
+        <note category="location">src/app/features/ci/ci.routes.ts:46</note>
+      </notes>
+      <segment>
+        <source>New delegation</source>
+        <target>Neue Delegation</target>
+      </segment>
+    </unit>
+    <unit id="route.ci.delegation.title">
+      <notes>
+        <note category="location">src/app/features/ci/ci.routes.ts:53</note>
+      </notes>
+      <segment>
+        <source>Delegation</source>
+        <target>Delegation</target>
+      </segment>
+    </unit>
+    <unit id="route.delegate-ci.title">
+      <notes>
+        <note category="location">src/app/features/ci/ci.routes.ts:70</note>
+      </notes>
+      <segment>
+        <source>CI mappings</source>
+        <target>CI-Zuordnungen</target>
+      </segment>
+    </unit>
+    <unit id="route.delegate-ci.test.title">
+      <notes>
+        <note category="location">src/app/features/ci/ci.routes.ts:75</note>
+      </notes>
+      <segment>
+        <source>Claim tester</source>
+        <target>Claim-Tester</target>
+      </segment>
+    </unit>
+    <unit id="route.delegate-ci.mapping.new.title">
+      <notes>
+        <note category="location">src/app/features/ci/ci.routes.ts:81</note>
+      </notes>
+      <segment>
+        <source>New mapping</source>
+        <target>Neue Zuordnung</target>
+      </segment>
+    </unit>
+    <unit id="route.delegate-ci.mapping.title">
+      <notes>
+        <note category="location">src/app/features/ci/ci.routes.ts:88</note>
+      </notes>
+      <segment>
+        <source>Mapping</source>
+        <target>Zuordnung</target>
+      </segment>
+    </unit>
     <unit id="route.project-ci.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:54</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:102</note>
       </notes>
       <segment>
         <source>CI identity</source>
@@ -11345,7 +11436,7 @@
     </unit>
     <unit id="route.project-ci.test.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:59</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:107</note>
       </notes>
       <segment>
         <source>Claim tester</source>
@@ -11354,7 +11445,7 @@
     </unit>
     <unit id="route.project-ci.mapping.new.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:64</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:112</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -11363,7 +11454,7 @@
     </unit>
     <unit id="route.project-ci.mapping.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:70</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:118</note>
       </notes>
       <segment>
         <source>Mapping</source>
@@ -11471,16 +11562,25 @@
     </unit>
     <unit id="ci.test.heading">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:83</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:84</note>
       </notes>
       <segment>
         <source>Claim tester</source>
         <target>Claim-Tester</target>
       </segment>
     </unit>
-    <unit id="ci.test.hint">
+    <unit id="ci.test.subject-delegation">
       <notes>
         <note category="location">src/app/features/ci/claim-tester.ts:91,94</note>
+      </notes>
+      <segment>
+        <source>Delegation</source>
+        <target>Delegation</target>
+      </segment>
+    </unit>
+    <unit id="ci.test.hint">
+      <notes>
+        <note category="location">src/app/features/ci/claim-tester.ts:95,98</note>
       </notes>
       <segment>
         <source> Check which mapping a job would match. This is a dry run: it issues no token and records nothing. Only the claims are sent to the server, never a token. </source>
@@ -11489,7 +11589,7 @@
     </unit>
     <unit id="ci.test.issuer">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:95</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:99</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -11498,7 +11598,7 @@
     </unit>
     <unit id="ci.test.input">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:102,103</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:106,107</note>
       </notes>
       <segment>
         <source>Claims</source>
@@ -11507,7 +11607,7 @@
     </unit>
     <unit id="ci.test.view">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:103</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:107</note>
       </notes>
       <segment>
         <source>View</source>
@@ -11516,7 +11616,7 @@
     </unit>
     <unit id="ci.test.view-json">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:104,105</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:108,109</note>
       </notes>
       <segment>
         <source>JSON</source>
@@ -11525,7 +11625,7 @@
     </unit>
     <unit id="ci.test.view-form">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:105,107</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:109,111</note>
       </notes>
       <segment>
         <source>Form</source>
@@ -11534,7 +11634,7 @@
     </unit>
     <unit id="ci.test.label">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:108,110</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:112,114</note>
       </notes>
       <segment>
         <source>Claims as JSON, or paste an ID token</source>
@@ -11543,7 +11643,7 @@
     </unit>
     <unit id="ci.test.form-hint">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:122,124</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:126,128</note>
       </notes>
       <segment>
         <source> The top-level claims, one per row. A value keeps the type it has (a number stays a number, an object stays an object); a new claim is text. </source>
@@ -11552,7 +11652,7 @@
     </unit>
     <unit id="ci.test.remove-claim">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:133,135</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:137,139</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -11561,7 +11661,7 @@
     </unit>
     <unit id="ci.test.add-claim">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:137,139</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:141,143</note>
       </notes>
       <segment>
         <source>Add claim</source>
@@ -11570,7 +11670,7 @@
     </unit>
     <unit id="ci.test.token-decoded">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:145,148</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:149,152</note>
       </notes>
       <segment>
         <source>The pasted token was decoded in your browser and discarded. Only its claims are used, and the signature was not checked.</source>
@@ -11579,7 +11679,7 @@
     </unit>
     <unit id="ci.test.token-valid">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:151,154</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:155,158</note>
       </notes>
       <segment>
         <source>The token&apos;s expiry lies in the future, so it is still a valid credential until then. It is not kept here, but remove it from wherever you copied it from, and revoke the job if it was not a test.</source>
@@ -11588,7 +11688,7 @@
     </unit>
     <unit id="ci.test.evaluate">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:155,156</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:159,160</note>
       </notes>
       <segment>
         <source>Evaluate</source>
@@ -11597,7 +11697,7 @@
     </unit>
     <unit id="ci.test.sample-claims">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:156,158</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:160,162</note>
       </notes>
       <segment>
         <source>Insert sample claims</source>
@@ -11606,7 +11706,7 @@
     </unit>
     <unit id="ci.test.result">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:166,167</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:170,171</note>
       </notes>
       <segment>
         <source>Result</source>
@@ -11615,7 +11715,7 @@
     </unit>
     <unit id="ci.test.no-match">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:170,172</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:174,176</note>
       </notes>
       <segment>
         <source>No mapping matches; the exchange would fail.</source>
@@ -11624,7 +11724,7 @@
     </unit>
     <unit id="ci.test.would-fail">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:175,177</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:179,181</note>
       </notes>
       <segment>
         <source>A mapping matches, but the exchange would still fail.</source>
@@ -11633,7 +11733,7 @@
     </unit>
     <unit id="ci.test.match">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:180</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:184</note>
       </notes>
       <segment>
         <source>Matched:</source>
@@ -11642,7 +11742,7 @@
     </unit>
     <unit id="ci.test.cross">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:188,191</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:192,195</note>
       </notes>
       <segment>
         <source>The claims describe a pipeline of another project than the one it runs for (a fork or a merge request from one).</source>
@@ -11651,7 +11751,7 @@
     </unit>
     <unit id="ci.test.candidates">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:191,192</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:195,196</note>
       </notes>
       <segment>
         <source>Mappings looked at</source>
@@ -11660,7 +11760,7 @@
     </unit>
     <unit id="ci.test.matched">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:198,199</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:202,203</note>
       </notes>
       <segment>
         <source>Matched</source>
@@ -11669,7 +11769,7 @@
     </unit>
     <unit id="ci.test.not-contributing">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:200,201</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:204,205</note>
       </notes>
       <segment>
         <source>but gives nothing: another project&apos;s pipeline is refused by this mapping</source>
@@ -11678,7 +11778,7 @@
     </unit>
     <unit id="ci.test.not-matched">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:203,204</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:207,208</note>
       </notes>
       <segment>
         <source>Did not match</source>
@@ -11687,7 +11787,7 @@
     </unit>
     <unit id="ci.test.selected-mapping">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:206,208</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:210,212</note>
       </notes>
       <segment>
         <source>The mapping you came from</source>
@@ -11696,7 +11796,7 @@
     </unit>
     <unit id="ci.test.col.condition">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:219,220</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:223,224</note>
       </notes>
       <segment>
         <source>Condition</source>
@@ -11705,7 +11805,7 @@
     </unit>
     <unit id="ci.test.col.expected">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:220,221</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:224,225</note>
       </notes>
       <segment>
         <source>Expected</source>
@@ -11714,7 +11814,7 @@
     </unit>
     <unit id="ci.test.col.actual">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:221,222</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:225,226</note>
       </notes>
       <segment>
         <source>Actual</source>
@@ -11723,7 +11823,7 @@
     </unit>
     <unit id="ci.test.col.result">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:222,224</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:226,228</note>
       </notes>
       <segment>
         <source>Result</source>
@@ -11732,7 +11832,7 @@
     </unit>
     <unit id="ci.test.pass">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:233,234</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:237,238</note>
       </notes>
       <segment>
         <source>Passed</source>
@@ -11741,7 +11841,7 @@
     </unit>
     <unit id="ci.test.fail">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:235,236</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:239,240</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -11750,7 +11850,7 @@
     </unit>
     <unit id="ci.test.grants">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:248,249</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:252,253</note>
       </notes>
       <segment>
         <source>Resulting grants</source>
@@ -11759,7 +11859,7 @@
     </unit>
     <unit id="ci.test.grants-hint">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:249,250</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:253,254</note>
       </notes>
       <segment>
         <source>Templates are resolved with the claims above.</source>
@@ -11768,7 +11868,7 @@
     </unit>
     <unit id="ci.test.token">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:257,258</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:261,262</note>
       </notes>
       <segment>
         <source>The token that would be issued</source>
@@ -11777,7 +11877,7 @@
     </unit>
     <unit id="ci.test.token-type">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:259,260</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:263,264</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -11786,7 +11886,7 @@
     </unit>
     <unit id="ci.test.token-type-text">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:260,261</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:264,265</note>
       </notes>
       <segment>
         <source>(CI token)</source>
@@ -11795,7 +11895,7 @@
     </unit>
     <unit id="ci.test.token-scope">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:261,262</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:265,266</note>
       </notes>
       <segment>
         <source>Scope</source>
@@ -11804,7 +11904,7 @@
     </unit>
     <unit id="ci.test.token-lifetime">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:263,264</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:267,268</note>
       </notes>
       <segment>
         <source>Lifetime</source>
@@ -11813,7 +11913,7 @@
     </unit>
     <unit id="ci.test.warnings">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:267</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:271</note>
       </notes>
       <segment>
         <source>Warnings of the dry run</source>
@@ -11822,7 +11922,7 @@
     </unit>
     <unit id="ci.test.issuers-loading">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:387</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:399</note>
       </notes>
       <segment>
         <source>Loading issuers…</source>
@@ -11831,7 +11931,7 @@
     </unit>
     <unit id="ci.test.issuer-choose">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:453</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:466</note>
       </notes>
       <segment>
         <source>Choose an issuer</source>
@@ -11840,7 +11940,7 @@
     </unit>
     <unit id="ci.test.err.fix-json">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:519</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:538</note>
       </notes>
       <segment>
         <source>Fix the JSON first: the form view shows an object of claims.</source>
@@ -11849,7 +11949,7 @@
     </unit>
     <unit id="ci.test.claim-name">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:548</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:567</note>
       </notes>
       <segment>
         <source>Claim name <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -11858,7 +11958,7 @@
     </unit>
     <unit id="ci.test.claim-value">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:549</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:568</note>
       </notes>
       <segment>
         <source>Claim value <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -11867,7 +11967,7 @@
     </unit>
     <unit id="ci.test.claim-remove">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:550</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:569</note>
       </notes>
       <segment>
         <source>Remove claim <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -11876,7 +11976,7 @@
     </unit>
     <unit id="ci.test.err.empty">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:555</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:574</note>
       </notes>
       <segment>
         <source>Enter the claims as JSON, or paste an ID token.</source>
@@ -11885,7 +11985,7 @@
     </unit>
     <unit id="ci.test.err.not-object">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:557</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:576</note>
       </notes>
       <segment>
         <source>The claims must be a JSON object.</source>
@@ -11894,7 +11994,7 @@
     </unit>
     <unit id="ci.test.err.bad-token">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:559</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:578</note>
       </notes>
       <segment>
         <source>This looks like a token, but its header or payload is not valid.</source>
@@ -11903,7 +12003,7 @@
     </unit>
     <unit id="ci.test.err.not-json">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:561</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:580</note>
       </notes>
       <segment>
         <source>This is neither a JSON object nor an ID token.</source>
@@ -11912,7 +12012,7 @@
     </unit>
     <unit id="ci.test.err.issuer">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:572</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:591</note>
       </notes>
       <segment>
         <source>Choose an issuer first.</source>
@@ -11921,7 +12021,7 @@
     </unit>
     <unit id="ci.test.absent">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:590</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:609</note>
       </notes>
       <segment>
         <source>(absent)</source>
@@ -11930,7 +12030,7 @@
     </unit>
     <unit id="ci.test.leaves-caption">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:591</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:610</note>
       </notes>
       <segment>
         <source>Conditions of <ph id="0" equiv="name" disp="name"/></source>
@@ -12179,6 +12279,796 @@
       <segment>
         <source>All of these</source>
         <target>Alle davon</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegate.heading">
+      <notes>
+        <note category="location">src/app/features/ci/delegate-ci.ts:33</note>
+      </notes>
+      <segment>
+        <source>CI mappings</source>
+        <target>CI-Zuordnungen</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegate.hint">
+      <notes>
+        <note category="location">src/app/features/ci/delegate-ci.ts:35,38</note>
+      </notes>
+      <segment>
+        <source> An administrator lets you write the CI mappings of some repositories of a CI system. A mapping decides what a job of those repositories may do in Quader; yours add to the administrators&apos; and never take anything away. </source>
+        <target> Ein Administrator lässt Sie die CI-Zuordnungen einiger Repositories eines CI-Systems schreiben. Eine Zuordnung entscheidet, was ein Job dieser Repositories in Quader tun darf; Ihre kommen zu denen der Administratoren hinzu und nehmen nie etwas weg. </target>
+      </segment>
+    </unit>
+    <unit id="ci.delegate.none">
+      <notes>
+        <note category="location">src/app/features/ci/delegate-ci.ts:39,41</note>
+      </notes>
+      <segment>
+        <source>You write no CI mappings. An administrator of Quader delegates them.</source>
+        <target>Sie schreiben keine CI-Zuordnungen. Ein Administrator von Quader delegiert sie.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegate.ids">
+      <notes>
+        <note category="location">src/app/features/ci/delegate-ci.ts:52</note>
+        <note category="location">src/app/features/ci/delegate-ci.ts:121</note>
+      </notes>
+      <segment>
+        <source>CI repositories</source>
+        <target>CI-Repositories</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegate.repositories">
+      <notes>
+        <note category="location">src/app/features/ci/delegate-ci.ts:60</note>
+        <note category="location">src/app/features/ci/delegate-ci.ts:123</note>
+      </notes>
+      <segment>
+        <source>Repositories</source>
+        <target>Repositories</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegate.actions">
+      <notes>
+        <note category="location">src/app/features/ci/delegate-ci.ts:67,68</note>
+      </notes>
+      <segment>
+        <source>Actions</source>
+        <target>Aktionen</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegate.lifetime">
+      <notes>
+        <note category="location">src/app/features/ci/delegate-ci.ts:69,70</note>
+      </notes>
+      <segment>
+        <source>Maximum token lifetime</source>
+        <target>Höchste Token-Lebensdauer</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegate.mappings">
+      <notes>
+        <note category="location">src/app/features/ci/delegate-ci.ts:72,73</note>
+      </notes>
+      <segment>
+        <source>Mappings</source>
+        <target>Zuordnungen</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegate.loading">
+      <notes>
+        <note category="location">src/app/features/ci/delegate-ci.ts:75,77</note>
+      </notes>
+      <segment>
+        <source>Loading the delegation.</source>
+        <target>Die Delegation wird geladen.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegate.ids-help">
+      <notes>
+        <note category="location">src/app/features/ci/delegate-ci.ts:122</note>
+      </notes>
+      <segment>
+        <source>The IDs at the CI system a mapping of yours pins at the top of its condition: a repository, or every repository of a group.</source>
+        <target>Die IDs im CI-System, die eine Ihrer Zuordnungen oben in ihrer Bedingung festlegt: ein Repository oder jedes Repository einer Gruppe.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegate.repositories-help">
+      <notes>
+        <note category="location">src/app/features/ci/delegate-ci.ts:124</note>
+      </notes>
+      <segment>
+        <source>The repositories of Quader a mapping of yours may grant on, with these actions and no longer than this lifetime.</source>
+        <target>Die Repositories von Quader, auf die eine Ihrer Zuordnungen Rechte geben darf, mit diesen Aktionen und nicht länger als diese Lebensdauer.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.ids.gitlab-repo">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:102</note>
+      </notes>
+      <segment>
+        <source>Project IDs</source>
+        <target>Projekt-IDs</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.ids.gitlab-tenant">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:102</note>
+      </notes>
+      <segment>
+        <source>Group IDs</source>
+        <target>Gruppen-IDs</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.ids.github-repo">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:104</note>
+      </notes>
+      <segment>
+        <source>Repository IDs</source>
+        <target>Repository-IDs</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.ids.github-tenant">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:104</note>
+      </notes>
+      <segment>
+        <source>Owner IDs</source>
+        <target>Owner-IDs</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.ids.bitbucket-repo">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:107</note>
+      </notes>
+      <segment>
+        <source>Repository UUIDs</source>
+        <target>Repository-UUIDs</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.ids.bitbucket-tenant">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:108</note>
+      </notes>
+      <segment>
+        <source>Workspace UUIDs</source>
+        <target>Workspace-UUIDs</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.ids.repo">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:111</note>
+      </notes>
+      <segment>
+        <source>Repository IDs</source>
+        <target>Repository-IDs</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.ids.tenant">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:111</note>
+      </notes>
+      <segment>
+        <source>Group IDs</source>
+        <target>Gruppen-IDs</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.outside-title">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:140,141</note>
+      </notes>
+      <segment>
+        <source>Mappings outside the change</source>
+        <target>Zuordnungen außerhalb der Änderung</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.outside-text">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:141,143</note>
+      </notes>
+      <segment>
+        <source>These mappings of the delegation would fall outside it. Change or delete them first, then save the delegation again.</source>
+        <target>Diese Zuordnungen der Delegation lägen außerhalb von ihr. Ändern oder löschen Sie sie zuerst und speichern Sie die Delegation dann erneut.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.legend">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:156,158</note>
+      </notes>
+      <segment>
+        <source>Delegation</source>
+        <target>Delegation</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.general">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:159,160</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:440</note>
+      </notes>
+      <segment>
+        <source>Delegate</source>
+        <target>Delegierte</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.delegate">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:163,165</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:433</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:456</note>
+      </notes>
+      <segment>
+        <source>User or group</source>
+        <target>Benutzer oder Gruppe</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.delegate-help">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:171,173</note>
+      </notes>
+      <segment>
+        <source>It writes the mappings of the delegation, from the main area&apos;s CI mappings. A group&apos;s members do so each.</source>
+        <target>Schreibt die Zuordnungen der Delegation, unter CI-Zuordnungen im Hauptbereich. Bei einer Gruppe tut es jedes Mitglied.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.description">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:176,178</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:434</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:457</note>
+      </notes>
+      <segment>
+        <source>Description</source>
+        <target>Beschreibung</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.ids">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:186,187</note>
+      </notes>
+      <segment>
+        <source>CI repositories</source>
+        <target>CI-Repositories</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.ids-hint">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:187,188</note>
+      </notes>
+      <segment>
+        <source>A mapping of the delegation pins one of these IDs, which a rename at the CI system does not change.</source>
+        <target>Eine Zuordnung der Delegation legt eine dieser IDs fest, die eine Umbenennung im CI-System nicht ändert.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.grants">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:228,229</note>
+      </notes>
+      <segment>
+        <source>What its mappings may grant</source>
+        <target>Was ihre Zuordnungen geben dürfen</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.repositories">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:233,235</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:437</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:460</note>
+      </notes>
+      <segment>
+        <source>Repositories</source>
+        <target>Repositories</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.repositories-hint">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:240,241</note>
+      </notes>
+      <segment>
+        <source>One project/key or pattern per line, such as web/npm-team-*. No template.</source>
+        <target>Ein Projekt/Schlüssel oder Muster pro Zeile, etwa web/npm-team-*. Keine Vorlage.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.actions">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:245</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:329</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:438</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:461</note>
+      </notes>
+      <segment>
+        <source>Actions</source>
+        <target>Aktionen</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.max-ttl">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:257,258</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:439</note>
+        <note category="location">src/app/features/ci/delegation-form.ts:462</note>
+      </notes>
+      <segment>
+        <source>Maximum token lifetime (seconds)</source>
+        <target>Höchste Token-Lebensdauer (Sekunden)</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.create">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:273,274</note>
+      </notes>
+      <segment>
+        <source>Create delegation</source>
+        <target>Delegation anlegen</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.save">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:275,277</note>
+      </notes>
+      <segment>
+        <source>Save delegation</source>
+        <target>Delegation speichern</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.cancel">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:279,282</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.loading">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:283,286</note>
+      </notes>
+      <segment>
+        <source>Loading the delegation.</source>
+        <target>Die Delegation wird geladen.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.actions-help">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:330</note>
+      </notes>
+      <segment>
+        <source>The most a mapping of the delegation may grant. Manage is never delegated.</source>
+        <target>Das Höchste, was eine Zuordnung der Delegation geben darf. Verwalten wird nie delegiert.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.heading-new">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:358</note>
+      </notes>
+      <segment>
+        <source>New delegation</source>
+        <target>Neue Delegation</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.heading">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:360</note>
+      </notes>
+      <segment>
+        <source>Delegation to <ph id="0" equiv="name" disp="name"/></source>
+        <target>Delegation an <ph id="0" equiv="name" disp="name"/></target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.heading-none">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:360</note>
+      </notes>
+      <segment>
+        <source>Delegation without a delegate</source>
+        <target>Delegation ohne Delegierte</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.max-ttl-hint">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:366</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="lifetime" disp="formatDuration(ttl, this.locale)"/>. A mapping of the delegation that names no lifetime takes this one.</source>
+        <target><ph id="0" equiv="lifetime" disp="formatDuration(ttl, this.locale)"/>. Eine Zuordnung der Delegation, die keine Lebensdauer nennt, bekommt diese.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.max-ttl-empty">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:367</note>
+      </notes>
+      <segment>
+        <source>Empty: the limit of the issuer and of the installation.</source>
+        <target>Leer: die Grenze des Ausstellers und der Installation.</target>
+      </segment>
+    </unit>
+    <unit id="ci.editor.pick">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:381</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:136</note>
+      </notes>
+      <segment>
+        <source>Pick from <ph id="0" equiv="provider" disp="providerName(b.provider.kind)"/>…</source>
+        <target>Aus <ph id="0" equiv="provider" disp="providerName(b.provider.kind)"/> auswählen …</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.ids-claim">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:414</note>
+      </notes>
+      <segment>
+        <source>One <ph id="0" equiv="claim" disp="claim"/> per line.</source>
+        <target>Eine <ph id="0" equiv="claim" disp="claim"/> pro Zeile.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.ids-line">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:415</note>
+      </notes>
+      <segment>
+        <source>One per line.</source>
+        <target>Eine pro Zeile.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.tenant-claim">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:420</note>
+      </notes>
+      <segment>
+        <source>One <ph id="0" equiv="claim" disp="claim"/> per line: every repository below it.</source>
+        <target>Eine <ph id="0" equiv="claim" disp="claim"/> pro Zeile: jedes Repository darunter.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.tenant-line">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:421</note>
+      </notes>
+      <segment>
+        <source>One per line: every repository below it.</source>
+        <target>Eine pro Zeile: jedes Repository darunter.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.draft-restored">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:495</note>
+      </notes>
+      <segment>
+        <source>Your entries were restored. Save the delegation again.</source>
+        <target>Ihre Eingaben wurden wiederhergestellt. Speichern Sie die Delegation erneut.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.created">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:593</note>
+      </notes>
+      <segment>
+        <source>Delegation created.</source>
+        <target>Delegation angelegt.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.saved">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-form.ts:616</note>
+      </notes>
+      <segment>
+        <source>Delegation saved.</source>
+        <target>Delegation gespeichert.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.add">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:33,35</note>
+      </notes>
+      <segment>
+        <source>New delegation</source>
+        <target>Neue Delegation</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.add-disabled">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:35,38</note>
+      </notes>
+      <segment>
+        <source>New delegation</source>
+        <target>Neue Delegation</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.hint">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:40,43</note>
+      </notes>
+      <segment>
+        <source> A delegation lets a user or a group write the mappings of some CI repositories of this issuer, within the repositories, actions and lifetime it names. </source>
+        <target> Eine Delegation lässt einen Benutzer oder eine Gruppe die Zuordnungen einiger CI-Repositories dieses Ausstellers schreiben, innerhalb der Repositories, Aktionen und Lebensdauer, die sie nennt. </target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.loading">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:51,52</note>
+      </notes>
+      <segment>
+        <source>Loading the delegations.</source>
+        <target>Die Delegationen werden geladen.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.empty">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:55,57</note>
+      </notes>
+      <segment>
+        <source>No delegation. Only the administrators write the mappings of this issuer.</source>
+        <target>Keine Delegation. Nur die Administratoren schreiben die Zuordnungen dieses Ausstellers.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.no-delegate">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:64,65</note>
+        <note category="location">src/app/features/ci/delegation-list.ts:139</note>
+      </notes>
+      <segment>
+        <source>No delegate</source>
+        <target>Keine Delegierten</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.edit">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:93</note>
+      </notes>
+      <segment>
+        <source>Edit</source>
+        <target>Bearbeiten</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.delete">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:93,95</note>
+      </notes>
+      <segment>
+        <source>Delete</source>
+        <target>Löschen</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.open">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:98</note>
+      </notes>
+      <segment>
+        <source>Open</source>
+        <target>Öffnen</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.caption">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:138</note>
+      </notes>
+      <segment>
+        <source>Delegations of the issuer&apos;s mappings</source>
+        <target>Delegationen der Zuordnungen des Ausstellers</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.no-delegate-help">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:140</note>
+      </notes>
+      <segment>
+        <source>The user or the group was deleted. The delegation and its mappings stay, and nobody writes them until an administrator names a delegate again or deletes the delegation.</source>
+        <target>Der Benutzer oder die Gruppe wurde gelöscht. Die Delegation und ihre Zuordnungen bleiben, und niemand schreibt sie, bis ein Administrator wieder Delegierte nennt oder die Delegation löscht.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.col.delegate">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:144</note>
+      </notes>
+      <segment>
+        <source>Delegate</source>
+        <target>Delegierte</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.col.delegate-help">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:145</note>
+      </notes>
+      <segment>
+        <source>The user or the group that writes the mappings of the delegation, from the main area&apos;s CI mappings.</source>
+        <target>Der Benutzer oder die Gruppe, die die Zuordnungen der Delegation schreibt, unter CI-Zuordnungen im Hauptbereich.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.col.ids">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:149</note>
+      </notes>
+      <segment>
+        <source>CI repositories</source>
+        <target>CI-Repositories</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.col.ids-help">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:150</note>
+      </notes>
+      <segment>
+        <source>The IDs at the CI system a mapping of the delegation may pin: a repository, or every repository of a group.</source>
+        <target>Die IDs im CI-System, die eine Zuordnung der Delegation festlegen darf: ein Repository oder jedes Repository einer Gruppe.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.col.repositories">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:154</note>
+      </notes>
+      <segment>
+        <source>Repositories</source>
+        <target>Repositories</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.col.repositories-help">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:155</note>
+      </notes>
+      <segment>
+        <source>The repositories of Quader a mapping of the delegation may grant on.</source>
+        <target>Die Repositories von Quader, auf die eine Zuordnung der Delegation Rechte geben darf.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.col.actions-allowed">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:157</note>
+      </notes>
+      <segment>
+        <source>Actions</source>
+        <target>Aktionen</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.col.ttl">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:158</note>
+      </notes>
+      <segment>
+        <source>Maximum lifetime</source>
+        <target>Höchste Lebensdauer</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.col.mappings">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:159</note>
+      </notes>
+      <segment>
+        <source>Mappings</source>
+        <target>Zuordnungen</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.col.menu">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:160</note>
+      </notes>
+      <segment>
+        <source>Actions</source>
+        <target>Aktionen</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.actions-of">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:185</note>
+      </notes>
+      <segment>
+        <source>Actions for the delegation to <ph id="0" equiv="name" disp="this.nameOf(d)"/></source>
+        <target>Aktionen für die Delegation an <ph id="0" equiv="name" disp="this.nameOf(d)"/></target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.delete-title">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:214</note>
+      </notes>
+      <segment>
+        <source>Delete the delegation to <ph id="0" equiv="name" disp="name"/>?</source>
+        <target>Delegation an <ph id="0" equiv="name" disp="name"/> löschen?</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.delete-none">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:217</note>
+      </notes>
+      <segment>
+        <source>The delegation has no mapping. Its delegate can no longer write mappings of this issuer.</source>
+        <target>Die Delegation hat keine Zuordnung. Ihre Delegierten können dann keine Zuordnungen dieses Ausstellers mehr schreiben.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.delete-one">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:219</note>
+      </notes>
+      <segment>
+        <source>Its mapping is deleted with it, and the tokens issued through it are revoked at once:</source>
+        <target>Ihre Zuordnung wird mit ihr gelöscht, und die darüber ausgestellten Token werden sofort widerrufen:</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.delete-many">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:220</note>
+      </notes>
+      <segment>
+        <source>Its <ph id="0" equiv="count" disp="names.length"/> mappings are deleted with it, and the tokens issued through them are revoked at once:</source>
+        <target>Ihre <ph id="0" equiv="count" disp="names.length"/> Zuordnungen werden mit ihr gelöscht, und die darüber ausgestellten Token werden sofort widerrufen:</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.delete-confirm">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:222</note>
+      </notes>
+      <segment>
+        <source>Delete delegation</source>
+        <target>Delegation löschen</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegations.deleted">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-list.ts:227</note>
+      </notes>
+      <segment>
+        <source>Delegation deleted.</source>
+        <target>Delegation gelöscht.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.outside.policies">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-words.ts:56</note>
+      </notes>
+      <segment>
+        <source>A mapping of a delegation grants inline only: remove the policies.</source>
+        <target>Eine Zuordnung einer Delegation gibt nur Inline-Rechte: Entfernen Sie die Richtlinien.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.outside.groups">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-words.ts:59</note>
+      </notes>
+      <segment>
+        <source>A mapping of a delegation grants inline only: remove the groups.</source>
+        <target>Eine Zuordnung einer Delegation gibt nur Inline-Rechte: Entfernen Sie die Gruppen.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.outside.pin">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-words.ts:63</note>
+      </notes>
+      <segment>
+        <source>The condition must pin one of the delegation&apos;s IDs at its top, with equals or in: <ph id="0" equiv="ids" disp="ids"/>.</source>
+        <target>Die Bedingung muss oben eine der IDs der Delegation festlegen, mit equals oder in: <ph id="0" equiv="ids" disp="ids"/>.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.outside.repositories">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-words.ts:67</note>
+      </notes>
+      <segment>
+        <source>The delegation grants on <ph id="0" equiv="selectors" disp="selectors"/> only. Name one of them, or a repository one of them covers; a template is not allowed.</source>
+        <target>Die Delegation gibt Rechte nur auf <ph id="0" equiv="selectors" disp="selectors"/>. Nennen Sie eines davon oder ein Repository, das eines davon abdeckt; eine Vorlage ist nicht erlaubt.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.outside.actions">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-words.ts:71</note>
+      </notes>
+      <segment>
+        <source>The delegation allows these actions only: <ph id="0" equiv="actions" disp="actions"/>.</source>
+        <target>Die Delegation erlaubt nur diese Aktionen: <ph id="0" equiv="actions" disp="actions"/>.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.outside.lifetime">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-words.ts:75</note>
+      </notes>
+      <segment>
+        <source>The delegation allows a token lifetime of <ph id="0" equiv="lifetime" disp="lifetime"/> at most.</source>
+        <target>Die Delegation erlaubt eine Token-Lebensdauer von höchstens <ph id="0" equiv="lifetime" disp="lifetime"/>.</target>
+      </segment>
+    </unit>
+    <unit id="ci.delegation.outside.other">
+      <notes>
+        <note category="location">src/app/features/ci/delegation-words.ts:77</note>
+      </notes>
+      <segment>
+        <source>This is outside what the delegation allows.</source>
+        <target>Das liegt außerhalb dessen, was die Delegation erlaubt.</target>
       </segment>
     </unit>
     <unit id="ci.every-job.only-packages">
@@ -13055,7 +13945,7 @@
     </unit>
     <unit id="ci.issuer.heading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:38,39</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:56,57</note>
       </notes>
       <segment>
         <source>CI issuer</source>
@@ -13064,7 +13954,7 @@
     </unit>
     <unit id="ci.issuer.tab.settings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:47</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:65</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -13073,7 +13963,7 @@
     </unit>
     <unit id="ci.issuer.advanced">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:54,55</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:72,73</note>
       </notes>
       <segment>
         <source>Advanced</source>
@@ -13082,7 +13972,7 @@
     </unit>
     <unit id="ci.issuer.advanced-hint">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:56,58</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:74,76</note>
       </notes>
       <segment>
         <source>Delete this issuer.</source>
@@ -13091,7 +13981,7 @@
     </unit>
     <unit id="ci.issuer.delete-note">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:58,59</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:76,77</note>
       </notes>
       <segment>
         <source>Deleting the issuer revokes the tokens issued through it and deletes its mappings.</source>
@@ -13100,7 +13990,7 @@
     </unit>
     <unit id="ci.issuer.delete">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:68,69</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:86,87</note>
       </notes>
       <segment>
         <source>Delete issuer</source>
@@ -13109,7 +13999,7 @@
     </unit>
     <unit id="ci.issuer.tab.keys">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:74</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:92</note>
       </notes>
       <segment>
         <source>Keys</source>
@@ -13118,7 +14008,7 @@
     </unit>
     <unit id="ci.issuer.keys">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:77,78</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:95,96</note>
       </notes>
       <segment>
         <source>Signing keys</source>
@@ -13127,7 +14017,7 @@
     </unit>
     <unit id="ci.issuer.tab.mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:82</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:100</note>
       </notes>
       <segment>
         <source>Mappings</source>
@@ -13136,16 +14026,34 @@
     </unit>
     <unit id="ci.issuer.mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:87,88</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:105,106</note>
       </notes>
       <segment>
         <source>Mappings</source>
         <target>Zuordnungen</target>
       </segment>
     </unit>
+    <unit id="ci.issuer.tab.delegations">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-detail.ts:110</note>
+      </notes>
+      <segment>
+        <source>Delegations</source>
+        <target>Delegationen</target>
+      </segment>
+    </unit>
+    <unit id="ci.issuer.delegations">
+      <notes>
+        <note category="location">src/app/features/ci/issuer-detail.ts:113,114</note>
+      </notes>
+      <segment>
+        <source>Delegations</source>
+        <target>Delegationen</target>
+      </segment>
+    </unit>
     <unit id="ci.issuer.tab.issuances">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:92</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:118</note>
       </notes>
       <segment>
         <source>Issuances</source>
@@ -13154,7 +14062,7 @@
     </unit>
     <unit id="ci.issuer.issuances">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:95,96</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:121,122</note>
       </notes>
       <segment>
         <source>Issued tokens</source>
@@ -13163,7 +14071,7 @@
     </unit>
     <unit id="ci.issuer.loading">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:102,105</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:128,131</note>
       </notes>
       <segment>
         <source>Loading the issuer.</source>
@@ -13172,7 +14080,7 @@
     </unit>
     <unit id="ci.issuer.delete.helm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:141</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:167</note>
       </notes>
       <segment>
         <source>Declared in config.ci.issuers of the Helm configuration: remove it there first, then delete it here.</source>
@@ -13181,7 +14089,7 @@
     </unit>
     <unit id="ci.issuer.delete-title">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:178</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:204</note>
       </notes>
       <segment>
         <source>Delete issuer <ph id="0" equiv="name" disp="i.name"/>?</source>
@@ -13190,7 +14098,7 @@
     </unit>
     <unit id="ci.issuer.delete-text">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:180</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:206</note>
       </notes>
       <segment>
         <source>The tokens issued through this issuer are revoked at once and no job of the instance can exchange a token any more.</source>
@@ -13199,7 +14107,7 @@
     </unit>
     <unit id="ci.issuer.delete-mappings-one">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:182</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:208</note>
       </notes>
       <segment>
         <source>Its mapping and its principal are deleted with it.</source>
@@ -13208,7 +14116,7 @@
     </unit>
     <unit id="ci.issuer.delete-mappings">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:184</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:210</note>
       </notes>
       <segment>
         <source>Its <ph id="0" equiv="count" disp="count"/> mappings and their principals are deleted with it.</source>
@@ -13217,7 +14125,7 @@
     </unit>
     <unit id="ci.issuer.delete-confirm">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:187</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:213</note>
       </notes>
       <segment>
         <source>Delete issuer</source>
@@ -13226,7 +14134,7 @@
     </unit>
     <unit id="ci.issuer.deleted">
       <notes>
-        <note category="location">src/app/features/ci/issuer-detail.ts:194</note>
+        <note category="location">src/app/features/ci/issuer-detail.ts:220</note>
       </notes>
       <segment>
         <source>CI issuer deleted.</source>
@@ -14314,9 +15222,18 @@
         <target>Neue Zuordnung</target>
       </segment>
     </unit>
+    <unit id="ci.editor.subject-delegation">
+      <notes>
+        <note category="location">src/app/features/ci/mapping-editor.html:8,11</note>
+      </notes>
+      <segment>
+        <source>Delegation</source>
+        <target>Delegation</target>
+      </segment>
+    </unit>
     <unit id="ci.editor.heading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:10,12</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:12,14</note>
       </notes>
       <segment>
         <source>Mapping</source>
@@ -14325,7 +15242,7 @@
     </unit>
     <unit id="ci.editor.legend">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:37,39</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:41,43</note>
       </notes>
       <segment>
         <source>Mapping</source>
@@ -14334,8 +15251,8 @@
     </unit>
     <unit id="ci.editor.general">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:40,41</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:305</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:44,45</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:362</note>
       </notes>
       <segment>
         <source>General</source>
@@ -14344,7 +15261,7 @@
     </unit>
     <unit id="ci.editor.issuer">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:46,47</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:50,51</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -14353,9 +15270,9 @@
     </unit>
     <unit id="ci.editor.name">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:58,59</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:197</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:298</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:62,63</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:234</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:355</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -14364,9 +15281,9 @@
     </unit>
     <unit id="ci.editor.description">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:69,71</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:198</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:299</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:73,75</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:235</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:356</note>
       </notes>
       <segment>
         <source>Description</source>
@@ -14375,9 +15292,9 @@
     </unit>
     <unit id="ci.editor.priority">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:78,80</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:199</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:300</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:82,84</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:236</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:357</note>
       </notes>
       <segment>
         <source>Priority</source>
@@ -14386,7 +15303,7 @@
     </unit>
     <unit id="ci.editor.priority-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:86,88</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:90,92</note>
       </notes>
       <segment>
         <source>A lower number is evaluated first. Priorities are unique within a tier.</source>
@@ -14395,8 +15312,8 @@
     </unit>
     <unit id="ci.editor.enabled">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:88,89</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:200</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:92,93</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:237</note>
       </notes>
       <segment>
         <source>Enabled</source>
@@ -14405,9 +15322,9 @@
     </unit>
     <unit id="ci.editor.condition">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:93,94</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:201</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:302</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:97,98</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:238</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:359</note>
       </notes>
       <segment>
         <source>Condition</source>
@@ -14416,7 +15333,7 @@
     </unit>
     <unit id="ci.editor.condition-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:95,97</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:99,101</note>
       </notes>
       <segment>
         <source> The mapping applies to a job when this is true of the claims of its ID token. Pin a repository or a group by its ID, which a rename cannot change. </source>
@@ -14425,7 +15342,7 @@
     </unit>
     <unit id="ci.editor.pick-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:103,105</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:118,120</note>
       </notes>
       <segment>
         <source>Find the repository and the branch at the provider instead of typing their IDs.</source>
@@ -14434,7 +15351,7 @@
     </unit>
     <unit id="ci.editor.view">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:112</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:127</note>
       </notes>
       <segment>
         <source>View</source>
@@ -14443,7 +15360,7 @@
     </unit>
     <unit id="ci.editor.view-builder">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:113,114</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:128,129</note>
       </notes>
       <segment>
         <source>Builder</source>
@@ -14452,7 +15369,7 @@
     </unit>
     <unit id="ci.editor.view-json">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:114,116</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:129,131</note>
       </notes>
       <segment>
         <source>JSON</source>
@@ -14461,7 +15378,7 @@
     </unit>
     <unit id="ci.editor.json">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:122,124</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:137,139</note>
       </notes>
       <segment>
         <source>Condition as JSON</source>
@@ -14470,7 +15387,7 @@
     </unit>
     <unit id="ci.editor.reads-as">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:139</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:154</note>
       </notes>
       <segment>
         <source>Reads as:</source>
@@ -14479,7 +15396,7 @@
     </unit>
     <unit id="ci.editor.too-deep">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:142,144</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:157,159</note>
       </notes>
       <segment>
         <source>A condition may be nested four levels deep at most.</source>
@@ -14488,7 +15405,7 @@
     </unit>
     <unit id="ci.editor.too-many">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:145,146</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:160,161</note>
       </notes>
       <segment>
         <source>A condition may have 64 conditions at most.</source>
@@ -14497,7 +15414,7 @@
     </unit>
     <unit id="ci.editor.unpinned-claims">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:150,151</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:165,166</note>
       </notes>
       <segment>
         <source>This issuer is public, so the top level must pin an ID: an equals or in condition on one of <ph id="0" equiv="INTERPOLATION" disp="{{ pinList() }}"/>. The server refuses the save otherwise.</source>
@@ -14506,7 +15423,7 @@
     </unit>
     <unit id="ci.editor.unprotected-claim">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:156,157</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:171,172</note>
       </notes>
       <segment>
         <source>The grants can publish, overwrite or delete, so the top level must require <ph id="0" equiv="INTERPOLATION" disp="{{ protectionName() }}"/> = true. Otherwise anyone who can push a branch can publish.</source>
@@ -14515,7 +15432,7 @@
     </unit>
     <unit id="ci.editor.add-protected">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:158,160</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:173,175</note>
       </notes>
       <segment>
         <source>Require protected refs</source>
@@ -14524,7 +15441,7 @@
     </unit>
     <unit id="ci.editor.write-pins">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:167,168</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:182,183</note>
       </notes>
       <segment>
         <source>The grants can publish, overwrite or delete, so the top level must pin these claims with equals: <ph id="0" equiv="INTERPOLATION" disp="{{ missing }}"/>. The server refuses the save otherwise.</source>
@@ -14533,18 +15450,27 @@
     </unit>
     <unit id="ci.editor.grants">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:174,175</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:202</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:303</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:189,190</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:239</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:360</note>
       </notes>
       <segment>
         <source>Grants</source>
         <target>Berechtigungen</target>
       </segment>
     </unit>
+    <unit id="ci.editor.grants-hint-delegation">
+      <notes>
+        <note category="location">src/app/features/ci/mapping-editor.html:192,195</note>
+      </notes>
+      <segment>
+        <source> A mapping of a delegation grants inline only, on the delegation&apos;s repositories and with its actions. Inline grants are frozen when the token is issued. </source>
+        <target> Eine Zuordnung einer Delegation gibt nur Inline-Rechte, auf die Repositories der Delegation und mit ihren Aktionen. Inline-Rechte werden beim Ausstellen des Tokens festgeschrieben. </target>
+      </segment>
+    </unit>
     <unit id="ci.editor.grants-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:176,178</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:196,198</note>
       </notes>
       <segment>
         <source> A matching job receives the union of its policies, groups and inline grants. Manage is never granted. Policies and groups are evaluated when the token is used; inline grants are frozen when the token is issued. </source>
@@ -14553,7 +15479,7 @@
     </unit>
     <unit id="ci.editor.policies">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:181,182</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:201,202</note>
       </notes>
       <segment>
         <source>Policies</source>
@@ -14562,7 +15488,7 @@
     </unit>
     <unit id="ci.editor.policies-add">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:183,184</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:203,204</note>
       </notes>
       <segment>
         <source>Add a policy</source>
@@ -14571,7 +15497,7 @@
     </unit>
     <unit id="ci.editor.project-policies">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:192,194</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:212,214</note>
       </notes>
       <segment>
         <source>Only the permission policies of this project can be named. Groups are global and not available here.</source>
@@ -14580,7 +15506,7 @@
     </unit>
     <unit id="ci.editor.groups">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:197,198</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:217,218</note>
       </notes>
       <segment>
         <source>Groups</source>
@@ -14589,7 +15515,7 @@
     </unit>
     <unit id="ci.editor.groups-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:206,209</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:226,229</note>
       </notes>
       <segment>
         <source>Type the name of a group.</source>
@@ -14598,7 +15524,7 @@
     </unit>
     <unit id="ci.editor.inline">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:211,212</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:232,233</note>
       </notes>
       <segment>
         <source>Inline grants</source>
@@ -14607,7 +15533,7 @@
     </unit>
     <unit id="ci.editor.inline-project">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:213,215</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:234,236</note>
       </notes>
       <segment>
         <source>Inline grants reach the repositories of this project only; @any means every one of them.</source>
@@ -14616,7 +15542,7 @@
     </unit>
     <unit id="ci.editor.remove-grant">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:220,222</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:244,246</note>
       </notes>
       <segment>
         <source>Remove grant</source>
@@ -14625,16 +15551,25 @@
     </unit>
     <unit id="ci.editor.repositories">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:229,230</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:253,254</note>
       </notes>
       <segment>
         <source>Repositories</source>
         <target>Repositories</target>
       </segment>
     </unit>
+    <unit id="ci.editor.delegation-repos">
+      <notes>
+        <note category="location">src/app/features/ci/mapping-editor.html:263</note>
+      </notes>
+      <segment>
+        <source>Repositories of the delegation</source>
+        <target>Repositories der Delegation</target>
+      </segment>
+    </unit>
     <unit id="ci.editor.project-repos">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:237</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:271</note>
       </notes>
       <segment>
         <source>Repositories of the project</source>
@@ -14643,7 +15578,7 @@
     </unit>
     <unit id="ci.editor.kind">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:244</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:278</note>
       </notes>
       <segment>
         <source>Applies to</source>
@@ -14652,7 +15587,7 @@
     </unit>
     <unit id="ci.editor.include">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:249</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:283</note>
       </notes>
       <segment>
         <source>Include</source>
@@ -14661,7 +15596,7 @@
     </unit>
     <unit id="ci.editor.exclude">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:256</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:290</note>
       </notes>
       <segment>
         <source>Exclude</source>
@@ -14670,7 +15605,7 @@
     </unit>
     <unit id="ci.editor.ownership">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:263</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:300</note>
       </notes>
       <segment>
         <source>Ownership of package names</source>
@@ -14679,7 +15614,7 @@
     </unit>
     <unit id="ci.editor.shared-ownership">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:267,270</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:304,307</note>
       </notes>
       <segment>
         <source>Without a binding the mapping owns the names it claims, so every project it matches co-owns them (shared_ownership).</source>
@@ -14688,7 +15623,7 @@
     </unit>
     <unit id="ci.editor.add-grant">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:273,275</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:310,312</note>
       </notes>
       <segment>
         <source>Add inline grant</source>
@@ -14697,8 +15632,8 @@
     </unit>
     <unit id="ci.editor.options">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:278,279</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:304</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:315,316</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:361</note>
       </notes>
       <segment>
         <source>Options and lifetime</source>
@@ -14707,28 +15642,19 @@
     </unit>
     <unit id="ci.editor.max-ttl">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:283,284</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:203</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:301</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:320,321</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:240</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:358</note>
       </notes>
       <segment>
         <source>Maximum token lifetime (seconds)</source>
         <target>Höchste Token-Lebensdauer (Sekunden)</target>
       </segment>
     </unit>
-    <unit id="ci.editor.max-ttl-hint">
-      <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:290,292</note>
-      </notes>
-      <segment>
-        <source>Empty: the limit of the issuer and of the installation.</source>
-        <target>Leer: die Grenze des Ausstellers und der Installation.</target>
-      </segment>
-    </unit>
     <unit id="ci.editor.cross">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:294,295</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:205</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:330,331</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:242</note>
       </notes>
       <segment>
         <source>Pipelines from other projects</source>
@@ -14737,8 +15663,8 @@
     </unit>
     <unit id="ci.editor.allow-unprotected">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:303,305</note>
-        <note category="location">src/app/features/ci/mapping-editor.ts:208</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:339,341</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:245</note>
       </notes>
       <segment>
         <source> Allow unprotected refs to use write grants </source>
@@ -14747,7 +15673,7 @@
     </unit>
     <unit id="ci.editor.allow-unprotected-warning">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:309,311</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:345,347</note>
       </notes>
       <segment>
         <source> Anyone who can push a branch of a matching project can run a pipeline on it and publish, overwrite or delete with these grants. Protected refs are the guard; use this only where every branch is trusted. The option is recorded in the audit log. </source>
@@ -14756,7 +15682,7 @@
     </unit>
     <unit id="ci.editor.create">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:321,322</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:357,358</note>
       </notes>
       <segment>
         <source>Create mapping</source>
@@ -14765,7 +15691,7 @@
     </unit>
     <unit id="ci.editor.save">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:323,325</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:359,361</note>
       </notes>
       <segment>
         <source>Save mapping</source>
@@ -14774,7 +15700,7 @@
     </unit>
     <unit id="ci.editor.test">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:328,329</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:364,365</note>
       </notes>
       <segment>
         <source>Test with claims</source>
@@ -14783,7 +15709,7 @@
     </unit>
     <unit id="ci.editor.snippet">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:330,333</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:366,369</note>
       </notes>
       <segment>
         <source>CI snippet</source>
@@ -14792,7 +15718,7 @@
     </unit>
     <unit id="ci.editor.test-stored">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:335,339</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:371,375</note>
       </notes>
       <segment>
         <source>Test with claims uses the saved mapping. Save your changes first to test them.</source>
@@ -14801,7 +15727,7 @@
     </unit>
     <unit id="ci.editor.snippet-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:342,343</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:378,379</note>
       </notes>
       <segment>
         <source>CI snippet</source>
@@ -14810,7 +15736,7 @@
     </unit>
     <unit id="ci.editor.snippet-hint-any">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:344,346</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:380,382</note>
       </notes>
       <segment>
         <source> The pipeline file of the CI system for this mapping: the ID token with the audience of the issuer, the exchange and the client configuration. It holds no secret. </source>
@@ -14819,7 +15745,7 @@
     </unit>
     <unit id="ci.editor.snippet-format">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:346</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:382</note>
       </notes>
       <segment>
         <source>Package client</source>
@@ -14828,7 +15754,7 @@
     </unit>
     <unit id="ci.editor.snippet-copy">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:352,353</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:388,389</note>
       </notes>
       <segment>
         <source>Copy the snippet</source>
@@ -14837,7 +15763,7 @@
     </unit>
     <unit id="ci.editor.snippet-copy-note">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:353,355</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:389,391</note>
       </notes>
       <segment>
         <source>Copy the snippet</source>
@@ -14846,7 +15772,7 @@
     </unit>
     <unit id="ci.editor.snippet-aria">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:355</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:391</note>
       </notes>
       <segment>
         <source>CI snippet</source>
@@ -14855,25 +15781,16 @@
     </unit>
     <unit id="ci.mapping.loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.html:361,363</note>
+        <note category="location">src/app/features/ci/mapping-editor.html:397,399</note>
       </notes>
       <segment>
         <source>Loading the mapping.</source>
         <target>Die Zuordnung wird geladen.</target>
       </segment>
     </unit>
-    <unit id="ci.editor.pick">
-      <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:122</note>
-      </notes>
-      <segment>
-        <source>Pick from <ph id="0" equiv="provider" disp="providerName(b.provider.kind)"/>…</source>
-        <target>Aus <ph id="0" equiv="provider" disp="providerName(b.provider.kind)"/> auswählen …</target>
-      </segment>
-    </unit>
     <unit id="ci.editor.policies-loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:148</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:177</note>
       </notes>
       <segment>
         <source>Loading policies…</source>
@@ -14882,16 +15799,43 @@
     </unit>
     <unit id="ci.editor.issuers-loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:155</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:184</note>
       </notes>
       <segment>
         <source>Loading issuers…</source>
         <target>Aussteller werden geladen …</target>
       </segment>
     </unit>
+    <unit id="ci.editor.max-ttl-hint-delegation">
+      <notes>
+        <note category="location">src/app/features/ci/mapping-editor.ts:191</note>
+      </notes>
+      <segment>
+        <source>At most the delegation&apos;s <ph id="0" equiv="lifetime" disp="formatDuration(ttl, this.locale)"/>; empty takes it.</source>
+        <target>Höchstens die der Delegation: <ph id="0" equiv="lifetime" disp="formatDuration(ttl, this.locale)"/>; leer übernimmt sie.</target>
+      </segment>
+    </unit>
+    <unit id="ci.editor.max-ttl-hint">
+      <notes>
+        <note category="location">src/app/features/ci/mapping-editor.ts:192</note>
+      </notes>
+      <segment>
+        <source>Empty: the limit of the issuer and of the installation.</source>
+        <target>Leer: die Grenze des Ausstellers und der Installation.</target>
+      </segment>
+    </unit>
+    <unit id="ci.editor.repositories-hint-delegation">
+      <notes>
+        <note category="location">src/app/features/ci/mapping-editor.ts:196</note>
+      </notes>
+      <segment>
+        <source>One of the delegation&apos;s repositories, or a repository one of them covers, per line. No template.</source>
+        <target>Eines der Repositories der Delegation oder ein Repository, das eines davon abdeckt, pro Zeile. Keine Vorlage.</target>
+      </segment>
+    </unit>
     <unit id="ci.editor.repositories-hint-project">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:160</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:198</note>
       </notes>
       <segment>
         <source>One key or pattern per line. A template needs literal text next to the claim.</source>
@@ -14900,7 +15844,7 @@
     </unit>
     <unit id="ci.editor.repositories-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:161</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:199</note>
       </notes>
       <segment>
         <source>One project/key or pattern per line, or a class such as @any-local. A template needs literal text next to the claim.</source>
@@ -14909,7 +15853,7 @@
     </unit>
     <unit id="ci.editor.kind.packages">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:180</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:217</note>
       </notes>
       <segment>
         <source>Package names</source>
@@ -14918,7 +15862,7 @@
     </unit>
     <unit id="ci.editor.kind.paths">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:181</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:218</note>
       </notes>
       <segment>
         <source>Paths</source>
@@ -14927,7 +15871,7 @@
     </unit>
     <unit id="ci.editor.ownership.default">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:184</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:221</note>
       </notes>
       <segment>
         <source>Default (bind the project when the actions write)</source>
@@ -14936,7 +15880,7 @@
     </unit>
     <unit id="ci.editor.ownership.bind">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:185</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:222</note>
       </notes>
       <segment>
         <source>Bind the package name to the project</source>
@@ -14945,7 +15889,7 @@
     </unit>
     <unit id="ci.editor.ownership.none">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:186</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:223</note>
       </notes>
       <segment>
         <source>None (the mapping owns the names)</source>
@@ -14954,7 +15898,7 @@
     </unit>
     <unit id="ci.editor.cross.deny">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:189</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:226</note>
       </notes>
       <segment>
         <source>Deny (a fork or merge request from another project gets nothing)</source>
@@ -14963,7 +15907,7 @@
     </unit>
     <unit id="ci.editor.cross.read-only">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:190</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:227</note>
       </notes>
       <segment>
         <source>Read only (such a pipeline can read, never write)</source>
@@ -14972,7 +15916,7 @@
     </unit>
     <unit id="ci.editor.include-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:255</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:303</note>
       </notes>
       <segment>
         <source>One pattern per line, for example <ph id="0" equiv="example" disp="&apos;@{{ namespace_path | slug }}/*&apos;"/></source>
@@ -14981,7 +15925,7 @@
     </unit>
     <unit id="ci.editor.grant-label">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:264</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:312</note>
       </notes>
       <segment>
         <source>Inline grant <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -14990,7 +15934,7 @@
     </unit>
     <unit id="ci.editor.name-hint-project">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:269</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:317</note>
       </notes>
       <segment>
         <source>Unique within the project <ph id="0" equiv="project" disp="key"/> and cannot be changed later. Lower-case letters, digits, dot, underscore and hyphen.</source>
@@ -14999,7 +15943,7 @@
     </unit>
     <unit id="ci.editor.name-hint">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:270</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:318</note>
       </notes>
       <segment>
         <source>It cannot be changed later. Lower-case letters, digits, dot, underscore and hyphen.</source>
@@ -15008,16 +15952,25 @@
     </unit>
     <unit id="ci.editor.name-taken">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:340</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:401</note>
       </notes>
       <segment>
         <source>A mapping of this issuer has this name.</source>
         <target>Eine Zuordnung dieses Ausstellers hat diesen Namen.</target>
       </segment>
     </unit>
+    <unit id="ci.editor.delegation-pins">
+      <notes>
+        <note category="location">src/app/features/ci/mapping-editor.ts:463</note>
+      </notes>
+      <segment>
+        <source>The delegation&apos;s <ph id="0" equiv="claim" disp="claim"/>:</source>
+        <target><ph id="0" equiv="claim" disp="claim"/> der Delegation:</target>
+      </segment>
+    </unit>
     <unit id="ci.editor.draft-restored">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:397</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:486</note>
       </notes>
       <segment>
         <source>Your entries were restored. Save the mapping again.</source>
@@ -15026,7 +15979,7 @@
     </unit>
     <unit id="ci.editor.issuer-choose">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:436</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:525</note>
       </notes>
       <segment>
         <source>Choose an issuer</source>
@@ -15035,7 +15988,7 @@
     </unit>
     <unit id="ci.editor.connect-denied">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:499</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:606</note>
       </notes>
       <segment>
         <source>The provider was not allowed to connect your account, so nothing can be picked. You can write the condition by hand.</source>
@@ -15044,7 +15997,7 @@
     </unit>
     <unit id="ci.editor.connect-failed">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:500</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:607</note>
       </notes>
       <segment>
         <source>Your account could not be connected, so nothing can be picked. Try again, or write the condition by hand.</source>
@@ -15053,7 +16006,7 @@
     </unit>
     <unit id="ci.editor.picked">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:564</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:671</note>
       </notes>
       <segment>
         <source>The condition now pins what you picked.</source>
@@ -15062,7 +16015,7 @@
     </unit>
     <unit id="ci.editor.json-invalid">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:597</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:704</note>
       </notes>
       <segment>
         <source>This is not a JSON object. The condition keeps the last valid version until it is.</source>
@@ -15071,7 +16024,7 @@
     </unit>
     <unit id="ci.editor.created">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:679</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:787</note>
       </notes>
       <segment>
         <source>Mapping created.</source>
@@ -15080,7 +16033,7 @@
     </unit>
     <unit id="ci.editor.saved">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:710</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:819</note>
       </notes>
       <segment>
         <source>Mapping saved.</source>
@@ -15089,7 +16042,7 @@
     </unit>
     <unit id="ci.mappings.add">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:34,36</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:36,38</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -15098,7 +16051,7 @@
     </unit>
     <unit id="ci.mappings.add-disabled">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:36,38</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:38,40</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -15107,7 +16060,7 @@
     </unit>
     <unit id="ci.mappings.test-all">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:39,42</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:41,44</note>
       </notes>
       <segment>
         <source>Test with claims</source>
@@ -15116,7 +16069,7 @@
     </unit>
     <unit id="ci.mappings.order">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:50,53</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:54,57</note>
       </notes>
       <segment>
         <source> Evaluated in this order. In a tier the first mapping that matches wins and later ones are not looked at; the matches of the tiers are combined. </source>
@@ -15125,7 +16078,7 @@
     </unit>
     <unit id="ci.mappings.loading">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:62,63</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:66,67</note>
       </notes>
       <segment>
         <source>Loading the mappings.</source>
@@ -15134,7 +16087,7 @@
     </unit>
     <unit id="ci.mappings.disabled">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:73,74</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:77,78</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:150,151</note>
       </notes>
       <segment>
@@ -15144,8 +16097,8 @@
     </unit>
     <unit id="ci.mappings.suspended">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:77,78</note>
-        <note category="location">src/app/features/ci/mapping-list.ts:166</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:81,82</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:178</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:153,154</note>
       </notes>
       <segment>
@@ -15155,7 +16108,7 @@
     </unit>
     <unit id="ci.mappings.edit">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:108</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:112</note>
       </notes>
       <segment>
         <source>Edit</source>
@@ -15164,8 +16117,8 @@
     </unit>
     <unit id="ci.mappings.test">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:110,111</note>
-        <note category="location">src/app/features/ci/mapping-list.ts:116,117</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:114,115</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:120,121</note>
       </notes>
       <segment>
         <source>Test</source>
@@ -15174,7 +16127,7 @@
     </unit>
     <unit id="ci.mappings.delete">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:111,112</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:115,116</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:198,199</note>
       </notes>
       <segment>
@@ -15182,9 +16135,18 @@
         <target>Löschen</target>
       </segment>
     </unit>
+    <unit id="ci.mappings.empty-delegation">
+      <notes>
+        <note category="location">src/app/features/ci/mapping-list.ts:161</note>
+      </notes>
+      <segment>
+        <source>No mapping yet. Without one, no job of these CI repositories receives a token through this delegation.</source>
+        <target>Noch keine Zuordnung. Ohne sie bekommt kein Job dieser CI-Repositories über diese Delegation ein Token.</target>
+      </segment>
+    </unit>
     <unit id="ci.mappings.empty">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:153</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:163</note>
       </notes>
       <segment>
         <source>No mapping yet. Without a mapping no job receives a token.</source>
@@ -15193,7 +16155,7 @@
     </unit>
     <unit id="ci.mappings.empty-issuer">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:154</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:164</note>
       </notes>
       <segment>
         <source>No mapping yet. Without one, a job receives a token only where every job of this issuer reads (above).</source>
@@ -15202,7 +16164,7 @@
     </unit>
     <unit id="ci.mappings.caption">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:165</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:177</note>
       </notes>
       <segment>
         <source>Mappings in evaluation order</source>
@@ -15211,7 +16173,7 @@
     </unit>
     <unit id="ci.mappings.suspended-help">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:167</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:179</note>
       </notes>
       <segment>
         <source>The issuer is not available to projects. The mapping is kept but gives no job anything until an administrator makes the issuer available again.</source>
@@ -15220,7 +16182,7 @@
     </unit>
     <unit id="ci.mappings.col.order">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:169</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:181</note>
       </notes>
       <segment>
         <source>Order</source>
@@ -15229,7 +16191,7 @@
     </unit>
     <unit id="ci.mappings.col.name">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:170</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:182</note>
       </notes>
       <segment>
         <source>Name</source>
@@ -15238,7 +16200,7 @@
     </unit>
     <unit id="ci.mappings.col.issuer">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:172</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:184</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -15247,25 +16209,25 @@
     </unit>
     <unit id="ci.mappings.col.tier">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:173</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:190</note>
       </notes>
       <segment>
         <source>Tier</source>
         <target>Ebene</target>
       </segment>
     </unit>
-    <unit id="ci.mappings.col.tier-help">
+    <unit id="ci.mappings.col.tier-help-delegation">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:173</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:191</note>
       </notes>
       <segment>
-        <source>The system tier is the administrators&apos;. A project&apos;s administrators manage the tier of their project. The tiers are evaluated separately and their matches combined.</source>
-        <target>Die Systemebene gehört den Administratoren. Die Administratoren eines Projekts verwalten die Ebene ihres Projekts. Die Ebenen werden getrennt ausgewertet und ihre Treffer kombiniert.</target>
+        <source>The system tier is the administrators&apos;. A project&apos;s administrators manage the tier of their project, the delegate of a delegation the tier of the delegation. The tiers are evaluated separately and their matches combined.</source>
+        <target>Die System-Ebene gehört den Administratoren. Die Administratoren eines Projekts verwalten die Ebene ihres Projekts, die Delegierten einer Delegation die Ebene der Delegation. Die Ebenen werden getrennt ausgewertet und ihre Treffer zusammengeführt.</target>
       </segment>
     </unit>
     <unit id="ci.mappings.col.priority">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:174</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:194</note>
       </notes>
       <segment>
         <source>Priority</source>
@@ -15274,7 +16236,7 @@
     </unit>
     <unit id="ci.mappings.col.condition">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:175</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:195</note>
       </notes>
       <segment>
         <source>Condition</source>
@@ -15283,7 +16245,7 @@
     </unit>
     <unit id="ci.mappings.col.grants">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:176</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:196</note>
       </notes>
       <segment>
         <source>Grants</source>
@@ -15292,7 +16254,7 @@
     </unit>
     <unit id="ci.mappings.col.ttl">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:177</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:197</note>
       </notes>
       <segment>
         <source>Maximum lifetime</source>
@@ -15301,7 +16263,7 @@
     </unit>
     <unit id="ci.mappings.col.actions">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:178</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:198</note>
       </notes>
       <segment>
         <source>Actions</source>
@@ -15310,7 +16272,7 @@
     </unit>
     <unit id="ci.mappings.actions-of">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:190</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:211</note>
       </notes>
       <segment>
         <source>Actions for <ph id="0" equiv="name" disp="m.name"/></source>
@@ -15319,7 +16281,7 @@
     </unit>
     <unit id="ci.mappings.delete-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:241</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:270</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:601</note>
       </notes>
       <segment>
@@ -15329,7 +16291,7 @@
     </unit>
     <unit id="ci.mappings.delete-text">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:243</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:272</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:603</note>
       </notes>
       <segment>
@@ -15339,7 +16301,7 @@
     </unit>
     <unit id="ci.mappings.delete-confirm">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:245</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:274</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:605</note>
       </notes>
       <segment>
@@ -15349,7 +16311,7 @@
     </unit>
     <unit id="ci.mappings.deleted">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:251</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:280</note>
         <note category="location">src/app/features/ci/pipeline-list.ts:613</note>
       </notes>
       <segment>

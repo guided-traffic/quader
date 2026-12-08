@@ -42,22 +42,27 @@ func (s *Server) ListProjectCiIssuers(w http.ResponseWriter, r *http.Request, _ 
 	}
 	items := make([]gen.CiIssuerChoice, 0, len(choices))
 	for _, c := range choices {
-		item := gen.CiIssuerChoice{
-			Name: c.Name, Kind: c.Kind, Issuer: c.Issuer, PublicIssuer: c.PublicIssuer, PinClaims: orEmpty(c.PinClaims),
-			ProtectionClaim: refOut(c.ProtectionClaim), RepositoryClaim: refOut(c.RepositoryClaim), RefClaim: refOut(c.RefClaim),
-			EnvironmentClaim: refOut(c.EnvironmentClaim),
-		}
-		if c.Recipe != "" {
-			r := c.Recipe
-			item.Recipe = &r
-		}
-		if c.BrowseProvider != "" {
-			b := c.BrowseProvider
-			item.BrowseProvider = &b
-		}
-		items = append(items, item)
+		items = append(items, issuerChoiceOut(c))
 	}
 	writeJSON(w, r, http.StatusOK, gen.CiIssuerChoiceList{Items: items})
+}
+
+// issuerChoiceOut is an issuer choice as the API shows it (CiIssuerChoice): to a project Owner and to a delegate (R-CI-023).
+func issuerChoiceOut(c ci.IssuerChoice) gen.CiIssuerChoice {
+	item := gen.CiIssuerChoice{
+		Name: c.Name, Kind: c.Kind, Issuer: c.Issuer, PublicIssuer: c.PublicIssuer, PinClaims: orEmpty(c.PinClaims),
+		ProtectionClaim: refOut(c.ProtectionClaim), RepositoryClaim: refOut(c.RepositoryClaim), RefClaim: refOut(c.RefClaim),
+		EnvironmentClaim: refOut(c.EnvironmentClaim),
+	}
+	if c.Recipe != "" {
+		r := c.Recipe
+		item.Recipe = &r
+	}
+	if c.BrowseProvider != "" {
+		b := c.BrowseProvider
+		item.BrowseProvider = &b
+	}
+	return item
 }
 
 // projectMappingHref is the absolute URL of a mapping of a project.

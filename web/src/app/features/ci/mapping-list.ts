@@ -11,7 +11,7 @@ import { Confirm } from '../../shared/confirm-dialog';
 import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { ProjectNeeds, createState } from '../projects/project-access';
-import { ciRoutes, UnconfirmedNote } from './ci-common';
+import { DelegationScope, ciRoutes, UnconfirmedNote } from './ci-common';
 import { summarizeCondition, summarizeGrants, tierLabel } from './ci-model';
 import { ErrorNotice } from '../../shared/error-notice';
 import { Busy } from '../../shared/ui/busy';
@@ -23,7 +23,9 @@ import { Help } from '../../shared/ui/help';
  * the first matching mapping wins; the tiers' matches combine. With `project` the list is the project's
  * mappings (Q-CI-26) of one issuer or of all. A row of a project's tier opens, tests and deletes through that project's
  * routes, also in an issuer's list: the issuer's routes address the system tier only (R-CI-019). A project's mapping on an
- * issuer not available to projects is marked suspended (R-CI-035).
+ * issuer not available to projects is marked suspended (R-CI-035). With `delegation` the list is that delegation's tier alone
+ * (R-CI-023): its delegate's under `/ci`, whose rows open its own routes; in an issuer's list a row of a delegation's tier opens the
+ * administrator's editor with the delegation in the query, since the issuer's routes address the system tier without it.
  */
 @Component({
   selector: 'quader-ci-mapping-list',
@@ -41,6 +43,8 @@ import { Help } from '../../shared/ui/help';
     </div>
     @if (writable() && blocked(); as reason) {
       <p id="needs-ci-mappings" class="muted">{{ reason }}</p>
+    } @else if (delegate()) {
+      <!-- The delegate writes the mappings of its delegation; the server bounds each save (R-CI-023). -->
     } @else if (project(); as key) {
       <quader-project-needs id="needs-ci-mappings" [state]="state()" capability="ci:write" />
     } @else {
@@ -81,7 +85,7 @@ import { Help } from '../../shared/ui/help';
             </th>
             @if (project()) {
               <td translate="no">{{ m.issuer }}</td>
-            } @else {
+            } @else if (!delegation()) {
               <td>{{ tier(m.tier) }}</td>
             }
             <td class="num">{{ m.priority }}</td>
@@ -139,6 +143,10 @@ export class MappingList {
   readonly project = input<string | null>(null);
   /** Why no mapping can be created here although the caller may write, e.g. no issuer is available to the project; empty when one can. */
   readonly blocked = input('');
+  /** The ID of the delegation whose tier the list holds (R-CI-023); null for an issuer's or a project's list. */
+  readonly delegation = input<string | null>(null);
+  /** The list is the delegate's own (under `/ci`): its rows open the delegate's routes, and the delegate may write them. */
+  readonly delegate = input(false);
 
   private readonly api = inject(CiApi);
   private readonly confirmer = inject(Confirm);
@@ -149,7 +157,9 @@ export class MappingList {
   protected readonly mappings = signal<readonly CiMapping[]>([]);
   /** An issuer's list stands under its every-job section (R-CI-039), which can give a job a token without any mapping. */
   protected readonly emptyText = computed(() =>
-    this.project()
+    this.delegation()
+      ? $localize`:@@ci.mappings.empty-delegation:No mapping yet. Without one, no job of these CI repositories receives a token through this delegation.`
+      : this.project()
       ? $localize`:@@ci.mappings.empty:No mapping yet. Without a mapping no job receives a token.`
       : $localize`:@@ci.mappings.empty-issuer:No mapping yet. Without one, a job receives a token only where every job of this issuer reads (above).`,
   );
@@ -158,7 +168,9 @@ export class MappingList {
   protected readonly error = signal<ApiError | null>(null);
 
   protected readonly state = computed(() => createState(this.session, this.project() ?? '', 'ci:write'));
-  protected readonly writable = computed(() => (this.project() ? this.state() === 'enabled' : this.session.has('ci:write')));
+  protected readonly writable = computed(() =>
+    this.delegate() ? true : this.project() ? this.state() === 'enabled' : this.session.has('ci:write'),
+  );
   /** The dry run is the `ci:read` operation or the project's; the project Owner holds the latter. */
   protected readonly testable = computed(() => this.issuer() !== '' || this.project() !== null);
 
@@ -168,9 +180,17 @@ export class MappingList {
   protected readonly columns = computed<readonly TableColumn[]>(() => [
     { id: 'order', label: $localize`:@@ci.mappings.col.order:Order`, numeric: true },
     { id: 'name', label: $localize`:@@ci.mappings.col.name:Name` },
-    this.project()
-      ? { id: 'issuer', label: $localize`:@@ci.mappings.col.issuer:Issuer` }
-      : { id: 'tier', label: $localize`:@@ci.mappings.col.tier:Tier`, help: $localize`:@@ci.mappings.col.tier-help:The system tier is the administrators'. A project's administrators manage the tier of their project. The tiers are evaluated separately and their matches combined.` },
+    ...(this.project()
+      ? [{ id: 'issuer', label: $localize`:@@ci.mappings.col.issuer:Issuer` }]
+      : this.delegation()
+        ? []
+        : [
+            {
+              id: 'tier',
+              label: $localize`:@@ci.mappings.col.tier:Tier`,
+              help: $localize`:@@ci.mappings.col.tier-help-delegation:The system tier is the administrators'. A project's administrators manage the tier of their project, the delegate of a delegation the tier of the delegation. The tiers are evaluated separately and their matches combined.`,
+            },
+          ]),
     { id: 'priority', label: $localize`:@@ci.mappings.col.priority:Priority`, numeric: true },
     { id: 'condition', label: $localize`:@@ci.mappings.col.condition:Condition` },
     { id: 'grants', label: $localize`:@@ci.mappings.col.grants:Grants` },
@@ -182,6 +202,7 @@ export class MappingList {
     effect(() => {
       this.issuer();
       this.project();
+      this.delegation();
       untracked(() => void this.load());
     });
   }
@@ -200,23 +221,31 @@ export class MappingList {
     return this.project() ?? m?.project ?? null;
   }
 
+  /** The delegation whose tier addresses the row: the list's, or in an issuer's list the row's own (R-CI-023). */
+  private scopeOf(m?: CiMapping): DelegationScope | null {
+    const id = this.delegation() ?? m?.delegation ?? null;
+    return id ? { id, delegate: this.delegate() } : null;
+  }
+
   protected newLink(): string[] {
-    return ciRoutes.mapping(this.project(), this.issuer(), null);
+    return ciRoutes.mapping(this.project(), this.issuer(), null, this.scopeOf());
   }
   protected newQuery(): Record<string, string> | null {
-    return ciRoutes.mappingQuery(this.project(), this.issuer());
+    return ciRoutes.mappingQuery(this.project(), this.issuer(), this.scopeOf());
   }
   protected linkQuery(m: CiMapping): Record<string, string> | null {
-    return ciRoutes.mappingQuery(this.projectOf(m), m.issuer);
+    return ciRoutes.mappingQuery(this.projectOf(m), m.issuer, this.scopeOf(m));
   }
   protected mappingLink(m: CiMapping): string[] {
-    return ciRoutes.mapping(this.projectOf(m), m.issuer, m.name);
+    return ciRoutes.mapping(this.projectOf(m), m.issuer, m.name, this.scopeOf(m));
   }
   protected testLink(m?: CiMapping): string[] {
-    return ciRoutes.test(this.projectOf(m), m?.issuer ?? this.issuer());
+    return ciRoutes.test(this.projectOf(m), m?.issuer ?? this.issuer(), this.scopeOf(m));
   }
   protected testQuery(m?: CiMapping): Record<string, string> | null {
     const issuer = m?.issuer ?? this.issuer();
+    const scope = this.scopeOf(m);
+    if (scope) return { ...ciRoutes.mappingQuery(null, issuer, scope), ...(m ? { mapping: m.name } : {}) };
     if (!this.projectOf(m)) return m ? { mapping: m.name } : null;
     return { ...(issuer ? { issuer } : {}), ...(m ? { mapping: m.name } : {}) };
   }
@@ -226,7 +255,7 @@ export class MappingList {
     this.loading.set(true);
     try {
       // The every-job mapping has its own section above the list (R-CI-039); the list holds the mappings a condition selects.
-      this.mappings.set((await this.api.listMappings(this.issuer(), this.project())).filter((m) => m.tier !== 'every-job'));
+      this.mappings.set((await this.api.listMappings(this.issuer(), this.project(), this.delegation())).filter((m) => m.tier !== 'every-job'));
       this.error.set(null);
       this.loaded.set(true);
     } catch (e) {
@@ -247,7 +276,7 @@ export class MappingList {
     });
     if (answer === null) return;
     try {
-      await this.api.deleteMapping(m.issuer, m.name, this.projectOf(m));
+      await this.api.deleteMapping(m.issuer, m.name, this.projectOf(m), this.scopeOf(m)?.id ?? null);
       this.notifier.status($localize`:@@ci.mappings.deleted:Mapping deleted.`);
       await this.load();
     } catch (e) {

@@ -23,9 +23,10 @@ export interface NavItem {
   readonly capability?: string;
   /**
    * A feature of the installation the entry needs: `malware`, shown while the malware scanning is on (Q-UI-870); `ci-accounts`, shown
-   * while the server offers the caller **Connected accounts** (R-UI-280).
+   * while the server offers the caller **Connected accounts** (R-UI-280); `ci-delegations`, shown while the caller is the delegate of a
+   * delegation of CI mappings (`authz/me` `ciDelegations`, R-CI-023).
    */
-  readonly feature?: 'malware' | 'ci-accounts';
+  readonly feature?: 'malware' | 'ci-accounts' | 'ci-delegations';
   /** A system role the entry needs besides its capability: the instance-wide cleanup rules are the role `admin`'s (R-STOR-037). */
   readonly role?: 'admin';
 }
@@ -99,6 +100,9 @@ export const NAV_AREAS: readonly NavArea[] = [
           // The repositories the caller can see, of every project (R-UI-020, Q-UI-1040).
           { kind: 'item', route: '/repositories', icon: 'inventory_2', label: $localize`:@@nav.repositories:Repositories` },
           { kind: 'item', route: '/guides', icon: 'menu_book', label: $localize`:@@nav.guides:Guides` },
+          // The CI mappings an administrator delegated to the caller or one of its groups (R-CI-023, Q-UI-1860): the delegate is no
+          // administrator and has no admin area, so its mappings are a page of its work.
+          { kind: 'item', route: '/ci', icon: 'rocket_launch', label: $localize`:@@nav.ci-delegations:CI mappings`, feature: 'ci-delegations' },
         ],
       },
       // The auditor's pages, not the administrator's (R-UI-158, Q-UI-620): a second context title, shown to whoever reads the
@@ -364,10 +368,12 @@ export class Navigation {
     const capabilities = this.session.capabilities();
     const malware = this.malware.enabled();
     const ciAccounts = this.ciAccounts.offered();
+    const delegate = this.session.ciDelegations().length > 0;
     const allowed = (i: Pick<NavItem, 'capability' | 'feature' | 'role'>) =>
       (!i.capability || capabilities.includes(i.capability)) &&
       (i.feature !== 'malware' || malware) &&
       (i.feature !== 'ci-accounts' || ciAccounts) &&
+      (i.feature !== 'ci-delegations' || delegate) &&
       (!i.role || this.session.hasRole(i.role));
     const entries = (list: readonly NavEntry[]): NavEntry[] =>
       list.flatMap((e): NavEntry[] => {

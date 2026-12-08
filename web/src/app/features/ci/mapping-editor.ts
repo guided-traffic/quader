@@ -1,5 +1,6 @@
-import { Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { Checkbox } from '../../shared/ui/checkbox';
+import { formatDuration } from '../../shared/access/duration';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { CiAccountsApi, CiProviderChoice, ConnectedAccount } from '../../api/ci-accounts-api';
@@ -8,7 +9,8 @@ import { providerName } from '../../shared/ci-account-words';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { ConnectTokenDialog } from '../profile/connected-accounts-dialogs';
 import { PickerData, PipelinePicker } from './pipeline-picker';
-import { CiApi, CiCondition, CiGrants, CiMapping, CiMappingInput, CiPickCondition, CiProfile, CiWarning, SnippetFormat } from '../../api/ci-api';
+import { CiApi, CiCondition, CiDelegation, CiGrants, CiMapping, CiMappingInput, CiPickCondition, CiProfile, CiWarning, SnippetFormat } from '../../api/ci-api';
+import { FieldProblem } from '../../api/problem';
 import { PolicyApi } from '../../api/authz-api';
 import { collectAll } from '../../api/pagination';
 import { ApiError } from '../../api/problem';
@@ -20,12 +22,13 @@ import { ConflictFields, ConflictResolver } from '../../shared/conflict-dialog';
 import { DraftStore } from '../../shared/drafts';
 import { CopyButton } from '../../shared/copy-button';
 import { ErrorNotice } from '../../shared/error-notice';
-import { ErrorSummary, SummaryItem, fieldErrorAt, fieldMessage, problemsAt } from '../../shared/field-errors';
+import { ErrorSummary, SummaryItem, fieldMessage, problemsAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { HasUnsavedChanges } from '../../shared/unsaved-guard';
 import { ProjectNeeds, createState } from '../projects/project-access';
 import { Needs } from '../../shared/access/needs';
-import { CiWarnings, UnconfirmedNote, changedMembers, ciRoutes, overwriteBody } from './ci-common';
+import { CiWarnings, DelegationScope, UnconfirmedNote, changedMembers, ciRoutes, overwriteBody } from './ci-common';
+import { DelegationPin, delegationPins, outsideDelegationText } from './delegation-words';
 import {
   INLINE_ACTIONS,
   InlineRow,
@@ -44,6 +47,7 @@ import {
   summarizeCondition,
   summarizeGrants,
   unprotectedWrite,
+  withPin,
   withProtectedRef,
   writes,
 } from './ci-model';
@@ -64,6 +68,11 @@ import { Loading } from '../../shared/ui/loading';
  * for unprotected refs. The checks here only mirror what the server refuses so that the hint comes
  * before the save; the server decides. A save shows the warnings it returns, and a refusal shows its
  * reason next to the member it names.
+ *
+ * With a delegation (R-CI-023) the editor writes that delegation's tier: the pin offers only the delegation's IDs, the inline grants
+ * its repositories and its actions, there are no policies and no groups, a new mapping starts with the delegation's lifetime, and a
+ * `403 outside_delegation` says at each member it names what the delegation allows there. Its delegate reads no issuer: what a
+ * mapping of the issuer needs comes with the delegation (`issuerProfile`).
  */
 @Component({
   selector: 'quader-ci-mapping-editor',
@@ -96,6 +105,10 @@ export class MappingEditor implements HasUnsavedChanges {
   readonly project = input<string | null>(null);
   /** The editor stands in the CI view's dialog (R-UI-279): the dialog names the mapping, so the page's heading is left out. */
   readonly embedded = input(false);
+  /** Query parameter `delegation`: the ID of the delegation whose tier the mapping is of (R-CI-023). */
+  readonly delegation = input<string | null>(null);
+  /** Route data `delegate`: the editor is the delegate's own, under `/ci` (Q-UI-1860). */
+  readonly delegate = input(false);
   /** A save of a stored mapping went through: the CI view's dialog closes and the view reads again. */
   readonly saved = output<void>();
 
@@ -111,6 +124,7 @@ export class MappingEditor implements HasUnsavedChanges {
   private readonly dialog = inject(QuaderDialog);
   private readonly navigation = inject(BrowserNavigation);
   protected readonly session = inject(SessionStore);
+  private readonly locale = inject(LOCALE_ID);
 
   /**
    * The picker of R-UI-281: the provider connection the issuer's CI system is browsed with and the user's accounts there, null where
@@ -125,6 +139,21 @@ export class MappingEditor implements HasUnsavedChanges {
   protected readonly connectOutcome = signal<string | null>(null);
   /** The editor came back from a connect to pick (`?pick=1`): the picker opens once the issuer's picker is known. */
   private pickAfterLoad = false;
+
+  /** The delegation's tier the editor writes, and whether it is the delegate's screen; null for the system and a project's tier. */
+  protected readonly scope = computed<DelegationScope | null>(() => {
+    const id = this.delegation();
+    return id ? { id, delegate: this.delegate() } : null;
+  });
+  /** The delegation of the tier: its IDs, repositories, actions, lifetime and what its delegate sees of the issuer. */
+  protected readonly bounds = signal<CiDelegation | null>(null);
+  /** The claims the delegation's IDs are pinned on, each with its IDs (R-CI-023): the profile's repository and tenant ID claims. */
+  protected readonly pins = computed<readonly DelegationPin[]>(() => {
+    const b = this.bounds();
+    return b ? delegationPins(b, this.facts().profile, this.issuerFacts()) : [];
+  });
+  /** The actions an inline grant offers: the delegation's, or every inline action. */
+  protected readonly actionChoices = computed<readonly string[]>(() => this.bounds()?.allowedActions ?? INLINE_ACTIONS);
 
   protected readonly issuerChoice = signal('');
   protected readonly issuerName = computed(() => this.issuer() || this.issuerChoice());
@@ -155,8 +184,17 @@ export class MappingEditor implements HasUnsavedChanges {
   protected readonly loadingIssuers = $localize`:@@ci.editor.issuers-loading:Loading issuers…`;
   protected readonly projectRepositories = signal<readonly string[]>([]);
   /** A project's mapping names bare keys, a system mapping `<project>/<key>` (R-AUTHZ-004). */
+  /** The lifetime's hint: the bound of the delegation in its tier (R-CI-023), else the issuer's and the installation's. */
+  protected readonly ttlHint = computed(() => {
+    const ttl = this.bounds()?.maxTtlSeconds;
+    return ttl
+      ? $localize`:@@ci.editor.max-ttl-hint-delegation:At most the delegation's ${formatDuration(ttl, this.locale)}:lifetime:; empty takes it.`
+      : $localize`:@@ci.editor.max-ttl-hint:Empty: the limit of the issuer and of the installation.`;
+  });
   protected readonly repositoriesHint = computed(() =>
-    this.project()
+    this.delegation()
+      ? $localize`:@@ci.editor.repositories-hint-delegation:One of the delegation's repositories, or a repository one of them covers, per line. No template.`
+      : this.project()
       ? $localize`:@@ci.editor.repositories-hint-project:One key or pattern per line. A template needs literal text next to the claim.`
       : $localize`:@@ci.editor.repositories-hint:One project/key or pattern per line, or a class such as @any-local. A template needs literal text next to the claim.`,
   );
@@ -175,7 +213,6 @@ export class MappingEditor implements HasUnsavedChanges {
   protected readonly snippetError = signal<ApiError | null>(null);
   protected readonly snippetOpen = signal(false);
 
-  protected readonly actions = INLINE_ACTIONS;
   protected readonly kindOptions: readonly SelectOption[] = [
     { value: 'packages', label: $localize`:@@ci.editor.kind.packages:Package names` },
     { value: 'paths', label: $localize`:@@ci.editor.kind.paths:Paths` },
@@ -211,11 +248,20 @@ export class MappingEditor implements HasUnsavedChanges {
 
   /** The bounds of the screen: the system administrators', or the Owners' of the project. */
   protected readonly state = computed(() => createState(this.session, this.project() ?? '', 'ci:write'));
-  protected readonly writable = computed(() => (this.project() ? this.state() === 'enabled' : this.session.has('ci:write')));
-  /** The snippet is read by ci:read or, in a project, by its Owner (`getProjectCiSnippet`). */
+  /** The delegate writes its delegation's tier; the server bounds every save (R-CI-023). */
+  protected readonly writable = computed(() =>
+    this.scope()?.delegate ? true : this.project() ? this.state() === 'enabled' : this.session.has('ci:write'),
+  );
+  /**
+   * The snippet is read by ci:read or, in a project, by its Owner (`getProjectCiSnippet`); a delegated mapping has none, since the
+   * snippet's route names the mapping of the system tier.
+   */
   protected readonly canSnippet = computed(
     () =>
-      !this.isNew() && !!this.facts().profile?.snippet && (this.session.has('ci:read') || (this.project() !== null && this.state() === 'enabled')),
+      !this.isNew() &&
+      !this.scope() &&
+      !!this.facts().profile?.snippet &&
+      (this.session.has('ci:read') || (this.project() !== null && this.state() === 'enabled')),
   );
 
   protected readonly dirty = computed(() => this.writable() && JSON.stringify(inputFromForm(this.form(), this.project())) !== this.baseline);
@@ -234,6 +280,7 @@ export class MappingEditor implements HasUnsavedChanges {
   protected readonly testQuery = computed(() => ({
     mapping: this.form().name,
     ...(this.project() ? { issuer: this.issuerName() } : {}),
+    ...(ciRoutes.mappingQuery(null, this.issuerName(), this.scope()) ?? {}),
   }));
 
   constructor() {
@@ -247,6 +294,7 @@ export class MappingEditor implements HasUnsavedChanges {
       this.issuer();
       this.mapping();
       this.project();
+      this.delegation();
       untracked(() => void this.load());
     });
   }
@@ -255,10 +303,10 @@ export class MappingEditor implements HasUnsavedChanges {
   protected readonly includeHint = $localize`:@@ci.editor.include-hint:One pattern per line, for example ${'@{{ namespace_path | slug }}/*'}:example:`;
 
   protected back(): string[] {
-    return ciRoutes.overview(this.project(), this.issuerName() || null);
+    return ciRoutes.overview(this.project(), this.issuerName() || null, this.scope());
   }
   protected testLink(): string[] {
-    return ciRoutes.test(this.project(), this.issuerName());
+    return ciRoutes.test(this.project(), this.issuerName(), this.scope());
   }
   protected rowLabel(i: number): string {
     return $localize`:@@ci.editor.grant-label:Inline grant ${i + 1}:number:`;
@@ -287,8 +335,17 @@ export class MappingEditor implements HasUnsavedChanges {
           : pointer.startsWith('/options') || pointer === '/maxTtlSeconds'
             ? 'ci-m-options'
             : 'ci-m-general';
-    return [...e.fieldErrors].map(([pointer, problem]) => ({ label: this.fieldName(pointer), message: fieldMessage(problem), targetId: section(pointer) }));
+    return [...e.fieldErrors].map(([pointer, problem]) => ({ label: this.fieldName(pointer), message: this.problemText(problem), targetId: section(pointer) }));
   });
+
+  /**
+   * The sentence of a problem at a member: a refusal of the delegation's bounds says what the delegation allows there (R-CI-023), any
+   * other the sentence of its code.
+   */
+  private problemText(problem: FieldProblem): string {
+    const b = this.bounds();
+    return problem.code === 'outside_delegation' && b ? outsideDelegationText(problem.pointer, b, this.pins(), this.locale) : fieldMessage(problem);
+  }
 
   /**
    * The name a person reads for the field or the section of a problem: its label, or for a condition, a grant or an option its section's
@@ -306,13 +363,14 @@ export class MappingEditor implements HasUnsavedChanges {
   }
 
   protected fieldError(pointer: string): string | null {
-    return fieldErrorAt(this.saveError(), pointer);
+    const problem = this.saveError()?.fieldErrors.get(pointer);
+    return problem ? this.problemText(problem) : null;
   }
   /** The first problem at a pointer or below it: `/grants/policies` also reports `/grants/policies/0`. */
   protected underError(pointer: string): string | null {
     const e = this.saveError();
     const first = e ? problemsAt(e.fieldErrors, pointer)[0] : undefined;
-    return first ? fieldMessage(first) : null;
+    return first ? this.problemText(first) : null;
   }
   protected readonly errorAt = (pointer: string): string | null => this.fieldError(pointer);
 
@@ -324,14 +382,17 @@ export class MappingEditor implements HasUnsavedChanges {
     const e = this.saveError();
     return this.fieldError('/priority') ?? (e?.code === 'priority_taken' ? fieldMessage({ pointer: '/priority', code: 'priority_taken' }) : null);
   }
-  /** The row's problems that belong to none of its pattern fields, which show theirs at the field (R-UI-044). */
+  /** The row's problems that belong to none of its fields, which show theirs at the field (R-UI-044). */
   protected rowProblems(i: number): readonly string[] {
     const e = this.saveError();
     if (!e) return [];
     const row = `/grants/inline/${i}`;
     return [...e.fieldErrors]
-      .filter(([p]) => (p === row || p.startsWith(`${row}/`)) && !/\/(paths|packages)\/(include|exclude)(\/|$)/.test(p.slice(row.length)))
-      .map(([, problem]) => fieldMessage(problem));
+      .filter(
+        ([p]) =>
+          (p === row || p.startsWith(`${row}/`)) && !/^\/((paths|packages)\/(include|exclude)|repositories|actions)(\/|$)/.test(p.slice(row.length)),
+      )
+      .map(([, problem]) => this.problemText(problem));
   }
   /** The first problem of an inline grant's include or exclude list, at its field: a refused pattern says why there (Q-AUTHZ-343). */
   protected listError(i: number, list: 'include' | 'exclude'): string | null {
@@ -355,16 +416,17 @@ export class MappingEditor implements HasUnsavedChanges {
     try {
       const context = this.loadContext();
       const issuer = this.issuer() ?? '';
+      const delegation = this.delegation();
       if (this.mapping() !== undefined) {
-        const m = await this.api.getMapping(issuer, this.mapping()!, project);
+        const m = await this.api.getMapping(issuer, this.mapping()!, project, delegation);
         this.loaded.set(m);
         this.form.set(formFromMapping(m.value));
       } else {
         this.loaded.set(null);
-        const existing = issuer || project ? await this.api.listMappings(issuer, project).catch(() => []) : [];
+        const existing = issuer || project ? await this.api.listMappings(issuer, project, delegation).catch(() => []) : [];
         // The first condition is on the issuer's first pin claim (a default is a value in the field), once the issuer is read.
         await context;
-        this.form.set(emptyMappingForm(nextPriority(existing), this.facts().pinClaims[0] ?? ''));
+        this.form.set(this.newForm(nextPriority(existing)));
       }
       this.baseline = JSON.stringify(inputFromForm(this.form(), project));
       this.jsonText.set(JSON.stringify(conditionFromNode(this.form().match), null, 2));
@@ -377,6 +439,33 @@ export class MappingEditor implements HasUnsavedChanges {
       this.loaded.set(null);
       this.loadError.set(asApiError(e));
     }
+  }
+
+  /**
+   * A new mapping's form. In a delegation's tier it starts inside the delegation (R-CI-023): the condition pins its first ID, one inline
+   * grant reads its first repositories, and the lifetime is the delegation's; each a value in the field.
+   */
+  private newForm(priority: number): MappingForm {
+    const b = this.bounds();
+    const pin = this.pins()[0];
+    if (!b || !pin) return emptyMappingForm(priority, this.facts().pinClaims[0] ?? '');
+    const empty = emptyMappingForm(priority, pin.claim);
+    return {
+      ...empty,
+      match: withPin(empty.match, pin.claim, pin.ids[0] ?? ''),
+      inline: b.allowedRepositories.length > 0 ? [newInlineRow({ repositories: b.allowedRepositories[0], include: '**', actions: ['read'] })] : [],
+      maxTtlSeconds: b.maxTtlSeconds === null ? '' : String(b.maxTtlSeconds),
+    };
+  }
+
+  /** The label of the one-click IDs of a claim: "The delegation's project_id:". */
+  protected pinGroupLabel(claim: string): string {
+    return $localize`:@@ci.editor.delegation-pins:The delegation's ${claim}:claim::`;
+  }
+
+  /** One of the delegation's IDs joins the condition's pin on its claim (R-CI-023). */
+  protected addPin(claim: string, id: string): void {
+    this.setMatch(withPin(this.form().match, claim, id));
   }
 
   /** The entries kept across a re-authentication (R-UI-042) fill the form again; the baseline stays the stored mapping. */
@@ -458,7 +547,24 @@ export class MappingEditor implements HasUnsavedChanges {
         fail(e);
       }
     };
-    await Promise.all(project ? [policies(), repositories(), issuers(), profiles()] : [policies(), audience(), profiles()]);
+    // A delegation's tier reads the delegation, which says what its mappings may pin and grant and what the issuer is; no policy is
+    // offered, since a delegated mapping grants inline only (R-CI-023).
+    const delegated = async (id: string): Promise<void> => {
+      try {
+        const d = (await this.api.getDelegation(this.issuer() ?? '', id)).value;
+        this.bounds.set(d);
+        this.issuerFacts.set(d.issuerProfile);
+      } catch (e) {
+        this.bounds.set(null);
+        this.issuerFacts.set(null);
+        fail(e);
+      }
+      this.policiesLoading.set(false);
+    };
+    const delegation = this.delegation();
+    await Promise.all(
+      delegation ? [delegated(delegation), profiles()] : project ? [policies(), repositories(), issuers(), profiles()] : [policies(), audience(), profiles()],
+    );
     try {
       await this.loadBrowse();
     } catch (e) {
@@ -470,7 +576,8 @@ export class MappingEditor implements HasUnsavedChanges {
   /** The picker's connection of the issuer and the user's accounts there; none where the issuer names no connection (R-CI-038). */
   private async loadBrowse(): Promise<void> {
     const name = this.issuerFacts()?.browseProvider;
-    if (!name || !this.writable()) {
+    // A pick names whatever the provider shows; a delegated mapping pins one of its delegation's IDs instead (R-CI-023).
+    if (!name || !this.writable() || this.scope()) {
       this.browse.set(null);
       return;
     }
@@ -606,7 +713,7 @@ export class MappingEditor implements HasUnsavedChanges {
   /* ---- the grants ---- */
 
   protected addInline(): void {
-    const first = this.project() ? this.projectRepositories()[0] : undefined;
+    const first = this.bounds()?.allowedRepositories[0] ?? (this.project() ? this.projectRepositories()[0] : undefined);
     this.patch({ inline: [...this.form().inline, newInlineRow(first ? { repositories: first } : {})] });
   }
   protected setRow(id: number, change: Partial<InlineRow>): void {
@@ -662,6 +769,7 @@ export class MappingEditor implements HasUnsavedChanges {
     event.preventDefault();
     if (!this.writable() || this.jsonError()) return;
     const project = this.project();
+    const delegation = this.delegation();
     const issuer = this.issuerName();
     if (!issuer) {
       this.saveError.set(new ApiError(422, { code: 'validation_failed', errors: [{ pointer: '/issuer', code: 'invalid_request', detail: 'Choose an issuer.' }] }, null));
@@ -674,12 +782,12 @@ export class MappingEditor implements HasUnsavedChanges {
     try {
       const stored = this.loaded();
       if (stored === null) {
-        const created = await this.api.createMapping(issuer, body, project);
+        const created = await this.api.createMapping(issuer, body, project, delegation);
         this.baseline = JSON.stringify(body);
         this.notifier.status($localize`:@@ci.editor.created:Mapping created.`);
-        await this.router.navigate(ciRoutes.mapping(project, issuer, created.value.name), {
+        await this.router.navigate(ciRoutes.mapping(project, issuer, created.value.name, this.scope()), {
           replaceUrl: true,
-          queryParams: ciRoutes.mappingQuery(project, issuer),
+          queryParams: ciRoutes.mappingQuery(project, issuer, this.scope()),
           state: { warnings: created.value.warnings ?? [] },
         });
         return;
@@ -697,8 +805,9 @@ export class MappingEditor implements HasUnsavedChanges {
             current === null ? body : overwriteBody(body, patch, inputFromForm(formFromMapping(current), project), stored.value),
             etag,
             project,
+            delegation,
           ),
-        reload: () => this.api.getMapping(issuer, stored.value.name, project),
+        reload: () => this.api.getMapping(issuer, stored.value.name, project, delegation),
       });
       if (result.outcome === 'dismissed') return;
       this.loaded.set(result.current);

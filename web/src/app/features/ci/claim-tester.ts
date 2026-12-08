@@ -4,7 +4,7 @@ import { ApiError } from '../../api/problem';
 import { formatDuration } from '../../shared/access/duration';
 import { SelectField, SelectOption } from '../../shared/access/fields';
 import { asApiError } from '../../shared/paged-resource';
-import { CiWarnings, ciRoutes } from './ci-common';
+import { CiWarnings, DelegationScope, ciRoutes } from './ci-common';
 import { claimsSatisfying, newId, parseClaimsInput, summarizeGrants, tierLabel } from './ci-model';
 import { IssuerProfileInput, profileOf, sampleClaimsOf } from './ci-profiles';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -74,7 +74,8 @@ export function ciFailureText(failure: string): string {
  * token is dropped and never kept, and the request carries the claims alone. If the token's `exp` lies
  * in the future the screen says it is still a credential. The claims live in this component's signals;
  * nothing is written to browser storage and everything is gone when the route is left. With a project
- * the dry run covers the project's tier only (Q-CI-26).
+ * the dry run covers the project's tier only (Q-CI-26), with a delegation that delegation's tier only (R-CI-023), whose delegate
+ * reads the issuer's facts from the delegation.
  */
 @Component({
   selector: 'quader-ci-claim-tester',
@@ -86,6 +87,9 @@ export function ciFailureText(failure: string): string {
         <span>{{ key }}</span>
       }
       <span>{{ issuerName() }}</span>
+      @if (delegation()) {
+        <span translate="yes" i18n="@@ci.test.subject-delegation">Delegation</span>
+      }
     </p>
     <p i18n="@@ci.test.hint">
       Check which mapping a job would match. This is a dry run: it issues no token and records nothing. Only the claims are sent to the server, never a token.
@@ -375,6 +379,14 @@ export class ClaimTester {
   readonly project = input<string | null>(null);
   /** Query parameter `mapping`: the mapping the tester was opened from; its candidate is marked and the claims start out matching it. */
   readonly mapping = input<string | undefined>();
+  /** Query parameter `delegation`: the delegation whose tier is tested (R-CI-023). */
+  readonly delegation = input<string | null>(null);
+  /** Route data `delegate`: the tester is the delegate's own, under `/ci` (Q-UI-1860). */
+  readonly delegate = input(false);
+  private readonly scope = computed<DelegationScope | null>(() => {
+    const id = this.delegation();
+    return id ? { id, delegate: this.delegate() } : null;
+  });
 
   private readonly api = inject(CiApi);
   private readonly locale = inject(LOCALE_ID);
@@ -423,6 +435,7 @@ export class ClaimTester {
       this.issuer();
       this.project();
       this.mapping();
+      this.delegation();
       this.issuerChoice();
       untracked(() => void this.prepare());
     });
@@ -430,12 +443,12 @@ export class ClaimTester {
 
   protected back(): string[] {
     return this.mapping() && this.issuerName()
-      ? ciRoutes.mapping(this.project(), this.issuerName(), this.mapping()!)
-      : ciRoutes.overview(this.project(), this.issuerName() || null);
+      ? ciRoutes.mapping(this.project(), this.issuerName(), this.mapping()!, this.scope())
+      : ciRoutes.overview(this.project(), this.issuerName() || null, this.scope());
   }
 
   protected backQuery(): Record<string, string> | null {
-    return this.mapping() ? ciRoutes.mappingQuery(this.project(), this.issuerName()) : null;
+    return this.mapping() ? ciRoutes.mappingQuery(this.project(), this.issuerName(), this.scope()) : null;
   }
 
   /** Reads what the sample needs (the issuer's URL and audience) and, when a mapping is named, the mapping, so the claims start out matching it. */
@@ -457,6 +470,12 @@ export class ClaimTester {
         this.issuerUrl = chosen?.issuer ?? '';
         this.issuerProfile = chosen ?? null;
         this.audience = document.location.origin;
+      } else if (this.issuer() && this.delegation()) {
+        // A delegate reads no issuer: its delegation carries what the sample needs (R-CI-023).
+        const d = (await this.api.getDelegation(this.issuer()!, this.delegation()!)).value;
+        this.issuerUrl = d.issuerProfile.issuer;
+        this.issuerProfile = d.issuerProfile;
+        this.audience = document.location.origin;
       } else if (this.issuer()) {
         const i = (await this.api.getIssuer(this.issuer()!)).value;
         this.issuerUrl = i.issuer;
@@ -464,7 +483,7 @@ export class ClaimTester {
         this.audience = i.allowedAudiences[0] ?? '';
       }
       if (this.mapping() && this.issuerName() && this.text() === '') {
-        const m: CiMapping = (await this.api.getMapping(this.issuerName(), this.mapping()!, project)).value;
+        const m: CiMapping = (await this.api.getMapping(this.issuerName(), this.mapping()!, project, this.delegation())).value;
         this.text.set(pretty(claimsSatisfying(this.sample(), m.match)));
         if (this.view() === 'form') this.showForm();
       }
@@ -577,7 +596,7 @@ export class ClaimTester {
     this.result.set(null);
     try {
       // The request holds the claims and nothing else: not the token, not its signature.
-      this.result.set(await this.api.evaluate(this.issuerName(), { claims: parsed.claims }, this.project()));
+      this.result.set(await this.api.evaluate(this.issuerName(), { claims: parsed.claims }, this.project(), this.delegation()));
     } catch (e) {
       this.error.set(asApiError(e));
     } finally {
