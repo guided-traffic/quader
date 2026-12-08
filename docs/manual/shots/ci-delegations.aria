@@ -1,0 +1,38 @@
+- link "New delegation":
+  - /url: /ui/admin/ci/gitlab-internal/delegations/new
+- paragraph: A delegation lets a user or a group write the mappings of some CI repositories of this issuer, within the repositories, actions and lifetime it names.
+- table "Delegations of the issuer's mappings":
+  - caption: Delegations of the issuer's mappings
+  - rowgroup:
+    - row "Delegate About the column Delegate CI repositories About the column CI repositories Repositories About the column Repositories Actions Maximum lifetime Mappings Actions":
+      - columnheader "Delegate About the column Delegate":
+        - text: Delegate
+        - button "About the column Delegate"
+      - columnheader "CI repositories About the column CI repositories":
+        - text: CI repositories
+        - button "About the column CI repositories"
+      - columnheader "Repositories About the column Repositories":
+        - text: Repositories
+        - button "About the column Repositories"
+      - columnheader "Actions"
+      - columnheader "Maximum lifetime"
+      - columnheader "Mappings"
+      - columnheader "Actions"
+  - rowgroup:
+    - row "priya @priya The web frontend team publishes its npm packages from its own pipelines. CI repositories project_id 4711, 4712 Repositories web-frontend/npm-* web-frontend/assets Actions read, deploy Maximum lifetime <time> Mappings 2 Actions for the delegation to priya":
+      - rowheader "priya @priya The web frontend team publishes its npm packages from its own pipelines."
+      - cell "CI repositories project_id 4711, 4712"
+      - cell "Repositories web-frontend/npm-* web-frontend/assets"
+      - cell "Actions read, deploy"
+      - cell "Maximum lifetime <time>"
+      - cell "Mappings 2"
+      - cell "Actions for the delegation to priya":
+        - button "Actions for the delegation to priya"
+    - row "partners Group The pipelines of the partner agency read the shared build assets. CI repositories namespace_id 2201 Repositories web-frontend/assets Actions read Mappings 0 Actions for the delegation to partners":
+      - rowheader "partners Group The pipelines of the partner agency read the shared build assets."
+      - cell "CI repositories namespace_id 2201"
+      - cell "Repositories web-frontend/assets"
+      - cell "Actions read"
+      - cell "Mappings 0"
+      - cell "Actions for the delegation to partners":
+        - button "Actions for the delegation to partners"

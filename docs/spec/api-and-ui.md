@@ -3451,7 +3451,7 @@ Owned by [ci-federation.md](ci-federation.md):
 | GET, PUT, DELETE | `/api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | Read, replace, delete | as above |
 | POST | `/api/v1/projects/{projectKey}/ci/issuers/{issuer}/evaluate` | Dry run over the project's tier only | as above |
 | GET | `/api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}?mapping=&format=` | The snippet of a mapping of the project's tier (R-UI-035) | `ci:read`, or Owner of the project |
-| POST, DELETE | `/api/v1/ci/issuers/{issuer}/delegations…` | Delegate mapping management for a scope to a group (P1; covers project-scoped mappings, ADMAPI-030) | `admin` |
+| GET, POST, PUT, DELETE | `/api/v1/ci/issuers/{issuer}/delegations[/{id}]` | Delegate the mappings of some CI repositories to a user or a group ([ci-federation.md](ci-federation.md) R-CI-023, ADMAPI-030) | `ci:read` (read), `ci:write` (write); the delegate reads its own |
 | GET | `/api/v1/ci/issuances`, `/api/v1/ci/issuances/{tokenId}` | Issued CI tokens with job context | `admin`, `tokens:read` |
 | POST | `/api/v1/ci/issuances/revoke` | Revoke matching CI tokens | `admin`, `tokens:revoke` |
 | POST | `/api/v1/auth/oidc/token` | Exchange a CI ID token for a `qdr_cit_` token (INV-10) | anonymous; the ID token is the proof |
@@ -4346,6 +4346,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/security/audit` | **Audit log** under Security audit, for the holder of `audit:read`: the screen of `/admin/audit` under a second entry | R-UI-037, R-UI-168 |
 | `/admin/trash` | Trash can of the installation, for administrators (P1, specified, not built) | R-UI-014 |
 | `/builds`, `/builds/{build}`, `/builds/{build}/{number}` | Builds (P1, specified, not built) | R-UI-040 |
+| `/ci`, `/ci/test`, `/ci/mappings/new`, `/ci/mappings/{mapping}` (`?issuer=&delegation=`) | CI mappings of a delegate: its delegations with their mappings, the mapping editor and the claim tester of a delegation's tier ([Q-UI-1860](#q-ui-1860--a-delegate-finds-its-ci-mappings-under-your-work)) | R-UI-035, [ci-federation.md](ci-federation.md) R-CI-023 |
 | `/guides`, `/guides/{format}` | Guides: the formats as tiles, the repositories of one format | R-UI-124 |
 | `/guides/{format}/{class}` (`?client=`) | The guide of a class without a repository | R-UI-124 |
 | `/user-settings` (leads to `profile`), `/user-settings/profile`, `/user-settings/tokens`, `/user-settings/preferences`, `/user-settings/sessions`, `/user-settings/connected-accounts`, `/user-settings/usage` | The user settings: profile, personal tokens, preferences, sessions, connected accounts at CI providers, the caller's own usage | R-UI-029, R-UI-280, R-UI-185 |
@@ -4362,7 +4363,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/tokens` | Tokens | R-UI-030 |
 | `/admin/usage`, `/admin/usage/{kind}/{id}` | The usage of the instance and one caller's usage | R-UI-183, R-UI-184 |
 | `/admin/limits`, `/admin/limits/profiles`, `/admin/limits/profiles/new`, `/admin/limits/profiles/{key}`, `/admin/limits/projects`, `/admin/limits/blocks` | Download limits: rules, profiles and a profile's editor, the projects' maxima, blocks | R-UI-177, R-UI-178 |
-| `/admin/ci` (`?tab=pipelines`, `repositories`, `issuers`, `issuances`, `providers`), `/admin/ci/new`, `/admin/ci/{issuer}`, `/admin/ci/{issuer}/mappings/new`, `/admin/ci/{issuer}/mappings/{mapping}`, `/admin/ci/{issuer}/test` | CI identity: the CI view with the pipelines, the repositories, the issuers, the issuances and the provider connections, a new issuer, an issuer and its mappings, the claim tester (Q-UI-99, Q-UI-1690) | R-UI-035, R-UI-036, R-UI-279 |
+| `/admin/ci` (`?tab=pipelines`, `repositories`, `issuers`, `issuances`, `providers`), `/admin/ci/new`, `/admin/ci/{issuer}`, `/admin/ci/{issuer}/mappings/new`, `/admin/ci/{issuer}/mappings/{mapping}`, `/admin/ci/{issuer}/test`, `/admin/ci/{issuer}/delegations/new`, `/admin/ci/{issuer}/delegations/{delegation}` | CI identity: the CI view with the pipelines, the repositories, the issuers, the issuances and the provider connections, a new issuer, an issuer and its mappings (a delegation's with `?delegation=`), the claim tester, the form of a delegation (Q-UI-99, Q-UI-1690, Q-UI-1861) | R-UI-035, R-UI-036, R-UI-279 |
 | `/admin/bastions` | Bastions: one page with a card per registration ([bastion.md](bastion.md) Q-BAS-95) | [bastion.md](bastion.md) R-BAS-007 |
 | `/admin/bastions/{name}` | No page: the trail's step of a registration's name, which leads to its card on `/admin/bastions` | R-UI-241 |
 | `/admin/bastions/{name}/limits`, `/admin/bastions/{name}/limits/blocks` | A Bastion's download limits: the rules of its place and the blocks its replicas reported | R-UI-241 |
@@ -6248,21 +6249,30 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
   (for a project's mapping `GET /api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}`, which an Owner of the
   project may read) for the chosen format (npm or NuGet) with a copy button. This covers the GitLab counterpart of
   CIOIDC-024 ([GitLab ID tokens](https://docs.gitlab.com/ci/secrets/id_token_authentication/)).
-- Delegations ([ci-federation.md](ci-federation.md) R-CI-023; the API is built 2026-12-07, **the screens are not built**) and issuances
-  (R-UI-030) are tabs of the issuer. What the screens would show, on the API that exists:
-  - the issuer's **Delegations** tab (`GET …/delegations`, for `ci:read`): one row per delegation with its delegate (person or group
-    from the person search, R-UI-150; "No delegate" where the user or group was deleted), the IDs it may pin (labelled by the picker,
-    R-CI-038, where it labels them), the repositories, the actions, the lifetime bound and its number of mappings; **New delegation**
-    and, per row, **Edit** and **Delete** (asked first, naming the mappings the delete takes with it);
-  - the delegation's form: the delegate (person search), the IDs as one-click picks of the provider connection where the issuer has
-    one (R-CI-038) or one per line, the repositories as selectors (the project and key picker of a policy), the actions as checkboxes
-    without `manage`, the lifetime with the delegation's default in the field; a `409 mappings_outside_delegation` lists the mappings
-    in the way;
-  - for the delegate, an entry of its own (from `ciDelegations` of `/api/v1/authz/me`): the delegation's mappings in the mapping list
-    and editor of R-UI-035 with `?tier=delegation:<id>`, the editor's pin offering only the delegation's IDs, its repositories only
-    the delegation's selectors, its actions only the delegation's, no policies and no groups, and a `403 outside_delegation` shown
-    at each member it names; the claim tester over the delegation's tier.
-  Until they are built, the administrators and the delegates use the API.
+- Delegations ([ci-federation.md](ci-federation.md) R-CI-023; the API built 2026-12-07, the screens built 2026-12-08) and issuances
+  (R-UI-030) are tabs of the issuer:
+  - the issuer's **Delegations** tab (`GET …/delegations`, for `ci:read`) between Mappings and Issuances: one row per delegation with its
+    delegate (person or group as the person search shows it, R-UI-150; **No delegate** with its help where the user or group was deleted),
+    the IDs it may pin (each under the claim of the issuer profile's role, `project_id 4242`), the repositories, the actions, the lifetime
+    bound and its number of mappings; **New delegation** and, per row, **Edit** and **Delete** in the row's menu (asked first, naming the
+    mappings the delete takes with it and that their tokens are revoked); a reader of `ci:read` opens a delegation read-only. The
+    delegation's picker labels are not stored, so the IDs show without them;
+  - the delegation's form (`/admin/ci/{issuer}/delegations/new`, `…/delegations/{delegation}`): the delegate (person search, users and
+    groups), the description, the IDs one per line under the CI system's words ("Project IDs", "Group IDs" for GitLab; "Repository IDs",
+    "Owner IDs" for GitHub; the UUIDs of Bitbucket) with the claim each pins, and **Pick from …** where the issuer has a picker
+    (R-CI-038), whose pick adds the repository's or the tenant's ID and shows its path while the form is open; the repositories as
+    selectors one per line (no template); the actions as checkboxes without `manage`, read and deploy ticked for a new one; the lifetime,
+    900 seconds (the default of `ci.token.default_ttl`) in the field of a new one. A `409 mappings_outside_delegation` names the mappings
+    in the way, each a link to it ([Q-UI-1861](#q-ui-1861--a-delegation-is-a-page-of-its-issuer-and-starts-with-read-and-deploy));
+  - for the delegate, **CI mappings** under **Your work** of the home side bar (`/ci`, offered from `ciDelegations` of
+    `/api/v1/authz/me`, [Q-UI-1860](#q-ui-1860--a-delegate-finds-its-ci-mappings-under-your-work)): a card per delegation with what it
+    allows (its CI repositories, repositories, actions, lifetime) and its mappings in the mapping list of R-UI-035 over
+    `?tier=delegation:<id>`; the editor (`/ci/mappings/…?issuer=&delegation=`) offers the delegation's IDs as one-click pins and starts a
+    new mapping pinned to the first, with one inline grant on the first repositories and the delegation's lifetime in the fields; it offers
+    only the delegation's repositories and actions, no policies, no groups, no picker and no snippet; a `403 outside_delegation` says at each
+    member it names, and in the summary, what the delegation allows there; the claim tester runs over the delegation's tier. An
+    administrator opens a delegated mapping from the issuer's Mappings tab (tier **Delegation**) in the same editor with `?delegation=`.
+    The delegate reads no issuer: the delegation carries what its mappings need of it (`issuerProfile`, the view of a project Owner).
 - The mapping list shows the note of R-CI-032 at each mapping that carries `unconfirmedProtection` (package P1). The issuance list
   and its detail name the normalised identity: repository (path and ID), run and job, the actor.
 - The issuers available to projects ([ci-federation.md](ci-federation.md) R-CI-035, built 2026-12-04, package P2): the issuer's
@@ -15884,8 +15894,8 @@ breadcrumb a step that is no page. The project card is shown for `ci:read` and f
 that is off answers `403 project_switch_off` on the first read and the screen shows that message alone.
 
 **Rationale:** the editor and the tester are the parts of the feature that carry the rules; two copies would drift. Revisit
-when a third tier (delegations to a user or a group, R-CI-023, whose API is built and whose screens are not) needs its own screen
-shape.
+when a third tier needs its own screen shape. The third tier, delegations to a user or a group (R-CI-023), did not: its screens are the
+same components with the delegation as a parameter (Q-UI-1860).
 
 **Applied in the spec:** R-UI-035 (routes and the project card); [web-ui.md](../developer/web-ui.md#ci-identity).
 
@@ -37229,6 +37239,44 @@ it is still supported, by the data of endoflife.date. A dash: the name is no cod
 screen of its own: the card, the details and the lists of Q-UI-1710 show it as any runtime ("Runtime Kubernetes >=1.16.0-0 <1.20.0-0: end
 of life since 28.10.2021" beside N/A). Applied: [deb-index-state.ts](../../web/src/app/features/repositories/deb-index-state.ts), the
 render seed's suites `bookworm` and `bullseye-security` and its deprecated chart's `kubeVersion`.
+
+### Q-UI-1860 · A delegate finds its CI mappings under Your work
+
+Status: **Decided by the development agent** (2026-12-08, when the screens of R-CI-023 were built at the owner's "Bitte R-CI-023
+umsetzen"); it stands until the owner objects.
+
+Context: R-UI-035 gives the delegate "an entry of its own" from `ciDelegations` of `/authz/me`, without saying where. A delegate holds no
+`ci:read`: it cannot open the issuer's page, and without any capability it has no admin area.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) **CI mappings** under **Your work** of the home side bar, `/ci`, shown while `ciDelegations` is not empty (chosen) | A page of the main area with a card per delegation and its mappings; the editor and the tester under `/ci` with `?issuer=&delegation=` | Where a person who is no administrator looks for its own work, beside Projects and Repositories; the entry exists only for a delegate; the routes carry the issuer and the delegation in the query as a project's carry the issuer (Q-UI-99), so the trail has no step that is no page | One more entry of the home side bar, for delegates only |
+| (b) The issuer's page, opened to the delegate | The delegate's tier as a tab of `/admin/ci/{issuer}` | One place for an issuer's mappings | The admin area for a caller who administers nothing: the Admin button, a side bar of entries it may not open, an issuer it may not read |
+| (c) Under the user settings | An entry beside Connected accounts | The settings are personal | A delegation is work on pipelines, not a setting of the person |
+
+**Choice:** (a). The shared screens (`MappingList`, `MappingEditor`, `ClaimTester`) take the delegation as a parameter and the route data
+`delegate`, which makes their links the delegate's own. An administrator who is a delegate too sees both: the issuer's page and the entry.
+**Applied:** [navigation.ts](../../web/src/app/core/navigation.ts) (`feature: 'ci-delegations'`), [app.routes.ts](../../web/src/app/app.routes.ts),
+`DELEGATE_CI_ROUTES` of [ci.routes.ts](../../web/src/app/features/ci/ci.routes.ts), [delegate-ci.ts](../../web/src/app/features/ci/delegate-ci.ts);
+R-UI-003 (the route table), R-UI-035.
+
+### Q-UI-1861 · A delegation is a page of its issuer and starts with read and deploy
+
+Status: **Decided by the development agent** (2026-12-08, with Q-UI-1860); it stands until the owner objects.
+
+Context: R-UI-035 names the delegation's form, not whether it is a page or a dialog, nor what a new one holds before the administrator
+types.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) A page under the issuer, `…/delegations/new` and `…/delegations/{id}`; a new one with read and deploy ticked and 900 seconds in the lifetime (chosen) | As the mapping editor: sections, the error summary, the conflict dialog on a stale save, the question before unsaved changes go | A delegation exists so that a team publishes its own packages from its pipelines: read and deploy are what that needs; overwrite, delete and annotate are ticked on purpose; 900 seconds is `ci.token.default_ttl`'s default, a value in the field | A page more under the issuer |
+| (b) A dialog over the tab | The form in a dialog | The tab stays in view | A form of three sections with a picker that may leave for the provider and come back with the draft: a page holds that, a dialog loses it |
+| (c) A new one with read alone | The narrowest start | Nothing more than needed | Every delegation the administrator makes for its purpose needs a second click |
+
+**Choice:** (a). The picker's labels are not stored with a delegation (the API has no member for them): the form shows a picked ID's
+path beside it while it is open, the list and the delegate's page show the IDs under their claim.
+**Applied:** [delegation-form.ts](../../web/src/app/features/ci/delegation-form.ts), [delegation-list.ts](../../web/src/app/features/ci/delegation-list.ts);
+R-UI-035.
 
 ## What this does not cover
 

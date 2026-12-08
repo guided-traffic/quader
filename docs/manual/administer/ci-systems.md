@@ -108,20 +108,15 @@ Making it available again restores the mappings, not the ended tokens: the jobs 
 
 ## Delegate a CI system's mappings to a team
 
-**Who:** holders of `ci:write` create the delegation; its delegate manages its mappings. API only, no screen yet.
+**Who:** holders of `ci:write` create it; its delegate, a user or a group, writes its mappings.
 
-A delegation lets a user or a group outside a project write mappings for some CI repositories, within bounds you set:
+On the issuer's tab **Delegations**, **New delegation** names the delegate, the CI repositories by ID (or **Pick from …**), the
+repositories it may grant on, the actions and the lifetime.
 
-```json
-POST /api/v1/ci/issuers/gitlab-main/delegations
-{"delegate": "group:team-web-ci", "allowedRepositoryIds": ["4242"],
- "allowedRepositories": ["web/npm-team-*"], "allowedActions": ["read", "deploy"], "maxTtlSeconds": 1800}
-```
+![Delegations: each delegate with its CI repositories, repositories, actions, lifetime and number of mappings](../shots/ci-delegations.light.png)
 
-The delegate (session or `admin: true` token) uses the mapping routes with `?tier=delegation:<id>`; `/api/v1/authz/me` lists
-`ciDelegations`. Its mappings pin the delegation's IDs and grant inline only, within its repositories, actions and lifetime, else
-`403 outside_delegation`. A change that would leave a mapping outside is `409 mappings_outside_delegation`; deleting the delegation
-deletes its mappings.
+The delegate writes its mappings under **Your work › CI mappings**, inside these bounds. A narrowing that would leave a mapping
+outside names it; deleting the delegation deletes its mappings and revokes their tokens.
 
 ## Where no branch is confirmed as protected
 

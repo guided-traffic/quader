@@ -4,7 +4,7 @@ Status: built in beta phase 5 (2026-11-03) for GitLab: R-CI-001 to R-CI-021 and 
 [ci-federation.md](../developer/ci-federation.md); GitHub, Bitbucket and every other CI system (R-CI-025, R-CI-026, R-CI-031 to
 R-CI-034) by package P1, the issuers available to projects (R-CI-035) by package P2, the CI view (R-CI-036) by package P3, the
 provider connections (R-CI-037) by package P4, the pipeline picker (R-CI-038) by package P5 and the read of every job of an issuer
-(R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07, without its screens. R-CI-024 and R-CI-027 beyond GitLab stay P1. R-CI-022
+(R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07 and its screens on 2026-12-08. R-CI-024 and R-CI-027 beyond GitLab stay P1. R-CI-022
 is withdrawn by the owner
 ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)).
 
@@ -2482,7 +2482,7 @@ and H-29) went with it; their numbers are not reused.
 ### R-CI-023 · Delegated mapping management
 Priority: **P1** · Covers: CIOIDC-006, CIOIDC-015, ADMAPI-030
 
-Built (2026-12-07, server and API; the screens are not built, see below): the table `ci_delegations` and the foreign key of
+Built (server and API 2026-12-07, the screens 2026-12-08, see below): the table `ci_delegations` and the foreign key of
 `ci_mappings.delegation_id` (migration [00220](../../internal/meta/postgres/migrations/00220_ci_delegations.sql)), the service
 ([delegations.go](../../internal/ci/delegations.go)), the bounds of a save (`claims.CheckDelegated`,
 [delegation.go](../../internal/ci/claims/delegation.go), called by `MappingService.check`), the admission of a delegate (`ciDelegation`
@@ -2577,9 +2577,14 @@ administrator had just removed. The mapping endpoints of R-CI-019 (list, create,
 `tier` query parameter (`system` or `delegation:<id>`) for delegates and administrators alike; the dry run with it traces the
 delegation's tier alone.
 
-**Screens: not built.** The administrators' issuer page has no list of its delegations and no form for one, and a delegate has no
-screen of its delegated mappings; both use the API. What they would show is in [api-and-ui.md](api-and-ui.md) R-UI-035 (the note on
-delegations).
+A delegation's answer carries `issuerProfile`, what its delegate sees of the issuer (the view of a project Owner, Q-CI-26: kind, issuer
+URL, pin and role claims, the picker's connection): a delegate holds no `ci:read` and reads no issuer, and its screens build a delegated
+mapping's pin from the issuer profile's repository and tenant claims.
+
+**Screens** (built 2026-12-08, [api-and-ui.md](api-and-ui.md) R-UI-035): the issuer's **Delegations** tab and the delegation's form for
+the administrators; **CI mappings** under Your work for the delegate
+([Q-UI-1860](api-and-ui.md#q-ui-1860--a-delegate-finds-its-ci-mappings-under-your-work)), with the mapping list, editor and claim tester
+of the delegation's tier.
 
 **Acceptance criteria**
 

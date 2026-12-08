@@ -14406,10 +14406,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-943 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+945 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 943 questions</summary>
+<summary>Q-UI: 945 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15356,6 +15356,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1842](spec/api-and-ui.md#q-ui-1842--property-sets-are-a-page-of-settings-with-a-page-per-set) | Property sets are a page of Settings with a page per set | Decided by the development agent | — | — |
 | [Q-UI-1843](spec/api-and-ui.md#q-ui-1843--a-repositorys-sets-are-a-closed-section-of-its-settings) | A repository's sets are a closed section of its settings | Decided by the development agent under "details on demand" | — | — |
 | [Q-UI-1850](spec/api-and-ui.md#q-ui-1850--a-debian-suites-release-is-a-column-of-the-index-state-in-the-words-of-a-runtime) | A Debian suite's release is a column of the index state, in the words of a runtime | Decided by the development agent under the owner's rules "a pattern decided at one format holds for every format", "facts in the same words" and "column help never row-specific" | (a) A column **End of life** in the index state, after **State**: "Debian 12: supported", "Debian 11: end of life since 31.08.2026" in the warning's colour, a dash for an own name | — |
+| [Q-UI-1860](spec/api-and-ui.md#q-ui-1860--a-delegate-finds-its-ci-mappings-under-your-work) | A delegate finds its CI mappings under Your work | Decided by the development agent | (a) **CI mappings** under **Your work** of the home side bar, `/ci`, shown while `ciDelegations` is not empty | — |
+| [Q-UI-1861](spec/api-and-ui.md#q-ui-1861--a-delegation-is-a-page-of-its-issuer-and-starts-with-read-and-deploy) | A delegation is a page of its issuer and starts with read and deploy | Decided by the development agent | (a) A page under the issuer, `…/delegations/new` and `…/delegations/{id}`; a new one with read and deploy ticked and 900 seconds in the lifetime | — |
 
 </details>
 

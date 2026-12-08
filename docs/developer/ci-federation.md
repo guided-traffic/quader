@@ -13,8 +13,8 @@ to projects (R-CI-035) are built by package P2 ([below](#issuers-available-to-pr
 P3 ([below](#the-ci-view-package-p3)), the provider connections (R-CI-037) by package P4 and the read of every job of an issuer
 (R-CI-039) by package P7 ([below](#p7-every-job-of-an-issuer-reads)). The CI systems beside GitLab
 (R-CI-031 to R-CI-034) are built by package P1 ([below](#p1-ci-systems-beside-gitlab)), which also removed the code of the withdrawn
-R-CI-022. The delegations of mappings (R-CI-023) are built in the server and the API ([below](#delegations-of-mappings-r-ci-023)); R-CI-024
-is not built.
+R-CI-022. The delegations of mappings (R-CI-023) are built in the server, the API and the screens ([below](#delegations-of-mappings-r-ci-023));
+R-CI-024 is not built.
 
 ## What has to be in your head
 
@@ -881,7 +881,8 @@ To add a browsable kind: its file in `internal/ci/browse` with a fixture per cal
 ## Delegations of mappings (R-CI-023)
 
 [R-CI-023](../spec/ci-federation.md#r-ci-023--delegated-mapping-management), decisions Q-CI-94 to Q-CI-96. Built 2026-12-07 in the
-server and the API; the screens are not built (what they would show: [R-UI-035](../spec/api-and-ui.md#r-ui-035--ci-identity)). A
+server and the API, the screens 2026-12-08 ([R-UI-035](../spec/api-and-ui.md#r-ui-035--ci-identity), Q-UI-1860, Q-UI-1861; their
+files are in [web-ui.md](web-ui.md#ci-identity)). A
 delegation is a row of `ci_delegations` (migration [00220](../../internal/meta/postgres/migrations/00220_ci_delegations.sql)); its
 mappings are ordinary rows of `ci_mappings` with `tier = 'delegation:<id>'` and `delegation_id`, so the evaluation, the exchange, the
 bundle and the evaluator handle them like any tier: `Select` decides each tier on its own, `tokenOwner` treats the tier like a
@@ -898,7 +899,7 @@ project or groups).
 | [policy_guard.go](../../internal/ci/policy_guard.go) | `delegatedNamed`: a policy write whose entry names a delegated mapping is `422 principal_not_allowed` |
 | [authz/delegate.go](../../internal/authz/delegate.go) | `delegateRule.controls`: a delegated policy manager's CI-delegated mappings are its own (`delegate_own_entry`) |
 | [authorize.go](../../internal/api/v1/authorize.go) | the declaration member `ciDelegation` and `ciDelegateAdmits` |
-| [ci_delegations_api.go](../../internal/api/v1/ci_delegations_api.go), [ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go) | the delegation routes; `tierParam` and the `tier` parameter of the six mapping operations |
+| [ci_delegations_api.go](../../internal/api/v1/ci_delegations_api.go), [ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go) | the delegation routes, each answer with `issuerProfile` (`ci.ChoiceOf` of [issuers_read.go](../../internal/ci/issuers_read.go): what a delegate, who reads no issuer, needs of it); `tierParam` and the `tier` parameter of the six mapping operations |
 | [ci_delegations.sql](../../internal/meta/postgres/queries/ci_delegations.sql) | the statements of the delegations and `CiMappingListOfTier` |
 
 ### What the other packages rely on
@@ -919,7 +920,8 @@ project or groups).
 | `TestR_CI_023_*` of [claims/delegation_test.go](../../internal/ci/claims/delegation_test.go) | unit | milliseconds; the pin, the selectors, the actions, policies and groups, the lifetime, `BoundsWiden`, the bundle |
 | `TestR_CI_023_TheTierParameter`, `TestR_CI_024_TheDerivedGrantKindsAreRefusedUntilBuilt` of [ci_delegations_api_test.go](../../internal/api/v1/ci_delegations_api_test.go); the `ciDelegation` cases of `TestR_API_008_ParseRequirementForms` | unit | milliseconds |
 | `TestR_AUTHZ_025_AMappingOfTheManagersCIDelegationIsItsOwn` of [delegate_test.go](../../internal/authz/delegate_test.go) | unit | milliseconds |
-| `TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation` of [delegations_test.go](../../test/integration/ci/delegations_test.go) | integration, one web replica | about 6 s on an idle host; three npm repositories, two packages of a few hundred bytes, one exchange: both acceptance criteria, the admission, the 403s, the policy entry, the narrowing, the delete and a deleted delegate |
+| `TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation` of [delegations_test.go](../../test/integration/ci/delegations_test.go) | integration, one web replica | about 6 s on an idle host; three npm repositories, two packages of a few hundred bytes, one exchange: both acceptance criteria, the admission, the delegate's read of its delegation with the issuer's profile, the 403s, the policy entry, the narrowing, the delete and a deleted delegate |
+| the screens: [ci-delegation-screens.spec.ts](../../web/src/app/features/ci/ci-delegation-screens.spec.ts), the delegate's routes of [ci-routes.spec.ts](../../web/src/app/features/ci/ci-routes.spec.ts) | web unit, against the fakes | about a second; the tab, the delete's question, the form with its 409 and 422, the side bar's entry, the delegate's page, editor (its 403 at every member) and claim tester, a delegated row of the issuer's list |
 
 ## The CI entries of the revocation journal
 

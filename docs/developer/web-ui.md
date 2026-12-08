@@ -2182,8 +2182,10 @@ work packages is [ci-federation.md](ci-federation.md). The manual pages are `doc
 |---|---|---|
 | `/admin/ci` (`?tab=pipelines`, `repositories`, `issuers`) | `CiView` ([section of ci-federation.md](ci-federation.md#the-ci-view-package-p3)): `PipelineList`, `RepositoryReachList`, and `IssuerList` (name, kind, URL, audiences, availability, mapping count, key status, source) | `ci:read`; edits `ci:write` |
 | `/admin/ci/new` | `IssuerCreate` with `IssuerForm` (discovery and key check through `validate`) | `ci:write` |
-| `/admin/ci/:issuer` | `IssuerDetail`: tabs Settings (`IssuerForm`; read-only with the source named for a configuration issuer), Keys (`IssuerKeys`, "Refresh keys"), Mappings (`MappingList`), Issuances (`IssuanceList`); `?tab=` | `ci:read` |
-| `/admin/ci/:issuer/mappings/new`, `/…/mappings/:mapping` | `MappingEditor` | `ci:write` writes, `ci:read` reads |
+| `/admin/ci/:issuer` | `IssuerDetail`: tabs Settings (`IssuerForm`; read-only with the source named for a configuration issuer), Keys (`IssuerKeys`, "Refresh keys"), Mappings (`MappingList`), Delegations (`DelegationList`), Issuances (`IssuanceList`); `?tab=` | `ci:read` |
+| `/admin/ci/:issuer/mappings/new`, `/…/mappings/:mapping` (`?delegation=` for a delegation's tier) | `MappingEditor` | `ci:write` writes, `ci:read` reads |
+| `/admin/ci/:issuer/delegations/new`, `/…/delegations/:delegation` | `DelegationForm` ([delegation-form.ts](../../web/src/app/features/ci/delegation-form.ts)) | `ci:write` writes, `ci:read` reads |
+| `/ci`, `/ci/mappings/new`, `/ci/mappings/:mapping`, `/ci/test` (`?issuer=&delegation=`) | `DelegateCi` ([delegate-ci.ts](../../web/src/app/features/ci/delegate-ci.ts)), and the same `MappingEditor`, `ClaimTester` with `delegation` and the route data `delegate` | a delegate (`ciDelegations` of `/authz/me`, the side bar's **CI mappings**) |
 | `/admin/ci/:issuer/test` (`?mapping=`) | `ClaimTester` | `ci:read` |
 | `/admin/ci?tab=issuances` | the CI view's tab Issuances: `IssuancesPage` over `IssuanceList` (filters, bulk revoke) | `tokens:read`; revoke `tokens:revoke` |
 | `/projects/:project/ci`, `…/ci/mappings/new?issuer=`, `…/ci/mappings/:mapping?issuer=`, `…/ci/test?issuer=&mapping=` | `ProjectCi`, and the same `MappingEditor`, `ClaimTester` with `project` set | `ci:read` or the role of the project (an Owner writes) |
@@ -2195,6 +2197,16 @@ How the pieces fit:
   the name is bare (unique within the project), the repositories offered are `RepositoriesApi.list({project})` plus `@any`, the policies are `PolicyApi.list({project})`, no groups are shown or sent. The
   writability is `createState` (the capability, or the Owner role of the project): otherwise it shows `<quader-project-needs>`. The snippet is offered to `ci:read` and, in a project, to its Owner; `CiApi.snippet` takes the project key and reads
   `GET /api/v1/projects/{key}/ci/issuers/{issuer}/snippets/gitlab-ci` for a project's mapping (`getProjectCiSnippet`), the system route otherwise.
+- **The third scope: a delegation** (R-CI-023, Q-UI-1860). `MappingList`, `MappingEditor` and `ClaimTester` take `delegation` (the ID, from
+  the query) and `delegate` (route data of `DELEGATE_CI_ROUTES`); `CiApi`'s mapping methods and `evaluate` take the ID last and send
+  `?tier=delegation:<id>`; `ciRoutes` takes a `DelegationScope` and builds the delegate's `/ci/…` links or the administrator's
+  `/admin/ci/{issuer}/…?delegation=`. In an issuer's list a row whose `delegation` is set opens the administrator's editor of that
+  tier. The editor reads the delegation (`getDelegation`) instead of the issuer: `bounds` gives the pins (`delegationPins` of
+  [delegation-words.ts](../../web/src/app/features/ci/delegation-words.ts): the profile's repository and tenant claims with the
+  delegation's IDs, one click each through `withPin`), the repositories and actions offered and a new mapping's start (`newForm`); it
+  shows no policies, groups, picker or snippet, and `outsideDelegationText` says what a `403 outside_delegation` member is outside of. The
+  side bar's entry is `feature: 'ci-delegations'` of [navigation.ts](../../web/src/app/core/navigation.ts), from
+  `SessionStore.ciDelegations`.
 - **Failures are the shared error notice.** Every CI call shows `<quader-error-notice>`; `ProjectCi` reads the issuers first and, when that fails (for example `404` for a project the caller is no member of), shows that one
   message instead of three. There is no "not available yet" state any more: every CI operation is built.
 - **Saves.** The mapping editor and the issuer form replace the whole record (`PUT`) with the loaded `ETag`. A `412` goes through `ConflictResolver.save`; "Overwrite" calls `send(etag, current)` with the
@@ -2227,7 +2239,10 @@ How the pieces fit:
 - **Text answers.** `ApiClient.getText` reads the snippet (`text/plain`); the problem interceptor parses a problem document that arrives as a string.
 - **Tests.** [ci-model.spec.ts](../../web/src/app/features/ci/ci-model.spec.ts) (conditions, rules, claim input), [ci-api.spec.ts](../../web/src/app/api/ci-api.spec.ts) (what leaves the browser),
   [ci-issuer-screens.spec.ts](../../web/src/app/features/ci/ci-issuer-screens.spec.ts) (list, issuer, keys, create, issuances), [ci-editor-screens.spec.ts](../../web/src/app/features/ci/ci-editor-screens.spec.ts)
-  (editor, tester, project screens), [ci-routes.spec.ts](../../web/src/app/features/ci/ci-routes.spec.ts) (every route navigated with input binding, which catches a parameter named differently in the route and the screen).
+  (editor, tester, project screens), [ci-delegation-screens.spec.ts](../../web/src/app/features/ci/ci-delegation-screens.spec.ts) (the delegations' tab and form, the delegate's
+  page, editor and tester), [ci-routes.spec.ts](../../web/src/app/features/ci/ci-routes.spec.ts) (every route navigated with input binding, which catches a parameter named differently in the route and the screen).
+  The renders of the delegations are the screens `admin-ci-delegation*` and `delegate-ci*` with the seed and walks of
+  [ci-delegations.ts](../../web/e2e/renders/ci-delegations.ts).
   The browser journey is [13-ci.spec.ts](../../web/e2e/tests/13-ci.spec.ts), against the real backend and the issuer double ([e2e.md](e2e.md#the-ci-tests)).
 
 ## The Bastions screen

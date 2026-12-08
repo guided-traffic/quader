@@ -201,7 +201,9 @@ and it holds at most `ci.mappings.max_per_project` mappings. A delegate is admit
 delegation, so it lists and tests no other tier; it learns no other tier's names from a `409`, because a delegated mapping's principal
 `<issuer>/delegation:<id>/<name>` lives in a name space of its own ([Q-CI-94](../spec/ci-federation.md#q-ci-94--a-delegated-mapping-is-named-in-its-delegations-tier-and-its-delegate-is-admitted-by-the-declaration)).
 A delegated manager of a project's policy never names a mapping of its own CI delegation in that policy (`delegate_own_entry`,
-R-AUTHZ-025). Whoever controls a delegate group's members controls the delegation (H-2856).
+R-AUTHZ-025). Whoever controls a delegate group's members controls the delegation (H-2856). A delegate reads its own delegation with the
+issuer's profile (`issuerProfile`: kind, issuer URL, pin and role claims, the picker's connection name), what a project Owner reads of an
+issuer it may use (Q-CI-26); it reads no other part of the issuer: no audience, key, setting or other tier.
 
 **Which issuers a project may reference** is the administrator's approval per issuer, `available_to_projects`
 ([R-CI-035](../spec/ci-federation.md#r-ci-035--issuers-available-to-projects)), off by default: an issuer a system administrator or the

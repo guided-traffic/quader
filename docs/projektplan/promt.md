@@ -2677,6 +2677,29 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   data); integration `test/integration/ci` 1 test, `TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation` (one web replica, three
   npm repositories, two packages of a few hundred bytes, one exchange; about 6 s on an idle host, 28 s while another worktree linted);
   the ci integration leg gains about 6 s, no e2e leg and no format's leg changes.
+- **The owner on the preview of the R-CI-023 screens (the issuer's tab Delegations, its form and delete, the 409 of a narrowing, the
+  delegate's Your work › CI mappings with the bounded editor, its 403 and the claim tester), 2026-12-08: "Freigabe erteilt"** — lands.
+- **The owner, 2026-12-08: "Bitte R-CI-023 umsetzen"** — the screens of R-CI-023 built in a builder's worktree. The issuer's tab
+  **Delegations** (one row per delegation: the delegate from the person search, its IDs under their claim, its repositories, actions,
+  lifetime and number of mappings; **New delegation**, **Edit**, **Delete** asked first with the mappings it takes along), the delegation's
+  form as a page (`/admin/ci/{issuer}/delegations/new|{id}`: the delegate, the IDs one per line or picked at the provider, the repository
+  selectors, the actions without `manage`, the lifetime in the field; a `409 mappings_outside_delegation` names the mappings in the way as
+  links), and for the delegate **CI mappings** under Your work (`/ci`: a card per delegation with what it allows and its mappings; the
+  editor and the claim tester of the delegation's tier, the pin offered as the delegation's IDs, only its repositories and actions, no
+  policies, groups, picker or snippet, a `403 outside_delegation` said at each member it names). The administrators' editor opens a
+  delegated mapping of the issuer's Mappings tab with `?delegation=`. Server: a delegation's answer carries `issuerProfile` (the view of a
+  project Owner, `ci.ChoiceOf`), because a delegate holds no `ci:read` and the editor needs the issuer's kind and role claims for the pin.
+  **Decided by the development agent:** Q-UI-1860 (the delegate's entry under Your work, not the admin area nor the user settings: a
+  delegate administers nothing and has no admin area), Q-UI-1861 (the form a page of the issuer; a new delegation starts with read and
+  deploy and 900 seconds; the picker's labels are not stored, the API has no member for them). **Test cost:** web unit
+  `ci-delegation-screens.spec.ts` 14 tests and 3 more in `ci-routes.spec.ts` (about a second, the fakes); the integration test of R-CI-023
+  reads the delegate's delegation once more (milliseconds); renders `admin-ci-delegations`, `-empty`, `admin-ci-delegation-new`,
+  `-refused`, `delegate-ci`, `-editor`, `-new`, `-test` (the seed adds two delegations and two mappings of a few hundred bytes); the
+  docs shot `ci-delegations`. No e2e leg and no format's leg changes.
+- **Findings of 2026-12-07/08, two CI flakes that went green on a rerun; no action unless they recur:** `e2e (access-long)` run
+  47940252801, `TestE1_11Scatter/…a management read on another replica shows a write at once`: "the reads reached [2 of 3 replicas], want
+  all three replicas"; and `e2e (push)` run 48008151602, `TestE04MigrationFailure`: after the repairing upgrade "pod quader-worker-… is not
+  Ready" (e04_migration_test.go:121).
 - **Storage O1 presented, 2026-12-06 (what a repository cap adds beside the cleanup rules' "keep the newest N"):** (a) no separate
   caps — "keep the newest N" is the one way, the cap settings and their spec (R-REPO-007, R-STOR-044) go, Maven snapshots become units of
   the cleanup engine when Maven arrives, recommended (removing an OCI tag frees its layers only after the untagged window of 90 days, so

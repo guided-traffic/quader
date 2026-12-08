@@ -193,11 +193,22 @@
           - button "Actions for 4711, 4712, 4713"
       - row:
         - cell
-      - row "Grants of acme/customer-portal/web-frontend acme/customer-portal/web-frontend ID 4711 web-frontend/web-frontend-release-tags web-frontend/web-frontend-group-scopes-publish deploy, read 4 repositories <time> Actions for acme/customer-portal/web-frontend":
+      - row "Grants of 4712 4712 design-tokens-read-assets read 1 repository None Actions for 4712":
+        - rowheader "Grants of 4712 4712":
+          - button "Grants of 4712"
+          - text: "4712"
+        - cell "design-tokens-read-assets"
+        - cell "read 1 repository"
+        - cell "None"
+        - cell "Actions for 4712":
+          - button "Actions for 4712"
+      - row:
+        - cell
+      - row "Grants of acme/customer-portal/web-frontend acme/customer-portal/web-frontend ID 4711 web-frontend-publishes-npm web-frontend/web-frontend-release-tags web-frontend/web-frontend-group-scopes-publish deploy, read 4 repositories <time> Actions for acme/customer-portal/web-frontend":
         - rowheader "Grants of acme/customer-portal/web-frontend acme/customer-portal/web-frontend ID 4711":
           - button "Grants of acme/customer-portal/web-frontend"
           - text: acme/customer-portal/web-frontend ID 4711
-        - cell "web-frontend/web-frontend-release-tags web-frontend/web-frontend-group-scopes-publish"
+        - cell "web-frontend-publishes-npm web-frontend/web-frontend-release-tags web-frontend/web-frontend-group-scopes-publish"
         - cell "deploy, read 4 repositories"
         - cell "<time>":
           - time: <time>
