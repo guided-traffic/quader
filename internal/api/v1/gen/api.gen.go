@@ -33225,7 +33225,7 @@ type ServerInterface interface {
 	// ListProjectCiIssuances List the CI tokens issued through a project's mappings
 	// (GET /api/v1/projects/{projectKey}/ci/issuances)
 	ListProjectCiIssuances(w http.ResponseWriter, r *http.Request, projectKey string, params ListProjectCiIssuancesParams)
-	// ListProjectCiIssuers List the CI issuers an Owner of a project can choose from
+	// ListProjectCiIssuers List the CI issuers a Maintainer or an Owner of a project can choose from
 	// (GET /api/v1/projects/{projectKey}/ci/issuers)
 	ListProjectCiIssuers(w http.ResponseWriter, r *http.Request, projectKey string)
 	// ProjectCiConditionFromPick Turn a pick at the provider into a condition of the project's mapping

@@ -195,6 +195,12 @@
         <p class="muted" i18n="@@ci.editor.grants-hint">
           A matching job receives the union of its policies, groups and inline grants. Manage is never granted. Policies and groups are evaluated when the token is used; inline grants are frozen when the token is issued.
         </p>
+        @if (ownBound()) {
+          <p class="hint" role="note" data-testid="ci-own-rights">
+            <span class="material-icons" aria-hidden="true">info</span>
+            <span i18n="@@ci.editor.own-rights">You write this mapping as a Maintainer of the project: it grants only what you hold yourself here.</span>
+          </p>
+        }
         <div class="stack">
           <quader-ci-name-picker
             i18n-label="@@ci.editor.policies"
@@ -267,12 +273,14 @@
                 </div>
               }
             }
-            @if (project() && projectRepositories().length > 0 && writable()) {
+            @if (project() && offeredRepositories().length > 0 && writable()) {
               <div class="quick" role="group" aria-label="Repositories of the project" i18n-aria-label="@@ci.editor.project-repos">
-                @for (r of projectRepositories(); track r) {
+                @for (r of offeredRepositories(); track r) {
                   <button class="btn btn-default" type="button" [title]="r" (click)="addRepository(row, r)">{{ r }}</button>
                 }
-                <button class="btn btn-default" type="button" (click)="addRepository(row, '@any')">&#64;any</button>
+                @if (offersAny()) {
+                  <button class="btn btn-default" type="button" (click)="addRepository(row, '@any')">&#64;any</button>
+                }
               </div>
             }
             <quader-select-field i18n-label="@@ci.editor.kind" label="Applies to" [name]="'kind-' + i" [options]="kindOptions" [value]="row.kind" (valueChange)="setRow(row.id, { kind: $any($event) })" />

@@ -164,7 +164,7 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 		Name: "acme-read", Priority: 900, Grants: readGrant("web/npm-internal"),
 		Match: node(t, `{"all": [{"claim": "namespace_id", "equals": "4711"}]}`),
 	})
-	if _, err := svc.mappings.CreateIn(ctx, ciAdmin, "web", ci.MappingInput{
+	if _, err := svc.mappings.CreateIn(ctx, ciAdmin, "web", nil, ci.MappingInput{
 		Issuer: "gitlab-a", Name: "web-read", Priority: 10, Grants: readGrant("npm-internal"),
 		Match: node(t, `{"all": [{"claim": "namespace_id", "equals": "4711"}]}`),
 	}); err != nil {

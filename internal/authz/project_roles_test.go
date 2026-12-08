@@ -127,6 +127,28 @@ func TestR_AUTHZ_013_ATokenScopeIntersectsTheRole(t *testing.T) {
 	})
 }
 
+// TestR_CI_019_WhatAMaintainerHoldsOnEveryRepositoryOfItsProject: ProjectWideOn answers the actions of the role in force where no
+// repository element of a token scope narrows them (Q-CI-98): a session and an inheriting token hold the role's actions on every
+// repository of the project, a restricted token none, which only a check per repository answers.
+func TestR_CI_019_WhatAMaintainerHoldsOnEveryRepositoryOfItsProject(t *testing.T) {
+	e := roleEngine(t, roleFixture().member(pWeb, idDave, "maintainer"))
+	idx := e.Index()
+	dave := userSub(idDave, "dave")
+	if got := e.ProjectWideOn(idx, dave, "web"); got != ProjectRoleMaintainer.Actions() {
+		t.Errorf("a session: %v", got.Strings())
+	}
+	if got := e.ProjectWideOn(idx, tokenScop(dave, scope.Scope{Inherit: true}), "web"); got != ProjectRoleMaintainer.Actions() {
+		t.Errorf("an inheriting token: %v", got.Strings())
+	}
+	readOnly := tokenScop(dave, scope.Scope{Repositories: []scope.Grant{{Repositories: []string{"web/web-npm"}, Actions: []string{"read"}}}})
+	if got := e.ProjectWideOn(idx, readOnly, "web"); got != 0 {
+		t.Errorf("a restricted token: %v", got.Strings())
+	}
+	if got := e.ProjectWideOn(idx, dave, "shop"); got != 0 {
+		t.Errorf("a project it is no member of: %v", got.Strings())
+	}
+}
+
 // TestR_AUTHZ_013_AMembershipReachesATokenWithinItsScope: the projects a personal access token is a member of, and its
 // role in each, are the ones its scope reaches (R-AUTHZ-013): a session, an inheriting token, a token with admin: true
 // or with the system item projects:read reach every membership; a restricted token reaches a project one of its

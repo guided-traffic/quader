@@ -139,7 +139,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 403 Forbidden
 
 <details>
-<summary>33 codes</summary>
+<summary>34 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -163,6 +163,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `not_admitted` | **Path not admitted.** The path does not match the repository's include patterns, or matches an exclude pattern. |
 | `not_allowed_in_repository` | **Not allowed in this repository.** The delivery rules of the remote repository do not deliver this package or version: a rule blocks it, or the repository delivers only what is allowed. The answer's text says where to ask for it, except through a Bastion, where it says only what was refused and why; a person who may set the repository's rules can allow it. |
 | `outside_delegation` | **Outside the delegation.** A mapping of a delegation's tier pins one of the delegation's repository or tenant IDs at the top level of its condition, grants inline only, on repositories the delegation's selectors cover and with its actions, and within its lifetime bound; errors\[\] names every member outside it. |
+| `outside_own_rights` | **Outside your own rights.** A Maintainer of a project writes the project's CI mappings within its own rights: every inline grant on repositories and with actions it holds itself (a pattern, a class or a template only with actions it holds on every repository of the project), policies only where it holds what they give on every repository of the project. It replaces and deletes only a mapping that is within them; errors\[\] names every member outside. |
 | `package_owned_by_other_owner` | **Package owned by another owner.** The action is granted, but the package name is owned and the caller is none of its owners and holds no manage on it; an owner or a holder of manage adds the caller as an owner. |
 | `pat_not_allowed` | **Personal tokens not allowed.** Personal tokens are restricted to members of the configured groups. |
 | `populate_not_permitted` | **Populate not permitted.** The caller may read the remote repository but not bring new content into its cache: the repository's cacheFillAction is not granted, the request came with the session cookie, or the endpoint does not fill caches. What the cache holds is still served. |

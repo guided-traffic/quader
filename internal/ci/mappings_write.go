@@ -26,6 +26,9 @@ type tierRef struct {
 	project string // the key, "" for the system tier
 	// delegation is the ID of a delegation's tier (R-CI-023), "" otherwise.
 	delegation string
+	// rights bound the save of a project's Maintainer by what it holds itself (R-CI-019, Q-CI-98); nil for an Owner of the
+	// project, the holder of ci:write and every other tier.
+	rights *claims.Rights
 }
 
 func systemTier() tierRef { return tierRef{tier: TierSystem} }
@@ -110,6 +113,9 @@ func (s *MappingService) check(ctx context.Context, qs *q.Queries, is Issuer, tr
 		}
 	}
 	sv, err := s.checkRules(ctx, qs, is, tr, projectID, principalID, in)
+	if err == nil && tr.rights != nil {
+		err = withinOwnRights(*tr.rights, in.Grants, sv.grants.actions, "")
+	}
 	if err != nil || bounds == nil {
 		return sv, err
 	}
@@ -127,6 +133,53 @@ func outsideDelegation(v []*claims.Error) error {
 		fields = append(fields, errs.FieldError{Pointer: e.Pointer, Code: string(e.Reason), Detail: e.Detail})
 	}
 	return errs.E(errs.Forbidden, errs.CodeOutsideDelegation, fields[0].Detail, errs.WithFields(fields...))
+}
+
+// withinOwnRights is the 403 outside_own_rights of a Maintainer's mapping that grants beyond what the Maintainer holds itself
+// (R-CI-019, Q-CI-98), with every member outside in errors[]; policyActions are what the mapping's policy entries give it. as names
+// the state a refusal is about: "" for the body of the save, "as stored" for the mapping a replace or a delete changes.
+func withinOwnRights(r claims.Rights, grants claims.Spec, policyActions []claims.Action, as string) error {
+	r.PolicyActions = policyActions
+	v := claims.CheckOwnRights(r, grants)
+	if len(v) == 0 {
+		return nil
+	}
+	fields := make([]errs.FieldError, 0, len(v))
+	for _, e := range v {
+		detail := e.Detail
+		if as != "" {
+			detail = as + ": " + detail
+		}
+		fields = append(fields, errs.FieldError{Pointer: e.Pointer, Code: string(e.Reason), Detail: detail})
+	}
+	lead := "The mapping grants beyond your own rights in the project: " + v[0].Detail + "."
+	if as != "" {
+		lead = "The mapping " + as + " grants beyond your own rights in the project, and you change only a mapping you could have written: " +
+			v[0].Detail + "."
+	}
+	return errs.E(errs.Forbidden, errs.CodeOutsideOwnRights, lead, errs.WithFields(fields...))
+}
+
+// storedWithinOwnRights refuses a Maintainer's replace or delete of a mapping that, as stored, grants beyond what the Maintainer
+// holds itself (Q-CI-98): an Owner's wider mapping stays the Owner's. The policy entries are read under the locks the write holds.
+func storedWithinOwnRights(ctx context.Context, qs *q.Queries, rights *claims.Rights, m Mapping) error {
+	if rights == nil {
+		return nil
+	}
+	rows, err := qs.CiMappingPolicyBindings(ctx, []string{m.PrincipalID})
+	if err != nil {
+		return err
+	}
+	var acts []claims.Action
+	for _, r := range rows {
+		if r.Project != m.Project {
+			continue
+		}
+		for _, a := range r.Actions {
+			acts = append(acts, claims.Action(a))
+		}
+	}
+	return withinOwnRights(*rights, m.Grants, acts, "as stored")
 }
 
 // checkRules is check without the bounds of a delegation.
@@ -168,15 +221,18 @@ func (s *MappingService) Create(ctx context.Context, caller Actor, issuer string
 	return s.create(ctx, caller, issuer, systemTier(), in)
 }
 
-// CreateIn creates a mapping of the project's tier on the issuer named by in.Issuer (Q-CI-26).
-func (s *MappingService) CreateIn(ctx context.Context, caller Actor, project string, in MappingInput) (MappingResult, error) {
+// CreateIn creates a mapping of the project's tier on the issuer named by in.Issuer (Q-CI-26); rights bound the save of a
+// Maintainer (R-CI-019, Q-CI-98), nil for an Owner and the holder of ci:write.
+func (s *MappingService) CreateIn(ctx context.Context, caller Actor, project string, rights *claims.Rights, in MappingInput) (MappingResult, error) {
 	if wellknown.IsProject(project) {
 		return MappingResult{}, errs.E(errs.Conflict, errs.CodeManagedByProduct, "The project upstream has no CI mappings (R-AUTHZ-041).")
 	}
 	if in.Issuer == "" {
 		return MappingResult{}, mappingViolation([]errs.FieldError{field("/issuer", "required", "A project's mapping names its issuer.")})
 	}
-	return s.create(ctx, caller, in.Issuer, projectTier(project), in)
+	tr := projectTier(project)
+	tr.rights = rights
+	return s.create(ctx, caller, in.Issuer, tr, in)
 }
 
 func (s *MappingService) create(ctx context.Context, caller Actor, issuerName string, tr tierRef, in MappingInput) (MappingResult, error) {
@@ -433,15 +489,16 @@ func (s *MappingService) lockMappingOf(ctx context.Context, qs *q.Queries, issue
 // a project's tier keeps the bounds of its tier when a system administrator replaces it. Every replacement that
 // is not a pure widening (widens) ends the grants of the tokens already issued through the mapping (endGrants).
 func (s *MappingService) Replace(ctx context.Context, caller Actor, issuer, name string, expected int64, in MappingInput) (MappingResult, error) {
-	return s.replace(ctx, caller, issuer, name, TierSystem, expected, in)
+	return s.replace(ctx, caller, issuer, name, TierSystem, nil, expected, in)
 }
 
-// ReplaceIn is the full replacement of a project's mapping under If-Match; name and issuer are immutable.
-func (s *MappingService) ReplaceIn(ctx context.Context, caller Actor, project, issuer, name string, expected int64, in MappingInput) (MappingResult, error) {
-	return s.replace(ctx, caller, issuer, name, ProjectTier(project), expected, in)
+// ReplaceIn is the full replacement of a project's mapping under If-Match; name and issuer are immutable. rights bound a
+// Maintainer's replace (Q-CI-98): the mapping as stored and after the change are within them.
+func (s *MappingService) ReplaceIn(ctx context.Context, caller Actor, project string, rights *claims.Rights, issuer, name string, expected int64, in MappingInput) (MappingResult, error) {
+	return s.replace(ctx, caller, issuer, name, ProjectTier(project), rights, expected, in)
 }
 
-func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name, tier string, expected int64, in MappingInput) (MappingResult, error) {
+func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name, tier string, rights *claims.Rights, expected int64, in MappingInput) (MappingResult, error) {
 	if in.Name == "" {
 		in.Name = name
 	}
@@ -465,7 +522,7 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 		if err != nil {
 			return err
 		}
-		out, err = s.replaceTx(ctx, tx, qs, caller, is, before, in)
+		out, err = s.replaceTx(ctx, tx, qs, caller, is, before, rights, in)
 		return err
 	})
 	if err != nil {
@@ -476,12 +533,16 @@ func (s *MappingService) replace(ctx context.Context, caller Actor, issuer, name
 
 // replaceTx replaces the mapping before in the caller's transaction, which holds the issuer row FOR UPDATE and has
 // read before under it at the version the client expects.
-func (s *MappingService) replaceTx(ctx context.Context, tx meta.Tx, qs *q.Queries, caller Actor, is Issuer, before Mapping, in MappingInput) (MappingResult, error) {
+func (s *MappingService) replaceTx(ctx context.Context, tx meta.Tx, qs *q.Queries, caller Actor, is Issuer, before Mapping, rights *claims.Rights, in MappingInput) (MappingResult, error) {
 	actor := actorOf(caller)
 	var out MappingResult
 	err := func() error {
 		tr := tierOf(before)
+		tr.rights = rights
 		if err := availableTo(is, tr); err != nil {
+			return err
+		}
+		if err := storedWithinOwnRights(ctx, qs, rights, before); err != nil {
 			return err
 		}
 		sv, err := s.check(ctx, qs, is, tr, before.ProjectID, before.PrincipalID, in)
@@ -551,24 +612,17 @@ func (s *MappingService) setStatus(ctx context.Context, tx meta.Tx, qs *q.Querie
 
 // Delete deletes the mapping, revokes its tokens and deletes its principal. expected is optional.
 func (s *MappingService) Delete(ctx context.Context, caller Actor, issuer, name string, expected int64) error {
-	return s.delete(ctx, caller, issuer, name, "", expected)
+	return s.deleteOf(ctx, caller, issuer, TierSystem, name, nil, expected)
 }
 
-// DeleteIn deletes a project's mapping, revokes its tokens and deletes its principal.
-func (s *MappingService) DeleteIn(ctx context.Context, caller Actor, project, issuer, name string, expected int64) error {
-	return s.delete(ctx, caller, issuer, name, project, expected)
-}
-
-func (s *MappingService) delete(ctx context.Context, caller Actor, issuer, name, project string, expected int64) error {
-	tier := TierSystem
-	if project != "" {
-		tier = ProjectTier(project)
-	}
-	return s.deleteOf(ctx, caller, issuer, tier, name, expected)
+// DeleteIn deletes a project's mapping, revokes its tokens and deletes its principal; rights bound a Maintainer's delete to a
+// mapping within them as stored (Q-CI-98).
+func (s *MappingService) DeleteIn(ctx context.Context, caller Actor, project string, rights *claims.Rights, issuer, name string, expected int64) error {
+	return s.deleteOf(ctx, caller, issuer, ProjectTier(project), name, rights, expected)
 }
 
 // deleteOf deletes the mapping name of the tier, revokes its tokens and deletes its principal.
-func (s *MappingService) deleteOf(ctx context.Context, caller Actor, issuer, tier, name string, expected int64) error {
+func (s *MappingService) deleteOf(ctx context.Context, caller Actor, issuer, tier, name string, rights *claims.Rights, expected int64) error {
 	actor := actorOf(caller)
 	return s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		qs, err := queriesOf(tx)
@@ -577,6 +631,9 @@ func (s *MappingService) deleteOf(ctx context.Context, caller Actor, issuer, tie
 		}
 		is, before, err := s.lockMappingOf(ctx, qs, issuer, tier, name, expected)
 		if err != nil {
+			return err
+		}
+		if err := storedWithinOwnRights(ctx, qs, rights, before); err != nil {
 			return err
 		}
 		if err := s.revokeTokens(ctx, tx, qs, caller, before); err != nil {

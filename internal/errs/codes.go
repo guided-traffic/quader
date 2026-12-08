@@ -299,6 +299,9 @@ const (
 	// CodeMappingsOutsideDelegation: a delegation change would leave mappings of its tier outside the new bounds
 	// (R-CI-023, Q-CI-96); the problem lists them in `mappings`.
 	CodeMappingsOutsideDelegation = "mappings_outside_delegation"
+	// CodeOutsideOwnRights: a mapping of a project's tier that a Maintainer saves, replaces or deletes grants beyond what the
+	// Maintainer holds itself (R-CI-019, Q-CI-98); 403 with errors[].
+	CodeOutsideOwnRights = "outside_own_rights"
 )
 
 // <<< M4 ci
@@ -1115,6 +1118,7 @@ var registry = []CodeInfo{
 	{CodeMappingsWidened, Conflict, "Mappings widened", "The policy change would give CI mappings that the policy or one of its groups lists deploy, overwrite or delete that their save rules refuse (pin_required, unprotected_write, unpinned_write), or an every-job mapping anything but read (every_job_read_only); the problem names those the caller may read in mappings. Change the mappings first, or leave the policy as it is."},
 	{CodeOutsideDelegation, Forbidden, "Outside the delegation", "A mapping of a delegation's tier pins one of the delegation's repository or tenant IDs at the top level of its condition, grants inline only, on repositories the delegation's selectors cover and with its actions, and within its lifetime bound; errors[] names every member outside it."},
 	{CodeMappingsOutsideDelegation, Conflict, "Mappings outside the delegation", "The change of a delegation would leave mappings of its tier outside its new bounds; the problem lists them in mappings. Change or delete them first."},
+	{CodeOutsideOwnRights, Forbidden, "Outside your own rights", "A Maintainer of a project writes the project's CI mappings within its own rights: every inline grant on repositories and with actions it holds itself (a pattern, a class or a template only with actions it holds on every repository of the project), policies only where it holds what they give on every repository of the project. It replaces and deletes only a mapping that is within them; errors[] names every member outside."},
 	// <<< M4 ci
 	//
 	// >>> M4b vulnerabilities

@@ -283,7 +283,8 @@ export const NAV_AREAS: readonly NavArea[] = [
 /**
  * The entries of the sidebar of project `key` (Q-UI-129, Q-UI-216: the repositories first). Repositories, packages, vulnerabilities and members are
  * for every caller who sees the project (the API decides what each shows); the policies, service accounts and CI
- * identity are for the capability holders and the project's Owners, as their endpoints are (R-AUTHZ-026); the settings
+ * identity are for the capability holders and the project's Owners, as their endpoints are (R-AUTHZ-026), and the CI identity for its
+ * Maintainers as well (R-CI-019, Q-CI-97); the settings
  * are read by every member and changed by the Owner and `projects:write`. A plain user of the project (R-UI-067: at most a reader,
  * no system role) gets the content alone; the project's members and settings are its About section on the repository list
  * (Q-UI-317), the read-only screens stay reachable by their address.
@@ -309,7 +310,10 @@ export function projectEntries(key: string, session: SessionStore): readonly Nav
     ...(manages('usage:read') ? [{ route: at('usage'), icon: 'query_stats', label: $localize`:@@nav.usage:Usage` }] : []),
     // <<< W-26 limits
     // >>> M4 ci
-    ...(manages('ci:read') ? [{ route: at('ci'), icon: 'rocket_launch', label: $localize`:@@nav.ci:CI identity` }] : []),
+    // A Maintainer writes the project's CI mappings within its own rights (R-CI-019, Q-CI-97).
+    ...(manages('ci:read') || session.projectRole(key) === 'maintainer'
+      ? [{ route: at('ci'), icon: 'rocket_launch', label: $localize`:@@nav.ci:CI identity` }]
+      : []),
     // <<< M4 ci
   ];
   return [

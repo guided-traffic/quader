@@ -238,12 +238,12 @@ func TestR_CI_019_AProjectOwnerManagesTheMappingsOfItsProject(t *testing.T) {
 		}
 	})
 
-	t.Run("R-AUTHZ-026 only an Owner of the project reaches its CI routes, a lower role does not", func(t *testing.T) {
-		p.epoch = p.addMember("web", p.aliceID, "maintainer")
+	t.Run("R-AUTHZ-026 a Developer of the project does not reach its CI routes", func(t *testing.T) {
+		p.epoch = p.addMember("web", p.aliceID, "developer")
 		for _, op := range []struct{ method, path string }{{"GET", path}, {"POST", path}, {"GET", path + "/gitlab-main/web-publish"}} {
 			r := p.as(a, p.alicePAT, op.method, op.path, webPublish("web-late", 500))
 			if r.Status != 403 && r.Status != 404 {
-				t.Errorf("%s %s answered %d to a maintainer", op.method, op.path, r.Status)
+				t.Errorf("%s %s answered %d to a developer", op.method, op.path, r.Status)
 			}
 		}
 		// The holder of ci:read keeps its reach.

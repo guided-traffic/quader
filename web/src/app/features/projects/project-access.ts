@@ -15,6 +15,14 @@ export function createState(session: SessionStore, project: string, capability: 
 }
 
 /**
+ * The state of a CI mapping's write in `project` (R-CI-019, Q-CI-97): enabled for the holder of `ci:write`, an Owner and a Maintainer of
+ * the project, whose saves the server bounds by its own rights; "denied" for everyone else.
+ */
+export function ciWriteState(session: SessionStore, project: string): CreateState {
+  return createState(session, project, 'ci:write') === 'enabled' || session.projectRole(project) === 'maintainer' ? 'enabled' : 'denied';
+}
+
+/**
  * The reason behind a disabled action of a project screen: whom to ask, the Owners of the project of the URL by name
  * (Q-UI-318); the missing capability where the screen is not a project's. Renders nothing for an enabled action. Give `id` to
  * the control's `aria-describedby`.

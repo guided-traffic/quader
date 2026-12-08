@@ -326,6 +326,11 @@ type Decider interface {
 	// question and audits nothing. An unknown project is false, as is one the subject
 	// is no Owner of, so the answer does not tell them apart.
 	OwnsOn(idx *Index, sub Subject, project string) bool
+	// ProjectWideOn returns the actions the subject holds on every repository of the named project, those of today and
+	// those created later: the actions of its role in force there, when its credential's scope does not narrow it by
+	// repository (a session, a token that inherits); none otherwise. It is a question and audits nothing (R-CI-019,
+	// Q-CI-98: what a project's Maintainer may grant to a CI mapping through a pattern, a template or a policy).
+	ProjectWideOn(idx *Index, sub Subject, project string) ActionSet
 	// WikiReadableOn reports whether the subject may read the wiki of the coordinate's package in its repository, on the index
 	// the request decides on (R-AUTHZ-034): the question form of a wiki read. Nothing is audited or counted. A handler asks it
 	// before it puts a wiki member into a document whose artifacts it serves, and leaves the member out on false.

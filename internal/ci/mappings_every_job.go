@@ -78,7 +78,7 @@ func (s *MappingService) PutEveryJob(ctx context.Context, caller Actor, issuer s
 		case expected != errs.AnyRevision && expected != before.Version:
 			return errs.Stale("The CI mapping", before.Version)
 		}
-		res, err = s.replaceTx(ctx, tx, qs, caller, is, before, in)
+		res, err = s.replaceTx(ctx, tx, qs, caller, is, before, nil, in)
 		return err
 	})
 	if err != nil {
@@ -90,5 +90,5 @@ func (s *MappingService) PutEveryJob(ctx context.Context, caller Actor, issuer s
 // DeleteEveryJob deletes the issuer's every-job mapping, revokes what its tokens hold of it and deletes its principal;
 // expected is optional (errs.AnyRevision).
 func (s *MappingService) DeleteEveryJob(ctx context.Context, caller Actor, issuer string, expected int64) error {
-	return s.deleteOf(ctx, caller, issuer, TierEveryJob, EveryJobName, expected)
+	return s.deleteOf(ctx, caller, issuer, TierEveryJob, EveryJobName, nil, expected)
 }

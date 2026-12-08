@@ -115,6 +115,25 @@ func TestR_AUTHZ_026_TheDeclarationOfAProjectRole(t *testing.T) {
 			t.Errorf("owner of another project: %d, want 404: a project the caller is no member of answers like a missing one", got)
 		}
 	})
+	t.Run("R-CI-019 the maintainer role of the declaration admits a Maintainer and an Owner of the project, not a Developer", func(t *testing.T) {
+		// The CI service is not wired in this setup: an admitted caller reaches the handler, which answers 503.
+		const path = "/api/v1/projects/web/ci/mappings"
+		for name, tc := range map[string]struct {
+			c    projectCaller
+			want int
+		}{
+			"a Maintainer":                    {projectCaller{members: map[string]authz.ProjectRole{"web": authz.ProjectRoleMaintainer}}, 503},
+			"an Owner":                        {projectCaller{members: map[string]authz.ProjectRole{"web": authz.ProjectRoleOwner}, owns: map[string]bool{"web": true}}, 503},
+			"the holder of ci:read":           {projectCaller{caps: map[string]bool{"ci:read": true}}, 503},
+			"a Developer":                     {projectCaller{members: map[string]authz.ProjectRole{"web": authz.ProjectRoleDeveloper}}, 403},
+			"a Reader":                        {projectCaller{members: map[string]authz.ProjectRole{"web": authz.ProjectRoleReader}}, 403},
+			"a Maintainer of another project": {projectCaller{members: map[string]authz.ProjectRole{"shop": authz.ProjectRoleMaintainer}}, 404},
+		} {
+			if got := call(tc.c, path); got != tc.want {
+				t.Errorf("%s: %d, want %d", name, got, tc.want)
+			}
+		}
+	})
 	t.Run("R-AUTHZ-026 a Maintainer's PATCH of a repository's settings is refused, an Owner's reaches the handler", func(t *testing.T) {
 		// The repository service is not wired in this setup: an admitted caller reaches the handler, which answers 503.
 		patch := func(c projectCaller) int {

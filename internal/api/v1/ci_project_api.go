@@ -3,15 +3,20 @@ package v1
 import (
 	"net/http"
 
+	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/ci"
+	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The CI operations of a project (Q-CI-26), work packages W1 (the issuer choices), W3 (the mappings, the dry
 // run and the snippet) and W5 (the issuances). The declaration is {permission: ci:read | ci:write | tokens:read,
-// project: path.projectKey, projectRole: owner}: the shared step admits the capability holder or an Owner of
-// the project of the path.
+// project: path.projectKey, projectRole: maintainer}: the shared step admits the capability holder and a Maintainer or
+// an Owner of the project of the path (Q-CI-97). A Maintainer that is not the project's Owner and holds no ci:write
+// writes within its own rights: the create, the replace and the delete pass ownRights to the service (Q-CI-98).
 //
 // What each handler does beyond the narrowing, with the service of internal/ci:
 //
@@ -26,6 +31,42 @@ import (
 // projectMappings narrows the caller to the project and returns the mapping service.
 func (s *Server) projectMappings(_ *http.Request, _, _ string) (ci.Mappings, error) {
 	return s.ciMappingService()
+}
+
+// ownRights are the bounds of a project mapping's write by its caller (R-CI-019, Q-CI-97, Q-CI-98): nil for the holder of
+// ci:write and for an Owner of the project, who write within the rules of the tier alone; for a Maintainer, what it holds itself,
+// asked of the request's index: the actions of its role on every repository of the project (ProjectWide) and, per repository a
+// grant names by its key, the caller's own check (R-AUTHZ-023). The shared step admitted the caller as one of the three.
+func (s *Server) ownRights(r *http.Request, project string) (*claims.Rights, error) {
+	ctx := r.Context()
+	if held, err := s.holds(ctx, "ci:write"); err != nil || held {
+		return nil, err
+	}
+	if pa, ok := s.o.Access.(ProjectAccess); ok {
+		if owns, err := pa.Owns(ctx, project); err != nil || owns {
+			return nil, err
+		}
+	}
+	if s.o.Authz.Engine == nil {
+		return nil, errNoDecisionPoint()
+	}
+	acc, err := edge.Resolve(ctx, s.o.Authz.Engine, caller(r))
+	if err != nil {
+		return nil, err
+	}
+	var wide []claims.Action
+	for _, a := range acc.ProjectWide(project).Strings() {
+		wide = append(wide, claims.Action(a))
+	}
+	holds := func(key string, a claims.Action) bool {
+		name := qname.Repo{Project: project, Key: key}
+		if acc.Know(ctx, name) != nil {
+			return false
+		}
+		got, err := acc.Check([]authz.CheckItem{{Repository: name, Action: authz.Action(a)}})
+		return err == nil && len(got) == 1 && got[0]
+	}
+	return &claims.Rights{Project: project, Wide: wide, Holds: holds}, nil
 }
 
 // ListProjectCiIssuers implements GET /api/v1/projects/{key}/ci/issuers: the issuers read-only, name,
@@ -94,9 +135,13 @@ func (s *Server) CreateProjectCiMapping(w http.ResponseWriter, r *http.Request, 
 	if err == nil {
 		err = s.refuseInlinePaths(in, key)
 	}
+	var rights *claims.Rights
+	if err == nil {
+		rights, err = s.ownRights(r, key)
+	}
 	var res ci.MappingResult
 	if err == nil {
-		res, err = svc.CreateIn(r.Context(), caller(r), key, in)
+		res, err = svc.CreateIn(r.Context(), caller(r), key, rights, in)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -142,9 +187,13 @@ func (s *Server) ReplaceProjectCiMapping(w http.ResponseWriter, r *http.Request,
 	if err == nil {
 		err = s.refuseInlinePaths(in, key)
 	}
+	var rights *claims.Rights
+	if err == nil {
+		rights, err = s.ownRights(r, key)
+	}
 	var res ci.MappingResult
 	if err == nil {
-		res, err = svc.ReplaceIn(r.Context(), caller(r), key, issuer, name, expectedRevision(pre), in)
+		res, err = svc.ReplaceIn(r.Context(), caller(r), key, rights, issuer, name, expectedRevision(pre), in)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -161,8 +210,12 @@ func (s *Server) DeleteProjectCiMapping(w http.ResponseWriter, r *http.Request, 
 	if err == nil {
 		pre, err = ParseIfMatch(r)
 	}
+	var rights *claims.Rights
 	if err == nil {
-		err = svc.DeleteIn(r.Context(), caller(r), key, issuer, name, expectedRevision(pre))
+		rights, err = s.ownRights(r, key)
+	}
+	if err == nil {
+		err = svc.DeleteIn(r.Context(), caller(r), key, rights, issuer, name, expectedRevision(pre))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

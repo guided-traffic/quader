@@ -181,6 +181,11 @@ func (a *Access) Owns(project string) bool {
 	return a.D.OwnsOn(a.Index(), a.Subject, project)
 }
 
+// ProjectWide is the set of actions the subject holds on every repository of the project, now and later (authz.Decider.ProjectWideOn).
+func (a *Access) ProjectWide(project string) authz.ActionSet {
+	return a.D.ProjectWideOn(a.Index(), a.Subject, project)
+}
+
 // Check evaluates the subject's own rights for the given coordinates.
 func (a *Access) Check(items []authz.CheckItem) ([]bool, error) {
 	return a.D.CheckOn(a.Index(), a.Subject, items)

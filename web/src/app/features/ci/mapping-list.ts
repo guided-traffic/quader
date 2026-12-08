@@ -10,12 +10,16 @@ import { Needs } from '../../shared/access/needs';
 import { Confirm } from '../../shared/confirm-dialog';
 import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
-import { ProjectNeeds, createState } from '../projects/project-access';
+import { ProjectNeeds, ciWriteState } from '../projects/project-access';
 import { DelegationScope, ciRoutes, UnconfirmedNote } from './ci-common';
 import { summarizeCondition, summarizeGrants, tierLabel } from './ci-model';
 import { ErrorNotice } from '../../shared/error-notice';
 import { Busy } from '../../shared/ui/busy';
 import { Help } from '../../shared/ui/help';
+import { ProjectMember, ProjectsApi } from '../../api/projects-api';
+import { PrincipalLine } from '../../shared/ui/principal-line';
+import { PrincipalChoice } from '../../shared/ui/principal-field';
+import { localAdministratorName } from '../../shared/access/local-administrator';
 
 /**
  * The mappings of an issuer in evaluation order (R-UI-035, R-CI-009, R-CI-019): tier, then priority,
@@ -29,7 +33,7 @@ import { Help } from '../../shared/ui/help';
  */
 @Component({
   selector: 'quader-ci-mapping-list',
-  imports: [Busy, CdkMenu, CdkMenuItem, CdkMenuTrigger, RouterLink, ErrorNotice, DataTable, Help, Needs, ProjectNeeds, UnconfirmedNote],
+  imports: [Busy, CdkMenu, CdkMenuItem, CdkMenuTrigger, RouterLink, ErrorNotice, DataTable, Help, Needs, PrincipalLine, ProjectNeeds, UnconfirmedNote],
   template: `
     <div class="toolbar">
       @if (writable() && !blocked()) {
@@ -82,6 +86,20 @@ import { Help } from '../../shared/ui/help';
                   ><quader-help [text]="suspendedHelp" [about]="suspendedName"
                 /></span>
               }
+              <!-- Who wrote a project's mapping: its Owners and its Maintainers write them (R-CI-019, Q-CI-97), and an Owner sees whose it
+                   is, under the name: a stacked row shows it with the name, and a table gains no column. -->
+              @if (project()) {
+                <div class="creator">
+                  <span class="muted" i18n="@@ci.mappings.created-by">Created by</span>
+                  @if (creator(m); as c) {
+                    @if (c.person) {
+                      <quader-principal-line [choice]="c.person" />
+                    } @else {
+                      <span>{{ c.words }}</span>
+                    }
+                  }
+                </div>
+              }
             </th>
             @if (project()) {
               <td translate="no">{{ m.issuer }}</td>
@@ -129,6 +147,14 @@ import { Help } from '../../shared/ui/help';
   `,
   styleUrl: '../../shared/access/access.scss',
   styles: `
+    .creator {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--quader-space-1) var(--quader-space-2);
+      margin-block-start: var(--quader-space-1);
+      font-weight: normal;
+    }
     td.wrap {
       overflow-wrap: anywhere;
       min-inline-size: 14rem;
@@ -149,6 +175,9 @@ export class MappingList {
   readonly delegate = input(false);
 
   private readonly api = inject(CiApi);
+  private readonly projects = inject(ProjectsApi);
+  /** The project's members, whose display names and avatars name a mapping's creator as a person (R-UI-150); empty where unread. */
+  private readonly members = signal<readonly ProjectMember[]>([]);
   private readonly confirmer = inject(Confirm);
   private readonly notifier = inject(Notifier);
   private readonly session = inject(SessionStore);
@@ -167,7 +196,7 @@ export class MappingList {
   protected readonly loading = signal(false);
   protected readonly error = signal<ApiError | null>(null);
 
-  protected readonly state = computed(() => createState(this.session, this.project() ?? '', 'ci:write'));
+  protected readonly state = computed(() => ciWriteState(this.session, this.project() ?? ''));
   protected readonly writable = computed(() =>
     this.delegate() ? true : this.project() ? this.state() === 'enabled' : this.session.has('ci:write'),
   );
@@ -215,6 +244,25 @@ export class MappingList {
   protected condition = (m: CiMapping): string => summarizeCondition(m.match, true, m.labels ?? {});
   protected grants = (m: CiMapping): string[] => summarizeGrants(m.grants);
   protected lifetime = (m: CiMapping): string => (m.maxTtlSeconds ? formatDuration(m.maxTtlSeconds, this.locale) : '–');
+  /**
+   * The creator of a project's mapping as the screens name a principal (R-UI-150): a person with its avatar, display name and username
+   * (from the project's members, where it is one; else its username), a service account as one; the local administrator in words, as the
+   * audit log names it; any other actor by what the server stored.
+   */
+  protected creator = (m: CiMapping): { readonly person?: PrincipalChoice; readonly words?: string } | null => {
+    const by = m.createdBy;
+    if (!by) return null;
+    const colon = by.indexOf(':');
+    const kind = colon > 0 ? by.slice(0, colon) : '';
+    const name = colon > 0 ? by.slice(colon + 1) : by;
+    if (kind === 'user') {
+      const member = this.members().find((p) => p.kind === 'user' && p.name === name);
+      return { person: { ref: by, kind: 'user', name, displayName: member?.displayName ?? null, id: member?.id ?? null, avatarUrl: member?.avatarUrl ?? null } };
+    }
+    if (kind === 'service_account') return { person: { ref: `sa:${name}`, kind: 'service_account', name } };
+    if (kind === 'break_glass') return { words: localAdministratorName() };
+    return { words: by };
+  };
 
   /** The project whose routes address the row: the screen's, or the row's own tier in an issuer's list (gap of R-UI-035). */
   private projectOf(m?: CiMapping): string | null {
@@ -255,7 +303,14 @@ export class MappingList {
     this.loading.set(true);
     try {
       // The every-job mapping has its own section above the list (R-CI-039); the list holds the mappings a condition selects.
-      this.mappings.set((await this.api.listMappings(this.issuer(), this.project(), this.delegation())).filter((m) => m.tier !== 'every-job'));
+      const project = this.project();
+      // A project's members name the creators (any member reads them); a failure leaves the usernames.
+      const [list, members] = await Promise.all([
+        this.api.listMappings(this.issuer(), project, this.delegation()),
+        project ? this.projects.members(project).catch(() => []) : Promise.resolve([]),
+      ]);
+      this.members.set(members);
+      this.mappings.set(list.filter((m) => m.tier !== 'every-job'));
       this.error.set(null);
       this.loaded.set(true);
     } catch (e) {

@@ -41,10 +41,12 @@ type Requirement struct {
 	// ProjectRole widens a Permission declaration to the members of a project
 	// (Q-AUTHZ-207, Q-AUTHZ-208): {permission: <capability>, project: path.projectKey,
 	// projectRole: owner} admits a caller that holds the capability, or is an Owner of the
-	// addressed project (through a session or a token with admin: true); projectRole: reader
-	// admits a member of the addressed project, whatever its role. Without project the
-	// declaration admits a member of any project (GET /projects), and the handler narrows
-	// the answer to the caller's projects. Project is a value expression (path.<name>).
+	// addressed project (through a session or a token with admin: true); projectRole: maintainer
+	// (with project only) admits a member whose role in force in the addressed project is Maintainer or
+	// Owner, and the handler bounds what such a Maintainer does by its own rights (the CI mappings of a
+	// project, R-CI-019, Q-CI-97); projectRole: reader admits a member of the addressed project, whatever
+	// its role. Without project the declaration admits a member of any project (GET /projects), and the
+	// handler narrows the answer to the caller's projects. Project is a value expression (path.<name>).
 	ProjectRole string
 	// Project is the value expression of the project ProjectRole is about.
 	Project string
@@ -145,42 +147,7 @@ func parseRequirement(raw map[string]any) (Requirement, error) {
 	case "ciDelegation,permission":
 		return parseCIDelegation(raw)
 	case "permission", "permission,projectRole", "permission,project,projectRole", "delegatedManager,permission,project,projectRole":
-		name, ok := raw["permission"].(string)
-		if !ok || name == "" {
-			return Requirement{}, fmt.Errorf("permission must name a permission")
-		}
-		if !authz.Capability(name).Valid() {
-			return Requirement{}, fmt.Errorf("permission %q is not a capability of R-AUTHZ-010", name)
-		}
-		q := Requirement{Permission: name}
-		if v, has := raw["projectRole"]; has {
-			role, _ := v.(string)
-			if role != "owner" && role != "reader" {
-				return Requirement{}, fmt.Errorf("projectRole %v is not owner or reader", v)
-			}
-			q.ProjectRole = role
-		}
-		if v, has := raw["project"]; has {
-			src, _ := v.(string)
-			if !sourceRE.MatchString(src) {
-				return Requirement{}, fmt.Errorf("project %v is not a value expression (query.<name> or path.<name>)", v)
-			}
-			if q.ProjectRole == "" {
-				return Requirement{}, fmt.Errorf("project needs projectRole")
-			}
-			q.Project = src
-		}
-		if v, has := raw["delegatedManager"]; has {
-			src, _ := v.(string)
-			if src != "any" && !sourceRE.MatchString(src) {
-				return Requirement{}, fmt.Errorf("delegatedManager %v is neither any nor a value expression (query.<name> or path.<name>)", v)
-			}
-			if q.ProjectRole != "owner" {
-				return Requirement{}, fmt.Errorf("delegatedManager needs projectRole: owner")
-			}
-			q.DelegatedManager = src
-		}
-		return q, nil
+		return parsePermissionForm(raw)
 	case "role":
 		name, ok := raw["role"].(string)
 		if !ok || !authz.Role(name).Valid() {
@@ -189,6 +156,51 @@ func parseRequirement(raw map[string]any) (Requirement, error) {
 		return Requirement{Role: name}, nil
 	}
 	return Requirement{}, fmt.Errorf("the declaration %v has a form this build does not enforce (public, authenticated[+publicSwitch], permission[+project][+projectRole][+delegatedManager], permission+ciDelegation, role, action+project+repository[+package][+path])", raw)
+}
+
+// parsePermissionForm decodes {permission[, project][, projectRole][, delegatedManager]} (R-API-008): a capability, widened to
+// the members of a project by their role (owner, maintainer with a project only, reader) and, for an Owner's declaration with a
+// project, to the delegated managers of its policies.
+func parsePermissionForm(raw map[string]any) (Requirement, error) {
+	name, ok := raw["permission"].(string)
+	if !ok || name == "" {
+		return Requirement{}, fmt.Errorf("permission must name a permission")
+	}
+	if !authz.Capability(name).Valid() {
+		return Requirement{}, fmt.Errorf("permission %q is not a capability of R-AUTHZ-010", name)
+	}
+	q := Requirement{Permission: name}
+	if v, has := raw["projectRole"]; has {
+		role, _ := v.(string)
+		if role != "owner" && role != "maintainer" && role != "reader" {
+			return Requirement{}, fmt.Errorf("projectRole %v is not owner, maintainer or reader", v)
+		}
+		q.ProjectRole = role
+	}
+	if v, has := raw["project"]; has {
+		src, _ := v.(string)
+		if !sourceRE.MatchString(src) {
+			return Requirement{}, fmt.Errorf("project %v is not a value expression (query.<name> or path.<name>)", v)
+		}
+		if q.ProjectRole == "" {
+			return Requirement{}, fmt.Errorf("project needs projectRole")
+		}
+		q.Project = src
+	}
+	if q.ProjectRole == "maintainer" && q.Project == "" {
+		return Requirement{}, fmt.Errorf("projectRole: maintainer needs project")
+	}
+	if v, has := raw["delegatedManager"]; has {
+		src, _ := v.(string)
+		if src != "any" && !sourceRE.MatchString(src) {
+			return Requirement{}, fmt.Errorf("delegatedManager %v is neither any nor a value expression (query.<name> or path.<name>)", v)
+		}
+		if q.ProjectRole != "owner" {
+			return Requirement{}, fmt.Errorf("delegatedManager needs projectRole: owner")
+		}
+		q.DelegatedManager = src
+	}
+	return q, nil
 }
 
 // parseCIDelegation decodes {permission, ciDelegation} (R-CI-023): a capability and the value expression of the
@@ -545,7 +557,8 @@ func (s *Server) hideProject(r *http.Request, key string, refusal error) error {
 
 // projectRoleAdmits is the extra way in of a declaration that names projectRole (Q-AUTHZ-207): the
 // caller does not hold the capability, as a question without an audit event, and is an Owner of the
-// addressed project (projectRole owner), or a member of it (reader); without a project source an Owner of
+// addressed project (projectRole owner), a Maintainer or Owner of it (maintainer), or a member of it (reader); without a
+// project source an Owner of
 // any project, or a member of any project. A token is a member only of the projects its scope reaches (Q-AUTHZ-215: no scope,
 // inherit, admin: true, the system item projects:read, or a repository element that names the project). A caller that holds the capability, or is no member, is left to Access.Require, so the
 // refusal and its audit event are the ones of any capability. An Access that cannot answer the question
@@ -568,6 +581,17 @@ func (s *Server) projectRoleAdmits(r *http.Request, q Requirement) bool {
 	if q.ProjectRole == "owner" && project != "" {
 		owns, err := pa.Owns(ctx, project)
 		return err == nil && owns
+	}
+	if q.ProjectRole == "maintainer" {
+		// The role in force for the credential (Q-AUTHZ-215): an Owner through a token without admin: true holds what a
+		// Maintainer holds, and is admitted as one (R-CI-019, Q-CI-97).
+		members, err := pa.Memberships(ctx)
+		if err != nil {
+			return false
+		}
+		return slices.ContainsFunc(members, func(m authz.Membership) bool {
+			return m.Key == project && m.Role.AtLeast(authz.ProjectRoleMaintainer)
+		})
 	}
 	if q.ProjectRole == "owner" {
 		// Without a project source, an Owner of any project (R-API-082: the profiles, the explanation, the blocks and the

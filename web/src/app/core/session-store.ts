@@ -101,6 +101,14 @@ export class SessionStore {
   }
 
   /**
+   * Whether the caller writes the CI mappings of `project` within its own rights (R-CI-019, Q-CI-97): a Maintainer of the project that
+   * is not its Owner and holds no `ci:write`. The server bounds each of its saves by what it holds itself (`403 outside_own_rights`).
+   */
+  writesCiWithinOwnRights(key: string | null | undefined): boolean {
+    return !this.has('ci:write') && this.projectRole(key) === 'maintainer';
+  }
+
+  /**
    * Whether the caller may change the policies of `project` (`null`: the global ones): the capability, or the
    * Owner role of the project (R-AUTHZ-026).
    */

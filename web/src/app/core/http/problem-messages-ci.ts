@@ -78,6 +78,8 @@ export function describeCiProblem(code: string | null): string | null {
       return $localize`:@@problem.ci.browse-provider-invalid:Choose a provider connection of this CI system's kind, or none.`;
     case 'outside_delegation':
       return $localize`:@@problem.ci.outside-delegation:This is outside what the delegation allows: its CI repositories, its repositories, its actions and its lifetime.`;
+    case 'outside_own_rights':
+      return $localize`:@@problem.ci.outside-own-rights:This is beyond your own rights in the project: a Maintainer's mapping grants only what the Maintainer holds itself.`;
     case 'mappings_outside_delegation':
       return $localize`:@@problem.ci.mappings-outside-delegation:The change would leave mappings of the delegation outside it. Change or delete them first.`;
     case 'invalid_labels':

@@ -168,12 +168,16 @@ type Mappings interface {
 	ListIn(ctx context.Context, project string) ([]Mapping, error)
 	// GetIn returns one project mapping; a mapping of another tier is 404.
 	GetIn(ctx context.Context, project, issuer, name string) (Mapping, error)
-	// CreateIn creates a mapping of the project's tier on the issuer named by in.Issuer.
-	CreateIn(ctx context.Context, actor Actor, project string, in MappingInput) (MappingResult, error)
-	// ReplaceIn is the full replacement under If-Match; name and issuer are immutable.
-	ReplaceIn(ctx context.Context, actor Actor, project, issuer, name string, expected int64, in MappingInput) (MappingResult, error)
-	// DeleteIn deletes the mapping, revokes its tokens and deletes its principal.
-	DeleteIn(ctx context.Context, actor Actor, project, issuer, name string, expected int64) error
+	// CreateIn creates a mapping of the project's tier on the issuer named by in.Issuer. rights bound the save of a Maintainer of
+	// the project who is not its Owner and holds no ci:write by what it holds itself (R-CI-019, Q-CI-97, Q-CI-98): 403
+	// outside_own_rights; nil leaves the bounds of the tier alone.
+	CreateIn(ctx context.Context, actor Actor, project string, rights *claims.Rights, in MappingInput) (MappingResult, error)
+	// ReplaceIn is the full replacement under If-Match; name and issuer are immutable. With rights the mapping as stored and
+	// after the change are within them.
+	ReplaceIn(ctx context.Context, actor Actor, project string, rights *claims.Rights, issuer, name string, expected int64, in MappingInput) (MappingResult, error)
+	// DeleteIn deletes the mapping, revokes its tokens and deletes its principal. With rights the mapping as stored is within
+	// them.
+	DeleteIn(ctx context.Context, actor Actor, project string, rights *claims.Rights, issuer, name string, expected int64) error
 	// EvaluateIn is the dry run over the project's tier only, so the trace shows nothing of another
 	// tier (MappingSet.OnlyTier).
 	EvaluateIn(ctx context.Context, project, issuer string, req EvaluateRequest) (EvaluateResult, error)

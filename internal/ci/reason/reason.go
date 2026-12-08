@@ -155,3 +155,8 @@ const (
 // repository or an action the delegation does not hold, names a policy or a group, or asks for a longer lifetime than the
 // delegation allows (R-CI-023). The answer is 403: the save is well formed, its author may not make it.
 const OutsideDelegation Reason = "outside_delegation"
+
+// OutsideOwnRights: a mapping a project's Maintainer saves grants on a repository or an action the Maintainer does not hold itself,
+// through an inline grant, a pattern or template that may reach beyond what it holds, or a policy that gives more than it holds on
+// every repository of the project (R-CI-019, Q-CI-98). The answer is 403: the save is well formed, its author may not make it.
+const OutsideOwnRights Reason = "outside_own_rights"

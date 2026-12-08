@@ -35,7 +35,7 @@ func tablePermission(q Requirement) string {
 	case q.Authenticated:
 		return "authenticated"
 	case q.Permission != "" && q.ProjectRole != "":
-		who := map[string]string{"owner": "Owner", "reader": "a member"}[q.ProjectRole]
+		who := map[string]string{"owner": "Owner", "maintainer": "Maintainer or Owner", "reader": "a member"}[q.ProjectRole]
 		if q.Project == "" {
 			who = map[string]string{"owner": "an Owner", "reader": "a member"}[q.ProjectRole]
 			return "`" + q.Permission + "` or " + who + " of any project"

@@ -188,6 +188,8 @@ func projectRole(r string) (string, error) {
 	switch r {
 	case "reader":
 		return "Reader", nil
+	case "maintainer":
+		return "Maintainer or Owner", nil
 	case "owner":
 		return "Owner", nil
 	}

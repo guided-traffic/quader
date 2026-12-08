@@ -15,6 +15,8 @@ import { ClaimTester } from './claim-tester';
 import { MappingEditor } from './mapping-editor';
 import { ProjectCi } from './project-ci';
 import { projectEntries } from '../../core/navigation';
+import { ProjectsApi } from '../../api/projects-api';
+import { FakeProjectsApi } from '../../api/testing/fakes-projects';
 import { SessionStore } from '../../core/session-store';
 
 type Get = <A>(token: abstract new (...args: never[]) => A) => A;
@@ -49,6 +51,19 @@ function projectAdmin() {
       principals: ['user:alice'],
       projects: [{ key: 'web', role: 'owner' }],
     };
+    (get(RepositoriesApi) as FakeRepositoriesApi).repositories.forEach((r) => (r.project = r.key === 'generic-local' ? 'web' : r.project));
+  };
+}
+
+/**
+ * A caller without any capability that is a Maintainer of `web` (R-CI-019, Q-CI-97); its own check holds `holds` per repository key,
+ * read and deploy on generic-local and nothing on releases unless given.
+ */
+function projectMaintainer(holds: Record<string, readonly string[]> = { 'generic-local': ['read', 'deploy'] }) {
+  return (get: Get): void => {
+    const session = get(SessionApi) as FakeSessionApi;
+    session.meResult = { roles: [], capabilities: [], principals: ['user:carol'], projects: [{ key: 'web', role: 'maintainer' }] };
+    session.allow = (c) => (holds[c.repository.replace(/^web\//, '')] ?? []).includes(c.action);
     (get(RepositoriesApi) as FakeRepositoriesApi).repositories.forEach((r) => (r.project = r.key === 'generic-local' ? 'web' : r.project));
   };
 }
@@ -530,6 +545,96 @@ describe('The mapping editor of a project (R-CI-019)', () => {
   });
 });
 
+describe("A Maintainer's editor of the project's mappings (R-CI-019)", () => {
+  const inputs = { project: 'web', issuer: 'gitlab-com' };
+
+  it('R-CI-019 offers only the repositories and the actions the Maintainer holds itself, from its own check, and no @any', async () => {
+    const { root, fixture, get } = await renderScreen(MappingEditor, { inputs, capabilities: [], setup: projectMaintainer() });
+    expect(root.querySelector('[data-testid="ci-own-rights"]')).not.toBeNull();
+    buttonByText(root, 'Add inline grant').click();
+    await settle(fixture);
+    const quick = text(root.querySelector('.quick')!);
+    expect(quick).toContain('generic-local');
+    expect(quick).not.toContain('releases');
+    expect(quick).not.toContain('@any');
+    const actions = [...root.querySelectorAll('.actions-set quader-checkbox')].map((c) => text(c));
+    expect(actions).toEqual(['read', 'deploy']);
+    expect(text(root)).toContain('One key per line of a repository you hold the actions on.');
+    // One call of its own check asks every inline action on every repository of the project.
+    const asked = (get(SessionApi) as FakeSessionApi).checkCalls.flat();
+    expect(asked).toContainEqual({ repository: 'web/releases', action: 'overwrite' });
+    expect(asked).toHaveLength(2 * 5);
+    await expectAccessible(root);
+  });
+
+  it('R-CI-019 an action the stored mapping holds stays offered to the Maintainer, so its save never drops it unseen', async () => {
+    const { root } = await renderScreen(MappingEditor, {
+      inputs: { ...inputs, mapping: 'web-x' },
+      capabilities: [],
+      setup: (g) => {
+        projectMaintainer()(g);
+        ci(g).mappings = [
+          sampleMapping({
+            name: 'web-x',
+            tier: 'project:web',
+            project: 'web',
+            grants: { inline: [{ repositories: ['generic-local'], packages: { include: ['*'] }, actions: ['read', 'deploy', 'overwrite'] }] },
+          }),
+        ];
+      },
+    });
+    const actions = [...root.querySelectorAll('.actions-set quader-checkbox')].map((c) => text(c));
+    expect(actions).toEqual(['read', 'deploy', 'overwrite']);
+    expect(checkbox(root, 'overwrite').checked).toBe(true);
+  });
+
+  it('R-CI-019 a Maintainer who holds read on every repository is offered @any', async () => {
+    const { root, fixture } = await renderScreen(MappingEditor, {
+      inputs,
+      capabilities: [],
+      setup: projectMaintainer({ 'generic-local': ['read', 'deploy'], releases: ['read'] }),
+    });
+    buttonByText(root, 'Add inline grant').click();
+    await settle(fixture);
+    expect(text(root.querySelector('.quick')!)).toContain('@any');
+  });
+
+  it('R-CI-019 a 403 outside_own_rights says at each member why it is beyond the Maintainer\'s own rights', async () => {
+    const { root, fixture, get } = await renderScreen(MappingEditor, { inputs, capabilities: [], setup: projectMaintainer() });
+    typeInto(root, 'Name', 'web-publish');
+    type(valueArea(root), '4242');
+    buttonByText(root, 'Add inline grant').click();
+    await settle(fixture);
+    ci(get).failure = new ApiError(
+      403,
+      {
+        code: 'outside_own_rights',
+        errors: [
+          { pointer: '/grants/inline/0/repositories/0', code: 'outside_own_rights', detail: 'a pattern, a class or a template may reach a repository you do not hold deploy on' },
+          { pointer: '/grants/inline/0/actions/1', code: 'outside_own_rights', detail: 'you do not hold "deploy" on releases' },
+        ],
+      },
+      'r',
+    );
+    buttonByText(root, 'Create mapping').click();
+    await sleep(fixture, 100);
+    const grant = text(root.querySelector('.inline-grant')!);
+    expect(grant).toContain('A pattern, @any or a template may reach a repository you do not hold these actions on.');
+    expect(grant).toContain('You do not hold this action yourself on every repository of the grant.');
+    expect(text(root.querySelector('quader-error-summary')!)).toContain('A mapping you write grants only what you hold.');
+  });
+
+  it("R-CI-019 an Owner's editor is not bounded: every repository, every action and @any, and no own check", async () => {
+    const { root, fixture, get } = await renderScreen(MappingEditor, { inputs, capabilities: [], setup: projectAdmin() });
+    expect(root.querySelector('[data-testid="ci-own-rights"]')).toBeNull();
+    buttonByText(root, 'Add inline grant').click();
+    await settle(fixture);
+    expect(text(root.querySelector('.quick')!)).toContain('@any');
+    expect(root.querySelectorAll('.actions-set quader-checkbox')).toHaveLength(5);
+    expect((get(SessionApi) as FakeSessionApi).checkCalls).toEqual([]);
+  });
+});
+
 describe('The claim tester (R-UI-036, R-CI-019)', () => {
   const claimsArea = (root: HTMLElement): HTMLTextAreaElement => root.querySelector('#ci-t-claims') as HTMLTextAreaElement;
   const future = Math.floor(Date.now() / 1000) + 3600;
@@ -820,6 +925,38 @@ describe('The CI identity of a project (R-UI-035)', () => {
     await expectAccessible(root);
   });
 
+  it('R-CI-019 a Maintainer of the project writes its mappings, and the list names who created each one', async () => {
+    const { root, fixture } = await renderScreen(ProjectCi, {
+      inputs: { project: 'web' },
+      capabilities: [],
+      setup: (g) => {
+        projectMaintainer()(g);
+        ci(g).mappings = [
+          sampleMapping({ name: 'web-x', tier: 'project:web', project: 'web', createdBy: 'user:carol' }),
+          sampleMapping({ name: 'web-y', tier: 'project:web', project: 'web', priority: 200, createdBy: 'user:alice' }),
+          sampleMapping({ name: 'web-z', tier: 'project:web', project: 'web', priority: 300, createdBy: 'break_glass:admin' }),
+        ];
+        (g(ProjectsApi) as FakeProjectsApi).memberLists['web'] = [
+          { project: 'web', principal: 'user:carol', kind: 'user', name: 'carol', id: '00000000-0000-4000-8000-00000000c4a0', displayName: 'Carol Meyer', avatarUrl: null, role: 'maintainer' },
+        ];
+      },
+    });
+    await settle(fixture);
+    const list = root.querySelector('quader-ci-mapping-list')!;
+    expect(list.querySelector('a[href="/projects/web/ci/mappings/new"]')).toBeTruthy();
+    const names = [...list.querySelectorAll('tbody tr th')].map((th) => text(th));
+    // A person as everywhere: its display name from the project's members and its username, never `user:…`.
+    expect(names[0]).toContain('Created by');
+    expect(names[0]).toContain('Carol Meyer');
+    expect(names[0]).toContain('@carol');
+    expect(names[0]).not.toContain('user:');
+    expect(list.querySelector('tbody tr th quader-principal-line quader-avatar')).not.toBeNull();
+    expect(names[1]).toContain('@alice');
+    expect(names[2]).toContain('Local administrator');
+    expect(names[2]).not.toContain('break_glass');
+    await expectAccessible(root);
+  });
+
   it('R-CI-035 with no CI system available to projects the screen says so, "New mapping" is unavailable and a kept mapping reads suspended', async () => {
     const { root, fixture } = await renderScreen(ProjectCi, {
       inputs: { project: 'web' },
@@ -850,9 +987,17 @@ describe('The project sidebar links to the CI identity (R-UI-035, R-UI-002)', ()
       .flatMap((e) => (e.kind === 'group' ? e.items : [e]))
       .some((i) => i.route === '/projects/web/ci');
 
-  it('R-UI-035 an Owner of the project and a holder of ci:read are offered it, others are not', async () => {
+  it('R-UI-035 an Owner and a Maintainer of the project and a holder of ci:read are offered it, others are not', async () => {
     const admin = await renderScreen(ProjectCi, { inputs: { project: 'web' }, capabilities: [], setup: projectAdmin() });
     expect(offered(admin.get)).toBe(true);
+    const maintainer = await renderScreen(ProjectCi, { inputs: { project: 'web' }, capabilities: [], setup: projectMaintainer() });
+    expect(offered(maintainer.get)).toBe(true);
+    const developer = await renderScreen(ProjectCi, {
+      inputs: { project: 'web' },
+      capabilities: [],
+      setup: (g) => ((g(SessionApi) as FakeSessionApi).meResult = { roles: [], capabilities: [], projects: [{ key: 'web', role: 'developer' }] }),
+    });
+    expect(offered(developer.get)).toBe(false);
     const auditor = await renderScreen(ProjectCi, { inputs: { project: 'web' }, capabilities: ['projects:read', 'ci:read'] });
     expect(offered(auditor.get)).toBe(true);
     const other = await renderScreen(ProjectCi, { inputs: { project: 'web' }, capabilities: ['projects:read'] });

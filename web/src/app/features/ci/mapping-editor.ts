@@ -25,10 +25,12 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { ErrorSummary, SummaryItem, fieldMessage, problemsAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { HasUnsavedChanges } from '../../shared/unsaved-guard';
-import { ProjectNeeds, createState } from '../projects/project-access';
+import { ProjectNeeds, ciWriteState } from '../projects/project-access';
 import { Needs } from '../../shared/access/needs';
 import { CiWarnings, DelegationScope, UnconfirmedNote, changedMembers, ciRoutes, overwriteBody } from './ci-common';
 import { DelegationPin, delegationPins, outsideDelegationText } from './delegation-words';
+import { OwnRights, heldActions, heldRepositories, holdsEverywhere, outsideOwnRightsText } from './own-rights-words';
+import { SessionApi } from '../../api/session-api';
 import {
   INLINE_ACTIONS,
   InlineRow,
@@ -73,6 +75,10 @@ import { Loading } from '../../shared/ui/loading';
  * its repositories and its actions, there are no policies and no groups, a new mapping starts with the delegation's lifetime, and a
  * `403 outside_delegation` says at each member it names what the delegation allows there. Its delegate reads no issuer: what a
  * mapping of the issuer needs comes with the delegation (`issuerProfile`).
+ *
+ * A Maintainer of a project that is not its Owner writes the project's mappings within its own rights (R-CI-019, Q-CI-97, Q-CI-98): the
+ * editor asks its own check (R-AUTHZ-023) what it holds on each repository of the project and offers only those repositories and actions,
+ * `@any` only where it holds the actions on every one; a `403 outside_own_rights` says at each member it names why.
  */
 @Component({
   selector: 'quader-ci-mapping-editor',
@@ -121,6 +127,7 @@ export class MappingEditor implements HasUnsavedChanges {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly accountsApi = inject(CiAccountsApi);
+  private readonly sessionApi = inject(SessionApi);
   private readonly dialog = inject(QuaderDialog);
   private readonly navigation = inject(BrowserNavigation);
   protected readonly session = inject(SessionStore);
@@ -152,8 +159,33 @@ export class MappingEditor implements HasUnsavedChanges {
     const b = this.bounds();
     return b ? delegationPins(b, this.facts().profile, this.issuerFacts()) : [];
   });
-  /** The actions an inline grant offers: the delegation's, or every inline action. */
-  protected readonly actionChoices = computed<readonly string[]>(() => this.bounds()?.allowedActions ?? INLINE_ACTIONS);
+  /** The editor writes a project's mapping within the caller's own rights: a Maintainer that is not the Owner (R-CI-019, Q-CI-97). */
+  protected readonly ownBound = computed(() => !!this.project() && !this.scope() && this.session.writesCiWithinOwnRights(this.project()));
+  /** What the Maintainer holds on each repository of the project, from its own check; null where the editor is not bounded by it. */
+  protected readonly ownRights = signal<OwnRights | null>(null);
+  /**
+   * The actions an inline grant offers: the delegation's, the Maintainer's own, or every inline action. A Maintainer's choices keep every
+   * action the form already holds (a mapping an Owner wrote may hold one it does not), so none is dropped unseen; the server refuses it.
+   */
+  protected readonly actionChoices = computed<readonly string[]>(() => {
+    const own = this.ownRights();
+    const delegated = this.bounds()?.allowedActions;
+    if (delegated) return delegated;
+    if (!own) return INLINE_ACTIONS;
+    const held = heldActions(own, INLINE_ACTIONS);
+    const present = this.form().inline.flatMap((r) => r.actions);
+    return INLINE_ACTIONS.filter((a) => held.includes(a) || present.includes(a));
+  });
+  /** The project's repositories the quick choices offer: those the Maintainer holds an action on, or every one. */
+  protected readonly offeredRepositories = computed<readonly string[]>(() => {
+    const own = this.ownRights();
+    return own ? heldRepositories(own, this.projectRepositories()) : this.projectRepositories();
+  });
+  /** `@any` is offered where it stays within the caller's rights: always but to a Maintainer who does not hold read everywhere. */
+  protected readonly offersAny = computed(() => {
+    const own = this.ownRights();
+    return !own || holdsEverywhere(own, ['read']);
+  });
 
   protected readonly issuerChoice = signal('');
   protected readonly issuerName = computed(() => this.issuer() || this.issuerChoice());
@@ -194,6 +226,8 @@ export class MappingEditor implements HasUnsavedChanges {
   protected readonly repositoriesHint = computed(() =>
     this.delegation()
       ? $localize`:@@ci.editor.repositories-hint-delegation:One of the delegation's repositories, or a repository one of them covers, per line. No template.`
+      : this.ownBound()
+      ? $localize`:@@ci.editor.repositories-hint-own:One key per line of a repository you hold the actions on. A pattern, @any or a template only with actions you hold on every repository of the project.`
       : this.project()
       ? $localize`:@@ci.editor.repositories-hint-project:One key or pattern per line. A template needs literal text next to the claim.`
       : $localize`:@@ci.editor.repositories-hint:One project/key or pattern per line, or a class such as @any-local. A template needs literal text next to the claim.`,
@@ -247,7 +281,7 @@ export class MappingEditor implements HasUnsavedChanges {
   }
 
   /** The bounds of the screen: the system administrators', or the Owners' of the project. */
-  protected readonly state = computed(() => createState(this.session, this.project() ?? '', 'ci:write'));
+  protected readonly state = computed(() => ciWriteState(this.session, this.project() ?? ''));
   /** The delegate writes its delegation's tier; the server bounds every save (R-CI-023). */
   protected readonly writable = computed(() =>
     this.scope()?.delegate ? true : this.project() ? this.state() === 'enabled' : this.session.has('ci:write'),
@@ -344,6 +378,7 @@ export class MappingEditor implements HasUnsavedChanges {
    */
   private problemText(problem: FieldProblem): string {
     const b = this.bounds();
+    if (problem.code === 'outside_own_rights') return outsideOwnRightsText(problem);
     return problem.code === 'outside_delegation' && b ? outsideDelegationText(problem.pointer, b, this.pins(), this.locale) : fieldMessage(problem);
   }
 
@@ -512,9 +547,12 @@ export class MappingEditor implements HasUnsavedChanges {
     };
     const repositories = async (): Promise<void> => {
       try {
-        this.projectRepositories.set((await this.repositoriesApi.list({ project: project! })(null, 500)).items.map((r) => r.key));
+        const keys = (await this.repositoriesApi.list({ project: project! })(null, 500)).items.map((r) => r.key);
+        this.projectRepositories.set(keys);
+        this.ownRights.set(this.ownBound() ? await this.loadOwnRights(project!, keys) : null);
       } catch (e) {
         this.projectRepositories.set([]);
+        this.ownRights.set(null);
         fail(e);
       }
     };
@@ -571,6 +609,24 @@ export class MappingEditor implements HasUnsavedChanges {
       fail(e);
     }
     this.contextError.set(failed);
+  }
+
+  /**
+   * What a Maintainer holds on each repository of its project (R-CI-019, Q-CI-98): its own check (`POST /authz/check`, R-AUTHZ-023) of
+   * every inline action on every repository, in calls of at most 100 checks. The server proves every save again.
+   */
+  private async loadOwnRights(project: string, keys: readonly string[]): Promise<OwnRights> {
+    const checks = keys.flatMap((key) => INLINE_ACTIONS.map((action) => ({ key, repository: `${project}/${key}`, action })));
+    const held = new Map<string, string[]>(keys.map((k) => [k, []]));
+    for (let i = 0; i < checks.length; i += 100) {
+      const part = checks.slice(i, i + 100);
+      const answer = await this.sessionApi.check(part.map(({ repository, action }) => ({ repository, action })));
+      answer.results.forEach((r, j) => {
+        const c = part[j];
+        if (r.allowed && c) held.get(c.key)?.push(c.action);
+      });
+    }
+    return held;
   }
 
   /** The picker's connection of the issuer and the user's accounts there; none where the issuer names no connection (R-CI-038). */
@@ -713,7 +769,7 @@ export class MappingEditor implements HasUnsavedChanges {
   /* ---- the grants ---- */
 
   protected addInline(): void {
-    const first = this.bounds()?.allowedRepositories[0] ?? (this.project() ? this.projectRepositories()[0] : undefined);
+    const first = this.bounds()?.allowedRepositories[0] ?? (this.project() ? this.offeredRepositories()[0] : undefined);
     this.patch({ inline: [...this.form().inline, newInlineRow(first ? { repositories: first } : {})] });
   }
   protected setRow(id: number, change: Partial<InlineRow>): void {

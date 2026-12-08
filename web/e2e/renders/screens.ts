@@ -69,6 +69,7 @@ import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, defini
 import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConnections, userAccounts } from './ci-accounts';
 import { pickerBitbucket, pickerBounce, pickerEmpty, pickerErrors, pickerGitLab, pickerSetting, pickerSteps } from './ci-picker';
 import { delegateEditor, delegateNew, delegateTester, delegationRefused, delegationsTab } from './ci-delegations';
+import { maintainerEditor, maintainerList } from './ci-maintainer';
 import { mirrorFilled } from './mirror';
 import { namesLong, namesNone, namesOff, namesOpened, namesReserved, namesSearch } from './names';
 import { namespacePublishers, ownersMany, ownersOne, ownersOpened, ownersPublishers, ownersReserved, ownersTwelve } from './owners';
@@ -5277,6 +5278,19 @@ export const screens: readonly Screen[] = [
     states: overlays('refused'),
   },
   { id: 'delegate-ci-new', path: '/ui/ci', kinds: ['power'], walk: delegateNew, de: true },
+  // A project's CI mappings as its Maintainer writes them (R-CI-019, Q-CI-97): the list with who created each mapping, and the
+  // Maintainer's editor bounded by what it holds, its save refused as beyond its own rights (renders/ci-maintainer.ts).
+  { id: 'project-ci-maintainer', path: `${P}/ci`, kinds: ['power'], walk: maintainerList, de: true },
+  {
+    id: 'project-ci-maintainer-editor',
+    path: `${P}/ci`,
+    kinds: ['power'],
+    walk: maintainerEditor,
+    de: true,
+    expected: [{ match: /^PUT \/api\/v1\/projects\/[^/]+\/ci\/mappings\/\S+ answered 403$/, why: "the save beyond the Maintainer's own rights the walk refuses in the browser (Q-CI-98)" }],
+    notices: [{ match: /./, why: 'the refused save, the state the walk renders' }],
+    states: overlays('refused'),
+  },
   { id: 'delegate-ci-test', path: '/ui/ci', kinds: ['power'], walk: delegateTester },
   { id: 'admin-ci-issuer-states', path: `/ui/admin/ci/${ciIssuer}`, kinds: ['admin'], walk: issuerStates, states: { ...sections, ...overlays('mapping-menu') } },
   // The issuer as one of the Helm configuration: its mark and Delete issuer unavailable, the reason tapped (R-UI-270, renders/helm-fixed.ts).

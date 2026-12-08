@@ -218,6 +218,18 @@ func (e *Engine) OwnsOn(idx *Index, sub Subject, project string) bool {
 	return e.RoleOn(idx, sub, project) == ProjectRoleOwner
 }
 
+// ProjectWideOn implements [Decider]: the actions of the subject's role in force in the project, which cover every repository
+// of the project now and later (R-AUTHZ-026), when no repository element of a token scope narrows them (R-AUTHZ-013): no scope
+// (a session) or a scope that inherits. A narrower scope holds what it names per repository, which only a check per repository
+// answers (CheckOn). On a virtual repository the role gives read and manage alone (R-AUTHZ-009), as a grant does, so the set
+// says what a grant over the project's repositories can give at most.
+func (e *Engine) ProjectWideOn(idx *Index, sub Subject, project string) ActionSet {
+	if sc := sub.Scope; sc != nil && !sc.Inherit {
+		return 0
+	}
+	return e.RoleOn(idx, sub, project).Actions()
+}
+
 // mayAdminister reports whether the credential can exercise the administration of a project at all: a
 // user (the break-glass administrator included) through a session or a token with admin: true. A service
 // account, a CI identity and anonymous never administer a project, and a token that is not admin: true

@@ -4623,8 +4623,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the CI issuers an Owner of a project can choose from
-         * @description Read-only: name, kind, issuer URL and `publicIssuer` of every enabled issuer that an administrator made available to projects (Q-CI-26, R-CI-035). Issuers are written by system administrators and the Helm values only. An Owner of this project may call it; a project the caller cannot see answers `404`.
+         * List the CI issuers a Maintainer or an Owner of a project can choose from
+         * @description Read-only: name, kind, issuer URL and `publicIssuer` of every enabled issuer that an administrator made available to projects (Q-CI-26, R-CI-035). Issuers are written by system administrators and the Helm values only. A Maintainer or an Owner of this project may call it (Q-CI-97); a project the caller cannot see answers `404`.
          */
         get: operations["listProjectCiIssuers"];
         put?: never;
@@ -4647,13 +4647,13 @@ export interface paths {
         };
         /**
          * List the CI mappings of a project
-         * @description The project's mappings of every issuer, tier `project:<key>` (Q-CI-26, R-CI-009). An Owner of the project sees these and no other tier.
+         * @description The project's mappings of every issuer, tier `project:<key>` (Q-CI-26, R-CI-009), each with `createdBy`. A Maintainer or an Owner of the project sees these and no other tier (Q-CI-97).
          */
         get: operations["listProjectCiMappings"];
         put?: never;
         /**
          * Create a CI mapping of a project
-         * @description The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. Notifies `ci_mappings` and records `ci.mapping.created` with the project.
+         * @description The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. A Maintainer of the project who is not its Owner and holds no `ci:write` saves only a mapping within its own rights (Q-CI-97, Q-CI-98): every inline grant on repositories and with actions it holds itself, policies only where it holds what they give on every repository of the project; otherwise `403 outside_own_rights` with every member outside in `errors[]`. Notifies `ci_mappings` and records `ci.mapping.created` with the project.
          */
         post: operations["createProjectCiMapping"];
         delete?: never;
@@ -4683,13 +4683,13 @@ export interface paths {
         get: operations["getProjectCiMapping"];
         /**
          * Replace a CI mapping of a project
-         * @description As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required.
+         * @description As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required. A Maintainer who is not the project's Owner replaces only a mapping that is within its own rights as stored and after the change (`403 outside_own_rights`, Q-CI-98).
          */
         put: operations["replaceProjectCiMapping"];
         post?: never;
         /**
          * Delete a CI mapping of a project
-         * @description Deletes the mapping and its principal and revokes its unexpired tokens. `If-Match` is optional.
+         * @description Deletes the mapping and its principal and revokes its unexpired tokens. `If-Match` is optional. A Maintainer who is not the project's Owner deletes only a mapping that is within its own rights (`403 outside_own_rights`, Q-CI-98).
          */
         delete: operations["deleteProjectCiMapping"];
         options?: never;
@@ -4763,8 +4763,8 @@ export interface paths {
         };
         /**
          * Read a ready-to-paste CI snippet for a mapping of a project
-         * @description As `getCiSnippet`, for a mapping of the project's tier only: a mapping of another tier answers `404`. A project
-         *     administrator who writes a mapping needs the pipeline that uses it (R-API-035, R-UI-035, Q-CI-26). It holds no secret.
+         * @description As `getCiSnippet`, for a mapping of the project's tier only: a mapping of another tier answers `404`. A Maintainer or an
+         *     Owner who writes a mapping needs the pipeline that uses it (R-API-035, R-UI-035, Q-CI-26, Q-CI-97). It holds no secret.
          */
         get: operations["getProjectCiSnippet"];
         put?: never;
@@ -4787,7 +4787,7 @@ export interface paths {
         };
         /**
          * List the CI tokens issued through a project's mappings
-         * @description The issuance records of tokens whose mappings include a mapping of this project, newest first, cursor pagination (Q-CI-26). A record names the project's mappings only.
+         * @description The issuance records of tokens whose mappings include a mapping of this project, newest first, cursor pagination (Q-CI-26). A record names the project's mappings only. A Maintainer or an Owner of the project reads them (Q-CI-97).
          */
         get: operations["listProjectCiIssuances"];
         put?: never;

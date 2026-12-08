@@ -46,6 +46,11 @@ func TestR_API_008_ParseRequirementForms(t *testing.T) {
 			Requirement{Permission: "policies:read", Project: "path.projectKey", ProjectRole: "owner", DelegatedManager: "any"},
 		},
 		{
+			"R-CI-019 a Maintainer of the path's project",
+			map[string]any{"permission": "ci:write", "project": "path.projectKey", "projectRole": "maintainer"},
+			Requirement{Permission: "ci:write", Project: "path.projectKey", ProjectRole: "maintainer"},
+		},
+		{
 			"R-CI-023 the delegate of the CI delegation the query names",
 			map[string]any{"permission": "ci:write", "ciDelegation": "query.tier"},
 			Requirement{Permission: "ci:write", CIDelegation: "query.tier"},
@@ -81,6 +86,8 @@ func TestR_API_008_ParseRequirementForms(t *testing.T) {
 		{"a manager named by no value expression", map[string]any{"permission": "policies:read", "project": "path.projectKey", "projectRole": "owner", "delegatedManager": "team-web"}},
 		{"a CI delegation named by no value expression", map[string]any{"permission": "ci:read", "ciDelegation": "delegation:x"}},
 		{"a CI delegation without a permission", map[string]any{"ciDelegation": "query.tier"}},
+		{"a Maintainer of no project", map[string]any{"permission": "ci:read", "projectRole": "maintainer"}},
+		{"a role that is no project role", map[string]any{"permission": "ci:read", "project": "path.projectKey", "projectRole": "developer"}},
 		{"a CI delegation beside a project role", map[string]any{"permission": "ci:read", "ciDelegation": "query.tier", "projectRole": "owner"}},
 	}
 	for _, tc := range bad {
