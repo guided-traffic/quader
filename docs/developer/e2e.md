@@ -438,8 +438,7 @@ nightly (44453781574), run beside two Test and Release runs, kept about nine ten
 again only when step 2 below shows **no neighbour**: in the window where a leg failed (a latency bound, a `502` or `503` of the edge,
 a request held at the edge, or a fault test that stopped with "the cluster was not healthy before the fault"), the leg's own CPU rose
 to what the machine gave it while the neighbours' did not rise. That stall is the leg's own, of the product or of the profile, and is
-entered as a finding with its set, run, window and readings; the plan keeps one standing entry for it, "A stall without a neighbour"
-in section 8 of [promt.md](../projektplan/promt.md). The artifact is kept 14 days, so the reading is made within them.
+entered as a finding with its set, run, window and readings; it gets a line in [open.md](../projektplan/open.md). The artifact is kept 14 days, so the reading is made within them.
 
 On the CI runner the job's Docker daemon (the privileged `dind` container) sees the cgroup root of the whole machine. The runner pods, and the steps
 of the small jobs (compilers, linters, test binaries), are under `kubepods` (`cpu.weight` 1250). Where the daemon puts the containers it starts (the
@@ -3438,7 +3437,7 @@ E4.7) run the reference pipeline of the specification's Examples with the real n
 | `access-long` | `TestE1_11Journeys` with the journey `13-ci` | every change, job `e2e` | the double (`QUADER_E2E_OIDCSTUB=1` is set by the set) |
 
 `make e2e SET=ci` and `SET=ci-ha`; `QUADER_E2E_RUN='^TestCIPipeline$'` runs one test. The long legs are nightly because a drain, a failover and
-an outage take minutes (owner, [promt.md](../projektplan/promt.md) step 4). A red long leg is a finding, not a release blocker.
+an outage take minutes (owner, 2026-11-01). A red long leg is a finding, not a release blocker.
 
 | File | Responsibility |
 |---|---|

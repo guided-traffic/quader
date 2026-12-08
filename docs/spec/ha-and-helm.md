@@ -7555,8 +7555,7 @@ deferred.
 
 ### Q-HA-540 · A managed Valkey behind a primary endpoint is a production topology beside Sentinel
 
-Status: **Decided by the owner on 2026-12-06** — option (a); his words are recorded in [promt.md](../projektplan/promt.md) with the
-entry "Valkey D1 presented, 2026-12-06".
+Status: **Decided by the owner on 2026-12-06** — option (a); his words: "a) Ja, neben Sentinel." ([the plan's decisions](../projektplan/decisions.md#2026-12-06--the-planning-round-of-the-global-features)).
 
 Context: INV-12 and [ADR-092](../decisions.md#adr-092--high-availability-on-ha-postgresql-ha-valkey-with-sentinel-and-s3) read "HA
 Valkey with Sentinel … Quader finds the primary through Sentinel". The endpoint mode of Q-HA-14 lets an installation run without
@@ -8527,12 +8526,12 @@ which would make (c) a formula input.
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
 Context: R-HA-062 had web and worker pools at P1; ADR-155 says variants by path prefix or queue are pools of a role,
-"available as values under this decision", and BETA.md's phase 6a lists the worker pools by queue.
+"available as values under this decision", and the beta plan's phase 6a lists the worker pools by queue.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Both path pools and worker pools in phase 6a (chosen) | `api.pools`, `packages.pools` and `worker.pools` | The path rules of R-HA-037 are generated from data anyway, and a pool is one more row with its own Service; the owner's decision offers both | More chart tests and an e2e criterion in phase 6a |
-| (b) Worker pools in phase 6a, path pools at P1 | As BETA.md lists | A smaller phase | The values of ADR-155 stay unavailable for formats until after the beta |
+| (b) Worker pools in phase 6a, path pools at P1 | As the beta plan lists | A smaller phase | The values of ADR-155 stay unavailable for formats until after the beta |
 
 **Choice:** (a).
 
@@ -9036,8 +9035,7 @@ is the working tree's, ran 71 journey iterations without a failure.
 | (d) Retry the page load in the journey | The journey reloads on a blank page | Green | Hides the finding and tests a journey no user has |
 
 **Choice:** (b) for the cut from v0.16.0 alone, whose pods cannot be changed any more; (a) for every other upgrade test, the
-rolling upgrade of R-HA-020 among them, with (c) as the product's open work (finding F-58 in
-[promt.md](../projektplan/promt.md#8--open-findings)). `requireClean` takes the release whose skew it counts; the rolling upgrade
+rolling upgrade of R-HA-020 among them, with (c) as the product's open work (finding F-58). `requireClean` takes the release whose skew it counts; the rolling upgrade
 passes none, so a skew there fails the test.
 
 **Rationale:** the test's job is to find what an upgrade breaks, and it found this; hiding it (d) or leaving a test red that nothing
@@ -9803,7 +9801,7 @@ from the specification. Not exported: `quader_db_retries_total`, `quader_db_pool
 **Rationale:** the specification is the source of truth, and its two pages already agreed on the `quader_spool_*` names; the binary was the
 outlier. `quader_spool_used_bytes` is the budget that running uploads hold, which is what the spool admits against (R-STOR-004); the
 free bytes are read at every reservation and release, so they are current when the spool is idle, not only at the last reservation. The
-backup gauges and the revocation journal gauge are not invented: their jobs are phase 7 (BETA.md), and a metric nobody writes would only
+backup gauges and the revocation journal gauge are not invented: their jobs are phase 7 (the beta plan), and a metric nobody writes would only
 make an alert that never fires look like one that works. The development agent would revisit this when the backup is built (the seven backup
 alerts and `QuaderRevocationJournalBacklog` join the rule then) or when an installation scrapes the old spool names.
 
@@ -9846,7 +9844,7 @@ next occurrence name itself. The development agent would revisit this when the c
 edge's limit (then the cause is elsewhere) or when a client waits longer than 90 s between attempts.
 
 **Applied:** `deploy/dev/haproxy-values.yaml` (`timeout-keep-alive: 90s`), `test/e2e/clients/fwd/main.go` (closing line, tests in `main_test.go`),
-[developer/e2e.md](../developer/e2e.md) (forwarder), F-70 in [projektplan/promt.md](../projektplan/promt.md). No requirement text changed.
+[developer/e2e.md](../developer/e2e.md) (forwarder); finding F-70. No requirement text changed.
 
 ### Q-HA-162 · A quarantined journal row is a critical alert that stays for an hour
 
@@ -11679,8 +11677,8 @@ not the node loss's. The recorder's helper runs from the kind nodes' image (bash
 the leg from its neighbours; with the CPU time per cgroup that is one subtraction (the family's runs before 2026-11-18, which no
 recorder of the CPU time covered, were closed on 2026-11-23, and what opens a stall again is in
 [e2e.md](../developer/e2e.md#reading-a-stall)). The cgroup layout on the runner is the owner's
-(the runner definitions are not in this repository): what it means for the runner classes is recorded in
-[promt.md](../projektplan/promt.md) section 8 with the measurements above.
+(the runner definitions are not in this repository): what it means for the runner classes is recorded
+here with the measurements above.
 
 **What the recorder reads on each runner class** (since the runner change of 2026-11-18, which gave the Docker daemon of a `large` job a cgroup
 parent inside its own pod). The first leg on the new layout (`e2e (push)` of Test and Release 44384406557) showed the gap: its ten own containers had

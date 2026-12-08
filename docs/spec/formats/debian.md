@@ -54,7 +54,7 @@ Project and repository keys used in examples (# example): the project `web` with
 `deb [signed-by=/etc/apt/keyrings/quader-web-apt.asc] https://quader.example.com/api/deb/web/apt stable main`.
 
 Priorities: every requirement below is **P2** (block D of the roadmap), built now because the owner set the APT registry as
-task T-17 (promt.md section 10); what this phase leaves to FULL.md is in [Deferred](#deferred).
+task T-17 of the owner (2026-11-07); what this phase leaves to FULL.md is in [Deferred](#deferred).
 
 ## Client and library behaviour this page relies on
 

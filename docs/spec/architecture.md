@@ -9879,7 +9879,7 @@ Tests: `TestR_NUGET_016_ARemoteForwardsItsSearchAndFallsBackToItsCache`, `TestR_
 
 Status: **Decided by the owner on 2026-11-02** — option (b). The owner's direction after the first message: the installation is
 pre-alpha, so a database reset before the beta is an accepted cost; from the completion of the beta plan
-([BETA.md](../projektplan/BETA.md)) on, reliability of installed data is priority 1, and this rule enforces the part of it that
+([the roadmap](../coverage/roadmap.md)) on, reliability of installed data is priority 1, and this rule enforces the part of it that
 costs nothing now. Superseded until the first stable release by [Q-ARCH-340](#q-arch-340--no-backward-compatibility-until-the-first-stable-release) (owner, 2026-11-06): a migration file may be
 edited, and the job that runs the history check is switched off; the check and its tests stay.
 
@@ -10082,7 +10082,7 @@ Status: **Decided by the development agent** — selected from the options below
 Context: the serve-time check of a format (R-ARCH-008) decides on rows the item row does not carry: the tombstone of npm and NuGet versions, the
 NuGet version row, the facts of an npm remote version (the record of the version, the state of the package document's cache entry,
 `serveRemovedVersions`). Each was a statement of its own, run after the item lookup: `NPMTombstoned`, `NuGetServeState`, `NPMRemoteTarballFacts`
-(twice for a remote hit: the artifact gate and the serve check each read it). The phase 7 note of BETA.md names a per-replica cache of the immutable
+(twice for a remote hit: the artifact gate and the serve check each read it). The phase 7 note of the beta plan names a per-replica cache of the immutable
 tarball facts as a way out.
 
 | Option | What it means | For | Against |
@@ -13235,7 +13235,7 @@ Status: **Decided by the development agent** — selected from the options below
 Context: in Test and Release 44948103795 (2026-11-21, the day's last whole run) the shards of [Q-ARCH-544](#q-arch-544--the-integration-shards-are-cut-by-a-rule-that-spreads-a-formats-areas-over-all-three)
 ran 38.2, 43.4 and 42.1 of their 45 minutes (a, b, c; [test-cost.md](../developer/test-cost.md#8-integration-shards-on-2026-11-21-run-44948103795)).
 b, which every new platform area joins, had taken those of that day (`signatures`, `signing`, `malware` with the ClamAV tests) and
-stood six seconds under the 43.5 minutes at which the plan cuts a shard (section 12 A of [promt.md](../projektplan/promt.md)); c had
+stood six seconds under the 43.5 minutes at which the plan cuts a shard (the plan's rule of 2026-11-20); c had
 grown from 39.3 minutes in the first run of the rule (44735324156) to 42.1. The packages took 2064, 2206 and 2219 s; the rest of a job is about 210 s that do not depend on its packages
 (job set-up, checkout, Go and the module download 80 to 112 s, the stack's start 41 to 53 s, the test binaries' build about 30 s,
 uploads, teardown) and about 3.7 s per package (its share of the build and its start). That model gives each measured job within 26 s.

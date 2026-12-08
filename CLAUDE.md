@@ -1,5 +1,9 @@
 # Quader — working rules for agents
 
+Start at [docs/projektplan/README.md](docs/projektplan/README.md): the working rules are in
+[rules.md](docs/projektplan/rules.md), what is open and the next items in [open.md](docs/projektplan/open.md). This file holds
+the stage and product rules below; rules.md does not repeat them.
+
 ## Stage: pre-alpha, no backward compatibility
 
 Quader is pre-alpha. It has no users and no running installations (owner, 2026-11-06).
@@ -86,7 +90,7 @@ repository type, but allow detailed settings."
   load, a list's new question and an act that waits for the server show the mark's three rows of stones with the sentence of what loads,
   never a spinner of their own and never the answer of the question before ([R-UI-217](docs/spec/api-and-ui.md#r-ui-217--every-load-shows-the-spinner-the-owner-picked),
   `<quader-loading>`, `[quaderBusy]` of `web/src/app/shared/ui/`).
-- **Every UI change is rendered and looked at before it lands** (rule 11 of [promt.md](docs/projektplan/promt.md)): both schemes, wide and
+- **Every UI change is rendered and looked at before it lands** (hard rule 11 of [rules.md](docs/projektplan/rules.md#2--hard-rules)): both schemes, wide and
   narrow, realistic data. The renders are never committed.
 
 ## Naming: a unit that runs a tool carries the tool's name

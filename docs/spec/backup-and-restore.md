@@ -3657,7 +3657,7 @@ Status: **Decided by the development agent** — selected from the options below
 ### Q-BAK-130 · The deletion pause is seen by every reader of Settings › Storage and ended there by an instance administrator
 
 Status: **Decided by the development agent** — D-R1 of the restore onto existing blob stores, option (c), taken in the planning round of
-2026-12-06 ([promt.md](../projektplan/promt.md), "Valkey D1 presented"): "a restore onto existing blob stores leaves a visible deletion
+2026-12-06 ([the plan's decisions](../projektplan/decisions.md#2026-12-06--the-planning-round-of-the-global-features)): "a restore onto existing blob stores leaves a visible deletion
 pause (Settings › Storage, a gauge, an alert after 24 h) that an instance administrator ends with a confirmed "Resume deletions"". The
 details below were decided by the development agent when it was built; they stand until the owner objects.
 

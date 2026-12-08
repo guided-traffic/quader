@@ -222,7 +222,7 @@ case "$set_name" in
   # GitLab CI OIDC (R-CI-028, roadmap M4 E4.1 to E4.7, docs/developer/e2e.md#the-ci-tests): the reference pipeline's steps
   # with the real npm and .NET clients of the client pods against the issuer double, in the scatter profile. `ci` runs on
   # every change (CI: job e2e-ci); `ci-ha` is the long leg (a drained node, Valkey stopped, a forced failover, a deleted
-  # pod under 50 jobs) and runs in the nightly HA and Performance workflow and by hand (owner, docs/projektplan/promt.md).
+  # pod under 50 jobs) and runs in the nightly HA and Performance workflow and by hand (owner, 2026-11-01).
   ci) run='^TestCI'; skip='^TestCIHA'; NPM_CLIENTS=1; NPM_CLIENTS_DEFAULT_PODS=2; NUGET_CLIENTS=1; NUGET_CLIENTS_DEFAULT_PODS=2; export QUADER_E2E_OIDCSTUB=1 ;;
   ci-ha) run='^TestCIHA'; NPM_CLIENTS=1; NPM_CLIENTS_DEFAULT_PODS=2; NUGET_CLIENTS=1; NUGET_CLIENTS_DEFAULT_PODS=2; export QUADER_E2E_OIDCSTUB=1 QUADER_E2E_OIDCSTUB_SINGLE=1 ;;
   # <<< M4 ci

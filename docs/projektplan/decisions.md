@@ -1,0 +1,102 @@
+# Quader · The owner's decisions outside the spec
+
+The owner's words that decide open or recent work and have no decision block of their own in the [spec](../spec/README.md).
+Every other answer of his stands, verbatim and dated, in the decision block of the spec page it decides, with its row in
+[decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
+An entry whose result reaches the spec moves there and is deleted here.
+
+## 2026-12-06 · New formats from Thursday, the global features first
+
+The owner: "Bitte wird brauchen neue Aufgaben die du erledigen kannst um das Projekt weiter zu bringen. Wir wollen am Donnerstag
+anfangen die fehlenden Registries zu implementieren und dazu wollen wir jetzt alle globalen Features fertig stellen. Bitte gebinne
+mit der Vorlage von Entscheidungen damit du deine Arbeit fortsetzen kann."
+
+Presented: 17 parked global positions; (a) build eight a team or an operator meets (#68, #79, #32, #113, #25, #43, #111, #99) and
+keep nine hardenings parked with a line in the docs, recommended. The owner: "Ja bitte plane jetzt die umsetzung der 8 Punkte".
+Then the global features of FULL.md block C, (b) every open item that fits by Wednesday. The owner: "Schreibe dir bitte alle diese
+tollen Features auf. Wir dürfen sie nicht vergessen und kommen darauf zurück. Ansonderen Option b bitte". What did not fit is the
+list for later in [open.md](open.md#global-features-kept-for-later).
+
+## 2026-12-06 · The planning round of the global features
+
+**Valkey D1**, is a managed Valkey behind a primary endpoint a production topology: (a) yes, beside Sentinel (INV-12 and ADR-092
+widened, `highAvailability.enforce` accepts `mode: endpoint`, Sentinel stays the reference CI runs), recommended; (b) built but
+refused by `enforce`; (c) not built. The owner: "a) Ja, neben Sentinel." Recorded as
+[Q-HA-540](../spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel).
+
+Decided by the development agent in the same round, under his rules:
+
+- delegated policy management (R-AUTHZ-025) as project policies with one fixed rule: a manager the project's Owner named may add
+  and remove entries of that policy with at most the actions it holds there, never `manage`, never its own entry; no mode setting;
+  instance-wide policies stay with administrators
+  ([Q-AUTHZ-420](../spec/authorization.md#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies));
+- a restore onto existing blob stores leaves a visible deletion pause (Settings › Storage, a gauge, an alert after 24 h) that an
+  instance administrator ends with a confirmed "Resume deletions" (Q-BAK-130);
+- a time-limited dismissal returns the finding to its status before the dismissal, and its default period is 90 days for "Risk
+  accepted" and permanent for the other reasons, a value in the field (Q-VULN-320, Q-VULN-321);
+- the command-line login is npm's web and legacy login plus the device grant on one approval page.
+
+**Storage O1**, what a repository cap adds beside the cleanup rules' "keep the newest N": (a) no separate caps, recommended; (b) a
+cleanup rule may also run after each push; (c) caps as specified; (d) a hard cap refusing the push. The owner: "Option A,
+vielleicht sprechen wir ein andermal nochmal darüber" (Q-STOR-643; the topic is on the list for later). Decided by the development
+agent in the same plan: checksum files get no setting; every checksum file is answered from Quader's own digests and an uploaded
+one that differs is refused with 409; a setting comes only if a format's planner finds a client that needs it (his rule: no knob
+unasked; Q-STOR-640).
+
+## 2026-12-03 · The local administrator is called that
+
+The owner, at the previews of that morning: "23b hast du "breaking glass konto" genannt, der Name ist schlecht gewählt. Es ist
+einfach das "lokaler Administrator"-Konto. Ein Admin der eben nicht über OIDC kommt."
+Wherever a person reads it (screens, the manual, messages, the spec's prose) the account is "Lokaler Administrator" / "Local
+administrator". Configuration keys, the command and code identifiers keep `break-glass` until he says otherwise.
+
+## 2026-12-05 · Cleanup rules over every format (#82)
+
+The owner, widening #82: "Speicher aufräumen beziehe ich auf alle Formate. Es muss möglichkeiten geben, Artefakte über bestimmte
+Regeln zu löschen: - längere Zeit nicht mehr herunter geladen - nicht die aktuelle major Version - älterer Patch-Level einer älteren
+Minor-Version so was in der Art, du findest bestimmt sinnvolle Regeln. Das ganze muss als Permanente Regel oder einmalige Regel
+auszuspielen sein. Es muss möglich sein, direkt zu löschen oder als "geplante löschung" zu markieren und dann auf Kopfdruck oder
+Zeitpunkt die geplante Löschung durchzuführen." Built as the cleanup rules
+([ADR-332](../decisions.md#adr-332--cleanup-rules-one-engine-over-every-formats-versions)).
+
+## 2026-12-02 · Microsoft updates for isolated Windows Servers (W-42), parked
+
+Setting: Quader has internet, the Windows Servers do not. Of three designs the owner chose 2: "Wenn dann Weg 2, Quader ist allein,
+WSUS wird nicht beigestellt" (Quader syncs from Microsoft and serves the servers itself over MS-WUSP, content pull-through; about
+16 to 20 person-weeks). Then: "Soll aber nur auf explizite Freigabe oder Wunsch von mir gebaut werden. Alles andere hat erstmal
+Vorrang." Nothing is specified, built or asked until he says so; a proof with two Windows Server machines comes before any code.
+
+## 2026-12-01 · The badges' preview on a light strip
+
+Whether the status badges' preview in the panel stands on a light strip in the dark scheme. The owner: "Option A klingt sinnvoll"
+(the token `--quader-status-badge-ground`; the light scheme unchanged).
+
+## 2026-11-30 · No guided walkthrough
+
+The owner: "Phase 8: bei der ich alle Integrationen selbst ausprobiere findet nicht statt. UI walkthroughs mache ich schon die
+ganze Zeit. Das mache ich nicht als Walktrough nochmal. Alle anderen Punkte, sind deine Aufgabe und sollen in diesem Lauf erledigt
+werden." What a walkthrough was meant to show is shown by tests; what no test shows is written down as not verified
+([open.md](open.md#not-verified)); a decision that waited "for the walkthrough" stands until he objects.
+
+## 2026-11-28 · Local LLM models first after the beta features
+
+The owner: "Der ganze LLM Part den du ausgearbeitet hast gehört in die FULL.md. Es soll das erste Thema sein, dass wir nach den
+BETA-Features abarbeiten." Block L of [FULL.md](FULL.md#l--local-llm-models-first-after-the-beta-features), research in
+[llm-models.md](llm-models.md).
+
+## 2026-11-25 · Ansible collections stay "not checked" for vulnerabilities
+
+His question: "Ansible package werden nicht gescant? Sind das keine Python implementierungen die auch Schwachstellen enthalten
+können oder wieso hast du hier so entschieden?" Options: (a) collections stay "not checked" and the screen says why; (b) a source
+of Quader's own from the national vulnerability database, matched by text; (c) the image scanner over the archive's content. The
+owner: "Wir bleiben erstmal bei A, ich komme aber nochmal auf diese Entscheidung zurück, aber nicht jetzt."
+([Q-ANS-15](../spec/formats/ansible.md#q-ans-15--no-vulnerability-adapter-the-state-is-not_covered)). He reopens it, not the
+development agent.
+
+## 2026-11-20 · Format logos
+
+The owner: "b, aber das machen wir später": he asks npm, Inc. and Red Hat for permission to show the logos of npm and Ansible
+Galaxy, later; the development agent drafts the two requests when he says so; until an answer both keep the neutral glyph
+([Q-UI-225](../spec/api-and-ui.md#q-ui-225--a-format-shows-its-owners-logo-where-the-owners-terms-allow-it-else-the-neutral-glyph)).
+</content>
+</invoke>

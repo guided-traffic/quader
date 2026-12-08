@@ -350,7 +350,7 @@ and the report formats are in
   | Roles | P2 (IAM-054 global roles, IAM-055 project roles) | P1: role operations (ADMAPI-019, ADMAPI-066) |
   | Environments | P2 (IAM-063) | P1: environment operations (ADMAPI-068); REPO-013 also assigns environments |
 
-  The spec follows the P1 side for projects (R-AUTHZ-026, raised to MVP and moved into the beta on 2026-11-02 as phase 5a of [BETA.md](../projektplan/BETA.md#phase-5a--projects-and-delegated-administration)) and the identity page's P2 for roles and
+  The spec follows the P1 side for projects (R-AUTHZ-026, raised to MVP and moved into the beta on 2026-11-02 as phase 5a of [the roadmap](roadmap.md#after-the-beta-p1)) and the identity page's P2 for roles and
   environments. [authorization.md](../spec/authorization.md) and
   [api-and-ui.md](../spec/api-and-ui.md) defer ADMAPI-019, ADMAPI-066 and ADMAPI-068 to P2, each
   with a reason, and the fixed system roles of R-AUTHZ-010 cover P1. Five of the open P1 entries

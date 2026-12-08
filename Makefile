@@ -194,7 +194,7 @@ ui-dev-bastion: ## The profile's Bastion beside ui-dev-backend: registered as ui
 ui-dev-down: ## Stop the UI development services; PURGE=1 also removes their data and .dev/ui-dev (deploy/ui-dev/down.sh)
 	deploy/ui-dev/down.sh $(if $(PURGE),--purge)
 
-# Rule 11 of docs/projektplan/promt.md: a UI change is rendered and looked at before it lands. Test and Release runs the same
+# Hard rule 11 of docs/projektplan/rules.md: a UI change is rendered and looked at before it lands. Test and Release runs the same
 # targets on every push (Q-ARCH-510): ui-layout-test and ui-states in the job ui-layout-fixtures, ui-renders SHARD=i/n in each leg of
 # the job ui-layout (Q-ARCH-1071).
 .PHONY: ui-layout-test

@@ -4923,7 +4923,7 @@ Windows image ships another Visual Studio release than 2022. What would verify i
 about half an hour against a running Quader, or a job that runs the stack under the Windows subsystem for Linux, which waits for the
 owner's word.
 
-**Applied in the spec:** R-NUGET-027's line "Not verified" (2026-11-30). Plan: [BETA.md](../../projektplan/BETA.md) phases 4 and 8; [roadmap](../../coverage/roadmap.md) E3.1.
+**Applied in the spec:** R-NUGET-027's line "Not verified" (2026-11-30). Plan: the beta plan's phases 4 and 8; [roadmap](../../coverage/roadmap.md) E3.1.
 
 ### Q-NUGET-73 · The NuGet part of the drain test moves to phase 7 with the other long legs
 
@@ -4948,7 +4948,7 @@ is R-ARCH-024's first acceptance criterion ([Q-HA-101](../ha-and-helm.md#q-ha-10
 
 **Applied in the spec:** none. Code: [nuget_ha_test.go](../../../test/e2e/nuget_ha_test.go),
 [nuget_load_test.go](../../../test/e2e/nuget_load_test.go), [k6/nuget.js](../../../test/e2e/k6/nuget.js),
-[deploy/dev/e2e.sh](../../../deploy/dev/e2e.sh). Plan: [BETA.md](../../projektplan/BETA.md) phases 4 and 7; [roadmap](../../coverage/roadmap.md) E3.6.
+[deploy/dev/e2e.sh](../../../deploy/dev/e2e.sh). Plan: the beta plan's phases 4 and 7; [roadmap](../../coverage/roadmap.md) E3.6.
 
 ### Q-NUGET-74 · A search term meets only the versions the caller may read
 

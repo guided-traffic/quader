@@ -4705,7 +4705,7 @@ always fails takes a security signal away from every one of them.
 agent records no revisit condition; the priority is the owner's.
 
 **Applied in the spec:** R-NPM-038 (priority MVP); [roadmap](../../coverage/roadmap.md) M2 scope and E2.1, M6 without
-R-NPM-038; [BETA.md](../../projektplan/BETA.md) phase 3; the coverage pages regenerated.
+R-NPM-038; the beta plan's phase 3; the coverage pages regenerated.
 
 ### Q-NPM-62 · Which repository forwards an audit, and how it reaches the provider
 

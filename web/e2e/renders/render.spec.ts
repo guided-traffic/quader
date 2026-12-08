@@ -11,7 +11,7 @@ import { Kind } from './seed';
 import { KEEP_OPEN, Screen, screens } from './screens';
 
 /**
- * The renders of `make ui-renders` (rule 11 of docs/projektplan/promt.md; docs/developer/web-ui.md#renders-of-every-screen):
+ * The renders of `make ui-renders` (hard rule 11 of docs/projektplan/rules.md; docs/developer/web-ui.md#renders-of-every-screen):
  * every screen, as each kind of user that reaches it, in both schemes and at three widths, every tab of the screen, the
  * whole length of the content. A screen fails when it shows an error notice, when a call of the app's own API answers 4xx
  * or 5xx, or when the console reports an error or a warning of Angular's or `@angular/aria`'s development checks; the pictures are

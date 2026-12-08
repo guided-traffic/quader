@@ -12,8 +12,8 @@ settings' section **Delivery** (package R5b, [Q-CUR-150](#q-cur-150--the-strip-h
 and the end-to-end case of each format, the journey of the tab Upstream and the manual's page (package R6,
 [Q-CUR-160](#q-cur-160--an-oci-referrers-tag-is-no-version-it-follows-its-subject) to
 [Q-CUR-163](#q-cur-163--the-background-engine-of-the-role-api-shares-the-caches-of-its-read-only-view));
-the gauge `quader_remote_delivery_requests_open` and **Read the index** (Q-CUR-62) are not. The owner asked for it on 2026-11-23 (task T-24 of the
-[project plan](../projektplan/promt.md)), at 12:38:
+the gauge `quader_remote_delivery_requests_open` and **Read the index** (Q-CUR-62) are not. The owner asked for it on 2026-11-23 (task T-24),
+at 12:38:
 
 > In Repositories, die Remote sind, fehlt mir dafür ein Reiter um das Remote zu durchsuchen. Manche Varianten von
 > remote-Repositories lassen sich ggf. nicht duchsuchen, dass musst du dann vom Repository-Kind abhängig machen. Hier will ich also

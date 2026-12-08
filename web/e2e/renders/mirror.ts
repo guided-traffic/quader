@@ -3,7 +3,7 @@ import { Page, expect } from '@playwright/test';
 import { longDebKey, otherProject, remoteCache } from './seed';
 
 /**
- * A remote's list after a mirror pass (section 12 C of docs/projektplan/promt.md, W-24; R-API-081, R-API-080, R-API-065): no pass runs
+ * A remote's list after a mirror pass (W-24; R-API-081, R-API-080, R-API-065): no pass runs
  * on the render stack, so the answers of the list are changed in the browser, each row and each version shaped as the server answers
  * one of the same format's seeded repository (`template`), so that a member the server adds stands in these rows too. Nothing is saved.
  */

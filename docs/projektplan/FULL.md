@@ -3,7 +3,7 @@
 **Status:** ⚪ not started · 🟡 in progress or partly done · 🟢 done
 **Last updated:** 2026-11-28
 
-Everything that goes beyond the beta release in [BETA.md](BETA.md): the beta phase, the remaining
+Everything that goes beyond the beta release in [the roadmap](../coverage/roadmap.md): the beta phase, the remaining
 registry types, and platform features. Releases after the beta are cut by Semantic Release from the
 commits on `main`, as before it; no block or milestone has a version number expected beforehand, and
 Quader stays on major version 0 until the owner decides otherwise
@@ -194,7 +194,7 @@ parallel.
 ### M10 · Identity, access and CI breadth
 - ⚪ SCIM provisioning of users and groups; auto-join groups; deactivation of dormant users
 - ⚪ Further administrator roles: security administrator, repository and webhook administrators (the auditor is in the beta, owner 2026-11-02)
-- ⚪ Delegated administration: delegated policy and CI-mapping management (projects moved into the beta as [phase 5a](BETA.md#phase-5a--projects-and-delegated-administration), owner 2026-11-02)
+- ⚪ Delegated administration: delegated policy and CI-mapping management (projects moved into the beta as [phase 5a](../coverage/roadmap.md#after-the-beta-p1), owner 2026-11-02)
 - ⚪ Token rotation and last-used tracking; browser login handoff for other command-line tools
 - ⚪ Further CI identity providers: GitHub Actions and generic OIDC issuers; CI setup snippets
 - ⚪ npm trusted publishing and provenance from CI
@@ -218,7 +218,7 @@ parallel.
 
 ### M13 · Quader Bastion
 
-Moved into the beta as [phase 5b](BETA.md#phase-5b--quader-bastion-m13) (owner, 2026-11-02).
+Moved into the beta as [phase 5b](../coverage/roadmap.md#after-the-beta-p1) (owner, 2026-11-02).
 
 ## D · Further registries (P2)
 
@@ -312,7 +312,7 @@ Selected from [beyond-baseline.md](../features/beyond-baseline.md):
 
 - ⚪ Minimum release age for remote repositories, per format after npm
 - ⚪ Referrers (signatures, SBOMs) through remote and virtual OCI repositories: what is left of it is part of the
-  first stage of signatures on artifacts ([promt.md](promt.md))
+  first stage of signatures on artifacts ([signatures.md](../spec/signatures.md))
 - ⚪ Provider presets for more CI systems
 - ⚪ Per-tenant quotas
 - ⚪ Kubernetes service-account token trust
@@ -321,5 +321,5 @@ Selected from [beyond-baseline.md](../features/beyond-baseline.md):
 - 🟡 Signature and provenance gates (Sigstore, Notary Project, SLSA): a gate per repository on a verified signature is
   decided by the owner (2026-11-21) as the third stage of signatures on artifacts and specified since that day; its
   three packages (the gate at the download, its releases, previews and API, its screens) are built (2026-11-22)
-  ([promt.md](promt.md), [signatures.md](../spec/signatures.md)); provenance levels stay parked
+  ([signatures.md](../spec/signatures.md)); provenance levels stay parked
 - ⚪ JSR through its npm compatibility layer

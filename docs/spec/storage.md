@@ -6522,7 +6522,7 @@ Acceptance criteria:
 
 The owner's #82 of 2026-12-05, widened by him the same day to every format ("Es muss möglichkeiten geben, Artefakte über bestimmte
 Regeln zu löschen … als Permanente Regel oder einmalige Regel … direkt zu löschen oder als "geplante löschung" zu markieren und dann
-auf Kopfdruck oder Zeitpunkt die geplante Löschung durchzuführen", [promt.md](../projektplan/promt.md), [ADR-332](../decisions.md#adr-332--cleanup-rules-one-engine-over-every-formats-versions)).
+auf Kopfdruck oder Zeitpunkt die geplante Löschung durchzuführen", [the plan's decisions](../projektplan/decisions.md#2026-12-05--cleanup-rules-over-every-format-82), [ADR-332](../decisions.md#adr-332--cleanup-rules-one-engine-over-every-formats-versions)).
 A cleanup rule selects versions of packages (the files of a format without versions) by conditions, and deletes them or marks them
 for a scheduled deletion. It runs inside Quader's job framework and removes through the item store, so the formats' storage hooks,
 their journal entries and the deletion events behave exactly as for a person's delete; the file sweep beneath (`oci-sweep`, `gc`,
@@ -12639,7 +12639,7 @@ Status: **Decided by the development agent**; it stands until the owner objects.
 **Applied in the spec:** R-STOR-009.
 ### Q-STOR-640 · Checksum files are answered from Quader's digests, with no policy per repository
 
-Status: **Decided by the development agent** in the storage plan of 2026-12-06 (its O2, recorded in promt.md with the owner's answer to
+Status: **Decided by the development agent** in the storage plan of 2026-12-06 (its O2, recorded in [the plan's decisions](../projektplan/decisions.md#2026-12-06--the-planning-round-of-the-global-features) with the owner's answer to
 O1: "no knob unasked"); it stands until the owner objects. Built: [R-STOR-010](#r-stor-010--checksum-files-beside-a-file),
 [internal/sidecar](../../internal/sidecar/sidecar.go).
 

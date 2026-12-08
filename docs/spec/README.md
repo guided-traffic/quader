@@ -35,7 +35,7 @@ Given by the project owner; not up for redesign in these pages:
 - Versioning: releases stay on major version 0, starting at `v0.1.0`. Semantic Release cuts every
   release from the commits; no phase or milestone has a version number expected beforehand, and the
   beta release is the release cut from the commits that close phase 8 of the
-  [project plan](../projektplan/BETA.md) (2026-10-31). No major release until the owner explicitly
+  [project plan](../coverage/roadmap.md) (2026-10-31). No major release until the owner explicitly
   decides otherwise ([ADR-124](../decisions.md#adr-124--releases-stay-on-major-version-0)).
 - **Transport encryption on every connection, Quader's listeners included (2026-10-29).** Every connection that a
   component of this repository makes or accepts can run fully encrypted with TLS: PostgreSQL, Valkey and Sentinel,
@@ -67,7 +67,7 @@ Given by the project owner; not up for redesign in these pages:
   installed with the Helm chart `quader-bastion` and reached through an Ingress of its own, that gives external parties read
   access to a main installation's content with the main installation's tokens, is exposed to the internet, keeps a cache of
   what it served and takes as much load as possible off the main installation. It is phase 5b of the
-  [project plan](../projektplan/BETA.md#phase-5b--quader-bastion-m13) (milestone M13), specified on [bastion.md](bastion.md).
+  [project plan](../coverage/roadmap.md#after-the-beta-p1) (milestone M13), specified on [bastion.md](bastion.md).
   It is read-only for package content: publishes and every other write go to the main installation (owner, 2026-10-31).
   It asks the main installation whether a credential is valid and what it may read, and keeps the answers for a
   short, bounded time; it holds no copy of users, tokens or policies (owner, 2026-10-31). It has no web interface, is

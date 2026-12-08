@@ -1679,7 +1679,7 @@ says the beta does not need customer endpoints.
 
 **Applied in the spec:** the priorities on this page; cross-page:
 [coverage/roadmap.md](../coverage/roadmap.md) M0 to M3 and M5, and
-[projektplan/BETA.md](../projektplan/BETA.md).
+[the roadmap](../coverage/roadmap.md).
 
 ### Q-EP-8 · How exposure rules select repositories
 

@@ -410,8 +410,8 @@ can then issue certificates your machine trusts for any host. Remove the trust e
 ## Renders of every screen
 
 `make ui-renders` renders every screen of the UI into pictures to look at: a UI change is rendered and the pictures of every
-changed screen are looked at, in both schemes and at 390 px, before it is committed (rule 11 of
-[promt.md](../projektplan/promt.md); the [checklist](ui-style-guide.md#checklist) of the style guide). A unit test or a browser
+changed screen are looked at, in both schemes and at 390 px, before it is committed (hard rule 11 of
+[rules.md](../projektplan/rules.md#2--hard-rules); the [checklist](ui-style-guide.md#checklist) of the style guide). A unit test or a browser
 journey that checks a value is not a look at the screen. It runs locally, and Test and Release runs it on every push with its
 layout checks, in parts: the job `ui-layout-fixtures` runs the checks' fixtures and the dialog states once, and each leg of the job
 `ui-layout` ("UI layout checks (screens, part i of n)") renders one part of the screens against a stack of its own ([Q-ARCH-1071](../spec/architecture.md#q-arch-1071--the-layout-checks-render-the-screens-in-parallel-legs-each-every-n-th-pair-of-screen-and-kind-of-user));

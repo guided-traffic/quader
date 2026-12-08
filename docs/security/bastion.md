@@ -1,6 +1,6 @@
 # Bastion
 
-Status: specified for phase 5b of the [project plan](../projektplan/BETA.md#phase-5b--quader-bastion-m13) and built. The Bastion's own side is
+Status: specified for phase 5b of the [project plan](../coverage/roadmap.md#after-the-beta-p1) and built. The Bastion's own side is
 wired into one role ([developer page](../developer/bastion.md#how-the-role-is-wired-package-4c)): the request flow
 ([internal/bastion/engine](../../internal/bastion/engine)), the guard, the cache backends, the Valkey state and the link to the main
 installation. On the main installation's side the registrations and the Bastion token

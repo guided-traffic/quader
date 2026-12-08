@@ -10322,7 +10322,7 @@ action that switches all on and one that sets the visibility of all
   limit, for example)." with **Make public**; the request then asks for a recent sign-in where the session needs one (R-API-007).
 - **Errors and conflicts** follow R-UI-042; `public_not_allowed` and `visibility_level_restricted` stand at the row's select.
 
-Acceptance criteria (Vitest, `upstream-registries.spec.ts`, about 2 s; the screens rendered under rule 11 of promt.md, light and
+Acceptance criteria (Vitest, `upstream-registries.spec.ts`, about 2 s; the screens rendered under hard rule 11 of the [working rules](../projektplan/rules.md#2--hard-rules), light and
 dark, wide and narrow, with the twelve presets and one retired fixture, and the screen `admin-upstream-status` with every case of the
 column **Status**):
 
@@ -10711,7 +10711,7 @@ installation's own registries, which the form of a new remote repository offers 
 - After a save the section shows the list the server answered and a `role="status"` line "Harbor is saved." or "Harbor is removed."
 - A reader (`repositories:read-config` without `repositories:write-config`) sees the table without the button and the actions.
 
-Acceptance criteria (Vitest, `registry-presets.spec.ts`, about 1 s; rendered under rule 11 of promt.md, light and dark, wide and narrow,
+Acceptance criteria (Vitest, `registry-presets.spec.ts`, about 1 s; rendered under hard rule 11 of the [working rules](../projektplan/rules.md#2--hard-rules), light and dark, wide and narrow,
 with presets of two formats and the empty state):
 
 - With Harbor (OCI) and Verdaccio (npm) stored, the section shows the groups npm and OCI (Docker) with one row each; an auditor sees no
@@ -10864,7 +10864,7 @@ Priority: **P1** · Covers: quader-only
   Über diese Liste, "connection_reset bei der Datei …", "Ein Replikat hat angehalten, während dieser Download lief.", "und 140 weitere laufen", "Kein Download aus einem Upstream läuft.", "Noch kein Download ist abgeschlossen.",
   "Kein Download passt zum Filter.", "Die Liste konnte nicht aktualisiert werden; Quader versucht es erneut.". The queue's existing words
   are reused.
-- **Rendered** under rule 11 of promt.md (`topbar-downloads`, `topbar-downloads-admin-area`, `topbar-downloads-panel` in English and
+- **Rendered** under hard rule 11 of the [working rules](../projektplan/rules.md#2--hard-rules) (`topbar-downloads`, `topbar-downloads-admin-area`, `topbar-downloads-panel` in English and
   German, `topbar-downloads-none`; [upstream-downloads.ts](../../web/e2e/renders/upstream-downloads.ts) answers both endpoints in the
   browser): light and dark, 1,440, 1,024 and 390 px; the button with no download, with 3 and with 140; the panel with six running rows
   (an npm tarball with a total, a mirror's Debian package without one, the owner's image downloaded ahead by a person as one row with
@@ -12924,7 +12924,7 @@ connections belong on the page. ([ADR-316](../decisions.md#adr-316--one-page-for
 2026-11-27 (W-37 P4).
 
 Acceptance criteria (Vitest, [storage-page.spec.ts](../../web/src/app/features/settings/storage/storage-page.spec.ts) and
-[storage-model.spec.ts](../../web/src/app/features/settings/storage/storage-model.spec.ts), about 2 s; rendered under rule 11 of promt.md as
+[storage-model.spec.ts](../../web/src/app/features/settings/storage/storage-model.spec.ts), about 2 s; rendered under hard rule 11 of the [working rules](../projektplan/rules.md#2--hard-rules) as
 the screens `admin-settings-storage`, `admin-settings-storage-read` and `admin-settings-storage-links`, English and German):
 
 - One store: the header names when the figures were counted; the tiles say Healthy, One store, Off, Verified and None, the neutral ones
@@ -13082,7 +13082,7 @@ R-STOR-111.
 
 Acceptance criteria (Vitest, [integrity-section.spec.ts](../../web/src/app/features/settings/storage/integrity-section.spec.ts),
 [problems-section.spec.ts](../../web/src/app/features/settings/storage/problems-section.spec.ts),
-[timeline.spec.ts](../../web/src/app/features/settings/storage/timeline.spec.ts), about 2.5 s; rendered under rule 11 of promt.md as the
+[timeline.spec.ts](../../web/src/app/features/settings/storage/timeline.spec.ts), about 2.5 s; rendered under hard rule 11 of the [working rules](../projektplan/rules.md#2--hard-rules) as the
 states `one`, `two`, `several-detached`, `acknowledge` and `period-24h` of the screen `admin-settings-storage`, English and German):
 
 - A plain connection says "Digest checks only", an encrypted one "Every read checked since 22.11.2026"; the coverage, the copies overdue,
@@ -15477,7 +15477,7 @@ offers documentation and setup help for all package registry variants."
 its own phase); R-UI-016 (the links); [architecture.md](architecture.md) R-ARCH-008 and R-ARCH-010 (the contract
 method and kit check 8); [formats/npm.md](formats/npm.md) R-NPM-041 (npm's guide); [formats/nuget.md](formats/nuget.md)
 R-NUGET-026 (NuGet's guide in M3); the [roadmap](../coverage/roadmap.md) (M2 scope, E2.13, M3 scope) and
-[BETA.md](../projektplan/BETA.md) (phases 3 and 4).
+the beta plan's phases 3 and 4.
 
 ### Q-UI-84 · Where the guides appear
 
@@ -20769,7 +20769,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (a) "New <displayName> repository" (chosen) | "New OCI (Docker) repository", "New Ansible Galaxy repository" | One name per format on the tiles, in the lists and in the title | Longer than the owner's "New OCI repository" |
 | (b) A short title name per format in the catalog | "New OCI repository" | The owner's words | A second name of each format to keep |
 
-**Choice:** (a); the owner's question 2 of the plan of T-21b asks him; it is in the list [With the owner](../projektplan/promt.md#with-the-owner).
+**Choice:** (a); it stands until the owner objects.
 
 **Rationale:** a format is called one thing everywhere. The development agent would revisit (b) on the owner's word.
 

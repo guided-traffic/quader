@@ -650,7 +650,7 @@ cuts every release from the conventional commits on `main`
 ([ADR-130](#adr-130--the-organisations-ci-and-release-standard)); no project phase, milestone or the
 beta has a version number expected beforehand. The plans track what is built, not release numbers
 (the owner, 2026-11-02), so no plan records the release that closed a phase. The beta release is the
-newest release when phase 8 of [BETA.md](projektplan/BETA.md) closes; a docs-only commit cuts none.
+newest release when phase 8 of the beta plan closes (2026-12-01); a docs-only commit cuts none.
 The Helm chart follows the same numbering.
 
 **Consequences.** Until the first stable release Quader keeps no backward compatibility
@@ -663,8 +663,8 @@ later minor, rolling upgrade from N-1 to N, deprecated configuration aliases for
 the first stable release. The roadmap and the project plans name releases by the phase or milestone
 they close, never by a number.
 
-**Corrected on 2026-11-30.** This entry said that BETA.md's Version column records the release that
-closes a phase, a column BETA.md does not have (the owner's rule of 2026-11-02), and that the promises of
+**Corrected on 2026-11-30.** This entry said that the beta plan's Version column records the release that
+closes a phase, a column the beta plan does not have (the owner's rule of 2026-11-02), and that the promises of
 R-ARCH-025 hold between 0.x minors with breaking changes announced with a migration path, which
 Q-ARCH-340 set aside until the first stable release.
 
@@ -730,7 +730,7 @@ internet, where an operator wants it, is the outbound proxy of R-REPO-037.
 **Consequences.** ADR-013 and ADR-104 are revised by the cut decision that follows this one; R-ARCH-001,
 R-HA-002 and R-HA-062 are rewritten with it. PostgreSQL stays the system of record of every role, and the
 transactions that hold security guarantees stay in one database. The measured bottlenecks (the CPU
-profile of the npm load in [BETA.md](projektplan/BETA.md) phase 7, the statement count of F-41) are work
+profile of the npm load in the beta plan's phase 7, the statement count of F-41) are work
 per request and stay with the roles that serve them.
 
 **Revisit condition.** The PostgreSQL primary is measured as the bottleneck (write load or connection
@@ -3826,7 +3826,7 @@ sample) or one sentence (`NoVersionLine`). The cleanup engine (W82-A) reads both
 
 **Status:** Decided by the owner's #82 of 2026-12-05 and its widening the same day ("Speicher aufräumen beziehe ich auf alle Formate …
 als Permanente Regel oder einmalige Regel … direkt zu löschen oder als "geplante löschung" zu markieren und dann auf Kopfdruck oder
-Zeitpunkt die geplante Löschung durchzuführen", [promt.md](projektplan/promt.md)) and his answer "b" to O2 (rules on a remote's cache,
+Zeitpunkt die geplante Löschung durchzuführen", [the plan's decisions](projektplan/decisions.md#2026-12-05--cleanup-rules-over-every-format-82)) and his answer "b" to O2 (rules on a remote's cache,
 none by default); the form by the development agent ([Q-STOR-546](spec/storage.md#q-stor-546--a-cleanup-rule-is-enabled-when-created-and-schedules-its-deletions-unless-it-says-delete)
 to [Q-STOR-552](spec/storage.md#q-stor-552--the-bounds-are-keys-of-cleanup-and-a-runs-duration-is-one-key-not-a-field-of-each-rule)).
 Built: the engine and the API (package W82-A); the formats' release lines and protections (W82-B), the screens (W82-C) and the
@@ -8641,7 +8641,7 @@ vulnerability report in the API and the UI, in the beta. How it scans is the dev
 [ADR-135](#adr-135--public-advisories-never-apply-to-claimed-internal-names)).
 
 **Consequences.** A beta phase and a milestone are added before the HA phase, so that the HA phase hardens the scanner too
-(BETA.md phase 6, roadmap M4b, [Q-ROAD-8](coverage/roadmap.md#q-road-8--where-vulnerability-scanning-goes-in-the-beta)).
+(the beta plan phase 6, roadmap M4b, [Q-ROAD-8](coverage/roadmap.md#q-road-8--where-vulnerability-scanning-goes-in-the-beta)).
 The catalog entries the beta builds are raised to MVP on [security-scanning-and-curation.md](features/security-scanning-and-curation.md).
 With one phase more, the beta release is the release that closes phase 8 instead of phase 7; no version number is expected
 for it ([ADR-124](#adr-124--releases-stay-on-major-version-0); until 2026-10-31 this said the eighth minor release rather than
@@ -9075,7 +9075,7 @@ replaced by the Bastion; endpoints stay a capability of the main installation.
 **Alternatives considered.** None; set by the owner. The owner's options are recorded as Q-BAS-1 to Q-BAS-21.
 
 **Spec:** [spec/bastion.md](spec/bastion.md), [spec/README.md](spec/README.md#owner-constraints),
-[projektplan/BETA.md](projektplan/BETA.md#phase-5b--quader-bastion-m13).
+[the roadmap](coverage/roadmap.md#after-the-beta-p1).
 
 ### ADR-143 · The Bastion decides through the main installation's own routes and answers it keeps briefly
 
@@ -11429,7 +11429,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-380](spec/authorization.md#q-authz-380--the-identity-provider-reaches-every-user-but-the-local-administrator-through-scim) | The identity provider reaches every user but the local administrator through SCIM | Decided by the owner on 2026-12-06 | (a), with exactly one exception: the local administrator, which SCIM never sees (`404` on every route) and never changes. | — |
 | [Q-AUTHZ-400](spec/authorization.md#q-authz-400--the-shape-of-the-decision-explanation) | The shape of the decision explanation | Decided by the development agent for the permission explainer (2026-12-06, the plan of the explainer and delegated policy management, X1) | — | — |
 | [Q-AUTHZ-401](spec/authorization.md#q-authz-401--who-may-ask-an-explanation-about-whom) | Who may ask an explanation about whom | Decided by the development agent for the permission explainer (2026-12-06, X1) | — | — |
-| [Q-AUTHZ-420](spec/authorization.md#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies) | Delegated policy management is one fixed rule for a project's policies | Decided by the development agent on 2026-12-06 | (b), as the planning round wrote it in [promt.md](projektplan/promt.md): "delegated policy management (R-AUTHZ-025) as project policies with one fixed rule (a manager the project's Owner named may add and remove entries of that policy with at most the actions it holds there, never `manage`, never its own entry; no mode setting; instance-wide policies stay with administrators)". | — |
+| [Q-AUTHZ-420](spec/authorization.md#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies) | Delegated policy management is one fixed rule for a project's policies | Decided by the development agent on 2026-12-06 | (b), as the planning round wrote it ([the plan's decisions](projektplan/decisions.md#2026-12-06--the-planning-round-of-the-global-features)): "delegated policy management (R-AUTHZ-025) as project policies with one fixed rule (a manager the project's Owner named may add and remove entries of that policy with at most the actions it holds there, never `manage`, never its own entry; no mode setting; instance-wide policies stay with administrators)". | — |
 
 </details>
 
@@ -12579,7 +12579,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-96](spec/ha-and-helm.md#q-ha-96--the-migration-check-of-the-upgrade-tests-until-the-endpoint-exists) | The migration check of the upgrade tests until the endpoint exists | Decided by the development agent | (a) Read `quader migrate status` in a worker pod | — |
 | [Q-HA-97](spec/ha-and-helm.md#q-ha-97--the-loops-of-the-upgrade-tests) | The loops of the upgrade tests | Decided by the development agent | (b) Client loops through one virtual repository over a remote and a local member, the browser journey, no k6 | — |
 | [Q-HA-98](spec/ha-and-helm.md#q-ha-98--the-connection-budget-of-the-bridge-in-the-scatter-profile) | The connection budget of the bridge in the scatter profile | Decided by the development agent | (a) `max_connections` 450 on the profile's CloudNativePG cluster | — |
-| [Q-HA-99](spec/ha-and-helm.md#q-ha-99--the-uis-hashed-assets-across-an-upgrade) | The UI's hashed assets across an upgrade | Decided by the development agent | (b) for the cut from v0.16.0 alone, whose pods cannot be changed any more; (a) for every other upgrade test, the rolling upgrade of R-HA-020 among them, with (c) as the product's open work (finding F-58 in [promt.md](projektplan/promt.md#8--open-findings)). | — |
+| [Q-HA-99](spec/ha-and-helm.md#q-ha-99--the-uis-hashed-assets-across-an-upgrade) | The UI's hashed assets across an upgrade | Decided by the development agent | (b) for the cut from v0.16.0 alone, whose pods cannot be changed any more; (a) for every other upgrade test, the rolling upgrade of R-HA-020 among them, with (c) as the product's open work (finding F-58). | — |
 | [Q-HA-100](spec/ha-and-helm.md#q-ha-100--the-nuget-part-of-r-ha-059s-load-and-how-it-runs-beside-npms) | The NuGet part of R-HA-059's load and how it runs beside npm's | Decided by the development agent | (a) in each row: a second k6 script `nuget.js` at 30 requests/s beside `npm.js`, one p99 bound over the requests of both, `dotnet` commands counted like npm's with the package count and the push message checked, empty package folders per restore, and a service account of its own for the NuGet tokens. | — |
 | [Q-HA-101](spec/ha-and-helm.md#q-ha-101--how-r-arch-024s-drain-criterion-is-counted) | How R-ARCH-024's drain criterion is counted | Decided by the development agent | (a) The commands the load of the drain run completed count; the test asserts at least 100, 20, 100 and 20 | — |
 | [Q-HA-102](spec/ha-and-helm.md#q-ha-102--the-cpu-of-the-nuget-drain-and-where-its-leg-runs) | The CPU of the NuGet drain and where its leg runs | Decided by the development agent | (b) Move the leg to `large` (limit 16 CPUs, 20 GiB) and load the clients images into the control-plane node only | — |
@@ -14399,7 +14399,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-625](spec/storage.md#q-stor-625--a-sets-repositories-are-part-of-its-document-a-repository-chooses-its-own-sets) | A set's repositories are part of its document, a repository chooses its own sets | Decided by the development agent | (a) The set's document carries its repositories, under its `If-Match`; a repository's settings choose its sets with `manage` on it (`PUT …/repositories/{repoKey}/property-sets`), raising each set's revision | — |
 | [Q-STOR-626](spec/storage.md#q-stor-626--a-virtual-repositorys-properties-are-its-serving-members-read-only) | A virtual repository's properties are its serving member's, read only | Decided by the development agent | (a) The read answers the properties of the item the virtual repository serves: the routing's members, local first, then the remote members' caches, the first that holds the path and that the caller may read, named by `resolvedFrom`; no upstream is asked; a write is `405` | — |
 | [Q-STOR-627](spec/storage.md#q-stor-627--the-header-quader-properties-is-strict-rfc-8941-with-numbers-and-tokens-as-text) | The header Quader-Properties is strict RFC 8941, with numbers and tokens as text | Decided by the development agent | (a) RFC 8941's dictionary: lower-case keys, strings and inner lists of strings, RFC 9651 display strings; an integer, a decimal or a token taken as its text; parameters, booleans, byte sequences and dates refused | — |
-| [Q-STOR-640](spec/storage.md#q-stor-640--checksum-files-are-answered-from-quaders-digests-with-no-policy-per-repository) | Checksum files are answered from Quader's digests, with no policy per repository | Decided by the development agent in the storage plan of 2026-12-06 (its O2, recorded in promt.md with the owner's answer to O1: "no knob unasked") | (a) No setting: every checksum file is answered from Quader's digests; an uploaded one is checked against them, `409` when it differs, before or after its file | [ADR-336](#adr-336--the-format-contract-trades-the-fact-caps-for-checksumsidecars) |
+| [Q-STOR-640](spec/storage.md#q-stor-640--checksum-files-are-answered-from-quaders-digests-with-no-policy-per-repository) | Checksum files are answered from Quader's digests, with no policy per repository | Decided by the development agent in the storage plan of 2026-12-06 (its O2, recorded in [the plan's decisions](projektplan/decisions.md#2026-12-06--the-planning-round-of-the-global-features) with the owner's answer to O1: "no knob unasked") | (a) No setting: every checksum file is answered from Quader's digests; an uploaded one is checked against them, `409` when it differs, before or after its file | [ADR-336](#adr-336--the-format-contract-trades-the-fact-caps-for-checksumsidecars) |
 | [Q-STOR-641](spec/storage.md#q-stor-641--a-checksum-file-sent-before-its-file-binds-only-its-uploaders-upload) | A checksum file sent before its file binds only its uploader's upload | Decided by the development agent | (a) A declaration binds the upload of the same uploader key (`authz.Subject.UploaderKey`; the anonymous callers share one) | — |
 | [Q-STOR-642](spec/storage.md#q-stor-642--a-checksum-file-is-decided-on-its-own-path-and-its-files-and-is-the-files-metadata) | A checksum file is decided on its own path and its file's, and is the file's metadata | Decided by the development agent | — | — |
 | [Q-STOR-643](spec/storage.md#q-stor-643--no-repository-caps-a-cleanup-rules-keepnewest-is-the-one-way-to-bound-versions) | No repository caps: a cleanup rule's keepNewest is the one way to bound versions | Decided by the owner on 2026-12-06 | (a) No separate caps; "keep the newest N" of a cleanup rule is the one way | [ADR-336](#adr-336--the-format-contract-trades-the-fact-caps-for-checksumsidecars) |
@@ -14627,7 +14627,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-350](spec/api-and-ui.md#q-ui-350--an-error-appears-after-the-field-was-left-or-the-form-was-sent) | An error appears after the field was left or the form was sent | Decided by the development agent | (b) After leaving the field with a value, or on submit | — |
 | [Q-UI-351](spec/api-and-ui.md#q-ui-351--the-repository-settings-page-is-one-column-of-sections) | The repository settings page is one column of sections | Decided by the development agent | (b), with the order of R-UI-087. | — |
 | [Q-UI-352](spec/api-and-ui.md#q-ui-352--disable-move-and-delete-are-in-advanced) | Disable, move and delete are in Advanced | Decided by the development agent | (a) **Disable repository** and **Enable repository** act at once after a confirmation that says what stops; Move and Delete beside them | — |
-| [Q-UI-353](spec/api-and-ui.md#q-ui-353--the-title-uses-the-formats-display-name) | The title uses the format's display name | Decided by the development agent | (a); the owner's question 2 of the plan of T-21b asks him; it is in the list [With the owner](projektplan/promt.md#with-the-owner). | — |
+| [Q-UI-353](spec/api-and-ui.md#q-ui-353--the-title-uses-the-formats-display-name) | The title uses the format's display name | Decided by the development agent | (a); it stands until the owner objects. | — |
 | [Q-UI-370](spec/api-and-ui.md#q-ui-370--the-grades-take-cogpits-colours-and-s-a-and-b-are-the-greens-of-a-good-grade) | The grades take cogpit's colours, and S, A and B are the greens of a good grade | Decided by the development agent | (a) cogpit's colours, as tokens with the same value in both schemes for S to E and a grey per scheme for N/A; S, A and B are allowed to be green | — |
 | [Q-UI-371](spec/api-and-ui.md#q-ui-371--the-shield-is-an-inline-svg-whose-letter-is-text-and-it-is-decorative-beside-its-text) | The shield is an inline SVG whose letter is text, and it is decorative beside its text | Decided by the development agent | (a) Inline SVG: the crest as a path, the letter as `<text>`, colours from the tokens | — |
 | [Q-UI-372](spec/api-and-ui.md#q-ui-372--the-bars-segments-are-as-wide-as-their-share-with-room-for-their-number) | The bar's segments are as wide as their share, with room for their number | Decided by the development agent | (a) cogpit's layout: each segment its number's room first, the rest shared by the shares, each at least 7 % | — |
@@ -15589,8 +15589,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-303](spec/vulnerability-scanning.md#q-vuln-303--an-image-that-holds-java-archives-says-that-they-were-not-analysed) | An image that holds Java archives says that they were not analysed | Decided by the development agent under the owner's rule that a client gets no wrong answer | (a) The check of the layers notes a regular file whose name ends in one of the four, the scanner states it with the analysis, the worker keeps it with the analysis and the scan row, the version report and its tab say it | — |
 | [Q-VULN-304](spec/vulnerability-scanning.md#q-vuln-304--a-package-is-capped-when-it-cannot-run-on-any-supported-release-of-its-runtime) | A package is capped when it cannot run on any supported release of its runtime | Decided by the development agent | (a), decided by the development agent. | — |
 | [Q-VULN-305](spec/vulnerability-scanning.md#q-vuln-305--the-end-of-life-data-is-endoflifedates-one-file-read-as-the-other-sources) | The end-of-life data is endoflife.date's one file, read as the other sources | Decided by the development agent | — | — |
-| [Q-VULN-320](spec/vulnerability-scanning.md#q-vuln-320--a-finding-whose-dismissal-ends-returns-to-the-status-it-had-before-it-was-dismissed) | A finding whose dismissal ends returns to the status it had before it was dismissed | Decided by the development agent in the planning round of 2026-12-06, under the owner's rules (W-DM, D2; recorded in [promt.md](projektplan/promt.md) with the entry "Valkey D1 presented, 2026-12-06") | (b) The status before the dismissal | — |
-| [Q-VULN-321](spec/vulnerability-scanning.md#q-vuln-321--a-dismissal-for-an-accepted-risk-ends-after-90-days-every-other-reason-is-permanent) | A dismissal for an accepted risk ends after 90 days, every other reason is permanent | Decided by the development agent in the planning round of 2026-12-06, under the owner's rules (W-DM, D1; recorded in [promt.md](projektplan/promt.md) with the entry "Valkey D1 presented, 2026-12-06") | (c) By reason: *90 days* for *Risk accepted*, *Permanently* for the four others | — |
+| [Q-VULN-320](spec/vulnerability-scanning.md#q-vuln-320--a-finding-whose-dismissal-ends-returns-to-the-status-it-had-before-it-was-dismissed) | A finding whose dismissal ends returns to the status it had before it was dismissed | Decided by the development agent in the planning round of 2026-12-06, under the owner's rules (W-DM, D2; recorded in [the plan's decisions](projektplan/decisions.md#2026-12-06--the-planning-round-of-the-global-features)) | (b) The status before the dismissal | — |
+| [Q-VULN-321](spec/vulnerability-scanning.md#q-vuln-321--a-dismissal-for-an-accepted-risk-ends-after-90-days-every-other-reason-is-permanent) | A dismissal for an accepted risk ends after 90 days, every other reason is permanent | Decided by the development agent in the planning round of 2026-12-06, under the owner's rules (W-DM, D1; recorded in [the plan's decisions](projektplan/decisions.md#2026-12-06--the-planning-round-of-the-global-features)) | (c) By reason: *90 days* for *Risk accepted*, *Permanently* for the four others | — |
 | [Q-VULN-322](spec/vulnerability-scanning.md#q-vuln-322--a-dismissal-ends-by-an-hourly-task-in-the-shape-of-a-reopen-and-tells-nobody-in-advance) | A dismissal ends by an hourly task in the shape of a reopen, and tells nobody in advance | Decided by the development agent | (a) The task of the specification, hourly, each return the evaluation's reopen in shape | — |
 | [Q-VULN-340](spec/vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename) | A chart's kubeVersion is read from its facts, and a Debian suite is judged by its codename | Decided by the development agent | — | — |
 

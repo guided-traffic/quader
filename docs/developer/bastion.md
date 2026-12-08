@@ -9,7 +9,7 @@ package 6 ([shared state and guard](#shared-state-and-the-guard)), package 7 (th
 [_rules.tpl](../../deploy/helm/quader-bastion/templates/_rules.tpl)) and package 8 (the screen, client setup and the manual); the end-to-end suite of R-BAS-049 on kind
 is described in [e2e.md](e2e.md#the-bastion-tests), the client case of R-BAS-060 in [the set oci](e2e.md#the-bastion-case-of-the-set-oci). The specification is
 [spec/bastion.md](../spec/bastion.md) (R-BAS-001 to R-BAS-049, decisions Q-BAS-1 onward), its security perspective [security/bastion.md](../security/bastion.md), the plan
-[projektplan/BETA.md](../projektplan/BETA.md#phase-5b--quader-bastion-m13).
+[the roadmap](../coverage/roadmap.md#after-the-beta-p1).
 
 The Bastion is a binary of its own, `quader-bastion` ([cmd/quader-bastion](../../cmd/quader-bastion/main.go): `--config`, `--log-level`,
 `--version`, no subcommand), with a configuration tree of its own, no PostgreSQL, no sign-in and a client listener that mirrors the main installation's package URL space, beside which it serves, when its registration's switch

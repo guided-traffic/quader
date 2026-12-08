@@ -13,7 +13,7 @@ evaluated (R-VULN-001). Container images are scanned by what they hold, in the p
 R-VULN-037, R-VULN-041 to R-VULN-046, R-VULN-048, R-VULN-049), and a version's grade with its count of fixable findings is built
 ([R-VULN-038 to R-VULN-040](#the-grade-of-a-version-r-vuln-038-r-vuln-039)).
 The specification is [spec/vulnerability-scanning.md](../spec/vulnerability-scanning.md) (R-VULN-030 to R-VULN-032 are P1 and not built), the
-roadmap entry [M4b](../coverage/roadmap.md#m4b--vulnerability-scanning), the plan [projektplan/BETA.md](../projektplan/BETA.md). The decisions
+roadmap entry [M4b](../coverage/roadmap.md#m4b--vulnerability-scanning), the beta plan's phase 6. The decisions
 behind the contracts are [Q-VULN-23 to Q-VULN-27](../spec/vulnerability-scanning.md#q-vuln-23--the-package-layout-of-the-scanning-and-the-leaf-move-of-the-untrusted-content-limits)
 and [ADR-150](../decisions.md#adr-150--the-format-contract-gains-the-optional-vulnerability-adapter).
 

@@ -2639,7 +2639,7 @@ neighbours in [delegate_test.go](../../internal/authz/delegate_test.go), `TestR_
 Priority: **MVP** · Covers: IAM-051, IAM-052, IAM-057
 
 The owner wants projects in the beta (2026-11-02), with project service accounts
-([Q-AUTHZ-169](#q-authz-169--a-technical-account-for-a-project-belongs-to-the-project)); BETA.md places them in phase 5a,
+([Q-AUTHZ-169](#q-authz-169--a-technical-account-for-a-project-belongs-to-the-project)); the beta plan places them in phase 5a,
 before GitLab CI OIDC. In his review of 2026-11-06 he decided the model this requirement states: every repository belongs to
 exactly one project and none is shared ([Q-AUTHZ-206](#q-authz-206--every-repository-belongs-to-exactly-one-project)), it is
 addressed inside its project ([Q-REPO-212](repositories-and-proxy.md#q-repo-212--a-repository-is-addressed-inside-its-project-and-no-repository-is-shared)),
@@ -8212,7 +8212,7 @@ project then ask the Owner for every person added to their policy.
 | (b) Project policies, one fixed rule (chosen) | A manager the project's Owner named adds and removes entries of that policy with at most the actions it holds there, never `manage`, never its own entry; no setting; instance-wide policies stay with administrators | A team inside a large project manages its own policy; only the Owner names managers; reuses the project's Policies screen and the editor | A team that wants a manager to grant more than it holds asks the Owner |
 | (c) Not built | Projects are the delegation (R-AUTHZ-026) | Nothing to build | A team inside a project asks its Owner for each change |
 
-**Choice:** (b), as the planning round wrote it in [promt.md](../projektplan/promt.md): "delegated policy management (R-AUTHZ-025)
+**Choice:** (b), as the planning round wrote it ([the plan's decisions](../projektplan/decisions.md#2026-12-06--the-planning-round-of-the-global-features)): "delegated policy management (R-AUTHZ-025)
 as project policies with one fixed rule (a manager the project's Owner named may add and remove entries of that policy with at most
 the actions it holds there, never `manage`, never its own entry; no mode setting; instance-wide policies stay with administrators)".
 Decided with it:
