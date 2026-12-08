@@ -82,7 +82,7 @@ run 42046280787 (`Usage of EmptyDir volume "docker-storage" exceeds the limit "3
 runners, where they passed (runs 41894949089, 41902592855); there every such job first deletes the runner's preinstalled
 SDKs, without which run 41871333853 ran out of disk. The RAM is
 overbooked: the scheduler places a pod by its request, and a job above it (the kind legs, `lint`, `unit`) can be evicted by
-the kubelet when several jobs on one node peak at once; such a red job is the node's capacity, not a test. The self-hosted classes run on three nodes of 32 cores, 64 GiB of RAM and about 450 GiB of disk. Neither class has a disk limit since 2026-11-09: the former 30 GiB of `docker-storage` evicted the kind legs of `large` (`The self-hosted runner lost communication with the server`, no log and no artifact; read `kubectl get events -n arc-runners` within the hour), and the kubelet's eviction at 10% free disk on the node is the guard that remains. Since 2026-11-18 the Docker daemon of a `large` runner starts with the pod's cgroup as its parent (`kubepods/burstable/pod<uid>/docker`): the kind nodes, k6 and the image builds of a leg share the pod's CPU request and count against its memory limit, so a leg above 28 GiB is OOM-killed inside its pod (F-133 in [promt.md](../projektplan/promt.md) has the measurement and what is not verified yet). Before that, and still on `self-hosted`, a job's containers run in the host's cgroup `/docker/<id>`, outside the runner pod and its limits. The integration
+the kubelet when several jobs on one node peak at once; such a red job is the node's capacity, not a test. The self-hosted classes run on three nodes of 32 cores, 64 GiB of RAM and about 450 GiB of disk. Neither class has a disk limit since 2026-11-09: the former 30 GiB of `docker-storage` evicted the kind legs of `large` (`The self-hosted runner lost communication with the server`, no log and no artifact; read `kubectl get events -n arc-runners` within the hour), and the kubelet's eviction at 10% free disk on the node is the guard that remains. Since 2026-11-18 the Docker daemon of a `large` runner starts with the pod's cgroup as its parent (`kubepods/burstable/pod<uid>/docker`): the kind nodes, k6 and the image builds of a leg share the pod's CPU request and count against its memory limit, so a leg above 28 GiB is OOM-killed inside its pod (finding F-133, closed 2026-11-19: a neighbour costs a leg a tenth of its CPUs). Before that, and still on `self-hosted`, a job's containers run in the host's cgroup `/docker/<id>`, outside the runner pod and its limits. The integration
 shards, `compat`, the image builds and the performance jobs were not measured. A job therefore installs what it calls: `make` and the C compiler (`build-essential`), `file`
 and `jq` where a step uses them, through [build-tools](../../.github/actions/build-tools/action.yml), which installs only what the runner lacks, so a GitHub-hosted runner, whose image has them, does not depend on the Ubuntu archive (on 2026-11-11 the archive did not resolve there for over an hour; the self-hosted image still installs them, F-117), the Docker Compose plugin for the integration stack, Go from `go.mod` and the modules of `go.sum` (from the cache, [go-modules](../../.github/actions/go-modules/action.yml)),
 Node.js from `web/.nvmrc`, and the pinned helm, kubectl, kind and Docker Buildx; the chart job also fetches promtool
@@ -478,8 +478,8 @@ install read 104 index files and installed libraries and browser in 30 s.
 
 ### What the jobs fetch and what is cached
 
-A job should not depend on a host outside for something that does not change between runs (F-156, F-158 in
-[promt.md](../projektplan/promt.md)). The inventory below lists, for both workflows, what a job fetches at run time that its pinned
+A job should not depend on a host outside for something that does not change between runs (findings F-156,
+F-158). The inventory below lists, for both workflows, what a job fetches at run time that its pinned
 inputs determine, from where, and what caches it; the development agent read it from the workflows, the Makefile and the scripts on
 2026-11-19, and the hosts from the logs of Test and Release 44511234820 where a row says so. The databases that change by themselves
 (ClamAV's signatures, Trivy's and govulncheck's vulnerability databases) are fetched on purpose and are not in it.
@@ -1009,9 +1009,10 @@ number of branches is bounded (owner, 2026-10-31):
 tooling pinned in [package.json](../../package.json) and [package-lock.json](../../package-lock.json):
 
 1. Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `feat:` makes a
-   minor release, `fix:` and `perf:` a patch release, other types none. A breaking change (`!` or a
-   `BREAKING CHANGE:` footer) makes a minor release too, while Quader is on major version 0
-   (`releaseRules`).
+   minor release, `fix:` and `perf:` a patch release, other types none. No commit or merge message carries `!` or a
+   `BREAKING CHANGE` text (the owner, 2026-11-17: "DU MACHST KEINEN MAJOR RELEASE !!! VERBOTEN !!!"): a breaking change
+   is a plain `feat:` or `fix:` that describes the break in its body. `releaseRules` would still map such a marker to a
+   minor release while Quader is on major version 0, as a guard, not as a way to use it.
 2. Once every job of a push run on `main` passed, the job Semantic Release takes a token of the
    organisation's GitHub App (`permission-contents: write`), runs `npm ci` and `npm audit signatures`,
    runs `npx semantic-release`: the
