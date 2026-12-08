@@ -2010,8 +2010,8 @@ with its `tier`.
 Representation rules (closed enums, PUT as full replacement, ETag concurrency with `If-Match`
 required on PUT, lowerCamelCase on the wire) are those of R-CI-002.
 
-**Owners of a project (Q-CI-26, Q-CI-52, [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)).** An Owner of a project manages the mappings of its
-project's tier through the project routes, which are these operations with the tier fixed by the path
+**Owners and Maintainers of a project (Q-CI-26, Q-CI-52, [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner), [Q-CI-97](#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights)).** An Owner or a Maintainer of a
+project manages the mappings of its project's tier through the project routes, which are these operations with the tier fixed by the path
 (`/api/v1/projects/{projectKey}/ci/…`): `GET …/ci/issuers` (the issuers read-only: name, kind, issuer URL, `publicIssuer`, and what a mapping needs, R-CI-031: `pinClaims`, a generic issuer's recipe and role claims),
 `GET` and `POST …/ci/mappings` (the body names the `issuer`), `GET`, `PUT` and `DELETE …/ci/mappings/{issuer}/{name}`,
 `POST …/ci/issuers/{issuer}/evaluate`, `GET …/ci/issuers/{issuer}/snippets/{kind}` and `GET …/ci/issuances`. The issuers are the
@@ -2020,9 +2020,10 @@ a mapping kept on an issuer withdrawn from projects reads `suspended: true`. The
 shows the project's mappings only: the names, IDs and contributions of the other tiers are left out, and so are `grantedScope` and
 `requestedScope` (they list every tier's items), `jti`, `userId`, `userLogin`, `clientIp`, `userAgent` and the claims `user_id`,
 `user_login`, `jti`, `runner_id` and `runner_environment` of the snapshot; the job's identity, the times and the state stay (Q-CI-52).
-The step admits the holder of the capability or an Owner of the path's project (`projectRole: owner`); a project the
-caller is no member of answers 404, a member that is not its Owner 403 ([api-and-ui.md](api-and-ui.md) R-API-008). The bounds of a project mapping, on top of every rule of R-CI-010 and R-CI-011 (`pin_required`,
-`unprotected_write`, `unpinned_write`, `catch_all_condition`):
+The step admits the holder of the capability or a Maintainer or Owner of the path's project (`projectRole: maintainer`, in force for
+the credential: an Owner through a token without `admin: true` counts as a Maintainer); a project the caller is no member of answers 404,
+a Developer or a Reader 403 ([api-and-ui.md](api-and-ui.md) R-API-008). The bounds of a project mapping, on top of every rule of R-CI-010
+and R-CI-011 (`pin_required`, `unprotected_write`, `unpinned_write`, `catch_all_condition`):
 
 - the name is unique among the project's mappings of the issuer and carries no prefix: the principal name
   `<issuer>/<projectKey>/<name>` keeps it apart from every other tier, so 409 `already_exists` answers only for a mapping
@@ -2035,8 +2036,15 @@ caller is no member of answers 404, a member that is not its Owner 403 ([api-and
 - `policies` name policies of the project by their name within it (422 `policy_outside_project` for a name that is no
   policy of the project, Q-CI-37), `groups` are refused (422
   `groups_not_allowed_in_project`), `manage` is never grantable (422 `action_not_allowed`);
+- a Maintainer that is not the project's Owner and holds no `ci:write` grants within its own rights ([Q-CI-98](#q-ci-98--what-a-maintainers-own-rights-are-at-the-save-and-what-it-may-change)):
+  an inline grant's action it holds on every repository of the project (its role through a session or an inheriting token) passes with
+  any selector; any other action only on a repository named by its key on which its own check (R-AUTHZ-023) holds it, so a pattern, a
+  class or a template with such an action is refused; policies only where it holds every action their entries give the mapping on every
+  repository of the project. It replaces and deletes only a mapping that is within its rights as stored, and after the change. A
+  violation answers `403 outside_own_rights` with every member outside in `errors[]`; an Owner's and an administrator's saves are not
+  bounded by it. Every mapping names its creator (`createdBy`), which the project's list shows;
 - the dry run evaluates and traces the project's tier only, the snippet is that of a mapping of the project's tier (another
-  tier's is 404), and an Owner lists only its project's mappings; the issuances it sees are those of tokens whose mappings include one of the project's, showing the project's
+  tier's is 404), and a Maintainer or an Owner lists only its project's mappings; the issuances it sees are those of tokens whose mappings include one of the project's, showing the project's
   mappings only. Audit events carry the project.
 
 Issuers stay with system administrators and the Helm values (Q-CI-16). A project with CI mappings is not empty: its
@@ -2494,8 +2502,10 @@ of the declaration, `ciDelegateAdmits` in [authorize.go](../../internal/api/v1/a
 [Q-CI-94](#q-ci-94--a-delegated-mapping-is-named-in-its-delegations-tier-and-its-delegate-is-admitted-by-the-declaration) to
 [Q-CI-96](#q-ci-96--a-delegation-change-that-would-leave-a-mapping-outside-is-refused).
 
-Projects exist (R-AUTHZ-026) and their Owners manage the CI mappings of their project in the MVP (R-CI-019, Q-CI-26).
-Delegation reaches a user or group *outside* a project, tied to a CI issuer and to explicit bounds:
+Projects exist (R-AUTHZ-026) and their Owners and Maintainers manage the CI mappings of their project (R-CI-019, Q-CI-26, [Q-CI-97](#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights)).
+Delegation reaches a user or group *outside* a project, tied to a CI issuer and to explicit bounds: since a project's Maintainers write
+its mappings themselves, a delegation serves a user or group that holds no Maintainer or Owner role in the project whose repositories it
+covers:
 
 - A system administrator creates a *delegation* on a CI issuer for a user or group (`delegate`: `user:<name>` or `group:<name>`;
   `422 unknown_principal` for one that does not exist). It lists:
@@ -4510,6 +4520,9 @@ ends its own contribution in every token, which revokes only a token left withou
 it never owns a token the system tier contributes to. Its tier holds at most `ci.mappings.max_per_project` mappings of an issuer, and its
 administrator's create checks the prefix before the name is looked up ([Q-CI-51](#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer)).
 
+**Amended 2026-12-08 by [Q-CI-97](#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights):** a project's Maintainers manage its mappings too, each within its own rights
+([Q-CI-98](#q-ci-98--what-a-maintainers-own-rights-are-at-the-save-and-what-it-may-change)).
+
 ### Q-CI-27 · The reason of a missing or malformed time claim
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
@@ -5910,6 +5923,61 @@ each with `ci.mapping.deleted` (cascade) and the end of what its tokens hold of 
 **Rationale:** the delegation is the bound and must stay true of what it bounds. The development agent would revisit (b) if
 administrators want one switch that cuts a delegation down.
 **Applied:** R-CI-023; `MappingService.ReplaceDelegation`, `claims.BoundsWiden`.
+
+### Q-CI-97 · A project's Maintainers write its CI mappings within their own rights
+
+Status: **Decided by the owner on 2026-12-08.** Built the same day.
+
+Context: only a project's Owners wrote its CI mappings (Q-CI-26, `projectRole: owner` on `/projects/{projectKey}/ci/…`). The owner, on
+that explanation: "Warte kurz, also maintainer dürfen pushen .. in ihre Repositories.. aber wir räumen ihn nicht das recht ein ein
+CI-Pipeline zu befähigen. Wir sorgen somit dafür, dass sie auf einem manuellen Daownload aus gitlab zurückgreifen müssen und dann diesen
+download manuell wieder in quader uploaden. Wir fördern damit also aktiv das falsche verhalten und" — "machen prozesse langsam und
+manuell".
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Maintainers too, within their own rights (chosen) | A Maintainer's mapping grants only on repositories it may write itself and only actions it holds there, otherwise `403 outside_own_rights` at the member, in the shape of a delegation's bounds (`claims.CheckDelegated`); Owners unchanged | A Maintainer enables the pipeline that pushes what it may push by hand; it hands a CI job nothing it does not hold | A mapping outlives its creator's role, as an Owner's does ([H-2857](../security/ci-federation.md#h-2857--a-maintainers-mapping-outlives-the-maintainers-role)); an Owner sees and removes it in the project's list |
+| (b) Maintainers like Owners, without a bound | One rule for both roles | Simplest | A Maintainer could grant what a Maintainer's role does not hold through a token that narrows it, and name policies it does not hold everywhere |
+| (c) Owners only | As built | No new rule | The owner's objection: pipelines are replaced by manual downloads and uploads |
+
+**Choice:** (a), the owner's: "Wer darf die CI-Zuordnungen eines Projekts schreiben? (a) Auch Maintainer, aber nur im Rahmen ihrer
+eigenen Rechte". The declaration of the project's CI operations is `projectRole: maintainer` (the list, read, create, replace and delete
+of a mapping, the issuers available to projects, the dry run, the pick, the snippet and the issuances); what a Maintainer's own rights are
+at the save is [Q-CI-98](#q-ci-98--what-a-maintainers-own-rights-are-at-the-save-and-what-it-may-change). R-CI-023's delegation stays and serves a user or group without a role in the project.
+**Applied:** R-CI-019, R-CI-023, Q-CI-26; [authorization.md](authorization.md) R-AUTHZ-026 and Q-AUTHZ-208; [api-and-ui.md](api-and-ui.md)
+R-API-008, R-UI-035; `internal/api/v1/authorize.go` (`projectRoleAdmits`), `api/openapi.yaml`.
+
+### Q-CI-98 · What a Maintainer's own rights are at the save, and what it may change
+
+Status: **Decided by the development agent** (2026-12-08, when Q-CI-97 was built) — selected from the options below; it stands until the
+owner objects.
+
+Context: Q-CI-97 bounds a Maintainer's mapping by its own rights. A Maintainer's role gives every action on every repository of its
+project, today's and later ones (Q-AUTHZ-208), but only through a credential that does not narrow it: a token's scope can name a few
+repositories and actions. Open were how a selector that is no key, a template, a policy and a group are proven, which authority answers,
+and what a Maintainer may do to a mapping someone else wrote.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The authorization engine answers, per action: an action held on every repository of the project passes with any selector; any other only on a key the caller's own check holds it on (chosen) | `ProjectWideOn` (the role's actions in force where the credential's scope does not narrow it) and `CheckOn` (R-AUTHZ-023) per key; policies only where the caller holds every action their entries give on every repository of the project; groups never | No second rule set beside the engine; a session's Maintainer writes what an Owner writes, a narrow token only what it holds; provable at the save, so the exchange needs no bound | A pattern or a template needs the action held project-wide |
+| (b) Literal keys only, every selector checked per repository | Simple | — | A Maintainer through a session could not grant `@any` or a template though it holds them everywhere |
+| (c) Inline grants only, as a delegation | No policy question | — | A Maintainer's mapping could not name the project's read policy that an Owner's names |
+
+**Choice:** (a). A project's policy covers only the project's repositories (R-AUTHZ-026), so a policy is within a Maintainer's rights when
+it holds what the policy's entry gives the mapping everywhere in the project; a later widening of the policy is the act of whoever may
+change the policy, under R-CI-013's guard. A group's grants reach beyond the project and are refused (a project's mapping names none
+anyway). On a virtual repository the role gives read and manage alone, and so does a grant (R-AUTHZ-009), so the project-wide set is
+what a grant can give at most. **A Maintainer changes only what it could have written:** its replace needs the mapping within its rights
+as stored and after the change, its delete as stored, so an Owner's wider mapping stays the Owner's. The refusal is
+`403 outside_own_rights` with every member outside in `errors[]`, a stored state's details prefixed "as stored". The credential is any
+through which the caller's role in force is Maintainer or Owner, the narrow token included, since its scope bounds what it writes. The
+project's list names each mapping's creator under its name (`createdBy`, "Created by …"), so an Owner sees whose mapping it keeps.
+**Rationale:** the engine already answers what the caller holds; the bound adds nothing it does not know. The development agent would
+revisit (b) if a project-wide action through a session should stop covering patterns, or let a Maintainer delete an Owner's mapping if
+Owners ask for it.
+**Applied:** R-CI-019; `claims.CheckOwnRights` ([own_rights.go](../../internal/ci/claims/own_rights.go)), `withinOwnRights` and
+`storedWithinOwnRights` ([mappings_write.go](../../internal/ci/mappings_write.go)), `Server.ownRights`
+([ci_project_api.go](../../internal/api/v1/ci_project_api.go)), `authz.Engine.ProjectWideOn`.
 
 ## What this does not cover
 

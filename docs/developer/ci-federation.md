@@ -105,7 +105,8 @@ values are `NULLIF(text, '')` or `0`. [TestCIMigration](../../test/integration/p
 [ci_snippets_api.go](../../internal/api/v1/ci_snippets_api.go) (W3), [ci_exchange.go](../../internal/api/v1/ci_exchange.go) (W4),
 [ci_issuances_api.go](../../internal/api/v1/ci_issuances_api.go) (W5), [ci_project_api.go](../../internal/api/v1/ci_project_api.go) (the project routes of the
 tier `project:<projectKey>`, the work behind them W1, W3, W5). Declarations: `ci:read` and `ci:write` (recent authentication on create, replace, delete),
-`tokens:read` and `tokens:revoke` (Q-CI-22); the project routes add `project: path.projectKey` and `projectRole: owner`; the exchange is `public: true` with `security: []`.
+`tokens:read` and `tokens:revoke` (Q-CI-22); the project routes add `project: path.projectKey` and `projectRole: maintainer` (a Maintainer or an Owner, Q-CI-97; the create, replace and
+delete pass a Maintainer's own rights to the service, `Server.ownRights`, Q-CI-98); the exchange is `public: true` with `security: []`.
 
 | Operation | Path | Package |
 |---|---|---|
@@ -259,6 +260,7 @@ anchors), and the per-mapping bundle (Q-CI-17 as amended).
 | [claims/grants.go](../../internal/ci/claims/grants.go) | `Spec.Render`, `ApplyCaps`, `InlineGrant.ResolvedOwnership`, `Frozen`, `FrozenMapping`, `DecodeFrozen` |
 | [claims/scope.go](../../internal/ci/claims/scope.go), [selector.go](../../internal/ci/claims/selector.go) | `ParseScope`, `Narrow`, `NarrowFrozen`, `FormatScope`, `Frozen.InlineScope`, `Freeze`; the selector grammar of R-AUTHZ-004 through `qname.ParseSelector` (a test holds the scope grammar equal to `authz.ValidateSelector`); `instanceForm`, `covers`, `disjoint` over instance selectors |
 | [claims/check.go](../../internal/ci/claims/check.go) | `Check` and the warnings |
+| [claims/own_rights.go](../../internal/ci/claims/own_rights.go) | `Rights`, `CheckOwnRights`: a Maintainer's project mapping within what it holds itself (R-CI-019, Q-CI-98), each member outside an `outside_own_rights` |
 
 ### What the other packages rely on
 
@@ -330,7 +332,7 @@ policy's principal list),
 | [mappings_store.go](../../internal/ci/mappings_store.go) | row to `Mapping`, the stored forms (`grants` without `policies`), the record, `mappingEvent` with its journal entry, the PUT event rule |
 | [mappings_validate.go](../../internal/ci/mappings_validate.go) | the shape rules, `mappingViolation` (the answer of Q-CI-30 with the named codes), the defaults |
 | [mappings_read.go](../../internal/ci/mappings_read.go) | `List`, `Get`, `ListIn`, `GetIn`, `CountIn`, `Set`, `SetTx`; the policies are filled from the principal lists |
-| [mappings_write.go](../../internal/ci/mappings_write.go) | `Create(In)`, `Replace(In)`, `Delete(In)`, `DeleteForIssuerTx`, the revocation, the principal's status |
+| [mappings_write.go](../../internal/ci/mappings_write.go) | `Create(In)`, `Replace(In)`, `Delete(In)`, `DeleteForIssuerTx`, the revocation, the principal's status; a Maintainer's bound (`tierRef.rights`, `withinOwnRights` on the body, `storedWithinOwnRights` on the mapping a replace or a delete changes) |
 | [mappings_bind.go](../../internal/ci/mappings_bind.go) | the policies and groups of a save, `applyBindings`, the project's repositories |
 | [mappings_evaluate.go](../../internal/ci/mappings_evaluate.go) | `Evaluate`, `EvaluateIn` |
 | [mappings_snippet.go](../../internal/ci/mappings_snippet.go) | `Snippet`, `renderSnippet` |

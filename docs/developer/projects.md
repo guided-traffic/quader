@@ -24,7 +24,8 @@ remote repositories are applied by the repository service to a `Restricted` call
   actions (`roleActions`: `read` and `manage` only on a virtual repository) hold the action. The token scope intersects it like a
   grant (`allowedAction`); content:metadata-read, ownership claims (`roleClaimers`) and listings (`readShape`) see it too.
 - **The credential decides the administration.** `RoleOn`, `OwnsOn` and `MembershipsOn` answer the role in force for the credential:
-  an Owner through a token without `admin: true` is a Maintainer there (`inForce`), so a declaration `projectRole: owner` refuses it.
+  an Owner through a token without `admin: true` is a Maintainer there (`inForce`), so a declaration `projectRole: owner` refuses it and
+  one of `projectRole: maintainer` (the project's CI operations, Q-CI-97) admits it as a Maintainer.
   Content decisions give the Owner's and the Maintainer's actions alike. `MembershipsOn` and `RoleOn` answer a token only for the
   projects its scope reaches (`scopeReachesProject`: no scope, `inherit`, `admin: true`, the system item `projects:read`, or a
   repository element whose selector names the project, `selector.coversProject`), so every reader of the memberships (the project

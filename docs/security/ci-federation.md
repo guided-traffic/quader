@@ -134,6 +134,7 @@ through to the next one of the tier, which can grant more; the event of the disa
 | a system administrator (`ci:write`, recent authentication) | create, replace and delete mappings of every tier; a project's mapping keeps the bounds of its tier | the declarations; [mappings_write.go](../../internal/ci/mappings_write.go) |
 | an auditor or security administrator (`ci:read`) | read the mappings, run the dry run, read the snippet | the declarations |
 | an Owner of a project | the same for the tier of its project, within the bounds below, on an issuer available to projects | [ci_project_api.go](../../internal/api/v1/ci_project_api.go) (`requireProject`), [mappings_bind.go](../../internal/ci/mappings_bind.go), `availableTo` of [mappings_write.go](../../internal/ci/mappings_write.go) |
+| a Maintainer of a project (its role in force, through any credential: an Owner through a token without `admin: true` counts as one) | the same as its Owner, within its own rights as well (below) | `projectRoleAdmits` of [authorize.go](../../internal/api/v1/authorize.go), `Server.ownRights` of [ci_project_api.go](../../internal/api/v1/ci_project_api.go), `check` of [mappings_write.go](../../internal/ci/mappings_write.go) with `claims.CheckOwnRights` |
 | the delegate of a delegation (a user, or a member of a group, through a session or an `admin: true` token) | the same for the tier `delegation:<id>` of its delegation, within the delegation's bounds (below) | `ciDelegateAdmits` of [authorize.go](../../internal/api/v1/authorize.go), `check` of [mappings_write.go](../../internal/ci/mappings_write.go) with `claims.CheckDelegated` |
 | a holder of `policies:write`, a project's Owner on its project's policies | change what a policy gives a mapping it reaches, directly or through a listed group, within the mapping's write rules (below) | the policy store and its CI guard ([policy_guard.go](../../internal/ci/policy_guard.go)) |
 | a CI token | nothing: the management API refuses it ([Q-CI-18](../spec/ci-federation.md)) | `ciGate` |
@@ -180,6 +181,16 @@ against the project's repositories only; the token carries the selectors in thei
 (`policy_outside_project`). A create in the tier locks the project row, so a project cannot be deleted under a mapping. A name is unique within
 the issuer's tier, so `409 already_exists` answers only for a name of the caller's own tier and tells nothing of the system tier's or another project's
 mappings.
+
+**A Maintainer's mapping** ([Q-CI-97](../spec/ci-federation.md#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights)) is a project's mapping that grants nothing its author does not hold itself
+([Q-CI-98](../spec/ci-federation.md#q-ci-98--what-a-maintainers-own-rights-are-at-the-save-and-what-it-may-change)). The engine answers on the request's index: an action the Maintainer holds on every repository of the
+project (`ProjectWideOn`: its role, through a session or an inheriting token) passes with any selector, because a project's selectors
+reach the project's repositories only; any other action only on a repository named by its key on which the caller's own check
+(`CheckOn`, R-AUTHZ-023) holds it, so a token scoped to one repository writes mappings for that repository alone and no pattern or
+template. A policy passes only where the Maintainer holds every action its entry gives the mapping on every repository of the project
+(a project's policy covers the project only); a group never. A Maintainer replaces and deletes only a mapping that is within its rights
+as stored, so it cannot strip an Owner's wider mapping. The answer is `403 outside_own_rights` with every member outside; the mapping
+records its creator (`createdBy`) and the events their actor. What a Maintainer's mapping keeps after its role ends is H-2857.
 
 **A delegation's mapping** ([R-CI-023](../spec/ci-federation.md#r-ci-023--delegated-mapping-management)) is bounded by what a system
 administrator wrote into the delegation, and every bound is proven at the save, in the transaction that holds the issuer row and reads
@@ -539,3 +550,14 @@ names a group. What makes it real: a member added at the identity provider, or a
 delegation's bounds, proven at every save (only its CI IDs, its repositories, its actions, its lifetime; no policy, no group), the
 protection rules of R-CI-011 for a write, the events of every save with the member as the actor, and an administrator who names a
 user instead of a group where one person should decide.
+
+### H-2857 · A Maintainer's mapping outlives the Maintainer's role
+
+Component: the project tier's mappings written by a Maintainer ([Q-CI-97](../spec/ci-federation.md#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights), [Q-CI-98](../spec/ci-federation.md#q-ci-98--what-a-maintainers-own-rights-are-at-the-save-and-what-it-may-change)). Subject: a mapping
+whose creator later leaves the project, is lowered to Developer or Reader, or loses the token through which it wrote it. The mapping
+keeps granting what its creator held at the save, as an Owner's mapping does after its Owner leaves: a mapping is a credential of the
+pipeline, not of the person, and its save proved the bound once. Live for every Maintainer's mapping since 2026-12-08. What makes it
+real: a Maintainer who leaves the project and whose pipelines keep publishing, or a person removed for cause whose mapping is not
+reviewed. What bounds it: the mapping grants only on the project's repositories and only what its creator held; the project's list
+shows its creator under its name ("Created by …") to the Owners, who see, change and delete it; every save, change and delete is an audit event with
+its actor; R-CI-010 and R-CI-011 still require the protection claim for a write.

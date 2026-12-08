@@ -2188,7 +2188,7 @@ work packages is [ci-federation.md](ci-federation.md). The manual pages are `doc
 | `/ci`, `/ci/mappings/new`, `/ci/mappings/:mapping`, `/ci/test` (`?issuer=&delegation=`) | `DelegateCi` ([delegate-ci.ts](../../web/src/app/features/ci/delegate-ci.ts)), and the same `MappingEditor`, `ClaimTester` with `delegation` and the route data `delegate` | a delegate (`ciDelegations` of `/authz/me`, the side bar's **CI mappings**) |
 | `/admin/ci/:issuer/test` (`?mapping=`) | `ClaimTester` | `ci:read` |
 | `/admin/ci?tab=issuances` | the CI view's tab Issuances: `IssuancesPage` over `IssuanceList` (filters, bulk revoke) | `tokens:read`; revoke `tokens:revoke` |
-| `/projects/:project/ci`, `…/ci/mappings/new?issuer=`, `…/ci/mappings/:mapping?issuer=`, `…/ci/test?issuer=&mapping=` | `ProjectCi`, and the same `MappingEditor`, `ClaimTester` with `project` set | `ci:read` or the role of the project (an Owner writes) |
+| `/projects/:project/ci`, `…/ci/mappings/new?issuer=`, `…/ci/mappings/:mapping?issuer=`, `…/ci/test?issuer=&mapping=` | `ProjectCi`, and the same `MappingEditor`, `ClaimTester` with `project` set | `ci:read` or the role of the project (an Owner writes; a Maintainer writes within its own rights, `ciWriteState`, `SessionStore.writesCiWithinOwnRights`, and its editor reads what it holds from `POST /authz/check`, [own-rights-words.ts](../../web/src/app/features/ci/own-rights-words.ts), Q-CI-98) |
 
 How the pieces fit:
 

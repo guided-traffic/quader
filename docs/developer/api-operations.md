@@ -14,7 +14,7 @@ family, with its `operationId`, a permission column that begins with its declara
 sets them; what follows the declaration in a row is written by hand. `TestR_API_008_NoOtherTableOfThePageListsAnOperation` keeps every
 operation in this one table.
 
-"or Owner of the project" and "or a member of the project" are the second way in of a declaration with `project: path.projectKey` and `projectRole: owner` or `reader` (R-AUTHZ-026, Q-AUTHZ-207): the shared step admits the holder of the capability, or a member of the project the path names whose role is at least the declared one; the Owner's administration needs a session or a token with `admin: true`, through any other token an Owner counts as a Maintainer. A project the caller is no member of answers `404` like a missing one, a role below the declared one `403`. The repository-content operations declare their action on `path.projectKey`/`path.repoKey` and are decided with the roles, the policies and the token scope.
+"or Owner of the project" and "or a member of the project" are the second way in of a declaration with `project: path.projectKey` and `projectRole: owner`, `maintainer` (the project's CI operations, Q-CI-97) or `reader` (R-AUTHZ-026, Q-AUTHZ-207): the shared step admits the holder of the capability, or a member of the project the path names whose role is at least the declared one; the Owner's administration needs a session or a token with `admin: true`, through any other token an Owner counts as a Maintainer. A project the caller is no member of answers `404` like a missing one, a role below the declared one `403`. The repository-content operations declare their action on `path.projectKey`/`path.repoKey` and are decided with the roles, the policies and the token scope.
 
 "or the delegate of the delegation" is the second way in of a declaration with `ciDelegation: query.tier` or `path.id` (R-CI-023): the shared step admits the holder of the capability, or a caller whose user or one of whose groups is the delegate of the delegation the value names on the path's issuer, through a session or a token with `admin: true`. The handler then addresses that delegation's tier only, and the service bounds every save by it (`403 outside_delegation`).
 
@@ -410,16 +410,16 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/ci/issuances/{tokenId}` | `getCiIssuance` | `tokens:read` |
 | `POST /api/v1/ci/issuances/revoke` | `revokeCiIssuances` | `tokens:revoke` |
 | `POST /api/v1/auth/oidc/token` | `exchangeCiToken` | public: the subject token is the credential; no Quader credential, session or CSRF token is read |
-| `GET /api/v1/projects/{projectKey}/ci/issuers` | `listProjectCiIssuers` | `ci:read` or Owner of the project |
-| `GET /api/v1/projects/{projectKey}/ci/mappings` | `listProjectCiMappings` | `ci:read` or Owner of the project |
-| `POST /api/v1/projects/{projectKey}/ci/mappings` | `createProjectCiMapping` | `ci:write` or Owner of the project · recent sign-in |
-| `GET /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `getProjectCiMapping` | `ci:read` or Owner of the project |
-| `PUT /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `replaceProjectCiMapping` | `ci:write` or Owner of the project · recent sign-in |
-| `DELETE /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `deleteProjectCiMapping` | `ci:write` or Owner of the project · recent sign-in |
-| `POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/evaluate` | `evaluateProjectCiMappings` | `ci:read` or Owner of the project |
-| `POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick` | `projectCiConditionFromPick` | `ci:read` or Owner of the project |
-| `GET /api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}` | `getProjectCiSnippet` | `ci:read` or Owner of the project |
-| `GET /api/v1/projects/{projectKey}/ci/issuances` | `listProjectCiIssuances` | `tokens:read` or Owner of the project |
+| `GET /api/v1/projects/{projectKey}/ci/issuers` | `listProjectCiIssuers` | `ci:read` or Maintainer or Owner of the project |
+| `GET /api/v1/projects/{projectKey}/ci/mappings` | `listProjectCiMappings` | `ci:read` or Maintainer or Owner of the project |
+| `POST /api/v1/projects/{projectKey}/ci/mappings` | `createProjectCiMapping` | `ci:write` or Maintainer or Owner of the project (a Maintainer within its own rights, Q-CI-98) · recent sign-in |
+| `GET /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `getProjectCiMapping` | `ci:read` or Maintainer or Owner of the project |
+| `PUT /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `replaceProjectCiMapping` | `ci:write` or Maintainer or Owner of the project · recent sign-in |
+| `DELETE /api/v1/projects/{projectKey}/ci/mappings/{issuer}/{name}` | `deleteProjectCiMapping` | `ci:write` or Maintainer or Owner of the project · recent sign-in |
+| `POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/evaluate` | `evaluateProjectCiMappings` | `ci:read` or Maintainer or Owner of the project |
+| `POST /api/v1/projects/{projectKey}/ci/issuers/{issuer}/conditions:from-pick` | `projectCiConditionFromPick` | `ci:read` or Maintainer or Owner of the project |
+| `GET /api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}` | `getProjectCiSnippet` | `ci:read` or Maintainer or Owner of the project |
+| `GET /api/v1/projects/{projectKey}/ci/issuances` | `listProjectCiIssuances` | `tokens:read` or Maintainer or Owner of the project |
 
 **repositories**
 

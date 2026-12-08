@@ -30,7 +30,7 @@ protected, how the run started. No secret is stored in the CI system. The job's 
 |---|---|
 | The CI system offered to your project: **CI identity › Issuers you can use** | An administrator ([CI systems](../administer/ci-systems.md)) |
 | The repository's ID at the CI system, the branches that publish, the Quader repositories | Your CI system |
-| Owner of the Quader project, or `ci:write` | [Projects](../administer/projects.md) |
+| Maintainer or Owner of the Quader project, or `ci:write` | [Projects](../administer/projects.md) |
 
 ## How mappings are evaluated
 
@@ -43,6 +43,7 @@ protected, how the run started. No secret is stored in the CI system. The job's 
   both read at use. Saving a mapping adds its entry to each listed policy with `read`; widen it there to let the mapping write,
   within the rules below (`409 mappings_widened`).
 - A project's mapping names its project's repositories by bare key (`@any` is all of them), its project's policies, no groups.
+- A Maintainer's mapping grants only what the Maintainer holds itself (`outside_own_rights`); **Created by** names its author.
 
 **Conditions** combine `all`, `any` and `not` over leaves with `equals`, `in`, `glob`, `regex` or `present`. A leaf names a claim
 (`"claim"`) or a path into a nested claim (`"path"`). IDs and booleans compare as strings. Prefer ID claims to names and to `sub`:
@@ -58,7 +59,7 @@ an ID never changes, a name can be taken by another repository.
 
 ## What a mapping pins
 
-The condition builder suggests each CI system's claims. These are the ones a pin and a write rule read:
+The claims a pin and a write rule read, which the condition builder suggests:
 
 | CI system | Repository | Group, organization | Branch | Protected |
 |---|---|---|---|---|
@@ -75,7 +76,7 @@ The condition builder suggests each CI system's claims. These are the ones a pin
 **Pick from GitHub…** (or GitLab, Bitbucket, Forgejo) in the condition fills these pins for you: it searches with your own account
 at the issuer's CI system, connected in **User settings › Connected accounts**. Choose the organization or group, then the
 repository, the branch and the environment; a later step left empty means every one. The pick replaces the condition and keeps the
-names beside the IDs. A mapping that publishes on a system without a protection claim must name its branch. Jenkins, CircleCI,
+names beside the IDs. Jenkins, CircleCI,
 Buildkite, Azure DevOps and Kubernetes have no picker.
 
 ![A Bitbucket issuer's mapping that publishes: its condition pins repositoryUuid and branchName, and the note says the branch is not confirmed as protected](../shots/ci-mapping-unconfirmed.light.png)
@@ -89,8 +90,8 @@ Where the column **Protected** is empty, a writing mapping pins with `equals` in
 
 ## Let a GitLab project's pipelines publish
 
-The protected refs of GitLab project `4242` publish `@acme/*` to `npm-internal` of Quader project `web` and read the project. An Owner
-of `web` builds it in **New mapping**, or sends it to `POST /api/v1/projects/web/ci/mappings`:
+The protected refs of GitLab project `4242` publish `@acme/*` to `npm-internal` of Quader project `web` and read the project. A Maintainer
+or Owner of `web` builds it in **New mapping**, or sends it to `POST /api/v1/projects/web/ci/mappings`:
 
 ```json
 {

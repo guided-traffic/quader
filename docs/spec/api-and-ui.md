@@ -399,7 +399,8 @@ Priority: **MVP** · Covers: ADMAPI-001, ADMAPI-041, IAM-032
 - An operation below `/api/v1/projects/{projectKey}/` names the project in its declaration: `project: path.projectKey`
   (beside `repository: path.repoKey` where the operation acts on a repository of the project). An operation that
   members of the project may call through their role declares `{"permission": "<capability>", "project":
-  "path.projectKey", "projectRole": "<role>"}` with the role `owner` (the Owner's administration) or `reader` (every
+  "path.projectKey", "projectRole": "<role>"}` with the role `owner` (the Owner's administration), `maintainer` (a Maintainer or an
+  Owner: the project's CI mappings, whose handler bounds a Maintainer by its own rights, [Q-CI-97](ci-federation.md#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights)) or `reader` (every
   member) ([authorization.md](authorization.md) R-AUTHZ-026,
   [Q-AUTHZ-208](authorization.md#q-authz-208--four-project-roles-reader-developer-maintainer-owner)). The shared step
   admits the holder of the capability, or a member of the path's project whose role is at least the declared one; it
@@ -6285,9 +6286,13 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
   mapping of the same name.
 - An issuer of the Helm configuration (Q-CI-16) shows its settings as read-only fields under the mark **Helm configuration** with its help,
   and its **Delete issuer** unavailable with the key as its tooltip until it leaves the configuration (R-UI-270).
-- An Owner of a project reaches the project's CI mappings from the project (the project route family of
-  R-API-035): the mapping list and editor, the claim tester over the project's tier and the issuances of its mappings, with
-  the issuers as a read-only choice (Q-CI-26). A mapping's name is unique within the project and the issuer, without a
+- An Owner or a Maintainer of a project reaches the project's CI mappings from the project (the project route family of
+  R-API-035, [Q-CI-97](ci-federation.md#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights)): the mapping list and editor, the claim tester over the project's tier and the issuances of its mappings, with
+  the issuers as a read-only choice (Q-CI-26). The project's list names who created each mapping, under its name: a person as everywhere (avatar, display name and username, the display name from the project's members), a service account as one, the local administrator in words as the audit log names it, never principal syntax.
+  A Maintainer that is not the Owner writes within its own rights: its editor says so above the grants, asks its own check
+  (`POST /api/v1/authz/check`, R-AUTHZ-023) what it holds on each repository of the project, offers only the repositories it holds an
+  action on and the actions it holds, `@any` only where it reads every repository, and a `403 outside_own_rights` says at each member it
+  names, and in the summary, why it is beyond its own rights. A mapping's name is unique within the project and the issuer, without a
   prefix, and shown as `ci:<issuer>/<projectKey>/<name>`
   ([Q-AUTHZ-214](authorization.md#q-authz-214--a-projects-ci-mappings-are-named-within-the-project-like-its-policies-and-service-accounts)).
   The editor offers the project's repositories as bare keys and its policies, and no groups. The

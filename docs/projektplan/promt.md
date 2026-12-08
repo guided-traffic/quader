@@ -2696,6 +2696,35 @@ Aufgabe und sollen in diesem Lauf erledigt werden."
   reads the delegate's delegation once more (milliseconds); renders `admin-ci-delegations`, `-empty`, `admin-ci-delegation-new`,
   `-refused`, `delegate-ci`, `-editor`, `-new`, `-test` (the seed adds two delegations and two mappings of a few hundred bytes); the
   docs shot `ci-delegations`. No e2e leg and no format's leg changes.
+- **The owner on the preview of the Maintainers' CI mappings (the project's CI identity page open to Maintainers, the bounded
+  editor with its 403 `outside_own_rights`, "Created by" with the person or "Local administrator"), 2026-12-08: "freigegeben"** — lands.
+- **The owner, 2026-12-08, on the explanation that only a project's Owners may write its CI mappings (`/projects/{key}/ci/…` requires
+  `projectRole: owner`, Q-CI-26): "Warte kurz, also maintainer dürfen pushen .. in ihre Repositories.. aber wir räumen ihn nicht das
+  recht ein ein CI-Pipeline zu befähigen. Wir sorgen somit dafür, dass sie auf einem manuellen Daownload aus gitlab zurückgreifen müssen
+  und dann diesen download manuell wieder in quader uploaden. Wir fördern damit also aktiv das falsche verhalten und" — "machen prozesse
+  langsam und manuell".** Presented: who may write a project's CI mappings — (a) Maintainers too, but only within their own rights (a
+  mapping a Maintainer saves grants only on repositories it may write itself and only actions it holds there, otherwise 403 at the
+  member, as a delegation's bounds); (b) Maintainers like Owners without a bound; (c) Owners only; (a) recommended, with the risk that a
+  mapping outlives its creator's role like an Owner's does, visible and removable by an Owner in the project's list. **The owner: "Wer
+  darf die CI-Zuordnungen eines Projekts schreiben? (a) Auch Maintainer, aber nur im Rahmen ihrer eigenen Rechte"** — Q-CI-97, built
+  the same day in a builder's worktree. The ten project CI operations declare `projectRole: maintainer` (a Maintainer or an Owner by
+  the role in force of its credential); a Maintainer that is not the Owner and holds no `ci:write` writes within its own rights:
+  `claims.CheckOwnRights` with the engine's answers (`ProjectWideOn`, new on the decider: the role's actions where no token scope
+  narrows them; `CheckOn` per key), `403 outside_own_rights` with every member in `errors[]`. The web offers the project's CI identity to
+  its Maintainers, the editor asks `POST /authz/check` what the Maintainer holds and offers only those repositories and actions (`@any`
+  only where it reads every repository), says it writes within its own rights and explains a 403 at each member; the project's list
+  names each mapping's creator under its name ("Created by …"). **Decided by the development agent (Q-CI-98):** an action held on every repository of the project
+  passes with any selector (pattern, class, template), any other only on a key the caller's own check holds it on; a policy only where
+  the Maintainer holds everything its entry gives the mapping on every repository of the project (a project policy covers the project
+  only), a group never; a Maintainer replaces and deletes only a mapping within its rights as stored (and after the change), so an
+  Owner's wider mapping stays the Owner's; any credential whose role in force is Maintainer or Owner is admitted, a narrow token bounded
+  by its scope. R-CI-023's delegation stays and now serves users and groups without a role in the project. New gap H-2857 (a
+  Maintainer's mapping outlives its creator's role). **Test cost:** unit `internal/ci/claims` 2 tests (13 cases), `internal/authz` 1,
+  `internal/api/v1` 1 test and 3 declaration cases (milliseconds, no data); integration `test/integration/ci` 1 test,
+  `TestR_CI_019_AMaintainerWritesTheProjectsMappingsWithinItsOwnRights` (one web replica, two repositories, one npm package of a few
+  hundred bytes, one exchange; about 3 s), and one subtest of the Owner's test now asks a Developer; web unit 6 tests in
+  `ci-editor-screens.spec.ts` (the fakes, under a second); renders `project-ci-maintainer` and `project-ci-maintainer-editor` (answered
+  in the browser, no seed). The ci integration leg gains about 3 s, no e2e leg and no format's leg changes.
 - **Findings of 2026-12-07/08, two CI flakes that went green on a rerun; no action unless they recur:** `e2e (access-long)` run
   47940252801, `TestE1_11Scatter/…a management read on another replica shows a write at once`: "the reads reached [2 of 3 replicas], want
   all three replicas"; and `e2e (push)` run 48008151602, `TestE04MigrationFailure`: after the repairing upgrade "pod quader-worker-… is not

@@ -2703,7 +2703,7 @@ of its partners without a system administrator. Delegation per policy (`manage`,
 |---|---|---|
 | `reader` | `read` | Reads the project, its members and its repositories (the consumer view of R-REPO-010) |
 | `developer` | `read`, `annotate`, `deploy` | As `reader` |
-| `maintainer` | every action: also `overwrite`, `delete`, `manage` | As `reader` |
+| `maintainer` | every action: also `overwrite`, `delete`, `manage` | As `reader`; writes the project's CI mappings within its own rights ([Q-CI-97](ci-federation.md#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights)) |
 | `owner` | every action | Administers the project: members and their roles, repositories, policies, service accounts, CI mappings, settings (table below) |
 
 - A user's role in a project is the highest role among its own membership and the memberships of its groups (R-AUTHZ-002,
@@ -2737,13 +2737,14 @@ What the Owner may do, within its project and nowhere else:
 | Visibility | Set the levels of the project's repositories, artifacts and wiki, up to the project's level (R-AUTHZ-033); the project's own level is the administrator's |
 | Service accounts | Create, change, disable, enable and delete the project's service accounts and the service accounts of its repositories with their actions (R-AUTHZ-039); issue, renew and revoke their technical tokens within the bounds below ([Q-AUTHZ-177](#q-authz-177--what-a-project-administrator-may-do-with-service-accounts-and-their-tokens), [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-045, R-AUTH-046) |
 | Download limits | Rules at the project and its repositories, capped by the instance's values and the project's maximum; the ceilings of its remote repositories; lift the blocks of its places; read the usage of its repositories, with the names and addresses of their callers ([usage-and-limits.md](usage-and-limits.md) R-LIM-016, R-LIM-029) |
-| CI mappings | Manage the mappings of the tier `project:<projectKey>`, dry-run them and read the issuances of tokens through them, with the bounds of a project policy: the project's repositories only, its policies only, no groups, never `manage` ([ci-federation.md](ci-federation.md) R-CI-019) |
+| CI mappings | Manage the mappings of the tier `project:<projectKey>`, dry-run them and read the issuances of tokens through them, with the bounds of a project policy: the project's repositories only, its policies only, no groups, never `manage` ([ci-federation.md](ci-federation.md) R-CI-019). A Maintainer does the same within its own rights ([Q-CI-98](ci-federation.md#q-ci-98--what-a-maintainers-own-rights-are-at-the-save-and-what-it-may-change)) |
 | Settings | Change the display name and the description; read the project's level |
 
 An Owner cannot bind system roles, see policies of no project (unless it holds `policies:read`), see or change anything of
 a project beyond what its role there allows, create or delete projects, create users, groups or service accounts of no
 project, or change the project's level (R-AUTHZ-033). Delegation of CI mappings to a user or a group
-outside projects is R-CI-023's, an administrator's grant on a CI issuer.
+outside projects is R-CI-023's, an administrator's grant on a CI issuer; a project's Maintainers write its mappings themselves
+([Q-CI-97](ci-federation.md#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights)).
 
 **Project policies.**
 
@@ -2880,7 +2881,7 @@ Operations of other pages below a project, each declared with `project: path.pro
 | `GET/POST /projects/{projectKey}/policies`, `GET/PUT/PATCH/DELETE …/policies/{name}` (R-AUTHZ-021) | `policies:read` or `policies:write`, `projectRole: owner` | An Owner |
 | `POST /authz/validate-policy` with `"project": "<projectKey>"` | `policies:read`; the handler admits an Owner of the named project | An Owner |
 | `/projects/{projectKey}/service-accounts[/{name}[/disable\|/enable\|/tokens]]` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-020) | `identities:read`, `identities:write` or `tokens:revoke`, `projectRole: owner` | An Owner, with the token rules above |
-| `/projects/{projectKey}/ci/…` ([ci-federation.md](ci-federation.md) R-CI-019; they offer and accept only the issuers available to projects, R-CI-035) | `ci:read` or `ci:write`, `projectRole: owner` | An Owner |
+| `/projects/{projectKey}/ci/…` ([ci-federation.md](ci-federation.md) R-CI-019; they offer and accept only the issuers available to projects, R-CI-035) | `ci:read`, `ci:write` or `tokens:read`, `projectRole: maintainer` | A Maintainer or an Owner; a Maintainer that is not the Owner writes within its own rights, `403 outside_own_rights` ([Q-CI-97](ci-federation.md#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights), [Q-CI-98](ci-federation.md#q-ci-98--what-a-maintainers-own-rights-are-at-the-save-and-what-it-may-change)) |
 | `GET /tokens`, `GET/DELETE /tokens/{id}` | `authenticated` | Also the tokens of the project's service accounts, for an Owner |
 
 - `PUT /api/v1/projects/{projectKey}` follows [api-and-ui.md](api-and-ui.md) R-API-012 and Q-API-2: without `If-Match` it
@@ -6195,7 +6196,7 @@ gets an instance-wide view of vulnerabilities to search and triage
 **Applied in the spec:** R-AUTHZ-026 (the role table, the Owner's table, what others see, the declaration),
 R-AUTHZ-031 (member changes in the journal); [api-and-ui.md](api-and-ui.md) R-API-008 (`projectRole`), R-API-047,
 R-UI-041; [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-009 to R-REPO-013, R-REPO-056;
-[ci-federation.md](ci-federation.md) R-CI-019; the last Owner is
+[ci-federation.md](ci-federation.md) R-CI-019 (a Maintainer writes the project's CI mappings within its own rights since [Q-CI-97](ci-federation.md#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights)); the last Owner is
 [Q-AUTHZ-360](#q-authz-360--an-installation-may-run-without-an-administrator-and-a-project-without-an-owner);
 [ADR-156](../decisions.md#adr-156--projects-own-their-repositories-members-hold-roles-names-are-scoped-to-the-project).
 
