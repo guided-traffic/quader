@@ -220,7 +220,7 @@ Valkey and limits: [Set up a Bastion](docs/manual/bastion/set-up-a-bastion.md).
 ## 📚 Documentation
 
 The [manual](docs/manual/README.md) for users and administrators (every installation serves it under `/docs/`), the
-[Docker Compose setup](deploy/compose/README.md) for one host, the [developer documentation](docs/developer/README.md), the
+[Docker Compose setup](deploy/compose/README.md) for one host, the [developer documentation](docs/developer/README.md) (a development machine from scratch: [workstation.md](docs/developer/workstation.md)), the
 [security architecture](docs/security/README.md) and [SECURITY.md](SECURITY.md) for reporting a vulnerability. All parts:
 [docs/](docs/README.md).
 

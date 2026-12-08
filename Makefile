@@ -551,6 +551,10 @@ integration-run: ## go test -count=1 -p 1 -tags integration -timeout 30m ARGS on
 	@test -n "$(ARGS)" || { echo "ARGS is empty: name the packages and flags, e.g. make integration-run ARGS=./test/integration/smoke/"; exit 2; }
 	test/integration/run.sh $(ARGS)
 
+.PHONY: lander-gate
+lander-gate: ## The lander's gate on this checkout: every check once, a log each in .out/lander (IT=<integration packages>, GREP=<screens to render in English and German>, STOP=1 at the first failure; hack/lander/README.md)
+	IT="$(IT)" GREP="$(GREP)" STOP="$(STOP)" hack/lander/gate.sh
+
 # SHARD=a|b|c|d splits the packages over the four CI jobs, each with its own stack, by a rule on the area's name that places a new
 # package without anyone editing it (Q-ARCH-544, Q-ARCH-565). A format's areas are <format>local, <format>remote and
 # <format>virtual (as Ansible's, Debian's and OCI's), and the suffix decides first: every area that ends in local goes to a, in

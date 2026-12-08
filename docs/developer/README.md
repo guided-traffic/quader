@@ -63,6 +63,7 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
 | [api-walkthrough.md](api-walkthrough.md) | The management API step by step with `curl`: a first session and file, the GitLab CI exchange, the advisory data, container images, Debian packages |
 | [repository-documents.md](repository-documents.md) | The members of the repository document particular to the vulnerability scanning, OCI, Debian and the malware scanning |
 | [architecture.md](architecture.md) | Components, layers, request path, startup and shutdown, coordination, configuration and secrets |
+| [workstation.md](workstation.md) | A development machine from scratch: the tools and their pins, Docker's resources, the disk, the order of the first make targets, what `.dev/` holds and what writes it, what travels by hand, the Go build cache's trim |
 | [build-and-test.md](build-and-test.md) | Build, generate, lint and test targets, the test tiers and their build tags, and the in-process harness (`testenv`: a stack, replicas through `app.New`, seeded principals and real tokens) |
 | [releasing.md](releasing.md) | The CI jobs and their make targets, semantic-release and the release pipeline (Docker Hub and the Helm chart repository), the Renovate policy, the secrets and settings the pipeline needs |
 | [configuration.md](configuration.md) | How `quader.yaml`, environment variables and flags combine, and how a key is added |
