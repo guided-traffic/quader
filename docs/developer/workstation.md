@@ -115,7 +115,7 @@ cache miss for a running build.
 ```zsh
 #!/bin/zsh
 set -u
-GO=$(command -v go)
+GO=/opt/homebrew/bin/go   # your `command -v go`; launchd's PATH has no Homebrew, a lookup finds nothing
 CACHE=$($GO env GOCACHE)
 BUDGET_KB=$((150 * 1024 * 1024))   # 150 GiB
 FLOOR_KB=$((50 * 1024 * 1024))     # leave at least 50 GiB free
