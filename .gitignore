@@ -20,6 +20,9 @@
 /quader
 coverage.txt
 
+# Python
+__pycache__/
+
 # Editors and OS
 .idea/
 .vscode/
