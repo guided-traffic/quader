@@ -39,6 +39,9 @@
           - link "Guides":
             - /url: /ui/guides
         - listitem:
+          - link "CI mappings":
+            - /url: /ui/ci
+        - listitem:
           - button "Recently opened"
   - button "Collapse sidebar"
 - main:
