@@ -93,7 +93,7 @@ These go into every subagent's brief.
   DENN???"): what the development agent can do itself goes to a builder as soon as a slot is free. Only a real decision or act of
   the owner is listed as waiting on him, and every claimed owner-blocker is checked first (Docker Hub creates a repository on the
   first push).
-- **The brief.** Every builder brief carries the rule block of `docs/projektplan/builder-brief.md` (no `!` or BREAKING text, stop
+- **The brief.** Every builder brief carries the rule block of [builder-brief.md](builder-brief.md) (no `!` or BREAKING text, stop
   only your own processes by PID, the builder's gate list, the report format) and these lessons:
   - a builder type with a shell; no agents of its own; scratch files under a directory of its own, never in the worktree it
     commits from (check `git log main..HEAD --stat`);

@@ -2,8 +2,7 @@
 
 Only what is open, as of 2026-12-08. An item that is done is deleted in the commit that closes it, never moved to a "closed"
 list ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). Gaps (`H-…`) live on their spec and security pages; an item here
-names one only when the plan tracks it as work. Plans under `.dev/` are local to the owner's office machine and not in git:
-an item that depends on one says so.
+names one only when the plan tracks it as work. The open plans are in [plans/](plans/README.md).
 
 ## 1 · Next, in this order
 
@@ -14,7 +13,7 @@ an item that depends on one says so.
    `bastionTransitive`; rewrite the doc links; close [H-473](../spec/bastion.md#h-473--the-bastions-binary-links-packages-of-the-main-installation-it-never-starts)
    where it is recorded and measure the binary again. The `config` remainder stays a gap
    ([H-2585](../spec/bastion.md#h-2585--the-bastions-binary-carries-the-main-installations-configuration-types-and-their-validation)).
-   Detailed plan and its rewrite tool: `.dev/w99-plan.md`, `.dev/w99/movedecl` (not in git; the plan is re-derivable from H-473).
+   Detailed plan: [plans/w99-plan.md](plans/w99-plan.md); its rewrite tool `hack/w99-movedecl` is not written yet and is part of W99-S.
 2. **Read the nightly** `HA and Performance (nightly)` on `fa936e8d0` (run 48069772257). The one of 2026-12-07 had seven red legs
    from three causes: the drain upload probes under W68-C's per-caller spool share (each probe now runs as its own service
    account, [drain_transfers_test.go](../../test/e2e/drain_transfers_test.go), not yet run on kind); neighbours taking the CPU in

@@ -18,7 +18,7 @@ directory or a local memory ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)
 | [rules.md](rules.md) | Every rule that governs the work, with the owner's words and dates | A new rule or a changed one in the same step he gives it |
 | [open.md](open.md) | Open work, findings, what waits for the owner, the list for later, what is not verified | Every landing, finding and decision in the same step; closed items are deleted |
 | [decisions.md](decisions.md) | The owner's words that decide plan or process and have no spec decision block | An entry moves to the spec once a decision block holds it |
-| `builder-brief.md` | The rule block every builder brief carries | With the gate or the brief it describes |
+| [`builder-brief.md`](builder-brief.md) | The rule block every builder brief carries | With the gate or the brief it describes |
 | [FULL.md](FULL.md) | Everything after the beta: the formats still to come and the platform blocks; parked ideas are not decided | Statuses when a block starts or ends; untouched until the new formats start on 2026-12-10 |
 | [llm-models.md](llm-models.md) | Research behind FULL.md's block L, local LLM models (2026-11-27) | Read when block L is planned |
 
