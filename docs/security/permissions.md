@@ -72,10 +72,10 @@ exclude on an npm or NuGet repository was passed the same way by the endpoint ce
 Now (Q-AUTHZ-250) every target of the npm and NuGet handlers carries the canonical path, `resourceSet.matches` refuses a
 non-repository coordinate without a path once its path set holds any pattern, and the decision point decides its own
 package-level questions on the package document's path (`Engine.atPackage`, from `catalog.Entry.DocumentPath`). The
-reproduction was `TestR_AUTHZ_005_PathPatternsDecideTheNPMProtocolOnCanonicalPaths` and
-`TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths` ([npm](../../test/integration/npm/path_patterns_test.go),
-[NuGet](../../test/integration/nuget/path_patterns_test.go)), red before the change on every read, the search, the push, the
-publish and the dist-tag write; `TestR_AUTHZ_005_APathPatternDecidesAPackageOnItsPath` holds the decision point to it. The
+reproduction was an npm and a NuGet integration test, red before the change on every read, the search, the push, the
+publish and the dist-tag write; NuGet's stays as `TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths`
+([path_patterns_test.go](../../test/integration/nuget/path_patterns_test.go)), npm's is the npm run of kit check 13 below,
+and `TestR_AUTHZ_005_APathPatternDecidesAPackageOnItsPath` holds the decision point to it. The
 conformance kit's check 13 runs every content and change case of a format, the documents of its `Remote` fixture on a
 remote repository and the cases of its `Merge` fixture on a virtual one, and fails a handler that authorizes a package
 without a path, with a path `Classify` does not place in the package, a served file it did not authorize at its own path,
@@ -86,7 +86,7 @@ A second penetration test of the change (2026-11-08) found the same blind spot i
 
 - an exposure rule's document view and check-exposure evaluated a package without a path, so `paths.include:
   ["open-pkg/**"]` hid `open-pkg` on its endpoint and check-exposure reported an excluded package as exposed; both now
-  decide on the package document's path (Q-AUTHZ-251, `TestR_EP_018_PathRulesDecideAnNPMPackageOnItsDocumentPath`);
+  decide on the package document's path (Q-AUTHZ-251, `TestR_EP_018_TheViewDecidesAPackageOnItsDocumentPath`);
 - `POST /api/v1/authz/check` answered a check that named a package together with a path of another package on that path;
   a path is now classified and a mismatch answers false (Q-AUTHZ-252);
 - a forwarded npm audit sent a name the caller's grant hides to the provider and answered with its advisories, and its

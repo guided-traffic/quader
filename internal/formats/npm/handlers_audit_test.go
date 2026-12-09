@@ -152,6 +152,7 @@ func errorCode(t *testing.T, r *formattest.Response) string {
 
 func TestR_NPM_038_ARemoteForwardsOnlyProxiedNamesThatNothingMarksInternal(t *testing.T) {
 	h, twin, p := auditHost(t, formats.Remote, `{}`)
+	met := boundMetrics(t, h.Format().(*Format), h, h.Ref().Name.String())
 	fetched(t, twin, "lodash", "left-pad", "@acme/ui", "@acme/tools", "pinned-name")
 	twin.SetAuditFacts(npmtest.AuditFacts{
 		Local: map[string]bool{"@acme/ui": true}, Claimed: map[string]bool{"@acme/tools": true}, Pinned: map[string]bool{"pinned-name": true},
@@ -181,6 +182,12 @@ func TestR_NPM_038_ARemoteForwardsOnlyProxiedNamesThatNothingMarksInternal(t *te
 	}
 	if twin.AuditQueries != 1 {
 		t.Errorf("%d queries, want one for the whole body", twin.AuditQueries)
+	}
+	// Each withheld name is counted once, by its first reason; ".." has no npm name and was never fetched (Q-NPM-63).
+	for reason, want := range map[string]float64{withheldLocal: 1, withheldClaimed: 1, withheldPinned: 0, withheldNotProxied: 2} {
+		if got := counted(t, met, "quader_npm_audit_names_withheld_total", "repo", h.Ref().Name.String(), "reason", reason); got != want {
+			t.Errorf("quader_npm_audit_names_withheld_total{reason=%q} = %v, want %v", reason, got, want)
+		}
 	}
 	x := p.sent[0]
 	if x.Method != http.MethodPost || x.Path != auditBulkPath || x.Base != nil || x.Header.Get("Content-Type") != "application/json" {

@@ -296,28 +296,49 @@ func TestR_NPM_030_AVirtualDocumentIsRewrittenAfterTheMergeForTheVirtualReposito
 	})
 }
 
+// TestR_NPM_030_TheMergeAppliesTheStrategiesOfTheVirtualRepositoryAndCountsConflicts: both members hold 1.0.0 with other bytes;
+// the merged document takes the first member's entry, applies the repository's dist-tag strategy to the tags, and the conflict is
+// counted once on the virtual repository's series (R-OPS-007). Microseconds, documents of a few hundred bytes.
 func TestR_NPM_030_TheMergeAppliesTheStrategiesOfTheVirtualRepositoryAndCountsConflicts(t *testing.T) {
 	f := New()
 	h := formattest.NewHost(f, formattest.HostOptions{Class: formats.Virtual, RepoKey: "npm-all", Data: npmtest.New()})
+	met := boundMetrics(t, f, h, "it/npm-all")
 	rq := requestFor(t, h, "lodash")
 	rq.Repo.Config = []byte(`{"npm":{"distTagStrategy":"highest-semver","latestStrategy":"newest-published"}}`)
-	doc := func(member, v, tag string) formats.MemberDocument {
-		return formats.MemberDocument{
-			Member: formats.RepoRef{Name: qr(member)}, Tier: formats.TierLocal, Doc: []byte(`{"name":"lodash","dist-tags":{"beta":"` + tag + `"},"versions":{"` + v + `":{"name":"lodash","version":"` + v + `","dist":{"integrity":"sha512-` + member + `"}},"` + tag + `":{"name":"lodash","version":"` + tag + `"}}}`),
-		}
+	entry := func(v, integrity string) string {
+		return `"` + v + `":{"name":"lodash","version":"` + v + `","dist":{"integrity":"` + integrity + `"}}`
 	}
-	a, b := doc("a", "1.0.0", "1.0.0"), doc("b", "1.0.0", "2.0.0-beta.1")
-	b.Position = 1
+	a := formats.MemberDocument{
+		Member: formats.RepoRef{Name: qr("a")}, Tier: formats.TierLocal,
+		Doc: []byte(`{"name":"lodash","dist-tags":{"beta":"1.0.0"},"versions":{` + entry("1.0.0", "sha512-a") + `}}`),
+	}
+	b := formats.MemberDocument{
+		Member: formats.RepoRef{Name: qr("b")}, Tier: formats.TierLocal, Position: 1,
+		Doc: []byte(`{"name":"lodash","dist-tags":{"beta":"2.0.0-beta.1"},"versions":{` + entry("1.0.0", "sha512-b") + `,` + entry("2.0.0-beta.1", "sha512-c") + `}}`),
+	}
 	out, err := f.Virtual().Merge(context.Background(), rq, formats.Path{Path: "lodash"}, []formats.MemberDocument{a, b})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var m struct {
-		Tags map[string]string `json:"dist-tags"`
+		Tags     map[string]string `json:"dist-tags"`
+		Versions map[string]struct {
+			Dist struct {
+				Integrity string `json:"integrity"`
+			} `json:"dist"`
+		} `json:"versions"`
 	}
-	_ = json.Unmarshal(out.Doc, &m)
+	if err := json.Unmarshal(out.Doc, &m); err != nil {
+		t.Fatal(err)
+	}
 	if m.Tags["beta"] != "2.0.0-beta.1" {
 		t.Errorf("beta = %q: the strategy of the repository was not applied", m.Tags["beta"])
+	}
+	if got := m.Versions["1.0.0"].Dist.Integrity; got != "sha512-a" || len(m.Versions) != 2 {
+		t.Errorf("1.0.0 has the integrity %q of %d versions: the first member's entry wins", got, len(m.Versions))
+	}
+	if got := counted(t, met, "quader_npm_virtual_version_conflicts_total", "repo", "it/npm-all"); got != 1 {
+		t.Errorf("quader_npm_virtual_version_conflicts_total{repo=it/npm-all} = %v, want 1", got)
 	}
 }
 

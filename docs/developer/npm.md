@@ -301,12 +301,17 @@ start-up check. The dist-tags of a remote's version are read from the stored doc
 
 Metrics: `quader_npm_virtual_version_conflicts_total`, `quader_npm_removed_upstream_versions_total`, `quader_npm_stale_upstream_documents_total`,
 `quader_npm_tarball_document_revalidations_total{outcome}` (`revalidated`, `unreachable`: the document revalidated before a tarball that is not cached is fetched, and with `serveRemovedVersions` false before every tarball),
-`quader_npm_audit_names_withheld_total{reason}` ([bind.go](../../internal/formats/npm/bind.go)). A fill reaches its replica through the data port it is handed
-(`Format.replicaOfPort`), because a storage hook has no request.
+`quader_npm_audit_names_withheld_total{reason}` ([bind.go](../../internal/formats/npm/bind.go)), each counted in a unit test of the code that
+counts it (`counted` of [metrics_forget_test.go](../../internal/formats/npm/metrics_forget_test.go)). A fill reaches its replica through the data
+port it is handed (`Format.replicaOfPort`), because a storage hook has no request.
 
 Tests: `remote/remote_test.go` and `merge/merge_test.go` (with `FuzzRewrite`, `FuzzMerge`), `remote_test.go`, `handlers_remote_test.go`, `parity_test.go` (the install and version documents derived from a full
-document equal the local renderings), conformance checks 4 and 5, and in [test/integration/npm](../../test/integration/npm/) `remote_test.go`, `remote_marks_test.go`, `virtual_test.go`, `exposure_virtual_test.go`
-against [test/npmstub](../../test/npmstub/) in the test process (`remote_env_test.go` builds the repositories).
+document equal the local renderings), conformance checks 4 and 5, and in [test/integration/npm](../../test/integration/npm/) what needs PostgreSQL or a
+second replica: `remote_marks_test.go` (two fills of one document at once, the removal marks, a withdrawn package), `remote_digest_test.go`,
+`virtual_test.go`, `exposure_virtual_test.go`, against [test/npmstub](../../test/npmstub/) in the test process (`remote_env_test.go` builds the
+repositories; `MetadataTTL: everyRequest` is a period of 0, so a test revalidates without waiting for a clock). What the engine does for every
+format (one upstream request for concurrent misses, the conditional revalidation, a stale copy while the upstream is down, a refused fill) is
+tested once in [test/integration/proxy](../../test/integration/proxy/).
 
 ## Signatures (signatures.md R-SIG-028)
 

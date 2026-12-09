@@ -40,11 +40,15 @@ type renv struct {
 	opsPAT, acmeSAT string
 }
 
+// everyRequest is the MetadataTTL of a period of 0.
+const everyRequest = -1
+
 // remoteOptions are the settings a test changes.
 type remoteOptions struct {
 	// Valkey: the replicas use the stack's Valkey; false is "Valkey stopped".
 	Valkey bool
-	// MetadataTTL is the metadata period of npm-remote in seconds (default 3600).
+	// MetadataTTL is the metadata period of npm-remote in seconds (default 3600); everyRequest makes it 0, so every request
+	// revalidates the document and no test waits for the period to run out.
 	MetadataTTL int
 	// Remote is merged into the remote section of npm-remote and npm-gated.
 	Remote map[string]any
@@ -111,8 +115,11 @@ func newRemoteEnv(t *testing.T, o remoteOptions) *renv {
 	r := &renv{env: e, stub: stub, run: run, ss: ss, lead: lead}
 
 	ttl := o.MetadataTTL
-	if ttl == 0 {
+	switch ttl {
+	case 0:
 		ttl = 3600
+	case everyRequest:
+		ttl = 0
 	}
 	local := func(key string, autoClaim bool) {
 		st.Repository(key, "local", "npm", fmt.Sprintf(`{"local":{"autoClaim":%t,"packageOwnership":"enforce"}}`, autoClaim))
@@ -297,18 +304,6 @@ func upstreamPackage(t testing.TB, n int) *corpus.Package {
 		}
 	}
 	t.Fatal("the corpus has no such package")
-	return nil
-}
-
-// scopedPackage returns a scoped package of the upstream's corpus.
-func scopedPackage(t testing.TB) *corpus.Package {
-	t.Helper()
-	for _, p := range corpus.Default().Packages {
-		if strings.HasPrefix(p.Name, "@") && len(p.Versions) >= 2 && len(p.Versions) < 30 {
-			return p
-		}
-	}
-	t.Fatal("the corpus has no scoped package")
 	return nil
 }
 

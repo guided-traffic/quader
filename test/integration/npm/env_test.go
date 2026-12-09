@@ -5,7 +5,6 @@ package npm
 import (
 	"encoding/json"
 	"sort"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -142,18 +141,4 @@ func sortedProps(s string) string {
 	parts := strings.Split(s, ",")
 	sort.Strings(parts)
 	return strings.Join(parts, ",")
-}
-
-// sumSeries adds the values of the series of a metrics text that start with prefix.
-func sumSeries(text, prefix string) float64 {
-	var sum float64
-	for _, line := range strings.Split(text, "\n") {
-		if rest, ok := strings.CutPrefix(line, prefix); ok {
-			if _, v, found := strings.Cut(rest, "} "); found {
-				f, _ := strconv.ParseFloat(strings.TrimSpace(v), 64)
-				sum += f
-			}
-		}
-	}
-	return sum
 }

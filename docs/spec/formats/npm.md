@@ -5116,7 +5116,7 @@ Context: R-REPO-041 says npm verifies the announced digest whatever `remote.inte
 
 **Rationale:** the policy exists for formats that may announce nothing; npm's protocol addresses tarballs by the digest, so a choice would only produce the failure it is meant to avoid. The development agent would revisit the `sha384` refusal if an upstream announces it (compute it in the blob pass for a request that needs it).
 
-**Applied in the spec:** R-NPM-025 (the digests and the two sentences on a document without digest and on `require`), [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-041 (reference corrected to R-NPM-025), [architecture.md](../architecture.md) R-ARCH-008 (`VerifyAnnouncedDigests`), the manual row of `integrity.checksumPolicy`. The catalog fact is [ADR-160](../../decisions.md#adr-160--the-catalog-says-which-formats-always-verify-the-announced-digest). Code: [format.go](../../../internal/formats/npm/format.go), [remote.go](../../../internal/formats/npm/remote.go) `announcedDigests`, [validate_remote.go](../../../internal/repository/validate_remote.go). Tests: `TestR_REPO_041_*` in [test/integration/npm](../../../test/integration/npm/remote_digest_test.go), [test/integration/mirror](../../../test/integration/mirror/digest_test.go) and [checksum_always_test.go](../../../internal/repository/checksum_always_test.go).
+**Applied in the spec:** R-NPM-025 (the digests and the two sentences on a document without digest and on `require`), [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-041 (reference corrected to R-NPM-025), [architecture.md](../architecture.md) R-ARCH-008 (`VerifyAnnouncedDigests`), the manual row of `integrity.checksumPolicy`. The catalog fact is [ADR-160](../../decisions.md#adr-160--the-catalog-says-which-formats-always-verify-the-announced-digest). Code: [format.go](../../../internal/formats/npm/format.go), [remote.go](../../../internal/formats/npm/remote.go) `announcedDigests`, [validate_remote.go](../../../internal/repository/validate_remote.go). Tests: the catalog fact in `TestR_REPO_003_TheCatalogFactsOfNPM`, the digest npm announces in `TestR_REPO_041_TheAnnouncedDigestIsTheStrongestTheSpoolComputes`, the engine's comparison under every policy in `TestVerify` of [internal/proxy](../../../internal/proxy/proxy_test.go), formathost's `TestR_DEB_021_ADigestInThePathBindsTheFillWhateverThePolicy`, and end to end `TestR_REPO_041_*` in [test/integration/npm](../../../test/integration/npm/remote_digest_test.go), [test/integration/mirror](../../../test/integration/mirror/digest_test.go) and [checksum_always_test.go](../../../internal/repository/checksum_always_test.go).
 
 ### Q-NPM-80 · The npm routes are decided on the package document's path or on the tarball's
 
@@ -5141,8 +5141,8 @@ target of the handlers, the remote and the virtual routes included; `claim` and 
 would revisit (b) if a version document ever carries something the package document does not.
 
 **Applied in the spec:** R-NPM-003 (the consequences on path patterns), [authorization.md](../authorization.md) R-AUTHZ-007
-(the npm rows). Tests: `TestR_AUTHZ_005_PathPatternsDecideTheNPMProtocolOnCanonicalPaths`
-([path_patterns_test.go](../../../test/integration/npm/path_patterns_test.go)), the npm run of kit check 13.
+(the npm rows). Tests: the npm run of kit check 13 and `TestR_AUTHZ_005_APathPatternDecidesAPackageOnItsPath`
+([package_path_test.go](../../../internal/authz/package_path_test.go)).
 
 ### Q-NPM-81 · A forwarded audit withholds the names the caller may not read
 

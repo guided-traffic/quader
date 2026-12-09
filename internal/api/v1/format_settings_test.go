@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"bytes"
 	"encoding/json"
 	"reflect"
 	"strings"
@@ -54,6 +55,38 @@ func TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember(t *testing.T) 
 		}
 		id := string(e.ID)
 		t.Run(id, func(t *testing.T) { settingsSchemaEqualsOpenAPI(t, id, strings.ToUpper(id[:1])+id[1:]+"Settings") })
+	}
+}
+
+// TestR_REPO_004_TheFormatListServesEveryFormatsSettingsSchema: GET /api/v1/formats serves the JSON Schema each format registers
+// as settingsSchema, through the document's response validation, and null for a format without settings; npm's holds its members and
+// refuses others. Milliseconds, no data.
+func TestR_REPO_004_TheFormatListServesEveryFormatsSettingsSchema(t *testing.T) {
+	served := map[string]json.RawMessage{}
+	for _, f := range listedFormats(t) {
+		served[f.Name] = f.SettingsSchema
+	}
+	compact := func(b []byte) string {
+		var buf bytes.Buffer
+		if err := json.Compact(&buf, b); err != nil {
+			t.Fatalf("%v: %s", err, b)
+		}
+		return buf.String()
+	}
+	for _, e := range catalog.Default().List() {
+		want := "null"
+		if len(e.SettingsSchema) > 0 {
+			want = compact(e.SettingsSchema)
+		}
+		got, ok := served[string(e.ID)]
+		if !ok || compact(got) != want {
+			t.Errorf("%s: settingsSchema of %d bytes is not the registered schema of %d bytes (or null)", e.ID, len(got), len(want))
+		}
+	}
+	for _, member := range []string{`"latestGuard"`, `"serveRemovedVersions"`, `"latestStrategy"`, `"distTagStrategy"`, `"additionalProperties":false`} {
+		if !strings.Contains(compact(served["npm"]), member) {
+			t.Errorf("the npm schema lacks %s", member)
+		}
 	}
 }
 

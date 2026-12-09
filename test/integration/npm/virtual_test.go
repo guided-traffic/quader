@@ -152,38 +152,6 @@ func TestR_REPO_048_TheShadowingCheckWhileTheUpstreamCannotBeAsked(t *testing.T)
 	}
 }
 
-func TestR_NPM_030_AVersionBothMembersHoldInstallsFromTheLocalOneAndIsCounted(t *testing.T) {
-	r := newRemoteEnv(t, remoteOptions{})
-	rep := r.start(1)[0]
-	up := upstreamPackage(t, 2)
-	v := up.Versions[0].Version
-	// The local member holds the same number with other bytes; the name is served upstream, so a
-	// holder of manage publishes it (R-REPO-048).
-	local := pkg{Name: up.Name, Version: v, Files: map[string]string{"local-marker.js": "1"}}
-	r.publishTo(rep, rAll, r.tokL, local)
-
-	a := r.view(rep, rAll, up.Name, r.tokA)
-	if a.Status != 200 {
-		t.Fatalf("%d %s", a.Status, a.Body)
-	}
-	if vs := versionsOf(t, a); len(vs) != len(up.Versions) {
-		t.Errorf("%d versions, the union has %d", len(vs), len(up.Versions))
-	}
-	got := r.install(rep, tarballsOf(t, a)[v], r.tokA)
-	if got.Status != 200 || integrityOf(got.Body) != integrityOf(tarballOf(t, local)) {
-		t.Fatalf("the install did not get the local bytes: %d", got.Status)
-	}
-	if n := sumSeries(rep.Metrics(t), "quader_npm_virtual_version_conflicts_total{"); n < 1 {
-		t.Errorf("quader_npm_virtual_version_conflicts_total = %v", n)
-	}
-	// An upstream-only version still installs through the virtual repository, verified.
-	other := up.Versions[1]
-	ro := r.install(rep, tarballsOf(t, a)[other.Version], r.tokA)
-	if ro.Status != 200 || integrityOf(ro.Body) != other.Dist.Integrity {
-		t.Errorf("upstream version: %d", ro.Status)
-	}
-}
-
 func TestR_NPM_030_APublishToTheTargetIsVisibleThroughTheVirtualRepositoryOnAnotherReplica(t *testing.T) {
 	// 100 of 100 runs, with Valkey running and with Valkey stopped: no message between replicas.
 	for _, valkey := range []bool{true, false} {

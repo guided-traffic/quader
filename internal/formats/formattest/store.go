@@ -843,9 +843,14 @@ func (i ingestor) Commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 		replaced := old != nil && !old.removed
 		out = formats.Committed{Item: rec.ref, Created: !replaced, Overwritten: replaced}
 		h.noteHook("OnCommit")
+		// The commit's actor is the request's principal, as items.Store.Commit records it (R-ARCH-009).
+		actor := ""
+		if rq != nil {
+			actor = rq.Subject.ID
+		}
 		if err := h.f.OnCommit(ctx, tx, formats.CommitEvent{
 			Origin: formats.OriginUpload, Repo: h.ref, Item: rec.ref, Path: c.Path, Size: int64(len(s.data)), Digests: rec.digests,
-			Inspection: c.Inspection, Payload: c.Payload, Replaced: replaced, Packages: w, Data: h.opts.Data,
+			Inspection: c.Inspection, Payload: c.Payload, Replaced: replaced, Actor: actor, Packages: w, Data: h.opts.Data,
 		}); err != nil {
 			return err
 		}
@@ -862,7 +867,7 @@ func (i ingestor) Commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 			out.Companions = append(out.Companions, crec.ref)
 			if err := h.f.OnCommit(ctx, tx, formats.CommitEvent{
 				Origin: formats.OriginUpload, Repo: h.ref, Item: crec.ref, Lead: rec.ref, Path: comp.Path, Size: int64(len(cs.data)),
-				Digests: crec.digests, Payload: comp.Payload, Packages: w, Data: h.opts.Data,
+				Digests: crec.digests, Payload: comp.Payload, Actor: actor, Packages: w, Data: h.opts.Data,
 			}); err != nil {
 				return err
 			}

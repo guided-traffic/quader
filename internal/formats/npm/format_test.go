@@ -40,6 +40,13 @@ func TestR_REPO_003_TheCatalogFactsOfNPM(t *testing.T) {
 			t.Fatalf("OwnershipDefault = %q", d.OwnershipDefault)
 		}
 	})
+	// A remote compares a tarball with the digest its document announces under every checksum policy, and the API refuses the two
+	// policies that would not compare (R-REPO-041, Q-NPM-79): the engine's rule is TestVerify of internal/proxy.
+	t.Run("R-REPO-041 npm always verifies the announced digest and says so in its catalog facts", func(t *testing.T) {
+		if !d.VerifyAnnouncedDigests || !d.ChecksumAlwaysVerified || d.ChecksumRequireUnsupported {
+			t.Fatalf("digests %v %v %v", d.VerifyAnnouncedDigests, d.ChecksumAlwaysVerified, d.ChecksumRequireUnsupported)
+		}
+	})
 	t.Run("R-ARCH-009 the data port is the Store interface and the property prefix is npm.", func(t *testing.T) {
 		if d.DataPort != reflect.TypeFor[Store]() || d.PropertyPrefix != "npm." {
 			t.Fatalf("%v %q", d.DataPort, d.PropertyPrefix)

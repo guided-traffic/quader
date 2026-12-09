@@ -3,6 +3,7 @@ package npm
 import (
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -24,6 +25,48 @@ func repoValues(t *testing.T, m *observability.Metrics) map[string]bool {
 		}
 	}
 	return out
+}
+
+// counted is the sum of a counter family's series that carry every label of pairs (name, value, name, value, ...); 0 without one.
+func counted(t *testing.T, m *observability.Metrics, family string, pairs ...string) float64 {
+	t.Helper()
+	fams, err := m.Registry().Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := 0.0
+	for _, f := range fams {
+		if f.GetName() != family {
+			continue
+		}
+		for _, s := range f.GetMetric() {
+			labels := map[string]string{}
+			for _, l := range s.GetLabel() {
+				labels[l.GetName()] = l.GetValue()
+			}
+			match := true
+			for i := 0; i+1 < len(pairs); i += 2 {
+				match = match && labels[pairs[i]] == pairs[i+1]
+			}
+			if match {
+				sum += s.GetCounter().GetValue()
+			}
+		}
+	}
+	return sum
+}
+
+// boundMetrics binds f on h with the default configuration and a registry whose repository label admits repos (R-OPS-007).
+func boundMetrics(t *testing.T, f *Format, h formats.Host, repos ...string) *observability.Metrics {
+	t.Helper()
+	m := observability.NewMetrics("web")
+	labels := make([]observability.RepoLabel, 0, len(repos))
+	for _, r := range repos {
+		labels = append(labels, observability.RepoLabel{Name: r})
+	}
+	f.Bind(h, defaultConfig(t), m)
+	m.Repos().UpdateRepositories(labels)
+	return m
 }
 
 // R-OPS-007: the series of a repository that leaves the snapshot (deleted, or moved under another name) are deleted with

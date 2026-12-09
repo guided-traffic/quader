@@ -144,15 +144,6 @@ func TestR_NPM_038_TheForwardedSetThroughARemoteAndAVirtualRepository(t *testing
 			}
 		}
 	})
-
-	t.Run("the withheld names are counted once, by reason", func(t *testing.T) {
-		m := rep.Metrics(t)
-		for reason, want := range map[string]float64{"local": 3, "claimed": 2, "pinned": 1, "not_proxied": 3} {
-			if got := metricSum(m, "quader_npm_audit_names_withheld_total", `reason="`+reason+`"`); got != want {
-				t.Errorf("reason %s: %v, want %v", reason, got, want)
-			}
-		}
-	})
 }
 
 // scopedPath escapes the slash of a scoped name the way npm does.

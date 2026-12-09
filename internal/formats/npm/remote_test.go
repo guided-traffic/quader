@@ -173,6 +173,10 @@ func fill(t *testing.T, f *Format, twin *npmtest.Store, body []byte, ev formats.
 func TestR_NPM_024_OnFillRecordsAFillAndKeepsTheNewerDocument(t *testing.T) {
 	f := New()
 	twin := npmtest.New()
+	met := boundMetrics(t, f, formattest.NewHost(f, formattest.HostOptions{Class: formats.Remote, Data: twin}), "it/npm-remote")
+	stale := func() float64 {
+		return counted(t, met, "quader_npm_stale_upstream_documents_total", "repo", "it/npm-remote")
+	}
 	t0 := time.Date(2026, 10, 30, 12, 0, 0, 0, time.UTC)
 	newer := upstreamBody("react", "2026-10-30T11:00:00.000Z", "18.0.0", "18.1.0", "19.0.0")
 	older := upstreamBody("react", "2026-10-30T10:00:00.000Z", "18.0.0", "18.1.0")
@@ -205,6 +209,9 @@ func TestR_NPM_024_OnFillRecordsAFillAndKeepsTheNewerDocument(t *testing.T) {
 	if vs, _, _ := twin.ViewStored(context.Background(), 9, "react", true, 10, false); !slices.Contains(vs, "19.0.0") {
 		t.Errorf("the versions %v: the stale copy marked 19.0.0 removed", vs)
 	}
+	if got := stale(); got != 1 {
+		t.Errorf("quader_npm_stale_upstream_documents_total = %v after one stale copy, want 1", got)
+	}
 
 	// Documents of one time.modified are ordered by fetch time (R-REPO-026): the format
 	// records nothing for the fill that loses that comparison.
@@ -213,6 +220,9 @@ func TestR_NPM_024_OnFillRecordsAFillAndKeepsTheNewerDocument(t *testing.T) {
 	})
 	if keep != formats.FillKeepStored || len(twin.Fills) != 2 {
 		t.Errorf("a fill the core discards was recorded: decision %v, %d fills", keep, len(twin.Fills))
+	}
+	if got := stale(); got != 1 {
+		t.Errorf("a fill that lost on fetch time counted as a stale copy: %v", got)
 	}
 
 	// A later time.modified outranks the fetch time: the document an edge answered after
@@ -231,6 +241,10 @@ func TestR_NPM_024_OnFillRecordsAFillAndKeepsTheNewerDocument(t *testing.T) {
 	vs, _, _ := twin.ViewStored(context.Background(), 9, "react", true, 10, false)
 	if facts, _ := twin.TarballFacts(context.Background(), 9, "react", "18.1.0"); !facts.Known || slices.Contains(vs, "18.1.0") {
 		t.Errorf("18.1.0 = %+v, versions served %v", facts, vs)
+	}
+	// 18.1.0 and 19.1.0 left the document: both are counted.
+	if got := counted(t, met, "quader_npm_removed_upstream_versions_total", "repo", "it/npm-remote"); got != 2 {
+		t.Errorf("quader_npm_removed_upstream_versions_total = %v, want 2", got)
 	}
 }
 
@@ -252,6 +266,10 @@ func TestR_NPM_025_TheGateRevalidatesOnlyForATarballThatIsNotCached(t *testing.T
 	eng := &scriptedRemote{}
 	h, twin, f := remoteHost(t, eng)
 	gate := f.Remote().(formats.FactsGate)
+	met := boundMetrics(t, f, h, h.Ref().Name.String())
+	revalidations := func(outcome string) float64 {
+		return counted(t, met, "quader_npm_tarball_document_revalidations_total", "repo", h.Ref().Name.String(), "outcome", outcome)
+	}
 	path := formats.Path{Path: "evil/-/evil-1.0.1.tgz"}
 	rq := requestFor(t, h, "evil/-/evil-1.0.1.tgz")
 
@@ -313,6 +331,9 @@ func TestR_NPM_025_TheGateRevalidatesOnlyForATarballThatIsNotCached(t *testing.T
 		if err != nil || len(eng.ensured) != 1 || !bytes.Equal(d.SHA512[:8], mustDigest(sriOf("evil1.0.1"))[:8]) {
 			t.Errorf("err %v, ensured %v, digest %x", err, eng.ensured, d.SHA512)
 		}
+		if got := revalidations("revalidated"); got != 2 {
+			t.Errorf("%v revalidations counted, want this one and the first", got)
+		}
 	})
 	t.Run("a cached tarball is served on the rows read with it and asks nothing, recorded or not", func(t *testing.T) {
 		eng.ensured = nil
@@ -341,6 +362,10 @@ func TestR_NPM_025_TheGateRevalidatesOnlyForATarballThatIsNotCached(t *testing.T
 		_, err := f.Remote().BeforeArtifact(ctx, h, requestFor(t, h, "evil/-/evil-7.7.7.tgz"), formats.Path{Path: "evil/-/evil-7.7.7.tgz"})
 		if e, ok := errs.As(err); !ok || e.Kind != errs.Unavailable {
 			t.Errorf("err = %v", err)
+		}
+		// The recorded version is counted unreachable; the unknown one ends in the engine's error and is not counted.
+		if got, was := revalidations("unreachable"), revalidations("revalidated"); got != 1 || was != 2 {
+			t.Errorf("unreachable %v, revalidated %v; want 1 and 2", got, was)
 		}
 	})
 	t.Run("the cache view never contacts the upstream", func(t *testing.T) {

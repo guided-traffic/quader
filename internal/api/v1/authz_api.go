@@ -701,11 +701,17 @@ func (s *Server) CheckPermissions(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	out := checkResponse{Results: make([]checkResult, len(got)), Epoch: acc.Epoch()}
+	writeJSON(w, r, http.StatusOK, checkResponse{Results: checkAnswers(got, refused), Epoch: acc.Epoch()})
+}
+
+// checkAnswers are the results of the checks: the decision point's answer, false for a check checkedPath refused whatever its grant
+// says.
+func checkAnswers(got, refused []bool) []checkResult {
+	out := make([]checkResult, len(got))
 	for i, ok := range got {
-		out.Results[i] = checkResult{Allowed: ok && !refused[i]}
+		out[i] = checkResult{Allowed: ok && !refused[i]}
 	}
-	writeJSON(w, r, http.StatusOK, out)
+	return out
 }
 
 // checkedPath gives a check that names a path the coordinate the files service decides the path on (R-AUTHZ-023,

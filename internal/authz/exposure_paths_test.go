@@ -1,6 +1,10 @@
 package authz
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+)
 
 // TestR_EP_018_TheViewDecidesAPackageOnItsDocumentPath: an exposure rule's path patterns on a format with package names
 // are matched against the path of the package's document by the view a format filters a document with, as the ceiling
@@ -43,6 +47,35 @@ func TestR_EP_018_TheViewDecidesAPackageOnItsDocumentPath(t *testing.T) {
 			}
 		})
 	}
+	// The dry run judges the package and its versions as the view does: on the path of the package's document (R-EP-016).
+	t.Run("R-EP-016 check-exposure judges a package and its versions on the document's path", func(t *testing.T) {
+		es := NewExposureService(ExposureServiceOptions{Ceiling: cl})
+		for _, c := range []struct {
+			repo string
+			dims ruleDims
+		}{
+			{"npm-pinc", paths("open-pkg/**")},
+			{"npm-pexc", ruleDims{Paths: PatternLists{Exclude: []string{"secret-pkg/**"}}}},
+		} {
+			rule, err := compileRule("r1", "rule", 1, true, c.dims, cl.names("npm"), pathFoldIn(cl.reg, "npm"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			repo := q.EndpointsRepositoryByNameRow{ID: 1, ProjectKey: "it", Key: c.repo, Format: "npm", Class: "local", Config: []byte(`{}`)}
+			rules := []*compiledRule{rule}
+			for pkg, want := range map[string]bool{"open-pkg": true, "secret-pkg": false} {
+				res := ExposureCheckResult{}
+				in := ExposureCheckInput{Repository: "it/" + c.repo, Package: pkg}
+				held := es.judged("customers", repo, cl.exposure("npm"), cl.names("npm"), rules, rules, in, &res)
+				if res.Mode != ExposureModeRules || res.Exposed != want {
+					t.Errorf("%s %s: mode %s, exposed %v (%s), want %v", c.repo, pkg, res.Mode, res.Exposed, res.Reason, want)
+				}
+				if got, _, _ := held.version(pkg, "1.0.0"); got != want {
+					t.Errorf("%s %s@1.0.0: exposed %v, want %v", c.repo, pkg, got, want)
+				}
+			}
+		}
+	})
 	t.Run("R-EP-012 an item that names a package and no path fails a rule with path patterns", func(t *testing.T) {
 		for _, name := range []string{"pinc", "pexc"} {
 			rules := x.exposure["customers"].byRepo[x.repo(qr("npm-"+name)).ID]

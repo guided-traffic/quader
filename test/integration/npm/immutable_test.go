@@ -83,11 +83,7 @@ func TestR_NPM_007_AcknowledgedRetry(t *testing.T) {
 		if e.events("npm.publish", "@acme/ui", "") != 2 || e.events("npm.publish", "@acme/ui", "retry_acknowledged") != 1 {
 			t.Fatalf("events: %d, retry_acknowledged %d", e.events("npm.publish", "@acme/ui", ""), e.events("npm.publish", "@acme/ui", "retry_acknowledged"))
 		}
-		// the repo label is capped by the metrics section (R-OPS-007); which keys get a series
-		// of their own is not this format's decision, so the test sums over the label
-		if got := sumSeries(b.Metrics(t), "quader_npm_publish_retries_acknowledged_total{"); got != 1 {
-			t.Fatalf("retries acknowledged = %v", got)
-		}
+		// the counter is TestR_NPM_007_APublishWhoseAnswerWasLostIsAcknowledgedWhenRetried's (internal/formats/npm)
 	})
 	t.Run("R-NPM-007 another tarball, another tag, no bundle and another bundle are 409", func(t *testing.T) {
 		for name, q := range map[string]pkg{

@@ -41,10 +41,11 @@ type listedPreset struct {
 }
 
 type listedFormat struct {
-	Name             string         `json:"name"`
-	Classes          []string       `json:"classes"`
-	ProtocolBasePath string         `json:"protocolBasePath"`
-	UpstreamPresets  []listedPreset `json:"upstreamPresets"`
+	Name             string          `json:"name"`
+	Classes          []string        `json:"classes"`
+	ProtocolBasePath string          `json:"protocolBasePath"`
+	UpstreamPresets  []listedPreset  `json:"upstreamPresets"`
+	SettingsSchema   json.RawMessage `json:"settingsSchema"`
 }
 
 // listedFormats reads GET /api/v1/formats through the document's response validation.

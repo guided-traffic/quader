@@ -902,7 +902,7 @@ Acceptance criteria:
   `@secret/x` gets `E403`; `npm install @acme/ui` succeeds. With `paths.include: ["@acme/**"]`
   instead, `npm install @acme/ui` succeeds and `npm view @other/ui` gets `E404`; the same holds for a token whose scope
   carries the pattern, and for NuGet's flat container, registrations, search and push
-  (`TestR_AUTHZ_005_PathPatternsDecideTheNPMProtocolOnCanonicalPaths`,
+  (npm: kit check 13 and `TestR_AUTHZ_005_APathPatternDecidesAPackageOnItsPath`; NuGet:
   `TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths`).
 - A policy whose `paths.exclude` holds `hidden/-/hidden-2.0.0.tgz` and whose selectors cover an npm repository is refused at the
   save with 422 `invalid_pattern` at that pattern and a sentence that names the package's path `hidden`; `hidden` itself is taken,
@@ -6651,8 +6651,8 @@ evaluated on `DocumentPath(name)`; a path the check names is judged on that path
 would revisit this if a format's documents span packages under one path.
 
 **Applied:** R-AUTHZ-005, [endpoints.md](endpoints.md) R-EP-012 and R-EP-018 (the view and the preview); code
-`internal/authz/{exposure.go,exposure_service.go}`. Tests: `TestR_EP_018_TheViewDecidesAPackageOnItsDocumentPath`,
-`TestR_EP_018_PathRulesDecideAnNPMPackageOnItsDocumentPath` (integration).
+`internal/authz/{exposure.go,exposure_service.go}`. Tests: `TestR_EP_018_TheViewDecidesAPackageOnItsDocumentPath` (the view,
+and check-exposure's judgement in its R-EP-016 case).
 
 ### Q-AUTHZ-252 · A permission check that names a path is decided on its path's package, and a path of another package answers false
 
@@ -6677,7 +6677,8 @@ name equals the path's package; a path `CheckItemPath` refuses is false.
 would revisit (c) if callers need to tell a malformed check from a refused one.
 
 **Applied:** R-AUTHZ-023; code `internal/api/v1/authz_api.go` (`checkedPath`, `samePackage`), `internal/files/formats.go`
-(`ClassOf`). Test: the R-AUTHZ-023 case of `TestR_AUTHZ_005_PathPatternsDecideTheNPMProtocolOnCanonicalPaths`.
+(`ClassOf`). Test: `TestR_AUTHZ_023_ACheckThatNamesAPathIsDecidedOnThePackageOfThePath`
+([authz_check_path_test.go](../../internal/api/v1/authz_check_path_test.go)).
 
 ### Q-AUTHZ-253 · Path patterns over a format with lower-case paths are lower case, and every path pattern on a package format is warned about
 

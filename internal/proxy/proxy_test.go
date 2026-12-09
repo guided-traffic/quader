@@ -83,6 +83,22 @@ func TestVerify(t *testing.T) {
 			}
 		}
 	})
+	// A format announces the one digest it trusts (npm: sha512, else sha256, else sha1 of the integrity, R-NPM-025): each is
+	// compared on its own.
+	t.Run("R-REPO-041 each announced digest is compared on its own", func(t *testing.T) {
+		for name, c := range map[string]struct{ right, wrong Digests }{
+			"sha512": {Digests{SHA512: same.SHA512}, Digests{SHA512: other.SHA512}},
+			"sha256": {Digests{SHA256: same.SHA256}, Digests{SHA256: bytes.Repeat([]byte{9}, 32)}},
+			"sha1":   {Digests{SHA1: same.SHA1}, Digests{SHA1: bytes.Repeat([]byte{9}, 20)}},
+		} {
+			if verify(rq(repository.ChecksumVerifyIfAvailable, false, c.right), sum) != verdictOK {
+				t.Errorf("%s: the matching digest was refused", name)
+			}
+			if verify(rq(repository.ChecksumVerifyIfAvailable, false, c.wrong), sum) != verdictMismatch {
+				t.Errorf("%s: a mismatch was accepted", name)
+			}
+		}
+	})
 	t.Run("R-REPO-041 require wants an announced SHA-256 or stronger", func(t *testing.T) {
 		if admitsDigests(rq(repository.ChecksumRequire, false, Digests{SHA1: []byte{1}})) || !admitsDigests(rq(repository.ChecksumRequire, false, Digests{SHA512: []byte{1}})) {
 			t.Fatal("the require rule is wrong")

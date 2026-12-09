@@ -918,31 +918,7 @@ func (s *ExposureService) Check(ctx context.Context, endpoint string, in Exposur
 				return err
 			}
 		}
-		// An inert endpoint name is mode rules: what it would expose if configured.
-		res.Mode = s.Mode(endpoint)
-		res.Fingerprint = fingerprint(res.Mode, stored)
-		// A package with two spellings in the repository is judged on both, as the ceiling decides it (Q-OCI-279).
-		cfg, _ := parseRepoConfig(repo.Config)
-		spelled := &repoInfo{spell: spellingOf(s.o.Ceiling.reg, repo.Format, repository.Class(repo.Class), cfg.Remote.URL)}
-		judge := func(it exposureItem) (bool, string, string) {
-			if res.Mode == ExposureModeAll {
-				return true, "", ExposureExposed
-			}
-			return explainItem(rules, it.spelled(spelled), f.Versioning)
-		}
-		if res.Mode == ExposureModeAll {
-			res.Warnings = append(res.Warnings, WarnEndpointNotInRulesMode)
-		}
-		// The package, its versions and its tags are judged on the path of its document, as the view and the ceiling decide them
-		// (Q-AUTHZ-251); a path the request names is judged on that path.
-		doc := documentPathIn(s.o.Ceiling.reg, repo.Format, in.Package)
-		res.Exposed, res.Rule, res.Reason = judge(exposureItem{pkg: in.Package, path: doc})
-		held = checkHeld{repo: repo, f: f, names: names, rules: rules, judge: judge, doc: doc, spelled: spelled}
-		res.Paths = make([]ExposureCheckItem, 0, len(in.Paths))
-		for _, p := range in.Paths {
-			ok, rule, reason := judge(exposureItem{pkg: in.Package, path: p})
-			res.Paths = append(res.Paths, ExposureCheckItem{Value: p, Exposed: ok, Rule: rule, Reason: reason})
-		}
+		held = s.judged(endpoint, repo, f, names, stored, rules, in, &res)
 		return nil
 	})
 	if err != nil {
@@ -959,6 +935,40 @@ func (s *ExposureService) Check(ctx context.Context, endpoint string, in Exposur
 		res.Versions = append(res.Versions, ExposureCheckItem{Value: v, Exposed: ok, Rule: rule, Reason: reason})
 	}
 	return res, nil
+}
+
+// judged is the part of a check that reads nothing: the mode, the fingerprint of the stored rules, and the verdicts on the package and
+// on each path the request names, with the judge the versions and tags are decided by. stored are the repository's rules, rules the
+// ones the check judges by (with a draft).
+func (s *ExposureService) judged(endpoint string, repo q.EndpointsRepositoryByNameRow, f catalog.Exposure, names catalog.Names,
+	stored, rules []*compiledRule, in ExposureCheckInput, res *ExposureCheckResult,
+) checkHeld {
+	// An inert endpoint name is mode rules: what it would expose if configured.
+	res.Mode = s.Mode(endpoint)
+	res.Fingerprint = fingerprint(res.Mode, stored)
+	// A package with two spellings in the repository is judged on both, as the ceiling decides it (Q-OCI-279).
+	cfg, _ := parseRepoConfig(repo.Config)
+	spelled := &repoInfo{spell: spellingOf(s.o.Ceiling.reg, repo.Format, repository.Class(repo.Class), cfg.Remote.URL)}
+	mode := res.Mode
+	judge := func(it exposureItem) (bool, string, string) {
+		if mode == ExposureModeAll {
+			return true, "", ExposureExposed
+		}
+		return explainItem(rules, it.spelled(spelled), f.Versioning)
+	}
+	if mode == ExposureModeAll {
+		res.Warnings = append(res.Warnings, WarnEndpointNotInRulesMode)
+	}
+	// The package, its versions and its tags are judged on the path of its document, as the view and the ceiling decide them
+	// (Q-AUTHZ-251); a path the request names is judged on that path.
+	doc := documentPathIn(s.o.Ceiling.reg, repo.Format, in.Package)
+	res.Exposed, res.Rule, res.Reason = judge(exposureItem{pkg: in.Package, path: doc})
+	res.Paths = make([]ExposureCheckItem, 0, len(in.Paths))
+	for _, p := range in.Paths {
+		ok, rule, reason := judge(exposureItem{pkg: in.Package, path: p})
+		res.Paths = append(res.Paths, ExposureCheckItem{Value: p, Exposed: ok, Rule: rule, Reason: reason})
+	}
+	return checkHeld{repo: repo, f: f, names: names, rules: rules, judge: judge, doc: doc, spelled: spelled}
 }
 
 // checkStored is the part of a check that asks the source: it fills the tag verdicts and the

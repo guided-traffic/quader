@@ -4,7 +4,6 @@ package npm
 
 import (
 	"testing"
-	"time"
 
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/npmstub"
@@ -24,7 +23,8 @@ func integritySection(policy string) map[string]any {
 const itemCount = `SELECT count(*) FROM items i JOIN repositories r ON r.id = i.repo_id WHERE r.key = $1 AND i.path = $2`
 
 // tamperedThenCorrect makes the upstream announce an integrity no tarball has, expects the refusal and no item in the remote, then
-// restores the upstream and expects the correct tarball, stored once.
+// restores the upstream and expects the correct tarball, stored once. The remote's period is 0, so the second request revalidates
+// the document without waiting for a clock.
 func (r *renv) tamperedThenCorrect(t *testing.T, rep *testenv.Replica, repo string, p *corpus.Package, label string) {
 	t.Helper()
 	v := p.Versions[0].Version
@@ -42,7 +42,6 @@ func (r *renv) tamperedThenCorrect(t *testing.T, rep *testenv.Replica, repo stri
 	if err := r.stub.SetMode(npmstub.Mode{}); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(2200 * time.Millisecond)
 	b := r.tarball(rep, repo, p.Name, v, r.tokA)
 	if b.Status != 200 || integrityOf(b.Body) != p.Versions[0].Dist.Integrity {
 		t.Errorf("the correct tarball under %s: %d %.200s", label, b.Status, b.Body)
@@ -52,63 +51,13 @@ func (r *renv) tamperedThenCorrect(t *testing.T, rep *testenv.Replica, repo stri
 	}
 }
 
+// TestR_REPO_041_NpmAlwaysVerifiesTheAnnouncedIntegrityWhateverTheChecksumPolicySays is the one case end to end, with the loosest
+// policy, through a virtual repository, whose fill builds an engine request of its own. The rule under every policy is the engine's
+// (TestVerify of internal/proxy), fed by npm's catalog fact (TestR_REPO_003_TheCatalogFactsOfNPM) through formathost's AlwaysVerify
+// (TestR_DEB_021_ADigestInThePathBindsTheFillWhateverThePolicy); the remote's own requests under pass-through are the mirror pass's
+// (TestR_REPO_041_AMirrorPassOfAnNpmRemoteStoresNoTarballThatDoesNotMatchItsAnnouncedIntegrityAndEnds of test/integration/mirror).
 func TestR_REPO_041_NpmAlwaysVerifiesTheAnnouncedIntegrityWhateverTheChecksumPolicySays(t *testing.T) {
-	for _, policy := range []string{"verify-if-available", "require", "ignore", "pass-through"} {
-		t.Run(policy, func(t *testing.T) {
-			r := newRemoteEnv(t, remoteOptions{MetadataTTL: 2, Remote: integritySection(policy)})
-			rep := r.start(1)[0]
-			r.tamperedThenCorrect(t, rep, rRemote, upstreamPackage(t, 3), policy)
-		})
-	}
-	// The fill of a virtual repository goes through the same engine request: the loosest setting of its member.
-	t.Run("through a virtual repository over a pass-through remote", func(t *testing.T) {
-		r := newRemoteEnv(t, remoteOptions{MetadataTTL: 2, Remote: integritySection("pass-through")})
-		rep := r.start(1)[0]
-		r.tamperedThenCorrect(t, rep, rAll, upstreamPackage(t, 3), "a virtual repository over a pass-through remote")
-	})
-}
-
-func TestR_REPO_041_NpmVerifiesTheStrongestDigestOfAnIntegrityThatHasNoSha512(t *testing.T) {
-	for _, algo := range []string{"sha256", "sha1"} {
-		t.Run(algo+" only: a tampered tarball is refused and a correct one served", func(t *testing.T) {
-			r := newRemoteEnv(t, remoteOptions{MetadataTTL: 2})
-			rep := r.start(1)[0]
-			p := upstreamPackage(t, 3)
-			v := p.Versions[0].Version
-			algos := map[string]string{p.Name: algo}
-			// dist.shasum is the real SHA-1 and would accept the bytes: the integrity decides.
-			if err := r.stub.SetMode(npmstub.Mode{BadIntegrity: []string{p.Name}, IntegrityAlgorithm: algos}); err != nil {
-				t.Fatal(err)
-			}
-			if a := r.tarball(rep, rRemote, p.Name, v, r.tokA); a.Status != 502 || code(t, a) != "upstream_integrity_mismatch" {
-				t.Fatalf("%d %.300s", a.Status, a.Body)
-			}
-			if n := r.st.Number(itemCount, rRemote, p.Name+"/-/"+corpus.TarballFile(p.Name, v)); n != 0 {
-				t.Errorf("%d items of the refused tarball", n)
-			}
-			if err := r.stub.SetMode(npmstub.Mode{IntegrityAlgorithm: algos}); err != nil {
-				t.Fatal(err)
-			}
-			time.Sleep(2200 * time.Millisecond)
-			if b := r.tarball(rep, rRemote, p.Name, v, r.tokA); b.Status != 200 || integrityOf(b.Body) != p.Versions[0].Dist.Integrity {
-				t.Errorf("the correct tarball: %d %.200s", b.Status, b.Body)
-			}
-		})
-	}
-	t.Run("sha384 only: refused as unverifiable, nothing stored", func(t *testing.T) {
-		r := newRemoteEnv(t, remoteOptions{MetadataTTL: 2})
-		rep := r.start(1)[0]
-		p := upstreamPackage(t, 3)
-		v := p.Versions[0].Version
-		if err := r.stub.SetMode(npmstub.Mode{IntegrityAlgorithm: map[string]string{p.Name: "sha384"}}); err != nil {
-			t.Fatal(err)
-		}
-		a := r.tarball(rep, rRemote, p.Name, v, r.tokA)
-		if a.Status != 502 || code(t, a) != "upstream_digest_missing" {
-			t.Fatalf("%d %.300s", a.Status, a.Body)
-		}
-		if n := r.st.Number(itemCount, rRemote, p.Name+"/-/"+corpus.TarballFile(p.Name, v)); n != 0 {
-			t.Errorf("%d items", n)
-		}
-	})
+	r := newRemoteEnv(t, remoteOptions{MetadataTTL: everyRequest, Remote: integritySection("pass-through")})
+	rep := r.start(1)[0]
+	r.tamperedThenCorrect(t, rep, rAll, upstreamPackage(t, 3), "a virtual repository over a pass-through remote")
 }
