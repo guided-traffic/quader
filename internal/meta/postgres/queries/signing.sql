@@ -177,11 +177,14 @@ ON CONFLICT (kind, item_id) DO UPDATE
 
 -- name: SigningEnqueueWorkWhileCurrent :execrows
 -- Work for items of one kind in the caller's transaction, written only while an identity is current (R-SIG-049, Q-SIG-158): a publish
--- before the installation's first identity leaves its version to discovery, so an installation that never signs keeps no work.
+-- before the installation's first identity leaves its version to discovery, so an installation that never signs keeps no work. With
+-- npm_key the current identity must also have npm's keyid, a P-256 key (Q-SIG-53, Q-SIG-429): npm's work under another key would be done
+-- without a signature, and discovery finds the version once a P-256 identity is current.
 INSERT INTO signing_work (kind, item_id, reason, priority, not_before)
 SELECT sqlc.arg(kind)::text, i, sqlc.arg(reason)::text, sqlc.arg(priority)::smallint, now()
   FROM unnest(sqlc.arg(item_ids)::bigint[]) AS i
- WHERE EXISTS (SELECT 1 FROM signing_identities WHERE state = 'current')
+ WHERE EXISTS (SELECT 1 FROM signing_identities
+                WHERE state = 'current' AND (npm_keyid IS NOT NULL OR NOT sqlc.arg(npm_key)::boolean))
 ON CONFLICT (kind, item_id) DO UPDATE
    SET reason = CASE WHEN excluded.priority < signing_work.priority OR signing_work.failed THEN excluded.reason ELSE signing_work.reason END,
        priority = LEAST(signing_work.priority, excluded.priority),

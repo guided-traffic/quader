@@ -218,7 +218,8 @@ func (n *Signer) Discover(ctx context.Context, cur signing.Identity, after int64
 // Served follows a change of what the documents serve (R-SIG-048, Q-SIG-160): the identities whose signatures they render are every
 // current and previous one while one is current (signing.NPMServed). When that set differs from the one stored at the last look, the
 // revision of every package of a local repository whose versions carry a signature of an identity that joined or left it is raised, in
-// transactions of maxPackages packages, and the versions of a retired identity get work of the reason retired and priority 2; then the
+// transactions of maxPackages packages, and the versions of a retired identity get work of the reason retired and priority 2 while the
+// current identity signs npm (Q-SIG-53, Q-SIG-429: under another key discovery finds them once a P-256 identity is current); then the
 // set is stored. A run cut short raises again at the next one, which costs a revision and nothing else.
 func (n *Signer) Served(ctx context.Context, ids []signing.Identity) error {
 	now := signing.NPMServed(ids)
@@ -234,8 +235,9 @@ func (n *Signer) Served(ctx context.Context, ids []signing.Identity) error {
 		return nil
 	}
 	retired := []int64{}
+	signs := slices.ContainsFunc(ids, func(i signing.Identity) bool { return i.State == signing.StateCurrent && i.SignsNPM() })
 	for _, i := range ids {
-		if i.State == signing.StateRetired && slices.Contains(changed, i.ID) {
+		if signs && i.State == signing.StateRetired && slices.Contains(changed, i.ID) {
 			retired = append(retired, i.ID)
 		}
 	}

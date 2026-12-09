@@ -185,7 +185,9 @@ func writePair(t *testing.T, dir string, chain, keyPEM, root []byte) {
 // 1024 bits is refused with signing.identity.refused and the admin page's refusal while the identity in use stays current; the chain
 // anyone may fetch is the current one's. A pair with an RSA key of 3072 bits in PKCS#1, as cert-manager writes it, becomes current
 // without an npm keyid, and npm-local then lists no key and serves no signature, also not the previous P-256 identity's (Q-SIG-53,
-// Q-SIG-428 for the chart's key). Integration, about 8 s, certificates of a kilobyte, the RSA keys of signingtest's testdata.
+// Q-SIG-428 for the chart's key); a publish then queues no npm work, and once a P-256 pair is current again discovery signs that version
+// (Q-SIG-429). Integration, about 10 s, certificates of a kilobyte, the RSA keys of signingtest's testdata, packages of a few hundred
+// bytes.
 func TestR_SIG_046_TheIdentityOfTheFilesIsLoadedRotatedAndRefusedWithoutARestart(t *testing.T) {
 	dir := t.TempDir()
 	ca := signingtest.NewCA(t, "Example")
@@ -248,6 +250,19 @@ func TestR_SIG_046_TheIdentityOfTheFilesIsLoadedRotatedAndRefusedWithoutARestart
 	e.eventually("npm-local lists no key and serves no signature while the RSA identity is current", func() bool {
 		return len(e.keys(npmLocal)) == 0 && len(e.doc(npmLocal, "files-signed").keyIDsOf("1.0.0")) == 0
 	})
+	// Q-SIG-429: a publish under the RSA identity queues no npm work, which would be done without a signature; nothing is lost, since
+	// discovery finds the version once a P-256 identity is current again.
+	e.publish("files-rsa", "1.0.0")
+	if n := e.st.Number(`SELECT count(*) FROM signing_work WHERE kind = 'npm'`); n != 0 {
+		t.Errorf("a publish under the RSA identity queued %d rows of npm work", n)
+	}
+	leafC, keyC := ca.Issue(t, signingtest.Leaf{})
+	writePair(t, dir, ca.ChainPEM(leafC), signingtest.KeyPEM(t, keyC), ca.RootPEM())
+	o = e.waitFor("a P-256 pair is current again", func(o overview) bool { return o.Current != nil && o.Current.Fingerprint == fingerprint(leafC) })
+	e.eventually("discovery signs the version published under the RSA identity", func() bool {
+		return slices.Equal(e.doc(npmLocal, "files-rsa").keyIDsOf("1.0.0"), []string{o.Current.NpmKeyID})
+	})
+	e.verified(npmLocal, "files-rsa", "1.0.0")
 	if strings.Contains(e.wkr.Logs.String(), "PRIVATE KEY") {
 		t.Error("the worker logged key material")
 	}

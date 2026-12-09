@@ -475,7 +475,7 @@ signatures answers); the decisions are Q-SIG-156 to Q-SIG-163 of the specificati
 | The message, the signature and pacote's check in Go (`NPMMessage`, `SignNPM`, `NPMSignature.Entry`, `VerifyNPM`), the identities whose signatures the documents serve (`NPMServed`) | [internal/signing/npm.go](../../internal/signing/npm.go) |
 | The kind `npm`: `Sign` (the version's package locked, its other due rows taken, every unsigned version signed, the revision raised once), `Discover`, `Served` (the revision raise when the served set changes, the retired identity's versions queued) | [internal/signing/npmsign](../../internal/signing/npmsign/npmsign.go), [queries/signing_npm.sql](../../internal/meta/postgres/queries/signing_npm.sql) |
 | The frame's `Kind.Served`, called once per run | [job/kinds.go](../../internal/signing/job/kinds.go), [job/job.go](../../internal/signing/job/job.go) `served` |
-| The work of a publish while an identity is current (`EnqueueWhileCurrent`), the stored served set (`Served`, `SetServed`) | [store/work.go](../../internal/signing/store/work.go), [queries/signing.sql](../../internal/meta/postgres/queries/signing.sql) |
+| The work of a publish while an identity is current, for npm one with a P-256 key (`EnqueueWhileCurrent`), the stored served set (`Served`, `SetServed`) | [store/work.go](../../internal/signing/store/work.go), [queries/signing.sql](../../internal/meta/postgres/queries/signing.sql) |
 | A signature of Quader's in stage 1's store (`RecordIssued`, `DetachRetiredIssued`, `SourceIssued`); the batches and the trust job leave it alone; the views name the identity (`View.IssuedBy`) | [store/issued.go](../../internal/signatures/store/issued.go), [queries/signatures.sql](../../internal/meta/postgres/queries/signatures.sql) `SignatureReplaceAttachments`, [queries/signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql) `SignatureTrustBatch`, `SignatureViews` |
 | The documents' `dist.signatures` and the keys of a local and a virtual repository | [npm.md](npm.md#signatures-signaturesmd-r-sig-028) |
 | The API's `source: "issued"` and `issuedBy` | [http-api.md](http-api.md#the-operations-of-signatures-r-sig-034), [signatures_views.go](../../internal/api/v1/signatures_views.go) |
@@ -486,8 +486,9 @@ signatures answers); the decisions are Q-SIG-156 to Q-SIG-163 of the specificati
 #### The flow of a version
 
 1. **Publish.** The npm data port's `Publish`, in the commit's transaction, calls `RegistrySigning.Published` with the tarball's item:
-   `EnqueueWhileCurrent` writes the row (`npm`, `upload`, priority 0) while `signing.enabled` is true and an identity is current, and wakes
-   the job (Q-SIG-158).
+   `EnqueueWhileCurrent` writes the row (`npm`, `upload`, priority 0) while `signing.enabled` is true and an identity with a P-256 key
+   (npm's keyid) is current, and wakes the job (Q-SIG-158, Q-SIG-429); under another key discovery queues the version once a P-256 identity
+   is current again.
 2. **Sign.** The job's operation holds the row and the current identity's row shared; `npmsign.Sign` locks the package
    (`SigningNPMLockPackage`), takes the package's other due npm rows that no other operation holds (`FOR UPDATE SKIP LOCKED`, at most 999),
    signs every one of those versions that a document holds and that carries no served signature (`SigningNPMUnsigned`), removes a retired
@@ -499,7 +500,8 @@ signatures answers); the decisions are Q-SIG-156 to Q-SIG-163 of the specificati
    once, for its first enabled local member.
 4. **Follow the identities.** Every run of the job calls `npmsign.Served` before any work: the served set of `signing.NPMServed` against
    `signing_settings.served`; a difference raises every package whose versions carry a signature of an identity that joined or left, 1,000 per
-   transaction, and queues a retired identity's versions (`retired`, priority 2); then the set is stored (Q-SIG-160).
+   transaction, and queues a retired identity's versions (`retired`, priority 2) while the current identity signs npm (Q-SIG-429); then the
+   set is stored (Q-SIG-160).
 5. **Discovery** (`npmsign.Discover`) walks the tarballs of the live versions of local repositories in item order and queues those without a
    served signature (`discovery`, priority 3): what was published before the identity, what a restore loaded, what a retirement left.
 

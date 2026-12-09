@@ -63,7 +63,9 @@ func (s *Store) Enqueue(ctx context.Context, tx meta.Tx, kind, reason string, pr
 
 // EnqueueWhileCurrent writes work for items of one kind in the caller's transaction, as Enqueue does, but only while an identity is
 // current (Q-SIG-158): the work of a publish before the installation's first identity is left to discovery, so an installation that
-// never signs keeps no rows. It wakes the job when it wrote a row.
+// never signs keeps no rows. npm's work is written only while the current identity signs npm, with a P-256 key (Q-SIG-53, Q-SIG-429):
+// under another key the row would be done without a signature, and discovery finds the version once a P-256 identity is current. It
+// wakes the job when it wrote a row.
 func (s *Store) EnqueueWhileCurrent(ctx context.Context, tx meta.Tx, kind, reason string, priority int, items []int64) error {
 	if len(items) == 0 {
 		return nil
@@ -76,7 +78,7 @@ func (s *Store) EnqueueWhileCurrent(ctx context.Context, tx meta.Tx, kind, reaso
 		return err
 	}
 	n, err := qs.SigningEnqueueWorkWhileCurrent(ctx, q.SigningEnqueueWorkWhileCurrentParams{
-		Kind: kind, Reason: reason, Priority: int16(priority), ItemIds: items, //nolint:gosec // 0 to 3
+		Kind: kind, Reason: reason, Priority: int16(priority), ItemIds: items, NpmKey: kind == signing.WorkNPM, //nolint:gosec // 0 to 3
 	})
 	if err != nil {
 		return fmt.Errorf("enqueue %s work: %w", kind, err)

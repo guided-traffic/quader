@@ -259,7 +259,8 @@ const signingEnqueueWorkWhileCurrent = `-- name: SigningEnqueueWorkWhileCurrent 
 INSERT INTO signing_work (kind, item_id, reason, priority, not_before)
 SELECT $1::text, i, $2::text, $3::smallint, now()
   FROM unnest($4::bigint[]) AS i
- WHERE EXISTS (SELECT 1 FROM signing_identities WHERE state = 'current')
+ WHERE EXISTS (SELECT 1 FROM signing_identities
+                WHERE state = 'current' AND (npm_keyid IS NOT NULL OR NOT $5::boolean))
 ON CONFLICT (kind, item_id) DO UPDATE
    SET reason = CASE WHEN excluded.priority < signing_work.priority OR signing_work.failed THEN excluded.reason ELSE signing_work.reason END,
        priority = LEAST(signing_work.priority, excluded.priority),
@@ -273,16 +274,20 @@ type SigningEnqueueWorkWhileCurrentParams struct {
 	Reason   string
 	Priority int16
 	ItemIds  []int64
+	NpmKey   bool
 }
 
 // Work for items of one kind in the caller's transaction, written only while an identity is current (R-SIG-049, Q-SIG-158): a publish
-// before the installation's first identity leaves its version to discovery, so an installation that never signs keeps no work.
+// before the installation's first identity leaves its version to discovery, so an installation that never signs keeps no work. With
+// npm_key the current identity must also have npm's keyid, a P-256 key (Q-SIG-53, Q-SIG-429): npm's work under another key would be done
+// without a signature, and discovery finds the version once a P-256 identity is current.
 func (q *Queries) SigningEnqueueWorkWhileCurrent(ctx context.Context, arg SigningEnqueueWorkWhileCurrentParams) (int64, error) {
 	result, err := q.db.Exec(ctx, signingEnqueueWorkWhileCurrent,
 		arg.Kind,
 		arg.Reason,
 		arg.Priority,
 		arg.ItemIds,
+		arg.NpmKey,
 	)
 	if err != nil {
 		return 0, err

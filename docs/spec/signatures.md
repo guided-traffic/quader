@@ -2173,7 +2173,7 @@ Only the worker holds and opens the key ([Q-SIG-56](#q-sig-56--only-the-worker-h
   and `all` only.
 
 - **Built:** the frame ([job/job.go](../../internal/signing/job/job.go)): the table `signing_work`, `store.Enqueue` (in the commit's transaction, waking the job), the job `signing` on the queue `signing` with its task, the order by priority and time, the attempts with their back-off and the daily retry, `signing.failed`, the metrics, and `job.Kind` that a package registers ([Q-SIG-150](#q-sig-150--the-jobs-frame-kinds-the-packages-register-one-discovery-step-per-run-a-job-that-only-switches-without-a-kind)). Only the roles worker and all build the holder and the job; `internal/archtest` holds the importers of `internal/signing/key` and `internal/signing/job` (`CheckSigningKey`).
-- **Built** (package 2 of stage 2): the kind `npm` ([npmsign](../../internal/signing/npmsign/npmsign.go)): a publish to a local repository writes its row (reason `upload`, priority 0) in the commit's transaction through the npm data port, only while signing is on and an identity is current ([Q-SIG-158](#q-sig-158--a-publish-writes-its-work-only-while-signing-is-on-and-an-identity-is-current)); one operation signs the versions of a package that have due rows together and raises the package's revision once ([Q-SIG-157](#q-sig-157--one-operation-signs-the-due-versions-of-a-package-together)); discovery finds the tarballs of the live versions of local repositories without a served signature. The frame gained `Kind.Served`, called once per run whatever the identity's state (Q-SIG-160). Measured on the development machine: a publish's signature stood in the document 0.33 s after the publish's answer (the integration test asserts 5 s, so that a loaded runner does not fail it).
+- **Built** (package 2 of stage 2): the kind `npm` ([npmsign](../../internal/signing/npmsign/npmsign.go)): a publish to a local repository writes its row (reason `upload`, priority 0) in the commit's transaction through the npm data port, only while signing is on and an identity is current ([Q-SIG-158](#q-sig-158--a-publish-writes-its-work-only-while-signing-is-on-and-an-identity-is-current)) whose key is P-256 ([Q-SIG-429](#q-sig-429--npms-work-is-written-only-while-the-current-identity-signs-npm)); one operation signs the versions of a package that have due rows together and raises the package's revision once ([Q-SIG-157](#q-sig-157--one-operation-signs-the-due-versions-of-a-package-together)); discovery finds the tarballs of the live versions of local repositories without a served signature. The frame gained `Kind.Served`, called once per run whatever the identity's state (Q-SIG-160). Measured on the development machine: a publish's signature stood in the document 0.33 s after the publish's answer (the integration test asserts 5 s, so that a loaded runner does not fail it).
 
 Acceptance criteria:
 
@@ -6935,6 +6935,23 @@ the owner objects.
 
 **Choice:** (a). **Applied in the spec:** R-SIG-079.
 
+### Q-SIG-429 · npm's work is written only while the current identity signs npm
+
+Status: **Decided by the development agent on 2026-12-09**, with Q-SIG-53 (b); it stands until the owner objects.
+
+Context: under an identity whose key is not P-256 the npm operation does every row without a signature (Q-SIG-53), but a publish still wrote
+its row, and a retirement queued the retired identity's versions again: work that only deletes itself.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The publish's statement writes npm's row only while the current identity has npm's keyid; a retirement queues npm's versions only while the current identity signs npm; discovery, which finds nothing under another key, signs them once a P-256 identity is current (chosen) | One condition more in `SigningEnqueueWorkWhileCurrent`, decided in the publish's transaction | No row whose operation can only drop it | A version published in the moment a P-256 identity becomes current waits for discovery, as Q-SIG-158's window |
+| (b) Keep writing the rows | | Nothing to change | A row and an operation per publish that sign nothing |
+
+**Choice:** (a). Nothing is lost at the switch back: discovery starts its pass from the first item whenever it found nothing, and a version
+without a served signature and without a row is queued (`TestR_SIG_046_TheIdentityOfTheFilesIsLoadedRotatedAndRefusedWithoutARestart`,
+integration). **Applied in the spec:** R-SIG-049, H-1183. Code: [store/work.go](../../internal/signing/store/work.go) `EnqueueWhileCurrent`,
+`Served` of [npmsign.go](../../internal/signing/npmsign/npmsign.go).
+
 ## What this does not cover
 
 The gaps of the mechanisms are on [security/artifact-signatures.md](../security/artifact-signatures.md#what-this-does-not-cover). This page
@@ -7065,8 +7082,8 @@ local version and its keys join the union (R-SIG-050, built); what remains of it
 
 Component: the job `signing` (R-SIG-049, R-SIG-050, Q-SIG-56, Q-SIG-59). Subject: pipelines that run `npm audit signatures` against a local or
 virtual npm repository. Live since stage 2's package 2, in four windows: a fraction of a second after a publish, before the job has signed it
-(0.33 s measured on an idle development machine, R-SIG-049); the minutes of the backlog after an installation's first identity, while
-discovery signs what was published before; up to the task's ten minutes for a version published in the moment the first identity became
+(0.33 s measured on an idle development machine, R-SIG-049); the minutes of the backlog after an installation's first identity, or the first
+P-256 identity after one of another key (Q-SIG-429), while discovery signs what was published before; up to the task's ten minutes for a version published in the moment the first identity became
 current (Q-SIG-158); and after an administrator retires an identity, until the job has signed its versions again. In each, the registry offers
 keys and the version carries no signature, so npm lists it as missing and exits 1. What makes it real: a pipeline that publishes and audits
 within a second, or an audit during the backlog.
