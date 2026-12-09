@@ -22,10 +22,12 @@ import (
 //   - every target a route hands Authorize asks the route's action or an extra action Fixture.Actions states for it, and nothing
 //     else; a target without actions asks read, as the decision point reads it;
 //   - a request that decided a package or a path asked the route's action there at least once;
-//   - the request again with that decision refused answers a refusal, and a change case raises no revision: a handler that goes
-//     on after a refused decision serves or writes what a grant's patterns exclude;
-//   - every entry of Fixture.Actions has a reason, names a route, names no action its kind implies already, and each extra action
-//     it names is asked by a case.
+//   - the request again, on a fresh Host its case's seed prepared as it did the first, with that decision refused answers the
+//     decision point's refusal (or the status Fixture.Actions states the route answers it with), and changes nothing the Host
+//     holds: a handler that goes on after a refused decision serves or writes what a grant's patterns exclude, and on the Host the
+//     first request changed a delete meets a gone item and a write an advanced state, whose answer is no answer to the refusal;
+//   - every entry of Fixture.Actions has a reason, names a route, names no action its kind implies already and no refusal status
+//     that is the decision point's own, each extra action it names is asked by a case, and the refusal it states is one a case met.
 
 // kindAction is the action a route of the kind is decided with.
 func kindAction(k formats.RouteKind) formats.Action {
@@ -77,11 +79,18 @@ func (r *run) routeActions() {
 			continue
 		case ra.Why == "":
 			r.failf("Fixture.Actions states the actions of route %q without a reason", name)
-		case ra.Own == "" && len(ra.Extra) == 0:
-			r.failf("Fixture.Actions[%q] states no action", name)
+		case ra.Own == "" && len(ra.Extra) == 0 && ra.Refused == 0:
+			r.failf("Fixture.Actions[%q] states no action and no refusal", name)
 		}
 		if ra.Own != "" && ra.Own == kindAction(rt.Kind) {
 			r.failf("Fixture.Actions[%q] states %s, the action its kind implies", name, ra.Own)
+		}
+		switch own := refusedStatus(r.ownAction(rt)); {
+		case ra.Refused == 0:
+		case ra.Refused < http.StatusBadRequest || ra.Refused > 599:
+			r.failf("Fixture.Actions[%q] states %d as the answer to a refused decision, which is no refusal", name, ra.Refused)
+		case ra.Refused == own:
+			r.failf("Fixture.Actions[%q] states the refusal %d, the decision point's own for %s", name, ra.Refused, r.ownAction(rt))
 		}
 		for _, a := range ra.Extra {
 			if a == r.ownAction(rt) {
@@ -177,38 +186,54 @@ func refusedStatus(a formats.Action) int {
 	return e.Status()
 }
 
-// judgeRefused holds the answer of a route whose own decision was refused to the decision point's refusal: an answer below 400
-// served what a grant's patterns exclude, and another refusal than the decision point's tells the client something else than
-// the decision.
+// judgeRefused holds the answer of a route whose own decision was refused to the decision point's refusal, or to the status
+// Fixture.Actions states the route answers it with: an answer below 400 served what a grant's patterns exclude, and another
+// refusal tells the client something else than the decision.
 func (r *run) judgeRefused(what, route string, code int) {
 	want := r.ownAction(r.routeNamed(route))
-	switch status := refusedStatus(want); {
+	if r.refusalsMet == nil {
+		r.refusalsMet = map[string]bool{}
+	}
+	r.refusalsMet[route] = true
+	status, stated := refusedStatus(want), r.fx.Actions[route].Refused
+	switch {
 	case code < http.StatusBadRequest:
 		r.failf("%s: route %q answers %d with its decision of %s refused: a handler that goes on after a refused decision serves or writes what a grant's patterns exclude (R-AUTHZ-005, R-AUTHZ-007)",
 			what, route, code, want)
-	case code != status:
+	case stated != 0 && code != stated:
+		r.failf("%s: route %q answers %d with its decision of %s refused, and Fixture.Actions states it answers %d", what, route, code, want, stated)
+	case stated == 0 && code != status:
 		r.failf("%s: route %q answers %d with its decision of %s refused, and the decision point refuses it %d: a handler passes the refusal on as it is (R-AUTHZ-016)",
 			what, route, code, want, status)
 	}
 }
 
-// refusedRequest is the refusal rule for a request a case served: the same request on the same Host, with the route's own action
-// refused wherever it decides a package or a path, answers the decision point's refusal.
-func (r *run) refusedRequest(what string, h *Host, route, method, path string, body []byte) {
+// refusedRequest is the refusal rule for a request a case served: the same request on a fresh Host, which fresh prepares as the case
+// prepared the first (its class and its seed), with the route's own action refused wherever it decides a package or a path, answers
+// the decision point's refusal and leaves the Host's items, package rows and versions as they were. The first request may have
+// changed what it addressed (a delete removed the item, a session's cancel ended the session), so its own Host is no Host to ask again.
+func (r *run) refusedRequest(what string, fresh func() (*Host, bool), route, method, path string, body []byte) {
+	h, ok := fresh()
+	if !ok {
+		return // the first run reported a failing seed
+	}
 	h.mu.Lock()
 	h.refuse = r.refuseOwn(route)
+	before := h.stateLocked()
 	h.mu.Unlock()
-	defer func() {
-		h.mu.Lock()
-		h.refuse = nil
-		h.mu.Unlock()
-	}()
 	h.forgetTargets()
 	rq, err := h.NewRequest(context.Background(), method, path, bytes.NewReader(body))
 	if err != nil {
 		return
 	}
 	r.judgeRefused(what, route, h.ServeRequest(rq, false).Code)
+	h.mu.Lock()
+	after := h.stateLocked()
+	h.mu.Unlock()
+	for _, d := range before.changes(after) {
+		r.failf("%s: route %q, with its decision of %s refused, still wrote %s: a handler that goes on after a refused decision writes what a grant's patterns exclude (R-AUTHZ-005, R-AUTHZ-007)",
+			what, route, r.ownAction(r.routeNamed(route)), d)
+	}
 }
 
 // refusedChange is the refusal rule for a change case: the case again on a fresh Host, with the route's own action refused wherever
@@ -238,13 +263,16 @@ func (r *run) refusedChange(c ChangeCase, route string) {
 	}
 }
 
-// staleActions is the last rule: an extra action no case asked is a statement the kit cannot hold.
+// staleActions is the last rule: an extra action no case asked, and a refusal no case met, are statements the kit cannot hold.
 func (r *run) staleActions(asked map[string]map[formats.Action]bool) {
 	for name, ra := range r.fx.Actions {
 		for _, a := range ra.Extra {
 			if !asked[name][a] {
 				r.failf("Fixture.Actions[%q] states the extra action %s, which no case of the route asked: a case that asks it, or no entry", name, a)
 			}
+		}
+		if ra.Refused != 0 && !r.refusalsMet[name] {
+			r.failf("Fixture.Actions[%q] states the refusal %d, and no case of the route met a refusal of its decision: a case the route serves, or no refusal", name, ra.Refused)
 		}
 	}
 }

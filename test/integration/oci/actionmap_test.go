@@ -15,11 +15,13 @@ import (
 // second repository against two replicas: for each client operation the caller who holds the row's action is served, the caller who
 // lacks it is refused by the decision point, the token service grants the row's token scope action to the first and withholds it
 // from the second, and a name owned by another owner is refused for the rows that mark ownership. The pull, the manifest push, the
-// delete of a tag, of a manifest and of a blob and the start of an upload are check 13 of the kit (the action each route is decided
-// with, and the refusal of it) and the grantor's test (TestGrantIsTheCoarseCheck); the refusal of a session's state, chunk, finish
-// and cancel to a caller without deploy is the route's action, which check 13 holds in the route table and the enforcement point's
-// walk (TestTheEnforcementPointThroughTheWholeHandler) refuses for every route without it. People and their grants (global policies
-// on the local and the other repository):
+// delete of a tag, of a manifest and of a blob and the start and the finish of an upload are check 13 of the kit (the action each
+// route is decided with, and the refusal of it: the finish's is 404 BLOB_UPLOAD_UNKNOWN) and the grantor's test
+// (TestGrantIsTheCoarseCheck); the host's own decision of deploy on the blob a finish commits is
+// TestR_STOR_011_FinalizeDecidesDeployOnThePathItCommits; the refusal of a session's state, chunk and cancel to a caller without
+// deploy is the route's action, which check 13 holds in the route table and the enforcement point's walk
+// (TestTheEnforcementPointThroughTheWholeHandler) refuses for every route without it. People and their grants (global policies on
+// the local and the other repository):
 //
 //	reader  read              deployonly  deploy                 pusher  read, deploy
 //	mover   read, deploy, overwrite       deleter     read, delete   nobody  nothing
@@ -83,7 +85,7 @@ func TestR_AUTHZ_007_OCIActionMap(t *testing.T) {
 			t.Fatalf("a registry token without the catalog scope: %d", a.Status)
 		}
 	})
-	t.Run("upload: start, continue, finish, query, cancel", func(t *testing.T) {
+	t.Run("upload: start, continue, query, cancel", func(t *testing.T) {
 		chunk := []byte("chunk of the action map")
 		start := func(who string) testenv.Answer {
 			return p.as1(who, "POST", repo(repoLocal, "map/app")+"/blobs/uploads/", nil)
@@ -98,10 +100,7 @@ func TestR_AUTHZ_007_OCIActionMap(t *testing.T) {
 		if q := p.as1("deployonly", "GET", loc, nil); q.Status != http.StatusNoContent {
 			t.Fatalf("query by the starter: %d %s", q.Status, q.Body)
 		}
-		b := p.as1("deployonly", "PATCH", loc, chunk, "Content-Type", octet)
-		want(t, b, 202, "")
-		loc = hdr(b, "Location")[len("http://"+testenv.DefaultHost):]
-		want(t, p.as1("deployonly", "PUT", withDigest(loc, digestOf(chunk)), nil), 201, "")
+		want(t, p.as1("deployonly", "PATCH", loc, chunk, "Content-Type", octet), 202, "")
 		c := start("deployonly")
 		want(t, c, 202, "")
 		want(t, p.as1("deployonly", "DELETE", hdr(c, "Location")[len("http://"+testenv.DefaultHost):], nil), 204, "")

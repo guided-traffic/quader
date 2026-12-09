@@ -160,6 +160,10 @@ const (
 	// HidesRefusedDelete answers a refused delete of a tarball 404 instead of the decision point's 403, so a reader who may not
 	// delete is told the file is missing while it is served to them: check 13 (R-AUTHZ-016).
 	HidesRefusedDelete Defect = "hides-refused-delete"
+	// RemovesDespiteRefusal lets the tarball delete route remove the file when Authorize refuses it and answer the refusal after: the
+	// status is the decision point's and the file is gone. Check 13 holds a content case's request again on a fresh Host its seed
+	// prepared, where the file is there to remove (R-AUTHZ-005).
+	RemovesDespiteRefusal Defect = "removes-despite-refusal"
 	// LeaksWiki lets the package document of a format with wiki content (WithWiki) hold the README for every caller, without asking
 	// Host.WikiReadable, so a caller who reads the artifacts and not the wiki gets the wiki: check 15 (R-AUTHZ-034).
 	LeaksWiki Defect = "leaks-wiki"
@@ -1390,17 +1394,20 @@ func (f Format) tarballDelete(ctx context.Context, rq *formats.Request, w http.R
 	if f.has(string(DeletesWithDeploy)) {
 		action = formats.ActionDeploy
 	}
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: rq.Path.Path, Actions: []formats.Action{action}}); err != nil {
-		if f.has(string(HidesRefusedDelete)) {
-			return errs.E(errs.NotFound, errs.CodeNotFound, "The file does not exist.")
-		}
-		return err
-	}
 	h, ok := rq.Host.(interface {
 		Remove(context.Context, *formats.Request, string, ...string) error
 	})
 	if !ok {
 		return errs.E(errs.Internal, errs.CodeInternal, "The host removes no items.")
+	}
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: rq.Path.Path, Actions: []formats.Action{action}}); err != nil {
+		switch {
+		case f.has(string(HidesRefusedDelete)):
+			return errs.E(errs.NotFound, errs.CodeNotFound, "The file does not exist.")
+		case f.has(string(RemovesDespiteRefusal)):
+			_ = h.Remove(ctx, rq, "delete", rq.Path.Path) // the defect: a file that is gone already is no error of the refusal
+		}
+		return err
 	}
 	if err := h.Remove(ctx, rq, "delete", rq.Path.Path); err != nil {
 		return err

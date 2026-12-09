@@ -31,7 +31,9 @@ var (
 	seedDigest        = sha(seedManifest)
 	// looseBlob is a blob no manifest references, which the content case of a blob's delete removes.
 	looseBlob = []byte("a blob no manifest references")
-	// kitSession is the upload session the content cases of a session's state, chunk and cancel address.
+	// finishedBlob is the last and only bytes of kitSession, which the content case of a session's finish commits.
+	finishedBlob = []byte("the last bytes of a session")
+	// kitSession is the upload session the content cases of a session's state, chunk, finish and cancel address.
 	kitSession = uuid.MustParse("0e4b8d38-39a4-4d3e-9c1e-5a0d0f6c2a11")
 )
 
@@ -135,8 +137,9 @@ func conformance() formattest.Fixture {
 			{Name: "tags list of an unknown name", Path: "nothing/tags/list", Status: http.StatusNotFound, Seed: func(h *formattest.Host) error { bind(h); return nil }},
 			{Name: "referrers", Path: "app/referrers/" + digestZero, Seed: func(h *formattest.Host) error { bind(h); return nil }},
 			// The upload session's routes and a blob's delete write no package row, so they are content cases: check 13 holds the
-			// start's and the delete's decision on a path of the image name and their stop at its refusal; the state, a chunk and the
-			// cancel are decided by the route's action alone, before the handler, and the session is the host's (R-OCI-011).
+			// start's, the finish's and the delete's decision on a path of the image name and their stop at its refusal; the state, a
+			// chunk and the cancel are decided by the route's action alone, before the handler, and the session is the host's
+			// (R-OCI-011). The finish names its digest in the query.
 			{Name: "an upload session's start", Method: http.MethodPost, Path: "app/blobs/uploads/", Status: http.StatusAccepted, Seed: sessions(false)},
 			{Name: "an upload session's state", Path: "app/blobs/uploads/" + kitSession.String(), Status: http.StatusNoContent, Seed: sessions(true)},
 			{
@@ -144,11 +147,20 @@ func conformance() formattest.Fixture {
 				Body: []byte("chunk"), Status: http.StatusAccepted, Seed: sessions(true),
 			},
 			{Name: "an upload session's cancel", Method: http.MethodDelete, Path: "app/blobs/uploads/" + kitSession.String(), Status: http.StatusNoContent, Seed: sessions(true)},
+			{
+				Name: "an upload session's finish", Method: http.MethodPut, Path: "app/blobs/uploads/" + kitSession.String() + "?digest=" + sha(finishedBlob),
+				Body: finishedBlob, Status: http.StatusCreated, Seed: sessions(true),
+			},
 			{Name: "a blob's delete", Method: http.MethodDelete, Path: "app/blobs/" + sha(looseBlob), Status: http.StatusAccepted, Seed: func(h *formattest.Host) error {
 				bind(h)
 				h.PutItem(BlobPath("app", sha(looseBlob)), "application/octet-stream", looseBlob)
 				return nil
 			}},
+		},
+		Actions: map[string]formattest.RouteAction{
+			routeUploadPut: {Refused: http.StatusNotFound, Why: "a finish whose deploy is refused is a session the caller may not continue: " +
+				"404 BLOB_UPLOAD_UNKNOWN, as the host answers a chunk whose deploy is gone, so that a session id tells nothing of the name's " +
+				"grants or owners (handleUploadPut, R-OCI-011)"},
 		},
 		OptionNames: optionNames(),
 		Changes: append(changes(), []formattest.ChangeCase{

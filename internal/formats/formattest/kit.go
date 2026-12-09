@@ -343,7 +343,8 @@ type DiscoveryCase struct {
 // ContentCase is one request of check 7.
 type ContentCase struct {
 	Name string
-	// Method defaults to GET; Path is escaped.
+	// Method defaults to GET; Path is escaped and may carry a query after a "?", which the request carries as the dispatcher's
+	// does (Host.NewRequest).
 	Method string
 	Path   string
 	Body   []byte
@@ -355,11 +356,14 @@ type ContentCase struct {
 
 // RouteAction is an entry of Fixture.Actions (check 13). A route is decided with the action its kind implies (read for the kinds
 // that serve, deploy for Upload and Admin, delete for Delete) unless Own names another; its handler asks Host.Authorize for that
-// action and for the Extra ones alone. Why is required.
+// action and for the Extra ones alone. A refusal of its own decision is answered with the decision point's status (404 for read,
+// 403 for any other) unless Refused names the status the route answers it with on purpose (OCI's upload finish answers 404
+// BLOB_UPLOAD_UNKNOWN, so that a session id tells nothing of the name's grants). Why is required.
 type RouteAction struct {
-	Own   formats.Action
-	Extra []formats.Action
-	Why   string
+	Own     formats.Action
+	Extra   []formats.Action
+	Refused int
+	Why     string
 }
 
 // ChangeCase is one change of check 9: after Do, the revision of Package is higher
@@ -589,6 +593,8 @@ type run struct {
 	fx  Fixture
 	d   formats.Descriptor
 	res *Result
+	// refusalsMet are the routes whose answer to a refusal of their own decision check 13 judged.
+	refusalsMet map[string]bool
 }
 
 func (r *run) failf(format string, a ...any) {

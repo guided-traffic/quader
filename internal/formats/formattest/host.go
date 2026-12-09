@@ -934,8 +934,11 @@ func (unsupportedResolver) ShadowCheck(context.Context, *formats.Request, string
 
 // NewRequest builds the request the dispatcher would build for method and the
 // escaped repository-relative path: the format's Match, the clean path, the
-// params and the Host. The body may be nil.
+// params and the Host. A query after the first "?" is the request's, as the
+// dispatcher matches the path alone (OCI's upload finish names its digest there).
+// The body may be nil.
 func (h *Host) NewRequest(ctx context.Context, method, escapedPath string, body io.Reader) (*formats.Request, error) {
+	escapedPath, query, _ := strings.Cut(escapedPath, "?")
 	route, params, err := h.f.Match(method, escapedPath)
 	if err != nil {
 		return nil, err
@@ -944,7 +947,10 @@ func (h *Host) NewRequest(ctx context.Context, method, escapedPath string, body 
 	if err != nil {
 		return nil, err
 	}
-	u := &url.URL{Scheme: "https", Host: strings.TrimPrefix(h.opts.BaseURL, "https://"), Path: qname.ProtocolBase(h.f.Descriptor().ProtocolBasePath, h.repo.Name) + clean.Path, RawPath: ""}
+	u := &url.URL{
+		Scheme: "https", Host: strings.TrimPrefix(h.opts.BaseURL, "https://"),
+		Path: qname.ProtocolBase(h.f.Descriptor().ProtocolBasePath, h.repo.Name) + clean.Path, RawPath: "", RawQuery: query,
+	}
 	hr, err := http.NewRequestWithContext(ctx, method, u.String(), body)
 	if err != nil {
 		return nil, err

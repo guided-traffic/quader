@@ -3309,8 +3309,13 @@ own tests:
     `Upload` and `Admin`, `delete` for `Delete`, unless the fixture's `Actions` names another with the reason; every target
     a route hands `Host.Authorize` asks that action or an extra one `Actions` states for the route, and a request that
     decided a package or a path asked the route's own action there. The same request with that decision refused answers
-    the decision point's refusal (404 for `read`, 403 for any other action), and a change case with it refused raises no
-    revision ([authorization.md](authorization.md) R-AUTHZ-007, Q-AUTHZ-425).
+    the decision point's refusal (404 for `read`, 403 for any other action), unless `Actions` states with the reason the
+    status the route answers it with on purpose (`RouteAction.Refused`, OCI's finish of an upload answers `404
+    BLOB_UPLOAD_UNKNOWN`), and a stated status no case met fails. A content case's path may carry a query after `?`, which the
+    request carries as the dispatcher's does. The refused request runs on a fresh host its case's seed prepared, as a change
+    case's does, and the items, the package rows and their `rev_seq`, the versions and the notifications are after it as they
+    were before it; a change case with it refused raises no revision ([authorization.md](authorization.md) R-AUTHZ-007,
+    Q-AUTHZ-425, [Q-ARCH-1103](#q-arch-1103--check-13-reaches-a-query-and-a-stated-refusal-and-asks-a-content-case-again-on-a-fresh-seeded-host)).
 14. From M4b, for a format that implements `VulnerabilityAdapter`: the matching corpus of
     [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-009 (the event table test and the
     frozen real-record corpus) gives the expected results (Q-VULN-15).
@@ -14647,6 +14652,35 @@ in npm's `TestR_AUTHZ_018_OwnershipAtPublish` and the rule's own tests.
 **Applied:** [checks_refusals.go](../../internal/formats/formattest/checks_refusals.go) (`judgeOwnershipCalls`), `HostOptions.AutoClaim`
 ([host.go](../../internal/formats/formattest/host.go)), the test format's `ProceedsWithoutRefusal`, `TellsEveryVersionFirst`,
 `ClaimsWithoutAutoClaim` and `IgnoresAutoClaimError` (`TestR_AUTHZ_018_KitCheck27`).
+
+### Q-ARCH-1103 · Check 13 reaches a query and a stated refusal, and asks a content case again on a fresh, seeded host
+
+Status: **Decided by the development agent** (step 3.13 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: OCI's finish of an upload names the blob's digest in the query and answers a refused `deploy` `404 BLOB_UPLOAD_UNKNOWN`, so
+that a session id tells a caller nothing of the name's grants ([oci.md](formats/oci.md) R-OCI-011). The kit's host matched the whole path
+and check 13 wanted the decision point's `403`, so the route had no content case, and the OCI action map's integration test held its row.
+Check 13 also asked a content case again with its decision refused on the host the case had just run on: a delete that went on past the
+refusal found its file gone and answered `404`, so the check failed for the wrong reason (the status), and a handler that wrote past the
+refusal and then answered the refusal failed nothing.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `Host.NewRequest` splits a case's path at the first `?` and the request carries the query; `RouteAction.Refused` states, with the reason, the status a route answers a refusal of its own decision with, and a stated status that is the decision point's own, no refusal, or met by no case fails; the refused request runs on a fresh host its case's seed prepared, as a change case's refusal does, and the host's state (items, package rows and `rev_seq`, versions, notifications) after it is the state before it (chosen) | Small kit changes and one OCI case | The route's decision, its path and its answer to a refusal at milliseconds, judged against an item that is there; a write past the refusal is named; the integration row goes | A stated status is one more fixture entry a reviewer reads; a seed runs twice per case, milliseconds |
+| (b) A route option that says "answers refusals as not found", and the status alone on the same host | A flag on the route | Short, cheapest | Hides the status where no check reads it against the handler, and misses a handler that writes and then refuses |
+| (c) Keep the integration row | Nothing changes | A running stack | Only the allowed path, and it grows with each format that has such a route |
+
+**Choice:** (a). **Rationale:** the query is the request's, as the dispatcher's request has it; a deliberate status is a fact of the
+route that the check holds against every case it meets; the refusal is judged on the state the case meant, and what a handler writes past
+a refusal is what a grant's patterns exclude.
+
+**Applied:** [host.go](../../internal/formats/formattest/host.go) (`NewRequest`), [kit.go](../../internal/formats/formattest/kit.go)
+(`RouteAction.Refused`), [checks_actions.go](../../internal/formats/formattest/checks_actions.go) (`routeActions`, `judgeRefused`,
+`refusedRequest`, `staleActions`), [checks_authz.go](../../internal/formats/formattest/checks_authz.go) (`freshHost`), OCI's case "an
+upload session's finish" and its `Actions` entry ([conformance_test.go](../../internal/formats/oci/conformance_test.go)), the test
+format's `RemovesDespiteRefusal` (`TestR_AUTHZ_007_Check13HoldsFixtureActionsToTheRoutes`,
+`TestR_AUTHZ_005_Check13AsksAContentCaseAgainOnAFreshHost`).
 
 ## What this does not cover
 

@@ -405,6 +405,18 @@ func TestR_ARCH_009_LinksRenditionsEngines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Run("R-ARCH-009 a query after the path is the request's, and the route matches the path alone", func(t *testing.T) {
+		q, err := h.NewRequest(ctx, http.MethodGet, "left-pad/-/left-pad-1.0.0.tgz?digest=sha256:ab&x=%3F", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if q.Route.Name != "tf.tarball.get" || q.Path.Path != "left-pad/-/left-pad-1.0.0.tgz" || q.Escaped != "left-pad/-/left-pad-1.0.0.tgz" {
+			t.Fatalf("route %q, path %q, escaped %q", q.Route.Name, q.Path.Path, q.Escaped)
+		}
+		if got := q.URL.Query(); got.Get("digest") != "sha256:ab" || got.Get("x") != "?" {
+			t.Fatalf("query = %v", got)
+		}
+	})
 	t.Run("R-ARCH-007 links are built once-escaped on the base URL of the host", func(t *testing.T) {
 		ln := h.Links(rq)
 		if ln.Base() != formattest.DefaultBaseURL || ln.Repository() != "https://quader.test/api/testfmt/it/main/" || ln.Registry(qr("r~cache")) != "https://quader.test/api/testfmt/it/r~cache/" {

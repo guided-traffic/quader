@@ -1,6 +1,9 @@
 package testformat_test
 
 import (
+	"context"
+	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -109,6 +112,26 @@ func TestR_AUTHZ_007_Check13HoldsFixtureActionsToTheRoutes(t *testing.T) {
 			"a second action the fixture does not state", testformat.With(testformat.TagReadsToo), nil,
 			`route "tf.tag.put" asked Authorize for read on the path "left-pad", which is neither its action deploy nor an extra action`,
 		},
+		{
+			"a refusal status that is the decision point's own", testformat.New(),
+			map[string]formattest.RouteAction{"tf.tarball.delete": {Refused: http.StatusForbidden, Why: why}},
+			`Fixture.Actions["tf.tarball.delete"] states the refusal 403, the decision point's own for delete`,
+		},
+		{
+			"a refusal status that is no refusal", testformat.New(),
+			map[string]formattest.RouteAction{"tf.tarball.delete": {Refused: http.StatusNoContent, Why: why}},
+			`Fixture.Actions["tf.tarball.delete"] states 204 as the answer to a refused decision, which is no refusal`,
+		},
+		{
+			"a refusal status no case met", testformat.New(),
+			map[string]formattest.RouteAction{"tf.search.get": {Refused: http.StatusGone, Why: why}},
+			`Fixture.Actions["tf.search.get"] states the refusal 410, and no case of the route met a refusal of its decision`,
+		},
+		{
+			"a refusal status the route does not answer", testformat.New(),
+			map[string]formattest.RouteAction{"tf.tarball.delete": {Refused: http.StatusNotFound, Why: why}},
+			`route "tf.tarball.delete" answers 403 with its decision of delete refused, and Fixture.Actions states it answers 404`,
+		},
 	} {
 		t.Run("R-AUTHZ-007 "+c.name+" fails check 13", func(t *testing.T) {
 			res := check13(c.f, c.actions)
@@ -121,6 +144,43 @@ func TestR_AUTHZ_007_Check13HoldsFixtureActionsToTheRoutes(t *testing.T) {
 		actions := map[string]formattest.RouteAction{"tf.tag.put": {Extra: []formats.Action{read}, Why: why}}
 		if res := check13(testformat.With(testformat.TagReadsToo), actions); !res.Passed() {
 			t.Fatalf("%+v", res)
+		}
+	})
+	t.Run("R-AUTHZ-016 a refusal the route answers with another status on purpose passes check 13 with the entry that states it", func(t *testing.T) {
+		actions := map[string]formattest.RouteAction{"tf.tarball.delete": {Refused: http.StatusNotFound, Why: why}}
+		if res := check13(testformat.With(testformat.HidesRefusedDelete), actions); !res.Passed() {
+			t.Fatalf("%+v", res)
+		}
+	})
+}
+
+// TestR_AUTHZ_005_Check13AsksAContentCaseAgainOnAFreshHost: a content case's request is asked again with its decision refused on a
+// fresh Host its seed prepared, as a change case's is, and the Host's items, package rows and versions are held to what they were. A
+// delete route that removes the file and answers the refusal after fails with what it wrote; on the Host the first request changed, the
+// file was gone already and the answer was the refusal's. The route is reached by the content case alone: the fixture's change case of
+// the same delete, which the fresh Host and its rev_seq hold already, is left out.
+func TestR_AUTHZ_005_Check13AsksAContentCaseAgainOnAFreshHost(t *testing.T) {
+	fx := sharedFixture() // a copy; Content and Changes are replaced, never written through
+	fx.Content = append(slices.Clone(fx.Content), formattest.ContentCase{
+		Name: "a tarball's delete", Method: http.MethodDelete, Path: "left-pad/-/left-pad-1.0.0.tgz", Status: http.StatusNoContent,
+		Seed: func(h *formattest.Host) error {
+			return testformat.Publish(context.Background(), h, "left-pad", "1.0.0")
+		},
+	})
+	fx.Changes = slices.DeleteFunc(slices.Clone(fx.Changes), func(c formattest.ChangeCase) bool { return strings.HasPrefix(c.Name, "delete of a tarball") })
+	check13 := func(f testformat.Format) formattest.Result {
+		return formattest.EvaluateChecks(f, fx, formattest.CheckAuthzPaths).Result(formattest.CheckAuthzPaths)
+	}
+	t.Run("R-AUTHZ-005 the sound format passes", func(t *testing.T) {
+		if res := check13(testformat.New()); !res.Passed() {
+			t.Fatalf("%+v", res)
+		}
+	})
+	t.Run("R-AUTHZ-005 a delete that removes the file despite the refusal fails with what it wrote", func(t *testing.T) {
+		res := check13(testformat.With(testformat.RemovesDespiteRefusal))
+		const match = `route "tf.tarball.delete", with its decision of delete refused, still wrote the item left-pad/-/left-pad-1.0.0.tgz changed`
+		if got := strings.Join(res.Failures, "\n"); !strings.Contains(got, match) {
+			t.Fatalf("check 13 failures do not say %q:\n%s", match, got)
 		}
 	})
 }

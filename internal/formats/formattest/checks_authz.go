@@ -44,6 +44,13 @@ func (r *run) authzPaths() {
 	asked := map[string]map[formats.Action]bool{}
 	judged, acted := 0, 0
 	for _, c := range r.fx.Content {
+		fresh := func() (*Host, bool) {
+			h := r.host("")
+			if c.Seed != nil && c.Seed(h) != nil {
+				return nil, false
+			}
+			return h, true
+		}
 		h := r.host("")
 		if c.Seed != nil {
 			if err := c.Seed(h); err != nil {
@@ -56,7 +63,7 @@ func (r *run) authzPaths() {
 			method = http.MethodGet
 		}
 		// A case no route takes has no handler to judge: checks 1 and 7 report it.
-		j, served, _ := r.judgeRequest(fmt.Sprintf("content case %q", c.Name), h, method, c.Path, c.Body, asked)
+		j, served, _ := r.judgeRequest(fmt.Sprintf("content case %q", c.Name), h, fresh, method, c.Path, c.Body, asked)
 		judged += j
 		if served {
 			acted++
@@ -70,7 +77,7 @@ func (r *run) authzPaths() {
 	if r.fx.Remote != nil && r.f.Remote() != nil {
 		for _, d := range r.fx.Remote.Docs {
 			what := fmt.Sprintf("remote document %q", d.Name)
-			j, _, routed := r.judgeRequest(what, r.host(formats.Remote), http.MethodGet, orPath(d.Request, d.Path), nil, asked)
+			j, _, routed := r.judgeRequest(what, r.host(formats.Remote), r.freshHost(formats.Remote), http.MethodGet, orPath(d.Request, d.Path), nil, asked)
 			judged += j
 			if !routed {
 				r.failf("%s: %q matches no route of the format, so check 13 judges nothing of a remote repository: give the document the protocol path it is requested at (RemoteDoc.Request)", what, orPath(d.Request, d.Path))
@@ -80,7 +87,7 @@ func (r *run) authzPaths() {
 	if r.fx.Merge != nil && r.f.Virtual() != nil {
 		for _, c := range r.fx.Merge.Cases {
 			what := fmt.Sprintf("merge case %q", c.Name)
-			j, _, routed := r.judgeRequest(what, r.host(formats.Virtual), http.MethodGet, orPath(c.Request, c.Path), nil, asked)
+			j, _, routed := r.judgeRequest(what, r.host(formats.Virtual), r.freshHost(formats.Virtual), http.MethodGet, orPath(c.Request, c.Path), nil, asked)
 			judged += j
 			if !routed {
 				r.failf("%s: %q matches no route of the format, so check 13 judges nothing of a virtual repository: give the case the protocol path it is requested at (MergeCase.Request)", what, orPath(c.Request, c.Path))
@@ -119,8 +126,8 @@ func (r *run) authzPaths() {
 // decision point; served is true for an answer below 400, routed false for a request no route takes. The rules of the
 // served file and of the package apply to a served answer and to every answer that asked the decision point anything:
 // a route whose cases all refuse after a decision (listed in NoContent) is held to them as well, so a refusal by design
-// is no way around the check.
-func (r *run) judgeRequest(what string, h *Host, method, path string, body []byte, asked map[string]map[formats.Action]bool) (judged int, served, routed bool) {
+// is no way around the check. fresh prepares another Host as h was prepared, for the request again with its decision refused.
+func (r *run) judgeRequest(what string, h *Host, fresh func() (*Host, bool), method, path string, body []byte, asked map[string]map[formats.Action]bool) (judged int, served, routed bool) {
 	h.forgetTargets()
 	rq, err := h.NewRequest(context.Background(), method, path, bytes.NewReader(body))
 	if err != nil {
@@ -136,9 +143,14 @@ func (r *run) judgeRequest(what string, h *Host, method, path string, body []byt
 	}
 	own := r.judgeActions(what, h.Authorizations(), asked)
 	if served && slices.Contains(own, rq.Route.Name) {
-		r.refusedRequest(what, h, rq.Route.Name, method, path, body)
+		r.refusedRequest(what, fresh, rq.Route.Name, method, path, body)
 	}
 	return judged, served, true
+}
+
+// freshHost prepares a Host of the class, for a request whose case has no seed.
+func (r *run) freshHost(class formats.Class) func() (*Host, bool) {
+	return func() (*Host, bool) { return r.host(class), true }
 }
 
 // orPath is the request path of a fixture case: its protocol path, else its canonical path.
