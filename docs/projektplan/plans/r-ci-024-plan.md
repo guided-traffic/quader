@@ -1,15 +1,17 @@
 # R-CI-024 · Grants derived from the job's subject
 
-> **State (2026-12-09, 20:30):** P3 in work on top of this landing (P-EXT's caller check and F-LOAD's claim of a `jti` below it). P1 landed (`1db301b3e`) and P2 (the exchange resolves and freezes the derived grants, bundle v5,
-> migration 00221); their package rows are gone. P-FORK of the [security gaps plan](security-gaps-plan.md) landed after P2 (bundle
-> version 6, migration 00222): no fork pipeline gets a token, and the read caps went with the fork opt-in, their only source;
-> `DerivedReadOnly` (Q-CI-100) is checked on its own in `authz/ci_scope.go` and stays. P3 takes P2's open points: a bound on a mapping's `service_accounts` (OpenAPI `maxItems` and a save
-> rule, 64), the issuance record's derived principals and ignored names and the dry run's claim groups in the API, a plain "bound" flag
-> in the project's view of a record in place of the triggering user, an issuer update refusing the switch to public while a mapping
-> holds `groups_from_claim` (the exchange fails closed on it since P2), the claim groups in the issuance's `groups` marked as from the
-> claim; and it extends `test/integration/ci/derived_exchange_test.go` instead of adding a parallel test. P3 builds on P-LNK's small edits
-> of `app/m1_convert.go`, `api/edge/subject.go` and `authz/authz.go` (a link carries its creator). Item 6.2 of the [format readiness plan](format-readiness-plan.md#step-6--the-global-work-still-open-planned-beside-steps-2-to-5);
-> gate G6 closes with P3. P3 next, P4 beside it. No question for the owner: every candidate is answered by
+> **State (2026-12-09, 21:30):** P4 in work (the screens and the manual, on top of P3). P1, P2 and P3 landed; their package rows
+> are gone. P3 applies R-CI-024 at use time: the triggering user bounds each mapping's part (Q-AUTHZ-421 to Q-AUTHZ-424), the stage
+> reads the token's users and service accounts on every request (Q-AUTH-666), the API takes the three members (a mapping's
+> `serviceAccounts` at most 64), the issuance record and the dry run show what was derived, and an issuer that a mapping's
+> `groupsFromClaim` needs cannot turn public; residuals H-2858 to H-2860. P-FORK of the [security gaps plan](security-gaps-plan.md)
+> landed after P2 (bundle version 6, migration 00222): no fork pipeline gets a token, and `DerivedReadOnly` (Q-CI-100) is the only cap
+> of derived grants. P4's open point: the only list of login providers, `GET /api/v1/auth/login-options`, carries no issuers, so the
+> provider select filters by an administrator's list that does if one exists, and otherwise shows the save's 422 at the select;
+> no issuer goes to anonymous callers. Not measured: what a bound token costs a listing of a large repository (its answers are
+> remembered per token), in [open.md](../open.md#3--findings-of-tests-and-ci) §3. Item 6.2 of the
+> [format readiness plan](format-readiness-plan.md#step-6--the-global-work-still-open-planned-beside-steps-2-to-5); gate G6 closes
+> with P4 and W99-S. No question for the owner: every candidate is answered by
 > the spec or [rules.md](../rules.md#5--decisions-and-the-owners-answers) (table at the end).
 
 Written by the development agent's planner on 2026-12-09 against `main` at `7820ebd0f`. Marks: **[V]** read in the spec or the code;
@@ -177,7 +179,6 @@ Identifier blocks are reserved here; a package uses only its own.
 
 | # | Package | Days | Files | Marks "Built" | Identifiers | Gate, integration areas |
 |---|---|---|---|---|---|---|
-| P3 | stage, evaluator, the refusal lifted, OpenAPI, integration tests, docs | 3 | `auth/stage.go`, `standing.go`; `app/m1_convert.go`; `api/edge/subject.go`; `authz/authz.go`, `ci.go`, `decide.go`, `visibility.go`, `ownership.go`, `explain_service.go`, `errors.go`, `jobsubject.go`; `api/v1/ci_mappings_api.go`, `openapi.yaml`; `test/integration/ci/derived_test.go`, `testenv/signin.go`; spec, security and developer pages | R-CI-024 (`2607-2666`), `767`, `1534`, `2331-2338`; `authorization.md` `100-107`, `175`, `520-526`, `1562-1601`, `1684-1709`, `1797`, `3385` | Q-AUTHZ-421 to Q-AUTHZ-424, Q-AUTH-666, H-2858 to H-2860 | `ci`, `authz`, `login`, `apikey`, `conventions` |
 | P4 | screens and manual, built beside P3 against its OpenAPI, landed after it | 2 | `web/src/app/features/ci/mapping-editor.{html,ts}`, `claim-tester.ts`, `issuance-list.ts`, the issuance detail, `ci-view.ts`, `ci-model.ts`; `web/src/app/api/ci-api.ts`; i18n; `docs/manual/use/ci-pipelines.md` | — | Q-UI-1862 to Q-UI-1864 | `make web-test`, `make web-i18n`, renders en/de of the CI screens |
 
 Highest identifiers in use on 2026-12-09 [V]: Q-CI-98, Q-AUTHZ-420, Q-AUTH-665, Q-UI-1861, H-2857. H-2861 is a spare. No ADR.

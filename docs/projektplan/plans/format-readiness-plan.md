@@ -1,16 +1,17 @@
 # Format readiness · the work before the next formats, and its gate
 
-> **State (2026-12-09, 20:00):** open. Step 0 is done (this machine reached the pins only at 15:15, below); step 2 is done
+> **State (2026-12-09, 21:30):** open. Step 0 is done (this machine reached the pins only at 15:15, below); step 2 is done
 > (Q-ARCH-1083, Q-ARCH-1084); step 1's count of pushes starts again: 48360285610 failed `unit tests` on
 > `TestR_HA_056_EndpointModeCountsAReconnectToAnotherAddress`, a test that read the status before the hooks had run, fixed by F-LOAD
-> on 2026-12-09, so three green pushes count from the push that carries that fix (before it, 48284849502 to 48339223206 were
-> green; 48298165128's coverage timeout is fixed by `internal/tools/covermerge`, 48324172976's apt 404 lay outside the repository);
+> on 2026-12-09, so three green pushes count from the push that carries that fix: 48370041347 (v0.238.0) is the first (before it,
+> 48284849502 to 48339223206 were green; 48298165128's coverage timeout is fixed by `internal/tools/covermerge`, 48324172976's apt
+> 404 lay outside the repository);
 > two green nightlies in a row are open (48331244665 queued); step 3's
-> packages 3.1 to 3.11 landed, 3.12 is in work, 3.13 is open; step 4 is done (48324172976 ran the journeys in the format legs, green);
+> packages 3.1 to 3.12 landed, 3.13 is in work (its mirror part with the test findings of [open.md](../open.md#3--findings-of-tests-and-ci) §3); step 4 is done (48324172976 ran the journeys in the format legs, green);
 > step 5 is done (5.1: every format's leg calls one workflow `e2e-leg.yml` and the test upstreams share `test/stubkit`, Q-ARCH-1097,
 > Q-ARCH-1098; 5.2: every step of the format checklist is derived, held by a test that names the file, or unheld with its reason,
-> Q-ARCH-1099); 6.2's P1 and P2 landed, P3 is in work; of step 7 the stale spec status lines, the manual's token examples and the coverage line
-> (Q-VULN-343, Q-UI-1870) are done, H-2892 is open. New formats start only when [the gate](#the-gate) holds, item by item (the
+> Q-ARCH-1099); 6.2's P1 to P3 landed, P4 is in work; of step 7 the stale spec status lines, the manual's token examples and the coverage line
+> (Q-VULN-343, Q-UI-1870) are done, H-2892 is in work. New formats start only when [the gate](#the-gate) holds, item by item (the
 > owner, 2026-12-08: "Wir verschieben die neuen Formate definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet sind." —
 > [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that lands is deleted here in the same commit, as in
 > [open.md](../open.md).
@@ -46,7 +47,7 @@ Where the minutes are:
 
 ## The steps
 
-Order: what is left of steps 3, 6 and 7 runs side by side; 3.13 after 3.12, since both edit the kit. At most four
+Order: what is left of steps 3, 6 and 7 runs side by side; W99-S lands alone at a quiet moment. At most four
 builders ([rules.md](../rules.md#2--hard-rules), rule 10).
 
 ### Step 0 · The development machine on the pins — done 2026-12-09
@@ -99,6 +100,14 @@ Landed, seconds per push derived from the CI times of 48059287629 [I]:
   shared queue case takes the `"level":"section"` path on npm. Four download-ahead tests of nuget, ociremote and ansibleremote went:
   about 1 s on a and 6 on c, against the plan's 25 to 50 (Debian's plan reads PostgreSQL's index rows, the mirror's tests its passes);
   a new format no longer adds its download-ahead case (about 1.3 s, 3.4 more with catalogue levels; test-cost.md section 20).
+- 3.12: checks 5, 17, 23 and 27 hold a member that cannot be asked, lost content, mode `onlyAllowed` with no upstream request for
+  what the rules refuse, and every case's ownership calls with the auto-claim (Q-ARCH-1100 to Q-ARCH-1102); check 13 reaches OCI's
+  upload session and blob delete, npm's unpublish of a tarball and Ansible's import task. NuGet's and Ansible's remote `onlyAllowed`
+  tests, NuGet's blocking-rule test, most of the OCI remote's, Ansible's ownership test and the covered action-map rows and route
+  pins went: about 3.1 s on a, 0.2 on b and 6.4 on c, against the plan's 45 (test-cost.md section 22). Left on purpose: an exposure
+  check (only npm and NuGet narrow a document's versions, and `npm/exposure_virtual_test.go` also shows the endpoint's refused cache
+  fill; it is built when a third format narrows versions), and the host's query and exchange asking no upstream before the rules
+  (held at the kit's fixture paths, Q-ARCH-1100).
 
 Each package removes integration tests whose behaviour is already shown once, or adds the kit check that shows it once for every
 format and then removes the twins. A package lands alone; its builder reads each test against its cover before it deletes it (the
@@ -106,8 +115,7 @@ researches' tables are in the scratch notes of 2026-12-09 and are redone per pac
 
 | # | Package | Areas | Kit change | s per push [V/I] | s a new format no longer adds |
 |---|---|---|---|---:|---:|
-| 3.12 | The rest of the kit gaps: lost content (check 17), `onlyAllowed` without an upstream request (check 23, with 3.1's stub count 0 for a tarball a range rule refuses and 3.2's blocked NuGet ID that asks no upstream, then `nuget/remote_test.go`'s `ABlockingRuleKeeps…` goes), a member that cannot be asked (check 5), exposure (with 3.1's virtual/remote document filter on an endpoint with rules; then `npm/exposure_virtual_test.go:19` goes), ownership and auto-claim; from 3.8: kit cases for OCI's upload session and blob delete, Ansible's import task and npm's `unpublish.tarball` (check 13 then reaches them and the OCI action map shrinks), the route-action pins of NuGet's and Ansible's `routes_test` (check 13 holds them), NuGet's `path_patterns_test.go` read against check 13; from 3.10: a case of check 27 with a nil `Refusal`, so the kit holds each format's fallback; from 3.11: Debian's `VersionProbe` drops the version filter `ProbeFromPlan` already applies (check 28 holds it), and test-cost.md's two sections 18 are numbered apart with the anchor of architecture.md that names one; from 3.7: `test/nugetstub`'s `OmitResources`, which no test sets | npm, nuget, ociremote, ansibleremote | checks 5, 17, 23 extended, one new | 45 | 5 |
-| 3.13 | Shared areas as tables: one purger and replay table in `backup`, the importer's runner cases, the mirror's engine repeats, Debian's `querybudget` rows in the shared installation, the vulnerability block in check 17 | backup, importer, mirror, querybudget, vulnblock | check 17 extended | 30 | 50 |
+| 3.13 | Shared areas as tables: one purger and replay table in `backup`, the importer's runner cases, the mirror's engine repeats (built with the mirror's starvation of [open.md](../open.md#3--findings-of-tests-and-ci) §3), Debian's `querybudget` rows in the shared installation, the vulnerability block in check 17; from 3.12: a content case's path carries a query and a fixture names a route's deliberate other refusal (then OCI's upload finish gets its case and its action-map row goes), and check 13 reruns a content case's refusal on a fresh, seeded host | backup, importer, mirror, querybudget, vulnblock | check 17 extended | 30 | 50 |
 
 Also in step 3: the checks table of [formats.md](../../developer/formats.md#conformance-kit) names checks 11, 16, 22, 23 and 24
 too.
@@ -119,7 +127,7 @@ too.
 | # | What | Plan |
 |---|---|---|
 | 6.1 | W99-S, the package split of the Bastion binary (closes H-473): `hack/w99-movedecl` first, then the four moves, the archtest entries, the doc links | [w99-plan.md](w99-plan.md), M to L; it rewrites imports across the tree, so it lands at a quiet point, alone |
-| 6.2 | R-CI-024, grants derived from the job's subject (`triggering_user`, `service_accounts`, `groups_from_claim`) | [r-ci-024-plan.md](r-ci-024-plan.md): P1 and P2 landed, P3 and P4 open |
+| 6.2 | R-CI-024, grants derived from the job's subject (`triggering_user`, `service_accounts`, `groups_from_claim`) | [r-ci-024-plan.md](r-ci-024-plan.md): P1 to P3 landed, P4 in work |
 
 ### Step 7 · Plan and the open items that a new format would copy (1 builder-day)
 

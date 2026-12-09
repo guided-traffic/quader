@@ -12,9 +12,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    FULL.md statuses, and the gate that ends it.
 2. **The security gaps of 2026-12-01, to close** (the owner, 2026-12-09: "können jetzt bearbeitet und geschlossen werden"),
    with H-1052 (a) after his answer below, in the packages of
-   [plans/security-gaps-plan.md](plans/security-gaps-plan.md) (P-PUB after R-CI-024's P3 and his answer), taken as slots free.
-   H-2513, H-2515, H-2516, H-2519, H-2517, H-2463, H-1052 (b), H-2514 and H-2518 closed on 2026-12-09 (P-LNK, P-REM, P-PEND,
-   P-RGT, P-FORK, P-EXT, P-ADV); in work: P-SIG (Q-SIG-53, option (b) after his answer on certificates).
+   [plans/security-gaps-plan.md](plans/security-gaps-plan.md): P-PUB after his answer. H-2513, H-2515, H-2516, H-2519, H-2517,
+   H-2463, H-1052 (b), H-2514, H-2518 and Q-SIG-53 closed on 2026-12-09 (P-LNK, P-REM, P-PEND, P-RGT, P-FORK, P-EXT, P-ADV,
+   P-SIG).
 3. **New formats once the plan's gate holds** ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). The order is
    [FULL.md](FULL.md): block L (local LLM models: Hugging Face first, research in [llm-models.md](llm-models.md)) before every other
    block ([decisions.md](decisions.md#2026-11-28--local-llm-models-first-after-the-beta-features)), then block B's order (generic
@@ -58,7 +58,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **UI points builders reported and nobody reworked**: a refused version's install box still offers its command beside the banner
   (malware or signature refusal); dashboard rows show the storage path under the name; a previous signing identity's expiry is grey
   where an expired anchor's date is amber; the System repositories' Format and Class columns sit about 120 px right of the list's;
-  the project switcher lists Upstream under **Your projects**. Check each on the current screens, rework what holds.
+  the project switcher lists Upstream under **Your projects**; the signing identity's dialogs and hint speak of "your company's CA"
+  (`signing-dialogs.ts`, `signing-identity.html`), where Quader is for anyone and a CA may be anyone's (the owner, 2026-12-09).
+  Check each on the current screens, rework what holds.
 
 - **Delete a switched-off remote's cache** (R-UI-011, not built): asked on 2026-12-03 and decided by the development agent on
   2026-12-09 from his rules (simple by default, details on demand): the remote's detail view offers the action with a
@@ -76,6 +78,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A user marked external keeps what was issued before** (P-EXT's builder, 2026-12-09;
   [H-2879](../security/visibility.md)): a technical token, a secret or a CI mapping an Owner issued before being marked external
   keeps reading as internal, and so does an account enabled again; revoke or mark them when the flag is set, as a package of its own.
+- **npm signing work under a key npm cannot use** (P-SIG's builder, 2026-12-09): while the signing identity holds a P-384 or RSA key,
+  npm packages stay unsigned (Q-SIG-53), but a stored npm version still queues its signing work, which then does nothing; the work
+  is not queued while the identity's key is not P-256.
 
 ## 3 · Findings of tests and CI
 
@@ -102,21 +107,24 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   the button "not stable" and then "detached from the DOM", so the form was drawn again under the click; `nuget vectors` of
   48295575506: the pull of the .NET SDK image from `mcr.microsoft.com` was reset by the peer ("connection reset by peer", a gating
   job; a second time makes the image a cache entry of the runners).
-- **Tests the kit move found** (2026-12-09): `AlwaysVerify` of a virtual's remote members (`formathost/virtual_remotes.go:110`)
+- **Tests the kit move found** (2026-12-09, in work with the two findings below): `AlwaysVerify` of a virtual's remote members (`formathost/virtual_remotes.go:110`)
   fails no test when turned off: one formathost unit case. `TestR_NPM_030_APublishToTheTarget…` is a measurement (100 runs of two
   publishes, 18.8 s in CI): the store's `rev_seq` freshness becomes a SQL store test, a small virtual case stays on a push, the 100
   runs go to the nightly behind `QUADER_PERF_GATE` as `TestR_DEB_026` did.
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red (again in 48324172976: `libcups2t64` answered 404 from security.ubuntu.com, green on a rerun). The fix
   is in the owner's runner image (`container-images`, his word per commit).
-- **A replica's grant index waits past its bound under overload** (F-LOAD's runs, 2026-12-09, load 78 to 135): "grant index at
+- **A replica's grant index waits past its bound under overload** (F-LOAD's runs, 2026-12-09, load 78 to 135; in work): "grant index at
   epoch 2 did not happen within 10s" and "building the grant index: timeout" in the CI area's setup. Not measured whether the index
   build or the change poll stalls; that measurement comes first.
-- **The mirror's tests starve at a load of about 100** (3.11's run, 2026-12-09): `TestR_CUR_017_AMirrorStores…` and
+- **The mirror's tests starve at a load of about 100** (3.11's run, 2026-12-09; in work, with package 3.13's mirror part): `TestR_CUR_017_AMirrorStores…` and
   `TestR_REPO_051_NpmAHeldPackage…` found a `mirror-dispatch` job still queued after 90 s and the area ran into its 30 min; alone it
   passed in 427 s. The `maintenance` queue has one worker (`internal/config/jobs.go`) and an `orphan-sweep` ran in both failures;
   that the sweep held the slot is not checked. If it does, `mirror-dispatch` leaves that queue or the sweep leaves the mirror's
   test environment.
+- **What a bound CI token costs a listing** (R-CI-024 P3's builder, 2026-12-09): a token whose mapping names a triggering user
+  decides every row of a listing for that user too; the answers are remembered per token, but nothing measured a pipeline that lists
+  a large repository. Measure it once with a bound mapping before the beta.
 
 ## 4 · Waiting for the owner
 
@@ -129,7 +137,7 @@ whatever they already answer (his answers of 2026-12-09: [decisions.md](decision
   paths), (b) stay on GitHub Pages, (c) a static chart repository in an image of its own. His installation moves inside
   `apps/quader` with `chartNameChangeStrategy: InPlaceUpdate`; `apps/quader-docs` needs his word.
 - **Next, after the Helm answer: H-1052 (a)**, whether a public CI's job token stops reading `internal`
-  ([plans/security-gaps-plan.md](plans/security-gaps-plan.md#5--what-goes-to-the-owner)).
+  ([plans/security-gaps-plan.md](plans/security-gaps-plan.md#4--what-goes-to-the-owner)).
 - **A CI job for Windows clients** (the stack under the Windows subsystem for Linux, half a day to a day and a half, hosted
   runners) is not built without his word.
 
