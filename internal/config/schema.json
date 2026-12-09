@@ -4878,7 +4878,7 @@
             },
             "key_file": {
               "default": "",
-              "description": "PEM file of the identity's ECDSA P-256 private key (tls.key), unencrypted PKCS#8 or SEC 1. Read by the worker alone, held in its memory and never stored (R-SIG-046). Set with cert_file or not at all; the chart sets /var/run/secrets/quader/signing/tls.key.",
+              "description": "PEM file of the identity's private key (tls.key): ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits, unencrypted PKCS#8, SEC 1 or PKCS#1. Read by the worker alone, held in its memory and never stored (R-SIG-046). Set with cert_file or not at all; the chart sets /var/run/secrets/quader/signing/tls.key.",
               "type": "string",
               "x-quader-env": "QUADER_SIGNING_IDENTITY_KEY_FILE",
               "x-quader-secret": "file-only"

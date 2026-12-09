@@ -19,6 +19,25 @@ export function signingDaysLeft(identity: Pick<SigningIdentity, 'notAfter'>, now
   return identity.notAfter ? Math.max(1, Math.ceil((Date.parse(identity.notAfter) - now) / DAY_MS)) : 0;
 }
 
+/** The key types a key request makes, the default first (Q-SIG-425). */
+export const SIGNING_REQUEST_KEY_TYPES = ['ecdsa-p256', 'ecdsa-p384', 'rsa-3072'] as const;
+
+/** A key type as a signature's signer names it (Q-SIG-53): "ECDSA P-256", "RSA 3072". The names are the algorithms', not translated. */
+export function signingKeyTypeText(type: SigningIdentity['keyType']): string {
+  switch (type) {
+    case 'ecdsa-p256':
+      return 'ECDSA P-256';
+    case 'ecdsa-p384':
+      return 'ECDSA P-384';
+    case 'rsa-2048':
+      return 'RSA 2048';
+    case 'rsa-3072':
+      return 'RSA 3072';
+    case 'rsa-4096':
+      return 'RSA 4096';
+  }
+}
+
 /** A SHA-256 in groups of four, the way an administrator compares it with the CA's record. */
 export function groupedDigest(hex: string): string {
   return hex.replace(/(.{4})(?=.)/g, '$1 ');
@@ -35,7 +54,7 @@ export function signingCheckText(check: string): string | null {
     case 'chain_bounds':
       return $localize`:@@signing.check.chain_bounds:The chain is too large: it holds at most 8\u00a0certificates of 16\u00a0KiB each.`;
     case 'key_type':
-      return $localize`:@@signing.check.key_type:The key is not ECDSA on P-256, the one type npm's client accepts.`;
+      return $localize`:@@signing.check.key_type:The key is of another type: a signing key is ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096\u00a0bits.`;
     case 'key_mismatch':
       return $localize`:@@signing.check.key_mismatch:The certificate is not for this key.`;
     case 'leaf_is_ca':
@@ -64,11 +83,20 @@ export function signingCheckText(check: string): string | null {
  * holds what only the server knows (the dates of a certificate, the curve of a key). A text without a check is the detail alone.
  */
 export function signingRefusalText(reason: string): string {
+  const { plain, detail } = signingRefusalParts(reason);
+  return plain ? `${plain} ${detail}` : detail;
+}
+
+/**
+ * The two parts of signingRefusalText apart: the check in the page's words (null for a text without a check) and the server's detail,
+ * which is English whatever the page's language, so that a page marks it as such (`lang="en"`).
+ */
+export function signingRefusalParts(reason: string): { readonly plain: string | null; readonly detail: string } {
   const trimmed = reason.trim();
   const match = /\(([a-z_]+)\)$/.exec(trimmed);
   const plain = match ? signingCheckText(match[1] ?? '') : null;
   const detail = trimmed.charAt(0).toUpperCase() + trimmed.slice(1) + (trimmed.endsWith('.') ? '' : '.');
-  return plain ? `${plain} ${detail}` : detail;
+  return { plain, detail };
 }
 
 /** The error under a field of the material (`/chain`, `/ca`, `/key`): a refusal of R-SIG-045 with its check, else the field's message. */

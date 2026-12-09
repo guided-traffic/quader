@@ -117,6 +117,22 @@ func TestR_HA_071_TheSigningIdentityReachesTheWorkerPodsAlone(t *testing.T) {
 		}
 	})
 
+	t.Run("the key of the values: RSA 3072 renders, an ECDSA key of 2048 and an RSA key of 256 bits are refused", func(t *testing.T) {
+		_, docs := render(t, required(), "signing.identity.certManager.issuerRef.name=company-code-signing",
+			"signing.identity.certManager.privateKey.algorithm=RSA", "signing.identity.certManager.privateKey.size=3072")
+		c := find(docs, "Certificate", "quader-signing")
+		if str(c, "spec", "privateKey", "algorithm") != "RSA" || at(c, "spec", "privateKey", "size") != 3072 {
+			t.Errorf("the key %v", at(c, "spec", "privateKey"))
+		}
+		for _, bad := range [][2]string{{"ECDSA", "2048"}, {"RSA", "256"}} {
+			renderFails(t, required(), []string{
+				"signing.identity.certManager.issuerRef.name=i",
+				"signing.identity.certManager.privateKey.algorithm=" + bad[0],
+				"signing.identity.certManager.privateKey.size=" + bad[1],
+			}, "size")
+		}
+	})
+
 	t.Run("with neither nothing of it renders", func(t *testing.T) {
 		_, docs := render(t, required())
 		if find(docs, "Certificate", "quader-signing") != nil {

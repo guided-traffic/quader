@@ -86,8 +86,11 @@ that holds it, exactly as the committed digest of a keyless scheme is.
 
 ## Quader's own signature (stage 2)
 
-Quader signs with one identity per installation: an ECDSA P-256 key and a code-signing certificate of the company's CA (R-SIG-045). It
-makes npm's registry signature of every version of a local npm repository (R-SIG-050) and a receipt attestation of every artifact a user's
+Quader signs with one identity per installation: a key and a code-signing certificate of the company's CA (R-SIG-045). The key is ECDSA
+P-256 or P-384, or RSA of 2048, 3072 or 4096 bits, the types sigstore's verifier takes; any other is refused with that list
+([Q-SIG-53](../spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only)). With a P-256 key it
+makes npm's registry signature of every version of a local npm repository (R-SIG-050; with another type none,
+[H-2886](#h-2886--with-a-key-other-than-p-256-local-npm-packages-carry-no-registry-signature)) and a receipt attestation of every artifact a user's
 repository receives (R-SIG-051 to R-SIG-054). Debian's index signatures keep their own per-repository keys
 ([deb-signing.md](deb-signing.md)).
 
@@ -547,3 +550,17 @@ tspclient-go before either writes the signature (read from what each tool depend
 authority that answers in the other form and a signing tool that does not check the answer with one of these libraries. Repairing only
 Quader's own reading in `proofs.go` would turn such a signature from unreadable into `timestamp_invalid` wherever a root knows the authority,
 because sigstore-go's verification still refuses it.
+
+### H-2886 · With a key other than P-256, local npm packages carry no registry signature
+
+Component: npm's registry signatures (R-SIG-050) under an identity whose key is ECDSA P-384 or RSA ([Q-SIG-53](../spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only)).
+Subject: the packages of local npm repositories, and the pipelines that run `npm audit signatures` against them. Live in an installation
+whose current identity's key is not P-256: a key request that chose another type, an import, or the Helm values with such a key. npm's
+client takes `ecdsa-sha2-nistp256` registry keys alone, so Quader lists no key and serves no npm signature while such an identity is current,
+also none of a previous P-256 identity; its attestations are made as with P-256. A local repository then reads as a registry without keys,
+and `npm audit signatures` does not count its packages: nothing tells a client that a package went through Quader unchanged. Through a
+virtual repository with a remote of a registry with keys, those keys make npm report the local packages as missing, exit 1
+([H-1176](../spec/signatures.md#h-1176--through-a-virtual-npm-repository-npm-audit-signatures-reports-local-packages-as-missing-a-registry-signature)).
+The identity page and the key request say that npm packages are not signed with such a key. What makes it real: a CA whose code-signing
+profile issues RSA or P-384 only, and a consumer that relies on npm's registry signatures; a P-256 certificate of that CA, or the
+receipt attestation checked with cosign, is what remains.

@@ -4,7 +4,6 @@ package signing
 
 import (
 	"crypto/ecdsa"
-	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/x509"
@@ -25,15 +24,13 @@ func fingerprintDER(der []byte) string {
 	return hex.EncodeToString(s[:])
 }
 
-// rsaPair is a code-signing leaf of the CA for an RSA key and the key's PEM: a pair R-SIG-045 refuses.
-func rsaPair(t *testing.T, ca *signingtest.CA) (*x509.Certificate, []byte) {
+// rsaPair is a code-signing leaf of the CA for an RSA key of testdata and the key's PEM in PKCS#1, as cert-manager writes an RSA key:
+// of 1024 bits a pair R-SIG-045 refuses, of 3072 bits one it takes (Q-SIG-53).
+func rsaPair(t *testing.T, ca *signingtest.CA, name string) (*x509.Certificate, []byte) {
 	t.Helper()
-	k, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
+	k := signingtest.TestKey(t, name).(*rsa.PrivateKey)
 	leaf, _ := ca.Issue(t, signingtest.Leaf{Public: &k.PublicKey})
-	return leaf, signingtest.KeyPEM(t, k)
+	return leaf, pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(k)})
 }
 
 // encryptedKey is a key as openssl pkcs8 -topk8 -v2 aes-256-cbc writes it.

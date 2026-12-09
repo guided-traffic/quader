@@ -1933,11 +1933,11 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 One per installation (Q-SIG-13): a private key and an X.509 certificate of the company's CA with its chain. The material is checked
-whenever it is loaded from the Helm values or uploaded ([Q-SIG-53](#q-sig-53--the-signing-key-is-ecdsa-p-256-with-a-code-signing-certificate)):
+whenever it is loaded from the Helm values or uploaded ([Q-SIG-53](#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only)):
 
 | Part | Requirement | Why |
 |---|---|---|
-| Key | ECDSA on P-256 | npm's client accepts only `ecdsa-sha2-nistp256` registry keys (npm's documentation, read 2026-11-21); cosign, sigstore-go and the Notary Project's verifiers take it too, so one key serves every use |
+| Key | ECDSA on P-256 or P-384, or RSA of 2048, 3072 or 4096 bits ([Q-SIG-426](#q-sig-426--rsa-of-2048-3072-or-4096-bits-and-no-other-size)); anything else is refused with the list of these ([Q-SIG-427](#q-sig-427--a-key-of-another-type-is-refused-with-the-list-of-the-accepted-ones)) | the types sigstore's verifier takes, each with its hash: P-256 with SHA-256, P-384 with SHA-384, RSA PKCS#1 v1.5 with SHA-256 (`GetDefaultPublicKeyDetails` of sigstore v1.11.1, read 2026-12-09); npm's client accepts only `ecdsa-sha2-nistp256` registry keys (npm's documentation, read 2026-11-21), so only a P-256 key signs npm packages |
 | Leaf | not a CA certificate; key usage `digitalSignature`; extended key usage `codeSigning` | sigstore-go's check of a certificate authority requires `codeSigning` on the leaf (`pkg/root/certificate_authority.go`, read 2026-11-21); a CA anchor of stage 1 requires it too (Q-SIG-30), so an installation whose company CA is an anchor knows Quader's own attestations |
 | Alternative name | at least one URI or e-mail address; the first URI is what the client setup names as the identity | cosign matches `--certificate-identity` against the alternative names, not the subject (cosign's source, read 2026-11-21) |
 | Validity | valid at the check, with at least 24 hours left; shown amber from 14 days before its end (R-SIG-057) | an attestation verifies only while its certificate is valid (R-SIG-052) |
@@ -1951,7 +1951,7 @@ CREATE TABLE signing_identities (
   state           text    NOT NULL CHECK (state IN ('pending', 'announced', 'current', 'previous', 'retired')),
   public_key      bytea   NOT NULL,                        -- DER SubjectPublicKeyInfo
   key_sha256      bytea   NOT NULL CHECK (octet_length(key_sha256) = 32),
-  npm_keyid       text    NOT NULL,                        -- R-SIG-050
+  npm_keyid       text    NULL,                            -- R-SIG-050; NULL for a key that is not P-256
   sealed_key      text    NULL,                            -- upload: the private key under the key ring (R-SIG-047); configuration: always NULL
   csr             text    NULL CHECK (length(csr) <= 8192), -- pending: the PEM request
   certificate     bytea   NULL,                            -- DER leaf; NULL while pending
@@ -1985,9 +1985,13 @@ CREATE UNIQUE INDEX signing_identities_current   ON signing_identities ((true)) 
 | `previous` | signed until `expires_at`; keeps its signatures valid | no | yes, `expires` = `expires_at` | yes |
 | `retired` | an administrator retired it (R-SIG-048) | no | no | no; the current identity makes them again |
 
-- **While no identity is current, nothing of Quader's is on npm's wire:** the keys endpoint answers `{"keys": []}` and no document carries
-  Quader's `dist.signatures`, whatever previous identities exist ([Q-SIG-57](#q-sig-57--a-new-key-is-announced-before-it-signs-old-npm-signatures-stay-attestations-are-made-again)):
+- **While no identity with a P-256 key is current, nothing of Quader's is on npm's wire:** the keys endpoint answers `{"keys": []}` and no
+  document carries Quader's `dist.signatures`, whatever previous identities exist ([Q-SIG-57](#q-sig-57--a-new-key-is-announced-before-it-signs-old-npm-signatures-stay-attestations-are-made-again)):
   npm reports every unsigned package of a registry that offers keys as missing.
+- **A key that is not P-256 signs no npm package** ([Q-SIG-53](#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only)): its row has no
+  `npm_keyid`, the keys endpoint never lists it, and while it is current the previous P-256 identities' signatures are not served either, so
+  that a version published meanwhile does not read as missing beside them (npm 11.21.3 `lib/utils/verify-signatures.js`, read
+  2026-12-09). Its attestations are made and verify like a P-256 key's (R-SIG-052). The identity page says so (R-SIG-056).
 - **A renewal with the same key** (cert-manager's `rotationPolicy: Never`, or a company CA that reissues for the key) is a new row with
   the same `npm_keyid`; the keys endpoint lists a key once, with the expiry of its newest row.
 - **What the database never holds:** the private key of the Helm values. Its row holds the public key, the chain and the state.
@@ -1997,10 +2001,13 @@ CREATE UNIQUE INDEX signing_identities_current   ON signing_identities ((true)) 
 
 Acceptance criteria:
 
-- Unit (`internal/signing`, milliseconds, material made by the test with `crypto/x509`): each row of the table with a passing and a
-  failing sample (an RSA key, a P-384 key, a leaf without `codeSigning`, one without an alternative name, an expired one, one with 23 hours
+- Unit (`internal/signing`, milliseconds, material made by the test with `crypto/x509`, the keys of the other types read from
+  `signingtest`'s testdata): each row of the table with a passing and a failing sample (P-256, P-384 and RSA of 3072 bits pass, RSA of
+  2048 and 4096 bits are named by their type; an RSA key of 1024 bits and an Ed25519 key are refused with the list of the accepted
+  types; a leaf without `codeSigning`, one without an alternative name, an expired one, one with 23 hours
   left, a CA certificate as the leaf, a chain without its root, a chain that does not build, a key that is not the leaf's); the state
-  table as allowed and refused transitions.
+  table as allowed and refused transitions; the keys document and the served identities leave out an identity whose key is not P-256 and
+  are empty while one is current.
 
 ### R-SIG-046 · The identity from the Helm values
 Priority: **P1** · Covers: quader-only
@@ -2029,10 +2036,12 @@ The owner's reading r8: through Helm, a Secret that cert-manager may issue; Helm
 
 Acceptance criteria:
 
-- Integration (area `signing`, `TestR_SIG_046_…`, about 4 s, files written by the test into the stack worker's directory, announce period
+- Integration (area `signing`, `TestR_SIG_046_…`, about 8 s, files written by the test into the stack worker's directory, announce period
   1 s): a pair becomes current and signs an npm publish; replacing the files with a pair of a new key announces it, then makes it current and
-  the old one previous with its `expires_at`, without a restart; a pair with an RSA key is refused with `signing.identity.refused` and the
-  old pair keeps signing; a key request answers 409 `signing_identity_managed`.
+  the old one previous with its `expires_at`, without a restart; a pair with an RSA key of 1024 bits is refused with
+  `signing.identity.refused` and the old pair keeps signing; a pair with an RSA key of 3072 bits in PKCS#1, as cert-manager writes it,
+  becomes current without an npm key ID, and `npm-local` then lists no key and serves no signature; a key request answers 409
+  `signing_identity_managed`.
 
 ### R-SIG-047 · The identity uploaded in the admin area
 Priority: **P1** · Covers: quader-only
@@ -2040,7 +2049,8 @@ Priority: **P1** · Covers: quader-only
 The plain path is a certificate request: Quader makes the key, and it never leaves Quader
 ([Q-SIG-55](#q-sig-55--the-upload-is-a-certificate-request-for-a-key-quader-makes-an-import-is-a-detail)).
 
-1. **Create signing key** (`POST /api/v1/signing/identity/key`): the `api` replica that answers generates an ECDSA P-256 key, seals it
+1. **Create signing key** (`POST /api/v1/signing/identity/key`): the `api` replica that answers generates a key of the request's
+   `keyType` (ECDSA P-256 by default, ECDSA P-384 or RSA of 3072 bits, [Q-SIG-425](#q-sig-425--the-key-requests-type-is-chosen-behind-more-options-p-256-in-the-field-p-384-and-rsa-3072-to-choose)), seals it
    under the key ring's active key into `signing_identities.sealed_key` (a registered sealed column, row key the identity's `id`,
    [architecture.md](architecture.md) R-ARCH-021) in the transaction that writes the row `pending`, forgets it, and answers a PKCS#10
    request (PEM) for the subject and alternative names the form names, asking for `digitalSignature` and `codeSigning`. The form's fields
@@ -2049,7 +2059,8 @@ The plain path is a certificate request: Quader makes the key, and it never leav
    leaf first; the root last or in `ca`). It is checked by R-SIG-045 and against the pending key (`422 signing_key_mismatch`), and the
    identity is announced, or current when none is (R-SIG-048).
 
-- **Import** (`POST /api/v1/signing/identity/import`), behind **More options**: a PEM private key (PKCS#8 or SEC 1, unencrypted, or an
+- **Import** (`POST /api/v1/signing/identity/import`), behind **More options**: a PEM private key of a type R-SIG-045 takes (PKCS#8,
+  SEC 1 or PKCS#1, unencrypted, or an
   encrypted PKCS#8 whose passphrase is used once and not kept, as Debian's import, [formats/debian.md](formats/debian.md) R-DEB-015) and
   the chain, for a CA that hands out key and certificate together or a key moved from another installation. PKCS#12 is not taken; the
   manual names `openssl pkcs12 -in <file> -nodes` to convert. The derivation an encrypted key names runs before its passphrase is
@@ -2062,7 +2073,7 @@ The plain path is a certificate request: Quader makes the key, and it never leav
   import: the check of a certificate against the pending key compares the stored public key.
 - **Re-sealing:** the task `secrets-reencrypt` walks the column like every registered column.
 
-- **Built:** the store ([store/store.go](../../internal/signing/store/store.go)) makes and seals the key in the row's transaction (`internal/signing/key`, the sealed column registered with the key ring and walked by `secrets-reencrypt`), answers the request with the defaults of [Q-SIG-147](#q-sig-147--the-key-requests-defaults-are-the-servers-too-and-its-bounds), takes the CA's certificate against the stored public key, imports PKCS#8, SEC 1 and encrypted PKCS#8 (`signing.ParseKey`), and discards a pending key. The refusals beyond the specification's are [Q-SIG-146](#q-sig-146--the-apis-refusals-beyond-the-three-the-specification-names-and-the-public-answers-without-an-identity)'s.
+- **Built:** the store ([store/store.go](../../internal/signing/store/store.go)) makes and seals the key in the row's transaction (`internal/signing/key`, the sealed column registered with the key ring and walked by `secrets-reencrypt`), answers the request with the defaults of [Q-SIG-147](#q-sig-147--the-key-requests-defaults-are-the-servers-too-and-its-bounds), takes the CA's certificate against the stored public key, imports PKCS#8, SEC 1, PKCS#1 and encrypted PKCS#8 (`signing.ParseKey`), and discards a pending key. The refusals beyond the specification's are [Q-SIG-146](#q-sig-146--the-apis-refusals-beyond-the-three-the-specification-names-and-the-public-answers-without-an-identity)'s.
 
 Acceptance criteria:
 
@@ -2070,6 +2081,9 @@ Acceptance criteria:
   key, the base URL as its URI and the code-signing use; the CA's certificate for it is accepted, the identity becomes current and signs;
   a certificate for another key answers 422 `signing_key_mismatch`; an import of a key and a chain becomes current; `sealed_key` does not
   open under another row's key; no answer, audit event or captured log line of the test holds `PRIVATE KEY`.
+- Unit (`internal/signing`, `internal/api/v1`, milliseconds): a request for each type a request makes holds a key of that type and is
+  signed with its hash; another type is refused at `/keyType`; the form's `keyType` reaches the store; an import of an RSA key in PKCS#8
+  and PKCS#1 and of a P-384 key is taken, one of RSA 1024 or Ed25519 refused.
 
 ### R-SIG-048 · Rotation, removal, retirement, and what the old signatures do
 Priority: **P1** · Covers: quader-only
@@ -2103,7 +2117,8 @@ Priority: **P1** · Covers: quader-only
   once, none of its signatures is served, and the job makes each of its npm signatures and attestations again with the current identity
   (priority 2); until then those npm versions read as missing a signature. Retiring narrows trust and carries the journal flag
   (R-SIG-057).
-- **Which signatures a document serves changes** with a removal, a retirement and the first current identity after none: the job raises
+- **Which signatures a document serves changes** with a removal, a retirement, the first current identity after none, and a switch
+  between a current identity with a P-256 key and one with another type (Q-SIG-53): the job raises
   the revision of every npm package whose document changes (R-NPM-009), in batches of 1,000 packages.
 
 - **Built of this** (the identity's own states): the announce period, the switch by the job under the exclusive lock of every identity (`store.SwitchDue`), the shared hold of a signing transaction (`store.HoldCurrent`, refused once the identity is not current or has expired), the removal and the retirement with their events and journal entries, the keys document per state. The attestations' part (made again) is package 3's.
@@ -2191,7 +2206,8 @@ checked against npmjs's live key with `ssh-keygen` and `openssl`:
 What Quader does ([Q-SIG-58](#q-sig-58--npm-quader-signs-the-versions-of-local-repositories-only),
 [Q-SIG-59](#q-sig-59--npm-signed-right-after-the-publish-and-what-was-stored-before-by-a-background-pass)):
 
-- **Signed:** every version of a local npm repository, by the current identity, as `{"keyid": "<npm_keyid>", "sig": "<base64 DER>"}`
+- **Signed:** every version of a local npm repository, by the current identity when its key is P-256 (with another type no version is
+  signed and none is served, R-SIG-045), as `{"keyid": "<npm_keyid>", "sig": "<base64 DER>"}`
   over `<name>@<version>:<dist.integrity>`, stored as a signature of the role `registry` and the scheme `npm-registry` with `identity_id`
   set, attached `issued` to the version's tarball (R-SIG-054). The full and the abbreviated documents render `dist.signatures` from the
   stored signatures whose identity is listed (R-SIG-045); a client's own `dist.signatures` stays refused at the publish (R-NPM-007).
@@ -2204,8 +2220,8 @@ What Quader does ([Q-SIG-58](#q-sig-58--npm-quader-signs-the-versions-of-local-r
   every virtual repository's merge carries it.
 - **What was published before the identity existed** is signed by discovery with the first current identity: a million versions are
   about a minute of one worker's CPU and a revision per package (an estimate).
-- **The keys endpoint** of a local repository (R-SIG-028's `{"keys": []}` replaced while an identity is current) lists the announced and the
-  current identity with `expires: null` and each previous one with its `expires_at`, each keyid once:
+- **The keys endpoint** of a local repository (R-SIG-028's `{"keys": []}` replaced while an identity with a P-256 key is current) lists the
+  announced and the current identity with `expires: null` and each previous one with its `expires_at`, each keyid once:
 
   ```json
   {
@@ -2249,8 +2265,8 @@ Acceptance criteria:
 
 - Unit (`internal/signing`, `internal/formats/npm`, milliseconds): the keyid of npmjs's published key computed from its `key` equals
   `SHA256:DhQ8wR5APBvFHLF/+Tc+AYvPOdTpcIDqOhxsBHRwC7U` (the vector read on 2026-11-21); a signature of the signer verifies with pacote's
-  check written in Go (SHA-256, DER); the keys document for each combination of states; `dist.signatures` rendered only for listed
-  identities, in the full and the abbreviated document.
+  check written in Go (SHA-256, DER); the keys document for each combination of states and key types; `dist.signatures` rendered only for
+  listed identities, in the full and the abbreviated document.
 - Integration (area `signing`, `TestR_SIG_050_…`, about 3 s, bytes): a publish to `npm-local` carries the current keyid in the documents of
   `npm-local` and `npm-all`; the keys of `npm-all` hold the npm stub's key and Quader's; the keys of `npm-remote` the stub's alone.
 - End to end (the set `e2e (npm)`, one case, about 6 s, a package of a few hundred bytes): `npm publish` to `npm-local`, a wait until its
@@ -2344,7 +2360,8 @@ Priority: **P1** · Covers: quader-only
 [Q-SIG-62](#q-sig-62--the-envelope-a-sigstore-bundle-with-a-dsse-envelope-and-the-leaf-certificate).
 
 - **The envelope.** The statement is signed as a DSSE envelope (payload type `application/vnd.in-toto+json`, its pre-authentication
-  encoding, one ECDSA P-256 signature over SHA-256) inside a Sigstore bundle of the media type `application/vnd.dev.sigstore.bundle.v0.3+json`
+  encoding, one signature of the identity's key with the hash sigstore's verifier pairs with its type: ECDSA P-256 over SHA-256, P-384
+  over SHA-384, RSA PKCS#1 v1.5 over SHA-256) inside a Sigstore bundle of the media type `application/vnd.dev.sigstore.bundle.v0.3+json`
   whose verification material is the identity's leaf certificate, with no transparency-log entry and no timestamp (Q-SIG-63). It is made
   from the protobuf types of Sigstore's bundle specification and read back through sigstore-go's `pkg/bundle` before it is stored; both are
   in the build already (R-SIG-014), so stage 2 adds no module. sigstore-go's own `pkg/sign` is not used: it would link a Fulcio client with an
@@ -2586,8 +2603,9 @@ Simple by default ([CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details
   ([Q-SIG-70](#q-sig-70--the-signing-identity-is-a-section-of-the-signatures-settings-page)):
   - **None:** "No signing identity: Quader signs nothing. Packages of local npm repositories carry no registry signature, and no artifact
     gets a receipt attestation." For the holder of `security-settings:write`: **Create signing key**, a form whose fields hold the defaults
-    (common name `Quader signing`, organization, country, the URI of the base URL; organizational unit, locality, state and an e-mail
-    address behind **More options**); then the request with **Copy** and **Download**, the sentence "Have your company's CA issue a
+    (common name `Quader signing`, organization, country, the URI of the base URL; organizational unit, locality, state, an e-mail
+    address and **Key type** behind **More options**, ECDSA P-256 its value, with the sentence that npm's client takes ECDSA P-256 alone,
+    [api-and-ui.md](api-and-ui.md) Q-UI-1867, Q-UI-1869); then the request with **Copy** and **Download**, the sentence "Have your company's CA issue a
     code-signing certificate for this request, then upload it with its chain.", and **Upload certificate**. **Import key and certificate**
     behind the section's **More options**.
   - **From the Helm configuration:** "From the Helm configuration" and the facts; for the holder of the right **Replace** and **Remove**
@@ -2596,7 +2614,9 @@ Simple by default ([CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details
     reason.
   - **Uploaded:** the facts, **Replace** (a new key request; the current identity signs until the new one is current) and **Remove**.
   - **The facts:** subject, issuer, alternative names, valid from and until ("expires in 12 days" amber from 14 days, "expired" red), the
-    certificate's fingerprint, the npm key ID, the state; **Download chain** and **Download trusted root**.
+    certificate's fingerprint, the key's type, the npm key ID or, for a key that is not P-256, "npm packages are not signed with this key
+    type: npm's client takes an ECDSA P-256 key alone." in its place (Q-UI-1868), the state; **Download chain** and **Download trusted
+    root**.
   - **Previous identities**, closed: each with its dates and **Retire**, which asks "Retire this identity? Its key leaves npm's keys at
     once; Quader signs its packages and attestations again with the current identity."
 - **At a version and a file** (R-SIG-035): the details list Quader's npm signature as **Origin confirmed by registry · this installation**
@@ -2660,8 +2680,8 @@ Priority: **P1** · Covers: quader-only
 
 | Event | Mode | Journal | Recorded when | Key fields in `details` |
 |---|---|---|---|---|
-| `signing.identity.key_created` | T | — | a pending key was made | `id`, `subject`, `names`, `keySha256` |
-| `signing.identity.installed` | T | — | an identity was announced or became current from an upload, an import or the files | `id`, `source`, `state`, `subject`, `issuer`, `notAfter`, `fingerprint`, `npmKeyId` |
+| `signing.identity.key_created` | T | — | a pending key was made | `id`, `subject`, `names`, `keySha256`, `keyType` |
+| `signing.identity.installed` | T | — | an identity was announced or became current from an upload, an import or the files | `id`, `source`, `state`, `subject`, `issuer`, `notAfter`, `fingerprint`, `keyType`, `npmKeyId` (a P-256 key only) |
 | `signing.identity.switched` | T | — | an announced identity became current | `id`, `previous` |
 | `signing.identity.removed` | T | yes | the current identity was removed | `id`, `fingerprint` |
 | `signing.identity.retired` | T | yes | a previous identity was retired | `id`, `fingerprint`, `signatures` (their count) |
@@ -2764,7 +2784,8 @@ Priority: **P1** · Covers: quader-only
 
 Each behaviour once, at the cheapest tier that shows it ("Tests stay runnable" in [CLAUDE.md](../../CLAUDE.md)). The tests make the
 installation's identity in process: a root, an intermediate and a code-signing leaf for a P-256 key with `crypto/x509`, as R-SIG-042 makes
-the company CA.
+the company CA. The keys of the other types (P-384, RSA of 3072 bits, and RSA of 1024 bits and Ed25519 for the refusals) are PEM files of
+`signingtest`'s testdata, 3.8 KiB together, read rather than generated, so that no test waits for an RSA key.
 
 | Tier | What | Run time | Data | Where |
 |---|---|---|---|---|
@@ -2804,6 +2825,17 @@ upstream gains a control call). The legs gain: the unit leg under 0.1 s, shard `
 25 formats: nothing more, because no other format signs as a registry in stage 2. Added after the rebase onto the gate per repository: the
 subtest of the same integration test that meets the gate with Quader's real row (0.13 s: two patches of the repository and one refused
 download) and one web unit case of the tab **Signatures** with the fake's issued entry (22 ms, in a spec file the web run starts anyway).
+
+Measured for the key types ([Q-SIG-53](#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only); 2026-12-09,
+the shared development machine under the load of other builders): unit, each new or widened test about 0.01 s of test time in packages
+the unit run tests already (`internal/signing`: the types and their refusals, a request per type, the import's forms, the keys document
+per type; `internal/signing/bundle`: a bundle of P-256, P-384 and RSA 3072 against sigstore-go and sigstore's default verifier;
+`internal/signing/key`; the API's key request), the keys read from 3.8 KiB of testdata, no key generated but P-256; the job's watcher test
+fell from 0.6 s to 0.3 s by reading its RSA key instead of generating one. Integration area `signing` 35.1 s on instance 3, of it
+7.7 s for `TestR_SIG_046_…`, which gained the RSA pair of 3072 bits, its npm keys and a document read (about 2 s more than its 5.8 s of
+package 1, on a loaded machine). Chart 0.23 s for the subtest of the key's values (three renders). Web unit 24 ms and 60 ms for the two
+new cases of [signing-identity.spec.ts](../../web/src/app/features/settings/signing-identity.spec.ts). No new leg, no new set; with 25
+formats nothing more, because only npm signs as a registry.
 
 What only a real client shows and is not tested: `cosign verify-blob-attestation` against a file's bundle (the same verifier library as
 the unit test), Kyverno's and other policy engines' verification in a cluster. Each is measured once by hand when the package that builds
@@ -4609,24 +4641,36 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a). **Applied in the spec:** R-SIG-010.
 
-### Q-SIG-53 · The signing key is ECDSA P-256 with a code-signing certificate
+### Q-SIG-53 · The signing key is ECDSA P-256 or P-384, or RSA; npm signs with P-256 only
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. The owner is asked
-whether his company CA issues ECDSA certificates (the plan's section "With the owner").
+Status: **Decided by the development agent on 2026-12-09 after the owner's answer** — option (b), replacing (a). The owner: "Das hier ist
+OpenSource, Free 4 all, es gibt keine "Firma", aber ich hoffe natürlich dass es andere Firmen nutzen werden. Diese können dann ggf. auch
+interne Zertifikate ausstellen."
 
 Context, verified on 2026-11-21: npm's client accepts registry keys of the type `ecdsa-sha2-nistp256` only (npm's documentation); sigstore-go
 accepts a certificate authority's leaf only with the extended key use `codeSigning` (`pkg/root/certificate_authority.go`); cosign matches the
 identity against the alternative names; cert-manager issues ECDSA keys of 256 bits and the usage `code signing` (its API reference). The
-owner's Q-SIG-13 (a) names one identity "for attestations, OCI and the npm registry key".
+owner's Q-SIG-13 (a) names one identity "for attestations, OCI and the npm registry key". Verified on 2026-12-09: the verifier of a
+certificate's key in sigstore v1.11.1 (`pkg/signature/algorithm_registry.go`, `GetDefaultPublicKeyDetails`) takes ECDSA P-256 with SHA-256,
+P-384 with SHA-384, and RSA PKCS#1 v1.5 of 2048, 3072 and 4096 bits with SHA-256, and sigstore-go v1.4.0 loads that default; npm 11.21.3
+(`lib/utils/verify-signatures.js`) reports every package without a registry signature as missing, exit 1, while the registry lists keys.
+Option (a) was to be revisited "if the owner's CA issues RSA only": the CAs are any organization's that runs Quader, so that case is the
+normal one.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) An ECDSA P-256 key; a leaf with `codeSigning` and an alternative name (chosen) | One key for npm and for the attestations | Every verifier involved takes it; cert-manager issues it with two values | A company CA that issues RSA only must add an ECDSA profile, or the installation signs nothing |
-| (b) P-256, P-384 or RSA; npm signs only with P-256 | | Any profile of a company CA fits | With another key the local npm packages stay unsigned, against the purpose of Q-SIG-10; two behaviours to explain |
+| (a) An ECDSA P-256 key; a leaf with `codeSigning` and an alternative name | One key for npm and for the attestations | Every verifier involved takes it; cert-manager issues it with two values | A CA that issues RSA code-signing certificates only must add an ECDSA profile, or the installation signs nothing |
+| (b) P-256, P-384 or RSA; npm signs only with P-256 (chosen) | | Any profile of an organization's CA fits | With another key the local npm packages stay unsigned, against the purpose of Q-SIG-10; two behaviours to explain |
 | (c) The certificate for the attestations and a second key that Quader makes for npm | | Any algorithm for the certificate | Two identities, against Q-SIG-13 |
 
-**Choice:** (a). **Rationale:** one identity that every consumer can verify is the owner's frame; P-256 is the one algorithm npm leaves. The
-development agent would revisit it if the owner's CA issues RSA only. **Applied in the spec:** R-SIG-045, R-HA-071.
+**Choice:** (b). An identity's key is ECDSA P-256 (SHA-256) or P-384 (SHA-384), or RSA of 2048, 3072 or 4096 bits (PKCS#1 v1.5,
+SHA-256): the types sigstore's verifier takes. With a key other than P-256 the npm packages carry no registry signature and the keys
+document lists no key of that identity; the identity page says so. While the current identity's key is not P-256 the keys document is
+empty and no document serves Quader's npm signatures, also not those of a previous P-256 identity: npm would report every version
+published since as missing beside them. **Rationale:** with (a) an installation whose CA issues RSA code-signing leaves only signs nothing
+at all; with (b) it signs everything but npm. **Applied in the spec:** R-SIG-045, R-SIG-046, R-SIG-047, R-SIG-048, R-SIG-050, R-SIG-052,
+R-SIG-056, H-1176, [Q-SIG-425](#q-sig-425--the-key-requests-type-is-chosen-behind-more-options-p-256-in-the-field-p-384-and-rsa-3072-to-choose) to [Q-SIG-428](#q-sig-428--the-charts-certificate-asks-for-the-key-type-of-its-values-ecdsa-256-by-default); [ha-and-helm.md](ha-and-helm.md) R-HA-071;
+[artifact-signatures.md](../security/artifact-signatures.md) H-2886.
 
 ### Q-SIG-54 · Where the key lives in each way, and the Helm values win
 
@@ -6950,14 +6994,70 @@ flowchart LR
 
 **Applied in the spec:** R-SIG-070, R-SIG-071, R-SIG-073, R-SIG-074, R-SIG-075, Q-SIG-227, H-1239;
 [artifact-signatures.md](../security/artifact-signatures.md) H-1223.
+
+### Q-SIG-425 · The key request's type is chosen behind More options: P-256 in the field, P-384 and RSA 3072 to choose
+
+Status: **Decided by the development agent** on 2026-12-09, with [Q-SIG-53](#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only) (b); it stands until the
+owner objects.
+
+Context: Quader makes the key of a request (Q-SIG-55); a CA whose code-signing profile asks for RSA or for P-384 would otherwise leave only
+the import, which moves the key through a browser.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A field **Key type** behind **More options**, ECDSA P-256 its value, ECDSA P-384 and RSA of 3072 bits to choose (chosen) | The API's `keyType`: `ecdsa-p256` (the default), `ecdsa-p384`, `rsa-3072` | The plain path is unchanged and signs npm; a CA's RSA or P-384 profile gets its request without an import | One more field in the details |
+| (b) Always P-256; another type only by an import | | Nothing to choose | A CA with an RSA profile forces the key through a browser and onto a disk, against Q-SIG-55 |
+| (c) Every type R-SIG-045 takes | | Complete | RSA of 2048 bits is below what a new key should be after 2030 (NIST SP 800-57), 4096 signs about twice as slow for nothing a CA's profile asks for more often than 3072 |
+
+**Choice:** (a). Another value of `keyType` answers 400 at `/keyType`. RSA of 2048 and 4096 bits still come through the Helm values or an
+import. **Applied in the spec:** R-SIG-047, R-SIG-056; [api-and-ui.md](api-and-ui.md) Q-UI-1867, Q-UI-1869.
+
+### Q-SIG-426 · RSA of 2048, 3072 or 4096 bits, and no other size
+
+Status: **Decided by the development agent** on 2026-12-09, with Q-SIG-53 (b); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) 2048, 3072 and 4096 bits, PKCS#1 v1.5 with SHA-256 (chosen) | sigstore's registry of default algorithms | Every RSA key sigstore's default verifier takes, and nothing it refuses | — |
+| (b) Any size of at least 2048 bits | | A CA's 8192-bit key fits | sigstore's default verifier has no entry for it: a bundle Quader made would not verify |
+| (c) 3072 and 4096 bits only | | A stronger floor | A CA's common 2048-bit profile signs nothing |
+
+**Choice:** (a). RSA-PSS is not made: the default verifier pairs an RSA key with PKCS#1 v1.5. **Applied in the spec:** R-SIG-045.
+
+### Q-SIG-427 · A key of another type is refused with the list of the accepted ones
+
+Status: **Decided by the development agent** on 2026-12-09, with Q-SIG-53 (b); it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The check `key_type` of R-SIG-045 names the type it got and the accepted ones: "the key is RSA of 1024 bits; an identity's key is ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits" (chosen) | One check for the import, the uploaded certificate and the files of the Helm values | Whoever reads it knows what to ask the CA for | A longer line |
+| (b) The type alone | | Short | The reader has to look up what would pass |
+
+**Choice:** (a). The admin page's refusal says the same in its words (`signing.check.key_type`). **Applied in the spec:** R-SIG-045, R-SIG-047.
+
+### Q-SIG-428 · The chart's certificate asks for the key type of its values, ECDSA 256 by default
+
+Status: **Decided by the development agent** on 2026-12-09, with Q-SIG-53 (b); it stands until the owner objects. It amends
+[ha-and-helm.md](ha-and-helm.md) Q-HA-385, which fixed the key of the rendered `Certificate` to ECDSA P-256.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `signing.identity.certManager.privateKey.algorithm` (ECDSA or RSA) and `.size` (256 or 384; 2048, 3072 or 4096), ECDSA 256 by default; the values' schema refuses another pair (chosen) | | An issuer whose CA signs RSA only issues through the chart; the default signs npm | Two values more, in the details of the block |
+| (b) Fixed ECDSA 256, as Q-HA-385 had it | | Nothing to set | Such an issuer leaves only an existing Secret made by hand |
+| (c) cert-manager's whole `privateKey` block passed through | | Every option of cert-manager | Ed25519 and other sizes that R-SIG-045 refuses, found only when the worker reads the files |
+
+**Choice:** (a). cert-manager writes an RSA key in PKCS#1, which the key file takes (R-SIG-046). `rotationPolicy` stays `Always`.
+**Applied in the spec:** [ha-and-helm.md](ha-and-helm.md) R-HA-071, Q-HA-385.
+
 ### H-1176 · Through a virtual npm repository, `npm audit signatures` reports local packages as missing a registry signature
 
 Component: the keys endpoint of a virtual npm repository (R-SIG-028, Q-SIG-34). Subject: a project whose virtual npm repository lists a local
-repository and a remote of a registry with keys (npmjs). Live in an installation without a signing identity, and in one whose identity is
-removed or whose `signing.enabled` is false while previous signatures are not served. The union of the members' keys makes npm treat the
+repository and a remote of a registry with keys (npmjs). Live in an installation without a signing identity, in one whose identity is
+removed or whose `signing.enabled` is false while previous signatures are not served, and in one whose current identity's key is not P-256
+(Q-SIG-53). The union of the members' keys makes npm treat the
 virtual repository as a registry with keys, and a package of the local member carries no registry signature without stage 2's signing, so
 `npm audit signatures` lists it as missing and exits 1; upstream packages verify. What makes it real: a pipeline that runs `npm audit
-signatures` against such a repository. Closed by stage 2's package 2 for an installation with a current signing identity: Quader signs every
+signatures` against such a repository. Closed by stage 2's package 2 for an installation with a current signing identity of a P-256 key: Quader signs every
 local version and its keys join the union (R-SIG-050, built); what remains of it there is the window of
 [H-1183](#h-1183--npm-audit-signatures-reports-a-local-version-as-missing-until-quader-has-signed-it).
 

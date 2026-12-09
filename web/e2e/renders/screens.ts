@@ -3120,37 +3120,38 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
  * The section **Signing identity** of **Settings › Signatures** (R-SIG-056): the page without an identity is the real answer and
  * `admin-settings-signatures`' first picture; here, for the holder of `security-settings:write`, the form of **Create signing key**
  * with its More options; then, for both kinds, a key request shown, an upload that expires in 12 days with two previous identities
- * (the section opened), the Helm values' identity, and the Helm values with a refused pair. The states are answered in the browser
- * (renders/signing.ts); nothing is saved.
+ * (the section opened), the Helm values' identity of an RSA key that signs no npm package, and the Helm values with a refused pair. The states are answered in the browser
+ * (renders/signing.ts); nothing is saved. The walk finds its controls by their message IDs, so the German pass renders the same states.
  */
 async function* signingIdentity(page: Page): AsyncGenerator<string> {
   const url = '**/api/v1/signing/identity';
   const section = page.locator('main quader-signing-identity');
   await expect(section.locator('[data-testid="signing-none"]')).toBeVisible();
-  const create = section.getByRole('button', { name: 'Create signing key' });
+  const create = section.getByRole('button', { name: ui('signing.key.heading', locale) });
   if ((await create.count()) > 0) {
     await create.click();
-    const dialog = page.getByRole('dialog', { name: 'Create signing key' });
+    const dialog = page.getByRole('dialog', { name: ui('signing.key.heading', locale) });
     await expect(dialog).toBeVisible();
     await dialog.locator('quader-disclosure button.inline-toggle').click();
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
     yield 'create';
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await dialog.getByRole('button', { name: ui('signing.dialog.cancel', locale) }).click();
   }
   await answerWith(page, url, signingAnswer('pending'));
   await expect(section.locator('quader-code-window')).toBeVisible();
   yield 'pending';
   await answerWith(page, url, signingAnswer('upload'));
-  const { toggle } = sectionHeaded(page, 'Previous identities');
+  const { toggle } = sectionHeaded(page, ui('signing.prev', locale));
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   // The job's backlog of both kinds in its quiet line (R-SIG-055 `backlog`); the Helm values' state below has none ("Nothing waits").
-  await expect(section.locator('[data-testid="signing-backlog"]')).toContainText('receipt attestations');
+  await expect(section.locator('[data-testid="signing-backlog"]')).not.toHaveText(ui('signing.backlog.idle', locale));
   yield 'upload';
   await answerWith(page, url, signingAnswer('helm'));
   await expect(section.locator('[data-testid="signing-facts-current"]')).toBeVisible();
-  await expect(section.locator('[data-testid="signing-backlog"]')).toHaveText('Nothing waits to be signed.');
+  await expect(section.locator('[data-testid="signing-no-npm"]')).toBeVisible();
+  await expect(section.locator('[data-testid="signing-backlog"]')).toHaveText(ui('signing.backlog.idle', locale));
   yield 'helm';
   await answerWith(page, url, signingAnswer('helm-refused'));
   await expect(section.locator('[data-testid="signing-refused"]')).toBeVisible();
@@ -5176,7 +5177,7 @@ export const screens: readonly Screen[] = [
   // <<< download-links
   { id: 'admin-settings-signatures-read', path: '/ui/admin/settings/signatures', kinds: ['auditor'] },
   // The section Signing identity in each state of R-SIG-056: with the controls of security-settings:write, and read-only.
-  { id: 'admin-settings-signing', path: '/ui/admin/settings/signatures', kinds: [...admins, 'auditor'], walk: signingIdentity },
+  { id: 'admin-settings-signing', path: '/ui/admin/settings/signatures', kinds: [...admins, 'auditor'], walk: signingIdentity, de: ['admin'] },
   // A server's failure in the screen's own words, its English text folded under Technical details (R-UI-214): one state each, opened,
   // as the administrator, in English and German (renders/server-texts.ts). A download's preview note is the tab Upstream's walk.
   { id: 'failure-repository-settings', path: `${P}/repositories/npmjs/settings`, kinds: admins, walk: remoteSettingsFailures, de: true },

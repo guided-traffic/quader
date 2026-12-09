@@ -25,18 +25,20 @@ const (
 func init() {
 	sha := `{"type":"string","pattern":"^[0-9a-f]{64}$"}`
 	id := `"id":{"type":"integer","minimum":1}`
+	keyType := `"keyType":{"type":"string","enum":["ecdsa-p256","ecdsa-p384","rsa-2048","rsa-3072","rsa-4096"]}`
 	Register(EventType{
 		Name: EventSigningKeyCreated, Category: CategoryConfig, Mode: Transactional,
 		Schema: `{"type":"object","properties":{` + id + `,"subject":{"type":"string"},` +
-			`"names":{"type":"array","maxItems":64,"items":{"type":"string"}},"keySha256":` + sha + `},` +
-			`"required":["id","subject","names","keySha256"],"additionalProperties":false}`,
+			`"names":{"type":"array","maxItems":64,"items":{"type":"string"}},"keySha256":` + sha + `,` + keyType + `},` +
+			`"required":["id","subject","names","keySha256","keyType"],"additionalProperties":false}`,
 	})
 	Register(EventType{
 		Name: EventSigningInstalled, Category: CategoryConfig, Mode: Transactional,
 		Schema: `{"type":"object","properties":{` + id + `,"source":{"type":"string","enum":["configuration","upload"]},` +
 			`"state":{"type":"string","enum":["announced","current"]},"subject":{"type":"string"},"issuer":{"type":"string"},` +
-			`"notAfter":{"type":"string","format":"date-time"},"fingerprint":` + sha + `,"npmKeyId":{"type":"string"}},` +
-			`"required":["id","source","state","subject","issuer","notAfter","fingerprint","npmKeyId"],"additionalProperties":false}`,
+			`"notAfter":{"type":"string","format":"date-time"},"fingerprint":` + sha + `,` + keyType + `,` +
+			`"npmKeyId":{"type":"string","pattern":"^SHA256:"}},` +
+			`"required":["id","source","state","subject","issuer","notAfter","fingerprint","keyType"],"additionalProperties":false}`,
 	})
 	Register(EventType{
 		Name: EventSigningSwitched, Category: CategoryConfig, Mode: Transactional,

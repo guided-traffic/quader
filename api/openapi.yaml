@@ -44282,7 +44282,7 @@ components:
     SigningIdentity:
       type: object
       additionalProperties: false
-      required: [id, source, state, subject, issuer, names, notBefore, notAfter, fingerprint, npmKeyId, keySha256, csr, createdAt, createdBy, announcedAt, currentAt, switchAt, expiresAt, retiredAt]
+      required: [id, source, state, subject, issuer, names, notBefore, notAfter, fingerprint, keyType, npmKeyId, keySha256, csr, createdAt, createdBy, announcedAt, currentAt, switchAt, expiresAt, retiredAt]
       description: One signing identity, without key material (R-SIG-045).
       properties:
         id:
@@ -44315,9 +44315,11 @@ components:
         fingerprint:
           type: string
           description: The lower-case hex SHA-256 of the certificate, "" while pending.
+        keyType:
+          $ref: "#/components/schemas/SigningKeyType"
         npmKeyId:
-          type: string
-          description: npm's keyid of the key (R-SIG-050).
+          type: [string, "null"]
+          description: npm's keyid of the key (R-SIG-050); null for a key that is not ECDSA P-256, which signs no npm package (Q-SIG-53).
         keySha256:
           type: string
           description: The lower-case hex SHA-256 of the public key.
@@ -44403,11 +44405,22 @@ components:
         C:
           type: string
           maxLength: 2
+    SigningKeyType:
+      type: string
+      enum: [ecdsa-p256, ecdsa-p384, rsa-2048, rsa-3072, rsa-4096]
+      description: >-
+        The type of an identity's key (R-SIG-045, Q-SIG-53): ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits. npm's registry
+        signature is made with ecdsa-p256 alone.
     SigningKeyRequest:
       type: object
       additionalProperties: false
       description: A key request (R-SIG-047). Without a URI and an e-mail address the URI is `server.base_url`.
       properties:
+        keyType:
+          type: string
+          enum: [ecdsa-p256, ecdsa-p384, rsa-3072]
+          default: ecdsa-p256
+          description: The type of the key Quader makes (Q-SIG-425).
         subject:
           $ref: "#/components/schemas/SigningSubject"
         uris:

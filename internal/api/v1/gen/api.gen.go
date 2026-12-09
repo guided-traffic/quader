@@ -7636,6 +7636,54 @@ func (e SigningIdentityState) Valid() bool {
 	}
 }
 
+// Defines values for SigningKeyRequestKeyType.
+const (
+	SigningKeyRequestKeyTypeEcdsaP256 SigningKeyRequestKeyType = "ecdsa-p256"
+	SigningKeyRequestKeyTypeEcdsaP384 SigningKeyRequestKeyType = "ecdsa-p384"
+	SigningKeyRequestKeyTypeRsa3072   SigningKeyRequestKeyType = "rsa-3072"
+)
+
+// Valid indicates whether the value is a known member of the SigningKeyRequestKeyType enum.
+func (e SigningKeyRequestKeyType) Valid() bool {
+	switch e {
+	case SigningKeyRequestKeyTypeEcdsaP256:
+		return true
+	case SigningKeyRequestKeyTypeEcdsaP384:
+		return true
+	case SigningKeyRequestKeyTypeRsa3072:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SigningKeyType.
+const (
+	SigningKeyTypeEcdsaP256 SigningKeyType = "ecdsa-p256"
+	SigningKeyTypeEcdsaP384 SigningKeyType = "ecdsa-p384"
+	SigningKeyTypeRsa2048   SigningKeyType = "rsa-2048"
+	SigningKeyTypeRsa3072   SigningKeyType = "rsa-3072"
+	SigningKeyTypeRsa4096   SigningKeyType = "rsa-4096"
+)
+
+// Valid indicates whether the value is a known member of the SigningKeyType enum.
+func (e SigningKeyType) Valid() bool {
+	switch e {
+	case SigningKeyTypeEcdsaP256:
+		return true
+	case SigningKeyTypeEcdsaP384:
+		return true
+	case SigningKeyTypeRsa2048:
+		return true
+	case SigningKeyTypeRsa3072:
+		return true
+	case SigningKeyTypeRsa4096:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SigningOverviewState.
 const (
 	SigningOverviewStateConfiguration SigningOverviewState = "configuration"
@@ -24157,13 +24205,16 @@ type SigningIdentity struct {
 	// KeySha256 The lower-case hex SHA-256 of the public key.
 	KeySha256 string `json:"keySha256"`
 
+	// KeyType The type of an identity's key (R-SIG-045, Q-SIG-53): ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits. npm's registry signature is made with ecdsa-p256 alone.
+	KeyType SigningKeyType `json:"keyType"`
+
 	// Names The alternative names, the URIs first; the first URI is the identity a verifier names.
 	Names     []string   `json:"names"`
 	NotAfter  *time.Time `json:"notAfter"`
 	NotBefore *time.Time `json:"notBefore"`
 
-	// NpmKeyId npm's keyid of the key (R-SIG-050).
-	NpmKeyId  string                `json:"npmKeyId"`
+	// NpmKeyId npm's keyid of the key (R-SIG-050); null for a key that is not ECDSA P-256, which signs no npm package (Q-SIG-53).
+	NpmKeyId  *string               `json:"npmKeyId"`
 	RetiredAt *time.Time            `json:"retiredAt"`
 	Source    SigningIdentitySource `json:"source"`
 	State     SigningIdentityState  `json:"state"`
@@ -24197,10 +24248,19 @@ type SigningIdentityImport struct {
 type SigningKeyRequest struct {
 	Emails *[]string `json:"emails,omitempty"`
 
+	// KeyType The type of the key Quader makes (Q-SIG-425).
+	KeyType *SigningKeyRequestKeyType `json:"keyType,omitempty"`
+
 	// Subject The subject a key request asks for; every field at most 64 characters, the country two capital letters.
 	Subject *SigningSubject `json:"subject,omitempty"`
 	Uris    *[]string       `json:"uris,omitempty"`
 }
+
+// SigningKeyRequestKeyType The type of the key Quader makes (Q-SIG-425).
+type SigningKeyRequestKeyType string
+
+// SigningKeyType The type of an identity's key (R-SIG-045, Q-SIG-53): ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits. npm's registry signature is made with ecdsa-p256 alone.
+type SigningKeyType string
 
 // SigningOverview Quader's signing identity (R-SIG-045, R-SIG-055).
 type SigningOverview struct {

@@ -313,7 +313,7 @@ the identity's files (`Managed`, which every write hands the store) and the anno
 | operationId | Method and path | Permission | Refusals |
 |---|---|---|---|
 | `getSigningIdentity` | GET `/api/v1/signing/identity` | `settings:read` | — |
-| `createSigningKey` | POST `/api/v1/signing/identity/key` (`201`, the pending identity with `csr`) | `security-settings:write`, `x-quader-recent-auth` | `409 signing_identity_managed`, `409 signing_identity_pending`, `422 validation_failed` at the member |
+| `createSigningKey` | POST `/api/v1/signing/identity/key` (`201`, the pending identity with `csr`; `keyType` `ecdsa-p256` by default, `ecdsa-p384` or `rsa-3072`, Q-SIG-425) | `security-settings:write`, `x-quader-recent-auth` | `409 signing_identity_managed`, `409 signing_identity_pending`, `422 validation_failed` at the member (`/keyType` for another type) |
 | `uploadSigningCertificate` | PUT `/api/v1/signing/identity/certificate` (exempt from `If-Match`: it binds to the one pending key) | as above | `409 signing_no_pending_key`, `409 signing_identity_announced`, `409 signing_identity_managed`, `409 signing_identity_exists`, `422 signing_key_mismatch`, `422 validation_failed` with the check of R-SIG-045 |
 | `importSigningIdentity` | POST `/api/v1/signing/identity/import` (`201`) | as above | as the upload, the key's refusals at `/key` |
 | `discardSigningKey` | DELETE `/api/v1/signing/identity/pending` | as above | `404` |

@@ -107,6 +107,7 @@ type identity struct {
 	Source      string     `json:"source"`
 	State       string     `json:"state"`
 	Fingerprint string     `json:"fingerprint"`
+	KeyType     string     `json:"keyType"`
 	NpmKeyID    string     `json:"npmKeyId"`
 	Csr         *string    `json:"csr"`
 	ExpiresAt   *time.Time `json:"expiresAt"`
@@ -180,9 +181,11 @@ func writePair(t *testing.T, dir string, chain, keyPEM, root []byte) {
 // TestR_SIG_046_TheIdentityOfTheFilesIsLoadedRotatedAndRefusedWithoutARestart: a pair in the files becomes current at the worker's start
 // and the admin page names it from the Helm values; a key request answers 409 signing_identity_managed; a publish to npm-local is signed
 // with the key of the files and verifies with pacote's check against npm-local's keys; a pair of a new key written over
-// the files is announced and then current, the old one previous with its end of signing, without a restart; a pair with an RSA key is
-// refused with signing.identity.refused and the admin page's refusal while the identity in use stays current; the chain anyone may fetch
-// is the current one's. Integration, about 4 s, certificates of a kilobyte.
+// the files is announced and then current, the old one previous with its end of signing, without a restart; a pair with an RSA key of
+// 1024 bits is refused with signing.identity.refused and the admin page's refusal while the identity in use stays current; the chain
+// anyone may fetch is the current one's. A pair with an RSA key of 3072 bits in PKCS#1, as cert-manager writes it, becomes current
+// without an npm keyid, and npm-local then lists no key and serves no signature, also not the previous P-256 identity's (Q-SIG-53,
+// Q-SIG-428 for the chart's key). Integration, about 8 s, certificates of a kilobyte, the RSA keys of signingtest's testdata.
 func TestR_SIG_046_TheIdentityOfTheFilesIsLoadedRotatedAndRefusedWithoutARestart(t *testing.T) {
 	dir := t.TempDir()
 	ca := signingtest.NewCA(t, "Example")
@@ -218,9 +221,9 @@ func TestR_SIG_046_TheIdentityOfTheFilesIsLoadedRotatedAndRefusedWithoutARestart
 		t.Errorf("%d switches recorded", n)
 	}
 
-	rsaLeaf, rsaKey := rsaPair(t, ca)
+	rsaLeaf, rsaKey := rsaPair(t, ca, signingtest.KeyRSA1024)
 	writePair(t, dir, ca.ChainPEM(rsaLeaf), rsaKey, ca.RootPEM())
-	o = e.waitFor("the RSA pair is refused", func(o overview) bool { return o.Refused != nil })
+	o = e.waitFor("the RSA pair of 1024 bits is refused", func(o overview) bool { return o.Refused != nil })
 	if !strings.Contains(o.Refused.Reason, "key_type") || o.Current == nil || o.Current.Fingerprint != fingerprint(leafB) {
 		t.Errorf("after the refusal: %+v", o)
 	}
@@ -235,6 +238,16 @@ func TestR_SIG_046_TheIdentityOfTheFilesIsLoadedRotatedAndRefusedWithoutARestart
 	if b, _ := pem.Decode(chain.Body); b == nil || fingerprintDER(b.Bytes) != fingerprint(leafB) {
 		t.Errorf("the chain does not start with the current leaf")
 	}
+
+	rsaLeaf, rsaKey = rsaPair(t, ca, signingtest.KeyRSA3072)
+	writePair(t, dir, ca.ChainPEM(rsaLeaf), rsaKey, ca.RootPEM())
+	o = e.waitFor("the RSA pair of 3072 bits is current", func(o overview) bool { return o.Current != nil && o.Current.Fingerprint == fingerprint(rsaLeaf) })
+	if o.Current.KeyType != "rsa-3072" || o.Current.NpmKeyID != "" || o.Refused != nil {
+		t.Errorf("the RSA identity: %+v, refused %+v", o.Current, o.Refused)
+	}
+	e.eventually("npm-local lists no key and serves no signature while the RSA identity is current", func() bool {
+		return len(e.keys(npmLocal)) == 0 && len(e.doc(npmLocal, "files-signed").keyIDsOf("1.0.0")) == 0
+	})
 	if strings.Contains(e.wkr.Logs.String(), "PRIVATE KEY") {
 		t.Error("the worker logged key material")
 	}
@@ -273,7 +286,7 @@ func TestR_SIG_047_AnUploadedIdentityIsAKeyRequestACertificateAndAnImport(t *tes
 	ring := e.st.KeyRing(t)
 	sealed := e.st.Text(`SELECT sealed_key FROM signing_identities WHERE id = $1`, first.ID)
 	opened, err := key.Open(ring, first.ID, sealed)
-	if err != nil || !opened.Public().Equal(leaf1.PublicKey) {
+	if err != nil || !leaf1.PublicKey.(*ecdsa.PublicKey).Equal(opened.Public()) {
 		t.Fatalf("the sealed key does not open under its row: %v", err)
 	}
 	if _, err := key.Open(ring, first.ID+1, sealed); err == nil {

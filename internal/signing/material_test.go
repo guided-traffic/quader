@@ -3,7 +3,6 @@ package signing_test
 import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
-	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
@@ -17,7 +16,8 @@ import (
 
 // TestR_SIG_045_EachRowOfTheTableHasAPassingAndAFailingSample holds the material of an identity to R-SIG-045's table (Q-SIG-53): a
 // code-signing leaf for a P-256 key with a URI, its intermediate and its root pass, with the root last in the chain or in the CA input;
-// each sample below fails exactly its row, named by the refusal's check. Unit, milliseconds, certificates made by the test.
+// each sample below fails exactly its row, named by the refusal's check. Unit, milliseconds, certificates made by the test, the keys of
+// other types read from signingtest's testdata.
 func TestR_SIG_045_EachRowOfTheTableHasAPassingAndAFailingSample(t *testing.T) {
 	ca := signingtest.NewCA(t, "Example")
 	other := signingtest.NewCA(t, "Elsewhere")
@@ -44,16 +44,32 @@ func TestR_SIG_045_EachRowOfTheTableHasAPassingAndAFailingSample(t *testing.T) {
 		}
 	})
 
-	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	rsaLeaf, _ := ca.Issue(t, signingtest.Leaf{Public: &rsaKey.PublicKey})
-	p384Leaf, _ := ca.Issue(t, signingtest.Leaf{Public: &p384.PublicKey})
+	t.Run("the key types: ECDSA P-256 and P-384, RSA of 3072 bits", func(t *testing.T) {
+		p384, rsa3072 := signingtest.TestKey(t, signingtest.KeyP384), signingtest.TestKey(t, signingtest.KeyRSA3072)
+		p384Leaf, _ := ca.Issue(t, signingtest.Leaf{Public: p384.Public()})
+		rsaLeaf, _ := ca.Issue(t, signingtest.Leaf{Public: rsa3072.Public()})
+		for want, c := range map[signing.KeyType]struct {
+			leaf *x509.Certificate
+			pub  any
+		}{
+			signing.KeyECDSAP256: {leaf, &key.PublicKey},
+			signing.KeyECDSAP384: {p384Leaf, p384.Public()},
+			signing.KeyRSA3072:   {rsaLeaf, rsa3072.Public()},
+		} {
+			chain, err := signing.ParseChain(ca.ChainPEM(c.leaf), ca.RootPEM())
+			if err != nil {
+				t.Fatal(err)
+			}
+			checked, err := chain.Check(c.pub, now)
+			if err != nil || checked.KeyType != want {
+				t.Errorf("%s: %v, the type %q", want, err, checked.KeyType)
+			}
+		}
+	})
+
+	rsa1024, ed := signingtest.TestKey(t, signingtest.KeyRSA1024), signingtest.TestKey(t, signingtest.KeyEd25519)
+	rsaLeaf, _ := ca.Issue(t, signingtest.Leaf{Public: rsa1024.Public()})
+	edLeaf, _ := ca.Issue(t, signingtest.Leaf{Public: ed.Public()})
 	noCode, noCodeKey := ca.Issue(t, signingtest.Leaf{NoCodeSigning: true})
 	noDigital, noDigitalKey := ca.Issue(t, signingtest.Leaf{NoDigitalSignature: true})
 	noNames, noNamesKey := ca.Issue(t, signingtest.Leaf{NoNames: true})
@@ -70,8 +86,8 @@ func TestR_SIG_045_EachRowOfTheTableHasAPassingAndAFailingSample(t *testing.T) {
 		pub   any
 		check string
 	}{
-		{"an RSA key", ca.ChainPEM(rsaLeaf), ca.RootPEM(), &rsaKey.PublicKey, signing.CheckKeyType},
-		{"a P-384 key", ca.ChainPEM(p384Leaf), ca.RootPEM(), &p384.PublicKey, signing.CheckKeyType},
+		{"an RSA key of 1024 bits", ca.ChainPEM(rsaLeaf), ca.RootPEM(), rsa1024.Public(), signing.CheckKeyType},
+		{"an Ed25519 key", ca.ChainPEM(edLeaf), ca.RootPEM(), ed.Public(), signing.CheckKeyType},
 		{"a leaf without codeSigning", ca.ChainPEM(noCode), ca.RootPEM(), &noCodeKey.PublicKey, signing.CheckCodeSigning},
 		{"a leaf without digitalSignature", ca.ChainPEM(noDigital), ca.RootPEM(), &noDigitalKey.PublicKey, signing.CheckKeyUsage},
 		{"a leaf without an alternative name", ca.ChainPEM(noNames), ca.RootPEM(), &noNamesKey.PublicKey, signing.CheckAlternativeName},
@@ -93,6 +109,9 @@ func TestR_SIG_045_EachRowOfTheTableHasAPassingAndAFailingSample(t *testing.T) {
 			}
 			if strings.Contains(r.Detail, "PRIVATE KEY") {
 				t.Errorf("the refusal carries key material: %s", r.Detail)
+			}
+			if c.check == signing.CheckKeyType && !strings.Contains(r.Detail, "ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits") {
+				t.Errorf("the refusal does not list the accepted types: %s", r.Detail)
 			}
 		})
 	}
@@ -149,13 +168,22 @@ func TestR_SIG_047_AnImportedKeyIsReadInEveryFormItTakes(t *testing.T) {
 		"encrypted PKCS#8": {string(encrypted), "correct horse"},
 	} {
 		got, err := signing.ParseKey([]byte(in[0]), []byte(in[1]))
-		if err != nil || !got.PublicKey.Equal(&k.PublicKey) {
+		if err != nil || !k.PublicKey.Equal(got.Public()) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
+	rk := signingtest.TestKey(t, signingtest.KeyRSA3072).(*rsa.PrivateKey)
+	for name, text := range map[string][]byte{
+		"RSA in PKCS#8":   signingtest.KeyPEM(t, rk),
+		"RSA in PKCS#1":   pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(rk)}),
+		"P-384 in PKCS#8": signingtest.KeyPEM(t, signingtest.TestKey(t, signingtest.KeyP384)),
+	} {
+		got, err := signing.ParseKey(text, nil)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+		} else if _, err := signing.KeyTypeOf(got.Public()); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 	legacy := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Headers: map[string]string{"Proc-Type": "4,ENCRYPTED"}, Bytes: []byte{1}})
 	for name, c := range map[string]struct {
@@ -164,7 +192,8 @@ func TestR_SIG_047_AnImportedKeyIsReadInEveryFormItTakes(t *testing.T) {
 	}{
 		"a wrong passphrase":  {string(encrypted), "wrong", signing.CheckMalformed},
 		"no passphrase":       {string(encrypted), "", signing.CheckMalformed},
-		"an RSA key":          {string(signingtest.KeyPEM(t, rsaKey)), "", signing.CheckKeyType},
+		"an RSA key of 1024":  {string(signingtest.KeyPEM(t, signingtest.TestKey(t, signingtest.KeyRSA1024))), "", signing.CheckKeyType},
+		"an Ed25519 key":      {string(signingtest.KeyPEM(t, signingtest.TestKey(t, signingtest.KeyEd25519))), "", signing.CheckKeyType},
 		"two blocks":          {string(pkcs8) + string(pkcs8), "", signing.CheckMalformed},
 		"legacy encryption":   {string(legacy), "", signing.CheckMalformed},
 		"a PKCS#12 container": {"0\x82\x05\x00", "", signing.CheckMalformed},
@@ -192,7 +221,10 @@ func TestR_SIG_047_TheKeyRequestAsksForCodeSigningWithTheDefaultsOfTheForm(t *te
 	if req.Subject.CN != signing.DefaultCommonName || len(req.URIs) != 1 || req.URIs[0] != "https://quader.example.com" {
 		t.Fatalf("defaults %+v", req)
 	}
-	k, err := signing.NewKey()
+	if req.KeyType != signing.KeyECDSAP256 {
+		t.Errorf("the default key type is %q", req.KeyType)
+	}
+	k, err := signing.NewKey(req.KeyType)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +237,7 @@ func TestR_SIG_047_TheKeyRequestAsksForCodeSigningWithTheDefaultsOfTheForm(t *te
 	if err != nil || csr.CheckSignature() != nil {
 		t.Fatalf("the request does not parse or verify: %v", err)
 	}
-	if pub, ok := csr.PublicKey.(*ecdsa.PublicKey); !ok || pub.Curve != elliptic.P256() || !pub.Equal(&k.PublicKey) {
+	if pub, ok := csr.PublicKey.(*ecdsa.PublicKey); !ok || pub.Curve != elliptic.P256() || !pub.Equal(k.Public()) {
 		t.Errorf("the request's key is %T", csr.PublicKey)
 	}
 	if csr.Subject.CommonName != "Quader signing" || csr.Subject.Organization[0] != "Example GmbH" || csr.URIs[0].String() != "https://quader.example.com" {
@@ -215,7 +247,7 @@ func TestR_SIG_047_TheKeyRequestAsksForCodeSigningWithTheDefaultsOfTheForm(t *te
 	leaf := ca.IssueRequest(t, csrPEM)
 	chain, err := signing.ParseChain(ca.ChainPEM(leaf), ca.RootPEM())
 	if err == nil {
-		_, err = chain.Check(&k.PublicKey, time.Now())
+		_, err = chain.Check(k.Public(), time.Now())
 	}
 	if err != nil {
 		t.Fatalf("the CA's certificate for the request: %v", err)
@@ -238,6 +270,7 @@ func TestR_SIG_047_TheKeyRequestAsksForCodeSigningWithTheDefaultsOfTheForm(t *te
 		"/uris/0":     {URIs: []string{"not a uri"}},
 		"/emails/0":   {Emails: []string{"nobody"}},
 		"/uris":       {URIs: make([]string, 0)},
+		"/keyType":    {KeyType: signing.KeyRSA2048},
 	} {
 		base := "https://quader.example.com"
 		if name == "/uris" {

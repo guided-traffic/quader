@@ -4,7 +4,9 @@
  * the real answer changed in the browser by the walk (`answerWith` of screens.ts), as the scanner replicas' databases are. Nothing
  * is written to the database: an uploaded identity needs a key sealed by the profile's key ring and a certificate for it, which only
  * the API makes. The material is public data of a company's CA as an installation would show it: the subjects, the fingerprints of
- * certificates and the npm key IDs of P-256 keys made once with openssl for these renders.
+ * certificates and the npm key IDs of P-256 keys made once with openssl for these renders. The Helm values' identity is an RSA key of
+ * 3072 bits, as cert-manager makes it when the chart's values ask for one: it has no npm key ID, and the section says that npm packages
+ * are not signed with it (R-SIG-045).
  */
 
 const DAY = 86_400_000;
@@ -41,6 +43,7 @@ function identity(over: Identity): Identity {
     notBefore: at(-353),
     notAfter: at(12),
     fingerprint: '8ab2bd4682527e32b5c568365fabc54476a3d52b3f6393468135139cad32636a',
+    keyType: 'ecdsa-p256',
     npmKeyId: 'SHA256:ppEfO0+zms4YTC+AuPEyWvx63580lKut8w80mgHwf0A',
     keySha256: 'a3f19c0d5b7e2846c1d09e7f3a5b8c2d4e6f8091a2b3c4d5e6f708192a3b4c5d',
     csr: null,
@@ -137,7 +140,8 @@ export function signingAnswer(state: SigningState): (body: Record<string, unknow
             notAfter: at(30),
             issuer: 'CN=Nordwind Issuing CA,OU=cert-manager,O=Nordwind Logistik GmbH,C=DE',
             fingerprint: '820dbe1220a158d6ef787c75050c2173ac88ac169ae2e1535a06781fa1c6e6f9',
-            npmKeyId: 'SHA256:ISu+iDKOfY9JJFMD5zGAISVJmkBu3lvfj/QmNqbl8p4',
+            keyType: 'rsa-3072',
+            npmKeyId: null,
             createdAt: at(-60),
             createdBy: null,
             currentAt: at(-60),

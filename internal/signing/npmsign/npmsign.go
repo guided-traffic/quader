@@ -101,8 +101,12 @@ func queries(tx meta.Tx) (*q.Queries, error) {
 // identity's row: it locks the version's package, takes the package's other due rows that no other operation holds, signs every one of
 // those versions that a document holds and that carries no served signature, replaces the attachments of a retired identity's
 // signature of each, and raises the package's revision and time.modified once when it signed something. A row whose item is no
-// version's tarball of a local npm repository (any more) is done without a signature.
+// version's tarball of a local npm repository (any more), and every row while the current identity's key is not P-256 (Q-SIG-53), is
+// done without a signature.
 func (n *Signer) Sign(ctx context.Context, tx meta.Tx, id signing.Identity, signer crypto.Signer, w store.Work) error {
+	if !id.SignsNPM() {
+		return signing.ErrNothing
+	}
 	qs, err := queries(tx)
 	if err != nil {
 		return err
@@ -180,7 +184,12 @@ func (n *Signer) raised(_ context.Context, tx meta.Tx, pkg packages.Ref) error {
 // after the cursor, that carry no served signature and have no row of work get work of the reason discovery and priority 3: what was
 // published before an identity existed, what a restore loaded, what a retirement left. A row that waits or failed stays the job's: queued
 // again, a failed row would start its attempts anew in every run. It answers the last item it looked at, or after when it reached the end.
-func (n *Signer) Discover(ctx context.Context, _ signing.Identity, after int64, limit int) (int64, error) {
+// While the current identity's key is not P-256 it finds nothing (Q-SIG-53): what it queued would be done without a signature and found
+// once more in the next pass.
+func (n *Signer) Discover(ctx context.Context, cur signing.Identity, after int64, limit int) (int64, error) {
+	if !cur.SignsNPM() {
+		return after, nil
+	}
 	last := after
 	err := n.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		last = after

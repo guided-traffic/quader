@@ -931,6 +931,10 @@ them; no column is a revision (R-ARCH-009). The statements are in [signing.sql](
 three tables are `data` ([tables_signing.go](../../internal/meta/postgres/tables_signing.go)). The sealed column is registered by
 `internal/signing/key` and walked by `secrets-reencrypt`. The number 00101 follows 00100_signature_trust_names.
 
+[00223_signing_key_types](../../internal/meta/postgres/migrations/00223_signing_key_types.sql), an expand step, lets `npm_keyid` be NULL:
+a key that is not ECDSA P-256 has no npm keyid ([Q-SIG-53](../spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only)). The type is not a column; the
+store reads it from `public_key`. `NPMLocalDocument` and `NPMLocalVersion` serve no signature while the current identity has no keyid.
+
 ## The gate per repository of the signatures (00102)
 
 [00102_signature_gate](../../internal/meta/postgres/migrations/00102_signature_gate.sql) is an expand step of stage 3's first package

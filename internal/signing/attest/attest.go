@@ -379,8 +379,8 @@ func (a *Attester) issue(ctx context.Context, tx meta.Tx, qs *q.Queries, id sign
 		Subject: it.blob, IdentityID: id.ID, RepoID: it.RepoID, ItemID: it.ID, Location: it.Path, Name: sub.Name,
 		PredicateType: statement.PredicateType, ClaimedAt: now, Replace: true,
 		Signer: &signatures.Signer{
-			Subject: id.Subject, Issuer: id.Issuer, Identity: firstName(id), AlternativeNames: id.Names, Algorithm: "ECDSA P-256",
-			HashAlgorithm: "SHA-256", PredicateType: statement.PredicateType,
+			Subject: id.Subject, Issuer: id.Issuer, Identity: firstName(id), AlternativeNames: id.Names, Algorithm: id.KeyType.Algorithm(),
+			HashAlgorithm: id.KeyType.HashName(), PredicateType: statement.PredicateType,
 			StatementSubjects: []string{statement.SubjectName(a.host, it.ProjectKey, it.RepoKey, subjectPath(it, sub))},
 		},
 	})

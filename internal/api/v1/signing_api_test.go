@@ -48,10 +48,10 @@ func (f *fakeSigningStore) Overview(context.Context) (signingstore.Overview, err
 func (f *fakeSigningStore) Identities(context.Context) ([]signing.Identity, error) { return f.ids, nil }
 
 func (f *fakeSigningStore) CreateKey(_ context.Context, _ audit.Actor, req signing.KeyRequest, managed bool) (signing.Identity, error) {
-	if err := f.record("key:"+req.Subject.CN, managed); err != nil {
+	if err := f.record("key:"+req.Subject.CN+":"+string(req.KeyType), managed); err != nil {
 		return signing.Identity{}, err
 	}
-	return signing.Identity{ID: 9, Source: signing.SourceUpload, State: signing.StatePending, NPMKeyID: "SHA256:x", CSR: "-----BEGIN CERTIFICATE REQUEST-----", CreatedAt: sigT0()}, nil
+	return signing.Identity{ID: 9, Source: signing.SourceUpload, State: signing.StatePending, KeyType: signing.KeyECDSAP256, NPMKeyID: "SHA256:x", CSR: "-----BEGIN CERTIFICATE REQUEST-----", CreatedAt: sigT0()}, nil
 }
 
 func (f *fakeSigningStore) UploadCertificate(_ context.Context, _ audit.Actor, chain, _ []byte, managed bool) (signing.Identity, error) {
@@ -85,14 +85,15 @@ func (f *fakeSigningStore) Retire(_ context.Context, _ audit.Actor, id int64) (s
 	return out, nil
 }
 
-// withIdentities is a current identity of the files, an announced and a pending upload, and a previous one, each of the test CA.
+// withIdentities is a current identity of the files, an announced and a pending upload, and a previous one with an RSA key, each of the
+// test CA.
 func withIdentities(t *testing.T) *fakeSigningStore {
 	t.Helper()
 	ca := signingtest.NewCA(t, "Example")
 	ident := func(id int64, source, state string) signing.Identity {
 		leaf, _ := ca.Issue(t, signingtest.Leaf{})
 		out := signing.Identity{
-			ID: id, Source: source, State: state, NPMKeyID: "SHA256:k" + state, Subject: leaf.Subject.String(), Issuer: leaf.Issuer.String(),
+			ID: id, Source: source, State: state, KeyType: signing.KeyECDSAP256, NPMKeyID: "SHA256:k" + state, Subject: leaf.Subject.String(), Issuer: leaf.Issuer.String(),
 			Names: []string{"https://quader.example.com"}, NotBefore: leaf.NotBefore, NotAfter: leaf.NotAfter, CreatedAt: sigT0(),
 			Certificate: leaf.Raw, CertSHA256: [32]byte{byte(id)}, Chain: [][]byte{ca.Intermediate.Raw, ca.Root.Raw},
 		}
@@ -100,11 +101,11 @@ func withIdentities(t *testing.T) *fakeSigningStore {
 		case signing.StateAnnounced:
 			out.AnnouncedAt = time.Now()
 		case signing.StatePrevious:
-			out.ExpiresAt = sigT0()
+			out.ExpiresAt, out.KeyType, out.NPMKeyID = sigT0(), signing.KeyRSA3072, ""
 		}
 		return out
 	}
-	pending := signing.Identity{ID: 4, Source: signing.SourceUpload, State: signing.StatePending, NPMKeyID: "SHA256:p", Subject: "CN=Quader signing", CSR: "-----BEGIN CERTIFICATE REQUEST-----\n", CreatedAt: sigT0(), CreatedBy: "user:alice"}
+	pending := signing.Identity{ID: 4, Source: signing.SourceUpload, State: signing.StatePending, KeyType: signing.KeyECDSAP256, NPMKeyID: "SHA256:p", Subject: "CN=Quader signing", CSR: "-----BEGIN CERTIFICATE REQUEST-----\n", CreatedAt: sigT0(), CreatedBy: "user:alice"}
 	return &fakeSigningStore{
 		ids: []signing.Identity{
 			ident(1, signing.SourceUpload, signing.StatePrevious), ident(2, signing.SourceConfiguration, signing.StateCurrent),
@@ -174,18 +175,25 @@ func TestR_SIG_055_TheIdentityIsAnsweredWithItsStatesAndThePublicMaterial(t *tes
 	st := withIdentities(t)
 	s := signingSetup(env, t, st, admin, true)
 	var got struct {
-		State     string `json:"state"`
-		Managed   bool   `json:"managed"`
-		Current   *struct{ Source, Fingerprint string }
+		State   string `json:"state"`
+		Managed bool   `json:"managed"`
+		Current *struct {
+			Source, Fingerprint, KeyType string
+			NpmKeyID                     *string `json:"npmKeyId"`
+		}
 		Announced *struct {
 			SwitchAt *time.Time `json:"switchAt"`
 		}
 		Pending *struct {
 			Csr *string `json:"csr"`
 		}
-		Previous []struct{ ID int64 }
-		Refused  *struct{ Reason string }
-		Backlog  []struct {
+		Previous []struct {
+			ID       int64
+			KeyType  string
+			NpmKeyID *string `json:"npmKeyId"`
+		}
+		Refused *struct{ Reason string }
+		Backlog []struct {
 			Kind        string
 			Due, Failed int64
 		}
@@ -200,9 +208,11 @@ func TestR_SIG_055_TheIdentityIsAnsweredWithItsStatesAndThePublicMaterial(t *tes
 		t.Errorf("the pending key: %+v", got.Pending)
 	case len(got.Previous) != 1 || got.Refused == nil || len(got.Backlog) != 2 || got.Backlog[0].Due != 2 || got.Backlog[1].Failed != 1:
 		t.Errorf("previous %v, refused %v, backlog %+v", got.Previous, got.Refused, got.Backlog)
+	case got.Current.KeyType != "ecdsa-p256" || got.Current.NpmKeyID == nil || got.Previous[0].KeyType != "rsa-3072" || got.Previous[0].NpmKeyID != nil:
+		t.Errorf("Q-SIG-53: the key types and npm keyids: current %+v, previous %+v", got.Current, got.Previous)
 	}
 	for _, o := range [][3]string{
-		{"POST", "/api/v1/signing/identity/key", `{}`},
+		{"POST", "/api/v1/signing/identity/key", `{"keyType":"rsa-3072"}`},
 		{"PUT", "/api/v1/signing/identity/certificate", `{"chain":"x"}`},
 		{"POST", "/api/v1/signing/identity/import", signingImport},
 		{"DELETE", "/api/v1/signing/identity", ""},
@@ -218,6 +228,9 @@ func TestR_SIG_055_TheIdentityIsAnsweredWithItsStatesAndThePublicMaterial(t *tes
 	}
 	if !strings.Contains(st.calls[2], "s3cret") {
 		t.Error("the passphrase did not reach the store")
+	}
+	if st.calls[0] != "key::rsa-3072" {
+		t.Errorf("the key request reached the store as %q", st.calls[0])
 	}
 
 	w := s.get("/api/v1/signing/trusted-root.json")

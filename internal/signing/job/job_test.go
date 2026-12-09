@@ -2,8 +2,6 @@ package job
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/rsa"
 	"crypto/x509"
 	"os"
 	"path/filepath"
@@ -329,7 +327,7 @@ func (f *fileStore) RecordRefusal(_ context.Context, sha [32]byte, r *signing.Re
 
 // TestR_SIG_046_TheWatcherLoadsRotatesAndRefusesTheFilesWithoutARestart: a pair in the files is checked and registered with its key in
 // the holder; an unchanged look registers nothing; a pair of a new key written over the files is registered while the old key stays in
-// the holder until the switch; a pair with an RSA key is refused once per content and the keys held stay; without files the start lets
+// the holder until the switch; a pair with an RSA key of 1024 bits is refused once per content and the keys held stay; without files the start lets
 // the identity of the files go.
 func TestR_SIG_046_TheWatcherLoadsRotatesAndRefusesTheFilesWithoutARestart(t *testing.T) {
 	dir := t.TempDir()
@@ -428,14 +426,11 @@ func TestR_SIG_047_AKeyRendersNothing(t *testing.T) {
 	}
 }
 
-// rsaPair is a code-signing leaf of the CA for an RSA key and the key's PEM: a pair R-SIG-045 refuses.
+// rsaPair is a code-signing leaf of the CA for an RSA key of 1024 bits (signingtest's testdata) and the key's PEM: a pair R-SIG-045 refuses.
 func rsaPair(t *testing.T, ca *signingtest.CA) (*x509.Certificate, []byte) {
 	t.Helper()
-	k, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
-	leaf, _ := ca.Issue(t, signingtest.Leaf{Public: &k.PublicKey})
+	k := signingtest.TestKey(t, signingtest.KeyRSA1024)
+	leaf, _ := ca.Issue(t, signingtest.Leaf{Public: k.Public()})
 	return leaf, signingtest.KeyPEM(t, k)
 }
 

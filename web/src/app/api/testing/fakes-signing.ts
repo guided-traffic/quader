@@ -39,6 +39,7 @@ export function signingIdentity(over: Partial<SigningIdentity> = {}): SigningIde
     notBefore: daysFromNow(-30),
     notAfter: daysFromNow(335),
     fingerprint: '8ab2bd4682527e32b5c568365fabc54476a3d52b3f6393468135139cad32636a',
+    keyType: 'ecdsa-p256',
     npmKeyId: 'SHA256:ppEfO0+zms4YTC+AuPEyWvx63580lKut8w80mgHwf0A',
     keySha256: 'c3'.repeat(32),
     csr: null,

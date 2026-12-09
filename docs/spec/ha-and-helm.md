@@ -866,11 +866,13 @@ reading r8 of [Q-SIG-16](signatures.md#q-sig-16--the-eight-readings-of-the-reque
 [Q-HA-385](#q-ha-385--the-signing-identitys-secret-reaches-the-worker-pods-only-and-the-chart-renders-its-certificate-on-request)).
 
 - **Two sources, at most one.** `signing.identity.existingSecret` names an existing Secret with `tls.crt` (the leaf and its intermediates),
-  `tls.key` (an ECDSA P-256 key) and `ca.crt` (the root), the keys of a cert-manager TLS Secret; the chart never creates it. Or, with
+  `tls.key` (an ECDSA P-256 or P-384 key, or an RSA key of 2048, 3072 or 4096 bits, [signatures.md](signatures.md) R-SIG-045) and
+  `ca.crt` (the root), the keys of a cert-manager TLS Secret; the chart never creates it. Or, with
   `signing.identity.certManager.issuerRef.name`, the chart renders a cert-manager `Certificate` `<fullname>-signing` into the Secret of the same
   name: `commonName` and `subject` (organizations, countries, provinces, localities, organizational units) from the values, `uris` the base
   URL (`config.server.base_url`, which the chart requires) and `signing.identity.certManager.uris`, `usages: [digital signature, code signing]`,
-  `privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}`, `duration` and `renewBefore` from the values, `issuerRef` (an `Issuer`
+  `privateKey` with `algorithm` and `size` from `signing.identity.certManager.privateKey` (ECDSA 256 by default; ECDSA 384, RSA 2048, 3072 or
+  4096, [Q-SIG-428](signatures.md#q-sig-428--the-charts-certificate-asks-for-the-key-type-of-its-values-ecdsa-256-by-default)) and `rotationPolicy: Always`, `duration` and `renewBefore` from the values, `issuerRef` (an `Issuer`
   of the release namespace or a `ClusterIssuer`, group `cert-manager.io`). The values of cert-manager's API used here were read in its API
   reference on 2026-11-21. The render fails with both sources set, naming the two keys. With neither, the chart sets nothing and an
   identity comes from the admin area (R-SIG-047).
@@ -884,7 +886,8 @@ reading r8 of [Q-SIG-16](signatures.md#q-sig-16--the-eight-readings-of-the-reque
   Secret's name and the paths, not its content, so a renewal rolls nothing.
 - **The values** (R-HA-031's copy of the values file holds them with their defaults): `signing.identity.existingSecret`,
   `signing.identity.certManager.issuerRef` (`kind`, `name`, `group`), `commonName`, `subject` (cert-manager's fields: organizations,
-  countries, provinces, localities, organizationalUnits, streetAddresses, postalCodes, serialNumber), `uris`, `duration`, `renewBefore`;
+  countries, provinces, localities, organizationalUnits, streetAddresses, postalCodes, serialNumber), `uris`, `duration`, `renewBefore`,
+  `privateKey` (`algorithm`, `size`; the schema takes ECDSA with 256 or 384 and RSA with 2048, 3072 or 4096);
   `values.schema.json` declares each. The tuning keys are `config.signing` (signatures.md R-SIG-058).
 
 Acceptance criteria:
@@ -892,6 +895,7 @@ Acceptance criteria:
 - Chart test (`test/chart`, about 1 s): with `existingSecret` the worker Deployment and its pools mount the Secret at the path above and the
   rendered configuration names the three files, and no other Deployment or Job mounts it; with `certManager.issuerRef.name` the
   `Certificate` renders with ECDSA 256, `rotationPolicy: Always`, the usages `digital signature` and `code signing` and the base URL as a URI;
+  with `privateKey` RSA 3072 it renders that key, and an ECDSA key of 2048 bits or an RSA key of 256 bits is refused by the schema;
   with both the render fails and names both keys; with neither nothing of it renders.
 
 ### R-HA-073 · The accounts of the upstream registries from existing Secrets
@@ -5334,7 +5338,7 @@ scim:
     key: token                          # default token
 
 # ── Quader's signing identity (R-HA-071, docs/spec/signatures.md R-SIG-046) ──────────────
-# One identity per installation: an ECDSA P-256 key with a code-signing certificate of the company's CA, with which Quader signs as a
+# One identity per installation: a key with a code-signing certificate of the company's CA, with which Quader signs as a
 # registry and issues its attestations. At most one source. The Secret (tls.crt: the leaf and its intermediates, tls.key: the key,
 # ca.crt: the root) reaches the worker pods only, mounted at /var/run/secrets/quader/signing/; config.signing.identity.cert_file,
 # key_file and ca_file are set by the chart. A renewal reaches the workers without a restart and is announced before it signs
@@ -5342,7 +5346,7 @@ scim:
 # (Admin area › Settings › Signatures). The tuning keys are under config.signing.
 signing:
   identity:
-    existingSecret: ""                  # example: quader-signing (tls.crt: leaf and intermediates, tls.key: ECDSA P-256, ca.crt: the root; code signing, a URI as alternative name)
+    existingSecret: ""                  # example: quader-signing (tls.crt: leaf and intermediates, tls.key: ECDSA P-256 or P-384, or RSA 2048, 3072 or 4096, ca.crt: the root; code signing, a URI as alternative name)
     certManager:                        # the Certificate <fullname>-signing the chart renders while issuerRef.name is set
       issuerRef:
         kind: ClusterIssuer             # ClusterIssuer | Issuer (an Issuer of the release namespace)
@@ -5352,7 +5356,10 @@ signing:
       subject: {}                       # example: {organizations: [Example GmbH], countries: [DE]}
       uris: []                          # besides config.server.base_url, which is always the first; example: [https://quader.example.com/signing]
       duration: 2160h                   # 90 days
-      renewBefore: 720h                 # 30 days; the key is ECDSA P-256 with rotationPolicy Always, not a value
+      renewBefore: 720h                 # 30 days
+      privateKey:                       # rotationPolicy is Always: a renewal changes the key too
+        algorithm: ECDSA                # ECDSA | RSA; npm signs with ECDSA 256 alone, another key leaves local npm packages unsigned
+        size: 256                       # ECDSA: 256 | 384; RSA: 2048 | 3072 | 4096
 
 bootstrap:
   existingConfigMap: ""                 # configuration documents (P1)
@@ -13084,7 +13091,9 @@ Status: **Decided by the development agent** — selected from the options below
 | (b) Mounted into every replica, as the key ring is | | One mount rule | The key in `api` and `packages`, which never sign |
 | (c) The existing Secret only; cert-manager left to the operator | | Less to render | Every operator writes the same `Certificate`, and the usages and the key type are easy to get wrong |
 
-**Choice:** (a). **Applied in the spec:** R-HA-071; [signatures.md](signatures.md) R-SIG-046.
+**Choice:** (a). **Applied in the spec:** R-HA-071; [signatures.md](signatures.md) R-SIG-046. **Amended on 2026-12-09** by
+[signatures.md](signatures.md#q-sig-428--the-charts-certificate-asks-for-the-key-type-of-its-values-ecdsa-256-by-default) Q-SIG-428 after Q-SIG-53 (b): the key of the rendered `Certificate` is
+`signing.identity.certManager.privateKey`, ECDSA 256 by default, so that a CA that issues RSA only comes this way too.
 
 ### Q-HA-386 · The platform matrix loads no analyser image: it starts no pod, so it reads the init container back from the API server
 

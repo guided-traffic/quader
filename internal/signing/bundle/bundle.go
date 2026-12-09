@@ -1,5 +1,6 @@
 // Package bundle signs Quader's receipt attestation (signatures.md R-SIG-052, Q-SIG-62, Q-SIG-63): the statement as a DSSE envelope
-// (payload type application/vnd.in-toto+json, its pre-authentication encoding, one ECDSA P-256 signature over SHA-256) inside a Sigstore
+// (payload type application/vnd.in-toto+json, its pre-authentication encoding, one signature with the identity's key over the hash of its
+// type: ECDSA P-256 over SHA-256, P-384 over SHA-384, RSA with PKCS#1 v1.5 over SHA-256, Q-SIG-53) inside a Sigstore
 // bundle v0.3 whose verification material is the identity's leaf certificate alone, with no transparency-log entry and no timestamp. The
 // intermediates and the root come from the trusted root Quader serves (signing.TrustedRoot), so a verifier needs that file and no chain
 // in the bundle: sigstore-go refuses a chain in a v0.3 bundle unless its verifier opts in, and cosign takes one only with
@@ -13,10 +14,7 @@ package bundle
 
 import (
 	"crypto"
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,6 +24,7 @@ import (
 	protodsse "github.com/sigstore/protobuf-specs/gen/pb-go/dsse"
 	sgbundle "github.com/sigstore/sigstore-go/pkg/bundle"
 
+	"github.com/guided-traffic/quader/internal/signing"
 	"github.com/guided-traffic/quader/internal/signing/statement"
 )
 
@@ -41,21 +40,22 @@ func PAE(payloadType string, payload []byte) []byte {
 	return fmt.Appendf(nil, "DSSEv1 %d %s %d %s", len(payloadType), payloadType, len(payload), payload)
 }
 
-// Sign signs a statement with the identity's key and answers the bundle's JSON (R-SIG-052). The key must be an ECDSA P-256 key and the
-// leaf its certificate; the check of R-SIG-045 made sure of both when the identity was installed. The bundle is read back through
+// Sign signs a statement with the identity's key and answers the bundle's JSON (R-SIG-052). The key must be of a type of
+// signing.KeyTypes and the leaf its certificate; the check of R-SIG-045 made sure of both when the identity was installed. The signature
+// is over the hash sigstore's verifier takes for the type (signing.KeyType.Hash). The bundle is read back through
 // sigstore-go's bundle type before it is answered, so a bundle the verifier's library would refuse to parse is never stored.
 func Sign(stmt []byte, key crypto.Signer, leaf []byte) ([]byte, error) {
 	if key == nil {
 		return nil, errors.New("bundle: no key")
 	}
-	if pub, ok := key.Public().(*ecdsa.PublicKey); !ok || pub.Curve != elliptic.P256() {
-		return nil, errors.New("bundle: the signing key is not an ECDSA P-256 key")
+	kt, err := signing.KeyTypeOf(key.Public())
+	if err != nil {
+		return nil, fmt.Errorf("bundle: %w", err)
 	}
 	if len(leaf) == 0 {
 		return nil, errors.New("bundle: the identity has no certificate")
 	}
-	sum := sha256.Sum256(PAE(statement.PayloadType, stmt))
-	sig, err := key.Sign(rand.Reader, sum[:], crypto.SHA256)
+	sig, err := key.Sign(rand.Reader, signing.Digest(kt, PAE(statement.PayloadType, stmt)), kt.Hash())
 	if err != nil {
 		return nil, err
 	}

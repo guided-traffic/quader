@@ -754,13 +754,13 @@ The identity provider (Entra ID, Okta) creates, disables and deletes users and f
 </details>
 
 <details>
-<summary>Quader's signing identity · 10 values</summary>
+<summary>Quader's signing identity · 13 values</summary>
 
-One identity per installation: an ECDSA P-256 key with a code-signing certificate of the company's CA, with which Quader signs as a registry and issues its attestations. At most one source. The Secret (tls.crt: the leaf and its intermediates, tls.key: the key, ca.crt: the root) reaches the worker pods only, mounted at /var/run/secrets/quader/signing/; config.signing.identity.cert\_file, key\_file and ca\_file are set by the chart. A renewal reaches the workers without a restart and is announced before it signs (config.signing.identity.announce\_period). Without either source an administrator creates the identity in the admin area (Admin area › Settings › Signatures). The tuning keys are under config.signing.
+One identity per installation: a key with a code-signing certificate of the company's CA, with which Quader signs as a registry and issues its attestations. At most one source. The Secret (tls.crt: the leaf and its intermediates, tls.key: the key, ca.crt: the root) reaches the worker pods only, mounted at /var/run/secrets/quader/signing/; config.signing.identity.cert\_file, key\_file and ca\_file are set by the chart. A renewal reaches the workers without a restart and is announced before it signs (config.signing.identity.announce\_period). Without either source an administrator creates the identity in the admin area (Admin area › Settings › Signatures). The tuning keys are under config.signing.
 
 | Value | Default and description |
 |---|---|
-| `signing.identity.existingSecret` | `""`; example: quader-signing (tls.crt: leaf and intermediates, tls.key: ECDSA P-256, ca.crt: the root; code signing, a URI as alternative name) |
+| `signing.identity.existingSecret` | `""`; example: quader-signing (tls.crt: leaf and intermediates, tls.key: ECDSA P-256 or P-384, or RSA 2048, 3072 or 4096, ca.crt: the root; code signing, a URI as alternative name) |
 | `signing.identity.certManager` | the Certificate \<fullname\>-signing the chart renders while issuerRef.name is set |
 | `signing.identity.certManager.issuerRef.kind` | `ClusterIssuer`; ClusterIssuer \| Issuer (an Issuer of the release namespace) |
 | `signing.identity.certManager.issuerRef.name` | `""`; empty = no Certificate; example: company-code-signing |
@@ -769,7 +769,10 @@ One identity per installation: an ECDSA P-256 key with a code-signing certificat
 | `signing.identity.certManager.subject` | `{}`; example: {organizations: \[Example GmbH\], countries: \[DE\]} |
 | `signing.identity.certManager.uris` | `[]`; besides config.server.base\_url, which is always the first; example: \[https://quader.example.com/signing\] |
 | `signing.identity.certManager.duration` | `2160h`; 90 days |
-| `signing.identity.certManager.renewBefore` | `720h`; 30 days; the key is ECDSA P-256 with rotationPolicy Always, not a value |
+| `signing.identity.certManager.renewBefore` | `720h`; 30 days |
+| `signing.identity.certManager.privateKey` | rotationPolicy is Always: a renewal changes the key too |
+| `signing.identity.certManager.privateKey.algorithm` | `ECDSA`; ECDSA \| RSA; npm signs with ECDSA 256 alone, another key leaves local npm packages unsigned |
+| `signing.identity.certManager.privateKey.size` | `256`; ECDSA: 256 \| 384; RSA: 2048 \| 3072 \| 4096 |
 
 </details>
 

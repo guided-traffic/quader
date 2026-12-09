@@ -264,7 +264,7 @@ SELECT p.id AS package_id,
                        JOIN signature_objects o ON o.sha256 = s.object_sha256 AND o.scheme = 'npm-registry' AND o.raw IS NOT NULL
                        JOIN signing_identities si ON si.id = s.identity_id AND si.state IN ('current', 'previous')
                       WHERE a.item_id = pv.lead_item_id AND a.source = 'issued'
-                        AND EXISTS (SELECT 1 FROM signing_identities c WHERE c.state = 'current')) AS sg ON true
+                        AND EXISTS (SELECT 1 FROM signing_identities c WHERE c.state = 'current' AND c.npm_keyid IS NOT NULL)) AS sg ON true
  WHERE p.repo_id = $1::bigint AND p.name = $2::text
  ORDER BY pv.id
 `
@@ -299,8 +299,8 @@ type NPMLocalDocumentRow struct {
 // tag points to. A package whose versions are all gone yields one row with an empty
 // version; a package without an npm row yields none. signatures is the JSON array of
 // Quader's registry signatures of the version's tarball whose identity is listed: current
-// or previous while some identity is current (signatures.md R-SIG-045, R-SIG-050); ” for
-// none.
+// or previous while an identity with a P-256 key is current (signatures.md R-SIG-045,
+// R-SIG-050, Q-SIG-53); ” for none.
 func (q *Queries) NPMLocalDocument(ctx context.Context, arg NPMLocalDocumentParams) ([]NPMLocalDocumentRow, error) {
 	rows, err := q.db.Query(ctx, nPMLocalDocument, arg.RepoID, arg.Name)
 	if err != nil {
@@ -355,7 +355,7 @@ SELECT p.id AS package_id,
                        JOIN signature_objects o ON o.sha256 = s.object_sha256 AND o.scheme = 'npm-registry' AND o.raw IS NOT NULL
                        JOIN signing_identities si ON si.id = s.identity_id AND si.state IN ('current', 'previous')
                       WHERE a.item_id = pv.lead_item_id AND a.source = 'issued'
-                        AND EXISTS (SELECT 1 FROM signing_identities c WHERE c.state = 'current')) AS sg ON true
+                        AND EXISTS (SELECT 1 FROM signing_identities c WHERE c.state = 'current' AND c.npm_keyid IS NOT NULL)) AS sg ON true
  WHERE p.repo_id = $1::bigint AND p.name = $2::text
    AND (pv.version = $3::text OR pv.version = n.dist_tags ->> $4::text)
    AND NOT EXISTS (SELECT 1 FROM npm_tombstones t WHERE t.repo_id = p.repo_id AND t.name = p.name AND t.version = pv.version)

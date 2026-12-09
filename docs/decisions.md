@@ -1965,6 +1965,13 @@ authority or a log; a referrer on every image; a sibling file; a hardware key st
 **Revisit condition:** the owner's company Sigstore in operation (a timestamp or a log); cosign reading older tags beside bundles; a company CA
 that issues RSA only; stage 3, where a passing gate may issue a verification summary.
 
+**Amendment (2026-12-09, [Q-SIG-53](spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only) (b), after the owner's answer that the CAs are those of
+any organization that runs Quader).** The key is ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits, the types sigstore's verifier
+takes; another is refused with that list (Q-SIG-426, Q-SIG-427). A key request makes P-256 unless **More options** chooses P-384 or
+RSA 3072 (Q-SIG-425); the chart's `Certificate` takes its key type from the values (Q-SIG-428, amending Q-HA-385). npm's registry
+signatures stay P-256: while the current identity's key is of another type no npm key is listed and no npm signature served
+([H-2886](security/artifact-signatures.md#h-2886--with-a-key-other-than-p-256-local-npm-packages-carry-no-registry-signature)).
+
 **Spec:** [signatures.md](spec/signatures.md) R-SIG-044 to R-SIG-060, Q-SIG-53 to Q-SIG-74, H-1176, H-1183 to H-1186;
 [ha-and-helm.md](spec/ha-and-helm.md) R-HA-071, Q-HA-385; [formats/npm.md](spec/formats/npm.md) R-NPM-027, H-32;
 [formats/oci.md](spec/formats/oci.md) R-OCI-016; [api-and-ui.md](spec/api-and-ui.md) R-UI-002, R-API-030;
@@ -13917,10 +13924,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-220 questions on [spec/signatures.md](spec/signatures.md).
+224 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 220 questions</summary>
+<summary>Q-SIG: 224 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13973,7 +13980,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-50](spec/signatures.md#q-sig-50--npms-registry-signature-has-its-message-as-its-subject) | npm's registry signature has its message as its subject | Decided by the development agent | (a) The subject row is the SHA-256 of the message, `subject_name` is `<name>@<version>`, and `signed_digest` is that digest | — |
 | [Q-SIG-51](spec/signatures.md#q-sig-51--a-remotes-npm-attestations-are-stored-at-the-path-of-their-endpoint) | A remote's npm attestations are stored at the path of their endpoint | Decided by the development agent | (a) The canonical path of a version's attestations document is `-/npm/v1/attestations/<name>@<version>`, the endpoint's path | — |
 | [Q-SIG-52](spec/signatures.md#q-sig-52--the-origin-is-recorded-at-every-file-a-client-sent) | The origin is recorded at every file a client sent | Decided by the development agent | (a) Every file of an upload that the client sent records the origin; a file Quader derives from it (`Generated`) records none | [ADR-228](#adr-228--the-format-contract-declares-every-formats-signatures-and-a-signature-is-never-a-version) |
-| [Q-SIG-53](spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-with-a-code-signing-certificate) | The signing key is ECDSA P-256 with a code-signing certificate | Decided by the development agent | (a) An ECDSA P-256 key; a leaf with `codeSigning` and an alternative name | [ADR-230](#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker) |
+| [Q-SIG-53](spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only) | The signing key is ECDSA P-256 or P-384, or RSA; npm signs with P-256 only | Decided by the development agent on 2026-12-09 after the owner's answer | (b) P-256, P-384 or RSA; npm signs only with P-256 | [ADR-230](#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker) |
 | [Q-SIG-54](spec/signatures.md#q-sig-54--where-the-key-lives-in-each-way-and-the-helm-values-win) | Where the key lives in each way, and the Helm values win | Decided by the development agent | (a) The Helm way: a Secret, existing or issued by cert-manager, mounted into the worker pods only, the key never in the database; the upload: sealed in the database by the key ring; while the values name an identity it is the installation's, an upload is refused and a stored one unused | — |
 | [Q-SIG-55](spec/signatures.md#q-sig-55--the-upload-is-a-certificate-request-for-a-key-quader-makes-an-import-is-a-detail) | The upload is a certificate request for a key Quader makes; an import is a detail | Decided by the development agent | (a) Quader makes the key and a request; the administrator uploads the certificate the CA issued; an import of a key and its certificate behind **More options** | — |
 | [Q-SIG-56](spec/signatures.md#q-sig-56--only-the-worker-holds-the-key-and-a-job-signs) | Only the worker holds the key, and a job signs | Decided by the development agent | (a) The worker alone, by the job `signing` right after the commit | — |
@@ -14144,6 +14151,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-422](spec/signatures.md#q-sig-422--a-writers-head-through-the-gate-is-not-a-read-it-is-served-and-neither-counted-nor-written) | A writer's HEAD through the gate is not a read: it is served and neither counted nor written | Decided by the development agent | (a) A writer's `HEAD` is decided and served as before, and `WriterRead` records nothing for it; a `GET` (and a `Range` of it) is counted and written as before | — |
 | [Q-SIG-423](spec/signatures.md#q-sig-423--the-signature-has-a-status-badge-in-every-state) | The signature has a status badge, in every state | Decided by the development agent on 2026-12-01 (the status badges' package 1, the research's open question 3) | (a) A badge **Signature** in every state, **No signature** where the product draws none | — |
 | [Q-SIG-424](spec/signatures.md#q-sig-424--a-signers-block-lists-the-releases-of-its-artifacts-for-withdrawal-and-withdraws-none-by-itself) | A signer's block lists the releases of its artifacts for withdrawal and withdraws none by itself | Decided by the development agent under the owner's rule of 2026-12-02 | (b) The impact lists them apart; the block's dialog offers **Withdraw these releases**, not chosen; one list of every release in the dashboard | — |
+| [Q-SIG-425](spec/signatures.md#q-sig-425--the-key-requests-type-is-chosen-behind-more-options-p-256-in-the-field-p-384-and-rsa-3072-to-choose) | The key request's type is chosen behind More options: P-256 in the field, P-384 and RSA 3072 to choose | Decided by the development agent on 2026-12-09, with [Q-SIG-53](spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only) (b) | (a) A field **Key type** behind **More options**, ECDSA P-256 its value, ECDSA P-384 and RSA of 3072 bits to choose | [ADR-230](#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker) |
+| [Q-SIG-426](spec/signatures.md#q-sig-426--rsa-of-2048-3072-or-4096-bits-and-no-other-size) | RSA of 2048, 3072 or 4096 bits, and no other size | Decided by the development agent on 2026-12-09, with Q-SIG-53 (b) | (a) 2048, 3072 and 4096 bits, PKCS#1 v1.5 with SHA-256 | [ADR-230](#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker) |
+| [Q-SIG-427](spec/signatures.md#q-sig-427--a-key-of-another-type-is-refused-with-the-list-of-the-accepted-ones) | A key of another type is refused with the list of the accepted ones | Decided by the development agent on 2026-12-09, with Q-SIG-53 (b) | (a) The check `key_type` of R-SIG-045 names the type it got and the accepted ones: "the key is RSA of 1024 bits; an identity's key is ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits" | [ADR-230](#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker) |
+| [Q-SIG-428](spec/signatures.md#q-sig-428--the-charts-certificate-asks-for-the-key-type-of-its-values-ecdsa-256-by-default) | The chart's certificate asks for the key type of its values, ECDSA 256 by default | Decided by the development agent on 2026-12-09, with Q-SIG-53 (b) | (a). cert-manager writes an RSA key in PKCS#1, which the key file takes (R-SIG-046). | [ADR-230](#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker) |
 
 </details>
 
@@ -14456,10 +14467,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-948 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+951 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 948 questions</summary>
+<summary>Q-UI: 951 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15410,6 +15421,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1861](spec/api-and-ui.md#q-ui-1861--a-delegation-is-a-page-of-its-issuer-and-starts-with-read-and-deploy) | A delegation is a page of its issuer and starts with read and deploy | Decided by the development agent | (a) A page under the issuer, `…/delegations/new` and `…/delegations/{id}`; a new one with read and deploy ticked and 900 seconds in the lifetime | — |
 | [Q-UI-1865](spec/api-and-ui.md#q-ui-1865--a-link-whose-creator-can-no-longer-publish-is-paused-with-the-sentence-why) | A link whose creator can no longer publish is paused, with the sentence why | Decided by the development agent | (a) The word **Paused** in the state's badge, and below the row the sentence "The person who created it can no longer publish here. It opens again when they can." | — |
 | [Q-UI-1866](spec/api-and-ui.md#q-ui-1866--show-link-only-on-the-callers-own-link-every-live-link-is-revoked) | Show link only on the caller's own link; every live link is revoked | Decided by the development agent | (a) **Show link** on the caller's own live link alone; every live row, the caller's or another's, keeps **Revoke** in its menu | — |
+| [Q-UI-1867](spec/api-and-ui.md#q-ui-1867--the-key-type-of-a-key-request-is-a-field-behind-more-options-ecdsa-p-256-its-value) | The key type of a key request is a field behind More options, ECDSA P-256 its value | Decided by the development agent | (a) A select **Key type** in the form's **More options**, after the e-mail address: "ECDSA P-256", "ECDSA P-384", "RSA 3072", the first its value | — |
+| [Q-UI-1868](spec/api-and-ui.md#q-ui-1868--the-identitys-facts-name-its-key-and-say-when-npm-packages-are-not-signed-with-it) | The identity's facts name its key, and say when npm packages are not signed with it | Decided by the development agent | (a) A fact **Key** with the type ("RSA 3072"), and for a key that is not P-256 under it "npm packages are not signed with this key type: npm's client takes an ECDSA P-256 key alone."; the fact **npm key ID** only where there is one | — |
+| [Q-UI-1869](spec/api-and-ui.md#q-ui-1869--the-key-types-field-says-that-npm-signs-with-p-256-alone) | The key type's field says that npm signs with P-256 alone | Decided by the development agent | (a) A hint under the field, always shown: "npm's client takes an ECDSA P-256 key alone: with another type, packages of local npm repositories carry no registry signature." | — |
 | [Q-UI-1870](spec/api-and-ui.md#q-ui-1870--why-repositories-are-not-covered-is-a-short-list-under-the-coverage-line-without-links) | Why repositories are not covered is a short list under the coverage line, without links | Decided by the development agent on 2026-12-09, with [Q-VULN-343](spec/vulnerability-scanning.md#q-vuln-343--the-summary-counts-the-repositories-that-are-not-covered-by-the-state-that-says-why) | (a), and no reason is a link. | — |
 
 </details>

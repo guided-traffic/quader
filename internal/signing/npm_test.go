@@ -69,10 +69,16 @@ func TestR_SIG_050_ASignatureOfTheSignerVerifiesWithPacotesCheck(t *testing.T) {
 }
 
 // TestR_SIG_048_TheDocumentsServeTheSignaturesOfTheListedIdentities: the identities whose npm signatures the documents serve are the
-// current and every previous one while one is current, and none otherwise; pending, announced and retired never (R-SIG-045). Unit,
-// milliseconds.
+// current and every previous one while one is current, and none otherwise; pending, announced and retired never (R-SIG-045). An
+// identity whose key is not P-256 has no npm keyid: while it is current nothing is served, also of a previous P-256 identity (R-SIG-050).
+// Unit, milliseconds.
 func TestR_SIG_048_TheDocumentsServeTheSignaturesOfTheListedIdentities(t *testing.T) {
-	id := func(n int64, state string) signing.Identity { return signing.Identity{ID: n, State: state} }
+	id := func(n int64, state string) signing.Identity {
+		return signing.Identity{ID: n, State: state, NPMKeyID: "SHA256:k"}
+	}
+	other := func(n int64, state string) signing.Identity {
+		return signing.Identity{ID: n, State: state, KeyType: signing.KeyRSA3072}
+	}
 	for name, tc := range map[string]struct {
 		ids  []signing.Identity
 		want []int64
@@ -82,6 +88,8 @@ func TestR_SIG_048_TheDocumentsServeTheSignaturesOfTheListedIdentities(t *testin
 		"rotated and announced":    {[]signing.Identity{id(5, signing.StateAnnounced), id(4, signing.StateCurrent), id(2, signing.StatePrevious), id(1, signing.StateRetired), id(6, signing.StatePending)}, []int64{2, 4}},
 		"removed: previous alone":  {[]signing.Identity{id(2, signing.StatePrevious), id(4, signing.StatePrevious), id(5, signing.StateAnnounced)}, []int64{}},
 		"retired beside a current": {[]signing.Identity{id(1, signing.StateRetired), id(7, signing.StateCurrent)}, []int64{7}},
+		"an RSA identity current":  {[]signing.Identity{id(2, signing.StatePrevious), other(3, signing.StateCurrent)}, []int64{}},
+		"an RSA identity previous": {[]signing.Identity{other(2, signing.StatePrevious), id(3, signing.StateCurrent)}, []int64{3}},
 	} {
 		if got := signing.NPMServed(tc.ids); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: %v, want %v", name, got, tc.want)

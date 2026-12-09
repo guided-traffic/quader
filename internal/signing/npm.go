@@ -24,8 +24,12 @@ const NPMKeyType = "ecdsa-sha2-nistp256"
 const NPMExpiresLayout = "2006-01-02T15:04:05.000Z"
 
 // NPMKeyID is npm's keyid of an ECDSA P-256 key (R-SIG-050): "SHA256:" and the standard base64 without padding of the SHA-256 of the
-// key's SSH wire form, as ssh-keygen -l prints it and npmjs publishes it.
-func NPMKeyID(pub *ecdsa.PublicKey) (string, error) {
+// key's SSH wire form, as ssh-keygen -l prints it and npmjs publishes it. A key of another type has none: npm's client takes no other
+// (Q-SIG-53).
+func NPMKeyID(pub crypto.PublicKey) (string, error) {
+	if t, err := KeyTypeOf(pub); err != nil || !t.SignsNPM() {
+		return "", errors.New("npm keyid: npm takes an ECDSA P-256 key alone")
+	}
 	k, err := ssh.NewPublicKey(pub)
 	if err != nil {
 		return "", fmt.Errorf("npm keyid: %w", err)
@@ -52,23 +56,17 @@ func (k NPMKey) ExpiresText() string {
 	return k.Expires.UTC().Format(NPMExpiresLayout)
 }
 
-// NPMKeys is the keys document of a local npm repository for the identities (R-SIG-045's table, R-SIG-048): nothing while no identity is
-// current, so that an installation that stops signing reads as one without keys; else the announced and the current identity without an
-// expiry and every previous one with the moment it stopped signing, each keyid once with the state of its newest row. Pending and
-// retired identities are never listed.
+// NPMKeys is the keys document of a local npm repository for the identities (R-SIG-045's table, R-SIG-048): nothing while no identity
+// that signs npm is current (npmCurrent), so that an installation that signs no npm package reads as one without keys; else the announced
+// and the current identity without an expiry and every previous one with the moment it stopped signing, each keyid once with the state
+// of its newest row. Pending and retired identities and an identity whose key is not P-256 are never listed (Q-SIG-53).
 func NPMKeys(ids []Identity) []NPMKey {
-	current := false
-	for _, i := range ids {
-		if i.State == StateCurrent {
-			current = true
-		}
-	}
-	if !current {
+	if !npmCurrent(ids) {
 		return []NPMKey{}
 	}
 	newest := map[string]Identity{}
 	for _, i := range ids {
-		if !i.Listed() {
+		if !i.Listed() || !i.SignsNPM() {
 			continue
 		}
 		if n, ok := newest[i.NPMKeyID]; !ok || i.ID > n.ID {
@@ -158,22 +156,30 @@ func VerifyNPM(key string, message []byte, sig string) error {
 }
 
 // NPMServed is the ids of the identities whose npm signatures the documents serve (R-SIG-045, R-SIG-048): every current and previous
-// identity while one is current, none otherwise, ascending. What a document renders follows it; a change of it raises the revision of
-// every package whose document changes.
+// identity with a P-256 key while one of those is current, none otherwise, ascending. What a document renders follows it; a change of
+// it raises the revision of every package whose document changes.
 func NPMServed(ids []Identity) []int64 {
 	out := []int64{}
-	current := false
-	for _, i := range ids {
-		current = current || i.State == StateCurrent
-	}
-	if !current {
+	if !npmCurrent(ids) {
 		return out
 	}
 	for _, i := range ids {
-		if i.State == StateCurrent || i.State == StatePrevious {
+		if (i.State == StateCurrent || i.State == StatePrevious) && i.SignsNPM() {
 			out = append(out, i.ID)
 		}
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a] < out[b] })
 	return out
+}
+
+// npmCurrent reports whether the current identity signs npm (Q-SIG-53): while the current identity's key is not P-256 no npm package is
+// signed, and npm's client reports every unsigned package of a registry that lists keys as missing (npm 11.21.3
+// lib/utils/verify-signatures.js), so nothing of Quader's is on npm's wire, also not of a previous P-256 identity.
+func npmCurrent(ids []Identity) bool {
+	for _, i := range ids {
+		if i.State == StateCurrent && i.SignsNPM() {
+			return true
+		}
+	}
+	return false
 }

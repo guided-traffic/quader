@@ -3,7 +3,6 @@ package signing
 import (
 	"bytes"
 	"crypto"
-	"crypto/ecdsa"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
@@ -13,19 +12,21 @@ import (
 	"github.com/youmark/pkcs8"
 )
 
-// maxKeyPEM bounds an imported key's PEM: an ECDSA P-256 key is a few hundred bytes, encrypted with its parameters below 1 KiB.
+// maxKeyPEM bounds an imported key's PEM: an ECDSA key is a few hundred bytes, an RSA key of 4096 bits about 3.3 KiB, encrypted with
+// its parameters below 4 KiB.
 const maxKeyPEM = 16 << 10
 
 // ErrKeyFormat is a private key that cannot be read. Its text never holds key material.
 var ErrKeyFormat = errors.New("signing: the private key cannot be read")
 
-// ParseKey reads an imported private key (R-SIG-047): one PEM block of PKCS#8 ("PRIVATE KEY"), SEC 1 ("EC PRIVATE KEY") or encrypted
-// PKCS#8 ("ENCRYPTED PRIVATE KEY", PBES2 as openssl writes it), whose passphrase is used for this call alone. The key must be ECDSA on
-// P-256 (R-SIG-045). PKCS#12, an RSA key and the legacy encrypted PEM of OpenSSL (Proc-Type headers) are refused; the refusal names the
-// form, never the key.
-func ParseKey(text, passphrase []byte) (*ecdsa.PrivateKey, error) {
+// ParseKey reads an imported private key (R-SIG-047): one PEM block of PKCS#8 ("PRIVATE KEY"), SEC 1 ("EC PRIVATE KEY"), PKCS#1 ("RSA
+// PRIVATE KEY", as cert-manager writes an RSA key) or encrypted PKCS#8 ("ENCRYPTED PRIVATE KEY", PBES2 as openssl writes it), whose
+// passphrase is used for this call alone. The key must be of a type of KeyTypes (R-SIG-045, Q-SIG-427); another is refused with the
+// list of the accepted ones. PKCS#12 and the legacy encrypted PEM of OpenSSL (Proc-Type headers) are refused; the refusal names the form,
+// never the key.
+func ParseKey(text, passphrase []byte) (crypto.Signer, error) {
 	if len(text) > maxKeyPEM {
-		return nil, refuse(CheckMalformed, "the private key is larger than 16 KiB; an ECDSA P-256 key in PEM is a few hundred bytes")
+		return nil, refuse(CheckMalformed, "the private key is larger than 16 KiB; an RSA key of 4096 bits in PEM is about 3.3 KiB")
 	}
 	b, rest := pem.Decode(bytes.TrimSpace(text))
 	if b == nil {
@@ -46,6 +47,8 @@ func ParseKey(text, passphrase []byte) (*ecdsa.PrivateKey, error) {
 		k, err = x509.ParsePKCS8PrivateKey(b.Bytes)
 	case "EC PRIVATE KEY":
 		k, err = x509.ParseECPrivateKey(b.Bytes)
+	case "RSA PRIVATE KEY":
+		k, err = x509.ParsePKCS1PrivateKey(b.Bytes)
 	case "ENCRYPTED PRIVATE KEY":
 		if len(passphrase) == 0 {
 			return nil, refuse(CheckMalformed, "the key is encrypted: give its passphrase")
@@ -60,23 +63,19 @@ func ParseKey(text, passphrase []byte) (*ecdsa.PrivateKey, error) {
 			return nil, refuse(CheckMalformed, "the encrypted key does not open with the passphrase")
 		}
 	default:
-		return nil, refuse(CheckMalformed, "the PEM block is %s; give a PRIVATE KEY, EC PRIVATE KEY or ENCRYPTED PRIVATE KEY block", b.Type)
+		return nil, refuse(CheckMalformed, "the PEM block is %s; give a PRIVATE KEY, EC PRIVATE KEY, RSA PRIVATE KEY or ENCRYPTED PRIVATE KEY block", b.Type)
 	}
 	if err != nil {
 		return nil, refuse(CheckMalformed, "%s", ErrKeyFormat.Error())
 	}
-	ek, ok := k.(*ecdsa.PrivateKey)
+	s, ok := k.(crypto.Signer)
 	if !ok {
-		if s, ok := k.(crypto.Signer); ok {
-			_, perr := P256(s.Public())
-			return nil, perr
-		}
-		return nil, refuse(CheckKeyType, "the key is no ECDSA key; an identity's key is ECDSA on P-256")
+		return nil, refuse(CheckKeyType, "the key is %T; %s", k, acceptedText)
 	}
-	if _, err := P256(&ek.PublicKey); err != nil {
+	if _, err := KeyTypeOf(s.Public()); err != nil {
 		return nil, err
 	}
-	return ek, nil
+	return s, nil
 }
 
 // The bounds of the derivation that opens an encrypted PKCS#8 key (R-SIG-047). PBES2 names its own cost, and the derivation runs with

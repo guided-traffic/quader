@@ -15,7 +15,7 @@ package store
 
 import (
 	"context"
-	"crypto/ecdsa"
+	"crypto"
 	"crypto/sha256"
 	"crypto/x509"
 	"errors"
@@ -141,8 +141,8 @@ func identities(ctx context.Context, qs *q.Queries) ([]signing.Identity, error) 
 
 func identityOf(r q.SigningIdentitiesRow) signing.Identity {
 	i := signing.Identity{
-		ID: r.ID, Source: r.Source, State: r.State, PublicKey: r.PublicKey, NPMKeyID: r.NpmKeyid, CSR: r.Csr,
-		Certificate: r.Certificate, Chain: r.Chain, Subject: r.Subject, Issuer: r.Issuer, Names: r.Names,
+		ID: r.ID, Source: r.Source, State: r.State, PublicKey: r.PublicKey, KeyType: signing.KeyTypeOfDER(r.PublicKey), NPMKeyID: r.NpmKeyid,
+		CSR: r.Csr, Certificate: r.Certificate, Chain: r.Chain, Subject: r.Subject, Issuer: r.Issuer, Names: r.Names,
 		NotBefore: parseTime(r.NotBefore), NotAfter: parseTime(r.NotAfter), AnnouncedAt: parseTime(r.AnnouncedAt),
 		CurrentAt: parseTime(r.CurrentAt), ExpiresAt: parseTime(r.ExpiresAt), RetiredAt: parseTime(r.RetiredAt),
 		CreatedAt: parseTime(r.CreatedAt), CreatedBy: r.CreatedByName,
@@ -249,7 +249,7 @@ func refuseManaged(l locked, managed bool) error {
 	return nil
 }
 
-// CreateKey makes a pending key for a key request (R-SIG-047): an ECDSA P-256 key, sealed under the key ring's active key for its row in
+// CreateKey makes a pending key for a key request (R-SIG-047): a key of the request's type (Q-SIG-425), sealed under the key ring's active key for its row in
 // the transaction that writes the row, and the PKCS#10 request for the subject and alternative names. The plaintext key is forgotten
 // when the call returns. 409 signing_identity_managed while the Helm values name an identity, 409 signing_identity_pending while a key
 // is pending.
@@ -261,7 +261,7 @@ func (s *Store) CreateKey(ctx context.Context, actor audit.Actor, req signing.Ke
 	if s.o.Ring == nil {
 		return signing.Identity{}, errs.E(errs.Unavailable, errs.CodeUnavailable, "The key ring is not loaded on this replica.")
 	}
-	k, err := signing.NewKey()
+	k, err := signing.NewKey(req.KeyType)
 	if err != nil {
 		return signing.Identity{}, err
 	}
@@ -269,7 +269,7 @@ func (s *Store) CreateKey(ctx context.Context, actor audit.Actor, req signing.Ke
 	if err != nil {
 		return signing.Identity{}, err
 	}
-	pub, keySHA, npmID, err := publicParts(&k.PublicKey)
+	pub, keySHA, npmID, err := publicParts(k.Public())
 	if err != nil {
 		return signing.Identity{}, err
 	}
@@ -379,7 +379,7 @@ func (s *Store) Import(ctx context.Context, actor audit.Actor, keyPEM, passphras
 	if err != nil {
 		return signing.Identity{}, invalid("/chain", err)
 	}
-	pub, keySHA, npmID, err := publicParts(&k.PublicKey)
+	pub, keySHA, npmID, err := publicParts(k.Public())
 	if err != nil {
 		return signing.Identity{}, err
 	}
@@ -392,7 +392,7 @@ func (s *Store) Import(ctx context.Context, actor audit.Actor, keyPEM, passphras
 		if err := refuseManaged(l, managed); err != nil {
 			return err
 		}
-		checked, err := chain.Check(&k.PublicKey, l.now)
+		checked, err := chain.Check(k.Public(), l.now)
 		if err != nil {
 			return invalid("/chain", err)
 		}
@@ -670,15 +670,21 @@ func bounded(s string, n int) string {
 	return s[:n]
 }
 
-// publicParts are the public key's DER, its SHA-256 and npm's keyid.
-func publicParts(pub *ecdsa.PublicKey) ([]byte, [32]byte, string, error) {
+// publicParts are the public key's DER, its SHA-256 and npm's keyid, "" for a key that is not P-256 (Q-SIG-53).
+func publicParts(pub crypto.PublicKey) ([]byte, [32]byte, string, error) {
+	kt, err := signing.KeyTypeOf(pub)
+	if err != nil {
+		return nil, [32]byte{}, "", err
+	}
 	der, err := x509.MarshalPKIXPublicKey(pub)
 	if err != nil {
 		return nil, [32]byte{}, "", err
 	}
-	id, err := signing.NPMKeyID(pub)
-	if err != nil {
-		return nil, [32]byte{}, "", err
+	id := ""
+	if kt.SignsNPM() {
+		if id, err = signing.NPMKeyID(pub); err != nil {
+			return nil, [32]byte{}, "", err
+		}
 	}
 	return der, sumOf(der), id, nil
 }

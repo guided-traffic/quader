@@ -1,8 +1,7 @@
 package signing
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
+	"crypto"
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -39,21 +38,24 @@ type Subject struct {
 	CN, O, OU, L, ST, C string
 }
 
-// KeyRequest is what an administrator asks the CA for (R-SIG-047): the subject and the alternative names.
+// KeyRequest is what an administrator asks the CA for (R-SIG-047): the subject, the alternative names and the key's type (Q-SIG-425;
+// "" is P-256).
 type KeyRequest struct {
 	Subject Subject
 	URIs    []string
 	Emails  []string
+	KeyType KeyType
 }
 
 var countryCode = regexp.MustCompile(`^[A-Z]{2}$`)
 
-// Normalized fills the defaults of the form (common name "Quader signing"; the base URL as the URI when no alternative name is given)
-// and refuses a member out of its bounds: every field of the subject at most 64 characters, the country two capital letters, at most
+// Normalized fills the defaults of the form (common name "Quader signing"; the base URL as the URI when no alternative name is given;
+// the key type P-256) and refuses a member out of its bounds: a key type a request does not make (RequestKeyTypes), every field of the subject at most 64 characters, the country two capital letters, at most
 // 8 URIs (absolute, with a host, at most 512 characters) and 8 e-mail addresses (at most 254). The answer carries at least one
 // alternative name, which R-SIG-045 requires of the certificate.
 func (r KeyRequest) Normalized(baseURL string) (KeyRequest, error) {
-	out := KeyRequest{Subject: r.Subject}
+	kt, known := ParseKeyType(string(r.KeyType))
+	out := KeyRequest{Subject: r.Subject, KeyType: kt}
 	s := &out.Subject
 	for _, f := range []*string{&s.CN, &s.O, &s.OU, &s.L, &s.ST, &s.C} {
 		*f = strings.TrimSpace(*f)
@@ -69,6 +71,9 @@ func (r KeyRequest) Normalized(baseURL string) (KeyRequest, error) {
 		if utf8.RuneCountInString(f.v) > maxSubjectField {
 			bad("/subject/"+f.name, "At most 64 characters.")
 		}
+	}
+	if !known {
+		bad("/keyType", "A key request makes an ECDSA P-256 key (the default), an ECDSA P-384 key or an RSA key of 3072 bits.")
 	}
 	if s.C != "" && !countryCode.MatchString(s.C) {
 		bad("/subject/C", "The country is two capital letters (ISO 3166), such as DE.")
@@ -118,18 +123,10 @@ func oidKeyUsage() asn1.ObjectIdentifier    { return asn1.ObjectIdentifier{2, 5,
 func oidExtKeyUsage() asn1.ObjectIdentifier { return asn1.ObjectIdentifier{2, 5, 29, 37} }
 func oidCodeSigning() asn1.ObjectIdentifier { return asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 3} }
 
-// NewKey makes the identity's key: ECDSA on P-256 (Q-SIG-53).
-func NewKey() (*ecdsa.PrivateKey, error) {
-	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return nil, fmt.Errorf("make the signing key: %w", err)
-	}
-	return k, nil
-}
-
 // CertificateRequest is the PKCS#10 request (PEM) for the key and a normalized request: the subject, the URIs and the e-mail addresses
-// as alternative names, and the extensions digitalSignature and codeSigning, signed with the key.
-func CertificateRequest(key *ecdsa.PrivateKey, r KeyRequest) (string, error) {
+// as alternative names, and the extensions digitalSignature and codeSigning, signed with the key as crypto/x509 chooses for its type
+// (ECDSA with SHA-256 for P-256 and SHA-384 for P-384, RSA with SHA-256 and PKCS#1 v1.5).
+func CertificateRequest(key crypto.Signer, r KeyRequest) (string, error) {
 	ku, err := asn1.Marshal(asn1.BitString{Bytes: []byte{0x80}, BitLength: 1})
 	if err != nil {
 		return "", err

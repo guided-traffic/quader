@@ -21735,8 +21735,9 @@ export interface components {
             notAfter: string | null;
             /** @description The lower-case hex SHA-256 of the certificate, "" while pending. */
             fingerprint: string;
-            /** @description npm's keyid of the key (R-SIG-050). */
-            npmKeyId: string;
+            keyType: components["schemas"]["SigningKeyType"];
+            /** @description npm's keyid of the key (R-SIG-050); null for a key that is not ECDSA P-256, which signs no npm package (Q-SIG-53). */
+            npmKeyId: string | null;
             /** @description The lower-case hex SHA-256 of the public key. */
             keySha256: string;
             /** @description The PEM certificate request of a pending key (R-SIG-047). */
@@ -21795,8 +21796,19 @@ export interface components {
             ST?: string;
             C?: string;
         };
+        /**
+         * @description The type of an identity's key (R-SIG-045, Q-SIG-53): ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits. npm's registry signature is made with ecdsa-p256 alone.
+         * @enum {string}
+         */
+        SigningKeyType: "ecdsa-p256" | "ecdsa-p384" | "rsa-2048" | "rsa-3072" | "rsa-4096";
         /** @description A key request (R-SIG-047). Without a URI and an e-mail address the URI is `server.base_url`. */
         SigningKeyRequest: {
+            /**
+             * @description The type of the key Quader makes (Q-SIG-425).
+             * @default ecdsa-p256
+             * @enum {string}
+             */
+            keyType: "ecdsa-p256" | "ecdsa-p384" | "rsa-3072";
             subject?: components["schemas"]["SigningSubject"];
             uris?: string[];
             emails?: string[];

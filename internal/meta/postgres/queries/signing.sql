@@ -6,7 +6,7 @@
 
 -- name: SigningIdentities :many
 -- Every identity in every state, oldest first, without its private part.
-SELECT i.id, i.source, i.state, i.public_key, i.key_sha256, i.npm_keyid, COALESCE(i.csr, '')::text AS csr,
+SELECT i.id, i.source, i.state, i.public_key, i.key_sha256, COALESCE(i.npm_keyid, '')::text AS npm_keyid, COALESCE(i.csr, '')::text AS csr,
        COALESCE(i.certificate, ''::bytea)::bytea AS certificate, COALESCE(i.cert_sha256, ''::bytea)::bytea AS cert_sha256,
        i.chain, COALESCE(i.subject, '')::text AS subject, COALESCE(i.issuer, '')::text AS issuer, i.names,
        COALESCE(to_char(i.not_before AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '')::text AS not_before,
@@ -44,7 +44,7 @@ SELECT nextval(pg_get_serial_sequence('signing_identities', 'id'))::bigint AS id
 INSERT INTO signing_identities (id, source, state, public_key, key_sha256, npm_keyid, sealed_key, csr, certificate, cert_sha256, chain,
                                 subject, issuer, names, not_before, not_after, announced_at, current_at, created_by)
 VALUES (sqlc.arg(id)::bigint, sqlc.arg(source)::text, sqlc.arg(state)::text, sqlc.arg(public_key)::bytea, sqlc.arg(key_sha256)::bytea,
-        sqlc.arg(npm_keyid)::text, NULLIF(sqlc.arg(sealed_key)::text, ''), NULLIF(sqlc.arg(csr)::text, ''),
+        NULLIF(sqlc.arg(npm_keyid)::text, ''), NULLIF(sqlc.arg(sealed_key)::text, ''), NULLIF(sqlc.arg(csr)::text, ''),
         NULLIF(sqlc.arg(certificate)::bytea, ''::bytea), NULLIF(sqlc.arg(cert_sha256)::bytea, ''::bytea), sqlc.arg(chain)::bytea[],
         NULLIF(sqlc.arg(subject)::text, ''), NULLIF(sqlc.arg(issuer)::text, ''), sqlc.arg(names)::text[],
         NULLIF(sqlc.arg(not_before)::text, '')::timestamptz, NULLIF(sqlc.arg(not_after)::text, '')::timestamptz,

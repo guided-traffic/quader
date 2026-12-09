@@ -2,7 +2,10 @@ package key_test
 
 import (
 	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/base64"
+	"encoding/pem"
 	"errors"
 	"os"
 	"path/filepath"
@@ -46,7 +49,7 @@ func TestR_SIG_047_ASealedKeyOpensUnderItsOwnRowAlone(t *testing.T) {
 		t.Fatalf("the sealed value %q", sealed[:16])
 	}
 	p, err := key.Open(r, 3, sealed)
-	if err != nil || !p.Public().Equal(&k.PublicKey) {
+	if err != nil || !k.PublicKey.Equal(p.Public()) {
 		t.Fatalf("open: %v", err)
 	}
 	if _, err := key.Open(r, 4, sealed); !errors.Is(err, secrets.ErrAuthentication) {
@@ -60,9 +63,10 @@ func TestR_SIG_047_ASealedKeyOpensUnderItsOwnRowAlone(t *testing.T) {
 	}
 }
 
-// TestR_SIG_046_TheKeyFileIsReadAsAKeyOnP256: an unencrypted PKCS#8 key file is read with the digest of its bytes; a missing file names
-// the path and an RSA key the check, never the key.
-func TestR_SIG_046_TheKeyFileIsReadAsAKeyOnP256(t *testing.T) {
+// TestR_SIG_046_TheKeyFileIsReadAsAKeyOfAnAcceptedType: an unencrypted PKCS#8 key file is read with the digest of its bytes, and an RSA
+// key in PKCS#1 as cert-manager writes it; a missing file names the path, an RSA key of 1024 bits and a broken key the check, never the
+// key. Unit, milliseconds, the RSA keys of signingtest's testdata.
+func TestR_SIG_046_TheKeyFileIsReadAsAKeyOfAnAcceptedType(t *testing.T) {
 	dir := t.TempDir()
 	k := signingtest.Key(t)
 	path := filepath.Join(dir, "tls.key")
@@ -70,11 +74,24 @@ func TestR_SIG_046_TheKeyFileIsReadAsAKeyOnP256(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, d, err := key.ReadFile(path)
-	if err != nil || !p.Public().Equal(&k.PublicKey) || d == ([32]byte{}) {
+	if err != nil || !k.PublicKey.Equal(p.Public()) || d == ([32]byte{}) {
 		t.Fatalf("read: %v", err)
 	}
 	if _, _, err := key.ReadFile(filepath.Join(dir, "none")); err == nil || !strings.Contains(err.Error(), "none") {
 		t.Errorf("a missing file: %v", err)
+	}
+	rk := signingtest.TestKey(t, signingtest.KeyRSA3072).(*rsa.PrivateKey)
+	if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(rk)}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if p, _, err := key.ReadFile(path); err != nil || !rk.PublicKey.Equal(p.Public()) {
+		t.Errorf("an RSA key in PKCS#1: %v", err)
+	}
+	if err := os.WriteFile(path, signingtest.KeyPEM(t, signingtest.TestKey(t, signingtest.KeyRSA1024)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := key.ReadFile(path); signing.RefusalOf(err) == nil || signing.RefusalOf(err).Check != signing.CheckKeyType {
+		t.Errorf("an RSA key of 1024 bits: %v", err)
 	}
 	if err := os.WriteFile(path, []byte("-----BEGIN PRIVATE KEY-----\nAAAA\n-----END PRIVATE KEY-----\n"), 0o600); err != nil {
 		t.Fatal(err)

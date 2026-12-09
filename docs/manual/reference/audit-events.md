@@ -362,8 +362,8 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `signature.settings.changed` | with the change | `after`, `before` |
 | `signature.signer.blocked` | with the change | `id`, `issuer`, `kind`, `reason`, `value` |
 | `signature.signer.unblocked` | with the change | `id`, `issuer`, `kind`, `value` |
-| `signing.identity.installed` | with the change | `fingerprint`, `id`, `issuer`, `notAfter`, `npmKeyId`, `source`, `state`, `subject` |
-| `signing.identity.key_created` | with the change | `id`, `keySha256`, `names`, `subject` |
+| `signing.identity.installed` | with the change | `fingerprint`, `id`, `issuer`, `keyType`, `notAfter`, `npmKeyId`, `source`, `state`, `subject` |
+| `signing.identity.key_created` | with the change | `id`, `keySha256`, `keyType`, `names`, `subject` |
 | `signing.identity.refused` | after the request | `check`, `fingerprint`, `reason` |
 | `signing.identity.removed` | with the change | `fingerprint`, `id` |
 | `signing.identity.retired` | with the change | `fingerprint`, `id`, `signatures` |

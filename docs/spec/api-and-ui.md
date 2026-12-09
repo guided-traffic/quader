@@ -37359,6 +37359,52 @@ Context: only a link's creator is shown it again. Another who may manage the lin
 **Choice:** (a). The button's word is **Show link**, so that it reads alone in a row without the hint beside it. **Applied:**
 [file-link-model.ts](../../web/src/app/features/file-links/file-link-model.ts), [file-link-dialog.ts](../../web/src/app/features/file-links/file-link-dialog.ts); R-UI-278.
 
+### Q-UI-1867 · The key type of a key request is a field behind More options, ECDSA P-256 its value
+
+Status: **Decided by the development agent** (2026-12-09, with [signatures.md](signatures.md) Q-SIG-53 and Q-SIG-425); it stands until the
+owner objects.
+
+Context: **Create signing key** makes a key of one of three types; P-256 is the one npm signs with, and a plain administrator has no reason
+to choose.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) A select **Key type** in the form's **More options**, after the e-mail address: "ECDSA P-256", "ECDSA P-384", "RSA 3072", the first its value (chosen) | The request always sends `keyType` | The plain path is the form as it was; the default is a value in the field | A CA's profile that needs another type is one disclosure away |
+| (b) Three radio buttons in the main form | | Visible | A choice in the plain path that only an expert needs, against "details on demand" |
+| (c) An empty field with "P-256 if empty" beside it | | | A default must be a value in the field |
+
+**Choice:** (a). The select is as wide as its longest choice (the width `fit`). **Applied:**
+[signing-dialogs.ts](../../web/src/app/features/settings/signing-dialogs.ts); R-SIG-056.
+
+### Q-UI-1868 · The identity's facts name its key, and say when npm packages are not signed with it
+
+Status: **Decided by the development agent** (2026-12-09, with [signatures.md](signatures.md) Q-SIG-53); it stands until the owner objects.
+
+Context: an identity whose key is not P-256 signs every attestation and no npm package. The facts showed **npm key ID** for every identity.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) A fact **Key** with the type ("RSA 3072"), and for a key that is not P-256 under it "npm packages are not signed with this key type: npm's client takes an ECDSA P-256 key alone."; the fact **npm key ID** only where there is one (chosen) | The current, the announced and the pending identity alike | The reader learns at the identity, in plain words, what it does not sign and why | One line more for such a key |
+| (b) **npm key ID** with "none" | | Short | "none" does not say that packages go unsigned |
+| (c) A warning banner over the section | | Loud | Nothing is wrong: the installation chose its CA's type |
+
+**Choice:** (a). **Applied:** [signing-identity.html](../../web/src/app/features/settings/signing-identity.html); R-SIG-056.
+
+### Q-UI-1869 · The key type's field says that npm signs with P-256 alone
+
+Status: **Decided by the development agent** (2026-12-09, with [signatures.md](signatures.md) Q-SIG-53 and Q-SIG-425); it stands until the
+owner objects.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) A hint under the field, always shown: "npm's client takes an ECDSA P-256 key alone: with another type, packages of local npm repositories carry no registry signature." (chosen) | Tied to the field by `aria-describedby` | The consequence is read before the choice, by a screen reader too | A sentence in the details |
+| (b) The hint only once another type is chosen | | Quieter | The choice is made before its consequence appears |
+| (c) Nothing at the request; only the identity's facts | | | The administrator learns it after the CA has issued the certificate |
+
+**Choice:** (a). The form's lead no longer names the key's type. **Applied:**
+[signing-dialogs.ts](../../web/src/app/features/settings/signing-dialogs.ts), the select's `hint` of
+[fields.ts](../../web/src/app/shared/access/fields.ts); R-SIG-056.
+
 ## What this does not cover
 
 ### H-2690 · A file of a disabled repository offers its address in the search

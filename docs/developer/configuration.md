@@ -489,7 +489,8 @@ it ([H-1170](../security/artifact-signatures.md#h-1170--without-internet-the-pub
 ### The signing section
 
 The keys come from the struct tags of [internal/config/signing.go](../../internal/config/signing.go) (R-SIG-058). Quader signs with one identity
-per installation, an ECDSA P-256 key with a code-signing certificate of the company's CA (R-SIG-045). It comes from the files of the Helm
+per installation, a key (ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits; npm signs with P-256 alone) with a code-signing
+certificate of the company's CA (R-SIG-045). It comes from the files of the Helm
 values (`identity.*`, which the chart sets from `signing.identity` and mounts into the worker pods alone, see [Helm values](../manual/reference/helm-values.md)) or from
 the admin area, where an administrator creates a key and uploads the certificate the CA issued for its request (R-SIG-047). The loader refuses,
 naming the key, `cert_file` without `key_file` or the reverse, `ca_file` without them, a path that is not clean and absolute, and a value out of

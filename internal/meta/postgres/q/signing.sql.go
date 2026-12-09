@@ -292,7 +292,7 @@ func (q *Queries) SigningEnqueueWorkWhileCurrent(ctx context.Context, arg Signin
 
 const signingIdentities = `-- name: SigningIdentities :many
 
-SELECT i.id, i.source, i.state, i.public_key, i.key_sha256, i.npm_keyid, COALESCE(i.csr, '')::text AS csr,
+SELECT i.id, i.source, i.state, i.public_key, i.key_sha256, COALESCE(i.npm_keyid, '')::text AS npm_keyid, COALESCE(i.csr, '')::text AS csr,
        COALESCE(i.certificate, ''::bytea)::bytea AS certificate, COALESCE(i.cert_sha256, ''::bytea)::bytea AS cert_sha256,
        i.chain, COALESCE(i.subject, '')::text AS subject, COALESCE(i.issuer, '')::text AS issuer, i.names,
        COALESCE(to_char(i.not_before AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'), '')::text AS not_before,
@@ -384,7 +384,7 @@ const signingInsertIdentity = `-- name: SigningInsertIdentity :exec
 INSERT INTO signing_identities (id, source, state, public_key, key_sha256, npm_keyid, sealed_key, csr, certificate, cert_sha256, chain,
                                 subject, issuer, names, not_before, not_after, announced_at, current_at, created_by)
 VALUES ($1::bigint, $2::text, $3::text, $4::bytea, $5::bytea,
-        $6::text, NULLIF($7::text, ''), NULLIF($8::text, ''),
+        NULLIF($6::text, ''), NULLIF($7::text, ''), NULLIF($8::text, ''),
         NULLIF($9::bytea, ''::bytea), NULLIF($10::bytea, ''::bytea), $11::bytea[],
         NULLIF($12::text, ''), NULLIF($13::text, ''), $14::text[],
         NULLIF($15::text, '')::timestamptz, NULLIF($16::text, '')::timestamptz,

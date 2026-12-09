@@ -1,5 +1,5 @@
 // Package signingtest makes the company CA of the tests of Quader's signing identity in process (signatures.md R-SIG-060): a root, an
-// intermediate and code-signing leaves for ECDSA P-256 keys with crypto/x509, as R-SIG-042 makes the company CA of stage 1, and the
+// intermediate and code-signing leaves for the identity's keys with crypto/x509, as R-SIG-042 makes the company CA of stage 1, and the
 // failing samples of R-SIG-045's table. One of the CAs a test makes stands for a signing service's own CA (the owner's three ways).
 package signingtest
 
@@ -11,6 +11,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"embed"
 	"encoding/pem"
 	"math/big"
 	"net/url"
@@ -51,6 +52,37 @@ func Key(t testing.TB) *ecdsa.PrivateKey {
 		t.Fatal(err)
 	}
 	return k
+}
+
+// The keys of testdata/, made once with openssl genpkey (PKCS#8 PEM): a test reads an RSA or P-384 key instead of making one, so that it
+// stays in milliseconds. They sign nothing outside the tests.
+const (
+	KeyP384    = "ecdsa-p384"
+	KeyRSA3072 = "rsa-3072"
+	// KeyRSA1024 and KeyEd25519 are of types an identity's key never is (R-SIG-045).
+	KeyRSA1024 = "rsa-1024"
+	KeyEd25519 = "ed25519"
+)
+
+//go:embed testdata/*.pem
+var testKeys embed.FS
+
+// TestKey reads a key of testdata/ by its name (KeyP384, KeyRSA3072, KeyRSA1024, KeyEd25519).
+func TestKey(t testing.TB, name string) crypto.Signer {
+	t.Helper()
+	b, err := testKeys.ReadFile("testdata/" + name + ".pem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blk, _ := pem.Decode(b)
+	if blk == nil {
+		t.Fatalf("testdata/%s.pem holds no PEM block", name)
+	}
+	k, err := x509.ParsePKCS8PrivateKey(blk.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k.(crypto.Signer)
 }
 
 // Leaf is what a leaf the CA issues looks like; the zero value of a member is the passing default: a code-signing end-entity certificate

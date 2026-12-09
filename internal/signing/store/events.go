@@ -50,18 +50,20 @@ func keyCreatedEvent(actor audit.Actor, id int64, req signing.KeyRequest, keySHA
 		Type: audit.EventSigningKeyCreated, Actor: actor, Outcome: audit.Success, Subject: subject(subj),
 		Details: details(map[string]any{
 			"id": id, "subject": subjectText(req.Subject), "names": names(req.URIs, req.Emails), "keySha256": hex.EncodeToString(keySHA[:]),
+			"keyType": string(req.KeyType),
 		}),
 	}
 }
 
 func installedEvent(actor audit.Actor, i signing.Identity) audit.Event {
-	return audit.Event{
-		Type: audit.EventSigningInstalled, Actor: actor, Outcome: audit.Success, Subject: subject(i),
-		Details: details(map[string]any{
-			"id": i.ID, "source": i.Source, "state": i.State, "subject": i.Subject, "issuer": i.Issuer,
-			"notAfter": i.NotAfter.UTC().Format(time.RFC3339), "fingerprint": i.Fingerprint(), "npmKeyId": i.NPMKeyID,
-		}),
+	d := map[string]any{
+		"id": i.ID, "source": i.Source, "state": i.State, "subject": i.Subject, "issuer": i.Issuer,
+		"notAfter": i.NotAfter.UTC().Format(time.RFC3339), "fingerprint": i.Fingerprint(), "keyType": string(i.KeyType),
 	}
+	if i.SignsNPM() {
+		d["npmKeyId"] = i.NPMKeyID
+	}
+	return audit.Event{Type: audit.EventSigningInstalled, Actor: actor, Outcome: audit.Success, Subject: subject(i), Details: details(d)}
 }
 
 func switchedEvent(actor audit.Actor, id, previous int64) audit.Event {

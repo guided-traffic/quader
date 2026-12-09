@@ -1,13 +1,14 @@
 // Package signing is Quader's own signing identity, stage 2 of signatures.md (R-SIG-045 to R-SIG-049, R-SIG-055, R-SIG-057 to
 // R-SIG-059): what an identity must be and the checks of its material (material.go), its states and their transitions (states.go),
-// npm's keyid and keys document (npm.go), the key request and the import of an uploaded identity (request.go, importkey.go), the
-// trusted root and the chain anyone may fetch (root.go), the store of the identities and of the job's work (store.go, work.go), its
-// audit events and the replay of what withdrew an identity (events.go, journal.go), and the snapshot every replica reads the public
-// parts from (snapshot.go).
+// the types of its key (keytype.go), npm's keyid and keys document (npm.go), the key request and the import of an uploaded identity
+// (request.go, importkey.go), the trusted root and the chain anyone may fetch (root.go), the store of the identities and of the job's
+// work (store.go, work.go), its audit events and the replay of what withdrew an identity (events.go, journal.go), and the snapshot every
+// replica reads the public parts from (snapshot.go).
 //
-// One identity per installation (Q-SIG-13): an ECDSA P-256 key with a code-signing certificate of the company's CA. It comes from the
-// Helm values (a Secret mounted into the worker pods alone; the private key is never stored, R-SIG-046) or from the admin area (a key
-// Quader makes and seals with the key ring, R-SIG-047). The private key is opened by internal/signing/key and held by the worker's job
+// One identity per installation (Q-SIG-13): an ECDSA P-256 or P-384 key or an RSA key of 2048, 3072 or 4096 bits with a code-signing
+// certificate of the company's CA (Q-SIG-53); npm signs with P-256 alone. It comes from the Helm values (a Secret mounted into the worker
+// pods alone; the private key is never stored, R-SIG-046) or from the admin area (a key Quader makes and seals with the key ring,
+// R-SIG-047). The private key is opened by internal/signing/key and held by the worker's job
 // (internal/signing/job) alone (R-SIG-049); this package never opens one.
 package signing
 
@@ -87,8 +88,10 @@ type Identity struct {
 	ID     int64
 	Source string
 	State  string
-	// PublicKey is the DER SubjectPublicKeyInfo, KeySHA256 its SHA-256, NPMKeyID npm's keyid of it (R-SIG-050).
+	// PublicKey is the DER SubjectPublicKeyInfo, KeyType its type (Q-SIG-53), KeySHA256 its SHA-256, NPMKeyID npm's keyid of it, ""
+	// for a key that is not P-256 (R-SIG-050).
 	PublicKey []byte
+	KeyType   KeyType
 	KeySHA256 [32]byte
 	NPMKeyID  string
 	// CSR is the PEM request of a pending key (R-SIG-047).
@@ -127,6 +130,9 @@ func (i Identity) Expired(now time.Time) bool { return !i.NotAfter.IsZero() && !
 
 // SignsAt reports whether the identity may sign at now: current, with a certificate that has not expired.
 func (i Identity) SignsAt(now time.Time) bool { return i.State == StateCurrent && !i.Expired(now) }
+
+// SignsNPM reports whether the identity's key makes npm's registry signature: a P-256 key, the one with an npm keyid (Q-SIG-53).
+func (i Identity) SignsNPM() bool { return i.NPMKeyID != "" }
 
 // Listed reports whether npm's keys endpoint lists the identity's key while some identity is current (R-SIG-045's table): announced,
 // current and previous; never pending or retired.

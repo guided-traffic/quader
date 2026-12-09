@@ -60,7 +60,8 @@ func TestR_SIG_050_TheKeyIDOfNpmjsPublishedKeysIsComputedFromTheirKey(t *testing
 
 // TestR_SIG_048_TheKeysDocumentForEachCombinationOfStates: nothing while no identity is current, whatever previous identities exist;
 // with a current identity the announced and the current key without an expiry and every previous one with the moment it stopped
-// signing, newest first; pending and retired never; a renewal with the same key once, with the state of its newest row.
+// signing, newest first; pending and retired never; a renewal with the same key once, with the state of its newest row. An identity
+// whose key is not P-256 is never listed, and while it is current nothing is (R-SIG-050, Q-SIG-53).
 func TestR_SIG_048_TheKeysDocumentForEachCombinationOfStates(t *testing.T) {
 	at := func(h int) time.Time { return time.Date(2027, 2, 1, h, 0, 0, 0, time.UTC) }
 	id := func(n int64, state, keyid string, expires time.Time) signing.Identity {
@@ -75,6 +76,9 @@ func TestR_SIG_048_TheKeysDocumentForEachCombinationOfStates(t *testing.T) {
 	oldCert := id(7, signing.StatePrevious, "SHA256:k", at(3))
 	renewal := id(8, signing.StateCurrent, "SHA256:k", time.Time{})
 	removedRenewal := id(9, signing.StatePrevious, "SHA256:k", at(4))
+	rsaCurrent := id(10, signing.StateCurrent, "", time.Time{})
+	rsaAnnounced := id(11, signing.StateAnnounced, "", time.Time{})
+	p384Previous := id(12, signing.StatePrevious, "", at(6))
 
 	render := func(ids ...signing.Identity) string {
 		out := ""
@@ -98,6 +102,8 @@ func TestR_SIG_048_TheKeysDocumentForEachCombinationOfStates(t *testing.T) {
 		"current and previous":         {[]signing.Identity{current, prevOld, prevNew, retired, pending}, "SHA256:c=;SHA256:n=2027-02-01T05:00:00.000Z;SHA256:o=2027-02-01T01:00:00.000Z;"},
 		"a renewal with the same key":  {[]signing.Identity{oldCert, renewal}, "SHA256:k=;"},
 		"the newest row of a key wins": {[]signing.Identity{current, oldCert, removedRenewal}, "SHA256:c=;SHA256:k=2027-02-01T04:00:00.000Z;"},
+		"an RSA identity current":      {[]signing.Identity{rsaCurrent, prevOld, announced}, ""},
+		"other types beside a current": {[]signing.Identity{current, rsaAnnounced, p384Previous}, "SHA256:c=;"},
 	} {
 		if got := render(c.ids...); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)

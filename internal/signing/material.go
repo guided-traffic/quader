@@ -3,10 +3,7 @@ package signing
 import (
 	"bytes"
 	"crypto"
-	"crypto/ecdsa"
 	"crypto/ed25519"
-	"crypto/elliptic"
-	"crypto/rsa"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
@@ -124,19 +121,20 @@ func certificates(in []byte, what string) ([]*x509.Certificate, error) {
 }
 
 // Checked is material that passed every check of R-SIG-045: the leaf, the chain Quader serves (the intermediates of the built path and
-// then its self-signed root) and the key.
+// then its self-signed root), the key and its type.
 type Checked struct {
-	Leaf  *x509.Certificate
-	Chain []*x509.Certificate
-	Key   *ecdsa.PublicKey
+	Leaf    *x509.Certificate
+	Chain   []*x509.Certificate
+	Key     crypto.PublicKey
+	KeyType KeyType
 }
 
-// Check holds the chain and the identity's public key to every row of R-SIG-045's table at now: the key is ECDSA on P-256 and the
-// leaf's; the leaf is no CA, carries digitalSignature and codeSigning and at least one URI or e-mail address; it is valid at now with at
-// least 24 hours left; and a path to a self-signed root of the chain builds with crypto/x509 for codeSigning. The first check that
-// fails is the refusal.
+// Check holds the chain and the identity's public key to every row of R-SIG-045's table at now: the key is of a type of KeyTypes
+// (Q-SIG-53) and the leaf's; the leaf is no CA, carries digitalSignature and codeSigning and at least one URI or e-mail address; it is
+// valid at now with at least 24 hours left; and a path to a self-signed root of the chain builds with crypto/x509 for codeSigning. The
+// first check that fails is the refusal.
 func (c Chain) Check(pub crypto.PublicKey, now time.Time) (Checked, error) {
-	key, err := P256(pub)
+	kt, err := KeyTypeOf(pub)
 	if err != nil {
 		return Checked{}, err
 	}
@@ -144,8 +142,8 @@ func (c Chain) Check(pub crypto.PublicKey, now time.Time) (Checked, error) {
 	if leaf == nil {
 		return Checked{}, refuse(CheckMalformed, "the chain holds no certificate")
 	}
-	lk, ok := leaf.PublicKey.(*ecdsa.PublicKey)
-	if !ok || !lk.Equal(key) {
+	lk, ok := leaf.PublicKey.(interface{ Equal(crypto.PublicKey) bool })
+	if !ok || !lk.Equal(pub) {
 		return Checked{}, refuse(CheckPair, "the certificate is not for this key: its public key differs from the identity's")
 	}
 	if err := checkLeaf(leaf, now); err != nil {
@@ -159,29 +157,11 @@ func (c Chain) Check(pub crypto.PublicKey, now time.Time) (Checked, error) {
 	if err != nil {
 		return Checked{}, err
 	}
-	return Checked{Leaf: leaf, Chain: path, Key: key}, nil
-}
-
-// P256 answers the key as an ECDSA public key on P-256, or the refusal of R-SIG-045's first row.
-func P256(pub crypto.PublicKey) (*ecdsa.PublicKey, error) {
-	switch k := pub.(type) {
-	case *ecdsa.PublicKey:
-		if k.Curve != elliptic.P256() {
-			return nil, refuse(CheckKeyType, "the key is ECDSA on %s; an identity's key is ECDSA on P-256, the one type npm's client accepts", k.Curve.Params().Name)
-		}
-		return k, nil
-	case nil:
-		return nil, refuse(CheckKeyType, "no key")
-	default:
-		return nil, refuse(CheckKeyType, "the key is %s; an identity's key is ECDSA on P-256, the one type npm's client accepts", keyName(pub))
-	}
+	return Checked{Leaf: leaf, Chain: path, Key: pub, KeyType: kt}, nil
 }
 
 func keyName(pub crypto.PublicKey) string {
-	switch pub.(type) {
-	case *rsa.PublicKey:
-		return "RSA"
-	case ed25519.PublicKey:
+	if _, ok := pub.(ed25519.PublicKey); ok {
 		return "Ed25519"
 	}
 	return fmt.Sprintf("%T", pub)

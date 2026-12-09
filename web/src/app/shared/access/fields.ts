@@ -214,7 +214,7 @@ export interface SelectOption {
         [disabled]="loading() !== null"
         [attr.aria-busy]="loading() !== null ? 'true' : null"
         [attr.aria-invalid]="shownError() ? 'true' : null"
-        [attr.aria-describedby]="shownError() ? id + '-error' : null"
+        [attr.aria-describedby]="describedBy()"
         (change)="value.set($any($event.target).value)"
         (blur)="rule.touched()"
       >
@@ -231,6 +231,9 @@ export interface SelectOption {
         <quader-spinner class="field-busy quader-spinner-delayed" />
       }
       </span>
+      @if (hint()) {
+        <p class="hint" [id]="id + '-hint'">{{ hint() }}</p>
+      }
     </div>
     @if (shownError(); as text) {
       <p class="field-error" [id]="id + '-error'">{{ text }}</p>
@@ -255,6 +258,9 @@ export interface SelectOption {
     .field:has(+ .field-error) {
       margin-block-end: var(--quader-space-1);
     }
+    .hint {
+      margin: 0;
+    }
     .field-error {
       margin: 0 0 var(--quader-space-3);
       color: var(--quader-status-bad);
@@ -277,9 +283,14 @@ export class SelectField {
   readonly loading = input<string | null>(null);
   /** What the setting does, behind the help sign after the label (R-UI-267); empty for none. */
   readonly help = input('');
+  /** A sentence under the select, as a text field's hint; empty for none. */
+  readonly hint = input('');
 
   protected readonly id = `quader-select-${nextFieldId++}`;
   protected readonly rule = revealRule();
   /** The error once the field was touched or its form submitted (`revealRule`). */
   protected readonly shownError = computed(() => (this.rule.reveal() ? this.error() : null));
+  protected readonly describedBy = computed(
+    () => [this.hint() ? this.id + '-hint' : '', this.shownError() ? this.id + '-error' : ''].filter((s) => s !== '').join(' ') || null,
+  );
 }

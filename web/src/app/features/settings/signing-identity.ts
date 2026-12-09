@@ -17,7 +17,8 @@ import { asApiError } from '../../shared/paged-resource';
 import {
   groupedDigest,
   signingDaysLeft,
-  signingRefusalText,
+  signingKeyTypeText,
+  signingRefusalParts,
   signingSourceText,
   signingStateText,
   signingValidity,
@@ -48,7 +49,8 @@ import { Unavailable } from '../../shared/ui/unavailable';
  * **Replace** and **Remove** unavailable with the key as their tooltip, R-UI-270; a refused pair of the files as a red line with its
  * reason), uploaded (the facts, **Replace**, **Remove**). The facts are the
  * subject, the issuer, the alternative names, the validity with "expires in 12 days" amber from 14 days and "expired" red, the
- * fingerprint, npm's key ID and the state, with **Download chain** and **Download trusted root**; an announced identity stands below with
+ * fingerprint, the key's type, npm's key ID (for a key that is not P-256 the sentence that npm packages are not signed with it,
+ * Q-UI-1868) and the state, with **Download chain** and **Download trusted root**; an announced identity stands below with
  * its switch; one quiet line says what the job `signing` has left to do. **Previous identities**, closed, each with its dates and
  * **Retire**. An administrator without the right reads the same
  * without a control. The writes need a recent sign-in: the app's re-authentication dialog asks for it, and the key request and the
@@ -127,7 +129,8 @@ import { Unavailable } from '../../shared/ui/unavailable';
       max-inline-size: var(--quader-settings-measure);
       margin-block: 0 var(--quader-space-3);
     }
-    .unused {
+    .unused,
+    .block {
       display: block;
     }
   `,
@@ -189,7 +192,7 @@ export class SigningIdentitySection {
   });
   protected readonly previousColumns = computed<readonly TableColumn[]>(() => [
     { id: 'identity', label: $localize`:@@signing.prev.col.identity:Identity`, width: '12rem', prefer: true },
-    { id: 'source', label: $localize`:@@signing.prev.col.source:Source`, width: '12rem' },
+    { id: 'source', label: $localize`:@@signing.prev.col.source:Source`, width: '13rem' },
     { id: 'until', label: $localize`:@@signing.prev.col.until:Valid until`, width: '7rem' },
     { id: 'signed', label: $localize`:@@signing.prev.col.signed:Signed`, width: '14rem' },
     ...(this.canWrite() ? [{ id: 'actions', label: $localize`:@@signing.prev.col.actions:Actions`, hideLabel: true }] : []),
@@ -199,9 +202,10 @@ export class SigningIdentitySection {
   protected readonly rootUrl = SIGNING_TRUSTED_ROOT_URL;
   protected readonly principal = personName;
   protected readonly grouped = groupedDigest;
+  protected readonly keyTypeText = signingKeyTypeText;
   protected readonly stateText = signingStateText;
   protected readonly sourceText = signingSourceText;
-  protected readonly refusalText = signingRefusalText;
+  protected readonly refusalParts = signingRefusalParts;
   protected readonly previousCaption = $localize`:@@signing.prev.caption:Previous signing identities`;
   protected readonly previousHint = $localize`:@@signing.prev.hint:Identities that signed before. Their npm signatures stay valid until you retire them.`;
   protected readonly copyFingerprint = $localize`:@@signing.copy-fingerprint:Copy fingerprint`;

@@ -811,7 +811,7 @@ scim:
     key: token                          # default token
 
 # ── Quader's signing identity (R-HA-071, docs/spec/signatures.md R-SIG-046) ──────────────
-# One identity per installation: an ECDSA P-256 key with a code-signing certificate of the company's CA, with which Quader signs as a
+# One identity per installation: a key with a code-signing certificate of the company's CA, with which Quader signs as a
 # registry and issues its attestations. At most one source. The Secret (tls.crt: the leaf and its intermediates, tls.key: the key,
 # ca.crt: the root) reaches the worker pods only, mounted at /var/run/secrets/quader/signing/; config.signing.identity.cert_file,
 # key_file and ca_file are set by the chart. A renewal reaches the workers without a restart and is announced before it signs
@@ -819,7 +819,7 @@ scim:
 # (Admin area › Settings › Signatures). The tuning keys are under config.signing.
 signing:
   identity:
-    existingSecret: ""                  # example: quader-signing (tls.crt: leaf and intermediates, tls.key: ECDSA P-256, ca.crt: the root; code signing, a URI as alternative name)
+    existingSecret: ""                  # example: quader-signing (tls.crt: leaf and intermediates, tls.key: ECDSA P-256 or P-384, or RSA 2048, 3072 or 4096, ca.crt: the root; code signing, a URI as alternative name)
     certManager:                        # the Certificate <fullname>-signing the chart renders while issuerRef.name is set
       issuerRef:
         kind: ClusterIssuer             # ClusterIssuer | Issuer (an Issuer of the release namespace)
@@ -829,7 +829,10 @@ signing:
       subject: {}                       # example: {organizations: [Example GmbH], countries: [DE]}
       uris: []                          # besides config.server.base_url, which is always the first; example: [https://quader.example.com/signing]
       duration: 2160h                   # 90 days
-      renewBefore: 720h                 # 30 days; the key is ECDSA P-256 with rotationPolicy Always, not a value
+      renewBefore: 720h                 # 30 days
+      privateKey:                       # rotationPolicy is Always: a renewal changes the key too
+        algorithm: ECDSA                # ECDSA | RSA; npm signs with ECDSA 256 alone, another key leaves local npm packages unsigned
+        size: 256                       # ECDSA: 256 | 384; RSA: 2048 | 3072 | 4096
 
 # ── Monitoring (the ServiceMonitor and the alerts of the chart) ─
 metrics:

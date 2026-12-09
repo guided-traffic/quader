@@ -1,12 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ApiError } from '../../api/problem';
 import { SigningApi, SigningCertificateUpload, SigningIdentity, SigningKeyRequest } from '../../api/signing-api';
-import { TextField } from '../../shared/access/fields';
+import { SelectField, TextField } from '../../shared/access/fields';
 import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
 import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
-import { signingFieldError } from '../../shared/signatures/signing-words';
+import { SIGNING_REQUEST_KEY_TYPES, signingFieldError, signingKeyTypeText } from '../../shared/signatures/signing-words';
 import { DIALOG_DATA, DialogClose, DialogRef, DialogTitle } from '../../shared/ui/dialog';
 import { Disclosure } from '../../shared/ui/disclosure';
 import { Busy } from '../../shared/ui/busy';
@@ -23,7 +23,11 @@ export interface SigningKeyDraft {
   readonly l: string;
   readonly st: string;
   readonly email: string;
+  readonly keyType: SigningRequestKeyType;
 }
+
+/** The key types a key request makes (Q-SIG-425). */
+export type SigningRequestKeyType = NonNullable<SigningKeyRequest['keyType']>;
 
 /** The certificate and the chain, public material, kept as a draft of the route the same way. */
 export interface SigningCertificateDraft {
@@ -47,19 +51,20 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
 
 /**
  * **Create signing key** and **Replace** (R-SIG-047, R-SIG-056): the fields hold the defaults (common name `Quader signing`, the URI
- * of the base URL), organization and country beside them; organizational unit, locality, state and an e-mail address behind **More
- * options**. Quader makes the key and answers the certificate request; the key never leaves Quader. The form takes one URI and one
- * e-mail address, more through the API (Q-SIG-171). A refusal of a member stands under its field.
+ * of the base URL), organization and country beside them; organizational unit, locality, state, an e-mail address and the key type
+ * (ECDSA P-256 in the field, P-384 and RSA 3072 to choose, Q-SIG-425, Q-UI-1867) behind **More options**, the key type with the sentence
+ * that npm signs with P-256 alone (Q-UI-1869). Quader makes the key and answers the certificate request; the key never leaves Quader.
+ * The form takes one URI and one e-mail address, more through the API (Q-SIG-171). A refusal of a member stands under its field.
  */
 @Component({
   selector: 'quader-signing-key-dialog',
-  imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, TextField],
+  imports: [Busy, DialogClose, DialogTitle, Disclosure, ErrorNotice, SelectField, TextField],
   template: `
     <h2 quaderDialogTitle>{{ heading }}</h2>
     <form (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         <p class="lead" i18n="@@signing.key.lead">
-          Quader makes an ECDSA P-256 key and keeps it sealed; it never leaves Quader. You get a certificate request for your company's CA.
+          Quader makes the key and keeps it sealed; it never leaves Quader. You get a certificate request for your company's CA.
         </p>
         @if (data.replace) {
           <p class="lead" i18n="@@signing.key.replace-lead">The current identity signs until the new one is current.</p>
@@ -98,6 +103,17 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
             <quader-text-field width="name" i18n-label="@@signing.key.st" label="State or province" name="st" [(value)]="st" [error]="err('/subject/ST')" />
             <quader-text-field width="name" type="email" i18n-label="@@signing.key.email" label="E-mail address" name="email" [(value)]="email" [error]="err('/emails/0') ?? err('/emails')" />
           </div>
+          <quader-select-field
+            width="fit"
+            i18n-label="@@signing.key.type"
+            label="Key type"
+            name="keyType"
+            [options]="keyTypes"
+            [(value)]="keyType"
+            [error]="err('/keyType')"
+            i18n-hint="@@signing.key.type-hint"
+            hint="npm's client takes an ECDSA P-256 key alone: with another type, packages of local npm repositories carry no registry signature."
+          />
         </quader-disclosure>
       </div>
       <div class="dialog-actions">
@@ -140,6 +156,8 @@ export class SigningKeyDialog {
   protected readonly l = signal(this.data.draft?.l ?? '');
   protected readonly st = signal(this.data.draft?.st ?? '');
   protected readonly email = signal(this.data.draft?.email ?? '');
+  protected readonly keyType = signal<string>(this.data.draft?.keyType ?? 'ecdsa-p256');
+  protected readonly keyTypes = SIGNING_REQUEST_KEY_TYPES.map((value) => ({ value, label: signingKeyTypeText(value) }));
   protected readonly busy = signal(false);
   protected readonly error = signal<ApiError | null>(null);
   /** A refusal that names no field of the form stands at the top. */
@@ -170,11 +188,23 @@ export class SigningKeyDialog {
     );
     const uri = this.uri().trim();
     const email = this.email().trim();
-    return { subject, uris: uri ? [uri] : [], emails: email ? [email] : [] };
+    return { subject, uris: uri ? [uri] : [], emails: email ? [email] : [], keyType: this.keyType() as SigningRequestKeyType };
   }
 
   private draft(): SigningKeyDraft {
-    return { kind: 'signing-key', replace: this.data.replace, cn: this.cn(), o: this.o(), c: this.c(), uri: this.uri(), ou: this.ou(), l: this.l(), st: this.st(), email: this.email() };
+    return {
+      kind: 'signing-key',
+      replace: this.data.replace,
+      cn: this.cn(),
+      o: this.o(),
+      c: this.c(),
+      uri: this.uri(),
+      ou: this.ou(),
+      l: this.l(),
+      st: this.st(),
+      email: this.email(),
+      keyType: this.keyType() as SigningRequestKeyType,
+    };
   }
 
   protected async submit(event: Event): Promise<void> {

@@ -2189,7 +2189,7 @@ type SigningIdentity struct {
 	State       string
 	PublicKey   []byte
 	KeySha256   []byte
-	NpmKeyid    string
+	NpmKeyid    pgtype.Text
 	SealedKey   pgtype.Text
 	Csr         pgtype.Text
 	Certificate []byte

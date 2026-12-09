@@ -81,6 +81,8 @@ describe('Signing identity (R-SIG-056)', () => {
     expect(facts).toContain('https://quader.nordwind-logistik.de');
     expect(facts).toContain('8ab2 bd46 8252 7e32');
     expect(facts).toContain('SHA256:ppEfO0+zms4YTC+AuPEyWvx63580lKut8w80mgHwf0A');
+    expect(facts).toContain('KeyECDSA P-256');
+    expect(root.querySelector('[data-testid="signing-no-npm"]')).toBeNull();
     expect(facts).toContain('Current: signs');
     expect(text(root.querySelector('[data-testid="signing-expiring"]')!)).toBe('scheduleexpires in 12 days');
     expect(root.querySelector('[data-testid="signing-expired"]')).toBeNull();
@@ -191,7 +193,7 @@ describe('Signing identity (R-SIG-056)', () => {
     await settle(fixture);
     expect(api.calls[0]).toEqual({
       op: 'createKey',
-      body: { subject: { CN: 'Quader signing', O: 'Nordwind Logistik GmbH' }, uris: ['https://quader.example.net'], emails: [] },
+      body: { subject: { CN: 'Quader signing', O: 'Nordwind Logistik GmbH' }, uris: ['https://quader.example.net'], emails: [], keyType: 'ecdsa-p256' },
     });
     // The request is shown at once; its certificate is refused by a check of R-SIG-045.
     api.failure = new ApiError(
@@ -210,5 +212,39 @@ describe('Signing identity (R-SIG-056)', () => {
     await settle(fixture);
     expect(text(upload.querySelector('.field-error')!)).toContain('The chain does not end in a self-signed root. Add the root certificate last');
     expect(text(upload.querySelector('.field-error')!)).toContain('(chain_root).');
+  });
+
+  it('R-SIG-047 the key type stands behind More options with ECDSA P-256 in the field, its hint says npm signs with P-256 alone, and the choice is sent', async () => {
+    const { fixture, root, api } = await render(WRITER);
+    buttonByText(root, 'Create signing key').click();
+    await settle(fixture);
+    const dialog = overlay().querySelector('quader-signing-key-dialog')!;
+    const select = dialog.querySelector<HTMLSelectElement>('quader-disclosure select[name="keyType"]')!;
+    expect(select).not.toBeNull();
+    expect(select.value).toBe('ecdsa-p256');
+    expect([...select.options].map((o) => o.text)).toEqual(['ECDSA P-256', 'ECDSA P-384', 'RSA 3072']);
+    const hint = document.getElementById(select.getAttribute('aria-describedby')!)!;
+    expect(text(hint)).toBe("npm's client takes an ECDSA P-256 key alone: with another type, packages of local npm repositories carry no registry signature.");
+    select.value = 'rsa-3072';
+    select.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    button(dialog as HTMLElement, 'Create signing key').click();
+    await settle(fixture);
+    expect((api.calls[0]!.body as { keyType: string }).keyType).toBe('rsa-3072');
+  });
+
+  it('R-SIG-056 an identity whose key is not P-256 names its type and says npm packages are not signed with it, without an npm key ID', async () => {
+    const { root } = await render(READER, (api) => {
+      api.current = signingOverview({
+        state: 'upload',
+        current: signingIdentity({ keyType: 'rsa-3072', npmKeyId: null }),
+        pending: pendingIdentity({ keyType: 'ecdsa-p384', npmKeyId: null }),
+      });
+    });
+    const facts = text(root.querySelector('[data-testid="signing-facts-current"]')!);
+    expect(facts).toContain("KeyRSA 3072npm packages are not signed with this key type: npm's client takes an ECDSA P-256 key alone.");
+    expect(facts).not.toContain('npm key ID');
+    expect(text(root.querySelector('[data-testid="signing-pending"]')!)).toContain('KeyECDSA P-384npm packages are not signed with this key type');
+    await expectAccessible(root);
   });
 });

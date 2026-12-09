@@ -120,7 +120,8 @@ func signingIdentityRep(i signing.Identity, announce time.Duration) gen.SigningI
 	rep := gen.SigningIdentity{
 		Id: i.ID, Source: gen.SigningIdentitySource(i.Source), State: gen.SigningIdentityState(i.State), Subject: i.Subject, Issuer: i.Issuer,
 		Names: names, NotBefore: optionalTime(i.NotBefore), NotAfter: optionalTime(i.NotAfter), Fingerprint: i.Fingerprint(),
-		NpmKeyId: i.NPMKeyID, KeySha256: i.KeyFingerprint(), Csr: optionalText(i.CSR), CreatedAt: i.CreatedAt,
+		KeyType: gen.SigningKeyType(i.KeyType), NpmKeyId: optionalText(i.NPMKeyID), KeySha256: i.KeyFingerprint(), Csr: optionalText(i.CSR),
+		CreatedAt: i.CreatedAt,
 		CreatedBy: optionalText(i.CreatedBy), AnnouncedAt: optionalTime(i.AnnouncedAt), CurrentAt: optionalTime(i.CurrentAt),
 		ExpiresAt: optionalTime(i.ExpiresAt), RetiredAt: optionalTime(i.RetiredAt),
 	}
@@ -194,6 +195,9 @@ func keyRequest(b gen.SigningKeyRequest) signing.KeyRequest {
 	}
 	if b.Emails != nil {
 		out.Emails = *b.Emails
+	}
+	if b.KeyType != nil {
+		out.KeyType = signing.KeyType(*b.KeyType)
 	}
 	return out
 }
