@@ -10391,7 +10391,7 @@
     </unit>
     <unit id="ci.failure.no-mapping">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:45</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:46</note>
       </notes>
       <segment>
         <source>No mapping of the issuer matches these claims.</source>
@@ -10399,7 +10399,7 @@
     </unit>
     <unit id="ci.failure.fork">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:47</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:48</note>
       </notes>
       <segment>
         <source>The pipeline runs code of a fork, and no pipeline of a fork gets a token, whatever the mappings say.</source>
@@ -10407,7 +10407,7 @@
     </unit>
     <unit id="ci.failure.render">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:49</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:50</note>
       </notes>
       <segment>
         <source>A template of the grants could not be filled from these claims.</source>
@@ -10415,7 +10415,7 @@
     </unit>
     <unit id="ci.failure.scope-malformed">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:51</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:52</note>
       </notes>
       <segment>
         <source>The scope cannot be read.</source>
@@ -10423,7 +10423,7 @@
     </unit>
     <unit id="ci.failure.scope-not-granted">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:53</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:54</note>
       </notes>
       <segment>
         <source>The scope asks for more than the matching mappings grant.</source>
@@ -10431,7 +10431,7 @@
     </unit>
     <unit id="ci.failure.claim-missing">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:55</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:56</note>
       </notes>
       <segment>
         <source>A claim the issuer requires is missing.</source>
@@ -10439,7 +10439,7 @@
     </unit>
     <unit id="ci.failure.expired">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:57</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:58</note>
       </notes>
       <segment>
         <source>The token has expired at the time given.</source>
@@ -10447,7 +10447,7 @@
     </unit>
     <unit id="ci.failure.not-yet-valid">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:60</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:61</note>
       </notes>
       <segment>
         <source>The token is not valid yet at the time given.</source>
@@ -10455,7 +10455,7 @@
     </unit>
     <unit id="ci.failure.expires-soon">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:62</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:63</note>
       </notes>
       <segment>
         <source>The token expires too soon for the shortest lifetime of a CI token.</source>
@@ -10463,7 +10463,7 @@
     </unit>
     <unit id="ci.failure.ttl">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:64</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:65</note>
       </notes>
       <segment>
         <source>The lifetime asked for is below the shortest a CI token may have.</source>
@@ -10471,7 +10471,7 @@
     </unit>
     <unit id="ci.failure.other">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:66</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:67</note>
       </notes>
       <segment>
         <source>The exchange would be refused.</source>
@@ -10479,7 +10479,7 @@
     </unit>
     <unit id="ci.test.heading">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:85</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:86</note>
       </notes>
       <segment>
         <source>Claim tester</source>
@@ -10487,7 +10487,7 @@
     </unit>
     <unit id="ci.test.subject-delegation">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:92,95</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:93,96</note>
       </notes>
       <segment>
         <source>Delegation</source>
@@ -10495,7 +10495,7 @@
     </unit>
     <unit id="ci.test.hint">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:96,99</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:97,100</note>
       </notes>
       <segment>
         <source> Check which mapping a job would match. This is a dry run: it issues no token and records nothing. Only the claims are sent to the server, never a token. </source>
@@ -10503,7 +10503,7 @@
     </unit>
     <unit id="ci.test.issuer">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:100</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:101</note>
       </notes>
       <segment>
         <source>Issuer</source>
@@ -10511,7 +10511,7 @@
     </unit>
     <unit id="ci.test.input">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:107,108</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:108,109</note>
       </notes>
       <segment>
         <source>Claims</source>
@@ -10519,7 +10519,7 @@
     </unit>
     <unit id="ci.test.view">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:108</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:109</note>
       </notes>
       <segment>
         <source>View</source>
@@ -10527,7 +10527,7 @@
     </unit>
     <unit id="ci.test.view-json">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:109,110</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:110,111</note>
       </notes>
       <segment>
         <source>JSON</source>
@@ -10535,7 +10535,7 @@
     </unit>
     <unit id="ci.test.view-form">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:110,112</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:111,113</note>
       </notes>
       <segment>
         <source>Form</source>
@@ -10543,7 +10543,7 @@
     </unit>
     <unit id="ci.test.label">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:113,115</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:114,116</note>
       </notes>
       <segment>
         <source>Claims as JSON, or paste an ID token</source>
@@ -10551,7 +10551,7 @@
     </unit>
     <unit id="ci.test.form-hint">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:127,129</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:128,130</note>
       </notes>
       <segment>
         <source> The top-level claims, one per row. A value keeps the type it has (a number stays a number, an object stays an object); a new claim is text. </source>
@@ -10559,7 +10559,7 @@
     </unit>
     <unit id="ci.test.remove-claim">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:138,140</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:139,141</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -10567,7 +10567,7 @@
     </unit>
     <unit id="ci.test.add-claim">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:142,144</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:143,145</note>
       </notes>
       <segment>
         <source>Add claim</source>
@@ -10575,7 +10575,7 @@
     </unit>
     <unit id="ci.test.token-decoded">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:150,153</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:151,154</note>
       </notes>
       <segment>
         <source>The pasted token was decoded in your browser and discarded. Only its claims are used, and the signature was not checked.</source>
@@ -10583,7 +10583,7 @@
     </unit>
     <unit id="ci.test.token-valid">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:156,159</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:157,160</note>
       </notes>
       <segment>
         <source>The token&apos;s expiry lies in the future, so it is still a valid credential until then. It is not kept here, but remove it from wherever you copied it from, and revoke the job if it was not a test.</source>
@@ -10591,7 +10591,7 @@
     </unit>
     <unit id="ci.test.evaluate">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:160,161</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:161,162</note>
       </notes>
       <segment>
         <source>Evaluate</source>
@@ -10599,7 +10599,7 @@
     </unit>
     <unit id="ci.test.sample-claims">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:161,163</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:162,164</note>
       </notes>
       <segment>
         <source>Insert sample claims</source>
@@ -10607,7 +10607,7 @@
     </unit>
     <unit id="ci.test.result">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:171,172</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:172,173</note>
       </notes>
       <segment>
         <source>Result</source>
@@ -10615,7 +10615,7 @@
     </unit>
     <unit id="ci.test.no-match">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:175,177</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:176,178</note>
       </notes>
       <segment>
         <source>No mapping matches; the exchange would fail.</source>
@@ -10623,7 +10623,7 @@
     </unit>
     <unit id="ci.test.would-fail">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:180,182</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:181,183</note>
       </notes>
       <segment>
         <source>A mapping matches, but the exchange would still fail.</source>
@@ -10631,7 +10631,7 @@
     </unit>
     <unit id="ci.test.match">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:185</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:186</note>
       </notes>
       <segment>
         <source>Matched:</source>
@@ -10639,7 +10639,7 @@
     </unit>
     <unit id="ci.test.candidates">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:193,194</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:194,195</note>
       </notes>
       <segment>
         <source>Mappings looked at</source>
@@ -10647,7 +10647,7 @@
     </unit>
     <unit id="ci.test.matched">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:200,201</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:201,202</note>
       </notes>
       <segment>
         <source>Matched</source>
@@ -10655,7 +10655,7 @@
     </unit>
     <unit id="ci.test.not-contributing">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:202,203</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:203,204</note>
       </notes>
       <segment>
         <source>but gives nothing: another project&apos;s pipeline is refused by this mapping</source>
@@ -10663,7 +10663,7 @@
     </unit>
     <unit id="ci.test.not-matched">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:205,206</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:206,207</note>
       </notes>
       <segment>
         <source>Did not match</source>
@@ -10671,48 +10671,15 @@
     </unit>
     <unit id="ci.test.selected-mapping">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:208,210</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:209,211</note>
       </notes>
       <segment>
         <source>The mapping you came from</source>
       </segment>
     </unit>
-    <unit id="ci.test.col.condition">
-      <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:221,222</note>
-      </notes>
-      <segment>
-        <source>Condition</source>
-      </segment>
-    </unit>
-    <unit id="ci.test.col.expected">
-      <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:222,223</note>
-      </notes>
-      <segment>
-        <source>Expected</source>
-      </segment>
-    </unit>
-    <unit id="ci.test.col.actual">
-      <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:223,224</note>
-      </notes>
-      <segment>
-        <source>Actual</source>
-      </segment>
-    </unit>
-    <unit id="ci.test.col.result">
-      <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:224,226</note>
-        <note category="location">src/app/features/ci/claim-tester.ts:273,275</note>
-      </notes>
-      <segment>
-        <source>Result</source>
-      </segment>
-    </unit>
     <unit id="ci.test.pass">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:236,237</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:228,229</note>
       </notes>
       <segment>
         <source>Passed</source>
@@ -10720,7 +10687,7 @@
     </unit>
     <unit id="ci.test.fail">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:238,239</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:230,231</note>
       </notes>
       <segment>
         <source>Failed</source>
@@ -10728,7 +10695,7 @@
     </unit>
     <unit id="ci.test.grants">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:251,252</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:241,242</note>
       </notes>
       <segment>
         <source>Resulting grants</source>
@@ -10736,7 +10703,7 @@
     </unit>
     <unit id="ci.test.grants-hint">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:252,253</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:242,243</note>
       </notes>
       <segment>
         <source>Templates are resolved with the claims above.</source>
@@ -10744,7 +10711,7 @@
     </unit>
     <unit id="ci.test.not-resolved">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:260,262</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:250,252</note>
       </notes>
       <segment>
         <source> The dry run finds neither the person who started the job nor the service accounts: they are read when a real token is issued and used. </source>
@@ -10752,8 +10719,8 @@
     </unit>
     <unit id="ci.test.claim-groups">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:266,267</note>
-        <note category="location">src/app/features/ci/claim-tester.ts:269,271</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:256,257</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:259,261</note>
       </notes>
       <segment>
         <source>Groups from the claim</source>
@@ -10761,15 +10728,24 @@
     </unit>
     <unit id="ci.test.col.claim-name">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:272,273</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:262,263</note>
       </notes>
       <segment>
         <source>Name</source>
       </segment>
     </unit>
+    <unit id="ci.test.col.result">
+      <notes>
+        <note category="location">src/app/features/ci/claim-tester.ts:263,265</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:645</note>
+      </notes>
+      <segment>
+        <source>Result</source>
+      </segment>
+    </unit>
     <unit id="ci.test.claim-group-added">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:282,283</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:272,273</note>
       </notes>
       <segment>
         <source>Adds the group</source>
@@ -10777,7 +10753,7 @@
     </unit>
     <unit id="ci.test.claim-group-ignored">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:284</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:274</note>
       </notes>
       <segment>
         <source>Ignored</source>
@@ -10785,7 +10761,7 @@
     </unit>
     <unit id="ci.test.token">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:294,295</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:284,285</note>
       </notes>
       <segment>
         <source>The token that would be issued</source>
@@ -10793,7 +10769,7 @@
     </unit>
     <unit id="ci.test.token-type">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:296,297</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:286,287</note>
       </notes>
       <segment>
         <source>Type</source>
@@ -10801,7 +10777,7 @@
     </unit>
     <unit id="ci.test.token-type-text">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:297,298</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:287,288</note>
       </notes>
       <segment>
         <source>(CI token)</source>
@@ -10809,7 +10785,7 @@
     </unit>
     <unit id="ci.test.token-scope">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:298,299</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:288,289</note>
       </notes>
       <segment>
         <source>Scope</source>
@@ -10817,7 +10793,7 @@
     </unit>
     <unit id="ci.test.token-lifetime">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:300,301</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:290,291</note>
       </notes>
       <segment>
         <source>Lifetime</source>
@@ -10825,7 +10801,7 @@
     </unit>
     <unit id="ci.test.warnings">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:304</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:294</note>
       </notes>
       <segment>
         <source>Warnings of the dry run</source>
@@ -10833,7 +10809,7 @@
     </unit>
     <unit id="ci.test.issuers-loading">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:441</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:427</note>
       </notes>
       <segment>
         <source>Loading issuers…</source>
@@ -10841,7 +10817,7 @@
     </unit>
     <unit id="ci.test.issuer-choose">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:508</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:494</note>
       </notes>
       <segment>
         <source>Choose an issuer</source>
@@ -10849,7 +10825,7 @@
     </unit>
     <unit id="ci.test.err.fix-json">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:580</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:566</note>
       </notes>
       <segment>
         <source>Fix the JSON first: the form view shows an object of claims.</source>
@@ -10857,7 +10833,7 @@
     </unit>
     <unit id="ci.test.claim-name">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:609</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:595</note>
       </notes>
       <segment>
         <source>Claim name <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -10865,7 +10841,7 @@
     </unit>
     <unit id="ci.test.claim-value">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:610</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:596</note>
       </notes>
       <segment>
         <source>Claim value <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -10873,7 +10849,7 @@
     </unit>
     <unit id="ci.test.claim-remove">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:611</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:597</note>
       </notes>
       <segment>
         <source>Remove claim <ph id="0" equiv="number" disp="i + 1"/></source>
@@ -10881,7 +10857,7 @@
     </unit>
     <unit id="ci.test.err.empty">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:616</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:602</note>
       </notes>
       <segment>
         <source>Enter the claims as JSON, or paste an ID token.</source>
@@ -10889,7 +10865,7 @@
     </unit>
     <unit id="ci.test.err.not-object">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:618</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:604</note>
       </notes>
       <segment>
         <source>The claims must be a JSON object.</source>
@@ -10897,7 +10873,7 @@
     </unit>
     <unit id="ci.test.err.bad-token">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:620</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:606</note>
       </notes>
       <segment>
         <source>This looks like a token, but its header or payload is not valid.</source>
@@ -10905,7 +10881,7 @@
     </unit>
     <unit id="ci.test.err.not-json">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:622</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:608</note>
       </notes>
       <segment>
         <source>This is neither a JSON object nor an ID token.</source>
@@ -10913,7 +10889,7 @@
     </unit>
     <unit id="ci.test.err.issuer">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:633</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:619</note>
       </notes>
       <segment>
         <source>Choose an issuer first.</source>
@@ -10921,7 +10897,7 @@
     </unit>
     <unit id="ci.test.absent">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:651</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:637</note>
       </notes>
       <segment>
         <source>(absent)</source>
@@ -10929,10 +10905,34 @@
     </unit>
     <unit id="ci.test.leaves-caption">
       <notes>
-        <note category="location">src/app/features/ci/claim-tester.ts:653</note>
+        <note category="location">src/app/features/ci/claim-tester.ts:639</note>
       </notes>
       <segment>
         <source>Conditions of <ph id="0" equiv="name" disp="name"/></source>
+      </segment>
+    </unit>
+    <unit id="ci.test.col.condition">
+      <notes>
+        <note category="location">src/app/features/ci/claim-tester.ts:642</note>
+      </notes>
+      <segment>
+        <source>Condition</source>
+      </segment>
+    </unit>
+    <unit id="ci.test.col.expected">
+      <notes>
+        <note category="location">src/app/features/ci/claim-tester.ts:643</note>
+      </notes>
+      <segment>
+        <source>Expected</source>
+      </segment>
+    </unit>
+    <unit id="ci.test.col.actual">
+      <notes>
+        <note category="location">src/app/features/ci/claim-tester.ts:644</note>
+      </notes>
+      <segment>
+        <source>Actual</source>
       </segment>
     </unit>
     <unit id="ci.op.equals">

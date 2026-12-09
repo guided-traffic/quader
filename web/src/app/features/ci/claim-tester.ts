@@ -11,6 +11,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { TechnicalDetails } from '../../shared/technical-details';
 import { PageHeader } from '../../shared/ui/page-header';
 import { Busy } from '../../shared/ui/busy';
+import { DataTable, TableColumn } from '../../shared/ui/data-table';
 
 const pretty = (v: unknown): string => JSON.stringify(v, null, 2);
 
@@ -80,7 +81,7 @@ export function ciFailureText(failure: string): string {
  */
 @Component({
   selector: 'quader-ci-claim-tester',
-  imports: [Busy, PageHeader, ErrorNotice, CiWarnings, SelectField, TechnicalDetails],
+  imports: [Busy, DataTable, PageHeader, ErrorNotice, CiWarnings, SelectField, TechnicalDetails],
   template: `
     <quader-page-header heading="Claim tester" i18n-heading="@@ci.test.heading" />
     <p class="subject dot-separated" translate="no">
@@ -213,36 +214,25 @@ export function ciFailureText(failure: string): string {
               <quader-technical-details [text]="entry.detail" />
             }
             @if ((entry.leaves ?? []).length > 0) {
-              <div class="scroll">
-                <table class="data">
-                  <caption class="visually-hidden">{{ leavesCaption(entry.mapping) }}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col" i18n="@@ci.test.col.condition">Condition</th>
-                      <th scope="col" i18n="@@ci.test.col.expected">Expected</th>
-                      <th scope="col" i18n="@@ci.test.col.actual">Actual</th>
-                      <th scope="col" i18n="@@ci.test.col.result">Result</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (l of entry.leaves; track l.pointer) {
-                      <tr [class.failed]="!l.passed">
-                        <th scope="row" translate="no"><code>{{ l.claim }}</code> {{ l.operator }}</th>
-                        <!-- A list of values, or a pattern, wraps (R-UI-171): it is no single identifier. -->
-                        <td translate="no" class="wrap">{{ l.expected.join(', ') }}</td>
-                        <td translate="no" class="wrap">{{ actual(l) }}</td>
-                        <td>
-                          @if (l.passed) {
-                            <span class="ok"><span class="material-icons" aria-hidden="true">check_circle</span> <ng-container i18n="@@ci.test.pass">Passed</ng-container></span>
-                          } @else {
-                            <span class="bad"><span class="material-icons" aria-hidden="true">cancel</span> <ng-container i18n="@@ci.test.fail">Failed</ng-container></span>
-                          }
-                        </td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
+              <!-- The list's table: its rows stack at a phone's width instead of scrolling sideways (R-UI-174, R-UI-215); every mapping's
+                   conditions share their column lines (R-UI-277). -->
+              <quader-data-table [caption]="leavesCaption(entry.mapping)" [columns]="leafColumns" [empty]="false" group="ci-test-conditions">
+                @for (l of entry.leaves; track l.pointer) {
+                  <tr [class.failed]="!l.passed">
+                    <th scope="row" translate="no"><code>{{ l.claim }}</code> {{ l.operator }}</th>
+                    <!-- A list of values, or a pattern, wraps (R-UI-171): it is no single identifier. -->
+                    <td translate="no" class="wrap">{{ l.expected.join(', ') }}</td>
+                    <td translate="no" class="wrap">{{ actual(l) }}</td>
+                    <td>
+                      @if (l.passed) {
+                        <span class="ok"><span class="material-icons" aria-hidden="true">check_circle</span> <ng-container i18n="@@ci.test.pass">Passed</ng-container></span>
+                      } @else {
+                        <span class="bad"><span class="material-icons" aria-hidden="true">cancel</span> <ng-container i18n="@@ci.test.fail">Failed</ng-container></span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </quader-data-table>
             }
           </div>
         }
@@ -399,10 +389,6 @@ export function ciFailureText(failure: string): string {
       gap: var(--quader-space-3);
       align-items: center;
       margin: 0;
-    }
-    /* A condition is a claim and its operator, identifiers that stay on one line; the table scrolls in its region at a phone's width. */
-    tbody th {
-      white-space: nowrap;
     }
     tr.failed th,
     tr.failed td {
@@ -651,4 +637,11 @@ export class ClaimTester {
   protected actual = (l: CiLeafResult): string => (l.absent ? $localize`:@@ci.test.absent:(absent)` : l.actual.join(', '));
   protected reason = (c: CiClaimGroupOutcome): string => (c.reason ? claimGroupReasonText(c.reason) : '');
   protected leavesCaption = (name: string): string => $localize`:@@ci.test.leaves-caption:Conditions of ${name}:name:`;
+  /** The columns of a mapping's conditions: the condition takes the room the values leave. */
+  protected readonly leafColumns: readonly TableColumn[] = [
+    { id: 'condition', label: $localize`:@@ci.test.col.condition:Condition`, prefer: true },
+    { id: 'expected', label: $localize`:@@ci.test.col.expected:Expected` },
+    { id: 'actual', label: $localize`:@@ci.test.col.actual:Actual` },
+    { id: 'result', label: $localize`:@@ci.test.col.result:Result` },
+  ];
 }
