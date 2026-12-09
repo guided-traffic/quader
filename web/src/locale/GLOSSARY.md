@@ -22,9 +22,16 @@ unless the line is too short, and then breaks at the joint with a hyphen; withou
 ("Authentifizierungseinstellung" / "en" in a heading at 390 px, [Q-UI-1091](../../../docs/spec/api-and-ui.md#q-ui-1091--a-long-german-word-carries-soft-hyphens-at-the-joints-of-its-compound-and-a-heading-never-breaks-inside-a-word)).
 `make web-i18n-check` names a word without one. The table below writes the terms without their soft hyphens.
 
+`make web-i18n-check` holds the German file to the terms of [glossary.json](glossary.json), each a term that once had a second
+word ("Dienstkonto" beside "Servicekonto", "Besitzer" and "Owner" beside "Eigentümer"): a target whose source names the term
+(`en`) holds one of its German words (`de`, also inside a compound; an entry whose English word is also a verb, "claims a name",
+"beansprucht", has none), and no target holds a word the entry refuses (`not`). A unit
+that rightly says something else is listed in the entry's `except` with the reason ("Credential ID", WebAuthn's name). A term
+found with a second word gets an entry there and its row here.
+
 | English | German |
 |---|---|
-| permission policy | Berechtigungsrichtlinie |
+| permission, permission policy | Berechtigung, Berechtigungsrichtlinie |
 | project (members; project policy, project service account) | Projekt (Mitglieder; Projekt-Richtlinie, Servicekonto des Projekts) |
 | project member, project role (Reader, Developer, Maintainer, Owner) | Projektmitglied, Projektrolle (Leser, Entwickler, Maintainer, Eigentümer) |
 | move (a repository to another project) | verschieben |
@@ -50,6 +57,8 @@ unless the line is too short, and then breaks at the joint with a hyphen; withou
 | files (of a repository), raw files | Dateien, Rohdateien |
 | download address | Download-Adresse |
 | principal | Prinzipal |
+| credential (what a request signs in with: a password, a token, a certificate) | Zugangsdaten (plural; never "Anmeldedaten" or "Berechtigungsnachweis") |
+| owner (of a project, a token) | Eigentümer (never "Besitzer" or "Owner") |
 | role binding | Rollenzuweisung |
 | Helm configuration (the values of the chart `quader`, wherever a screen marks a value fixed there; never "configuration" alone, "the Helm values" or "the configuration file", R-UI-268) | Helm-Konfiguration (never "Helm-Values", "Helm-Werte" or "Konfigurationsdatei") |
 | source (of a role binding: API, Helm configuration) | Quelle (API, Helm-Konfiguration) |

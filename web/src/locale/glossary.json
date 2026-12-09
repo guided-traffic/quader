@@ -1,0 +1,117 @@
+[
+  {
+    "en": ["service account", "service accounts"],
+    "de": ["Servicekonto", "Servicekonten"],
+    "not": ["Dienstkonto", "Dienstkontos", "Dienstkonten", "Service-Account", "Service-Accounts"]
+  },
+  {
+    "en": ["backup", "backups"],
+    "de": ["Backup"],
+    "not": ["Sicherung", "Sicherungen", "Datensicherung", "Datensicherungen"]
+  },
+  {
+    "en": ["owner", "owners"],
+    "de": ["Eigentümer"],
+    "not": ["Besitzer", "Besitzers", "Besitzern", "Owner", "Owners"],
+    "except": {
+      "ci.delegation.ids.github-tenant": "GitHub's own name of the IDs of the accounts that hold repositories, as its settings show them",
+      "upstream.hint.nuget-search": "owner: is a keyword of the NuGet search, typed as it is"
+    }
+  },
+  {
+    "en": ["namespace", "namespaces"],
+    "de": ["Namespace"],
+    "not": ["Namensraum", "Namensraums", "Namensräume", "Namensräumen"]
+  },
+  {
+    "en": ["replica", "replicas"],
+    "de": ["Replikat"],
+    "not": ["Replica", "Replicas"]
+  },
+  {
+    "en": ["audit log", "audit logs"],
+    "de": ["Audit-Protokoll"],
+    "not": ["Audit-Log", "Audit-Logs", "Auditlog"]
+  },
+  {
+    "en": ["role binding", "role bindings"],
+    "de": ["Rollenzuweisung"],
+    "not": ["Rollenbindung", "Rollenbindungen"]
+  },
+  {
+    "en": ["deployment target", "deployment targets", "deploy target", "deploy targets"],
+    "de": ["Veröffentlichungsziel"],
+    "not": ["Deploy-Ziel", "Deploy-Ziels", "Deployziel", "Bereitstellungsziel"]
+  },
+  {
+    "en": ["credential", "credentials"],
+    "de": ["Zugangsdaten"],
+    "not": ["Anmeldedaten", "Berechtigungsnachweis", "Berechtigungsnachweise", "Zugangsmittel", "Zugangsdatum"],
+    "except": {
+      "auth-settings.key-credential": "Credential ID is WebAuthn's name of a security key's ID"
+    }
+  },
+  {
+    "en": ["permission", "permissions"],
+    "de": ["Berechtigung"]
+  },
+  {
+    "en": ["principal", "principals"],
+    "de": ["Prinzipal"],
+    "not": ["Principal", "Principals"]
+  },
+  {
+    "en": ["snapshot", "snapshots"],
+    "de": ["Snapshot"],
+    "not": ["Schnappschuss", "Schnappschusses", "Schnappschüsse"]
+  },
+  {
+    "en": ["grade", "grades"],
+    "de": ["Bewertung"],
+    "not": ["Note", "Noten"]
+  },
+  {
+    "en": ["claim", "claims"],
+    "not": ["Anspruch", "Anspruchs", "Ansprüche", "Ansprüchen"]
+  },
+  {
+    "en": ["Bastion", "Bastions"],
+    "de": ["Bastion"],
+    "not": ["Bastions"]
+  },
+  {
+    "en": ["issuer", "issuers"],
+    "de": ["Aussteller"],
+    "not": ["Issuer", "Issuers"]
+  },
+  {
+    "en": ["mapping", "mappings"],
+    "de": ["Zuordnung"],
+    "not": ["Mapping", "Mappings"]
+  },
+  {
+    "en": ["signing key", "signing keys"],
+    "de": ["Signaturschlüssel"],
+    "not": ["Signierschlüssel", "Signierschlüssels"]
+  },
+  {
+    "en": ["upstream", "upstreams"],
+    "de": ["Upstream"],
+    "not": ["vorgelagert", "vorgelagerte", "vorgelagerten", "vorgelagerter", "vorgelagertes"]
+  },
+  {
+    "en": ["cache", "caches", "cached"],
+    "de": ["Cache"],
+    "not": [
+      "Zwischenspeicher",
+      "Zwischenspeichers",
+      "zwischenspeichern",
+      "zwischengespeichert",
+      "zwischengespeicherte",
+      "zwischengespeicherten",
+      "gecacht",
+      "gecachte",
+      "gecachten"
+    ]
+  }
+]

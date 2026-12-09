@@ -7242,7 +7242,9 @@ Priority: **MVP** · Covers: quader-only
 - An English–German glossary of product terms (for example "permission policy" →
   "Berechtigungsrichtlinie"; "repository" stays "Repository") is kept with the translation files. A term keeps one
   grammatical gender in every text: "das Token"
-  ([Q-UI-1052](#q-ui-1052--token-is-neuter-in-every-german-text)).
+  ([Q-UI-1052](#q-ui-1052--token-is-neuter-in-every-german-text)). A term keeps one German word: `make web-i18n-check` names a
+  German text that gives a term of [glossary.json](../../web/src/locale/glossary.json) another one ("Dienstkonto" beside
+  "Servicekonto").
 
 Configuration:
 

@@ -12,7 +12,7 @@ import { wordActionsSideBySide } from './row-actions-rule.mjs';
 import { offTheLine } from './line-rule.mjs';
 import { separatorsOutsideTheRules } from './separator-rule.mjs';
 import { ownMonospace } from './mono-rule.mjs';
-import { LONG_WORD, compare, longWords, rewrite, shapes } from './i18n-check.mjs';
+import { LONG_WORD, compare, glossary, longWords, rewrite, shapes } from './i18n-check.mjs';
 import { countsWithoutOne } from './plural-rule.mjs';
 import { codeText, journeyTextFindings } from './journey-texts-rule.mjs';
 import { NBSP, brokenCounts, brokenCountsInTargets, brokenUnitsInCode } from './count-space-rule.mjs';
@@ -253,6 +253,35 @@ test('R-UI-171 a German word longer than the narrowest heading\'s line carries a
   assert.deepEqual(longWords(german), [
     { id: 'a', word: 'Authentifizierungseinstellungen' },
     { id: 'c', word: 'Synchronisierungseinstellung' },
+  ]);
+});
+
+test('R-UI-045 a German target that gives a glossary term a second word is named; a compound, a soft hyphen, a key, a verb and an exception pass', () => {
+  const terms = [
+    { en: ['service account', 'service accounts'], de: ['Servicekonto', 'Servicekonten'], not: ['Dienstkonto', 'Dienstkonten'] },
+    { en: ['owner'], de: ['Eigentümer'], except: { excused: 'GitHub\'s word', gone: 'a unit since removed' } },
+    { en: ['claim', 'claims'], not: ['Anspruch'] },
+  ];
+  const german = xliff('de', [
+    ['other', 'src/a.ts:1', 'Service accounts', 'Dienstkonten'],
+    ['beside', 'src/b.ts:1', 'Delete the service account', 'Das Servicekonto und das Dienstkonto löschen'],
+    ['unnamed', 'src/c.ts:1', 'Open it', 'Dienstkonto öffnen'],
+    ['compound', 'src/d.ts:1', 'Tokens of a Service Account', 'Servicekonto-Tokens'],
+    ['soft', 'src/e.ts:1', 'Service accounts', 'Service&#xAD;konten'],
+    ['key', 'src/f.ts:1', 'Set in <ph id="0" equiv="k" disp="k"/>config.owner.service_accounts', 'In config.owner.service_accounts gesetzt'],
+    ['distinct', 'src/g.ts:1', 'The owner\'s rights', 'Die Rechte des Eigentümers'],
+    ['missed', 'src/h.ts:1', 'Owner', 'Besitzer'],
+    ['excused', 'src/i.ts:1', 'Owner IDs', 'Owner-IDs'],
+    ['verb', 'src/j.ts:1', 'Another repository claims this name', 'Ein anderes Repository beansprucht diesen Namen'],
+    ['noun', 'src/k.ts:1', 'The name matches the claim', 'Der Name passt auf den Anspruch'],
+  ]);
+  assert.deepEqual(glossary(german, terms), [
+    { id: 'other', term: 'service account', found: '"Dienstkonten", none of "Servicekonto", "Servicekonten"' },
+    { id: 'beside', term: 'service account', found: '"Dienstkonto"' },
+    { id: 'unnamed', term: 'service account', found: '"Dienstkonto"' },
+    { id: 'missed', term: 'owner', found: 'none of "Eigentümer"' },
+    { id: 'gone', term: 'owner', found: 'an exception for a unit the term finds nothing in: drop it' },
+    { id: 'noun', term: 'claim', found: '"Anspruch"' },
   ]);
 });
 

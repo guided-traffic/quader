@@ -8,7 +8,8 @@
 //     or holds a unit whose location notes or whose English source differ from the extraction's;
 //   - a German text holds a word of more than LONG_WORD letters without a soft hyphen (`&#xAD;`) at a joint of its compound, so
 //     that no run of letters between hyphens, soft hyphens and other characters is longer (Q-UI-1091): such a word is wider than the
-//     narrowest heading's line and broke inside itself ("Authentifizierungseinstellung" / "en" at 390 px).
+//     narrowest heading's line and broke inside itself ("Authentifizierungseinstellung" / "en" at 390 px);
+//   - a German text gives a term of src/locale/glossary.json a second word (R-UI-045): "Dienstkonto" beside "Servicekonto".
 // `--write` puts the extraction in place and rewrites the German file in the extraction's order with the extraction's notes; it
 // drops the units the extraction no longer has and keeps every target and every German unit's own source. A missing unit or a
 // changed source still fails after `--write`: a person writes the German text (web/src/locale/GLOSSARY.md), and a changed source is
@@ -62,6 +63,64 @@ export function longWords(german) {
       .replace(/&#xAD;|&#173;|\u00AD/gi, '\u00AD');
     for (const m of text.matchAll(/[\p{L}\p{M}\u00AD]+/gu)) {
       if (m[0].split('\u00AD').some((part) => part.length > LONG_WORD)) out.push({ id: u.id, word: m[0].replace(/\u00AD/g, '') });
+    }
+  }
+  return out;
+}
+
+/** The words of a source or a target: its markup (whose attributes hold the English code) a space, soft hyphens gone, one space. */
+function words(element, tag) {
+  return element
+    .replace(new RegExp(`^<${tag}>|</${tag}>$`, 'g'), '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&#xAD;|&#173;|­/gi, '')
+    .replace(/\s+/g, ' ');
+}
+
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** A pattern of whole words: none of the forms with a letter right before or after it. */
+const wholeWords = (forms, flags) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${forms.map(escape).join('|')})(?![\\p{L}\\p{M}])`, `u${flags}`);
+
+/**
+ * glossary answers where the German file gives one English term a second German word (R-UI-045): a target that holds a word the
+ * term's entry of web/src/locale/glossary.json refuses (`not`, whole words, case kept), and a target whose source names the term
+ * (`en`, whole words, any case) but that holds none of its German words (`de`, anywhere in a word, any case, so that a compound
+ * counts: "Servicekonto-Tokens"). An entry without `de` is held only to its `not`: its English word is also a verb that German says
+ * with a verb ("claims a name", "beansprucht"). A unit named in the entry's `except` is not held to it; the entry says why. An
+ * exception that no longer finds anything is named too, so that the list does not outlive its reason.
+ */
+export function glossary(german, terms) {
+  const out = [];
+  const all = units(german)
+    .filter((u) => u.target !== '')
+    .map((u) => {
+      const target = words(u.target, 'target');
+      // A key of a configuration (`config.ci.issuers`, `endpoints.default.auth.anonymous`) is code that names no term.
+      const source = words(u.source, 'source').replace(/[\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)+/gu, ' ');
+      return { id: u.id, source, target, lower: target.toLowerCase() };
+    });
+  for (const t of terms) {
+    const en = wholeWords(t.en, 'i');
+    const not = t.not?.length ? wholeWords(t.not, 'g') : null;
+    const de = (t.de ?? []).map((w) => w.toLowerCase());
+    const except = t.except ?? {};
+    const excused = new Set();
+    for (const u of all) {
+      const found = [];
+      for (const m of not ? u.target.matchAll(not) : []) found.push(`"${m[0]}"`);
+      if (de.length > 0 && en.test(u.source) && !de.some((w) => u.lower.includes(w))) {
+        found.push(`none of ${t.de.map((w) => `"${w}"`).join(', ')}`);
+      }
+      if (found.length === 0) continue;
+      if (u.id in except) {
+        excused.add(u.id);
+        continue;
+      }
+      out.push({ id: u.id, term: t.en[0], found: found.join(', ') });
+    }
+    for (const id of Object.keys(except)) {
+      if (!excused.has(id)) out.push({ id, term: t.en[0], found: 'an exception for a unit the term finds nothing in: drop it' });
     }
   }
   return out;
@@ -228,6 +287,13 @@ function main(write) {
     broken.map((u) => `${u.id}: source ${u.source}; target ${u.target}`),
   );
   if (broken.length > 0) ok = false;
+  const terms = JSON.parse(readFileSync(join(webDir, 'src', 'locale', 'glossary.json'), 'utf8'));
+  const second = glossary(german, terms);
+  list(
+    'German targets that give a term of src/locale/glossary.json another word than its one German word (web/src/locale/GLOSSARY.md)',
+    second.map((f) => `${f.id}: ${f.term}: ${f.found}`),
+  );
+  if (second.length > 0) ok = false;
   console.log(ok ? `i18n: ${units(extracted).length} units, the source and the German file match the extraction` : 'i18n: failed');
   return ok;
 }

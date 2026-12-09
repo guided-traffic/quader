@@ -943,7 +943,7 @@
       </notes>
       <segment>
         <source>The limit of tokens for this owner is reached. Revoke a token first.</source>
-        <target>Die Höchstzahl an Token für diesen Besitzer ist erreicht. Widerrufen Sie zuerst ein Token.</target>
+        <target>Die Höchstzahl an Token für diesen Eigentümer ist erreicht. Widerrufen Sie zuerst ein Token.</target>
       </segment>
     </unit>
     <unit id="problem.pat_not_allowed">
@@ -952,7 +952,7 @@
       </notes>
       <segment>
         <source>A personal token cannot be created with this credential.</source>
-        <target>Mit diesem Berechtigungs&#xAD;nachweis kann kein persönliches Token erstellt werden.</target>
+        <target>Mit diesen Zugangsdaten kann kein persönliches Token erstellt werden.</target>
       </segment>
     </unit>
     <unit id="problem.ci_token_restricted">
@@ -970,7 +970,7 @@
       </notes>
       <segment>
         <source>The current credential is not a token.</source>
-        <target>Der aktuelle Berechtigungs&#xAD;nachweis ist kein Token.</target>
+        <target>Die aktuellen Zugangsdaten sind kein Token.</target>
       </segment>
     </unit>
     <unit id="problem.invalid_action">
@@ -2785,7 +2785,7 @@
       </notes>
       <segment>
         <source>An upstream service did not answer correctly.</source>
-        <target>Ein vorgelagerter Dienst hat nicht korrekt geantwortet.</target>
+        <target>Ein Upstream-Dienst hat nicht korrekt geantwortet.</target>
       </segment>
     </unit>
     <unit id="problem.unavailable">
@@ -3901,7 +3901,7 @@
       </notes>
       <segment>
         <source>File cached from the upstream</source>
-        <target>Datei aus dem Upstream zwischen&#xAD;gespeichert</target>
+        <target>Datei aus dem Upstream in den Cache geladen</target>
       </segment>
     </unit>
     <unit id="audit.action.artifact.delete_stopped">
@@ -4288,7 +4288,7 @@
       </notes>
       <segment>
         <source>Another deployment of a Bastion made contact</source>
-        <target>Ein weiteres Deployment eines Bastions hat sich gemeldet</target>
+        <target>Ein weiteres Deployment einer Bastion hat sich gemeldet</target>
       </segment>
     </unit>
     <unit id="audit.action.bastion.disabled">
@@ -5296,7 +5296,7 @@
       </notes>
       <segment>
         <source>Upstream changed a cached file&apos;s digest</source>
-        <target>Upstream hat den Digest einer zwischen&#xAD;gespeicherten Datei geändert</target>
+        <target>Upstream hat den Digest einer Datei im Cache geändert</target>
       </segment>
     </unit>
     <unit id="audit.action.proxy.upstream_gone">
@@ -9941,7 +9941,7 @@
       </notes>
       <segment>
         <source>The projects whose owners may distribute their repositories through this Bastion. A new Bastion allows none.</source>
-        <target>Die Projekte, deren Owner ihre Repositories über diese Bastion verteilen dürfen. Eine neue Bastion erlaubt keines.</target>
+        <target>Die Projekte, deren Eigentümer ihre Repositories über diese Bastion verteilen dürfen. Eine neue Bastion erlaubt keines.</target>
       </segment>
     </unit>
     <unit id="bastion.projects.allow-label">
@@ -10041,7 +10041,7 @@
       </notes>
       <segment>
         <source>None of its repositories is distributed there yet. Its owners can no longer choose this Bastion.</source>
-        <target>Noch keines seiner Repositories wird dort verteilt. Seine Owner können diese Bastion nicht mehr wählen.</target>
+        <target>Noch keines seiner Repositories wird dort verteilt. Seine Eigentümer können diese Bastion nicht mehr wählen.</target>
       </segment>
     </unit>
     <unit id="bastion.projects.remove-text-one">
@@ -10050,7 +10050,7 @@
       </notes>
       <segment>
         <source>Its distributed repository is no longer served there, within seconds. Its owner&apos;s choice goes with it: allowing the project again distributes nothing until they choose again.</source>
-        <target>Sein verteiltes Repository wird dort binnen Sekunden nicht mehr ausgeliefert. Die Auswahl seines Owners entfällt damit: Wird das Projekt wieder erlaubt, ist nichts verteilt, bis neu gewählt wird.</target>
+        <target>Sein verteiltes Repository wird dort binnen Sekunden nicht mehr ausgeliefert. Die Auswahl seines Eigentümers entfällt damit: Wird das Projekt wieder erlaubt, ist nichts verteilt, bis neu gewählt wird.</target>
       </segment>
     </unit>
     <unit id="bastion.projects.remove-text">
@@ -10059,7 +10059,7 @@
       </notes>
       <segment>
         <source>Its <ph id="0" equiv="count" disp="n"/> distributed repositories are no longer served there, within seconds. Their owners&apos; choices go with it: allowing the project again distributes nothing until they choose again.</source>
-        <target>Seine <ph id="0" equiv="count" disp="n"/> verteilten Repositories werden dort binnen Sekunden nicht mehr ausgeliefert. Die Auswahl ihrer Owner entfällt damit: Wird das Projekt wieder erlaubt, ist nichts verteilt, bis sie neu wählen.</target>
+        <target>Seine <ph id="0" equiv="count" disp="n"/> verteilten Repositories werden dort binnen Sekunden nicht mehr ausgeliefert. Die Auswahl ihrer Eigentümer entfällt damit: Wird das Projekt wieder erlaubt, ist nichts verteilt, bis sie neu wählen.</target>
       </segment>
     </unit>
     <unit id="bastion.projects.remove-title">
@@ -11890,7 +11890,7 @@
       </notes>
       <segment>
         <source>The token&apos;s expiry lies in the future, so it is still a valid credential until then. It is not kept here, but remove it from wherever you copied it from, and revoke the job if it was not a test.</source>
-        <target>Das Ablaufdatum des Tokens liegt in der Zukunft, es ist also bis dahin noch ein gültiges Zugangsmittel. Es wird hier nicht aufbewahrt, entfernen Sie es aber von dort, wo Sie es kopiert haben, und widerrufen Sie den Job, falls es kein Test war.</target>
+        <target>Das Ablaufdatum des Tokens liegt in der Zukunft, bis dahin sind es also noch gültige Zugangsdaten. Es wird hier nicht aufbewahrt, entfernen Sie es aber von dort, wo Sie es kopiert haben, und widerrufen Sie den Job, falls es kein Test war.</target>
       </segment>
     </unit>
     <unit id="ci.test.evaluate">
@@ -13657,7 +13657,7 @@
       </notes>
       <segment>
         <source>Removed with its mapping</source>
-        <target>Mit ihrem Mapping entfernt</target>
+        <target>Mit ihrer Zuordnung entfernt</target>
       </segment>
     </unit>
     <unit id="ci.issuance.expired">
@@ -13997,7 +13997,7 @@
       </notes>
       <segment>
         <source>The bulk revoke acts on the issuer, project ID, pipeline ID, job ID and mapping only. It would revoke more than the list shows while these filters are applied:</source>
-        <target>Der Massenwiderruf berücksichtigt nur Issuer, Projekt-ID, Pipeline-ID, Job-ID und Mapping. Solange diese Filter gesetzt sind, würde er mehr widerrufen, als die Liste zeigt:</target>
+        <target>Der Massenwiderruf berücksichtigt nur Aussteller, Projekt-ID, Pipeline-ID, Job-ID und Zuordnung. Solange diese Filter gesetzt sind, würde er mehr widerrufen, als die Liste zeigt:</target>
       </segment>
     </unit>
     <unit id="ci.issuances.revoke-note">
@@ -14821,7 +14821,7 @@
       </notes>
       <segment>
         <source>Available to projects: their Owners may give its pipelines rights</source>
-        <target>Für Projekte verfügbar: ihre Owner dürfen seinen Pipelines Rechte geben</target>
+        <target>Für Projekte verfügbar: ihre Eigentümer dürfen seinen Pipelines Rechte geben</target>
       </segment>
     </unit>
     <unit id="ci.form.audiences-lines">
@@ -15055,7 +15055,7 @@
       </notes>
       <segment>
         <source>On, the Owners of every project can choose this issuer for the mappings of their project. Off, no project is offered it: the mappings projects already have on it are kept but give nothing, and the tokens they gave end at once.</source>
-        <target>Eingeschaltet können die Owner jedes Projekts diesen Aussteller für die Zuordnungen ihres Projekts wählen. Ausgeschaltet wird er keinem Projekt angeboten: Die Zuordnungen, die Projekte darauf schon haben, bleiben erhalten, geben aber nichts, und die Tokens, die sie gaben, enden sofort.</target>
+        <target>Eingeschaltet können die Eigentümer jedes Projekts diesen Aussteller für die Zuordnungen ihres Projekts wählen. Ausgeschaltet wird er keinem Projekt angeboten: Die Zuordnungen, die Projekte darauf schon haben, bleiben erhalten, geben aber nichts, und die Tokens, die sie gaben, enden sofort.</target>
       </segment>
     </unit>
     <unit id="ci.yes">
@@ -15147,7 +15147,7 @@
       </notes>
       <segment>
         <source>Your entries were restored. Save the issuer again.</source>
-        <target>Ihre Eingaben wurden wiederhergestellt. Speichern Sie den Issuer erneut.</target>
+        <target>Ihre Eingaben wurden wiederhergestellt. Speichern Sie den Aussteller erneut.</target>
       </segment>
     </unit>
     <unit id="ci.form.created">
@@ -15501,7 +15501,7 @@
       </notes>
       <segment>
         <source>Whether the Owners of projects may choose the issuer for the mappings of their project. Set it in the issuer&apos;s settings.</source>
-        <target>Ob die Owner von Projekten den Aussteller für die Zuordnungen ihres Projekts wählen dürfen. Festgelegt in den Einstellungen des Ausstellers.</target>
+        <target>Ob die Eigentümer von Projekten den Aussteller für die Zuordnungen ihres Projekts wählen dürfen. Festgelegt in den Einstellungen des Ausstellers.</target>
       </segment>
     </unit>
     <unit id="ci.issuers.col.mappings">
@@ -16481,7 +16481,7 @@
       </notes>
       <segment>
         <source>Your entries were restored. Save the mapping again.</source>
-        <target>Ihre Eingaben wurden wiederhergestellt. Speichern Sie die Mapping-Regel erneut.</target>
+        <target>Ihre Eingaben wurden wiederhergestellt. Speichern Sie die Zuordnung erneut.</target>
       </segment>
     </unit>
     <unit id="ci.editor.issuer-choose">
@@ -20573,7 +20573,7 @@
       </notes>
       <segment>
         <source>All your repository permissions, without administration</source>
-        <target>Alle Ihre Repository-Rechte, ohne Administration</target>
+        <target>Alle Ihre Repository-Berechtigungen, ohne Administration</target>
       </segment>
     </unit>
     <unit id="cli-login.access.registry">
@@ -22925,7 +22925,7 @@
       </notes>
       <segment>
         <source>Deleting the group removes its memberships and the role bindings of the group. Policies that name it stop granting to its members.</source>
-        <target>Beim Löschen entfallen die Mitgliedschaften und die Rollenbindungen der Gruppe. Richtlinien, die sie nennen, gelten für ihre Mitglieder nicht mehr.</target>
+        <target>Beim Löschen entfallen die Mitgliedschaften und die Rollenzuweisungen der Gruppe. Richtlinien, die sie nennen, gelten für ihre Mitglieder nicht mehr.</target>
       </segment>
     </unit>
     <unit id="group.delete">
@@ -23409,7 +23409,7 @@
       </notes>
       <segment>
         <source>Local repositories hold what you upload, remote repositories fetch and cache from another registry, virtual repositories combine other repositories behind one address.</source>
-        <target>Lokale Repositories enthalten, was Sie hochladen; Remote-Repositories laden aus einer anderen Registry und halten eine Kopie vor; virtuelle Repositories fassen andere Repositories unter einer Adresse zusammen.</target>
+        <target>Lokale Repositories enthalten, was Sie hochladen; Remote-Repositories laden aus einer anderen Registry in ihren Cache; virtuelle Repositories fassen andere Repositories unter einer Adresse zusammen.</target>
       </segment>
     </unit>
     <unit id="guides.format.empty">
@@ -23499,7 +23499,7 @@
       </notes>
       <segment>
         <source>Which credential ansible-galaxy sends</source>
-        <target>Welche Anmeldedaten ansible-galaxy sendet</target>
+        <target>Welche Zugangsdaten ansible-galaxy sendet</target>
       </segment>
     </unit>
     <unit id="guide.title.ansible.install">
@@ -23634,7 +23634,7 @@
       </notes>
       <segment>
         <source>Which credential APT sends</source>
-        <target>Welche Anmeldedaten APT sendet</target>
+        <target>Welche Zugangsdaten APT sendet</target>
       </segment>
     </unit>
     <unit id="guide.title.deb.install">
@@ -24093,7 +24093,7 @@
       </notes>
       <segment>
         <source>Which credential the client sends</source>
-        <target>Welche Anmeldedaten der Client sendet</target>
+        <target>Welche Zugangsdaten der Client sendet</target>
       </segment>
     </unit>
     <unit id="guide.title.oci.install">
@@ -26135,7 +26135,7 @@
       </notes>
       <segment>
         <source>No project has a maximum. A project&apos;s Owner can set limits up to the instance&apos;s values.</source>
-        <target>Kein Projekt hat ein Maximum. Der Owner eines Projekts kann Limits bis zu den Werten der Instanz setzen.</target>
+        <target>Kein Projekt hat ein Maximum. Der Eigentümer eines Projekts kann Limits bis zu den Werten der Instanz setzen.</target>
       </segment>
     </unit>
     <unit id="limits.projects.col-project">
@@ -26189,7 +26189,7 @@
       </notes>
       <segment>
         <source>The project&apos;s Owners can then set limits up to the instance&apos;s values only. Their rules above that are lowered from the next request on.</source>
-        <target>Die Owner des Projekts können dann Limits nur bis zu den Werten der Instanz setzen. Ihre Regeln darüber werden ab der nächsten Anfrage gesenkt.</target>
+        <target>Die Eigentümer des Projekts können dann Limits nur bis zu den Werten der Instanz setzen. Ihre Regeln darüber werden ab der nächsten Anfrage gesenkt.</target>
       </segment>
     </unit>
     <unit id="limits.projects.remove-confirm">
@@ -26345,7 +26345,7 @@
       </notes>
       <segment>
         <source>The project&apos;s Owners can set limits up to this maximum, where it is above the instance&apos;s values.</source>
-        <target>Die Owner des Projekts können Limits bis zu diesem Maximum setzen, wo es über den Werten der Instanz liegt.</target>
+        <target>Die Eigentümer des Projekts können Limits bis zu diesem Maximum setzen, wo es über den Werten der Instanz liegt.</target>
       </segment>
     </unit>
     <unit id="limits.maximum.project">
@@ -28864,7 +28864,7 @@
       </notes>
       <segment>
         <source>A token can hold less than its owner. A group&apos;s members publish through the group.</source>
-        <target>Ein Token kann weniger dürfen als sein Inhaber. Die Mitglieder einer Gruppe veröffentlichen über die Gruppe.</target>
+        <target>Ein Token kann weniger dürfen als sein Eigentümer. Die Mitglieder einer Gruppe veröffentlichen über die Gruppe.</target>
       </segment>
     </unit>
     <unit id="owners.publishers.all">
@@ -28954,7 +28954,7 @@
       </notes>
       <segment>
         <source>Whether the right reaches every name of the namespace, or only some because a pattern narrows it.</source>
-        <target>Ob das Recht jeden Namen des Namensraums erreicht oder nur einige, weil ein Muster es einschränkt.</target>
+        <target>Ob das Recht jeden Namen des Namespace erreicht oder nur einige, weil ein Muster es einschränkt.</target>
       </segment>
     </unit>
     <unit id="owners.col.may-publish">
@@ -28972,7 +28972,7 @@
       </notes>
       <segment>
         <source>Whether a publish of a new name of the namespace succeeds: under a reservation only its owners and whoever manages the repository start one.</source>
-        <target>Ob die Veröffentlichung eines neuen Namens des Namensraums gelingt: Unter einer Reservierung beginnen nur ihre Eigentümer und wer das Repository verwaltet einen.</target>
+        <target>Ob die Veröffentlichung eines neuen Namens des Namespace gelingt: Unter einer Reservierung beginnen nur ihre Eigentümer und wer das Repository verwaltet einen.</target>
       </segment>
     </unit>
     <unit id="owners.col.may-publish-help">
@@ -29495,7 +29495,7 @@
       </notes>
       <segment>
         <source>The principal is disabled or locked: it holds no working credential.</source>
-        <target>Der Prinzipal ist deaktiviert oder gesperrt: Er hat keine gültige Anmeldung.</target>
+        <target>Der Prinzipal ist deaktiviert oder gesperrt: Er hat keine gültigen Zugangsdaten.</target>
       </segment>
     </unit>
     <unit id="why.step.principal-anonymous">
@@ -29504,7 +29504,7 @@
       </notes>
       <segment>
         <source>An anonymous visitor: a request without a credential.</source>
-        <target>Ein anonymer Besucher: eine Anfrage ohne Anmeldedaten.</target>
+        <target>Ein anonymer Besucher: eine Anfrage ohne Zugangsdaten.</target>
       </segment>
     </unit>
     <unit id="why.step.principal-active">
@@ -29522,7 +29522,7 @@
       </notes>
       <segment>
         <source>The token was revoked or has expired: it holds no working credential.</source>
-        <target>Das Token wurde widerrufen oder ist abgelaufen: Es ist keine gültige Anmeldung.</target>
+        <target>Das Token wurde widerrufen oder ist abgelaufen: Es sind keine gültigen Zugangsdaten mehr.</target>
       </segment>
     </unit>
     <unit id="why.step.credential-token">
@@ -29531,7 +29531,7 @@
       </notes>
       <segment>
         <source>The token is valid. Its scope is a ceiling over what its owner holds.</source>
-        <target>Das Token ist gültig. Sein Geltungsbereich ist eine Obergrenze dessen, was sein Besitzer darf.</target>
+        <target>Das Token ist gültig. Sein Geltungsbereich ist eine Obergrenze dessen, was sein Eigentümer darf.</target>
       </segment>
     </unit>
     <unit id="why.step.credential-own">
@@ -29612,7 +29612,7 @@
       </notes>
       <segment>
         <source>The virtual repository has no deploy target, so it takes no write.</source>
-        <target>Das virtuelle Repository hat kein Ziel für Veröffentlichungen und nimmt daher keinen Schreibzugriff an.</target>
+        <target>Das virtuelle Repository hat kein Veröffentlichungs&#xAD;ziel und nimmt daher keinen Schreibzugriff an.</target>
       </segment>
     </unit>
     <unit id="why.step.target">
@@ -29621,7 +29621,7 @@
       </notes>
       <segment>
         <source>A write is decided on the deploy target <ph id="0" equiv="repository" disp="r"/>.</source>
-        <target>Über einen Schreibzugriff entscheidet das Ziel für Veröffentlichungen <ph id="0" equiv="repository" disp="r"/>.</target>
+        <target>Über einen Schreibzugriff entscheidet das Veröffentlichungs&#xAD;ziel <ph id="0" equiv="repository" disp="r"/>.</target>
       </segment>
     </unit>
     <unit id="why.step.bypass">
@@ -29702,7 +29702,7 @@
       </notes>
       <segment>
         <source>The token&apos;s scope does not admit <ph id="0" equiv="action" disp="v"/> here: a scope is a ceiling over what its owner holds.</source>
-        <target>Der Geltungsbereich des Tokens lässt <ph id="0" equiv="action" disp="v"/> hier nicht zu: Ein Geltungsbereich ist eine Obergrenze dessen, was sein Besitzer darf.</target>
+        <target>Der Geltungsbereich des Tokens lässt <ph id="0" equiv="action" disp="v"/> hier nicht zu: Ein Geltungsbereich ist eine Obergrenze dessen, was sein Eigentümer darf.</target>
       </segment>
     </unit>
     <unit id="why.step.scope-allow">
@@ -30073,7 +30073,7 @@
       </notes>
       <segment>
         <source>All repository permissions of the owner, without administration</source>
-        <target>Alle Repository-Rechte des Besitzers, ohne Administration</target>
+        <target>Alle Repository-Berechtigungen des Eigentümers, ohne Administration</target>
       </segment>
     </unit>
     <unit id="token-table.scope.none">
@@ -30382,7 +30382,7 @@
       </notes>
       <segment>
         <source>You manage who is in this policy. Its repositories and description are changed by the project&apos;s Owners.</source>
-        <target>Sie verwalten, wer in dieser Richtlinie steht. Ihre Repositorys und ihre Beschreibung ändern die Owner des Projekts.</target>
+        <target>Sie verwalten, wer in dieser Richtlinie steht. Ihre Repositorys und ihre Beschreibung ändern die Eigentümer des Projekts.</target>
       </segment>
     </unit>
     <unit id="policy.global">
@@ -31126,7 +31126,7 @@
       </notes>
       <segment>
         <source>Only the project&apos;s Owners give and take manage.</source>
-        <target>Nur die Owner des Projekts vergeben und entziehen manage.</target>
+        <target>Nur die Eigentümer des Projekts vergeben und entziehen manage.</target>
       </segment>
     </unit>
     <unit id="policy.pointer-entry">
@@ -31501,7 +31501,7 @@
       </notes>
       <segment>
         <source>Administer content: package owners, the shadowing override, namespace claims and cache operations. Also manage who is in this policy: add and remove people with the actions held here, never manage. Repository settings need repositories:write-config.</source>
-        <target>Inhalte verwalten: Paketeigentümer, die Übersteuerung der Shadowing-Prüfung, Namensraum-Claims und Cache-Operationen. Außerdem verwalten, wer in dieser Richtlinie steht: Personen mit den hier gehaltenen Aktionen hinzufügen und entfernen, nie manage. Die Einstellungen eines Repositorys erfordern die Berechtigung repositories:write-config.</target>
+        <target>Inhalte verwalten: Paketeigentümer, die Übersteuerung der Shadowing-Prüfung, Namespace-Claims und Cache-Operationen. Außerdem verwalten, wer in dieser Richtlinie steht: Personen mit den hier gehaltenen Aktionen hinzufügen und entfernen, nie manage. Die Einstellungen eines Repositorys erfordern die Berechtigung repositories:write-config.</target>
       </segment>
     </unit>
     <unit id="policy.action.read">
@@ -31555,7 +31555,7 @@
       </notes>
       <segment>
         <source>Administer content: package owners, the shadowing override, namespace claims and cache operations. Repository settings need repositories:write-config.</source>
-        <target>Inhalte verwalten: Paketeigentümer, die Übersteuerung der Shadowing-Prüfung, Namensraum-Claims und Cache-Operationen. Die Einstellungen eines Repositorys erfordern die Berechtigung repositories:write-config.</target>
+        <target>Inhalte verwalten: Paketeigentümer, die Übersteuerung der Shadowing-Prüfung, Namespace-Claims und Cache-Operationen. Die Einstellungen eines Repositorys erfordern die Berechtigung repositories:write-config.</target>
       </segment>
     </unit>
     <unit id="policy.diff.description">
@@ -34442,7 +34442,7 @@
       </notes>
       <segment>
         <source>Quader and the format write the keys below quader. and below the format&apos;s own namespace. Nobody changes them.</source>
-        <target>Quader und das Format schreiben die Schlüssel unter quader. und unter dem eigenen Namensraum des Formats. Niemand ändert sie.</target>
+        <target>Quader und das Format schreiben die Schlüssel unter quader. und unter dem eigenen Namespace des Formats. Niemand ändert sie.</target>
       </segment>
     </unit>
     <unit id="props.dialog.title">
@@ -36374,7 +36374,7 @@
       </notes>
       <segment>
         <source>Caches</source>
-        <target>Zwischenspeicher von</target>
+        <target>Cache von</target>
       </segment>
     </unit>
     <unit id="repo.content.resolves-from">
@@ -36477,7 +36477,7 @@
       </notes>
       <segment>
         <source>A cache of another registry. It lists what clients have fetched through it.</source>
-        <target>Ein Zwischenspeicher einer anderen Registry. Hier steht, was Clients darüber abgerufen haben.</target>
+        <target>Ein Cache einer anderen Registry. Hier steht, was Clients darüber abgerufen haben.</target>
       </segment>
     </unit>
     <unit id="repo.content.sentence.virtual">
@@ -38288,7 +38288,7 @@
       </notes>
       <segment>
         <source>(shown without its query, which can carry a credential)</source>
-        <target>(ohne ihre Query angezeigt, die ein Zugangsdatum enthalten kann)</target>
+        <target>(ohne ihre Query angezeigt, die Zugangsdaten enthalten kann)</target>
       </segment>
     </unit>
     <unit id="downloads.failure.headers">
@@ -42062,7 +42062,7 @@
       </notes>
       <segment>
         <source>Caches content from an upstream registry.</source>
-        <target>Zwischenspeicher für Inhalte einer vorgelagerten Registry.</target>
+        <target>Hält Inhalte einer Upstream-Registry im Cache.</target>
       </segment>
     </unit>
     <unit id="repo.class.virtual.help">
@@ -42843,7 +42843,7 @@
       </notes>
       <segment>
         <source>Service accounts</source>
-        <target>Dienstkonten</target>
+        <target>Servicekonten</target>
       </segment>
     </unit>
     <unit id="repo.settings.service-accounts-hint">
@@ -44775,7 +44775,7 @@
       </notes>
       <segment>
         <source> Only the project&apos;s Owner and holders of repositories:write-config change the visibility. </source>
-        <target>Nur der Owner des Projekts und Inhaber von repositories:write-config ändern die Sichtbarkeit.</target>
+        <target>Nur der Eigentümer des Projekts und Inhaber von repositories:write-config ändern die Sichtbarkeit.</target>
       </segment>
     </unit>
     <unit id="repo.visibility.unlisted-help">
@@ -44829,7 +44829,7 @@
       </notes>
       <segment>
         <source>A pattern overlaps a claim of another repository; the more specific claim decides where a name is resolved from.</source>
-        <target>Ein Muster überschneidet sich mit einem Anspruch eines anderen Repositorys; der genauere Anspruch entscheidet, woher ein Name aufgelöst wird.</target>
+        <target>Ein Muster überschneidet sich mit einem Claim eines anderen Repositorys; der genauere Claim entscheidet, woher ein Name aufgelöst wird.</target>
       </segment>
     </unit>
     <unit id="repo.warning.reservation-names-owned">
@@ -45424,7 +45424,7 @@
       </notes>
       <segment>
         <source>Keep serving and listing the cached versions and packages that the upstream has removed, so that builds that pinned them keep working. Turn it off to stop serving what the upstream took down; the malware scan and the vulnerability block apply either way.</source>
-        <target>Liefert und listet gecachte Versionen und Pakete weiter, die der Upstream entfernt hat, damit Builds, die sie festgelegt haben, weiter funktionieren. Schalten Sie es aus, um nicht mehr auszuliefern, was der Upstream zurückgezogen hat; die Malware-Prüfung und die Sperre bei Schwachstellen gelten in beiden Fällen.</target>
+        <target>Liefert und listet Versionen und Pakete aus dem Cache weiter, die der Upstream entfernt hat, damit Builds, die sie festgelegt haben, weiter funktionieren. Schalten Sie es aus, um nicht mehr auszuliefern, was der Upstream zurückgezogen hat; die Malware-Prüfung und die Sperre bei Schwachstellen gelten in beiden Fällen.</target>
       </segment>
     </unit>
     <unit id="format-setting.nuget.deleteMode.title">
@@ -49789,7 +49789,7 @@
       </notes>
       <segment>
         <source>Default deployment target</source>
-        <target>Standard-Deploy-Ziel</target>
+        <target>Standard-Veröffentlichungs&#xAD;ziel</target>
       </segment>
     </unit>
     <unit id="virtual.target-hint">
@@ -49852,7 +49852,7 @@
       </notes>
       <segment>
         <source>Default deployment target</source>
-        <target>Standard-Deploy-Ziel</target>
+        <target>Standard-Veröffentlichungs&#xAD;ziel</target>
       </segment>
     </unit>
     <unit id="wellknown.effective-skipped">
@@ -49906,7 +49906,7 @@
       </notes>
       <segment>
         <source>The name matches the claim</source>
-        <target>Der Name passt auf den Anspruch</target>
+        <target>Der Name passt auf den Claim</target>
       </segment>
     </unit>
     <unit id="virtual.decided-pin">
@@ -50122,7 +50122,7 @@
       </notes>
       <segment>
         <source>The default deployment target is now none.</source>
-        <target>Das Standard-Deploy-Ziel ist jetzt keines.</target>
+        <target>Das Standard-Veröffentlichungs&#xAD;ziel ist jetzt keines.</target>
       </segment>
     </unit>
     <unit id="virtual.announce.discarded">
@@ -51117,7 +51117,7 @@
       </notes>
       <segment>
         <source>New service account</source>
-        <target>Neues Dienstkonto</target>
+        <target>Neues Servicekonto</target>
       </segment>
     </unit>
     <unit id="repo-sas.empty">
@@ -51126,7 +51126,7 @@
       </notes>
       <segment>
         <source>This repository has no service account yet.</source>
-        <target>Dieses Repository hat noch kein Dienstkonto.</target>
+        <target>Dieses Repository hat noch kein Servicekonto.</target>
       </segment>
     </unit>
     <unit id="repo-sas.active">
@@ -51153,7 +51153,7 @@
       </notes>
       <segment>
         <source>Service accounts of the repository</source>
-        <target>Dienstkonten des Repositorys</target>
+        <target>Servicekonten des Repositorys</target>
       </segment>
     </unit>
     <unit id="repo-sas.col.name">
@@ -51207,7 +51207,7 @@
       </notes>
       <segment>
         <source>Service account of repository</source>
-        <target>Dienstkonto des Repositorys</target>
+        <target>Servicekonto des Repositorys</target>
       </segment>
     </unit>
     <unit id="sa.project">
@@ -51610,7 +51610,7 @@
       </notes>
       <segment>
         <source>Every token of this owner stops working at once. This cannot be undone.</source>
-        <target>Jedes Token dieses Besitzers funktioniert sofort nicht mehr. Das kann nicht rückgängig gemacht werden.</target>
+        <target>Jedes Token dieses Eigentümers funktioniert sofort nicht mehr. Das kann nicht rückgängig gemacht werden.</target>
       </segment>
     </unit>
     <unit id="tokens.revoke-all-confirm">
@@ -51792,7 +51792,7 @@
       </notes>
       <segment>
         <source>There is no service account yet.</source>
-        <target>Es gibt noch kein Dienstkonto.</target>
+        <target>Es gibt noch kein Servicekonto.</target>
       </segment>
     </unit>
     <unit id="sas.empty">
@@ -52871,7 +52871,7 @@
       </notes>
       <segment>
         <source> A project or repository that already has a restricted level keeps it, and its Owner may lower it, but only an administrator chooses it again. </source>
-        <target>Ein Projekt oder Repository, das schon eine eingeschränkte Stufe hat, behält sie, und sein Owner darf sie senken; erneut wählen kann sie nur ein Administrator.</target>
+        <target>Ein Projekt oder Repository, das schon eine eingeschränkte Stufe hat, behält sie, und sein Eigentümer darf sie senken; erneut wählen kann sie nur ein Administrator.</target>
       </segment>
     </unit>
     <unit id="general.visibility.read-only">
@@ -55159,7 +55159,7 @@
       </notes>
       <segment>
         <source>The snapshot this release of Quader ships</source>
-        <target>Der Schnappschuss, den dieses Release von Quader mitbringt</target>
+        <target>Der Snapshot, den dieses Release von Quader mitbringt</target>
       </segment>
     </unit>
     <unit id="sig.root.fetched">
@@ -55222,7 +55222,7 @@
       </notes>
       <segment>
         <source> Without internet, the release&apos;s snapshot holds and ages with the release; an operator can point the refresh at a mirror of the company. </source>
-        <target> Ohne Internet gilt der Schnappschuss des Releases und altert mit dem Release; ein Betreiber kann die Aktualisierung auf einen Mirror des Unternehmens richten. </target>
+        <target> Ohne Internet gilt der Snapshot des Releases und altert mit dem Release; ein Betreiber kann die Aktualisierung auf einen Mirror des Unternehmens richten. </target>
       </segment>
     </unit>
     <unit id="sig.settings.switch-note">
@@ -58676,7 +58676,7 @@
       </notes>
       <segment>
         <source>Backups: artifacts as stored</source>
-        <target>Sicherungen: Artefakte wie gespeichert</target>
+        <target>Backups: Artefakte wie gespeichert</target>
       </segment>
     </unit>
     <unit id="storage.encrypts.backup-database">
@@ -58685,7 +58685,7 @@
       </notes>
       <segment>
         <source>Backups: database</source>
-        <target>Sicherungen: Datenbank</target>
+        <target>Backups: Datenbank</target>
       </segment>
     </unit>
     <unit id="storage.encrypts.journal">
@@ -58730,7 +58730,7 @@
       </notes>
       <segment>
         <source>Credentials, signing keys and storage keys are sealed under the root key.</source>
-        <target>Zugangsdaten, Signierschlüssel und Speicherschlüssel sind unter dem Wurzelschlüssel versiegelt.</target>
+        <target>Zugangsdaten, Signaturschlüssel und Speicherschlüssel sind unter dem Wurzelschlüssel versiegelt.</target>
       </segment>
     </unit>
     <unit id="storage.encrypts.database-other.help">
@@ -58739,7 +58739,7 @@
       </notes>
       <segment>
         <source>Names, metadata and the audit log stand in the clear; encrypt the database&apos;s volume.</source>
-        <target>Namen, Metadaten und das Audit-Log stehen im Klartext; verschlüsseln Sie das Volume der Datenbank.</target>
+        <target>Namen, Metadaten und das Audit-Protokoll stehen im Klartext; verschlüsseln Sie das Volume der Datenbank.</target>
       </segment>
     </unit>
     <unit id="storage.encrypts.backup-artifacts.help">
@@ -58748,7 +58748,7 @@
       </notes>
       <segment>
         <source>A backup&apos;s pool keeps each blob as its connection stores it.</source>
-        <target>Der Pool einer Sicherung hält jeden Blob so, wie seine Verbindung ihn speichert.</target>
+        <target>Der Pool eines Backups hält jeden Blob so, wie seine Verbindung ihn speichert.</target>
       </segment>
     </unit>
     <unit id="storage.encrypts.backup-database.help">
@@ -62240,7 +62240,7 @@
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs curl. The function sends no credential: this repository can be read without signing in.</source>
-        <target>In die Shell oder das CI-Skript einfügen, das curl ausführt. Die Funktion sendet keine Anmeldedaten: Dieses Repository ist ohne Anmeldung lesbar.</target>
+        <target>In die Shell oder das CI-Skript einfügen, das curl ausführt. Die Funktion sendet keine Zugangsdaten: Dieses Repository ist ohne Anmeldung lesbar.</target>
       </segment>
     </unit>
     <unit id="setup.caption.curl-function">
@@ -62258,7 +62258,7 @@
       </notes>
       <segment>
         <source>Paste into the shell or the CI script that runs wget. The function sends no credential: this repository can be read without signing in.</source>
-        <target>In die Shell oder das CI-Skript einfügen, das wget ausführt. Die Funktion sendet keine Anmeldedaten: Dieses Repository ist ohne Anmeldung lesbar.</target>
+        <target>In die Shell oder das CI-Skript einfügen, das wget ausführt. Die Funktion sendet keine Zugangsdaten: Dieses Repository ist ohne Anmeldung lesbar.</target>
       </segment>
     </unit>
     <unit id="setup.caption.wget-function">
@@ -62276,7 +62276,7 @@
       </notes>
       <segment>
         <source>Run in the PowerShell session or script that downloads. No credential is sent: this repository can be read without signing in.</source>
-        <target>In der PowerShell-Sitzung oder dem Skript ausführen, das herunterlädt. Es werden keine Anmeldedaten gesendet: Dieses Repository ist ohne Anmeldung lesbar.</target>
+        <target>In der PowerShell-Sitzung oder dem Skript ausführen, das herunterlädt. Es werden keine Zugangsdaten gesendet: Dieses Repository ist ohne Anmeldung lesbar.</target>
       </segment>
     </unit>
     <unit id="setup.caption.powershell-headers">
@@ -63937,7 +63937,7 @@
       </notes>
       <segment>
         <source>Replicas</source>
-        <target>Replicas</target>
+        <target>Replikate</target>
       </segment>
     </unit>
     <unit id="dashboard.replicas.value">
@@ -63991,7 +63991,7 @@
       </notes>
       <segment>
         <source>No replica of this role is running.</source>
-        <target>Von dieser Rolle läuft keine Replica.</target>
+        <target>Von dieser Rolle läuft kein Replikat.</target>
       </segment>
     </unit>
     <unit id="dashboard.role.nodes">
@@ -64109,7 +64109,7 @@
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 of 1 replica reported measurements.} other {1 of <ph id="0" equiv="INTERPOLATION"/> replicas reported measurements.}}</source>
-        <target>{VAR_PLURAL, plural, =1 {1 von 1 Replica hat Messwerte gemeldet.} other {1 von <ph id="0" equiv="INTERPOLATION"/> Replicas hat Messwerte gemeldet.}}</target>
+        <target>{VAR_PLURAL, plural, =1 {1 von 1 Replikat hat Messwerte gemeldet.} other {1 von <ph id="0" equiv="INTERPOLATION"/> Replikaten hat Messwerte gemeldet.}}</target>
       </segment>
     </unit>
     <unit id="dashboard.role.reporting">
@@ -64118,7 +64118,7 @@
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {<ph id="0" equiv="INTERPOLATION"/> of 1 replica reported measurements.} other {<ph id="1" equiv="INTERPOLATION"/> of <ph id="2" equiv="INTERPOLATION_1"/> replicas reported measurements.}}</source>
-        <target>{VAR_PLURAL, plural, =1 {<ph id="0" equiv="INTERPOLATION"/> von 1 Replica haben Messwerte gemeldet.} other {<ph id="1" equiv="INTERPOLATION"/> von <ph id="2" equiv="INTERPOLATION_1"/> Replicas haben Messwerte gemeldet.}}</target>
+        <target>{VAR_PLURAL, plural, =1 {<ph id="0" equiv="INTERPOLATION"/> von 1 Replikat haben Messwerte gemeldet.} other {<ph id="1" equiv="INTERPOLATION"/> von <ph id="2" equiv="INTERPOLATION_1"/> Replikaten haben Messwerte gemeldet.}}</target>
       </segment>
     </unit>
     <unit id="dashboard.dependencies">
@@ -64181,7 +64181,7 @@
       </notes>
       <segment>
         <source>Connections of the answering replica</source>
-        <target>Verbindungen der antwortenden Replica</target>
+        <target>Verbindungen des antwortenden Replikats</target>
       </segment>
     </unit>
     <unit id="dashboard.pool.of">
@@ -64199,7 +64199,7 @@
       </notes>
       <segment>
         <source> The answering replica has not read the database facts yet. </source>
-        <target> Die antwortende Replica hat die Datenbankangaben noch nicht gelesen. </target>
+        <target> Das antwortende Replikat hat die Datenbankangaben noch nicht gelesen. </target>
       </segment>
     </unit>
     <unit id="dashboard.valkey">
@@ -64244,7 +64244,7 @@
       </notes>
       <segment>
         <source>Replicas with a degraded view</source>
-        <target>Replicas mit eingeschränkter Sicht</target>
+        <target>Replikate mit eingeschränkter Sicht</target>
       </segment>
     </unit>
     <unit id="dashboard.storage">
@@ -64370,7 +64370,7 @@
       </notes>
       <segment>
         <source>Bastions</source>
-        <target>Bastions</target>
+        <target>Bastionen</target>
       </segment>
     </unit>
     <unit id="dashboard.projects">
@@ -64424,7 +64424,7 @@
       </notes>
       <segment>
         <source>Service accounts</source>
-        <target>Service-Accounts</target>
+        <target>Servicekonten</target>
       </segment>
     </unit>
     <unit id="dashboard.tokens">
@@ -64586,7 +64586,7 @@
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {1 of 1 replica fails} other {1 of <ph id="0" equiv="INTERPOLATION"/> replicas fails}}</source>
-        <target>{VAR_PLURAL, plural, =1 {1 von 1 Replica schlägt fehl} other {1 von <ph id="0" equiv="INTERPOLATION"/> Replicas schlägt fehl}}</target>
+        <target>{VAR_PLURAL, plural, =1 {1 von 1 Replikat schlägt fehl} other {1 von <ph id="0" equiv="INTERPOLATION"/> Replikaten schlägt fehl}}</target>
       </segment>
     </unit>
     <unit id="dashboard.check.bad">
@@ -64595,7 +64595,7 @@
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =1 {<ph id="0" equiv="INTERPOLATION"/> of 1 replica fail} other {<ph id="1" equiv="INTERPOLATION"/> of <ph id="2" equiv="INTERPOLATION_1"/> replicas fail}}</source>
-        <target>{VAR_PLURAL, plural, =1 {<ph id="0" equiv="INTERPOLATION"/> von 1 Replica schlagen fehl} other {<ph id="1" equiv="INTERPOLATION"/> von <ph id="2" equiv="INTERPOLATION_1"/> Replicas schlagen fehl}}</target>
+        <target>{VAR_PLURAL, plural, =1 {<ph id="0" equiv="INTERPOLATION"/> von 1 Replikat schlagen fehl} other {<ph id="1" equiv="INTERPOLATION"/> von <ph id="2" equiv="INTERPOLATION_1"/> Replikaten schlagen fehl}}</target>
       </segment>
     </unit>
     <unit id="dashboard.check.none">
@@ -66189,7 +66189,7 @@
       </notes>
       <segment>
         <source>Owner</source>
-        <target>Besitzer</target>
+        <target>Eigentümer</target>
       </segment>
     </unit>
     <unit id="tokens-admin.owner-hint">
@@ -67066,7 +67066,7 @@
       </notes>
       <segment>
         <source>Public: anyone who reaches this address can download them, without a credential.</source>
-        <target>Öffentlich: Wer diese Adresse erreicht, kann sie ohne Anmeldedaten herunterladen.</target>
+        <target>Öffentlich: Wer diese Adresse erreicht, kann sie ohne Zugangsdaten herunterladen.</target>
       </segment>
     </unit>
     <unit id="clamav.on.confirm">
@@ -68162,7 +68162,7 @@
       </notes>
       <segment>
         <source>Symbols that explain themselves on hover: the Bastions that distribute the registry; virtual repositories that get nothing from it while it is off; cached artifacts it still holds while it is off.</source>
-        <target>Symbole, die sich beim Darüberfahren erklären: die Bastions, die die Registry verteilen; virtuelle Repositories, die nichts aus ihr erhalten, solange sie aus ist; Artefakte, die ihr Cache noch hält, solange sie aus ist.</target>
+        <target>Symbole, die sich beim Darüberfahren erklären: die Bastionen, die die Registry verteilen; virtuelle Repositories, die nichts aus ihr erhalten, solange sie aus ist; Artefakte, die ihr Cache noch hält, solange sie aus ist.</target>
       </segment>
     </unit>
     <unit id="wellknown.status.more-one">
@@ -68450,7 +68450,7 @@
       </notes>
       <segment>
         <source>Every ClamAV that reaches this address updates, without credentials.</source>
-        <target>Jedes ClamAV, das diese Adresse erreicht, aktualisiert sich ohne Anmeldedaten.</target>
+        <target>Jedes ClamAV, das diese Adresse erreicht, aktualisiert sich ohne Zugangsdaten.</target>
       </segment>
     </unit>
     <unit id="clamav.level.internal-no-endpoint">
@@ -75013,7 +75013,7 @@
       </notes>
       <segment>
         <source>The system roles bound to this principal.</source>
-        <target>Die an diesen Principal gebundenen Systemrollen.</target>
+        <target>Die an diesen Prinzipal gebundenen Systemrollen.</target>
       </segment>
     </unit>
     <unit id="principal-roles.none">
@@ -75230,7 +75230,7 @@
       </notes>
       <segment>
         <source>All repository permissions of the owner, without administration</source>
-        <target>Alle Repository-Rechte des Besitzers, ohne Administration</target>
+        <target>Alle Repository-Berechtigungen des Eigentümers, ohne Administration</target>
       </segment>
     </unit>
     <unit id="token-form.scope-restricted">
@@ -75302,7 +75302,7 @@
       </notes>
       <segment>
         <source> Valid only on the endpoints you tick. Tick none and the token is accepted wherever its type is accepted. A further endpoint accepts only service-account tokens bound to it. </source>
-        <target> Gilt nur auf den angekreuzten Endpunkten. Ohne Auswahl wird das Token überall akzeptiert, wo sein Typ akzeptiert wird. Ein weiterer Endpunkt akzeptiert nur Dienstkonto-Tokens, die an ihn gebunden sind. </target>
+        <target> Gilt nur auf den angekreuzten Endpunkten. Ohne Auswahl wird das Token überall akzeptiert, wo sein Typ akzeptiert wird. Ein weiterer Endpunkt akzeptiert nur Servicekonto-Tokens, die an ihn gebunden sind. </target>
       </segment>
     </unit>
     <unit id="token-form.cancel">
@@ -75563,7 +75563,7 @@
       </notes>
       <segment>
         <source>Administrator rights inactive: the owner is no administrator now</source>
-        <target>Administratorrechte inaktiv: Der Besitzer ist derzeit kein Administrator</target>
+        <target>Administratorrechte inaktiv: Der Eigentümer ist derzeit kein Administrator</target>
       </segment>
     </unit>
     <unit id="token-table.unknown-endpoints">
@@ -75698,7 +75698,7 @@
       </notes>
       <segment>
         <source>Owner</source>
-        <target>Besitzer</target>
+        <target>Eigentümer</target>
       </segment>
     </unit>
     <unit id="token-table.scope">
@@ -75716,7 +75716,7 @@
       </notes>
       <segment>
         <source>What the token may do: all permissions of its owner, or only the listed repository grants.</source>
-        <target>Was das Token darf: alle Berechtigungen seines Besitzers oder nur die aufgeführten Repository-Berechtigungen.</target>
+        <target>Was das Token darf: alle Berechtigungen seines Eigentümers oder nur die aufgeführten Repository-Berechtigungen.</target>
       </segment>
     </unit>
     <unit id="token-table.expires">
@@ -86587,7 +86587,7 @@
       </notes>
       <segment>
         <source>This repository has cached no images yet.</source>
-        <target>Dieses Repository hat noch keine Images zwischengespeichert.</target>
+        <target>Dieses Repository hat noch keine Images im Cache.</target>
       </segment>
     </unit>
     <unit id="repo.content.oci.empty3">
@@ -86686,7 +86686,7 @@
       </notes>
       <segment>
         <source>This repository has cached no files yet.</source>
-        <target>Dieses Repository hat noch keine Dateien zwischengespeichert.</target>
+        <target>Dieses Repository hat noch keine Dateien im Cache.</target>
       </segment>
     </unit>
     <unit id="repo.content.files.empty3">
@@ -86767,7 +86767,7 @@
       </notes>
       <segment>
         <source>This repository has cached no packages yet.</source>
-        <target>Dieses Repository hat noch keine Pakete zwischengespeichert.</target>
+        <target>Dieses Repository hat noch keine Pakete im Cache.</target>
       </segment>
     </unit>
     <unit id="repo.content.empty3">
@@ -88412,7 +88412,7 @@
       </notes>
       <segment>
         <source>Grade <ph id="0" equiv="grade" disp="grade"/>, no open finding</source>
-        <target>Note <ph id="0" equiv="grade" disp="grade"/>, kein offener Befund</target>
+        <target>Bewertung <ph id="0" equiv="grade" disp="grade"/>, kein offener Befund</target>
       </segment>
     </unit>
     <unit id="sig.receipt.vuln-open-one">
@@ -88421,7 +88421,7 @@
       </notes>
       <segment>
         <source>Grade <ph id="0" equiv="grade" disp="grade"/>, 1 open finding</source>
-        <target>Note <ph id="0" equiv="grade" disp="grade"/>, 1 offener Befund</target>
+        <target>Bewertung <ph id="0" equiv="grade" disp="grade"/>, 1 offener Befund</target>
       </segment>
     </unit>
     <unit id="sig.receipt.vuln-open">
@@ -88430,7 +88430,7 @@
       </notes>
       <segment>
         <source>Grade <ph id="0" equiv="grade" disp="grade"/>, <ph id="1" equiv="count" disp="open"/> open findings</source>
-        <target>Note <ph id="0" equiv="grade" disp="grade"/>, <ph id="1" equiv="count" disp="open"/> offene Befunde</target>
+        <target>Bewertung <ph id="0" equiv="grade" disp="grade"/>, <ph id="1" equiv="count" disp="open"/> offene Befunde</target>
       </segment>
     </unit>
     <unit id="sig.receipt.vuln-pending">

@@ -164,7 +164,7 @@ web-i18n: ## Extract the translation source into web/src/locale/messages.xlf and
 	cd web && node scripts/i18n-check.mjs --write
 
 .PHONY: web-i18n-check
-web-i18n-check: ## Fail when the translation source differs from a fresh extraction or the German file has a missing, stale or moved unit (after web-ci; CI: web)
+web-i18n-check: ## Fail when the translation source differs from a fresh extraction, the German file has a missing, stale or moved unit, or gives a glossary term a second word (after web-ci; CI: web)
 	cd web && node scripts/i18n-check.mjs
 
 .PHONY: web-embed
