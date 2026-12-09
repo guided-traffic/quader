@@ -21,6 +21,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/oidcstub"
 )
@@ -223,6 +224,29 @@ func TestR_CI_008_EveryReasonOfTheErrorTable(t *testing.T) {
 		}
 		defer func() { _ = tx.Rollback(context.Background()) }()
 		if _, err := tx.Exec(t.Context(), "SELECT 1 FROM ci_issuers WHERE name = $1 FOR UPDATE", xIssuer); err != nil {
+			t.Fatal(err)
+		}
+		r := x.exchange(a, tok)
+		wantOAuth(t, r, 503, "temporarily_unavailable", "database_unavailable")
+		if r.Header.Get("Retry-After") == "" {
+			t.Error("a 503 without Retry-After")
+		}
+		_ = tx.Rollback(context.Background())
+		wantToken(t, x.exchange(a, tok))
+	})
+
+	t.Run("R-CI-008 database_unavailable: another exchange holds the jti's row beyond the lock timeout", func(t *testing.T) {
+		// Without single use the exchange waits in the jti's upsert for the other's outcome (R-CI-018); past the bound that wait
+		// is the database not answering in time, never server_error.
+		jti := "jti-held"
+		tok := x.mint(oidcstub.MintOptions{Claims: map[string]any{"jti": jti}})
+		tx, err := x.conn(t).Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(context.Background()) }()
+		issuerID := x.text("SELECT id::text FROM ci_issuers WHERE name = $1", xIssuer)
+		if _, err := q.New(tx).CiExchangeUseJTI(t.Context(), q.CiExchangeUseJTIParams{IssuerID: issuerID, Jti: jti, ExpiresUnix: time.Now().Add(time.Hour).Unix()}); err != nil {
 			t.Fatal(err)
 		}
 		r := x.exchange(a, tok)

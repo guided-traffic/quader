@@ -7,11 +7,13 @@ package ci
 // ci.exchange.repeated (R-CI-020).
 
 import (
+	"context"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/oidcstub"
 )
@@ -78,6 +80,34 @@ func TestR_CI_018_SingleUse(t *testing.T) {
 			if count(got, 200) != 1 || count(got, 400) != 1 {
 				t.Fatalf("trial %d: %v", i, got)
 			}
+		}
+	})
+
+	t.Run("R-CI-018 with single use on, a jti another exchange is running is replayed at once and stays unused when that one fails", func(t *testing.T) {
+		jti := "jti-in-flight"
+		tok := x.mint(oidcstub.MintOptions{Claims: map[string]any{"jti": jti}})
+		// The other exchange, held open: the jti's claim and its row, by the statements an exchange runs.
+		tx, err := x.conn(t).Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(context.Background()) }()
+		issuerID := x.text("SELECT id::text FROM ci_issuers WHERE name = $1", xIssuer)
+		held := q.New(tx)
+		if ok, err := held.CiExchangeClaimJTI(t.Context(), q.CiExchangeClaimJTIParams{IssuerID: issuerID, Jti: jti}); err != nil || !ok {
+			t.Fatalf("the held claim: %v, %v", ok, err)
+		}
+		if _, err := held.CiExchangeUseJTI(t.Context(), q.CiExchangeUseJTIParams{IssuerID: issuerID, Jti: jti, ExpiresUnix: time.Now().Add(time.Hour).Unix()}); err != nil {
+			t.Fatal(err)
+		}
+		// Waiting in the upsert for the other's outcome would end at the statement bound with a 5xx.
+		wantOAuth(t, x.exchange(a, tok), 400, "invalid_request", "subject_token_replayed")
+		if err := tx.Rollback(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		wantToken(t, x.exchange(b, tok))
+		if n := x.jtiCount(jti); n != 1 {
+			t.Errorf("count %d, want 1", n)
 		}
 	})
 

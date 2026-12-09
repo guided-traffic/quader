@@ -180,10 +180,11 @@ type trace struct {
 	verified bool
 	snapshot map[string]any
 	stale    bool
-	// replayed, repeated are the R-CI-018 events to write after the transaction, with the jti's count.
-	replayed, repeated bool
-	jti                string
-	count              int32
+	// replayed, repeated are the R-CI-018 events to write after the transaction, with the jti's count; concurrent says that
+	// another exchange of the jti held its claim, so no count was read.
+	replayed, repeated, concurrent bool
+	jti                            string
+	count                          int32
 }
 
 // Exchange runs R-CI-007's processing order.
@@ -272,6 +273,10 @@ func (h *heldKeys) Keys(ctx context.Context, kid, alg string) ([]subject.Key, er
 	}
 	return h.keys, h.err
 }
+
+// DetailExchangeInProgress is the detail of ci.exchange.replayed for an exchange refused while another exchange of the same
+// jti ran (R-CI-018): no count was read, and the other exchange's outcome was not waited for.
+const DetailExchangeInProgress = "exchange_in_progress"
 
 // maxJTI is the longest jti the replay set stores (ci_subject_token_uses.jti, R-CI-018).
 const maxJTI = 256
@@ -424,15 +429,21 @@ func (s *ExchangeService) deniedEvent(st *trace, ee *ExchangeError) audit.Event 
 	}
 }
 
-// recordReplay writes ci.exchange.replayed or ci.exchange.repeated (R-CI-018): the jti and its count. Both go
-// through the buffer: the replayed exchange's transaction rolled back.
+// recordReplay writes ci.exchange.replayed or ci.exchange.repeated (R-CI-018): the jti and its count, or, for an exchange
+// refused while another exchange of the jti ran, the detail exchange_in_progress in place of a count. Both go through the
+// buffer: the replayed exchange's transaction rolled back.
 func (s *ExchangeService) recordReplay(ctx context.Context, st *trace) {
 	typ := audit.EventCIExchangeRepeated
 	outcome := audit.Success
 	if st.replayed {
 		typ, outcome = audit.EventCIExchangeReplayed, audit.Failure
 	}
-	b, _ := json.Marshal(map[string]any{"issuer": st.issuer, "jti": st.jti, "exchangeCount": st.count})
+	d := map[string]any{"issuer": st.issuer, "jti": st.jti, "exchangeCount": st.count}
+	if st.concurrent {
+		delete(d, "exchangeCount")
+		d["detail"] = DetailExchangeInProgress
+	}
+	b, _ := json.Marshal(d)
 	ev := audit.Event{Type: typ, Outcome: outcome, Actor: audit.Actor{Kind: string(principal.KindAnonymous)}, Source: st.src, Details: b}
 	if st.replayed {
 		ev.Reason = string(reason.SubjectTokenReplayed)

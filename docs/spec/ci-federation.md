@@ -1875,6 +1875,18 @@ Priority: **MVP** · Covers: CIOIDC-018, CIOIDC-019
   ([replication](https://valkey.io/topics/replication/)). A replay set there would reopen used
   tokens after a failover, a flush or a restart (INV-3,
   [architecture.md](architecture.md) R-ARCH-030 rule 1).
+- **A concurrent exchange under single use does not wait.** Before the upsert, a single-use
+  exchange claims the `jti` with an advisory lock of its transaction, taken without waiting
+  ([pg_try_advisory_xact_lock](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADVISORY-LOCKS)).
+  While another exchange of the `jti` holds the claim, the exchange is refused at once
+  [`subject_token_replayed`]: a second presentation of a single-use token is a replay whatever the
+  first one's outcome. Waiting in the upsert for that outcome would let one slow transaction turn
+  the second exchange into a 5xx at the request's statement bound, and let a flood of replays hold
+  a database connection each. If the claiming exchange fails, its rollback releases the claim and
+  leaves no row, so a retry succeeds. With single use off, concurrent exchanges wait for each other
+  on the row and are all counted; a wait past the statement bound answers 503
+  [`database_unavailable`] ([architecture.md](architecture.md) R-ARCH-019). The options are in
+  [Q-CI-13](#q-ci-13--where-the-replay-set-lives)'s amendment of 2026-12-09.
 - **After a restore.** `ci_subject_token_uses` is backed up as `data`
   ([backup-and-restore.md](backup-and-restore.md) R-BAK-004), so a `jti` exchanged before the
   snapshot stays used. Exchanges after the snapshot are lost with the rest of the database. While
@@ -1940,7 +1952,9 @@ CREATE TABLE ci_subject_token_uses (
 );
 CREATE INDEX ci_subject_token_uses_expiry ON ci_subject_token_uses (subject_expires_at);
 
--- exchange transaction (sketch)
+-- exchange transaction (sketch); under single use first the claim, without waiting:
+SELECT pg_try_advisory_xact_lock(hashtextextended('ci_jti:' || $1 || ':' || $2, 0));
+                            -- false: another exchange of the jti runs; roll back and reject
 INSERT INTO ci_subject_token_uses AS u
        (issuer_id, jti, first_exchanged_at, last_exchanged_at, exchange_count, subject_expires_at)
 VALUES ($1, $2, now(), now(), 1, $3)
@@ -2226,7 +2240,7 @@ ownership conflict through the buffer (Q-CI-22):
 |---|---|---|
 | `ci.exchange.succeeded` | Token issued | `token_id`, CI issuer, mappings, claim snapshot, granted scope, TTL; for R-CI-024 `triggeringUserBound`, the service-account and claim-group IDs and the count of ignored claim groups |
 | `ci.exchange.denied` | Any 400/429 | `reason`, the `detail` of an R-CI-024 refusal (`triggering_user_unknown`, `triggering_user_inactive`, `login_provider_gone`), and the CI issuer if one was resolved. Before the signature is verified, only the unverified `iss` and `kid` are logged and no other claims, so forged tokens cannot inject log content. After verification, the claim snapshot is logged. |
-| `ci.exchange.replayed`, `ci.exchange.repeated` | R-CI-018 | `jti`, count |
+| `ci.exchange.replayed`, `ci.exchange.repeated` | R-CI-018 | `jti`, count; for an exchange refused while another exchange of its `jti` ran, the `detail` `exchange_in_progress` in place of the count |
 | `ci.token.revoked` | Any revocation of a CI token, and a mapping's end in tokens that live on with another contribution | the token IDs, at most 1,000 per event (R-OPS-014; a larger revocation writes several events), and the cause (mapping, issuer, availability for an issuer withdrawn from projects (R-CI-035), bulk, single, self through `DELETE /api/v1/tokens/current`; contribution for the tokens a mapping's end did not revoke, R-CI-017); the revocations of the token API (single, self) write `token.revoked` per token as well (Q-CI-38) |
 | `ci.issuer.created`, `ci.issuer.updated`, `ci.issuer.disabled`, `ci.issuer.enabled`, `ci.issuer.deleted` | Create; `PUT` (below); delete | before and after record |
 | `ci.mapping.created`, `ci.mapping.updated`, `ci.mapping.disabled`, `ci.mapping.enabled`, `ci.mapping.deleted` | Create; `PUT` (below); delete, including the cascades of an issuer or delegation deletion | before and after record |
@@ -4091,6 +4105,19 @@ security notes. Cross-page: [backup-and-restore.md](backup-and-restore.md) R-BAK
 R-BAK-022 (`system_state` key `restored_at`), [ha-and-helm.md](ha-and-helm.md) R-HA-025 step 4
 (`post-restore` sets it too), [architecture.md](architecture.md) R-ARCH-030 (the replay set and
 issuance records in the PostgreSQL rows of the usage map).
+
+**Amended 2026-12-09 (a finding under load, decided by the development agent):** two exchanges of one single-use `jti` at
+once met in the upsert, and the second waited there for the first one's outcome. A first transaction slower than the request's
+statement bound turned that wait into a 5xx, and every waiting replay held a database connection meanwhile.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Wait on the row | The upsert as before; a wait past the bound answers 503 | No statement more | One slow exchange makes its replays wait and fail with 5xx; each holds a connection |
+| (b) Claim first, without waiting (chosen) | `pg_try_advisory_xact_lock` on the issuer and the `jti` before the upsert; false is `subject_token_replayed` at once | A replay neither waits nor holds a connection; the lock ends with the transaction, so it holds through a transaction-mode pooler and a failed first exchange leaves the `jti` unused | One round trip more per single-use exchange; the refused exchange records no count, only the detail `exchange_in_progress` |
+| (c) The upsert last in the transaction | The row lock taken just before the commit | A shorter wait | The wait stays, and a replay runs the whole transaction before it learns it is one |
+
+**Choice:** (b). A second presentation of a single-use token is a replay whatever the first one's outcome, so it need not wait for
+that outcome. With single use off the exchanges still wait on the row, because each is counted.
 
 ### Q-CI-14 · Exchange rate limits across replicas
 

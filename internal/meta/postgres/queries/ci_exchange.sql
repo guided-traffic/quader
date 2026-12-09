@@ -9,9 +9,16 @@
 SELECT id::text AS id, enabled, version
   FROM ci_mappings WHERE id = ANY(sqlc.arg(ids)::text[]::uuid[]) FOR SHARE;
 
+-- name: CiExchangeClaimJTI :one
+-- The claim of a jti under single use (R-CI-018): a transaction-scoped advisory lock on the issuer and the jti, taken
+-- without waiting before the upsert. false: another exchange of the jti is running, and the caller refuses at once instead
+-- of waiting in the upsert for that exchange's outcome. The key space is the one-bigint form with a prefix of its own.
+SELECT pg_try_advisory_xact_lock(hashtextextended('ci_jti:' || sqlc.arg(issuer_id)::text || ':' || sqlc.arg(jti)::text, 0))::boolean AS claimed;
+
 -- name: CiExchangeUseJTI :one
 -- The replay set (R-CI-018, Q-CI-13): the atomic upsert that serialises concurrent exchanges of one
--- jti on its row. exchange_count > 1 with single use on: the caller rolls back and rejects.
+-- jti on its row. exchange_count > 1 with single use on: the caller rolls back and rejects. Under single use the caller
+-- holds the jti's claim (CiExchangeClaimJTI), so the upsert never waits for another exchange of it.
 INSERT INTO ci_subject_token_uses AS u (issuer_id, jti, first_exchanged_at, last_exchanged_at, exchange_count, subject_expires_at)
 VALUES (sqlc.arg(issuer_id)::text::uuid, sqlc.arg(jti)::text, now(), now(), 1, to_timestamp(sqlc.arg(expires_unix)::bigint))
 ON CONFLICT (issuer_id, jti)

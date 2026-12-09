@@ -35,6 +35,7 @@ type exchangeQueries interface {
 	CiExchangeLockMappings(ctx context.Context, ids []string) ([]q.CiExchangeLockMappingsRow, error)
 	CiExchangeClock(ctx context.Context) (q.CiExchangeClockRow, error)
 	CiExchangeRestoredAt(ctx context.Context) (int64, error)
+	CiExchangeClaimJTI(ctx context.Context, arg q.CiExchangeClaimJTIParams) (bool, error)
 	CiExchangeUseJTI(ctx context.Context, arg q.CiExchangeUseJTIParams) (int32, error)
 	CiExchangeInsertIssuance(ctx context.Context, arg q.CiExchangeInsertIssuanceParams) error
 	// The statements of the grants derived from the job's subject (exchange_derived.go, R-CI-024).
@@ -72,7 +73,9 @@ type issued struct {
 // from the input and leaves its findings in the trace only through the attempt that ends.
 func (s *ExchangeService) issue(ctx context.Context, req ExchangeRequest, p params, in exchangeInput, st *trace) (ExchangeResult, error) {
 	var out issued
-	var at trace
+	// at is the trace of the last attempt: each attempt starts from the trace before the transaction, and a transaction that
+	// never began (no connection within the retry bound) keeps that trace, with the request ID and the issuer for the log line.
+	at := *st
 	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
 		at = *st
 		var err error
@@ -125,8 +128,8 @@ func (s *ExchangeService) inTx(ctx context.Context, tx meta.Tx, req ExchangeRequ
 			return issued{}, err
 		}
 	}
-	if ee := s.replay(ctx, qs, row, v, st); ee != nil {
-		return issued{}, ee
+	if err := s.replay(ctx, qs, row, v, st); err != nil {
+		return issued{}, err
 	}
 	if ev.sel.Failure != "" {
 		return issued{}, refuse(ev.sel.Failure, ev.sel.Detail)
@@ -213,13 +216,16 @@ func (s *ExchangeService) matchedUnchanged(ctx context.Context, qs exchangeQueri
 }
 
 // replay is the restore cut-off and the jti upsert (R-CI-018), with the settings of the re-read issuer row. Under
-// single use a second exchange of a jti is subject_token_replayed; without it the count is kept and, past
-// ci.replay.warn_after_exchanges, the exchange records ci.exchange.repeated.
-func (s *ExchangeService) replay(ctx context.Context, qs exchangeQueries, row Issuer, v subject.Verified, st *trace) *ExchangeError {
+// single use the exchange first claims the jti without waiting: while another exchange of it holds the claim, this one is
+// subject_token_replayed at once rather than waiting in the upsert for the other's outcome, a wait that a slow transaction
+// would end at the statement bound. A jti exchanged before is subject_token_replayed by its count. Without single use the
+// count is kept and, past ci.replay.warn_after_exchanges, the exchange records ci.exchange.repeated. A database error is
+// returned as it is, for the transaction runner to classify: a statement past its bound is the 503 of R-ARCH-019.
+func (s *ExchangeService) replay(ctx context.Context, qs exchangeQueries, row Issuer, v subject.Verified, st *trace) error {
 	if row.SingleUseSubjectTokens {
 		us, err := qs.CiExchangeRestoredAt(ctx)
 		if err != nil {
-			return s.unavailable(err)
+			return err
 		}
 		if predatesRestore(v.IssuedAt, restoredAtOf(us), time.Duration(row.ClockSkewSeconds)*time.Second) {
 			return refuse(reason.SubjectTokenPredatesRestore, "the subject token was issued before the last restore of Quader finished; request a new one")
@@ -228,9 +234,19 @@ func (s *ExchangeService) replay(ctx context.Context, qs exchangeQueries, row Is
 	if v.JTI == "" {
 		return nil
 	}
+	if row.SingleUseSubjectTokens {
+		claimed, err := qs.CiExchangeClaimJTI(ctx, q.CiExchangeClaimJTIParams{IssuerID: row.ID, Jti: v.JTI})
+		if err != nil {
+			return err
+		}
+		if !claimed {
+			st.jti, st.replayed, st.concurrent = v.JTI, true, true
+			return refuse(reason.SubjectTokenReplayed, "the issuer allows each subject token once, and another exchange of this one is running")
+		}
+	}
 	n, err := qs.CiExchangeUseJTI(ctx, q.CiExchangeUseJTIParams{IssuerID: row.ID, Jti: v.JTI, ExpiresUnix: ceilUnix(v.ExpiresAt)})
 	if err != nil {
-		return s.unavailable(err)
+		return err
 	}
 	st.jti, st.count = v.JTI, n
 	switch {

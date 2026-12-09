@@ -1,6 +1,7 @@
 package ci
 
 import (
+	"bytes"
 	"context"
 	"crypto"
 	"crypto/rand"
@@ -10,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +24,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/subject"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -38,6 +41,11 @@ type fakeTx struct{ meta.Tx }
 type fakeRunner struct{}
 
 func (fakeRunner) InTx(_ context.Context, fn func(tx meta.Tx) error) error { return fn(fakeTx{}) }
+
+// downRunner is a database that gave no connection within the retry bound: the transaction never begins.
+type downRunner struct{ err error }
+
+func (r downRunner) InTx(context.Context, func(tx meta.Tx) error) error { return r.err }
 
 type fakeKeys struct{ keys []subject.Key }
 
@@ -87,6 +95,8 @@ func (f *fakeTokens) IssueCITx(_ context.Context, _ meta.Tx, r token.CITRequest)
 type fakeQueries struct {
 	versions map[string]int64
 	uses     map[string]int32
+	// inFlight are the jtis whose claim another exchange holds (R-CI-018).
+	inFlight map[string]bool
 	// nowUs and epoch are the database clock and the authorization epoch the transaction reads.
 	nowUs, epoch int64
 	clockReads   int
@@ -112,6 +122,12 @@ func (f *fakeQueries) CiExchangeLockMappings(_ context.Context, ids []string) ([
 	return out, nil
 }
 func (f *fakeQueries) CiExchangeRestoredAt(context.Context) (int64, error) { return 0, nil }
+
+// CiExchangeClaimJTI fails for a jti whose claim another exchange holds (inFlight).
+func (f *fakeQueries) CiExchangeClaimJTI(_ context.Context, a q.CiExchangeClaimJTIParams) (bool, error) {
+	return !f.inFlight[a.Jti], nil
+}
+
 func (f *fakeQueries) CiExchangeUseJTI(_ context.Context, a q.CiExchangeUseJTIParams) (int32, error) {
 	f.uses[a.Jti]++
 	return f.uses[a.Jti], nil
@@ -367,6 +383,54 @@ func TestR_CI_007_TheExchangeWithoutADatabase(t *testing.T) {
 		}
 		if ev := x.rec.of(audit.EventCIExchangeReplayed); len(ev) != 1 || !strings.Contains(string(ev[0].Details), `"once"`) {
 			t.Errorf("replayed events %v", ev)
+		}
+	})
+
+	t.Run("R-CI-018 single use: a jti whose claim another exchange holds is replayed at once, uncounted, with the detail exchange_in_progress", func(t *testing.T) {
+		x := newTestExchange(t)
+		x.issuers.copy.SingleUseSubjectTokens, x.issuers.row.SingleUseSubjectTokens = true, true
+		x.queries.inFlight = map[string]bool{"running": true}
+		_, err := x.s.Exchange(t.Context(), x.request(x.sign(t, map[string]any{"jti": "running"})))
+		if r := reasonOf(t, err); r != reason.SubjectTokenReplayed {
+			t.Fatalf("reason %q", r)
+		}
+		if n := x.queries.uses["running"]; n != 0 || len(x.tokens.issued) != 0 {
+			t.Errorf("the refused exchange counted %d and issued %d tokens", n, len(x.tokens.issued))
+		}
+		ev := x.rec.of(audit.EventCIExchangeReplayed)
+		if len(ev) != 1 {
+			t.Fatalf("%d replayed events", len(ev))
+		}
+		var d map[string]any
+		if err := json.Unmarshal(ev[0].Details, &d); err != nil {
+			t.Fatal(err)
+		}
+		if _, counted := d["exchangeCount"]; d["jti"] != "running" || d["detail"] != DetailExchangeInProgress || counted {
+			t.Errorf("ci.exchange.replayed records %v", d)
+		}
+		// Without single use nothing is claimed: the exchange is counted (and in PostgreSQL waits for the other's outcome).
+		x = newTestExchange(t)
+		x.queries.inFlight = map[string]bool{"running": true}
+		if _, err := x.s.Exchange(t.Context(), x.request(x.sign(t, map[string]any{"jti": "running"}))); err != nil || x.queries.uses["running"] != 1 {
+			t.Errorf("without single use: %v, count %d", err, x.queries.uses["running"])
+		}
+	})
+
+	t.Run("R-CI-020 an exchange whose transaction never began logs its 503 with the request ID and the issuer", func(t *testing.T) {
+		x := newTestExchange(t)
+		var log bytes.Buffer
+		x.s.o.Log = slog.New(slog.NewJSONHandler(&log, nil))
+		x.s.o.DB = downRunner{err: errs.E(errs.Unavailable, errs.CodeDatabaseUnavailable, "the database is not available", errs.WithCause(context.DeadlineExceeded))}
+		req := x.request(x.sign(t, nil))
+		req.Source.TraceID = "trace-1"
+		_, err := x.s.Exchange(t.Context(), req)
+		if r := reasonOf(t, err); r != reason.DatabaseUnavailable {
+			t.Fatalf("reason %q", r)
+		}
+		for _, want := range []string{`"msg":"ci exchange failed"`, `"issuer":"gitlab-test"`, `"request_id":"trace-1"`} {
+			if !strings.Contains(log.String(), want) {
+				t.Errorf("the log lacks %s: %s", want, log.String())
+			}
 		}
 	})
 

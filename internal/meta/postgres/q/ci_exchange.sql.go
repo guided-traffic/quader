@@ -9,6 +9,25 @@ import (
 	"context"
 )
 
+const ciExchangeClaimJTI = `-- name: CiExchangeClaimJTI :one
+SELECT pg_try_advisory_xact_lock(hashtextextended('ci_jti:' || $1::text || ':' || $2::text, 0))::boolean AS claimed
+`
+
+type CiExchangeClaimJTIParams struct {
+	IssuerID string
+	Jti      string
+}
+
+// The claim of a jti under single use (R-CI-018): a transaction-scoped advisory lock on the issuer and the jti, taken
+// without waiting before the upsert. false: another exchange of the jti is running, and the caller refuses at once instead
+// of waiting in the upsert for that exchange's outcome. The key space is the one-bigint form with a prefix of its own.
+func (q *Queries) CiExchangeClaimJTI(ctx context.Context, arg CiExchangeClaimJTIParams) (bool, error) {
+	row := q.db.QueryRow(ctx, ciExchangeClaimJTI, arg.IssuerID, arg.Jti)
+	var claimed bool
+	err := row.Scan(&claimed)
+	return claimed, err
+}
+
 const ciExchangeClock = `-- name: CiExchangeClock :one
 SELECT (extract(epoch FROM now()) * 1000000)::bigint AS now_us,
        COALESCE((SELECT epoch FROM cluster_epoch WHERE area = 'authz'), 0)::bigint AS authz_epoch
@@ -255,7 +274,8 @@ type CiExchangeUseJTIParams struct {
 }
 
 // The replay set (R-CI-018, Q-CI-13): the atomic upsert that serialises concurrent exchanges of one
-// jti on its row. exchange_count > 1 with single use on: the caller rolls back and rejects.
+// jti on its row. exchange_count > 1 with single use on: the caller rolls back and rejects. Under single use the caller
+// holds the jti's claim (CiExchangeClaimJTI), so the upsert never waits for another exchange of it.
 func (q *Queries) CiExchangeUseJTI(ctx context.Context, arg CiExchangeUseJTIParams) (int32, error) {
 	row := q.db.QueryRow(ctx, ciExchangeUseJTI, arg.IssuerID, arg.Jti, arg.ExpiresUnix)
 	var exchange_count int32

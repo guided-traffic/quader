@@ -292,9 +292,11 @@ row, so equal versions mean the selection is the one an evaluation of the commit
 token again against the re-read issuer (an audience removed a moment ago refuses the token), evaluates the mapping set it reads in the
 same transaction and refreshes the copies, so a token reflects the configuration committed when it was issued whether or not a change
 message reached the replica. A refused or failed transaction leaves no `jti`, no token and no record.
-Single use, the restore cut-off and the `jti` are PostgreSQL's alone ([Q-CI-13](../spec/ci-federation.md)): concurrent exchanges of
-one `jti` serialise on its row, and Valkey holds nothing but the two budgets' counters, so its loss or a forged entry can refuse
-exchanges with 429 and cannot make Quader accept one.
+Single use, the restore cut-off and the `jti` are PostgreSQL's alone ([Q-CI-13](../spec/ci-federation.md)): under single use an
+exchange claims the `jti` with an advisory lock of its transaction, taken without waiting, and a concurrent exchange of it is refused
+at once, so a replay neither waits for the first exchange's outcome nor holds a database connection meanwhile (R-CI-018); without
+single use concurrent exchanges serialise on its row. Valkey holds nothing but the two budgets' counters, so its loss or a forged entry
+can refuse exchanges with 429 and cannot make Quader accept one.
 
 **What reaches the answer, the log and the audit trail.**
 
@@ -311,7 +313,7 @@ exchanges with 429 and cannot make Quader accept one.
   are aggregated per replica, address, reason and minute ([exchange_denials.go](../../internal/ci/exchange_denials.go)): the first at
   once, the rest of the minute as one event with its count, the buffer bounded at 10,000 addresses
   ([H-419](#h-419--a-flood-from-many-addresses-writes-one-denial-row-per-address)). `ci.exchange.replayed` and `.repeated` carry the
-  `jti` and its count.
+  `jti` and its count, a refusal while another exchange of the `jti` ran the detail `exchange_in_progress` instead of a count.
 - The metrics label an exchange with the issuer's name only once it was resolved from the configured set, and with a closed outcome
   and reason, so a forged `iss` adds no series.
 
