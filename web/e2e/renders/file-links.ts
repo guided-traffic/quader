@@ -1,11 +1,14 @@
-import { APIRequestContext, Page, expect } from '@playwright/test';
-import { expectStatus, mainProject, patient } from './seed';
+import { APIRequestContext, Browser, Page, expect } from '@playwright/test';
+import { authFile, edge } from './paths';
+import { Api, expectStatus, kinds, mainProject, patient } from './seed';
 
 /*
  * Share by link (R-UI-278, storage.md R-STOR-112): a file of the generic repository `assets` with a link in each state, which the dialog
- * of its page lists (an active one with its downloads, one revoked, one that ended with the delete of the file before it was uploaded
- * again), and the dialog itself as it opens and after Create link. The controls are found by their place, never by their words: the
- * German pass walks it.
+ * of its page lists (the power user's active one with its downloads, one revoked, one that ended with the delete of the file before it
+ * was uploaded again, the administrator's active one, and one paused because its creator, the auditor, is no longer a developer of the
+ * project), and the dialog itself as it opens, with the caller's own link shown again and after Create link. A link is made by a person
+ * signed in (Q-STOR-644): every link of the seed is made in its creator's session. The controls are found by their place, never by their
+ * words: the German pass walks it.
  */
 
 /** The file the links open: its folder, its name and its bytes. */
@@ -20,31 +23,42 @@ interface SeededLink {
   readonly state: string;
   readonly address: string | null;
   readonly downloads: number;
+  readonly createdBy: string;
+  readonly createdByCaller: boolean;
+}
+
+/** The links' operations of the file. */
+const linksOf = `/api/v1/projects/${mainProject}/repositories/assets/links`;
+
+/** The file's links as the caller of `api` lists them. */
+async function listLinks(api: Api): Promise<readonly SeededLink[]> {
+  const res = await api.get(`${linksOf}?path=${encodeURIComponent(linkedPath)}`);
+  if (res.status() === 404) return [];
+  await expectStatus(res, [200], 'the links of the file');
+  return ((await res.json()) as { items: SeededLink[] }).items;
+}
+
+/** A new link to the file, made in the session of `api`; `extra` are further headers. */
+async function createLink(api: Api, who: string, extra?: Record<string, string>): Promise<SeededLink> {
+  const res = await api.post(`${linksOf}?path=${encodeURIComponent(linkedPath)}`, undefined, extra);
+  await expectStatus(res, [201], `create a link as ${who}`);
+  return (await res.json()) as SeededLink;
 }
 
 /**
- * Seeds the file and its links as the power user (`token`): the file uploaded, a link created, the file deleted (the link ends with it),
- * the file uploaded again, a link revoked and a live one used twice. A run that finds the three states changes nothing.
+ * Seeds the file and the power user's links (`power`, its session; `token` for the file): the file uploaded, a link created, the file
+ * deleted (the link ends with it), the file uploaded again, a link revoked and a live one used twice. A run that finds the three states
+ * changes nothing.
  */
-export async function seedFileLinks(ctx: APIRequestContext, token: string): Promise<void> {
+export async function seedFileLinks(ctx: APIRequestContext, token: string, power: Api): Promise<void> {
   const auth = { Authorization: `Bearer ${token}` };
-  const links = `/api/v1/projects/${mainProject}/repositories/assets/links`;
   const file = `/files/${mainProject}/assets/${linkedPath.split('/').map(encodeURIComponent).join('/')}`;
-  const listed = async (): Promise<readonly SeededLink[]> => {
-    const res = await ctx.get(`${links}?path=${encodeURIComponent(linkedPath)}`, { headers: auth });
-    if (res.status() === 404) return [];
-    await expectStatus(res, [200], 'the links of the file');
-    return ((await res.json()) as { items: SeededLink[] }).items;
-  };
+  const listed = async (): Promise<readonly SeededLink[]> => (await listLinks(power)).filter((l) => l.createdByCaller);
   const upload = async (): Promise<void> => {
     const res = await patient(() => ctx.put(file, { data: Buffer.from(linkedFile.content), headers: { ...auth, 'Content-Type': 'application/octet-stream' } }));
     await expectStatus(res, [200, 201], `upload assets/${linkedPath}`);
   };
-  const create = async (): Promise<SeededLink> => {
-    const res = await ctx.post(`${links}?path=${encodeURIComponent(linkedPath)}`, { headers: auth });
-    await expectStatus(res, [201], 'create a link');
-    return (await res.json()) as SeededLink;
-  };
+  const create = (): Promise<SeededLink> => createLink(power, kinds.power);
   if ((await ctx.head(file, { headers: auth })).status() !== 200) await upload();
   const states = new Set((await listed()).map((l) => l.state));
   if (states.has('active') && states.has('revoked') && states.has('fileDeleted')) return;
@@ -53,7 +67,7 @@ export async function seedFileLinks(ctx: APIRequestContext, token: string): Prom
   await expectStatus(await ctx.delete(file, { headers: auth }), [204], `delete assets/${linkedPath}`);
   await upload();
   const revoked = await create();
-  await expectStatus(await ctx.delete(`${links}/${revoked.id}`, { headers: auth }), [204], 'revoke a link');
+  await expectStatus(await power.delete(`${linksOf}/${revoked.id}`), [204], 'revoke a link');
   const live = await create();
   // Two downloads through the live link, which its row counts once a replica has written them (every 30 seconds).
   for (let i = 0; i < 2; i++) await expectStatus(await ctx.get(live.address ?? '', { headers: {} }), [200], 'a download through the link');
@@ -63,6 +77,37 @@ export async function seedFileLinks(ctx: APIRequestContext, token: string): Prom
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
   throw new Error('the downloads through the link were not counted within 90 s');
+}
+
+/**
+ * The links of others beside the power user's (Q-UI-1865, Q-UI-1866): the administrator's live one, which the power user may revoke but is
+ * not shown again, and the auditor's, made while a developer of the project and paused since (`admin`, the break-glass session, sets the
+ * membership). A run that finds both changes nothing.
+ */
+export async function seedForeignFileLinks(admin: Api, browser: Browser): Promise<void> {
+  const session = async <T>(kind: 'admin' | 'auditor', act: (api: Api) => Promise<T>): Promise<T> => {
+    const context = await browser.newContext({ baseURL: edge, ignoreHTTPSErrors: true, storageState: authFile(kind) });
+    try {
+      return await act(await Api.of(context.request, edge));
+    } finally {
+      await context.close();
+    }
+  };
+  const seen = await listLinks(admin);
+  if (!seen.some((l) => l.createdBy === `user:${kinds.admin}` && l.state === 'active')) {
+    await session('admin', (api) => createLink(api, kinds.admin));
+  }
+  if (seen.some((l) => l.createdBy === `user:${kinds.auditor}` && l.state === 'creatorWithoutAccess')) return;
+  const member = `/api/v1/projects/${mainProject}/members/${encodeURIComponent(`user:${kinds.auditor}`)}`;
+  const granted = await admin.put(member, { role: 'developer' });
+  await expectStatus(granted, [200, 201], `${kinds.auditor} a developer of ${mainProject}`);
+  // The membership was granted a moment ago in another session: its epoch (R-AUTHZ-032) makes the replica decide the creation with it.
+  const epoch = granted.headers()['quader-authz-epoch'];
+  try {
+    await session('auditor', (api) => createLink(api, kinds.auditor, epoch ? { 'Quader-Authz-Min-Epoch': epoch } : undefined));
+  } finally {
+    await expectStatus(await admin.delete(member), [204], `${kinds.auditor} no longer a member of ${mainProject}`);
+  }
 }
 
 /** The dialog Share by link of the page's file, its list of links shown. */
@@ -92,12 +137,11 @@ export async function* shareByLink(page: Page): AsyncGenerator<string> {
   await page.locator('quader-file-link-dialog .link-acts .btn-default').first().click();
   await linkShown(page);
   yield 'shown';
-  const links = `/api/v1/projects/${mainProject}/repositories/assets/links`;
-  await page.route((url) => url.pathname === links, async (route) => {
+  await page.route((url) => url.pathname === linksOf, async (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
-    const list = await page.request.get(`${links}?path=${encodeURIComponent(linkedPath)}`);
-    const live = ((await list.json()) as { items: SeededLink[] }).items.find((l) => l.state === 'active');
-    const shown = await page.request.get(`${links}/${live?.id ?? ''}`);
+    const api = await Api.of(page.context().request, edge);
+    const live = (await listLinks(api)).find((l) => l.state === 'active' && l.createdByCaller);
+    const shown = await api.post(`${linksOf}/${live?.id ?? ''}/reveal`, undefined);
     await route.fulfill({ status: 201, contentType: 'application/json', body: await shown.text() });
   });
   await page.locator('quader-file-link-dialog [data-testid="link-create"]').click();

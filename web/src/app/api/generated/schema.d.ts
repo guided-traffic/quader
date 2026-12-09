@@ -5022,10 +5022,12 @@ export interface paths {
         /**
          * List the links of a file or a repository
          * @description The links to stored files of the repository (R-API-088, storage.md R-STOR-112), newest first, at most 1,000: with `path`
-         *     the links of that file, without it every link of the repository whose file's path the caller may deploy to. Live, revoked
-         *     and those whose file was deleted are listed alike, each with its state, who created and revoked it, and how often it was
-         *     downloaded. No entry carries the link itself: `GET …/links/{linkId}` shows it again. Needs `deploy` on the path, or on the
-         *     repository without one; the entries are decided per path on the coordinate the format gives it.
+         *     the links of that file, without it every link of the repository whose file's path the caller may deploy to. Live, revoked,
+         *     ended with their file and those whose creator may no longer deploy there (`creatorWithoutAccess`, Q-STOR-647) are listed
+         *     alike, each with its state, who created and revoked it, whether the caller created it, and how often it was downloaded. No
+         *     entry carries the link itself: its creator is shown it again with `POST …/links/{linkId}/reveal`. Needs `deploy` on the path,
+         *     or on the repository without one; the entries are decided per path on the coordinate the format gives it, and a creator's
+         *     access once per creator and path.
          */
         get: operations["listFileLinks"];
         put?: never;
@@ -5035,11 +5037,13 @@ export interface paths {
          *     with no other credential, at `/files/-/<link>/<name>` below the main installation's base URL; `address` is the same path
          *     for another base URL, such as a Bastion's that distributes the repository. The link is a token of the type `lnk`
          *     (R-AUTH-022); the file's own name follows it for the downloader and is no part of the secret. A link follows its file: an
-         *     overwrite serves the new bytes, a delete ends it for good. It has no expiry; revoke it with `DELETE …/links/{linkId}`.
-         *     Needs `deploy` on the path, decided on the coordinate the format gives it; where an administrator restricted the level
-         *     `public` to administrators (R-AUTHZ-037), `security-settings:write` as well, because a link opens the file wider than its
-         *     repository's level (`403 visibility_level_restricted`). A file of a remote or virtual repository and an OCI repository
-         *     have no links (`400 not_applicable` with the reason); a path that holds no stored file answers `404`.
+         *     overwrite serves the new bytes, a delete ends it for good. It has no expiry; it opens the file only while its creator may
+         *     deploy there (Q-STOR-645); revoke it with `DELETE …/links/{linkId}`. Only a person in a signed-in session makes one, with a
+         *     recent sign-in (`401 reauthentication_required`, R-API-007): every token is answered `403 session_required` before anything
+         *     is read (Q-STOR-644). Needs `deploy` on the path, decided on the coordinate the format gives it; where an administrator
+         *     restricted the level `public` to administrators (R-AUTHZ-037), `security-settings:write` as well, because a link opens the
+         *     file wider than its repository's level (`403 visibility_level_restricted`). A file of a remote or virtual repository and an
+         *     OCI repository have no links (`400 not_applicable` with the reason); a path that holds no stored file answers `404`.
          */
         post: operations["createFileLink"];
         delete?: never;
@@ -5061,11 +5065,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Show a link again
-         * @description One link of the repository (R-API-088): a live one with `url` and `address`, so that a publisher who lost the link gets it
-         *     back without breaking what he sent out (storage.md Q-STOR-535); a revoked one, or one whose file was deleted, without them.
-         *     Needs `deploy` on the link's file, decided on the coordinate the format gives its path; a link the caller may not manage
-         *     answers `404` like a missing one.
+         * Read a link
+         * @description One link of the repository (R-API-088), as the list shows it: never with the link itself (`url` and `address` are null);
+         *     its creator is shown it again with `POST …/links/{linkId}/reveal`. Needs `deploy` on the link's file, decided on the
+         *     coordinate the format gives its path; a link the caller may not manage answers `404` like a missing one.
          */
         get: operations["getFileLink"];
         put?: never;
@@ -5077,6 +5080,37 @@ export interface paths {
          *     link the caller may not manage, one revoked already and one whose file was deleted answer `404`.
          */
         delete: operations["revokeFileLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show a link again to its creator
+         * @description One link of the repository with the link itself in `url` and `address` while it is live, so that a publisher who lost it gets
+         *     it back without breaking what he sent out (R-API-088, storage.md Q-STOR-535); a revoked one, or one whose file was deleted,
+         *     without them. Only the link's creator is shown it (Q-STOR-646), in a signed-in session with a recent sign-in
+         *     (`401 reauthentication_required`, R-API-007) and with the rights of a creation now: `deploy` on the link's file and, while
+         *     `public` is restricted to administrators, `security-settings:write` (`403 visibility_level_restricted`). Every token is
+         *     answered `403 session_required` before anything is read; anyone else who may manage the link `403 forbidden`; a link the
+         *     caller may not manage answers `404` like a missing one. A `POST`, so that no `GET` answer carries a credential.
+         */
+        post: operations["revealFileLink"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -17522,7 +17556,7 @@ export interface components {
         };
         /**
          * @description A link to one stored file (storage.md R-STOR-112, R-API-088). `url` and `address` carry the link itself: in the answer of
-         *     its creation and of `GET …/links/{linkId}` while it is live, `null` everywhere else.
+         *     its creation and of its creator's `POST …/links/{linkId}/reveal` while it is live, `null` everywhere else.
          */
         FileLink: {
             /** Format: uuid */
@@ -17534,14 +17568,18 @@ export interface components {
             /** @description The prefix and the first four characters of the link's random part, which tell links apart; no secret. */
             hint: string;
             /**
-             * @description `active` opens the file; `revoked` was revoked; `fileDeleted` ended with the delete of its file.
+             * @description `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
+             *     active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
+             *     `fileDeleted` ended with the delete of its file.
              * @enum {string}
              */
-            state: "active" | "revoked" | "fileDeleted";
+            state: "active" | "creatorWithoutAccess" | "revoked" | "fileDeleted";
             /** Format: date-time */
             createdAt: string;
             /** @description `<kind>:<name>` of the principal who created the link, empty when it is gone. */
             createdBy: string;
+            /** @description Whether the caller created the link; only its creator is shown it again (storage.md Q-STOR-646). */
+            createdByCaller: boolean;
             /** Format: date-time */
             revokedAt: string | null;
             /** @description `<kind>:<name>` of who revoked the link or deleted its file; null while it is live. */
@@ -36751,6 +36789,7 @@ export interface operations {
                      *           "state": "active",
                      *           "createdAt": "2026-12-01T10:14:03Z",
                      *           "createdBy": "user:alice",
+                     *           "createdByCaller": true,
                      *           "revokedAt": null,
                      *           "revokedBy": null,
                      *           "downloads": 12,
@@ -36804,6 +36843,7 @@ export interface operations {
                      *       "state": "active",
                      *       "createdAt": "2026-12-01T10:14:03Z",
                      *       "createdBy": "user:alice",
+                     *       "createdByCaller": true,
                      *       "revokedAt": null,
                      *       "revokedBy": null,
                      *       "downloads": 0,
@@ -36876,6 +36916,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    revealFileLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                repoKey: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The link, with the link itself in `url` and `address` while it is live. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileLink"];
+                };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthenticated"];

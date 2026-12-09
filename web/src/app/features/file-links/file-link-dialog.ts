@@ -14,7 +14,7 @@ import { DIALOG_DATA, DialogClose, DialogTitle } from '../../shared/ui/dialog';
 import { Loading } from '../../shared/ui/loading';
 import { TimeAgo } from '../../shared/ui/time-ago';
 import { DESTINATIONS, RepositoryDestinations } from '../../views/packages/destinations';
-import { LinkAddress, linkAddresses, linkStateWord, linksInOrder } from './file-link-model';
+import { LinkAddress, linkAddresses, linkLive, linkShowable, linkStateReason, linkStateWord, linksInOrder } from './file-link-model';
 
 export interface FileLinkDialogData {
   /** The qualified name of the repository that holds the file. */
@@ -28,8 +28,9 @@ export interface FileLinkDialogData {
  * whoever holds it, without signing in, until it is revoked or the file is deleted; the link is shown at once with the copy button for
  * each address it works at (every deployment of a Bastion that distributes the repository first, then this installation, bastion.md
  * R-BAS-139). Below, the file's links with their hint, who made them when, how often and when they were last used, and their state; a
- * live one is shown again with **Show**, or revoked with **Revoke** after the product's confirmation. The list reads itself again while
- * the dialog is open, so a count that changes by others' downloads changes here (R-UI-213).
+ * link whose creator can no longer publish there is paused with the sentence why (Q-UI-1865). The caller's own live link is shown again
+ * with **Show link**; every live link, the caller's or another's, is revoked with **Revoke** after the product's confirmation (Q-UI-1866).
+ * The list reads itself again while the dialog is open, so a count that changes by others' downloads changes here (R-UI-213).
  */
 @Component({
   selector: 'quader-file-link-dialog',
@@ -78,11 +79,14 @@ export interface FileLinkDialogData {
         } @else {
           <ul class="links" data-testid="links">
             @for (l of list; track l.id) {
-              <li class="link-row" [class.ended]="l.state !== 'active'">
+              <li class="link-row" [class.ended]="!live(l)">
                 <div class="link-main">
-                  <code class="hint" translate="no">{{ l.hint }}…</code>&ngsp;<span class="badge" [class.ok]="l.state === 'active'">{{
-                    stateWord(l.state)
-                  }}</span>
+                  <code class="hint" translate="no">{{ l.hint }}…</code>&ngsp;<span
+                    class="badge"
+                    [class.ok]="l.state === 'active'"
+                    [class.warn]="l.state === 'creatorWithoutAccess'"
+                    >{{ stateWord(l.state) }}</span
+                  >
                 </div>
                 <div class="link-facts muted">
                   <span
@@ -102,12 +106,18 @@ export interface FileLinkDialogData {
                     >
                   }
                 </div>
-                @if (l.state === 'active') {
-                  <!-- The frequent act stands on its own, the rare and final one behind the row's menu (R-UI-163). -->
+                @if (reason(l.state); as why) {
+                  <p class="link-reason" data-testid="link-reason">{{ why }}</p>
+                }
+                @if (live(l)) {
+                  <!-- The frequent act stands on its own, the rare and final one behind the row's menu (R-UI-163); only the link's
+                       creator is shown it again (Q-UI-1866). -->
                   <div class="link-acts">
-                    <button class="btn btn-default btn-sm" type="button" [disabled]="busy()" [quaderBusy]="acting() === l.id + ':show'" (click)="show(l)">
-                      <ng-container i18n="@@file-links.show">Show</ng-container>
-                    </button>
+                    @if (showable(l)) {
+                      <button class="btn btn-default btn-sm" type="button" [disabled]="busy()" [quaderBusy]="acting() === l.id + ':show'" (click)="show(l)">
+                        <ng-container i18n="@@file-links.show">Show link</ng-container>
+                      </button>
+                    }
                     <button
                       class="btn btn-tertiary btn-icon btn-sm"
                       type="button"
@@ -208,6 +218,13 @@ export interface FileLinkDialogData {
       gap: 0 var(--quader-space-3);
       font-size: var(--quader-text-muted-size);
     }
+    /* Why a paused link opens nothing: at the facts' size, in the text's colour, since it is what the row says. */
+    .link-reason {
+      grid-row: 3;
+      grid-column: 1 / -1;
+      margin: 0;
+      font-size: var(--quader-text-muted-size);
+    }
   `,
 })
 export class FileLinkDialog {
@@ -230,6 +247,9 @@ export class FileLinkDialog {
   private destinations: Promise<RepositoryDestinations | null> | null = null;
 
   protected readonly stateWord = linkStateWord;
+  protected readonly reason = linkStateReason;
+  protected readonly live = linkLive;
+  protected readonly showable = linkShowable;
   protected readonly person = personName;
 
   constructor() {
@@ -284,7 +304,7 @@ export class FileLinkDialog {
     this.acting.set(`${l.id}:show`);
     this.failure.set(null);
     try {
-      const link = await this.api.get(this.data.repository, l.id);
+      const link = await this.api.reveal(this.data.repository, l.id);
       this.shown.set({ link, addresses: await this.addresses(link), created: false });
     } catch (e) {
       this.failure.set(asApiError(e));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FileLink } from '../../api/file-links-api';
 import { RepositoryDestinations } from '../../views/packages/destinations';
-import { linkAddresses, linkStateWord, linksInOrder } from './file-link-model';
+import { linkAddresses, linkShowable, linkStateReason, linkStateWord, linksInOrder } from './file-link-model';
 
 // The model of Share by link (api-and-ui.md R-UI-278): the addresses a link works at, the words of its states, and the order of a
 // file's links. Pure functions, microseconds.
@@ -15,10 +15,10 @@ function destinations(over: Partial<RepositoryDestinations>): RepositoryDestinat
   return { main: 'https://quader.internal.example', bastions: [], ...over };
 }
 
-function link(id: string, state: FileLink['state']): FileLink {
+function link(id: string, state: FileLink['state'], createdByCaller = true): FileLink {
   return {
     id, path: 'tools/x.msi', name: 'x.msi', hint: 'qdr_lnk_7Hq2', state, createdAt: '2026-12-01T10:00:00Z', createdBy: 'user:alice',
-    revokedAt: null, revokedBy: null, downloads: 0, lastUsedAt: null, url: null, address: null,
+    createdByCaller, revokedAt: null, revokedBy: null, downloads: 0, lastUsedAt: null, url: null, address: null,
   };
 }
 
@@ -48,9 +48,26 @@ describe('Share by link (R-UI-278)', () => {
     expect(linkAddresses({ url: null, address: null }, destinations({}))).toEqual([]);
   });
 
-  it('words the three states and lists the live links first', () => {
-    expect(['active', 'revoked', 'fileDeleted'].map((s) => linkStateWord(s as FileLink['state']))).toEqual(['Active', 'Revoked', 'File deleted']);
-    const ordered = linksInOrder([link('a', 'revoked'), link('b', 'active'), link('c', 'fileDeleted'), link('d', 'active')]);
-    expect(ordered.map((l) => l.id)).toEqual(['b', 'd', 'a', 'c']);
+  it('words the four states and lists the live links first, a paused one among them', () => {
+    expect(['active', 'creatorWithoutAccess', 'revoked', 'fileDeleted'].map((s) => linkStateWord(s as FileLink['state']))).toEqual([
+      'Active',
+      'Paused',
+      'Revoked',
+      'File deleted',
+    ]);
+    const ordered = linksInOrder([link('a', 'revoked'), link('b', 'active'), link('c', 'fileDeleted'), link('e', 'creatorWithoutAccess'), link('d', 'active')]);
+    expect(ordered.map((l) => l.id)).toEqual(['b', 'e', 'd', 'a', 'c']);
+  });
+
+  it('R-UI-278 says why a link whose creator can no longer publish is paused, and nothing for another state', () => {
+    expect(linkStateReason('creatorWithoutAccess')).toBe('The person who created it can no longer publish here. It opens again when they can.');
+    expect(['active', 'revoked', 'fileDeleted'].map((s) => linkStateReason(s as FileLink['state']))).toEqual([null, null, null]);
+  });
+
+  it("R-UI-278 shows again only the caller's own live link", () => {
+    expect(linkShowable(link('a', 'active'))).toBe(true);
+    expect(linkShowable(link('b', 'active', false))).toBe(false);
+    expect(linkShowable(link('c', 'creatorWithoutAccess'))).toBe(false);
+    expect(linkShowable(link('d', 'revoked'))).toBe(false);
   });
 });

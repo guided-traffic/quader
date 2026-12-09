@@ -81,7 +81,7 @@ export const docsShots: readonly DocsShot[] = [
   // A public package's panel Badge (docs/manual/use/status-badges.md): the pictures and their Markdown on the profile's Bastion.
   { id: 'package-badge', screen: 'package-nuget-badge', kind: 'plain', state: 'badge', region: '.badge-panel' },
   // Sharing a file by link (docs/manual/formats/files.md): the dialog of a generic file's links after Create link, the new link at each
-  // address and the file's links in their three states. The downloads of the live link reach the list within a run or not: numbers masked.
+  // address and the file's links in every state, the caller's and another's, one paused. The downloads of the live link reach the list within a run or not: numbers masked.
   {
     id: 'file-share-link',
     screen: 'files-share-link',

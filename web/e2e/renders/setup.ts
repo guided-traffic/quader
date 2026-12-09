@@ -34,7 +34,7 @@ import { seedDeprecations } from './deprecations';
 import { seedFacts } from './facts';
 import { seedUsedBy } from './used-by';
 import { seedRoles } from './roles';
-import { seedFileLinks } from './file-links';
+import { seedFileLinks, seedForeignFileLinks } from './file-links';
 import { seedSizes } from './sizes';
 import { seedCleanup } from './cleanup';
 import { seedProperties } from './properties';
@@ -84,6 +84,8 @@ export default async function setup(): Promise<void> {
     // After the issuer and its system mappings: the delegations of its mappings and the power user's mappings (R-CI-023).
     await seedDelegations(admin);
     await publishAsPowerUser(browser);
+    // After the power user's links to the file: the administrator's and the auditor's beside them, the auditor's paused.
+    await seedForeignFileLinks(admin, browser);
     await removeCachedSources(admin);
     await plainUserToken(browser);
     // After the technical tokens and the sign-ins, whose principals the usage names (R-LIM-001).
@@ -235,7 +237,7 @@ async function publishAsPowerUser(browser: Browser): Promise<void> {
       await seedDeprecations(context.request, value);
       await seedFacts(context.request, edge, value);
       await seedUsedBy(context.request, edge, value);
-      await seedFileLinks(context.request, value);
+      await seedFileLinks(context.request, value, api);
     } finally {
       await expectStatus(await api.delete(`/api/v1/tokens/${token.id}`), [204, 404], 'revoke the seed token');
     }

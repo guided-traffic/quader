@@ -21794,7 +21794,7 @@
     </unit>
     <unit id="file-links.title">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:39,40</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:40,41</note>
       </notes>
       <segment>
         <source>Share <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ name }}"/></pc> by link</source>
@@ -21803,7 +21803,7 @@
     </unit>
     <unit id="file-links.lead">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:43,46</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:44,47</note>
       </notes>
       <segment>
         <source> A link opens this file to whoever holds it, without signing in, until you revoke it or the file is deleted. Anyone you send it to can pass it on. </source>
@@ -21812,7 +21812,7 @@
     </unit>
     <unit id="file-links.created">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:50,51</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:51,52</note>
       </notes>
       <segment>
         <source>New link</source>
@@ -21821,7 +21821,7 @@
     </unit>
     <unit id="file-links.shown">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:52,53</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:53,54</note>
       </notes>
       <segment>
         <source>Link <pc id="0" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span translate=&quot;no&quot;&gt;" dispEnd="&lt;/span&gt;"><ph id="1" equiv="INTERPOLATION" disp="{{ s.link.hint }}"/>…</pc></source>
@@ -21830,7 +21830,7 @@
     </unit>
     <unit id="file-links.list">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:67,68</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:68,69</note>
       </notes>
       <segment>
         <source>Links to this file</source>
@@ -21839,7 +21839,7 @@
     </unit>
     <unit id="file-links.create">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:70,71</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:71,72</note>
       </notes>
       <segment>
         <source>Create link</source>
@@ -21848,7 +21848,7 @@
     </unit>
     <unit id="file-links.none">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:77,79</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:78,80</note>
       </notes>
       <segment>
         <source>No link opens this file yet.</source>
@@ -21857,7 +21857,7 @@
     </unit>
     <unit id="file-links.created-at">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:89</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:93</note>
       </notes>
       <segment>
         <source>Created</source>
@@ -21866,8 +21866,8 @@
     </unit>
     <unit id="file-links.by">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:90</note>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:100</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:94</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:104</note>
       </notes>
       <segment>
         <source>by</source>
@@ -21876,7 +21876,7 @@
     </unit>
     <unit id="file-links.downloads">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:93,94</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:97,98</note>
       </notes>
       <segment>
         <source>{VAR_PLURAL, plural, =0 {Not used yet} =1 {1 download} other {<ph id="0" equiv="INTERPOLATION"/> downloads}}</source>
@@ -21885,7 +21885,7 @@
     </unit>
     <unit id="file-links.last-used">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:95</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:99</note>
       </notes>
       <segment>
         <source>last</source>
@@ -21894,16 +21894,16 @@
     </unit>
     <unit id="file-links.show">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:109,110</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:118,119</note>
       </notes>
       <segment>
-        <source>Show</source>
-        <target>Anzeigen</target>
+        <source>Show link</source>
+        <target>Link anzeigen</target>
       </segment>
     </unit>
     <unit id="file-links.revoke">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:124,125</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:134,135</note>
       </notes>
       <segment>
         <source>Revoke</source>
@@ -21912,7 +21912,7 @@
     </unit>
     <unit id="file-links.loading">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:134,136</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:144,146</note>
       </notes>
       <segment>
         <source>Loading the links of the file.</source>
@@ -21921,7 +21921,7 @@
     </unit>
     <unit id="file-links.close">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:138,141</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:148,151</note>
       </notes>
       <segment>
         <source>Close</source>
@@ -21930,7 +21930,7 @@
     </unit>
     <unit id="file-links.more">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:242</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:262</note>
       </notes>
       <segment>
         <source>More actions for the link <ph id="0" equiv="hint" disp="l.hint"/>…</source>
@@ -21939,7 +21939,7 @@
     </unit>
     <unit id="file-links.copy">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:246</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:266</note>
       </notes>
       <segment>
         <source>Copy the link at <ph id="0" equiv="where" disp="a.label"/></source>
@@ -21948,7 +21948,7 @@
     </unit>
     <unit id="file-links.ended.file-deleted">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:251</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:271</note>
       </notes>
       <segment>
         <source>File deleted</source>
@@ -21957,7 +21957,7 @@
     </unit>
     <unit id="file-links.ended.revoked">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:252</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:272</note>
       </notes>
       <segment>
         <source>Revoked</source>
@@ -21966,7 +21966,7 @@
     </unit>
     <unit id="file-links.created-status">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:273</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:293</note>
       </notes>
       <segment>
         <source>A link to <ph id="0" equiv="name" disp="this.name"/> was created.</source>
@@ -21975,7 +21975,7 @@
     </unit>
     <unit id="file-links.revoke.title">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:299</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:319</note>
       </notes>
       <segment>
         <source>Revoke the link <ph id="0" equiv="hint" disp="l.hint"/>…?</source>
@@ -21984,7 +21984,7 @@
     </unit>
     <unit id="file-links.revoke.line">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:301</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:321</note>
       </notes>
       <segment>
         <source>Whoever holds the link can no longer download <ph id="0" equiv="name" disp="this.name"/>, here and through every Bastion within seconds. A revoked link cannot be used again; create a new one to share the file again.</source>
@@ -21993,7 +21993,7 @@
     </unit>
     <unit id="file-links.revoke.confirm">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:303</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:323</note>
       </notes>
       <segment>
         <source>Revoke link</source>
@@ -22002,7 +22002,7 @@
     </unit>
     <unit id="file-links.revoked-status">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-dialog.ts:311</note>
+        <note category="location">src/app/features/file-links/file-link-dialog.ts:331</note>
       </notes>
       <segment>
         <source>The link <ph id="0" equiv="hint" disp="l.hint"/>… was revoked.</source>
@@ -22011,16 +22011,25 @@
     </unit>
     <unit id="file-links.state.active">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-model.ts:37</note>
+        <note category="location">src/app/features/file-links/file-link-model.ts:40</note>
       </notes>
       <segment>
         <source>Active</source>
         <target>Aktiv</target>
       </segment>
     </unit>
+    <unit id="file-links.state.creator-without-access">
+      <notes>
+        <note category="location">src/app/features/file-links/file-link-model.ts:42</note>
+      </notes>
+      <segment>
+        <source>Paused</source>
+        <target>Pausiert</target>
+      </segment>
+    </unit>
     <unit id="file-links.state.revoked">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-model.ts:39</note>
+        <note category="location">src/app/features/file-links/file-link-model.ts:44</note>
       </notes>
       <segment>
         <source>Revoked</source>
@@ -22029,11 +22038,20 @@
     </unit>
     <unit id="file-links.state.file-deleted">
       <notes>
-        <note category="location">src/app/features/file-links/file-link-model.ts:41</note>
+        <note category="location">src/app/features/file-links/file-link-model.ts:46</note>
       </notes>
       <segment>
         <source>File deleted</source>
         <target>Datei gelöscht</target>
+      </segment>
+    </unit>
+    <unit id="file-links.state.creator-without-access.reason">
+      <notes>
+        <note category="location">src/app/features/file-links/file-link-model.ts:56</note>
+      </notes>
+      <segment>
+        <source>The person who created it can no longer publish here. It opens again when they can.</source>
+        <target>Die Person, die ihn erstellt hat, kann hier nicht mehr veröffentlichen. Er öffnet die Datei wieder, sobald sie es kann.</target>
       </segment>
     </unit>
     <unit id="group-create.title">

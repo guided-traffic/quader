@@ -13,11 +13,24 @@
 - list:
   - listitem:
     - code: qdr_lnk_<link>…
+    - text: Paused Created <time> ·
+    - time: <time>
+    - text: by noor Not used yet
+    - paragraph: The person who created it can no longer publish here. It opens again when they can.
+    - button "More actions for the link qdr_lnk_<link>…"
+  - listitem:
+    - code: qdr_lnk_<link>…
+    - text: Active Created <time> ·
+    - time: <time>
+    - text: by ada Not used yet
+    - button "More actions for the link qdr_lnk_<link>…"
+  - listitem:
+    - code: qdr_lnk_<link>…
     - text: Active Created <time> ·
     - time: <time>
     - text: by priya <n> downloads last <time> ·
     - time: <time>
-    - button "Show"
+    - button "Show link"
     - button "More actions for the link qdr_lnk_<link>…"
   - listitem:
     - code: qdr_lnk_<link>…

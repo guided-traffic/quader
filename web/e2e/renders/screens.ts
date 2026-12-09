@@ -4630,7 +4630,7 @@ export const screens: readonly Screen[] = [
     walk: fileCommands,
   },
   { id: 'files-file-deployed-type', path: `${P}/repositories/assets/files/${genericNotes.folder}/${genericNotes.deployed}`, kinds: ['plain'] },
-  // Share by link (R-UI-278, file-links.ts): a file's page with its links in the three states, one shown again and one created; the act
+  // Share by link (R-UI-278, file-links.ts): a file's page with its links in every state, the caller's and others', the caller's shown again and one created; the act
   // at the end of a file's row and of a version's file in npm, NuGet, Ansible and Debian; a plain user's page, which has none.
   { id: 'files-share-link', path: linkedFilePage, kinds: owners, walk: shareByLink, de: ['power'] },
   { id: 'files-share-link-plain', path: linkedFilePage, kinds: ['plain'] },
