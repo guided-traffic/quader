@@ -263,6 +263,8 @@ export async function* claimTesterFailure(page: Page): AsyncGenerator<string> {
       contentType: 'application/json',
       body: JSON.stringify({
         selected: [],
+        // claimGroups is always part of the answer (R-CI-024, CiEvaluateResult): the tester reads it whether a mapping matched or not.
+        claimGroups: [],
         failure: 'no_matching_mapping',
         detail: 'No mapping of the issuer matches these claims.',
         trace: [
