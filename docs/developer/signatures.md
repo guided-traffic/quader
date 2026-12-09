@@ -143,7 +143,8 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
    `SignatureHoldEpoch ... FOR SHARE`) and roll it back when a write raised it since the run built its scopes; the run then continues
    in a new one.
 4. The task `signature-trust-root` (daily) refreshes the public Sigstore root and npm's keys through TUF; a snapshot whose version is above
-   the stored `signature_trust_roots.tuf_version_number` and the release's is stored and raises the epoch.
+   the stored `signature_trust_roots.tuf_version_number` and the release's is stored, raises the epoch and, as a change of the material of
+   `sigstore-public` and `npmjs`, runs `recheckInvalid` too (Q-SIG-430).
 5. `quader migrate` applies the release's shipped anchors (an administrator's `enabled` kept) and the anchors of `signatures.anchors`.
 
 Neither the anchor epoch, nor its copy in a trust row, nor the TUF version number is a revision column (R-ARCH-009): a restore raises none
@@ -172,6 +173,7 @@ than every snapshot to come ([00100_signature_trust_names](../../internal/meta/p
 | Unit | every scheme's read and check with signatures made in the test (the private Sigstore as a Fulcio, log and timestamp authority of the test, the public one as a second; the private CA made with `crypto/x509`; the release key made by go-crypto), the bounds, the trust step and its precedence, the anchors' checks, the shipped documents and the TUF refresh against a test repository, the badge rule, the job's order and decisions, the store's checks, the configuration, the events, the API's operations and permissions | about 1 s a package, about 10 s for the signatures' packages together; the API's new tests about 5 s | bytes to kilobytes; the bound tests up to 1 MiB in memory |
 | Chart | the three alerts with promtool, a declared anchor's mount | about 1 s | rendered YAML |
 | Integration | area `signatures`, [trust_test.go](../../test/integration/signatures/trust_test.go): the job, the trust following anchors, blocks and discovery, an invalid signature in the findings; project anchors and the switch with their permissions; the anchors of the configuration through `quader migrate` | about 13 s for the three tests (the area about 15 s with package 1's) | files of a kilobyte |
+| Integration | area `signatures`, [epoch_test.go](../../test/integration/signatures/epoch_test.go), in process without a replica: a stored refresh makes the root-decidable `invalid` verdicts due | 1.6 s, most of it the stack | three signature rows of bytes |
 | Integration | area `backup`: the journal's replay of what narrowed trust into a restored database; area `npm`: a remote's registry signature matched by its upstream's keys; area `ansiblelocal`: a posted signature wakes the job | about 2 s, 4 s and nothing measurable (an assertion more) | rows, a recorded document |
 
 No end-to-end leg and no client image. The integration shards gain about 13 s (`signatures`), 2 s (`backup`) and 4 s (`npm`); the unit leg

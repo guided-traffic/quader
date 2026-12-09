@@ -22,8 +22,10 @@ func (s *Store) TrustRoots(ctx context.Context) (map[string]StoredRoot, error) {
 }
 
 // StoreTrustRoot stores the two targets of a refresh when its TUF version is newer than the stored one and the release's (R-SIG-017),
-// in one transaction: the documents, the last failure cleared, the anchor epoch raised, the change area announced, the trust job woken
-// and signature.trust_root.updated recorded. A refresh that is not newer clears the last failure only. It reports whether it stored.
+// in one transaction: the documents, the last failure cleared, the anchor epoch raised, the change area announced, the trust job woken,
+// signature.trust_root.updated recorded, and the invalid verdicts made due again that the material of the shipped anchors
+// sigstore-public and npmjs may have decided (a log entry or a timestamp the previous root refuted, an npm key it replaced; R-SIG-016,
+// Q-SIG-430). A refresh that is not newer clears the last failure only. It reports whether it stored.
 func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, error) {
 	stored := false
 	err := s.in(ctx, func(qs *q.Queries, tx meta.Tx) error {
@@ -55,8 +57,10 @@ func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, 
 			return err
 		}
 		stored = true
-		_, err = s.changed(ctx, qs, tx)
-		return err
+		if _, err := s.changed(ctx, qs, tx); err != nil {
+			return err
+		}
+		return s.recheckInvalid(ctx, qs, tx)
 	})
 	return stored && err == nil, err
 }

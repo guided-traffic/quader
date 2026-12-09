@@ -767,8 +767,9 @@ Priority: **P1** · Covers: quader-only
   off and on.
 - **What a removed or switched-off anchor does to stored verdicts:** the trust job recomputes every row the anchor was in (R-SIG-012):
   such a signature becomes `untrusted`, or stays trusted when another anchor knows it. A `valid` verdict stays (the bytes matched).
-  When an anchor of the installation's scopes goes, is switched off or changes its material, every `invalid` verdict such material can
-  have decided (`signature_mismatch`, `log_entry_invalid`, `timestamp_invalid`) is due for its check again in the same transaction
+  When an anchor of the installation's scopes goes, is switched off or changes its material (a stored refresh of the public root and npm's
+  keys changes the material of `sigstore-public` and `npmjs`, [Q-SIG-430](#q-sig-430--a-refreshed-public-root-checks-the-invalid-verdicts-again)),
+  every `invalid` verdict such material can have decided (`signature_mismatch`, `log_entry_invalid`, `timestamp_invalid`) is due for its check again in the same transaction
   (`SignatureRecheckInvalid`), which wakes the job `signature-verify` when it made any due (only that job takes a due row; without the
   wake the verdict waited for the task's next run, up to five minutes): it stays `invalid` until the check writes its verdict, and a check
   that finds the same records no new event. A project anchor decides no integrity verdict, so its writes need none.
@@ -811,7 +812,8 @@ together with their preset; no general list of public code-signing CAs; every sh
   `signature_trust_roots` when the TUF snapshot's version is newer than the stored one and the release's (the snapshot's, not the targets'
   version: npm's keys sit in the delegated role `registry.npmjs.org`, whose change leaves `targets.json` alone,
   [Q-SIG-120](#q-sig-120--the-shipped-anchors-titles-presets-and-the-version-a-refresh-compares)); a stored document raises the anchor
-  epoch (R-SIG-012) and records `signature.trust_root.updated`. A failure keeps the previous document and records
+  epoch (R-SIG-012), makes the `invalid` verdicts the previous root or keys may have decided due again (R-SIG-016,
+  [Q-SIG-430](#q-sig-430--a-refreshed-public-root-checks-the-invalid-verdicts-again)) and records `signature.trust_root.updated`. A failure keeps the previous document and records
   `signature.trust_root.failed` (at most once a day).
 - **Without internet** (`signatures.trust_root.refresh: false`): the release's snapshot holds, and it ages with the release
   ([H-1170](../security/artifact-signatures.md#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)); an operator
@@ -824,6 +826,9 @@ Acceptance criteria:
 - Unit (`internal/signatures/shipped`, milliseconds): every shipped document parses, and the snapshot's TUF targets verify against the
   embedded TUF root. No test depends on the date: the snapshot's age is shown on the admin page and alerted
   (`QuaderSignatureTrustRootStale`, R-SIG-039), and `make shipped-anchors` refreshes it.
+- Integration in process (area `signatures`, `TestR_SIG_017_ARefreshedRootChecksTheVerdictsItMayHaveDecidedAgain`, about 1 s, three
+  rows of bytes): a stored refresh makes `log_entry_invalid` and `timestamp_invalid` due and leaves `digest_mismatch`; a refresh that is
+  not newer makes nothing due.
 - Integration (area `signatures`, `TestR_SIG_017_…`, about 2 s, a TUF repository built by the test in a stub): the task stores a newer
   trusted root and records the event; a stub that serves a target not signed by the chain is refused and the previous root stays;
   switching `sigstore-public` off makes a public bundle `untrusted`.
@@ -6953,6 +6958,26 @@ its row, and a retirement queued the retired identity's versions again: work tha
 without a served signature and without a row is queued (`TestR_SIG_046_TheIdentityOfTheFilesIsLoadedRotatedAndRefusedWithoutARestart`,
 integration). **Applied in the spec:** R-SIG-049, H-1183. Code: [store/work.go](../../internal/signing/store/work.go) `EnqueueWhileCurrent`,
 `Served` of [npmsign.go](../../internal/signing/npmsign/npmsign.go).
+
+### Q-SIG-430 · A refreshed public root checks the invalid verdicts again
+
+Status: **Decided by the development agent on 2026-12-10**; it stands until the owner objects.
+
+Context: the integrity check judges a Sigstore bundle's log entries and timestamps against the public root in use and checks an npm
+registry signature with npm's keys (R-SIG-006, R-SIG-007). The task `signature-trust-root` replaces both (R-SIG-017) and raised the anchor
+epoch only: the trust job computed the rows again, but no verdict of the check, so a `log_entry_invalid` that a log key the previous root
+held decided stood for good. R-SIG-016 already makes such verdicts due when an anchor's material of the installation's scopes changes; the
+public root and npm's keys are the material of the shipped anchors `sigstore-public` and `npmjs`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A stored refresh is a change of the material of `sigstore-public` and `npmjs`: in its transaction it makes the `invalid` verdicts of `signature_mismatch`, `log_entry_invalid` and `timestamp_invalid` due and wakes `signature-verify` (`recheckInvalid`, chosen) | one call in `StoreTrustRoot` | One rule for every change of the installation's material; only the invalid signatures' objects are read again, kilobytes each | A refresh that changed nothing they depend on checks them again (each check finds the same and records no event) |
+| (b) As (a), and every `valid` Sigstore and npm verdict due too | | A log the previous root did not know and the new one refutes turns `invalid` | Reads every Sigstore and npm signature's object at every refresh, against Q-SIG-5 ("no artifact is read again") |
+| (c) The trust step alone, as before | | Nothing to change | The leftover: an invalid verdict of a rotated key never computed again |
+
+**Choice:** (a). A `valid` verdict whose log the previous root did not know and the new one knows is judged by the trust step with the
+new root: a log entry that does not verify leaves its row `untrusted`, never `public` (`sigstore.Judge`). **Applied in the spec:**
+R-SIG-016, R-SIG-017. Code: [roots.go](../../internal/signatures/store/roots.go) `StoreTrustRoot`.
 
 ## What this does not cover
 

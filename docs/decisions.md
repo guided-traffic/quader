@@ -13937,10 +13937,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-225 questions on [spec/signatures.md](spec/signatures.md).
+226 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 225 questions</summary>
+<summary>Q-SIG: 226 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14169,6 +14169,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-427](spec/signatures.md#q-sig-427--a-key-of-another-type-is-refused-with-the-list-of-the-accepted-ones) | A key of another type is refused with the list of the accepted ones | Decided by the development agent on 2026-12-09, with Q-SIG-53 (b) | (a) The check `key_type` of R-SIG-045 names the type it got and the accepted ones: "the key is RSA of 1024 bits; an identity's key is ECDSA P-256 or P-384, or RSA of 2048, 3072 or 4096 bits" | [ADR-230](#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker) |
 | [Q-SIG-428](spec/signatures.md#q-sig-428--the-charts-certificate-asks-for-the-key-type-of-its-values-ecdsa-256-by-default) | The chart's certificate asks for the key type of its values, ECDSA 256 by default | Decided by the development agent on 2026-12-09, with Q-SIG-53 (b) | (a). cert-manager writes an RSA key in PKCS#1, which the key file takes (R-SIG-046). | [ADR-230](#adr-230--quader-signs-with-one-identity-per-installation-npms-registry-signatures-and-a-receipt-attestation-of-every-artifact-signed-in-the-worker) |
 | [Q-SIG-429](spec/signatures.md#q-sig-429--npms-work-is-written-only-while-the-current-identity-signs-npm) | npm's work is written only while the current identity signs npm | Decided by the development agent on 2026-12-09 | (a) The publish's statement writes npm's row only while the current identity has npm's keyid; a retirement queues npm's versions only while the current identity signs npm; discovery, which finds nothing under another key, signs them once a P-256 identity is current | — |
+| [Q-SIG-430](spec/signatures.md#q-sig-430--a-refreshed-public-root-checks-the-invalid-verdicts-again) | A refreshed public root checks the invalid verdicts again | Decided by the development agent on 2026-12-10 | (a) A stored refresh is a change of the material of `sigstore-public` and `npmjs`: in its transaction it makes the `invalid` verdicts of `signature_mismatch`, `log_entry_invalid` and `timestamp_invalid` due and wakes `signature-verify` (`recheckInvalid`, chosen) | — |
 
 </details>
 
