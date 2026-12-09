@@ -6,19 +6,14 @@ import (
 	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
-
-const guard = 30 * time.Second
 
 func decode(t testing.TB, a testenv.Answer) map[string]any {
 	t.Helper()
@@ -224,126 +219,4 @@ func TestR_NUGET_008_TheDocumentsOfPushedVersions(t *testing.T) {
 			t.Errorf("tombstone kind %q", kind)
 		}
 	})
-}
-
-type searchResult struct {
-	TotalHits int `json:"totalHits"`
-	Data      []struct {
-		ID      string `json:"id"`
-		Version string `json:"version"`
-	} `json:"data"`
-}
-
-// TestR_NUGET_010_SearchFindsWhatWasPushed pushes packages and searches them: free text over the
-// title and the tags, the id field, the pre-release switch, paging with an exact total, and
-// the disappearance of an unlisted version (R-NUGET-010).
-func TestR_NUGET_010_SearchFindsWhatWasPushed(t *testing.T) {
-	e := newWriteEnv(t)
-	a := e.replica("web-a")
-	for _, s := range []pkgSpec{
-		{id: "Acme.Widgets", version: "1.0.0", title: "Widget Toolkit", tags: "ui toolkit"},
-		{id: "Acme.Widgets", version: "1.1.0", title: "Widget Toolkit", tags: "ui toolkit"},
-		{id: "Acme.Gadgets", version: "2.0.0-beta.1", description: "Gadget primitives"},
-		{id: "Other.Thing", version: "3.0.0", description: "Something else"},
-	} {
-		e.mustPush(a, "nuget-local", e.tokDev, nupkg(t, s))
-	}
-	search := func(r *testenv.Replica, token, query string) searchResult {
-		t.Helper()
-		ans := e.st.Do(r, "GET", "/api/nuget/it/nuget-local/v3/search?"+query, token, nil)
-		if ans.Status != 200 {
-			t.Fatalf("search %s: %d %s", query, ans.Status, ans.Body)
-		}
-		var out searchResult
-		if err := json.Unmarshal(ans.Body, &out); err != nil {
-			t.Fatal(err)
-		}
-		return out
-	}
-
-	if r := search(a, e.tokReader, "q=widget"); r.TotalHits != 1 || r.Data[0].ID != "Acme.Widgets" || r.Data[0].Version != "1.1.0" {
-		t.Errorf("q=widget: %+v", r)
-	}
-	if r := search(a, e.tokReader, "q=tags:toolkit"); r.TotalHits != 1 {
-		t.Errorf("q=tags:toolkit: %+v", r)
-	}
-	if r := search(a, e.tokReader, "q=id:acme"); r.TotalHits != 1 {
-		t.Errorf("a package with pre-release versions only is hidden by default: %+v", r)
-	}
-	if r := search(a, e.tokReader, "q=id:acme&prerelease=true"); r.TotalHits != 1 {
-		t.Errorf("a dotted pre-release label is SemVer 2 and needs semVerLevel=2.0.0: %+v", r)
-	}
-	if r := search(a, e.tokReader, "q=id:acme&prerelease=true&semVerLevel=2.0.0"); r.TotalHits != 2 {
-		t.Errorf("prerelease=true: %+v", r)
-	}
-	if r := search(a, e.tokReader, "q=id:acme&prerelease=true&semVerLevel=2.0.0&take=1&skip=1"); r.TotalHits != 2 || len(r.Data) != 1 {
-		t.Errorf("paging keeps the total exact: %+v", r)
-	}
-	if r := search(a, e.tokReader, "q=nothing-matches-this"); r.TotalHits != 0 || len(r.Data) != 0 {
-		t.Errorf("no match: %+v", r)
-	}
-	if ans := e.send(a, "DELETE", "nuget-local", "acme.widgets/1.1.0", e.tokDev); ans.Status != 204 {
-		t.Fatalf("unlist: %d", ans.Status)
-	}
-	if r := search(a, e.tokReader, "q=widget"); r.TotalHits != 1 || r.Data[0].Version != "1.0.0" {
-		t.Errorf("an unlisted version leaves the result, the older listed one is the latest: %+v", r)
-	}
-	if ans := e.st.Do(a, "GET", "/api/nuget/it/nuget-local/v3/search?q=widget", e.tokNobody, nil); ans.Status == 200 && func() bool {
-		var r searchResult
-		_ = json.Unmarshal(ans.Body, &r)
-		return r.TotalHits != 0
-	}() {
-		t.Errorf("a caller without a grant searched: %s", ans.Body)
-	}
-}
-
-func basicAuth(user, tok string) string {
-	return "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":"+tok))
-}
-
-// TestR_NUGET_012_PushWithTheAPIKey pushes with the header the NuGet clients send: the token as
-// the key, as user:token and with the placeholder az beside Basic credentials, and E3.5: a
-// revoked key gets 401 although valid Basic credentials come with it (R-NUGET-012, R-AUTH-033).
-func TestR_NUGET_012_PushWithTheAPIKey(t *testing.T) {
-	e := newWriteEnv(t)
-	a := e.replica("web-a")
-	push := func(pkg []byte, hdr ...string) testenv.Answer {
-		body, ct := form(t, pkg)
-		return e.st.Do(a, "PUT", "/api/nuget/it/nuget-local/v3/package", "", body, append([]string{"Content-Type", ct}, hdr...)...)
-	}
-	if ans := push(nupkg(t, pkgSpec{id: "Key.One", version: "1.0.0"}), "X-NuGet-ApiKey", e.tokDev); ans.Status != 201 {
-		t.Fatalf("the token as key: %d %s", ans.Status, ans.Body)
-	}
-	if ans := push(nupkg(t, pkgSpec{id: "Key.Two", version: "1.0.0"}), "X-NuGet-ApiKey", "ci:"+e.tokDev); ans.Status != 201 {
-		t.Fatalf("user:token as key: %d %s", ans.Status, ans.Body)
-	}
-	if ans := push(nupkg(t, pkgSpec{id: "Key.Three", version: "1.0.0"}), "X-NuGet-ApiKey", "az", "Authorization", basicAuth("dev", e.tokDev)); ans.Status != 201 {
-		t.Fatalf("the placeholder az beside Basic credentials: %d %s", ans.Status, ans.Body)
-	}
-	if got := e.st.Text(`SELECT actor_id::text FROM audit_event WHERE action = 'package.published' AND path LIKE 'key.one/%' LIMIT 1`); got != e.devID {
-		t.Errorf("package.published actor = %q, want the owner of the key %q", got, e.devID)
-	}
-	if ans := push(nupkg(t, pkgSpec{id: "Key.Four", version: "1.0.0"}), "X-NuGet-ApiKey", e.tokReader); ans.Status != http.StatusForbidden {
-		t.Errorf("a key that may only read: %d %s", ans.Status, ans.Body)
-	}
-
-	// E3.5: the key is revoked; the Basic credentials beside it are valid and change nothing.
-	if ans := e.st.Do(a, "POST", "/api/v1/tokens/revoke", "", map[string]string{"token": e.tokDev}); ans.Status != 202 {
-		t.Fatalf("revoke by value: %d %s", ans.Status, ans.Body)
-	}
-	var last testenv.Answer
-	testenv.WaitFor(t, "the revoked key refused", guard, func() bool {
-		last = push(nupkg(t, pkgSpec{id: "Key.Five", version: "1.0.0"}), "X-NuGet-ApiKey", e.tokDev, "Authorization", basicAuth("rita", e.tokAdmin))
-		return last.Status == http.StatusUnauthorized
-	})
-	if last.Header.Get("WWW-Authenticate") != `Basic realm="quader"` || code(t, last) != errs.CodeInvalidToken {
-		t.Errorf("%d %q %v", last.Status, last.Body, last.Header)
-	}
-	if e.st.Number(`SELECT count(*) FROM nuget_version WHERE lower_id = 'key.five'`) != 0 {
-		t.Error("the refused push stored a version")
-	}
-	// Without the key the same Basic credentials push.
-	if ans := push(nupkg(t, pkgSpec{id: "Key.Five", version: "1.0.0"}), "Authorization", basicAuth("rita", e.tokAdmin)); ans.Status != 201 {
-		t.Errorf("Basic alone: %d %s", ans.Status, ans.Body)
-	}
 }

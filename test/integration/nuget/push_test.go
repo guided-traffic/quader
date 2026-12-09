@@ -74,34 +74,6 @@ func TestR_NUGET_006_APushIsStoredAuditedAndJournaled(t *testing.T) {
 	}
 }
 
-// TestR_NUGET_006_APushRefusedForItsContentStoresNothing: the packages of R-NUGET-005 that break a
-// rule answer 400 with their code, and nothing is left in the tables, the items or the audit.
-func TestR_NUGET_006_APushRefusedForItsContentStoresNothing(t *testing.T) {
-	e := newWriteEnv(t)
-	a := e.replica("web-a")
-	for name, c := range map[string]struct {
-		pkg  []byte
-		code string
-	}{
-		"ID with two dots":             {nupkg(t, pkgSpec{id: "Acme..Widgets", version: "1.0.0"}), "nuget_invalid_id"},
-		"version with a trailing dash": {nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.0.0-"}), "nuget_invalid_version"},
-		"symbol package":               {nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.0.0", symbols: true}), "nuget_invalid_package"},
-		"no archive":                   {[]byte("not a package"), "nuget_invalid_package"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			ans := e.push(a, "nuget-local", e.tokDev, c.pkg)
-			if ans.Status != 400 || code(t, ans) != c.code {
-				t.Fatalf("%d %s", ans.Status, ans.Body)
-			}
-			line(t, ans)
-		})
-	}
-	if e.st.Number(`SELECT count(*) FROM nuget_version`) != 0 || e.st.Number(`SELECT count(*) FROM items WHERE kind = 'file'`) != 0 ||
-		e.st.Number(`SELECT count(*) FROM audit_event WHERE action IN ('package.published', 'artifact.deployed')`) != 0 {
-		t.Fatal("a refused push left rows behind")
-	}
-}
-
 // TestR_NUGET_006_APushNeedsDeployOnTheDeclaredID: a reader, a person without a grant and an
 // anonymous caller are refused (403, 403, 401 with the Basic challenge); a caller who holds deploy
 // pushes, and the first version records what the claim rule did.
@@ -136,21 +108,6 @@ func TestR_NUGET_006_APushNeedsDeployOnTheDeclaredID(t *testing.T) {
 	}
 	if got := e.st.Text(`SELECT COALESCE(details->>'claim', 'none') FROM audit_event WHERE action = 'package.published' AND path = 'acme.widgets/1.1.0'`); got != "none" {
 		t.Errorf("a later version records a claim outcome (%q)", got)
-	}
-}
-
-// TestR_NUGET_006_ABareBodyIsTakenAsThePackage: a body that is not multipart/form-data is the
-// raw package, for scripted uploads with curl.
-func TestR_NUGET_006_ABareBodyIsTakenAsThePackage(t *testing.T) {
-	e := newWriteEnv(t)
-	a := e.replica("web-a")
-	pkg := nupkg(t, pkgSpec{id: "Acme.Scripted", version: "1.0.0"})
-	ans := e.st.Do(a, "PUT", "/api/nuget/it/nuget-local/v3/package", e.tokDev, pkg, "Content-Type", "application/octet-stream")
-	if ans.Status != 201 {
-		t.Fatalf("%d %s", ans.Status, ans.Body)
-	}
-	if e.versions("nuget-local", "acme.scripted") != 1 {
-		t.Error("the version is not stored")
 	}
 }
 

@@ -14,23 +14,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/guided-traffic/quader/test/nugetstub"
 )
-
-// eventually polls until the condition holds: the tests wait for a period of the cache to pass
-// by asking, never by assuming how long a loaded machine takes.
-func eventually(t *testing.T, within time.Duration, what string, ok func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(within)
-	for !ok() {
-		if time.Now().After(deadline) {
-			t.Fatalf("not within %s: %s", within, what)
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-}
 
 const (
 	newtonsoft = "newtonsoft.json"
@@ -250,81 +236,6 @@ func TestR_NUGET_015_APackageIsCachedWithItsRowsAndServedWhenTheUpstreamIsDown(t
 	}
 }
 
-func TestR_NUGET_015_AnIdentityMismatchIs502AndStoresNothing(t *testing.T) {
-	e := newRemoteEnv(t, remoteOptions{})
-	rep := e.start(1)[0]
-	if err := e.stub.SetMode(nugetstub.Mode{WrongContent: []string{"Contoso.Core.Abstractions"}}); err != nil {
-		t.Fatal(err)
-	}
-	for range 2 {
-		a := e.get(rep, rRemote, nupkgPath("Contoso.Core.Abstractions", "1.0.0"))
-		if a.Status != 502 || code(t, a) != "upstream_package_mismatch" {
-			t.Fatalf("%d %s", a.Status, a.Body)
-		}
-	}
-	if got := e.itemCount(rRemote, abstract+"/"); got != 0 {
-		t.Errorf("%d items after a mismatch, want none", got)
-	}
-	if got := e.cacheRows(rRemote, abstract); got != 0 {
-		t.Errorf("%d NuGet rows after a mismatch, want none", got)
-	}
-	if got := e.st.Number(`SELECT count(*) FROM packages p JOIN repositories r ON r.id = p.repo_id WHERE r.key = $1 AND p.name = $2`, rRemote, abstract); got != 0 {
-		t.Errorf("%d package rows after a mismatch", got)
-	}
-	// Nothing was negatively cached: the right package is served as soon as the upstream is right.
-	if err := e.stub.SetMode(nugetstub.Mode{}); err != nil {
-		t.Fatal(err)
-	}
-	if a := e.get(rep, rRemote, nupkgPath("Contoso.Core.Abstractions", "1.0.0")); a.Status != 200 {
-		t.Fatalf("after the upstream is right: %d %s", a.Status, a.Body)
-	}
-	if got := e.cacheRows(rRemote, abstract); got != 1 {
-		t.Errorf("%d NuGet rows, want 1", got)
-	}
-}
-
-// TestR_NUGET_015_R_REPO_029_AnIDTheUpstreamDeletedStaysServedFromTheCache: what the cache holds of an ID the upstream deleted stays
-// served (Q-REPO-494), what it does not hold is 404 without an upstream request, and the ID comes back when the upstream serves it again.
-func TestR_NUGET_015_R_REPO_029_AnIDTheUpstreamDeletedStaysServedFromTheCache(t *testing.T) {
-	e := newRemoteEnv(t, remoteOptions{})
-	rep := e.start(1)[0]
-	if a := e.get(rep, rFast, nupkgPath("Newtonsoft.Json", "13.0.1")); a.Status != 200 {
-		t.Fatalf("%d %s", a.Status, a.Body)
-	}
-	if a := e.get(rep, rFast, "v3/flatcontainer/newtonsoft.json/index.json"); a.Status != 200 {
-		t.Fatalf("%d", a.Status)
-	}
-	if err := e.stub.SetMode(nugetstub.Mode{NotFound: []string{"Newtonsoft.Json"}}); err != nil {
-		t.Fatal(err)
-	}
-	// The version list is the package document: its refresh finds the ID deleted, and the stored list answers.
-	eventually(t, 20*time.Second, "the version list to be served as the upstream deleted it", func() bool {
-		a := e.get(rep, rFast, "v3/flatcontainer/newtonsoft.json/index.json")
-		return a.Status == 200 && strings.Contains(a.Header.Get("Cache-Status"), "detail=upstream-gone")
-	})
-	before := e.stub.Counts().Total()
-	for _, repo := range []string{rFast, rFast + "~cache"} {
-		for _, p := range []string{"v3/flatcontainer/newtonsoft.json/index.json", nupkgPath("Newtonsoft.Json", "13.0.1")} {
-			if a := e.get(rep, repo, p); a.Status != 200 {
-				t.Errorf("%s %s: %d, want the cached copy", repo, p, a.Status)
-			}
-		}
-		if a := e.get(rep, repo, "v3/registration-semver2/newtonsoft.json/index.json"); a.Status != 404 {
-			t.Errorf("%s: the registration the cache does not hold answered %d, want 404", repo, a.Status)
-		}
-	}
-	if got := e.stub.Counts().Total(); got != before {
-		t.Errorf("%d requests reached the upstream for a deleted ID", got-before)
-	}
-	// The upstream serves the ID again: after the negative period what the cache did not hold is fetched again.
-	if err := e.stub.SetMode(nugetstub.Mode{}); err != nil {
-		t.Fatal(err)
-	}
-	eventually(t, 30*time.Second, "the ID is served again", func() bool {
-		return e.get(rep, rFast, "v3/registration-semver2/newtonsoft.json/index.json").Status == 200
-	})
-}
-
 // TestR_NUGET_015_ABlockingRuleKeepsAnIDAwayFromTheUpstreamAndLeavesTheServiceIndex: a section rule that blocks Contoso.Core.* (what
 // an exclude pattern of the remote said, R-CUR-002) refuses the ID's documents and packages with the 403 of R-CUR-004 before any upstream
 // request, while the service index, which names no package, and another ID are served (R-NUGET-015, R-CUR-003).
@@ -349,24 +260,6 @@ func TestR_NUGET_015_ABlockingRuleKeepsAnIDAwayFromTheUpstreamAndLeavesTheServic
 	}
 }
 
-func TestR_NUGET_014_ResourcesOnAHostThatIsNeitherTheUpstreamNorAnExtraHostAreRefused(t *testing.T) {
-	e := newRemoteEnv(t, remoteOptions{})
-	rep := e.start(1)[0]
-	a := e.get(rep, rNoHost, "v3/flatcontainer/newtonsoft.json/index.json")
-	if a.Status != 502 || code(t, a) != "foreign_host_denied" {
-		t.Fatalf("%d %s", a.Status, a.Body)
-	}
-	// The content host got no request; the API host serves the registrations of the same remote.
-	for _, h := range e.stub.Counts().Hosts() {
-		if strings.HasPrefix(h, "localhost") {
-			t.Errorf("the host %s was asked", h)
-		}
-	}
-	if b := e.get(rep, rNoHost, "v3/registration-semver2/newtonsoft.json/index.json"); b.Status != 200 {
-		t.Errorf("registrations on the API host: %d %s", b.Status, b.Body)
-	}
-}
-
 func TestR_NUGET_014_AnUpstreamWithoutPackageContentAnswers502OnTheFirstFetch(t *testing.T) {
 	e := newRemoteEnv(t, remoteOptions{})
 	rep := e.start(1)[0]
@@ -383,68 +276,6 @@ func TestR_NUGET_014_AnUpstreamWithoutPackageContentAnswers502OnTheFirstFetch(t 
 	}
 	if b := e.get(rep, rRemote, "v3/flatcontainer/newtonsoft.json/index.json"); b.Status != 200 {
 		t.Errorf("after the repair: %d %s", b.Status, b.Body)
-	}
-}
-
-// manyPages answers the registration index of contoso.huge with an index that lists pages pages
-// by address in both hives, and counts the requests for a page of it; everything else goes to the
-// upstream.
-type manyPages struct {
-	next  http.Handler
-	pages int
-	mu    sync.Mutex
-	asked int
-}
-
-func (m *manyPages) wrap(next http.Handler) http.Handler { m.next = next; return m }
-
-func (m *manyPages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	for _, hive := range []string{"/v3/registration/contoso.huge/", "/v3/registration-gz/contoso.huge/"} {
-		rest, ok := strings.CutPrefix(r.URL.Path, hive)
-		if !ok {
-			continue
-		}
-		if rest != "index.json" {
-			m.mu.Lock()
-			m.asked++
-			m.mu.Unlock()
-			http.Error(w, "not here", http.StatusNotFound)
-			return
-		}
-		items := make([]string, m.pages)
-		for i := range items {
-			items[i] = fmt.Sprintf(`{"@id":"https://%s%spage/1.%d.0/1.%d.0.json","count":1,"lower":"1.%d.0","upper":"1.%d.0"}`, r.Host, hive, i, i, i, i)
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprintf(w, `{"count":%d,"items":[%s]}`, m.pages, strings.Join(items, ","))
-		return
-	}
-	m.next.ServeHTTP(w, r)
-}
-
-// TestR_NUGET_015_AnIndexOfMorePagesThanQuaderReadsIs502AndFetchesNoPage (Q-NUGET-83): an upstream
-// whose registration index of an ID lists more pages than one rendering reads is answered 502
-// nuget_invalid_upstream_document before a page is fetched, and nothing of the index is stored,
-// so the next request is refused the same way and costs one index request, not one per page.
-// Before, every page was fetched, stored and mapped, each retry paying again.
-func TestR_NUGET_015_AnIndexOfMorePagesThanQuaderReadsIs502AndFetchesNoPage(t *testing.T) {
-	mp := &manyPages{pages: 600}
-	e := newRemoteEnv(t, remoteOptions{Wrap: mp.wrap})
-	rep := e.start(1)[0]
-	for range 2 {
-		a := e.get(rep, rRemote, "v3/registration-semver2/contoso.huge/index.json")
-		if a.Status != 502 || !strings.Contains(string(a.Body), "nuget_invalid_upstream_document") {
-			t.Fatalf("%d %s, want 502 nuget_invalid_upstream_document", a.Status, a.Body)
-		}
-	}
-	mp.mu.Lock()
-	asked := mp.asked
-	mp.mu.Unlock()
-	if asked != 0 {
-		t.Errorf("%d page requests, want none", asked)
-	}
-	if n := e.st.Number(`SELECT count(*) FROM remote_url_map m JOIN repositories r ON r.id = m.repo_id WHERE r.key = $1`, rRemote); n != 0 {
-		t.Errorf("%d URL-map rows, want none", n)
 	}
 }
 
@@ -523,78 +354,6 @@ func TestR_NUGET_015_AGzipHiveIsAnsweredToEveryClientInTheCodingItAccepts(t *tes
 	pg := e.get(rep, rRemote, path)
 	if pg.Status != 200 || pg.Header.Get("Content-Encoding") != "" || !json.Valid(pg.Body) {
 		t.Errorf("page: %d %q valid=%v", pg.Status, pg.Header.Get("Content-Encoding"), json.Valid(pg.Body))
-	}
-}
-
-// altPackageContent serves the flat container nowhere and the packages under /v3-alt/, which the
-// registrations announce as packageContent: a feed whose flat container does not have a version
-// its registration lists.
-type altPackageContent struct {
-	next http.Handler
-	mu   sync.Mutex
-	alt  map[string]int
-}
-
-func (a *altPackageContent) wrap(next http.Handler) http.Handler {
-	a.next, a.alt = next, map[string]int{}
-	return a
-}
-
-func (a *altPackageContent) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	switch {
-	case strings.HasPrefix(r.URL.Path, "/v3-alt/"):
-		a.mu.Lock()
-		a.alt[r.URL.Path]++
-		a.mu.Unlock()
-		r2 := r.Clone(r.Context())
-		r2.URL.Path = "/v3-flatcontainer/" + strings.TrimPrefix(r.URL.Path, "/v3-alt/")
-		r2.URL.RawPath = ""
-		a.next.ServeHTTP(w, r2)
-	case strings.HasPrefix(r.URL.Path, "/v3-flatcontainer/") && strings.HasSuffix(r.URL.Path, ".nupkg"):
-		http.Error(w, "not here", http.StatusNotFound)
-	case strings.HasPrefix(r.URL.Path, "/v3/registration"):
-		rec := &recorder{header: http.Header{}, status: 200}
-		a.next.ServeHTTP(rec, r)
-		body := bytes.ReplaceAll(rec.body.Bytes(), []byte("/v3-flatcontainer/"), []byte("/v3-alt/"))
-		for k, v := range rec.header {
-			w.Header()[k] = v
-		}
-		w.Header().Set("Content-Length", fmt.Sprint(len(body)))
-		w.WriteHeader(rec.status)
-		_, _ = w.Write(body)
-	default:
-		a.next.ServeHTTP(w, r)
-	}
-}
-
-func (a *altPackageContent) hits() int {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	n := 0
-	for _, c := range a.alt {
-		n += c
-	}
-	return n
-}
-
-func TestR_NUGET_015_APackageTheFlatContainerDoesNotHaveIsFetchedFromThePackageContentOfItsLeaf(t *testing.T) {
-	alt := &altPackageContent{}
-	e := newRemoteEnv(t, remoteOptions{Wrap: alt.wrap})
-	rep := e.start(1)[0]
-
-	// The registration names the address; reading it records the address of the version.
-	if a := e.get(rep, rRemote, "v3/registration-semver2/newtonsoft.json/index.json"); a.Status != 200 {
-		t.Fatalf("%d %s", a.Status, a.Body)
-	}
-	a := e.get(rep, rRemote, nupkgPath("Newtonsoft.Json", "13.0.3"))
-	if a.Status != 200 {
-		t.Fatalf("%d %s", a.Status, a.Body)
-	}
-	if alt.hits() != 1 {
-		t.Errorf("%d requests for the address of the leaf, want 1", alt.hits())
-	}
-	if e.cacheRows(rRemote, newtonsoft) != 1 {
-		t.Error("the package was cached without its row")
 	}
 }
 
@@ -689,44 +448,6 @@ func TestR_NUGET_031_FiftyConcurrentRestoresOverThreeReplicasCauseBoundedUpstrea
 	}
 }
 
-func TestR_NUGET_030_ReplicasRenderTheSameBytesAndTheSameValidator(t *testing.T) {
-	e := newRemoteEnv(t, remoteOptions{Valkey: true})
-	reps := e.start(2)
-	for _, p := range []string{
-		"v3/flatcontainer/newtonsoft.json/index.json", "v3/registration-semver2/newtonsoft.json/index.json",
-		"v3/registration/newtonsoft.json/13.0.1.json",
-	} {
-		a, b := e.get(reps[0], rRemote, p), e.get(reps[1], rRemote, p)
-		if a.Status != 200 || !bytes.Equal(a.Body, b.Body) || a.Header.Get("ETag") != b.Header.Get("ETag") || a.Header.Get("ETag") == "" {
-			t.Errorf("%s: replicas differ: %d/%d etag %q/%q", p, a.Status, b.Status, a.Header.Get("ETag"), b.Header.Get("ETag"))
-		}
-	}
-}
-
-func TestR_NUGET_015_APushToARemoteIs405(t *testing.T) {
-	e := newRemoteEnv(t, remoteOptions{})
-	rep := e.start(1)[0]
-	a := e.st.Do(rep, "PUT", "/api/nuget/it/"+rRemote+"/v3/package", e.tokAdmin, []byte("x"))
-	if a.Status != 405 {
-		t.Errorf("push: %d %s", a.Status, a.Body)
-	}
-	if got := e.stub.Counts().Total(); got != 0 {
-		t.Errorf("%d requests reached the upstream", got)
-	}
-}
-
-func TestR_AUTHZ_016_AnIDTheCallerMayNotReadIsNotFetched(t *testing.T) {
-	e := newRemoteEnv(t, remoteOptions{})
-	rep := e.start(1)[0]
-	a := e.st.Do(rep, "GET", "/api/nuget/it/"+rRemote+"/v3/flatcontainer/newtonsoft.json/index.json", e.tokNobody, nil)
-	if a.Status == 200 {
-		t.Fatalf("%d %s", a.Status, a.Body)
-	}
-	if got := e.stub.Counts().Total(); got != 0 {
-		t.Errorf("%d requests reached the upstream for a caller without a grant", got)
-	}
-}
-
 // answerPackages changes what the upstream answers for the packages of one ID: garbage serves
 // bytes that are no package, other serves the package of another version.
 func answerPackages(garbage, otherVersion bool) func(http.Handler) http.Handler {
@@ -774,95 +495,4 @@ func TestR_NUGET_015_APackageThatIsNoPackageIsServedAsItCameCountedAndGetsNoRows
 	}
 }
 
-func TestR_NUGET_015_APackageOfAnotherVersionAtTheURLOfThisOneIs502(t *testing.T) {
-	e := newRemoteEnv(t, remoteOptions{Wrap: answerPackages(false, true)})
-	rep := e.start(1)[0]
-	a := e.get(rep, rRemote, nupkgPath("Contoso.Core.Abstractions", "1.1.0"))
-	if a.Status != 502 || code(t, a) != "upstream_package_mismatch" {
-		t.Fatalf("%d %s", a.Status, a.Body)
-	}
-	if e.itemCount(rRemote, abstract+"/") != 0 || e.cacheRows(rRemote, abstract) != 0 {
-		t.Error("something was stored for a package of another version")
-	}
-}
-
 var _ = http.StatusOK
-
-// wideLeaves answers the registration of contoso.wide in both hives with an index that lists one
-// page by address, and that page with leaves leaves, each naming a package address that is not
-// the one the flat container derives, so every leaf a fill reads would be a URL-map row.
-type wideLeaves struct {
-	next   http.Handler
-	leaves int
-}
-
-func (m *wideLeaves) wrap(next http.Handler) http.Handler { m.next = next; return m }
-
-func (m *wideLeaves) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	for _, hive := range []string{"/v3/registration/contoso.wide/", "/v3/registration-gz/contoso.wide/"} {
-		rest, ok := strings.CutPrefix(r.URL.Path, hive)
-		if !ok {
-			continue
-		}
-		upper := fmt.Sprintf("1.0.%d", m.leaves-1)
-		w.Header().Set("Content-Type", "application/json")
-		if rest == "index.json" {
-			_, _ = fmt.Fprintf(w, `{"count":1,"items":[{"@id":"https://%s%spage/1.0.0/%s.json","count":%d,"lower":"1.0.0","upper":"%s"}]}`,
-				r.Host, hive, upper, m.leaves, upper)
-			return
-		}
-		leaves := make([]string, m.leaves)
-		for i := range leaves {
-			leaves[i] = fmt.Sprintf(`{"packageContent":"https://%s/elsewhere/contoso.wide.1.0.%d.nupkg","catalogEntry":{"id":"Contoso.Wide","version":"1.0.%d"}}`, r.Host, i, i)
-		}
-		_, _ = fmt.Fprintf(w, `{"count":%d,"lower":"1.0.0","upper":"%s","items":[%s]}`, m.leaves, upper, strings.Join(leaves, ","))
-		return
-	}
-	m.next.ServeHTTP(w, r)
-}
-
-// TestR_NUGET_015_APageOfMoreLeavesThanQuaderReadsIs502AndMapsNothing (Q-NUGET-83): a registration
-// page that holds more leaves than one rendering reads is refused at its fill with 502
-// nuget_invalid_upstream_document, before a leaf is converted or an address mapped: no URL-map
-// row is written. Before, the fill wrote one row per leaf in its transaction (40,000 here) and
-// only the rendering afterwards refused the page.
-func TestR_NUGET_015_APageOfMoreLeavesThanQuaderReadsIs502AndMapsNothing(t *testing.T) {
-	e := newRemoteEnv(t, remoteOptions{Wrap: (&wideLeaves{leaves: 40_000}).wrap})
-	rep := e.start(1)[0]
-	a := e.get(rep, rRemote, "v3/registration-semver2/contoso.wide/index.json")
-	if a.Status != 502 || !strings.Contains(string(a.Body), "nuget_invalid_upstream_document") {
-		t.Fatalf("%d %.300s, want 502 nuget_invalid_upstream_document", a.Status, a.Body)
-	}
-	if n := e.st.Number(`SELECT count(*) FROM remote_url_map m JOIN repositories r ON r.id = m.repo_id WHERE r.key = $1`, rRemote); n != 0 {
-		t.Errorf("%d URL-map rows, want none", n)
-	}
-}
-
-// TestR_NUGET_015_R_REPO_029_AVersionTheUpstreamDroppedStaysListedAndRestores: the upstream withdraws a version whose package the remote
-// cached; the version list and the registration still list it, and a restore of that exact version is served from the cache without an
-// upstream request for the package (Q-REPO-494). Seconds, packages of a few hundred bytes.
-func TestR_NUGET_015_R_REPO_029_AVersionTheUpstreamDroppedStaysListedAndRestores(t *testing.T) {
-	e := newRemoteEnv(t, remoteOptions{})
-	rep := e.start(1)[0]
-	const held = "13.0.1"
-	if a := e.get(rep, rFast, nupkgPath("Newtonsoft.Json", held)); a.Status != 200 {
-		t.Fatalf("cache the package: %d %s", a.Status, a.Body)
-	}
-	if err := e.stub.Drop("Newtonsoft.Json", held); err != nil {
-		t.Fatal(err)
-	}
-	time.Sleep(2200 * time.Millisecond) // the stored documents expire
-	e.stub.Reset()
-	for _, p := range []string{"v3/flatcontainer/newtonsoft.json/index.json", "v3/registration-semver2/newtonsoft.json/index.json"} {
-		a := e.get(rep, rFast, p, "Accept-Encoding", "identity")
-		if a.Status != 200 || !strings.Contains(string(a.Body), `"`+held) {
-			t.Errorf("%s after the upstream dropped %s: %d %.300s", p, held, a.Status, a.Body)
-		}
-	}
-	if a := e.get(rep, rFast, nupkgPath("Newtonsoft.Json", held)); a.Status != 200 {
-		t.Errorf("the restore of the dropped version: %d", a.Status)
-	}
-	if n := e.stub.Counts().Nupkg("Newtonsoft.Json", held); n != 0 {
-		t.Errorf("the upstream was asked %d times for a package the cache holds", n)
-	}
-}

@@ -401,6 +401,8 @@ Subtests worth naming [V, run 2 unless stated]: `TestNPMMirror_R_REPO_055_Client
 | repository | 170.6 | 174.3 | 37 | platform | 0.0 | 0.0 | format-independent, once |
 | **sum** | 1830.0 | 1895.9 | 486 | | | | |
 
+*Since 2026-12-09:* `nuget` lost 30 of its 100 tests, 110.3 s of the package's 354.4 s in run 48059287629 [V]: 28 whose behaviour a unit test, the kit or a shared area shows, and the two of the removed SemVer 2.0.0 recomputation.
+
 #### integration (shard b): run 2 job 136144955342 (2454 s: set-up 185, tests 2246, teardown 23); run 1 job 135992223831 (2463 s)
 
 | package (test/integration/...) | run 2 s | run 1 s | tests | owner | client s | repeated s | note |

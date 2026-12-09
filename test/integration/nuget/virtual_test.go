@@ -3,7 +3,6 @@
 package nuget
 
 import (
-	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -96,85 +95,6 @@ func (e *venv) mustFlat(r *testenv.Replica, repo, id, token string, want ...stri
 	}
 }
 
-// TestR_NUGET_017_AVirtualRepositoryMergesTheDocumentsAndFilesOfItsMembers: the version list is the
-// union of the members' versions, the registration entry of a version two members hold is the first
-// member's and so is the package the client downloads (Quader-Resolved-From names it), the
-// documents carry the address of the virtual repository, and two replicas answer with one body and
-// one validator.
-func TestR_NUGET_017_AVirtualRepositoryMergesTheDocumentsAndFilesOfItsMembers(t *testing.T) {
-	e := newVirtualEnv(t)
-	a, b := e.replica("web-a"), e.replica("web-b")
-	pk := map[string][]byte{}
-	push := func(repo, version, desc string) {
-		p := nupkg(t, pkgSpec{id: "Acme.Widgets", version: version, description: desc})
-		pk[repo+"/"+version] = p
-		e.mustPush(a, repo, e.tokDev, p)
-	}
-	push(vA, "1.0.0", "from a")
-	push(vA, "1.5.0", "from a")
-	push(vB, "1.5.0", "from b")
-	push(vB, "2.0.0", "from b")
-
-	e.mustFlat(a, vAll, "acme.widgets", e.tokDev, "1.0.0", "1.5.0", "2.0.0")
-	e.mustFlat(a, vAll, "Acme.Widgets", e.tokDev, "1.0.0", "1.5.0", "2.0.0")
-	e.mustFlat(a, vRO, "acme.widgets", e.tokDev, "1.0.0", "1.5.0", "2.0.0")
-
-	t.Run("the registration entry of a version two members hold is the first member's", func(t *testing.T) {
-		ans := e.at(a, vAll, "registration-semver2/acme.widgets/index.json", e.tokDev)
-		if ans.Status != 200 {
-			t.Fatalf("%d %s", ans.Status, ans.Body)
-		}
-		desc := map[string]string{}
-		for _, l := range leaves(t, decode(t, ans)) {
-			desc[l["version"].(string)] = l["description"].(string)
-			if pc := l["packageContent"].(string); !strings.HasPrefix(pc, feedBase+vfeed(vAll)+"flatcontainer/acme.widgets/") {
-				t.Errorf("packageContent = %q", pc)
-			}
-		}
-		if desc["1.5.0"] != "from a" || desc["2.0.0"] != "from b" || desc["1.0.0"] != "from a" {
-			t.Errorf("descriptions = %v", desc)
-		}
-		leaf := e.at(a, vAll, "registration-semver2/acme.widgets/1.5.0.json", e.tokDev)
-		if leaf.Status != 200 || !strings.Contains(string(leaf.Body), feedBase+vfeed(vAll)+"flatcontainer/acme.widgets/1.5.0/acme.widgets.1.5.0.nupkg") {
-			t.Errorf("leaf %d %s", leaf.Status, leaf.Body)
-		}
-		if e.at(a, vAll, "registration-semver2/acme.widgets/9.9.9.json", e.tokDev).Status != 404 {
-			t.Error("a leaf of a version no member holds is not 404")
-		}
-	})
-
-	t.Run("the package comes from the member whose entry the registration shows", func(t *testing.T) {
-		for version, member := range map[string]string{"1.0.0": vA, "1.5.0": vA, "2.0.0": vB} {
-			ans := e.at(a, vAll, "flatcontainer/acme.widgets/"+version+"/acme.widgets."+version+".nupkg", e.tokDev)
-			if ans.Status != 200 || !bytes.Equal(ans.Body, pk[member+"/"+version]) || ans.Header.Get("Quader-Resolved-From") != member {
-				t.Errorf("%s: %d from %q, %d bytes (want the bytes of %s)", version, ans.Status, ans.Header.Get("Quader-Resolved-From"), len(ans.Body), member)
-			}
-		}
-		ns := e.at(a, vAll, "flatcontainer/acme.widgets/1.5.0/acme.widgets.nuspec", e.tokDev)
-		if ns.Status != 200 || !strings.Contains(string(ns.Body), "from a") {
-			t.Errorf("nuspec %d %s", ns.Status, ns.Body)
-		}
-		if e.at(a, vAll, "flatcontainer/acme.widgets/3.0.0/acme.widgets.3.0.0.nupkg", e.tokDev).Status != 404 {
-			t.Error("a version no member holds is not 404")
-		}
-	})
-
-	t.Run("two replicas answer with one body and one validator, and a validator is a 304 on either", func(t *testing.T) {
-		for _, path := range []string{"flatcontainer/acme.widgets/index.json", "registration-semver2/acme.widgets/index.json", "registration/acme.widgets/page/1.0.0/2.0.0.json"} {
-			x, y := e.at(a, vAll, path, e.tokDev), e.at(b, vAll, path, e.tokDev)
-			if x.Status != 200 || !bytes.Equal(x.Body, y.Body) || x.Header.Get("ETag") != y.Header.Get("ETag") || !strings.HasPrefix(x.Header.Get("ETag"), `W/"`) {
-				t.Fatalf("%s: %d/%d, same body %v, ETags %q %q", path, x.Status, y.Status, bytes.Equal(x.Body, y.Body), x.Header.Get("ETag"), y.Header.Get("ETag"))
-			}
-			if n := e.at(b, vAll, path, e.tokDev, "If-None-Match", x.Header.Get("ETag")); n.Status != 304 {
-				t.Errorf("%s: If-None-Match on the other replica: %d", path, n.Status)
-			}
-		}
-		if e.at(a, vAll, "flatcontainer/acme.widgets/index.json", e.tokDev).Header.Get("ETag") == e.at(a, vRO, "flatcontainer/acme.widgets/index.json", e.tokDev).Header.Get("ETag") {
-			t.Error("two virtual repositories share a validator")
-		}
-	})
-}
-
 // TestR_NUGET_017_APushToAMemberIsVisibleThroughTheVirtualRepositoryAtOnce: the merged documents are
 // checked against the revision of every local member on each hit, so a push through the virtual
 // repository on one replica shows on the other with no wait, and a validator from before the push
@@ -207,97 +127,6 @@ func gunzipIfNeeded(t *testing.T, a testenv.Answer) []byte {
 		return gunzip(t, a.Body)
 	}
 	return a.Body
-}
-
-// TestR_NUGET_019_PublishingThroughAVirtualRepositoryGoesToItsDeploymentTarget: a push, an unlist, a
-// relist and a delete addressed to the virtual repository are executed on the deployment target
-// and answer as it would; they never touch the other member; without a deployment target the
-// writes are refused (Q-NUGET-59) and the service index lists no publish resource.
-func TestR_NUGET_019_PublishingThroughAVirtualRepositoryGoesToItsDeploymentTarget(t *testing.T) {
-	e := newVirtualEnv(t)
-	a := e.replica("web-a")
-	pkgA := nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.4.0"})
-	if ans := e.push(a, vAll, e.tokDev, pkgA); ans.Status != 201 {
-		t.Fatalf("push through the virtual repository: %d %s", ans.Status, ans.Body)
-	}
-	if e.versions(vA, "acme.widgets") != 1 || e.versions(vB, "acme.widgets") != 0 || e.versions(vAll, "acme.widgets") != 0 {
-		t.Fatalf("the package is in a:%d b:%d all:%d", e.versions(vA, "acme.widgets"), e.versions(vB, "acme.widgets"), e.versions(vAll, "acme.widgets"))
-	}
-	if e.files(vA, "acme.widgets", "1.4.0") != 2 {
-		t.Errorf("%d files in the target, want the package and the .nuspec", e.files(vA, "acme.widgets", "1.4.0"))
-	}
-	if ans := e.st.Do(a, "GET", "/files/it/"+vA+"/acme.widgets/1.4.0/acme.widgets.1.4.0.nupkg", e.tokDev, nil); ans.Status != 200 || !bytes.Equal(ans.Body, pkgA) {
-		t.Errorf("/files/ of the target: %d", ans.Status)
-	}
-	// The identical bytes again are a replay, as on the target itself.
-	if ans := e.push(a, vAll, e.tokDev, pkgA); ans.Status != 201 {
-		t.Errorf("replay: %d %s", ans.Status, ans.Body)
-	}
-	// The same number in b is another member's: the target decides the 409 for its own.
-	e.mustPush(a, vB, e.tokDev, nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.5.0"}))
-	e.mustFlat(a, vAll, "acme.widgets", e.tokDev, "1.4.0", "1.5.0")
-
-	t.Run("unlist and relist run on the target and never touch another member", func(t *testing.T) {
-		e.mustPush(a, vB, e.tokDev, nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.4.0", description: "b's own"}))
-		if ans := e.send(a, "DELETE", vAll, "acme.widgets/1.4.0", e.tokDev); ans.Status != 204 {
-			t.Fatalf("unlist: %d %s", ans.Status, ans.Body)
-		}
-		if e.listed(vA, "acme.widgets", "1.4.0") != "false" || e.listed(vB, "acme.widgets", "1.4.0") != "true" {
-			t.Errorf("listed a:%s b:%s", e.listed(vA, "acme.widgets", "1.4.0"), e.listed(vB, "acme.widgets", "1.4.0"))
-		}
-		// The target's entry wins the version, so the virtual registration shows it unlisted.
-		for _, l := range leaves(t, decode(t, e.at(a, vAll, "registration-semver2/acme.widgets/index.json", e.tokDev))) {
-			if l["version"] == "1.4.0" && l["listed"] != false {
-				t.Errorf("the unlisted version is listed through the virtual repository: %v", l["listed"])
-			}
-		}
-		if ans := e.send(a, "POST", vAll, "acme.widgets/1.4.0", e.tokDev); ans.Status != 200 {
-			t.Fatalf("relist: %d %s", ans.Status, ans.Body)
-		}
-		if e.listed(vA, "acme.widgets", "1.4.0") != "true" {
-			t.Error("the relist did not run on the target")
-		}
-	})
-
-	t.Run("a delete of a version only another member holds is the target's 404", func(t *testing.T) {
-		if ans := e.send(a, "DELETE", vAll, "acme.widgets/1.5.0", e.tokDev); ans.Status != 404 {
-			t.Errorf("%d %s", ans.Status, ans.Body)
-		}
-		if e.versions(vB, "acme.widgets") != 2 {
-			t.Error("b lost a version")
-		}
-	})
-
-	t.Run("without a deployment target the writes are refused and the service index lists no publish resource", func(t *testing.T) {
-		// The decision point refuses a write to a virtual repository without a target before the
-		// dispatcher could answer 405 no_deploy_target (authz/decide.go, Q-NUGET-59), for an
-		// administrator as for a developer.
-		for name, token := range map[string]string{"developer": e.tokDev, "administrator": e.tokAdmin} {
-			if ans := e.push(a, vRO, token, nupkg(t, pkgSpec{id: "Acme.Other", version: "1.0.0"})); ans.Status != 403 || code(t, ans) != "forbidden" {
-				t.Errorf("push by the %s: %d %s", name, ans.Status, ans.Body)
-			}
-			if ans := e.send(a, "DELETE", vRO, "acme.widgets/1.4.0", token); ans.Status != 403 {
-				t.Errorf("delete by the %s: %d %s", name, ans.Status, ans.Body)
-			}
-		}
-		ro, rw := e.at(a, vRO, "index.json", e.tokDev), e.at(a, vAll, "index.json", e.tokDev)
-		if strings.Contains(string(ro.Body), "PackagePublish") || strings.Contains(string(ro.Body), "SymbolPackagePublish") {
-			t.Errorf("the read-only index lists a publish resource: %s", ro.Body)
-		}
-		if !strings.Contains(string(rw.Body), "PackagePublish/2.0.0") || !strings.Contains(string(rw.Body), feedBase+vfeed(vAll)+"package") ||
-			!strings.Contains(string(rw.Body), feedBase+vfeed(vAll)+"flatcontainer/") {
-			t.Errorf("the index of the repository with a target: %s", rw.Body)
-		}
-		if e.versions(vA, "acme.other") != 0 {
-			t.Error("the refused push stored something")
-		}
-	})
-
-	t.Run("a caller without deploy on the target is refused as on the target", func(t *testing.T) {
-		if ans := e.push(a, vAll, e.tokPartial, nupkg(t, pkgSpec{id: "Acme.Other", version: "1.0.0"})); ans.Status != 403 {
-			t.Errorf("%d %s", ans.Status, ans.Body)
-		}
-	})
 }
 
 // vSearch is what the tests read of the search document.

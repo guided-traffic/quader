@@ -29,9 +29,7 @@ import (
 // The repositories of the installation.
 const (
 	rRemote  = "nuget-org"
-	rFast    = "nuget-fast"
 	rExclude = "nuget-excl"
-	rNoHost  = "nuget-nohost"
 	rLocal   = "nuget-local"
 )
 
@@ -98,14 +96,11 @@ func newRemoteEnv(t *testing.T, o remoteOptions) *renv {
 
 	content := []any{map[string]any{"pattern": "localhost", "sendCredentials": false}}
 	st.Repository(rRemote, "remote", "nuget", e.remoteConfig(300, content))
-	st.Repository(rFast, "remote", "nuget", e.remoteConfig(2, content))
 	st.Repository(rExclude, "remote", "nuget", e.remoteConfig(300, content))
 	// What an exclude pattern of the remote said is a section rule that blocks (R-CUR-002), in the folded form of NuGet's names.
 	st.DeliveryRule(rExclude, testenv.SectionRule("contoso.core.*", "block"))
-	// This remote does not admit the content host: the service index names it, the engine refuses.
-	st.Repository(rNoHost, "remote", "nuget", e.remoteConfig(300, []any{}))
 	st.Repository(rLocal, "local", "nuget", "{}")
-	st.Policy("nuget-readers", []string{"read"}, []string{rRemote, rFast, rExclude, rNoHost, rLocal}, reader)
+	st.Policy("nuget-readers", []string{"read"}, []string{rRemote, rExclude, rLocal}, reader)
 	return e
 }
 

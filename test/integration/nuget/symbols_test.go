@@ -6,7 +6,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -116,17 +115,6 @@ func TestR_NUGET_020_ASymbolPushIsStoredLinkedAndQueuedForIndexing(t *testing.T)
 	}
 }
 
-// TestR_NUGET_020_TheSymbolPushIsListedInTheServiceIndex: the resource is listed on a local
-// repository now that it works.
-func TestR_NUGET_020_TheSymbolPushIsListedInTheServiceIndex(t *testing.T) {
-	e := newWriteEnv(t)
-	a := e.replica("web-a")
-	ans := e.st.Do(a, "GET", "/api/nuget/it/nuget-local/v3/index.json", e.tokDev, nil)
-	if ans.Status != 200 || !strings.Contains(string(ans.Body), `"SymbolPackagePublish/4.9.0"`) || !strings.Contains(string(ans.Body), `/api/nuget/it/nuget-local/v3/symbolpackage"`) {
-		t.Fatalf("%d %s", ans.Status, ans.Body)
-	}
-}
-
 // TestR_NUGET_020_ASymbolPushNeedsThePackageFirst: before the .nupkg the symbol package is 404 and
 // leaves nothing; after it, 201; the same bytes again are 201 on any replica and change nothing;
 // other bytes are 409 nuget_symbol_package_exists and the stored package stays.
@@ -163,40 +151,6 @@ func TestR_NUGET_020_ASymbolPushNeedsThePackageFirst(t *testing.T) {
 	}
 }
 
-// TestR_NUGET_020_ARefusedSymbolPackageStoresNothing: a .dll inside, a legacy .symbols.nupkg, a .pdb
-// that is no PDB and a package without the SymbolsPackage type are 400 nuget_invalid_package
-// and leave no symbol row, no symbol item and no job.
-func TestR_NUGET_020_ARefusedSymbolPackageStoresNothing(t *testing.T) {
-	e := newWriteEnv(t)
-	a := e.replica("web-a")
-	e.mustPush(a, "nuget-local", e.tokDev, nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.0.0"}))
-	items := e.st.Number(`SELECT count(*) FROM items`)
-	for name, c := range map[string]struct {
-		pkg  []byte
-		want string
-	}{
-		"a dll inside": {snupkg(t, "Acme.Widgets", "1.0.0", "", map[string]string{
-			"lib/net8.0/Acme.Widgets.pdb": portablePDB, "lib/net8.0/Acme.Widgets.dll": "MZ",
-		}), "assemblies belong to the package"},
-		"a legacy symbols nupkg": {nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.0.0", description: "legacy"}), "Legacy .symbols.nupkg"},
-		"a pdb that is none": {snupkg(t, "Acme.Widgets", "1.0.0", "", map[string]string{
-			"lib/net8.0/Acme.Widgets.pdb": "plain text",
-		}), "file signature"},
-		"no archive": {[]byte("not a package"), "ZIP"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			ans := e.pushSymbols(a, "nuget-local", e.tokDev, c.pkg)
-			if ans.Status != 400 || code(t, ans) != "nuget_invalid_package" || !strings.Contains(string(ans.Body), c.want) {
-				t.Fatalf("%d %s", ans.Status, ans.Body)
-			}
-			line(t, ans)
-		})
-	}
-	if e.symbolPackages("nuget-local") != 0 || e.indexJobs("") != 0 || e.st.Number(`SELECT count(*) FROM items`) != items {
-		t.Fatal("a refused symbol package left rows behind")
-	}
-}
-
 // TestR_NUGET_020_ASymbolPushNeedsDeployOnTheDeclaredID: a reader and a person without a grant are
 // 403, an anonymous caller 401 with the Basic challenge; none of them learns whether the version
 // exists, and nothing is stored.
@@ -223,32 +177,6 @@ func TestR_NUGET_020_ASymbolPushNeedsDeployOnTheDeclaredID(t *testing.T) {
 	}
 	if ans := e.pushSymbols(a, "nuget-local", e.tokPeer, snupkg(t, "Acme.Widgets", "1.0.0", "", nil)); ans.Status != 201 {
 		t.Errorf("the peer who holds deploy: %d %s", ans.Status, ans.Body)
-	}
-}
-
-// TestR_NUGET_020_ASymbolPackageGoesWithItsVersion: unlisting leaves the symbol package, the hard
-// delete of a version removes its item and its row, and the number answers 404 for symbols
-// afterwards (R-NUGET-007).
-func TestR_NUGET_020_ASymbolPackageGoesWithItsVersion(t *testing.T) {
-	e := newWriteEnv(t)
-	a := e.replica("web-a")
-	for _, repo := range []string{"nuget-local", "nuget-hard"} {
-		e.mustPush(a, repo, e.tokDev, nupkg(t, pkgSpec{id: "Acme.Widgets", version: "1.0.0"}))
-		if ans := e.pushSymbols(a, repo, e.tokDev, snupkg(t, "Acme.Widgets", "1.0.0", "", nil)); ans.Status != 201 {
-			t.Fatalf("%s: %d %s", repo, ans.Status, ans.Body)
-		}
-		if ans := e.send(a, "DELETE", repo, "acme.widgets/1.0.0", e.tokDev); ans.Status != 204 {
-			t.Fatalf("%s delete: %d %s", repo, ans.Status, ans.Body)
-		}
-	}
-	if e.symbolPackages("nuget-local") != 1 || e.files("nuget-local", "acme.widgets", "1.0.0") != 3 {
-		t.Errorf("unlist: rows %d, files %d, want the symbol package to stay", e.symbolPackages("nuget-local"), e.files("nuget-local", "acme.widgets", "1.0.0"))
-	}
-	if e.symbolPackages("nuget-hard") != 0 || e.files("nuget-hard", "acme.widgets", "1.0.0") != 0 {
-		t.Errorf("hard delete: rows %d, files %d", e.symbolPackages("nuget-hard"), e.files("nuget-hard", "acme.widgets", "1.0.0"))
-	}
-	if ans := e.pushSymbols(a, "nuget-hard", e.tokDev, snupkg(t, "Acme.Widgets", "1.0.0", "", nil)); ans.Status != 404 {
-		t.Errorf("symbols of a deleted version: %d %s", ans.Status, ans.Body)
 	}
 }
 

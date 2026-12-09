@@ -141,8 +141,8 @@ when the code exists). To add a section: a file in `guide/`, a line in `guideSec
 
 `go test ./internal/formats/nuget/` runs the conformance kit (all thirteen checks run and none is skipped; check 13 holds every handler's target to the canonical path of what it serves or writes, Q-NUGET-113; `TestR_ARCH_010_NoCheckIsSkipped`; check 6 runs the crafted
 packages through the remote adapter's fill hook as well, and crafted service indexes (`discoveryFixture`) through `ParseDiscovery`, the embedded files are content cases seeded with a real package (`seedEmbedded`), the symbol server a content case seeded with an extracted PDB and its key (`seedSymbols`), and no route
-is a `NoContent` entry, Q-ARCH-281), the route and matching tables, the classification, the error shape and the service index. [test/integration/nuget](../../test/integration/nuget) creates repositories through the management
-API, reads the service index over HTTP with every credential form, and asserts the 404, 405, 409 and 501 answers; [view_store_test.go](../../test/integration/nuget/view_store_test.go) runs the view reads against PostgreSQL and [view_api_test.go](../../test/integration/nuget/view_api_test.go) the package screens of the management API over NuGet rows.
+is a `NoContent` entry, Q-ARCH-281), the route and matching tables, the classification, the error shape and the service index. [test/integration/nuget](../../test/integration/nuget) holds only what needs the stack (PostgreSQL, the blob store, an
+upstream): the push, the fill, search and the merge of stored rows; [view_store_test.go](../../test/integration/nuget/view_store_test.go) runs the view reads against PostgreSQL.
 
 ### The embedded files
 
