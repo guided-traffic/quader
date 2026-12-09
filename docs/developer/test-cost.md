@@ -1563,3 +1563,28 @@ no measurable time more on any format's kit (five runs each, below 0.03 s). Kept
 npm, NuGet, OCI, `ocilocal`, Ansible and Debian and the virtual freshness tests `TestR_NPM_030_…` (18.8 s) and `TestR_NUGET_017_…`
 read the database's links of files to versions, the audit events of a system actor and the store's `rev_seq`, which the kit's twin
 does not.
+## 18. Cases removed after the measurement: npm's remote and the small moves (2026-12-09)
+
+The npm area's remote tests whose behaviour a unit test, the format contract's kit or the engine's own area (`proxy`) already shows once are
+gone, each read against its cover, and with them one NuGet, one `ansibleremote` and one `ansiblevirtual` test whose cover is a new unit
+test. Three npm remote tests that stay no longer wait for the clock: `everyRequest` (a metadata TTL of 0) revalidates every request, where
+they slept 2.2 s for a TTL of 2 s; the fourth asserts what happens within the period and keeps its sleep. CI seconds [V] are the removed
+tests' own and the areas' package seconds in Test and Release 48287923701; the area after [V] is `test/integration/run.sh -json` on the
+developer workstation at a load of 13 to 33 while other work ran, so the two area columns are not a difference: the saving is the CI seconds
+of what went.
+
+| Area (shard) | Removed or changed | Tests | CI seconds of them [V] | Area in CI before [V] | Area locally after [V] |
+|---|---|---:|---:|---:|---:|
+| `npm` (a) | the remote's engine behaviour (collapse, conditional revalidation, a lost upstream, a refused document, a lockfile install, a deleted package), the tarball addresses, the integrity checks, the path rules, the virtual conflict; four policy subtests of `TestR_REPO_041_NpmAlwaysVerifies…`; the counters three tests read (now unit tests); three kept tests without their sleep | 13 and 4 subtests | 37.1 + 12.7, the sleeps about 6.6 [I] | 246.9 | 289.8, before the third sleep went |
+| `nuget` (a) | `AnUpstreamWithoutPackageContentAnswers502OnTheFirstFetch` (NuGet's unit test and `proxy`'s `TestFillRefusal`) | 1 | 0.8 | 101.2 | 106.1 |
+| `proxy` (a) | added `TestFillRefusal`: a document `PrepareFill` refuses is 502 and not stored, the next request asks again, a refused refresh serves the stored copy | +1 | +1.7 alone locally | 319.0 | 355.8 |
+| `ansibleremote` (c) | `TestR_CUR_028_ACollectionsReadme…` (the README unit test of `api/v1`) | 1 | 1.1 | 40.3 | 33.1 |
+| `ansiblevirtual` (d) | `TestR_ANS_061_TheScreensUploadThroughAVirtualRepository…` (the upload token's unit test of `api/v1`) | 1 | 1.3 | 19.1 | 8.0 |
+
+Per shard per push [I]: a about −55 s, c −1.1, d −1.3; about 58 s in all. Added unit tests, milliseconds each and bytes of data: the
+counters of a stale, a superseded and a dropping fill, of the gate's revalidation and of the withheld audit names (`internal/formats/npm`,
+read with `counted`), the acknowledged publish retry with its `npm-notice` (`publish_retry_test.go`), npm's pin of `VerifyAnnouncedDigests`,
+each announced digest compared on its own (`internal/proxy`), the settings schema of `GET /api/v1/formats`, a permission check that names a
+path and `check-exposure` on a package path (`api/v1`, `internal/authz`), NuGet's service index without the package content, the upstream
+README of either markup and a virtual repository's upload token (`api/v1`). `test/ocistub` lost the modes `schema1`, `wrong_type` and
+`pull_quota`, which no test set since section 16. Not measured: the same on a runner, and the areas locally before the change.
