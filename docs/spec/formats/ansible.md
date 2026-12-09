@@ -2473,10 +2473,12 @@ Acceptance criteria:
   integration `login`), the cookie on the Galaxy publish route (`internal/auth/apikey_test.go`, unit, and
   `TestR_EP_010_PackagesIgnoresASessionCookie`, integration `roles`), `ansible.max_archive_bytes`
   (`TestR_ANS_008_TheArchiveLimitCountsTheDecodedBytesOfABase64Part`, unit) and the read-only mode (R-OPS-024, integration `api`).
-- `TestR_ANS_061_TheScreensUploadThroughAVirtualRepositoryIsItsTargetsAndItsRefusalsAreTheClients` (integration `ansiblevirtual`, about 3 s
-  with the stub): the token of a virtual repository covers its deployment target, the version is stored there and the task is read through
-  the virtual repository; a first publish of a name a remote member serves is refused `shadows_remote_package` without manage; a virtual
-  repository without a target issues no token.
+- `TestR_ANS_061_TheScreensUploadLandsInALocalRepositoryOrAVirtualOnesDeploymentTarget` (unit, `internal/api/v1/upload_tokens_api_test.go`,
+  milliseconds): the token of a virtual repository is held by its deployment target and its scope names both, a local repository's names
+  itself; a virtual repository without a target answers `405 no_deploy_target`, a remote and a generic repository `405 not_applicable`. The
+  publish with the token is the local case above; the task read through the virtual repository is
+  `TestR_ANS_009_TheImportTasksOfADeploymentTargetNeedReadOnTheTarget` (unit); the refusal `shadows_remote_package` without manage is
+  `TestR_ANS_024_AFirstPublishOfANameARemoteMemberServesIsRefusedWithoutManage` (integration `ansiblevirtual`).
 - The client of the three steps and the reading of a Galaxy refusal (`ansible-api.spec.ts`, unit, milliseconds).
 - The dialog's unit tests (`ansible-upload-dialog.spec.ts`; of a gated repository: the field only with the gate on, its sentence, the
   signature posted after a completed import to the repository or a virtual one's deployment target, a refused signature beside a published

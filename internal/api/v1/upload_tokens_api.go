@@ -41,12 +41,8 @@ func (s *Server) CreateUploadToken(w http.ResponseWriter, r *http.Request, proje
 		httpserver.Problem(w, r, errs.Wrap(err, "api.createUploadToken"))
 		return
 	}
-	repos := []string{addressed.String()}
-	if holder.Name != addressed {
-		repos = append(repos, holder.Name.String())
-	}
 	scope, err := scopeBytes(&gen.TokenScope{Repositories: &[]gen.TokenScopeGrant{{
-		Repositories: repos, Actions: []gen.TokenScopeGrantActions{"read", "deploy"},
+		Repositories: uploadScopeRepositories(addressed, holder), Actions: []gen.TokenScopeGrantActions{"read", "deploy"},
 	}}})
 	if err == nil {
 		err = refuseBreakGlass(p)
@@ -79,6 +75,16 @@ func (s *Server) CreateUploadToken(w http.ResponseWriter, r *http.Request, proje
 		out.SymbolsPath = &sp
 	}
 	writeJSON(w, r, http.StatusCreated, out)
+}
+
+// uploadScopeRepositories are the repositories an upload token reads and deploys to: the addressed one and, for a virtual repository,
+// its deployment target, which the publish through the virtual repository's route writes to.
+func uploadScopeRepositories(addressed qname.Repo, holder repository.Repository) []string {
+	repos := []string{addressed.String()}
+	if holder.Name != addressed {
+		repos = append(repos, holder.Name.String())
+	}
+	return repos
 }
 
 // screenPublishTarget is the repository a publish from the screen into the addressed one lands in, and its format: a local repository,

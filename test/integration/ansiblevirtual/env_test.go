@@ -51,8 +51,6 @@ type venv struct {
 	reader, writer, plain string
 	// admin is the installation's administrator, who writes the trust anchors and the repositories' settings.
 	admin string
-	// writerP and plainP are the people behind writer and plain, for a browser's session of theirs.
-	writerP, plainP testenv.Person
 }
 
 type options struct {
@@ -61,8 +59,6 @@ type options struct {
 	// levels sets the visibility of repositories before the replica starts: the artifacts level and the wiki level by key (R-AUTHZ-033);
 	// the project is internal then.
 	levels map[string][2]string
-	// signIn lists a login provider, so the test can open browser sessions (testenv.Stack.BrowserSession).
-	signIn bool
 }
 
 func newEnv(t *testing.T, o options) *venv {
@@ -80,7 +76,7 @@ func newEnv(t *testing.T, o options) *venv {
 	}
 	t.Cleanup(func() { _ = e.run.Close() })
 	ca := testenv.WriteFile(t, t.TempDir(), "stub-ca.pem", string(ss.CAPEM))
-	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "ansiblevirtual", SignIn: o.signIn, Env: []string{
+	e.st = testenv.NewStack(t, testenv.StackOptions{Name: "ansiblevirtual", Env: []string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(filepath.ToSlash(ca)) + "]",
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.1/32"]`,
 		"QUADER_PROXY_LOCK_POLL_INTERVAL_MS=50",
@@ -112,7 +108,6 @@ func newEnv(t *testing.T, o options) *venv {
 	e.reader, e.writer = e.st.Token(reader, scope.Default()), e.st.Token(writer, scope.Default())
 	e.plain = e.st.Token(plain, scope.Default())
 	e.admin = e.st.Token(rita, scope.Scope{Inherit: true, Admin: true})
-	e.writerP, e.plainP = writer, plain
 	all := []string{rLocal, rGalaxy, rVirtual, rReverse, rNoLocal}
 	e.st.Policy("ans-readers", []string{"read"}, all, reader)
 	e.st.Policy("ans-writers", []string{"read", "deploy", "delete", "manage"}, []string{rLocal, rVirtual, rReverse, rNoLocal}, writer)

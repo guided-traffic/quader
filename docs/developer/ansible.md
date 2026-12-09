@@ -109,8 +109,9 @@ XHR-based client the deploy dialog uses ([upload-transfer.ts](../../web/src/app/
 the tab Import log uses ([ansible-import-task.ts](../../web/src/app/features/packages/ansible-import-task.ts)). A page that names no repository (a
 role's, a namespace's) opens it through `collectionUpload` ([ansible-upload-targets.ts](../../web/src/app/features/repositories/content/ansible-upload-targets.ts)),
 which lists the Ansible Galaxy repositories of the page's scope the reader may deploy into. Tests: integration `ansiblelocal`
-`screen_publish_test.go` on a replica of the role `api` and one of the role `packages` (the guard of the split roles), `ansiblevirtual`
-`screen_publish_test.go`; the unit tests of the client and the dialog, and the dialog's states
+`screen_publish_test.go` on a replica of the role `api` and one of the role `packages` (the guard of the split roles); the token of a
+virtual repository and its refusals in [upload_tokens_api_test.go](../../internal/api/v1/upload_tokens_api_test.go) (unit); the unit tests of
+the client and the dialog, and the dialog's states
 (`ansible-upload.states.spec.ts`, `make ui-states`).
 
 ## Signatures a client posts (signatures.md R-SIG-031)

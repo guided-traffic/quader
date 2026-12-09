@@ -3,8 +3,10 @@ package v1
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 )
 
@@ -39,4 +41,41 @@ func TestR_CUR_028_TheFactsOfAnUpstreamPackageAreTheSchemas(t *testing.T) {
 	if string(b) != wantJSON {
 		t.Fatalf("R-CUR-028 about = %s\nwant %s", b, wantJSON)
 	}
+}
+
+// TestR_CUR_028_AnUpstreamsReadmeIsSanitizedAsTheMarkupItIs: the HTML an upstream rendered (a Galaxy collection's docs-blob) is
+// sanitized as HTML and answered as text/html, so its script, handler and javascript link are gone and its heading stays; Markdown is
+// rendered, and Markdown that holds the same HTML is sanitized too; a README the upstream cut stays marked truncated. The sanitizer's
+// own rules are internal/packages/readme's. Microseconds, a README of a few hundred bytes.
+func TestR_CUR_028_AnUpstreamsReadmeIsSanitizedAsTheMarkupItIs(t *testing.T) {
+	const hostile = `<h1>acme.tools</h1><script>alert(1)</script><img src="x" onerror="alert(1)"><a href="javascript:alert(1)">x</a>`
+	clean := func(t *testing.T, html string) {
+		t.Helper()
+		for _, bad := range []string{"<script", "onerror", "javascript:"} {
+			if strings.Contains(html, bad) {
+				t.Errorf("the README holds %q: %s", bad, html)
+			}
+		}
+	}
+	rr := testReadme(t)
+
+	t.Run("the HTML of a Galaxy collection is sanitized as HTML", func(t *testing.T) {
+		got := upstreamReadmeBody(rr, discover.Readme{Found: true, HTML: true, Text: hostile})
+		if got.ContentType != gen.PackageReadmeContentTypeTexthtml || !strings.Contains(got.Html, ">acme.tools</h1>") || got.Truncated {
+			t.Fatalf("%+v", got)
+		}
+		clean(t, got.Html)
+	})
+	t.Run("Markdown is rendered and sanitized", func(t *testing.T) {
+		got := upstreamReadmeBody(rr, discover.Readme{Found: true, Text: "# acme.tools\n\n" + hostile})
+		if got.ContentType != gen.PackageReadmeContentTypeTextmarkdown || !strings.Contains(got.Html, ">acme.tools</h1>") {
+			t.Fatalf("%+v", got)
+		}
+		clean(t, got.Html)
+	})
+	t.Run("a README the upstream cut is truncated", func(t *testing.T) {
+		if got := upstreamReadmeBody(rr, discover.Readme{Found: true, HTML: true, Text: "<p>a</p>", Truncated: true}); !got.Truncated {
+			t.Fatalf("%+v", got)
+		}
+	})
 }

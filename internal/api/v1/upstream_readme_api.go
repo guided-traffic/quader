@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/packages/readme"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -77,18 +78,22 @@ func (s *Server) GetUpstreamReadme(w http.ResponseWriter, r *http.Request, proje
 		host := rd.Unreachable
 		out.State, out.Host = gen.UpstreamReadmeUnreachable, &host
 	case rd.Found:
-		// An upstream's HTML (the Galaxy's docs-blob, a role's readme_html) is sanitized as it is; npm's and NuGet's are Markdown.
-		res, contentType := ps.Readme.Render(rd.Text), gen.PackageReadmeContentTypeTextmarkdown
-		if rd.HTML {
-			res, contentType = ps.Readme.RenderHTML(rd.Text), gen.PackageReadmeContentTypeTexthtml
-		}
-		out.State = gen.UpstreamReadmeAvailable
-		out.Readme = &gen.PackageReadme{
-			ContentType: contentType, Html: res.HTML, Truncated: res.Truncated || rd.Truncated, ExternalImagesBlocked: res.ExternalImagesBlocked,
-		}
+		out.State, out.Readme = gen.UpstreamReadmeAvailable, upstreamReadmeBody(ps.Readme, rd)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, r, http.StatusOK, out)
+}
+
+// upstreamReadmeBody renders an upstream's README: the HTML an upstream rendered (the Galaxy's docs-blob, a role's readme_html) is
+// sanitized as it is, Markdown (npm's, NuGet's) is rendered and sanitized; a README the upstream cut stays marked truncated.
+func upstreamReadmeBody(rr *readme.Renderer, rd discover.Readme) *gen.PackageReadme {
+	res, contentType := rr.Render(rd.Text), gen.PackageReadmeContentTypeTextmarkdown
+	if rd.HTML {
+		res, contentType = rr.RenderHTML(rd.Text), gen.PackageReadmeContentTypeTexthtml
+	}
+	return &gen.PackageReadme{
+		ContentType: contentType, Html: res.HTML, Truncated: res.Truncated || rd.Truncated, ExternalImagesBlocked: res.ExternalImagesBlocked,
+	}
 }
 
 // upstreamLimitHolds is the time until which the upstream's rate limit holds the repository's queue (R-CUR-011), zero where none holds.
