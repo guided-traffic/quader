@@ -8,6 +8,7 @@ record of what was built is in the git history of the former `promt.md` and in t
 |---|---|
 | [format-readiness-plan.md](format-readiness-plan.md) | The work before the next formats, step by step, and the gate that ends it |
 | [w99-plan.md](w99-plan.md) | #99's W99-S, the package split that closes H-473 and H-2585 |
+| [r-ci-024-plan.md](r-ci-024-plan.md) | R-CI-024, grants derived from the job's subject: four packages, no question for the owner |
 | [w42-plan.md](w42-plan.md) | Microsoft updates for isolated Windows Servers, parked until the owner's go |
 | [decisions-queue.md](decisions-queue.md) | The decision queue of the class B gaps; its decided positions are built |
 | [decisions-13-plus.md](decisions-13-plus.md) | The screen of positions #13 to #53: ten parked features |

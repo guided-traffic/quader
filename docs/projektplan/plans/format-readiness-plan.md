@@ -74,24 +74,25 @@ per test). Open:
 
 ### Step 3 · The kit move: what the formats' areas repeat (about 18 builder-days, packages in parallel)
 
+Landed: 3.1 (`fa73bffb5`, 29 npm tests and the Valkey-off run of `TestR_NPM_010`, about 104 s per push [I]).
+
 Each package removes integration tests whose behaviour is already shown once, or adds the kit check that shows it once for every
 format and then removes the twins. A package lands alone; its builder reads each test against its cover before it deletes it (the
 researches' tables are in the scratch notes of 2026-12-09 and are redone per package, not trusted).
 
 | # | Package | Areas | Kit change | s per push [V/I] | s a new format no longer adds |
 |---|---|---|---|---:|---:|
-| 3.1 | npm local and virtual removals (33 tests and the Valkey-off leg of `TestR_NPM_010`) | npm | none | 118 | |
 | 3.2 | NuGet removals (21 tests) | nuget | none | 94 | |
 | 3.3 | npm remote removals (9 tests, 4 subtests of `TestR_REPO_041`) | npm | none | 65 | |
 | 3.4 | OCI removals (20 tests) and five `ocilocal` data-port tests onto the replica-less environment | registry, ocivirtual, ociremote, ocilocal | none | 55 | |
 | 3.5 | Debian: the virtual repeats, a `ready()` that does not wait for the interval, the local repeats, the crafted inputs into `inspectDeb`, `Packages.xz` by hash into e2e `TestDebLocal`, the key test's self-signature nearer the Date rule | debvirtual, deblocal, debremote | `inspectDeb` gets three crafted inputs | about 300 | |
 | 3.6 | Ansible removals (24 tests) | ansible* | none | 65 | |
-| 3.7 | Small moves: six unit cases, three metric assertions into unit tests, npm's `VerifyAnnouncedDigests` pinned | npm, nuget | none | 38 | |
+| 3.7 | Small moves: six unit cases, three metric assertions into unit tests, npm's `VerifyAnnouncedDigests` pinned; from 3.1: the virtual conflicts metric into `handlers_remote_test.go:299` (then `npm/virtual_test.go:158` goes), unit tests of `checkedPath`/`samePackage` in `api/v1` and of `ExposureService.Check` on a package path (then `npm/path_patterns_test.go:77` and `npm/exposure_paths_test.go:18` go), `GET /api/v1/formats` listing a settings schema, `npm-notice` after a connection reset | npm, nuget | none | 38 + 14 | |
 | 3.8 | Check 13 holds the route's action (the protocol rows of five action maps) | npm, nuget, oci, deblocal, ansiblelocal | check 13 + a fixture list of extra actions | 84 | 7 to 10 |
 | 3.9 | Check 9: a removal without a request, and `LocalDocument`'s revision after each change case | npm, nuget, oci, ansible, deb | check 9 extended | 45 | 3 |
 | 3.10 | A "write refusals" check: a refused `Claim`, a refused or unavailable shadow check, in the format's shape | npm, ocivirtual, debvirtual, deblocal, ansible* | new check | 42 | 5 |
 | 3.11 | A "version plan" check: what a download ahead or a mirror pass stores for a version, the probe hand-off | npm, nuget, ociremote, debremote, ansibleremote, mirror | new check + one shared queue case | 25 to 50 | 15 |
-| 3.12 | The rest of the kit gaps: lost content (check 17), `onlyAllowed` without an upstream request (check 23), a member that cannot be asked (check 5), exposure, ownership and auto-claim | npm, nuget, ociremote, ansibleremote | checks 5, 17, 23 extended, one new | 45 | 5 |
+| 3.12 | The rest of the kit gaps: lost content (check 17), `onlyAllowed` without an upstream request (check 23, with 3.1's stub count 0 for a tarball a range rule refuses), a member that cannot be asked (check 5), exposure (with 3.1's virtual/remote document filter on an endpoint with rules; then `npm/exposure_virtual_test.go:19` goes), ownership and auto-claim | npm, nuget, ociremote, ansibleremote | checks 5, 17, 23 extended, one new | 45 | 5 |
 | 3.13 | Shared areas as tables: one purger and replay table in `backup`, the importer's runner cases, the mirror's engine repeats, Debian's `querybudget` rows in the shared installation, the vulnerability block in check 17 | backup, importer, mirror, querybudget, vulnblock | check 17 extended | 30 | 50 |
 
 Two items decided by the rules, for their packages:
@@ -140,7 +141,7 @@ leave room for at least eight average formats before the next cut.
 | # | What | Plan |
 |---|---|---|
 | 6.1 | W99-S, the package split of the Bastion binary (closes H-473): `hack/w99-movedecl` first, then the four moves, the archtest entries, the doc links | [w99-plan.md](w99-plan.md), M to L; it rewrites imports across the tree, so it lands at a quiet point, alone |
-| 6.2 | R-CI-024, grants derived from the job's subject (`triggering_user`, `service_accounts`, `groups_from_claim`) | not planned yet: a planner first; only what his rules do not answer goes to the owner |
+| 6.2 | R-CI-024, grants derived from the job's subject (`triggering_user`, `service_accounts`, `groups_from_claim`) | [r-ci-024-plan.md](r-ci-024-plan.md): P1 to P4, about 9 builder-days, no question for the owner |
 
 ### Step 7 · Plan and the open items that a new format would copy (1 builder-day)
 
