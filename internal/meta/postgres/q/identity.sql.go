@@ -1056,56 +1056,6 @@ func (q *Queries) IdentityGroupMemberPage(ctx context.Context, arg IdentityGroup
 	return items, nil
 }
 
-const identityGroupMembers = `-- name: IdentityGroupMembers :many
-SELECT mp.kind AS member_kind, mp.name AS member_name, m.source
-  FROM group_membership m JOIN principal mp ON mp.id = m.member_id
- WHERE m.group_id = $1::text::uuid
-   AND (mp.kind, mp.name) > ($2::text, $3::text)
-   AND ($4::text = '' OR m.source = $4::text)
- ORDER BY mp.kind, mp.name, m.source
- LIMIT $5::int
-`
-
-type IdentityGroupMembersParams struct {
-	GroupID   string
-	AfterKind string
-	AfterName string
-	Source    string
-	MaxRows   int32
-}
-
-type IdentityGroupMembersRow struct {
-	MemberKind string
-	MemberName string
-	Source     string
-}
-
-func (q *Queries) IdentityGroupMembers(ctx context.Context, arg IdentityGroupMembersParams) ([]IdentityGroupMembersRow, error) {
-	rows, err := q.db.Query(ctx, identityGroupMembers,
-		arg.GroupID,
-		arg.AfterKind,
-		arg.AfterName,
-		arg.Source,
-		arg.MaxRows,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []IdentityGroupMembersRow{}
-	for rows.Next() {
-		var i IdentityGroupMembersRow
-		if err := rows.Scan(&i.MemberKind, &i.MemberName, &i.Source); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const identityGroupProjects = `-- name: IdentityGroupProjects :many
 SELECT p.key FROM project_member m JOIN project p ON p.id = m.project_id
  WHERE m.principal_id = $1::text::uuid ORDER BY p.key

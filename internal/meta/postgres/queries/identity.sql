@@ -318,15 +318,6 @@ UPDATE user_group SET description = CASE WHEN sqlc.arg(set_description)::boolean
                       members_external = CASE WHEN sqlc.arg(set_members_external)::boolean THEN sqlc.arg(members_external)::boolean ELSE members_external END
  WHERE principal_id = sqlc.arg(id)::text::uuid;
 
--- name: IdentityGroupMembers :many
-SELECT mp.kind AS member_kind, mp.name AS member_name, m.source
-  FROM group_membership m JOIN principal mp ON mp.id = m.member_id
- WHERE m.group_id = sqlc.arg(group_id)::text::uuid
-   AND (mp.kind, mp.name) > (sqlc.arg(after_kind)::text, sqlc.arg(after_name)::text)
-   AND (sqlc.arg(source)::text = '' OR m.source = sqlc.arg(source)::text)
- ORDER BY mp.kind, mp.name, m.source
- LIMIT sqlc.arg(max_rows)::int;
-
 -- name: IdentityMemberSources :many
 SELECT source FROM group_membership
  WHERE group_id = sqlc.arg(group_id)::text::uuid AND member_id = sqlc.arg(member_id)::text::uuid ORDER BY source;

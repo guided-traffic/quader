@@ -317,6 +317,7 @@ synthetic violation and asserts that the offending edge is named.
 | `cmd/quader` links of `internal/bastion/**` only `iface` and `cataloguebounds`, with no exception (the Bastion runs only from its own image); nothing else imports `internal/bastion/server` | R-BAS-001 | `CheckProductHoldsNoBastion` |
 | The Bastion's web interface reaches neither the main installation's client, nor the handover, nor the engine | R-BAS-116 | `CheckBastionGUIImports` |
 | The documentation site's binary `cmd/quader-docs` links only `docsSiteAllowed`, and no product package imports it | R-ARCH-039 | `CheckDocsSiteImports` ([docsite.go](../../internal/archtest/docsite.go)) |
+| A statement of `internal/meta/postgres/queries` that holds a cursor (`after…`, `cursor…`) compares it, strictly, with exactly the terms of the ORDER BY of its page, in their order and directions; `keysetExempt` names a statement whose keyset the check cannot read (an expanded OR, a CASE order) with its reason, and an exemption that names nothing fails. That the last term is unique is read in review | R-API-010 | `CheckKeysetOrders` ([keyset.go](../../internal/archtest/keyset.go)) |
 
 The checks that need types share one typed load of the tree per test process (`realTyped`), a load of some seconds.
 

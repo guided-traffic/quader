@@ -253,8 +253,8 @@ func TestR_AUTH_008_GroupSynchronization(t *testing.T) {
 	if got := groupNames(t, a, p.ID); !slices.Equal(got, []string{"team-web"}) {
 		t.Fatalf("the manual membership must survive: %v", got)
 	}
-	ms, _ := a.manager.ListMembers(ctx, "team-web", "", "", "", 10)
-	if len(ms) != 1 || ms[0].Source != "manual" {
+	ms, _ := a.manager.ListMemberPage(ctx, "team-web", "", "", "", 10)
+	if len(ms) != 1 || !slices.Equal(ms[0].Sources, []string{"manual"}) {
 		t.Fatalf("%+v", ms)
 	}
 	synced := a.rec.named(audit.EventUserGroupsSynced)

@@ -445,44 +445,6 @@ func (m *Manager) DeleteGroup(ctx context.Context, c Caller, name string) error 
 	return DBErr("principal.DeleteGroup", err)
 }
 
-// MemberEntry is one line of a member list: the member and one of its sources.
-type MemberEntry struct {
-	Member string
-	Kind   Kind
-	Source string
-}
-
-// ListMembers lists the members of a group ordered by kind and name, one entry
-// per source. After is "<kind>/<name>" of the last entry of the previous page.
-func (m *Manager) ListMembers(ctx context.Context, group, source, afterKind, afterName string, limit int) ([]MemberEntry, error) {
-	var out []MemberEntry
-	err := m.db.Read(ctx, func(db q.DBTX) error {
-		qs := q.New(db)
-		g, err := qs.IdentityGetGroup(ctx, group)
-		if err != nil {
-			return err
-		}
-		if len(g) == 0 {
-			return ErrNotFound
-		}
-		rows, err := qs.IdentityGroupMembers(ctx, q.IdentityGroupMembersParams{
-			GroupID: g[0].ID, AfterKind: afterKind, AfterName: afterName, Source: source, MaxRows: int32(clampLimit(limit)), //nolint:gosec // bounded
-		})
-		if err != nil {
-			return err
-		}
-		out = out[:0]
-		for _, r := range rows {
-			out = append(out, MemberEntry{Member: memberName(r.MemberKind, r.MemberName), Kind: Kind(r.MemberKind), Source: r.Source})
-		}
-		return nil
-	})
-	if err == ErrNotFound { //nolint:errorlint // sentinel returned unwrapped above
-		return nil, NotFound("The group")
-	}
-	return out, DBErr("principal.ListMembers", err)
-}
-
 // MemberPage is one member of a group with all its sources (R-AUTH-018).
 type MemberPage struct {
 	Member  string
