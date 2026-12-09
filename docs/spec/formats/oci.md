@@ -1384,8 +1384,9 @@ Priority: **P1** · Covers: quader-only
   in Docker and OCI media types, attestation entries, an image with 2,500 tags in four pages, artifacts with `subject`), a token
   realm on a second host with anonymous and Basic modes, blob redirects to a third host, `_catalog` and the referrers API each
   behind a switch, counters per host, method and path, and failure modes: down, a delay per response, a tag moved, a manifest
-  whose bytes do not match its `Docker-Content-Digest`, a schema 1 tag, `429` with Docker Hub's headers and no `Retry-After`,
-  and the throttling modes of R-REPO-059.
+  whose bytes do not match its `Docker-Content-Digest`, a blob whose bytes do not match its digest, and the throttling modes of
+  R-REPO-059 with `429` in Docker Hub's headers and no `Retry-After`. A schema 1 manifest and one under the other type of its family
+  are unit cases of the remote's fetch, not stub modes.
 - **Integration** (`test/integration/oci`, against the stack of R-HA-051: PostgreSQL, Valkey with Sentinel, S3, several
   replicas): every acceptance criterion of this page that names the protocol, through HTTP; the action map
   (`TestR_AUTHZ_007_OCIActionMap`); remote and virtual against the stub; mirror passes in `test/integration/mirror` (the OCI

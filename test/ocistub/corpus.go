@@ -21,7 +21,6 @@ const (
 	MediaDockerList     = "application/vnd.docker.distribution.manifest.list.v2+json"
 	MediaDockerConfig   = "application/vnd.docker.container.image.v1+json"
 	MediaDockerLayer    = "application/vnd.docker.image.rootfs.diff.tar.gzip"
-	MediaDockerSchema1  = "application/vnd.docker.distribution.manifest.v1+prettyjws"
 	MediaOCIManifest    = "application/vnd.oci.image.manifest.v1+json"
 	MediaOCIIndex       = "application/vnd.oci.image.index.v1+json"
 	MediaOCIConfig      = "application/vnd.oci.image.config.v1+json"

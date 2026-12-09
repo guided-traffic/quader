@@ -11,12 +11,11 @@ import (
 //
 //	GET  /-/stub/counts                    the counters (Counts as JSON)
 //	GET  /-/stub/inflight                  {"open","max","requests"}: the requests open now and the most open at once since the last reset
-//	POST /-/stub/reset[?all=true]          zero the counters; with all, also the modes, the throttle, the quota, the tokens and the changes to the corpus
+//	POST /-/stub/reset[?all=true]          zero the counters; with all, also the modes, the throttle, the tokens and the changes to the corpus
 //	GET  /-/stub/mode                      the switches
 //	POST /-/stub/mode                      replace them (a Mode as JSON; {} clears)
 //	GET  /-/stub/throttle                  the rate-limit switch with the requests it counted and throttled (ThrottleState)
 //	POST /-/stub/throttle                  replace it (a Throttle as JSON; {} clears)
-//	GET  /-/stub/quota                     the pull quota of the mode with its use (QuotaState)
 //	GET  /-/stub/repositories              the repository names
 //	GET  /-/stub/tags?name=                the tags of a repository with their digests
 //	GET  /-/stub/image?name=&reference=    the manifest a tag or digest names (ImageInfo, with the manifests and blobs below it)
@@ -81,8 +80,6 @@ func (s *Server) serveControl(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, s.ThrottleState())
-	case "GET /-/stub/quota":
-		writeJSON(w, http.StatusOK, s.Quota())
 	case "GET /-/stub/repositories":
 		writeJSON(w, http.StatusOK, s.Repositories())
 	case "GET /-/stub/tags":

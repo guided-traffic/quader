@@ -343,19 +343,17 @@ func TestMoveTagSeedsByTag(t *testing.T) {
 // Changing a mode value after SetMode, or the value Mode returned, does not change the stub.
 func TestModeIsCopied(t *testing.T) {
 	s, _ := New(Config{})
-	m := Mode{FailStatus: map[string]int{ClassBlob: 502}, NotFound: []string{"acme/a"}, PullQuota: &PullQuota{Limit: 2}}
+	m := Mode{FailStatus: map[string]int{ClassBlob: 502}, NotFound: []string{"acme/a"}}
 	if err := s.SetMode(m); err != nil {
 		t.Fatal(err)
 	}
 	m.FailStatus[ClassBlob] = 500
 	m.NotFound[0] = "acme/b"
-	m.PullQuota.Limit = 9
 	got := s.Mode()
 	got.FailStatus[ClassTags] = 500
 	got.NotFound[0] = "x"
-	got.PullQuota.Limit = 7
 	now := s.Mode()
-	if now.FailStatus[ClassBlob] != 502 || len(now.FailStatus) != 1 || now.NotFound[0] != "acme/a" || now.PullQuota.Limit != 2 {
+	if now.FailStatus[ClassBlob] != 502 || len(now.FailStatus) != 1 || now.NotFound[0] != "acme/a" {
 		t.Errorf("mode changed through a copy: %+v", now)
 	}
 }

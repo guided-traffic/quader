@@ -40,7 +40,7 @@ const (
 	ThrottleHub = "429-hub"
 )
 
-// Docker Hub's numbers in the answers of ThrottleHub and as the default of a PullQuota.
+// Docker Hub's numbers in the answers of ThrottleHub.
 const (
 	HubLimit         = 100
 	HubWindowSeconds = 21600

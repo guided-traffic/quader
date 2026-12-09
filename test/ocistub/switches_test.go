@@ -149,29 +149,6 @@ func TestNotFoundRepository(t *testing.T) {
 	}
 }
 
-func TestSchema1Tag(t *testing.T) {
-	f := newFixture(t, Config{})
-	if err := f.stub.SetMode(Mode{Auth: AuthNone, Schema1: []string{"library/busybox:1.35"}}); err != nil {
-		t.Fatal(err)
-	}
-	r := f.manifestOf("library/busybox", "1.35")
-	var doc struct {
-		SchemaVersion int `json:"schemaVersion"`
-	}
-	r.json(t, &doc)
-	if r.status != 200 || r.header.Get("Content-Type") != MediaDockerSchema1 || doc.SchemaVersion != 1 || sha(r.body) != r.header.Get("Docker-Content-Digest") {
-		t.Fatalf("schema 1 tag = %d %s, schemaVersion %d", r.status, r.header.Get("Content-Type"), doc.SchemaVersion)
-	}
-	if o := f.manifestOf("library/busybox", "latest"); o.header.Get("Content-Type") != MediaDockerList {
-		t.Errorf("another tag = %s", o.header.Get("Content-Type"))
-	}
-	// By digest the real manifest is still there.
-	d, _ := f.stub.Digest("library/busybox", "1.35")
-	if o := f.manifestOf("library/busybox", d); o.header.Get("Content-Type") != MediaDockerManifest {
-		t.Errorf("by digest = %s", o.header.Get("Content-Type"))
-	}
-}
-
 // Bytes that are not the bytes of the digest header (R-OCI-022).
 func TestWrongDigestManifest(t *testing.T) {
 	f := newFixture(t, Config{})
@@ -194,23 +171,6 @@ func TestWrongDigestManifest(t *testing.T) {
 	}
 }
 
-// A manifest under the other type of its family, its bytes and digest unchanged (R-OCI-022).
-func TestWrongTypeManifest(t *testing.T) {
-	f := newFixture(t, Config{})
-	d, _ := f.stub.Digest("acme/a", "1.0")
-	if err := f.stub.SetMode(Mode{Auth: AuthNone}); err != nil {
-		t.Fatal(err)
-	}
-	right := f.manifestOf("acme/a", "1.0").header.Get("Content-Type")
-	if err := f.stub.SetMode(Mode{Auth: AuthNone, WrongType: []string{"acme/a:1.0"}}); err != nil {
-		t.Fatal(err)
-	}
-	r := f.manifestOf("acme/a", "1.0")
-	if r.status != 200 || r.header.Get("Content-Type") != otherType[right] || sha(r.body) != d {
-		t.Errorf("%d, type %s (served as %s before), body digest %s, want %s", r.status, r.header.Get("Content-Type"), right, sha(r.body), d)
-	}
-}
-
 func TestWrongBlob(t *testing.T) {
 	f := newFixture(t, Config{})
 	layer := firstLayer(t, f.stub, "acme/a", "1.0")
@@ -230,59 +190,6 @@ func TestWrongBlob(t *testing.T) {
 	redirect := f.get(f.reg+"/v2/acme/a/blobs/"+layer, nil).header.Get("Location")
 	if r := f.get(redirect, nil); sha(r.body) == layer {
 		t.Error("the CDN serves the right bytes of a wrong blob")
-	}
-}
-
-// Docker Hub counts manifest GET requests only, and answers over the limit with 429, the quota headers and no Retry-After (R-OCI-025).
-func TestPullQuota(t *testing.T) {
-	clk := newClock()
-	f := newFixture(t, Config{Now: clk.now})
-	if err := f.stub.SetMode(Mode{Auth: AuthNone, PullQuota: &PullQuota{Limit: 3}}); err != nil {
-		t.Fatal(err)
-	}
-	for i, want := range []string{"2;w=21600", "1;w=21600", "0;w=21600"} {
-		r := f.manifestOf("library/alpine", "3")
-		if r.status != 200 || r.header.Get("RateLimit-Remaining") != want || r.header.Get("RateLimit-Limit") != "3;w=21600" {
-			t.Fatalf("pull %d: %d, limit %q remaining %q, want remaining %s", i+1, r.status, r.header.Get("RateLimit-Limit"), r.header.Get("RateLimit-Remaining"), want)
-		}
-	}
-	// HEAD, tags lists and blobs do not count and show the remainder.
-	head := f.do(http.MethodHead, f.reg+"/v2/library/alpine/manifests/3", map[string]string{"Accept": acceptAll})
-	if head.status != 200 || head.header.Get("RateLimit-Remaining") != "0;w=21600" {
-		t.Errorf("HEAD over the limit = %d %q", head.status, head.header.Get("RateLimit-Remaining"))
-	}
-	if r := f.get(f.reg+"/v2/library/alpine/tags/list", nil); r.status != 200 {
-		t.Errorf("tags over the limit = %d", r.status)
-	}
-	r := f.manifestOf("library/alpine", "3")
-	if r.status != 429 || r.errorCode(t) != "TOOMANYREQUESTS" || r.header.Get("RateLimit-Remaining") != "0;w=21600" || r.header.Get("Retry-After") != "" {
-		t.Fatalf("over the limit: %d %s remaining %q Retry-After %q", r.status, r.body, r.header.Get("RateLimit-Remaining"), r.header.Get("Retry-After"))
-	}
-	if q := f.stub.Quota(); q.Used != 3 || q.Remaining != 0 || q.Limit != 3 {
-		t.Errorf("quota state = %+v", q)
-	}
-	// The window ends and the quota starts again.
-	clk.advance(21600 * time.Second)
-	if r := f.manifestOf("library/alpine", "3"); r.status != 200 || r.header.Get("RateLimit-Remaining") != "2;w=21600" {
-		t.Errorf("after the window = %d %q", r.status, r.header.Get("RateLimit-Remaining"))
-	}
-	// Setting the mode counts afresh.
-	if err := f.stub.SetMode(Mode{Auth: AuthNone, PullQuota: &PullQuota{Limit: 1, WindowSeconds: 60}}); err != nil {
-		t.Fatal(err)
-	}
-	if r := f.manifestOf("library/alpine", "3"); r.status != 200 || r.header.Get("RateLimit-Limit") != "1;w=60" {
-		t.Errorf("new quota = %d %q", r.status, r.header.Get("RateLimit-Limit"))
-	}
-}
-
-func TestPullQuotaDefaultsToHubNumbers(t *testing.T) {
-	f := newFixture(t, Config{})
-	if err := f.stub.SetMode(Mode{Auth: AuthNone, PullQuota: &PullQuota{}}); err != nil {
-		t.Fatal(err)
-	}
-	r := f.manifestOf("library/alpine", "3")
-	if r.header.Get("RateLimit-Limit") != "100;w=21600" || r.header.Get("RateLimit-Remaining") != "99;w=21600" {
-		t.Errorf("headers = %q %q", r.header.Get("RateLimit-Limit"), r.header.Get("RateLimit-Remaining"))
 	}
 }
 
@@ -425,7 +332,6 @@ func TestModeAndThrottleValidation(t *testing.T) {
 		"fail status":   {FailStatus: map[string]int{ClassBlob: 404}},
 		"refuse status": {RefuseToken: 200},
 		"ttl":           {TokenTTLSeconds: -1},
-		"quota":         {PullQuota: &PullQuota{Limit: -1}},
 	} {
 		if err := s.SetMode(m); err == nil {
 			t.Errorf("mode %s: accepted", name)

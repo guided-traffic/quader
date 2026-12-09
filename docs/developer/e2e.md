@@ -3025,8 +3025,8 @@ QUADER_GITLAB_URL=https://localhost:8929 QUADER_GITLAB_CA_FILE=ssl/ca.crt QUADER
 [test/ocistub](../../test/ocistub) is the upstream of the OCI tests (T-16, R-OCI-035): a registry, a token realm and a blob CDN on three hosts, with a
 generated image set (single-platform images and indexes in Docker and OCI media types, BuildKit attestation manifests, referrers, a repository with
 2,500 tags in four pages), the token handshake in an anonymous and a credentialed mode, counters per host, method, path, repository and reference, and
-the switches of R-OCI-035 (down, delay, failure status, a tag moved, a manifest or blob whose bytes do not match the digest, a schema 1 tag, a pull quota
-with Docker Hub's headers, the throttling modes of R-REPO-059). It is a Go package for in-process tests, a container and a pod, all the same code, and
+the switches of R-OCI-035 (down, delay, failure status, a tag moved, a manifest or blob whose bytes do not match the digest, the throttling modes of
+R-REPO-059 with Docker Hub's answer). It is a Go package for in-process tests, a container and a pod, all the same code, and
 answers TLS only. Its files, the set, the switches and the control API are in [oci.md](oci.md#the-counting-stub-registry); the other stubs' rows are in the
 sections above.
 

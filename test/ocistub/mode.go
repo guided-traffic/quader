@@ -48,7 +48,7 @@ var classes = []string{ClassBase, ClassCatalog, ClassTags, ClassManifest, ClassB
 
 // Mode is the set of switches. The zero value is a healthy, Docker-Hub-like registry: anonymous token handshake, blobs by
 // redirect to the CDN host, no catalog and no referrers API. Setting a mode replaces the previous one. A repository entry
-// is a repository name; the reference entries of Schema1, WrongDigest, WrongType and WrongBlob are "name" (everything of the
+// is a repository name; the reference entries of WrongDigest and WrongBlob are "name" (everything of the
 // repository), "name:tag" or "name@sha256:...".
 type Mode struct {
 	// Down makes the whole registry fail: DownUnavailable, DownReset or DownHang.
@@ -84,17 +84,10 @@ type Mode struct {
 	Referrers bool `json:"referrers,omitempty"`
 	// NotFound lists repositories that answer 404 NAME_UNKNOWN.
 	NotFound []string `json:"not_found,omitempty"`
-	// Schema1 lists tags that answer a schema 1 manifest.
-	Schema1 []string `json:"schema1,omitempty"`
 	// WrongDigest lists manifests whose bytes do not match their Docker-Content-Digest.
 	WrongDigest []string `json:"wrong_digest,omitempty"`
-	// WrongType lists manifests served under the other type of their family: an image manifest as an index, an index as an image
-	// manifest, OCI or Docker alike. The body keeps its own mediaType.
-	WrongType []string `json:"wrong_type,omitempty"`
 	// WrongBlob lists blobs ("name" or "name@digest") whose bytes do not match their digest.
 	WrongBlob []string `json:"wrong_blob,omitempty"`
-	// PullQuota counts manifest GET requests against a quota and answers 429 with Docker Hub's headers when it is used up.
-	PullQuota *PullQuota `json:"pull_quota,omitempty"`
 }
 
 // Validate rejects a mode the stub does not implement.
@@ -131,9 +124,6 @@ func (m Mode) Validate() error {
 	if m.TokenTTLSeconds < 0 || m.TokenTTLSeconds > 86400 {
 		return fmt.Errorf("token_ttl_seconds %d out of range", m.TokenTTLSeconds)
 	}
-	if q := m.PullQuota; q != nil {
-		return q.Validate()
-	}
 	return nil
 }
 
@@ -168,19 +158,13 @@ func matches(list []string, name, ref string) bool {
 	return false
 }
 
-// clone copies the maps, slices and the quota, so that a caller of Mode or SetMode cannot change the stub's mode afterwards.
+// clone copies the maps and slices, so that a caller of Mode or SetMode cannot change the stub's mode afterwards.
 func (m Mode) clone() Mode {
 	m.DelayMS = maps.Clone(m.DelayMS)
 	m.FailStatus = maps.Clone(m.FailStatus)
 	m.PrivateRepos = slices.Clone(m.PrivateRepos)
 	m.NotFound = slices.Clone(m.NotFound)
-	m.Schema1 = slices.Clone(m.Schema1)
 	m.WrongDigest = slices.Clone(m.WrongDigest)
-	m.WrongType = slices.Clone(m.WrongType)
 	m.WrongBlob = slices.Clone(m.WrongBlob)
-	if m.PullQuota != nil {
-		q := *m.PullQuota
-		m.PullQuota = &q
-	}
 	return m
 }

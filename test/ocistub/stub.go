@@ -54,7 +54,7 @@ type Config struct {
 	// ControlToken enables the control API under /-/stub/ for requests with this bearer token. Empty: the API does not exist
 	// (the in-process Go methods are always available).
 	ControlToken string
-	// Now is the clock for tokens, throttles and quotas; nil means time.Now.
+	// Now is the clock for tokens and throttles; nil means time.Now.
 	Now func() time.Time
 	// Logger receives one line per request; nil discards.
 	Logger *slog.Logger
@@ -71,9 +71,8 @@ type Server struct {
 	// epoch is bumped by RevokeTokens; a token of an earlier epoch is refused. seq numbers the tokens issued.
 	epoch, seq int
 
-	// throttle is the rate-limit switch of throttle.go and quota the pull quota of quota.go, each with a lock of its own.
+	// throttle is the rate-limit switch of throttle.go, with a lock of its own.
 	throttle throttleState
-	quota    quotaState
 	// fl counts the requests open at once (inflight.go); it has a lock of its own, so a request is counted while it waits.
 	fl inflightState
 }
@@ -136,7 +135,6 @@ func (s *Server) resetLocked() {
 	s.c = s.cfg.Corpus.clone()
 	s.epoch, s.seq = 0, 0
 	s.clearThrottle()
-	s.quota.reset()
 }
 
 // bases are the addresses of the three hosts.
@@ -234,7 +232,7 @@ func (s *Server) Reset() {
 	s.counts = map[countKey]*Entry{}
 }
 
-// ResetAll returns the stub to its initial state: counters zero, healthy, the corpus as built, no throttle or quota used, the
+// ResetAll returns the stub to its initial state: counters zero, healthy, the corpus as built, no throttle used, the
 // tokens of earlier epochs valid again.
 func (s *Server) ResetAll() {
 	s.fl.reset()
@@ -243,7 +241,7 @@ func (s *Server) ResetAll() {
 	s.resetLocked()
 }
 
-// SetMode replaces the switches and starts the pull quota's count afresh.
+// SetMode replaces the switches.
 func (s *Server) SetMode(m Mode) error {
 	if err := m.Validate(); err != nil {
 		return err
@@ -251,7 +249,6 @@ func (s *Server) SetMode(m Mode) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.mode = m.clone()
-	s.quota.reset()
 	return nil
 }
 

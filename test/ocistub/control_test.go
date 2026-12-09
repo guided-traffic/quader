@@ -80,15 +80,15 @@ func TestControlCountsAndReset(t *testing.T) {
 	}
 }
 
-func TestControlModeThrottleQuota(t *testing.T) {
+func TestControlModeThrottle(t *testing.T) {
 	f := newFixture(t, Config{ControlToken: controlToken})
-	r := f.control("POST", "/-/stub/mode", Mode{Auth: AuthNone, Catalog: true, PullQuota: &PullQuota{Limit: 2}})
+	r := f.control("POST", "/-/stub/mode", Mode{Auth: AuthNone, Catalog: true, NotFound: []string{"acme/gone"}})
 	if r.status != 200 {
 		t.Fatalf("set mode = %d %s", r.status, r.body)
 	}
 	var m Mode
 	f.control("GET", "/-/stub/mode", nil).json(t, &m)
-	if !m.Catalog || m.PullQuota == nil || m.PullQuota.Limit != 2 {
+	if !m.Catalog || len(m.NotFound) != 1 || m.NotFound[0] != "acme/gone" {
 		t.Errorf("mode over the API = %+v", m)
 	}
 	if r := f.control("POST", "/-/stub/mode", Mode{Down: "boom"}); r.status != 400 {
@@ -97,13 +97,6 @@ func TestControlModeThrottleQuota(t *testing.T) {
 	if r := f.control("POST", "/-/stub/mode", map[string]any{"nope": 1}); r.status != 400 {
 		t.Errorf("unknown field = %d", r.status)
 	}
-	f.manifestOf("library/alpine", "3")
-	var q QuotaState
-	f.control("GET", "/-/stub/quota", nil).json(t, &q)
-	if q.Used != 1 || q.Remaining != 1 {
-		t.Errorf("quota = %+v", q)
-	}
-
 	if r := f.control("POST", "/-/stub/throttle", Throttle{Mode: ThrottleHub}); r.status != 200 {
 		t.Fatalf("set throttle = %d %s", r.status, r.body)
 	}
@@ -123,7 +116,7 @@ func TestControlModeThrottleQuota(t *testing.T) {
 	}
 	var cleared Mode
 	f.control("GET", "/-/stub/mode", nil).json(t, &cleared)
-	if cleared.Catalog || cleared.PullQuota != nil || cleared.Auth != "" {
+	if cleared.Catalog || cleared.NotFound != nil || cleared.Auth != "" {
 		t.Errorf("mode after reset all = %+v", cleared)
 	}
 }

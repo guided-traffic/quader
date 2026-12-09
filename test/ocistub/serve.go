@@ -346,39 +346,21 @@ func (s *Server) serveManifest(w http.ResponseWriter, r *http.Request, rt route,
 		return
 	}
 	byTag := !digestRE.MatchString(rt.ref)
-	if byTag && matches(m.Schema1, rt.name, rt.ref) {
-		o = schema1(rt.name, rt.ref)
-	} else {
-		var status int
-		var code, msg string
-		if o, status, code, msg = s.negotiate(o, byTag, parseAccept(r.Header.Values("Accept"))); o == nil {
-			writeError(w, status, code, msg)
-			return
-		}
-	}
-	if m.PullQuota != nil && !s.quota.take(*m.PullQuota, s.cfg.Now(), w.Header(), r.Method == http.MethodGet) {
-		writeError(w, http.StatusTooManyRequests, "TOOMANYREQUESTS", "You have reached your pull rate limit.")
+	var status int
+	var code, msg string
+	if o, status, code, msg = s.negotiate(o, byTag, parseAccept(r.Header.Values("Accept"))); o == nil {
+		writeError(w, status, code, msg)
 		return
 	}
 	data := o.data
 	if matches(m.WrongDigest, rt.name, rt.ref) || matches(m.WrongDigest, rt.name, o.digest) {
 		data = append(bytes.Clone(data), '\n') // other bytes under the digest header of the original
 	}
-	mediaType := o.mediaType
-	if matches(m.WrongType, rt.name, rt.ref) || matches(m.WrongType, rt.name, o.digest) {
-		mediaType = otherType[mediaType]
-	}
 	h := w.Header()
-	h.Set("Content-Type", mediaType)
+	h.Set("Content-Type", o.mediaType)
 	h.Set("Docker-Content-Digest", o.digest)
 	h.Set("Etag", `"`+o.digest+`"`)
 	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
-}
-
-// otherType is the type of the other kind of the same family, for Mode.WrongType.
-var otherType = map[string]string{
-	MediaOCIManifest: MediaOCIIndex, MediaOCIIndex: MediaOCIManifest,
-	MediaDockerManifest: MediaDockerList, MediaDockerList: MediaDockerManifest,
 }
 
 // pickPlatform returns the linux/amd64 manifest of an index, or nil when there is none.
@@ -395,18 +377,6 @@ func (s *Server) pickPlatform(index *object) *object {
 		}
 	}
 	return nil
-}
-
-// schema1 is a schema 1 manifest for a tag: the format a registry still serves for images from before schema 2.
-func schema1(name, tag string) *object {
-	layer := sha([]byte("schema1/" + name + "/" + tag))
-	data, _ := json.MarshalIndent(map[string]any{
-		"schemaVersion": 1, "name": name, "tag": tag, "architecture": "amd64",
-		"fsLayers":   []map[string]string{{"blobSum": layer}},
-		"history":    []map[string]string{{"v1Compatibility": `{"id":"` + strings.TrimPrefix(layer, "sha256:") + `"}`}},
-		"signatures": []any{},
-	}, "", "   ")
-	return &object{mediaType: MediaDockerSchema1, data: data, digest: sha(data)}
 }
 
 // cdnSignature is the signature of a CDN URL: only the redirect of the registry knows how to make one.

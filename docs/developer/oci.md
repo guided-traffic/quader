@@ -736,7 +736,7 @@ moves the generator on purpose updates the pins). It serves reads only: a write 
 | [info.go](../../test/ocistub/info.go) | `ImageInfo`: a manifest with the manifests and blobs below it, for a test that needs the digests |
 | [route.go](../../test/ocistub/route.go) | path to kind, repository name and reference (the name has slashes: the operation is read from the end) |
 | [mode.go](../../test/ocistub/mode.go) | the switches (`Mode`) and their classes |
-| [throttle.go](../../test/ocistub/throttle.go), [quota.go](../../test/ocistub/quota.go) | the throttling modes of R-REPO-059 with Docker Hub's answer, and the pull quota |
+| [throttle.go](../../test/ocistub/throttle.go) | the throttling modes of R-REPO-059 with Docker Hub's answer |
 | [counts.go](../../test/ocistub/counts.go) | the counters and their readers |
 | [control.go](../../test/ocistub/control.go) | the control API below `/-/stub/` |
 | [inflight.go](../../test/ocistub/inflight.go) | the requests being served at once and their maximum since the last reset (R-REPO-055) |
@@ -833,9 +833,9 @@ switch refuses is counted too; one the stub cut counts under status `0`. The rea
 
 ### Switches
 
-`Mode` replaces the previous mode as a whole (`{}` clears it) and starts the pull quota's count afresh. A "class" is one of `base`, `catalog`, `tags`,
+`Mode` replaces the previous mode as a whole (`{}` clears it). A "class" is one of `base`, `catalog`, `tags`,
 `manifest`, `blob` (registry host), `referrers`, `token`, `cdn`, `other` and, in the delay and failure maps, `all` (added to the class's own). Entries
-of `schema1`, `wrong_digest` and `wrong_blob` are `name` (all of the repository), `name:tag` or `name@sha256:…`.
+of `wrong_digest` and `wrong_blob` are `name` (all of the repository), `name:tag` or `name@sha256:…`.
 
 | Field | Effect |
 |---|---|
@@ -847,10 +847,8 @@ of `schema1`, `wrong_digest` and `wrong_blob` are `name` (all of the repository)
 | `blobs_direct`, `head_direct`, `cdn_accept_auth` | blobs from the registry host; only the `HEAD` from the registry host; the CDN serves a request that has credentials (it refuses one by default) |
 | `catalog`, `referrers` | the two optional endpoints (off by default) |
 | `not_found` | repositories that answer 404 `NAME_UNKNOWN` |
-| `schema1` | tags that answer a schema 1 manifest (`application/vnd.docker.distribution.manifest.v1+prettyjws`) |
 | `wrong_digest` | manifests whose bytes are not the bytes of their `Docker-Content-Digest` (the stub appends a newline) |
 | `wrong_blob` | blobs whose bytes are not the bytes of their digest, on the registry and the CDN |
-| `pull_quota` | Docker Hub's pull limit: only manifest `GET` requests count, every manifest answer carries `RateLimit-Limit: <n>;w=<s>` and `RateLimit-Remaining: <n>;w=<s>`, a `GET` over the limit is 429 `TOOMANYREQUESTS` with `0;w=<s>` and no `Retry-After`; defaults 100 per 21,600 s. The window starts with the first counted request |
 
 The throttle is a switch of its own (`SetThrottle`, `/-/stub/throttle`), with the shape of the other stubs: the modes `429` and `429-date` (with
 `Retry-After`), `503`, `503-slowdown` (the S3 body, no `Retry-After`), `403-quota` and `429-quota` (`X-RateLimit-Remaining: 0`), each for the n-th request
@@ -865,15 +863,15 @@ Below `/-/stub/` on any host, with `Authorization: Bearer <token>` (`Config.Cont
 | Request | Effect |
 |---|---|
 | `GET counts`, `GET inflight` | the counters (`Counts` as JSON); the requests open now and the most open at once since the last reset |
-| `POST reset[?all=true]` | zero the counters; with `all` also the mode, the throttle, the quota, the revocation and the changes to the set |
-| `GET`/`POST mode`, `GET`/`POST throttle`, `GET quota` | the switches (a body that names an unknown field is 400); the quota's use |
+| `POST reset[?all=true]` | zero the counters; with `all` also the mode, the throttle, the revocation and the changes to the set |
+| `GET`/`POST mode`, `GET`/`POST throttle` | the switches (a body that names an unknown field is 400) |
 | `GET repositories`, `GET tags?name=`, `GET image?name=&reference=` | the set as it is now: names, tags with digests, and a manifest with the manifests and blobs below it (`ImageInfo`), so that an e2e test can name the digests a pull must have fetched |
 | `POST move-tag` `{"name","tag"}` | the tag points at a new revision of its image; answers `{"digest"}` |
 | `POST set-tag` `{"name","tag","digest"}`, `POST delete-tag` `{"name","tag"}` | point a tag at a manifest the repository holds (to move it back); remove a tag, the manifest stays |
 | `POST revoke-tokens` | every token issued so far is invalid; the next request is challenged again |
 
 The same operations are Go methods for in-process tests (`Counts`, `SetMode`, `SetThrottle`, `MoveTag`, `SetTag`, `DeleteTag`, `RevokeTokens`, `Image`,
-`Digest`, `Tags`, `Repositories`, `Quota`, `Inflight`). An in-process test starts it like this:
+`Digest`, `Tags`, `Repositories`, `Inflight`). An in-process test starts it like this:
 
 ```go
 stub, _ := ocistub.New(ocistub.Config{})
@@ -894,8 +892,8 @@ manifest when `QUADER_E2E_OCISTUB=1` is set, as the sets `oci`, `oci-closing` an
 
 ### Not covered by the stub
 
-It serves no writes (no push, no `DELETE`), no foreign layers (`urls`), and keeps no per-client accounting: the pull quota is one counter for the
-whole stub, not one per address or account, and a quota answer carries no `Retry-After`, which is the point of the case. The signed CDN URL has no
+It serves no writes (no push, no `DELETE`), no foreign layers (`urls`), no schema 1 manifest, no manifest under the other type of its family, and
+no pull quota that counts (Docker Hub's quota answer is the throttle `429-hub`); it keeps no per-client accounting. The signed CDN URL has no
 expiry. Whether a client asks the realm for the scope of the repository it is about to read is checked only through the result: a token that does not
 cover the repository is answered 401 `insufficient_scope`. The stub is not a conformance reference: the conformance suite of R-OCI-035 runs against
 Quader, not against the stub.
