@@ -189,6 +189,40 @@ func TestR_UI_276_TheShotsTogetherStayWithinTheirBound(t *testing.T) {
 	}
 }
 
+// TestR_UI_276_AFormatsSetupShotIsOutsideTheBound: the setup shot of a format's page is not counted in the 6 MiB of all, so that
+// every format has room for one; a format's page shows one.
+func TestR_UI_276_AFormatsSetupShotIsOutsideTheBound(t *testing.T) {
+	shots := func(f fstest.MapFS, ids ...string) string {
+		body := ""
+		for _, id := range ids {
+			body += "![Shot](../shots/" + id + ".light.png)\n\n"
+			for _, s := range []string{".light.png", ".dark.png"} {
+				f["shots/"+id+s] = &fstest.MapFile{Data: png(10, 10, 110<<10)}
+			}
+			f["shots/"+id+".aria"] = &fstest.MapFile{Data: []byte("x")}
+		}
+		return body
+	}
+	build := func(setups ...string) fstest.MapFS {
+		f := illustrated()
+		f["nav.yaml"] = &fstest.MapFile{Data: []byte(smallNav + "  - id: formats\n    title: Formats\n    icon: inventory_2\n    summary: The formats.\n    pages:\n      - { id: npm, kind: task }\n")}
+		var ids []string
+		for i := range 27 {
+			ids = append(ids, "s"+string(rune('a'+i/26))+string(rune('a'+i%26)))
+		}
+		f["use/tokens.md"] = page("Tokens", "## Create a token\n\n"+shots(f, ids...))
+		f["formats/npm.md"] = page("npm", "## Set up\n\n"+shots(f, setups...))
+		return f
+	}
+	// The 27 shared shots take 5,944 KiB with the tab's, the setup shot 220 KiB more: over 6 MiB if it counted.
+	if _, err := Load(build("setup-npm"), "/docs/"); err != nil {
+		t.Fatalf("a format's setup shot counted: %v", err)
+	}
+	if _, err := Load(build("setup-npm", "setup-other"), "/docs/"); err == nil || !strings.Contains(err.Error(), "shows one setup shot") {
+		t.Fatalf("got %v, want a format's page with two setup shots refused", err)
+	}
+}
+
 // TestR_UI_276_TheManualsDrawingsAreCurrent: the drawings of the embedded documentation were made with the mermaid that
 // web/package.json pins, and name exactly the blocks of the pages (Load holds the blocks to their drawings).
 func TestR_UI_276_TheManualsDrawingsAreCurrent(t *testing.T) {

@@ -112,10 +112,12 @@ type siteRenderer struct {
 	md goldmark.Markdown
 	// diagrams and shots are the illustrations the pages show, by hash and by id.
 	diagrams, shots map[string]bool
+	// setupShots is the setup-<id> screenshot of each page of the section formats, outside the bound of the others.
+	setupShots map[string]string
 }
 
 func newRenderer(m *Manual) *siteRenderer {
-	return &siteRenderer{m: m, diagrams: map[string]bool{}, shots: map[string]bool{}, md: goldmark.New(
+	return &siteRenderer{m: m, diagrams: map[string]bool{}, shots: map[string]bool{}, setupShots: map[string]string{}, md: goldmark.New(
 		goldmark.WithExtensions(
 			// An alignment is an attribute, never a style attribute, which the site's CSP refuses.
 			extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
@@ -169,7 +171,7 @@ func (r *siteRenderer) renderAll(fsys fs.FS) []error {
 		p.search = pageEntries(p, ps.doc, ps.src)
 		sources = append(sources, ps)
 	}
-	problems = append(problems, checkIllustrationFiles(fsys, r.diagrams, r.shots)...)
+	problems = append(problems, checkIllustrationFiles(fsys, r.diagrams, r.shots, r.setupShots)...)
 	if len(problems) > 0 {
 		return problems
 	}

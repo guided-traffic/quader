@@ -39,6 +39,7 @@ const ManifestFile = DiagramDir + "/manifest.json"
 const ShotDir = "shots"
 
 // The bounds of the screenshots (R-UI-276): a picture is a cropped region, and all of them together are what the image carries.
+// A format's page shows its setup-<id> shot outside the bound of all, so that every new format has room for one.
 const (
 	maxShotBytes  = 120 << 10
 	maxShotsBytes = 6 << 20
@@ -165,8 +166,9 @@ func loadShot(fsys fs.FS, id, alt string) (*shot, error) {
 	return &shot{id: id, alt: alt, width: w, height: h}, nil
 }
 
-// checkIllustrationFiles refuses a drawing or a screenshot no page shows, and screenshots that together exceed their bound.
-func checkIllustrationFiles(fsys fs.FS, diagrams, shots map[string]bool) []error {
+// checkIllustrationFiles refuses a drawing or a screenshot no page shows, and screenshots that together exceed their bound; the
+// setup shots of the format pages (setupShots, page to id) are not counted.
+func checkIllustrationFiles(fsys fs.FS, diagrams, shots map[string]bool, setupShots map[string]string) []error {
 	var problems []error
 	svgs, _ := fs.Glob(fsys, DiagramDir+"/*.svg")
 	for _, f := range svgs {
@@ -183,6 +185,10 @@ func checkIllustrationFiles(fsys fs.FS, diagrams, shots map[string]bool) []error
 		}
 	}
 	files, _ := fs.ReadDir(fsys, ShotDir)
+	setup := map[string]bool{}
+	for _, id := range setupShots {
+		setup[id] = true
+	}
 	total := 0
 	for _, f := range files {
 		m := shotFile.FindStringSubmatch(f.Name())
@@ -193,14 +199,14 @@ func checkIllustrationFiles(fsys fs.FS, diagrams, shots map[string]bool) []error
 		if !shots[m[1]] {
 			problems = append(problems, fmt.Errorf("%s/%s: no page shows the screenshot %s", ShotDir, f.Name(), m[1]))
 		}
-		if strings.HasSuffix(f.Name(), ".png") {
+		if strings.HasSuffix(f.Name(), ".png") && !setup[m[1]] {
 			if info, err := f.Info(); err == nil {
 				total += int(info.Size())
 			}
 		}
 	}
 	if total > maxShotsBytes {
-		problems = append(problems, fmt.Errorf("%s: the screenshots take %d KiB, more than %d MiB", ShotDir, total>>10, maxShotsBytes>>20))
+		problems = append(problems, fmt.Errorf("%s: the screenshots take %d KiB, more than %d MiB (the format pages' setup shots not counted)", ShotDir, total>>10, maxShotsBytes>>20))
 	}
 	return problems
 }
@@ -373,6 +379,12 @@ func (r *siteRenderer) illustrate(fsys fs.FS, ps *pageSource) []error {
 		light, _ := fs.ReadFile(fsys, ShotDir+"/"+s.id+".light.png")
 		dark, _ := fs.ReadFile(fsys, ShotDir+"/"+s.id+".dark.png")
 		r.shots[s.id] = true
+		if ps.page.Section.ID == "formats" && strings.HasPrefix(s.id, "setup-") {
+			if other := r.setupShots[key]; other != "" && other != s.id {
+				problems = append(problems, fmt.Errorf("%s: a format's page shows one setup shot, not %s and %s", key, other, s.id))
+			}
+			r.setupShots[key] = s.id
+		}
 		node := &shotNode{s: s, light: r.m.base + AssetDir + ShotName(s.id, SchemeLight, light), dark: r.m.base + AssetDir + ShotName(s.id, SchemeDark, dark)}
 		para.Parent().ReplaceChild(para.Parent(), para, node)
 	}
