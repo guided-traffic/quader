@@ -12979,6 +12979,13 @@ coverage evidence runs when none of its needs failed or was cancelled, so a skip
 failed image does not read as a run of skipped legs; `coverage-report` needs no leg; Semantic Release's needs are unchanged and hold
 no e2e leg and not `e2e-scope`.
 
+**Revised** on 2026-12-09 (step 4.7 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)): a change that cannot
+be judged (a push without a commit to compare with, a pull request whose base or head is not in the clone, an error of the script, an
+empty decision) no longer runs every leg, which would be 25 legs at 25 formats, but what shared code runs: `npm`, with `bastion` and
+`vuln`, whose cost does not grow with the formats, under a warning; every format's set runs in the nightly. The other formats' legs run
+`if: … needs.e2e-scope.outputs.<leg> == 'true'`, so an empty decision skips them. A dispatch still runs every leg: a person asks for
+the whole run.
+
 **Applied:** [release.yml](../../.github/workflows/release.yml); [releasing.md](../developer/releasing.md#which-e2e-legs-a-change-runs).
 
 ### Q-ARCH-544 · The integration shards are cut by a rule that spreads a format's areas over all three

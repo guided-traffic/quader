@@ -170,7 +170,8 @@ its base, so that commits the base branch got since do not count), and outputs `
 the table, its log the legs each path started. Every leg it decides `needs: [image, e2e-scope]` and runs
 `if: !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.<leg> != 'false'`: a leg that does not apply is a skipped
 job and takes no runner (before, `e2e (bastion)` took a GitHub-hosted runner for 130 s, 117 of them freeing its disk, and found nothing to
-do), and a decision that failed or wrote nothing runs the leg.
+do). A decision that failed or wrote nothing runs what an undecided change runs: `npm`, `bastion` and `vuln` run unless the output
+says `false`, the other formats' legs only when it says `true`.
 
 | Leg | What starts it on a push or a pull request |
 |---|---|
@@ -185,9 +186,10 @@ not every format's leg on the shared runners, which has starved `main` before. W
 bump of `go.mod` and `go.sum` is shared code and starts npm alone; a bump of one client pin in `tools/versions.env` starts that format's leg
 alone (its own line and the Renovate comment above it); a bump of an action in release.yml that every job uses, such as `actions/checkout`,
 changes every leg's job and starts every leg (as it should: each leg's own steps changed), the same bump in `performance.yml` alone starts
-none; the weekly group `non-major dependencies` starts the union of what its files start. A dispatch and the first push of a branch (a
-`before` of zeros or one that is not in the clone) run every leg, and so do a pull request whose base or head is not in the clone and an
-error of the script, which fails open. `npm` and `nuget` ran on every pull request before, and the other five legs filtered it by their old
+none; the weekly group `non-major dependencies` starts the union of what its files start. A dispatch runs every leg. The first push of a branch (a
+`before` of zeros or one that is not in the clone), a pull request whose base or head is not in the clone and an error of the script
+cannot be judged and run what shared code runs, `npm`, with `bastion` and `vuln`, under a warning; every format's set runs in the nightly,
+and every leg would be 25 legs at 25 formats. `npm` and `nuget` ran on every pull request before, and the other five legs filtered it by their old
 lists.
 
 **A format's own paths** (the patterns are `format_paths` in the script; why each is the format's):

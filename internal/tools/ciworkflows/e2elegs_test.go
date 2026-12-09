@@ -300,28 +300,34 @@ func TestE2ELegsOfAPullRequest(t *testing.T) {
 	}
 }
 
-// Every leg runs on a dispatch, on a push without a commit to compare with, on a pull request whose base is not in the clone, and
-// when the script fails.
-func TestE2ELegsAllRunWithoutAChangeToJudge(t *testing.T) {
+// A dispatch runs every leg. A change that cannot be judged (a push without a commit to compare with, a pull request whose base
+// is not in the clone, a failing script) runs what shared code runs, npm, and the legs that are no format's, with a warning: at
+// 25 formats every leg would be 25 legs, and every format's set runs in the nightly.
+func TestE2ELegsWithoutAChangeToJudge(t *testing.T) {
 	t.Parallel()
 	r := newLegsRepo(t)
 	head := r.change(t, map[string]string{"internal/formats/oci/b.go": "package oci\n"})
+	undecided := []string{"npm", "bastion", "vuln"}
 	for _, c := range []struct {
 		name, event, before, head, says string
+		want                            []string
 	}{
-		{"a dispatch", "workflow_dispatch", "", head, "runs every e2e leg"},
-		{"a pull request whose base is not in the clone", "pull_request", "1234567890123456789012345678901234567890", head, "no commit to compare with"},
-		{"the first push of a branch", "push", "0000000000000000000000000000000000000000", head, "no commit to compare with"},
-		{"a push without before", "push", "", head, "no commit to compare with"},
-		{"a before that is not in the clone", "push", "1234567890123456789012345678901234567890", head, "no commit to compare with"},
-		{"a head that is not in the clone", "push", r.base, "1234567890123456789012345678901234567890", "::warning::"},
+		{"a dispatch", "workflow_dispatch", "", head, "runs every e2e leg", e2eLegs},
+		{"a pull request whose base is not in the clone", "pull_request", "1234567890123456789012345678901234567890", head, "no commit to compare with", undecided},
+		{"the first push of a branch", "push", "0000000000000000000000000000000000000000", head, "no commit to compare with", undecided},
+		{"a push without before", "push", "", head, "no commit to compare with", undecided},
+		{"a before that is not in the clone", "push", "1234567890123456789012345678901234567890", head, "no commit to compare with", undecided},
+		{"a head that is not in the clone", "push", r.base, "1234567890123456789012345678901234567890", "decision which e2e legs run failed", undecided},
 	} {
 		res := r.run(t, c.event, c.before, c.head)
-		if got := res.running(t); !slices.Equal(got, e2eLegs) {
-			t.Errorf("%s: legs %v, want every leg\n%s", c.name, got, res.log)
+		if got := res.running(t); !slices.Equal(got, c.want) {
+			t.Errorf("%s: legs %v, want %v\n%s", c.name, got, c.want, res.log)
 		}
 		if !strings.Contains(res.log, c.says) {
 			t.Errorf("%s: the log does not say %q:\n%s", c.name, c.says, res.log)
+		}
+		if warns := strings.Contains(res.log, "::warning::"); warns != (c.event != "workflow_dispatch") {
+			t.Errorf("%s: a warning in the log is %v, want %v:\n%s", c.name, warns, !warns, res.log)
 		}
 	}
 }
@@ -366,8 +372,9 @@ func TestE2ELegsEveryPatternMatchesAFile(t *testing.T) {
 	}
 }
 
-// The legs take their run from the job e2e-scope: each needs it and the job image, runs unless the decision said false (an empty
-// output, as from a failed decision, runs the leg), and has no scope step of its own; e2e-scope runs on the standard runners and
+// The legs take their run from the job e2e-scope: each needs it and the job image; npm, bastion and vuln run unless the decision
+// said false and the other formats' legs only when it said true (an empty output, as from a failed decision, runs what an undecided
+// change runs); none has a scope step of its own; e2e-scope runs on the standard runners and
 // outputs every leg; the coverage evidence still runs when a leg was skipped; Semantic Release needs neither the decision nor a leg.
 func TestTheE2ELegsTakeTheirRunFromTheDecision(t *testing.T) {
 	t.Parallel()
@@ -407,7 +414,12 @@ func TestTheE2ELegsTakeTheirRunFromTheDecision(t *testing.T) {
 		if !slices.Contains(needs, "e2e-scope") || !slices.Contains(needs, "image") {
 			t.Errorf("%s needs %v, want e2e-scope and image", name, needs)
 		}
-		for _, part := range []string{"!cancelled()", "needs.image.result == 'success'", "needs.e2e-scope.outputs." + leg + " != 'false'"} {
+		// A decision that failed or wrote nothing runs what an undecided change runs: npm and the legs that are no format's.
+		runs := " != 'false'"
+		if slices.Contains(e2eFormats, leg) && leg != "npm" {
+			runs = " == 'true'"
+		}
+		for _, part := range []string{"!cancelled()", "needs.image.result == 'success'", "needs.e2e-scope.outputs." + leg + runs} {
 			if !strings.Contains(j.If, part) {
 				t.Errorf("%s runs if %q, which lacks %q", name, j.If, part)
 			}

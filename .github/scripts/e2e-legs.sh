@@ -17,8 +17,9 @@
 # The legs decided here: npm, nuget, oci, deb and ansible (each format's own leg), bastion and vuln. The legs push, access-long and
 # ci run on every change and are not decided here.
 #
-# 1. A dispatch, a push without a commit to compare with (the first push of a branch, or a BEFORE that is not in the clone) and a
-#    pull request whose base or head is not in the clone run every leg. So does any error of this script: it fails open.
+# 1. A dispatch runs every leg. A push without a commit to compare with (the first push of a branch, or a BEFORE that is not in
+#    the clone), a pull request whose base or head is not in the clone and any error of this script run the legs of shared code
+#    (UNDECIDED: the reference leg, bastion and vuln) with a warning; every format's set runs in the nightly.
 # 2. A push is judged by its changed paths (git diff --no-renames --name-only BEFORE HEAD: a renamed file counts at its old and at
 #    its new place), a pull request by the paths its head changed since the merge base with its base (git merge-base), by the same
 #    rules, so that a dependency bot's pull request takes the legs its change concerns and not every leg:
@@ -41,8 +42,11 @@ set -Eeuo pipefail
 shopt -s inherit_errexit 2>/dev/null || true
 
 FORMATS="npm nuget oci deb ansible"
-LEGS="$FORMATS bastion vuln"
+NON_FORMAT_LEGS="bastion vuln"
+LEGS="$FORMATS $NON_FORMAT_LEGS"
 REFERENCE=npm
+# What a change that cannot be judged runs: what shared code runs, and the legs whose cost does not grow with the formats.
+UNDECIDED="$REFERENCE $NON_FORMAT_LEGS"
 
 # The paths that are a format's alone, as extended regular expressions on the path from the repository root, and why each is the
 # format's: its package (internal/formats/<format>) and its data port (internal/formatdata/<format>) hold its protocol and its
@@ -467,14 +471,14 @@ finish() {
   exit 0
 }
 
-# An error anywhere runs every leg. Inside a command substitution the subshell only fails, so that the shell around it fails open
-# once.
+# An error anywhere runs the legs of an undecided change. Inside a command substitution the subshell only fails, so that the shell
+# around it fails open once.
 fail_open() {
   if [ "${BASHPID:-$$}" != "$$" ]; then
     exit 1
   fi
-  echo "::warning::the decision which e2e legs run failed ($1): every leg runs"
-  finish "$LEGS" "The decision which e2e legs run failed ($1), so every e2e leg runs."
+  echo "::warning::the decision which e2e legs run failed ($1): the legs $UNDECIDED run, every format's set in the nightly"
+  finish "$UNDECIDED" "The decision which e2e legs run failed ($1), so the legs $UNDECIDED run, as for shared code; every format's set runs in the nightly."
 }
 trap 'fail_open "line $LINENO: $BASH_COMMAND"' ERR
 
@@ -483,7 +487,8 @@ case $EVENT in
   *) finish "$LEGS" "A run of the event ${EVENT:-<none>} runs every e2e leg: only a push and a pull request are judged by their paths." ;;
 esac
 if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-  finish "$LEGS" "The $EVENT has no commit to compare with (before: ${BEFORE:-<none>}), so every e2e leg runs."
+  echo "::warning::the $EVENT has no commit to compare with (before: ${BEFORE:-<none>}): the legs $UNDECIDED run, every format's set in the nightly"
+  finish "$UNDECIDED" "The $EVENT has no commit to compare with (before: ${BEFORE:-<none>}), so the legs $UNDECIDED run, as for shared code; every format's set runs in the nightly."
 fi
 git cat-file -e "${HEAD}^{commit}"
 if [ "$EVENT" = pull_request ]; then

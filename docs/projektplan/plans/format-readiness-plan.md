@@ -1,7 +1,7 @@
 # Format readiness · the work before the next formats, and its gate
 
 > **State (2026-12-09):** open. Step 0 is done; the fixes of steps 1 and 2 landed, their proof in CI is open; step 3's packages
-> 3.1, 3.2, 3.4, 3.5 and 3.6 landed, 3.3 and 3.7 to 3.13 are open; 6.2 is planned; step 4 is open but 4.6, step 5 is open; of step
+> 3.1, 3.2, 3.4, 3.5 and 3.6 landed, 3.3 and 3.7 to 3.13 are open; 6.2 is planned; step 4 is open but 4.6 and 4.7, step 5 is open; of step
 > 7 the stale spec status lines and the manual's token examples are corrected, the coverage line is open. New formats start only
 > when [the gate](#the-gate) holds, item by item (the owner, 2026-12-08: "Wir verschieben die neuen Formate definitiv wenn die
 > vorgelagerten Arbeite nicht korrekt aufgearbeitet sind." — [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that
@@ -117,7 +117,6 @@ too.
 | 4.3 | The per-format journeys of `access-long` (npm, NuGet, Debian, Ansible) into their format's own leg, as `ansible-docs` already is | |
 | 4.4 | Nightly lanes: formats' sets assigned to lanes by a rule with a test, `latency` and `vuln-perf` not waiting for every format's set, and a night budget: the night ends inside the owner's window (rules.md §4) | Q-ARCH-545 revisited |
 | 4.5 | The docs screenshots: one `setup-<id>` pair per format inside the 6 MiB cap, or the cap raised with its reason | R-UI-276 |
-| 4.7 | A dispatch, a branch's first push or a failing `e2e-legs.sh` runs every leg (25 at 25 formats): fail-open runs npm and warns instead | |
 
 Named to the owner, not built here: the self-hosted pool is full with one push; its size is his runners' configuration.
 

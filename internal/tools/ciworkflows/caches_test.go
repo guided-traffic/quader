@@ -380,10 +380,17 @@ func TestOnlyTheJobClientImagesBuildsAClientsImage(t *testing.T) {
 			for _, m := range fallback {
 				all = append(all, m[1]+" "+m[2])
 			}
+			// An empty decision runs what an undecided change runs (npm, bastion, vuln): the rows of npm's and NuGet's images.
+			var undecided []string
+			for _, r := range rows {
+				if strings.HasPrefix(r, "npm ") || strings.HasPrefix(r, "nuget ") {
+					undecided = append(undecided, r)
+				}
+			}
 			slices.Sort(all)
-			slices.Sort(rows)
-			if !slices.Equal(all, rows) {
-				t.Errorf("%s: the fallback rows %v differ from the rows e2e-scope can give %v", where, all, rows)
+			slices.Sort(undecided)
+			if !slices.Equal(all, undecided) {
+				t.Errorf("%s: the fallback rows %v differ from the npm and NuGet rows e2e-scope can give %v", where, all, undecided)
 			}
 			if !slices.Contains(needsOf(b), "e2e-scope") {
 				t.Errorf("%s does not need e2e-scope, whose rows it builds", where)

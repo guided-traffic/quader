@@ -1483,9 +1483,10 @@ jobs:
   #   Renovate, semantic-release and actionlint, and every other job of this file.
   # - bastion and vuln keep their own lists; their own job here starts them too.
   # - A pull request is decided like a push, from what its head changed since the merge base with its base, so that a dependency
-  #   bot's pull request takes only the legs its change concerns. A dispatch and the first push of a branch (no commit before it to
-  #   compare with) run every leg, and so does an error of the script. A leg runs unless the output says false, so a failed decision
-  #   runs it as well.
+  #   bot's pull request takes only the legs its change concerns. A dispatch runs every leg. The first push of a branch (no commit
+  #   before it to compare with) and an error of the script run npm, bastion and vuln with a warning. npm, bastion and vuln run
+  #   unless the output says false, the other formats' legs only when it says true, so a failed decision runs what an undecided
+  #   change runs as well.
   # What only another format's client shows of a change of shared code is found in the nightly, which runs every format's set
   # (performance.yml); until the first stable release no e2e leg gates the release anyway (Q-ARCH-457).
   e2e-scope:
@@ -1558,7 +1559,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.e2e-scope.outputs.client-images || '[{"images":"npm","runner":"self-hosted"},{"images":"npm","runner":"ubuntu-24.04"},{"images":"nuget","runner":"ubuntu-24.04"},{"images":"oci","runner":"self-hosted"},{"images":"apt","runner":"self-hosted"},{"images":"ansible","runner":"self-hosted"}]') }}
+        include: ${{ fromJSON(needs.e2e-scope.outputs.client-images || '[{"images":"npm","runner":"self-hosted"},{"images":"npm","runner":"ubuntu-24.04"},{"images":"nuget","runner":"ubuntu-24.04"}]') }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1980,7 +1981,7 @@ jobs:
   e2e-nuget:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, e2e-scope]
-    if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.nuget != 'false' }}
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.nuget == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -2143,7 +2144,7 @@ jobs:
   e2e-oci:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, e2e-scope]
-    if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.oci != 'false' }}
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.oci == 'true' }}
     runs-on: large
     timeout-minutes: 90
     strategy:
@@ -2304,7 +2305,7 @@ jobs:
   e2e-deb:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, e2e-scope]
-    if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.deb != 'false' }}
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.deb == 'true' }}
     runs-on: large
     timeout-minutes: 90
     strategy:
@@ -2462,7 +2463,7 @@ jobs:
   e2e-ansible:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, e2e-scope]
-    if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.ansible != 'false' }}
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.ansible == 'true' }}
     runs-on: large
     timeout-minutes: 90
     strategy:
