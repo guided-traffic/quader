@@ -1117,6 +1117,17 @@ const (
 	previewNoteCountedOnExpand  = "counted_on_expand" // without the catalogue: the versions are counted when the bulk is expanded
 )
 
+// sectionPreview completes the preview of a sub-section from the first page of its level (R-CUR-010): the level's count of packages
+// where the upstream tells one, and neither versions nor bytes, which no upstream tells of a sub-section.
+func sectionPreview(out map[string]any, page discover.LevelPage) map[string]any {
+	out["versions"], out["bytes"], out["packages"] = nil, nil, nil
+	if page.Total >= 0 {
+		out["packages"] = page.Total
+	}
+	out["note"] = previewNoteSectionUncounted
+	return out
+}
+
 // preview counts what a download ahead would queue (R-CUR-010): one version or a package by one catalogue call (Package) with a page of
 // the bulk's maxVersions, a sub-section by its level's count where the upstream tells it. Without the catalogue a version is one version
 // of unknown size and a package is not counted.
@@ -1142,12 +1153,7 @@ func (s *Server) preview(ctx context.Context, t downloadTarget, in downloadReque
 		if err != nil {
 			return nil, err
 		}
-		out["versions"], out["bytes"], out["packages"] = nil, nil, nil
-		if page.Total >= 0 {
-			out["packages"] = page.Total
-		}
-		out["note"] = previewNoteSectionUncounted
-		return out, nil
+		return sectionPreview(out, page), nil
 	}
 	if eng == nil {
 		return previewWithoutCatalogue(ctx, s, repoID, in, out), nil

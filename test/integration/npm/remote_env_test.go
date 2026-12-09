@@ -85,7 +85,8 @@ func newRemoteEnv(t *testing.T, o remoteOptions) *renv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ss, err := npmstub.NewSelfSigned("localhost", "127.0.0.1")
+	// The public registry's names: a replica of downloadsEnv connects them to the stub (rPublic).
+	ss, err := npmstub.NewSelfSigned("localhost", "127.0.0.1", publicHost, npmstub.DefaultReplicationHost)
 	if err != nil {
 		t.Fatal(err)
 	}

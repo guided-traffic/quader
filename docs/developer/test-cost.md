@@ -1622,3 +1622,47 @@ bytes of data; `TestR_AUTHZ_018_KitCheck27` of the test format (eleven subtests,
 plain, 1.0 s under the race detector. With 25 formats [I]: about 10 ms a kit, a quarter of a second in all. The mutation proof, run once
 and not a test: npm's dist-tag set without its claim, NuGet's first push past a refusing check, OCI's push past a failing check, Debian's
 refused claim answered `409`, Ansible's publish without its claim each failed check 27 and no other check.
+
+## 20. The version plan in the kit, and the download-ahead tests of the areas (2026-12-09)
+
+Check 28 of the kit runs each format's download ahead and, where it mirrors, its mirror pass for one version of the Delivery fixture on the
+in-memory host, stores the plan through the format's own fill path, downloads the version again with the upstream's files out of reach and
+sends every declared probe ([architecture.md](../spec/architecture.md#q-arch-1092--check-28-stores-a-versions-plan-on-the-in-memory-host-as-the-engine-stores-it)
+Q-ARCH-1092, Q-ARCH-1093). The download-ahead and probe tests of the six areas the step named were read against it one by one. The shared
+queue case, npm's `TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage`, took the `"level":"section"` path over a remote of the public
+registry whose names the replica connects to the stub, and the one branch only Galaxy's case showed (the level's count an upstream tells)
+became a unit test of `api/v1`. CI seconds [V] are the tests' own in Test and Release 48324172976 attempt 1; local seconds [V] are
+`test/integration/run.sh -json` of the six areas on the developer workstation, before and after, back to back.
+
+| Area (shard) | Test | Decision | Cover, or what only the area shows | CI seconds [V] |
+|---|---|---|---|---:|
+| `nuget` (a) | `TestR_CUR_010_ADownloadAheadOfAVersionStoresItsPackage` | removed | check 28 of NuGet ([conformance_test.go](../../internal/formats/nuget/conformance_test.go): the `.nupkg` of 2.0.0 planned, stored through the gate and `OnCommit`, the version listed, a later download from what was stored); the row's run, outcome and count, npm's shared case | 1.30 |
+| `ociremote` (c) | `TestR_CUR_010_ADownloadAheadOfATagStoresTheImageOfTheListedPlatforms` | removed | check 28 of OCI (the tag's manifest, its config and its layer, `Fixture.Download`); the platforms of `oci.platforms`, `TestR_REPO_065_TheContentOfAProbedVersion` ([probe_test.go](../../internal/formats/oci/probe_test.go)) and the engine's run of them, `TestR_REPO_065_AProbeOfATagDownloadsTheImageOfTheListedPlatformsInTheBackground`; the row, npm's shared case | 1.15 |
+| `ansibleremote` (c) | `TestR_CUR_010_ADownloadAheadOfAVersionStoresItsArchive` | removed | check 28 of Ansible Galaxy (the archive of 2.0.0 through the gate that reads the version document's digest); the row, npm's shared case | 1.56 |
+| `ansibleremote` (c) | `TestR_CUR_010_ASubSectionIsPreviewedAndDownloadedThroughTheCatalogue` | removed | the sub-section of npm's shared case (the preview, the bulk through the catalogue's level and lookup, the rows done); the count a Galaxy namespace tells, `TestR_CUR_010_TheSectionPreviewCountsWhatTheUpstreamTells` (`api/v1`); Galaxy's levels, kit check 22 | 3.39 |
+| `npm` (a) | `TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage` | kept, one subtest added | the shared queue case: the rows, the charge, the bulk, the range, now the sub-section | 3.64 before |
+| `debremote` (c) | `TestR_CUR_010_ADownloadAheadOfAVersionStoresTheFilesTheParsedIndexesList` | kept | Debian's plan reads the parsed indexes' rows in PostgreSQL whatever the mirror scope (`AnyIndex`), which the kit's twin does not hold | 1.32 |
+| `ociremote` (c) | `TestR_CUR_010_ABulkOfADockerHubRemoteReadsTheTagsWhereTheCatalogueReadsThem` | kept | a bulk of a Docker Hub remote reads the tags on the catalogue's API host, not on the registry: the engine's dial, no version's plan | 2.95 |
+| `ociremote` (c) | the four `TestR_REPO_065_*` | kept | the engine's handling of a probe: the row it queues, the listing after the background download, a virtual repository's member, the switch and the rules | 1.38 to 7.51 |
+| `ociremote` (c) | the two `TestR_LIM_037_*` of probes | kept | whose upstream budget a probe's background download is charged to | 5.55, 7.53 |
+| `npm` (a) | `TestR_REPO_065_TheVersionDocumentOfAVirtualRepositoryDownloadsTheTarballAtTheRemoteMember` | kept | a probe through a virtual repository at its remote member, charged at the virtual repository; check 28 runs a remote repository | 5.90 |
+| `mirror` (a) | none | | the passes' discovery, bounds, waits, takeovers and serving after a pass, none of which one version's plan shows | |
+
+Locally [V], the six areas whole, all passing, package seconds before → after: npm 364.0 → 437.4, NuGet 103.7 → 80.6, ociremote
+139.5 → 126.1, debremote 50.8 → 49.8, ansibleremote 38.9 → 33.3, mirror 424.6 → 427.5 (a run of its own: in the first, at a load
+average of about 100, two passes waited past their 90 s on a `mirror-dispatch` job queued behind the one worker of the queue
+`maintenance`, and the area ran into its 30 minutes). The two runs overlapped (the after-run's npm beside the before-run's mirror, at a
+load average of 50 to 70), so the package seconds move with the load by more than the removed tests weigh; the tests' own seconds are the
+measure: removed locally NuGet 1.21, ociremote 0.93, ansibleremote 0.97 and 3.26; npm's shared case 3.71 → 5.65 under that load, its
+sub-section 0.52, and 0.33 in a run of the case alone.
+
+Per shard per push [I]: a about −0.9 s (NuGet's 1.30 out, the sub-section's 0.3 to 0.5 in), c about −6.1 s; about −7 s in all, against the
+25 to 50 s the plan estimated from the names. A new format no longer adds a download-ahead case (about 1.3 s) nor, where its catalogue has
+levels, a sub-section case (about 3.4 s). Added at the unit tier [V]: check 28 in every format's kit, no measurable time (five runs each:
+the whole kit before → after npm 0.17 → 0.17 s, NuGet 0.14 → 0.14, OCI 0.05 → 0.05, Debian 0.56 → 0.56, Ansible 0.27 → 0.26, the check's
+subtest 0.00; Go's 10 ms resolution; generic and the ClamAV definitions skip it), with bytes to a few kilobytes of data;
+`TestR_CUR_011_KitCheck28` of the test format (seven subtests, four defects that run every check but 6): 0.15 to 0.17 s plain, 1.5 s under
+the race detector; `TestR_CUR_010_TheSectionPreviewCountsWhatTheUpstreamTells`: microseconds. With 25 formats [I]: about 10 ms a kit. The
+mutation proof, run once and not a test: npm's `ProbeContent` naming no file, NuGet's `.nuspec` handed over as a probe's content, OCI's plan
+without the image's config, Debian's GET of a pool file handed over as a probe, Ansible's `VersionProbe` that reads no version document each
+failed check 28 and no other check; OCI's failed it only once `Fixture.Download` named the config (Q-ARCH-1093).

@@ -794,8 +794,19 @@ Acceptance criteria:
   `fromVersion: "latest"` (`422 invalid_version` at `/fromVersion`), a range that holds no version (`out_of_range` at `/toVersion`) and a
   bound of a version's download; it counts a range from one version below another (two versions, the bounds kept) and up to a version the
   upstream does not list; the bulk of that range queues exactly the two versions and answers its bounds.
-- Integration, one download ahead per format (areas `nuget`, `ociremote`, `debremote`, `ansibleremote`, `TestR_CUR_010_…`, about 3 s
-  each): one version is stored; for OCI the platforms of `oci.platforms` with their layers; for Debian the file a parsed index lists,
+- Integration (area `npm`, the sub-section of `TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage`, three packages of one version the
+  stub publishes): a scope of a remote of the public registry (`npm-public`, whose names the replica connects to the stub) is previewed
+  without a count (`packages` and `versions` `null`, note `section_uncounted`) and its bulk with `maxVersions: 2` is expanded through the
+  catalogue's level and lookup into two rows that end `done`; a registry that lists no levels refuses the scope (`400
+  catalogue_not_offered` with its reason). Unit (`internal/api/v1`, `TestR_CUR_010_TheSectionPreviewCountsWhatTheUpstreamTells`,
+  microseconds): the preview of a sub-section names the level's count where the upstream tells one, `null` where it does not, and never
+  versions or bytes.
+- Unit, per format (kit check 28 of [architecture.md](architecture.md) R-ARCH-010, milliseconds, the Delivery fixture's two versions):
+  the download ahead of one version plans the files of that version only and stores them through the format's fill path, so that a later
+  download of it asks the upstream for no file (for OCI the manifest, its config and its layer); `TestR_CUR_011_KitCheck28` holds the check
+  to its defects. The platforms of `oci.platforms` are `ProbeContent`'s ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-065).
+- Integration (area `debremote`, `TestR_CUR_010_ADownloadAheadOfAVersionStoresTheFilesTheParsedIndexesList`, about 1.3 s, the stub's
+  stable suite): the file a parsed index lists, read from the remote's index rows whatever the mirror scope (`AnyIndex`), is stored and
   verified against its digest.
 - Integration (area `ociremote`, `TestR_CUR_010_ABulkOfADockerHubRemoteReadsTheTagsWhereTheCatalogueReadsThem`, about 2 s, a stub of
   Docker Hub's API on `hub.docker.com` with five tags in an order of pushes): a Docker Hub remote's bulk of an image with `maxVersions: 2`
@@ -1713,9 +1724,9 @@ constant amount; payloads of kilobytes.
 | Tier | What | Run time | Data |
 |---|---|---|---|
 | Unit | the rule decision (R-CUR-001), the failure classification (R-CUR-011), the queue's order and retries, the catalogue engine's budget, cache and bounds, the combined serve decision with the fourth check | about 2 s in all | none |
-| Unit, the format contract's kit | check 22 (the catalogue against a fake upstream in process) and check 23 (documents and refusals), per format | milliseconds per format, about 0.5 s for five | the fixture's canned documents, a few KB each |
-| Integration, per format | one case: a rule refuses a document and an artifact (R-CUR-003), and one download ahead (R-CUR-010) | about 4 s per format, 20 s for five, spread over the shards | the stubs' existing corpora |
-| Integration, once (npm) | the virtual walk (R-CUR-004), the queue's failure and retry (R-CUR-011), the examination (R-CUR-014), the requests (R-CUR-015), the retention (R-CUR-016), the catalogue's API (R-CUR-008, R-CUR-009), the permissions (R-CUR-005), the mirror (R-CUR-017) | about 20 s | the npm stub with a search route of 50 lines added |
+| Unit, the format contract's kit | check 22 (the catalogue against a fake upstream in process), check 23 (documents and refusals) and check 28 (a version's plan stored as the engine stores it, a later download without the upstream's files, the probe hand-off), per format | milliseconds per format, about 0.5 s for five | the fixture's canned documents, a few KB each |
+| Integration, per format | one case: a rule refuses a document and an artifact (R-CUR-003); a download ahead (R-CUR-010) only where its plan reads rows of the format's own store (Debian's parsed indexes) | about 4 s per format, 20 s for five, spread over the shards | the stubs' existing corpora |
+| Integration, once (npm) | the virtual walk (R-CUR-004), the queue's failure and retry (R-CUR-011), a sub-section's preview and bulk (R-CUR-010), the examination (R-CUR-014), the requests (R-CUR-015), the retention (R-CUR-016), the catalogue's API (R-CUR-008, R-CUR-009), the permissions (R-CUR-005), the mirror (R-CUR-017) | about 20 s | the npm stub with a search route of 50 lines added |
 | End-to-end, per format, in the format's own leg (Q-CUR-161) | what only the client shows: what it prints at the refusal of a remote in mode `onlyAllowed` (npm's `E403` with the text, `dotnet restore`'s warning with the text and `NU1301`, Docker's `error from registry:` with the text, APT's bare `403` from the remote's unchanged index, H-1726, `ansible-galaxy`'s message with the text); after an allow of one version npm (`^1.0.0`), NuGet (`2.*`) and `ansible-galaxy` take the allowed version, not the newer one, and `docker pull` and `apt-get install` succeed; a version downloaded ahead through the queue and then allowed is fetched by the client from the cache (the stub's count) | 2.7 to 11.4 s per leg (measured 2026-11-24, [e2e.md](../developer/e2e.md#what-a-new-format-adds-to-the-tests)) | one or two packages of the leg's test upstream, bytes to kilobytes |
 | Web unit and layout checks | R-CUR-018 | seconds; about 20 screens more in the layout walk | the dev profile's seed |
 

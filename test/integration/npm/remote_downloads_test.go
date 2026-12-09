@@ -22,20 +22,30 @@ import (
 // the role all runs the rows; the dispatch task is run through the system tasks' API where a test waits for a next attempt instead of
 // the minute of its schedule.
 
-// downloadsEnv is newRemoteEnv with lead as a Maintainer (manage) of npm-remote and one replica of the role all, which keeps at most two
-// downloads in sync per repository (R-CUR-027's bound, reached by TestR_CUR_027_…).
+// downloadsEnv is newRemoteEnv with lead as a Maintainer (manage) of npm-remote and of npm-public, and one replica of the role all,
+// which keeps at most two downloads in sync per repository (R-CUR-027's bound, reached by TestR_CUR_027_…). npm-public is a remote of
+// the public registry, whose names the replica connects to the stub: its scopes are the levels of the upstream catalogue (R-CUR-007).
 func downloadsEnv(t *testing.T) (*renv, *testenv.Replica) {
 	t.Helper()
 	r := newRemoteEnv(t, remoteOptions{Valkey: true, Env: []string{
 		"QUADER_LIMITS_FLUSH_INTERVAL=200ms", "QUADER_LIMITS_USAGE_FLUSH_INTERVAL=1s", "QUADER_JOBS_POLL_INTERVAL=200ms",
 		"QUADER_PROXY_DOWNLOADS_MAX_SYNCS_PER_REPOSITORY=2",
 	}})
-	r.st.Policy("npm-remote-managers", []string{"read", "manage"}, []string{rRemote}, r.lead)
-	rep := r.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", Endpoints: customersEndpoint})
+	r.st.Repository(rPublic, "remote", "npm", r.remoteConfig(3600, map[string]any{"url": "https://" + publicHost + "/"}, nil))
+	r.st.Policy("npm-remote-managers", []string{"read", "manage"}, []string{rRemote, rPublic}, r.lead)
+	stub := r.run.Addr
+	rep := r.st.Start(t, testenv.ReplicaOptions{Name: "all-1", Role: "all", Endpoints: customersEndpoint, DialOverride: map[string]string{
+		publicHost + ":443": stub, npmstub.DefaultReplicationHost + ":443": stub,
+	}})
 	return r, rep
 }
 
-const downloadsPath = "/api/v1/projects/" + testenv.DefaultProject + "/repositories/" + rRemote
+const (
+	downloadsPath = "/api/v1/projects/" + testenv.DefaultProject + "/repositories/" + rRemote
+	// rPublic is the remote of the public registry of downloadsEnv, and publicHost the registry's name.
+	rPublic    = "npm-public"
+	publicHost = "registry.npmjs.org"
+)
 
 // startDownload posts a download ahead and answers the status and the body.
 func (r *renv) startDownload(rep *testenv.Replica, token string, body map[string]any) testenv.Answer {
@@ -227,6 +237,46 @@ func TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage(t *testing.T) {
 		}
 		if n := r.st.Number(`SELECT count(*) FROM remote_download WHERE bulk_id = $1::uuid AND version IN ($2, $3)`, id, v(1), v(2)); n != 2 {
 			t.Errorf("%d rows of the bulk are %s and %s, want both", n, v(1), v(2))
+		}
+	})
+
+	// A sub-section of the upstream (R-CUR-010, R-CUR-007): a scope of the public registry. A registry that lists no levels refuses it with
+	// its reason; the preview counts no versions (section_uncounted, the scope's listing tells no count); the bulk is expanded through the
+	// catalogue's level and lookup, bounded by maxVersions, into rows that end done. Data: three packages of one version each, a tarball of
+	// a few hundred bytes each.
+	t.Run("R-CUR-010 a sub-section is previewed and downloaded through the catalogue", func(t *testing.T) {
+		for _, n := range []string{"@acme/a", "@acme/b", "@acme/c"} {
+			if err := r.stub.Publish(n, "1.0.0", nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		body := map[string]any{"level": "section", "section": "@acme", "maxVersions": 2}
+		if a := r.st.Do(rep, http.MethodPost, downloadsPath+"/downloads/preview", r.tokL, body); a.Status != http.StatusBadRequest ||
+			!strings.Contains(string(a.Body), "catalogue_not_offered") || !strings.Contains(string(a.Body), "This npm registry lists no scopes.") {
+			t.Errorf("the preview of a scope of a registry that lists none: %d %s", a.Status, a.Body)
+		}
+		public := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/" + rPublic
+		pv := r.st.Do(rep, http.MethodPost, public+"/downloads/preview", r.tokL, body)
+		if m := pv.JSON(t); pv.Status != http.StatusOK || m["packages"] != nil || m["versions"] != nil || m["note"] != "section_uncounted" {
+			t.Fatalf("the preview of the scope: %d %s", pv.Status, pv.Body)
+		}
+		a := r.st.Do(rep, http.MethodPost, public+"/downloads", r.tokL, body)
+		if a.Status != http.StatusAccepted {
+			t.Fatalf("the bulk of the scope: %d %s", a.Status, a.Body)
+		}
+		bulk := a.JSON(t)["bulk"].(map[string]any)["id"].(string)
+		r.runDispatch(rep)
+		var got map[string]any
+		testenv.WaitFor(t, "the bulk's two rows done", 60*time.Second, func() bool {
+			got = r.st.Do(rep, http.MethodGet, public+"/download-bulks/"+bulk, r.tokL, nil).JSON(t)
+			rows, _ := got["rows"].(map[string]any)
+			if got["state"] == "expanding" || got["state"] == "queued" {
+				r.runDispatch(rep)
+			}
+			return got["versionsQueued"] == float64(2) && rows["done"] == float64(2)
+		})
+		if n := r.st.Number(`SELECT count(*) FROM remote_download WHERE bulk_id = $1::uuid AND name LIKE '@acme/%'`, bulk); n != 2 {
+			t.Errorf("the bulk queued %d rows of @acme, want 2: %v", n, got)
 		}
 	})
 }

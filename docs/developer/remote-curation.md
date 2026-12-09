@@ -190,7 +190,7 @@ Tests and what they cost (each run once):
 | `TestR_CUR_009_TheRowsCarryTheRepositorysStateAndAReaderSeesWhatIsDelivered` (area `npm`) | integration | about 0.9 s | the stub's corpus, one tarball |
 | `TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed` (area `debremote`) | integration | about 1.6 s (it looks the package up before the parse and waits on the catalogue, Q-CUR-164) | the stub archive |
 | `TestR_CUR_009_TheCatalogueSaysStoredOfATagARemotePulledThrough` (area `ociremote`) | integration | about 2.3 s | the stub's image `acme/b`: one index of 1.3 KB pulled |
-| `TestR_CUR_010_ASubSectionIsPreviewedAndDownloadedThroughTheCatalogue` (area `ansibleremote`) | integration | about 3.2 s | two archives of the stub's corpus |
+| `TestR_CUR_010_TheSectionPreviewCountsWhatTheUpstreamTells` (`internal/api/v1`): a sub-section's preview names the level's count where the upstream tells one, none where it does not, and never versions or bytes; the sub-section of `TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage` (area `npm`) previews and downloads a scope of the public registry through the catalogue | unit; integration | microseconds; see [test-cost.md](test-cost.md#20-the-version-plan-in-the-kit-and-the-download-ahead-tests-of-the-areas-2026-12-09) | none; three packages the stub publishes |
 | the preview's counts in `TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage` (area `npm`) | integration | unchanged | unchanged |
 | kit check 22's README case of npm, NuGet and Ansible Galaxy (R-CUR-028) | unit | milliseconds per format | npm `left-pad-readme.json` 5 KB; NuGet `newtonsoft.json-13.0.4-readme.md` 2 KB; Ansible `gal-docs-blob.json` 0.5 KB |
 | `TestR_CUR_028_TheReadmeCall` (`internal/remotecuration/catalogue`), `TestR_CUR_028_TheReadmeOfANuGetPackageIsAskedWhereTheTemplateNamesIt`, `TestR_CUR_028_AGalaxysFactsAndReadmes`, `TestR_CUR_028_AnAddressIsALinkOnlyForHTTPAndHTTPS`, `TestR_CUR_028_TheFactsOfAnUpstreamPackageAreTheSchemas` | unit | milliseconds to microseconds | a few hundred bytes; the engine's test builds one README of 1 MiB in memory to hold the bound |
@@ -201,8 +201,8 @@ Tests and what they cost (each run once):
 | the lookup's short description in `TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed` (area `debremote`) | integration | one lookup more, milliseconds | unchanged |
 | `upstream-docs.spec.ts` | Vitest | about 1 s | canned answers |
 
-What a leg gains: the unit job well under a second; the integration shards about 9.8 s (npm 2.7 s, debremote 1.5 s, ansibleremote
-3.2 s, ociremote 2.3 s). A new format adds its `catalogue.go`, a kit fixture of a few kilobytes and no integration case of its own unless its catalogue
+What a leg gains: the unit job well under a second; the integration shards about 6.6 s (npm 2.7 s and the sub-section, debremote 1.5 s,
+ociremote 2.3 s). A new format adds its `catalogue.go`, a kit fixture of a few kilobytes and no integration case of its own unless its catalogue
 reads rows of its own (as Debian's).
 
 ## R4 · Downloads ahead and the queue
@@ -248,13 +248,16 @@ Tests and what they cost (each run once, R-CUR-022):
 | `TestR_CUR_010_APersonsDownloadOfOneVersionIsChargedToThePerson` (`internal/limits`) | unit | milliseconds | none |
 | `TestR_CUR_014_AFillWithoutAClientIsNoRefusedDownload` (`internal/vuln/enforce`) | unit | milliseconds | none |
 | `TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage`, `TestR_CUR_011_AFailureInItsOwnWordsAndTheRetries` (area `npm`) | integration | about 4 s each (the range's subtest 0.1 s of it) | the stub's corpus: one package of three versions; for the range another package of at least four, two tarballs queued |
-| `TestR_CUR_010_…` of the areas `nuget`, `ociremote`, `debremote`, `ansibleremote` | integration | about 3 s each | one version of each stub's corpus |
+| the sub-section of `TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage` (area `npm`): a scope of the public registry (a remote `npm-public` whose names the replica connects to the stub), refused on a registry that lists none, previewed uncounted, expanded through the catalogue's level and lookup into two rows that end done | integration | see [test-cost.md](test-cost.md#20-the-version-plan-in-the-kit-and-the-download-ahead-tests-of-the-areas-2026-12-09) | three packages the stub publishes, one tarball of a few hundred bytes each |
+| kit check 28 of npm, NuGet, OCI, Debian, Ansible Galaxy and the test format: the download ahead's and the mirror pass's plan of one version stored on the in-memory host, a later download without the upstream's files, the probe hand-off ([checks_plan.go](../../internal/formats/formattest/checks_plan.go)); `TestR_CUR_011_KitCheck28` (`internal/formats/formattest/testformat`) | unit | below 10 ms per format; the test format's test about 0.2 s, 1.5 s under the race detector (every check per defect) | the Delivery fixture's two versions, bytes to a few kilobytes |
+| `TestR_CUR_010_ADownloadAheadOfAVersionStoresTheFilesTheParsedIndexesList` (area `debremote`): the files Debian's parsed indexes list in PostgreSQL (`AnyIndex`), which the kit's twin does not hold | integration | about 1.3 s | the stub's stable suite |
 | the existing `TestR_REPO_065_*` against the row, one more assertion of the row's counters | integration | unchanged | unchanged |
 | `TestR_CUR_027_ADueSyncStartsABulkOnceAtATime`, `TestR_CUR_027_ASyncsExpansionLeavesOutWhatIsStoredAndWhatIsNotDelivered` ([sync_test.go](../../internal/remotecuration/queue/sync_test.go)) | unit | milliseconds | none (the store in memory, a fixed clock) |
 | `TestR_CUR_027_ASyncRunsAgainAndStoresWhatIsNewAndDelivered` (area `npm`), `TestR_CUR_027_ASyncFetchesATagThatMovedAgain` (area `ociremote`) | integration | about 4 s each | three tarballs and two the stub publishes; one image of the OCI stub moved once |
 
-What a leg gains: the unit job well under a second; the integration shards about 20 s together (npm 8 s, four formats 3 s each). A new
-format adds its `version_probe.go` and one `TestR_CUR_010_…` of about 3 s in its own area.
+What a leg gains: the unit job well under a second; the integration shards about 10 s together (npm 8 s and its sub-section, Debian
+1.3 s). A new format adds its `version_probe.go` and kit check 28 over its Delivery fixture, milliseconds; an integration case of its own
+only where its plan reads rows of its own store, as Debian's does.
 
 ## R2b · Requests, examination, retention
 
