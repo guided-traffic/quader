@@ -8,7 +8,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 1. **The [format readiness plan](plans/format-readiness-plan.md), step by step in its order** (the owner, 2026-12-08: new formats
    only after the work before them is done). It holds the green base (the four red legs of the nightly 48069772257 and the flakes),
-   the harness regression of 2026-11-29, the kit move, CI that grows by a rule, the format onboarding, W99-S, R-CI-024 and the
+   the harness regression of 2026-11-29, the kit move, CI that grows by a rule, the format onboarding, W99-S and the
    FULL.md statuses, and the gate that ends it.
 2. **The security gaps of 2026-12-01, to close** (the owner, 2026-12-09: "können jetzt bearbeitet und geschlossen werden"),
    with H-1052 (a) after his answer below, in the packages of
@@ -27,7 +27,7 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   stored `.nupkg` is not built, and the reindex has no screen (API only; Debian's index state has the action).
 - **npm deploy without the npm client** ([R-NPM-036](../spec/formats/npm.md#r-npm-036--deploy-a-tarball-without-the-npm-client)):
   `PUT /files/…` with a `.tgz` and the deploy dialog; `/files/` answers 409 for npm today.
-- **Paths for data that older releases stored**: the background fill of `version_sort_key` and NuGet's `nuget-contents` job for
+- **Paths for data that older releases stored** (in work): the background fill of `version_sort_key` and NuGet's `nuget-contents` job for
   versions stored before its reader. Pre-alpha keeps no data migration path (CLAUDE.md); remove each that is Go code, as
   package 3.2 of the kit move removed NuGet's reclassification of 0.9.0's rows. An applied SQL migration stays.
 - **Permission explainer, the rest** ([R-UI-028](../spec/api-and-ui.md#r-ui-028--effective-permission-explainer)): the entry
@@ -43,42 +43,46 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **The platform matrix starts no pod**: [R-HA-049](../spec/ha-and-helm.md#r-ha-049--platform-prerequisites-and-network-locality)
   is partly built ([H-805](../spec/ha-and-helm.md#h-805--the-platform-matrix-installs-the-chart-and-starts-no-pod)); the smoke
   subset of R-HA-052 on the `k8s-matrix` legs is missing. The beta's one exit criterion named as not met.
-- **`make npm-reference-check` runs in no CI job**: wire it into a workflow or drop the target.
-- **A glossary check**: a unit test that fails when one thing has two words in the translations (seven pairs seen on 2026-11-25;
+- **`make npm-reference-check` runs in no CI job** (in work): wire it into a workflow or drop the target.
+- **A glossary check** (in work): a unit test that fails when one thing has two words in the translations (seven pairs seen on 2026-11-25;
   `web/scripts/i18n-check.mjs` checks long compounds only).
-- **`/docs` errors**: an error other than 401 still answers as a problem body, not a page.
+- **`/docs` errors** (in work): an error other than 401 still answers as a problem body, not a page.
 - **The coverage line's reasons link nowhere**: a repository's own scanning switch and `matchPublicAdvisories` have no screen (API
   only), so the lines `off_repository`, `not_matched` and `unknown_upstream` of the report (Q-UI-1870) link once repository settings
   have that section.
-- **Self-refreshing lists' sort keys**: after the job list's double row, the other sixteen lists that page and refresh themselves
+- **Self-refreshing lists' sort keys** (in work): after the job list's double row, the other sixteen lists that page and refresh themselves
   were never checked for a stable keyset order.
 - **Signature repairs' leftovers**: a refreshed public Sigstore root raises the anchor epoch but computes no `log_entry_invalid`
   verdict again; removing a block a check names fails on the foreign key and is retried; the lock order's freedom from deadlock is
   reasoned, not shown against PostgreSQL.
-- **UI points builders reported and nobody reworked**: a refused version's install box still offers its command beside the banner
+- **UI points builders reported and nobody reworked** (in work): a refused version's install box still offers its command beside the banner
   (malware or signature refusal); dashboard rows show the storage path under the name; a previous signing identity's expiry is grey
   where an expired anchor's date is amber; the System repositories' Format and Class columns sit about 120 px right of the list's;
-  the project switcher lists Upstream under **Your projects**; the signing identity's dialogs and hint speak of "your company's CA"
-  (`signing-dialogs.ts`, `signing-identity.html`), where Quader is for anyone and a CA may be anyone's (the owner, 2026-12-09).
+  the project switcher lists Upstream under **Your projects**; the signing identity's dialogs and hint speak of "your company's CA" (in work)
+  (`signing-dialogs.ts`, `signing-identity.html`), where Quader is for anyone and a CA may be anyone's (the owner, 2026-12-09);
+  the claim tester's trace tables scroll sideways at 390 px (R-CI-024 P4's render walk, the first to evaluate claims).
   Check each on the current screens, rework what holds.
 
 - **Delete a switched-off remote's cache** (R-UI-011, not built): asked on 2026-12-03 and decided by the development agent on
   2026-12-09 from his rules (simple by default, details on demand): the remote's detail view offers the action with a
   confirmation, the status sentence links to it; the cleanup rules on remotes stay the automatic path.
-- **A pending link's sign-in, the rest** (P-PEND's builder, decided by the development agent on 2026-12-09): a sign-in at a public
+- **A pending link's sign-in, the rest** (P-PEND's builder, decided by the development agent on 2026-12-09; in work): a sign-in at a public
   issuer that may not claim a pending link answers `username_taken`, which misleads the real person; it gets a failure reason of its
   own (`pending_link_unverified`) with its sentence on the login page. And a user's PATCH takes a `subject` for a pending identity,
   so an administrator links an existing pending user without creating the user again.
-- **A file link, the rest** (P-LNK's builder, 2026-12-09): a test in the Bastion area whether a permission entry of the feed drops a
+- **A file link, the rest** (P-LNK's builder, 2026-12-09; in work): a test in the Bastion area whether a permission entry of the feed drops a
   kept link answer sooner, then H-2878's bound worded from it; `ResolveLink` marks a link used before its creator is checked, so a
   refused link still moves the mark: the mark moves after `decideLink`.
-- **A remote's password hint while its address changes** (P-REM's builder, decided on 2026-12-09): editing a remote with a stored
+- **A remote's password hint while its address changes** (P-REM's builder, decided on 2026-12-09; in work): editing a remote with a stored
   password and a new URL still says "Leave the field empty to keep it", though the save then asks for the password again; the hint
   changes while the address differs from the stored one (i18n and renders).
-- **A user marked external keeps what was issued before** (P-EXT's builder, 2026-12-09;
+- **A user marked external keeps what was issued before** (P-EXT's builder, 2026-12-09; in work;
   [H-2879](../security/visibility.md)): a technical token, a secret or a CI mapping an Owner issued before being marked external
   keeps reading as internal, and so does an account enabled again; revoke or mark them when the flag is set, as a package of its own.
-- **npm signing work under a key npm cannot use** (P-SIG's builder, 2026-12-09): while the signing identity holds a P-384 or RSA key,
+- **An edit from the CI view drops a mapping's labels** (R-CI-024 P4's builder, 2026-12-09; in work): `mappingInputOf`
+  (`web/src/app/features/ci/ci-view-model.ts`) builds the saved body without `labels`, the picker's display texts (R-CI-038), so
+  enabling a mapping or narrowing its grants there sends none; whether the save then clears the stored ones is not checked.
+- **npm signing work under a key npm cannot use** (P-SIG's builder, 2026-12-09; in work): while the signing identity holds a P-384 or RSA key,
   npm packages stay unsigned (Q-SIG-53), but a stored npm version still queues its signing work, which then does nothing; the work
   is not queued while the identity's key is not P-256.
 
