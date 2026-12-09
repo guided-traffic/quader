@@ -24,7 +24,7 @@ import { UnconfirmedNote, unconfirmedNoteText } from './ci-common';
 import { tierLabel } from './ci-model';
 import { ciKindLabel } from './ci-system-names';
 import { InlineActionsDialog, InlineActionsData, MappingEditorData, MappingEditorDialog, saveMapping } from './ci-view-dialogs';
-import { actionsText, grantSource, mappingInputOf, pipelineName, pipelinePins, reachText, withoutGrant, withoutSelector } from './ci-view-model';
+import { actionsText, derivedNotes, grantSource, mappingInputOf, pipelineName, pipelinePins, reachText, withoutGrant, withoutSelector } from './ci-view-model';
 
 /** The pipelines of one issuer, as one table of the tab. */
 interface IssuerGroup {
@@ -219,6 +219,10 @@ export interface PipelineLinkFilters {
                               }
                               @if (m.mapping.options.allowUnprotectedRefs) {
                                 <p class="note-line"><span class="material-icons" aria-hidden="true">warning</span><span i18n="@@ci.view.unprotected">Writes from unprotected refs too.</span></p>
+                              }
+                              <!-- What follows the job's subject (R-CI-024): the view counts none of it and says so. -->
+                              @for (note of derived(m.mapping.grants); track note) {
+                                <p class="note-line" data-testid="ci-view-derived"><span class="material-icons" aria-hidden="true">person</span><span>{{ note }}</span></p>
                               }
                               <ul class="grant-list">
                                 @for (g of m.grants; track g.kind + (g.policy ?? '') + (g.group ?? '') + (g.ordinal ?? '') + g.actions.join()) {
@@ -477,6 +481,7 @@ export class PipelineList {
   protected readonly source = grantSource;
   protected readonly tier = tierLabel;
   protected readonly noteText = unconfirmedNoteText;
+  protected readonly derived = derivedNotes;
   protected readonly unconfirmedName = $localize`:@@ci.view.unconfirmed:Unconfirmed`;
 
   constructor() {

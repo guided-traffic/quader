@@ -82,6 +82,18 @@ export function describeCiProblem(code: string | null): string | null {
       return $localize`:@@problem.ci.outside-own-rights:This is beyond your own rights in the project: a Maintainer's mapping grants only what the Maintainer holds itself.`;
     case 'mappings_outside_delegation':
       return $localize`:@@problem.ci.mappings-outside-delegation:The change would leave mappings of the delegation outside it. Change or delete them first.`;
+    case 'derived_grant_not_allowed_in_tier':
+      return $localize`:@@problem.ci.derived-not-in-tier:Not in this mapping: service accounts and groups from a claim belong to the mappings of the whole issuer, and the bound by the person who started the job to every mapping but the one every job reads with.`;
+    case 'unknown_service_account':
+      return $localize`:@@problem.ci.unknown-service-account:No service account has this name.`;
+    case 'claim_groups_on_public_issuer':
+      return $localize`:@@problem.ci.claim-groups-public:This issuer is public: anyone can create a group at its CI service and join it, so a claim proves no membership. Groups from a claim are not offered here.`;
+    case 'claim_groups_allowed_unanchored':
+      return $localize`:@@problem.ci.claim-groups-unanchored:Each allowed pattern needs a fixed part, such as gitlab-*: a pattern of only * and ? would let the claim name any group.`;
+    case 'unknown_login_provider':
+      return $localize`:@@problem.ci.unknown-login-provider:This installation has no login provider of this name. Choose one of the list.`;
+    case 'login_provider_issuer_mismatch':
+      return $localize`:@@problem.ci.login-provider-mismatch:This login provider belongs to another server than the CI system. A person is found only through the login provider of the same server, such as the same GitLab.`;
     case 'invalid_labels':
       return $localize`:@@problem.ci.invalid-labels:A mapping keeps at most 16\u00a0labels of the picker, each of 1 to 256\u00a0characters.`;
     case 'invalid_snippet':

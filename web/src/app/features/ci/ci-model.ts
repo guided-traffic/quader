@@ -1,4 +1,4 @@
-import { CiCondition, CiGrants, CiInlineGrant, CiMapping, CiMappingInput } from '../../api/ci-api';
+import { CiCondition, CiGrants, CiInlineGrant, CiMapping, CiMappingInput, CiTriggeringUser } from '../../api/ci-api';
 import { ClaimPath, ProfileFacts } from './ci-profiles';
 
 /*
@@ -134,7 +134,10 @@ const PRESENT = $localize`:@@ci.summary.present:is present`;
 const ABSENT = $localize`:@@ci.summary.absent:is absent`;
 const IGNORE_CASE = $localize`:@@ci.summary.ignore-case:(ignoring case)`;
 
-/** The grants of a mapping as short lines for a list: policies, groups and each inline grant. */
+/**
+ * The grants of a mapping as short lines for a list: policies, groups, each inline grant, and what follows the job's subject
+ * (R-CI-024): the service accounts, the groups a claim names and the bound by the person who started the job.
+ */
 export function summarizeGrants(g: CiGrants): string[] {
   const out: string[] = [];
   for (const p of g.policies ?? []) out.push($localize`:@@ci.grant.policy:Policy ${p}:policy:`);
@@ -144,6 +147,11 @@ export function summarizeGrants(g: CiGrants): string[] {
     const include = (patterns?.include ?? []).join(', ') || '*';
     out.push(`${i.actions.join(', ')}: ${i.repositories.join(', ')} · ${include}`);
   }
+  for (const a of g.serviceAccounts ?? []) out.push($localize`:@@ci.grant.service-account:Service account ${a}:account:`);
+  if (g.groupsFromClaim) {
+    out.push($localize`:@@ci.grant.claim-groups:Groups named in the claim ${g.groupsFromClaim.claim}:claim:, within ${g.groupsFromClaim.allowed.join(', ')}:patterns:`);
+  }
+  if (g.triggeringUser) out.push($localize`:@@ci.grant.triggering-user:Only what the person who started the job may do`);
   return out;
 }
 
@@ -175,6 +183,29 @@ export interface InlineRow {
   readonly ownership: '' | 'bind_project' | 'none';
 }
 
+/**
+ * The groups a claim of the job names (R-CI-024, Q-CI-102): off unless ticked; the fields keep what they hold while it is off, so a
+ * tick back restores them.
+ */
+export interface ClaimGroupsForm {
+  readonly on: boolean;
+  readonly claim: string;
+  readonly template: string;
+  /** One glob per line. */
+  readonly allowed: string;
+}
+
+/** The bound by the person who started the job (R-CI-024, Q-CI-103): off unless ticked. */
+export interface TriggeringUserForm {
+  readonly on: boolean;
+  /** An ID of `auth.oidc.providers`. */
+  readonly loginProvider: string;
+  readonly ifUnknown: NonNullable<CiTriggeringUser['ifUnknown']>;
+}
+
+export const NO_CLAIM_GROUPS: ClaimGroupsForm = { on: false, claim: '', template: '', allowed: '' };
+export const NO_TRIGGERING_USER: TriggeringUserForm = { on: false, loginProvider: '', ifUnknown: 'deny' };
+
 export interface MappingForm {
   readonly name: string;
   readonly description: string;
@@ -184,6 +215,10 @@ export interface MappingForm {
   readonly policies: readonly string[];
   readonly groups: readonly string[];
   readonly inline: readonly InlineRow[];
+  /** The grants that follow the job's subject (R-CI-024): service accounts by name, the groups of a claim, the person's bound. */
+  readonly serviceAccounts: readonly string[];
+  readonly claimGroups: ClaimGroupsForm;
+  readonly triggeringUser: TriggeringUserForm;
   readonly maxTtlSeconds: string;
   readonly allowUnprotectedRefs: boolean;
   /** The picker's display texts of the values the condition compares (R-CI-038): a repository's ID → its path. */
@@ -233,6 +268,9 @@ export function emptyMappingForm(priority: number, firstClaim = ''): MappingForm
     policies: [],
     groups: [],
     inline: [],
+    serviceAccounts: [],
+    claimGroups: NO_CLAIM_GROUPS,
+    triggeringUser: NO_TRIGGERING_USER,
     maxTtlSeconds: '',
     allowUnprotectedRefs: false,
     labels: {},
@@ -249,16 +287,28 @@ export function formFromMapping(m: CiMapping): MappingForm {
     policies: m.grants.policies ?? [],
     groups: m.grants.groups ?? [],
     inline: (m.grants.inline ?? []).map(inlineFromGrant),
+    serviceAccounts: m.grants.serviceAccounts ?? [],
+    claimGroups: m.grants.groupsFromClaim
+      ? { on: true, claim: m.grants.groupsFromClaim.claim, template: m.grants.groupsFromClaim.template, allowed: m.grants.groupsFromClaim.allowed.join('\n') }
+      : NO_CLAIM_GROUPS,
+    triggeringUser: m.grants.triggeringUser
+      ? { on: true, loginProvider: m.grants.triggeringUser.loginProvider, ifUnknown: m.grants.triggeringUser.ifUnknown ?? 'deny' }
+      : NO_TRIGGERING_USER,
     maxTtlSeconds: m.maxTtlSeconds ? String(m.maxTtlSeconds) : '',
     allowUnprotectedRefs: m.options.allowUnprotectedRefs === true,
     labels: m.labels ?? {},
   };
 }
 
-/** The write body of a mapping; a project's mapping sends no groups (they are refused there, Q-CI-26). */
+/**
+ * The write body of a mapping. A project's mapping sends no groups and no service accounts (they are refused there, Q-CI-26,
+ * Q-CI-99); the groups of a claim and the person's bound go only while ticked.
+ */
 export function inputFromForm(f: MappingForm, project: string | null): CiMappingInput {
   const priority = Number.parseInt(f.priority, 10);
   const ttl = Number.parseInt(f.maxTtlSeconds, 10);
+  const cg = f.claimGroups;
+  const tu = f.triggeringUser;
   return {
     name: f.name.trim(),
     description: f.description.trim(),
@@ -269,6 +319,10 @@ export function inputFromForm(f: MappingForm, project: string | null): CiMapping
       policies: [...f.policies],
       ...(project ? {} : { groups: [...f.groups] }),
       inline: f.inline.map(grantFromInline),
+      // Sent only when set, as the server answers it: an untouched mapping then compares equal to the stored one.
+      ...(f.serviceAccounts.length > 0 && !project ? { serviceAccounts: [...f.serviceAccounts] } : {}),
+      ...(cg.on && !project ? { groupsFromClaim: { claim: cg.claim.trim(), template: cg.template.trim(), allowed: lines(cg.allowed) } } : {}),
+      ...(tu.on ? { triggeringUser: { loginProvider: tu.loginProvider, ifUnknown: tu.ifUnknown } } : {}),
     },
     maxTtlSeconds: Number.isFinite(ttl) && ttl > 0 ? ttl : null,
     options: { allowUnprotectedRefs: f.allowUnprotectedRefs },
@@ -295,6 +349,20 @@ function literals(n: CondNode): string[] {
 export function labelsInUse(match: CondNode, labels: Readonly<Record<string, string>>): Record<string, string> {
   const used = new Set(literals(match));
   return Object.fromEntries(Object.entries(labels).filter(([k]) => used.has(k)));
+}
+
+/** Whether the form holds a grant that follows the job's subject (R-CI-024): its disclosure opens then (Q-UI-1862). */
+export function followsSubject(f: Pick<MappingForm, 'serviceAccounts' | 'claimGroups' | 'triggeringUser'>): boolean {
+  return f.serviceAccounts.length > 0 || f.claimGroups.on || f.triggeringUser.on;
+}
+
+/**
+ * What a new tick of **Add the groups a claim names** puts in the fields, each a value in the field (Q-UI-1862): GitLab's
+ * `groups_direct`, and the issuer's name as the prefix that the template gives every group and the one allowed glob holds, so that
+ * the claim names groups of this issuer's prefix only (H-2858's reserved prefix).
+ */
+export function claimGroupsDefaults(issuer: string, kind: string | undefined): ClaimGroupsForm {
+  return { on: true, claim: kind === 'gitlab' ? 'groups_direct' : '', template: `${issuer}-{{ value | slug }}`, allowed: `${issuer}-*` };
 }
 
 /* ---- the hints that mirror the save-time rules (the server decides) ---- */

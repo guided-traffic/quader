@@ -4,7 +4,7 @@ Status: built in beta phase 5 (2026-11-03) for GitLab: R-CI-001 to R-CI-021 and 
 [ci-federation.md](../developer/ci-federation.md); GitHub, Bitbucket and every other CI system (R-CI-025, R-CI-026, R-CI-031 to
 R-CI-034) by package P1, the issuers available to projects (R-CI-035) by package P2, the CI view (R-CI-036) by package P3, the
 provider connections (R-CI-037) by package P4, the pipeline picker (R-CI-038) by package P5 and the read of every job of an issuer
-(R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07 and its screens on 2026-12-08. R-CI-024 is built in its server and API on 2026-12-09, its screens stay P1; of R-CI-027 the snippet for the delegate who owns a mapping; its snippets of GitLab, GitHub and Bitbucket are built (P1). R-CI-022
+(R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07 and its screens on 2026-12-08. R-CI-024 is built in its server, API and screens on 2026-12-09; of R-CI-027 the snippet for the delegate who owns a mapping; its snippets of GitLab, GitHub and Bitbucket are built (P1). R-CI-022
 is withdrawn by the owner
 ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)).
 
@@ -2615,7 +2615,8 @@ of the delegation's tier.
 ### R-CI-024 · Grants derived from the job's subject
 Priority: **P1** · Covers: CIOIDC-012, CIOIDC-010
 
-Built in its server and API on 2026-12-09; the screens are not built. The save checks the three kinds (below), the exchange resolves
+Built in its server, API and screens on 2026-12-09 (the screens: [api-and-ui.md](api-and-ui.md) R-UI-035, R-UI-036, Q-UI-1862 to
+Q-UI-1864). The save checks the three kinds (below), the exchange resolves
 the triggering user, the claim groups and `DerivedReadOnly` in its transaction and freezes their IDs in the bundle
 (`claims.FrozenVersion` 6, [Q-CI-105](#q-ci-105--the-exchange-resolves-the-triggering-user-in-its-transaction-and-refuses-per-tier)
 to [Q-CI-108](#q-ci-108--the-exchange-scope-counts-the-derived-principals-the-dry-run-shows-the-claim-groups)), and every request

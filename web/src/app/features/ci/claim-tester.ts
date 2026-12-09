@@ -1,10 +1,10 @@
 import { Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { CiApi, CiEvaluateResult, CiIssuerChoice, CiLeafResult, CiMapping, CiProfile } from '../../api/ci-api';
+import { CiApi, CiClaimGroupOutcome, CiEvaluateResult, CiIssuerChoice, CiLeafResult, CiMapping, CiProfile } from '../../api/ci-api';
 import { ApiError } from '../../api/problem';
 import { formatDuration } from '../../shared/access/duration';
 import { SelectField, SelectOption } from '../../shared/access/fields';
 import { asApiError } from '../../shared/paged-resource';
-import { CiWarnings, DelegationScope, ciRoutes } from './ci-common';
+import { CiWarnings, DelegationScope, ciRoutes, claimGroupReasonText } from './ci-common';
 import { claimsSatisfying, newId, parseClaimsInput, summarizeGrants, tierLabel } from './ci-model';
 import { IssuerProfileInput, profileOf, sampleClaimsOf } from './ci-profiles';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -75,7 +75,8 @@ export function ciFailureText(failure: string): string {
  * in the future the screen says it is still a credential. The claims live in this component's signals;
  * nothing is written to browser storage and everything is gone when the route is left. With a project
  * the dry run covers the project's tier only (Q-CI-26), with a delegation that delegation's tier only (R-CI-023), whose delegate
- * reads the issuer's facts from the delegation.
+ * reads the issuer's facts from the delegation. The names a matched mapping's `groupsFromClaim` rendered are rows of their own, each with
+ * the group it adds or why it adds none (R-CI-024, Q-CI-108); the dry run finds no triggering user and no service account and says so.
  */
 @Component({
   selector: 'quader-ci-claim-tester',
@@ -227,8 +228,9 @@ export function ciFailureText(failure: string): string {
                     @for (l of entry.leaves; track l.pointer) {
                       <tr [class.failed]="!l.passed">
                         <th scope="row" translate="no"><code>{{ l.claim }}</code> {{ l.operator }}</th>
-                        <td translate="no">{{ l.expected.join(', ') }}</td>
-                        <td translate="no">{{ actual(l) }}</td>
+                        <!-- A list of values, or a pattern, wraps (R-UI-171): it is no single identifier. -->
+                        <td translate="no" class="wrap">{{ l.expected.join(', ') }}</td>
+                        <td translate="no" class="wrap">{{ actual(l) }}</td>
                         <td>
                           @if (l.passed) {
                             <span class="ok"><span class="material-icons" aria-hidden="true">check_circle</span> <ng-container i18n="@@ci.test.pass">Passed</ng-container></span>
@@ -253,6 +255,40 @@ export function ciFailureText(failure: string): string {
               <li>{{ line }}</li>
             }
           </ul>
+          @if (g.triggeringUser || (g.serviceAccounts ?? []).length > 0) {
+            <p class="muted" data-testid="ci-test-not-resolved" i18n="@@ci.test.not-resolved">
+              The dry run finds neither the person who started the job nor the service accounts: they are read when a real token is issued and used.
+            </p>
+          }
+        }
+        @if (r.claimGroups.length > 0) {
+          <!-- The names the claim gave, each with the group it adds or why it adds none (R-CI-024, Q-CI-108). -->
+          <h3 i18n="@@ci.test.claim-groups">Groups from the claim</h3>
+          <div class="scroll" data-testid="ci-test-claim-groups">
+            <table class="data claim-groups">
+              <caption class="visually-hidden" i18n="@@ci.test.claim-groups">Groups from the claim</caption>
+              <thead>
+                <tr>
+                  <th scope="col" i18n="@@ci.test.col.claim-name">Name</th>
+                  <th scope="col" i18n="@@ci.test.col.result">Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of r.claimGroups; track c.name) {
+                  <tr [class.failed]="!c.groupId">
+                    <th scope="row" translate="no" class="wrap-name">{{ c.name }}</th>
+                    <td>
+                      @if (c.groupId) {
+                        <span class="ok"><span class="material-icons" aria-hidden="true">check_circle</span> <ng-container i18n="@@ci.test.claim-group-added">Adds the group</ng-container></span>
+                      } @else {
+                        <span class="bad"><span class="material-icons" aria-hidden="true">cancel</span> <ng-container i18n="@@ci.test.claim-group-ignored">Ignored</ng-container></span>&ngsp;<span class="reason">{{ reason(c) }}</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         }
         @if (r.selected.length > 0 && !r.failure) {
           <h3 i18n="@@ci.test.token">The token that would be issued</h3>
@@ -329,6 +365,15 @@ export function ciFailureText(failure: string): string {
       border-color: var(--quader-status-warn);
     }
     /* The icon stands on the middle of the verdict's first line (R-UI-175): a verdict that wraps at a phone's width keeps it there. */
+    /* Two columns that share the width: a name and a reason wrap inside it, so the table fits a phone's width (R-UI-215). */
+    .claim-groups {
+      table-layout: fixed;
+      inline-size: 100%;
+    }
+    .claim-groups tbody th {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
     .verdict {
       display: flex;
       gap: var(--quader-space-2);
@@ -604,5 +649,6 @@ export class ClaimTester {
   protected grantLines = summarizeGrants;
   protected lifetime = (seconds: number): string => formatDuration(seconds, this.locale);
   protected actual = (l: CiLeafResult): string => (l.absent ? $localize`:@@ci.test.absent:(absent)` : l.actual.join(', '));
+  protected reason = (c: CiClaimGroupOutcome): string => (c.reason ? claimGroupReasonText(c.reason) : '');
   protected leavesCaption = (name: string): string => $localize`:@@ci.test.leaves-caption:Conditions of ${name}:name:`;
 }

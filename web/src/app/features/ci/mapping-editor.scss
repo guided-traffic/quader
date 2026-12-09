@@ -175,3 +175,14 @@ quader-select-field {
 .pick-row .btn .material-icons {
   font-size: 1.125rem;
 }
+
+// The grants that follow the job's subject (Q-UI-1862): a fold under the inline grants, apart from their button.
+.derived {
+  margin-block-start: var(--quader-space-4);
+}
+
+// In the fold's stack its gap alone parts the rows: a paragraph's own margins doubled it (the hint under the person's switch and the
+// warning under the selects stood 40 px off, 2026-12-09).
+.derived .stack > :is(p, .hint, .form-grid) {
+  margin-block: 0;
+}

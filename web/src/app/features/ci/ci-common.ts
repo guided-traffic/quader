@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { CiWarning } from '../../api/ci-api';
+import { CiIgnoredClaimGroupReason, CiWarning } from '../../api/ci-api';
 import { reasonPhrase } from '../../api/problem';
 
 /**
@@ -29,6 +29,25 @@ export function ciWarningText(w: CiWarning): string {
       return $localize`:@@ci.warning.scope-not-checked:The scope asks for ${names}:items:, which only a listed policy or group can give; the dry run reads no policy and took them as held.`;
     case 'derived_grants_read_only':
       return $localize`:@@ci.warning.derived-read-only:The service accounts and the groups from a claim give this mapping read only: its condition fails a rule a mapping that writes has to meet. Pin the project and require a protected ref to let them write.`;
+  }
+}
+
+/**
+ * Why a name a claim gave adds no group (R-CI-024, Q-CI-107), in the screen's words: the claim tester's rows and an issuance's
+ * ignored names.
+ */
+export function claimGroupReasonText(reason: CiIgnoredClaimGroupReason): string {
+  switch (reason) {
+    case 'not_allowed':
+      return $localize`:@@ci.claim-group.not-allowed:no allowed pattern matches it`;
+    case 'invalid_name':
+      return $localize`:@@ci.claim-group.invalid-name:no group can have this name`;
+    case 'no_such_group':
+      return $localize`:@@ci.claim-group.no-such-group:no group has this name`;
+    case 'over_limit':
+      return $localize`:@@ci.claim-group.over-limit:a mapping adds at most 64\u00a0groups of a claim`;
+    case 'public_issuer':
+      return $localize`:@@ci.claim-group.public-issuer:the issuer is public, where a claim proves no membership`;
   }
 }
 

@@ -320,6 +320,135 @@
         @if (writable()) {
           <button class="btn btn-default" type="button" (click)="addInline()" i18n="@@ci.editor.add-grant">Add inline grant</button>
         }
+
+        <!-- The grants that follow the job's subject (R-CI-024): details on demand, closed unless one is set (Q-UI-1862). A reader who
+             may not write sees it only when the mapping holds one: the disabled form would not let it open. -->
+        @if (writable() || subjectSet()) {
+        <quader-disclosure
+          class="derived"
+          data-testid="ci-derived"
+          [level]="3"
+          i18n-heading="@@ci.editor.derived"
+          heading="Grants that follow the job's subject"
+          [hint]="systemTier() ? derivedHint : derivedHintBound"
+          [(expanded)]="derivedOpen"
+        >
+          <div class="stack">
+            @if (fieldError('/grants/triggeringUser'); as text) {
+              <p class="field-error">{{ text }}</p>
+            }
+            <quader-checkbox
+              data-testid="ci-triggering-user"
+              [checked]="form().triggeringUser.on"
+              (checkedChange)="tickTriggeringUser($event)"
+              i18n="@@ci.editor.triggering-user"
+              >Only what the person who started the job may do</quader-checkbox
+            >
+            @if (form().triggeringUser.on) {
+              <p class="muted" i18n="@@ci.editor.triggering-user-hint">
+                Quader finds the person by their account at the login provider below, which has to be the same server as this CI system. The job then does only what that person may do in Quader.
+              </p>
+              <div class="form-grid wide">
+                <quader-select-field
+                  i18n-label="@@ci.editor.login-provider"
+                  label="Login provider"
+                  name="loginProvider"
+                  [options]="providerOptions()"
+                  [loading]="providersLoading() ? loadingProviders : null"
+                  [value]="form().triggeringUser.loginProvider"
+                  (valueChange)="setTriggeringUser({ loginProvider: $event })"
+                  [error]="fieldError('/grants/triggeringUser/loginProvider')"
+                />
+                <quader-select-field
+                  i18n-label="@@ci.editor.if-unknown"
+                  label="If no person is found"
+                  name="ifUnknown"
+                  [options]="ifUnknownOptions"
+                  [value]="form().triggeringUser.ifUnknown"
+                  (valueChange)="setTriggeringUser({ ifUnknown: $any($event) })"
+                  [error]="fieldError('/grants/triggeringUser/ifUnknown')"
+                />
+              </div>
+              @if (form().triggeringUser.ifUnknown === 'mapping_only') {
+                <p class="hint warn" role="note" data-testid="ci-mapping-only">
+                  <span class="material-icons" aria-hidden="true">warning</span>
+                  <span i18n="@@ci.editor.mapping-only-warning">A job whose person Quader does not know, or no longer knows, gets all of this mapping's grants.</span>
+                </p>
+              }
+            }
+
+            @if (systemTier()) {
+              <quader-principal-field
+                i18n-label="@@ci.editor.service-accounts"
+                label="Service accounts"
+                name="serviceAccounts"
+                [kinds]="accountKinds"
+                [multiple]="true"
+                [width]="'full'"
+                [value]="accountRefs()"
+                (valueChange)="patch({ serviceAccounts: accountNames($event) })"
+                [readonly]="!writable()"
+                [error]="underError('/grants/serviceAccounts')"
+                i18n-hint="@@ci.editor.service-accounts-hint"
+                hint="The job also gets what these service accounts may do when the token is used."
+              />
+              @if (claimGroupsOffered()) {
+                @if (fieldError('/grants/groupsFromClaim'); as text) {
+                  <p class="field-error">{{ text }}</p>
+                }
+                <quader-checkbox
+                  data-testid="ci-claim-groups"
+                  [checked]="form().claimGroups.on"
+                  (checkedChange)="tickClaimGroups($event)"
+                  i18n="@@ci.editor.claim-groups"
+                  >Add the groups a claim names</quader-checkbox
+                >
+                @if (form().claimGroups.on) {
+                  <div class="form-grid wide">
+                    <quader-text-field
+                      width="name"
+                      i18n-label="@@ci.editor.claim-groups-claim"
+                      label="Claim"
+                      name="claimGroupsClaim"
+                      [value]="form().claimGroups.claim"
+                      (valueChange)="setClaimGroups({ claim: $event })"
+                      [error]="fieldError('/grants/groupsFromClaim/claim')"
+                      i18n-hint="@@ci.editor.claim-groups-claim-hint"
+                      hint="A list of names in the job's ID token, such as GitLab's groups_direct."
+                    />
+                    <quader-text-field
+                      width="full"
+                      i18n-label="@@ci.editor.claim-groups-template"
+                      label="Group name"
+                      name="claimGroupsTemplate"
+                      [value]="form().claimGroups.template"
+                      (valueChange)="setClaimGroups({ template: $event })"
+                      [error]="underError('/grants/groupsFromClaim/template')"
+                      [hint]="claimTemplateHint"
+                    />
+                  </div>
+                  <quader-text-field
+                    width="full"
+                    i18n-label="@@ci.editor.claim-groups-allowed"
+                    label="Allowed groups"
+                    name="claimGroupsAllowed"
+                    type="textarea"
+                    [value]="form().claimGroups.allowed"
+                    (valueChange)="setClaimGroups({ allowed: $event })"
+                    [error]="underError('/grants/groupsFromClaim/allowed')"
+                    i18n-hint="@@ci.editor.claim-groups-allowed-hint"
+                    hint="One pattern per line. A name counts only when a group of that name exists and a pattern matches it."
+                  />
+                }
+              } @else {
+                <p class="muted" role="note" data-testid="ci-claim-groups-public" i18n="@@ci.editor.claim-groups-public">
+                  Groups from a claim are not offered: on a public issuer anyone can create a group and join it.
+                </p>
+              }
+            }
+          </div>
+        </quader-disclosure>
+        }
       </section>
 
       <section class="card" aria-labelledby="ci-m-options">

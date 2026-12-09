@@ -137,6 +137,9 @@ export function stepSentence(s: ExplanationStep, x: PermissionExplanation): Valu
         return valueText((v) => $localize`:@@why.step.grant-conditional:${v}:action: is granted only to a CI job whose claims render to this coordinate:`, a);
       }
       if (s.reason === 'deny.unlisted') return plain($localize`:@@why.step.grant-unlisted:The repository is unlisted: its level reads no listing, and no grant gives it.`);
+      if (s.reason === 'deny.triggering-user') {
+        return valueText((v) => $localize`:@@why.step.grant-triggering-user:The CI mappings that give ${v}:action: here are bound to the person who started the job, who may not do it.`, a);
+      }
       return valueText((v) => $localize`:@@why.step.grant-none:No policy, project role or account grant gives ${v}:action: here.`, a);
     case 'scope':
       return s.result === 'deny'

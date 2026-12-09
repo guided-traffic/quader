@@ -2241,6 +2241,16 @@ How the pieces fit:
   shows no policies, groups, picker or snippet, and `outsideDelegationText` says what a `403 outside_delegation` member is outside of. The
   side bar's entry is `feature: 'ci-delegations'` of [navigation.ts](../../web/src/app/core/navigation.ts), from
   `SessionStore.ciDelegations`.
+- **The grants that follow the job's subject** (R-CI-024, [Q-UI-1862 to Q-UI-1864](../spec/api-and-ui.md#q-ui-1862--the-grants-that-follow-the-jobs-subject-are-a-closed-disclosure-at-the-end-of-the-grants)).
+  The form model carries `serviceAccounts`, `claimGroups` and `triggeringUser` (`MappingForm` of [ci-model.ts](../../web/src/app/features/ci/ci-model.ts));
+  `inputFromForm` sends each only when set and never the first two in a project's tier, and `followsSubject` says whether the editor's
+  `<quader-disclosure>` (`derivedOpen`) starts open. It also opens when a save's error points under `/grants/serviceAccounts`,
+  `/grants/groupsFromClaim` or `/grants/triggeringUser` (`DERIVED_POINTERS`). `claimGroupsDefaults` fills a first tick of the claim groups
+  with the issuer's prefix; the login providers are `LoginApi.options()`, the sign-in list, because no list carries a provider's issuer
+  (Q-UI-1863): a provider of another server comes back as `login_provider_issuer_mismatch` at the select. `claimGroupReasonText` of
+  [ci-common.ts](../../web/src/app/features/ci/ci-common.ts) words the reasons of an ignored claim name for the claim tester and the issuance
+  detail; `derivedNotes` of [ci-view-model.ts](../../web/src/app/features/ci/ci-view-model.ts) the CI view's note, and `mappingInputOf` keeps the three
+  kinds when the view changes a mapping in place.
 - **Failures are the shared error notice.** Every CI call shows `<quader-error-notice>`; `ProjectCi` reads the issuers first and, when that fails (for example `404` for a project the caller is no member of), shows that one
   message instead of three. There is no "not available yet" state any more: every CI operation is built.
 - **Saves.** The mapping editor and the issuer form replace the whole record (`PUT`) with the loaded `ETag`. A `412` goes through `ConflictResolver.save`; "Overwrite" calls `send(etag, current)` with the
@@ -2274,9 +2284,13 @@ How the pieces fit:
 - **Tests.** [ci-model.spec.ts](../../web/src/app/features/ci/ci-model.spec.ts) (conditions, rules, claim input), [ci-api.spec.ts](../../web/src/app/api/ci-api.spec.ts) (what leaves the browser),
   [ci-issuer-screens.spec.ts](../../web/src/app/features/ci/ci-issuer-screens.spec.ts) (list, issuer, keys, create, issuances), [ci-editor-screens.spec.ts](../../web/src/app/features/ci/ci-editor-screens.spec.ts)
   (editor, tester, project screens), [ci-delegation-screens.spec.ts](../../web/src/app/features/ci/ci-delegation-screens.spec.ts) (the delegations' tab and form, the delegate's
-  page, editor and tester), [ci-routes.spec.ts](../../web/src/app/features/ci/ci-routes.spec.ts) (every route navigated with input binding, which catches a parameter named differently in the route and the screen).
+  page, editor and tester), [ci-derived.spec.ts](../../web/src/app/features/ci/ci-derived.spec.ts) (the grants that follow the job's subject:
+  the disclosure per tier, the provider select and its refusal, the claim groups' defaults, the tester's rows, the issuance detail and
+  marker, the CI view's note), [ci-routes.spec.ts](../../web/src/app/features/ci/ci-routes.spec.ts) (every route navigated with input binding, which catches a parameter named differently in the route and the screen).
   The renders of the delegations are the screens `admin-ci-delegation*` and `delegate-ci*` with the seed and walks of
   [ci-delegations.ts](../../web/e2e/renders/ci-delegations.ts).
+  Those of the grants that follow the job's subject are the screens `*-derived*`, walked by [ci-derived.ts](../../web/e2e/renders/ci-derived.ts),
+  which answers in the browser what the seed cannot hold (the renders' only login provider is the sign-in server, not a CI system's).
   The browser journey is [13-ci.spec.ts](../../web/e2e/tests/13-ci.spec.ts), against the real backend and the issuer double ([e2e.md](e2e.md#the-ci-tests)).
 
 ## The Bastions screen

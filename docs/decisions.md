@@ -14470,10 +14470,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-951 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+954 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 951 questions</summary>
+<summary>Q-UI: 954 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15422,6 +15422,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1850](spec/api-and-ui.md#q-ui-1850--a-debian-suites-release-is-a-column-of-the-index-state-in-the-words-of-a-runtime) | A Debian suite's release is a column of the index state, in the words of a runtime | Decided by the development agent under the owner's rules "a pattern decided at one format holds for every format", "facts in the same words" and "column help never row-specific" | (a) A column **End of life** in the index state, after **State**: "Debian 12: supported", "Debian 11: end of life since 31.08.2026" in the warning's colour, a dash for an own name | — |
 | [Q-UI-1860](spec/api-and-ui.md#q-ui-1860--a-delegate-finds-its-ci-mappings-under-your-work) | A delegate finds its CI mappings under Your work | Decided by the development agent | (a) **CI mappings** under **Your work** of the home side bar, `/ci`, shown while `ciDelegations` is not empty | — |
 | [Q-UI-1861](spec/api-and-ui.md#q-ui-1861--a-delegation-is-a-page-of-its-issuer-and-starts-with-read-and-deploy) | A delegation is a page of its issuer and starts with read and deploy | Decided by the development agent | (a) A page under the issuer, `…/delegations/new` and `…/delegations/{id}`; a new one with read and deploy ticked and 900 seconds in the lifetime | — |
+| [Q-UI-1862](spec/api-and-ui.md#q-ui-1862--the-grants-that-follow-the-jobs-subject-are-a-closed-disclosure-at-the-end-of-the-grants) | The grants that follow the job's subject are a closed disclosure at the end of the grants | Decided by the development agent | (a) A closed disclosure **Grants that follow the job's subject** at the end of the grants, open when one of its members is set or a refusal names one | — |
+| [Q-UI-1863](spec/api-and-ui.md#q-ui-1863--the-login-provider-is-chosen-from-the-sign-in-list-and-a-provider-of-another-server-is-refused-at-the-field) | The login provider is chosen from the sign-in list, and a provider of another server is refused at the field | Decided by the development agent | (a) The providers of the sign-in list, the save's refusal at the select | — |
+| [Q-UI-1864](spec/api-and-ui.md#q-ui-1864--an-issued-token-shows-what-it-derived-in-its-detail-and-a-bound-one-is-marked-in-the-list) | An issued token shows what it derived in its detail, and a bound one is marked in the list | Decided by the development agent | (a) Rows of the detail, a badge in the list for a bound token, a line in the CI view's fold of the mapping | — |
 | [Q-UI-1865](spec/api-and-ui.md#q-ui-1865--a-link-whose-creator-can-no-longer-publish-is-paused-with-the-sentence-why) | A link whose creator can no longer publish is paused, with the sentence why | Decided by the development agent | (a) The word **Paused** in the state's badge, and below the row the sentence "The person who created it can no longer publish here. It opens again when they can." | — |
 | [Q-UI-1866](spec/api-and-ui.md#q-ui-1866--show-link-only-on-the-callers-own-link-every-live-link-is-revoked) | Show link only on the caller's own link; every live link is revoked | Decided by the development agent | (a) **Show link** on the caller's own live link alone; every live row, the caller's or another's, keeps **Revoke** in its menu | — |
 | [Q-UI-1867](spec/api-and-ui.md#q-ui-1867--the-key-type-of-a-key-request-is-a-field-behind-more-options-ecdsa-p-256-its-value) | The key type of a key request is a field behind More options, ECDSA P-256 its value | Decided by the development agent | (a) A select **Key type** in the form's **More options**, after the e-mail address: "ECDSA P-256", "ECDSA P-384", "RSA 3072", the first its value | — |

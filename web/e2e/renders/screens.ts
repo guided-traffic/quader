@@ -69,6 +69,7 @@ import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, defini
 import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConnections, userAccounts } from './ci-accounts';
 import { pickerBitbucket, pickerBounce, pickerEmpty, pickerErrors, pickerGitLab, pickerSetting, pickerSteps } from './ci-picker';
 import { delegateEditor, delegateNew, delegateTester, delegationRefused, delegationsTab } from './ci-delegations';
+import { derivedIssuances, derivedNew, derivedProject, derivedPublic, derivedTester, derivedView } from './ci-derived';
 import { maintainerEditor, maintainerList } from './ci-maintainer';
 import { externalMappings, externalTokens } from './external-owner';
 import { mirrorFilled } from './mirror';
@@ -5293,6 +5294,23 @@ export const screens: readonly Screen[] = [
     states: overlays('refused'),
   },
   { id: 'delegate-ci-new', path: '/ui/ci', kinds: ['power'], walk: delegateNew, de: true },
+  // The grants that follow the job's subject (R-CI-024, Q-UI-1862 to Q-UI-1864): the disclosure of a new system mapping filled and
+  // its save refused at its fields, the public issuer's note, a project's bound alone, the dry run's groups from a claim, an issued
+  // token's marker and detail, and the CI view's note (renders/ci-derived.ts).
+  {
+    id: 'admin-ci-mapping-derived',
+    path: `/ui/admin/ci/${privateIssuer}/mappings/new`,
+    kinds: ['admin'],
+    walk: derivedNew,
+    de: true,
+    expected: [{ match: /^POST \/api\/v1\/ci\/issuers\/[^/]+\/mappings answered 422$/, why: 'the save the walk refuses in the browser at its fields (R-CI-024)' }],
+    notices: [{ match: /./, why: 'the refused save, the state the walk renders' }],
+  },
+  { id: 'admin-ci-mapping-derived-public', path: editorPaths.systemMapping, kinds: ['admin'], walk: derivedPublic, de: true },
+  { id: 'project-ci-mapping-derived', path: editorPaths.projectMapping, kinds: ['admin'], walk: derivedProject, de: true },
+  { id: 'admin-ci-test-derived', path: `/ui/admin/ci/${ciIssuer}/test`, kinds: ['admin'], walk: derivedTester, de: true },
+  { id: 'admin-ci-issuances-derived', path: '/ui/admin/ci?tab=issuances', kinds: ['admin'], walk: derivedIssuances, de: true },
+  { id: 'admin-ci-view-derived', path: '/ui/admin/ci', kinds: ['admin'], walk: derivedView, de: true },
   // A project's CI mappings as its Maintainer writes them (R-CI-019, Q-CI-97): the list with who created each mapping, and the
   // Maintainer's editor bounded by what it holds, its save refused as beyond its own rights (renders/ci-maintainer.ts).
   { id: 'project-ci-maintainer', path: `${P}/ci`, kinds: ['power'], walk: maintainerList, de: true },

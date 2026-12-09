@@ -21,8 +21,8 @@ sequenceDiagram
   J->>Q: DELETE /api/v1/tokens/current
 ```
 
-Quader grants the token from verified facts about the job: its repository, its branch, whether the CI system calls that branch
-protected, how the run started. No secret is stored in the CI system. The job's side, per CI system, is in [CI jobs](ci-jobs.md).
+Quader grants the token from verified facts about the job: repository, branch, whether that branch is protected, how the run
+started. No secret is stored in the CI system. The job's side, per CI system, is in [CI jobs](ci-jobs.md).
 
 ## Before you start
 
@@ -73,11 +73,9 @@ The claims a pin and a write rule read, which the condition builder suggests:
 | Azure DevOps via Entra | — (the service principal `oid`) | `tid` | — | — |
 | Kubernetes | — (path `kubernetes.io` › `serviceaccount` › `uid`) | path `kubernetes.io` › `namespace` | — | — |
 
-**Pick from GitHub…** (or GitLab, Bitbucket, Forgejo) in the condition fills these pins for you: it searches with your own account
-at the issuer's CI system, connected in **User settings › Connected accounts**. Choose the organization or group, then the
-repository, the branch and the environment; a later step left empty means every one. The pick replaces the condition and keeps the
-names beside the IDs. Jenkins, CircleCI,
-Buildkite, Azure DevOps and Kubernetes have no picker.
+**Pick from GitHub…** (or GitLab, Bitbucket, Forgejo) fills these pins, searching with your account connected in **User settings ›
+Connected accounts**: choose the group, then repository, branch and environment; a step left empty means every one. The pick
+replaces the condition. Jenkins, CircleCI, Buildkite, Azure DevOps and Kubernetes have no picker.
 
 ![A Bitbucket issuer's mapping that publishes: its condition pins repositoryUuid and branchName, and the note says the branch is not confirmed as protected](../shots/ci-mapping-unconfirmed.light.png)
 
@@ -114,7 +112,7 @@ or Owner of `web` builds it in **New mapping**, or sends it to `POST /api/v1/pro
 }
 ```
 
-The values are examples. On Bitbucket, the same mapping pins `repositoryUuid` and `branchName` in place of the first two leaves.
+The values are examples. On Bitbucket, pin `repositoryUuid` and `branchName` instead of the first two leaves.
 
 | Leaf | Why |
 |---|---|
@@ -128,7 +126,7 @@ no owner is never taken over: a `manage` holder adds the owner first.
 
 ## Give a group read access
 
-A read mapping at a higher priority number catches every other pipeline of a group, pinned on the group's ID from the table above (the IDs are examples):
+A read mapping at a higher priority number catches every other pipeline of a group, pinned on its ID (the IDs are examples):
 
 | Who reads | Condition |
 |---|---|
@@ -148,7 +146,7 @@ Every valid job of an instance reads repositories named once, without a mapping 
 
 1. Open the issuer and choose **Let every job read** above **Mappings**.
 2. **Repositories** holds `upstream/*`; add one repository or pattern per line, and policies if you like.
-3. **Save**. Every job, of projects created later too, now gets a token that reads them.
+3. **Save**. Every job, in later projects too, now gets a token that reads them.
 
 | What | Rule |
 |---|---|
@@ -161,8 +159,13 @@ Every valid job of an instance reads repositories named once, without a mapping 
 **Stop** ends what issued tokens got from it. The API is `GET`, `PUT` and `DELETE /api/v1/ci/issuers/{issuer}/every-job`;
 the body is a mapping with `"match": {"everyJob": true}`.
 
+## Limit a job to the person who started it
+
+**Grants that follow the job's subject › Only what the person who started the job may do** narrows the job to that person's rights,
+found through the CI system's own **Login provider**; without that person, no token.
+
 ## Test a mapping with the dry run
 
-**Test with claims** evaluates the mappings against claims, not a token, and issues nothing. A pasted ID token is decoded in the
-browser and discarded. The answer shows each mapping's first failed leaf with expected and actual value, the grants and the
+**Test with claims** evaluates the mappings against claims and issues nothing; a pasted ID token is decoded in the browser and
+discarded. The answer shows each mapping's first failed leaf with expected and actual value, the grants and the
 lifetime. The claim snapshot of an issuance record, or of a refused exchange's audit event, is a ready input.

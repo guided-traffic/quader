@@ -25,6 +25,14 @@ export type CiMappingInput = Schema<'CiMappingInput'>;
 export type CiCondition = Schema<'CiCondition'>;
 export type CiGrants = Schema<'CiGrants'>;
 export type CiInlineGrant = Schema<'CiInlineGrant'>;
+/** The grants that follow the job's subject (R-CI-024): the groups a claim names and the bound by the person who started the job. */
+export type CiGroupsFromClaim = Schema<'CiGroupsFromClaim'>;
+export type CiTriggeringUser = Schema<'CiTriggeringUser'>;
+/** One name a dry run's `groupsFromClaim` rendered, with its group or the reason it is ignored (Q-CI-108). */
+export type CiClaimGroupOutcome = Schema<'CiClaimGroupOutcome'>;
+export type CiIgnoredClaimGroupReason = Schema<'CiIgnoredClaimGroupReason'>;
+/** What an issuance's contributions derived from the job's subject (Q-CI-107); a project's view holds only `triggeringUserBound`. */
+export type CiIssuanceDerived = Schema<'CiIssuanceDerived'>;
 export type CiWarning = Schema<'CiWarning'>;
 export type CiEvaluateRequest = Schema<'CiEvaluateRequest'>;
 export type CiEvaluateResult = Schema<'CiEvaluateResult'>;

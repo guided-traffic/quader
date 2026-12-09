@@ -2,7 +2,8 @@ import { TimePipe } from '../../shared/time-pipe';
 import { Component, WritableSignal, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { LIVE_IDLE_MS, live } from '../../core/live-refresh';
 import { DIALOG_DATA, DialogClose, DialogTitle, QuaderDialog } from '../../shared/ui/dialog';
-import { CiApi, CiIssuance, CiIssuanceDetail, IssuanceFilters, CiRevokeRequest } from '../../api/ci-api';
+import { CiApi, CiIgnoredClaimGroupReason, CiIssuance, CiIssuanceDetail, IssuanceFilters, CiRevokeRequest } from '../../api/ci-api';
+import { claimGroupReasonText } from './ci-common';
 import { collectAll } from '../../api/pagination';
 import { ApiError } from '../../api/problem';
 import { Notifier } from '../../core/notifier';
@@ -47,7 +48,9 @@ export interface IssuanceDetailData {
 /**
  * One issued CI token (R-UI-035, R-CI-020): the verified job identity, the claims snapshot, the frozen
  * grants, the requested and granted scope and, for the token administrators, the usage summary from the
- * audit store. It holds no token and no hash: a token value is never shown again.
+ * audit store. It holds no token and no hash: a token value is never shown again. What followed the job's subject (R-CI-024,
+ * Q-UI-1864) shows as the record has it: an administrator reads the bound's person, the service accounts, the groups of the claim and
+ * the names it ignored with their reason; a project's record holds only whether the token is bound, and so shows only that.
  */
 @Component({
   selector: 'quader-ci-issuance-detail',
@@ -91,6 +94,41 @@ export interface IssuanceDetailData {
         <dd translate="no">{{ data.issuance.ref ?? '–' }} ({{ data.issuance.refType ?? '–' }}{{ data.issuance.refProtected ? ', protected' : '' }})</dd>
         <dt i18n="@@ci.issuance.user">Started by</dt>
         <dd translate="no">{{ data.issuance.actorLogin ?? '–' }}</dd>
+        <!-- What followed the job's subject (R-CI-024, Q-UI-1864): a project's view says only that the token is bound (Q-CI-107). -->
+        @if (data.issuance.derived.triggeringUserBound) {
+          <dt i18n="@@ci.issuance.bound">Bound to</dt>
+          <dd data-testid="ci-issuance-bound">
+            <ng-container i18n="@@ci.issuance.bound-text">What the person who started the job may do</ng-container>
+            @if (data.issuance.derived.triggeringUser; as u) {
+              @if (u.name) {
+                &ngsp;(<span translate="no">{{ u.name }}</span>)
+              } @else {
+                &ngsp;({{ deletedUser }})
+              }
+            }
+          </dd>
+        }
+        @if (data.issuance.derived.serviceAccounts.length > 0) {
+          <dt i18n="@@ci.issuance.service-accounts">Service accounts</dt>
+          <dd data-testid="ci-issuance-accounts">{{ accounts }}</dd>
+        }
+        @if (claimGroups.length > 0) {
+          <dt i18n="@@ci.issuance.claim-groups">Groups from the claim</dt>
+          <dd data-testid="ci-issuance-claim-groups">{{ claimGroups.join(', ') }}</dd>
+        }
+        @if (data.issuance.derived.claimGroupsIgnored; as ignored) {
+          <dt i18n="@@ci.issuance.claim-groups-ignored">Names of the claim it ignored</dt>
+          <dd data-testid="ci-issuance-ignored">
+            <ul class="ignored">
+              @for (n of ignored.names; track $index) {
+                <li><span translate="no">{{ n.name }}</span>: {{ reasonText(n.reason) }}</li>
+              }
+              @if (ignored.count > ignored.names.length) {
+                <li i18n="@@ci.issuance.ignored-more">and {{ ignored.count - ignored.names.length }}&nbsp;more</li>
+              }
+            </ul>
+          </dd>
+        }
         <dt i18n="@@ci.issuance.issued">Issued</dt>
         <dd>{{ data.issuance.issuedAt | time }}</dd>
         <dt i18n="@@ci.issuance.expires">Expires</dt>
@@ -138,6 +176,11 @@ export interface IssuanceDetailData {
       margin: var(--quader-space-3) 0 var(--quader-space-1);
       font: var(--quader-type-title-small);
     }
+    .ignored {
+      margin: 0;
+      padding-inline-start: var(--quader-space-4);
+      overflow-wrap: anywhere;
+    }
   `,
 })
 export class IssuanceDetailDialog {
@@ -147,6 +190,16 @@ export class IssuanceDetailDialog {
   protected readonly usage = signal<CiIssuanceDetail['usage'] | null>(null);
   protected readonly error = signal<ApiError | null>(null);
   protected readonly grants = pretty(namedGrants(this.data.issuance));
+  /** The service accounts by the names they have now; one deleted since grants nothing and is named so. */
+  protected readonly accounts = this.data.issuance.derived.serviceAccounts
+    .map((a) => a.name ?? $localize`:@@ci.issuance.account-deleted:deleted service account`)
+    .join(', ');
+  /** The groups only a claim named (`fromClaim`), by the names they have now. */
+  protected readonly claimGroups = this.data.issuance.groups
+    .filter((g) => g.fromClaim)
+    .map((g) => g.name ?? $localize`:@@ci.issuance.group-deleted:deleted group`);
+  protected readonly deletedUser = $localize`:@@ci.issuance.user-deleted:a deleted user`;
+  protected readonly reasonText = (r: CiIgnoredClaimGroupReason): string => claimGroupReasonText(r);
   protected readonly claims = pretty(this.data.issuance.claims);
 
   constructor() {
@@ -254,11 +307,17 @@ function dayStart(value: string, plusDays = 0): string | undefined {
               <td translate="no">{{ i.issuer }}</td>
             }
             <!-- A token whose list of mappings is empty shows the dash (R-UI-146). -->
-            <td translate="no">
+            <td>
               @if (i.mappingNames.length > 0) {
-                {{ i.mappingNames.join(', ') }}
+                <span translate="no">{{ i.mappingNames.join(', ') }}</span>
               } @else {
                 <quader-no-value />
+              }
+              <!-- A token bounded by the person who started the job (R-CI-024, Q-UI-1864). -->
+              @if (i.derived.triggeringUserBound) {
+                &ngsp;<span class="badge" data-testid="ci-issuance-bound-mark"
+                  ><span class="material-icons" aria-hidden="true">person</span><ng-container i18n="@@ci.issuances.bound">Bound to the person</ng-container></span
+                >
               }
             </td>
             <td translate="no" class="wrap">{{ i.repositoryPath ?? i.repositoryId ?? '–' }}</td>

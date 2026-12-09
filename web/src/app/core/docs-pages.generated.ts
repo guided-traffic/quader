@@ -65,6 +65,7 @@ export interface DocPages {
     | 'how-mappings-are-evaluated'
     | 'let-a-gitlab-projects-pipelines-publish'
     | 'let-every-job-of-an-instance-read'
+    | 'limit-a-job-to-the-person-who-started-it'
     | 'test-a-mapping-with-the-dry-run'
     | 'what-a-mapping-pins';
   'use/ci-jobs':

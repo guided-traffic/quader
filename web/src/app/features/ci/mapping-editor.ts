@@ -31,8 +31,14 @@ import { CiWarnings, DelegationScope, UnconfirmedNote, changedMembers, ciExterna
 import { DelegationPin, delegationPins, outsideDelegationText } from './delegation-words';
 import { OwnRights, heldActions, heldRepositories, holdsEverywhere, outsideOwnRightsText } from './own-rights-words';
 import { SessionApi } from '../../api/session-api';
+import { LoginApi } from '../../api/login-api';
+import { Disclosure } from '../../shared/ui/disclosure';
 import {
+  ClaimGroupsForm,
   INLINE_ACTIONS,
+  TriggeringUserForm,
+  claimGroupsDefaults,
+  followsSubject,
   InlineRow,
   MappingForm,
   conditionFromNode,
@@ -61,6 +67,9 @@ import { PrincipalField, choiceFromRef, refOf } from '../../shared/ui/principal-
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
 
+/** The members of the grants that follow the job's subject (R-CI-024): a refusal at one of them opens their disclosure. */
+const DERIVED_POINTERS = ['/grants/serviceAccounts', '/grants/groupsFromClaim', '/grants/triggeringUser'];
+
 /**
  * The mapping editor (R-UI-035, R-CI-009 to R-CI-014): a mapping of the system tier of an issuer, or, with
  * a project key, of that project's tier, bounded as the server bounds it (Q-CI-26): the project's repositories
@@ -79,12 +88,18 @@ import { Loading } from '../../shared/ui/loading';
  * A Maintainer of a project that is not its Owner writes the project's mappings within its own rights (R-CI-019, Q-CI-97, Q-CI-98): the
  * editor asks its own check (R-AUTHZ-023) what it holds on each repository of the project and offers only those repositories and actions,
  * `@any` only where it holds the actions on every one; a `403 outside_own_rights` says at each member it names why.
+ *
+ * The grants that follow the job's subject (R-CI-024) are a closed disclosure of the grants, open when one of them is set (Q-UI-1862):
+ * the bound by the person who started the job in every tier, the service accounts and the groups a claim names in the system tier only,
+ * the groups of a claim not on a public issuer. The login provider of the bound is chosen from the providers of the sign-in screen; one
+ * of another issuer is said at its select by the save's refusal (Q-UI-1863).
  */
 @Component({
   selector: 'quader-ci-mapping-editor',
   imports: [Loading, Busy, 
     PageHeader,
     Checkbox,
+    Disclosure,
     RouterLink,
     CiWarnings,
     ConditionBuilder,
@@ -128,6 +143,7 @@ export class MappingEditor implements HasUnsavedChanges {
   private readonly route = inject(ActivatedRoute);
   private readonly accountsApi = inject(CiAccountsApi);
   private readonly sessionApi = inject(SessionApi);
+  private readonly loginApi = inject(LoginApi);
   private readonly dialog = inject(QuaderDialog);
   private readonly navigation = inject(BrowserNavigation);
   protected readonly session = inject(SessionStore);
@@ -237,6 +253,57 @@ export class MappingEditor implements HasUnsavedChanges {
   private readonly profiles = signal<readonly CiProfile[]>([]);
   protected readonly facts = computed(() => factsOf(this.profiles(), this.issuerFacts()));
   protected readonly publicIssuer = computed(() => this.issuerFacts()?.publicIssuer ?? false);
+
+  /* ---- the grants that follow the job's subject (R-CI-024, Q-UI-1862) ---- */
+
+  /** The disclosure of the grants that follow the job's subject: closed, open when the mapping holds one or a refusal points into it. */
+  protected readonly derivedOpen = signal(false);
+  /** Service accounts and the groups of a claim belong to the system tier (Q-CI-99); the person's bound to every tier the editor writes. */
+  protected readonly systemTier = computed(() => !this.project() && !this.delegation());
+  /** On a public issuer a claim proves no membership: the groups of a claim are not offered (`claim_groups_on_public_issuer`). */
+  protected readonly claimGroupsOffered = computed(() => this.systemTier() && !this.publicIssuer());
+  /** The login providers of the sign-in screen (`GET /auth/login-options`, Q-UI-1863), held while they load. */
+  protected readonly loginProviders = signal<readonly SelectOption[]>([]);
+  protected readonly providersLoading = signal(true);
+  protected readonly loadingProviders = $localize`:@@ci.editor.providers-loading:Loading login providers…`;
+  /** The providers offered, with a stored one the list no longer names kept as it is, so the select never shows another. */
+  protected readonly providerOptions = computed<readonly SelectOption[]>(() => {
+    const list = this.loginProviders();
+    const stored = this.form().triggeringUser.loginProvider;
+    return stored === '' || list.some((o) => o.value === stored) ? list : [...list, { value: stored, label: stored }];
+  });
+  protected readonly ifUnknownOptions: readonly SelectOption[] = [
+    { value: 'deny', label: $localize`:@@ci.editor.if-unknown.deny:Refuse the token` },
+    { value: 'mapping_only', label: $localize`:@@ci.editor.if-unknown.mapping-only:Use the mapping's grants` },
+  ];
+  protected readonly subjectSet = computed(() => followsSubject(this.form()));
+  protected readonly derivedHint = $localize`:@@ci.editor.derived-hint:Limit the job to what the person who started it may do, or add what service accounts and the groups a claim names may do.`;
+  protected readonly derivedHintBound = $localize`:@@ci.editor.derived-hint-bound:Limit the job to what the person who started it may do.`;
+  protected readonly claimTemplateHint = $localize`:@@ci.editor.claim-groups-template-hint:Made of each name of the claim: ${'{{ value }}'}:value: is the name, ${'{{ value | slug }}'}:slug: its letters and digits in lower case, joined by -.`;
+  protected readonly accountKinds = ['service_account'] as const;
+  protected readonly accountRefs = computed(() => this.form().serviceAccounts.map((n) => refOf('service_account', n)));
+  protected accountNames(refs: readonly string[]): string[] {
+    return refs.map((r) => choiceFromRef(r).name);
+  }
+
+  protected setClaimGroups(change: Partial<ClaimGroupsForm>): void {
+    this.patch({ claimGroups: { ...this.form().claimGroups, ...change } });
+  }
+  /** A first tick fills the fields with their defaults, each a value in the field; a tick back keeps what they held. */
+  protected tickClaimGroups(on: boolean): void {
+    const cg = this.form().claimGroups;
+    const empty = cg.claim === '' && cg.template === '' && cg.allowed === '';
+    this.patch({ claimGroups: on && empty ? claimGroupsDefaults(this.issuerName(), this.issuerFacts()?.kind) : { ...cg, on } });
+  }
+  protected setTriggeringUser(change: Partial<TriggeringUserForm>): void {
+    this.patch({ triggeringUser: { ...this.form().triggeringUser, ...change } });
+  }
+  /** A first tick takes the first login provider of the list, a value in the field; the save says whether its issuer fits. */
+  protected tickTriggeringUser(on: boolean): void {
+    const tu = this.form().triggeringUser;
+    const first = this.loginProviders()[0]?.value ?? '';
+    this.setTriggeringUser({ on, loginProvider: on && tu.loginProvider === '' ? first : tu.loginProvider });
+  }
 
   protected readonly view = signal<'builder' | 'json'>('builder');
   protected readonly jsonText = signal('');
@@ -386,6 +453,7 @@ export class MappingEditor implements HasUnsavedChanges {
     if (pointer === '/priority') return $localize`:@@ci.editor.priority:Priority`;
     if (pointer === '/maxTtlSeconds') return $localize`:@@ci.editor.max-ttl:Maximum token lifetime (seconds)`;
     if (pointer.startsWith('/match')) return $localize`:@@ci.editor.condition:Condition`;
+    if (DERIVED_POINTERS.some((d) => pointer.startsWith(d))) return $localize`:@@ci.editor.derived:Grants that follow the job's subject`;
     if (pointer.startsWith('/grants')) return $localize`:@@ci.editor.grants:Grants`;
     if (pointer.startsWith('/options')) return $localize`:@@ci.editor.options:Options and lifetime`;
     return $localize`:@@ci.editor.general:General`;
@@ -450,6 +518,7 @@ export class MappingEditor implements HasUnsavedChanges {
         const m = await this.api.getMapping(issuer, this.mapping()!, project, delegation);
         this.loaded.set(m);
         this.form.set(formFromMapping(m.value));
+        this.derivedOpen.set(followsSubject(this.form()));
       } else {
         this.loaded.set(null);
         const existing = issuer || project ? await this.api.listMappings(issuer, project, delegation).catch(() => []) : [];
@@ -512,6 +581,7 @@ export class MappingEditor implements HasUnsavedChanges {
       } as unknown as CiMapping),
     );
     this.jsonText.set(JSON.stringify(conditionFromNode(this.form().match), null, 2));
+    if (followsSubject(this.form())) this.derivedOpen.set(true);
     this.notifier.status($localize`:@@ci.editor.draft-restored:Your entries were restored. Save the mapping again.`);
   }
 
@@ -593,10 +663,21 @@ export class MappingEditor implements HasUnsavedChanges {
       }
       this.policiesLoading.set(false);
     };
+    // The login providers the person's bound may name (Q-UI-1863): the sign-in screen's list, which every tier's editor reads.
+    const providers = async (): Promise<void> => {
+      try {
+        this.loginProviders.set((await this.loginApi.options()).providers.map((p) => ({ value: p.id, label: p.displayName })));
+      } catch (e) {
+        this.loginProviders.set([]);
+        fail(e);
+      }
+      this.providersLoading.set(false);
+    };
     const delegation = this.delegation();
-    await Promise.all(
-      delegation ? [delegated(delegation), profiles()] : project ? [policies(), repositories(), issuers(), profiles()] : [policies(), audience(), profiles()],
-    );
+    await Promise.all([
+      providers(),
+      ...(delegation ? [delegated(delegation), profiles()] : project ? [policies(), repositories(), issuers(), profiles()] : [policies(), audience(), profiles()]),
+    ]);
     try {
       await this.loadBrowse();
     } catch (e) {
@@ -873,6 +954,8 @@ export class MappingEditor implements HasUnsavedChanges {
       const error = asApiError(e);
       if (error.code === 'reauthentication_required') this.drafts.keep(body);
       this.saveError.set(error);
+      // A refusal of a grant that follows the job's subject is said at its field, which the disclosure shows (Q-UI-1862).
+      if ([...error.fieldErrors.keys()].some((p) => DERIVED_POINTERS.some((d) => p === d || p.startsWith(`${d}/`)))) this.derivedOpen.set(true);
     } finally {
       this.busy.set(false);
     }

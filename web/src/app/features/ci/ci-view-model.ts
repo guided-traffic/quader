@@ -1,4 +1,4 @@
-import { CiInlineGrant, CiMapping, CiMappingInput, CiViewGrant, CiViewPin } from '../../api/ci-api';
+import { CiGrants, CiInlineGrant, CiMapping, CiMappingInput, CiViewGrant, CiViewPin } from '../../api/ci-api';
 
 /**
  * The words and the edits of the CI view (R-CI-036, R-UI-279): what a pipeline is called, what its pins and its grants say, and the
@@ -100,10 +100,33 @@ export function mappingInputOf(m: CiMapping, change: Partial<Pick<CiMappingInput
       // A project's mapping lists no group (Q-CI-26).
       ...(m.project ? {} : { groups: [...(grants.groups ?? [])] }),
       inline: (grants.inline ?? []).map((g) => ({ ...g })),
+      ...(grants.serviceAccounts?.length && !m.project ? { serviceAccounts: [...grants.serviceAccounts] } : {}),
+      // What follows the job's subject (R-CI-024) stays as stored: an edit here changes only what the view shows.
+      ...(grants.groupsFromClaim ? { groupsFromClaim: { ...grants.groupsFromClaim, allowed: [...grants.groupsFromClaim.allowed] } } : {}),
+      ...(grants.triggeringUser ? { triggeringUser: { ...grants.triggeringUser } } : {}),
     },
     maxTtlSeconds: m.maxTtlSeconds,
     options: { ...m.options },
   };
+}
+
+/**
+ * The notes of a mapping whose grants follow the job's subject (R-CI-024): the view resolves policies, groups and inline grants only, so
+ * it says what it does not count, and that a bound job does only what its person may do.
+ */
+export function derivedNotes(g: CiGrants): string[] {
+  const out: string[] = [];
+  const accounts = g.serviceAccounts ?? [];
+  const claim = g.groupsFromClaim?.claim;
+  if (accounts.length > 0 && claim) {
+    out.push($localize`:@@ci.view.derived-both:Also gives what the service accounts ${accounts.join(', ')}:accounts: may do and what the groups named in the claim ${claim}:claim: may do; not counted here.`);
+  } else if (accounts.length > 0) {
+    out.push($localize`:@@ci.view.derived-accounts:Also gives what the service accounts ${accounts.join(', ')}:accounts: may do; not counted here.`);
+  } else if (claim) {
+    out.push($localize`:@@ci.view.derived-claim:Also gives what the groups named in the claim ${claim}:claim: may do; not counted here.`);
+  }
+  if (g.triggeringUser) out.push($localize`:@@ci.view.derived-bound:A job does only what the person who started it may do.`);
+  return out;
 }
 
 function inlineOf(m: CiMapping, ordinal: number, f: (g: CiInlineGrant) => CiInlineGrant | null): CiMappingInput {

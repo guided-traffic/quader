@@ -6287,6 +6287,19 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
     The delegate reads no issuer: the delegation carries what its mappings need of it (`issuerProfile`, the view of a project Owner).
 - The mapping list shows the note of R-CI-032 at each mapping that carries `unconfirmedProtection` (package P1). The issuance list
   and its detail name the normalised identity: repository (path and ID), run and job, the actor.
+- The grants that follow the job's subject ([ci-federation.md](ci-federation.md) R-CI-024, the screens built 2026-12-09): the
+  mapping editor's plain path stays as it is; at the end of the grants a closed disclosure **Grants that follow the job's subject**,
+  open when the mapping holds one of its members. It holds **Only what the person who started the job may do** (a switch), the
+  **Login provider** to find that person by and **If no person is found**, **Refuse the token** its value; in the system tier also
+  **Service accounts** and **Add the groups a claim names** with its claim, its group name (`<issuer>-{{ value | slug }}`) and its
+  allowed groups (`<issuer>-*`) as values in the fields; on a public issuer a line says why groups from a claim are not offered
+  ([Q-UI-1862](#q-ui-1862--the-grants-that-follow-the-jobs-subject-are-a-closed-disclosure-at-the-end-of-the-grants),
+  [Q-UI-1863](#q-ui-1863--the-login-provider-is-chosen-from-the-sign-in-list-and-a-provider-of-another-server-is-refused-at-the-field)).
+  Each refusal of the save stands at its field and opens the disclosure. The issuance detail names, for an administrator, the person
+  the token is bound to, the service accounts, the groups from the claim and the names of the claim it ignored with their reason; for
+  a project only that it is bound; the issuance list marks a bound token **Bound to the person**, and the CI view's fold of a mapping
+  says what it gives beyond the counted repositories
+  ([Q-UI-1864](#q-ui-1864--an-issued-token-shows-what-it-derived-in-its-detail-and-a-bound-one-is-marked-in-the-list)).
 - The issuers available to projects ([ci-federation.md](ci-federation.md) R-CI-035, built 2026-12-04, package P2): the issuer's
   settings carry **Available to projects** as a main setting beside **Enabled**, with its help; the issuer list says per issuer
   whether projects may use it (column **Projects**); a project's screen lists only the issuers available to it and, with none,
@@ -6331,7 +6344,10 @@ Priority: **MVP** · Covers: quader-only
 - "Evaluate" calls `POST /api/v1/ci/issuers/{issuer}/evaluate` and shows the decision trace of the
   owning page: the matched mapping or "No mapping matches; the exchange would fail", every
   candidate with each condition's expected and actual value and a pass or fail mark (icon plus
-  text), the resulting grants with templates resolved, the token that would be issued.
+  text), the resulting grants with templates resolved, the token that would be issued. Of a mapping that takes groups from a claim
+  (R-CI-024) it lists **Groups from the claim**, each name with **Adds the group** or **Ignored** and the reason; a mapping bound to
+  the person who started the job or naming service accounts carries the line that the dry run resolves neither: they are read when a
+  real token is issued and used.
 - "Explain resulting permissions" opens the explainer (P1) with the mapping as principal.
 - Claims are never put into browser storage and are gone when the route is left.
 
@@ -37327,6 +37343,68 @@ types.
 path beside it while it is open, the list and the delegate's page show the IDs under their claim.
 **Applied:** [delegation-form.ts](../../web/src/app/features/ci/delegation-form.ts), [delegation-list.ts](../../web/src/app/features/ci/delegation-list.ts);
 R-UI-035.
+
+### Q-UI-1862 · The grants that follow the job's subject are a closed disclosure at the end of the grants
+
+Status: **Decided by the development agent** (2026-12-09, when R-CI-024's screens were built); it stands until the owner objects.
+
+Context: [ci-federation.md](ci-federation.md) R-CI-024 adds three kinds to a mapping's grants: the bound by the person who started the
+job, service accounts and groups named by a claim. Most mappings need none of them, and the standard flow shows only what a mapping needs
+to work (CLAUDE.md, "simple by default, details on demand"). The tiers differ: the bound in every tier, the other two in the system tier
+alone ([Q-CI-99](ci-federation.md#q-ci-99--each-derived-grant-kind-is-allowed-in-the-tiers-whose-grants-it-matches)),
+and no groups from a claim on a public issuer.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) A closed disclosure **Grants that follow the job's subject** at the end of the grants, open when one of its members is set or a refusal names one (chosen) | The plain path is unchanged; the disclosure holds the bound's switch, its login provider and **If no person is found** (**Refuse the token** its value), and in the system tier the service accounts and the groups of a claim; on a public issuer one line says why there are no groups from a claim | A plain user never meets the three; a mapping that uses one shows it open; a refusal is never hidden behind a closed fold | One click more for the few who need it |
+| (b) Three more sections of the form | Each kind beside policies, groups and inline grants | Seen at once | Three blocks of expert settings in every mapping's main form |
+| (c) Only the API | No screen for the three | Nothing to build | A mapping that uses them cannot be read or changed on the screen it is shown on |
+
+**Choice:** (a). A first tick of **Add the groups a claim names** fills the group name with `<issuer>-{{ value | slug }}` and the allowed
+groups with `<issuer>-*`, values in the fields: a claim then reaches only the groups of the issuer's own prefix, the anchored allow-list
+[Q-CI-102](ci-federation.md#q-ci-102--groups-from-a-claim-render-each-element-and-need-an-anchored-allow-list) asks for; for GitLab the
+claim is `groups_direct`. **Use the mapping's grants** shows the warning that a job whose person is not known gets all of the mapping's
+grants. The service accounts are a principal field of service accounts only. A reader sees the disclosure only where the mapping uses
+it. **Applied:** [mapping-editor.ts](../../web/src/app/features/ci/mapping-editor.ts),
+[mapping-editor.html](../../web/src/app/features/ci/mapping-editor.html), [ci-model.ts](../../web/src/app/features/ci/ci-model.ts); R-UI-035.
+
+### Q-UI-1863 · The login provider is chosen from the sign-in list, and a provider of another server is refused at the field
+
+Status: **Decided by the development agent** (2026-12-09, with Q-UI-1862); it stands until the owner objects.
+
+Context: the bound finds the person through a login provider, which has to be the same server as the CI system
+(`login_provider_issuer_mismatch`, [Q-CI-103](ci-federation.md#q-ci-103--the-triggering-user-is-named-by-a-configured-login-provider-and-refuses-by-default)).
+A select that offered only the matching providers would need each provider's issuer, which no list readable by an administrator
+carries: the settings' `AuthSettingsProvider` names id, display name and whether it is available, and says that issuer details are not
+part of it; the sign-in list `GET /api/v1/auth/login-options` is the same without the issuer.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) The providers of the sign-in list, the save's refusal at the select (chosen) | Every provider offered by its display name; a provider of another server is answered 422 at **Login provider**, whose sentence says that the person is found only through the provider of the same server | No API change; the server's check is the one rule | A wrong choice is learnt at the save, not before |
+| (b) An issuer member in the settings' provider list | Filter the select by the issuer URL | The wrong ones are never offered | A new field of an admin list for one select; the settings' schema says on purpose that it holds no issuer details |
+| (c) An issuer member in the sign-in list | As (b) on the anonymous list | | Tells anonymous callers the issuer URL of every provider |
+
+**Choice:** (a). A stored provider the list no longer names stays in the select as it is, so that the form never shows another.
+**Applied:** [mapping-editor.ts](../../web/src/app/features/ci/mapping-editor.ts),
+[problem-messages-ci.ts](../../web/src/app/core/http/problem-messages-ci.ts); R-UI-035.
+
+### Q-UI-1864 · An issued token shows what it derived in its detail, and a bound one is marked in the list
+
+Status: **Decided by the development agent** (2026-12-09, with Q-UI-1862); it stands until the owner objects.
+
+Context: the issuance record carries `derived` (R-CI-024): whether the token is bound, the person, the service accounts and the names
+of the claim it ignored, and marks a claim group `fromClaim`; a project's record carries only that it is bound
+([Q-CI-107](ci-federation.md#q-ci-107--the-issuance-record-lists-at-most-100-ignored-claim-groups-with-a-reason-each)).
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) Rows of the detail, a badge in the list for a bound token, a line in the CI view's fold of the mapping (chosen) | The detail: **Bound to** with the person (or "a deleted user"), **Service accounts**, **Groups from the claim**, **Names of the claim it ignored** with each reason and "and N more"; the list: **Bound to the person** in the mappings' cell; the CI view: what the mapping gives beyond the counted repositories | The list shows what limits a token at a glance; the detail answers why a group is missing; the CI view does not claim to count what it cannot | Rows more in a detail that is already long |
+| (b) Only the detail | Nothing in the list or the view | Quieter list | A bound token looks like any other until opened |
+| (c) A column in the list | One more column | Sortable | A column empty for most tokens, and the list is wide already |
+
+**Choice:** (a). The ignored names use the reasons' sentences of the claim tester. **Applied:**
+[issuance-list.ts](../../web/src/app/features/ci/issuance-list.ts), [ci-common.ts](../../web/src/app/features/ci/ci-common.ts),
+[pipeline-list.ts](../../web/src/app/features/ci/pipeline-list.ts), [ci-view-model.ts](../../web/src/app/features/ci/ci-view-model.ts); R-UI-035.
 
 ### Q-UI-1865 · A link whose creator can no longer publish is paused, with the sentence why
 

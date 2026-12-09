@@ -479,6 +479,12 @@ export class FakeCiApi extends CiApi {
   profileList: CiProfile[] = sampleProfiles();
   /** The issuer URLs `testIssuer` refuses, with their code. */
   testFailures: Record<string, string> = {};
+  /** The service accounts a mapping may name (R-CI-024, Q-CI-101); another name is `unknown_service_account`. */
+  serviceAccountNames: readonly string[] = ['deploy-bot', 'web/publisher'];
+  /** The issuer of each configured login provider (Q-CI-103); one not listed is `unknown_login_provider`. */
+  loginIssuers: Record<string, string> = { corp: 'https://gitlab.example.com' };
+  /** The groups that exist, for the dry run's claim groups (Q-CI-108). */
+  groupNames: readonly string[] = ['gitlab-com-web', 'gitlab-com-ops'];
   usage: CiIssuanceDetail['usage'] = { requests: 12, lastUsedAt: '2026-11-02T08:10:00Z', packagesDeployed: ['@team-a/ui@1.0.0'] };
 
   private gate(): void {
@@ -657,7 +663,10 @@ export class FakeCiApi extends CiApi {
       if (!policies.includes(p)) throw invalid(`/grants/policies/${i}`, project ? 'policy_outside_project' : 'unknown_policy');
     });
     const inline = g.inline ?? [];
-    if ((g.policies ?? []).length + (g.groups ?? []).length + inline.length === 0) throw invalid('/grants', 'empty_grant');
+    this.checkDerived(g, project === null && delegation === null, issuer);
+    if ((g.policies ?? []).length + (g.groups ?? []).length + inline.length + (g.serviceAccounts ?? []).length + (g.groupsFromClaim ? 1 : 0) === 0) {
+      throw invalid('/grants', 'empty_grant');
+    }
     inline.forEach((row: CiInlineGrant, i) => {
       if ((row.actions as string[]).includes('manage')) throw invalid(`/grants/inline/${i}/actions`, 'action_not_allowed');
       if (project) {
@@ -687,6 +696,29 @@ export class FakeCiApi extends CiApi {
       throw problem(409, 'priority_taken');
     }
     return { warnings };
+  }
+
+  /** The save rules of the grants that follow the job's subject (R-CI-024, Q-CI-99 to Q-CI-103), as far as the screens show them. */
+  private checkDerived(g: CiGrants, system: boolean, issuer: string): void {
+    const accounts = g.serviceAccounts ?? [];
+    if (accounts.length > 0 && !system) throw invalid('/grants/serviceAccounts', 'derived_grant_not_allowed_in_tier');
+    accounts.forEach((a, i) => {
+      if (!this.serviceAccountNames.includes(a)) throw invalid(`/grants/serviceAccounts/${i}`, 'unknown_service_account');
+    });
+    const cg = g.groupsFromClaim;
+    if (cg) {
+      if (!system) throw invalid('/grants/groupsFromClaim', 'derived_grant_not_allowed_in_tier');
+      if (this.issuers.find((i) => i.name === issuer)?.publicIssuer) throw invalid('/grants/groupsFromClaim', 'claim_groups_on_public_issuer');
+      cg.allowed.forEach((glob, i) => {
+        if (!/[^*?]/.test(glob)) throw invalid(`/grants/groupsFromClaim/allowed/${i}`, 'claim_groups_allowed_unanchored');
+      });
+    }
+    const tu = g.triggeringUser;
+    if (tu) {
+      const login = this.loginIssuers[tu.loginProvider];
+      if (login === undefined) throw invalid('/grants/triggeringUser/loginProvider', 'unknown_login_provider');
+      if (login !== this.issuers.find((i) => i.name === issuer)?.issuer) throw invalid('/grants/triggeringUser/loginProvider', 'login_provider_issuer_mismatch');
+    }
   }
 
   override async createMapping(issuer: string, input: CiMappingInput, project: string | null, delegation: string | null = null): Promise<Versioned<CiMapping>> {
@@ -860,15 +892,32 @@ export class FakeCiApi extends CiApi {
       ),
     };
     const ttl = Math.min(...selected.map((m) => m.maxTtlSeconds ?? 900), 900);
+    const derived = selected.find((m) => m.grants.serviceAccounts?.length || m.grants.groupsFromClaim || m.grants.triggeringUser)?.grants;
+    if (derived) Object.assign(grants, { serviceAccounts: derived.serviceAccounts ?? [], groupsFromClaim: derived.groupsFromClaim, triggeringUser: derived.triggeringUser });
     return {
-        trace,
+      trace,
       selected: selected.map((m) => m.name),
       grants,
       scope: request.scope ?? 'read deploy',
       ttlSeconds: ttl,
       warnings: [],
-      claimGroups: [],
+      claimGroups: selected.flatMap((m) => this.claimGroups(m, claims)),
     };
+  }
+
+  /** The names a mapping's `groupsFromClaim` renders from the claims, each with its group or its reason (Q-CI-107, Q-CI-108). */
+  private claimGroups(m: CiMapping, claims: Record<string, unknown>): CiEvaluateResult['claimGroups'] {
+    const cg = m.grants.groupsFromClaim;
+    if (!cg) return [];
+    const raw = claims[cg.claim];
+    const values = Array.isArray(raw) ? raw.map(String) : typeof raw === 'string' ? [raw] : [];
+    const slug = (v: string): string => v.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join('-');
+    return values.map((v) => {
+      const name = cg.template.replace(/\{\{\s*value\s*\|\s*slug\s*\}\}/g, slug(v)).replace(/\{\{\s*value\s*\}\}/g, v);
+      if (!cg.allowed.some((glob) => globRegex(glob).test(name))) return { name, reason: 'not_allowed' as const };
+      if (!this.groupNames.includes(name)) return { name, reason: 'no_such_group' as const };
+      return { name, groupId: `g-${name}` };
+    });
   }
 
   override async snippet(issuer: string, mapping: string, format: SnippetFormat, project: string | null): Promise<string> {
