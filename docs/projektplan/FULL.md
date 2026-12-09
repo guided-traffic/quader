@@ -150,6 +150,8 @@ this block (owner, 2026-11-28). The other orders follow the
 - ⚪ Module proxy protocol; local upload path; remote (proxy.golang.org); virtual
 - ⚪ Integration tests
 - ⚪ E2E tests: `go mod download` and `go get` through local, remote and virtual repositories
+- ⚪ An explicit path list for the leg in `.github/scripts/e2e-legs.sh`: the ID `go` as a name pattern matches 4,616 of 5,363 files
+  under `internal/` and `cmd/`, which `TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles` fails
 
 ### F7 · Maven (with Gradle basics)
 - ⚪ Spec page `formats/maven.md`

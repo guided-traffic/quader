@@ -1,6 +1,7 @@
 package ciworkflows
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"os/exec"
@@ -452,6 +453,51 @@ func TestTheE2ELegsTakeTheirRunFromTheDecision(t *testing.T) {
 		if slices.Contains(needs, "e2e-"+leg) {
 			t.Errorf("semantic-release needs e2e-%s; until the first stable release no e2e leg gates it (Q-ARCH-457)", leg)
 		}
+	}
+}
+
+// A format's paths match only its own files: every file of a format's package and data port starts that format's leg alone, or
+// none as a unit test does, and never another format's. A pattern that matched files of every package fails here: the format ID
+// go as a word in a path matches every .go file (step 5.3 of the format readiness plan).
+func TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles(t *testing.T) {
+	t.Parallel()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not on PATH")
+	}
+	ls := exec.Command("git", "ls-files", "internal/formats", "internal/formatdata")
+	ls.Dir = repoRoot
+	raw, err := ls.Output()
+	if err != nil {
+		t.Skipf("the tree is not a git checkout: %v", err)
+	}
+	classify := exec.Command("bash", filepath.Join(".github", "scripts", "e2e-legs.sh"), "--classify")
+	classify.Dir = repoRoot
+	classify.Env = append(os.Environ(), "GITHUB_OUTPUT="+os.DevNull)
+	classify.Stdin = bytes.NewReader(raw)
+	out, err := classify.Output()
+	if err != nil {
+		t.Fatalf("e2e-legs.sh --classify: %v", err)
+	}
+	n := 0
+	for _, l := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		path, class, ok := strings.Cut(l, "\t")
+		if !ok {
+			t.Fatalf("a line of --classify without a tab: %q", l)
+		}
+		owner := strings.Split(path, "/")[2]
+		if !slices.Contains(e2eFormats, owner) {
+			continue
+		}
+		n++
+		legs, _, _ := strings.Cut(class, " + ")
+		for _, leg := range strings.Fields(legs) {
+			if leg != owner && leg != "none" {
+				t.Errorf("%s, a file of the format %s, starts %s", path, owner, leg)
+			}
+		}
+	}
+	if n < 500 {
+		t.Fatalf("only %d files of the formats' packages classified; the output is read wrongly", n)
 	}
 }
 
