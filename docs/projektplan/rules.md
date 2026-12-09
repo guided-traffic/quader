@@ -139,6 +139,9 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
 - Conflict resolvers are chained with `&&`; `messages.de.xlf` is never merged with `--union` (the merge keeps the target of
   every unit the picked commit did not change); ADR records of [decisions.md](../decisions.md) are hand-written, only its index is
   generated.
+- A docs shot (`docs/manual/shots/`) that the picked commit and `main` both changed is rendered again on the merged tree
+  (`make docs-shots`), never taken from one side: `91e5d4264` kept an older `search-open` over `fa936e8d0`'s and turned `main`
+  red (2026-12-08).
 - A worktree no longer needed is removed without asking, with its local branch when every commit is on `main` (the owner,
   2026-11-20: "Alte Worktrees die nicht mehr gebraucht werden können abgeräumt werden. Immer. Automatisch."; 2026-12-02: "Bitte
   auch die lokalen Branches entfernen wenn nicht mehr benötigt"). A dirty worktree, one locked by a running session, and a branch

@@ -63,9 +63,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **`TestValkeyClientFollowsASentinelFailover` flakes**: red twice (a landing gate; run 47547099617 on 2026-12-05), each time the
   old primary not back as a replica within 60 s; green alone and on the next run. Not chased.
 - **Timing assertions that fail only under host load**: `mirror-status.spec.ts` ("expected 2 to be greater than 2"),
-  `search-field.spec.ts` (3993 ms against ≥ 3995), `bastions.spec.ts` (R-BAS-075); and the wall-clock bounds left in
-  `internal/cluster` (`TestFlightLockUnavailable` 250 ms, `valkey_negative_test.go` 10 s, `valkey_test.go` 5 s,
-  `replica_registry_stop_test.go` 2 s). Make them wait for the state they stand for.
+  `search-field.spec.ts` (3993 ms against ≥ 3995), `bastions.spec.ts` (R-BAS-075). Make them wait for the state they stand for.
+  If R-BAS-140's test fails again with "not within 10s", the 10 s guard of `eventually` in `internal/bastion/downloads` ran out
+  under load: raise it to 30 s.
 - **R-STOR-049's test helpers** (`create`, `member`, `fold`, `logical`, `overviewArtifacts`) fail through the parent `t` when a
   subtest calls them.
 - **The render `audit-search`, state `month`**: the light picture is taken at the window's first height (a tooltip overlay
@@ -74,7 +74,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   707 KiB against 704 once.
 - **Seen once, watched for a recurrence** (report again with the name and the output): F-95, one Angular unit test of 1,080
   failed, its name not recorded; `npm ci` "Cannot find native binding" in the image job (not in 31 runs since); `e2e (bastion)`
-  could not fetch `haproxy-ingress-0.16.3.tgz` from github.com (a second time makes the chart archives a cache entry).
+  could not fetch `haproxy-ingress-0.16.3.tgz` from github.com (a second time makes the chart archives a cache entry);
+  `TestR_NPM_050` in shard a of 48244136331 (`test/integration/npm/remote_describe_test.go:129`), probably the read mark racing
+  the dependency rows.
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red. The fix is in the owner's runner image (`container-images`, his word per commit).
 

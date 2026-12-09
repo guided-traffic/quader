@@ -1,6 +1,7 @@
 # Format readiness · the work before the next formats, and its gate
 
-> **State (2026-12-09):** open. Step 0 is done; steps 1 to 7 are open. New formats start only when [the gate](#the-gate) holds, item by
+> **State (2026-12-09):** open. Step 0 is done; the fixes of steps 1 and 2 landed, their proof in CI is open; step 3's packages
+> 3.1, 3.2, 3.4 and 3.5 and the planner of 6.2 run; steps 4, 5 and 7 are open. New formats start only when [the gate](#the-gate) holds, item by
 > item (the owner, 2026-12-08: "Wir verschieben die neuen Formate definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet
 > sind." — [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that lands is deleted here in the same commit, as in
 > [open.md](../open.md).
@@ -23,8 +24,7 @@ are those of Test and Release 48059287629 (green, 2026-12-08) unless a run is na
 Where the minutes are:
 - **A regression of the test harness**: since 2026-11-29 every integration test that starts a replica costs about 2 s more than
   before (median of `ansiblelocal` 0.80 → 2.73 s between `51e0607a5` and `7df934834`; the four shards +1,637 s in one step; tests
-  without a replica stayed at 0.10 s). The window `fe490c883..7df934834` changes 51 files, migration 00165 among them; the cause is not
-  found and may be on the runners [V for the times, cause open].
+  without a replica stayed at 0.10 s). Cause and fix: step 2.
 - **Repeats in the formats' integration areas**: of 521 tests (2,236 s) in the 14 areas of npm, NuGet, OCI, Debian and Ansible, about
   514 s are removable today because a kit check, a shared area or a unit test already shows them; about 190 s more move with new kit
   checks [V per test, read against its cover].
@@ -44,36 +44,33 @@ builder owns the workflows at a time). At most four builders ([rules.md](../rule
 ### Step 0 · The development machine on the pins — done 2026-12-09
 
 The owner's MacBook took Docker, Buildx 0.38.1, Node.js 26.14.0, kubectl 1.37.3, Helm 4.3.3, the amd64 emulation, `web/` and the
-browsers ([workstation.md](../../developer/workstation.md)); the pins followed (`85c91df31`, `e457d5959`). Left: `.github/scripts/fetch.sh`
-calls GNU `timeout`, which macOS lacks, so `make npm-reference-check` fails on the Mac before it checks anything — fold into step 1.
+browsers, bash 5, trivy, k6, yq, shellcheck ([workstation.md](../../developer/workstation.md)); the pins followed (`85c91df31`,
+`e457d5959`, `23727fa38`).
 
-### Step 1 · A green base (1.5 to 2 builder-days)
+### Step 1 · A green base — fixes landed 2026-12-09, the proof open
 
-| # | What | Cause [V] | Fix |
-|---|---|---|---|
-| 1.1 | `main` red: `search-field as power` | `91e5d4264` committed an older docs shot `search-open` | landed `06c7661f1`, its run is Test and Release 48244136331 |
-| 1.2 | nightly `e2e (bastion-long)`: 5010 misses reached the main installation, want ≤ 5000 | the bound allows two fixed windows, the flood crossed three; the product holds H-474 (at most the limit per window) | count the main installation's requests per fixed clock minute, or allow the budget per window touched |
-| 1.3 | nightly `e2e (ci-ha)`: `TestCIHASingleUse` 404 | the test uses a grant 126 ms after it was created, before every replica has it | wait until a probe token answers 200 on every packages replica |
-| 1.4 | nightly `e2e (drain-roles)`: document p99 352 ms > 2 × 159 ms | 2 × a warm-up baseline is lowest on a quiet host; the cold-render floor is 352 to 619 ms; red 2 of the last 4 runs | spec change of R-HA-059 / Q-HA-94: an absolute floor for the documents' bound, as argued for NuGet at `ha-and-helm.md:9074` |
-| 1.5 | nightly `e2e (ha-faults)`: k6 p99 3.885 s while Valkey was slow | host load1 125 on 32 CPUs, CPU pressure 74 % (neighbours of Test and Release 48093735547) | nothing in the product; `tools/neighbours` prints the host's pressure peak so the next one is read at once |
-| 1.6 | flake `TestR_LIM_028_…` 409 from `limits-cleanup/run` | the scheduled run was in flight | wait on the job the 409 names |
-| 1.7 | wall-clock bounds that fail under load | `TestFlightLockWait` 1.2 s (47511729847), the ones listed in [open.md](../open.md#3--findings-of-tests-and-ci) | wait for the state they stand for |
-| 1.8 | `fetch.sh` needs GNU `timeout` | step 0 | a portable timeout in the script, or `coreutils` in [workstation.md](../../developer/workstation.md) |
+Landed: the shot `search-open` (`06c7661f1`, after `91e5d4264` committed an older render); `e2e (bastion-long)` counted per fixed
+clock minute (`e5854ef5f`); `e2e (ci-ha)` waits for every packages replica (`e239921c9`); `e2e (drain-roles)`'s documents' bound at
+least 1 s (`d426b18f8`, Q-HA-542); `tools/neighbours` prints the host's pressure peak for `e2e (ha-faults)` (`68e9d6cf0`);
+`TestR_LIM_028` waits on the job its 409 names (`f22f8d09a`); the wall-clock bounds of `internal/cluster` and R-BAS-140 wait for
+states (`87291e6d9`, `be0bcaa58`); `fetch.sh` without GNU `timeout` (`22140f970`).
 
-**Done when** three pushes in a row and two nightlies in a row are green, or a red one has a cause outside the repository written down.
+**Done when** three pushes in a row and two nightlies in a row are green, counted from the push that carries these commits, or a
+red one has a cause outside the repository written down.
 
-### Step 2 · The harness regression of 2026-11-29 (1 to 2 builder-days)
+### Step 2 · The harness regression of 2026-11-29 — fixed 2026-12-09, the CI numbers and the case runner open
 
-Find why a replica's start or stop on a runner costs about 2 s more since `7df934834`. Bisect locally first with `debkeys` (median
-0.59 → 2.41 s), then the window `fe490c883..7df934834` (migration 00165, `internal/app`, `internal/limits`, `internal/webui/shared`);
-if the local times did not move, the cause is on the runners and is named to the owner. Then measure what is inside the remaining
-per-test cost of a replica and cut it, as Q-ARCH-580 to Q-ARCH-582 did for an installation.
+Cause [V]: since `c398d5aae` every harness replica published the documentation's pictures into its new installation's store before
+it turned ready, 120 pictures at the end. `81caddb1d` keeps them out of the harness (Q-ARCH-1083; locally `debkeys` 0.70 → 0.28 s
+per test). Open:
+- the shards' times of the push that carries `81caddb1d`, against the green max of [the table](#why-what-one-more-format-costs-today)
+  (about 400 s less per shard expected [I]);
+- then **the case runner** (one installation per area, its cases as subtests), decided on those numbers and recorded in the spec. It
+  is built only for areas whose cases share nothing and only if the new per-test floor makes it worth more than its constraints
+  (shared stub modes, warm caches, unscoped counts of `audit_event` or `job`). The local estimate after the fix is about 550
+  runner-s per push in all [I]; the recommendation is not to build it now.
 
-**Then decide the case runner** (one installation per area, its cases as subtests): after the fix it saves about 0.3 to 0.5 s per test
-[I]. It is built only for areas whose cases share nothing and only if the new per-test floor makes it worth more than its constraints
-(shared stub modes, warm caches, unscoped counts of `audit_event` or `job`). The decision is recorded in the spec.
-
-**Done when** the shards' green max falls back by the regression's size (about 400 s each) and the case runner is decided.
+**Done when** the shards' green max falls back by the regression's size and the case runner is decided.
 
 ### Step 3 · The kit move: what the formats' areas repeat (about 18 builder-days, packages in parallel)
 
@@ -178,7 +175,6 @@ and resume for every client.
 
 - Every number comes from one green run and three nightlies; the per-test classifications marked [I] in the researches were read at
   header level only and are re-read by each package's builder.
-- The cause of the 2026-11-29 regression.
 - The projection to 25 formats assumes new formats cost the mean of the five with a client.
 </content>
 </invoke>
