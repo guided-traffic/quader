@@ -12064,7 +12064,8 @@ push's legs and records nothing. The record never fails a leg: an API that does 
 revisits (d) with the owner if the records show that most nights' load legs ran beside a push. **Applied:**
 [tools/neighbours](../../tools/neighbours/main.go) and the step "The jobs of Test and Release that ran beside this
 leg" of every `large` job of [performance.yml](../../.github/workflows/performance.yml) (the record in `.out/e2e/neighbours.md`, in
-`test-performance` and in `vuln-perf`, and in the regression issue of a failed vulnerability performance run). Tests: the three of
+`test-performance` and in `vuln-perf`, and in the regression issue of a failed vulnerability performance run); a kind leg's record
+also names the host's peaks of CPU pressure and load in the window, from its stall recorder's `samples.csv`. Tests: the four of
 [neighbours/main_test.go](../../tools/neighbours/main_test.go) (an Actions API in process, unit, milliseconds) and
 `TestEveryLargeLegOfTheNightlyRecordsItsNeighbours` ([neighbours_test.go](../../internal/tools/ciworkflows/neighbours_test.go)).
 Elsewhere: [releasing.md, A code push during a nightly](../developer/releasing.md#a-code-push-during-a-nightly),

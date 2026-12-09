@@ -18,6 +18,7 @@ package main
 
 import (
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -28,6 +29,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -290,6 +292,69 @@ func report(workflowName, what string, from, to time.Time, ns []neighbour) (stri
 	return b.String(), notice
 }
 
+// hostPeak is the sentence of the host's peaks inside the window, read from the samples of the leg's stall recorder
+// (deploy/dev/e2e-evidence.sh, the rows of the source host): the CPU pressure (some, avg10) and the load average beside the CPUs.
+func hostPeak(path string, from, to time.Time) string {
+	f, err := os.Open(filepath.Clean(path))
+	if err != nil {
+		return fmt.Sprintf("Host: not known, %v.", err)
+	}
+	defer func() { _ = f.Close() }()
+	r := csv.NewReader(f)
+	r.FieldsPerRecord = -1
+	head, err := r.Read()
+	if err != nil {
+		return fmt.Sprintf("Host: not known, %s has no header: %v.", path, err)
+	}
+	col := map[string]int{}
+	for i, h := range head {
+		col[h] = i
+	}
+	text := func(row []string, name string) string {
+		if i, ok := col[name]; ok && i < len(row) {
+			return row[i]
+		}
+		return ""
+	}
+	field := func(row []string, name string) (float64, bool) {
+		v, err := strconv.ParseFloat(text(row, name), 64)
+		return v, err == nil
+	}
+	var n int
+	var psi, load, cpus float64
+	var psiAt time.Time
+	for {
+		row, err := r.Read()
+		var bad *csv.ParseError
+		if err != nil && !errors.As(err, &bad) {
+			break // io.EOF, or a read that cannot go on
+		}
+		if err != nil || text(row, "source") != "host" {
+			continue
+		}
+		ms, ok := field(row, "ts_ms")
+		at := time.UnixMilli(int64(ms))
+		if !ok || at.Before(from) || at.After(to) {
+			continue
+		}
+		n++
+		if v, ok := field(row, "cpu_some_avg10"); ok && v > psi {
+			psi, psiAt = v, at
+		}
+		if v, ok := field(row, "load1"); ok && v > load {
+			load = v
+		}
+		if v, ok := field(row, "cpus"); ok {
+			cpus = v
+		}
+	}
+	if n == 0 {
+		return fmt.Sprintf("Host: no sample of the host inside the window in %s.", path)
+	}
+	return fmt.Sprintf("Host: the CPU pressure (some, avg10) peaked at %.1f %% at %s UTC, the load average (1 min) at %.1f on %.0f CPUs (%d samples).",
+		psi, psiAt.UTC().Format("15:04:05"), load, cpus, n)
+}
+
 func short(sha string) string {
 	if len(sha) > 9 {
 		return sha[:9]
@@ -304,6 +369,7 @@ func run(env func(string) string, args []string, stdout io.Writer, now time.Time
 	workflowName := fs.String("name", "Test and Release", "the workflow's name, for the record")
 	step := fs.String("step", "", "the start of the name of this job's test step, whose time is the window; empty: the job's own")
 	out := fs.String("out", "", "the file the record is written to (its directory is created)")
+	samples := fs.String("samples", "", "the stall recorder's samples.csv, whose host rows give the CPU pressure's peak in the window; empty: none")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -329,6 +395,9 @@ func run(env func(string) string, args []string, stdout io.Writer, now time.Time
 		record = fmt.Sprintf("### Jobs of %s beside this leg\n\nNot known: %v. The leg's times are read without this record.\n", *workflowName, err)
 	} else {
 		record, notice = report(*workflowName, what, from, to, ns)
+		if *samples != "" {
+			record = strings.TrimRight(record, "\n") + "\n\n" + hostPeak(*samples, from, to) + "\n"
+		}
 	}
 	_, _ = io.WriteString(stdout, record)
 	if notice != "" {

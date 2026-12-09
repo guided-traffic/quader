@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -144,6 +145,36 @@ func TestNeighboursNamesThePushsJobsThatRanBesideTheTestStep(t *testing.T) {
 		if strings.Contains(q, "/workflows/release.yml/runs") && !strings.Contains(q, "created=%3E%3D2026-11-23T23%3A10%3A00Z") {
 			t.Errorf("the runs are not listed from four hours before the window: %s", q)
 		}
+	}
+}
+
+// With the stall recorder's samples, the record names the host's peaks of CPU pressure and load inside the window, and only the
+// host's rows count: a node's higher pressure and the host's samples outside the window do not.
+func TestNeighboursNamesTheHostsPressurePeakInTheWindow(t *testing.T) {
+	srv := night().server(t)
+	samples := filepath.Join(t.TempDir(), "samples.csv")
+	ms := func(min int) string { return fmt.Sprint(at(min).UnixMilli()) }
+	rows := "ts_ms,source,cpu_some_avg10,load1,cpus\n" +
+		ms(5) + ",host,95.00,200.1,32\n" + // before the window
+		ms(12) + ",host,31.50,40.2,32\n" +
+		ms(20) + ",node:quader-worker,99.00,,\n" +
+		ms(21) + ",host,74.30,125.3,32\n" +
+		ms(30) + ",host,12.00,60.0,32\n"
+	if err := os.WriteFile(samples, []byte(rows), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var stdout bytes.Buffer
+	if err := run(env(srv.URL), []string{"-step", "make e2e SET=", "-samples", samples}, &stdout, *at(50)); err != nil {
+		t.Fatal(err)
+	}
+	want := "|\n\nHost: the CPU pressure (some, avg10) peaked at 74.3 % at 03:21:00 UTC, the load average (1 min) at 125.3 on 32 CPUs (3 samples).\n"
+	if !strings.Contains(stdout.String(), want) {
+		t.Errorf("the record does not end with the host's peaks %q:\n%s", want, stdout.String())
+	}
+	stdout.Reset()
+	if err := run(env(srv.URL), []string{"-step", "make e2e SET=", "-samples", samples + ".missing"}, &stdout, *at(50)); err != nil ||
+		!strings.Contains(stdout.String(), "Host: not known, open ") {
+		t.Errorf("a missing samples file is not a sentence (%v):\n%s", err, stdout.String())
 	}
 }
 

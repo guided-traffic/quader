@@ -755,13 +755,15 @@ the run when a kind leg ran beside it:
 
 ```text
 neighbours: 6 kind legs on large (78.0 runner minutes inside the window) and 30 other jobs on self-hosted (213.0) of 4 runs of Test and Release.
+Host: the CPU pressure (some, avg10) peaked at 74.3 % at 03:21:00 UTC, the load average (1 min) at 125.3 on 32 CPUs (1791 samples).
 ```
 
-(the numbers of `e2e (ha-faults)` in the nightly 45008950010 of 2026-11-22, red, computed afterwards from the jobs of the runs of that
-day; 21 of its 23 `large` legs had kind legs of a push beside them.) A latency miss is read with this record and the recorder's samples
+(the first line: `e2e (ha-faults)` in the nightly 45008950010 of 2026-11-22, red, computed afterwards from that day's runs; 21 of its
+23 `large` legs had kind legs of a push beside them. The second, an example: a kind leg passes `-samples` with its stall recorder's
+`samples.csv` and gets the host's peaks inside the window.) A latency miss is read with this record and the recorder's samples
 ([Reading a stall](e2e.md#reading-a-stall)) before it is called the product's; a miss with a kind leg beside it is noted and opens
 nothing, and no test is relabelled. The record never fails a leg: an API that does not answer is a sentence in it. A GitHub-hosted leg
-shares no machine with a push's legs and records nothing. Held by the three tests of
+shares no machine with a push's legs and records nothing. Held by the four tests of
 [neighbours/main_test.go](../../tools/neighbours/main_test.go) (an Actions API served in process, unit, milliseconds) and
 `TestEveryLargeLegOfTheNightlyRecordsItsNeighbours` ([neighbours_test.go](../../internal/tools/ciworkflows/neighbours_test.go)).
 

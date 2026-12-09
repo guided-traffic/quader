@@ -815,7 +815,7 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: go run ./tools/neighbours -step 'make e2e SET=' -out .out/e2e/neighbours.md
+        run: go run ./tools/neighbours -step 'make e2e SET=' -samples .out/e2e/evidence/samples.csv -out .out/e2e/neighbours.md
 
       - name: Upload the go test -json report
         if: always() && steps.leg.outputs.run == 'true'
@@ -1057,7 +1057,7 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: go run ./tools/neighbours -step 'make e2e SET=' -out .out/e2e/neighbours.md
+        run: go run ./tools/neighbours -step 'make e2e SET=' -samples .out/e2e/evidence/samples.csv -out .out/e2e/neighbours.md
 
       - name: Upload the go test -json report
         if: always() && steps.leg.outputs.run == 'true'
@@ -1273,7 +1273,7 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: go run ./tools/neighbours -step 'make e2e SET=' -out .out/e2e/neighbours.md
+        run: go run ./tools/neighbours -step 'make e2e SET=' -samples .out/e2e/evidence/samples.csv -out .out/e2e/neighbours.md
 
       - name: Upload the go test -json report
         if: always() && steps.leg.outputs.run == 'true'
@@ -1489,7 +1489,7 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: go run ./tools/neighbours -step 'make e2e SET=' -out .out/e2e/neighbours.md
+        run: go run ./tools/neighbours -step 'make e2e SET=' -samples .out/e2e/evidence/samples.csv -out .out/e2e/neighbours.md
 
       - name: Upload the go test -json report
         if: always() && steps.leg.outputs.run == 'true'
@@ -1688,7 +1688,7 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: go run ./tools/neighbours -step 'make e2e SET=' -out .out/e2e/neighbours.md
+        run: go run ./tools/neighbours -step 'make e2e SET=' -samples .out/e2e/evidence/samples.csv -out .out/e2e/neighbours.md
 
       - name: Upload the go test -json report
         if: always() && steps.leg.outputs.run == 'true'
@@ -1883,7 +1883,7 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: go run ./tools/neighbours -step 'make e2e SET=' -out .out/e2e/neighbours.md
+        run: go run ./tools/neighbours -step 'make e2e SET=' -samples .out/e2e/evidence/samples.csv -out .out/e2e/neighbours.md
 
       - name: Upload the go test -json report
         if: always() && steps.leg.outputs.run == 'true'
@@ -2081,7 +2081,7 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: go run ./tools/neighbours -step 'make e2e SET=' -out .out/e2e/neighbours.md
+        run: go run ./tools/neighbours -step 'make e2e SET=' -samples .out/e2e/evidence/samples.csv -out .out/e2e/neighbours.md
 
       - name: Upload the go test -json report
         if: always() && steps.leg.outputs.run == 'true'
@@ -2266,7 +2266,7 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: go run ./tools/neighbours -step 'make e2e SET=' -out .out/e2e/neighbours.md
+        run: go run ./tools/neighbours -step 'make e2e SET=' -samples .out/e2e/evidence/samples.csv -out .out/e2e/neighbours.md
 
       - name: Upload the go test -json report
         if: always() && steps.leg.outputs.run == 'true'
@@ -2469,7 +2469,7 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: go run ./tools/neighbours -step 'make e2e SET=' -out .out/e2e/neighbours.md
+        run: go run ./tools/neighbours -step 'make e2e SET=' -samples .out/e2e/evidence/samples.csv -out .out/e2e/neighbours.md
 
       - name: Upload the go test -json report
         if: always() && steps.leg.outputs.run == 'true'
@@ -2657,7 +2657,7 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: go run ./tools/neighbours -step 'make e2e SET=' -out .out/e2e/neighbours.md
+        run: go run ./tools/neighbours -step 'make e2e SET=' -samples .out/e2e/evidence/samples.csv -out .out/e2e/neighbours.md
 
       - name: Upload the go test -json report
         if: always() && steps.leg.outputs.run == 'true'
@@ -3496,7 +3496,7 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: go run ./tools/neighbours -step 'make e2e SET=' -out .out/e2e/neighbours.md
+        run: go run ./tools/neighbours -step 'make e2e SET=' -samples .out/e2e/evidence/samples.csv -out .out/e2e/neighbours.md
 
       - name: Upload the go test -json report
         if: always() && steps.leg.outputs.run == 'true'
@@ -3908,7 +3908,7 @@ jobs:
         timeout-minutes: 3
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: go run ./tools/neighbours -step 'make e2e SET=' -out .out/e2e/neighbours.md
+        run: go run ./tools/neighbours -step 'make e2e SET=' -samples .out/e2e/evidence/samples.csv -out .out/e2e/neighbours.md
 
       - name: Upload the go test -json report
         if: always() && steps.leg.outputs.run == 'true'
