@@ -53,6 +53,10 @@ func (r *ExplainResolver) Token(ctx context.Context, id string) (authz.Who, erro
 		return authz.Who{}, unavailable(err)
 	}
 	t := &authz.WhoToken{ID: info.ID, Type: string(info.Type), ExpiresAt: info.ExpiresAt, Revoked: revoked, Scope: info.Scope, CI: info.CI}
+	// The triggering users and service accounts of a CI token's bundle as a request of it would read them now (Q-AUTH-666).
+	if t.CIPrincipals, err = ciPrincipals(ctx, r.principals, info.CI); err != nil {
+		return authz.Who{}, err
+	}
 	p, err := r.principals.ByID(ctx, info.Owner.ID)
 	switch {
 	case errors.Is(err, principal.ErrNotFound):

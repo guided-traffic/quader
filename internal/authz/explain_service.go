@@ -50,6 +50,8 @@ type WhoToken struct {
 	Revoked   bool
 	Scope     scope.Scope
 	CI        *claims.Frozen
+	// CIPrincipals are the triggering users and service accounts the bundle names, as a request would read them now (Q-AUTH-666).
+	CIPrincipals []CIPrincipal
 }
 
 // WhoResolver resolves who an explanation is about. auth.ExplainResolver implements it over the principal cache and the token rows.
@@ -250,7 +252,7 @@ func (w Who) subject(endpoint string) Subject {
 		sc := t.Scope
 		s.Scope, s.TokenID, s.AuthMethod = &sc, t.ID, "bearer"
 		if t.CI != nil {
-			s.CI, s.Mappings = t.CI, slices.Clone(t.CI.Mappings)
+			s.CI, s.Mappings, s.CIPrincipals = t.CI, slices.Clone(t.CI.Mappings), slices.Clone(t.CIPrincipals)
 		}
 	}
 	return s

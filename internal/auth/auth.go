@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/auth/token"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 )
 
@@ -98,6 +99,9 @@ type Result struct {
 	// CI is the frozen bundle of a CI token (token.Info.CI); nil for every other credential
 	// (R-AUTHZ-014, Q-CI-17).
 	CI *claims.Frozen
+	// CIPrincipals are the triggering users and service accounts the bundle names (R-CI-024), read at this request
+	// (ciPrincipals, Q-AUTH-666); nil for every other credential.
+	CIPrincipals []authz.CIPrincipal
 }
 
 // EndpointRules is what the stage needs to know about the endpoint of the

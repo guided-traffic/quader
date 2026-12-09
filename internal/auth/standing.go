@@ -86,6 +86,9 @@ func (s *JobStanding) Standing(ctx context.Context, j authz.JobSubject) (authz.S
 			return authz.Standing{}, err
 		}
 		out.Scope, out.CI = sc, ci
+		if out.CIPrincipals, err = ciPrincipals(ctx, s.principals, ci); err != nil {
+			return authz.Standing{}, err
+		}
 	case j.SessionID != "":
 		if err := s.session(ctx, j, jobVoice); err != nil {
 			return authz.Standing{}, err
@@ -108,7 +111,8 @@ func (s *JobStanding) Standing(ctx context.Context, j authz.JobSubject) (authz.S
 // The subject returned holds the principal's groups and external status as the same cache entry holds them now ([authz.Subject.Renewed]):
 // the reads the authentication stage makes for a new request (Stage.groups, Stage.external), so a member removed from a group while
 // the body arrived is decided without it, within auth.revocation_bound. A CI token's principal is its mapping, which is no group's
-// member: its groups stay empty, as the stage's, and its bundle's groups are decided on the new index.
+// member: its groups stay empty, as the stage's, and its bundle's groups are decided on the new index; the triggering users and
+// service accounts its bundle names are read again (ciPrincipals, Q-AUTH-666).
 func (s *JobStanding) Reauthenticate(ctx context.Context, sub authz.Subject) (authz.Subject, error) {
 	if sub.Anonymous || (sub.TokenID == "" && sub.SessionID == "") {
 		return sub, nil
@@ -133,7 +137,17 @@ func (s *JobStanding) Reauthenticate(ctx context.Context, sub authz.Subject) (au
 	case err != nil:
 		return sub, unavailable(err)
 	}
-	return sub.Renewed(groups, p.External), nil
+	renewed := sub.Renewed(groups, p.External)
+	if sub.CI != nil {
+		// The triggering users and service accounts of the bundle as they are now (Q-AUTH-666): a user disabled while the body
+		// arrived bounds the write to nothing.
+		ps, err := ciPrincipals(ctx, s.principals, sub.CI)
+		if err != nil {
+			return sub, err
+		}
+		renewed = renewed.WithCIPrincipals(ps)
+	}
+	return renewed, nil
 }
 
 // principal reads the principal of id: active and of kind, or the refusal in v's words.

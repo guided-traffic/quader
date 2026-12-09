@@ -21,11 +21,14 @@ const (
 	ReasonAllowLink = "allow.link"
 	// ReasonAllowVisibility: a visibility level admitted the read (R-AUTHZ-035 rule 9); ReasonWiki: the wiki read was refused
 	// where the artifacts read is allowed (R-AUTHZ-034).
-	ReasonAllowVisibility         = "allow.visibility"
-	ReasonWiki                    = "deny.wiki"
-	ReasonUnauthenticated         = "deny.unauthenticated"
-	ReasonNoGrant                 = "deny.no-grant"
-	ReasonScope                   = "deny.scope"
+	ReasonAllowVisibility = "allow.visibility"
+	ReasonWiki            = "deny.wiki"
+	ReasonUnauthenticated = "deny.unauthenticated"
+	ReasonNoGrant         = "deny.no-grant"
+	ReasonScope           = "deny.scope"
+	// ReasonTriggeringUser: a CI token's contributions give the action only where they are bound to the triggering user, whose own
+	// decision refuses it (ci-federation.md R-CI-024, Q-AUTHZ-421).
+	ReasonTriggeringUser          = "deny.triggering-user"
 	ReasonVirtualGate             = "deny.virtual-gate"
 	ReasonAnonymousPartialVirtual = "deny.anonymous-partial-virtual"
 	// ReasonUnlisted: the caller reads an unlisted repository only by its level, which reads no listing (formats/generic.md

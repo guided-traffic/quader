@@ -55,6 +55,9 @@ type Standing struct {
 	External bool
 	Scope    *scope.Scope
 	CI       *claims.Frozen
+	// CIPrincipals are the triggering users and service accounts a CI token's bundle names, as the principal cache holds them now
+	// (Q-AUTH-666): a user disabled after the job was queued bounds its contributions to nothing.
+	CIPrincipals []CIPrincipal
 }
 
 // Subject is the subject a batch of the job decides on: the identity, credential and endpoint the job carries, with the kind, the
@@ -72,7 +75,7 @@ func (j JobSubject) Subject(now Standing) Subject {
 		Endpoint: j.Endpoint, CacheFill: j.CacheFill,
 	}
 	if now.CI != nil {
-		s.Mappings = slices.Clone(now.CI.Mappings)
+		s.Mappings, s.CIPrincipals = slices.Clone(now.CI.Mappings), slices.Clone(now.CIPrincipals)
 	}
 	return s
 }
@@ -108,6 +111,13 @@ func (s Subject) Renewed(groups []principal.GroupRef, external bool) Subject {
 	if len(n.Left) > 0 || n.External {
 		s.Narrowed = &n
 	}
+	return s
+}
+
+// WithCIPrincipals is s with the triggering users and service accounts of its bundle as the commit-time re-check of a write read
+// them (Q-AUTH-666): a user disabled while the body arrived bounds the write as it bounds a new request.
+func (s Subject) WithCIPrincipals(ps []CIPrincipal) Subject {
+	s.CIPrincipals = ps
 	return s
 }
 

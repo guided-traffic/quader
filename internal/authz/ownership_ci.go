@@ -131,8 +131,16 @@ func (o *Ownership) ciFacts(idx *Index, st *evalState, f ownFacts, k ownKey, c C
 	}
 	refsByID := identityRefs(idx, st.sub)
 	for _, cb := range st.ci.contributions {
-		for _, gid := range cb.groups {
+		for _, gid := range append(slices.Clone(cb.groups), cb.m.ClaimGroups...) {
 			refsByID[gid] = Ref{Kind: principal.KindGroup, Name: idx.groupNames[gid]}
+		}
+		for _, id := range cb.accounts {
+			// An active service account of R-CI-024 and its groups, named as the stage read them (Q-AUTH-666).
+			p, _ := st.sub.ciPrincipal(id)
+			refsByID[id] = Ref{Kind: principal.KindServiceAccount, Name: p.Name}
+			for _, g := range p.Groups {
+				refsByID[g.ID] = Ref{Kind: principal.KindGroup, Name: g.Name}
+			}
 		}
 		if cb.pid != "" {
 			refsByID[cb.pid] = Ref{Kind: principal.KindCI, Name: cb.name}

@@ -113,6 +113,11 @@ type Subject struct {
 	// groups and project identity. Nil for every other subject. It travels with the token cache
 	// entry, so reading it costs no query (R-AUTHZ-015).
 	CI *claims.Frozen
+	// CIPrincipals are the principals the bundle names besides its mappings, the triggering users and the service accounts of
+	// R-CI-024, as the authentication stage read them from the principal cache at the request (Q-AUTH-666): their status, external
+	// flag and groups are live, their IDs frozen. A principal the cache did not know is absent and gives nothing. Nil for every
+	// subject without such a bundle.
+	CIPrincipals []CIPrincipal
 	// Scope is the credential's ceiling; nil means none (sessions).
 	Scope *scope.Scope
 	// Endpoint is the name of the endpoint whose listener accepted the request

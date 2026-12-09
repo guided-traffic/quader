@@ -162,6 +162,17 @@ type LinkReach struct {
 	Refusal string
 }
 
+// CIPrincipal is a triggering user or a service account a CI token's bundle names (R-CI-024), as the edge carries it: the principal
+// with its status, its external flag and its groups.
+type CIPrincipal struct {
+	ID       string
+	Kind     PrincipalKind
+	Name     string
+	Active   bool
+	External bool
+	Groups   []GroupRef
+}
+
 // LinkCreator is the creator of a link as the edge carries it: the principal with its status, its external flag and its groups.
 type LinkCreator struct {
 	ID       string
@@ -273,10 +284,14 @@ type Principal struct {
 	// Mappings are the CI identity mapping references ("ci:<issuer>/<mapping>")
 	// recorded on a CI token at exchange (R-AUTHZ-002).
 	Mappings []string
-	// CI is the frozen use-time bundle of a CI token: inline grants, caps, groups
-	// and the project identity (R-AUTHZ-014, Q-CI-17). Nil for every other
-	// principal; the stage fills it from the token cache entry.
+	// CI is the frozen use-time bundle of a CI token: inline grants, groups, the
+	// grants derived from the job's subject and the project identity (R-AUTHZ-014,
+	// Q-CI-17). Nil for every other principal; the stage fills it from the token
+	// cache entry.
 	CI *claims.Frozen
+	// CIPrincipals are the triggering users and service accounts the bundle names
+	// (R-CI-024), as the stage read them at this request (Q-AUTH-666).
+	CIPrincipals []CIPrincipal
 	// Credential is what proved the principal.
 	Credential Credential
 	// External is the user's status as the authentication stage resolved it with the status and the groups from the principal

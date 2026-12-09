@@ -442,13 +442,18 @@ func (s *Stage) accept(r *http.Request, ep EndpointRules, info token.Info, cred 
 	if info.Owner.External, err = s.external(r.Context(), info.Owner.ID); err != nil {
 		return Result{}, err
 	}
+	// The triggering users and service accounts a CI token's bundle names, read now like the owner's groups (Q-AUTH-666).
+	cps, err := ciPrincipals(r.Context(), s.o.Principals, info.CI)
+	if err != nil {
+		return Result{}, err
+	}
 	sc := info.Scope
 	if s.o.Uses != nil {
 		s.o.Uses.NoteUse(info.ID, sourceOf(r, s.clientAddr(r)).ClientAddr)
 	}
 	s.o.Metrics.Attempt(metricMethod(cred.Method), "success", "")
 	cred.TokenID, cred.TokenType, cred.Scope, cred.TechnicalTokenID = info.ID, info.Type, &sc, info.TechnicalTokenID
-	return Result{Principal: info.Owner, Groups: groups, CI: info.CI, Credential: cred}, nil
+	return Result{Principal: info.Owner, Groups: groups, CI: info.CI, CIPrincipals: cps, Credential: cred}, nil
 }
 
 func (s *Stage) validate(ctx context.Context, r *http.Request, raw string) (token.Info, error) {

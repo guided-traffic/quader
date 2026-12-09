@@ -407,8 +407,9 @@ func (e *Engine) allowedAction(st *evalState, a Action, r *repoInfo, c Coordinat
 	}
 	t.beginGrants()
 	var by []string
+	bounded := false
 	if st.isCI {
-		by = e.ciGrantedBy(st.ci, st.idx, a, r, repoLevel, c.Package, c.Path, t)
+		by, bounded = e.ciGrantedBy(st.ci, st.idx, a, r, c, t)
 	} else {
 		by = st.grantedBy(a, r, repoLevel, c.Package, c.Path)
 	}
@@ -416,6 +417,10 @@ func (e *Engine) allowedAction(st *evalState, a Action, r *repoInfo, c Coordinat
 	case len(by) == 0 && unlisted:
 		t.grants(a, ResultDeny, ReasonUnlisted)
 		return false, ReasonUnlisted, nil
+	case len(by) == 0 && bounded:
+		// Only the triggering user's bound refused (R-CI-024, Q-AUTHZ-421).
+		t.grants(a, ResultDeny, ReasonTriggeringUser)
+		return false, ReasonTriggeringUser, nil
 	case len(by) == 0:
 		t.grants(a, ResultDeny, ReasonNoGrant)
 		return false, ReasonNoGrant, nil

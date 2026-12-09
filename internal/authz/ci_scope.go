@@ -36,20 +36,25 @@ type CIScope struct {
 	e   *Engine
 	idx *Index
 	g   CIGrantSet
-	// accounts maps each active service account of the bundle to its groups' principal IDs (the exchange reads them).
-	accounts map[string][]string
 }
 
 // CIScopeOf resolves a bundle against the installed index; accounts maps the active service accounts of the bundle to their
-// groups, and an account it lacks gives nothing. Before the first index exists (never on a replica that serves) the view holds
-// nothing and knows no repository.
+// groups, and an account it lacks gives nothing. The triggering user is no term (Q-CI-108). Before the first index exists (never on
+// a replica that serves) the view holds nothing and knows no repository.
 func (e *Engine) CIScopeOf(f *claims.Frozen, accounts map[string][]string) CIScope {
 	idx := e.Index()
 	if idx == nil || f == nil {
 		return CIScope{e: e}
 	}
 	sub := Subject{Kind: principal.KindCI, Name: "ci-exchange", CI: f, Mappings: f.Mappings}
-	return CIScope{e: e, idx: idx, g: idx.CIGrants(sub), accounts: accounts}
+	for id, groups := range accounts {
+		p := CIPrincipal{ID: id, Kind: principal.KindServiceAccount, Active: true}
+		for _, g := range groups {
+			p.Groups = append(p.Groups, principal.GroupRef{ID: g})
+		}
+		sub.CIPrincipals = append(sub.CIPrincipals, p)
+	}
+	return CIScope{e: e, idx: idx, g: idx.CIGrants(sub)}
 }
 
 // Held reports whether the token's grants hold the action on at least one repository the selector covers: the
@@ -84,16 +89,10 @@ func (s CIScope) holdsOn(act Action, r *repoInfo) bool {
 		if !c.admits(act) {
 			continue
 		}
-		ids := c.ownPrincipals()
-		if derivedAdmits(c, act) {
-			ids = append(ids, s.derivedPrincipals(c)...)
-			for _, id := range s.activeAccounts(c) {
-				if g, ok := s.idx.accounts[r.ID][id]; ok && g.actions.Has(act) {
-					return true
-				}
-			}
+		if _, ok := c.accountGrant(s.idx, r, act); ok {
+			return true
 		}
-		for _, id := range ids {
+		for _, id := range c.principalsFor(act) {
 			for _, gr := range s.idx.grantsFor(r.ID, id) {
 				if (c.project == "" || gr.project == c.project) && gr.actions.Has(act) {
 					return true
@@ -107,43 +106,6 @@ func (s CIScope) holdsOn(act Action, r *repoInfo) bool {
 		}
 	}
 	return false
-}
-
-// ownPrincipals are the mapping principal and the listed groups of the contribution.
-func (c *ciContribution) ownPrincipals() []string {
-	out := make([]string, 0, 1+len(c.groups))
-	if c.pid != "" {
-		out = append(out, c.pid)
-	}
-	return append(out, c.groups...)
-}
-
-// derivedPrincipals are the principals of the contribution's grant kinds of R-CI-024 whose policy grants it carries: its
-// claim groups and its active service accounts with their groups.
-func (s CIScope) derivedPrincipals(c *ciContribution) []string {
-	out := slices.Clone(c.m.ClaimGroups)
-	for _, id := range s.activeAccounts(c) {
-		out = append(out, id)
-		out = append(out, s.accounts[id]...)
-	}
-	return out
-}
-
-// activeAccounts are the contribution's service accounts that are active, those s.accounts holds.
-func (s CIScope) activeAccounts(c *ciContribution) []string {
-	var out []string
-	for _, id := range c.m.ServiceAccounts {
-		if _, active := s.accounts[id]; active {
-			out = append(out, id)
-		}
-	}
-	return out
-}
-
-// derivedAdmits reports whether the derived principals of a contribution may give the action: read only under DerivedReadOnly
-// (Q-CI-100); a project tier carries none (Q-CI-99). That a CI token never holds manage is admits'.
-func derivedAdmits(c *ciContribution, act Action) bool {
-	return c.project == "" && (!c.m.DerivedReadOnly || act == Read)
 }
 
 // PolicyItems lists the items of the token's policy and group grants in the grammar of the `scope` parameter,
@@ -165,7 +127,7 @@ func (s CIScope) PolicyItems() []string {
 	for i := range s.g.contributions {
 		c := &s.g.contributions[i]
 		s.textItems(c, c.ownPrincipals(), c.admits, add)
-		s.textItems(c, s.derivedPrincipals(c), func(a Action) bool { return c.admits(a) && derivedAdmits(c, a) }, add)
+		s.textItems(c, c.derived, func(a Action) bool { return c.admits(a) && derivedAdmits(c, a) }, add)
 		s.accountItems(c, add)
 	}
 	return out
@@ -195,7 +157,7 @@ func (s CIScope) textItems(c *ciContribution, ids []string, gives func(Action) b
 // accountItems adds the items of the contribution's service accounts that are accounts of a repository (R-AUTHZ-039): each
 // action the account holds there, on the repository's instance name, the repositories in the order of their names.
 func (s CIScope) accountItems(c *ciContribution, add func(string)) {
-	accounts := s.activeAccounts(c)
+	accounts := c.accounts
 	if len(accounts) == 0 {
 		return
 	}

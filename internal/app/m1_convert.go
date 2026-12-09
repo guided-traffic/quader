@@ -92,6 +92,14 @@ func principalFromResult(r auth.Result) httpserver.Principal {
 		// A CI token's principal set is its mappings (R-AUTHZ-002); the bundle carries the rest.
 		p.CI = r.CI
 		p.Mappings = append([]string(nil), r.CI.Mappings...)
+		// The triggering users and service accounts the bundle names, as the stage read them (Q-AUTH-666).
+		for _, c := range r.CIPrincipals {
+			cp := httpserver.CIPrincipal{ID: c.ID, Kind: httpserver.PrincipalKind(c.Kind), Name: c.Name, Active: c.Active, External: c.External}
+			for _, g := range c.Groups {
+				cp.Groups = append(cp.Groups, httpserver.GroupRef{ID: g.ID, Name: g.Name})
+			}
+			p.CIPrincipals = append(p.CIPrincipals, cp)
+		}
 	}
 	return p
 }

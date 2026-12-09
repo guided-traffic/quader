@@ -61,6 +61,14 @@ func SubjectOf(ctx context.Context) authz.Subject {
 	for _, g := range p.Groups {
 		s.Groups = append(s.Groups, principal.GroupRef{ID: g.ID, Name: g.Name})
 	}
+	for _, c := range p.CIPrincipals {
+		// The triggering users and service accounts of a CI token's bundle, whose live state bounds and widens it (R-CI-024, Q-AUTH-666).
+		cp := authz.CIPrincipal{ID: c.ID, Kind: principal.Kind(c.Kind), Name: c.Name, Active: c.Active, External: c.External}
+		for _, g := range c.Groups {
+			cp.Groups = append(cp.Groups, principal.GroupRef{ID: g.ID, Name: g.Name})
+		}
+		s.CIPrincipals = append(s.CIPrincipals, cp)
+	}
 	if p.Kind == httpserver.KindSystem && p.Credential.Registry != nil && len(p.Credential.Registry.Entries) == 1 {
 		// The one repository a scan token names, which the fixed rule of system:vuln-scanner-trivy reads (R-OCI-037, Q-OCI-228).
 		s.SystemRepo = p.Credential.Registry.Entries[0].Repo

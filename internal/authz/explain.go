@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -212,6 +213,22 @@ func (t *trace) source(s ExplainSource) {
 	}
 }
 
+// sourceMark is the count of sources recorded so far, for drop; 0 without a trace.
+func (t *trace) sourceMark() int {
+	if t == nil {
+		return 0
+	}
+	return len(t.srcs)
+}
+
+// drop forgets the sources recorded since mark: a CI contribution whose triggering user's bound took its grants away gives none
+// (Q-AUTHZ-424).
+func (t *trace) drop(mark int) {
+	if t != nil && mark <= len(t.srcs) {
+		t.srcs = t.srcs[:mark]
+	}
+}
+
 func (t *trace) mute(on bool) {
 	if t == nil {
 		return
@@ -320,6 +337,9 @@ func (t *trace) grants(a Action, result, reason string) {
 		s.Detail = fmt.Sprintf("%s is granted by %d sources.", a, len(srcs))
 	case reason == ReasonUnlisted:
 		s.Detail = "The repository is unlisted: its level reads no listing, and no grant gives it."
+	case reason == ReasonTriggeringUser:
+		// The user is not named: the issuance record names it to holders of tokens:read (Q-AUTHZ-424).
+		s.Detail = fmt.Sprintf("The mappings that give %s here are bound to the user who triggered the job, whose own rights do not.", a)
 	default:
 		s.Detail = fmt.Sprintf("No policy, project role or account grant gives %s here.", a)
 	}
@@ -647,10 +667,19 @@ func refsOf(idx *Index, sub Subject) map[string]string {
 	}
 	if sub.CI != nil {
 		for _, c := range sub.CI.Contributions {
-			for _, gid := range c.Groups {
+			for _, gid := range append(slices.Clone(c.Groups), c.ClaimGroups...) {
 				if name := idx.groupNames[gid]; name != "" {
 					out[gid] = "group:" + name
 				}
+			}
+		}
+	}
+	for _, p := range sub.CIPrincipals {
+		// The service accounts of R-CI-024 and their groups; a triggering user gives no grant, so no source names it.
+		if p.Kind == principal.KindServiceAccount {
+			out[p.ID] = "sa:" + p.Name
+			for _, g := range p.Groups {
+				out[g.ID] = "group:" + g.Name
 			}
 		}
 	}

@@ -66,10 +66,29 @@ func (p Part) String() string {
 // a personal token, a service account's technical token (of the instance, a project or a repository), a CI token - except a
 // external user (its own flag or a group that marks its members external, R-AUTH-044), whose tokens carry the status with it. The anonymous subject is not internal, and neither is a Bastion
 // registration, which reads nothing on its own credential (Q-AUTHZ-320). The channel plays no part: a request through a
-// Bastion is decided as any other.
+// Bastion is decided as any other. A CI token whose every contribution is bound to the triggering user is internal only while one
+// of them is bound to an active internal user (Q-AUTHZ-423): the bound only narrows, so it can turn the status off and never on.
 func (s Subject) Internal() bool {
 	if s.Anonymous || s.Kind == principal.KindAnonymous || s.External || isSystem(s) || isCertificate(s) || isLink(s) {
 		return false // a system subject, the certificate subject and the link subject are never internal or external (R-AUTHZ-002)
 	}
+	if kindOf(s) == kindCI && s.CI != nil {
+		return s.ciInternal()
+	}
 	return kindOf(s) != kindBastion
+}
+
+// ciInternal is Internal for a CI token with its bundle (Q-AUTHZ-423): true when a contribution is unbound, or bound to a user the
+// stage read as an active user who is not external. The bundle holds the contributions that still count: a mapping's end takes its
+// contribution out (Q-CI-70).
+func (s Subject) ciInternal() bool {
+	for _, m := range s.CI.Contributions {
+		if m.TriggeringUser == nil {
+			return true
+		}
+		if p, ok := s.ciPrincipal(*m.TriggeringUser); ok && p.Active && p.Kind == principal.KindUser && !p.External {
+			return true
+		}
+	}
+	return false
 }

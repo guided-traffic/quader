@@ -4,8 +4,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -21,7 +23,8 @@ import (
 // index's. The bundle is per contributing mapping (Q-CI-17 as amended): a token unites the match of the system
 // tier with the matches of project tiers (R-CI-009, Q-CI-26). The rights of the subject are
 //
-//	⋃ over the contributions m of (policy grants of m.Ref ∪ group grants of m.Groups ∪ m.Inline)
+//	⋃ over the contributions m of ((policy grants of m.Ref ∪ group grants of m.Groups ∪ m.Inline ∪ derived grants of m)
+//	                                ∧ (m unbound ∨ the triggering user's own decision allows it))
 //
 // then the token scope as the ceiling it is for every token (R-AUTHZ-013). Only the contributions that still count
 // are in the union (ciContributes, Q-CI-47, R-CI-017): those the bundle still carries (a mapping's end takes its
@@ -39,7 +42,15 @@ import (
 //   - the inline grants of m are matched like the elements of a token scope (one matcher for policies, scopes
 //     and CI grants, R-AUTHZ-014); for a project tier only against the repositories of m.Project, so `@any`
 //     means "every repository of the project"; they name the project's repositories by bare key (R-AUTHZ-004),
-//     and a repository is not moved out of the project while one of them names it (R-REPO-060).
+//     and a repository is not moved out of the project while one of them names it (R-REPO-060);
+//   - the derived grants of m (R-CI-024, system tier only) are the policy grants of its claim groups and of its
+//     service accounts that are active, with their groups, and an account's actions on its own repository
+//     (R-AUTHZ-039); never a role or a capability, and read only under m.DerivedReadOnly (Q-CI-100). The stage
+//     read the accounts' status and groups at the request (Subject.CIPrincipals, Q-AUTH-666);
+//   - m.TriggeringUser bounds m alone (Q-AUTHZ-421): what m gives counts only where the user's own decision on the
+//     same coordinate allows the action too (Q-AUTHZ-422, userAllows), and a user who is no longer active or that
+//     the stage did not find allows nothing. A read a public level admits is decided before the grants and is
+//     never bound (R-AUTHZ-035 rule 3).
 //
 // A CI token never holds manage, never a system role (rolesOf) and never a project administration
 // (mayAdminister); it has no user identity and no auto-join group (R-AUTHZ-002). A CI subject without a bundle
@@ -80,6 +91,15 @@ type ciContribution struct {
 	// every contribution are read in the instance context: Freeze wrote a project tier's bare keys as
 	// instance selectors (Q-CI-67), and inlineFor bounds such a tier to its project (R-AUTHZ-026).
 	project string
+	// derived are the principals of the grant kinds of R-CI-024 whose policy grants the contribution carries (Q-CI-108): its
+	// claim groups and its active service accounts with their groups; accounts are those active accounts alone, whose actions
+	// on their own repository count as well (R-AUTHZ-039). Neither ever gives a role, a capability or manage; the system tier
+	// only (Q-CI-99), and under DerivedReadOnly read only (derivedAdmits).
+	derived, accounts []string
+	// bound says the contribution is bound to the triggering user (R-CI-024, Q-AUTHZ-421); user is that user's own subject, nil
+	// when the user allows nothing: not active, not a user, or unknown to the principal cache.
+	bound bool
+	user  *Subject
 }
 
 // CIGrantSet is the grants of one CI subject resolved against the index of a request: the contributions of
@@ -87,6 +107,30 @@ type ciContribution struct {
 // and the index, with no query.
 type CIGrantSet struct {
 	contributions []ciContribution
+	// asked memoises the triggering users' own decisions for the decision or the listing the set was built for (Q-AUTHZ-422);
+	// nil when no contribution is bound.
+	asked *userAnswers
+}
+
+// CIPrincipal is a principal a CI token's bundle names besides its mappings (R-CI-024): the triggering user of a contribution or
+// one of its service accounts, as the authentication stage read it from the principal cache at the request (Q-AUTH-666).
+type CIPrincipal struct {
+	ID       string
+	Kind     principal.Kind
+	Name     string
+	Active   bool
+	External bool
+	Groups   []principal.GroupRef
+}
+
+// ciPrincipal is the principal of the subject's bundle with the ID, as the stage read it; ok is false for one it did not find.
+func (s Subject) ciPrincipal(id string) (CIPrincipal, bool) {
+	for _, p := range s.CIPrincipals {
+		if p.ID == id {
+			return p, true
+		}
+	}
+	return CIPrincipal{}, false
 }
 
 // activeCIMappings maps the active CI mappings of a snapshot to their grant versions (Q-CI-47, R-CI-017).
@@ -140,10 +184,102 @@ func (x *Index) ciGrantsAt(sub Subject, now time.Time) CIGrantSet {
 			c.project = m.Project.ID
 		} else {
 			c.groups = m.Groups
+			c.derive(sub)
+		}
+		if m.TriggeringUser != nil {
+			c.bound, c.user = true, boundUser(sub, *m.TriggeringUser)
+			if out.asked == nil {
+				out.asked = &userAnswers{m: map[userAsk]bool{}}
+			}
 		}
 		out.contributions = append(out.contributions, c)
 	}
 	return out
+}
+
+// derive sets the derived principals of a contribution of the system tier (Q-CI-108): its claim groups, and each of its service
+// accounts the stage found active, with that account's groups. A disabled or deleted account gives nothing.
+func (c *ciContribution) derive(sub Subject) {
+	c.derived = slices.Clone(c.m.ClaimGroups)
+	for _, id := range c.m.ServiceAccounts {
+		p, ok := sub.ciPrincipal(id)
+		if !ok || !p.Active || p.Kind != principal.KindServiceAccount {
+			continue
+		}
+		c.accounts = append(c.accounts, id)
+		c.derived = append(c.derived, id)
+		for _, g := range p.Groups {
+			c.derived = append(c.derived, g.ID)
+		}
+	}
+}
+
+// boundUser is the subject whose own decision bounds a contribution bound to the user id (Q-AUTHZ-422): the user with its groups
+// and external flag as the stage read them, on the request's endpoint and through its Bastion, without a credential's ceiling and
+// without any CI part. nil when the user allows nothing: not found, not active, or not a user.
+func boundUser(sub Subject, id string) *Subject {
+	p, ok := sub.ciPrincipal(id)
+	if !ok || !p.Active || p.Kind != principal.KindUser {
+		return nil
+	}
+	return &Subject{
+		Kind: p.Kind, ID: p.ID, Name: p.Name, Groups: slices.Clone(p.Groups), External: p.External,
+		Endpoint: sub.Endpoint, CacheFill: sub.CacheFill, Bastion: sub.Bastion,
+	}
+}
+
+// userAnswers memoises the triggering users' own decisions of one CI grant set (Q-AUTHZ-422): a listing asks the same user about
+// many rows, a decision the same coordinate for every bound contribution.
+type userAnswers struct {
+	mu sync.Mutex
+	m  map[userAsk]bool
+}
+
+// userAsk is one question to a triggering user's own decision: the user, the action and the coordinate without its actions and its
+// version, which only the endpoint's exposure reads (Q-VULN-81): the request's own decision applied that ceiling before its grants.
+type userAsk struct {
+	user              string
+	action            Action
+	repo, addressed   qname.Repo
+	class             repository.Class
+	format, pkg, path string
+	kind              RequestKind
+	part              Part
+	listing           bool
+}
+
+func askOf(user string, a Action, c Coordinate) userAsk {
+	return userAsk{
+		user: user, action: a, repo: c.Repository, addressed: c.Addressed, class: c.Class, format: c.Format,
+		pkg: c.Package, path: c.Path, kind: c.Kind, part: c.Part, listing: c.Listing,
+	}
+}
+
+// userAllows reports whether the bound of a contribution admits the action on the coordinate (Q-AUTHZ-421, Q-AUTHZ-422): true for an
+// unbound contribution; for a bound one, the user's own decision of that action on the same coordinate: its grants, project roles,
+// capabilities, levels and external flag, under the request's endpoint and Bastion, without a scope and without a CI part. It is only
+// ever intersected with what the contribution gives, so what the user may do beyond the mapping's grant is never reached.
+func (e *Engine) userAllows(g CIGrantSet, idx *Index, c *ciContribution, a Action, coord Coordinate) bool {
+	switch {
+	case !c.bound:
+		return true
+	case c.user == nil:
+		return false
+	}
+	k := askOf(c.user.ID, a, coord)
+	g.asked.mu.Lock()
+	v, ok := g.asked.m[k]
+	g.asked.mu.Unlock()
+	if ok {
+		return v
+	}
+	uc := coord
+	uc.Actions = []Action{a}
+	v = e.evaluate(idx, *c.user, uc).Outcome == Allow
+	g.asked.mu.Lock()
+	g.asked.m[k] = v
+	g.asked.mu.Unlock()
+	return v
 }
 
 // ciInlineSource names an inline grant in the sources of a decision (R-AUTHZ-029): "ci-inline:<issuer>/<mapping>#<n>",
@@ -158,43 +294,90 @@ func (c *ciContribution) admits(a Action) bool {
 	return a != Manage
 }
 
-// ciGrantedBy is `granted` of R-AUTHZ-015 for a CI subject: the sources of every grant of every contribution that
-// gives the action on the coordinate. t, when set, records each source and that a CI token never holds manage
-// (R-AUTHZ-024).
-func (e *Engine) ciGrantedBy(g CIGrantSet, idx *Index, a Action, r *repoInfo, repoLevel bool, pkg, path string, t *trace) []string {
-	var out []string
+// derivedAdmits reports whether the derived principals of a contribution may give the action: read only under DerivedReadOnly
+// (Q-CI-100); a project tier carries none (Q-CI-99). That a CI token never holds manage is admits'.
+func derivedAdmits(c *ciContribution, act Action) bool {
+	return c.project == "" && (!c.m.DerivedReadOnly || act == Read)
+}
+
+// ownPrincipals are the mapping principal and the listed groups of the contribution.
+func (c *ciContribution) ownPrincipals() []string {
+	out := make([]string, 0, 1+len(c.groups))
+	if c.pid != "" {
+		out = append(out, c.pid)
+	}
+	return append(out, c.groups...)
+}
+
+// principalsFor are the principals whose policy grants the contribution carries for the action: its own, and its derived ones
+// where derivedAdmits lets them give it.
+func (c *ciContribution) principalsFor(a Action) []string {
+	ids := c.ownPrincipals()
+	if derivedAdmits(c, a) {
+		ids = append(ids, c.derived...)
+	}
+	return ids
+}
+
+// accountGrant is the actions one of the contribution's active service accounts holds on its own repository r (R-AUTHZ-039) that
+// give the action, the first such account; ok is false for none or where derivedAdmits refuses the action.
+func (c *ciContribution) accountGrant(idx *Index, r *repoInfo, a Action) (accountGrant, bool) {
+	if !derivedAdmits(c, a) {
+		return accountGrant{}, false
+	}
+	for _, id := range c.accounts {
+		if g, ok := idx.accounts[r.ID][id]; ok && g.actions.Has(a) {
+			return g, true
+		}
+	}
+	return accountGrant{}, false
+}
+
+// ciGrantedBy is `granted` of R-AUTHZ-015 for a CI subject: the sources of every grant of every contribution that gives the
+// action on the coordinate and whose bound admits it (Q-AUTHZ-421). bounded reports that a contribution gave the action and its
+// triggering user's own decision took it away, the reason deny.triggering-user when nothing else gives it. t, when set, records
+// each source that counts and that a CI token never holds manage (R-AUTHZ-024).
+func (e *Engine) ciGrantedBy(g CIGrantSet, idx *Index, a Action, r *repoInfo, coord Coordinate, t *trace) (out []string, bounded bool) {
+	repoLevel, pkg, path := coord.Package == "" && coord.Path == "", coord.Package, coord.Path
 	for i := range g.contributions {
 		c := &g.contributions[i]
 		if !c.admits(a) {
 			t.ciCaps(a)
 			continue
 		}
+		mark := t.sourceMark()
 		var claimer func(string, string)
 		if t != nil {
 			claimer = func(id, policy string) { t.source(policySource(policy, id)) }
 		}
-		out = append(out, c.principalGrants(idx, a, r, repoLevel, pkg, path, claimer)...)
+		by := c.principalGrants(idx, a, r, repoLevel, pkg, path, claimer)
+		if ag, ok := c.accountGrant(idx, r, a); ok {
+			by = append(by, ag.source)
+			t.source(accountSource(ag.source))
+		}
 		for n, ig := range c.inlineFor(r) {
 			if e.inlineAllows(qname.Context{}, ig, a, r, repoLevel, pkg, path) {
-				out = append(out, ciInlineSource(c.name, n))
+				by = append(by, ciInlineSource(c.name, n))
 				if t != nil {
 					t.source(inlineSource(c, n, ig))
 				}
 			}
 		}
-	}
-	return out
-}
-
-// principalGrants lists the policies of the mapping principal and of its groups that give the action; claimer,
-// when set, is told the principal and the policy of each.
-func (c *ciContribution) principalGrants(idx *Index, a Action, r *repoInfo, repoLevel bool, pkg, path string, claimer func(principalID, policy string)) []string {
-	var out []string
-	ids := append([]string{c.pid}, c.groups...)
-	for _, id := range ids {
-		if id == "" {
+		if len(by) > 0 && !e.userAllows(g, idx, c, a, coord) {
+			t.drop(mark) // the bound took this contribution's grants away: they are no source of the decision
+			bounded = true
 			continue
 		}
+		out = append(out, by...)
+	}
+	return out, bounded
+}
+
+// principalGrants lists the policies of the contribution's principals for the action (principalsFor) that give it; claimer, when
+// set, is told the principal and the policy of each.
+func (c *ciContribution) principalGrants(idx *Index, a Action, r *repoInfo, repoLevel bool, pkg, path string, claimer func(principalID, policy string)) []string {
+	var out []string
+	for _, id := range c.principalsFor(a) {
 		for _, gr := range idx.grantsFor(r.ID, id) {
 			if c.project != "" && gr.project != c.project {
 				continue // a project tier is granted by its project's policies only (Q-CI-26)
@@ -252,57 +435,66 @@ func (e *Engine) inlineAllows(in qname.Context, g claims.InlineGrant, a Action, 
 	return resourceSet{packages: pkgs, paths: paths}.matchesIn(r, repoLevel, pkg, path)
 }
 
-// ciReadShape is readShape's grant part for a CI subject: whether any grant gives read on the repository, and
-// whether one of them admits every package of it.
+// inlineNarrowed reports whether an inline grant holds a package or a path pattern.
+func inlineNarrowed(ig claims.InlineGrant) (packages, paths bool) {
+	return ig.Packages != nil && len(ig.Packages.Include)+len(ig.Packages.Exclude) > 0,
+		ig.Paths != nil && len(ig.Paths.Include)+len(ig.Paths.Exclude) > 0
+}
+
+// ciReadShape is readShape's grant part for a CI subject: whether any grant gives read on the repository, and whether one of them
+// admits every package of it. A contribution bound to the triggering user never admits every package (Q-AUTHZ-424): the user's own
+// decision is asked row by row.
 func (e *Engine) ciReadShape(g CIGrantSet, idx *Index, r *repoInfo) (anyRead, unrestricted bool) {
 	for i := range g.contributions {
 		c := &g.contributions[i]
-		for _, id := range append([]string{c.pid}, c.groups...) {
-			if id == "" {
-				continue
-			}
+		every := false
+		for _, id := range c.principalsFor(Read) {
 			for _, gr := range idx.grantsFor(r.ID, id) {
 				if gr.actions.Has(Read) && (c.project == "" || gr.project == c.project) {
 					anyRead = true
-					unrestricted = unrestricted || gr.res.unrestrictedPackages()
+					every = every || gr.res.unrestrictedPackages()
 				}
 			}
+		}
+		if _, ok := c.accountGrant(idx, r, Read); ok {
+			anyRead, every = true, true // an account's actions cover every package of its repository (R-AUTHZ-039)
 		}
 		for _, ig := range c.inlineFor(r) {
 			if !slices.Contains(ig.Actions, claims.Read) || !e.compile.selectorsMatch(ig.Repositories, qname.Context{}, r.repoView) {
 				continue
 			}
 			anyRead = true
-			if (ig.Packages == nil || len(ig.Packages.Include)+len(ig.Packages.Exclude) == 0) && (ig.Paths == nil || len(ig.Paths.Include)+len(ig.Paths.Exclude) == 0) {
-				unrestricted = true
+			if pkgs, paths := inlineNarrowed(ig); !pkgs && !paths {
+				every = true
 			}
 		}
+		unrestricted = unrestricted || (every && !c.bound)
 	}
 	return anyRead, unrestricted
 }
 
 // ciActsEverywhere is actsEverywhere's grant part for a CI subject: a contribution that admits the action and a grant of its
-// principals, or an inline grant, that gives it on the repository without a pattern.
+// principals, its account's actions on its repository, or an inline grant, that gives it on the repository without a pattern. A
+// contribution bound to the triggering user never acts everywhere (Q-AUTHZ-424).
 func (e *Engine) ciActsEverywhere(g CIGrantSet, idx *Index, r *repoInfo, a Action) bool {
 	for i := range g.contributions {
 		c := &g.contributions[i]
-		if !c.admits(a) {
+		if !c.admits(a) || c.bound {
 			continue
 		}
-		for _, id := range append([]string{c.pid}, c.groups...) {
-			if id == "" {
-				continue
-			}
+		for _, id := range c.principalsFor(a) {
 			for _, gr := range idx.grantsFor(r.ID, id) {
 				if gr.actions.Has(a) && (c.project == "" || gr.project == c.project) && gr.res.unrestrictedPackages() {
 					return true
 				}
 			}
 		}
+		if _, ok := c.accountGrant(idx, r, a); ok {
+			return true
+		}
 		for _, ig := range c.inlineFor(r) {
-			narrowed := (ig.Packages != nil && len(ig.Packages.Include)+len(ig.Packages.Exclude) > 0) ||
-				(ig.Paths != nil && len(ig.Paths.Include)+len(ig.Paths.Exclude) > 0)
-			if !narrowed && e.inlineAllows(qname.Context{}, ig, a, r, true, "", "") {
+			pkgs, paths := inlineNarrowed(ig)
+			if !pkgs && !paths && e.inlineAllows(qname.Context{}, ig, a, r, true, "", "") {
 				return true
 			}
 		}
@@ -310,34 +502,39 @@ func (e *Engine) ciActsEverywhere(g CIGrantSet, idx *Index, r *repoInfo, a Actio
 	return false
 }
 
-// ciReadsByPath is readsByPath for a CI subject: a contribution's grant or inline grant that gives read on the repository
-// and narrows paths, unless another one reads every package and path of it.
+// ciReadsByPath is readsByPath for a CI subject: a contribution's grant or inline grant that gives read on the repository and
+// narrows paths, or any read of a contribution bound to the triggering user, whose own grants may tell paths apart (Q-AUTHZ-424);
+// unless an unbound contribution reads every package and path of it.
 func (e *Engine) ciReadsByPath(g CIGrantSet, idx *Index, r *repoInfo) bool {
 	byPath := false
 	for i := range g.contributions {
 		c := &g.contributions[i]
-		for _, id := range append([]string{c.pid}, c.groups...) {
-			if id == "" {
-				continue
-			}
+		reads, every, paths := false, false, false
+		for _, id := range c.principalsFor(Read) {
 			for _, gr := range idx.grantsFor(r.ID, id) {
 				if !gr.actions.Has(Read) || (c.project != "" && gr.project != c.project) {
 					continue
 				}
-				if gr.res.unrestrictedPackages() {
-					return false
-				}
-				byPath = byPath || gr.res.narrowsPaths()
+				reads, every, paths = true, every || gr.res.unrestrictedPackages(), paths || gr.res.narrowsPaths()
 			}
+		}
+		if _, ok := c.accountGrant(idx, r, Read); ok {
+			reads, every = true, true
 		}
 		for _, ig := range c.inlineFor(r) {
 			if !slices.Contains(ig.Actions, claims.Read) || !e.compile.selectorsMatch(ig.Repositories, qname.Context{}, r.repoView) {
 				continue
 			}
-			paths := ig.Paths != nil && len(ig.Paths.Include)+len(ig.Paths.Exclude) > 0
-			if !paths && (ig.Packages == nil || len(ig.Packages.Include)+len(ig.Packages.Exclude) == 0) {
-				return false
-			}
+			pkgs, ps := inlineNarrowed(ig)
+			reads, every, paths = true, every || (!pkgs && !ps), paths || ps
+		}
+		switch {
+		case !reads:
+		case c.bound:
+			byPath = true
+		case every:
+			return false
+		default:
 			byPath = byPath || paths
 		}
 	}
@@ -349,7 +546,8 @@ func (e *Engine) ciReadsByPath(g CIGrantSet, idx *Index, r *repoInfo) bool {
 // (then ownership is checked whatever the repository's packageOwnership says), and the owners a claim by a
 // publish records under rule 2: the project identity only when a bind_project grant allows deploy, otherwise
 // the principals of every grant that allows deploy (a mapping's policy entry or its inline grant with
-// ownership none makes the mapping the owner, a listed group's grant the group).
+// ownership none makes the mapping the owner, a listed group's grant the group, a derived principal's grant that
+// principal). Only the contributions whose bound admits the action count (Q-AUTHZ-424).
 type ciWrite struct {
 	binds       bool
 	bindsDeploy bool
@@ -375,11 +573,11 @@ func (e *Engine) ciWriteOf(g CIGrantSet, idx *Index, r *repoInfo, c Coordinate) 
 				continue
 			}
 			for _, a := range writes {
-				if a != Read && cb.admits(a) && e.inlineAllows(qname.Context{}, ig, a, r, repoLevel, c.Package, c.Path) {
+				if a != Read && cb.admits(a) && e.inlineAllows(qname.Context{}, ig, a, r, repoLevel, c.Package, c.Path) && e.userAllows(g, idx, cb, a, c) {
 					w.binds = true
 				}
 			}
-			if cb.admits(Deploy) && e.inlineAllows(qname.Context{}, ig, Deploy, r, repoLevel, c.Package, c.Path) {
+			if cb.admits(Deploy) && e.inlineAllows(qname.Context{}, ig, Deploy, r, repoLevel, c.Package, c.Path) && e.userAllows(g, idx, cb, Deploy, c) {
 				w.bindsDeploy = true
 			}
 		}
@@ -387,25 +585,29 @@ func (e *Engine) ciWriteOf(g CIGrantSet, idx *Index, r *repoInfo, c Coordinate) 
 	if w.bindsDeploy {
 		return w
 	}
+	add := func(id string) {
+		if !slices.Contains(w.principals, id) {
+			w.principals = append(w.principals, id)
+		}
+	}
 	for i := range g.contributions {
 		cb := &g.contributions[i]
-		if !cb.admits(Deploy) {
+		if !cb.admits(Deploy) || !e.userAllows(g, idx, cb, Deploy, c) {
 			continue
 		}
-		cb.principalGrants(idx, Deploy, r, repoLevel, c.Package, c.Path, func(id, _ string) {
-			if !slices.Contains(w.principals, id) {
-				w.principals = append(w.principals, id)
+		cb.principalGrants(idx, Deploy, r, repoLevel, c.Package, c.Path, func(id, _ string) { add(id) })
+		for _, id := range cb.accounts {
+			if ag, ok := idx.accounts[r.ID][id]; ok && ag.actions.Has(Deploy) && derivedAdmits(cb, Deploy) {
+				add(id) // an account that holds deploy on its repository owns what it claims there (R-AUTHZ-039)
 			}
-		})
+		}
 		for _, ig := range cb.inlineFor(r) {
 			if ig.ResolvedOwnership() != claims.OwnershipNone || !e.inlineAllows(qname.Context{}, ig, Deploy, r, repoLevel, c.Package, c.Path) {
 				continue
 			}
 			switch {
 			case cb.pid != "":
-				if !slices.Contains(w.principals, cb.pid) {
-					w.principals = append(w.principals, cb.pid)
-				}
+				add(cb.pid)
 			case !slices.Contains(w.mappings, cb.name):
 				w.mappings = append(w.mappings, cb.name)
 			}
@@ -415,15 +617,17 @@ func (e *Engine) ciWriteOf(g CIGrantSet, idx *Index, r *repoInfo, c Coordinate) 
 }
 
 // ciIdentities are the owner identities of a CI subject other than its project (R-AUTHZ-018 rule 1, R-CI-015):
-// the principal IDs of its listed groups and the IDs the index knows for its mappings, and the references of its
-// mappings by name, which match an owner row whose principal the index does not know (a mapping that no policy
-// names).
+// the principal IDs of its listed groups, of its derived principals (claim groups, active service accounts and their
+// groups) and the IDs the index knows for its mappings, and the references of its mappings by name, which match an owner
+// row whose principal the index does not know (a mapping that no policy names). The triggering user is never one
+// (Q-AUTHZ-424): the bound only narrows.
 func (g CIGrantSet) ciIdentities() (ids []string, refs []string) {
 	for _, c := range g.contributions {
 		if c.pid != "" {
 			ids = append(ids, c.pid)
 		}
 		ids = append(ids, c.groups...)
+		ids = append(ids, c.derived...)
 		refs = append(refs, "ci:"+c.name)
 	}
 	return ids, refs
