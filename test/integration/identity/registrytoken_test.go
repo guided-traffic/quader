@@ -71,11 +71,15 @@ func keyRing(t *testing.T, dir, active string, ids ...string) *secrets.KeyRing {
 	return ring
 }
 
+// incarnation is the incarnation every stage of these tests derives its registry token keys with (Q-OCI-282), as the replicas of
+// one installation share theirs.
+const incarnation = "0192f0a1-6b1e-7c3d-8e4f-5a6b7c8d9e0f"
+
 // registryStage is the authentication stage of a replica with the registry's signer, built the way the composition root
 // builds it (wire_identity.go wireAuth) on the replica's own stores.
 func registryStage(t *testing.T, r *replica, ring *secrets.KeyRing) *auth.Stage {
 	t.Helper()
-	signer, err := registrytoken.NewSigner(ring, 5*time.Minute)
+	signer, err := registrytoken.NewSigner(ring, incarnation, 5*time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +105,7 @@ func issueFor(t *testing.T, s *auth.Stage, ring *secrets.KeyRing, c auth.Present
 	if err != nil {
 		t.Fatalf("token request: %v", err)
 	}
-	signer, err := registrytoken.NewSigner(ring, 5*time.Minute)
+	signer, err := registrytoken.NewSigner(ring, incarnation, 5*time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}

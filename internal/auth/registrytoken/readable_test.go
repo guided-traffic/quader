@@ -20,10 +20,10 @@ func payloadOf(t *testing.T, tok string) []byte {
 	return p
 }
 
-// readablePart returns the opaque key ID, the readable claims and the sealed part of a payload of version 2.
+// readablePart returns the opaque key ID, the readable claims and the sealed part of a payload.
 func readablePart(t *testing.T, payload []byte) (kid string, readable map[string]json.RawMessage, sealed []byte) {
 	t.Helper()
-	rest, ok := bytes.CutPrefix(payload, []byte("2:"))
+	rest, ok := bytes.CutPrefix(payload, []byte(payloadVersion+":"))
 	if !ok {
 		t.Fatalf("payload version: %q", payload)
 	}
@@ -36,10 +36,9 @@ func readablePart(t *testing.T, payload []byte) (kid string, readable map[string
 }
 
 // TestR_BAS_115_ARegistryTokenReadsOnlyItsAnonymityExpiryAndGrant (formats/oci.md R-OCI-005, Q-BAS-339, Q-BAS-388): a token of a
-// principal is issued in payload version 2, whose readable claims are a, exp and g alone and whose key ID names no key of the ring;
-// the endpoint, the principal, the Quader token behind it and the issue time are sealed, so no byte of the payload names them, and
-// two tokens of the same claims seal them apart. The verifier reads the sealed claims back, and still reads a token of version 1
-// until it expires.
+// principal is issued with readable claims a, exp and g alone and a key ID that names no key of the ring; the endpoint, the
+// principal, the Quader token behind it and the issue time are sealed, so no byte of the payload names them, and two tokens of the
+// same claims seal them apart. The verifier reads the sealed claims back.
 func TestR_BAS_115_ARegistryTokenReadsOnlyItsAnonymityExpiryAndGrant(t *testing.T) {
 	s := signer(t, "k1", keyFile(t, t.TempDir(), "k1", 1))
 	c := patClaims()
@@ -95,19 +94,6 @@ func TestR_BAS_115_ARegistryTokenReadsOnlyItsAnonymityExpiryAndGrant(t *testing.
 		key, _ := s.keys.Key("k1")
 		if _, err := s.Verify(signed+"."+b64(mac(key, signed)), "default", t0); err == nil {
 			t.Error("a token whose sealed part was changed under a valid MAC verified")
-		}
-	})
-	t.Run("a token of version 1 is still verified until it expires", func(t *testing.T) {
-		old := forge(t, s, patClaims())
-		if !bytes.HasPrefix(payloadOf(t, old), []byte("1:k1:{")) {
-			t.Fatalf("not a version 1 token: %q", payloadOf(t, old))
-		}
-		got, err := s.Verify(old, "default", t0.Add(time.Minute))
-		if err != nil || got.PrincipalID != c.PrincipalID || got.KeyID != "k1" {
-			t.Fatalf("%+v %v", got, err)
-		}
-		if _, err := s.Verify(old, "default", t0.Add(5*time.Minute)); err == nil {
-			t.Error("an expired token of version 1 verified")
 		}
 	})
 	t.Run("an anonymous token reads a and exp alone", func(t *testing.T) {

@@ -91,4 +91,8 @@ package iface
 //
 // Version 24 (R-BAS-140, Q-BAS-561): the reporting batch's member served ([ServedReport]), the downloads a replica served from its cache
 // counted per content, which move the download statistics of the main installation's items.
-const InterfaceVersion = 24
+//
+// Version 25 (formats/oci.md Q-OCI-282, Q-OCI-283): the readers of a registry token's claims read payload version 3 alone, the one the
+// main installation issues, whose keys it derives with its incarnation; versions 1 and 2 read as outside the form, and the Bastion's own
+// anonymous token takes the form of version 3.
+const InterfaceVersion = 25

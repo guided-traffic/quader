@@ -3686,7 +3686,7 @@ Priority: **MVP** · Covers: DIST-025
   [Q-BAS-167](#q-bas-167--a-registry-token-is-checked-by-the-main-installation-and-its-read-shape-is-at-most-partial) option (b)). The
   main installation limits the package shape of a credential with a registry grant to the pairs (repository, image) its grant allows to
   pull (`Grant.Allows`), at the marking and at the check. The Bastion records a package answer `full` for a registry token only when the
-  token's grant, read from its claims without verifying them (the claim `g`, entries `{r, n, a}` with pull as bit 1, payload version 1,
+  token's grant, read from its claims without verifying them (the claim `g`, entries `{r, n, a}` with pull as bit 1, payload version 3,
   `iface.RegistryTokenGrant`), names that repository and package with pull; otherwise it records `partial`, whatever the main
   installation marks ([Q-BAS-246](#q-bas-246--the-bastions-own-guard-for-registry-tokens)). Trusting the unverified grant can only lower
   what is read. A token granted one image is then served that image's cached tag documents, manifests, blobs, tags list and cosign tags
@@ -3694,17 +3694,17 @@ Priority: **MVP** · Covers: DIST-025
   installation; what a pull still costs is
   [H-1242](#h-1242--every-pull-with-a-registry-token-costs-the-main-installation-its-token-request-and-one-check).
 - **An anonymous registry token is the anonymous caller** ([Q-BAS-168](#q-bas-168--an-anonymous-registry-token-is-the-anonymous-caller-at-the-bastion)).
-  The Bastion decodes the payload of R-OCI-005 (`1:<key id>:<claims>`) without verifying it, and a token whose claims name the anonymous
+  The Bastion decodes the payload of R-OCI-005 (`3:<key id>:<readable claims>:<sealed claims>`) without verifying it, and a token whose claims name the anonymous
   principal is dropped from the request: its answers are those of `anonymous` (R-BAS-019), shared by every anonymous caller, and it is
   forwarded without `Authorization`, which the main installation serves as an anonymous request where artifacts are `public` (R-OCI-004
   step 1). Trusting the unverified bit can only lower what is read, because a client can always send no credential. A payload that does
   not decode is a registry token like any other. The reading is `iface.RegistryTokenAnonymous`: the member `a` true in the claims of
-  payload version 1 (Q-BAS-185).
-- *Revised on 2026-11-26 ([Q-BAS-339](#q-bas-339--a-registry-token-reads-only-its-anonymity-its-expiry-and-its-grant)):* the three readers (`RegistryTokenAnonymous`, `RegistryTokenExpiry`,
-  `RegistryTokenGrant`) read payload versions 1 and 2, and the main installation issues version 2, whose only readable claims are `a`, `exp`
-  and `g`; an anonymous caller of a Bastion receives the Bastion's own token (R-BAS-094). *Built by E14a:* the
-  anonymous caller's token is the Bastion's. *Today, until E7 and E17 land:* the readers read version 1, and the main installation's
-  tokens carry every claim readable.
+  payload version 3 (Q-BAS-185).
+- *Revised on 2026-11-26 ([Q-BAS-339](#q-bas-339--a-registry-token-reads-only-its-anonymity-its-expiry-and-its-grant)), and on
+  2026-12-09 ([formats/oci.md](formats/oci.md) Q-OCI-283, interface version 25):* the three readers (`RegistryTokenAnonymous`,
+  `RegistryTokenExpiry`, `RegistryTokenGrant`) read payload version 3 alone, the one the main installation issues, whose only readable
+  claims are `a`, `exp` and `g`; another version reads as outside the form. An anonymous caller of a Bastion receives the Bastion's own
+  token (R-BAS-094), of the same form.
 - **Its expiry is its own.** The subject the marking and the check report for a registry token carries the registry token's expiry
   (`auth.Credential.ExpiresAt` already is that), so no answer outlives it (R-BAS-020 rule 2). A request with a registry token past its
   expiry is answered `401` with the registry's challenge and `error="invalid_token"` by the Bastion, and is not counted as a failed
@@ -5664,8 +5664,8 @@ anonymous callers of a Bastion together, and the paths on which an anonymous req
   ([Q-BAS-335](#q-bas-335--the-bastion-answers-an-anonymous-token-request-itself)). A `GET` or `POST /v2/_token` without a credential is
   answered by the Bastion while `anonymousReads` is true (R-BAS-019 otherwise): `200` with the body of the token service of R-OCI-005
   (`token`, `access_token`, `expires_in` 300, `issued_at`), the token in the registry token's form with the payload
-  `1:bastion:{"a":true,"exp":<issued + 300 s>}` (version 1, which every reader of the interface reads, so the package needs no raise; no
-  grant and no other claim), and a MAC of 32 random bytes that nobody verifies. Wherever such a token is presented, the Bastion drops it
+  `3:bastion:{"a":true,"exp":<issued + 300 s>}:-` (version 3, the one the readers of the interface read, [formats/oci.md](formats/oci.md)
+  Q-OCI-283; no grant, no other claim and nothing sealed), and a MAC of 32 random bytes that nobody verifies. Wherever such a token is presented, the Bastion drops it
   (Q-BAS-168), so the main installation is neither asked for it nor ever sees it.
 - **Anonymous documents are kept like shared ones.** A document the main installation marks `private` for the anonymous subject is the
   same for every anonymous caller (the anonymous subject is one principal, R-BAS-019): it is kept once per replica, in memory, under the
@@ -6335,31 +6335,33 @@ Priority: **P1** · Covers: quader-only
 A signed-in caller's token request below `/v2/` is forwarded, and the main installation's token reaches the caller through the Bastion
 (R-BAS-052). Read in the code on 2026-11-26: the token's payload was readable JSON that named the endpoint `e`, the principal's kind and ID,
 the Quader token's ID, type and hash, the issue time, the catalog entry and the ring's key ID; it named no host (the realm and the
-`service` a client is told are the response base URL's, R-BAS-099 row 9). The main installation issues payload version 2 alone
+`service` a client is told are the response base URL's, R-BAS-099 row 9). The main installation issues payload version 3 alone
 ([formats/oci.md](formats/oci.md) R-OCI-005, [Q-BAS-339](#q-bas-339--a-registry-token-reads-only-its-anonymity-its-expiry-and-its-grant)):
 
 - readable: `a`, `exp` and `g`, the three claims a Bastion reads without a key (R-BAS-052), and on a token of a system subject `s`, which
   no forward carries ([Q-BAS-389](#q-bas-389--a-system-tokens-subject-stays-readable-and-version-1-is-read-until-its-tokens-expire));
 - the key ID: 8 bytes of an HMAC of the ring key's ID under its MAC key, in hexadecimal, which names no key of the ring;
-- sealed: every other claim, under AES-256-GCM with a key derived from the ring's key with the info `quader registry token seal v2`
-  ([Q-BAS-388](#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference)).
+- sealed: every other claim, under AES-256-GCM with a key derived from the ring's key and the incarnation with the info
+  `quader registry token seal v3 <incarnation>`
+  ([Q-BAS-388](#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference),
+  [formats/oci.md](formats/oci.md) Q-OCI-282).
 
-The verifier reads versions 1 and 2, so a token issued before stays valid until it expires (at most `oci.token_lifetime`, one hour); no
-other path of migration is needed. The Bastion's own anonymous token stays version 1 with the key ID `bastion` and the claims `a` and `exp`
-(R-BAS-094). The interface stays at version 8: its readers read both versions since E7.
+The verifier and a Bastion's readers read version 3 alone ([formats/oci.md](formats/oci.md) Q-OCI-283, interface version 25). The
+Bastion's own anonymous token has the same form, with the key ID `bastion`, the readable claims `a` and `exp`, and `-` for the sealed part
+(R-BAS-094).
 
 *Built on 2026-11-26 by E17 with W-35's P8:* [token.go](../../internal/auth/registrytoken/token.go); the replays' scan of R-BAS-099 row 10
 decodes every registry token in an answer of a Bastion.
 
 Acceptance criteria:
 
-- Unit (`internal/auth/registrytoken`, milliseconds): a token of a principal is version 2 with an opaque key ID and the readable claims
+- Unit (`internal/auth/registrytoken`, milliseconds): a token of a principal is version 3 with an opaque key ID and the readable claims
   `a`, `exp` and `g` alone; no byte of its payload names the endpoint, the principal, the Quader token, the issue time or the key ID; two
   tokens of the same claims seal apart, and a sealed byte changed under a valid MAC does not verify; the verifier reads the sealed claims
-  back and a token of version 1 until it expires; an anonymous token reads `a` and `exp`, a scan token keeps `s`
-  (`TestR_BAS_115_ARegistryTokenReadsOnlyItsAnonymityExpiryAndGrant`). The Bastion's readers read an issued token of version 2
+  back; an anonymous token reads `a` and `exp`, a scan token keeps `s`
+  (`TestR_BAS_115_ARegistryTokenReadsOnlyItsAnonymityExpiryAndGrant`). The Bastion's readers read an issued token of version 3
   (`TestR_BAS_052_*` of `internal/bastion/iface`).
-- Integration (area `bastion`, about 0 s more): every registry token in an answer of a replay is of version 2 with an opaque key ID and
+- Integration (area `bastion`, about 0 s more): every registry token in an answer of a replay is of version 3 with an opaque key ID and
   the readable claims `a`, `exp` and `g`, or the Bastion's own anonymous token (`tokenNames` in the scan of `replica.do`; the docker and
   containerd pulls of `TestR_BAS_051_R_BAS_053_ADockerAndAContainerdPullThroughABastion` relay a signed-in caller's token).
 
@@ -15010,6 +15012,8 @@ reads to refuse a token that reaches one manifest or blob (Q-BAS-246); the token
 
 **Choice:** (a). **Rationale:** a token issued before an upgrade stays valid for the minutes it lives, at the cost of one branch of the
 verifier; pre-alpha needs no other path of migration. **Applied in the spec:** R-BAS-115, [formats/oci.md](formats/oci.md) R-OCI-005.
+*Revised on 2026-12-09 by [formats/oci.md](formats/oci.md) Q-OCI-283:* the reading of version 1 is gone, and the token service issues
+version 3; `s` stays readable.
 
 ### Q-BAS-390 · The web interface owns `/`, `/ui` and everything below `/ui/`, before the engine
 

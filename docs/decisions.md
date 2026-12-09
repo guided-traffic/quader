@@ -9585,7 +9585,12 @@ issue (a database write on the hottest route, Q-OCI-5 (d)); a JWT (header-driven
 
 **Revisit condition:** the hash must be kept from the clients that hold registry tokens, or another party must verify registry tokens.
 
-**Spec:** [spec/formats/oci.md](spec/formats/oci.md) R-OCI-004, R-OCI-005, R-OCI-006, R-OCI-034, Q-OCI-50 to Q-OCI-57;
+**Extended on 2026-12-09** by [Q-OCI-282](spec/formats/oci.md#q-oci-282--a-registry-token-is-bound-to-the-installations-incarnation) and
+[Q-OCI-283](spec/formats/oci.md#q-oci-283--payload-versions-1-and-2-are-refused): payload version 3; the MAC key and the seal key are
+derived with `quader registry token v3`, `quader registry token seal v3` and the installation's incarnation, so a copy restored with the
+same key ring refuses the original's registry tokens; versions 1 and 2 are refused. The Bastion interface goes to version 25.
+
+**Spec:** [spec/formats/oci.md](spec/formats/oci.md) R-OCI-004, R-OCI-005, R-OCI-006, R-OCI-034, Q-OCI-50 to Q-OCI-57, Q-OCI-282, Q-OCI-283;
 [spec/identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-001, R-AUTH-002, R-AUTH-022, R-AUTH-023, R-AUTH-041;
 [spec/authorization.md](spec/authorization.md) R-AUTHZ-007; [spec/architecture.md](spec/architecture.md) R-ARCH-021.
 
@@ -13313,10 +13318,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-OCI
 
-133 questions on [spec/formats/oci.md](spec/formats/oci.md).
+135 questions on [spec/formats/oci.md](spec/formats/oci.md).
 
 <details>
-<summary>Q-OCI: 133 questions</summary>
+<summary>Q-OCI: 135 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13453,6 +13458,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-OCI-279](spec/formats/oci.md#q-oci-279--an-official-image-of-docker-hub-is-one-package-and-a-rule-of-either-spelling-applies-to-it) | An official image of Docker Hub is one package, and a rule of either spelling applies to it | Decided by the development agent under the owner's rule of 2026-12-02 | (a) One package, `library/<n>`: the format decides a read once, on it; every rule is matched on both spellings (an include of either admits, an exclude of either refuses); a delivery rule and an ask are written under the canonical spelling; a registry token's grant names it | [ADR-254](#adr-254--read-shapes-per-package-at-a-bastion-a-registry-token-is-full-on-the-images-of-its-grant), [ADR-327](#adr-327--a-package-name-may-have-two-spellings-in-a-remote-and-every-rule-matches-both) |
 | [Q-OCI-280](spec/formats/oci.md#q-oci-280--a-remote-links-a-blob-another-image-name-holds-instead-of-fetching-it-again) | A remote links a blob another image name holds instead of fetching it again | Decided by the development agent under the owner's rule "enterprise defaults, generous" | (a), same repository only. | [ADR-319](#adr-319--the-format-contract-gains-the-paths-named-by-their-digest-the-package-of-a-pass-through-query-and-the-extra-hosts-of-an-upstream) |
 | [Q-OCI-281](spec/formats/oci.md#q-oci-281--an-untagged-manifest-goes-when-its-mark-and-its-last-pull-are-older-than-the-window) | An untagged manifest goes when its mark and its last pull are older than the window | Decided by the owner | (a) A mark the sweep writes, removal when the mark and the last pull by digest are both older than the window; the roots of the unreachable set go with the hook's cascade, only when everything below them is due | — |
+| [Q-OCI-282](spec/formats/oci.md#q-oci-282--a-registry-token-is-bound-to-the-installations-incarnation) | A registry token is bound to the installation's incarnation | Decided by the development agent on 2026-12-09 | (a) Payload version 3: the MAC and the seal key are derived with `quader registry token v3`, `… seal v3` and the incarnation | [ADR-163](#adr-163--registry-tokens-are-bound-to-their-quader-token-by-the-hash-of-its-secret-and-verified-through-the-token-cache) |
+| [Q-OCI-283](spec/formats/oci.md#q-oci-283--payload-versions-1-and-2-are-refused) | Payload versions 1 and 2 are refused | Decided by the development agent on 2026-12-09 | (b) Refuse them | [ADR-163](#adr-163--registry-tokens-are-bound-to-their-quader-token-by-the-hash-of-its-secret-and-verified-through-the-token-cache) |
 
 </details>
 

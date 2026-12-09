@@ -246,12 +246,13 @@ func (a *App) wireAuth(_ context.Context, id identityArea, lim limitsArea, ss se
 	if ss.store != nil {
 		sessions = ss.store
 	}
-	// The registry tokens of the OCI token service are signed with keys derived from the key ring (R-OCI-005, R-ARCH-021).
-	// A replica always has its ring (wireKeys stops the start-up without one); an area built alone in a test has none, and
-	// its stage refuses every registry token.
+	// The registry tokens of the OCI token service are signed with keys derived from the key ring and the incarnation the
+	// postgres area read at start-up (R-OCI-005, R-ARCH-021, Q-OCI-282). A replica always has its ring (wireKeys stops the
+	// start-up without one); an area built alone in a test has none, and its stage refuses every registry token.
 	var signer *registrytoken.Signer
 	if ring := part[keysArea](a.parts).ring; ring != nil {
-		if signer, err = registrytoken.NewSigner(ring, a.cfg.OCI.TokenLifetime); err != nil {
+		incarnation := part[postgresArea](a.parts).facts.Incarnation
+		if signer, err = registrytoken.NewSigner(ring, incarnation, a.cfg.OCI.TokenLifetime); err != nil {
 			return authArea{}, err
 		}
 		// The scan listener verifies the worker's scan tokens, which live as long as the scanner's pull may take (R-OCI-037), and its

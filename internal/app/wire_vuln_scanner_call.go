@@ -28,7 +28,7 @@ func (a *App) scannerCall(ctx context.Context, in infra, log *slog.Logger) (*ima
 	if in.ring == nil {
 		return nil, nil, errors.New("the scan tokens need the key ring")
 	}
-	signer, err := registrytoken.NewSigner(in.ring, cfg.OCI.TokenLifetime)
+	signer, err := registrytoken.NewSigner(in.ring, in.facts.Incarnation, cfg.OCI.TokenLifetime)
 	if err != nil {
 		return nil, nil, err
 	}

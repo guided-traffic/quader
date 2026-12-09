@@ -1604,7 +1604,7 @@ event belong to the finishing transaction of step 9 instead, as the table states
 | Transient tables | Empty (R-BAK-004): every UI session and login flow ends; upload sessions are gone |
 | `job` | Rows in `running` return to `queued` with `locked_by` and `locked_until` cleared and `attempt` unchanged; rows in `cancelling` become `cancelled`, because their cancellation was requested before the snapshot; scheduled slots keep their rows, so no slot runs twice |
 | `system_state` `keyspace_id` | New random UUID. Every Valkey key and channel carries its first 12 hex digits as `<ks>` ([architecture.md](architecture.md) R-ARCH-030), so entries written by the old installation, including a shared Valkey's, are never read. Replicas read it once at start-up, and they stay unready while `restore_in_progress` is set ([architecture.md](architecture.md) R-ARCH-024 step 3), so none runs with the old keyspace after a restore |
-| `system_state` `incarnation` | New random UUID (R-BAK-002) |
+| `system_state` `incarnation` | New random UUID (R-BAK-002). The keys of the registry tokens are derived with it ([formats/oci.md](formats/oci.md) R-OCI-005, Q-OCI-282), so every registry token in flight fails once and its client asks for a new one on the `401`; a copy restored with the source's key ring refuses the source's registry tokens |
 | `system_state` `restored_from` | `{"installationId", "incarnation", "backupId", "snapshotAt"}` of the backup; the condition of target adoption (R-BAK-002) |
 | `system_state` `installation_id` | Kept: the installation keeps its identity for webhooks, support bundles and the target marker |
 | Revision columns | Every column registered with `meta.RegisterRevisionColumn` grows by 2^32 |

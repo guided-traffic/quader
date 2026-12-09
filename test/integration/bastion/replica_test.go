@@ -187,14 +187,14 @@ func (r *replica) nameOfMain(res *http.Response, body []byte) string {
 // registryTokenRE finds a registry token in an answer: its prefix, its base64url payload, a dot and its MAC.
 var registryTokenRE = regexp.MustCompile(`qdr_rgt_[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`)
 
-// opaqueKeyIDRE is the key ID of payload version 2: 8 bytes in hexadecimal, which names no key of the ring (Q-BAS-388).
+// opaqueKeyIDRE is the key ID of a registry token: 8 bytes in hexadecimal, which names no key of the ring (Q-BAS-388).
 var opaqueKeyIDRE = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 // tokenNames returns what of the main installation a registry token a Bastion relays names in its readable part, "" for nothing
-// (bastion.md R-BAS-115, formats/oci.md R-OCI-005): a token of the main installation is of payload version 2, whose key ID is opaque
-// and whose readable claims are a, exp and g alone; the one token of version 1 is the Bastion's own anonymous token, whose key ID is
-// bastion and whose claims are a and exp (R-BAS-094). Anything else names the endpoint, the principal, the Quader token behind it or
-// the key of the main installation's ring.
+// (bastion.md R-BAS-115, formats/oci.md R-OCI-005): a token of the main installation is of payload version 3, whose key ID is opaque
+// and whose readable claims are a, exp and g alone; the one token whose key ID is bastion is the Bastion's own anonymous token, whose
+// claims are a and exp (R-BAS-094). Anything else names the endpoint, the principal, the Quader token behind it or the key of the main
+// installation's ring.
 func tokenNames(tok string) string {
 	encoded, _, _ := strings.Cut(strings.TrimPrefix(tok, iface.RegistryTokenPrefix), ".")
 	payload, err := base64.RawURLEncoding.Strict().DecodeString(encoded)
@@ -210,9 +210,9 @@ func tokenNames(tok string) string {
 	}
 	allowed := map[string]bool{"a": true, "exp": true, "g": true}
 	switch {
-	case string(version) == "1" && string(kid) == "bastion":
+	case string(version) == "3" && string(kid) == "bastion":
 		allowed = map[string]bool{"a": true, "exp": true}
-	case string(version) == "2" && opaqueKeyIDRE.Match(kid):
+	case string(version) == "3" && opaqueKeyIDRE.Match(kid):
 	default:
 		return "a registry token of payload version " + string(version) + " with the key ID " + string(kid)
 	}

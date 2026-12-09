@@ -1166,12 +1166,11 @@ keeps the authors' links); what an installation keeps out of its public content 
 
 ### H-2297 · A registry token's readable grant tells its holder which of the names it asked for it may pull
 
-Stage: R-OCI-005's payload version 2, Q-BAS-339, R-BAS-115 (package E17, built on 2026-11-26 with W-35's P8). Subject: a caller with a
+Stage: R-OCI-005's payload version 3, Q-BAS-339, R-BAS-115 (package E17, built on 2026-11-26 with W-35's P8). Subject: a caller with a
 registry token, about its own grant. Live: the grant `g` stays readable, so a caller learns which of the repositories and images it asked
 for the token service granted, which a pull with the token tells as well; the Bastion reads it to bound what a token's answer opens
 (Q-BAS-246). Every other claim is sealed under a key of the ring and the key ID is opaque
-([Q-BAS-388](../spec/bastion.md#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference)); a
-token of version 1, every claim readable, issued before the upgrade, is accepted until it expires, at most `oci.token_lifetime` later.
+([Q-BAS-388](../spec/bastion.md#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference)).
 
 ### H-2481 · A read shape is kept under the Bastion's caller without checking that the marking names that caller
 

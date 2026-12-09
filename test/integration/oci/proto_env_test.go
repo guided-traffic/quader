@@ -240,7 +240,7 @@ func (p *proto) tokenAnswer(rep int, who string, scopes ...string) testenv.Answe
 }
 
 // grantOf reads the grant a registry token carries through the reader a Bastion uses (R-BAS-052): the grant is one of the claims
-// payload version 2 keeps readable, beside the claims it seals under the installation's key (R-OCI-005, Q-BAS-388). The reader also
+// payload version 3 keeps readable, beside the claims it seals under the installation's key (R-OCI-005, Q-BAS-388). The reader also
 // checks the token's form, so a token outside it fails here instead of reading as an empty grant.
 func grantOf(t *testing.T, token string) map[string]int {
 	t.Helper()

@@ -37,7 +37,7 @@ func issuer(t *testing.T) *registrytoken.Signer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := registrytoken.NewSigner(ring, 5*time.Minute)
+	s, err := registrytoken.NewSigner(ring, "0192f0a1-6b1e-7c3d-8e4f-5a6b7c8d9e0f", 5*time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,14 +78,14 @@ func TestR_BAS_052_ARegistryTokenIsCheckedByItsFormOnly(t *testing.T) {
 		t.Fatalf("the interface's form (%q, %d) is not the token service's (%q, %d)", iface.RegistryTokenPrefix, iface.MaxRegistryTokenBytes, registrytoken.Prefix, registrytoken.MaxLength)
 	}
 	user, anonymous := tokens(t)
-	for name, tok := range map[string]string{"a user's": user, "the anonymous principal's": anonymous, "a forged one of the form": forged("1:k1:{}")} {
+	for name, tok := range map[string]string{"a user's": user, "the anonymous principal's": anonymous, "a forged one of the form": forged("3:k1:{}:-")} {
 		if !iface.RegistryTokenWellFormed(tok) {
 			t.Errorf("%s token %q is refused", name, tok)
 		}
 	}
 	for name, tok := range map[string]string{
 		"two characters outside base64url": iface.RegistryTokenPrefix + "!!",
-		"5 KiB":                            forged("1:k1:" + strings.Repeat("x", 5<<10)),
+		"5 KiB":                            forged("3:k1:" + strings.Repeat("x", 5<<10)),
 		"no dot":                           strings.Replace(user, ".", "", 1),
 		"two dots":                         user + ".AA",
 		"an empty payload":                 iface.RegistryTokenPrefix + "." + strings.SplitN(user, ".", 2)[1],
@@ -109,12 +109,13 @@ func TestR_BAS_052_AnAnonymousRegistryTokenReadsAsTheAnonymousCaller(t *testing.
 	}
 	for name, tok := range map[string]string{
 		"a user's token":                  user,
-		"a payload of another version":    forged(`3:k1:{"a":true}`),
-		"version 2 without a sealed part": forged(`2:k1:{"a":true}`),
-		"version 2 without a key ID":      forged(`2::{"a":true}:c2VhbGVk`),
-		"claims that are no JSON":         forged(`1:k1:a=true`),
-		"no key ID and claims":            forged(`1:{"a":true}`),
-		"claims that say false":           forged(`1:k1:{"a":false,"e":"default"}`),
+		"payload version 1":               forged(`1:k1:{"a":true}`),
+		"payload version 2":               forged(`2:k1:{"a":true}:c2VhbGVk`),
+		"no sealed part":                  forged(`3:k1:{"a":true}`),
+		"no key ID":                       forged(`3::{"a":true}:c2VhbGVk`),
+		"claims that are no JSON":         forged(`3:k1:a=true:c2VhbGVk`),
+		"no key ID and claims":            forged(`3:{"a":true}`),
+		"claims that say false":           forged(`3:k1:{"a":false}:c2VhbGVk`),
 		"a value outside the form":        iface.RegistryTokenPrefix + "!!",
 		"a token of another type":         "qdr_pat_abc",
 		"a payload that is no token form": forged("garbage"),
@@ -123,7 +124,7 @@ func TestR_BAS_052_AnAnonymousRegistryTokenReadsAsTheAnonymousCaller(t *testing.
 			t.Errorf("%s reads as anonymous: %q", name, tok)
 		}
 	}
-	if !iface.RegistryTokenAnonymous(forged(`1:k1:{"a":true,"e":"default","new":1}`)) {
+	if !iface.RegistryTokenAnonymous(forged(`3:k1:{"a":true,"new":1}:c2VhbGVk`)) {
 		t.Error("a member the interface does not know hides the anonymous claim")
 	}
 }
@@ -261,21 +262,21 @@ func TestR_BAS_095_AReadRouteWithABodyIsMatchedAsTheRouterMatchesIt(t *testing.T
 	}
 }
 
-// TestR_BAS_052_AVersion2RegistryTokenReadsOnlyItsReadableClaims: payload version 2 (Q-BAS-339) is read for a, exp and g from its
-// readable part; the sealed part is never read, whatever it holds.
-func TestR_BAS_052_AVersion2RegistryTokenReadsOnlyItsReadableClaims(t *testing.T) {
+// TestR_BAS_052_ARegistryTokenReadsOnlyItsReadableClaims: payload version 3 (Q-BAS-339, formats/oci.md Q-OCI-283) is read for a,
+// exp and g from its readable part; the sealed part is never read, whatever it holds.
+func TestR_BAS_052_ARegistryTokenReadsOnlyItsReadableClaims(t *testing.T) {
 	exp := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
-	v2 := forged(`2:9f3a:{"a":true,"exp":` + strconv.FormatInt(exp.Unix(), 10) + `,"g":[{"r":"web/docker","n":"nginx","a":1}]}:` + "\x00:{\"p\":\"x\"}")
-	if !iface.RegistryTokenAnonymous(v2) {
-		t.Error("a version 2 anonymous token does not read as anonymous")
+	tok := forged(`3:9f3a:{"a":true,"exp":` + strconv.FormatInt(exp.Unix(), 10) + `,"g":[{"r":"web/docker","n":"nginx","a":1}]}:` + "\x00:{\"p\":\"x\"}")
+	if !iface.RegistryTokenAnonymous(tok) {
+		t.Error("an anonymous token does not read as anonymous")
 	}
-	if got, ok := iface.RegistryTokenExpiry(v2); !ok || !got.Equal(exp) {
+	if got, ok := iface.RegistryTokenExpiry(tok); !ok || !got.Equal(exp) {
 		t.Errorf("expiry = %v %v", got, ok)
 	}
-	if g, ok := iface.RegistryTokenGrant(v2); !ok || !g.Pulls("web/docker", "nginx") {
+	if g, ok := iface.RegistryTokenGrant(tok); !ok || !g.Pulls("web/docker", "nginx") {
 		t.Errorf("grant = %+v %v", g, ok)
 	}
-	if iface.RegistryTokenAnonymous(forged(`2:9f3a:{"x":1}:{"a":true}`)) {
+	if iface.RegistryTokenAnonymous(forged(`3:9f3a:{"x":1}:{"a":true}`)) {
 		t.Error("a claim of the sealed part is read")
 	}
 }

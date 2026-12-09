@@ -63,9 +63,9 @@ func (e *engine) versionChallenge(q *rq) {
 		errs.WithChallenge(e.registryChallenge(false))), "")
 }
 
-// The Bastion's anonymous registry token (R-BAS-094, Q-BAS-335): payload version 1 with the key ID "bastion" and only the claims
-// "a" and "exp", which iface.RegistryTokenAnonymous and iface.RegistryTokenExpiry read, and a MAC of random bytes that nobody
-// verifies. Wherever it is presented a Bastion drops it and serves the anonymous caller (Q-BAS-168), so it is worth exactly a
+// The Bastion's anonymous registry token (R-BAS-094, Q-BAS-335): payload version 3 with the key ID "bastion", only the readable
+// claims "a" and "exp", which iface.RegistryTokenAnonymous and iface.RegistryTokenExpiry read, the one byte "-" where the main
+// installation's sealed claims stand (the Bastion seals nothing), and a MAC of random bytes that nobody verifies. Wherever it is presented a Bastion drops it and serves the anonymous caller (Q-BAS-168), so it is worth exactly a
 // request without a credential, at every replica and every Bastion alike (Q-BAS-435); the main installation has no key of this
 // ID and refuses it.
 const (
@@ -76,7 +76,7 @@ const (
 
 // anonymousToken is the token of an anonymous token request, expiring at exp.
 func anonymousToken(exp time.Time) string {
-	payload := "1:" + anonymousTokenKeyID + `:{"a":true,"exp":` + strconv.FormatInt(exp.Unix(), 10) + "}"
+	payload := "3:" + anonymousTokenKeyID + `:{"a":true,"exp":` + strconv.FormatInt(exp.Unix(), 10) + "}:-"
 	mac := make([]byte, anonymousTokenMACBytes)
 	_, _ = rand.Read(mac) // crypto/rand.Read never returns an error
 	return iface.RegistryTokenPrefix + base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + base64.RawURLEncoding.EncodeToString(mac)

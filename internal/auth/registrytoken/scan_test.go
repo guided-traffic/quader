@@ -150,6 +150,15 @@ func TestR_OCI_037_AScanTokenOutsideItsRuleIsRefusedAtIssueAndAtVerification(t *
 func forge(t *testing.T, s *Signer, c Claims) string {
 	t.Helper()
 	kid, key := s.keys.Active()
+	tok, err := s.sign(kid, key, wireOf(c))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tok
+}
+
+// wireOf is the wire of the claims, every member as it stands.
+func wireOf(c Claims) wire {
 	w := wire{
 		Anonymous: c.Anonymous, Kind: c.PrincipalKind, Principal: c.PrincipalID, Endpoint: c.Endpoint,
 		IssuedAt: c.IssuedAt.Unix(), ExpiresAt: c.ExpiresAt.Unix(), Catalog: c.Grant.Catalog,
@@ -164,12 +173,7 @@ func forge(t *testing.T, s *Signer, c Claims) string {
 	for _, e := range c.Grant.Entries {
 		w.Grant = append(w.Grant, wireEntry{Repo: e.Repo.String(), Name: e.Name, Actions: e.Actions})
 	}
-	body, err := json.Marshal(w)
-	if err != nil {
-		t.Fatal(err)
-	}
-	signed := Prefix + b64([]byte(payloadV1+":"+kid+":"+string(body)))
-	return signed + "." + b64(mac(key, signed))
+	return w
 }
 
 func b64(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }

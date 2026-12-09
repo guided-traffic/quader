@@ -19,22 +19,26 @@ import (
 	"github.com/guided-traffic/quader/internal/secrets"
 )
 
-// The form of a registry token (R-OCI-005, ADR-163, Q-BAS-339, Q-BAS-388):
+// The form of a registry token (R-OCI-005, ADR-163, Q-BAS-339, Q-BAS-388, Q-OCI-282):
 //
-//	payload = "2" ":" <opaque key id> ":" <readable claims as JSON> ":" <sealed claims>
+//	payload = "3" ":" <opaque key id> ":" <readable claims as JSON> ":" <sealed claims>
 //	signed  = "qdr_rgt_" + base64url(payload)                 // RFC 4648 §5, no padding
 //	token   = signed + "." + base64url(HMAC-SHA-256(key, signed))
 //
 // The key ID stands before the claims, so the verifier finds the key and checks the MAC before it parses anything the
 // client sent; the MAC covers the exact characters the client presents, so no canonical form of the claims is needed.
 //
-// Version 2 keeps readable only what a Bastion reads without a key (bastion.md R-BAS-052, R-BAS-115): a, exp, g and, on a token of
+// Version 3 keeps readable only what a Bastion reads without a key (bastion.md R-BAS-052, R-BAS-115): a, exp, g and, on a token of
 // a system subject, s. Every other claim (the endpoint, the principal, the Quader token behind it, the issue time, the catalog entry,
-// a scan's ID and digest, a blob's repository) is sealed: AES-256-GCM under a key derived from the ring's key with the info
-// [SealInfo], a random nonce of 12 bytes before the ciphertext, and the payload before the sealed part (its last ":" included) as
-// the additional data. The opaque key ID is the first 8 bytes, in hexadecimal, of an HMAC of [opaqueKeyIDLabel] and the key ID under
-// the MAC key, so it names no key of the ring to anyone without the ring. Version 1, "1:<key id>:<claims as JSON>", every claim
-// readable, is issued no more; the verifier reads it until the tokens issued before have expired (they live at most [MaxLifetime]).
+// a scan's ID and digest, a blob's repository) is sealed: AES-256-GCM under the seal key, a random nonce of 12 bytes before the
+// ciphertext, and the payload before the sealed part (its last ":" included) as the additional data. The opaque key ID is the first 8
+// bytes, in hexadecimal, of an HMAC of [opaqueKeyIDLabel] and the key ID under the MAC key, so it names no key of the ring to anyone
+// without the ring.
+//
+// The MAC key and the seal key are derived from each key of the ring with [KeyInfo] and [SealInfo], each followed by a space and the
+// installation's incarnation (Q-OCI-282): a copy restored from a backup, and the installation itself after a restore, derive other
+// keys from the same ring, so they know no opaque key ID of a token issued in another life and refuse it before the MAC. Versions 1
+// and 2, whose keys came from the ring alone, are malformed (Q-OCI-283).
 const (
 	// Prefix starts every registry token. It is not one of the prefixes of R-AUTH-022, so the scanner pattern there does not
 	// match a registry token and the syntax step of a quader token refuses it.
@@ -48,16 +52,16 @@ const (
 	// MaxClockSkew is how far a token's issue time may lie ahead of the verifying replica's clock: replicas' clocks differ
 	// by less, and a token issued further in the future was not issued by a replica.
 	MaxClockSkew = time.Minute
-	// KeyInfo is the HKDF info of the MAC keys (R-ARCH-021).
-	KeyInfo = "quader registry token v1"
-	// SealInfo is the HKDF info of the keys that seal the claims of payload version 2 (R-ARCH-021, Q-BAS-388).
-	SealInfo = "quader registry token seal v2"
+	// KeyInfo begins the HKDF info of the MAC keys; a space and the incarnation follow it (R-ARCH-021, Q-OCI-282).
+	KeyInfo = "quader registry token v3"
+	// SealInfo begins the HKDF info of the keys that seal the claims; a space and the incarnation follow it (R-ARCH-021, Q-BAS-388,
+	// Q-OCI-282).
+	SealInfo = "quader registry token seal v3"
 
-	payloadV1 = "1"
-	payloadV2 = "2"
-	keySize   = sha256.Size
-	macChars  = 43 // base64url of 32 bytes without padding
-	// opaqueKeyIDLabel and the ring's key ID are what the opaque key ID of version 2 is the HMAC of.
+	payloadVersion = "3"
+	keySize        = sha256.Size
+	macChars       = 43 // base64url of 32 bytes without padding
+	// opaqueKeyIDLabel and the ring's key ID are what the opaque key ID is the HMAC of.
 	opaqueKeyIDLabel = "quader registry token key id"
 	opaqueKeyIDBytes = 8
 )
@@ -142,17 +146,17 @@ type wireEntry struct {
 	Actions Actions `json:"a"`
 }
 
-// readableV2 are the claims of payload version 2 that stay readable: the ones a Bastion reads without a key (iface.RegistryToken*,
-// R-BAS-052). The member names are the wire's.
-type readableV2 struct {
+// readable are the claims that stay readable: the ones a Bastion reads without a key (iface.RegistryToken*, R-BAS-052). The member
+// names are the wire's.
+type readable struct {
 	Anonymous bool        `json:"a,omitempty"`
 	ExpiresAt int64       `json:"exp"`
 	Grant     []wireEntry `json:"g,omitempty"`
 	System    string      `json:"s,omitempty"`
 }
 
-// sealedV2 are the claims of payload version 2 that are sealed: everything that names the installation, the principal or its token.
-type sealedV2 struct {
+// sealed are the claims that are sealed: everything that names the installation, the principal or its token.
+type sealed struct {
 	Kind      string `json:"pk,omitempty"`
 	Principal string `json:"p,omitempty"`
 	TokenID   string `json:"t,omitempty"`
@@ -166,15 +170,15 @@ type sealedV2 struct {
 	Repo      string `json:"rp,omitempty"`
 }
 
-func (w wire) split() (readableV2, sealedV2) {
-	return readableV2{Anonymous: w.Anonymous, ExpiresAt: w.ExpiresAt, Grant: w.Grant, System: w.System},
-		sealedV2{
+func (w wire) split() (readable, sealed) {
+	return readable{Anonymous: w.Anonymous, ExpiresAt: w.ExpiresAt, Grant: w.Grant, System: w.System},
+		sealed{
 			Kind: w.Kind, Principal: w.Principal, TokenID: w.TokenID, TokenType: w.TokenType, TokenHash: w.TokenHash,
 			Endpoint: w.Endpoint, IssuedAt: w.IssuedAt, Catalog: w.Catalog, ScanID: w.ScanID, Digest: w.Digest, Repo: w.Repo,
 		}
 }
 
-func joined(r readableV2, s sealedV2) wire {
+func joined(r readable, s sealed) wire {
 	return wire{
 		Anonymous: r.Anonymous, Kind: s.Kind, Principal: s.Principal, TokenID: s.TokenID, TokenType: s.TokenType,
 		TokenHash: s.TokenHash, Endpoint: s.Endpoint, IssuedAt: s.IssuedAt, ExpiresAt: r.ExpiresAt, Grant: r.Grant,
@@ -190,9 +194,9 @@ func bindable(typ string) bool { return typ == "pat" || typ == "sat" || typ == "
 // immutable and safe for concurrent use.
 type Signer struct {
 	keys *secrets.DerivedKeys
-	// seals are the keys that seal the claims of version 2, one per key of the ring ([SealInfo]).
+	// seals are the keys that seal the claims, one per key of the ring ([SealInfo]).
 	seals *secrets.DerivedKeys
-	// opaque maps the opaque key ID of version 2 to the ring's key ID, and opaqueOf the other way.
+	// opaque maps the opaque key ID to the ring's key ID, and opaqueOf the other way.
 	opaque, opaqueOf map[string]string
 	lifetime         time.Duration
 	// scanLifetime is vulnerabilities.images.pull_timeout, the bound of a scan token (Q-OCI-229); 0 issues and accepts none.
@@ -201,22 +205,26 @@ type Signer struct {
 	blobLifetime time.Duration
 }
 
-// NewSigner derives the MAC keys from every key of the ring (R-ARCH-021, info [KeyInfo]): the active key's derivation
-// signs, every key's derivation verifies, so a rotation of the ring needs no new secret and a token signed before it is
-// accepted until it expires, as long as its key stays in the ring. lifetime is oci.token_lifetime: no token is issued or
-// accepted whose claims span more, so even claims signed with the ring verify for at most that long (H-579).
-func NewSigner(ring *secrets.KeyRing, lifetime time.Duration) (*Signer, error) {
+// NewSigner derives the MAC keys and the seal keys from every key of the ring and the installation's incarnation (R-ARCH-021,
+// Q-OCI-282; the incarnation of system_state, which a restore replaces): the active key's derivation signs, every key's derivation
+// verifies, so a rotation of the ring needs no new secret and a token signed before it is accepted until it expires, as long as its
+// key stays in the ring. lifetime is oci.token_lifetime: no token is issued or accepted whose claims span more, so even claims
+// signed with the ring verify for at most that long (H-579).
+func NewSigner(ring *secrets.KeyRing, incarnation string, lifetime time.Duration) (*Signer, error) {
 	if ring == nil {
 		return nil, errors.New("registrytoken: no key ring")
+	}
+	if incarnation == "" {
+		return nil, errors.New("registrytoken: no incarnation")
 	}
 	if lifetime < time.Second || lifetime > MaxLifetime {
 		return nil, fmt.Errorf("registrytoken: the lifetime %s is not between 1 s and %s", lifetime, MaxLifetime)
 	}
-	keys, err := ring.Derive(KeyInfo, keySize)
+	keys, err := ring.Derive(KeyInfo+" "+incarnation, keySize)
 	if err != nil {
 		return nil, err
 	}
-	seals, err := ring.Derive(SealInfo, keySize)
+	seals, err := ring.Derive(SealInfo+" "+incarnation, keySize)
 	if err != nil {
 		return nil, err
 	}
@@ -261,21 +269,31 @@ func (s *Signer) Issue(c Claims) (string, error) {
 	for _, e := range c.Grant.Entries {
 		w.Grant = append(w.Grant, wireEntry{Repo: e.Repo.String(), Name: e.Name, Actions: e.Actions})
 	}
-	readable, hidden := w.split()
-	open, err := json.Marshal(readable)
+	return s.sign(kid, key, w)
+}
+
+// sign writes the claims of w as a token of the ring's key kid, whose MAC key is key. It checks nothing of the claims.
+func (s *Signer) sign(kid string, key []byte, w wire) (string, error) {
+	r, h := w.split()
+	open, err := json.Marshal(r)
 	if err != nil {
 		return "", fmt.Errorf("registrytoken: %w", err)
 	}
-	plain, err := json.Marshal(hidden)
+	plain, err := json.Marshal(h)
 	if err != nil {
 		return "", fmt.Errorf("registrytoken: %w", err)
 	}
-	head := payloadV2 + ":" + s.opaqueOf[kid] + ":" + string(open) + ":"
-	sealed, err := s.seal(kid, []byte(head), plain)
+	return s.signParts(kid, key, open, plain)
+}
+
+// signParts writes the token of the readable claims open and the claims plain it seals, both JSON.
+func (s *Signer) signParts(kid string, key, open, plain []byte) (string, error) {
+	head := payloadVersion + ":" + s.opaqueOf[kid] + ":" + string(open) + ":"
+	sealedPart, err := s.seal(kid, []byte(head), plain)
 	if err != nil {
 		return "", err
 	}
-	signed := Prefix + base64.RawURLEncoding.EncodeToString(append([]byte(head), sealed...))
+	signed := Prefix + base64.RawURLEncoding.EncodeToString(append([]byte(head), sealedPart...))
 	tok := signed + "." + base64.RawURLEncoding.EncodeToString(mac(key, signed))
 	if len(tok) > MaxLength {
 		return "", ErrTooLarge
@@ -283,7 +301,7 @@ func (s *Signer) Issue(c Claims) (string, error) {
 	return tok, nil
 }
 
-// seal encrypts the sealed claims of version 2 under the seal key of the ring's key kid: a random nonce, then the AES-256-GCM
+// seal encrypts the sealed claims under the seal key of the ring's key kid: a random nonce, then the AES-256-GCM
 // ciphertext, with head (the payload up to the sealed part) as the additional data.
 func (s *Signer) seal(kid string, head, plain []byte) ([]byte, error) {
 	aead, err := s.aead(kid)
@@ -297,7 +315,7 @@ func (s *Signer) seal(kid string, head, plain []byte) ([]byte, error) {
 	return aead.Seal(nonce, nonce, plain, head), nil
 }
 
-// open decrypts the sealed claims of version 2; any failure is [ErrMalformed], since the MAC verified before.
+// open decrypts the sealed claims; any failure is [ErrMalformed], since the MAC verified before.
 func (s *Signer) open(kid string, head, sealed []byte) ([]byte, error) {
 	aead, err := s.aead(kid)
 	if err != nil || len(sealed) < aead.NonceSize()+aead.Overhead() {
@@ -322,8 +340,8 @@ func (s *Signer) aead(kid string) (cipher.AEAD, error) {
 	return cipher.NewGCM(block)
 }
 
-// Verify checks a presented registry token without any lookup (R-OCI-005): the length, the form, the named key, the MAC,
-// then the claims, the expiry at now, the issue time (at most [MaxClockSkew] ahead of now), the span against the configured
+// Verify checks a presented registry token without any lookup (R-OCI-005): the length, the form and its version (another than 3
+// is malformed, Q-OCI-283), the named key, the MAC, then the claims, the expiry at now, the issue time (at most [MaxClockSkew] ahead of now), the span against the configured
 // lifetime and the endpoint the request arrived on. What it returns is authentic; the state of
 // the bound quader token is the stage's to check.
 func (s *Signer) Verify(raw, endpoint string, now time.Time) (Claims, error) {
@@ -344,21 +362,12 @@ func (s *Signer) Verify(raw, endpoint string, now time.Time) (Claims, error) {
 	}
 	ver, rest, ok1 := bytes.Cut(payload, []byte(":"))
 	named, body, ok2 := bytes.Cut(rest, []byte(":"))
-	if !ok1 || !ok2 || len(named) == 0 {
+	if !ok1 || !ok2 || len(named) == 0 || string(ver) != payloadVersion {
 		return Claims{}, ErrMalformed
 	}
-	var kid string
-	switch string(ver) {
-	case payloadV1:
-		kid = string(named)
-	case payloadV2:
-		id, known := s.opaque[string(named)]
-		if !known {
-			return Claims{}, ErrUnknownKey
-		}
-		kid = id
-	default:
-		return Claims{}, ErrMalformed
+	kid, known := s.opaque[string(named)]
+	if !known {
+		return Claims{}, ErrUnknownKey
 	}
 	key, known := s.keys.Key(kid)
 	if !known {
@@ -367,12 +376,7 @@ func (s *Signer) Verify(raw, endpoint string, now time.Time) (Claims, error) {
 	if !hmac.Equal(got, mac(key, raw[:len(Prefix)+len(encoded)])) {
 		return Claims{}, ErrSignature
 	}
-	var w wire
-	if string(ver) == payloadV1 {
-		w, err = decodeV1(body)
-	} else {
-		w, err = s.decodeV2(kid, payload, body)
-	}
+	w, err := s.decode(kid, payload, body)
 	if err != nil {
 		return Claims{}, err
 	}
@@ -398,23 +402,13 @@ func mac(key []byte, signed string) []byte {
 	return h.Sum(nil)
 }
 
-// decodeV1 parses the authenticated claims of version 1 strictly: an unknown member or trailing data is malformed. A token that
-// passed the MAC was issued by a ring holder, so a failure here and in [claimsOf] is a defect or a forgery with the ring (H-579),
-// never a client mistake.
-func decodeV1(body []byte) (wire, error) {
-	var w wire
-	if !strict(body, &w) {
-		return wire{}, ErrMalformed
-	}
-	return w, nil
-}
-
-// decodeV2 parses the authenticated claims of version 2: the readable object, ":" and the sealed part, which it opens with the
-// seal key of kid. Both are read strictly.
-func (s *Signer) decodeV2(kid string, payload, body []byte) (wire, error) {
+// decode parses the authenticated claims: the readable object, ":" and the sealed part, which it opens with the seal key of kid.
+// Both are read strictly: an unknown member or trailing data is malformed. A token that passed the MAC was issued by a ring
+// holder, so a failure here and in [claimsOf] is a defect or a forgery with the ring (H-579), never a client mistake.
+func (s *Signer) decode(kid string, payload, body []byte) (wire, error) {
 	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
-	var r readableV2
+	var r readable
 	if err := dec.Decode(&r); err != nil {
 		return wire{}, ErrMalformed
 	}
@@ -427,7 +421,7 @@ func (s *Signer) decodeV2(kid string, payload, body []byte) (wire, error) {
 	if err != nil {
 		return wire{}, err
 	}
-	var h sealedV2
+	var h sealed
 	if !strict(plain, &h) {
 		return wire{}, ErrMalformed
 	}

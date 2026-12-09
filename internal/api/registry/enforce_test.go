@@ -212,7 +212,7 @@ func newSigner(t *testing.T) *registrytoken.Signer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := registrytoken.NewSigner(ring, 5*time.Minute)
+	s, err := registrytoken.NewSigner(ring, "0192f0a1-6b1e-7c3d-8e4f-5a6b7c8d9e0f", 5*time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}

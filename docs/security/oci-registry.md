@@ -39,11 +39,10 @@ name a realm of its choosing for itself; the documentation calls that mode devel
 
 ## The registry token
 
-A registry token is `qdr_rgt_` + base64url(`2:<opaque key id>:<readable claims as JSON>:<sealed claims>`) + `.` +
+A registry token is `qdr_rgt_` + base64url(`3:<opaque key id>:<readable claims as JSON>:<sealed claims>`) + `.` +
 base64url(HMAC-SHA-256(key, the part before the dot)), at most 4 KiB ([token.go](../../internal/auth/registrytoken/token.go)); the
-readable claims are the anonymity, the expiry and the grant, every other claim is sealed (see [Keys](#keys)). A token of version 1,
-`1:<key id>:<claims as JSON>` with every claim readable, issued before version 2, is still verified
-([H-2463](#h-2463--registry-tokens-of-payload-version-1-are-still-verified)). The claims are:
+readable claims are the anonymity, the expiry and the grant, every other claim is sealed (see [Keys](#keys)). Any other payload version
+is malformed ([Q-OCI-283](../spec/formats/oci.md#q-oci-283--payload-versions-1-and-2-are-refused)). The claims are:
 
 | Claim | Content | Why |
 |---|---|---|
@@ -58,23 +57,36 @@ token is not a reference token: it is stored nowhere, so a database dump or a ba
 of the snapshot; the restore replays the revocation journal before the installation serves (R-BAK-024, R-HA-054), so a Quader token revoked
 after the snapshot is revoked again and its registry tokens stop with it.
 
-A registry token is bound to an endpoint name, not to a host or an installation: it is valid on every host its endpoint serves, and on
-another installation that holds the same key ring and the same token row (a staging installation restored from production's backup with
-production's key ring accepts production's registry tokens while that token row is live there).
+A registry token is bound to an endpoint name and to the installation's incarnation, not to a host: it is valid on every host its
+endpoint serves, and nowhere else (see [Keys](#keys)).
 
 ## Keys
 
-The MAC key is derived with HKDF-SHA-256 from each key of the stored-secret key ring with the info `quader registry token v1`
-(`secrets.KeyRing.Derive` in [keyring.go](../../internal/secrets/keyring.go), `NewSigner` in [token.go](../../internal/auth/registrytoken/token.go)).
-The key files themselves never leave the `secrets` package, and no other purpose shares the derived key (the fingerprints use `quader
-fingerprint v1`). The active key's derivation signs; every key's derivation verifies.
+Two keys are derived with HKDF-SHA-256 from each key of the stored-secret key ring and the installation's incarnation
+(`secrets.KeyRing.Derive` in [keyring.go](../../internal/secrets/keyring.go), `NewSigner` in [token.go](../../internal/auth/registrytoken/token.go),
+[Q-OCI-282](../spec/formats/oci.md#q-oci-282--a-registry-token-is-bound-to-the-installations-incarnation)):
 
-Since payload version 2 ([bastion.md](../spec/bastion.md) R-BAS-115, Q-BAS-388) a second key is derived from each key of the ring with
-the info `quader registry token seal v2`: it seals, with AES-256-GCM and a random nonce, every claim but the anonymity `a`, the expiry
-`exp`, the grant `g` and a system token's subject `s`, so a caller, and a Bastion its token passes through, reads neither the endpoint,
-the principal nor the Quader token behind it. The token names its key by an opaque ID, an HMAC of the ring key's ID under its MAC key, so
-the ring's key IDs do not reach a caller either. Whoever holds the ring reads every claim, as before. The grant stays readable
+| Key | HKDF info | What it does |
+|---|---|---|
+| MAC | `quader registry token v3 <incarnation>` | signs the token; an HMAC of the ring key's ID under it is the token's opaque key ID, so the ring's key IDs reach no caller |
+| seal | `quader registry token seal v3 <incarnation>` | seals, with AES-256-GCM and a random nonce, every claim but the anonymity `a`, the expiry `exp`, the grant `g` and a system token's subject `s`, so a caller, and a Bastion its token passes through, reads neither the endpoint, the principal nor the Quader token behind it ([bastion.md](../spec/bastion.md) R-BAS-115, Q-BAS-388) |
+
+The key files themselves never leave the `secrets` package, and no other purpose shares a derived key (the fingerprints use `quader
+fingerprint v1`). The active key's derivation signs; every key's derivation verifies. Whoever holds the ring and knows the incarnation
+reads every claim. The grant stays readable
 ([H-2297](bastion.md#h-2297--a-registry-tokens-readable-grant-tells-its-holder-which-of-the-names-it-asked-for-it-may-pull)).
+
+The incarnation is `system_state`'s, which a restore replaces ([backup-and-restore.md](backup-and-restore.md)); a replica reads it once at
+start-up. So the same ring yields other keys in another life of the database:
+
+| Who holds the token's ring | Incarnation | The token |
+|---|---|---|
+| a replica of the installation that issued it | the same | verifies |
+| a copy restored from the installation's backup (staging, a second site) | a new one | refused at step 1: its key ID names no key |
+| the installation itself after a restore | a new one | refused at step 1; the client asks for a new token on the `401` |
+
+A copy still accepts the original's Quader tokens themselves, whose rows came with the backup
+([H-2883](backup-and-restore.md#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens)).
 
 A rotation of the ring (R-ARCH-021) therefore needs nothing of its own: during step 1 (the new key in every ring, not active) nothing
 changes; after step 2 (the new key active) new tokens name the new key and old ones verify until they expire; after step 4 (the old key
@@ -87,9 +99,9 @@ the other one, which is why R-ARCH-021 adds a key everywhere before any replica 
 
 | Step | Check | Cost | Refusal |
 |---|---|---|---|
-| 1 | Length at most 4 KiB, the prefix, one dot, strict base64url, version `1` with a key ID the ring holds or version `2` with an opaque key ID of a ring key | none | 401 `invalid_token` |
+| 1 | Length at most 4 KiB, the prefix, one dot, strict base64url, version `3` with an opaque key ID of a ring key under this incarnation | none | 401 `invalid_token` |
 | 2 | The MAC with the named key, compared in constant time | one HMAC | 401 `invalid_token` |
-| 3 | For version `2` the sealed claims opened with AES-256-GCM; the claims parse strictly (no unknown member, no trailing data) and keep the rules of the issuer | a JSON decode of authenticated bytes | 401 `invalid_token` |
+| 3 | The sealed claims opened with AES-256-GCM; the claims parse strictly (no unknown member, no trailing data) and keep the rules of the issuer | a JSON decode of authenticated bytes | 401 `invalid_token` |
 | 4 | The expiry against the replica's clock; the issue time at most one minute ahead of it; the span at most `oci.token_lifetime`; the endpoint of the request | none | 401 `invalid_token` |
 | 5 | The endpoint's token types for the Quader token's type (R-EP-010) | none | 401 `invalid_token` |
 | 6 | The Quader token through the token cache with the hash (`token.Service.CheckSecretHash`) | a query only on a cache miss or while the freshness gate bypasses the cache | revoked, expired, unknown: 401 `invalid_token`; owner disabled: 401 `principal_disabled`; throttled address: 429; PostgreSQL unreachable: 503 |
@@ -253,6 +265,7 @@ the pattern stops at the dot, so the 43 characters of the MAC stay in the line. 
 |---|---|
 | `TestR_OCI_004_TheLoginSequencesOfDockerAndContainerd`, `TestR_OCI_004_AnonymousPullThroughV2AndPushWithoutLoginFails`, `TestLinksOnABoundHostAreTheShortForm`, `TestR_OCI_005_RemovingTheDeployGrantStopsThePush` ([flows_test.go](../../test/integration/registry/flows_test.go)); `TestProtocol` ([protocol_test.go](../../test/integration/oci/protocol_test.go)); `TestR_STOR_007_NoFormatWithAProtocolOfItsOwnTakesARawDeploy` ([rawdeploy_test.go](../../internal/formats/all/rawdeploy_test.go)) | The login sequences of Docker and containerd, the refusal after the deploy grant is removed; push, pull and tags over three replicas; the raw-write 409 |
 | `TestAPathScopedCallerGetsARegistryTokenForTheImagesItsPatternsAdmit` ([path_grants_test.go](../../test/integration/registry/path_grants_test.go)), check 13 of the format contract's kit (`TestR_ARCH_010_Conformance` of OCI) | The per-image decision: a registry token carries only the images the caller's patterns admit and the handler decides again; every OCI route names the image's package at a canonical path, so a pattern of a grant or a token scope decides it |
+| `TestR_OCI_005_ARegistryTokenBelongsToOneIncarnationAndPayloadVersion3` ([incarnation_test.go](../../internal/auth/registrytoken/incarnation_test.go)) | A token of another incarnation under the same ring is refused; versions 1 and 2 are malformed under a MAC that verifies; scan and blob tokens are version 3 and verify for their own lifetimes |
 | `TestTheWalkThroughTheRealHandler` ([registry_test.go](../../test/integration/registry/registry_test.go)) | The walk through the real handler of the default endpoint and of a bound-host endpoint, with registry tokens from the token service; the route table holds the one pattern |
 | `TestTheRouteServedIsTheRouteMatched` ([registry_test.go](../../internal/api/dispatch/registry_test.go)) | For every request of a list, the route the handler labels is the route `RegistryTarget` names, and a request the match refuses reaches none |
 | `TestRouteTableProbesWhatThePatternServes`, `TestRouteTableChecksTheWaysAroundThePatterns` ([routecheck_test.go](../../internal/httpserver/routecheck_test.go)) | The probe of the patterns, the uncleaned prefixes, the fallback |
@@ -336,15 +349,6 @@ and use each from the scanner's pod, the one place that reaches the scan listene
 What makes it real: a parser flaw of the analyser reachable by an image. Such an analyser already holds the image of its call; what the token
 adds is the blobs of the same name that it can name by digest, for minutes.
 
-### H-2463 · Registry tokens of payload version 1 are still verified
-
-Stage: step 1 of the verification ([token.go](../../internal/auth/registrytoken/token.go) `Verify`, `decodeV1`). Subject: every endpoint
-that accepts registry tokens. Live. No replica issues version 1 any more, and none it issued can still be valid (an hour at most, `MaxLifetime`),
-yet the verifier reads it: with its key ID in clear and every claim readable. Only a holder of the key ring can mint one
-([H-579](../spec/formats/oci.md#h-579--a-holder-of-the-stored-secret-key-ring-can-mint-registry-tokens)), so the branch grants nothing a
-version-2 token of the same holder would not; what it keeps alive is a second reader of authenticated claims, and a key ID in clear in
-every such token. What makes it real: a flaw in that reader, reachable only after the MAC verified.
-
 ### H-2464 · One anonymous token request makes a replica look up to 16 unknown repository names in PostgreSQL
 
 Stage: the token service's grant ([token.go](../../internal/api/registry/token.go) `grant`, `edge.Begin`) and the decision point's catch-up
@@ -354,14 +358,3 @@ Live. Every scope entry names a repository, and one the index does not hold is a
 ([H-155](file-transfer.md#h-155--the-first-request-for-an-unknown-repository-key-costs-a-query-that-a-known-key-does-not)). Bounded by the
 anonymous rate-limit class and the address's bucket ([H-650](#h-650--token-requests-count-in-the-bucket-of-the-client-address-whatever-the-principals-rate-limit-class)).
 What makes it real: an anonymous client that sends token requests with random names from many addresses.
-
-### H-2517 · A registry token is valid on a second installation that holds the same key ring and token row
-
-Stage: step 1 and the token-cache step of the verification ([token.go](../../internal/auth/registrytoken/token.go) `Verify`,
-[stage.go](../../internal/auth/stage.go)): the MAC key comes from the key ring and the binding names an endpoint and a Quader token, never an
-installation. Subject: every registry token of the installation. Who can use it: whoever holds a registry token issued by one installation
-and reaches another that runs with the same key ring and still holds the named Quader token: a staging copy restored from production's
-backup with production's key ring accepts production's registry tokens for their lifetime (`oci.token_lifetime`), within the grants the
-copy decides. Not live in a default installation, which has one; live where a copy shares the ring ([The registry token](#the-registry-token)
-says so in its text). A repair has to decide whether a token names its installation, or whether a restored copy is expected to run with a
-key ring of its own.

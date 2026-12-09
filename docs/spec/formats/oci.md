@@ -253,24 +253,31 @@ claims and rules of its own (R-OCI-037); every rule of this requirement holds fo
   anonymous; Q-OCI-50), the endpoint, the issue and expiry times, and the grant: at most 16 entries of qualified repository,
   image name and actions (`pull`, `push`, `delete`), and the catalog entry.
 - **Form.** `qdr_rgt_` + base64url(payload) + `.` + base64url(HMAC-SHA-256(key, `qdr_rgt_` + base64url(payload))), at most
-  4 KiB, base64url without padding ([RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) §5). The payload is `1:<key id>:<claims
-  as JSON>`: the key ID stands before the claims, so the verifier finds the key and checks the MAC before it parses anything
-  the client sent (Q-OCI-54). The key is derived with HKDF-SHA-256 from a key of the stored-secret key ring with info `quader
-  registry token v1` (R-ARCH-021): the active key signs, every key of the ring verifies, so a rotation of the ring needs no new
-  secret and old tokens end with their lifetime or with the removal of their key from the ring. A grant that does not fit in
+  4 KiB, base64url without padding ([RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) §5). The payload is
+  `3:<opaque key id>:<readable claims>:<sealed claims>`: the key ID stands before the claims, so the verifier finds the key and checks
+  the MAC before it parses anything the client sent (Q-OCI-54). `a`, `exp`, `g` and, on a scan or blob token, `s` are readable; every
+  other claim (the endpoint, the principal, the underlying token's ID, type and hash, the issue time) is sealed: a random nonce of 12
+  bytes and the AES-256-GCM ciphertext, with the payload before it as additional data, so a caller, and a Bastion it passes through,
+  reads nothing of the main installation beyond its own grant and expiry ([bastion.md](../bastion.md)
+  [Q-BAS-339](../bastion.md#q-bas-339--a-registry-token-reads-only-its-anonymity-its-expiry-and-its-grant),
+  [Q-BAS-388](../bastion.md#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference)). The
+  opaque key ID is the first 8 bytes, in hexadecimal, of an HMAC of the ring key's ID under its MAC key. A grant that does not fit in
   4 KiB is refused with 400 `invalid_request`, never cut. The token is not a reference token (R-AUTH-022): it is never stored,
-  and the scanner pattern of R-AUTH-022 does not match it. *Revised on 2026-11-26 ([bastion.md](../bastion.md) R-BAS-099,
-  [Q-BAS-339](../bastion.md#q-bas-339--a-registry-token-reads-only-its-anonymity-its-expiry-and-its-grant)):* payload version 2,
-  `2:<opaque key id>:<readable claims>:<sealed claims>`, keeps `a`, `exp` and `g` readable and seals every other claim (the endpoint, the
-  principal, the underlying token's ID, type and hash) under a key derived from the same ring, so a caller, and a Bastion it passes
-  through, reads nothing of the main installation beyond its own grant and expiry; the verifier reads versions 1 and 2. *Built on
-  2026-11-26 by E17 of [developer/bastion-limits.md](../../developer/bastion-limits.md) with W-35's P8 ([bastion.md](../bastion.md)
-  R-BAS-115):* the token service issues version 2 alone. The readable claims are `a`, `exp`, `g` and, on a scan or blob token, `s`; the
-  opaque key ID is the first 8 bytes, in hexadecimal, of an HMAC of the ring key's ID under its MAC key; the sealed part is a random nonce
-  of 12 bytes and the AES-256-GCM ciphertext of every other claim under a key derived with the info `quader registry token seal v2`, with
-  the payload before it as additional data ([Q-BAS-388](../bastion.md#q-bas-388--the-sealed-part-of-a-registry-token-is-encrypted-under-a-key-of-the-ring-not-a-reference),
-  [Q-BAS-389](../bastion.md#q-bas-389--a-system-tokens-subject-stays-readable-and-version-1-is-read-until-its-tokens-expire)). A token of
-  version 1 issued before is verified until it expires.
+  and the scanner pattern of R-AUTH-022 does not match it.
+- **Keys.** Derived with HKDF-SHA-256 from each key of the stored-secret key ring (R-ARCH-021) and the installation's incarnation
+  ([backup-and-restore.md](../backup-and-restore.md) R-BAK-022):
+
+  | Key | HKDF info |
+  |---|---|
+  | MAC | `quader registry token v3 <incarnation>` |
+  | seal | `quader registry token seal v3 <incarnation>` |
+
+  The active key signs, every key of the ring verifies, so a rotation of the ring needs no new secret and old tokens end with their
+  lifetime or with the removal of their key from the ring. A copy restored with the same ring, and the installation after a restore,
+  derive other keys and refuse a token of another incarnation at its key ID, before the MAC
+  ([Q-OCI-282](#q-oci-282--a-registry-token-is-bound-to-the-installations-incarnation)). A replica reads the incarnation once at
+  start-up, as it reads the keyspace; no replica runs across a restore (R-BAK-021). Payload versions 1 and 2 are refused as any
+  malformed token ([Q-OCI-283](#q-oci-283--payload-versions-1-and-2-are-refused)).
 - **Lifetime.** `oci.token_lifetime` (# default (proposed) `300s`, range 60 s to 3600 s), never beyond the expiry of the token
   that authenticated the request. `expires_in` says it.
 - **Verification** happens in the authentication stage (R-AUTH-001) and never touches PostgreSQL on its own: the MAC with the
@@ -305,6 +312,8 @@ Acceptance criteria:
   `DENIED`.
 - After a key-ring rotation (new active key, the old one still in the ring), a token signed before the rotation is accepted
   until it expires, and new tokens name the new key ID.
+- A token signed under one incarnation is refused under another with the same ring, and a token of payload version 1 or 2 is
+  refused though its MAC verifies (`TestR_OCI_005_ARegistryTokenBelongsToOneIncarnationAndPayloadVersion3`).
 
 ### R-OCI-006 · Permissions per operation
 Priority: **P1** · Covers: PKG-DOCKER-003, PKG-DOCKER-017, PKG-DOCKER-018, PKG-DOCKER-027, PKG-DOCKER-031
@@ -1476,8 +1485,8 @@ image through Quader's own registry with it ([vulnerability-scanning.md](../vuln
 token is a scan token, a second kind of the registry token of R-OCI-005
 ([ADR-213](../../decisions.md#adr-213--a-scan-token-is-a-registry-token-a-worker-issues-for-one-manifest-used-only-on-the-scan-listener)).
 
-- **Who issues it** (Q-OCI-226). The worker, in process, for each call, with the `Signer` of R-OCI-005 (the MAC key derived from the active
-  key of the key ring with the info `quader registry token v1`). There is no request to the token service, no Quader token behind it and no
+- **Who issues it** (Q-OCI-226). The worker, in process, for each call, with the `Signer` of R-OCI-005 (the keys derived from the active
+  key of the key ring and the incarnation it read at start-up). There is no request to the token service, no Quader token behind it and no
   principal row: the worker holds the key ring already, and the scanner, which receives the token, holds none.
 - **Claims.** The payload form of R-OCI-005 with these members, and no other:
 
@@ -4809,6 +4818,46 @@ the removal needs the lock a push takes first, and every push of a manifest make
 **Applied in the spec:** R-OCI-018, R-OCI-019; [storage.md](../storage.md) (the sweep below the cleanup rules). Code:
 [untagged.go](../../../internal/formatdata/oci/untagged.go), [sweep_untagged.go](../../../internal/formatdata/oci/sweep_untagged.go),
 [store_settings.go](../../../internal/formatdata/oci/store_settings.go), [oci_untagged.sql](../../../internal/meta/postgres/queries/oci_untagged.sql).
+
+### Q-OCI-282 · A registry token is bound to the installation's incarnation
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+A registry token named an endpoint and a Quader token, never an installation: a copy restored from a backup with the same key ring
+accepted the original's tokens while the named token row was live there.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Payload version 3: the MAC and the seal key are derived with `quader registry token v3`, `… seal v3` and the incarnation (chosen) | The incarnation joins the HKDF info | A copy, and the installation after a restore, refuse the other life's tokens at the key ID, without a query | Tokens in flight fail once after a restore; clients ask again on `401` |
+| (b) The incarnation as a sealed claim compared at verify | One more claim | A readable reason in the code | The same input, one compare and one claim more |
+| (c) A restored copy runs with a key ring of its own | Documented only | No code | Nothing enforces it |
+
+**Choice:** (a). The signer takes the incarnation the replica read at start-up, as the keyspace and the hop mark: a restore runs with
+no replica serving (R-BAK-021), so every replica after it reads the new one. A registry token is bound to one incarnation; a Quader token
+is not, so a copy still accepts the original's Quader tokens themselves
+([H-2883](../../security/backup-and-restore.md#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens)).
+
+**Applied in the spec:** [R-OCI-005](#r-oci-005--registry-tokens), R-OCI-037. Code: `NewSigner` in
+[token.go](../../../internal/auth/registrytoken/token.go), its callers in [wire_identity.go](../../../internal/app/wire_identity.go),
+[wire_malware_job.go](../../../internal/app/wire_malware_job.go) and [wire_vuln_scanner_call.go](../../../internal/app/wire_vuln_scanner_call.go).
+Test: `TestR_OCI_005_ARegistryTokenBelongsToOneIncarnationAndPayloadVersion3`.
+
+### Q-OCI-283 · Payload versions 1 and 2 are refused
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Keep verifying versions 1 and 2 until their tokens expire | Two more readers | No token in flight fails at an upgrade | A key ID in clear and every claim readable in version 1; two readers of authenticated claims; nothing issued them since 2026-11-26, and Quader is pre-alpha |
+| (b) Refuse them (chosen) | Only version 3 is read, by the verifier and by a Bastion's readers | One reader; a token's keys always carry the incarnation | A token issued by the release before fails once; clients ask again on `401` |
+
+**Choice:** (b). A version other than 3 is malformed: `401 invalid_token`, as any invalid token, and the version is named to no client.
+A Bastion's readers read version 3 alone, and the Bastion's own anonymous token takes its form (interface version 25,
+[bastion.md](../bastion.md) R-BAS-052, R-BAS-094).
+
+**Applied in the spec:** [R-OCI-005](#r-oci-005--registry-tokens). Code: `Verify` in [token.go](../../../internal/auth/registrytoken/token.go),
+`registryTokenClaims` in [regtoken.go](../../../internal/bastion/iface/regtoken.go), `anonymousToken` in
+[registry.go](../../../internal/bastion/engine/registry.go).
 
 ## What this does not cover
 

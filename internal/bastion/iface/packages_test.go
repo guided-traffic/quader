@@ -205,11 +205,12 @@ func TestR_BAS_087_TheGrantIsReadAsTheTokenServiceWritesIt(t *testing.T) {
 		t.Errorf("a token without a grant reads %+v, ok=%v", g, ok)
 	}
 	for name, tok := range map[string]string{
-		"claims that are no JSON":         forged(`1:k1:g=web/docker`),
-		"a payload of another version":    forged(`2:k1:{"g":[{"r":"web/docker","n":"app","a":1}]}`),
-		"actions that are no number":      forged(`1:k1:{"g":[{"r":"web/docker","n":"app","a":"pull"}]}`),
-		"a grant that is no list":         forged(`1:k1:{"g":{"r":"web/docker"}}`),
-		"a scan token's system subject":   forged(`1:k1:{"s":"scan","g":[{"r":"web/docker","n":"app","a":1}]}`),
+		"claims that are no JSON":         forged(`3:k1:g=web/docker:-`),
+		"payload version 1":               forged(`1:k1:{"g":[{"r":"web/docker","n":"app","a":1}]}`),
+		"payload version 2":               forged(`2:k1:{"g":[{"r":"web/docker","n":"app","a":1}]}:-`),
+		"actions that are no number":      forged(`3:k1:{"g":[{"r":"web/docker","n":"app","a":"pull"}]}:-`),
+		"a grant that is no list":         forged(`3:k1:{"g":{"r":"web/docker"}}:-`),
+		"a scan token's system subject":   forged(`3:k1:{"s":"scan","g":[{"r":"web/docker","n":"app","a":1}]}:-`),
 		"a value outside the form":        iface.RegistryTokenPrefix + "!!",
 		"a payload that is no token form": forged("garbage"),
 	} {
@@ -217,10 +218,10 @@ func TestR_BAS_087_TheGrantIsReadAsTheTokenServiceWritesIt(t *testing.T) {
 			t.Errorf("%s yields the grant %+v", name, g)
 		}
 	}
-	if g, ok := iface.RegistryTokenGrant(forged(`1:k1:{"g":[{"r":"web/docker","n":"app","a":1}],"new":1}`)); !ok || !g.Pulls("web/docker", "app") {
+	if g, ok := iface.RegistryTokenGrant(forged(`3:k1:{"g":[{"r":"web/docker","n":"app","a":1}],"new":1}:-`)); !ok || !g.Pulls("web/docker", "app") {
 		t.Error("a member the interface does not know hides the grant")
 	}
-	if g, ok := iface.RegistryTokenGrant(forged(`1:k1:{"g":[{"r":"web/docker","n":"","a":1}]}`)); !ok || g.Pulls("web/docker", "") {
+	if g, ok := iface.RegistryTokenGrant(forged(`3:k1:{"g":[{"r":"web/docker","n":"","a":1}]}:-`)); !ok || g.Pulls("web/docker", "") {
 		t.Error("an entry without a name pulls the empty package")
 	}
 }
@@ -240,12 +241,13 @@ func TestR_BAS_087_TheExpiryIsReadAsTheTokenServiceWritesIt(t *testing.T) {
 		t.Fatalf("expiry = %v ok=%v, the verifier reads %v", got, ok, claims.ExpiresAt)
 	}
 	for name, tok := range map[string]string{
-		"no expiry":                    forged(`1:k1:{"e":"default"}`),
-		"an expiry of zero":            forged(`1:k1:{"exp":0}`),
-		"a negative expiry":            forged(`1:k1:{"exp":-5}`),
-		"an expiry that is no number":  forged(`1:k1:{"exp":"soon"}`),
-		"a payload of another version": forged(`2:k1:{"exp":1893456000}`),
-		"a value outside the form":     iface.RegistryTokenPrefix + "!!",
+		"no expiry":                   forged(`3:k1:{"a":false}:-`),
+		"an expiry of zero":           forged(`3:k1:{"exp":0}:-`),
+		"a negative expiry":           forged(`3:k1:{"exp":-5}:-`),
+		"an expiry that is no number": forged(`3:k1:{"exp":"soon"}:-`),
+		"payload version 1":           forged(`1:k1:{"exp":1893456000}`),
+		"payload version 2":           forged(`2:k1:{"exp":1893456000}:-`),
+		"a value outside the form":    iface.RegistryTokenPrefix + "!!",
 	} {
 		if got, ok := iface.RegistryTokenExpiry(tok); ok {
 			t.Errorf("%s yields the expiry %v", name, got)

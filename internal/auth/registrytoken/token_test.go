@@ -46,12 +46,15 @@ func signerFor(t *testing.T, lifetime time.Duration, active string, files ...str
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := NewSigner(ring, lifetime)
+	s, err := NewSigner(ring, incarnation, lifetime)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return s
 }
+
+// incarnation is the incarnation of the installation the test signers belong to (system_state, Q-OCI-282).
+const incarnation = "0192f0a1-6b1e-7c3d-8e4f-5a6b7c8d9e0f"
 
 var (
 	t0      = time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC)
@@ -76,7 +79,7 @@ func TestRegistryTokenForm(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Run("qdr_rgt_, the payload 2:<opaque key id>:<readable claims>:<sealed claims>, a dot and the base64url HMAC-SHA-256 of the signed part", func(t *testing.T) {
+	t.Run("qdr_rgt_, the payload 3:<opaque key id>:<readable claims>:<sealed claims>, a dot and the base64url HMAC-SHA-256 of the signed part", func(t *testing.T) {
 		if !strings.HasPrefix(tok, Prefix) || len(tok) > MaxLength {
 			t.Fatalf("token %q", tok)
 		}
@@ -85,7 +88,7 @@ func TestRegistryTokenForm(t *testing.T) {
 			t.Fatalf("form of %q", tok)
 		}
 		payload, err := base64.RawURLEncoding.DecodeString(encoded)
-		if err != nil || !regexp.MustCompile(`^2:[0-9a-f]{16}:\{`).Match(payload) {
+		if err != nil || !regexp.MustCompile(`^3:[0-9a-f]{16}:\{`).Match(payload) {
 			t.Fatalf("payload %q %v", payload, err)
 		}
 		for _, secret := range []string{"qdr_pat_x", "qdr_pat_"} {
@@ -127,7 +130,7 @@ func TestRegistryTokenForm(t *testing.T) {
 		}
 	})
 	t.Run("a token signed with another key of the same ID is refused", func(t *testing.T) {
-		// The opaque key ID of version 2 is derived from the key, so another key of the same ID does not know it.
+		// The opaque key ID is derived from the key, so another key of the same ID does not know it.
 		other := signer(t, "k1", keyFile(t, t.TempDir(), "k1", 77))
 		if _, err := other.Verify(tok, "default", t0); !errors.Is(err, ErrUnknownKey) {
 			t.Fatalf("wrong key: %v", err)
@@ -226,39 +229,44 @@ func TestRegistryTokenClaimsRules(t *testing.T) {
 		}
 	})
 	t.Run("H-579 a token the ring signed without an issue time is refused: its issue time is the epoch, and its span passes the longest lifetime", func(t *testing.T) {
-		var claims map[string]any
-		tok := forge(t, s, patClaims())
-		payload, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(tok[:strings.LastIndex(tok, ".")], Prefix))
+		open, hidden := wireOf(patClaims()).split()
+		r, err := json.Marshal(open)
 		if err != nil {
 			t.Fatal(err)
 		}
-		head := payload[:len(payloadV1+":k1:")]
-		if err := json.Unmarshal(payload[len(head):], &claims); err != nil || claims["iat"] == nil {
-			t.Fatalf("the forged claims: %v %v", claims, err)
+		var claims map[string]any
+		if b, err := json.Marshal(hidden); err != nil || json.Unmarshal(b, &claims) != nil || claims["iat"] == nil {
+			t.Fatalf("the sealed claims: %v %v", claims, err)
 		}
 		delete(claims, "iat")
-		body, err := json.Marshal(claims)
+		plain, err := json.Marshal(claims)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, key := s.keys.Active()
-		signed := Prefix + b64(append(head, body...))
-		if _, err := s.Verify(signed+"."+b64(mac(key, signed)), "default", t0.Add(time.Second)); !errors.Is(err, ErrMalformed) {
+		kid, key := s.keys.Active()
+		tok, err := s.signParts(kid, key, r, plain)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Verify(tok, "default", t0.Add(time.Second)); !errors.Is(err, ErrMalformed) {
 			t.Fatalf("a MAC-valid token without iat: %v, want malformed", err)
 		}
 	})
-	t.Run("the lifetime of a signer lies between 1 s and 1 h", func(t *testing.T) {
+	t.Run("the lifetime of a signer lies between 1 s and 1 h, and it needs a ring and an incarnation", func(t *testing.T) {
 		ring, err := secrets.Load(config.Secrets{EncryptionKeyFiles: []string{keyFile(t, t.TempDir(), "k1", 3)}, ActiveKeyID: "k1"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, d := range []time.Duration{0, MaxLifetime + time.Second} {
-			if _, err := NewSigner(ring, d); err == nil {
+			if _, err := NewSigner(ring, incarnation, d); err == nil {
 				t.Errorf("NewSigner(%s) succeeded", d)
 			}
 		}
-		if _, err := NewSigner(nil, time.Minute); err == nil {
+		if _, err := NewSigner(nil, incarnation, time.Minute); err == nil {
 			t.Error("NewSigner without a ring succeeded")
+		}
+		if _, err := NewSigner(ring, "", time.Minute); err == nil {
+			t.Error("NewSigner without an incarnation succeeded")
 		}
 	})
 	t.Run("an anonymous token names no principal and no quader token", func(t *testing.T) {

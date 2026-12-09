@@ -200,7 +200,7 @@ func newEndpoint(t *testing.T) *endpoint {
 	must(os.WriteFile(ring, []byte(base64.StdEncoding.EncodeToString(key)), 0o600))
 	keys, err := secrets.Load(config.Secrets{EncryptionKeyFiles: []string{ring}, ActiveKeyID: "k1"})
 	must(err)
-	signer, err := registrytoken.NewSigner(keys, 5*time.Minute)
+	signer, err := registrytoken.NewSigner(keys, "0192f0a1-6b1e-7c3d-8e4f-5a6b7c8d9e0f", 5*time.Minute)
 	must(err)
 	pat, err := token.Generate(token.TypePAT)
 	must(err)

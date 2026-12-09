@@ -289,7 +289,7 @@ func registrySigner(t *testing.T) *registrytoken.Signer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	signer, err := registrytoken.NewSigner(ring, 5*time.Minute)
+	signer, err := registrytoken.NewSigner(ring, "0192f0a1-6b1e-7c3d-8e4f-5a6b7c8d9e0f", 5*time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -411,10 +411,10 @@ func TestR_BAS_052_RegistryTokensAtTheBastion(t *testing.T) {
 		}
 	})
 	t.Run("a forged anonymous token, expired and with a grant, is the anonymous caller and nothing more", func(t *testing.T) {
-		// The form anyone can write (H-2350): payload version 1, the key ID the main installation does not hold, a MAC of zeros or of
+		// The form anyone can write (H-2350): payload version 3, the key ID the main installation does not hold, a MAC of zeros or of
 		// all A, which is valid strict base64url too.
 		forge := func(claims string, mac string) string {
-			return iface.RegistryTokenPrefix + base64.RawURLEncoding.EncodeToString([]byte("1:bastion:"+claims)) + "." + mac
+			return iface.RegistryTokenPrefix + base64.RawURLEncoding.EncodeToString([]byte("3:bastion:"+claims+":-")) + "." + mac
 		}
 		zeros, as := base64.RawURLEncoding.EncodeToString(make([]byte, 32)), strings.Repeat("A", 43)
 		grant := `"g":[{"r":"web/docker","n":"app","a":7}]`

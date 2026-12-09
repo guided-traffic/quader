@@ -383,7 +383,10 @@ guards:
   checked by size only (H-558).
 
 The restore holds no Valkey credential, and the fix-ups give the installation a new keyspace and incarnation, so entries of the old
-installation are never read ([system_state.go](../../internal/backup/fixup/system_state.go)).
+installation are never read ([system_state.go](../../internal/backup/fixup/system_state.go)). The incarnation also derives the keys of the
+registry tokens, so every registry token in flight fails once after a restore, and a copy restored with the source's key ring refuses the
+source's registry tokens ([oci-registry.md](oci-registry.md#keys)); the copy still accepts the source's Quader tokens
+([H-2883](#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens)).
 
 ## A restore onto existing blob stores
 
@@ -463,6 +466,8 @@ The mechanisms of this page add:
 - [H-2750](../spec/backup-and-restore.md#h-2750--a-restore-onto-existing-blob-stores-does-not-see-an-idle-old-installations-deletions-or-a-later-restart-of-it): a restore onto existing blob stores does not see an idle old installation's deletions or a later restart of it.
 - [H-2800](../spec/backup-and-restore.md#h-2800--resume-deletions-does-not-check-that-the-old-installation-is-stopped): Resume deletions
   does not check that the old installation is stopped.
+- [H-2883](#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens): a copy restored from a backup accepts the
+  original's Quader tokens.
 
 ### H-569 · Upstream, storage and format settings of a repository come back with a restore
 
@@ -517,3 +522,17 @@ does. Live only in the window of such an outage followed by a restore that canno
 one connection, where a journal that cannot be listed fails the replay as before. Mitigation: read the unreadable lines of the replay, and
 replay again with a credential that lists the missing connection (`--journal-credentials-file`), or review the audit trail of the source
 for the removals of that window.
+
+### H-2883 · A copy restored from a backup accepts the original's Quader tokens
+
+Stage: the token check of the authentication stage ([stage.go](../../internal/auth/stage.go), `token.Service`) on an installation restored
+from a backup ([R-BAK-021](../spec/backup-and-restore.md#r-bak-021--restore-procedure)). Subject: every Quader token of the source whose row
+the backup holds and that no revocation before the snapshot or replayed from the journal ended: personal, service-account, CI and Bastion
+tokens. A copy that holds those rows authenticates their secrets as the source does, within the grants of the copy, and a Bastion of the
+source connects to it. Registry tokens do not cross ([Q-OCI-282](../spec/formats/oci.md#q-oci-282--a-registry-token-is-bound-to-the-installations-incarnation)),
+and sessions do not come with a backup ([R-BAK-004](../spec/backup-and-restore.md#r-bak-004--table-registry-and-export-classes)). Binding the
+Quader tokens to the incarnation as well would end every token of an installation after its own restore, so a repair has to decide what a
+copy does with them: end them, keep them (a disaster-recovery copy takes over its source's clients), or leave it to the operator. Live
+where a backup is restored as a second installation that the source's callers reach (a staging copy, a test of the backup); dormant where
+the source is restored in its own place. What makes it real: a token that leaked at the source, used against a copy guarded less well, or a
+token revoked at the source after the copy was made.

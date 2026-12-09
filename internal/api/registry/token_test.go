@@ -131,7 +131,7 @@ func newFixture(t *testing.T, anonymous bool) *fixture {
 		t.Fatal(err)
 	}
 	f := &fixture{rec: &recorder{}, reg: prometheus.NewRegistry(), expires: t0.Add(24 * time.Hour), allow: map[string]bool{}}
-	if f.signer, err = registrytoken.NewSigner(ring, 300*time.Second); err != nil {
+	if f.signer, err = registrytoken.NewSigner(ring, "0192f0a1-6b1e-7c3d-8e4f-5a6b7c8d9e0f", 300*time.Second); err != nil {
 		t.Fatal(err)
 	}
 	if f.pat, err = token.Generate(token.TypePAT); err != nil {

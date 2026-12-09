@@ -320,6 +320,13 @@ func (s *Stack) KeyRing(tb testing.TB) *secrets.KeyRing {
 	return ring
 }
 
+// Incarnation is the installation's incarnation (system_state), which the keys of its registry tokens are derived with beside
+// the key ring (formats/oci.md Q-OCI-282): a test that signs what a worker signs passes it to registrytoken.NewSigner.
+func (s *Stack) Incarnation() string {
+	s.tb.Helper()
+	return s.Text(`SELECT value #>> '{}' FROM system_state WHERE key = 'incarnation'`)
+}
+
 // LimitsMode sets the mode of the download limits (R-LIM-026). A new instance starts in enforce; a test of another mechanism
 // that sends more than a profile admits (many parallel transfers of one user, a load) asks for audit, in which nothing on a
 // protocol path is refused or slowed (Q-LIM-4). Before a replica starts, or wait for the change area after it.

@@ -47,7 +47,7 @@ func anonymousTokenOf(t *testing.T, code int, h http.Header, body []byte) string
 }
 
 // TestR_BAS_094_TheBastionAnswersAnAnonymousTokenRequestItself: an anonymous GET and POST of the token service are answered by
-// the Bastion without a request to the main installation, with a token of the registry token's form whose payload is version 1
+// the Bastion without a request to the main installation, with a token of the registry token's form whose payload is version 3
 // with the key ID "bastion" and only the claims "a" and "exp" (Q-BAS-335). Presented, the token is dropped and the request is
 // the anonymous caller's, forwarded without a credential: at the replica that issued it, at another replica of the Bastion and at
 // another Bastion alike, since nobody verifies it (Q-BAS-435). With anonymous reads off the request is refused 401 by the
@@ -99,7 +99,7 @@ func TestR_BAS_094_TheBastionAnswersAnAnonymousTokenRequestItself(t *testing.T) 
 		}
 		encoded, mac, _ := strings.Cut(strings.TrimPrefix(tok, iface.RegistryTokenPrefix), ".")
 		payload, _ := base64.RawURLEncoding.DecodeString(encoded)
-		if want := `1:bastion:{"a":true,"exp":` + itoa(int(epoch.Add(300*time.Second).Unix())) + `}`; string(payload) != want {
+		if want := `3:bastion:{"a":true,"exp":` + itoa(int(epoch.Add(300*time.Second).Unix())) + `}:-`; string(payload) != want {
 			t.Fatalf("payload %q, want %q", payload, want)
 		}
 		if raw, err := base64.RawURLEncoding.DecodeString(mac); err != nil || len(raw) != 32 {
