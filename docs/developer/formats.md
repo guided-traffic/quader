@@ -795,10 +795,13 @@ and writes its row there.
    without its sentence); the unit tests of the probes and of `CleanupProtector`; `LINKED_DEPENDENCIES`.
 3. If it has side tables: add the migration ([database.md](database.md)), the port interface in the format package, the implementation in
    `internal/formatdata/<id>` (domain layer, sqlc statements in `queries/`), and its constructor in `formatPorts` in
-   [wire_formats.go](../../internal/app/wire_formats.go).
+   [wire_formats.go](../../internal/app/wire_formats.go). With side tables or without, a format with the class `remote` registers a purger in `internal/backup/fixup`
+   (`fixup.RegisterPurger`, its `PurgeRemoteCaches` in `internal/formatdata/<id>`): a restore from a backup without the remote caches
+   empties them through it ([backup.md](backup.md), R-BAK-008).
    **Held:** sqlc compiles the statements against the migrations (`generate-check`); `quader migrate` and `TestTableRegistry` refuse a
    table without a backup class; a declared `DataPort` without its constructor fails the start and
-   `TestR_ARCH_009_AMissingDataPortBindingIsAStartupError`.
+   `TestR_ARCH_009_AMissingDataPortBindingIsAStartupError`; `TestR_BAK_008_TheFormatsRegisterTheirPurgers` fails for a remote format
+   without a purger.
 4. Register it in [internal/formats/all/all.go](../../internal/formats/all/all.go).
    **Held** only through a list that names the ID already: the enums of step 5, `TestR_API_053_EveryFormatNamesItsClients` of step 6,
    `e2eFormats` of step 7. A package that nothing names fails nothing.
@@ -843,8 +846,7 @@ and writes its row there.
    of `features/repositories/upstream/upstream-words.ts`, the README sets of `features/repositories/upstream/upstream-docs.ts`,
    `notScannedText` of `views/repositories/content-shape.ts`, `CLIENTS` of `views/packages/used-by.ts`, the dependencies and facts of
    `views/packages/package-version-view.ts`, `views/repositories/leads-with-documentation.ts`, `views/packages/version-metadata.ts`, and
-   `BASTION_FORMATS` of `bastion/data/formats.ts`. In the tests: the snippet IDs of `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture`,
-   the formats of `TestR_BAK_008_TheFormatsRegisterTheirPurgers` and `TestR_NPM_047_TheFormatTablesAreAllData`.
+   `BASTION_FORMATS` of `bastion/data/formats.ts`. In the tests: the snippet IDs of `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture`.
    **Held:** the cases of `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage` and `TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath`
    and the rows of `TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned`, which fail for a registered format they do not list.
    **Not held:** the rest answers a default (no clients, the unknown icon, a neutral colour, npm's example, no case) or skips the format.
