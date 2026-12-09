@@ -1610,8 +1610,8 @@ jobs:
   # the exposure of E1.14) and access-long (the E1.1 sign-in, the E1.11 replica scatter and the E1.13 500 MB transfers;
   # the only leg with browser journeys). The failover set (E0.13: PostgreSQL switchover, kill and stop, Valkey failover,
   # kill and outage under k6 load; the E1.8 limits) left this job: it runs nightly and on dispatch in performance.yml
-  # (owner, 2026-11-01). The legs load the image of the job image (Q-ARCH-522), so they start after it. Each has its own
-  # cluster name and edge port, so legs can share a Docker host.
+  # (owner, 2026-11-01). The legs load the image of the job image (Q-ARCH-522), so they start after it. Each job has a Docker host
+  # of its own, so the edge ports need not differ (Q-ARCH-277).
   e2e:
     name: e2e (${{ matrix.set }})
     needs: image

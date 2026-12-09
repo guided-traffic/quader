@@ -9702,6 +9702,12 @@ moves the NuGet closing legs to another workflow.
 [performance.yml](../../.github/workflows/performance.yml) (job `e2e-nuget`), [releasing.md](../developer/releasing.md#ci),
 [e2e.md](../developer/e2e.md#the-nuget-clients).
 
+**Revisited** on 2026-12-09 (step 5.2 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)): a leg's edge port
+no longer needs to differ from the others'. Every job runs in an ephemeral pod of its own with its own Docker-in-Docker, or on a
+GitHub-hosted runner of its own ([releasing.md](../developer/releasing.md#ci)), so no two legs share a Docker host; the five format legs of
+Test and Release already run on the default port 8080 beside `e2e (push)`. A new leg sets no port; the ports the legs carry stay
+until their job is touched.
+
 ### Q-ARCH-278 · How is the NuGet fuzz run of the closing run laid out?
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.

@@ -111,7 +111,7 @@ leave room for at least eight average formats before the next cut.
 | # | What |
 |---|---|
 | 5.1 | One template for a format's e2e leg: a reusable workflow or composite action for `release.yml` and `performance.yml`, one generic format block in `deploy/dev/e2e.sh`, one shared package for the test upstreams' common parts (`throttle.go`, `inflight.go`) |
-| 5.2 | The hand lists derived from the format registry, or held by a failing test: every **Not held** of [How to add a format](../../developer/formats.md#how-to-add-a-format), which marks each step since 2026-12-09 (held since that day: `e2eFormats` and `FORMATS` of `e2e-legs.sh` by `TestEveryRegisteredFormatHasAnE2ELeg`, the client-image lists read from `client-images.sh`, `coverage-evidence` needing every leg, a format's own files starting only its leg, the nightly's lanes); and the decision whether the legs' edge ports must differ (a leg's kind runs in its own pod) |
+| 5.2 | The hand lists derived from the format registry, or held by a failing test: every **Not held** of [How to add a format](../../developer/formats.md#how-to-add-a-format), which marks each step since 2026-12-09 (held since that day: `e2eFormats` and `FORMATS` of `e2e-legs.sh` by `TestEveryRegisteredFormatHasAnE2ELeg`, the client-image lists read from `client-images.sh`, `coverage-evidence` needing every leg, a format's own files starting only its leg, the nightly's lanes); the web's per-format lists typed by the generated format enum (`Record<FormatName, …>`) so that a new format fails the build (the edge ports need not differ since 2026-12-09, Q-ARCH-277) |
 
 **Done when** a format added from the checklist misses no step without a test failing, and its leg is one call of the template.
 
