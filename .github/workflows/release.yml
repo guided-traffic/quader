@@ -1830,181 +1830,21 @@ jobs:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.npm != 'false' }}
-    runs-on: large
-    timeout-minutes: ${{ startsWith(matrix.set, 'npm-ha') && 120 || 90 }}
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(inputs.closing && '[{"set":"npm","port":"8082"},{"set":"npm-closing","port":"8083"},{"set":"npm-ha-closing","port":"8084"}]' || '[{"set":"npm","port":"8082"}]') }}
-    env:
-      QUADER_IMAGE: guidedtraffic/quader:dev
-      QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
-      QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
-      # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
-      QUADER_E2E_NPM_CLIENTS_IMAGE_BUILD: "0"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Load the tool pins
-        uses: ./.github/actions/load-pins
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - name: Download the Go modules of go.sum
-        timeout-minutes: 10
-        uses: ./.github/actions/go-modules
-
-      - name: Install build tools
-        uses: ./.github/actions/build-tools
-        with:
-          commands: jq
-
-      - name: Install the pinned helm
-        uses: azure/setup-helm@v5
-        with:
-          version: ${{ env.HELM_VERSION }}
-
-      - name: Install the pinned kubectl
-        uses: azure/setup-kubectl@v5
-        with:
-          version: ${{ env.KUBECTL_VERSION }}
-
-      - name: Install the pinned kind
-        timeout-minutes: 10
-        uses: ./.github/actions/go-tool
-        with:
-          name: kind
-          package: sigs.k8s.io/kind
-          version: ${{ env.KIND_VERSION }}
-          bin: 'true'
-
-      # The clients run inside the clients image (its own Node.js, test/e2e/clients/Dockerfile); the Node.js below is the browser
-      # journeys' alone (the runner image ships the libraries it loads, Q-ARCH-218).
-
-      - name: Install the pinned Docker Buildx
-        timeout-minutes: 16
-        uses: ./.github/actions/install-buildx
-        with:
-          version: ${{ env.BUILDX_VERSION }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-        with:
-          cache-binary: false
-
-      - name: Log in to Docker Hub (the dev profile's images)
-        uses: docker/login-action@v4
-        with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
-
-      # The set runs its browser journeys (web/e2e/formats/npm, Q-ARCH-1095): npm ci and the browser install in the background of the
-      # cluster's start (.github/scripts/journeys-install.sh) and are waited for before the tests.
-      - name: Set up Node.js for the browser journeys
-        if: matrix.set == 'npm'
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Start the install of the browser journeys in the background
-        if: matrix.set == 'npm'
-        run: .github/scripts/journeys-install.sh start
-
-      - name: The dev profile's dependency pins and the runner architecture
-        run: |
-          set -euo pipefail
-          [ "$(uname -m)" = "x86_64" ] || { echo "::error::the dev profile needs an amd64 runner (or qemu), got $(uname -m)"; exit 1; }
-          echo "kind $KIND_VERSION, kubectl $KUBECTL_VERSION, helm $HELM_VERSION, clients Node image $E2E_CLIENTS_NODE_IMAGE"
-          kind version
-          kubectl version --client
-          helm version --short
-          for u in https://charts.jetstack.io https://guided-traffic.github.io/valkey-operator https://guided-traffic.github.io/internal-secrets-operator; do
-            curl -fsSL --connect-timeout 20 --max-time 60 --retry 3 -o /dev/null "$u/index.yaml" || { echo "::error::chart repository $u is not reachable"; exit 1; }
-          done
-
-      - name: Load the npm clients image
-        timeout-minutes: 10
-        uses: ./.github/actions/client-images
-        with:
-          set: npm
-
-      - name: Load the Quader image of this run
-        timeout-minutes: 10
-        uses: ./.github/actions/quader-image
-
-      - name: Fetch the dev charts that are GitHub release assets
-        timeout-minutes: 16
-        env:
-          # Read by tools/github-download.sh: sent to github.com only (Q-ARCH-356).
-          GITHUB_TOKEN: ${{ github.token }}
-        run: make dev-charts
-
-      - name: make dev-up
-        timeout-minutes: 25
-        run: make dev-up
-
-      - name: Wait for the install of the browser journeys
-        if: matrix.set == 'npm'
-        timeout-minutes: 25
-        run: .github/scripts/journeys-install.sh wait
-
-      - name: make e2e SET=${{ matrix.set }}
-        timeout-minutes: ${{ startsWith(matrix.set, 'npm-ha') && 80 || 60 }}
-        run: make e2e SET=${{ matrix.set }}
-
-      - name: Upload the go test -json report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-npm-report-${{ matrix.set }}
-          path: .out/test-e2e.json
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Upload the Playwright report, traces and screenshots
-        if: always() && matrix.set == 'npm'
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-npm-playwright-${{ matrix.set }}
-          path: .out/playwright/
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload the matrix report, the client logs, the test upstream's counters, the load records and k6 logs
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-npm-artifacts-${{ matrix.set }}
-          path: .out/e2e/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Cluster state (failure only)
-        if: failure()
-        run: deploy/dev/cluster-state.sh .out/cluster-state
-
-      - name: Upload the cluster state (failure only)
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-npm-cluster-state-${{ matrix.set }}
-          path: .out/cluster-state/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: make dev-down
-        if: always()
-        run: make dev-down
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: npm
+      clients: npm
+      journeys: true
+      timeout-minutes: ${{ startsWith(matrix.set, 'npm-ha') && 120 || 90 }}
+      test-timeout-minutes: ${{ startsWith(matrix.set, 'npm-ha') && 80 || 60 }}
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
   # The NuGet acceptance suite (R-NUGET-027, roadmap M3 E3.1 to E3.8) on a kind cluster: the .NET 10 SDK and nuget.exe on
   # Mono in the client pods, against the scatter profile and the counting NuGet test upstream (docs/developer/e2e.md#the-nuget-clients).
@@ -2016,185 +1856,20 @@ jobs:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.nuget == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(inputs.closing && '[{"set":"nuget","port":"8088"},{"set":"nuget-closing","port":"8089"}]' || '[{"set":"nuget","port":"8088"}]') }}
-    env:
-      QUADER_IMAGE: guidedtraffic/quader:dev
-      QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
-      QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
-      # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
-      QUADER_E2E_NUGET_CLIENTS_IMAGE_BUILD: "0"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      # The GitHub-hosted runner's preinstalled SDKs (Android, .NET, Haskell, CodeQL) take the disk space that the kind
-      # nodes, the images and the build caches need; no job here uses them.
-      - name: Free disk space (GitHub-hosted runner)
-        run: |
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
-          df -h /
-
-      - name: Load the tool pins
-        uses: ./.github/actions/load-pins
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - name: Download the Go modules of go.sum
-        timeout-minutes: 10
-        uses: ./.github/actions/go-modules
-
-      - name: Install build tools
-        uses: ./.github/actions/build-tools
-        with:
-          commands: jq
-
-      - name: Install the pinned helm
-        uses: azure/setup-helm@v5
-        with:
-          version: ${{ env.HELM_VERSION }}
-
-      - name: Install the pinned kubectl
-        uses: azure/setup-kubectl@v5
-        with:
-          version: ${{ env.KUBECTL_VERSION }}
-
-      - name: Install the pinned kind
-        timeout-minutes: 10
-        uses: ./.github/actions/go-tool
-        with:
-          name: kind
-          package: sigs.k8s.io/kind
-          version: ${{ env.KIND_VERSION }}
-          bin: 'true'
-
-      - name: Install the pinned Docker Buildx
-        timeout-minutes: 16
-        uses: ./.github/actions/install-buildx
-        with:
-          version: ${{ env.BUILDX_VERSION }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-        with:
-          cache-binary: false
-
-      - name: Log in to Docker Hub (the dev profile's images)
-        uses: docker/login-action@v4
-        with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
-
-      # The set runs its browser journeys (web/e2e/formats/nuget, Q-ARCH-1095): npm ci and the browser install in the background of the
-      # cluster's start (.github/scripts/journeys-install.sh) and are waited for before the tests.
-      - name: Set up Node.js for the browser journeys
-        if: matrix.set == 'nuget'
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Start the install of the browser journeys in the background
-        if: matrix.set == 'nuget'
-        run: .github/scripts/journeys-install.sh start
-
-      - name: Load the NuGet clients image
-        timeout-minutes: 10
-        uses: ./.github/actions/client-images
-        with:
-          set: nuget
-
-      - name: The dev profile's dependency pins and the runner architecture
-        run: |
-          set -euo pipefail
-          [ "$(uname -m)" = "x86_64" ] || { echo "::error::the dev profile needs an amd64 runner (or qemu), got $(uname -m)"; exit 1; }
-          echo "kind $KIND_VERSION, kubectl $KUBECTL_VERSION, helm $HELM_VERSION, NuGet SDK $E2E_NUGETCLIENTS_SDK_IMAGE"
-          kind version
-          kubectl version --client
-          helm version --short
-          for u in https://charts.jetstack.io https://guided-traffic.github.io/valkey-operator https://guided-traffic.github.io/internal-secrets-operator; do
-            curl -fsSL --connect-timeout 20 --max-time 60 --retry 3 -o /dev/null "$u/index.yaml" || { echo "::error::chart repository $u is not reachable"; exit 1; }
-          done
-
-      - name: Load the Quader image of this run
-        timeout-minutes: 10
-        uses: ./.github/actions/quader-image
-
-      - name: Fetch the dev charts that are GitHub release assets
-        timeout-minutes: 16
-        env:
-          # Read by tools/github-download.sh: sent to github.com only (Q-ARCH-356).
-          GITHUB_TOKEN: ${{ github.token }}
-        run: make dev-charts
-
-      - name: make dev-up
-        timeout-minutes: 25
-        run: make dev-up
-
-      - name: Wait for the install of the browser journeys
-        if: matrix.set == 'nuget'
-        timeout-minutes: 25
-        run: .github/scripts/journeys-install.sh wait
-
-      - name: make e2e SET=${{ matrix.set }}
-        timeout-minutes: 60
-        run: make e2e SET=${{ matrix.set }}
-
-      - name: Upload the go test -json report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-nuget-report-${{ matrix.set }}
-          path: .out/test-e2e.json
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Upload the Playwright report, traces and screenshots
-        if: always() && matrix.set == 'nuget'
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-nuget-playwright-${{ matrix.set }}
-          path: .out/playwright/
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload the matrix report, the clients image log, the test upstream's counters, the client logs and the k6 logs
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-nuget-artifacts-${{ matrix.set }}
-          path: .out/e2e/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Cluster state (failure only)
-        if: failure()
-        run: deploy/dev/cluster-state.sh .out/cluster-state
-
-      - name: Upload the cluster state (failure only)
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-nuget-cluster-state-${{ matrix.set }}
-          path: .out/cluster-state/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: make dev-down
-        if: always()
-        run: make dev-down
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: nuget
+      clients: nuget
+      journeys: true
+      runs-on: ubuntu-24.04
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
   # >>> T16 e2e-oci
   # The OCI acceptance suite (R-OCI-035, T-16 WP11) on a kind cluster: the Docker Engine with Buildx and Podman in privileged client pods of the
@@ -2207,153 +1882,19 @@ jobs:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.oci == 'true' }}
-    runs-on: large
-    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(inputs.closing && '[{"set":"oci","port":"8104"},{"set":"oci-closing","port":"8105"}]' || '[{"set":"oci","port":"8104"}]') }}
-    env:
-      QUADER_IMAGE: guidedtraffic/quader:dev
-      QUADER_BASTION_IMAGE: guidedtraffic/quader-bastion:dev
-      QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
-      QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
-      # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
-      QUADER_E2E_OCI_CLIENTS_IMAGE_BUILD: "0"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Load the tool pins
-        uses: ./.github/actions/load-pins
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - name: Download the Go modules of go.sum
-        timeout-minutes: 10
-        uses: ./.github/actions/go-modules
-
-      - name: Install build tools
-        uses: ./.github/actions/build-tools
-        with:
-          commands: jq
-
-      - name: Install the pinned helm
-        uses: azure/setup-helm@v5
-        with:
-          version: ${{ env.HELM_VERSION }}
-
-      - name: Install the pinned kubectl
-        uses: azure/setup-kubectl@v5
-        with:
-          version: ${{ env.KUBECTL_VERSION }}
-
-      - name: Install the pinned kind
-        timeout-minutes: 10
-        uses: ./.github/actions/go-tool
-        with:
-          name: kind
-          package: sigs.k8s.io/kind
-          version: ${{ env.KIND_VERSION }}
-          bin: 'true'
-
-      - name: Install the pinned Docker Buildx
-        timeout-minutes: 16
-        uses: ./.github/actions/install-buildx
-        with:
-          version: ${{ env.BUILDX_VERSION }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-        with:
-          cache-binary: false
-
-      - name: Log in to Docker Hub (the dev profile's images)
-        uses: docker/login-action@v4
-        with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
-
-      - name: Load the OCI clients images
-        timeout-minutes: 10
-        uses: ./.github/actions/client-images
-        with:
-          set: oci
-
-      - name: The dev profile's dependency pins and the runner architecture
-        run: |
-          set -euo pipefail
-          [ "$(uname -m)" = "x86_64" ] || { echo "::error::the dev profile needs an amd64 runner (or qemu), got $(uname -m)"; exit 1; }
-          echo "kind $KIND_VERSION, kubectl $KUBECTL_VERSION, helm $HELM_VERSION, Docker $E2E_OCICLIENTS_DOCKER_IMAGE, Podman $E2E_OCICLIENTS_PODMAN_IMAGE"
-          kind version
-          kubectl version --client
-          helm version --short
-          for u in https://charts.jetstack.io https://guided-traffic.github.io/valkey-operator https://guided-traffic.github.io/internal-secrets-operator; do
-            curl -fsSL --connect-timeout 20 --max-time 60 --retry 3 -o /dev/null "$u/index.yaml" || { echo "::error::chart repository $u is not reachable"; exit 1; }
-          done
-
-      - name: Load the Quader and Bastion images of this run
-        timeout-minutes: 10
-        uses: ./.github/actions/quader-image
-        with:
-          bastion: 'true'
-
-      - name: Fetch the dev charts that are GitHub release assets
-        timeout-minutes: 16
-        env:
-          # Read by tools/github-download.sh: sent to github.com only (Q-ARCH-356).
-          GITHUB_TOKEN: ${{ github.token }}
-        run: make dev-charts
-
-      - name: make dev-up
-        timeout-minutes: 25
-        run: make dev-up
-
-      - name: make e2e SET=${{ matrix.set }}
-        timeout-minutes: 60
-        run: make e2e SET=${{ matrix.set }}
-
-      - name: Upload the go test -json report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-oci-report-${{ matrix.set }}
-          path: .out/test-e2e.json
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Upload the report, the clients image log, the test upstream's counters and the client logs
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-oci-artifacts-${{ matrix.set }}
-          path: .out/e2e/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Cluster state (failure only)
-        if: failure()
-        run: deploy/dev/cluster-state.sh .out/cluster-state
-
-      - name: Upload the cluster state (failure only)
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-oci-cluster-state-${{ matrix.set }}
-          path: .out/cluster-state/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: make dev-down
-        if: always()
-        run: make dev-down
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: oci
+      clients: oci
+      bastion: true
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
   # <<< T16 e2e-oci
 
   # >>> T17 e2e-deb
@@ -2368,178 +1909,19 @@ jobs:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.deb == 'true' }}
-    runs-on: large
-    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(inputs.closing && '[{"set":"deb","port":"8107"},{"set":"deb-closing","port":"8108"}]' || '[{"set":"deb","port":"8107"}]') }}
-    env:
-      QUADER_IMAGE: guidedtraffic/quader:dev
-      QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
-      QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
-      # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
-      QUADER_E2E_APT_CLIENTS_IMAGE_BUILD: "0"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Load the tool pins
-        uses: ./.github/actions/load-pins
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - name: Download the Go modules of go.sum
-        timeout-minutes: 10
-        uses: ./.github/actions/go-modules
-
-      - name: Install build tools
-        uses: ./.github/actions/build-tools
-        with:
-          commands: jq
-
-      - name: Install the pinned helm
-        uses: azure/setup-helm@v5
-        with:
-          version: ${{ env.HELM_VERSION }}
-
-      - name: Install the pinned kubectl
-        uses: azure/setup-kubectl@v5
-        with:
-          version: ${{ env.KUBECTL_VERSION }}
-
-      - name: Install the pinned kind
-        timeout-minutes: 10
-        uses: ./.github/actions/go-tool
-        with:
-          name: kind
-          package: sigs.k8s.io/kind
-          version: ${{ env.KIND_VERSION }}
-          bin: 'true'
-
-      - name: Install the pinned Docker Buildx
-        timeout-minutes: 16
-        uses: ./.github/actions/install-buildx
-        with:
-          version: ${{ env.BUILDX_VERSION }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-        with:
-          cache-binary: false
-
-      - name: Log in to Docker Hub (the dev profile's images)
-        uses: docker/login-action@v4
-        with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
-
-      # The set runs its browser journeys (web/e2e/formats/deb, Q-ARCH-1095): npm ci and the browser install in the background of the
-      # cluster's start (.github/scripts/journeys-install.sh) and are waited for before the tests.
-      - name: Set up Node.js for the browser journeys
-        if: matrix.set == 'deb'
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Start the install of the browser journeys in the background
-        if: matrix.set == 'deb'
-        run: .github/scripts/journeys-install.sh start
-
-      - name: Load the APT clients images
-        timeout-minutes: 10
-        uses: ./.github/actions/client-images
-        with:
-          set: apt
-
-      - name: The dev profile's dependency pins and the runner architecture
-        run: |
-          set -euo pipefail
-          [ "$(uname -m)" = "x86_64" ] || { echo "::error::the dev profile needs an amd64 runner (or qemu), got $(uname -m)"; exit 1; }
-          echo "kind $KIND_VERSION, kubectl $KUBECTL_VERSION, helm $HELM_VERSION, clients $E2E_APTCLIENTS_DEBIAN13_IMAGE $E2E_APTCLIENTS_DEBIAN12_IMAGE $E2E_APTCLIENTS_UBUNTU2404_IMAGE $E2E_APTCLIENTS_UBUNTU2204_IMAGE"
-          kind version
-          kubectl version --client
-          helm version --short
-          for u in https://charts.jetstack.io https://guided-traffic.github.io/valkey-operator https://guided-traffic.github.io/internal-secrets-operator; do
-            curl -fsSL --connect-timeout 20 --max-time 60 --retry 3 -o /dev/null "$u/index.yaml" || { echo "::error::chart repository $u is not reachable"; exit 1; }
-          done
-
-      - name: Load the Quader image of this run
-        timeout-minutes: 10
-        uses: ./.github/actions/quader-image
-
-      - name: Fetch the dev charts that are GitHub release assets
-        timeout-minutes: 16
-        env:
-          # Read by tools/github-download.sh: sent to github.com only (Q-ARCH-356).
-          GITHUB_TOKEN: ${{ github.token }}
-        run: make dev-charts
-
-      - name: make dev-up
-        timeout-minutes: 25
-        run: make dev-up
-
-      - name: Wait for the install of the browser journeys
-        if: matrix.set == 'deb'
-        timeout-minutes: 25
-        run: .github/scripts/journeys-install.sh wait
-
-      - name: make e2e SET=${{ matrix.set }}
-        timeout-minutes: 60
-        run: make e2e SET=${{ matrix.set }}
-
-      - name: Upload the go test -json report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-deb-report-${{ matrix.set }}
-          path: .out/test-e2e.json
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Upload the Playwright report, traces and screenshots
-        if: always() && matrix.set == 'deb'
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-deb-playwright-${{ matrix.set }}
-          path: .out/playwright/
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload the report, the clients image log and the artifacts
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-deb-artifacts-${{ matrix.set }}
-          path: .out/e2e/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Cluster state (failure only)
-        if: failure()
-        run: deploy/dev/cluster-state.sh .out/cluster-state
-
-      - name: Upload the cluster state (failure only)
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-deb-cluster-state-${{ matrix.set }}
-          path: .out/cluster-state/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: make dev-down
-        if: always()
-        run: make dev-down
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: deb
+      clients: apt
+      journeys: true
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
   # <<< T17 e2e-deb
 
   # >>> F0 e2e-ansible
@@ -2554,178 +1936,19 @@ jobs:
     name: e2e (${{ matrix.set }})
     needs: [image, client-images, e2e-scope]
     if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.ansible == 'true' }}
-    runs-on: large
-    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(inputs.closing && '[{"set":"ansible","port":"8117"},{"set":"ansible-closing","port":"8118"}]' || '[{"set":"ansible","port":"8117"}]') }}
-    env:
-      QUADER_IMAGE: guidedtraffic/quader:dev
-      QUADER_DEV_CLUSTER: quader-${{ matrix.set }}-${{ github.run_id }}
-      QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
-      # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
-      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
-      QUADER_E2E_ANSIBLE_CLIENTS_IMAGE_BUILD: "0"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Load the tool pins
-        uses: ./.github/actions/load-pins
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - name: Download the Go modules of go.sum
-        timeout-minutes: 10
-        uses: ./.github/actions/go-modules
-
-      - name: Install build tools
-        uses: ./.github/actions/build-tools
-        with:
-          commands: jq
-
-      - name: Install the pinned helm
-        uses: azure/setup-helm@v5
-        with:
-          version: ${{ env.HELM_VERSION }}
-
-      - name: Install the pinned kubectl
-        uses: azure/setup-kubectl@v5
-        with:
-          version: ${{ env.KUBECTL_VERSION }}
-
-      - name: Install the pinned kind
-        timeout-minutes: 10
-        uses: ./.github/actions/go-tool
-        with:
-          name: kind
-          package: sigs.k8s.io/kind
-          version: ${{ env.KIND_VERSION }}
-          bin: 'true'
-
-      - name: Install the pinned Docker Buildx
-        timeout-minutes: 16
-        uses: ./.github/actions/install-buildx
-        with:
-          version: ${{ env.BUILDX_VERSION }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-        with:
-          cache-binary: false
-
-      - name: Log in to Docker Hub (the dev profile's images)
-        uses: docker/login-action@v4
-        with:
-          username: guidedtraffic
-          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
-
-      # The set runs its browser journeys (web/e2e/formats/ansible, Q-ARCH-1095): npm ci and the browser install in the background of the
-      # cluster's start (.github/scripts/journeys-install.sh) and are waited for before the tests.
-      - name: Set up Node.js for the browser journeys
-        if: matrix.set == 'ansible'
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: web/.nvmrc
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Start the install of the browser journeys in the background
-        if: matrix.set == 'ansible'
-        run: .github/scripts/journeys-install.sh start
-
-      - name: Load the Ansible clients images
-        timeout-minutes: 10
-        uses: ./.github/actions/client-images
-        with:
-          set: ansible
-
-      - name: The dev profile's dependency pins and the runner architecture
-        run: |
-          set -euo pipefail
-          [ "$(uname -m)" = "x86_64" ] || { echo "::error::the dev profile needs an amd64 runner (or qemu), got $(uname -m)"; exit 1; }
-          echo "kind $KIND_VERSION, kubectl $KUBECTL_VERSION, helm $HELM_VERSION, clients $E2E_ANSIBLECLIENTS_CORE217_IMAGE $E2E_ANSIBLECLIENTS_CORE221_IMAGE"
-          kind version
-          kubectl version --client
-          helm version --short
-          for u in https://charts.jetstack.io https://guided-traffic.github.io/valkey-operator https://guided-traffic.github.io/internal-secrets-operator; do
-            curl -fsSL --connect-timeout 20 --max-time 60 --retry 3 -o /dev/null "$u/index.yaml" || { echo "::error::chart repository $u is not reachable"; exit 1; }
-          done
-
-      - name: Load the Quader image of this run
-        timeout-minutes: 10
-        uses: ./.github/actions/quader-image
-
-      - name: Fetch the dev charts that are GitHub release assets
-        timeout-minutes: 16
-        env:
-          # Read by tools/github-download.sh: sent to github.com only (Q-ARCH-356).
-          GITHUB_TOKEN: ${{ github.token }}
-        run: make dev-charts
-
-      - name: make dev-up
-        timeout-minutes: 25
-        run: make dev-up
-
-      - name: Wait for the install of the browser journeys
-        if: matrix.set == 'ansible'
-        timeout-minutes: 25
-        run: .github/scripts/journeys-install.sh wait
-
-      - name: make e2e SET=${{ matrix.set }}
-        timeout-minutes: 60
-        run: make e2e SET=${{ matrix.set }}
-
-      - name: Upload the go test -json report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-ansible-report-${{ matrix.set }}
-          path: .out/test-e2e.json
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Upload the Playwright report, traces and screenshots
-        if: always() && matrix.set == 'ansible'
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-ansible-playwright-${{ matrix.set }}
-          path: .out/playwright/
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload the report, the clients image log and the artifacts
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-ansible-artifacts-${{ matrix.set }}
-          path: .out/e2e/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: Cluster state (failure only)
-        if: failure()
-        run: deploy/dev/cluster-state.sh .out/cluster-state
-
-      - name: Upload the cluster state (failure only)
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: e2e-ansible-cluster-state-${{ matrix.set }}
-          path: .out/cluster-state/
-          if-no-files-found: warn
-          retention-days: 14
-
-      - name: make dev-down
-        if: always()
-        run: make dev-down
+    uses: ./.github/workflows/e2e-leg.yml
+    with:
+      set: ${{ matrix.set }}
+      port: ${{ matrix.port }}
+      format: ansible
+      clients: ansible
+      journeys: true
+    secrets:
+      DOCKERHUB_READ_TOKEN: ${{ secrets.DOCKERHUB_READ_TOKEN }}
   # <<< F0 e2e-ansible
 
   # The GitLab CI OIDC suite (R-CI-028, roadmap M4 E4.1 and E4.4 to E4.6) on a kind cluster: the steps of the reference pipeline run with
@@ -2750,8 +1973,7 @@ jobs:
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
       # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
-      QUADER_E2E_NPM_CLIENTS_IMAGE_BUILD: "0"
-      QUADER_E2E_NUGET_CLIENTS_IMAGE_BUILD: "0"
+      QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -2924,8 +2146,7 @@ jobs:
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
       # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
-      QUADER_E2E_NPM_CLIENTS_IMAGE_BUILD: "0"
-      QUADER_E2E_NUGET_CLIENTS_IMAGE_BUILD: "0"
+      QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -3122,8 +2343,7 @@ jobs:
       QUADER_DEV_HTTP_PORT: ${{ matrix.port }}
       # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
       # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
-      QUADER_E2E_NPM_CLIENTS_IMAGE_BUILD: "0"
-      QUADER_E2E_NUGET_CLIENTS_IMAGE_BUILD: "0"
+      QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
     steps:
       - name: Checkout
         uses: actions/checkout@v7

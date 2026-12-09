@@ -29,7 +29,10 @@ type step struct {
 }
 
 type job struct {
-	Name           string            `yaml:"name"`
+	Name string `yaml:"name"`
+	// Uses and With are a job that calls a reusable workflow; loadWorkflows expands it into the called job.
+	Uses           string            `yaml:"uses"`
+	With           map[string]string `yaml:"with"`
 	If             string            `yaml:"if"`
 	RunsOn         string            `yaml:"runs-on"`
 	Outputs        map[string]string `yaml:"outputs"`
@@ -43,17 +46,28 @@ type job struct {
 }
 
 type workflow struct {
+	On          yaml.Node      `yaml:"on"`
 	Concurrency yaml.Node      `yaml:"concurrency"`
 	Jobs        map[string]job `yaml:"jobs"`
 }
 
+// calledInput is an input of a reusable workflow (on: workflow_call).
+type calledInput struct {
+	Type     string `yaml:"type"`
+	Required bool   `yaml:"required"`
+	Default  string `yaml:"default"`
+}
+
+// loadWorkflows reads every workflow a run starts by an event, by file name. A job that calls a reusable workflow of the
+// repository is expanded into the job it calls (expandCall), so every rule below reads the steps a leg runs; the reusable
+// workflow itself is no entry of the map.
 func loadWorkflows(t *testing.T) map[string]workflow {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(repoRoot, ".github", "workflows", "*.yml"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no workflow files: %v", err)
 	}
-	out := map[string]workflow{}
+	read := map[string]workflow{}
 	for _, f := range files {
 		raw, err := os.ReadFile(f)
 		if err != nil {
@@ -63,7 +77,128 @@ func loadWorkflows(t *testing.T) map[string]workflow {
 		if err := yaml.Unmarshal(raw, &w); err != nil {
 			t.Fatalf("%s: %v", f, err)
 		}
-		out[filepath.Base(f)] = w
+		read[filepath.Base(f)] = w
+	}
+	out := map[string]workflow{}
+	for file, w := range read {
+		if onlyCalled(w) {
+			continue
+		}
+		for name, j := range w.Jobs {
+			if j.Uses != "" {
+				w.Jobs[name] = expandCall(t, file+" "+name, j, read)
+			}
+		}
+		out[file] = w
+	}
+	return out
+}
+
+// onlyCalled: the workflow has no trigger but workflow_call.
+func onlyCalled(w workflow) bool {
+	if w.On.Kind != yaml.MappingNode || len(w.On.Content) != 2 {
+		return false
+	}
+	return w.On.Content[0].Value == "workflow_call"
+}
+
+// calledInputs are the inputs a reusable workflow declares.
+func calledInputs(t *testing.T, where string, w workflow) map[string]calledInput {
+	t.Helper()
+	var on struct {
+		Call struct {
+			Inputs map[string]calledInput `yaml:"inputs"`
+		} `yaml:"workflow_call"`
+	}
+	if err := w.On.Decode(&on); err != nil {
+		t.Fatalf("%s: %v", where, err)
+	}
+	return on.Call.Inputs
+}
+
+var (
+	wholeInput = regexp.MustCompile(`\$\{\{\s*inputs\.([A-Za-z0-9_-]+)\s*\}\}`)
+	inputRef   = regexp.MustCompile(`\binputs\.([A-Za-z0-9_-]+)`)
+	expression = regexp.MustCompile(`^\$\{\{\s*(.*?)\s*\}\}$`)
+)
+
+// expandCall is the job a calling job runs: the called workflow's one job with the caller's inputs in place of inputs.<name>,
+// under the caller's name, condition, needs, matrix, permissions and concurrency, as GitHub runs it. ${{ inputs.x }} takes the
+// value as it is written in the caller (an expression of the caller's matrix stays one); inputs.x inside an expression or a
+// condition takes it as a literal of the input's type, or the caller's expression in parentheses.
+func expandCall(t *testing.T, where string, caller job, read map[string]workflow) job {
+	t.Helper()
+	file, ok := strings.CutPrefix(caller.Uses, "./.github/workflows/")
+	called, found := read[file]
+	if !ok || !found {
+		t.Fatalf("%s calls %s, which is no workflow of this repository", where, caller.Uses)
+	}
+	if len(called.Jobs) != 1 {
+		t.Fatalf("%s calls %s, which has %d jobs; the expansion reads one", where, caller.Uses, len(called.Jobs))
+	}
+	inputs := calledInputs(t, caller.Uses, called)
+	raw, literal := map[string]string{}, map[string]string{}
+	for name, in := range inputs {
+		v, given := caller.With[name]
+		if !given {
+			if in.Required {
+				t.Fatalf("%s does not give %s the required input %s", where, caller.Uses, name)
+			}
+			v = in.Default
+		}
+		raw[name] = v
+		switch m := expression.FindStringSubmatch(v); {
+		case m != nil:
+			literal[name] = "(" + m[1] + ")"
+		case in.Type == "boolean" || in.Type == "number":
+			literal[name] = v
+		default:
+			literal[name] = "'" + v + "'"
+		}
+	}
+	for name := range caller.With {
+		if _, ok := inputs[name]; !ok {
+			t.Fatalf("%s gives %s the input %s, which it does not declare", where, caller.Uses, name)
+		}
+	}
+	sub := func(s string) string {
+		s = wholeInput.ReplaceAllStringFunc(s, func(m string) string { return raw[wholeInput.FindStringSubmatch(m)[1]] })
+		return inputRef.ReplaceAllStringFunc(s, func(m string) string { return literal[inputRef.FindStringSubmatch(m)[1]] })
+	}
+	subMap := func(in map[string]string) map[string]string {
+		if in == nil {
+			return nil
+		}
+		out := make(map[string]string, len(in))
+		for k, v := range in {
+			out[k] = sub(v)
+		}
+		return out
+	}
+	subNode := func(n yaml.Node) yaml.Node {
+		if n.Kind == yaml.ScalarNode {
+			n.Value = sub(n.Value)
+		}
+		return n
+	}
+	var leg job
+	for _, j := range called.Jobs {
+		leg = j
+	}
+	out := caller
+	out.RunsOn = sub(leg.RunsOn)
+	out.TimeoutMinutes = subNode(leg.TimeoutMinutes)
+	out.Env = subMap(leg.Env)
+	out.Outputs = subMap(leg.Outputs)
+	if out.Permissions == nil {
+		out.Permissions = leg.Permissions
+	}
+	out.Steps = make([]step, len(leg.Steps))
+	for i, s := range leg.Steps {
+		s.Name, s.If, s.Run, s.ContinueOnError = sub(s.Name), sub(s.If), sub(s.Run), sub(s.ContinueOnError)
+		s.With, s.Env = subMap(s.With), subMap(s.Env)
+		s.TimeoutMinutes = subNode(s.TimeoutMinutes)
+		out.Steps[i] = s
 	}
 	return out
 }

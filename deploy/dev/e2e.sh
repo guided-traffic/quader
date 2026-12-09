@@ -125,18 +125,11 @@
 # QUADER_E2E_OUT (artifact directory, default .out/e2e), QUADER_E2E_TIMEOUT (go test timeout, default 90m),
 # QUADER_E2E_DRIVER_BIN (a prebuilt linux driver binary instead of building one),
 # QUADER_E2E_SCATTER_RETURN=0 (leave the cluster in the scatter profile after E0.11 and the M1 tests).
-# The npm client pods (set clients): QUADER_E2E_NPM_CLIENTS_PODS (how many, default 1), QUADER_E2E_NPM_CLIENTS_TARGET
-# (host:port the forwarder in each pod relays to, default the in-cluster HAProxy Ingress HTTPS port),
-# QUADER_E2E_NPM_CLIENTS_IMAGE_BUILD=0 (use the image already built locally instead of rebuilding it).
-# QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that are already running in the right number (a test under development).
-# The NuGet client pods (sets nuget*): QUADER_E2E_NUGET_CLIENTS_PODS, QUADER_E2E_NUGET_CLIENTS_TARGET and
-# QUADER_E2E_NUGET_CLIENTS_IMAGE_BUILD=0 as for npm; QUADER_E2E_NUGETSTUB=1 deploys the counting NuGet test upstream.
-# The APT client pods (the set deb): QUADER_E2E_APT_CLIENTS_TARGET and QUADER_E2E_APT_CLIENTS_IMAGE_BUILD=0 as for npm; QUADER_E2E_DEBSTUB=1
-# deploys the counting Debian archive test upstream.
-# The Ansible client pods (the set ansible): QUADER_E2E_ANSIBLE_CLIENTS_TARGET and QUADER_E2E_ANSIBLE_CLIENTS_IMAGE_BUILD=0 as for npm;
-# QUADER_E2E_ANSIBLESTUB=1 deploys the counting Galaxy test upstream.
-# The OCI client pods (sets oci*): QUADER_E2E_OCI_CLIENTS_PODS (default 3), QUADER_E2E_OCI_CLIENTS_TARGET and
-# QUADER_E2E_OCI_CLIENTS_IMAGE_BUILD=0 as for npm; QUADER_E2E_OCISTUB=1 deploys the counting OCI test upstream.
+# QUADER_E2E_CLIENTS_IMAGE_BUILD=0: the clients images the set loads are in the local Docker already (the pipeline's legs, a rerun);
+# without it the set builds them. QUADER_E2E_REUSE_CLIENTS=1 keeps client pods that already run in the right number (a test under
+# development). The client pods of a format: QUADER_E2E_<KIND>_CLIENTS_TARGET (host:port the forwarder in each pod relays to, default the
+# in-cluster HAProxy Ingress HTTPS port) for KIND NPM, NUGET, OCI, APT and ANSIBLE; QUADER_E2E_<KIND>_CLIENTS_PODS (how many) for NPM,
+# NUGET and OCI (default the set's, 1 without one). The counting test upstream of a format: QUADER_E2E_<NAME>STUB=1 for NPM, NUGET, OCI, DEB and ANSIBLE.
 set -euo pipefail
 # shellcheck source=deploy/dev/lib.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
@@ -365,7 +358,7 @@ tag="${K6_IMAGE#*:}"; tag="${tag%%@*}"
 # failure named (2026-11-23: a mirror that trickles held builds until their step's limit). The driver's and the test upstreams'
 # builds fetch only their base image ($RUNTIME_BASE_IMAGE, about 2 MB), so the bound of the whole build is the bound of that pull.
 FETCH="$REPO_ROOT/.github/scripts/fetch.sh"
-# require_images SWITCH IMAGE...: with the build switched off (QUADER_E2E_<SET>_CLIENTS_IMAGE_BUILD=0, the pipeline's legs and a
+# require_images SWITCH IMAGE...: with the build switched off (QUADER_E2E_CLIENTS_IMAGE_BUILD=0, the pipeline's legs and a
 # local rerun), every image must be in the local Docker already; a missing one fails here with its name and the switch, not later in
 # a `docker create` or `kind load` that names neither (F-078).
 require_images() {
@@ -416,20 +409,39 @@ kn get deployment quader-worker -o json | jq --arg image "$DRIVER_IMAGE" --arg n
   | kn apply -f - >/dev/null
 kn wait --for=condition=Ready pod/quader-e2e-driver --timeout=120s >/dev/null || { kn describe pod quader-e2e-driver >&2; die "the driver pod did not become ready"; }
 
+# ── the test upstreams ───────────────────────────────────────────────────────
+# stub_image <stub> <title> builds the image of test/<stub> (make <name>-stub-image for the stub <name>stub) for linux/$ARCH and loads it
+# into kind as quader-e2e-<stub>:$DEV_TAG. stub_start <stub> <title> [<manifest>] applies deploy/dev/<manifest> (default <stub>.yaml; a
+# ${STUB} in it is <stub>) and (re)starts its Deployment quader-<stub> once its Certificate quader-<stub>-tls from the dev CA is ready.
+# stub_up <stub> <title> is both: the whole block of a format's test upstream is its switch, this call and the hosts it exports.
+stub_image() {
+  local stub="$1" title="$2"
+  log "building the $title image for linux/$ARCH"
+  (cd "$REPO_ROOT" && make --no-print-directory "${stub%stub}-stub-image" IMAGE_ARCH="$ARCH") >"$OUT/$stub-image.log" 2>&1 || { tail -20 "$OUT/$stub-image.log" >&2; die "$title image build failed"; }
+  kind load docker-image "quader-e2e-$stub:$DEV_TAG" --name "$CLUSTER" >"$OUT/$stub-load.log" 2>&1 || { tail -20 "$OUT/$stub-load.log" >&2; die "kind load of the $title failed"; }
+}
+
+stub_start() {
+  local stub="$1" title="$2" manifest="${3:-$1.yaml}"
+  log "starting the $title"
+  render "$DEV_DIR/$manifest" | sed -e "s|\${STUB}|$stub|g" | kn apply -f - >/dev/null
+  kn wait --for=condition=Ready "certificate/quader-$stub-tls" --timeout=3m >/dev/null
+  kn rollout restart "deployment/quader-$stub" >/dev/null  # same tag, new image content
+  kn rollout status "deployment/quader-$stub" --timeout=3m >/dev/null || { kn describe pod -l "app.kubernetes.io/name=quader-$stub" >&2; die "the $title did not become ready"; }
+}
+
+stub_up() {
+  stub_image "$1" "$2"
+  stub_start "$1" "$2"
+}
+
 # >>> M2 npm-stub
 # ── the counting npm test upstream ───────────────────────────────────────────
 # QUADER_E2E_NPMSTUB=1 builds the image of test/npmstub (make npm-stub-image), loads it into kind and (re)starts
 # the stub of deploy/dev/npmstub.yaml: Service npmstub.<ns>.svc:443, TLS from the dev CA, control token in Secret
 # quader-npmstub. The tests that need it read QUADER_E2E_NPMSTUB_HOST. Nothing here runs without the switch.
 if [ "${QUADER_E2E_NPMSTUB:-0}" = "1" ]; then
-  log "building the npm test upstream image for linux/$ARCH"
-  (cd "$REPO_ROOT" && make --no-print-directory npm-stub-image IMAGE_ARCH="$ARCH") >"$OUT/npmstub-image.log" 2>&1 || { tail -20 "$OUT/npmstub-image.log" >&2; die "npm test upstream image build failed"; }
-  kind load docker-image "quader-e2e-npmstub:$DEV_TAG" --name "$CLUSTER" >"$OUT/npmstub-load.log" 2>&1 || { tail -20 "$OUT/npmstub-load.log" >&2; die "kind load of the npm test upstream failed"; }
-  log "starting the npm test upstream"
-  render "$DEV_DIR/npmstub.yaml" | kn apply -f - >/dev/null
-  kn wait --for=condition=Ready certificate/quader-npmstub-tls --timeout=3m >/dev/null
-  kn rollout restart deployment/quader-npmstub >/dev/null  # same tag, new image content
-  kn rollout status deployment/quader-npmstub --timeout=3m >/dev/null || { kn describe pod -l app.kubernetes.io/name=quader-npmstub >&2; die "the npm test upstream did not become ready"; }
+  stub_up npmstub "npm test upstream"
   export QUADER_E2E_NPMSTUB_HOST="npmstub.$NS.svc"
 fi
 # <<< M2 npm-stub
@@ -444,14 +456,7 @@ fi
 # repository names in its extraHosts, R-NUGET-014). quader trusts the dev CA for upstreams through
 # proxy.outbound.tls.ca_files (values-dev.yaml). Nothing here runs without the switch.
 if [ "${QUADER_E2E_NUGETSTUB:-0}" = "1" ]; then
-  log "building the NuGet test upstream image for linux/$ARCH"
-  (cd "$REPO_ROOT" && make --no-print-directory nuget-stub-image IMAGE_ARCH="$ARCH") >"$OUT/nugetstub-image.log" 2>&1 || { tail -20 "$OUT/nugetstub-image.log" >&2; die "NuGet test upstream image build failed"; }
-  kind load docker-image "quader-e2e-nugetstub:$DEV_TAG" --name "$CLUSTER" >"$OUT/nugetstub-load.log" 2>&1 || { tail -20 "$OUT/nugetstub-load.log" >&2; die "kind load of the NuGet test upstream failed"; }
-  log "starting the NuGet test upstream"
-  render "$DEV_DIR/nugetstub.yaml" | kn apply -f - >/dev/null
-  kn wait --for=condition=Ready certificate/quader-nugetstub-tls --timeout=3m >/dev/null
-  kn rollout restart deployment/quader-nugetstub >/dev/null  # same tag, new image content
-  kn rollout status deployment/quader-nugetstub --timeout=3m >/dev/null || { kn describe pod -l app.kubernetes.io/name=quader-nugetstub >&2; die "the NuGet test upstream did not become ready"; }
+  stub_up nugetstub "NuGet test upstream"
   export QUADER_E2E_NUGETSTUB_HOST="nugetstub.$NS.svc" QUADER_E2E_NUGETSTUB_CONTENT_HOST="nugetstub-content.$NS.svc"
 fi
 # <<< M3 nuget-stub
@@ -465,14 +470,7 @@ fi
 # QUADER_E2E_OCISTUB_REALM_HOST and QUADER_E2E_OCISTUB_CDN_HOST (the two hosts a remote lists in its extraHosts, R-OCI-021). quader trusts the
 # dev CA for upstreams through proxy.outbound.tls.ca_files (values-dev.yaml). Nothing here runs without the switch.
 if [ "${QUADER_E2E_OCISTUB:-0}" = "1" ]; then
-  log "building the OCI test upstream image for linux/$ARCH"
-  (cd "$REPO_ROOT" && make --no-print-directory oci-stub-image IMAGE_ARCH="$ARCH") >"$OUT/ocistub-image.log" 2>&1 || { tail -20 "$OUT/ocistub-image.log" >&2; die "OCI test upstream image build failed"; }
-  kind load docker-image "quader-e2e-ocistub:$DEV_TAG" --name "$CLUSTER" >"$OUT/ocistub-load.log" 2>&1 || { tail -20 "$OUT/ocistub-load.log" >&2; die "kind load of the OCI test upstream failed"; }
-  log "starting the OCI test upstream"
-  render "$DEV_DIR/ocistub.yaml" | kn apply -f - >/dev/null
-  kn wait --for=condition=Ready certificate/quader-ocistub-tls --timeout=3m >/dev/null
-  kn rollout restart deployment/quader-ocistub >/dev/null  # same tag, new image content
-  kn rollout status deployment/quader-ocistub --timeout=3m >/dev/null || { kn describe pod -l app.kubernetes.io/name=quader-ocistub >&2; die "the OCI test upstream did not become ready"; }
+  stub_up ocistub "OCI test upstream"
   export QUADER_E2E_OCISTUB_HOST="ocistub.$NS.svc" QUADER_E2E_OCISTUB_REALM_HOST="ocistub-auth.$NS.svc" QUADER_E2E_OCISTUB_CDN_HOST="ocistub-cdn.$NS.svc"
 fi
 # <<< T16 oci-stub
@@ -485,14 +483,7 @@ fi
 # QUADER_E2E_DEBSTUB_HOST (the upstream URL of a remote repository is https://$QUADER_E2E_DEBSTUB_HOST/debian/). quader trusts the dev CA for upstreams
 # through proxy.outbound.tls.ca_files (values-dev.yaml). Nothing here runs without the switch.
 if [ "${QUADER_E2E_DEBSTUB:-0}" = "1" ]; then
-  log "building the Debian archive test upstream image for linux/$ARCH"
-  (cd "$REPO_ROOT" && make --no-print-directory deb-stub-image IMAGE_ARCH="$ARCH") >"$OUT/debstub-image.log" 2>&1 || { tail -20 "$OUT/debstub-image.log" >&2; die "Debian archive test upstream image build failed"; }
-  kind load docker-image "quader-e2e-debstub:$DEV_TAG" --name "$CLUSTER" >"$OUT/debstub-load.log" 2>&1 || { tail -20 "$OUT/debstub-load.log" >&2; die "kind load of the Debian archive test upstream failed"; }
-  log "starting the Debian archive test upstream"
-  render "$DEV_DIR/debstub.yaml" | kn apply -f - >/dev/null
-  kn wait --for=condition=Ready certificate/quader-debstub-tls --timeout=3m >/dev/null
-  kn rollout restart deployment/quader-debstub >/dev/null  # same tag, new image content
-  kn rollout status deployment/quader-debstub --timeout=3m >/dev/null || { kn describe pod -l app.kubernetes.io/name=quader-debstub >&2; die "the Debian archive test upstream did not become ready"; }
+  stub_up debstub "Debian archive test upstream"
   export QUADER_E2E_DEBSTUB_HOST="debstub.$NS.svc"
 fi
 # <<< T17 deb-stub
@@ -507,18 +498,10 @@ fi
 # issuer URL, keys, counters and control token; QUADER_E2E_OIDCSTUB_SINGLE_HOST). quader trusts the dev CA for outbound
 # requests through proxy.outbound.tls.ca_files (values-dev.yaml). Nothing here runs without the switch.
 if [ "${QUADER_E2E_OIDCSTUB:-0}" = "1" ]; then
-  log "building the OIDC issuer double image for linux/$ARCH"
-  (cd "$REPO_ROOT" && make --no-print-directory oidc-stub-image IMAGE_ARCH="$ARCH") >"$OUT/oidcstub-image.log" 2>&1 || { tail -20 "$OUT/oidcstub-image.log" >&2; die "OIDC issuer double image build failed"; }
-  kind load docker-image "quader-e2e-oidcstub:$DEV_TAG" --name "$CLUSTER" >"$OUT/oidcstub-load.log" 2>&1 || { tail -20 "$OUT/oidcstub-load.log" >&2; die "kind load of the OIDC issuer double failed"; }
+  stub_image oidcstub "OIDC issuer double"
   stubs="oidcstub"
   [ "${QUADER_E2E_OIDCSTUB_SINGLE:-0}" != "1" ] || stubs="oidcstub oidcstub-single"
-  for stub in $stubs; do
-    log "starting the OIDC issuer double $stub"
-    render "$DEV_DIR/oidcstub.yaml" | sed -e "s|\${STUB}|$stub|g" | kn apply -f - >/dev/null
-    kn wait --for=condition=Ready "certificate/quader-$stub-tls" --timeout=3m >/dev/null
-    kn rollout restart "deployment/quader-$stub" >/dev/null  # same tag, new image content
-    kn rollout status "deployment/quader-$stub" --timeout=3m >/dev/null || { kn describe pod -l "app.kubernetes.io/name=quader-$stub" >&2; die "the OIDC issuer double $stub did not become ready"; }
-  done
+  for stub in $stubs; do stub_start "$stub" "OIDC issuer double $stub" oidcstub.yaml; done
   export QUADER_E2E_OIDCSTUB_HOST="oidcstub.$NS.svc" QUADER_E2E_OIDCSTUB_CONTROL_URL="https://oidcstub.$NS.svc:8444"
   [ "${QUADER_E2E_OIDCSTUB_SINGLE:-0}" != "1" ] || export QUADER_E2E_OIDCSTUB_SINGLE_HOST="oidcstub-single.$NS.svc"
 fi
@@ -534,14 +517,7 @@ fi
 # https://$QUADER_E2E_OSVSTUB_HOST/sites/default/files/feeds/known_exploited_vulnerabilities.json). quader trusts the dev CA
 # for upstreams through proxy.outbound.tls.ca_files (values-dev.yaml). Nothing here runs without the switch.
 if [ "${QUADER_E2E_OSVSTUB:-0}" = "1" ]; then
-  log "building the test advisory source image for linux/$ARCH"
-  (cd "$REPO_ROOT" && make --no-print-directory osv-stub-image IMAGE_ARCH="$ARCH") >"$OUT/osvstub-image.log" 2>&1 || { tail -20 "$OUT/osvstub-image.log" >&2; die "test advisory source image build failed"; }
-  kind load docker-image "quader-e2e-osvstub:$DEV_TAG" --name "$CLUSTER" >"$OUT/osvstub-load.log" 2>&1 || { tail -20 "$OUT/osvstub-load.log" >&2; die "kind load of the test advisory source failed"; }
-  log "starting the test advisory source"
-  render "$DEV_DIR/osvstub.yaml" | kn apply -f - >/dev/null
-  kn wait --for=condition=Ready certificate/quader-osvstub-tls --timeout=3m >/dev/null
-  kn rollout restart deployment/quader-osvstub >/dev/null  # same tag, new image content
-  kn rollout status deployment/quader-osvstub --timeout=3m >/dev/null || { kn describe pod -l app.kubernetes.io/name=quader-osvstub >&2; die "the test advisory source did not become ready"; }
+  stub_up osvstub "test advisory source"
   export QUADER_E2E_OSVSTUB_HOST="osvstub.$NS.svc"
 fi
 # <<< M4b osv-stub
@@ -607,10 +583,10 @@ npm_clients_up() {
   fi
   local target="${QUADER_E2E_NPM_CLIENTS_TARGET:-haproxy-ingress.ingress-controller.svc.cluster.local:443}" i
   [ -n "${CA_FILE:-}" ] && [ -s "$CA_FILE" ] || die "the client pods verify the edge against the dev CA, which is missing (QUADER_DEV_CA_FILE, QUADER_DEV_SCHEME=https; run make dev-up)"
-  if [ "${QUADER_E2E_NPM_CLIENTS_IMAGE_BUILD:-1}" != 0 ]; then
+  if [ "${QUADER_E2E_CLIENTS_IMAGE_BUILD:-1}" != 0 ]; then
     "$REPO_ROOT/test/e2e/clients/build.sh" "$NPM_CLIENTS_IMAGE" >"$OUT/npm-clients-image.log" 2>&1 || { tail -20 "$OUT/npm-clients-image.log" >&2; die "clients image build failed"; }
   else
-    require_images QUADER_E2E_NPM_CLIENTS_IMAGE_BUILD "$NPM_CLIENTS_IMAGE"
+    require_images QUADER_E2E_CLIENTS_IMAGE_BUILD "$NPM_CLIENTS_IMAGE"
   fi
   # the pods run on the control-plane node only (nodeSelector below): one copy of the image, not one per node
   kind load docker-image "$NPM_CLIENTS_IMAGE" --name "$CLUSTER" --nodes "${CLUSTER}-control-plane" >"$OUT/npm-clients-load.log" 2>&1 || { tail -20 "$OUT/npm-clients-load.log" >&2; die "kind load failed"; }
@@ -678,10 +654,10 @@ nuget_clients_up() {
   fi
   local target="${QUADER_E2E_NUGET_CLIENTS_TARGET:-haproxy-ingress.ingress-controller.svc.cluster.local:443}" i
   [ -n "${CA_FILE:-}" ] && [ -s "$CA_FILE" ] || die "the client pods verify the edge against the dev CA, which is missing (QUADER_DEV_CA_FILE, QUADER_DEV_SCHEME=https; run make dev-up)"
-  if [ "${QUADER_E2E_NUGET_CLIENTS_IMAGE_BUILD:-1}" != 0 ]; then
+  if [ "${QUADER_E2E_CLIENTS_IMAGE_BUILD:-1}" != 0 ]; then
     "$REPO_ROOT/test/e2e/nugetclients/build.sh" "$NUGET_CLIENTS_IMAGE" >"$OUT/nuget-clients-image.log" 2>&1 || { tail -20 "$OUT/nuget-clients-image.log" >&2; die "NuGet clients image build failed"; }
   else
-    require_images QUADER_E2E_NUGET_CLIENTS_IMAGE_BUILD "$NUGET_CLIENTS_IMAGE"
+    require_images QUADER_E2E_CLIENTS_IMAGE_BUILD "$NUGET_CLIENTS_IMAGE"
   fi
   # the pods run on the control-plane node only (nodeSelector below): one copy of the 2.3 GB image, not one per node
   kind load docker-image "$NUGET_CLIENTS_IMAGE" --name "$CLUSTER" --nodes "${CLUSTER}-control-plane" >"$OUT/nuget-clients-load.log" 2>&1 || { tail -20 "$OUT/nuget-clients-load.log" >&2; die "kind load failed"; }
@@ -813,10 +789,10 @@ oci_clients_up() {
   local i image
   OCI_TARGET="${QUADER_E2E_OCI_CLIENTS_TARGET:-haproxy-ingress.ingress-controller.svc.cluster.local:443}"
   [ -n "${CA_FILE:-}" ] && [ -s "$CA_FILE" ] || die "the client pods verify the edge against the dev CA, which is missing (QUADER_DEV_CA_FILE, QUADER_DEV_SCHEME=https; run make dev-up)"
-  if [ "${QUADER_E2E_OCI_CLIENTS_IMAGE_BUILD:-1}" != 0 ]; then
+  if [ "${QUADER_E2E_CLIENTS_IMAGE_BUILD:-1}" != 0 ]; then
     "$REPO_ROOT/test/e2e/ociclients/build.sh" "$OCI_DOCKER_IMAGE" "$OCI_PODMAN_IMAGE" "$OCI_COSIGN_IMAGE" >"$OUT/oci-clients-image.log" 2>&1 || { tail -20 "$OUT/oci-clients-image.log" >&2; die "OCI clients image build failed"; }
   else
-    require_images QUADER_E2E_OCI_CLIENTS_IMAGE_BUILD "$OCI_DOCKER_IMAGE" "$OCI_PODMAN_IMAGE" "$OCI_COSIGN_IMAGE"
+    require_images QUADER_E2E_CLIENTS_IMAGE_BUILD "$OCI_DOCKER_IMAGE" "$OCI_PODMAN_IMAGE" "$OCI_COSIGN_IMAGE"
   fi
   if [ "${OCI_COSIGN:-0}" = 1 ]; then oci_cosign_node; fi
   # the pods run on the control-plane node only (nodeSelector in the manifest): one copy of the images, not one per node
@@ -844,65 +820,68 @@ if [ "${OCI_CLIENTS:-}" = 1 ]; then
 fi
 # <<< T16 oci-clients
 
+# ── the client pods of a format with one image per release ──────────────────
+# named_clients_up <client> <title> <name...> starts one client pod per name for the set of a format whose clients are one image per release
+# (deb's apt, ansible's): the namespace quader-e2e-<client> of deploy/dev/<client>-clients.yaml (it creates the namespace with the first pod, which
+# waits for the ConfigMap quader-e2e-<client>-ca of the dev CA), the pods quader-e2e-<client>-<name> of the images quader-e2e-<client>clients-<name>
+# built by test/e2e/<client>clients/build.sh, forwarding to QUADER_E2E_<CLIENT>_CLIENTS_TARGET; QUADER_E2E_REUSE_CLIENTS=1 keeps pods that run.
+# The tests read QUADER_E2E_<CLIENT>_CLIENTS_POD_PREFIX and QUADER_E2E_<CLIENT>_CLIENTS_NAMESPACE. named_clients_down <client> deletes the namespace.
+named_clients_down() {
+  if k get namespace "quader-e2e-$1" >/dev/null 2>&1; then
+    k delete namespace "quader-e2e-$1" --ignore-not-found --wait=true >/dev/null
+  fi
+}
+
+named_clients_up() {
+  local client="$1" title="$2" upper ns label images target name first count
+  shift 2
+  upper="$(printf '%s' "$client" | tr '[:lower:]' '[:upper:]')"
+  ns="quader-e2e-$client" label="app.kubernetes.io/component=e2e-$client-client" images="quader-e2e-${client}clients-"
+  first="$1" count="$#"
+  if [ "${QUADER_E2E_REUSE_CLIENTS:-0}" = 1 ] && [ "$(kubectl --context "$CTX" -n "$ns" get pods -l "$label" --field-selector=status.phase=Running -o name 2>/dev/null | wc -l | tr -d ' ')" = "$count" ]; then
+    log "reusing the $count $title client pods (QUADER_E2E_REUSE_CLIENTS=1)"
+    return 0
+  fi
+  target="QUADER_E2E_${upper}_CLIENTS_TARGET"
+  target="${!target:-haproxy-ingress.ingress-controller.svc.cluster.local:443}"
+  [ -n "${CA_FILE:-}" ] && [ -s "$CA_FILE" ] || die "the client pods verify the edge against the dev CA, which is missing (QUADER_DEV_CA_FILE, QUADER_DEV_SCHEME=https; run make dev-up)"
+  if [ "${QUADER_E2E_CLIENTS_IMAGE_BUILD:-1}" != 0 ]; then
+    "$REPO_ROOT/test/e2e/${client}clients/build.sh" "$images" >"$OUT/$client-clients-image.log" 2>&1 || { tail -20 "$OUT/$client-clients-image.log" >&2; die "$title clients image build failed"; }
+  else
+    # shellcheck disable=SC2046 # one word per image
+    require_images QUADER_E2E_CLIENTS_IMAGE_BUILD $(for name in "$@"; do printf '%s ' "${images}${name}:$DEV_TAG"; done)
+  fi
+  # the pods run on the control-plane node only (nodeSelector in the manifest): one copy of each image, not one per node
+  for name in "$@"; do
+    kind load docker-image "${images}${name}:$DEV_TAG" --name "$CLUSTER" --nodes "${CLUSTER}-control-plane" >>"$OUT/$client-clients-load.log" 2>&1 || { tail -20 "$OUT/$client-clients-load.log" >&2; die "kind load of the $name client image failed"; }
+  done
+  named_clients_down "$client"
+  # the first apply of the file creates the namespace (with the pod, which waits for the ConfigMap); the ConfigMap follows at once
+  named_clients_pod "$client" "$first" "$target" | k apply -f - >/dev/null
+  kubectl --context "$CTX" -n "$ns" create configmap "quader-e2e-$client-ca" --from-file=ca.crt="$CA_FILE" >/dev/null
+  log "starting $count $title client pods forwarding localhost:$EDGE_PORT to $target"
+  for name in "$@"; do
+    [ "$name" = "$first" ] || named_clients_pod "$client" "$name" "$target" | k apply -f - >/dev/null
+  done
+  kubectl --context "$CTX" -n "$ns" wait --for=condition=Ready pod -l "$label" --timeout=300s >/dev/null || { kubectl --context "$CTX" -n "$ns" describe pod -l "$label" >&2; die "the $title client pods did not become ready"; }
+}
+
+# named_clients_pod <client> <name> <target> prints the manifest of one client pod with the variables of deploy/dev/<client>-clients.yaml replaced.
+named_clients_pod() {
+  sed -e "s|\${POD}|quader-e2e-$1-$2|g" -e "s|\${IMAGE}|quader-e2e-${1}clients-$2:$DEV_TAG|g" -e "s|\${EDGE_PORT}|$EDGE_PORT|g" \
+    -e "s|\${TARGET}|$3|g" "$DEV_DIR/$1-clients.yaml"
+}
+
 # >>> T17 apt-clients
 # The client pods of the Debian acceptance tests (R-DEB-035, Q-DEB-27, docs/developer/e2e.md#the-apt-clients): one pod per image, each a real APT with
 # the verifier of its release, in the namespace quader-e2e-apt (Pod Security level baseline, deploy/dev/apt-clients.yaml). Each pod's forwarder listens on
 # 127.0.0.1:<edge port> and relays to the in-cluster edge, so `https://localhost:<edge port>/api/deb/...` is the repository URL of the setup snippets
 # and the certificate is verified for `localhost`; the dev CA is mounted from a ConfigMap, never baked into the images. The tests run the clients
 # through `kubectl -n quader-e2e-apt exec <pod> -- ...`.
-APT_CLIENTS_NS="quader-e2e-apt"
-APT_CLIENTS_LABEL="app.kubernetes.io/component=e2e-apt-client"
-APT_CLIENTS_PREFIX="quader-e2e-apt-"
-APT_CLIENTS_IMAGE_PREFIX="quader-e2e-aptclients-"
-APT_CLIENTS_NAMES="debian13 debian12 ubuntu2404 ubuntu2204"
-
-apt_kc() { kubectl --context "$CTX" -n "$APT_CLIENTS_NS" "$@"; }
-
-apt_clients_down() {
-  if k get namespace "$APT_CLIENTS_NS" >/dev/null 2>&1; then
-    k delete namespace "$APT_CLIENTS_NS" --ignore-not-found --wait=true >/dev/null
-  fi
-}
-
-# apt_render_pod <name> prints the manifest of one client pod with the variables of deploy/dev/apt-clients.yaml replaced.
-apt_render_pod() {
-  sed -e "s|\${POD}|${APT_CLIENTS_PREFIX}$1|g" -e "s|\${IMAGE}|${APT_CLIENTS_IMAGE_PREFIX}$1:$DEV_TAG|g" -e "s|\${EDGE_PORT}|$EDGE_PORT|g" \
-    -e "s|\${TARGET}|$APT_TARGET|g" "$DEV_DIR/apt-clients.yaml"
-}
-
-apt_clients_up() {
-  local name
-  if [ "${QUADER_E2E_REUSE_CLIENTS:-0}" = 1 ] && [ "$(apt_kc get pods -l "$APT_CLIENTS_LABEL" --field-selector=status.phase=Running -o name 2>/dev/null | wc -l | tr -d ' ')" = "4" ]; then
-    log "reusing the 4 APT client pods (QUADER_E2E_REUSE_CLIENTS=1)"
-    return 0
-  fi
-  APT_TARGET="${QUADER_E2E_APT_CLIENTS_TARGET:-haproxy-ingress.ingress-controller.svc.cluster.local:443}"
-  [ -n "${CA_FILE:-}" ] && [ -s "$CA_FILE" ] || die "the client pods verify the edge against the dev CA, which is missing (QUADER_DEV_CA_FILE, QUADER_DEV_SCHEME=https; run make dev-up)"
-  if [ "${QUADER_E2E_APT_CLIENTS_IMAGE_BUILD:-1}" != 0 ]; then
-    "$REPO_ROOT/test/e2e/aptclients/build.sh" "$APT_CLIENTS_IMAGE_PREFIX" >"$OUT/apt-clients-image.log" 2>&1 || { tail -20 "$OUT/apt-clients-image.log" >&2; die "APT clients image build failed"; }
-  else
-    # shellcheck disable=SC2046 # one word per image
-    require_images QUADER_E2E_APT_CLIENTS_IMAGE_BUILD $(for name in $APT_CLIENTS_NAMES; do printf '%s ' "${APT_CLIENTS_IMAGE_PREFIX}${name}:$DEV_TAG"; done)
-  fi
-  # the pods run on the control-plane node only (nodeSelector in the manifest): one copy of each image, not one per node
-  for name in $APT_CLIENTS_NAMES; do
-    kind load docker-image "${APT_CLIENTS_IMAGE_PREFIX}${name}:$DEV_TAG" --name "$CLUSTER" --nodes "${CLUSTER}-control-plane" >>"$OUT/apt-clients-load.log" 2>&1 || { tail -20 "$OUT/apt-clients-load.log" >&2; die "kind load of the $name client image failed"; }
-  done
-  apt_clients_down
-  # the first apply of the file creates the namespace (with the pod, which waits for the ConfigMap); the ConfigMap follows at once
-  apt_render_pod debian13 | k apply -f - >/dev/null
-  apt_kc create configmap quader-e2e-apt-ca --from-file=ca.crt="$CA_FILE" >/dev/null
-  log "starting 4 APT client pods forwarding localhost:$EDGE_PORT to $APT_TARGET"
-  for name in $APT_CLIENTS_NAMES; do
-    [ "$name" = debian13 ] || apt_render_pod "$name" | k apply -f - >/dev/null
-  done
-  apt_kc wait --for=condition=Ready pod -l "$APT_CLIENTS_LABEL" --timeout=300s >/dev/null || { apt_kc describe pod -l "$APT_CLIENTS_LABEL" >&2; die "the APT client pods did not become ready"; }
-}
-
-if [ "${APT_CLIENTS:-}" = down ]; then apt_clients_down; log "APT client pods removed"; exit 0; fi
+if [ "${APT_CLIENTS:-}" = down ]; then named_clients_down apt; log "APT client pods removed"; exit 0; fi
 if [ "${APT_CLIENTS:-}" = 1 ]; then
-  apt_clients_up
-  export QUADER_E2E_APT_CLIENTS_POD_PREFIX="$APT_CLIENTS_PREFIX" QUADER_E2E_APT_CLIENTS_NAMESPACE="$APT_CLIENTS_NS"
+  named_clients_up apt APT debian13 debian12 ubuntu2404 ubuntu2204
+  export QUADER_E2E_APT_CLIENTS_POD_PREFIX="quader-e2e-apt-" QUADER_E2E_APT_CLIENTS_NAMESPACE="quader-e2e-apt"
 fi
 # <<< T17 apt-clients
 
@@ -914,14 +893,7 @@ fi
 # repository is https://$QUADER_E2E_ANSIBLESTUB_HOST/api/). quader trusts the dev CA for upstreams through proxy.outbound.tls.ca_files
 # (values-dev.yaml). Nothing here runs without the switch.
 if [ "${QUADER_E2E_ANSIBLESTUB:-0}" = "1" ]; then
-  log "building the Galaxy test upstream image for linux/$ARCH"
-  (cd "$REPO_ROOT" && make --no-print-directory ansible-stub-image IMAGE_ARCH="$ARCH") >"$OUT/ansiblestub-image.log" 2>&1 || { tail -20 "$OUT/ansiblestub-image.log" >&2; die "Galaxy test upstream image build failed"; }
-  kind load docker-image "quader-e2e-ansiblestub:$DEV_TAG" --name "$CLUSTER" >"$OUT/ansiblestub-load.log" 2>&1 || { tail -20 "$OUT/ansiblestub-load.log" >&2; die "kind load of the Galaxy test upstream failed"; }
-  log "starting the Galaxy test upstream"
-  render "$DEV_DIR/ansiblestub.yaml" | kn apply -f - >/dev/null
-  kn wait --for=condition=Ready certificate/quader-ansiblestub-tls --timeout=3m >/dev/null
-  kn rollout restart deployment/quader-ansiblestub >/dev/null  # same tag, new image content
-  kn rollout status deployment/quader-ansiblestub --timeout=3m >/dev/null || { kn describe pod -l app.kubernetes.io/name=quader-ansiblestub >&2; die "the Galaxy test upstream did not become ready"; }
+  stub_up ansiblestub "Galaxy test upstream"
   export QUADER_E2E_ANSIBLESTUB_HOST="ansiblestub.$NS.svc"
 fi
 
@@ -931,59 +903,10 @@ fi
 # 127.0.0.1:<edge port> and relays to the in-cluster edge, so `https://localhost:<edge port>/api/ansible/...` is the repository URL of the setup
 # snippets and the certificate is verified for `localhost`; the dev CA is mounted from a ConfigMap, never baked into the images. The tests run the
 # clients through `kubectl -n quader-e2e-ansible exec <pod> -- ...`.
-ANSIBLE_CLIENTS_NS="quader-e2e-ansible"
-ANSIBLE_CLIENTS_LABEL="app.kubernetes.io/component=e2e-ansible-client"
-ANSIBLE_CLIENTS_PREFIX="quader-e2e-ansible-"
-ANSIBLE_CLIENTS_IMAGE_PREFIX="quader-e2e-ansibleclients-"
-ANSIBLE_CLIENTS_NAMES="core217 core221"
-
-ansible_kc() { kubectl --context "$CTX" -n "$ANSIBLE_CLIENTS_NS" "$@"; }
-
-ansible_clients_down() {
-  if k get namespace "$ANSIBLE_CLIENTS_NS" >/dev/null 2>&1; then
-    k delete namespace "$ANSIBLE_CLIENTS_NS" --ignore-not-found --wait=true >/dev/null
-  fi
-}
-
-# ansible_render_pod <name> prints the manifest of one client pod with the variables of deploy/dev/ansible-clients.yaml replaced.
-ansible_render_pod() {
-  sed -e "s|\${POD}|${ANSIBLE_CLIENTS_PREFIX}$1|g" -e "s|\${IMAGE}|${ANSIBLE_CLIENTS_IMAGE_PREFIX}$1:$DEV_TAG|g" -e "s|\${EDGE_PORT}|$EDGE_PORT|g" \
-    -e "s|\${TARGET}|$ANSIBLE_TARGET|g" "$DEV_DIR/ansible-clients.yaml"
-}
-
-ansible_clients_up() {
-  local name
-  if [ "${QUADER_E2E_REUSE_CLIENTS:-0}" = 1 ] && [ "$(ansible_kc get pods -l "$ANSIBLE_CLIENTS_LABEL" --field-selector=status.phase=Running -o name 2>/dev/null | wc -l | tr -d ' ')" = "2" ]; then
-    log "reusing the 2 Ansible client pods (QUADER_E2E_REUSE_CLIENTS=1)"
-    return 0
-  fi
-  ANSIBLE_TARGET="${QUADER_E2E_ANSIBLE_CLIENTS_TARGET:-haproxy-ingress.ingress-controller.svc.cluster.local:443}"
-  [ -n "${CA_FILE:-}" ] && [ -s "$CA_FILE" ] || die "the client pods verify the edge against the dev CA, which is missing (QUADER_DEV_CA_FILE, QUADER_DEV_SCHEME=https; run make dev-up)"
-  if [ "${QUADER_E2E_ANSIBLE_CLIENTS_IMAGE_BUILD:-1}" != 0 ]; then
-    "$REPO_ROOT/test/e2e/ansibleclients/build.sh" "$ANSIBLE_CLIENTS_IMAGE_PREFIX" >"$OUT/ansible-clients-image.log" 2>&1 || { tail -20 "$OUT/ansible-clients-image.log" >&2; die "Ansible clients image build failed"; }
-  else
-    # shellcheck disable=SC2046 # one word per image
-    require_images QUADER_E2E_ANSIBLE_CLIENTS_IMAGE_BUILD $(for name in $ANSIBLE_CLIENTS_NAMES; do printf '%s ' "${ANSIBLE_CLIENTS_IMAGE_PREFIX}${name}:$DEV_TAG"; done)
-  fi
-  # the pods run on the control-plane node only (nodeSelector in the manifest): one copy of each image, not one per node
-  for name in $ANSIBLE_CLIENTS_NAMES; do
-    kind load docker-image "${ANSIBLE_CLIENTS_IMAGE_PREFIX}${name}:$DEV_TAG" --name "$CLUSTER" --nodes "${CLUSTER}-control-plane" >>"$OUT/ansible-clients-load.log" 2>&1 || { tail -20 "$OUT/ansible-clients-load.log" >&2; die "kind load of the $name client image failed"; }
-  done
-  ansible_clients_down
-  # the first apply of the file creates the namespace (with the pod, which waits for the ConfigMap); the ConfigMap follows at once
-  ansible_render_pod core217 | k apply -f - >/dev/null
-  ansible_kc create configmap quader-e2e-ansible-ca --from-file=ca.crt="$CA_FILE" >/dev/null
-  log "starting 2 Ansible client pods forwarding localhost:$EDGE_PORT to $ANSIBLE_TARGET"
-  for name in $ANSIBLE_CLIENTS_NAMES; do
-    [ "$name" = core217 ] || ansible_render_pod "$name" | k apply -f - >/dev/null
-  done
-  ansible_kc wait --for=condition=Ready pod -l "$ANSIBLE_CLIENTS_LABEL" --timeout=300s >/dev/null || { ansible_kc describe pod -l "$ANSIBLE_CLIENTS_LABEL" >&2; die "the Ansible client pods did not become ready"; }
-}
-
-if [ "${ANSIBLE_CLIENTS:-}" = down ]; then ansible_clients_down; log "Ansible client pods removed"; exit 0; fi
+if [ "${ANSIBLE_CLIENTS:-}" = down ]; then named_clients_down ansible; log "Ansible client pods removed"; exit 0; fi
 if [ "${ANSIBLE_CLIENTS:-}" = 1 ]; then
-  ansible_clients_up
-  export QUADER_E2E_ANSIBLE_CLIENTS_POD_PREFIX="$ANSIBLE_CLIENTS_PREFIX" QUADER_E2E_ANSIBLE_CLIENTS_NAMESPACE="$ANSIBLE_CLIENTS_NS"
+  named_clients_up ansible Ansible core217 core221
+  export QUADER_E2E_ANSIBLE_CLIENTS_POD_PREFIX="quader-e2e-ansible-" QUADER_E2E_ANSIBLE_CLIENTS_NAMESPACE="quader-e2e-ansible"
 fi
 # <<< F0 ansible
 

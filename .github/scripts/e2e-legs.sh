@@ -30,7 +30,8 @@
 #    a. A format's leg runs when a path is on that format's list (format_paths).
 #    b. A path on no format's list is shared code and runs the reference leg, npm, unless it is on the list of paths that start no
 #       format leg (no_format_leg, less no_format_leg_except) or under web/ (web_no_format_leg). There is no third way: a path
-#       that is on no list at all is shared code by this rule and starts npm, never nothing.
+#       that is on no list at all is shared code by this rule and starts npm, never nothing. The leg template
+#       .github/workflows/e2e-leg.yml, the steps of every format's leg, is such a path (Q-ARCH-1097): the nightly runs it for every format.
 #    c. Two shared files are judged per changed line, on the old and on the new side: in .github/workflows/release.yml a line
 #       belongs to the job it stands in, with the comment block above the job's key (a leg's own job starts that leg; the header and
 #       the jobs image and e2e-scope, which every leg depends on, are shared; every other job starts no leg), and in

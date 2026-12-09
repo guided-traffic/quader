@@ -276,6 +276,9 @@ func builderRows(t *testing.T, w workflow) []string {
 	return rows
 }
 
+// clientsImageSwitch switched off tells deploy/dev/e2e.sh that every clients image its set loads is in the local Docker already.
+const clientsImageSwitch = "QUADER_E2E_CLIENTS_IMAGE_BUILD"
+
 // Every kind leg whose sets start client pods loads each clients image through .github/actions/client-images, before it runs
 // the set, and tells deploy/dev/e2e.sh not to build the image again (F-158: the build inside a leg installed packages from the
 // Ubuntu archive in every run and failed with it). It builds none itself (Q-ARCH-638): its steps leave the input build at its
@@ -314,9 +317,8 @@ func TestEveryLegThatUsesAClientsImageGetsItFromTheCache(t *testing.T) {
 				} else if b := j.Steps[at].With["build"]; b != "" && b != "false" {
 					t.Errorf("%s: the leg's step passes build %q; only the job client-images builds", where, b)
 				}
-				switchName := "QUADER_E2E_" + strings.ToUpper(c) + "_CLIENTS_IMAGE_BUILD"
-				if j.Env[switchName] != "0" {
-					t.Errorf("%s: env %s is %q; it must be \"0\" so that deploy/dev/e2e.sh does not build the image again", where, switchName, j.Env[switchName])
+				if j.Env[clientsImageSwitch] != "0" {
+					t.Errorf("%s: env %s is %q; it must be \"0\" so that deploy/dev/e2e.sh does not build the image again", where, clientsImageSwitch, j.Env[clientsImageSwitch])
 				}
 				for _, kind := range runnerKinds(j) {
 					if !slices.Contains(rows, c+" "+kind) {

@@ -1,0 +1,298 @@
+# One format's e2e leg on a kind cluster: the template every format's leg of Test and Release (e2e-<format>) and of the nightly
+# (format-<format>) calls, with the set of deploy/dev/e2e.sh it runs and the clients images it loads (Q-ARCH-1097,
+# docs/developer/releasing.md#a-formats-e2e-leg). The calling job keeps the leg's name e2e (<set>), its needs, its condition and its
+# matrix; this file is every step. GitHub names the called job "<caller> / leg", so a check reads "e2e (deb) / leg".
+#
+# The leg loads the Quader image of its run's job image (Q-ARCH-522) and the clients images the run's job client-images built
+# (Q-ARCH-638): it builds neither. A leg of the nightly (nightly-job set) first asks .github/actions/select-leg whether it runs, and
+# records the jobs of Test and Release that ran beside it on the shared runners (Q-ARCH-1062).
+name: e2e leg
+
+on:
+  workflow_call:
+    inputs:
+      set:
+        description: The set of deploy/dev/e2e.sh the leg runs (the caller's matrix.set)
+        type: string
+        required: true
+      port:
+        description: The edge port the kind cluster is created with (the caller's matrix.port)
+        type: string
+        required: true
+      format:
+        description: The format whose leg this is, the e2e-<format>- of its artifacts' names and the folder of its browser journeys
+        type: string
+        required: true
+      clients:
+        description: The set of .github/scripts/client-images.sh the leg loads (npm, nuget, oci, apt, ansible)
+        type: string
+        required: true
+      journeys:
+        description: The format has browser journeys (web/e2e/formats/<format>/); the set named after the format runs them
+        type: boolean
+        default: false
+      bastion:
+        description: Also load the Bastion's image of the run (a set that installs a Bastion)
+        type: boolean
+        default: false
+      runs-on:
+        description: The runner class; a GitHub-hosted one (ubuntu-*) gets its preinstalled SDKs removed first
+        type: string
+        default: large
+      timeout-minutes:
+        description: The job's limit
+        type: number
+        default: 90
+      test-timeout-minutes:
+        description: The limit of the step make e2e
+        type: number
+        default: 60
+      nightly-job:
+        description: The calling job's key in performance.yml; empty in Test and Release, where every leg the caller starts runs
+        type: string
+        default: ""
+      sets:
+        description: The dispatch input sets of performance.yml (select-leg)
+        type: string
+        default: ""
+    secrets:
+      DOCKERHUB_READ_TOKEN:
+        description: Docker Hub's read token (the dev profile's images)
+        required: true
+
+# A called workflow does not see its caller's env (GitHub); this is the same block as in release.yml and performance.yml, which
+# internal/tools/ciworkflows holds equal.
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # The runner pods have no CPU limit, so every tool would see the node's 32 cores and start that many threads on a node that other
+  # jobs share; the time bounds of the tests would then measure the node. Owner, 2026-11-10: limit the tools, not the pods.
+  GOMAXPROCS: "8"
+  NG_BUILD_MAX_WORKERS: "8"
+  VITEST_MAX_WORKERS: "8"
+  # The cap of the cores of local gates (LOCAL_CORES of the Makefile and test/integration/run.sh) is lifted: a job keeps the
+  # settings above (docs/developer/build-and-test.md, "The cap of the cores").
+  LOCAL_CORES: ""
+
+jobs:
+  # Every step after the selection runs if the leg does: always in Test and Release (nightly-job empty), and in the nightly when
+  # select-leg said so.
+  leg:
+    name: leg
+    runs-on: ${{ inputs.runs-on }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    env:
+      QUADER_IMAGE: guidedtraffic/quader:dev
+      QUADER_BASTION_IMAGE: guidedtraffic/quader-bastion:dev
+      QUADER_DEV_CLUSTER: quader-${{ inputs.set }}-${{ github.run_id }}
+      QUADER_DEV_HTTP_PORT: ${{ inputs.port }}
+      # The clients images come from the job client-images of this run, through .github/actions/client-images, which loads
+      # them from the cache and builds nothing (Q-ARCH-638); deploy/dev/e2e.sh loads them into kind and does not build them again.
+      QUADER_E2E_CLIENTS_IMAGE_BUILD: "0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select the leg (the sets of a dispatch; on the schedule, a recent full run)
+        id: leg
+        if: inputs.nightly-job != ''
+        uses: ./.github/actions/select-leg
+        with:
+          leg: ${{ inputs.set }}
+          job: ${{ inputs.nightly-job }}
+          sets: ${{ inputs.sets }}
+          token: ${{ github.token }}
+
+      # The GitHub-hosted runner's preinstalled SDKs (Android, .NET, Haskell, CodeQL) take the disk space that the kind
+      # nodes, the images and the build caches need; no job here uses them.
+      - name: Free disk space (GitHub-hosted runner)
+        if: startsWith(inputs.runs-on, 'ubuntu-') && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Load the tool pins
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        uses: ./.github/actions/load-pins
+
+      - name: Set up Go
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Download the Go modules of go.sum
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        timeout-minutes: 10
+        uses: ./.github/actions/go-modules
+
+      - name: Install build tools
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        uses: ./.github/actions/build-tools
+        with:
+          commands: jq
+
+      - name: Install the pinned helm
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        uses: azure/setup-helm@v5
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - name: Install the pinned kubectl
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        uses: azure/setup-kubectl@v5
+        with:
+          version: ${{ env.KUBECTL_VERSION }}
+
+      - name: Install the pinned kind
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        timeout-minutes: 10
+        uses: ./.github/actions/go-tool
+        with:
+          name: kind
+          package: sigs.k8s.io/kind
+          version: ${{ env.KIND_VERSION }}
+          bin: 'true'
+
+      - name: Install the pinned Docker Buildx
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        timeout-minutes: 16
+        uses: ./.github/actions/install-buildx
+        with:
+          version: ${{ env.BUILDX_VERSION }}
+
+      - name: Set up Docker Buildx
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        uses: docker/setup-buildx-action@v4
+        with:
+          cache-binary: false
+
+      - name: Log in to Docker Hub (the dev profile's images)
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        uses: docker/login-action@v4
+        with:
+          username: guidedtraffic
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
+      # The set named after the format runs its browser journeys (web/e2e/formats/<format>, Q-ARCH-1095), a closing set none: npm ci
+      # and the browser install in the background of the cluster's start (.github/scripts/journeys-install.sh) and are waited for
+      # before the tests. The clients themselves run inside their clients images, with their own runtimes.
+      - name: Set up Node.js for the browser journeys
+        if: inputs.journeys && inputs.set == inputs.format && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Start the install of the browser journeys in the background
+        if: inputs.journeys && inputs.set == inputs.format && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        run: .github/scripts/journeys-install.sh start
+
+      # The step logs the set's pins of tools/versions.env with their values (client-images.sh key).
+      - name: Load the ${{ inputs.clients }} clients images
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        timeout-minutes: 10
+        uses: ./.github/actions/client-images
+        with:
+          set: ${{ inputs.clients }}
+
+      - name: The dev profile's dependency pins and the runner architecture
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          [ "$(uname -m)" = "x86_64" ] || { echo "::error::the dev profile needs an amd64 runner (or qemu), got $(uname -m)"; exit 1; }
+          echo "kind $KIND_VERSION, kubectl $KUBECTL_VERSION, helm $HELM_VERSION"
+          kind version
+          kubectl version --client
+          helm version --short
+          for u in https://charts.jetstack.io https://guided-traffic.github.io/valkey-operator https://guided-traffic.github.io/internal-secrets-operator; do
+            curl -fsSL --connect-timeout 20 --max-time 60 --retry 3 -o /dev/null "$u/index.yaml" || { echo "::error::chart repository $u is not reachable"; exit 1; }
+          done
+
+      - name: ${{ inputs.bastion && 'Load the Quader and Bastion images of this run' || 'Load the Quader image of this run' }}
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        timeout-minutes: 10
+        uses: ./.github/actions/quader-image
+        with:
+          bastion: ${{ inputs.bastion }}
+
+      - name: Fetch the dev charts that are GitHub release assets
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        timeout-minutes: 16
+        env:
+          # Read by tools/github-download.sh: sent to github.com only (Q-ARCH-356).
+          GITHUB_TOKEN: ${{ github.token }}
+        run: make dev-charts
+
+      - name: make dev-up
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        timeout-minutes: 25
+        run: make dev-up
+
+      - name: Wait for the install of the browser journeys
+        if: inputs.journeys && inputs.set == inputs.format && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        timeout-minutes: 25
+        run: .github/scripts/journeys-install.sh wait
+
+      - name: make e2e SET=${{ inputs.set }}
+        if: inputs.nightly-job == '' || steps.leg.outputs.run == 'true'
+        timeout-minutes: ${{ inputs.test-timeout-minutes }}
+        run: make e2e SET=${{ inputs.set }}
+
+      # Who ran on the shared runners beside a nightly leg (Q-ARCH-1062): its times are read with this record. A GitHub-hosted
+      # runner shares no machine.
+      - name: The jobs of Test and Release that ran beside this leg
+        if: always() && inputs.nightly-job != '' && !startsWith(inputs.runs-on, 'ubuntu-') && steps.leg.outputs.run == 'true'
+        timeout-minutes: 3
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: go run ./tools/neighbours -step 'make e2e SET=' -samples .out/e2e/evidence/samples.csv -out .out/e2e/neighbours.md
+
+      - name: Upload the go test -json report
+        if: always() && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ inputs.format }}-report-${{ inputs.set }}
+          path: .out/test-e2e.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload the Playwright report, traces and screenshots
+        if: always() && inputs.journeys && inputs.set == inputs.format && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ inputs.format }}-playwright-${{ inputs.set }}
+          path: .out/playwright/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # .out/e2e/ holds what deploy/dev/e2e.sh and the set wrote: the clients image and load logs, the test upstream's counters,
+      # the client logs, a matrix report and k6 logs where the set writes them, the evidence of a stall and the neighbours' record.
+      - name: Upload the report, the clients image log, the test upstream's counters, the client logs and the k6 logs
+        if: always() && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ inputs.format }}-artifacts-${{ inputs.set }}
+          path: .out/e2e/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Cluster state (failure only)
+        if: failure() && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        run: deploy/dev/cluster-state.sh .out/cluster-state
+
+      - name: Upload the cluster state (failure only)
+        if: failure() && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ inputs.format }}-cluster-state-${{ inputs.set }}
+          path: .out/cluster-state/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: make dev-down
+        if: always() && (inputs.nightly-job == '' || steps.leg.outputs.run == 'true')
+        run: make dev-down

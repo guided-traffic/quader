@@ -61,7 +61,8 @@ func readRepoFile(t *testing.T, rel string) string {
 	return string(raw)
 }
 
-// newLegsRepo is a repository whose base commit holds the real release.yml and tools/versions.env and a few files of the tree.
+// newLegsRepo is a repository whose base commit holds the real release.yml, the leg template e2e-leg.yml and tools/versions.env and
+// a few files of the tree.
 func newLegsRepo(t *testing.T) legsRepo {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -72,6 +73,7 @@ func newLegsRepo(t *testing.T) legsRepo {
 	r.git(t, "config", "commit.gpgsign", "false")
 	files := map[string]string{
 		".github/workflows/release.yml":     readRepoFile(t, ".github/workflows/release.yml"),
+		".github/workflows/e2e-leg.yml":     readRepoFile(t, ".github/workflows/e2e-leg.yml"),
 		"tools/versions.env":                readRepoFile(t, "tools/versions.env"),
 		"internal/formats/oci/a.go":         "package oci\n",
 		"internal/formats/deb/b.go":         "package deb\n",
@@ -229,7 +231,7 @@ func TestE2ELegsOfAPush(t *testing.T) {
 		{"the e2e harness", map[string]string{"deploy/dev/e2e.sh": "#!/bin/sh\n"}, []string{"npm", "vuln"}},
 		{"the scanning's queries", map[string]string{"internal/meta/postgres/queries/vuln_api.sql": "-- x\n"}, []string{"npm", "vuln"}},
 		{"release.yml: a line of the OCI job", map[string]string{
-			".github/workflows/release.yml": replaceAfter(t, workflow, "  e2e-oci:", "timeout-minutes: 90", "timeout-minutes: 91"),
+			".github/workflows/release.yml": replaceAfter(t, workflow, "  e2e-oci:", "bastion: true", "bastion: false"),
 		}, []string{"oci"}},
 		{"release.yml: the comment above the Debian job", map[string]string{
 			".github/workflows/release.yml": strings.Replace(workflow, "  # The Debian (APT) acceptance suite", "  # The Debian (APT) suite", 1),
@@ -237,6 +239,11 @@ func TestE2ELegsOfAPush(t *testing.T) {
 		{"release.yml: a line of the unit job", map[string]string{
 			".github/workflows/release.yml": replaceAfter(t, workflow, "  unit:", "timeout-minutes: 30", "timeout-minutes: 31"),
 		}, nil},
+		// Every format's leg calls the template: it is shared code, which runs the reference leg; every format's leg runs it in the
+		// nightly.
+		{"the leg template", map[string]string{
+			".github/workflows/e2e-leg.yml": strings.Replace(readRepoFile(t, ".github/workflows/e2e-leg.yml"), "default: 90", "default: 91", 1),
+		}, []string{"npm"}},
 		{"release.yml: the header", map[string]string{
 			".github/workflows/release.yml": strings.Replace(workflow, `GOMAXPROCS: "8"`, `GOMAXPROCS: "6"`, 1),
 		}, []string{"npm"}},
@@ -285,9 +292,11 @@ func TestE2ELegsOfAPullRequest(t *testing.T) {
 		{"a bump of one client pin", map[string]string{
 			"tools/versions.env": regexp.MustCompile(`(?m)^E2E_OCICLIENTS_DOCKER_IMAGE=.*$`).ReplaceAllString(pins, "E2E_OCICLIENTS_DOCKER_IMAGE=docker:0"),
 		}, []string{"oci"}},
+		// The format legs' steps are the template's, shared code: the reference leg runs, and the legs whose own jobs use it.
 		{"a bump of an action that every job uses", map[string]string{
 			".github/workflows/release.yml": strings.ReplaceAll(workflow, "actions/checkout@v7", "actions/checkout@v8"),
-		}, e2eLegs},
+			".github/workflows/e2e-leg.yml": strings.ReplaceAll(readRepoFile(t, ".github/workflows/e2e-leg.yml"), "actions/checkout@v7", "actions/checkout@v8"),
+		}, []string{"npm", "bastion", "vuln"}},
 		{"a bump of an action in the nightly alone", map[string]string{".github/workflows/performance.yml": "on: push\n"}, nil},
 	} {
 		head := r.change(t, c.edit)
@@ -373,7 +382,7 @@ func TestE2ELegsDecideWhichFormatsScreensRenderWhole(t *testing.T) {
 			"web/src/app/views/packages/ansible-docs.html": "<p></p>\n",
 		}, "ansible,oci"},
 		{"release.yml: a line of the OCI job", map[string]string{
-			".github/workflows/release.yml": replaceAfter(t, workflow, "  e2e-oci:", "timeout-minutes: 90", "timeout-minutes: 91"),
+			".github/workflows/release.yml": replaceAfter(t, workflow, "  e2e-oci:", "bastion: true", "bastion: false"),
 		}, "oci"},
 		{"release.yml: a line of the UI layout job", map[string]string{
 			".github/workflows/release.yml": replaceAfter(t, workflow, "  ui-layout:", "timeout-minutes: 45", "timeout-minutes: 46"),
