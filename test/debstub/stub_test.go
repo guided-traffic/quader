@@ -15,6 +15,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/openpgp"
 	"github.com/guided-traffic/quader/test/debstub/debgen"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 func TestR_DEB_035_KeysAreFixedAndQuaderReadsThem(t *testing.T) {
@@ -695,7 +696,7 @@ func TestR_DEB_035_DownDelayFailAndThrottle(t *testing.T) {
 	}
 
 	_ = f.stub.SetMode(Mode{})
-	if err := f.stub.SetThrottle(Throttle{Mode: ThrottleTooManyRequests, RetryAfterSeconds: 7, Nth: 2, Count: 1}); err != nil {
+	if err := f.stub.SetThrottle(stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequests, RetryAfterSeconds: 7, Nth: 2, Count: 1}); err != nil {
 		t.Fatal(err)
 	}
 	f.must200(path)
@@ -707,12 +708,12 @@ func TestR_DEB_035_DownDelayFailAndThrottle(t *testing.T) {
 	if st := f.stub.ThrottleState(); st.Seen != 3 || st.Throttled != 1 {
 		t.Errorf("state %+v", st)
 	}
-	_ = f.stub.SetThrottle(Throttle{Mode: ThrottleQuota403, RetryAfterSeconds: 30, Class: ClassPool})
+	_ = f.stub.SetThrottle(stubkit.Throttle{Mode: stubkit.ThrottleQuota403, RetryAfterSeconds: 30, Class: ClassPool})
 	if r := f.get("/debian/pool/main/q/quader-hello/quader-hello_1.0-1_amd64.deb"); r.status != 403 || r.header.Get("X-RateLimit-Reset") == "" {
 		t.Errorf("quota = %d %v", r.status, r.header)
 	}
 	f.must200(path) // another class, not throttled
-	if err := f.stub.SetThrottle(Throttle{Mode: "bogus"}); err == nil {
+	if err := f.stub.SetThrottle(stubkit.Throttle{Mode: "bogus"}); err == nil {
 		t.Error("a bogus throttle was accepted")
 	}
 }
@@ -806,7 +807,7 @@ func TestR_DEB_035_ControlAPI(t *testing.T) {
 	if n, _, _ := f.stub.Generation("testing"); n != 0 {
 		t.Errorf("generation after reset all: %d", n)
 	}
-	if st := f.stub.ThrottleState(); st.Throttle != (Throttle{}) {
+	if st := f.stub.ThrottleState(); st.Throttle != (stubkit.Throttle{}) {
 		t.Errorf("throttle after reset all: %+v", st)
 	}
 	// Without a token configured the API does not exist.

@@ -22,6 +22,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // Config configures a Server. The zero value serves the default corpus, derives the hosts of its
@@ -59,9 +61,9 @@ type Server struct {
 	built   map[string]*builtPackage
 	catalog *catalogLog
 	// throttle is the rate-limit switch of throttle.go, with a lock of its own.
-	throttle throttleState
+	throttle stubkit.Throttler
 	// fl counts the requests open at once (inflight.go); it has a lock of its own, so a request is counted while it waits.
-	fl inflightState
+	fl stubkit.InflightCounter
 }
 
 type builtPackage struct {
@@ -98,7 +100,7 @@ func (s *Server) resetLocked() {
 	s.dropped = map[string]map[string]bool{}
 	s.touched = map[string]time.Time{}
 	s.catalog = initialCatalog(s.cfg.Corpus, positiveOr(s.cfg.CatalogPageSize, DefaultCatalogPageSize))
-	s.clearThrottle()
+	s.throttle.Clear()
 }
 
 func positiveOr(n, def int) int {
@@ -135,7 +137,7 @@ func (s *Server) Counts() Counts {
 
 // Reset zeroes the request counters; modes and changes to packages stay.
 func (s *Server) Reset() {
-	s.fl.reset()
+	s.fl.Reset()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.counts = map[countKey]*Entry{}
@@ -143,7 +145,7 @@ func (s *Server) Reset() {
 
 // ResetAll returns the stub to its initial state: counters zero, healthy, no change to the corpus.
 func (s *Server) ResetAll() {
-	s.fl.reset()
+	s.fl.Reset()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.resetLocked()

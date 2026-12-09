@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"slices"
 	"time"
+
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // Down modes: how the stub behaves as an upstream that is not working.
@@ -63,7 +65,7 @@ type Mode struct {
 	// (foreign_host_denied, R-REPO-043).
 	ForeignTarballHost string `json:"foreign_tarball_host,omitempty"`
 	// Throttle makes the registry answer as one that rate-limits a client (throttle.go, R-REPO-054, R-REPO-059).
-	Throttle *Throttle `json:"throttle,omitempty"`
+	Throttle *stubkit.Throttle `json:"throttle,omitempty"`
 }
 
 // Validate rejects a mode the stub does not implement.
@@ -85,7 +87,7 @@ func (m Mode) Validate() error {
 		}
 	}
 	if m.Throttle != nil {
-		if err := m.Throttle.validate(); err != nil {
+		if err := m.Throttle.Validate(throttleRules); err != nil {
 			return err
 		}
 	}
@@ -108,3 +110,11 @@ func (m Mode) delay(kind string) time.Duration {
 }
 
 func (m Mode) has(list []string, name string) bool { return slices.Contains(list, name) }
+
+// throttleOf is the mode's throttle; none is the zero Throttle.
+func throttleOf(m Mode) stubkit.Throttle {
+	if m.Throttle == nil {
+		return stubkit.Throttle{}
+	}
+	return *m.Throttle
+}

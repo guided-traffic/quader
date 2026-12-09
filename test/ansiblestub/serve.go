@@ -63,7 +63,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			sw.note(0) // cut before any answer
 		}
 	}()
-	defer s.fl.enter()()
+	defer s.fl.Enter()()
 	s.cfg.Logger.Info("request", "method", r.Method, "host", r.Host, "path", r.URL.EscapedPath(), "query", r.URL.RawQuery)
 
 	if site == siteRealm {

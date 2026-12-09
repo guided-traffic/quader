@@ -11,11 +11,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // A client with a short timeout, for the switches that make the stub not answer.
@@ -193,93 +194,37 @@ func TestWrongBlob(t *testing.T) {
 	}
 }
 
-func TestThrottleModes(t *testing.T) {
-	clk := newClock()
-	f := newFixture(t, Config{Now: clk.now})
+// The OCI stub answers a throttle in the registry's error format, and the Hub mode as Docker Hub does; the modes, the schedules and
+// the delay are test/stubkit's and tested there.
+func TestThrottleAnswersInTheRegistrysErrorFormat(t *testing.T) {
+	f := newFixture(t, Config{})
 	f.open()
 	get := func() reply { return f.get(f.reg+"/v2/library/alpine/tags/list", nil) }
-	set := func(th Throttle) {
-		t.Helper()
-		if err := f.stub.SetThrottle(th); err != nil {
+	for _, tc := range []struct {
+		th     stubkit.Throttle
+		status int
+		code   string
+	}{
+		{stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequests, RetryAfterSeconds: 30}, 429, "TOOMANYREQUESTS"},
+		{stubkit.Throttle{Mode: stubkit.ThrottleUnavailable}, 503, "UNAVAILABLE"},
+		{stubkit.Throttle{Mode: stubkit.ThrottleQuota403}, 403, "DENIED"},
+		{stubkit.Throttle{Mode: ThrottleHub}, 429, "TOOMANYREQUESTS"},
+	} {
+		if err := f.stub.SetThrottle(tc.th); err != nil {
 			t.Fatal(err)
 		}
+		if r := get(); r.status != tc.status || r.errorCode(t) != tc.code {
+			t.Errorf("%s: %d %s", tc.th.Mode, r.status, r.errorCode(t))
+		}
 	}
-
-	set(Throttle{Mode: ThrottleTooManyRequests, RetryAfterSeconds: 30})
-	if r := get(); r.status != 429 || r.header.Get("Retry-After") != "30" || r.errorCode(t) != "TOOMANYREQUESTS" {
-		t.Errorf("429: %d Retry-After %q", r.status, r.header.Get("Retry-After"))
+	if r := get(); r.header.Get("RateLimit-Limit") != "100;w=21600" || r.header.Get("RateLimit-Remaining") != "0;w=21600" || r.header.Get("Retry-After") != "" {
+		t.Errorf("429-hub: headers %v", r.header)
 	}
-	set(Throttle{Mode: ThrottleTooManyRequestsDate, RetryAfterSeconds: 90})
-	r := get()
-	when, err := http.ParseTime(r.header.Get("Retry-After"))
-	if r.status != 429 || err != nil || !when.Equal(clk.now().Add(90*time.Second)) {
-		t.Errorf("429-date: %d Retry-After %q (%v)", r.status, r.header.Get("Retry-After"), err)
+	if err := f.stub.SetThrottle(stubkit.Throttle{}); err != nil {
+		t.Fatal(err)
 	}
-	set(Throttle{Mode: ThrottleUnavailable, RetryAfterSeconds: 5})
-	if r := get(); r.status != 503 || r.header.Get("Retry-After") != "5" {
-		t.Errorf("503: %d Retry-After %q", r.status, r.header.Get("Retry-After"))
-	}
-	set(Throttle{Mode: ThrottleSlowDown})
-	if r := get(); r.status != 503 || r.header.Get("Retry-After") != "" || string(r.body) != SlowDownBody || r.header.Get("Content-Type") != "application/xml" {
-		t.Errorf("503-slowdown: %d %q", r.status, r.body)
-	}
-	set(Throttle{Mode: ThrottleQuota403, RetryAfterSeconds: 60})
-	if r := get(); r.status != 403 || r.header.Get("X-RateLimit-Remaining") != "0" || r.header.Get("X-RateLimit-Reset") != strconv.FormatInt(clk.now().Add(time.Minute).Unix(), 10) {
-		t.Errorf("403-quota: %d %q %q", r.status, r.header.Get("X-RateLimit-Remaining"), r.header.Get("X-RateLimit-Reset"))
-	}
-	set(Throttle{Mode: ThrottleQuota429})
-	if r := get(); r.status != 429 || r.header.Get("X-RateLimit-Remaining") != "0" || r.header.Get("X-RateLimit-Reset") != "" || r.header.Get("Retry-After") != "" {
-		t.Errorf("429-quota: %d headers %v", r.status, r.header)
-	}
-	set(Throttle{Mode: ThrottleHub})
-	if r := get(); r.status != 429 || r.header.Get("RateLimit-Limit") != "100;w=21600" || r.header.Get("RateLimit-Remaining") != "0;w=21600" || r.header.Get("Retry-After") != "" {
-		t.Errorf("429-hub: %d headers %v", r.status, r.header)
-	}
-	set(Throttle{})
 	if r := get(); r.status != 200 {
 		t.Errorf("cleared throttle = %d", r.status)
-	}
-}
-
-func TestThrottleNthAndPeriod(t *testing.T) {
-	clk := newClock()
-	f := newFixture(t, Config{Now: clk.now})
-	f.open()
-	statuses := func(n int) []int {
-		var out []int
-		for range n {
-			out = append(out, f.get(f.reg+"/v2/library/alpine/tags/list", nil).status)
-		}
-		return out
-	}
-	if err := f.stub.SetThrottle(Throttle{Mode: ThrottleTooManyRequests, Nth: 3, Count: 2}); err != nil {
-		t.Fatal(err)
-	}
-	got := statuses(6)
-	want := []int{200, 200, 429, 429, 200, 200}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Fatalf("nth 3 count 2: %v, want %v", got, want)
-		}
-	}
-	if st := f.stub.ThrottleState(); st.Seen != 6 || st.Throttled != 2 {
-		t.Errorf("state = %+v", st)
-	}
-	if err := f.stub.SetThrottle(Throttle{Mode: ThrottleTooManyRequests, Nth: 2, Count: -1}); err != nil {
-		t.Fatal(err)
-	}
-	if got := statuses(4); got[0] != 200 || got[1] != 429 || got[3] != 429 {
-		t.Errorf("nth 2 and on: %v", got)
-	}
-	if err := f.stub.SetThrottle(Throttle{Mode: ThrottleTooManyRequests, ForMS: 5000}); err != nil {
-		t.Fatal(err)
-	}
-	if got := statuses(1); got[0] != 429 {
-		t.Errorf("inside the period: %v", got)
-	}
-	clk.advance(6 * time.Second)
-	if got := statuses(1); got[0] != 200 {
-		t.Errorf("after the period: %v", got)
 	}
 }
 
@@ -287,7 +232,7 @@ func TestThrottleNthAndPeriod(t *testing.T) {
 func TestThrottleClass(t *testing.T) {
 	f := newFixture(t, Config{})
 	f.open()
-	if err := f.stub.SetThrottle(Throttle{Mode: ThrottleHub, Class: ClassManifest, Nth: 2}); err != nil {
+	if err := f.stub.SetThrottle(stubkit.Throttle{Mode: ThrottleHub, Class: ClassManifest, Nth: 2}); err != nil {
 		t.Fatal(err)
 	}
 	for range 3 {
@@ -303,21 +248,6 @@ func TestThrottleClass(t *testing.T) {
 	}
 	if st := f.stub.ThrottleState(); st.Seen != 2 || st.Throttled != 1 {
 		t.Errorf("state = %+v, want only the manifest requests counted", st)
-	}
-}
-
-func TestThrottleDelay(t *testing.T) {
-	f := newFixture(t, Config{})
-	f.open()
-	if err := f.stub.SetThrottle(Throttle{DelayMS: 200}); err != nil {
-		t.Fatal(err)
-	}
-	start := time.Now()
-	if r := f.get(f.reg+"/v2/", nil); r.status != 200 {
-		t.Fatalf("delayed request = %d", r.status)
-	}
-	if d := time.Since(start); d < 190*time.Millisecond {
-		t.Errorf("answered after %v", d)
 	}
 }
 
@@ -337,14 +267,13 @@ func TestModeAndThrottleValidation(t *testing.T) {
 			t.Errorf("mode %s: accepted", name)
 		}
 	}
-	for name, th := range map[string]Throttle{
-		"mode":        {Mode: "teapot"},
-		"class":       {Mode: ThrottleHub, Class: "nope"},
-		"class all":   {Mode: ThrottleHub, Class: ClassAll},
-		"retry":       {Mode: ThrottleHub, RetryAfterSeconds: MaxThrottleSeconds + 1},
-		"nth and for": {Mode: ThrottleHub, Nth: 1, ForMS: 1},
-		"nth":         {Mode: ThrottleHub, Nth: -1},
-		"delay":       {DelayMS: int(MaxHang/time.Millisecond) + 1},
+	for name, th := range map[string]stubkit.Throttle{
+		"mode":      {Mode: "teapot"},
+		"class":     {Mode: ThrottleHub, Class: "nope"},
+		"class all": {Mode: ThrottleHub, Class: ClassAll},
+		"retry":     {Mode: ThrottleHub, RetryAfterSeconds: stubkit.MaxThrottleSeconds + 1},
+		"nth":       {Mode: ThrottleHub, Nth: -1},
+		"delay":     {DelayMS: int(MaxHang/time.Millisecond) + 1},
 	} {
 		if err := s.SetThrottle(th); err == nil {
 			t.Errorf("throttle %s: accepted", name)

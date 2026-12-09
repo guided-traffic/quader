@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/ocistub"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // An OCI remote in mode mirror against the counting registry of test/ocistub (docs/spec/formats/oci.md "Mirror discovery", R-OCI-026,
@@ -454,7 +455,7 @@ func TestR_OCI_026_ASecondPassCostsAHeadAndAMovedTagCostsAGet(t *testing.T) {
 // RateLimit-Remaining 0;w=21600 and no Retry-After) is counted as quota_header and the pass goes on after the wait.
 func TestR_OCI_025_ADockerHubQuotaAnswerIsAQuotaHeaderRateLimitOfThePass(t *testing.T) {
 	r := newOCIRig(t, ociOptions{hub: true, include: []string{"nginx"}, oci: map[string]any{"tags": []string{"1", "latest"}}})
-	if err := r.stub.SetThrottle(ocistub.Throttle{Mode: ocistub.ThrottleHub, Class: ocistub.ClassManifest, Nth: 1, Count: 1}); err != nil {
+	if err := r.stub.SetThrottle(stubkit.Throttle{Mode: ocistub.ThrottleHub, Class: ocistub.ClassManifest, Nth: 1, Count: 1}); err != nil {
 		t.Fatal(err)
 	}
 	one, _, _ := r.workers()

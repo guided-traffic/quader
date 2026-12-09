@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/test/debstub/debgen"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // DefaultBulkParagraphs is the size of the large index: the 70,000 paragraphs of the bounds tests.
@@ -62,8 +63,8 @@ type Server struct {
 	static map[string][]byte
 	docs   map[string]*signedDocs
 
-	throttle throttleState
-	fl       inflightState
+	throttle stubkit.Throttler
+	fl       stubkit.InflightCounter
 }
 
 // New creates a Server.
@@ -110,7 +111,7 @@ func (s *Server) resetLocked() error {
 	for k, v := range s.corpus.static {
 		s.static[k] = v
 	}
-	s.clearThrottle()
+	s.throttle.Clear()
 	archives, err := s.makeArchives()
 	if err != nil {
 		return err
@@ -279,7 +280,7 @@ func (s *Server) Generation(id string) (int, time.Time, error) {
 
 // Reset zeroes the request counters; modes, generations and the throttle stay.
 func (s *Server) Reset() {
-	s.fl.reset()
+	s.fl.Reset()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.counts = map[countKey]*Entry{}
@@ -287,7 +288,7 @@ func (s *Server) Reset() {
 
 // ResetAll returns the stub to its initial state: counters zero, healthy, no throttle, every archive back at its first generation.
 func (s *Server) ResetAll() {
-	s.fl.reset()
+	s.fl.Reset()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// The archives are rebuilt from the generated corpus, which does not fail.

@@ -22,6 +22,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // Defaults of Config.
@@ -72,9 +74,9 @@ type Server struct {
 	epoch, seq int
 
 	// throttle is the rate-limit switch of throttle.go, with a lock of its own.
-	throttle throttleState
+	throttle stubkit.Throttler
 	// fl counts the requests open at once (inflight.go); it has a lock of its own, so a request is counted while it waits.
-	fl inflightState
+	fl stubkit.InflightCounter
 }
 
 // New creates a Server.
@@ -134,7 +136,7 @@ func (s *Server) resetLocked() {
 	s.mode = Mode{}
 	s.c = s.cfg.Corpus.clone()
 	s.epoch, s.seq = 0, 0
-	s.clearThrottle()
+	s.throttle.Clear()
 }
 
 // bases are the addresses of the three hosts.
@@ -226,7 +228,7 @@ func (s *Server) Counts() Counts {
 
 // Reset zeroes the request counters; modes, tokens and changes to the corpus stay.
 func (s *Server) Reset() {
-	s.fl.reset()
+	s.fl.Reset()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.counts = map[countKey]*Entry{}
@@ -235,7 +237,7 @@ func (s *Server) Reset() {
 // ResetAll returns the stub to its initial state: counters zero, healthy, the corpus as built, no throttle used, the
 // tokens of earlier epochs valid again.
 func (s *Server) ResetAll() {
-	s.fl.reset()
+	s.fl.Reset()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.resetLocked()

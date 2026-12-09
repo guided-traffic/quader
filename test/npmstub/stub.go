@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/test/npmstub/corpus"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // Config configures a Server. The zero value serves the default corpus, derives the tarball
@@ -70,15 +71,16 @@ type Server struct {
 	// audits is the log of the advisory requests (audit.go).
 	audits []AuditRequest
 	// changes is the change feed, removed the packages a deleted change took away, replog the log of the requests to a
-	// replication host (replication.go); thr is the state of Mode.Throttle (throttle.go).
+	// replication host (replication.go).
 	changes []change
 	removed map[string]bool
 	// unlisted are packages the replication service does not list (Unlist).
 	unlisted map[string]bool
 	replog   []ReplicationRequest
-	thr      throttleState
+	// throttle is the state of Mode.Throttle (throttle.go), with a lock of its own.
+	throttle stubkit.Throttler
 	// fl counts the requests open at once (inflight.go); it has a lock of its own, so a request is counted while it waits.
-	fl inflightState
+	fl stubkit.InflightCounter
 	// keys and attestations are what the endpoints of npm's signatures answer (signatures.go).
 	keys         []byte
 	attestations map[string][]byte
@@ -136,7 +138,7 @@ func (s *Server) resetLocked() {
 	s.removed = map[string]bool{}
 	s.unlisted = map[string]bool{}
 	s.replog = nil
-	s.thr = throttleState{}
+	s.throttle.Clear()
 	s.changes = s.initialChangesLocked()
 }
 
@@ -167,7 +169,7 @@ func (s *Server) Counts() Counts {
 // Reset zeroes the request counters and empties the log of audit requests; modes and
 // published or dropped versions stay.
 func (s *Server) Reset() {
-	s.fl.reset()
+	s.fl.Reset()
 	s.resetRequests()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -178,7 +180,7 @@ func (s *Server) Reset() {
 
 // ResetAll returns the stub to its initial state: counters zero, healthy, no change to the corpus.
 func (s *Server) ResetAll() {
-	s.fl.reset()
+	s.fl.Reset()
 	s.resetRequests()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -193,7 +195,7 @@ func (s *Server) SetMode(m Mode) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.mode = m
-	s.thr = throttleState{}
+	s.throttle.Set(throttleOf(m), s.cfg.Now())
 	s.cache = map[cacheKey]*rendered{}
 	s.stale = map[string]*staleLeft{}
 	for _, name := range m.StaleCopy {

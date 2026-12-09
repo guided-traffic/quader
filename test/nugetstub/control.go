@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // The control API lives below /-/stub/, needs the bearer token of Config.ControlToken and is not
@@ -71,7 +73,7 @@ func (s *Server) serveControl(w http.ResponseWriter, r *http.Request) {
 	case "GET /-/stub/throttle":
 		writeJSON(w, s.ThrottleState())
 	case "POST /-/stub/throttle":
-		var t Throttle
+		var t stubkit.Throttle
 		if !decodeStrict(w, r, &t) {
 			return
 		}

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/test/npmstub"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 const (
@@ -411,7 +412,7 @@ func keysOf(m map[string]bool) []string {
 func TestNPMHA_R_REPO_054_ThrottledUpstreamAcrossAMirrorMove(t *testing.T) {
 	e := mirrorFx(t)
 	t.Run("R-REPO-054 R-REPO-053 R-HA-059 429 with Retry-After 30 while the node of the pass's process is drained", func(t *testing.T) {
-		th := npmstub.Throttle{Kind: npmstub.Throttle429, Class: npmstub.KindTarball, PeriodMS: 45000, RetryAfterSeconds: 30}
+		th := stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequests, Class: npmstub.KindTarball, Nth: 1, ForMS: 45000, RetryAfterSeconds: 30}
 		e.runThrottled(t, "throttle-drain", 0, th, http.StatusTooManyRequests, 6, func(t *testing.T, hp *heldPass) func() {
 			avoidPrimary(t, hp.node)
 			done := make(chan error, 1)
@@ -431,7 +432,7 @@ func TestNPMHA_R_REPO_054_ThrottledUpstreamAcrossAMirrorMove(t *testing.T) {
 		})
 	})
 	t.Run("R-REPO-054 R-REPO-053 R-HA-052 503 SlowDown (no Retry-After) while the pass's process is killed", func(t *testing.T) {
-		th := npmstub.Throttle{Kind: npmstub.Throttle503SlowDown, Class: npmstub.KindTarball, Count: 8}
+		th := stubkit.Throttle{Mode: stubkit.ThrottleSlowDown, Class: npmstub.KindTarball, Nth: 1, Count: 8}
 		e.runThrottled(t, "throttle-crash", 1, th, http.StatusServiceUnavailable, 12, func(t *testing.T, hp *heldPass) func() {
 			kn(t, "delete", "pod", hp.pod, "--grace-period=0", "--force")
 			return nil
@@ -439,7 +440,7 @@ func TestNPMHA_R_REPO_054_ThrottledUpstreamAcrossAMirrorMove(t *testing.T) {
 	})
 }
 
-func (e *mirrorEnv) runThrottled(t *testing.T, label string, digit int, th npmstub.Throttle, status, atMostThrottled int, move func(*testing.T, *heldPass) func()) {
+func (e *mirrorEnv) runThrottled(t *testing.T, label string, digit int, th stubkit.Throttle, status, atMostThrottled int, move func(*testing.T, *heldPass) func()) {
 	s := stub(t)
 	delays := map[string]int{"document": longDocumentDelayMS, "tarball": longTarballDelayMS}
 	hp := e.startHeldPass(t, label, digit, npmstub.Mode{DelayMS: delays}, 20)

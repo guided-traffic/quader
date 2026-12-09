@@ -59,7 +59,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	mode := s.record(r, escaped, rt)
 	if rt.kind != KindReplication {
-		defer s.fl.enter()()
+		defer s.fl.Enter()()
 		var done func()
 		w, done = s.logRequest(w, r, rt)
 		defer done()
@@ -140,7 +140,7 @@ func (s *Server) gate(w http.ResponseWriter, r *http.Request, rt route, m Mode) 
 		writeError(w, http.StatusUnauthorized, "authentication required")
 		return false
 	}
-	if s.throttleGate(w, r, rt.kind, m.Throttle) {
+	if s.throttleGate(w, r, rt.kind) {
 		return false
 	}
 	if d := m.delay(rt.kind); d > 0 {

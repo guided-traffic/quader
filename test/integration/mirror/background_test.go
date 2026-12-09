@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/npmstub"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // The background fetches of a remote repository outside a pass (Q-REPO-272, R-REPO-054, R-REPO-055): a pull-through remote that no
@@ -163,7 +164,7 @@ func TestR_REPO_055_ABackgroundUpstreamFetchesAndStoresWithoutAPass(t *testing.T
 
 	t.Run("R-REPO-054 a rate-limit answer pauses the run for the time it names, then the request is repeated and stored", func(t *testing.T) {
 		r.publish("limited", "1.0.0")
-		r.setStub(npmstub.Mode{Throttle: &npmstub.Throttle{Kind: npmstub.Throttle429, Class: npmstub.KindTarball, From: 1, Count: 1, RetryAfterSeconds: 3}})
+		r.setStub(npmstub.Mode{Throttle: &stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequests, Class: npmstub.KindTarball, Nth: 1, Count: 1, RetryAfterSeconds: 3}})
 		defer r.setStub(npmstub.Mode{})
 		before := len(tarballHits(r.traf.since(0)))
 		start := time.Now()
@@ -187,7 +188,7 @@ func TestR_REPO_055_ABackgroundUpstreamFetchesAndStoresWithoutAPass(t *testing.T
 
 	t.Run("R-REPO-054 a wait longer than 300 s ends the run with a deferred error and later calls send nothing", func(t *testing.T) {
 		r.publish("deferred", "1.0.0")
-		r.setStub(npmstub.Mode{Throttle: &npmstub.Throttle{Kind: npmstub.Throttle429, Class: npmstub.KindTarball, From: 1, Count: 1, RetryAfterSeconds: 3600}})
+		r.setStub(npmstub.Mode{Throttle: &stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequests, Class: npmstub.KindTarball, Nth: 1, Count: 1, RetryAfterSeconds: 3600}})
 		defer r.setStub(npmstub.Mode{})
 		fresh := r.backgroundUpstream(t, rep, "job-background-2")
 		_, _, err := fresh.Artifact(ctx, tarballPath("deferred", "1.0.0"), 1<<20)

@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 func TestCountsPerHostMethodPathAndStatus(t *testing.T) {
@@ -251,7 +253,7 @@ func TestResetAllRestoresTheCorpus(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.stub.RevokeTokens()
-	if err := f.stub.SetThrottle(Throttle{Mode: ThrottleHub}); err != nil {
+	if err := f.stub.SetThrottle(stubkit.Throttle{Mode: ThrottleHub}); err != nil {
 		t.Fatal(err)
 	}
 	f.stub.ResetAll()
@@ -308,7 +310,7 @@ func TestChallengesAreNotManifestRequests(t *testing.T) {
 func TestHubThrottleExemptsHead(t *testing.T) {
 	f := newFixture(t, Config{})
 	f.open()
-	if err := f.stub.SetThrottle(Throttle{Mode: ThrottleHub, Class: ClassManifest}); err != nil {
+	if err := f.stub.SetThrottle(stubkit.Throttle{Mode: ThrottleHub, Class: ClassManifest}); err != nil {
 		t.Fatal(err)
 	}
 	if r := f.do(http.MethodHead, f.reg+"/v2/library/alpine/manifests/3", map[string]string{"Accept": acceptAll}); r.status != 200 {

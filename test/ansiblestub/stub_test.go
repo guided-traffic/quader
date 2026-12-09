@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/test/ansiblestub/ansiblegen"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 func TestR_ANS_032_RootListsV3AndV1(t *testing.T) {
@@ -608,7 +609,7 @@ func TestR_ANS_032_RealmDoesNotGateWhenOff(t *testing.T) {
 
 func TestR_ANS_032_ThrottleAnswersLikeARateLimitedUpstream(t *testing.T) {
 	f := newFixture(t, Config{})
-	if err := f.stub.SetThrottle(Throttle{Mode: ThrottleTooManyRequests, Class: ClassIndex, RetryAfterSeconds: 7, Nth: 2}); err != nil {
+	if err := f.stub.SetThrottle(stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequests, Class: ClassIndex, RetryAfterSeconds: 7, Nth: 2}); err != nil {
 		t.Fatal(err)
 	}
 	idx := f.api("v3/plugin/ansible/content/published/collections/index/")
@@ -629,7 +630,7 @@ func TestR_ANS_032_ThrottleAnswersLikeARateLimitedUpstream(t *testing.T) {
 	if st := f.stub.ThrottleState(); st.Seen != 3 || st.Throttled != 1 {
 		t.Fatalf("state %+v", st)
 	}
-	if err := f.stub.SetThrottle(Throttle{Mode: "418"}); err == nil {
+	if err := f.stub.SetThrottle(stubkit.Throttle{Mode: "418"}); err == nil {
 		t.Fatal("an unknown mode was accepted")
 	}
 }
@@ -763,7 +764,7 @@ func TestR_ANS_032_ControlAPI(t *testing.T) {
 	if m := f.stub.Mode(); m.Gzip || f.counts().Total() != 0 {
 		t.Fatalf("after reset all: %+v", m)
 	}
-	var in Inflight
+	var in stubkit.Inflight
 	mustJSON(t, f.control("GET", "inflight", "").body, &in)
 	if in.Open != 0 {
 		t.Fatalf("inflight %+v", in)

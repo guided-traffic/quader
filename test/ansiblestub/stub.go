@@ -44,6 +44,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/test/ansiblestub/ansiblegen"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // Config configures a Server. The zero value serves the default corpus and has no control API.
@@ -83,8 +84,8 @@ type Server struct {
 	// tokenSeq numbers the access tokens; it is never reset, so that a token of an earlier realm is never valid again.
 	tokenSeq int
 
-	throttle throttleState
-	fl       inflightState
+	throttle stubkit.Throttler
+	fl       stubkit.InflightCounter
 }
 
 // ErrUnknown reports a collection or version the stub does not have.
@@ -138,12 +139,12 @@ func (s *Server) resetAllLocked() {
 	s.mode = Mode{}
 	s.realm = realmState{}
 	s.cols, s.roles = defaultCorpus(s.cfg.Fillers)
-	s.clearThrottle()
+	s.throttle.Clear()
 }
 
 // Reset zeroes the request counters; modes, the throttle, the realm and the corpus stay.
 func (s *Server) Reset() {
-	s.fl.reset()
+	s.fl.Reset()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.counts = map[countKey]*Entry{}
@@ -152,7 +153,7 @@ func (s *Server) Reset() {
 // ResetAll returns the stub to its initial state: counters zero, healthy, no throttle, no realm requirement and the corpus as it
 // was generated (versions added are gone, versions dropped are back).
 func (s *Server) ResetAll() {
-	s.fl.reset()
+	s.fl.Reset()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.resetAllLocked()

@@ -25,7 +25,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/test/npmstub"
-	"github.com/guided-traffic/quader/test/nugetstub"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 const (
@@ -486,18 +486,18 @@ func claimedBy(t testing.TB, kind string) map[string]float64 {
 
 // ── the upstreams ────────────────────────────────────────────────────────────
 
-func npmInflight(t testing.TB) npmstub.Inflight {
+func npmInflight(t testing.TB) stubkit.Inflight {
 	t.Helper()
-	var v npmstub.Inflight
+	var v stubkit.Inflight
 	if err := json.Unmarshal(stub(t).send(t, http.MethodGet, "/-/stub/inflight", nil), &v); err != nil {
 		t.Fatal(err)
 	}
 	return v
 }
 
-func nugetInflight(t testing.TB) nugetstub.Inflight {
+func nugetInflight(t testing.TB) stubkit.Inflight {
 	t.Helper()
-	var v nugetstub.Inflight
+	var v stubkit.Inflight
 	if err := json.Unmarshal(nugetStub(t).send(t, http.MethodGet, "/-/stub/inflight", nil), &v); err != nil {
 		t.Fatal(err)
 	}

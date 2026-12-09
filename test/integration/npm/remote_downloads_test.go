@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/npmstub"
 	"github.com/guided-traffic/quader/test/npmstub/corpus"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // The download queue of a remote repository (remote-curation.md R-CUR-010 to R-CUR-012) against the integration stack and the counting
@@ -387,7 +388,7 @@ func TestR_CUR_011_AnUpstreamsRateLimitHoldsTheQueue(t *testing.T) {
 	r, rep := downloadsEnv(t)
 	p := upstreamPackage(t, 2)
 	v, v2 := p.Versions[0].Version, p.Versions[1].Version
-	if err := r.stub.SetMode(npmstub.Mode{Throttle: &npmstub.Throttle{Kind: npmstub.Throttle429, Class: npmstub.KindDocument, RetryAfterSeconds: 30}}); err != nil {
+	if err := r.stub.SetMode(npmstub.Mode{Throttle: &stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequests, Class: npmstub.KindDocument, Nth: 1, RetryAfterSeconds: 30}}); err != nil {
 		t.Fatal(err)
 	}
 	a := r.startDownload(rep, r.tokL, map[string]any{"level": "version", "name": p.Name, "version": v})

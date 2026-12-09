@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/test/ansiblestub"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // Discovery against the counting Ansible Galaxy stub (R-ANS-021; docs/spec/formats/ansible.md "Mirror discovery", R-REPO-051). The
@@ -147,7 +148,7 @@ func TestR_ANS_021_TheVersionBoundsOfTheMirrorLeaveVersionsOutBeforeTheirDocumen
 
 func TestR_ANS_021_ARateLimitedIndexSlowsThePassAndItCompletes(t *testing.T) {
 	r, stub := newAnsibleRig(t, ansiblestub.Config{}, rigOptions{include: []string{"acme.*"}})
-	if err := stub.SetThrottle(ansiblestub.Throttle{Mode: ansiblestub.ThrottleTooManyRequests, Class: ansiblestub.ClassIndex, RetryAfterSeconds: 1, Nth: 1, Count: 2}); err != nil {
+	if err := stub.SetThrottle(stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequests, Class: ansiblestub.ClassIndex, RetryAfterSeconds: 1, Nth: 1, Count: 2}); err != nil {
 		t.Fatal(err)
 	}
 	run := r.runner("runner")

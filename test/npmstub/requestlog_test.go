@@ -3,6 +3,8 @@ package npmstub
 import (
 	"net/http"
 	"testing"
+
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // The log of the registry's requests carries the times and statuses the failure suite of the mirror asserts on (R-REPO-054,
@@ -13,7 +15,7 @@ func TestRequestLogRecordsTimesStatusesAndRetryAfter(t *testing.T) {
 	if err := f.stub.Publish(name, "9.9.9", nil); err != nil {
 		t.Fatal(err)
 	}
-	f.setThrottle(Throttle{Kind: Throttle429, Class: KindTarball, RetryAfterSeconds: 7})
+	f.setThrottle(stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequests, Class: KindTarball, Nth: 1, RetryAfterSeconds: 7})
 	file := "/" + name + "/-/" + name + "-9.9.9.tgz"
 	if st := f.status(file); st != http.StatusTooManyRequests {
 		t.Fatalf("first tarball request: %d", st)

@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // The realm: a single-sign-on token endpoint on its own host name, and the switch that makes the Galaxy host accept only the
@@ -36,7 +38,7 @@ type Realm struct {
 
 // Validate rejects a realm the stub does not implement.
 func (r Realm) Validate() error {
-	if r.AccessTTLSeconds < 0 || r.AccessTTLSeconds > MaxThrottleSeconds {
+	if r.AccessTTLSeconds < 0 || r.AccessTTLSeconds > stubkit.MaxThrottleSeconds {
 		return fmt.Errorf("access_ttl_seconds %d out of range", r.AccessTTLSeconds)
 	}
 	for _, t := range r.RefreshTokens {

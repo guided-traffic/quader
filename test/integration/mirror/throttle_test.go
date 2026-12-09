@@ -18,6 +18,7 @@ import (
 
 	"github.com/guided-traffic/quader/test/integration/testenv"
 	"github.com/guided-traffic/quader/test/npmstub"
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 // The engine against the throttling stub (E6b.4; R-REPO-054, R-REPO-059): the answers of a registry that rate-limits a client, with
@@ -87,7 +88,7 @@ func maxOf(v []float64) (m float64) {
 
 // throttleRig is a public registry with n packages under @acme, a runner and a client-serving replica, the stub throttling as the
 // mode says, and a mirror of the given concurrency.
-func throttleRig(t *testing.T, n, concurrency int, th npmstub.Throttle, clock mirrorClock) (*rig, *testenv.Replica, *testenv.Replica) {
+func throttleRig(t *testing.T, n, concurrency int, th stubkit.Throttle, clock mirrorClock) (*rig, *testenv.Replica, *testenv.Replica) {
 	t.Helper()
 	o := rigOptions{public: true, include: []string{throttleScope + "/*"}, mirror: settings{"concurrency": concurrency}}
 	if clock != nil {
@@ -148,7 +149,7 @@ func within(t *testing.T, what string, got, lo, hi time.Duration) {
 }
 
 func TestR_REPO_054_RetryAfterSecondsPausesThePassAndHalvesItsWindow(t *testing.T) {
-	r, run, web := throttleRig(t, 20, 4, npmstub.Throttle{Kind: npmstub.Throttle429, Class: npmstub.KindTarball, From: 11, RetryAfterSeconds: 7}, nil)
+	r, run, web := throttleRig(t, 20, 4, stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequests, Class: npmstub.KindTarball, Nth: 11, RetryAfterSeconds: 7}, nil)
 	window := r.sample(run, "quader_mirror_concurrency")
 	// A client read before the pass: the client-serving replica has touched the repository, so it exports its upstream gauge.
 	if a := r.get(web, throttleScope+"%2fp000"); a.Status != http.StatusOK {
@@ -240,7 +241,7 @@ func TestR_REPO_054_RetryAfterSecondsPausesThePassAndHalvesItsWindow(t *testing.
 }
 
 func TestR_REPO_054_RetryAfterAsAnHTTPDate(t *testing.T) {
-	r, run, _ := throttleRig(t, 10, 4, npmstub.Throttle{Kind: npmstub.Throttle429Date, Class: npmstub.KindTarball, From: 6, RetryAfterSeconds: 5}, nil)
+	r, run, _ := throttleRig(t, 10, 4, stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequestsDate, Class: npmstub.KindTarball, Nth: 6, RetryAfterSeconds: 5}, nil)
 	t0 := r.pass(run)
 	hit := r.waitTarballs(6)
 	r.waitPass(t0, "full", "complete", passWithin)
@@ -255,7 +256,7 @@ func TestR_REPO_054_RetryAfterAsAnHTTPDate(t *testing.T) {
 
 func TestR_REPO_054_SlowDownWithoutAHintBacksOffExponentially(t *testing.T) {
 	clock := &offsetClock{}
-	r, run, _ := throttleRig(t, 8, 1, npmstub.Throttle{Kind: npmstub.Throttle503SlowDown, Class: npmstub.KindTarball, From: 3, Count: 3}, clock)
+	r, run, _ := throttleRig(t, 8, 1, stubkit.Throttle{Mode: stubkit.ThrottleSlowDown, Class: npmstub.KindTarball, Nth: 3, Count: 3}, clock)
 	t0 := r.pass(run)
 	r.waitPass(t0, "full", "complete", passWithin)
 
@@ -313,7 +314,7 @@ func TestR_REPO_054_SlowDownWithoutAHintBacksOffExponentially(t *testing.T) {
 }
 
 func TestR_REPO_054_AQuotaHeaderNamesTheWait(t *testing.T) {
-	r, run, _ := throttleRig(t, 10, 4, npmstub.Throttle{Kind: npmstub.Throttle403Quota, Class: npmstub.KindTarball, From: 5, RetryAfterSeconds: 4}, nil)
+	r, run, _ := throttleRig(t, 10, 4, stubkit.Throttle{Mode: stubkit.ThrottleQuota403, Class: npmstub.KindTarball, Nth: 5, RetryAfterSeconds: 4}, nil)
 	t0 := r.pass(run)
 	hit := r.waitTarballs(5)
 	r.waitPass(t0, "full", "complete", passWithin)
@@ -331,7 +332,7 @@ func TestR_REPO_054_AQuotaHeaderNamesTheWait(t *testing.T) {
 
 func TestR_REPO_054_ALongWaitEndsTheJobDeferredAndTheNextJobContinuesAtThatTime(t *testing.T) {
 	clock := &offsetClock{}
-	r, run, web := throttleRig(t, 10, 2, npmstub.Throttle{Kind: npmstub.Throttle429, Class: npmstub.KindTarball, From: 4, Count: 1, RetryAfterSeconds: 3600}, clock)
+	r, run, web := throttleRig(t, 10, 2, stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequests, Class: npmstub.KindTarball, Nth: 4, Count: 1, RetryAfterSeconds: 3600}, clock)
 	t0 := r.pass(run)
 	deadline := time.Now().Add(passWithin)
 	for {

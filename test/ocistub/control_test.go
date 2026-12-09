@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"testing"
+
+	"github.com/guided-traffic/quader/test/stubkit"
 )
 
 const controlToken = "control-secret"
@@ -73,7 +75,7 @@ func TestControlCountsAndReset(t *testing.T) {
 	if c.Total() != 0 {
 		t.Errorf("counts after reset: %d", c.Total())
 	}
-	var inflight Inflight
+	var inflight stubkit.Inflight
 	f.control("GET", "/-/stub/inflight", nil).json(t, &inflight)
 	if inflight.Open != 0 {
 		t.Errorf("inflight = %+v", inflight)
@@ -97,18 +99,18 @@ func TestControlModeThrottle(t *testing.T) {
 	if r := f.control("POST", "/-/stub/mode", map[string]any{"nope": 1}); r.status != 400 {
 		t.Errorf("unknown field = %d", r.status)
 	}
-	if r := f.control("POST", "/-/stub/throttle", Throttle{Mode: ThrottleHub}); r.status != 200 {
+	if r := f.control("POST", "/-/stub/throttle", stubkit.Throttle{Mode: ThrottleHub}); r.status != 200 {
 		t.Fatalf("set throttle = %d %s", r.status, r.body)
 	}
 	if r := f.manifestOf("library/alpine", "3"); r.status != 429 {
 		t.Errorf("throttled via the API = %d", r.status)
 	}
-	var st ThrottleState
+	var st stubkit.ThrottleState
 	f.control("GET", "/-/stub/throttle", nil).json(t, &st)
 	if st.Throttled != 1 || st.Throttle.Mode != ThrottleHub {
 		t.Errorf("throttle state = %+v", st)
 	}
-	if r := f.control("POST", "/-/stub/throttle", Throttle{Mode: "x"}); r.status != 400 {
+	if r := f.control("POST", "/-/stub/throttle", stubkit.Throttle{Mode: "x"}); r.status != 400 {
 		t.Errorf("invalid throttle = %d", r.status)
 	}
 	if r := f.control("POST", "/-/stub/reset?all=true", nil); r.status != 204 {
