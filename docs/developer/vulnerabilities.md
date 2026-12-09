@@ -473,9 +473,11 @@ one `GetLiveItem`. Before the serve check's rows joined the item lookup a local 
 
 **Tests.** Unit: [enforce_test.go](../../internal/vuln/enforce/enforce_test.go) (the verdict, the text, the dedup, the report mode, the miss
 gate). Integration, in [test/integration/vulnblock](../../test/integration/vulnblock/) (`make test-integration`; findings inserted directly, the
-`States` and `Evaluator` ports faked through `app.Options.Vuln`, every test with Valkey unreachable unless it asks for it): the npm tarball, the
-NuGet `.nupkg`, `/files/`, the remote hit, the cache view, the virtual tiers, the remote miss without an upstream request, `onMissingData`, the
-report mode, the dedup, the installation switch, the dismissal on a second replica (with Valkey), and the statement counts. Not reached at this
+`States` and `Evaluator` ports faked through `app.Options.Vuln`, every test with Valkey unreachable unless it asks for it): the npm tarball,
+`/files/`, the remote hit, the cache view, the virtual tiers, the remote miss without an upstream request, `onMissingData`, the
+report mode, the dedup, the installation switch, the dismissal on a second replica (with Valkey), and the statement counts. Every format's
+answer to both refusals in its declared error shape is check 17 of the conformance kit
+([formats.md](formats.md#conformance-kit), `TestR_VULN_016_KitCheck17RefusalsOfTheVulnerabilityBlock`). Not reached at this
 tier: the client runs (`npm install`, `npm ci`, `dotnet restore -v n`) and a NuGet remote repository, which are the end-to-end wave's; the
 text on an endpoint with exposure rules is not asserted.
 

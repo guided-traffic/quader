@@ -220,7 +220,7 @@ func TestR_BAS_058_KitCheck19(t *testing.T) {
 		{"a format whose WriteError caps the wait it does not declare (R-BAS-091)", testformat.CapsRetryAfterUndeclared, `wait Retry-After "30" and catalog.Facts.Bastion says 86400`, nil},
 		{"a format that declares a cap its WriteError does not apply (R-BAS-091)", testformat.DeclaresRetryAfterCap, `wait Retry-After "86400" and catalog.Facts.Bastion says 30`, nil},
 		{"a format whose WriteError renders without the request (R-BAS-099)", testformat.IgnoresTheForward, "names the member repository of a remote's failure in the answer to a forward of a Bastion", nil},
-		{"a format that declares another error shape than WriteError renders (R-BAS-095), which check 27 reads a refused write in too", testformat.DeclaresAnotherErrorShape, "which is not the declared error shape npm", []formattest.Check{formattest.CheckWriteRefusals}},
+		{"a format that declares another error shape than WriteError renders (R-BAS-095), which check 17 reads a gate's refusal of a download in and check 27 a refused write", testformat.DeclaresAnotherErrorShape, "which is not the declared error shape npm", []formattest.Check{formattest.CheckMalware, formattest.CheckWriteRefusals}},
 		{"a refusal of a download's checks with a header the format does not declare", testformat.UndeclaredRefusalHeader, "with the header " + testformat.UndeclaredHeader + ", which a Bastion does not pass on", nil},
 		{"a declared read route with a body no route serves (R-BAS-095)", testformat.StaleReadWithBody, `lists POST "/-/search", which matches the example of no route`, nil},
 	} {
@@ -230,7 +230,7 @@ func TestR_BAS_058_KitCheck19(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			rep := formattest.EvaluateChecks(testformat.With(c.defect), base, notInspect...)
-			if failed, want := rep.Failed(), append([]formattest.Check{formattest.CheckBastion}, c.also...); !slices.Equal(failed, want) {
+			if failed, want := rep.Failed(), slices.Sorted(slices.Values(append([]formattest.Check{formattest.CheckBastion}, c.also...))); !slices.Equal(failed, want) {
 				t.Fatalf("failed checks = %v, want %v:\n%v", failed, want, rep)
 			}
 			if got := strings.Join(rep.Result(formattest.CheckBastion).Failures, "\n"); !strings.Contains(got, c.match) {

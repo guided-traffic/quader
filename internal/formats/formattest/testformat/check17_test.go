@@ -40,3 +40,26 @@ func TestR_STOR_012_KitCheck17LostContent(t *testing.T) {
 		}
 	})
 }
+
+// TestR_VULN_016_KitCheck17RefusalsOfTheVulnerabilityBlock: the refusal of a version a finding blocks and of one whose advisory data
+// is missing reaches a format's client as the gate builds it, 403 with Cache-Control: no-store, in the format's declared error shape
+// with the gate's code and sentence, and no byte of the item (vulnerability-scanning.md R-VULN-016). The test format passes check 17
+// (TestR_STOR_012_KitCheck17LostContent), and a tarball route that answers a refusal of its download with a sentence of its own fails
+// it and no other check. That npm, NuGet (one line "vulnerability_blocked: Quader blocked …"), OCI, Debian, Ansible Galaxy, generic and
+// the ClamAV definitions pass it is each format's TestR_ARCH_010_Conformance.
+func TestR_VULN_016_KitCheck17RefusalsOfTheVulnerabilityBlock(t *testing.T) {
+	notInspect := slices.DeleteFunc(formattest.Checks(), func(c formattest.Check) bool { return c == formattest.CheckInspect })
+	rep := formattest.EvaluateChecks(testformat.With(testformat.RewordsGateRefusals), sharedFixture(), notInspect...)
+	if failed := rep.Failed(); !slices.Equal(failed, []formattest.Check{formattest.CheckMalware}) {
+		t.Fatalf("failed checks = %v, want [17]:\n%v", failed, rep)
+	}
+	got := strings.Join(rep.Result(formattest.CheckMalware).Failures, "\n")
+	for _, want := range []string{
+		`content case "tarball": route tf.tarball.get answered vulnerability_blocked with the code "forbidden" and the detail "The download was refused." in the shape problem, want "vulnerability_blocked" and "Quader blocked left-pad@1.0.0 in web/repo: malicious package (MAL-2026-1234). Details: https://quader.example/ui/vulnerabilities/findings/7"`,
+		`content case "tarball": route tf.tarball.get answered vulnerability_data_missing with the code "forbidden"`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("failures do not say %q:\n%s", want, got)
+		}
+	}
+}

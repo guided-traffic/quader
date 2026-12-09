@@ -43,7 +43,6 @@ func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 const (
 	rNPM     = "npm-local"
 	rNPMB    = "npm-local-b"
-	rNuGet   = "nuget-local"
 	rRemote  = "npm-remote"
 	rVirtual = "npm-virtual"
 	rTwin    = "npm-twin"
@@ -66,7 +65,7 @@ type states struct {
 }
 
 func newStates() *states {
-	return &states{m: map[string]advisory.DataState{"npm": {Complete: true}, "NuGet": {Complete: true}}}
+	return &states{m: map[string]advisory.DataState{"npm": {Complete: true}}}
 }
 
 func (s *states) State(eco string) advisory.DataState {
@@ -146,7 +145,6 @@ func newEnv(t *testing.T, o options) *env {
 	st.Repository(rNPM, "local", "npm", `{}`)
 	st.Repository(rNPMB, "local", "npm", `{"vulnerabilities":{"blockMalicious":false}}`)
 	st.Repository(rHidden, "local", "npm", `{}`)
-	st.Repository(rNuGet, "local", "nuget", `{}`)
 	st.Repository(rBlockMD, "local", "npm", `{"vulnerabilities":{"matchPublicAdvisories":"always","onMissingData":"block"}}`)
 	st.Repository(rNuGetStrict, "local", "nuget", `{"vulnerabilities":{"matchPublicAdvisories":"always","onMissingData":"block"}}`)
 	st.Repository(rRemote, "remote", "npm", e.remoteConfig(`{}`))
@@ -161,8 +159,8 @@ func newEnv(t *testing.T, o options) *env {
 	}
 	virtual(rVirtual, rNPM, rRemote)
 	virtual(rTwin, rNPM, rNPMB)
-	st.Policy("readers", []string{"read"}, []string{rNPM, rNPMB, rNuGet, rRemote, rVirtual, rTwin, rBlockMD, "npm-remote-strict", rPrivate, rNuGetStrict}, reader)
-	st.Policy("writers", []string{"read", "deploy", "delete"}, []string{rNPM, rNPMB, rHidden, rNuGet, rBlockMD, rNuGetStrict}, rita)
+	st.Policy("readers", []string{"read"}, []string{rNPM, rNPMB, rRemote, rVirtual, rTwin, rBlockMD, "npm-remote-strict", rPrivate, rNuGetStrict}, reader)
+	st.Policy("writers", []string{"read", "deploy", "delete"}, []string{rNPM, rNPMB, rHidden, rBlockMD, rNuGetStrict}, rita)
 	st.Policy("fillers", []string{"read"}, []string{rRemote, rVirtual, rTwin, "npm-remote-strict", rPrivate}, rita)
 	return e
 }
@@ -259,50 +257,6 @@ func (e *env) publish(r *testenv.Replica, repo, name, version string) {
 	}
 }
 
-// nupkg builds a NuGet package.
-func nupkg(t testing.TB, id, version string) []byte {
-	t.Helper()
-	nuspec := fmt.Sprintf(`<?xml version="1.0" encoding="utf-8"?>
-<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"><metadata><id>%s</id><version>%s</version><authors>Acme</authors><description>Widgets</description></metadata></package>`, id, version)
-	var buf bytes.Buffer
-	zw := zip.NewWriter(&buf)
-	for _, f := range [][2]string{{id + ".nuspec", nuspec}, {"lib/net8.0/" + id + ".dll", "MZ" + version}} {
-		w, err := zw.Create(f[0])
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, _ = w.Write([]byte(f[1]))
-	}
-	if err := zw.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return buf.Bytes()
-}
-
-// push stores a package in a local NuGet repository.
-func (e *env) push(r *testenv.Replica, repo, id, version string) {
-	e.t.Helper()
-	var buf bytes.Buffer
-	mw := multipart.NewWriter(&buf)
-	h := textproto.MIMEHeader{}
-	h.Set("Content-Disposition", `form-data; name="package"; filename="package"`)
-	h.Set("Content-Type", "application/octet-stream")
-	part, err := mw.CreatePart(h)
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	_, _ = part.Write(nupkg(e.t, id, version))
-	_ = mw.Close()
-	if a := e.st.Do(r, "PUT", "/api/nuget/it/"+repo+"/v3/package", e.tokAdmin, buf.Bytes(), "Content-Type", mw.FormDataContentType()); a.Status != http.StatusCreated {
-		e.t.Fatalf("push %s %s to %s: %d %s", id, version, repo, a.Status, a.Body)
-	}
-}
-
-func nupkgPath(repo, id, version string) string {
-	id = strings.ToLower(id)
-	return "/api/nuget/it/" + repo + "/v3/flatcontainer/" + id + "/" + version + "/" + id + "." + version + ".nupkg"
-}
-
 // finding inserts a finding of a stored version of a repository as the evaluation writes it, and returns its ID.
 func (e *env) finding(repo, eco, name, version, advisoryID, kind, status string) string {
 	e.t.Helper()
@@ -382,4 +336,48 @@ func (e *env) requireLinked(repo, name, version string) {
 		WHERE r.key = $1 AND p.name = $2 AND v.version = $3`, repo, name, version); n != 1 {
 		e.t.Fatalf("%d items of %s are linked to %s@%s by the fill, want 1", n, repo, name, version)
 	}
+}
+
+// nupkg builds a NuGet package.
+func nupkg(t testing.TB, id, version string) []byte {
+	t.Helper()
+	nuspec := fmt.Sprintf(`<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"><metadata><id>%s</id><version>%s</version><authors>Acme</authors><description>Widgets</description></metadata></package>`, id, version)
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, f := range [][2]string{{id + ".nuspec", nuspec}, {"lib/net8.0/" + id + ".dll", "MZ" + version}} {
+		w, err := zw.Create(f[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = w.Write([]byte(f[1]))
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+// push stores a package in a local NuGet repository.
+func (e *env) push(r *testenv.Replica, repo, id, version string) {
+	e.t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	h := textproto.MIMEHeader{}
+	h.Set("Content-Disposition", `form-data; name="package"; filename="package"`)
+	h.Set("Content-Type", "application/octet-stream")
+	part, err := mw.CreatePart(h)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	_, _ = part.Write(nupkg(e.t, id, version))
+	_ = mw.Close()
+	if a := e.st.Do(r, "PUT", "/api/nuget/it/"+repo+"/v3/package", e.tokAdmin, buf.Bytes(), "Content-Type", mw.FormDataContentType()); a.Status != http.StatusCreated {
+		e.t.Fatalf("push %s %s to %s: %d %s", id, version, repo, a.Status, a.Body)
+	}
+}
+
+func nupkgPath(repo, id, version string) string {
+	id = strings.ToLower(id)
+	return "/api/nuget/it/" + repo + "/v3/flatcontainer/" + id + "/" + version + "/" + id + "." + version + ".nupkg"
 }

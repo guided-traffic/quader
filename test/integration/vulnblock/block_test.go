@@ -158,36 +158,6 @@ func TestR_VULN_016_TheRefusalNeverNamesARepositoryTheCallerCannotRead(t *testin
 	}
 }
 
-// R-VULN-016: NuGet gets one plain line; the .nupkg is refused for GET, HEAD, conditional and Range requests.
-func TestR_VULN_016_ANuGetPackageIsRefusedWithOnePlainLine(t *testing.T) {
-	e := newEnv(t, options{})
-	r := e.replica("web-1")
-	e.push(r, rNuGet, "Contoso.Json.Codecs", "1.0.0")
-	e.push(r, rNuGet, "Contoso.Json.Codecs", "1.0.1")
-	path := nupkgPath(rNuGet, "Contoso.Json.Codecs", "1.0.0")
-	ok := e.do(r, "GET", path, e.tokReader)
-	if ok.Status != 200 {
-		t.Fatalf("before the finding: %d %s", ok.Status, ok.Body)
-	}
-	id := e.finding(rNuGet, "NuGet", "Contoso.Json.Codecs", "1.0.0", "MAL-2026-1301", "malicious", "needs_triage")
-	a := refusedEverywhere(t, e, r, path, e.tokReader, ok.Header.Get("ETag"))
-	if ct := a.Header.Get("Content-Type"); ct != "text/plain; charset=utf-8" {
-		t.Errorf("Content-Type = %q", ct)
-	}
-	line := string(a.Body)
-	if strings.ContainsAny(line, "\r\n") || !strings.HasPrefix(line, "vulnerability_blocked: Quader blocked contoso.json.codecs@1.0.0 in it/nuget-local: malicious package (MAL-2026-1301). Details: ") ||
-		!strings.Contains(line, "/ui/vulnerabilities/findings/"+id) {
-		t.Errorf("body %q", line)
-	}
-	if other := e.do(r, "GET", nupkgPath(rNuGet, "Contoso.Json.Codecs", "1.0.1"), e.tokReader); other.Status != 200 {
-		t.Errorf("1.0.1: %d", other.Status)
-	}
-	e.setStatus(id, "dismissed")
-	if a := e.do(r, "GET", path, e.tokReader); a.Status != 200 {
-		t.Errorf("after the dismissal: %d", a.Status)
-	}
-}
-
 // R-VULN-016: /files/it/ answers problem details with the code, the advisory and the finding.
 func TestR_VULN_016_TheRawViewAnswersProblemDetailsWithTheAdvisoryAndTheFinding(t *testing.T) {
 	e := newEnv(t, options{})

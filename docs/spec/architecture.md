@@ -3327,8 +3327,11 @@ own tests:
 16. Download admission: [usage-and-limits.md](usage-and-limits.md) R-LIM-036.
 17. For a format with a `Download` route: every content case of a `Download` route that the fixture serves with `GET` is served
     again on a host whose `Serve` answers each of the malware gate's three answers ([malware-scanning.md](malware-scanning.md)
-   R-MAL-016, R-MAL-029); the format's `WriteError` must answer `403`, `403` and `503`, each with `Cache-Control: no-store`, the
-    `503` with `Retry-After`, and no byte of the item. The same cases on a host whose `Serve` finds the stored object missing or
+   R-MAL-016, R-MAL-029), the signature gate's two ([signatures.md](signatures.md) R-SIG-068) and the vulnerability block's two
+    refusals ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-016); the format's `WriteError` must answer `403` for a
+    refusal and `503` for a pending check, each with `Cache-Control: no-store`, the `503` with `Retry-After`, in the declared error
+    shape (`catalog.Facts.Bastion.ErrorShape`) with the gate's code where the shape carries one and its text, and no byte of the
+    item ([Q-ARCH-1105](#q-arch-1105--check-17-holds-the-vulnerability-blocks-refusals-in-the-declared-error-shape)). The same cases on a host whose `Serve` finds the stored object missing or
     failing its verification ([storage.md](storage.md) R-STOR-012), and for a format with the class remote check 23's kept file on a
     remote whose engine cannot fill its lost copy ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025), answer `503
     content_unavailable` with `Retry-After`, or `500` for the failed verification, never the `404` of a file that does not exist, and
@@ -14681,6 +14684,27 @@ a refusal is what a grant's patterns exclude.
 upload session's finish" and its `Actions` entry ([conformance_test.go](../../internal/formats/oci/conformance_test.go)), the test
 format's `RemovesDespiteRefusal` (`TestR_AUTHZ_007_Check13HoldsFixtureActionsToTheRoutes`,
 `TestR_AUTHZ_005_Check13AsksAContentCaseAgainOnAFreshHost`).
+
+### Q-ARCH-1105 · Check 17 holds the vulnerability block's refusals in the declared error shape
+
+Status: **Decided by the development agent** (step 3.13 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: the vulnerability block refuses a download through the same serve checks as the malware and the signature gate, and each
+format renders the refusal through its `WriteError` ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-016). Check 17 held
+the gates' status and headers, not the body; NuGet's one line was shown by an integration test of its own, and a format that worded a
+refusal its own way failed nothing.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Check 17's gate answers include `vulnerability_blocked` and `vulnerability_data_missing` as the gate builds them, and every answer is read in the declared error shape with the gate's code and text (chosen) | One judgement over the answers the check already serves | Every format at milliseconds, the malware and signature answers' text held too | The finding, a dismissal and the audit event are not shown |
+| (b) An integration test per format | Each format pushes a package and inserts a finding | A running stack | About a second per format, and grows with the formats |
+
+**Choice:** (a). **Rationale:** the format's part of the refusal is its rendering; what only the running installation shows stays once,
+on npm, in `test/integration/vulnblock`.
+
+**Applied:** [checks_malware.go](../../internal/formats/formattest/checks_malware.go) (`gateRefusals`, `judgeGateShape`), the test
+format's `RewordsGateRefusals` (`TestR_VULN_016_KitCheck17RefusalsOfTheVulnerabilityBlock`).
 
 ## What this does not cover
 

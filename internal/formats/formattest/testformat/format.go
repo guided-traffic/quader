@@ -301,6 +301,10 @@ const (
 	// client stops asking for a file a restore or a fill brings back. Check 17 (storage.md R-STOR-012, repositories-and-proxy.md
 	// R-REPO-025).
 	LostAsNotFound Defect = "lost-as-not-found"
+	// RewordsGateRefusals answers a tarball whose download Serve refuses with a sentence of its own, as a format that maps every refusal
+	// of a download to one generic error: the client reads neither the gate's code nor why, for a blocked version neither the advisory
+	// nor the link to the finding. Check 17 (vulnerability-scanning.md R-VULN-016).
+	RewordsGateRefusals Defect = "rewords-gate-refusals"
 	// ProceedsWithoutRefusal returns the shadowing check's Refusal as the publish's error, so an outcome that refuses without a refusal
 	// of its own (Proceed false, Refusal nil) stores the first version. Check 27 (repositories-and-proxy.md R-REPO-048). It implies
 	// ChecksShadowing.
@@ -1314,6 +1318,12 @@ func (f Format) tarballGet(ctx context.Context, rq *formats.Request, w http.Resp
 	f.strip(w)
 	if e, ok := errs.As(err); ok && e.Code == errs.CodeContentUnavailable && f.has(string(LostAsNotFound)) {
 		return errs.E(errs.NotFound, errs.CodeNotFound, "The file does not exist.")
+	}
+	if e, ok := errs.As(err); ok && e.Kind == errs.Forbidden && f.has(string(RewordsGateRefusals)) {
+		// The status and the headers stay, so that only the reason is what the client loses.
+		reworded := *e
+		reworded.Code, reworded.Detail, reworded.ForwardDetail = errs.CodeForbidden, "The download was refused.", ""
+		return &reworded
 	}
 	if err == nil && f.has(string(GetIsAProbe)) && rq.Repo.Class == formats.Remote {
 		info := f.Classify(rq.Path)
