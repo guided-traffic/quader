@@ -154,6 +154,28 @@ func TestPolicyFor(t *testing.T) {
 }
 
 // R-VULN-015: what blocks, with which reason.
+// R-VULN-003, R-VULN-044, Q-VULN-344: the one value the report and the gate decide coverage by. The OSV list decides the packages'
+// ecosystems and never images; the image scanning's switch decides images and never a package's ecosystem; the zero value is the
+// configuration's default, everything imported. Unit, microseconds.
+func TestR_VULN_015_ImportsDecideWhichEcosystemsAreChecked(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		imports Imports
+		want    map[string]bool
+	}{
+		{"the default", Imports{}, map[string]bool{"npm": true, "NuGet": true, advisory.EcosystemOCI: true}},
+		{"npm only", ImportsOf([]string{"npm"}, true), map[string]bool{"npm": true, "NuGet": false, advisory.EcosystemOCI: true}},
+		{"the image scanning off", ImportsOf(nil, false), map[string]bool{"npm": true, "NuGet": true, advisory.EcosystemOCI: false}},
+		{"both narrowed", ImportsOf([]string{"NuGet"}, false), map[string]bool{"npm": false, "NuGet": true, advisory.EcosystemOCI: false}},
+	} {
+		for eco, want := range tc.want {
+			if got := tc.imports.Imported(eco); got != want {
+				t.Errorf("%s: Imported(%s) = %t, want %t", tc.name, eco, got, want)
+			}
+		}
+	}
+}
+
 func TestR_VULN_015_BlockReasonOf(t *testing.T) {
 	on, off := scanned(), scanned()
 	off.BlockMalicious = false

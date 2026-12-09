@@ -125,7 +125,7 @@ func TestR_VULN_015_EvaluateMissReadsTheRepositoryPolicyAndTheDataState(t *testi
 	}
 	// Q-VULN-344: an installation that does not import npm's data never gets it, so the miss is not covered: missing data refuses nothing
 	// and the upstream catalogue says not covered, while an advisory an earlier import left still blocks.
-	notImported := e.service(evaluate.Options{Imports: []string{"NuGet"}})
+	notImported := e.service(evaluate.Options{Imports: vuln.ImportsOf([]string{"NuGet"}, true)})
 	if b, err := notImported.EvaluateMiss(ctx, vuln.Miss{Repo: qr("npm-remote"), Format: "npm", Name: "left-pad", Version: "1.3.0"}); err != nil || b.Active() {
 		t.Errorf("an ecosystem not imported, refused for missing data: %+v, %v", b, err)
 	}

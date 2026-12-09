@@ -152,7 +152,7 @@ func (s *Service) Summary(ctx context.Context, sc Scope, f store.Filter) (Summar
 // ecosystems lists the ecosystems the installation imports and those that have a source row, sorted.
 func (s *Service) ecosystems(data map[string]DataInfo) []string {
 	set := map[string]bool{}
-	for _, e := range s.cfg.Ecosystems {
+	for _, e := range s.cfg.Imports.Ecosystems() {
 		set[e] = true
 	}
 	for e := range data {

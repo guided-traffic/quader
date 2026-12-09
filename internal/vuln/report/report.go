@@ -46,12 +46,11 @@ type Config struct {
 	OSVMode, KEVMode, EOLMode string
 	// OSVRepository, KEVRepository and EOLRepository are the mirror repositories of the mode repository.
 	OSVRepository, KEVRepository, EOLRepository string
-	// ImagesEnabled is vulnerabilities.images.enabled, the one switch of the image scanning's database (R-VULN-044);
+	// Imports is the data the installation imports: the ecosystems of the OSV source and, while vulnerabilities.images.enabled, the one
+	// switch of the image scanning's database (R-VULN-044), that database. It is the value the gate decides by (Q-VULN-344).
+	Imports vuln.Imports
 	// DatabaseRepository and DatabaseImage are vulnerabilities.images.database.repository and .image.
-	ImagesEnabled                     bool
 	DatabaseRepository, DatabaseImage string
-	// Ecosystems are the ecosystems the OSV source imports.
-	Ecosystems []string
 	// MaxScopeRows overrides DefaultMaxScopeRows; zero keeps it.
 	MaxScopeRows int
 	// ScanCallBound is the deadline of the worker's call of the image scanner (pull_timeout plus timeout plus a minute, R-VULN-048): a

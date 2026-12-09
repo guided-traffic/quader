@@ -49,9 +49,10 @@ type coverFacts struct {
 	// Ecosystem is the repository's OSV ecosystem, "" for a format without the adapter; Virtual a virtual repository.
 	Ecosystem string
 	Virtual   bool
-	// Installation is vulnerabilities.enabled, Images vulnerabilities.images.enabled, Repository the repository's own switch.
-	Installation, Images, Repository bool
-	// Imported says that the installation imports the ecosystem's advisory data (vuln.Imported, vulnerabilities.sources.osv.ecosystems).
+	// Installation is vulnerabilities.enabled, Repository the repository's own switch.
+	Installation, Repository bool
+	// Imported says that the installation imports the data the ecosystem is checked against (vuln.Imports.Imported): the advisory data
+	// of vulnerabilities.sources.osv.ecosystems, for images the image scanning's database, which vulnerabilities.images.enabled switches.
 	Imported bool
 	// Scope is the scope of R-VULN-010 for the name; MatchNever the repository's matchPublicAdvisories never.
 	Scope      evaluate.Scope
@@ -61,15 +62,16 @@ type coverFacts struct {
 }
 
 // coverOf is the evaluation state of a repository's versions (R-VULN-001) and the cause of one that is not evaluated (Q-VULN-274), in the
-// order a reader acts on them: what the version is, the switches, the scope, the data. An ecosystem whose advisory data the installation
-// does not import is the installation's choice, decided beside its switch (Q-VULN-344): its data never comes, so it is not covered, never
-// waiting for data. An image's checked state is refined by its scans (imageCheck).
+// order a reader acts on them: what the version is, the switches, the scope, the data. An ecosystem whose data the installation does not
+// import is the installation's choice, decided beside its switch (Q-VULN-344): its data never comes, so it is not covered, never waiting
+// for data. For images that import is the image scanning's switch, which the screens name as the installation's. An image's checked state
+// is refined by its scans (imageCheck).
 func coverOf(f coverFacts) (vuln.Evaluation, vuln.CheckState) {
 	image := f.Ecosystem == advisory.EcosystemOCI
 	switch {
 	case f.Ecosystem == "" || f.Virtual:
 		return vuln.EvaluationNotCovered, vuln.CheckFormatNotScanned
-	case !f.Installation || (image && !f.Images):
+	case !f.Installation || (image && !f.Imported):
 		return vuln.EvaluationNotCovered, vuln.CheckOffInstallation
 	case !f.Imported:
 		return vuln.EvaluationNotCovered, vuln.CheckEcosystemNotImported
@@ -99,10 +101,10 @@ func coverOf(f coverFacts) (vuln.Evaluation, vuln.CheckState) {
 func (s *Service) coverage(ctx context.Context, r repository.Repository, name string, data map[string]DataInfo) (vuln.Evaluation, vuln.CheckState) {
 	settings := r.VulnerabilitySettings()
 	f := coverFacts{
-		Ecosystem: r.VulnerabilityEcosystem(), Virtual: r.Class == repository.Virtual, Installation: s.cfg.Enabled, Images: s.cfg.ImagesEnabled,
+		Ecosystem: r.VulnerabilityEcosystem(), Virtual: r.Class == repository.Virtual, Installation: s.cfg.Enabled,
 		Repository: settings.Enabled, MatchNever: settings.MatchPublicAdvisories == vuln.MatchNever,
 	}
-	f.Imported = vuln.Imported(s.cfg.Ecosystems, f.Ecosystem)
+	f.Imported = s.cfg.Imports.Imported(f.Ecosystem)
 	f.Complete = data[f.Ecosystem].Complete
 	if f.Ecosystem != "" && !f.Virtual && f.Installation && f.Imported && f.Repository {
 		// An error of the rule leaves the name matched, as the evaluation does: a rule that cannot read a claim withholds less.

@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/guided-traffic/quader/internal/repository"
-	"github.com/guided-traffic/quader/internal/vuln"
 )
 
 // InScope reports whether a version of the package in the repository is one that public advisories apply to (R-VULN-010): the
@@ -32,4 +31,4 @@ func (s *Service) InScope(ctx context.Context, repo repository.Repository, name 
 }
 
 // imported reports whether the installation imports the ecosystem's advisory data (Options.Imports).
-func (s *Service) imported(ecosystem string) bool { return vuln.Imported(s.o.Imports, ecosystem) }
+func (s *Service) imported(ecosystem string) bool { return s.o.Imports.Imported(ecosystem) }

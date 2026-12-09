@@ -409,7 +409,7 @@ type TodaysDatabase struct {
 
 // ImageScanning says whether the image scanning is on and wired: TodaysDatabase answers only then.
 func (s *Service) ImageScanning() bool {
-	return s.cfg.Enabled && s.cfg.ImagesEnabled && s.images != nil
+	return s.cfg.Enabled && s.cfg.Imports.Images() && s.images != nil
 }
 
 // TodaysDatabase reads the database in use, in one statement (R-VULN-052). It names no repository and no host: the database is the

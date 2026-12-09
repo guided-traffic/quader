@@ -17,7 +17,7 @@ import (
 // matched, an upstream that is no public registry), and the data of its ecosystem (an image the database for images, a package its
 // advisory data). Unit, microseconds.
 func TestR_VULN_039_ARepositorySaysWhyItsVersionsAreNotChecked(t *testing.T) {
-	on := coverFacts{Ecosystem: "npm", Installation: true, Images: true, Imported: true, Repository: true, Complete: true}
+	on := coverFacts{Ecosystem: "npm", Installation: true, Imported: true, Repository: true, Complete: true}
 	image := on
 	image.Ecosystem = advisory.EcosystemOCI
 	with := func(f coverFacts, change func(*coverFacts)) coverFacts { change(&f); return f }
@@ -32,8 +32,8 @@ func TestR_VULN_039_ARepositorySaysWhyItsVersionsAreNotChecked(t *testing.T) {
 		{"a format without the adapter", with(on, func(f *coverFacts) { f.Ecosystem = "" }), vuln.EvaluationNotCovered, vuln.CheckFormatNotScanned},
 		{"a virtual repository", with(on, func(f *coverFacts) { f.Virtual = true }), vuln.EvaluationNotCovered, vuln.CheckFormatNotScanned},
 		{"the installation's scanning off", with(on, func(f *coverFacts) { f.Installation = false }), vuln.EvaluationNotCovered, vuln.CheckOffInstallation},
-		{"the image scanning off", with(image, func(f *coverFacts) { f.Images = false }), vuln.EvaluationNotCovered, vuln.CheckOffInstallation},
-		{"the image scanning off leaves packages", with(on, func(f *coverFacts) { f.Images = false }), vuln.EvaluationEvaluated, vuln.CheckChecked},
+		{"the image scanning off", with(image, func(f *coverFacts) { f.Imported = false }), vuln.EvaluationNotCovered, vuln.CheckOffInstallation},
+		{"the image scanning off, never waiting for its database", with(image, func(f *coverFacts) { f.Imported, f.Complete = false, false }), vuln.EvaluationNotCovered, vuln.CheckOffInstallation},
 		{"an ecosystem the installation does not import", with(on, func(f *coverFacts) { f.Imported = false }), vuln.EvaluationNotCovered, vuln.CheckEcosystemNotImported},
 		{"not imported, never waiting for its data", with(on, func(f *coverFacts) { f.Imported, f.Complete = false, false }), vuln.EvaluationNotCovered, vuln.CheckEcosystemNotImported},
 		{"not imported before the repository's switch", with(on, func(f *coverFacts) { f.Imported, f.Repository = false, false }), vuln.EvaluationNotCovered, vuln.CheckEcosystemNotImported},

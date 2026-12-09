@@ -435,10 +435,18 @@ snapshot (`repository.Repository.VulnerabilityPolicy`, through `enforce.Enforcer
 **The missing-data rule is scoped by the repository (C6, Q-VULN-75).** `Enforcer.PolicyOf` fills `vuln.Policy.Covered` through `enforce.Options.Covered`,
 which [app/wire_vuln.go](../../internal/app/wire_vuln.go) wires to `evaluate.RepositoryCovered` ([scope.go](../../internal/vuln/evaluate/scope.go): the
 repository-level part of `scopeOf`, no query), and `Enforcer.verdict` applies `onMissingData: block` to a covered policy only, so a remote with a non-public
-upstream is served on the miss and on the stored download alike. A policy built by hand must set `Covered`. An ecosystem the installation does
-not import is not covered either ([Q-VULN-344](../spec/vulnerability-scanning.md#q-vuln-344--an-ecosystem-the-installation-does-not-import-is-not-covered-by-a-reason-of-its-own)): `vulnArea.imports` holds `sources.osv.ecosystems` as the replica read it at its
-start, and `vuln.Imported` over it decides for `enforce.Options.Imports` (`PolicyOf`), `report.Config.Ecosystems` (`coverOf`'s
-`ecosystem_not_imported`) and `evaluate.Options.Imports` (`EvaluateMiss` drops a missing-data block, `Covers` and `InScope` answer false). In a local repository with `auto` the claims
+upstream is served on the miss and on the stored download alike. A policy built by hand must set `Covered`. What the installation does not
+import is not covered either ([Q-VULN-344](../spec/vulnerability-scanning.md#q-vuln-344--an-ecosystem-the-installation-does-not-import-is-not-covered-by-a-reason-of-its-own)):
+`vulnArea.imports` is one `vuln.Imports`, `sources.osv.ecosystems` and `images.enabled` as the replica read them at its start, and its
+`Imported(ecosystem)` decides for every reader:
+
+| Reader | Field | What it decides |
+|---|---|---|
+| the gate | `enforce.Options.Imports` | `PolicyOf`'s `Covered`: no missing-data refusal on a pull, a miss or a stored item |
+| the report | `report.Config.Imports` | `coverOf`: `off_installation` for images, `ecosystem_not_imported` for a package's ecosystem |
+| the evaluation | `evaluate.Options.Imports` | `EvaluateMiss` drops a missing-data block, `Covers` and `InScope` answer false |
+
+In a local repository with `auto` the claims
 decide by name: `PolicyOf` sets `ClaimFormat` (`Options.NameDecides`, wired to `evaluate.NameDecides`), and `Decide` lifts a missing-data block when
 `Options.Internal` (`evaluate.ClaimRule.Claim`) finds the version's name internal; the name is read only on that path.
 

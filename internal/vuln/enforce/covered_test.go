@@ -5,9 +5,12 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/vuln"
+	"github.com/guided-traffic/quader/internal/vuln/advisory"
+	"github.com/guided-traffic/quader/internal/vuln/store"
 )
 
 // R-VULN-015, Q-VULN-75: the missing-data rule applies only to a covered policy, whatever the data state; a repository whose
@@ -87,7 +90,7 @@ func TestR_VULN_015_AnEcosystemTheInstallationDoesNotImportIsNeverRefusedForMiss
 		return r
 	}
 	npm, nuget := build(1, "npm-strict", "npm"), build(2, "nuget-strict", "nuget")
-	e := New(Options{Enabled: true, Imports: []string{"npm"}, States: states{"npm": {}, "NuGet": {}}, Evaluator: &evaluator{}})
+	e := New(Options{Enabled: true, Imports: vuln.ImportsOf([]string{"npm"}, true), States: states{"npm": {}, "NuGet": {}}, Evaluator: &evaluator{}})
 	ctx := context.Background()
 	p := e.PolicyOf(nuget)
 	if p.Ecosystem != "NuGet" || !p.Enabled || p.Covered || p.OnMissingData != vuln.MissingBlock {
@@ -107,6 +110,68 @@ func TestR_VULN_015_AnEcosystemTheInstallationDoesNotImportIsNeverRefusedForMiss
 	}
 	if p := New(Options{Enabled: true, States: states{}}).PolicyOf(nuget); !p.Covered {
 		t.Error("an enforcer without an import list does not cover every ecosystem")
+	}
+}
+
+// R-VULN-015, R-VULN-044, Q-VULN-344: while the image scanning is off (vulnerabilities.images.enabled false) its database is not imported
+// and no image is ever scanned, so a repository of images is not covered, as the report says (off_installation): onMissingData block
+// refuses no image, on a pull, on a remote miss and on a stored item. A malicious finding still blocks the pull, the same image is refused
+// while the scanning is on, and a repository of packages is still refused for missing data. Unit, microseconds, no data.
+func TestR_VULN_015_AnImageIsNeverRefusedForMissingDataWhileTheImageScanningIsOff(t *testing.T) {
+	cat := catalog.NewRegistry()
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "oci", Classes: []catalog.Class{catalog.Local}, Layout: "plain", ProtocolBasePath: "/v2/{project}/{key}/", PatternSubject: catalog.SubjectPath,
+	}, ImageEcosystem: advisory.EcosystemOCI})
+	cat.Register(catalog.Entry{Facts: catalog.Facts{
+		ID: "npm", Classes: []catalog.Class{catalog.Local}, Layout: "plain", ProtocolBasePath: "/api/npm/{project}/{key}/", PatternSubject: catalog.SubjectPath,
+	}, Ecosystem: "npm"})
+	strict := []byte(`{"vulnerabilities":{"matchPublicAdvisories":"always","onMissingData":"block"}}`)
+	build := func(id int64, key, format string) repository.Repository {
+		r, err := repository.Build(id, 1, qr(key), repository.Local, format, strict, cat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	oci, npm := build(3, "oci-strict", "oci"), build(4, "npm-strict", "npm")
+	enforcer := func(images bool, v store.ImageVerdict) *Enforcer {
+		return New(Options{
+			Enabled: true, Imports: vuln.ImportsOf(nil, images), States: states{advisory.EcosystemOCI: {}, "npm": {}}, Evaluator: &evaluator{},
+			Images: imageReader{v},
+		})
+	}
+	ctx := context.Background()
+	pull := imagePull()
+	pull.Repo = oci
+	unscanned := store.ImageVerdict{Image: true}
+
+	off := enforcer(false, unscanned)
+	p := off.PolicyOf(oci)
+	if p.Ecosystem != advisory.EcosystemOCI || !p.Enabled || p.Covered || p.OnMissingData != vuln.MissingBlock {
+		t.Fatalf("policy of images while the image scanning is off = %+v, want enabled, blocking missing data, not covered", p)
+	}
+	if err := off.GateImage(ctx, pull); err != nil {
+		t.Errorf("an unscanned image refused while the image scanning is off: %v", err)
+	}
+	if err := off.GateMiss(ctx, Miss{Repo: oci, Package: "team/app", Version: "sha256:01"}); err != nil {
+		t.Errorf("a remote miss of an image refused while the image scanning is off: %v", err)
+	}
+	if b := off.Decide(ctx, p, vuln.BlockRow{}, 7); b.Active() {
+		t.Errorf("a stored item of an image refused while the image scanning is off: %+v", b)
+	}
+	if b := off.Decide(ctx, off.PolicyOf(npm), vuln.BlockRow{}, 7); b.Reason != vuln.BlockMissingData || !b.Refused() {
+		t.Errorf("a package while only the image scanning is off: %+v, want refused for missing data", b)
+	}
+	err := enforcer(false, store.ImageVerdict{Image: true, Row: malRow()}).GateImage(ctx, pull)
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeVulnerabilityBlocked {
+		t.Errorf("a malicious finding of an image while the image scanning is off: %v, want refused", err)
+	}
+	err = enforcer(true, unscanned).GateImage(ctx, pull)
+	if e, ok := errs.As(err); !ok || e.Code != errs.CodeVulnerabilityDataMissing {
+		t.Errorf("an unscanned image while the image scanning is on: %v, want refused for missing data", err)
+	}
+	if p := New(Options{Enabled: true, States: states{}}).PolicyOf(oci); !p.Covered {
+		t.Error("an enforcer without imports does not cover images")
 	}
 }
 

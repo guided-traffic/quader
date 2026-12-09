@@ -40,8 +40,7 @@ func (a *App) wireVulnAPI(_ context.Context, in infra, az authzArea, repo reposi
 			PublicUpstreams: cfg.Matching.PublicUpstreams, OSVMode: cfg.Sources.OSV.Mode, KEVMode: cfg.Sources.KEV.Mode,
 			EOLMode:       cfg.Sources.EOL.Mode,
 			OSVRepository: cfg.Sources.OSV.Repository, KEVRepository: cfg.Sources.KEV.Repository, EOLRepository: cfg.Sources.EOL.Repository,
-			Ecosystems:    vz.imports,
-			ImagesEnabled: cfg.Images.Enabled, DatabaseRepository: cfg.Images.Database.Repository, DatabaseImage: cfg.Images.Database.Image,
+			Imports: vz.imports, DatabaseRepository: cfg.Images.Database.Repository, DatabaseImage: cfg.Images.Database.Image,
 		},
 	}
 	if in.caches != nil && in.changes != nil {

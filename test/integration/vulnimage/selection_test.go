@@ -238,7 +238,8 @@ func TestR_VULN_034_AnImageIsItsPlatformImagesAndAnAttestationIsNoImageToScan(t 
 // R-VULN-015, Q-VULN-269: with onMissingData block a pull of Docker Hub's shape is gated at its platform images. The index, by tag and by
 // digest, and an attestation manifest pass by themselves, since neither is an image to scan; a platform image is refused with
 // vulnerability_data_missing, told it is not scanned yet, until its detection has finished, and served after; the version view of the tag
-// says the same. Integration, about 3 s, bytes.
+// says the same. A replica whose image scanning is off (R-VULN-044, Q-VULN-344) reads the same image as not covered in the version view and
+// serves its pull, because the report and the gate read the one import of the configuration. Integration, about 4 s, bytes.
 func TestR_VULN_015_AnIndexAndAnAttestationPassTheGateAndThePlatformImageIsGated(t *testing.T) {
 	s := newSelectionWith(t, `{"vulnerabilities":{"onMissingData":"block"}}`)
 	images, attestations := s.multiPlatform("library/ubuntu")
@@ -267,6 +268,16 @@ func TestR_VULN_015_AnIndexAndAnAttestationPassTheGateAndThePlatformImageIsGated
 	// The version view says what the pull says: blocked, the image not scanned yet.
 	if r := s.versionReport("library/ubuntu", "1.0").Repositories[0]; !r.Blocked || r.MissingData != "image_not_scanned" {
 		t.Fatalf("the version view of a tag whose platform images are not scanned: %+v", r)
+	}
+	// The image scanning off: its database is not imported, so no image is ever scanned and none is held for it, in the view and at the pull.
+	off := *s.flow
+	off.api = s.st.Start(t, testenv.ReplicaOptions{Name: "web-images-off", Role: "web", Env: []string{"QUADER_VULNERABILITIES_IMAGES_ENABLED=false"}})
+	if r := off.versionReport("library/ubuntu", "1.0").Repositories[0]; r.Blocked || r.MissingData != "" || r.Evaluation != "not_covered" ||
+		r.Grade.State != "off_installation" {
+		t.Fatalf("the version view while the image scanning is off: %+v", r)
+	}
+	if a := off.do("GET", v2("library/ubuntu")+"/manifests/"+images[0], nil, "Accept", manifestType); a.Status != http.StatusOK {
+		t.Fatalf("a platform image not scanned, while the image scanning is off: %d %s", a.Status, a.Body)
 	}
 	s.scanned("library/ubuntu", images[0])
 	if a := pull(images[0], manifestType); a.Status != http.StatusOK {

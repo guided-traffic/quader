@@ -176,8 +176,8 @@ func (s *Service) databaseRepository(ctx context.Context, v *SourceView) {
 
 func (s *Service) sourceConfig() SourceConfig {
 	return SourceConfig{
-		Enabled: s.cfg.Enabled, OSVMode: s.cfg.OSVMode, KEVMode: s.cfg.KEVMode, EOLMode: s.cfg.EOLMode, Ecosystems: s.cfg.Ecosystems, StaleAfter: s.cfg.StaleAfter,
-		Images: s.cfg.ImagesEnabled,
+		Enabled: s.cfg.Enabled, OSVMode: s.cfg.OSVMode, KEVMode: s.cfg.KEVMode, EOLMode: s.cfg.EOLMode, Ecosystems: s.cfg.Imports.Ecosystems(),
+		StaleAfter: s.cfg.StaleAfter, Images: s.cfg.Imports.Images(),
 	}
 }
 

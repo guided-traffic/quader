@@ -201,7 +201,7 @@ func (v *attestVulns) report() (*report.Service, error) {
 			Store: vulnstore.NewAPI(v.in.db), Repositories: repo.reader, Advisories: vz.advisories, Rule: vz.rule, Images: vulnstore.NewImages(v.in.db),
 			Config: report.Config{
 				Enabled: cfg.Enabled, Enforcement: vuln.Enforcement(cfg.Enforcement), StaleAfter: cfg.StaleAfter,
-				PublicUpstreams: cfg.Matching.PublicUpstreams, ImagesEnabled: cfg.Images.Enabled, Ecosystems: vz.imports,
+				PublicUpstreams: cfg.Matching.PublicUpstreams, Imports: vz.imports,
 			},
 		})
 	})

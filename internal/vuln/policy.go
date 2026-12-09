@@ -45,13 +45,35 @@ type Policy struct {
 	ClaimFormat string
 }
 
-// Imported reports whether the installation imports the advisory data of the ecosystem (R-VULN-003, Q-VULN-344). imports is the list
-// the OSV source imports (config VulnerabilityOSV.EffectiveEcosystems), read once at the start: the one list the report, the gate and the
-// evaluation of a replica are given, so that they never disagree. An empty list imports every ecosystem, as the configuration's empty
-// list does. The ecosystem of images is never on the list: its data is the image scanning's database (R-VULN-035), which
-// vulnerabilities.images.enabled switches.
-func Imported(imports []string, ecosystem string) bool {
-	return len(imports) == 0 || ecosystem == advisory.EcosystemOCI || slices.Contains(imports, ecosystem)
+// Imports is the data the installation imports to check its versions (R-VULN-003, R-VULN-044, Q-VULN-344): the OSV ecosystems of
+// vulnerabilities.sources.osv.ecosystems (config VulnerabilityOSV.EffectiveEcosystems) and the image scanning's database, which
+// vulnerabilities.images.enabled switches. It is read once at the start: the one value the report, the gate and the evaluation of a
+// replica decide by, so that they never disagree. The zero value is the configuration's default, every ecosystem and the database of
+// images.
+type Imports struct {
+	ecosystems []string
+	noImages   bool
+}
+
+// ImportsOf is the import of the OSV ecosystems (empty: every ecosystem) and, with images, of the image scanning's database.
+func ImportsOf(ecosystems []string, images bool) Imports {
+	return Imports{ecosystems: ecosystems, noImages: !images}
+}
+
+// Ecosystems are the OSV ecosystems imported; empty imports every ecosystem.
+func (i Imports) Ecosystems() []string { return i.ecosystems }
+
+// Images says whether the image scanning is on (vulnerabilities.images.enabled), which imports its database.
+func (i Imports) Images() bool { return !i.noImages }
+
+// Imported reports whether the installation imports the data the versions of the ecosystem are checked against: for images the image
+// scanning's database (R-VULN-035), else the OSV source's advisory data of the ecosystem. A version of an ecosystem that is not imported
+// is not covered: its data never comes, so the missing-data rule never holds it (R-VULN-015, Q-VULN-344).
+func (i Imports) Imported(ecosystem string) bool {
+	if ecosystem == advisory.EcosystemOCI {
+		return i.Images()
+	}
+	return len(i.ecosystems) == 0 || slices.Contains(i.ecosystems, ecosystem)
 }
 
 // PolicyFor resolves the repository's member for its format's ecosystem and the installation's switches.
