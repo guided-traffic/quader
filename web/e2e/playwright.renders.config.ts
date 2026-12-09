@@ -13,6 +13,8 @@ import { CHROMIUM_TEXT, authFile, edge, engine, locale, shard } from './renders/
  * UI_RENDERS_LOCALE    en (default), or de: the screens marked `de`, against the dev server's German build (Q-UI-1048)
  * UI_RENDERS_ENGINE    chromium (default), firefox or webkit (Q-UI-1049); a run other than the default writes into a folder of its own
  * UI_RENDERS_SHARD     i/n: the i-th of n parts of the screens (renders/paths.ts, Q-ARCH-1071); unset, the whole set
+ * UI_RENDERS_FORMATS   which formats' screens render whole (renders/selection.ts, Q-ARCH-1096): unset or all, every screen; none or
+ *                      a list (npm,deb), the screens of no format, every format's budget and the whole of those named
  */
 const device = { chromium: 'Desktop Chrome', firefox: 'Desktop Firefox', webkit: 'Desktop Safari' }[engine];
 // `make docs-shots` (UI_DOCS_SHOTS=1) runs the documentation's screenshots alone (renders/docs-shots.spec.ts, R-UI-276); every other run
@@ -21,7 +23,7 @@ const docsShots = process.env['UI_DOCS_SHOTS'] === '1';
 export default defineConfig({
   testDir: './renders',
   // The harness's own fixtures run in `make ui-layout-test` (playwright.layout.config.ts), without the stack and the seed.
-  testIgnore: ['layout-checks.spec.ts', 'requests.spec.ts', ...(docsShots ? [] : ['docs-shots.spec.ts'])],
+  testIgnore: ['layout-checks.spec.ts', 'requests.spec.ts', 'selection.spec.ts', ...(docsShots ? [] : ['docs-shots.spec.ts'])],
   // A part of the screens (UI_RENDERS_SHARD) holds the screens alone: the measurements (live-cost, slow-loads) run with the whole set and
   // their GREP, and a spec file a part leaves out shows as missing in `make ui-renders-parts-check`, never as rendered in every leg.
   ...(docsShots ? { testMatch: 'docs-shots.spec.ts' } : shard.total > 1 ? { testMatch: 'render.spec.ts' } : {}),

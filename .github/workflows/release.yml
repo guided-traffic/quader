@@ -664,8 +664,15 @@ jobs:
   # timeout is not raised. The sixth since 2026-12-09: part 3 rendered 33.2 minutes in run 48277011919. The matrix holds the part's number alone: strategy.job-total is the number of parts.
   ui-layout:
     name: UI layout checks (screens, part ${{ matrix.shard }} of ${{ strategy.job-total }})
+    # Which formats' screens render whole (Q-ARCH-1096): those whose own code the push changed, npm's for shared code and web/, the
+    # output screens of e2e-scope; every other format's screens as far as its budget names them (web/e2e/renders/selection.ts).
+    # Without a decision (a failed e2e-scope) the output is empty and every screen renders. The nightly renders every screen.
+    needs: e2e-scope
+    if: ${{ !cancelled() }}
     runs-on: self-hosted
     timeout-minutes: 45
+    env:
+      UI_RENDERS_FORMATS: ${{ needs.e2e-scope.outputs.screens }}
     strategy:
       fail-fast: false
       matrix:
@@ -1501,6 +1508,7 @@ jobs:
       ansible: ${{ steps.decide.outputs.ansible }}
       bastion: ${{ steps.decide.outputs.bastion }}
       vuln: ${{ steps.decide.outputs.vuln }}
+      screens: ${{ steps.decide.outputs.screens }}
       client-images: ${{ steps.images.outputs.rows }}
     steps:
       - name: Checkout

@@ -150,14 +150,17 @@ func (r legsRepo) run(t *testing.T, event, before, head string) legsRun {
 	return res
 }
 
-// running are the legs whose output is true; the script must write every leg exactly once.
+// running are the legs whose output is true; the script must write every leg exactly once, and the screens once.
 func (res legsRun) running(t *testing.T) []string {
 	t.Helper()
 	if res.status != 0 {
 		t.Fatalf("e2e-legs.sh exited %d:\n%s", res.status, res.log)
 	}
-	if res.lines != len(e2eLegs) {
-		t.Errorf("GITHUB_OUTPUT holds %d lines, want one per leg (%d):\n%s", res.lines, len(e2eLegs), res.log)
+	if res.lines != len(e2eLegs)+1 {
+		t.Errorf("GITHUB_OUTPUT holds %d lines, want one per leg (%d) and the screens:\n%s", res.lines, len(e2eLegs), res.log)
+	}
+	if res.outputs["screens"] == "" {
+		t.Errorf("no output screens:\n%s", res.log)
 	}
 	var on []string
 	for _, leg := range e2eLegs {
@@ -317,23 +320,70 @@ func TestE2ELegsWithoutAChangeToJudge(t *testing.T) {
 	for _, c := range []struct {
 		name, event, before, head, says string
 		want                            []string
+		screens                         string
 	}{
-		{"a dispatch", "workflow_dispatch", "", head, "runs every e2e leg", e2eLegs},
-		{"a pull request whose base is not in the clone", "pull_request", "1234567890123456789012345678901234567890", head, "no commit to compare with", undecided},
-		{"the first push of a branch", "push", "0000000000000000000000000000000000000000", head, "no commit to compare with", undecided},
-		{"a push without before", "push", "", head, "no commit to compare with", undecided},
-		{"a before that is not in the clone", "push", "1234567890123456789012345678901234567890", head, "no commit to compare with", undecided},
-		{"a head that is not in the clone", "push", r.base, "1234567890123456789012345678901234567890", "decision which e2e legs run failed", undecided},
+		{"a dispatch", "workflow_dispatch", "", head, "runs every e2e leg", e2eLegs, "all"},
+		{"a pull request whose base is not in the clone", "pull_request", "1234567890123456789012345678901234567890", head, "no commit to compare with", undecided, "npm"},
+		{"the first push of a branch", "push", "0000000000000000000000000000000000000000", head, "no commit to compare with", undecided, "npm"},
+		{"a push without before", "push", "", head, "no commit to compare with", undecided, "npm"},
+		{"a before that is not in the clone", "push", "1234567890123456789012345678901234567890", head, "no commit to compare with", undecided, "npm"},
+		{"a head that is not in the clone", "push", r.base, "1234567890123456789012345678901234567890", "decision which e2e legs run failed", undecided, "npm"},
 	} {
 		res := r.run(t, c.event, c.before, c.head)
 		if got := res.running(t); !slices.Equal(got, c.want) {
 			t.Errorf("%s: legs %v, want %v\n%s", c.name, got, c.want, res.log)
+		}
+		if got := res.outputs["screens"]; got != c.screens {
+			t.Errorf("%s: screens %q, want %q\n%s", c.name, got, c.screens, res.log)
 		}
 		if !strings.Contains(res.log, c.says) {
 			t.Errorf("%s: the log does not say %q:\n%s", c.name, c.says, res.log)
 		}
 		if warns := strings.Contains(res.log, "::warning::"); warns != (c.event != "workflow_dispatch") {
 			t.Errorf("%s: a warning in the log is %v, want %v:\n%s", c.name, warns, !warns, res.log)
+		}
+	}
+}
+
+// Which formats' screens the UI layout checks of a push render whole (Q-ARCH-1096): the formats whose leg the push starts, npm's for
+// shared code and for web/ (a unit test and the browser journeys render none), the format a file under web/ is named after, and the
+// packages of the formats without a leg; the rest of each format's screens renders as far as its budget names them. Each case is a
+// push of its own against the test repository, like the legs' cases; about a second.
+func TestE2ELegsDecideWhichFormatsScreensRenderWhole(t *testing.T) {
+	t.Parallel()
+	r := newLegsRepo(t)
+	workflow := readRepoFile(t, ".github/workflows/release.yml")
+	for _, c := range []struct {
+		name string
+		edit map[string]string
+		want string
+	}{
+		{"only documentation", map[string]string{"docs/developer/web-ui.md": "x\n"}, "none"},
+		{"a format's package", map[string]string{"internal/formats/deb/handlers.go": "package deb\n"}, "deb"},
+		{"shared code", map[string]string{"internal/httpserver/server.go": "package httpserver\n"}, "npm"},
+		{"a screen named after a format", map[string]string{"web/src/app/features/repositories/deb-signing-keys.ts": "export {};\n"}, "deb"},
+		{"its unit test", map[string]string{"web/src/app/features/repositories/deb-signing-keys.spec.ts": "export {};\n"}, "none"},
+		{"a screen of every format", map[string]string{"web/src/app/shell/top-bar.ts": "export {};\n"}, "npm"},
+		{"the render set's screens", map[string]string{"web/e2e/renders/screens.ts": "export {};\n"}, "npm"},
+		{"a render walk named after a format", map[string]string{"web/e2e/renders/clamav.ts": "export {};\n"}, "clamav"},
+		{"a browser journey", map[string]string{"web/e2e/formats/npm/packages.spec.ts": "export {};\n"}, "none"},
+		{"the package of a format without a leg", map[string]string{"internal/formats/generic/generic.go": "package generic\n"}, "generic"},
+		{"two formats and a screen", map[string]string{
+			"internal/formats/oci/x.go":                    "package oci\n",
+			"web/src/app/views/packages/ansible-docs.html": "<p></p>\n",
+		}, "ansible,oci"},
+		{"release.yml: a line of the OCI job", map[string]string{
+			".github/workflows/release.yml": replaceAfter(t, workflow, "  e2e-oci:", "timeout-minutes: 90", "timeout-minutes: 91"),
+		}, "oci"},
+		{"release.yml: a line of the UI layout job", map[string]string{
+			".github/workflows/release.yml": replaceAfter(t, workflow, "  ui-layout:", "timeout-minutes: 45", "timeout-minutes: 46"),
+		}, "none"},
+	} {
+		head := r.change(t, c.edit)
+		res := r.run(t, "push", r.base, head)
+		res.running(t)
+		if got := res.outputs["screens"]; got != c.want {
+			t.Errorf("%s: screens %q, want %q\nlog:\n%s", c.name, got, c.want, res.log)
 		}
 	}
 }

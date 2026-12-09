@@ -7,7 +7,7 @@
 #   EVENT=<github.event_name> BEFORE=<before> HEAD=<head> e2e-legs.sh
 #       writes <leg>=true|false for every leg to GITHUB_OUTPUT, and to the log and the job summary why; on a push BEFORE is
 #       github.event.before and HEAD github.sha, on a pull request BEFORE is the base commit and HEAD the head commit of the pull
-#       request
+#       request; and screens=<formats>|none|all, the formats whose screens the UI layout checks render whole (rule 3)
 #   e2e-legs.sh --classify
 #       reads paths on standard input and prints "<path><TAB><format legs, shared or none>[ + <bastion, vuln>]" for each;
 #       `git ls-files | .github/scripts/e2e-legs.sh --classify` shows the whole tree as the rules see it
@@ -15,6 +15,8 @@
 #       prints "<list><TAB><pattern>" for every pattern of every list
 #   e2e-legs.sh --owner job|pin <name>
 #       prints the leg that owns a job of release.yml or a pin of tools/versions.env (none or shared when no leg does)
+#   e2e-legs.sh --screens
+#       reads paths on standard input and prints "<path><TAB><formats whose screens it renders whole, or none>" for each
 #
 # The legs decided here: npm, nuget, oci, deb and ansible (each format's own leg), bastion and vuln. The legs push, access-long and
 # ci run on every change and are not decided here.
@@ -36,6 +38,11 @@
 #       format's client images are that format's, every other pin is shared).
 #    d. The legs bastion and vuln keep the lists their jobs had (bastion_paths, vuln_paths), each judged on its own; in release.yml
 #       their own job starts them too.
+# 3. The same paths decide which formats' screens the UI layout checks render whole (Q-ARCH-1096; every other format's screens
+#    render as far as its budget names them, web/e2e/renders/selection.ts, and whole in the nightly): a path that starts a format's
+#    leg renders that format's screens, shared code npm's; under web/ (but a unit test and the browser journeys) a file whose name
+#    names a format renders that format's, any other npm's; the packages of the formats without a leg (generic, clamav) render
+#    theirs. A dispatch renders every screen; an undecided change renders what shared code renders.
 #
 # Tested by internal/tools/ciworkflows/e2elegs_test.go, against a git repository of its own and without the network. It runs on
 # the bash 3.2 of macOS (no associative arrays, no mapfile); the fail-open on an error inside a command substitution needs
@@ -47,6 +54,8 @@ FORMATS="npm nuget oci deb ansible"
 NON_FORMAT_LEGS="bastion vuln"
 LEGS="$FORMATS $NON_FORMAT_LEGS"
 REFERENCE=npm
+# The formats of the render set (web/e2e/renders/selection.ts): every registered format, those without a leg among them.
+SCREEN_FORMATS="ansible clamav deb generic npm nuget oci"
 # What a change that cannot be judged runs: what shared code runs, and the legs whose cost does not grow with the formats.
 UNDECIDED="$REFERENCE $NON_FORMAT_LEGS"
 
@@ -405,7 +414,60 @@ changed_line_owners() {
   rm -rf "$dir"
 }
 
+# The packages of the formats that have no e2e leg, which render their own screens whole and start no leg of their own.
+screen_format_paths() {
+  cat <<'EOF'
+^internal/formats/generic/
+^internal/formats/clamav/
+^internal/formatdata/clamav/
+EOF
+}
+L_screen_only=$(screen_format_paths)
+
+# screens_of <path>: sets SCREENS_OF to the formats whose screens the path renders whole (rule 3), empty for none.
+screens_of() {
+  local p=$1 b f
+  SCREENS_OF=""
+  case $p in
+    web/e2e/renders/*) ;;
+    web/e2e/* | web/*.spec.ts) return 0 ;;
+  esac
+  case $p in
+    web/*)
+      b=${p##*/}
+      for f in $SCREEN_FORMATS; do
+        if [[ $b =~ (^|[-_])$f([-_.]|$) ]]; then SCREENS_OF="$SCREENS_OF${SCREENS_OF:+ }$f"; fi
+      done
+      SCREENS_OF=${SCREENS_OF:-$REFERENCE}
+      return 0
+      ;;
+  esac
+  if matches "$L_screen_only" "$p"; then
+    for f in generic clamav; do
+      if [[ $p =~ /$f/ ]]; then
+        SCREENS_OF=$f
+        return 0
+      fi
+    done
+  fi
+  classify "$p"
+  case $FORMATS_OF in
+    none) ;;
+    shared) SCREENS_OF=$REFERENCE ;;
+    *) SCREENS_OF=$FORMATS_OF ;;
+  esac
+  return 0
+}
+
 case "${1:-}" in
+  --screens)
+    while IFS= read -r p; do
+      [ -n "$p" ] || continue
+      screens_of "$p"
+      printf '%s\t%s\n' "$p" "${SCREENS_OF:-none}"
+    done
+    exit 0
+    ;;
   --lists)
     for f in $FORMATS; do
       format_list "$f"
@@ -417,6 +479,7 @@ case "${1:-}" in
     printf '%s\n' "$L_web" | sed 's/^/no-format-leg-unless-listed	/'
     printf '%s\n' "$L_bastion" | sed 's/^/bastion	/'
     printf '%s\n' "$L_vuln" | sed 's/^/vuln	/'
+    printf '%s\n' "$L_screen_only" | sed 's/^/screens-without-a-leg	/'
     exit 0
     ;;
   --classify)
@@ -443,7 +506,7 @@ case "${1:-}" in
     ;;
   "") ;;
   *)
-    echo "usage: e2e-legs.sh [--classify | --lists | --owner job|pin <name>]" >&2
+    echo "usage: e2e-legs.sh [--classify | --screens | --lists | --owner job|pin <name>]" >&2
     exit 2
     ;;
 esac
@@ -458,15 +521,27 @@ say() {
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$1" >> "$GITHUB_STEP_SUMMARY"; fi
 }
 
-# finish <legs that run> <reason>: the outputs, written once, and the summary; then the script ends.
+# finish <legs that run> <reason> <screens>: the outputs, written once, and the summary; then the script ends. <screens> is "all"
+# or the formats whose screens render whole, in any order and repeated, empty for none.
 finish() {
-  local started=" $1 " leg value
+  local started=" $1 " leg value screens="" f
   trap - ERR
   for leg in $LEGS; do
     case $started in *" $leg "*) value=true ;; *) value=false ;; esac
     echo "$leg=$value" >> "$GITHUB_OUTPUT"
   done
+  if [ "${3:-}" = all ]; then
+    screens=all
+  else
+    for f in $SCREEN_FORMATS; do
+      case " ${3:-} " in *" $f "*) screens="$screens${screens:+,}$f" ;; esac
+    done
+    screens=${screens:-none}
+  fi
+  echo "screens=$screens" >> "$GITHUB_OUTPUT"
   say "$2"
+  say ""
+  say "The UI layout checks render the screens of no format, every format's budget and the whole of: $screens."
   say ""
   say "| e2e leg | runs |"
   say "|---|---|"
@@ -484,17 +559,17 @@ fail_open() {
     exit 1
   fi
   echo "::warning::the decision which e2e legs run failed ($1): the legs $UNDECIDED run, every format's set in the nightly"
-  finish "$UNDECIDED" "The decision which e2e legs run failed ($1), so the legs $UNDECIDED run, as for shared code; every format's set runs in the nightly."
+  finish "$UNDECIDED" "The decision which e2e legs run failed ($1), so the legs $UNDECIDED run, as for shared code; every format's set runs in the nightly." "$REFERENCE"
 }
 trap 'fail_open "line $LINENO: $BASH_COMMAND"' ERR
 
 case $EVENT in
   push | pull_request) ;;
-  *) finish "$LEGS" "A run of the event ${EVENT:-<none>} runs every e2e leg: only a push and a pull request are judged by their paths." ;;
+  *) finish "$LEGS" "A run of the event ${EVENT:-<none>} runs every e2e leg: only a push and a pull request are judged by their paths." all ;;
 esac
 if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
   echo "::warning::the $EVENT has no commit to compare with (before: ${BEFORE:-<none>}): the legs $UNDECIDED run, every format's set in the nightly"
-  finish "$UNDECIDED" "The $EVENT has no commit to compare with (before: ${BEFORE:-<none>}), so the legs $UNDECIDED run, as for shared code; every format's set runs in the nightly."
+  finish "$UNDECIDED" "The $EVENT has no commit to compare with (before: ${BEFORE:-<none>}), so the legs $UNDECIDED run, as for shared code; every format's set runs in the nightly." "$REFERENCE"
 fi
 git cat-file -e "${HEAD}^{commit}"
 if [ "$EVENT" = pull_request ]; then
@@ -506,6 +581,7 @@ fi
 
 paths=$(git diff --no-renames --name-only "$BEFORE" "$HEAD")
 started=""
+screens=""
 log=""
 
 # start <legs> <what started them>
@@ -533,13 +609,16 @@ while IFS= read -r p; do
     for o in $owners; do
       case $o in
         none) ;;
-        shared) legs="$legs $REFERENCE" ;;
-        *) legs="$legs $o" ;;
+        shared) legs="$legs $REFERENCE"; screens="$screens $REFERENCE" ;;
+        bastion | vuln) legs="$legs $o" ;;
+        *) legs="$legs $o"; screens="$screens $o" ;;
       esac
     done
     start "$legs" "$p (changed lines of: $(echo $owners))"
     continue
   fi
+  screens_of "$p"
+  screens="$screens $SCREENS_OF"
   classify "$p"
   case $FORMATS_OF in
     none) start "$OTHERS_OF" "$p" ;;
@@ -554,4 +633,4 @@ ordered=""
 for leg in $LEGS; do
   case " $started " in *" $leg "*) ordered="$ordered${ordered:+ }$leg" ;; esac
 done
-finish "$started" "The $EVENT changed $count paths from ${BEFORE:0:12} to ${HEAD:0:12}. The e2e legs that run: ${ordered:-none}. The log of this step names the legs each path starts."
+finish "$started" "The $EVENT changed $count paths from ${BEFORE:0:12} to ${HEAD:0:12}. The e2e legs that run: ${ordered:-none}. The log of this step names the legs each path starts." "$screens"

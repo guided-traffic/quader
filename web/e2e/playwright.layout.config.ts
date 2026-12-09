@@ -10,8 +10,9 @@ import { CHROMIUM_TEXT } from './renders/paths';
  */
 export default defineConfig({
   testDir: './renders',
-  // The checks' fixtures, and the calls the render run's `settle` waits for (requests.spec.ts).
-  testMatch: ['layout-checks.spec.ts', 'requests.spec.ts'],
+  // The checks' fixtures, the calls the render run's `settle` waits for (requests.spec.ts) and the rule of which screens a push
+  // renders (selection.spec.ts).
+  testMatch: ['layout-checks.spec.ts', 'requests.spec.ts', 'selection.spec.ts'],
   outputDir: '../../.out/ui-layout-test',
   workers: 2,
   fullyParallel: true,

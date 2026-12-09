@@ -3,6 +3,7 @@ package ciworkflows
 import (
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -210,16 +211,20 @@ func TestTheGatingJobsBoundTheirDownloads(t *testing.T) {
 }
 
 // The layout checks of the UI run in Test and Release on every push (owner, 2026-11-19; R-UI-176, Q-ARCH-510): their fixtures and the
-// states of the dialogs once, in the job ui-layout-fixtures, and every screen of the render set in the legs of ui-layout, each the
-// part SHARD=i/n with i the leg's number and n the number of legs (Q-ARCH-1071). A part is every n-th pair of screen and kind of user
-// (web/e2e/renders/paths.ts), so the legs together render each pair once exactly when the matrix numbers them 1 to n and holds nothing
-// else, since strategy.job-total counts every combination; ui-layout-fixtures compares the parts' lists with the whole pass's for that
-// number of legs (make ui-renders-parts-check). No leg narrows its part further, no leg cancels the others, no job has a
-// condition that skips it. Until the first stable release they hold no release back: Semantic Release needs neither job
-// (Q-ARCH-457). With the first stable release this test changes with the gate. Milliseconds.
-func TestTheUILayoutChecksRunEveryScreenAndHoldNoRelease(t *testing.T) {
+// states of the dialogs once, in the job ui-layout-fixtures, and the screens of the push in the legs of ui-layout, each the part
+// SHARD=i/n with i the leg's number and n the number of legs (Q-ARCH-1071). Which screens are the push's is the output screens of
+// e2e-scope, passed as UI_RENDERS_FORMATS (Q-ARCH-1096: the screens of no format, every format's budget, the whole of the formats it
+// names; web/e2e/renders/selection.ts), and the job runs whatever became of e2e-scope, whose empty output renders every screen. A
+// part is every n-th pair of screen and kind of user of the run's selection (web/e2e/renders/paths.ts), so the legs together render
+// each pair once exactly when the matrix numbers them 1 to n and holds nothing else, since strategy.job-total counts every
+// combination; ui-layout-fixtures compares the parts' lists with the whole pass's for that number of legs, for the nightly's pass and
+// a push's (make ui-renders-parts-check). No leg narrows its part further, no leg cancels the others. The nightly's job ui-layout runs
+// the same steps with no selection, so it renders every screen. Until the first stable release they hold no release back: Semantic
+// Release needs neither job (Q-ARCH-457). With the first stable release this test changes with the gate. Milliseconds.
+func TestTheUILayoutChecksRenderEveryScreenNightlyAndEachFormatsBudgetOnAPush(t *testing.T) {
 	t.Parallel()
-	w := loadWorkflows(t)["release.yml"]
+	all := loadWorkflows(t)
+	w := all["release.yml"]
 	fixtures, ok := w.Jobs["ui-layout-fixtures"]
 	if !ok {
 		t.Fatal("release.yml has no job ui-layout-fixtures")
@@ -228,10 +233,28 @@ func TestTheUILayoutChecksRunEveryScreenAndHoldNoRelease(t *testing.T) {
 	if !ok {
 		t.Fatal("release.yml has no job ui-layout")
 	}
-	for id, j := range map[string]job{"ui-layout-fixtures": fixtures, "ui-layout": legs} {
-		if j.If != "" {
-			t.Errorf("job %s runs only if %q; it runs on every push", id, j.If)
+	if fixtures.If != "" {
+		t.Errorf("job ui-layout-fixtures runs only if %q; it runs on every push", fixtures.If)
+	}
+	if legs.If != "${{ !cancelled() }}" {
+		t.Errorf("job ui-layout runs if %q; it runs on every push, also when e2e-scope failed", legs.If)
+	}
+	var needs []string
+	if err := legs.Needs.Decode(&needs); err != nil {
+		var one string
+		if err := legs.Needs.Decode(&one); err != nil {
+			t.Fatalf("the needs of ui-layout: %v", err)
 		}
+		needs = []string{one}
+	}
+	if !slices.Equal(needs, []string{"e2e-scope"}) {
+		t.Errorf("job ui-layout needs %v; it needs e2e-scope alone, for the screens of the push", needs)
+	}
+	if want := "${{ steps.decide.outputs.screens }}"; w.Jobs["e2e-scope"].Outputs["screens"] != want {
+		t.Errorf("e2e-scope outputs screens %q, want %q", w.Jobs["e2e-scope"].Outputs["screens"], want)
+	}
+	if want := "${{ needs.e2e-scope.outputs.screens }}"; legs.Env["UI_RENDERS_FORMATS"] != want {
+		t.Errorf("job ui-layout sets UI_RENDERS_FORMATS %q, want %q", legs.Env["UI_RENDERS_FORMATS"], want)
 	}
 	var checks, states bool
 	for _, s := range fixtures.Steps {
@@ -305,8 +328,10 @@ func TestTheUILayoutChecksRunEveryScreenAndHoldNoRelease(t *testing.T) {
 	if renders != 1 {
 		t.Errorf("job ui-layout runs make ui-renders in %d steps; want one", renders)
 	}
-	if _, ok := legs.Env["UI_RENDERS_WIDTHS"]; ok {
-		t.Error("job ui-layout sets UI_RENDERS_WIDTHS; every leg renders the three widths")
+	for k := range legs.Env {
+		if k != "UI_RENDERS_FORMATS" {
+			t.Errorf("job ui-layout sets %s; a leg renders its part of the push's screens at the three widths and nothing else narrows it", k)
+		}
 	}
 	// Each leg's evidence under a name of its own: two legs that uploaded under one name would fail the second upload.
 	for _, s := range legs.Steps {
@@ -316,13 +341,68 @@ func TestTheUILayoutChecksRunEveryScreenAndHoldNoRelease(t *testing.T) {
 	}
 
 	release := w.Jobs["semantic-release"]
-	var needs []string
-	if err := release.Needs.Decode(&needs); err != nil {
+	var releaseNeeds []string
+	if err := release.Needs.Decode(&releaseNeeds); err != nil {
 		t.Fatalf("the needs of semantic-release: %v", err)
 	}
 	for _, id := range []string{"ui-layout-fixtures", "ui-layout"} {
-		if slices.Contains(needs, id) {
+		if slices.Contains(releaseNeeds, id) {
 			t.Errorf("semantic-release needs %s; until the first stable release it gates no release (Q-ARCH-457)", id)
+		}
+	}
+
+	// The nightly: the same parts and the same steps after select-leg, each only for a selected leg, and no selection anywhere.
+	night, ok := all["performance.yml"].Jobs["ui-layout"]
+	if !ok {
+		t.Fatal("performance.yml has no job ui-layout: nothing would render the screens a push leaves out")
+	}
+	var nightStrategy struct {
+		Matrix map[string]yaml.Node `yaml:"matrix"`
+	}
+	if err := night.Strategy.Decode(&nightStrategy); err != nil {
+		t.Fatalf("the strategy of the nightly's ui-layout: %v", err)
+	}
+	var nightParts []string
+	for _, v := range nightStrategy.Matrix["shard"].Content {
+		nightParts = append(nightParts, v.Value)
+	}
+	if !slices.Equal(nightParts, parts) {
+		t.Errorf("the nightly's ui-layout runs the parts %v, Test and Release %v; make ui-renders-parts-check checks one number", nightParts, parts)
+	}
+	for k := range night.Env {
+		if strings.HasPrefix(k, "UI_RENDERS_") {
+			t.Errorf("the nightly's ui-layout sets %s; it renders every screen", k)
+		}
+	}
+	var mine []step
+	for _, s := range night.Steps {
+		for k := range s.Env {
+			if strings.HasPrefix(k, "UI_RENDERS_") {
+				t.Errorf("the nightly's ui-layout step %q sets %s; it renders every screen", s.Name, k)
+			}
+		}
+		switch {
+		case s.Uses == "./.github/actions/select-leg" || s.Name == "Checkout":
+		case !strings.Contains(s.If, "steps.leg.outputs.run == 'true'"):
+			t.Errorf("the nightly's ui-layout step %q runs if %q; it runs only for a selected leg", s.Name, s.If)
+			mine = append(mine, s)
+		default:
+			mine = append(mine, s)
+		}
+	}
+	var theirs []step
+	for _, s := range legs.Steps {
+		if s.Name != "Checkout" {
+			theirs = append(theirs, s)
+		}
+	}
+	if len(mine) != len(theirs) {
+		t.Fatalf("the nightly's ui-layout has %d steps after select-leg, Test and Release's %d", len(mine), len(theirs))
+	}
+	for i := range mine {
+		a, b := mine[i], theirs[i]
+		if a.Name != b.Name || a.Run != b.Run || a.Uses != b.Uses || !maps.Equal(a.With, b.With) {
+			t.Errorf("step %d of the nightly's ui-layout is %q, Test and Release's %q: the two jobs run the same steps", i+1, a.Name, b.Name)
 		}
 	}
 }

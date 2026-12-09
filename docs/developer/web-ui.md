@@ -414,7 +414,8 @@ changed screen are looked at, in both schemes and at 390 px, before it is commit
 [rules.md](../projektplan/rules.md#2--hard-rules); the [checklist](ui-style-guide.md#checklist) of the style guide). A unit test or a browser
 journey that checks a value is not a look at the screen. It runs locally, and Test and Release runs it on every push with its
 layout checks, in parts: the job `ui-layout-fixtures` runs the checks' fixtures and the dialog states once, and each leg of the job
-`ui-layout` ("UI layout checks (screens, part i of n)") renders one part of the screens against a stack of its own ([Q-ARCH-1071](../spec/architecture.md#q-arch-1071--the-layout-checks-render-the-screens-in-parallel-legs-each-every-n-th-pair-of-screen-and-kind-of-user));
+`ui-layout` ("UI layout checks (screens, part i of n)") renders one part of the push's screens ([Which screens a push
+renders](#which-screens-a-push-renders)) against a stack of its own; the nightly's job `ui-layout` renders every screen ([Q-ARCH-1071](../spec/architecture.md#q-arch-1071--the-layout-checks-render-the-screens-in-parallel-legs-each-every-n-th-pair-of-screen-and-kind-of-user));
 a finding fails the job that finds it, and neither gates a release until the first stable release ([Q-ARCH-510](../spec/architecture.md#q-arch-510--the-layout-checks-of-the-ui-run-on-every-push-in-test-and-release-and-gate-no-release-until-the-first-stable-release),
 [releasing.md](releasing.md#ci)); a red run uploads its findings and the pictures of its failed screens. Decision:
 [Q-UI-304](../spec/api-and-ui.md#q-ui-304--make-ui-renders-renders-the-working-tree-through-the-dev-server-signs-the-three-kinds-of-user-in-through-a-provider-of-the-profile-and-seeds-through-the-api).
@@ -426,7 +427,9 @@ make ui-states                    # the dialogs' and the overlays' states, measu
 make ui-renders                   # every screen, into an empty .out/ui-renders
 make ui-renders GREP=repositories # the screens whose test title matches; the other pictures stay
 make ui-renders SHARD=2/6         # the second of six parts, as the second leg of CI renders it; the other pictures stay
-make ui-renders-parts-check       # the six parts against the whole pass, from Playwright's lists: seconds, nothing rendered (PARTS=n)
+UI_RENDERS_FORMATS=none make ui-renders   # what a push that changes no format renders: the screens of no format and each format's budget
+UI_RENDERS_FORMATS=deb make ui-renders    # ... and Debian's screens whole, as a push that changes Debian's code
+make ui-renders-parts-check       # the six parts against the pass of the nightly and of a push, from Playwright's lists: seconds, nothing rendered (PARTS=n)
 UI_RENDERS_LOCALE=de make ui-renders            # the screens marked `de`, in German, into .out/ui-renders-de
 UI_RENDERS_ENGINE=firefox make ui-renders GREP=vulnerabilities  # in Firefox (or webkit), into .out/ui-renders-firefox
 make ui-dev-down                  # when done (keeps the data)
@@ -446,9 +449,11 @@ each pair exactly once, differ by one pair at most, and a new screen joins one b
 A part loads `render.spec.ts` alone (the measurements run with the whole set and their `GREP`), leaves out the checks' fixtures
 (`make ui-layout-test` runs them, in CI the job `ui-layout-fixtures`) and keeps the pictures of the other parts, so parts run one after
 the other fill one contact sheet. `make ui-renders-parts-check` ([renders-parts-check.sh](../../deploy/ui-dev/renders-parts-check.sh))
-lists the tests with Playwright's `--list`, once for the whole pass and once per part, and fails on a screen in two parts or in none and on
-a spec file of `renders/` that no part loads; it renders nothing, needs no stack and takes about 5 s. The job `ui-layout-fixtures` runs it
-for the number of legs of `ui-layout`. The pipeline renders six parts in six legs ([Q-ARCH-1071](../spec/architecture.md#q-arch-1071--the-layout-checks-render-the-screens-in-parallel-legs-each-every-n-th-pair-of-screen-and-kind-of-user),
+lists the tests with Playwright's `--list`, once for the whole pass and once per part, for the nightly's pass and for a push's that names
+no format (`UI_RENDERS_FORMATS=none`), the lists of a pass side by side, and fails on a screen in two parts or in none, on a screen of a
+push's pass that the nightly's lacks and on a spec file of `renders/` that no part loads; it renders nothing, needs no stack and takes
+about 4.4 s on the development machine (6.4 s before, for the nightly's pass alone and one list after the other). The job
+`ui-layout-fixtures` runs it for the number of legs of `ui-layout`. The pipeline renders six parts in six legs ([Q-ARCH-1071](../spec/architecture.md#q-arch-1071--the-layout-checks-render-the-screens-in-parallel-legs-each-every-n-th-pair-of-screen-and-kind-of-user),
 [releasing.md](releasing.md#ci)); the German pass and another engine take the argument too.
 
 `UI_RENDERS_ENGINE=firefox` or `webkit` runs the same walk in that engine, its layout checks first in that engine; it is a look by
@@ -741,6 +746,35 @@ job `ui-layout` renders, with 0 failed and 0 layout findings: 1440, 1024 and 390
 the start page's projects and a project's repositories, 1,100 and 1,280 px for the list of every project's repositories and the
 start page's administrator's columns); a change rendered at 1440 and 390 px alone left the admin area's former list of repositories
 7 px wider than its region at 1,280 px (2026-11-21).
+
+### Which screens a push renders
+
+A screen is a format's when its ID names the format as a word (`setup-npm-local`, `package-version-deb-details`); every other screen
+is the same for every format. A push renders every screen of no format, each format's **budget** (at most 12 pairs of screen and kind
+of user: its creation form, its setup page, its settings, its package and its version, as far as it has them) and the whole of the
+formats it names; the nightly renders every screen
+([Q-ARCH-1096](../spec/architecture.md#q-arch-1096--a-push-renders-each-formats-screens-up-to-a-budget-and-the-whole-of-the-formats-it-changed)).
+
+| A push that changes | renders whole | the output `screens` of e2e-scope |
+|---|---|---|
+| a format's own code (its leg's paths; generic's and ClamAV's packages) | that format's screens | `deb` |
+| shared code, or a file under `web/` (not a unit test, not a browser journey) whose name names no format | npm's (the reference) | `npm` |
+| a file under `web/` (or `web/e2e/renders/`) whose name names a format | that format's | `ansible` |
+| only documentation, tests or another workflow | nothing beyond the budgets | `none` |
+| (a dispatch) | every screen | `all` |
+
+The rule is [selection.ts](../../web/e2e/renders/selection.ts) (`FORMATS`, `BUDGET`, `UI_RENDERS_FORMATS`), applied where
+`render.spec.ts` declares its tests, before the parts are counted; the decision is `screens_of` of
+[e2e-legs.sh](../../.github/scripts/e2e-legs.sh) (`e2e-legs.sh --screens` prints it per path). A new format adds its ID to `FORMATS` and
+to `SCREEN_FORMATS` of `e2e-legs.sh` and a budget; a new screen of a format renders on a push of that format and every night, and joins
+the budget only in place of another.
+
+| Held by | What |
+|---|---|
+| the load of `render.spec.ts` (every run, list and part) | a budget over 12 pairs, a budget's screen that is gone or another format's, a format with screens and no budget, a screen that names two formats |
+| [selection.spec.ts](../../web/e2e/renders/selection.spec.ts) (`make ui-layout-test`, milliseconds) | the same against the real screens; a push renders the budget of every format and every screen of no format; the nightly every screen |
+| `make ui-renders-parts-check` | each pair of a push's pass and of the nightly's in exactly one part |
+| [renderselection_test.go](../../internal/tools/ciworkflows/renderselection_test.go), [e2elegs_test.go](../../internal/tools/ciworkflows/e2elegs_test.go), [workflows_test.go](../../internal/tools/ciworkflows/workflows_test.go) | `FORMATS` and `SCREEN_FORMATS` are the registered formats; the output `screens` per path; the job `ui-layout` takes it, the nightly's job runs the same steps without it |
 
 ### Dialog states
 

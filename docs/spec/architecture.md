@@ -12092,7 +12092,7 @@ tier and nothing to another format's leg. Since then Q-ARCH-540 cut the e2e tier
 | 2 | The drain, switchover, failover and pod crash under a client's load, repeated across 12 nightly legs (331.2 minutes) | (a) keep the legs; (b) run `drain-load-b`, `-c` and `-e` in one leg again (about 16 runner minutes and as much of lane 1's wall a night); (c) move the scenarios of `vuln-long` onto the platform legs | **(a).** None of them grows with the number of formats: they are platform legs under npm's and NuGet's load, and `nuget-ha` no longer repeats `npm-ha` (Q-HA-488). (b) takes back Q-HA-242, whose single leg lost its runner three times; the cause then (the kind clusters' cgroup weight, fixed on 2026-11-18) may be gone, but only a dispatch of the joined leg shows it, for 2 % of a night. (c) would test the block of a vulnerability without the drain it must hold through. Revisited if lane 1 becomes the limit of a night that has to end earlier. |
 | 3 | Behaviour that is the same for every format inside the formats' e2e legs (21.0 minutes a push at the measurement; the mirror's clients-first test 11.0 across npm, NuGet and OCI) | (a) keep each format's case; (b) keep npm's alone, the others at the integration tier | **(a).** Since Q-ARCH-540 the NuGet and OCI cases run on a push only when their format changes, and once a night. Each is not a copy: NuGet's pass discovers through the catalog (`feed`) under `dotnet restore`, OCI's through the registry's catalog under pulls; what is the same (the bound of open requests, the preemption) is held in process by `TestR_REPO_055_AClientFetchThatHasToWaitPreemptsThePassOfAnotherProcess`. Each is a constant of its format. Revisited when a format's mirror source has an integration case with its discovery, which would leave the client case one small run. |
 | 4 | The formats' integration areas (30.2 minutes a push) | (a) every area on every push; (b) a format's areas only for its own code; (c) the cases that repeat a kit check move to the format contract's kit | **(a) and (c).** (b) is option (c) of [Q-ARCH-1060](#q-arch-1060--a-push-that-touches-one-format-runs-that-formats-leg-and-the-tiers-below-it-whole), not taken. (c) is the kit move (its first package landed on 2026-11-23, `test-cost.md` section 10); its later packages wait with the new formats (the owner's word of 2026-11-23), since they make room for them. The shards are cut by Q-ARCH-565's rule when one passes 43.5 minutes (31.4, 30.6, 32.3 and 27.9 minutes on average over the runs of 2026-11-20 to 2026-11-23). |
-| 5 | The layout checks of every screen (32.7 minutes a push at the measurement, 43.4 on average and 54.0 at most over 51 runs of 2026-11-20 to 2026-11-23; the screens named after a format 54.5 % of the shots; an average format adds about 183 s) | (a) every screen on every push in one job; (b) a format's screens only when that format or the UI changed; (c) the job cut in two by a rule on the screens when it nears its limit | **(a), with (c) as the rule when a green run passes 60 of its 75 minutes.** (b) saves nothing on a push that changes `web/`, which is every push that can move a screen. A format's screens are a constant of that format. (c) is built when the trigger is reached, by the screens' names as the integration shards are cut by the areas'. |
+| 5 | The layout checks of every screen (32.7 minutes a push at the measurement, 43.4 on average and 54.0 at most over 51 runs of 2026-11-20 to 2026-11-23; the screens named after a format 54.5 % of the shots; an average format adds about 183 s) | (a) every screen on every push; (b) a format's screens only when that format or the UI changed; (c) the job cut in parts by a rule on the screens; (d) each format's budget of screens on every push, its other screens when its own code changed, every screen nightly | **(c), then (d).** (c) was built when the trigger was reached ([Q-ARCH-1071](#q-arch-1071--the-layout-checks-render-the-screens-in-parallel-legs-each-every-n-th-pair-of-screen-and-kind-of-user): six legs since); it divides the time of a push and not its cost, which still grew by every format's screens. (d) is [Q-ARCH-1096](#q-arch-1096--a-push-renders-each-formats-screens-up-to-a-budget-and-the-whole-of-the-formats-it-changed): a format adds at most 12 pairs of screen and kind of user to a push it does not change. |
 | 6 | `vuln-long` and `vuln-pooler` (50.2 minutes a night) | (a) keep both; (b) fold `vuln-pooler` into a pooler leg under load; (c) the block asserted at a cheaper tier without the drain | **(a).** (b) is decided against by [Q-VULN-267](vulnerability-scanning.md#q-vuln-267--the-probe-of-variant-d-stays-in-its-own-set-no-pooler-leg-under-load-runs-the-profile-vuln); (c) would no longer test what R-VULN-029 asks: that a block holds through a drain and a failure. Neither leg grows with the number of formats. |
 
 **Choice:** as in the table. **Rationale:** of the six, the ones that grew with every format were the e2e tier of a push (cut by
@@ -12248,7 +12248,7 @@ ran on the development machine only; a defect the owner objected to more than on
 filter of its own, because a leg that skips by path is green without having looked (F-148). A red run is worked on until its cause
 is fixed, as every red leg is (Q-ARCH-457). **Rationale:** the owner wants the checks in CI, and the stage rule keeps releases free
 of a long leg. With the first stable release the job joins the `needs` of Semantic Release with the full gate; the test
-`TestTheUILayoutChecksRunEveryScreenAndHoldNoRelease` ([workflows_test.go](../../internal/tools/ciworkflows/workflows_test.go))
+`TestTheUILayoutChecksRenderEveryScreenNightlyAndEachFormatsBudgetOnAPush` ([workflows_test.go](../../internal/tools/ciworkflows/workflows_test.go))
 changes with it.
 
 **Applied:** [release.yml](../../.github/workflows/release.yml) (`ui-layout-fixtures` and the legs of `ui-layout` since
@@ -13773,7 +13773,7 @@ seed, 0.4 of teardown; the fixtures and the dialog states took 1.6 more.
 (fixtures and dialog states)", no stack, no Go, 30 minutes) for what runs once. The legs do not wait for it: a red run of it means that
 the legs' verdicts do not count either. The part is computed in [paths.ts](../../web/e2e/renders/paths.ts) (`UI_RENDERS_SHARD`, `inShard`)
 and applied where `render.spec.ts` declares its tests; a part skips the fixtures in `renders.sh` and does not empty the pictures' folder.
-`TestTheUILayoutChecksRunEveryScreenAndHoldNoRelease` ([workflows_test.go](../../internal/tools/ciworkflows/workflows_test.go)) holds that
+`TestTheUILayoutChecksRenderEveryScreenNightlyAndEachFormatsBudgetOnAPush` ([workflows_test.go](../../internal/tools/ciworkflows/workflows_test.go)) holds that
 the matrix numbers the parts 1 to n and holds nothing else, that the one render step passes `${{ matrix.shard }}/${{ strategy.job-total }}`
 and nothing that narrows it, that each leg uploads under a name of its own, and that `ui-layout-fixtures` runs
 `make ui-renders-parts-check PARTS=n` for the matrix's n. That check ([renders-parts-check.sh](../../deploy/ui-dev/renders-parts-check.sh))
@@ -14262,6 +14262,53 @@ one no test of its set runs, a spec in `tests/` that opens another format's repo
 
 At 25 formats: `access-long` stays as it is; a format that gets journeys adds its own journeys and about 15 to 35 s of Node.js setup to
 its own leg, nothing to another's.
+
+### Q-ARCH-1096 · A push renders each format's screens up to a budget, and the whole of the formats it changed
+
+Status: **Decided by the development agent** (step 4.2 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects. Rewrites row 5 of
+[Q-ARCH-1063](#q-arch-1063--where-the-minutes-of-the-suite-are-each-of-the-six-ranked-costs-decided).
+
+Context: every push rendered every screen, 969 pairs of screen and kind of user on 2026-12-09 in six legs of about 24 minutes each
+(8 that do not depend on the screens and 5.8 s a pair: 17.5 s of a browser over three browsers, [test-cost.md](../developer/test-cost.md#35d-the-parts-of-the-render-set-q-arch-1071-2026-11-26)),
+so about 140 runner minutes a push. 408 of the pairs are a format's (by the format's name in the screen's ID: npm 123, OCI 100, Ansible 71, Debian 49,
+NuGet 37, generic 15, ClamAV 13), 561 are no format's. With 25 formats of today's mean size a push would render about 2,000 pairs,
+and every new format's screens on every push, whatever it changed.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every screen on every push, as now | Nothing changes | A push sees every screen | Grows with every format; at 25 formats about 2,000 pairs a push |
+| (b) A format's other screens when its own code changes or `web/` changes (the plan's wording) | `web/` counts as every format's | Every UI change renders every screen | 613 of the 1,588 commits on main since 2026-11-25 changed `web/`, and under (b) each renders every screen: (b) costs those pushes what (a) costs and grows the same way |
+| (c) A budget per format on every push; the whole of a format when its own code changes, npm's (the reference) for shared code and `web/`; every screen nightly (chosen) | `UI_RENDERS_FORMATS` from the output `screens` of e2e-scope | The cost of a push that changes no format is constant per format, as the e2e legs' (Q-ARCH-540); the reference sees what shared code changes, as npm's leg does | A change of shared code or of a screen every format uses shows on another format's rest of screens only in the nightly; a new screen of a format renders on a push of that format and every night |
+| (d) The screens a push's diff touches (the walk's file, the component's selector) | A map from files to screens | The least rendering | A map nobody keeps, and a screen is built from many components: a change of one would miss the screens that use it |
+
+**Choice:** (c). **Rationale:** it is the rule of the e2e legs applied to the screens, so a format adds a constant (at most 12 pairs)
+to a push it does not change and its whole set to a push that changes it, and (b) would save nothing. The budget is each format's
+creation form, setup page, settings, package and version as far as it has them, the screens a change of shared code most often moves; the
+rest of a format is found within a day, as another format's client is for the e2e legs. A local run before a commit (hard rule 11)
+renders the screens a change touches with `GREP`, which this does not change.
+
+**Applied:**
+
+| Where | What |
+|---|---|
+| [selection.ts](../../web/e2e/renders/selection.ts) | `FORMATS` (the registered formats), `BUDGET` per format (at most `BUDGET_PAIRS` = 12), `UI_RENDERS_FORMATS` (`all`, `none` or a list); `render.spec.ts` declares only the screens the selection renders, before the parts are counted, and fails to load when a budget is broken |
+| [e2e-legs.sh](../../.github/scripts/e2e-legs.sh) | the output `screens` (rule 3 of its header): the formats whose leg the push starts, npm for shared code and for a file under `web/` named after no format, the format a file under `web/` is named after, generic and ClamAV for their packages, `all` on a dispatch, npm when the change cannot be judged |
+| [release.yml](../../.github/workflows/release.yml) | `ui-layout` needs `e2e-scope`, runs if `!cancelled()` and passes its output as `UI_RENDERS_FORMATS` (an empty output renders every screen) |
+| [performance.yml](../../.github/workflows/performance.yml) | the job `ui-layout`: the same six parts and steps, behind select-leg, without a selection |
+| [renders-parts-check.sh](../../deploy/ui-dev/renders-parts-check.sh) | checks the parts of the nightly's pass and of a push's that names no format |
+
+Held by `budgetProblems` at every load of the render set, [selection.spec.ts](../../web/e2e/renders/selection.spec.ts),
+`TestTheUILayoutChecksRenderEveryScreenNightlyAndEachFormatsBudgetOnAPush`, `TestE2ELegsDecideWhichFormatsScreensRenderWhole` and
+`TestTheRenderSetKnowsEveryRegisteredFormat`.
+
+| Push | Pairs (`--list`, measured) | Runner minutes (derived: 8 a leg and 5.8 s a pair) |
+|---|---:|---:|
+| before, every push | 969 | about 140 (a leg about 24) |
+| no format changed (`none`) | 630 | about 109 (a leg about 18) |
+| shared code or `web/` (`npm`) | 742 | about 120 (a leg about 20) |
+| the nightly, once a day | 969 | about 140, on the standard runners |
+| at 25 formats, no format changed | 561 + at most 25 × 12 = 861 | about 131 (against about 2,000 pairs and 240 minutes under (a)) |
 
 ## What this does not cover
 

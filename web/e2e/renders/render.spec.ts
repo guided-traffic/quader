@@ -9,6 +9,7 @@ import { settle } from './settle';
 import { staleDocsShots } from './docs-shots';
 import { Kind } from './seed';
 import { KEEP_OPEN, Screen, screens } from './screens';
+import { budgetProblems, rendered, selection } from './selection';
 
 /**
  * The renders of `make ui-renders` (hard rule 11 of docs/projektplan/rules.md; docs/developer/web-ui.md#renders-of-every-screen):
@@ -51,10 +52,15 @@ export interface Shot {
   readonly allowedFindings: readonly (LayoutFinding & { readonly why: string })[];
 }
 
-// The German pass renders the screens marked `de` (Q-UI-1048): their walks find no control by an English word. A run of one part
-// (UI_RENDERS_SHARD) declares the pairs of screen and kind of user at its places of this order, and no other.
+// The budgets of the formats' screens hold before anything is declared (selection.ts, Q-ARCH-1096): a run, a part or a list fails at once.
+const problems = budgetProblems(screens);
+if (problems.length > 0) throw new Error(`the screens' budgets (renders/selection.ts):\n${problems.join('\n')}`);
+
+// The German pass renders the screens marked `de` (Q-UI-1048): their walks find no control by an English word. A run declares the
+// screens its selection renders (UI_RENDERS_FORMATS, selection.ts), and a run of one part (UI_RENDERS_SHARD) the pairs of screen and
+// kind of user at its places of that order, and no other.
 let place = 0;
-for (const screen of locale === 'de' ? screens.filter((s) => s.de) : screens) {
+for (const screen of (locale === 'de' ? screens.filter((s) => s.de) : screens).filter((s) => rendered(s.id, selection))) {
   for (const kind of locale === 'de' && Array.isArray(screen.de) ? screen.de : screen.kinds) {
     if (!inShard(place++)) continue;
     test(`${screen.id} as ${kind}`, { tag: `@${kind}` }, async ({ page }) => {

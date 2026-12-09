@@ -1,0 +1,95 @@
+import type { Screen } from './screens';
+
+/**
+ * Which screens a run of the render set renders (UI_RENDERS_FORMATS; Q-ARCH-1096, docs/developer/web-ui.md#renders-of-every-screen).
+ * A screen is a format's when its ID names the format as a word (`setup-npm-local`, `package-version-deb-details`); every other screen
+ * is the same for every format and renders in every run. A format's screens render in a run of a push only as far as its budget names
+ * them, unless the run names the format, which Test and Release does when the push changed that format's own code (and for npm, the
+ * reference, when it changed shared code or `web/`; `.github/scripts/e2e-legs.sh`, the output `screens` of e2e-scope). The nightly
+ * names none and renders every screen.
+ *
+ *   UI_RENDERS_FORMATS   unset, empty or `all`: every screen; `none`: the screens of no format and every format's budget; a list of
+ *                        formats (`npm,deb`): those formats' screens whole, the others' budgets
+ */
+
+/** The formats the render set knows, by their IDs: every format internal/formats/all registers (a workflow test holds the list). */
+export const FORMATS = ['ansible', 'clamav', 'deb', 'generic', 'npm', 'nuget', 'oci'] as const;
+export type Format = (typeof FORMATS)[number];
+
+/** The most pairs of screen and kind of user a format's budget may name: its push cost is this constant, whatever its screens are. */
+export const BUDGET_PAIRS = 12;
+
+/**
+ * Each format's screens of every push: its creation form, its setup page, its settings, its package and its version, as far as the
+ * format has them. A format's other screens render when its own code changed, and every night.
+ */
+export const BUDGET: Readonly<Record<Format, readonly string[]>> = {
+  ansible: ['new-ansible-local', 'setup-ansible-local', 'repository-settings-ansible', 'package-ansible-versions', 'package-version-ansible-details'],
+  clamav: ['clamav-setup', 'clamav-databases', 'clamav-database', 'clamav-version-details'],
+  deb: ['new-deb-local', 'setup-deb', 'repository-settings-deb', 'repository-settings-deb-keys', 'package-deb', 'package-version-deb-details'],
+  generic: ['setup-generic', 'repository-generic', 'repository-settings-generic', 'repository-settings-generic-advanced'],
+  npm: ['new-npm-local', 'setup-npm-local', 'repository-settings-npm-local', 'package-npm-versions', 'package-version-npm-details'],
+  nuget: ['new-nuget-local', 'setup-nuget', 'repository-settings-nuget-remote', 'package-nuget-versions', 'package-version-nuget', 'package-version-nuget-details'],
+  oci: ['new-oci-local', 'setup-oci-local', 'repository-settings-oci-remote', 'package-oci', 'package-version-oci-details'],
+};
+
+/** The formats a screen's ID names as words; a screen of one format names one. */
+export function formatsOf(id: string): Format[] {
+  const words = id.split('-');
+  return FORMATS.filter((f) => words.includes(f));
+}
+
+/** What a run renders: every screen, or the screens of no format, the budgets and the whole of the formats named. */
+export type Selection = 'all' | ReadonlySet<Format>;
+
+export function parseSelection(value: string | undefined): Selection {
+  const v = (value ?? '').trim();
+  if (v === '' || v === 'all') return 'all';
+  if (v === 'none') return new Set();
+  const named = v.split(/[\s,]+/).filter((n) => n !== '');
+  const unknown = named.filter((n) => !(FORMATS as readonly string[]).includes(n));
+  if (unknown.length > 0) {
+    throw new Error(`UI_RENDERS_FORMATS=${v}: ${unknown.join(', ')} is no format of the render set (${FORMATS.join(', ')}); or all, or none`);
+  }
+  return new Set(named as Format[]);
+}
+
+/** Whether a run of the selection renders the screen. */
+export function rendered(id: string, selection: Selection): boolean {
+  if (selection === 'all') return true;
+  const [format] = formatsOf(id);
+  return format === undefined || selection.has(format) || BUDGET[format].includes(id);
+}
+
+/** The run's selection, from UI_RENDERS_FORMATS. */
+export const selection: Selection = parseSelection(process.env['UI_RENDERS_FORMATS']);
+
+/**
+ * What is wrong with the budgets against the screens: a budget over BUDGET_PAIRS, a budget's screen that does not exist or is another
+ * format's, a format with screens and no budget, a screen that names two formats. Empty when nothing is.
+ */
+export function budgetProblems(screens: readonly Pick<Screen, 'id' | 'kinds'>[]): string[] {
+  const problems: string[] = [];
+  const byId = new Map(screens.map((s) => [s.id, s]));
+  const withScreens = new Set<Format>();
+  for (const s of screens) {
+    const [first, ...more] = formatsOf(s.id);
+    if (more.length > 0) problems.push(`the screen ${s.id} names the formats ${[first, ...more].join(' and ')}; a screen is one format's or none's`);
+    if (first !== undefined) withScreens.add(first);
+  }
+  for (const format of FORMATS) {
+    let pairs = 0;
+    for (const id of BUDGET[format]) {
+      const s = byId.get(id);
+      if (s === undefined) {
+        problems.push(`the budget of ${format} names ${id}, which is no screen`);
+        continue;
+      }
+      if (formatsOf(id)[0] !== format) problems.push(`the budget of ${format} names ${id}, which is not a screen of ${format}`);
+      pairs += s.kinds.length;
+    }
+    if (pairs > BUDGET_PAIRS) problems.push(`the budget of ${format} renders ${pairs} pairs of screen and kind of user on every push; at most ${BUDGET_PAIRS}`);
+    if (withScreens.has(format) && BUDGET[format].length === 0) problems.push(`${format} has screens and no budget: a push would render none of them`);
+  }
+  return problems;
+}

@@ -10803,10 +10803,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-303 questions on [spec/architecture.md](spec/architecture.md).
+304 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 303 questions</summary>
+<summary>Q-ARCH: 304 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11113,6 +11113,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1083](spec/architecture.md#q-arch-1083--a-replica-of-the-in-process-harness-publishes-no-documentation-files-unless-its-test-names-them) | A replica of the in-process harness publishes no documentation files unless its test names them | Decided by the development agent | (a) `app.Options.DocsAssets` replaces the site's files below `/docs/_/` (tests only); the harness passes an empty tree unless `ReplicaOptions.Docs` names one | — |
 | [Q-ARCH-1084](spec/architecture.md#q-arch-1084--the-integration-areas-keep-one-installation-per-test-no-case-runner) | The integration areas keep one installation per test: no case runner | Decided by the development agent | (a) One installation per test, as now | — |
 | [Q-ARCH-1095](spec/architecture.md#q-arch-1095--a-formats-browser-journeys-run-in-its-own-leg-and-the-harness-starts-none) | A format's browser journeys run in its own leg, and the harness starts none | Decided by the development agent | (a) A format's journeys in its leg, the harness and the screens on no format's list | — |
+| [Q-ARCH-1096](spec/architecture.md#q-arch-1096--a-push-renders-each-formats-screens-up-to-a-budget-and-the-whole-of-the-formats-it-changed) | A push renders each format's screens up to a budget, and the whole of the formats it changed | Decided by the development agent | (c) A budget per format on every push; the whole of a format when its own code changes, npm's (the reference) for shared code and `web/`; every screen nightly | — |
 
 </details>
 

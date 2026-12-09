@@ -21,6 +21,8 @@
 # long transfers and R-HA-038 through the Ingress and through an HTTPRoute, E5.5); job e2e-alerts runs the set alerts (the alerts of R-HA-045 in their
 # R-HA-052 scenarios and "Maintenance stays quiet", E5.5; GitHub-hosted). Job fuzz-stored-format fuzzes the readers of the stored
 # format of an encrypted connection, five targets for five minutes each (storage.md R-STOR-091), on a self-hosted runner beside the lanes.
+# Job ui-layout renders every screen of the UI layout checks in six parts on self-hosted runners beside the lanes; a push renders
+# only each format's budget of screens and the whole of the formats it changed (Q-ARCH-1096).
 # The perf jobs start after every kind leg of this workflow has finished, so they measure on the large VM without this workflow's
 # clusters beside them (Q-ARCH-325; a Test and Release run that starts meanwhile can still share the VM): job latency enforces the p99 bounds of P-13 (change propagation) and P-14 (job pick-up) with Valkey available, against
 # the integration stack (R-ARCH-027, Q-ARCH-220), and job vuln-perf, after latency, runs the performance run of the vulnerability scanning
@@ -432,6 +434,161 @@ jobs:
           path: internal/blob/blobcrypt/testdata/fuzz/
           if-no-files-found: ignore
           retention-days: 14
+
+  # Every screen of the render set, every night (Q-ARCH-1096): a push renders the screens of no format, every format's budget and
+  # the whole of the formats it changed (job ui-layout of Test and Release, the same steps with UI_RENDERS_FORMATS); what only a
+  # format's other screens show of a change of shared code or web/ is found here within a day. Six parts on the standard runners,
+  # beside the lanes; the parts are checked against the whole pass in Test and Release (make ui-renders-parts-check).
+  ui-layout:
+    name: UI layout checks (every screen, part ${{ matrix.shard }} of ${{ strategy.job-total }})
+    if: ${{ !inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',ui-layout,') }}
+    runs-on: self-hosted
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select the leg (the sets of a dispatch; on the schedule, a recent full run)
+        id: leg
+        uses: ./.github/actions/select-leg
+        with:
+          leg: ui-layout
+          job: ui-layout
+          sets: ${{ inputs.sets }}
+          token: ${{ github.token }}
+
+      - name: Install the shared library the pinned Node.js loads
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          # Node.js 26 links libatomic.so.1, which the runner image does not ship (Q-ARCH-218).
+          .github/scripts/apt-install.sh libatomic1
+
+      - name: Set up Node.js
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Set up Go
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 5
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Download the Go modules of go.sum
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 10
+        uses: ./.github/actions/go-modules
+
+      - name: Install build tools
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 9
+        uses: ./.github/actions/build-tools
+        with:
+          commands: curl
+
+      - name: Install the Docker Compose plugin (the UI development services)
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 9
+        run: |
+          set -euo pipefail
+          docker compose version >/dev/null 2>&1 || .github/scripts/apt-install.sh docker-compose-v2
+          docker compose version
+
+      - name: Log in to Docker Hub (service image pulls)
+        if: steps.leg.outputs.run == 'true'
+        uses: docker/login-action@v4
+        with:
+          username: guidedtraffic
+          password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
+      - name: Install the web workspace and the browser
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 20
+        working-directory: web
+        run: |
+          set -euo pipefail
+          npm ci
+          # The browser build is the one the locked @playwright/test version names (one version per tool), through the
+          # script that installs its system libraries only where they are missing. The screens are rendered in Chromium.
+          ../.github/scripts/playwright-install.sh chromium
+
+      - name: Render the screens of this part and check their layout
+        if: steps.leg.outputs.run == 'true'
+        run: make ui-renders SHARD=${{ matrix.shard }}/${{ strategy.job-total }}
+
+      # The evidence of a red run: the findings, the report and the pictures of the screens that failed, as an artifact of a
+      # short life; the renders are never committed. A green run keeps the report alone.
+      - name: Collect the pictures of the failed screens
+        if: failure() && steps.leg.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          out=.out/ui-layout-evidence
+          mkdir -p "$out"
+          cp .out/ui-renders/failures.txt .out/ui-renders/report.json "$out/" 2>/dev/null || true
+          node -e '
+            const fs = require("fs"), path = require("path");
+            const dir = ".out/ui-renders/.manifest";
+            if (!fs.existsSync(dir)) process.exit(0);
+            for (const f of fs.readdirSync(dir)) {
+              const m = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+              if (m.failures.length > 0) for (const s of m.shots) console.log(s.file);
+            }' | while read -r file; do
+            mkdir -p "$out/$(dirname "$file")"
+            cp ".out/ui-renders/$file" "$out/$file" 2>/dev/null || true
+          done
+          # What Playwright kept of each failed screen: the page as it stood and the call that stopped it.
+          if [ -d .out/ui-renders/.results ]; then
+            (cd .out/ui-renders/.results && find . -name 'error-context.md' -print | while read -r file; do
+              mkdir -p "../../ui-layout-evidence/results/$(dirname "$file")"
+              cp "$file" "../../ui-layout-evidence/results/$file"
+            done)
+          fi
+
+      - name: Upload the findings and the pictures of the failed screens
+        if: failure() && steps.leg.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-layout-findings-${{ matrix.shard }}
+          path: .out/ui-layout-evidence
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Upload the render report
+        if: success() && steps.leg.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-layout-report-${{ matrix.shard }}
+          path: .out/ui-renders/report.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Logs of Quader, the dev server and the services (failure only)
+        if: failure() && steps.leg.outputs.run == 'true'
+        run: |
+          tail -n 200 .out/ui-renders.backend.log .out/ui-renders.web.log 2>/dev/null || true
+          for c in $(docker ps -a --filter "name=quader-ui-dev-" --format '{{.Names}}'); do
+            echo "::group::logs of $c"
+            docker logs --timestamps "$c" 2>&1 | tail -n 200 || true
+            echo "::endgroup::"
+          done
+
+      - name: Stop the UI development services and remove their data
+        if: always() && steps.leg.outputs.run == 'true'
+        run: make ui-dev-down PURGE=1
 
   # Q-ARCH-325: the perf jobs start after every large leg has finished (!cancelled() lets them run when a leg failed), and vuln-perf
   # after latency, so that no perf job shares the large class with another job of this workflow or with the other perf job. latency

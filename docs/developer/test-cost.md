@@ -663,6 +663,12 @@ Measured [V] on the development machine on 2026-11-26 (instance 7, the stack run
 139, 139, 139, 138 and 138 pairs, 693 together, each once and none failed, in 14.8, 13.7, 13.6, 11.4 and 11.4 min, the seed included.
 `make ui-renders-parts-check` (the parts' lists against the whole pass's, nothing rendered) takes about 5 s and runs in the fixtures' job.
 
+*Since the budgets of the formats' screens ([Q-ARCH-1096](../spec/architecture.md#q-arch-1096--a-push-renders-each-formats-screens-up-to-a-budget-and-the-whole-of-the-formats-it-changed), 2026-12-09):*
+the set has 969 pairs in six legs, 408 of them a format's [V, `--list`]. A push that changes no format lists 630 (105 a leg), one of
+shared code or `web/` 742 (npm's whole), the nightly 969 [V, `--list` with `UI_RENDERS_FORMATS` none, npm and unset]; at 5.8 s a pair
+and 8 minutes a leg about 109, 120 and 140 runner minutes [I]. `make ui-renders-parts-check` checks both passes, the lists of a pass side
+by side: 4.4 s against 6.4 s before on the development machine [V].
+
 Data: none added; each leg seeds the whole set (the seed is the same for every part) and renders its part's pictures. The cost per push
 is about 37 runner minutes more (+48 %), four more stacks of 7.9 min and the fixtures' job of about 6 min; the layout checks end about 22
 min after they start instead of 77. A leg grows by about 1.2 min a day at the week's rate and passes the 30 min at which a leg is added in
