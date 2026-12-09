@@ -33,7 +33,7 @@ import { ClientCommandMenu } from './client-command-menu';
 import { StatusBadgeMenu } from './status-badge-menu';
 import { BadgeHolder } from './status-badges';
 import { VersionSwitch } from './version-switch';
-import { clamavInstallNote, versionCommandFacts } from './version-command';
+import { clamavInstallNote, versionCommandFacts, withoutBlocked } from './version-command';
 import { arrivedLabel, contentShapeOf, leadsWithDocumentation } from '../repositories/content-shape';
 import { EXTERNAL_REL, packageCommands, versionCommands } from '../../features/packages/package-links';
 import { ImageDetails } from './image-details';
@@ -718,7 +718,10 @@ export class PackageVersionView {
    */
   protected readonly commandFacts = computed(() => {
     const d = this.detail();
-    return d ? versionCommandFacts(d, this.clamavClosed()) : null;
+    if (!d) return null;
+    // A command the vulnerability gate would refuse is not offered either (Q-UI-1882): the report's "Blocked in" decides.
+    const facts = versionCommandFacts(d, this.clamavClosed());
+    return { ...facts, command: withoutBlocked(facts.command, d, this.blockedIn()) };
   });
   protected readonly command = computed(() => this.commandFacts()?.command ?? null);
   /** The repositories of the head's commands with the answer's mark of each whose status badges answer a state (R-API-087). */

@@ -3730,6 +3730,29 @@ async function* disabledVersion(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * A version the vulnerability gate blocks (R-VULN-015, Q-UI-1882): first in one repository that holds it, where the head's Install
+ * leaves it out and keeps the others; then in every one, where the head has no button and one sentence under the facts says why while
+ * the banner "Blocked in" names them. The render database blocks no version, so the report is answered in the browser.
+ */
+async function* blockedVersion(page: Page): AsyncGenerator<string> {
+  const report = `**/api/v1/packages/*/versions/${gradedPackage.version}/vulnerabilities`;
+  await answerWith(page, report, (b) => ({
+    ...b,
+    repositories: (b['repositories'] as Record<string, unknown>[]).map((r, i) => (i === 0 ? { ...r, blocked: true, blockReason: 'triage' } : r)),
+  }));
+  await expect(page.locator('main .banner-warning').first()).toBeVisible();
+  yield 'one';
+  await page.unroute(report);
+  await answerWith(page, report, (b) => ({
+    ...b,
+    repositories: (b['repositories'] as Record<string, unknown>[]).map((r) => ({ ...r, blocked: true, blockReason: 'triage' })),
+  }));
+  await expect(page.locator('main [data-testid="install-blocked"]')).toBeVisible();
+  yield 'every';
+  await page.unroute(report);
+}
+
+/**
  * The shared error notice in each of its states (R-UI-042, G5-20), on a list whose read the walk answers in the browser: a refusal for a
  * moment (503) with **Retry**, which stands on the line of the notice's text (R-UI-175); a problem whose code the app does not know, with
  * the server's sentence, the request ID, its **Copy** and the hint to give it to an administrator; and a refusal the app words itself
@@ -4442,6 +4465,8 @@ export const screens: readonly Screen[] = [
   { id: 'package-version-npm-long-name', path: ver(P, longNamePackage, '0.4.0'), kinds: ['plain'] },
   // Its repositories disabled: no command, no Download, one sentence (Q-UI-965), as the file of a disabled repository.
   { id: 'package-version-disabled', path: ver(P, npmPackage, '1.1.0'), kinds: ['plain'], walk: disabledVersion },
+  // A version blocked for a vulnerability in one and in every repository that holds it (Q-UI-1882): no Install through a blocking one.
+  { id: 'package-version-vuln-blocked', path: ver(P, gradedPackage, gradedPackage.version), kinds: ['plain', 'admin'], walk: blockedVersion, de: ['plain'] },
   // The tab's findings narrowed by a segment of the card's bar (Q-UI-379).
   { id: 'package-version-npm-graded-critical', path: `${ver(P, gradedPackage, gradedPackage.version)}?severity=critical`, kinds: ['plain'] },
   { id: 'package-version-oci', path: ver(P, ociPackage, '1.4.0'), kinds: all, tables: 'quader-data-table.version-files', de: true },

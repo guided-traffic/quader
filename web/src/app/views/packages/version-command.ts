@@ -30,7 +30,7 @@ const CLAMAV_REF = upstreamName(CLAMAV_KEY);
 export type VersionCommand =
   | { readonly kind: 'menu'; readonly repository: string; readonly repositories: readonly string[] }
   | { readonly kind: 'clamav'; readonly setup: readonly string[] }
-  | { readonly kind: 'note'; readonly note: ValueText; readonly cause: 'undelivered' | 'disabled' | 'system' | 'refused' }
+  | { readonly kind: 'note'; readonly note: ValueText; readonly cause: 'undelivered' | 'disabled' | 'system' | 'refused' | 'blocked' }
   | { readonly kind: 'none' };
 
 /**
@@ -129,6 +129,27 @@ export function versionCommand(format: string, version: PackageVersion, clamavCl
   }
   const held = version.repositories[0];
   return held ? { kind: 'note', cause: 'system', note: valueText(() => systemClientSentence(upstreamKeyOf(held.key), 'version')) } : { kind: 'none' };
+}
+
+/**
+ * The head's command once the version's vulnerability report is read (Q-UI-1882): a repository the report names as blocking the version's
+ * download (R-VULN-015, the banner "Blocked in") is left out of the menu, and a virtual repository once every repository that holds the
+ * version blocks it, since its members resolve to those. The menu starts again at a virtual repository, else a local one. Where none is
+ * left the head has no button and one sentence says why; the banner names the repositories. Every other command passes unchanged.
+ */
+export function withoutBlocked(command: VersionCommand, version: PackageVersion, blocked: readonly string[]): VersionCommand {
+  if (command.kind !== 'menu' || blocked.length === 0) return command;
+  const holders = version.repositories.filter((r) => r.class !== 'virtual' && r.available);
+  const everyHolderBlocks = holders.length > 0 && holders.every((r) => blocked.includes(r.key));
+  const classOf = (key: string): string | undefined => version.repositories.find((r) => r.key === key)?.class;
+  const left = command.repositories.filter((key) => (classOf(key) === 'virtual' ? !everyHolderBlocks : !blocked.includes(key)));
+  const first = left.find((k) => classOf(k) === 'virtual') ?? left.find((k) => classOf(k) === 'local') ?? left[0];
+  if (first) return { kind: 'menu', repository: first, repositories: [first, ...left.filter((k) => k !== first)] };
+  return {
+    kind: 'note',
+    cause: 'blocked',
+    note: valueText(() => $localize`:@@pkg.install.blocked:Every repository that holds this version blocks its download for a vulnerability: the banner below names them.`),
+  };
 }
 
 /**

@@ -1,6 +1,6 @@
 import { PackageVersion } from '../../api/packages-api';
 import { FakePackagesApi } from '../../api/testing/fakes-packages';
-import { VersionCommand, clientRepositories, versionCommand } from './version-command';
+import { VersionCommand, clientRepositories, versionCommand, withoutBlocked } from './version-command';
 import { ValueText, plainText } from '../../shared/value-list';
 
 const at = '2026-11-21T06:30:12.000Z';
@@ -100,6 +100,28 @@ describe('What the head of a version page offers a client', () => {
     const held = await version([{ key: 'upstream/clamav', class: 'remote', publishedAt: at, available: true, badge: false }]);
     expect(versionCommand('clamav', held, false)).toEqual({ kind: 'clamav', setup: ['/projects', 'upstream', 'repositories', 'clamav', 'setup'] });
     expect(versionCommand('clamav', held, true)).toMatchObject({ kind: 'note', cause: 'system' });
+  });
+
+  it('R-VULN-015 a repository the vulnerability gate blocks the version in is not offered; blocked everywhere, one sentence says why', async () => {
+    const held = await version([
+      { key: 'web/npm-all', class: 'virtual', publishedAt: at, available: true, badge: false },
+      { key: 'web/npm-local', class: 'local', publishedAt: at, available: true, badge: false },
+      { key: 'web/npm-remote', class: 'remote', publishedAt: at, available: true, badge: false },
+    ]);
+    const menu = versionCommand('npm', held, false);
+    // Nothing blocked: the command is the head's as before.
+    expect(withoutBlocked(menu, held, [])).toBe(menu);
+    // Blocked in the local one: the virtual one still reaches the remote's copy, so it stays first.
+    expect(withoutBlocked(menu, held, ['web/npm-local'])).toEqual({ kind: 'menu', repository: 'web/npm-all', repositories: ['web/npm-all', 'web/npm-remote'] });
+    // Blocked in every repository that holds it: the virtual one resolves to those, so no client can install it.
+    expect(said(withoutBlocked(menu, held, ['web/npm-local', 'web/npm-remote']))).toEqual({
+      kind: 'note',
+      cause: 'blocked',
+      note: 'Every repository that holds this version blocks its download for a vulnerability: the banner below names them.',
+    });
+    // Another note is not the gate's to change.
+    const disabled = await version([{ key: 'web/npm-local', class: 'local', publishedAt: at, available: false, badge: false }]);
+    expect(withoutBlocked(versionCommand('npm', disabled, false), disabled, ['web/npm-local'])).toMatchObject({ kind: 'note', cause: 'disabled' });
   });
 
   it('a format without clients offers nothing', async () => {

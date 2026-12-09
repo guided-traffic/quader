@@ -89423,5 +89423,14 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="pkg.install.blocked">
+      <notes>
+        <note category="location">src/app/views/packages/version-command.ts:112</note>
+      </notes>
+      <segment>
+        <source>Every repository that holds this version blocks its download for a vulnerability: the banner below names them.</source>
+        <target>Jedes Repository, das diese Version enthält, sperrt ihren Download wegen einer Schwachstelle: Der Hinweis darunter nennt sie.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

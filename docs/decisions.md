@@ -14480,10 +14480,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-958 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+959 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 958 questions</summary>
+<summary>Q-UI: 959 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15445,6 +15445,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1876](spec/api-and-ui.md#q-ui-1876--an-expiry-that-has-passed-is-amber-with-expired-under-it-for-a-trust-anchor-and-a-signing-identity-alike) | An expiry that has passed is amber with "expired" under it, for a trust anchor and a signing identity alike | Decided by the development agent on 2026-12-09 | (a) Amber, the status class `warn`, with "expired" in grey under it, in both lists | — |
 | [Q-UI-1877](spec/api-and-ui.md#q-ui-1877--the-project-switcher-lists-the-project-upstream-under-built-in-not-under-your-projects) | The project switcher lists the project upstream under Built-in, not under Your projects | Decided by the development agent on 2026-12-09 | (a) A heading **Built-in** of its own with the project, above **Your projects**, while it matches the search; **Your projects** only while one of the caller's projects matches, and "No project matches." under it when none does at all | — |
 | [Q-UI-1878](spec/api-and-ui.md#q-ui-1878--another-error-under-docs-is-a-page-for-a-browser-and-a-problem-body-for-every-other-client) | Another error under /docs is a page for a browser, and a problem body for every other client | Decided by the development agent on 2026-12-09 | (a). | — |
+| [Q-UI-1882](spec/api-and-ui.md#q-ui-1882--a-repository-the-vulnerability-gate-blocks-the-version-in-offers-no-install-command-for-it) | A repository the vulnerability gate blocks the version in offers no install command for it | Decided by the development agent on 2026-12-09, revising the last sentence of [Q-UI-882](spec/api-and-ui.md#q-ui-882--a-file-the-gate-refuses-offers-no-download-and-its-fact-says-why) for a version a finding blocks | (a) The head's menu leaves out each repository the version report names as blocking (`repositories[].blocked`), and a virtual one once every available repository that holds the version blocks it; where none is left the head has no button and one muted sentence under the facts says why: "Every repository that holds this version blocks its download for a vulnerability: the banner below names them." | — |
 
 </details>
 
