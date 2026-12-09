@@ -642,23 +642,3 @@ func nonNilInt(s []int64) []int64 {
 	}
 	return s
 }
-
-// UnversionedItem is a cached file of a remote repository that no version belongs to.
-type UnversionedItem struct {
-	ItemID, RepoID int64
-	Path           string
-}
-
-// UnversionedItems returns up to limit cached files of the remote repositories of the formats whose path matches the SQL pattern
-// and that belong to no version, with an id after the cursor.
-func (e *Eval) UnversionedItems(ctx context.Context, formats []string, pathLike string, after int64, limit int) ([]UnversionedItem, error) {
-	rows, err := e.qs.VulnUnversionedItems(ctx, q.VulnUnversionedItemsParams{After: after, Formats: formats, PathLike: pathLike, MaxRows: int32(limit)}) //nolint:gosec // a batch size
-	if err != nil {
-		return nil, fmt.Errorf("unversioned items: %w", err)
-	}
-	out := make([]UnversionedItem, len(rows))
-	for i, r := range rows {
-		out[i] = UnversionedItem{ItemID: r.ItemID, RepoID: r.RepoID, Path: r.Path}
-	}
-	return out, nil
-}

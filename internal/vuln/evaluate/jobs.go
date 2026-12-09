@@ -132,17 +132,6 @@ func (s *Service) fullEvaluation(ctx context.Context, run JobRun, cp *evalCheckp
 	if !complete {
 		return false, nil
 	}
-	if cp.Cursor == "" {
-		// The files that remote repositories cached before the scanning recorded versions get their version rows first, so that
-		// the evaluation below sees them (Q-VULN-67). A resumed run has done it.
-		n, err := s.backfillVersions(ctx, eco)
-		if err != nil {
-			return false, err
-		}
-		if n > 0 {
-			s.log.Info("vulnerability evaluation: cached artifacts of remote repositories got their versions", "ecosystem", eco.Name, "items", n)
-		}
-	}
 	req := store.FullRequest{Ecosystem: cp.Ecosystem, RequestedUs: cp.RequestedUs}
 	for {
 		if err := ctx.Err(); err != nil {

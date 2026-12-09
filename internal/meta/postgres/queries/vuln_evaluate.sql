@@ -435,16 +435,3 @@ SELECT r.id::bigint AS id, (p.key || '/' || r.key)::text AS key, r.class::text A
   FROM repositories r
   JOIN project p ON p.id = r.project_id
  WHERE r.id = sqlc.arg(id)::bigint;
-
--- name: VulnUnversionedItems :many
--- The cached files of the remote repositories of the formats that no version row belongs to (the tarballs a remote repository
--- cached before the scanning recorded versions, Q-VULN-67), after a cursor, in the order of their ids; path_like narrows them to
--- the format's artifact suffix.
-SELECT i.id::bigint AS item_id, i.repo_id::bigint AS repo_id, i.path::text AS path
-  FROM items i
-  JOIN repositories r ON r.id = i.repo_id
- WHERE i.id > sqlc.arg(after)::bigint
-   AND r.class = 'remote' AND r.lifecycle = 'active' AND r.format = ANY(sqlc.arg(formats)::text[])
-   AND i.version_id IS NULL AND i.kind = 'file' AND i.trashed_at IS NULL AND i.path LIKE sqlc.arg(path_like)::text
- ORDER BY i.id
- LIMIT sqlc.arg(max_rows)::int;

@@ -378,10 +378,8 @@ Files: [internal/vuln/match/affects.go](../../internal/vuln/match/affects.go) (t
   the names an added or removed manual claim covers (`QueueAdvisoriesOfClaimedNames` in [claims.sql](../../internal/meta/postgres/queries/claims.sql))
   and enqueues `vuln-evaluate` with a delay of 5 s, so the worker's claim index has the claim when the run decides the scope.
 - **The remote miss.** `Service.EvaluateMiss` returns the whole verdict (Q-VULN-38) and writes nothing.
-- **The npm remote fill** now records the version (Q-VULN-37): see [npm.md](npm.md#remote-fills-record-the-version). A tarball cached before that gets its
-  rows in the full evaluation: `backfill.go` reads the cached files of the ecosystem's remote repositories that have no version (`VulnUnversionedItems`, 500 per transaction,
-  a cursor over item ids), asks the adapter (`ArtifactClassifier`, npm: [vuln_backfill.go](../../internal/formats/npm/vuln_backfill.go)) for the package and version of each path and for the
-  version's sort key and pre-release answer (`ArtifactOrder`, Q-API-429), and writes the rows through `packages.Writer` (Q-VULN-67, H-497).
+- **The npm remote fill** records the version (Q-VULN-37) in the commit that caches the tarball, and the removal of a cached tarball deletes it: see
+  [npm.md](npm.md#remote-fills-record-the-version). No other path gives a cached file a version (Q-VULN-67).
 - **Kind, merge, re-key.** `VulnAffectedForNames` returns the kind of the record the entry belongs to; `matchVersion` makes a match malicious when a record of the group whose entry affects the
   version is (Q-VULN-65). `apply` takes the findings of a version in id order, re-keys a finding whose advisory joined a group, resolved ones too, and `merge`s it into the finding of the new identifier when
   there is one: the stronger status (`strength`: blocked, confirmed, needs_triage, dismissed; a resolved finding counts as its status before), the history moved (`MergeInto`), the audit event

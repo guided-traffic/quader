@@ -22,9 +22,9 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// The fix wave of the evaluation and the findings (Q-VULN-64 to Q-VULN-67): the kind of a finding, the merge of two findings of
+// The fix wave of the evaluation and the findings (Q-VULN-64 to Q-VULN-66): the kind of a finding, the merge of two findings of
 // one alias group, the re-key of resolved findings, the races of the writes, the history's growth, the queue of an ecosystem the
-// build cannot evaluate, the resume of a rescan, the cost of a fill and the backfill of cached tarballs.
+// build cannot evaluate, the resume of a rescan and the cost of a fill.
 
 // stmtCounter counts the statements of the pool it traces, apart from the transaction's own, and the round trips they cost: a
 // statement of a batch (q.Pipeline) is counted with the batch it was sent in, so that a batch is one round trip.
@@ -616,38 +616,5 @@ func TestR_VULN_010_InScopeIsTheRuleOfTheMiss(t *testing.T) {
 		if got != tc.want {
 			t.Errorf("%s/%s in scope = %v, want %v", tc.repo, tc.name, got, tc.want)
 		}
-	}
-}
-
-// R-VULN-015, Q-VULN-67 (C4): a tarball that a remote repository cached before versions were recorded gets its package and version
-// rows when the ecosystem's full evaluation runs, and is evaluated by it; a file that is no artifact stays without a version.
-func TestR_VULN_015_ACachedTarballWithoutAVersionGetsItsRowsInTheFullEvaluation(t *testing.T) {
-	e := newEnv(t)
-	e.setComplete("npm", true)
-	e.st.Exec(`INSERT INTO blobs (sha256, sha1, md5, sha512, size) VALUES (decode(repeat('ab', 32), 'hex'), decode(repeat('cd', 20), 'hex'),
-		decode(repeat('ef', 16), 'hex'), decode(repeat('12', 64), 'hex'), 10)`)
-	for _, path := range []string{"quader-test-old/-/quader-test-old-1.0.0.tgz", "quader-test-old/-/other.tgz", "quader-test-old"} {
-		e.st.Exec(`INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size) SELECT id, $2, $3, 'file', decode(repeat('ab', 32), 'hex'), 10
-			FROM repositories WHERE key = $1`, "npm-remote", path, path[:max(strings.LastIndexByte(path, '/'), 0)])
-	}
-	e.addAdvisory("npm", "MAL-2026-9001", "", "malicious", "critical")
-	e.addAffected("npm", "MAL-2026-9001", 0, "quader-test-old", everyVersionRange, nil, true, nil)
-	e.st.Exec(`UPDATE vuln_source_state SET full_evaluation_requested_at = now() WHERE source = 'osv' AND ecosystem = 'npm'`)
-	e.evaluate()
-
-	if got := e.st.Text(`SELECT COALESCE(pv.version, '-') FROM items i LEFT JOIN package_versions pv ON pv.id = i.version_id WHERE i.path = 'quader-test-old/-/quader-test-old-1.0.0.tgz'`); got != "1.0.0" {
-		t.Errorf("the tarball's version: %q", got)
-	}
-	if got := e.st.Number(`SELECT count(*) FROM items WHERE path IN ('quader-test-old/-/other.tgz', 'quader-test-old') AND version_id IS NOT NULL`); got != 0 {
-		t.Errorf("%d files that are no artifact got a version", got)
-	}
-	if got := e.st.Text(`SELECT kind || ' ' || status FROM vuln_finding WHERE package_name = 'quader-test-old' AND version = '1.0.0'`); got != "malicious needs_triage" {
-		t.Errorf("the finding of the backfilled version: %q", got)
-	}
-	// Idempotent: a second full evaluation links nothing and changes nothing.
-	e.st.Exec(`UPDATE vuln_source_state SET full_evaluation_requested_at = now() WHERE source = 'osv' AND ecosystem = 'npm'`)
-	e.evaluate()
-	if got := e.st.Number(`SELECT count(*) FROM package_versions pv JOIN packages p ON p.id = pv.package_id WHERE p.name = 'quader-test-old'`); got != 1 {
-		t.Errorf("%d version rows after the second run, want 1", got)
 	}
 }
