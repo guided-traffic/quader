@@ -1730,7 +1730,7 @@
                 "type": "array"
               },
               "public_issuer": {
-                "description": "Default the profile's (true for the named kinds): every mapping must pin an ID claim. False only where only trusted people can create groups and projects on the instance: there a read-only mapping may match by path alone, and a path freed by a rename or deletion matches whoever takes it. Never false for https://gitlab.com, https://token.actions.githubusercontent.com, https://codeberg.org/api/actions or https://agent.buildkite.com.",
+                "description": "Default the profile's (true for the named kinds): every mapping must pin an ID claim. False only for a CI of the organization itself, an internal GitLab included: there a read-only mapping may match by path alone, and a path freed by a rename or deletion matches whoever takes it. Never false for https://gitlab.com, https://token.actions.githubusercontent.com, https://codeberg.org/api/actions or https://agent.buildkite.com.",
                 "type": "boolean"
               },
               "recipe": {
@@ -1752,7 +1752,7 @@
                 "type": "array"
               },
               "required_claims": {
-                "description": "Default the profile's (GET /api/v1/ci/profiles; GitLab: iss, aud, exp, iat, jti, sub, project_id, namespace_id, project_path, namespace_path, ref, ref_type, ref_protected, pipeline_source, pipeline_id, job_id, user_id, user_login). Each must be present and not null; a generic issuer requires at least iss, aud, exp and sub.",
+                "description": "Default the profile's (GET /api/v1/ci/profiles; GitLab: iss, aud, exp, iat, jti, sub, project_id, namespace_id, project_path, namespace_path, ref, ref_type, ref_protected, pipeline_source, pipeline_id, job_id, user_id, user_login, job_project_id). Each must be present and not null; a generic issuer requires at least iss, aud, exp and sub, and an issuer keeps the claims of its profile the fork guard compares (GitLab: project_id, job_project_id).",
                 "items": {
                   "type": "string"
                 },

@@ -13872,7 +13872,7 @@ opens the issuer's section Every job and whose other edits go through its own ro
 connections** (R-CI-037); `?tab=` names the open one.
 
 - **Pipelines:** one row per pipeline (issuer, repository or tenant, ref, environment) with its mappings, its effective grants per
-  Quader repository, its notes (R-CI-032, `allow_unprotected_refs`, cross-project opt-in) and its last exchange; an `every-job`
+  Quader repository, its notes (R-CI-032, `allow_unprotected_refs`) and its last exchange; an `every-job`
   mapping (R-CI-039) heads its issuer's group, with the sentence that it also reads every `internal` repository. A selector of many
   repositories shows its count and a bounded list that links to the whole.
 - **Repositories:** each repository with the pipelines that reach it and their actions; an `internal` one says "every CI token:

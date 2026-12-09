@@ -30,7 +30,7 @@ describe('The CI service (R-API-035, R-UI-036)', () => {
     expect(Object.keys(req.request.body as object).sort()).toEqual(['claims']);
     expect((req.request.body as { claims: unknown }).claims).toEqual(claims);
     expect(req.request.headers.has('Authorization')).toBe(false);
-    req.flush({ crossProject: false, trace: [], selected: [] });
+    req.flush({ trace: [], selected: [] });
     await pending;
     http.verify();
   });
@@ -38,7 +38,7 @@ describe('The CI service (R-API-035, R-UI-036)', () => {
   it('R-UI-036 a project dry run goes to the project route', async () => {
     const { api, http } = setup();
     const pending = api.evaluate('gitlab-com', { claims: {} }, 'web');
-    http.expectOne('/api/v1/projects/web/ci/issuers/gitlab-com/evaluate').flush({ crossProject: false, trace: [], selected: [] });
+    http.expectOne('/api/v1/projects/web/ci/issuers/gitlab-com/evaluate').flush({ trace: [], selected: [] });
     await pending;
   });
 

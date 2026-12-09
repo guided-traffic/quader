@@ -75,7 +75,8 @@ Every field with its default: [`ci.issuers`](../reference/configuration.md#ci).
 - The CI system fills the claims a mapping pins, the required claims and single use (on for GitHub Actions and Buildkite, whose jobs
   ask for a fresh ID token per exchange). A recipe fills the same for another CI system; every value stays editable.
 - **Public issuer**, on by default and always for gitlab.com, github.com, Codeberg and Buildkite, requires every mapping to be
-  **pinned** on an ID claim (`pin_required`). Switch it off only where only trusted people create groups and repositories.
+  **pinned** on an ID claim (`pin_required`). Switch it off only for a CI of your organization itself, such as an internal GitLab;
+  a CI anyone can use, such as gitlab.com or github.com, keeps it on.
 - An ID token that also names another service is refused: Quader's base URL is the audience, alone. Bitbucket's workspace audience may
   stand beside it, never alone.
 

@@ -25,8 +25,6 @@ export function ciWarningText(w: CiWarning): string {
       return $localize`:@@ci.warning.no-event:The mapping writes without a condition on ${names}:claim:. Allow the events that may write, such as a push or a schedule; a merge or pull request should not write.`;
     case 'unprotected_refs_allowed':
       return $localize`:@@ci.warning.unprotected-refs:The mapping may write from unprotected refs: anyone who can push a branch that matches the condition gets its grants.`;
-    case 'cross_project_read_only':
-      return $localize`:@@ci.warning.cross-project:Pipelines of another project (a fork) get this mapping's grants reduced to reading; the code of a fork can read everything the token can read.`;
     case 'scope_policy_grants_not_checked':
       return $localize`:@@ci.warning.scope-not-checked:The scope asks for ${names}:items:, which only a listed policy or group can give; the dry run reads no policy and took them as held.`;
   }

@@ -224,6 +224,36 @@ func buildProfile(in IssuerInput, is *Issuer) []errs.FieldError {
 	return fe
 }
 
+// buildRequiredClaims fills the required claims from the input or the profile and returns the violations: no empty
+// name, a generic issuer's minimum, and the fork claims the profile requires. The fork guard compares those (R-CI-012):
+// one the profile requires stays required, so no configuration lets a token without it pass unclassified (Q-CI-109).
+func buildRequiredClaims(in IssuerInput, preset profile.Profile, is *Issuer) []errs.FieldError {
+	var fe []errs.FieldError
+	if in.RequiredClaims == nil {
+		is.RequiredClaims = slices.Clone(preset.RequiredClaims)
+	} else {
+		is.RequiredClaims = dedupe(in.RequiredClaims)
+		if slices.Contains(in.RequiredClaims, "") {
+			fe = append(fe, field("/requiredClaims", "invalid_claims", "A claim name is not empty."))
+		}
+	}
+	for _, c := range preset.RequiredClaims {
+		if slices.Contains(preset.Roles.Fork, c) && !slices.Contains(is.RequiredClaims, c) {
+			fe = append(fe, field("/requiredClaims", "invalid_claims", "The issuer requires "+c+": the guard against a fork's pipeline compares it."))
+			break
+		}
+	}
+	if in.Kind == KindGeneric {
+		for _, c := range genericMinimumClaims() {
+			if !slices.Contains(is.RequiredClaims, c) {
+				fe = append(fe, field("/requiredClaims", "invalid_claims", "A generic issuer requires at least iss, aud, exp and sub."))
+				break
+			}
+		}
+	}
+	return fe
+}
+
 // buildPolicy applies the defaults and rules of the members that decide which tokens are accepted: the
 // audiences, the algorithms, the typ values, the clock skew, the required claims, the public flag and the
 // pin claims. It fills is and returns the violations.
@@ -279,22 +309,7 @@ func buildPolicy(in IssuerInput, lim issuerLimits, is *Issuer) []errs.FieldError
 		}
 	}
 	preset := presetOf(in.Kind, in.Recipe)
-	if in.RequiredClaims == nil {
-		is.RequiredClaims = slices.Clone(preset.RequiredClaims)
-	} else {
-		is.RequiredClaims = dedupe(in.RequiredClaims)
-		if slices.Contains(in.RequiredClaims, "") {
-			fe = append(fe, field("/requiredClaims", "invalid_claims", "A claim name is not empty."))
-		}
-	}
-	if in.Kind == KindGeneric {
-		for _, c := range genericMinimumClaims() {
-			if !slices.Contains(is.RequiredClaims, c) {
-				fe = append(fe, field("/requiredClaims", "invalid_claims", "A generic issuer requires at least iss, aud, exp and sub."))
-				break
-			}
-		}
-	}
+	fe = append(fe, buildRequiredClaims(in, preset, is)...)
 	is.PublicIssuer = pick(in.PublicIssuer, preset.PublicIssuer)
 	if !is.PublicIssuer && publicByConstruction(in.Issuer) {
 		fe = append(fe, field("/publicIssuer", string(reason.PublicIssuerRequired),

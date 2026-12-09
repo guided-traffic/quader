@@ -39,7 +39,7 @@ type Info struct {
 	Owner     principal.Principal
 	ExpiresAt *time.Time
 	// CI is the frozen use-time bundle of a CI token (type cit), read from api_token.ci_context into
-	// the cache entry: the inline grants, caps, groups, mappings and the project identity the
+	// the cache entry: the inline grants, groups, mappings and the project identity the
 	// evaluator needs (R-AUTHZ-014, Q-CI-17). Nil for a PAT or SAT.
 	CI *claims.Frozen
 	// TechnicalTokenID is the technical token a service-account token is a secret of (R-AUTH-045), read with the row into

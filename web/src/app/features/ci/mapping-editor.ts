@@ -256,14 +256,9 @@ export class MappingEditor implements HasUnsavedChanges {
     { value: 'bind_project', label: $localize`:@@ci.editor.ownership.bind:Bind the package name to the project` },
     { value: 'none', label: $localize`:@@ci.editor.ownership.none:None (the mapping owns the names)` },
   ];
-  protected readonly crossOptions: readonly SelectOption[] = [
-    { value: 'deny', label: $localize`:@@ci.editor.cross.deny:Deny (a fork or merge request from another project gets nothing)` },
-    { value: 'read_only', label: $localize`:@@ci.editor.cross.read-only:Read only (such a pipeline can read, never write)` },
-  ];
 
   /** The mapping's fields by the editor's labels, a condition as it reads and the grants as their lines (R-UI-042, Q-UI-1210). */
   private conflictFields(): ConflictFields {
-    const cross = this.crossOptions;
     return {
       '/name': $localize`:@@ci.editor.name:Name`,
       '/description': $localize`:@@ci.editor.description:Description`,
@@ -272,10 +267,6 @@ export class MappingEditor implements HasUnsavedChanges {
       '/match': { label: $localize`:@@ci.editor.condition:Condition`, show: (v) => summarizeCondition(v as CiCondition) },
       '/grants': { label: $localize`:@@ci.editor.grants:Grants`, show: (v) => summarizeGrants(v as CiGrants) },
       '/maxTtlSeconds': $localize`:@@ci.editor.max-ttl:Maximum token lifetime (seconds)`,
-      '/options/crossProjectSource': {
-        label: $localize`:@@ci.editor.cross:Pipelines from other projects`,
-        show: (v) => cross.find((o) => o.value === v)?.label ?? String(v),
-      },
       '/options/allowUnprotectedRefs': $localize`:@@ci.editor.allow-unprotected: Allow unprotected refs to use write grants `.trim(),
     };
   }

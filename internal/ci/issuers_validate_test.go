@@ -44,7 +44,7 @@ func TestR_CI_001_DefaultsAreFilledIn(t *testing.T) {
 	if !slices.Equal(is.PinClaims, []string{"project_id", "namespace_id", "job_project_id", "job_namespace_id"}) {
 		t.Errorf("pin claims = %v", is.PinClaims)
 	}
-	if !slices.Contains(is.RequiredClaims, "project_id") || !slices.Contains(is.RequiredClaims, "jti") || len(is.RequiredClaims) != 18 {
+	if !slices.Contains(is.RequiredClaims, "project_id") || !slices.Contains(is.RequiredClaims, "jti") || len(is.RequiredClaims) != 19 {
 		t.Errorf("required claims = %v", is.RequiredClaims)
 	}
 	if is.MaxTTLSeconds != nil || is.CABundleRef != nil || is.DiscoveryURL != nil || is.JWKSURI != nil {

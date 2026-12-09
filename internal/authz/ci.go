@@ -21,7 +21,7 @@ import (
 // index's. The bundle is per contributing mapping (Q-CI-17 as amended): a token unites the match of the system
 // tier with the matches of project tiers (R-CI-009, Q-CI-26). The rights of the subject are
 //
-//	⋃ over the contributions m of (policy grants of m.Ref ∪ group grants of m.Groups ∪ m.Inline) ∩ m.Caps
+//	⋃ over the contributions m of (policy grants of m.Ref ∪ group grants of m.Groups ∪ m.Inline)
 //
 // then the token scope as the ceiling it is for every token (R-AUTHZ-013). Only the contributions that still count
 // are in the union (ciContributes, Q-CI-47, R-CI-017): those the bundle still carries (a mapping's end takes its
@@ -39,9 +39,7 @@ import (
 //   - the inline grants of m are matched like the elements of a token scope (one matcher for policies, scopes
 //     and CI grants, R-AUTHZ-014); for a project tier only against the repositories of m.Project, so `@any`
 //     means "every repository of the project"; they name the project's repositories by bare key (R-AUTHZ-004),
-//     and a repository is not moved out of the project while one of them names it (R-REPO-060);
-//   - the cap `read` of m removes every other action of m's policy, group and inline grants and of no other
-//     contribution's (R-CI-012).
+//     and a repository is not moved out of the project while one of them names it (R-REPO-060).
 //
 // A CI token never holds manage, never a system role (rolesOf) and never a project administration
 // (mayAdminister); it has no user identity and no auto-join group (R-AUTHZ-002). A CI subject without a bundle
@@ -82,8 +80,6 @@ type ciContribution struct {
 	// every contribution are read in the instance context: Freeze wrote a project tier's bare keys as
 	// instance selectors (Q-CI-67), and inlineFor bounds such a tier to its project (R-AUTHZ-026).
 	project string
-	// readOnly is the cap read (R-CI-012).
-	readOnly bool
 }
 
 // CIGrantSet is the grants of one CI subject resolved against the index of a request: the contributions of
@@ -139,7 +135,7 @@ func (x *Index) ciGrantsAt(sub Subject, now time.Time) CIGrantSet {
 			continue
 		}
 		name := strings.TrimPrefix(m.Ref, "ci:")
-		c := ciContribution{m: m, name: name, pid: x.ci[name], readOnly: m.HasCap(claims.CapRead)}
+		c := ciContribution{m: m, name: name, pid: x.ci[name]}
 		if m.Project != nil {
 			c.project = m.Project.ID
 		} else {
@@ -156,21 +152,21 @@ func ciInlineSource(name string, ordinal int) string {
 	return "ci-inline:" + name + "#" + strconv.Itoa(ordinal)
 }
 
-// admits reports whether the contribution may give the action at all: never manage (R-CI-013), and only read
-// under the cap read (R-CI-012). The bound of a project tier to its repositories is inlineFor's.
+// admits reports whether the contribution may give the action at all: never manage (R-CI-013). The bound of a
+// project tier to its repositories is inlineFor's. A fork's pipeline has no token to bound (R-CI-012).
 func (c *ciContribution) admits(a Action) bool {
-	return a != Manage && (!c.readOnly || a == Read)
+	return a != Manage
 }
 
 // ciGrantedBy is `granted` of R-AUTHZ-015 for a CI subject: the sources of every grant of every contribution that
-// gives the action on the coordinate. t, when set, records each source and each contribution its caps keep from the
-// action (R-AUTHZ-024).
+// gives the action on the coordinate. t, when set, records each source and that a CI token never holds manage
+// (R-AUTHZ-024).
 func (e *Engine) ciGrantedBy(g CIGrantSet, idx *Index, a Action, r *repoInfo, repoLevel bool, pkg, path string, t *trace) []string {
 	var out []string
 	for i := range g.contributions {
 		c := &g.contributions[i]
 		if !c.admits(a) {
-			t.ciCaps(a, c)
+			t.ciCaps(a)
 			continue
 		}
 		var claimer func(string, string)

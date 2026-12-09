@@ -25,9 +25,11 @@ func gitlab() Profile {
 			},
 		},
 		PinClaims: []string{"project_id", "namespace_id", "job_project_id", "job_namespace_id"},
+		// job_project_id is required so the fork guard can compare it with project_id (R-CI-012, Q-CI-109): a GitLab before
+		// 18.4 does not send it, and its fork pipeline in the parent could not be told apart.
 		RequiredClaims: []string{
 			"iss", "aud", "exp", "iat", "jti", "sub", "project_id", "namespace_id", "project_path", "namespace_path",
-			"ref", "ref_type", "ref_protected", "pipeline_source", "pipeline_id", "job_id", "user_id", "user_login",
+			"ref", "ref_type", "ref_protected", "pipeline_source", "pipeline_id", "job_id", "user_id", "user_login", "job_project_id",
 		},
 		PublicIssuer: true, RefFormat: RefBare, Snippet: "gitlab-ci",
 		Suggestions: sugg(
@@ -64,7 +66,9 @@ func github() Profile {
 			Ref: ref("ref"), RefType: ref("ref_type"), Protection: ref("ref_protected"), Environment: ref("environment"),
 			RunID: ref("run_id"), JobID: ref("check_run_id"), ActorID: ref("actor_id"), ActorLogin: ref("actor"),
 			Event: ref("event_name"), Workflow: ref("workflow_ref"), SHA: ref("sha"),
-			Mutable: []string{"actor"},
+			// pull_request_target runs with the base repository's identity while it may check out a fork's code (Q-CI-110).
+			ForkEvents: []string{"pull_request_target"},
+			Mutable:    []string{"actor"},
 			Extra: []string{
 				"repository_owner", "enterprise", "enterprise_id", "repository_visibility", "run_number", "run_attempt",
 				"workflow", "job_workflow_ref", "head_ref", "base_ref", "runner_environment",
@@ -133,8 +137,10 @@ func forgejo() Profile {
 			TenantID: ref("repository_owner_id"), RepositoryID: ref("repository_id"), RepositoryPath: ref("repository"),
 			Ref: ref("ref"), RefType: ref("ref_type"), Protection: ref("ref_protected"), RunID: ref("run_id"),
 			ActorID: ref("actor_id"), ActorLogin: ref("actor"), Event: ref("event_name"), Workflow: ref("workflow_ref"), SHA: ref("sha"),
-			Mutable: []string{"actor"},
-			Extra:   []string{"repository_owner", "run_number", "run_attempt", "workflow", "base_ref"},
+			// As on GitHub (Q-CI-110).
+			ForkEvents: []string{"pull_request_target"},
+			Mutable:    []string{"actor"},
+			Extra:      []string{"repository_owner", "run_number", "run_attempt", "workflow", "base_ref"},
 		},
 		PinClaims:      []string{"repository_id", "repository_owner_id"},
 		RequiredClaims: []string{"iss", "aud", "exp", "iat", "sub", "repository_id", "repository_owner_id", "ref", "ref_type", "event_name"},

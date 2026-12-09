@@ -96,7 +96,7 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
        COALESCE(s.event, '')::text AS event, COALESCE(s.environment, '')::text AS environment,
        COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
        COALESCE(s.workflow, '')::text AS workflow,
-       s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
+       s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope,
        COALESCE(s.claim_groups_ignored, 'null'::jsonb) AS claim_groups_ignored,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
@@ -136,7 +136,6 @@ type CiIssuanceGetRow struct {
 	Grants             json.RawMessage
 	RequestedScope     string
 	GrantedScope       string
-	CrossProject       bool
 	ClaimGroupsIgnored json.RawMessage
 	IssuedUs           int64
 	ExpiresUs          int64
@@ -181,7 +180,6 @@ func (q *Queries) CiIssuanceGet(ctx context.Context, tokenID string) ([]CiIssuan
 			&i.Grants,
 			&i.RequestedScope,
 			&i.GrantedScope,
-			&i.CrossProject,
 			&i.ClaimGroupsIgnored,
 			&i.IssuedUs,
 			&i.ExpiresUs,
@@ -210,7 +208,7 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
        COALESCE(s.event, '')::text AS event, COALESCE(s.environment, '')::text AS environment,
        COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
        COALESCE(s.workflow, '')::text AS workflow,
-       s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
+       s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope,
        COALESCE(s.claim_groups_ignored, 'null'::jsonb) AS claim_groups_ignored,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
@@ -278,7 +276,6 @@ type CiIssuanceListRow struct {
 	Grants             json.RawMessage
 	RequestedScope     string
 	GrantedScope       string
-	CrossProject       bool
 	ClaimGroupsIgnored json.RawMessage
 	IssuedUs           int64
 	ExpiresUs          int64
@@ -349,7 +346,6 @@ func (q *Queries) CiIssuanceList(ctx context.Context, arg CiIssuanceListParams) 
 			&i.Grants,
 			&i.RequestedScope,
 			&i.GrantedScope,
-			&i.CrossProject,
 			&i.ClaimGroupsIgnored,
 			&i.IssuedUs,
 			&i.ExpiresUs,
@@ -377,7 +373,7 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
        COALESCE(s.event, '')::text AS event, COALESCE(s.environment, '')::text AS environment,
        COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
        COALESCE(s.workflow, '')::text AS workflow,
-       s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
+       s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope,
        COALESCE(s.claim_groups_ignored, 'null'::jsonb) AS claim_groups_ignored,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
@@ -435,7 +431,6 @@ type CiIssuanceListForProjectRow struct {
 	Grants             json.RawMessage
 	RequestedScope     string
 	GrantedScope       string
-	CrossProject       bool
 	ClaimGroupsIgnored json.RawMessage
 	IssuedUs           int64
 	ExpiresUs          int64
@@ -490,7 +485,6 @@ func (q *Queries) CiIssuanceListForProject(ctx context.Context, arg CiIssuanceLi
 			&i.Grants,
 			&i.RequestedScope,
 			&i.GrantedScope,
-			&i.CrossProject,
 			&i.ClaimGroupsIgnored,
 			&i.IssuedUs,
 			&i.ExpiresUs,

@@ -284,9 +284,6 @@ A CI mapping makes every job it matches internal:
 
 - On a CI issuer with `public_issuer: true` the pinning rule of R-CI-005 bounds which projects match; a mapping pinned to a namespace
   makes every project of it read everything `internal`.
-- A mapping with `cross_project_source: read_only` (R-CI-012) gives fork code running in the parent pipeline a token that reads every
-  `internal` repository, where it read only the mapping's capped grants before.
-- On a GitLab older than 18.4, a fork's pipeline that matches a mapping without a pin on the parent gets such a token as well.
 - An issuer's every-job mapping ([R-CI-039](../spec/ci-federation.md#r-ci-039--every-job-of-an-issuer-reads), live once one
   exists) makes every job of the issuer an internal subject: beyond the repositories it names, it reads every `internal` repository of
   every project. The preset repositories of the project `upstream` are created `internal` and switched off
@@ -297,13 +294,14 @@ A CI mapping makes every job it matches internal:
   [H-2574](ci-federation.md#h-2574--every-job-of-a-private-issuer-reads-including-jobs-of-projects-created-later).
 
 What bounds it: the token's scope (a technical token issued with a scope naming its repositories reads by `internal` only there); the
-endpoint binding of a token and the exposure rules of an endpoint; a CI token's lifetime; revocation. Through a Bastion, since W-41's B2,
+endpoint binding of a token and the exposure rules of an endpoint; a CI token's lifetime; revocation; a fork's pipeline gets no CI token at all
+(R-CI-012). Through a Bastion, since W-41's B2,
 what the Bastion distributes ([spec/authorization.md](../spec/authorization.md) R-AUTHZ-043): a leaked token reads there only the
 repositories an administrator allowed and an Owner chose for that Bastion, not every `internal` one; at the main installation's own door
 it still does. A CI job cannot narrow its token
 to an `internal` repository that no grant of its mappings names: the exchange refuses such a scope item (`scope_not_granted`,
 R-CI-007), so a job that wants a narrow token reads by an unnarrowed one or by a grant. What makes it real: a leaked technical or CI
-token, or a fork pipeline under a mapping with the `read_only` opt-in, on an installation that keeps content `internal` that such a
+token on an installation that keeps content `internal` that such a
 caller should not read; that content belongs `private`, granted to the groups of the people who read it.
 
 ### H-2460 · A restore to before someone joined a group that marks its members external leaves them internal

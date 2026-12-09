@@ -204,7 +204,7 @@ type evalState struct {
 	// repository, never on an artifact (Q-AUTHZ-172).
 	metadata bool
 	// isCI says the subject is a CI token, whose grants are ci (R-AUTHZ-014): its
-	// contributions with their caps and bounds, never the plain principal set.
+	// contributions with their bounds, never the plain principal set.
 	isCI bool
 	ci   CIGrantSet
 	// member says the subject may hold a project role: it carries roles (Q-AUTHZ-215) and its user or one
@@ -466,7 +466,7 @@ func leveledBy(st *evalState, a Action, r *repoInfo, c Coordinate) (Level, bool)
 }
 
 // levelAdmits applies the ceilings of a read by a level (R-AUTHZ-035 rule 3): a read by public needs no credential, so neither the
-// token scope nor the caps of a CI token narrow it; a read by internal is narrowed by the token scope like a grant.
+// token scope nor the bounds of a CI token narrow it; a read by internal is narrowed by the token scope like a grant.
 func (e *Engine) levelAdmits(st *evalState, lv Level, r *repoInfo, repoLevel bool, c Coordinate) bool {
 	if lv == LevelPublic {
 		return true

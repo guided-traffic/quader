@@ -9018,7 +9018,7 @@ paths:
         or the token, the endpoint's exposure rule (only when `endpoint` is named), the repository, the gate of a virtual repository and
         its deploy target, and per action `content:bypass`, the visibility level, `content:metadata-read`, every source that grants it
         (a policy with the principal of the set it names, a project role with the member it came through, the repository's own service
-        account, a CI mapping's inline grant), the token's scope, a CI token's caps, and for `deploy` on a name of a local repository the
+        account, a CI mapping's inline grant), the token's scope, that a CI token never holds `manage`, and for `deploy` on a name of a local repository the
         package ownership with the name's owners and reservation (R-AUTHZ-018). `decision`, `reason` and `status` are those the
         enforcement gives a request for the first refused action in the order asked; the step that decided carries `decides`.
 
@@ -33470,7 +33470,6 @@ components:
           type: object
           additionalProperties: false
           properties:
-            crossProjectSource: {type: string, enum: [deny, read_only], default: deny}
             allowUnprotectedRefs: {type: boolean, default: false}
         labels:
           type: object
@@ -33504,7 +33503,6 @@ components:
           type: object
           additionalProperties: false
           properties:
-            crossProjectSource: {type: string, enum: [deny, read_only], default: deny}
             allowUnprotectedRefs: {type: boolean, default: false}
         labels:
           type: object
@@ -33737,7 +33735,6 @@ components:
             - unguarded_template_claim
             - write_without_event_condition
             - unprotected_refs_allowed
-            - cross_project_read_only
             - scope_policy_grants_not_checked
         pointer: {type: string, maxLength: 1024}
         names:
@@ -33777,19 +33774,18 @@ components:
         tier: {type: string}
         mapping: {type: string}
         matched: {type: boolean}
-        contributes: {type: boolean, description: "False for a matched mapping whose `crossProjectSource` is `deny` on a cross-project token."}
+        contributes: {type: boolean, description: "False for a mapping that did not match and for a matched one whose grants did not render."}
         failedLeaf: {type: string}
         detail: {type: string}
         leaves: {type: array, items: {$ref: "#/components/schemas/CiLeafResult"}}
     CiEvaluateResult:
       type: object
       additionalProperties: false
-      required: [crossProject, trace, selected]
+      required: [trace, selected]
       properties:
-        crossProject: {type: boolean}
         trace: {type: array, items: {$ref: "#/components/schemas/CiTraceEntry"}}
         selected: {type: array, items: {type: string}}
-        failure: {type: string, description: The reason the exchange would fail with; absent when it would succeed.}
+        failure: {type: string, description: "The reason the exchange would fail with; absent when it would succeed. `fork_pipeline_refused` for a fork's pipeline, with an empty trace: the exchange refuses one before any mapping (R-CI-012)."}
         detail: {type: string}
         grants: {$ref: "#/components/schemas/CiGrants"}
         scope: {type: string}
@@ -33799,7 +33795,7 @@ components:
       type: object
       description: The record of one exchange (R-CI-020). It holds no token, no hash and no claim outside the allowlist.
       additionalProperties: false
-      required: [tokenId, issuer, mappingNames, claims, grants, groups, grantedScope, crossProject, issuedAt, expiresAt, active, state]
+      required: [tokenId, issuer, mappingNames, claims, grants, groups, grantedScope, issuedAt, expiresAt, active, state]
       properties:
         tokenId: {type: string, format: uuid}
         issuer: {type: string}
@@ -33820,14 +33816,13 @@ components:
         actorLogin: {type: [string, "null"]}
         workflow: {type: [string, "null"]}
         claims: {type: object, additionalProperties: true, description: The allowlisted claim snapshot.}
-        grants: {type: object, additionalProperties: true, description: "The frozen use-time bundle (version 4): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and its caps."}
+        grants: {type: object, additionalProperties: true, description: "The frozen use-time bundle (version 6): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and what it derived from the job's subject (R-CI-024)."}
         groups:
           type: array
           description: "The groups the bundle lists, each once in the bundle's order, with the name each has now (R-CI-020): the bundle holds their principal IDs (R-AUTHZ-002). Empty in an Owner's view, whose project mappings list no group."
           items: {$ref: "#/components/schemas/CiIssuanceGroup"}
         requestedScope: {type: [string, "null"]}
         grantedScope: {type: string, description: "The scope the token was issued with. Empty in an Owner's view, whose kept contributions show their own inline grants (Q-CI-52)."}
-        crossProject: {type: boolean}
         issuedAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time}
         revokedAt: {type: [string, "null"], format: date-time, description: Set when the token row carries a revocation; absent when the token row is gone.}
@@ -34095,7 +34090,8 @@ components:
             workflow: {$ref: "#/components/schemas/CiClaimPath"}
             sha: {$ref: "#/components/schemas/CiClaimPath"}
             identity: {type: array, items: {$ref: "#/components/schemas/CiClaimPath"}, description: "The claims a write pins where the token names no repository or branch (R-CI-032)."}
-            fork: {type: array, items: {type: string}}
+            fork: {type: array, items: {type: string}, description: "Claims that name a project; two that differ mark a fork's pipeline, which gets no token (R-CI-012)."}
+            forkEvents: {type: array, items: {type: string}, description: "Values of the event claim whose job runs code a fork may control under the base's identity (`pull_request_target`); a token with one gets no token (R-CI-012)."}
             mutable: {type: array, items: {type: string}}
             extra: {type: array, items: {type: string}}
         pinClaims: {type: array, items: {type: string}}

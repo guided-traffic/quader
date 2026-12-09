@@ -54,11 +54,6 @@ func projectTier(name, key, id string, inline ...claims.InlineGrant) claims.Froz
 	return claims.FrozenMapping{Ref: "ci:" + name, ID: "m-" + name, Tier: "project:" + key, Project: &claims.FrozenProject{Key: key, ID: id}, Inline: inline, GrantVersion: 1}
 }
 
-func capped(m claims.FrozenMapping) claims.FrozenMapping {
-	m.Caps = []claims.Cap{claims.CapRead}
-	return m
-}
-
 // ciSubject is the subject a CI token's request carries (edge.SubjectOf with Principal.CI).
 func ciSubject(f *claims.Frozen) Subject {
 	return Subject{Kind: principal.KindCI, ID: idMapAcm, Name: strings.TrimPrefix(f.Mappings[0], "ci:"), Mappings: f.Mappings, CI: f, TokenID: "tok-1"}
@@ -190,28 +185,6 @@ func TestR_AUTHZ_014_AnEscapedRenderingMatchesOnlyTheLiteralName(t *testing.T) {
 	}
 	if ciAllows(e, idx, sub, publish("npm-internal", "@acme/ui-kit")) {
 		t.Error("the escaped pattern matched @acme/ui-kit")
-	}
-}
-
-// R-CI-012: the cap read of a mapping bounds its own grants only.
-func TestR_CI_012_TheCapBoundsOnlyItsOwnMappingsGrants(t *testing.T) {
-	e, idx := ciEngine(t)
-	writer := systemTier("gitlab-internal/writer", nil, inline([]string{"it/npm-internal"}, []string{"@acme/*"}, "", claims.Read, claims.Deploy))
-	reader := capped(projectTier("gitlab-internal/web-read", "web", idProjWeb, inline([]string{"@any"}, nil, "", claims.Read, claims.Deploy)))
-	sub := ciSubject(frozenOf("900", writer, reader))
-	if !ciAllows(e, idx, sub, publish("npm-internal", "@acme/x")) {
-		t.Error("the uncapped mapping's deploy was capped by the other mapping's cap")
-	}
-	if ciAllows(e, idx, sub, publish("npm-web", "anything")) {
-		t.Error("the capped mapping's deploy passed its cap")
-	}
-	if !ciAllows(e, idx, sub, npmRead("npm-web", "anything")) {
-		t.Error("the capped mapping's read was removed")
-	}
-	only := ciSubject(frozenOf("900", capped(systemTier("gitlab-internal/acme", []string{idWeb},
-		inline([]string{"it/npm-internal"}, nil, "", claims.Read, claims.Deploy)))))
-	if ciAllows(e, idx, only, publish("npm-internal", "x")) || !ciAllows(e, idx, only, npmRead("npm-loose", "x")) {
-		t.Error("the cap of the only mapping does not cap its inline grants or keeps its group's read from it")
 	}
 }
 

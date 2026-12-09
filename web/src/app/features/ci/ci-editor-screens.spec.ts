@@ -92,6 +92,8 @@ describe('The mapping editor (R-UI-035, R-CI-009 to R-CI-013)', () => {
     expect(text(root)).toContain('ci-read-internal');
     expect(root.querySelector<HTMLTextAreaElement>('textarea[name="repositories-0"]')!.value).toBe('npm-internal');
     expect(root.querySelector<HTMLInputElement>('input[name="maxTtlSeconds"]')!.value).toBe('1800');
+    // R-CI-012: no option admits a fork's pipeline, so the options offer none.
+    expect(text(root)).not.toContain('other projects');
     expect(text(root)).toContain('Reads as: namespace_id in [4711] and ref_protected = true');
     // The claim names of the issuer's CI system are offered as suggestions (R-CI-031).
     const options = [...root.querySelectorAll('datalist#ci-claims option')].map((o) => (o as HTMLOptionElement).value);

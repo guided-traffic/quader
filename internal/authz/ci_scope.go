@@ -19,9 +19,8 @@ import (
 //
 // The grants derived from the job's subject (R-CI-024, Q-CI-108) count as principals of their contribution: its claim
 // groups, and its service accounts that are active, with their groups and, for an account of a repository, its actions on
-// that repository (R-AUTHZ-039), never a role or a capability; under DerivedReadOnly they give read only (Q-CI-100), and all
-// of them are under the contribution's caps. The triggering user is no term: its bound applies at use time, so what the
-// exchange holds is a ceiling of what the token may do.
+// that repository (R-AUTHZ-039), never a role or a capability; under DerivedReadOnly they give read only (Q-CI-100). The
+// triggering user is no term: its bound applies at use time, so what the exchange holds is a ceiling of what the token may do.
 
 // textGrant is one policy entry of a CI mapping principal, of a group or of a service account as the policy writes it: the
 // policy's project ("" for a global policy), its selectors as text, and the actions the entry gives on at least one
@@ -142,7 +141,7 @@ func (s CIScope) activeAccounts(c *ciContribution) []string {
 }
 
 // derivedAdmits reports whether the derived principals of a contribution may give the action: read only under DerivedReadOnly
-// (Q-CI-100); a project tier carries none (Q-CI-99). The contribution's own caps are admits'.
+// (Q-CI-100); a project tier carries none (Q-CI-99). That a CI token never holds manage is admits'.
 func derivedAdmits(c *ciContribution, act Action) bool {
 	return c.project == "" && (!c.m.DerivedReadOnly || act == Read)
 }

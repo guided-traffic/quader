@@ -43,8 +43,8 @@ export function ciFailureText(failure: string): string {
   switch (failure) {
     case 'no_matching_mapping':
       return $localize`:@@ci.failure.no-mapping:No mapping of the issuer matches these claims.`;
-    case 'cross_project_source_denied':
-      return $localize`:@@ci.failure.cross-project:The pipeline runs for another project (a fork or a merge request from one), and the mappings that match refuse such a pipeline.`;
+    case 'fork_pipeline_refused':
+      return $localize`:@@ci.failure.fork:The pipeline runs code of a fork, and no pipeline of a fork gets a token, whatever the mappings say.`;
     case 'grant_render_failed':
       return $localize`:@@ci.failure.render:A template of the grants could not be filled from these claims.`;
     case 'scope_malformed':
@@ -187,9 +187,6 @@ export function ciFailureText(failure: string): string {
         @if (r.failure; as failure) {
           <p data-testid="ci-test-failure">{{ failureText(failure) }}</p>
           <quader-technical-details [text]="r.detail ?? null" [code]="failure" />
-        }
-        @if (r.crossProject) {
-          <p class="muted" i18n="@@ci.test.cross">The claims describe a pipeline of another project than the one it runs for (a fork or a merge request from one).</p>
         }
 
         <h3 i18n="@@ci.test.candidates">Mappings looked at</h3>

@@ -262,7 +262,6 @@ export async function* claimTesterFailure(page: Page): AsyncGenerator<string> {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        crossProject: false,
         selected: [],
         failure: 'no_matching_mapping',
         detail: 'No mapping of the issuer matches these claims.',

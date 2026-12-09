@@ -115,6 +115,8 @@ publish-npm:
 ```
 
 - A job's own `id_tokens` replaces those of `default:`. The ID token serves the whole job: single use is off.
+- GitLab 18.4 or later: an older one sends no `job_project_id` and gets `required_claim_missing`. A fork's merge request pipeline
+  gets no token (`fork_pipeline_refused`).
 - Write the revocation as a block scalar (`- |`): a plain item with `Authorization: Bearer` is a YAML mapping, and GitLab refuses the
   job. Keep it in `script`: `after_script` runs in a shell without the token, and not after a timeout.
 
@@ -147,7 +149,8 @@ jobs:
 ```
 
 - Single use is on: each exchange asks the runner for a fresh ID token (`subject_token_replayed` otherwise).
-- `ref` is the full ref, `refs/heads/main`. A fork's pull request gets no ID token.
+- `ref` is the full ref, `refs/heads/main`. A fork's pull request gets no ID token, and a `pull_request_target` job gets no Quader
+  token (`fork_pipeline_refused`).
 
 ## Bitbucket Pipelines
 
@@ -223,7 +226,7 @@ jobs:
           printf 'Authorization: Bearer %s\n' "$QUADER_TOKEN" | curl -sS -X DELETE -H @- "$QUADER_URL/api/v1/tokens/current"
 ```
 
-Forgejo gives no ID token to a pull request from a fork. `ref` is the full ref, as on GitHub.
+Forgejo gives no ID token to a pull request from a fork, and Quader gives no token to a `pull_request_target` job. `ref` is the full ref, as on GitHub.
 
 ### Jenkins
 
@@ -424,7 +427,7 @@ The job log shows `reason` and `requestId`; give both to your administrator with
 | `audience_invalid`, `audience_not_exclusive` | Set the audience to Quader's base URL alone |
 | `wrong_subject_token_type`, `subject_token_malformed`, `malformed_request` | Send the ID token, never the CI system's own job token |
 | `no_matching_mapping` | Run on a ref the mapping names, or ask the Owner |
-| `cross_project_source_denied` | A fork's pipeline: no token, by intent |
+| `fork_pipeline_refused` | A fork's pipeline, or `pull_request_target` on GitHub or Forgejo: no token, by intent. Run it from a branch of the repository itself |
 | `token_expired`, `subject_token_expires_too_soon`, `ttl_below_minimum` | Exchange at the job's start; ask for a longer `ttl` |
 | `subject_token_replayed` | Single use is on: ask for a fresh ID token per exchange |
 | `scope_malformed`, `scope_not_granted` | Correct `scope` or ask for the grant |

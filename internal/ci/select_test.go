@@ -25,7 +25,7 @@ func readGrant(repo string) claims.Spec {
 func mappingOf(tier string, priority int, name string, match claims.Node, g claims.Spec) Mapping {
 	m := Mapping{
 		ID: "id-" + name, Issuer: "gitlab-main", Name: name, Tier: tier, Priority: priority,
-		Enabled: true, Match: match, Grants: g, Options: claims.Options{CrossProjectSource: claims.CrossProjectDeny},
+		Enabled: true, Match: match, Grants: g,
 		GrantVersion: 1,
 	}
 	if key, ok := cutProject(tier); ok {
@@ -148,7 +148,7 @@ func TestR_CI_009_SelectDoesNotFallThroughOnARenderFailure(t *testing.T) {
 	}
 }
 
-// R-CI-009, Q-CI-26: a match per tier, united; each contribution keeps its own rendering, caps and project.
+// R-CI-009, Q-CI-26: a match per tier, united; each contribution keeps its own rendering and project.
 func TestR_CI_009_SelectUnitesTheTiersAndKeepsTheContributionsApart(t *testing.T) {
 	system := mappingOf(TierSystem, 10, "sys", onClaim("project_id", "1"), readGrant("web/npm-internal"))
 	web := mappingOf(ProjectTier("web"), 10, "web-reader", onClaim("project_id", "1"), readGrant("web-npm"))
@@ -181,42 +181,6 @@ func TestR_CI_009_SelectUnitesTheTiersAndKeepsTheContributionsApart(t *testing.T
 	}
 	if u := unionRendered(sel.Contributions); len(u.Inline) != 2 {
 		t.Errorf("the display union holds %d inline grants", len(u.Inline))
-	}
-}
-
-// R-CI-012: a cross-project token gets nothing from a matched mapping that denies, the first match of the tier
-// still decides, and a read_only opt-in carries the cap.
-func TestR_CI_012_SelectDecidesTheCrossProjectOptInPerMapping(t *testing.T) {
-	fork := claims.Claims{"project_id": "900", "job_project_id": "42", "pipeline_source": "merge_request_event"}
-	deny := mappingOf(TierSystem, 10, "deny", onClaim("pipeline_source", "merge_request_event"), readGrant("web/npm-internal"))
-	later := mappingOf(TierSystem, 20, "later", onClaim("pipeline_source", "merge_request_event"), readGrant("web/npm-internal"))
-	later.Options.CrossProjectSource = claims.CrossProjectReadOnly
-
-	sel := SelectTraced(MappingSet{Mappings: []Mapping{deny, later}}, gitlabRoles(), fork)
-	if !sel.CrossProject || sel.Failure != reason.CrossProjectSourceDenied || len(sel.Contributions) != 0 {
-		t.Errorf("failure %q: the first match denies and the tier does not fall through to the opt-in", sel.Failure)
-	}
-	if len(sel.Trace) != 1 || !sel.Trace[0].Matched || sel.Trace[0].Contributes {
-		t.Errorf("trace = %+v", sel.Trace)
-	}
-
-	deny.Options.CrossProjectSource = claims.CrossProjectReadOnly
-	sel = Select(MappingSet{Mappings: []Mapping{deny}}, gitlabRoles(), fork)
-	if sel.Failure != "" || len(sel.Contributions) != 1 || !slices.Equal(sel.Contributions[0].Caps, []claims.Cap{claims.CapRead}) {
-		t.Fatalf("failure %q, contributions %+v", sel.Failure, sel.Contributions)
-	}
-	if acts := sel.Contributions[0].Frozen().Inline[0].Actions; !slices.Equal(acts, []claims.Action{claims.Read}) {
-		t.Errorf("the frozen grant holds %v, want read only", acts)
-	}
-
-	// The opt-in of one mapping covers its own grants only: a system mapping that denies contributes nothing
-	// beside a project mapping that opted in.
-	sys := mappingOf(TierSystem, 10, "sys", onClaim("pipeline_source", "merge_request_event"), readGrant("web/npm-internal"))
-	web := mappingOf(ProjectTier("web"), 10, "web-fork", onClaim("pipeline_source", "merge_request_event"), readGrant("web-npm"))
-	web.Options.CrossProjectSource = claims.CrossProjectReadOnly
-	sel = Select(MappingSet{Mappings: []Mapping{sys, web}}, gitlabRoles(), fork)
-	if got := names(sel.Mappings()); !slices.Equal(got, []string{"web-fork"}) {
-		t.Errorf("selected %v, want only the mapping that opted in", got)
 	}
 }
 
@@ -298,5 +262,5 @@ func TestR_CI_009_TheExchangesSelectionHasNoTraceAndDecidesAsTheDryRun(t *testin
 	}
 }
 
-// gitlabRoles are the roles of the GitLab profile, whose fork claims the cross-project guard reads (R-CI-012).
+// gitlabRoles are the roles of the GitLab profile, whose fork claims the fork guard reads (R-CI-012).
 func gitlabRoles() claims.Roles { return Issuer{Kind: KindGitLab}.Profile().Roles }

@@ -54,12 +54,6 @@ func TestR_CI_024_TheExchangeScopeCountsTheDerivedPrincipals(t *testing.T) {
 			t.Errorf("items under DerivedReadOnly %v", items)
 		}
 	})
-	t.Run("R-CI-012 the contribution's cap read bounds the derived principals too", func(t *testing.T) {
-		s := e.CIScopeOf(frozenOf("101", capped(derived(false, idBot, idRepoBot))), active)
-		if s.Held(claims.Deploy, "it/npm-loose") || s.Held(claims.Deploy, "it/npm-internal") || !s.Held(claims.Read, "it/npm-loose") {
-			t.Error("the cap read does not bound the accounts")
-		}
-	})
 	t.Run("R-CI-024 an account the exchange did not read as active gives nothing", func(t *testing.T) {
 		s := e.CIScopeOf(frozenOf("101", derived(false, idBot, idRepoBot)), map[string][]string{})
 		for _, r := range []string{"it/npm-loose", "shop/npm-shop", "it/npm-internal"} {

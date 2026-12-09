@@ -101,7 +101,6 @@ function sentences(): [string, string][] {
       'unguarded_template_claim',
       'write_without_event_condition',
       'unprotected_refs_allowed',
-      'cross_project_read_only',
       'scope_policy_grants_not_checked',
     ],
     (c) => ciWarningText({ code: c as never, names: ['project_id'], detail: 'the API sentence' }),
@@ -110,7 +109,7 @@ function sentences(): [string, string][] {
     'CI failure',
     [
       'no_matching_mapping',
-      'cross_project_source_denied',
+      'fork_pipeline_refused',
       'grant_render_failed',
       'scope_malformed',
       'scope_not_granted',
@@ -160,7 +159,7 @@ function sentences(): [string, string][] {
 describe('A server text in the screen\'s language (R-UI-214)', () => {
   it('R-UI-214 every code the server sends has a sentence of the screen, and a German one in the German build', () => {
     const english = sentences();
-    expect(english.length).toBe(99);
+    expect(english.length).toBe(98);
     for (const [code, sentence] of english) {
       expect(sentence, code).not.toBe('');
       expect(sentence, code).not.toContain('the API sentence');

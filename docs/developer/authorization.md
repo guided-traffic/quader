@@ -560,8 +560,8 @@ evaluator that enforces decisions, run in trace mode (R-API-034): nothing of the
 
 - **The trace** ([explain.go](../../internal/authz/explain.go)). `evalState` carries a `*trace`, nil on every request. `evaluateWith`,
   `allowedAction`, `grantedBy` and `ciGrantedBy` call its methods at each check (the virtual gate, the deploy target, the anonymous
-  caller on a virtual repository; `content:bypass`, the level, `content:metadata-read`, the grants with each source, the scope, a CI
-  token's caps); every method is a no-op on a nil trace, and the sources are built only behind `st.trace != nil`, so a request pays
+  caller on a virtual repository; `content:bypass`, the level, `content:metadata-read`, the grants with each source, the scope, that a CI
+  token never holds `manage`); every method is a no-op on a nil trace, and the sources are built only behind `st.trace != nil`, so a request pays
   one nil check per step and allocates nothing more (the decision benchmarks `BenchmarkRoleDecide*`, `BenchmarkReadableOnMemberships50`,
   `BenchmarkReadScopeMayRead`, `BenchmarkCeilingDecide` keep their allocations and stay within noise). A policy source keeps the
   principal ID of the set that named it (`viaID`) and a role source the member it came through (`projectInfo.roleVia`); `nameSources`
@@ -720,7 +720,7 @@ The mechanism is specified in R-AUTHZ-030 and R-AUTHZ-033 to R-AUTHZ-036 and bui
 | A policy entry, a role binding, a membership or an owner record that names `anonymous` or `authenticated` | `Ref.IsLevelPrincipal`, `principal.LevelPrincipalNotAllowed` (422 `principal_not_allowed`); the database refuses the row (`AI009`, [00075_principal_builtins.sql](../../internal/meta/postgres/migrations/00075_principal_builtins.sql)) |
 
 `allowedAction` asks `leveledBy` right after `content:bypass` and `content:metadata-read` and before the grants: `public` reads for every
-subject without a scope or caps (`levelAdmits`), `internal` for `Subject.Internal()` within the token scope; the decision then has the reason
+subject without a scope (`levelAdmits`), `internal` for `Subject.Internal()` within the token scope; the decision then has the reason
 `allow.visibility` and the source `visibility:<level>` (`strongerReason`: a role beats a grant beats a level). A wiki coordinate uses the wiki
 level, and a wiki read refused where the artifacts read is allowed has the reason `deny.wiki`. The anonymous subject goes through the same
 steps: it holds no grant, so only a level reads for it, and through a virtual repository only when the repository and every member,

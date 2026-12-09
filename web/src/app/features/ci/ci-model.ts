@@ -185,7 +185,6 @@ export interface MappingForm {
   readonly groups: readonly string[];
   readonly inline: readonly InlineRow[];
   readonly maxTtlSeconds: string;
-  readonly crossProjectSource: 'deny' | 'read_only';
   readonly allowUnprotectedRefs: boolean;
   /** The picker's display texts of the values the condition compares (R-CI-038): a repository's ID → its path. */
   readonly labels: Readonly<Record<string, string>>;
@@ -235,7 +234,6 @@ export function emptyMappingForm(priority: number, firstClaim = ''): MappingForm
     groups: [],
     inline: [],
     maxTtlSeconds: '',
-    crossProjectSource: 'deny',
     allowUnprotectedRefs: false,
     labels: {},
   };
@@ -252,7 +250,6 @@ export function formFromMapping(m: CiMapping): MappingForm {
     groups: m.grants.groups ?? [],
     inline: (m.grants.inline ?? []).map(inlineFromGrant),
     maxTtlSeconds: m.maxTtlSeconds ? String(m.maxTtlSeconds) : '',
-    crossProjectSource: m.options.crossProjectSource ?? 'deny',
     allowUnprotectedRefs: m.options.allowUnprotectedRefs === true,
     labels: m.labels ?? {},
   };
@@ -274,7 +271,7 @@ export function inputFromForm(f: MappingForm, project: string | null): CiMapping
       inline: f.inline.map(grantFromInline),
     },
     maxTtlSeconds: Number.isFinite(ttl) && ttl > 0 ? ttl : null,
-    options: { crossProjectSource: f.crossProjectSource, allowUnprotectedRefs: f.allowUnprotectedRefs },
+    options: { allowUnprotectedRefs: f.allowUnprotectedRefs },
     labels: labelsInUse(f.match, f.labels),
   };
 }

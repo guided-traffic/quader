@@ -137,8 +137,8 @@ A read mapping at a higher priority number catches every other pipeline of a gro
 | A group and its subgroups, by path (private issuer only) | `{"claim": "project_path", "glob": "acme/**"}`, never `acme*/**` |
 | Some repositories | `{"claim": "project_id", "in": ["4242", "4243"]}` |
 
-A GitLab ID token carries only its immediate `namespace_id`: list every subgroup with projects. A fork's pipeline contributes nothing
-unless **Pipelines from other projects** is `read_only`.
+A GitLab ID token carries only its immediate `namespace_id`: list every subgroup with projects. A fork's pipeline gets no token, whatever
+the mappings say.
 
 ## Let every job of an instance read
 

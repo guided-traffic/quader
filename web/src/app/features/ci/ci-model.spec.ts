@@ -140,7 +140,7 @@ describe('The rules the editor mirrors (R-CI-011, R-CI-010, R-CI-032)', () => {
     const form = { ...emptyMappingForm(10), groups: ['g'], policies: ['web-read'], name: 'web-x' };
     expect(inputFromForm(form, 'web').grants.groups).toBeUndefined();
     expect(inputFromForm(form, null).grants.groups).toEqual(['g']);
-    expect(inputFromForm(form, null).options).toEqual({ crossProjectSource: 'deny', allowUnprotectedRefs: false });
+    expect(inputFromForm(form, null).options).toEqual({ allowUnprotectedRefs: false });
     expect('subjectKinds' in inputFromForm(form, null)).toBe(false);
   });
 

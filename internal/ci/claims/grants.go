@@ -317,70 +317,36 @@ type Rendered struct {
 	Inline   []InlineGrant `json:"inline,omitempty"`
 }
 
-// Cap bounds a token's grants at use time (R-CI-012): a cap `read` removes every non-read action of
-// the token's policy, group and inline grants. No other cap exists in the MVP.
-type Cap string
-
-// CapRead is the cap of a cross-project token whose mapping opted in with read_only.
-const CapRead Cap = "read"
-
-// ApplyCaps returns the rendered grants bounded by the caps: under CapRead every inline grant keeps
-// its read action only, and a grant left without an action is dropped. Policies and groups pass
-// through; their caps apply at use time, because their actions are not known here.
-func ApplyCaps(r Rendered, caps []Cap) Rendered {
-	if !slices.Contains(caps, CapRead) {
-		return r
-	}
-	out := Rendered{Policies: r.Policies, Groups: r.Groups}
-	for _, g := range r.Inline {
-		if !slices.Contains(g.Actions, Read) {
-			continue
-		}
-		c := g.clone()
-		c.Actions = []Action{Read}
-		out.Inline = append(out.Inline, c)
-	}
-	return out
-}
-
-// Options are the options of a mapping (R-CI-009, R-CI-011, R-CI-012). The JSON form is the stored
-// and the wire form of ci_mappings.options.
+// Options are the options of a mapping (R-CI-009, R-CI-011). The JSON form is the stored and the wire form of
+// ci_mappings.options. No option admits a fork's pipeline (R-CI-012): the exchange refuses one before any mapping.
 type Options struct {
-	// CrossProjectSource is CrossProjectDeny (the default) or CrossProjectReadOnly.
-	CrossProjectSource   string `json:"crossProjectSource,omitempty"`
-	AllowUnprotectedRefs bool   `json:"allowUnprotectedRefs,omitempty"`
+	AllowUnprotectedRefs bool `json:"allowUnprotectedRefs,omitempty"`
 }
-
-// The values of Options.CrossProjectSource.
-const (
-	CrossProjectDeny     = "deny"
-	CrossProjectReadOnly = "read_only"
-)
 
 // FrozenVersion is the version of the JSON form of [Frozen] that this code writes and reads. Version 2 (Q-CI-47)
 // added the per-contribution expiry (FrozenMapping.ExpiresAt) and the authorization epoch of the exchange
 // (Frozen.AuthzEpoch); version 3 (R-CI-013, R-CI-017) carries the groups of a contribution by principal ID and the
 // grant version of its mapping (FrozenMapping.GrantVersion); version 4 (R-CI-031) names the job's repository of the
 // normalised identity instead of a GitLab project; version 5 (R-CI-024) carries per contribution the triggering user, the
-// service accounts and the claim groups by principal ID and whether those grants are capped to read. A bundle of any other
-// version is a storage fault, never an acceptance: pre-alpha, no reader of an earlier shape is kept.
-const FrozenVersion = 5
+// service accounts and the claim groups by principal ID and whether those grants are capped to read; version 6 (R-CI-012)
+// drops the cross-project flag and the caps, since a fork's pipeline gets no token. A bundle of any other version is a
+// storage fault, never an acceptance: pre-alpha, no reader of an earlier shape is kept.
+const FrozenVersion = 6
 
 // MaxFrozenClaimGroups is the most claim groups one contribution carries (Q-CI-102): the bundle lives in the token cache
 // entry, so what a claim names is bounded there too.
 const MaxFrozenClaimGroups = 64
 
 // Frozen is what a CI token carries to its use (R-AUTHZ-014, Q-CI-17): the identity, the mappings that
-// make its principal set and, per contributing mapping, its tier, its groups, its frozen inline
-// grants and its caps. The exchange writes it as api_token.ci_context in the transaction that
+// make its principal set and, per contributing mapping, its tier, its groups and its frozen inline
+// grants. The exchange writes it as api_token.ci_context in the transaction that
 // inserts the token; the token cache entry carries it ([internal/auth/token.Info.CI]), so the
 // evaluator reads it without a query (R-AUTHZ-015). The JSON form is the stored form of that column
 // and of the issuance record's grants.
 //
 // A token unites at most one match per tier (R-CI-009): the system tier and any number of project
 // tiers. Everything that differs between them is per mapping ([FrozenMapping]), so the evaluator
-// bounds each mapping's inline grants by its own tier's project and each mapping's caps bound only
-// that mapping's grants (R-CI-012).
+// bounds each mapping's inline grants by its own tier's project.
 type Frozen struct {
 	// Version is FrozenVersion.
 	Version int `json:"version"`
@@ -392,15 +358,12 @@ type Frozen struct {
 	// RepositoryID is empty for a token that names no repository.
 	RepositoryID   string `json:"repositoryId,omitempty"`
 	RepositoryPath string `json:"repositoryPath,omitempty"`
-	// Mappings are the references "ci:<issuer>/<mapping>" of the matched mappings that contribute (a
-	// cross-project mapping that denies contributes nothing, R-CI-012), in the order of
-	// Contributions; MappingIDs are their IDs. They are the token's principal set.
+	// Mappings are the references "ci:<issuer>/<mapping>" of the matched mappings that contribute, in the order
+	// of Contributions; MappingIDs are their IDs. They are the token's principal set.
 	Mappings   []string `json:"mappings"`
 	MappingIDs []string `json:"mappingIds"`
 	// Contributions are the contributing mappings, one per tier that matched, in evaluation order.
 	Contributions []FrozenMapping `json:"contributions"`
-	// CrossProject records the classification of R-CI-012.
-	CrossProject bool `json:"crossProject,omitempty"`
 	// AuthzEpoch is the authorization epoch the exchange read in its transaction (Q-CI-47). Every write that
 	// creates, enables, disables, deletes or narrows a mapping notifies the change area authz, so a grant index
 	// whose epoch is at least this one knows the state of every contributing mapping: the evaluator drops a
@@ -409,9 +372,8 @@ type Frozen struct {
 	AuthzEpoch int64 `json:"authzEpoch,omitempty"`
 }
 
-// FrozenMapping is what one contributing mapping gives a token: the evaluator applies its Caps to the
-// policies naming Ref, to the groups in Groups and to Inline, and compiles Inline against the
-// repositories of Project when the tier is a project's.
+// FrozenMapping is what one contributing mapping gives a token: the policies naming Ref, the groups in Groups
+// and Inline, which the evaluator compiles against the repositories of Project when the tier is a project's.
 type FrozenMapping struct {
 	// Ref is "ci:<issuer>/<mapping>" and ID the mapping's ID.
 	Ref string `json:"ref"`
@@ -428,8 +390,6 @@ type FrozenMapping struct {
 	// Inline are the mapping's rendered inline grants, narrowed by the request's scope; a later edit
 	// of the mapping does not change them.
 	Inline []InlineGrant `json:"inline,omitempty"`
-	// Caps bound this mapping's policy, group and inline grants; empty means none.
-	Caps []Cap `json:"caps,omitempty"`
 	// ExpiresAt ends this contribution before the token (Q-CI-47): a mapping's maxTtlSeconds bounds what that
 	// mapping gives, never the token of another tier's mapping (R-CI-016). nil: the contribution lives as long as
 	// the token. The evaluator ignores the contribution from this instant on.
@@ -460,9 +420,6 @@ type FrozenProject struct {
 	ID  string `json:"id"`
 }
 
-// HasCap reports whether the mapping's grants carry the cap.
-func (m FrozenMapping) HasCap(c Cap) bool { return slices.Contains(m.Caps, c) }
-
 // ExpiredAt reports whether the contribution has ended at now (Q-CI-47); one without an expiry of its own ends
 // with the token.
 func (m FrozenMapping) ExpiredAt(now time.Time) bool {
@@ -476,9 +433,8 @@ func (f *Frozen) Add(m FrozenMapping) {
 	f.MappingIDs = append(f.MappingIDs, m.ID)
 }
 
-// Groups returns the group IDs of every contributing mapping, each once, in order of first use.
-// A group listed by a capped and an uncapped mapping is granted uncapped through the latter: the
-// evaluator asks per mapping, this list is for display and the issuance record.
+// Groups returns the group IDs of every contributing mapping, each once, in order of first use: the evaluator
+// asks per mapping, this list is for display and the issuance record.
 func (f Frozen) Groups() []string {
 	var out []string
 	for _, m := range f.Contributions {

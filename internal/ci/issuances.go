@@ -167,14 +167,14 @@ func projectHiddenClaims() []string {
 }
 
 // onlyProject narrows a record to the contributions of one tier (Q-CI-26, Q-CI-52). The mapping names and IDs, the
-// grants bundle and the cross-project flag follow the kept contributions. The two scope strings are left out: they
+// grants bundle follows the kept contributions. The two scope strings are left out: they
 // list the items of every tier and cannot be rebuilt from one tier's contributions (the kept inline grants show what
 // the project's mapping gave). The person, the subject token's ID and the client are left out of the record and of the
 // claim snapshot; so are the triggering user a kept contribution is bound to and the ignored claim groups (Q-CI-107).
 func onlyProject(is Issuance, tier string) Issuance {
 	var keep claims.Frozen
 	keep.Version, keep.Issuer, keep.IssuerID = is.Grants.Version, is.Grants.Issuer, is.Grants.IssuerID
-	keep.RepositoryID, keep.RepositoryPath, keep.CrossProject = is.Grants.RepositoryID, is.Grants.RepositoryPath, is.Grants.CrossProject
+	keep.RepositoryID, keep.RepositoryPath = is.Grants.RepositoryID, is.Grants.RepositoryPath
 	is.MappingIDs, is.MappingNames, is.ClaimGroupsIgnored = nil, nil, nil
 	for _, m := range is.Grants.Contributions {
 		if m.Tier != tier {
@@ -328,7 +328,7 @@ func issuanceOf(r q.CiIssuanceListRow) Issuance {
 		RunID: r.RunID, JobID: r.JobID, Ref: r.Ref, RefType: r.RefType, Event: r.Event,
 		Environment: r.Environment, SHA: r.Sha, ActorID: r.ActorID, ActorLogin: r.ActorLogin, Workflow: r.Workflow,
 		RequestedScope: r.RequestedScope,
-		GrantedScope:   r.GrantedScope, CrossProject: r.CrossProject, IssuedAt: time.UnixMicro(r.IssuedUs).UTC(),
+		GrantedScope:   r.GrantedScope, IssuedAt: time.UnixMicro(r.IssuedUs).UTC(),
 		ExpiresAt: time.UnixMicro(r.ExpiresUs).UTC(), ClientIP: r.ClientIp, UserAgent: r.UserAgent, State: r.State,
 	}
 	switch r.RefProtected {

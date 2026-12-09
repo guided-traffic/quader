@@ -53,7 +53,7 @@ func init() {
 	exchange := `{"type":"object","properties":{"issuer":{"type":"string"},"reason":{"type":"string"},"detail":{"type":"string"},` +
 		`"iss":{"type":"string"},"kid":{"type":"string"},"tokenId":{"type":"string"},"mappings":{"type":"array","maxItems":1000,"items":{"type":"string"}},` +
 		`"claims":{"type":"object"},"requestedScope":{"type":"string"},"grantedScope":{"type":"string"},"ttlSeconds":{"type":"integer"},` +
-		`"crossProject":{"type":"boolean"},"jti":{"type":"string"},"exchangeCount":{"type":"integer"},"count":{"type":"integer"},"repeatOf":{"type":"string"},` +
+		`"jti":{"type":"string"},"exchangeCount":{"type":"integer"},"count":{"type":"integer"},"repeatOf":{"type":"string"},` +
 		`"triggeringUserBound":{"type":"boolean"},"serviceAccounts":{"type":"array","maxItems":1000,"items":{"type":"string"}},` +
 		`"claimGroups":{"type":"array","maxItems":64,"items":{"type":"string"}},"claimGroupsIgnored":{"type":"integer"}}}`
 	Register(EventType{Name: EventCIExchangeSucceeded, Category: CategoryAuth, Mode: Transactional, Schema: exchange})

@@ -58,9 +58,6 @@ func toMapping(r q.CiMappingListRow) (Mapping, error) {
 			return Mapping{}, fmt.Errorf("ci: the stored labels of the mapping %s/%s do not decode: %w", r.Issuer, r.Name, err)
 		}
 	}
-	if m.Options.CrossProjectSource == "" {
-		m.Options.CrossProjectSource = claims.CrossProjectDeny
-	}
 	return m, nil
 }
 

@@ -98,7 +98,7 @@ export interface IssuanceDetailData {
         <dt i18n="@@ci.issuance.requested-scope">Requested scope</dt>
         <dd translate="no">{{ data.issuance.requestedScope ?? '–' }}</dd>
         <dt i18n="@@ci.issuance.granted-scope">Granted scope</dt>
-        <dd translate="no">{{ data.issuance.grantedScope || '–' }}{{ data.issuance.crossProject ? ' (cross-project)' : '' }}</dd>
+        <dd translate="no">{{ data.issuance.grantedScope || '–' }}</dd>
         <dt i18n="@@ci.issuance.client">Client</dt>
         <dd translate="no">{{ data.issuance.clientIp ?? '–' }} {{ data.issuance.userAgent ?? '' }}</dd>
         @if (usage(); as u) {

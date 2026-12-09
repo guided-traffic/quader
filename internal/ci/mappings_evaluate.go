@@ -81,7 +81,7 @@ func (s *MappingService) evaluate(ctx context.Context, issuerName, project, only
 		set = set.OnlyTier(only)
 	}
 	sel := SelectTraced(set, is.Profile().Roles, req.Claims)
-	res.CrossProject, res.Trace = sel.CrossProject, append(res.Trace, sel.Trace...)
+	res.Trace = append(res.Trace, sel.Trace...)
 	if sel.Failure != "" {
 		res.Failure, res.Detail = sel.Failure, sel.Detail
 		return res, nil
@@ -195,7 +195,6 @@ func (s *MappingService) bundleOf(is Issuer, sel Selection, c claims.Claims) cla
 	id := is.Profile().Roles.Of(c)
 	f := claims.Frozen{
 		Version: claims.FrozenVersion, Issuer: is.Name, IssuerID: is.ID, RepositoryID: id.RepositoryID, RepositoryPath: id.RepositoryPath,
-		CrossProject: sel.CrossProject,
 	}
 	for _, ct := range sel.Contributions {
 		f.Add(ct.Frozen())

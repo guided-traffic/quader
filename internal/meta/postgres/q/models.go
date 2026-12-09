@@ -683,7 +683,6 @@ type CiTokenIssuance struct {
 	Grants             json.RawMessage
 	RequestedScope     pgtype.Text
 	GrantedScope       string
-	CrossProject       bool
 	IssuedAt           pgtype.Timestamptz
 	ExpiresAt          pgtype.Timestamptz
 	ClientIp           *netip.Addr

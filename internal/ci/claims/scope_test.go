@@ -117,8 +117,8 @@ func TestR_CI_007_NarrowingWithTheMatchedGrants(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if claims.FormatScope(got, nil) != "read:web/npm-internal" || got.Policies[0] != "ci-read-internal" {
-			t.Fatalf("%q %+v", claims.FormatScope(got, nil), got)
+		if claims.FormatScope(got) != "read:web/npm-internal" || got.Policies[0] != "ci-read-internal" {
+			t.Fatalf("%q %+v", claims.FormatScope(got), got)
 		}
 	})
 	t.Run("a key pattern grant holds a key item; the narrowed grant keeps only what may overlap", func(t *testing.T) { // R-CI-007
@@ -126,7 +126,7 @@ func TestR_CI_007_NarrowingWithTheMatchedGrants(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if s := claims.FormatScope(got, nil); s != "deploy:web/nuget-team-*" {
+		if s := claims.FormatScope(got); s != "deploy:web/nuget-team-*" {
 			t.Fatalf("%q", s)
 		}
 	})
@@ -140,7 +140,7 @@ func TestR_CI_007_NarrowingWithTheMatchedGrants(t *testing.T) {
 		if err != nil || asked != "read:@any-local:npm" {
 			t.Fatalf("%v, asked %q", err, asked)
 		}
-		if s := claims.FormatScope(got, nil); s != "read:web/npm-internal read:web/nuget-internal read:web/nuget-team-*" {
+		if s := claims.FormatScope(got); s != "read:web/npm-internal read:web/nuget-internal read:web/nuget-team-*" {
 			t.Fatalf("every inline grant may overlap a class, only the read survives: %q", s)
 		}
 		if _, err := claims.Narrow(r, items("deploy:@any-local:npm"), held); err == nil {
@@ -149,8 +149,8 @@ func TestR_CI_007_NarrowingWithTheMatchedGrants(t *testing.T) {
 	})
 	t.Run("an item without selector is @any", func(t *testing.T) { // R-CI-007
 		got, err := claims.Narrow(r, items("read"), func(_ claims.Action, sel string) bool { return sel == "@any" })
-		if err != nil || claims.FormatScope(got, nil) != "read:web/npm-internal read:web/nuget-internal read:web/nuget-team-*" {
-			t.Fatalf("%q %v", claims.FormatScope(got, nil), err)
+		if err != nil || claims.FormatScope(got) != "read:web/npm-internal read:web/nuget-internal read:web/nuget-team-*" {
+			t.Fatalf("%q %v", claims.FormatScope(got), err)
 		}
 	})
 	t.Run("no scope is no narrowing; the response lists every item in grant order", func(t *testing.T) { // R-CI-007
@@ -159,17 +159,19 @@ func TestR_CI_007_NarrowingWithTheMatchedGrants(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := "read:web/npm-internal deploy:web/npm-internal read:web/nuget-internal deploy:web/nuget-internal read:web/nuget-team-* deploy:web/nuget-team-*"
-		if s := claims.FormatScope(got, nil); s != want {
+		if s := claims.FormatScope(got); s != want {
 			t.Fatalf("%q", s)
 		}
 	})
 }
 
-func TestR_CI_012_TheCrossProjectClassification(t *testing.T) {
+func TestR_CI_012_TheForkPipelineClassification(t *testing.T) {
+	gitlab := claims.Roles{Event: claims.ClaimRef{"pipeline_source"}, Fork: []string{"project_id", "job_project_id", "source_project_id"}}
+	github := claims.Roles{Event: claims.ClaimRef{"event_name"}, ForkEvents: []string{"pull_request_target"}}
 	cases := []struct {
 		name   string
 		claims claims.Claims
-		cross  bool
+		fork   bool
 	}{
 		{"the synthetic token: project_id 900, job_project_id 42", claims.Claims{"project_id": "900", "job_project_id": "42"}, true},
 		{"the same project in all three", claims.Claims{"project_id": "42", "job_project_id": "42", "source_project_id": "42"}, false},
@@ -184,20 +186,25 @@ func TestR_CI_012_TheCrossProjectClassification(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run("R-CI-012 "+c.name, func(t *testing.T) {
-			if got := (claims.Roles{Fork: []string{"project_id", "job_project_id", "source_project_id"}}).CrossProject(c.claims); got != c.cross {
-				t.Fatalf("cross-project %v, want %v", got, c.cross)
+			if got := gitlab.ForkPipeline(c.claims); got != c.fork {
+				t.Fatalf("fork pipeline %v, want %v", got, c.fork)
 			}
 		})
 	}
-	t.Run("R-CI-012 a read_only opt-in caps the issued scope to read items", func(t *testing.T) {
-		r := claims.Rendered{Inline: []claims.InlineGrant{inline([]string{"web/npm-internal"}, claims.Read, claims.Deploy), inline([]string{"web/npm-x"}, claims.Deploy)}}
-		got := claims.FormatScope(r, []claims.Cap{claims.CapRead})
-		if got != "read:web/npm-internal" {
-			t.Fatalf("%q", got)
-		}
-		capped := claims.ApplyCaps(r, []claims.Cap{claims.CapRead})
-		if len(capped.Inline) != 1 || len(capped.Inline[0].Actions) != 1 || r.Inline[0].Actions[1] != claims.Deploy {
-			t.Fatalf("ApplyCaps: %+v (the input must stay unchanged: %+v)", capped, r)
+	// GitHub and Forgejo have no fork claim; their fork events mark one (Q-CI-110), and an event the list does not name does not.
+	for _, c := range []struct {
+		event string
+		fork  bool
+	}{{"pull_request_target", true}, {"pull_request", false}, {"push", false}, {"Pull_Request_Target", false}} {
+		t.Run("R-CI-012 the event "+c.event, func(t *testing.T) {
+			if got := github.ForkPipeline(claims.Claims{"event_name": c.event}); got != c.fork {
+				t.Fatalf("fork pipeline %v, want %v", got, c.fork)
+			}
+		})
+	}
+	t.Run("R-CI-012 a GitLab event is no fork event", func(t *testing.T) {
+		if gitlab.ForkPipeline(claims.Claims{"project_id": "42", "pipeline_source": "pull_request_target"}) {
+			t.Fatal("a profile without fork events classified an event")
 		}
 	})
 }
@@ -211,35 +218,26 @@ func frozenOf(t *testing.T, ms ...claims.FrozenMapping) claims.Frozen {
 	return f
 }
 
-func TestR_CI_012_ACapBoundsOnlyItsOwnMapping(t *testing.T) {
+func TestR_CI_007_NarrowingABundleNarrowsEveryMapping(t *testing.T) {
 	sys := claims.Freeze(mapping("ci:gitlab-com/acme-read", "m-1", "system", nil, "g-readers"),
-		claims.Rendered{Inline: []claims.InlineGrant{inline([]string{"web/npm-all"}, claims.Read)}}, nil)
+		claims.Rendered{Inline: []claims.InlineGrant{inline([]string{"web/npm-all"}, claims.Read)}})
 	proj := claims.Freeze(mapping("ci:gitlab-com/web-publish", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"}),
-		claims.Rendered{Inline: []claims.InlineGrant{inline([]string{"npm-local"}, claims.Read, claims.Deploy)}}, []claims.Cap{claims.CapRead})
+		claims.Rendered{Inline: []claims.InlineGrant{inline([]string{"npm-local"}, claims.Read, claims.Deploy)}})
 	f := frozenOf(t, sys, proj)
 	if err := f.Check(); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.InlineScope(); got != "read:web/npm-all read:web/npm-local" {
+	if got := f.InlineScope(); got != "read:web/npm-all read:web/npm-local deploy:web/npm-local" {
 		t.Fatalf("%q", got)
 	}
-	if f.Contributions[1].HasCap(claims.CapRead) == false || f.Contributions[0].HasCap(claims.CapRead) {
-		t.Fatal("the cap is per mapping")
-	}
-	if len(f.Contributions[1].Inline[0].Actions) != 1 {
-		t.Fatalf("a frozen grant holds an action its own cap removes: %+v", f.Contributions[1].Inline)
-	}
-	t.Run("R-CI-012 a deploy item is not granted by a capped mapping", func(t *testing.T) {
-		raw := claims.Freeze(mapping("ci:gitlab-com/web-publish", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"}),
-			claims.Rendered{Inline: []claims.InlineGrant{inline([]string{"npm-local"}, claims.Read, claims.Deploy)}}, nil)
-		raw.Caps = []claims.Cap{claims.CapRead} // a bundle built without Freeze
-		items, _ := claims.ParseScope("deploy:web/npm-local")
-		_, err := claims.NarrowFrozen(frozenOf(t, sys, raw), items, nil)
+	t.Run("an item no mapping holds is not granted", func(t *testing.T) {
+		items, _ := claims.ParseScope("deploy:web/npm-all")
+		_, err := claims.NarrowFrozen(f, items, nil)
 		if r, _ := reasonOf(t, err); r != reason.ScopeNotGranted {
 			t.Fatalf("%s", r)
 		}
 	})
-	t.Run("narrowing a bundle narrows every mapping", func(t *testing.T) { // R-CI-007
+	t.Run("narrowing a bundle narrows every mapping", func(t *testing.T) {
 		items, _ := claims.ParseScope("read:web/npm-local")
 		got, err := claims.NarrowFrozen(f, items, nil)
 		if err != nil {
@@ -252,8 +250,8 @@ func TestR_CI_012_ACapBoundsOnlyItsOwnMapping(t *testing.T) {
 }
 
 func TestTheFrozenBundleOfATokenIsVersionedAndChecked(t *testing.T) {
-	sys := claims.Freeze(mapping("ci:gitlab-com/acme-read", "m-1", "system", nil, "g-readers", "g-ci"), claims.Rendered{Groups: []string{"readers", "ci"}}, nil)
-	proj := claims.Freeze(mapping("ci:gitlab-com/web-read", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"}, "g-ci"), claims.Rendered{Groups: []string{"ci"}}, nil)
+	sys := claims.Freeze(mapping("ci:gitlab-com/acme-read", "m-1", "system", nil, "g-readers", "g-ci"), claims.Rendered{Groups: []string{"readers", "ci"}})
+	proj := claims.Freeze(mapping("ci:gitlab-com/web-read", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"}, "g-ci"), claims.Rendered{Groups: []string{"ci"}})
 	f := frozenOf(t, sys, proj)
 	raw, err := json.Marshal(f)
 	if err != nil {

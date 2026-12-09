@@ -51,7 +51,7 @@ config:
       - name: gitlab-main
         kind: gitlab
         issuer: https://gitlab.example.com
-        public_issuer: false                       # example: only trusted people create groups and projects there
+        public_issuer: false                       # example: the organization's own CI, an internal GitLab
         allowed_audiences: ["https://packages.example.com"]
         ca_bundle_ref: file:/var/run/secrets/gitlab-ca/ca.crt # example: an instance behind a private CA
 signatures:

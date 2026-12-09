@@ -120,7 +120,7 @@ export function sampleMapping(over: Partial<CiMapping> = {}): CiMapping {
       ],
     },
     maxTtlSeconds: 1800,
-    options: { crossProjectSource: 'deny', allowUnprotectedRefs: false },
+    options: { allowUnprotectedRefs: false },
     labels: {},
     tier: 'system',
     issuer: 'gitlab-com',
@@ -222,7 +222,6 @@ export function sampleIssuance(over: Partial<CiIssuance> = {}): CiIssuance {
     groups: [],
     requestedScope: null,
     grantedScope: 'read deploy:npm-internal',
-    crossProject: false,
     issuedAt: '2026-11-02T08:00:00Z',
     expiresAt: '2026-11-02T08:15:00Z',
     revokedAt: null,
@@ -699,7 +698,7 @@ export class FakeCiApi extends CiApi {
       ...(input as Partial<CiMapping>),
       description: input.description ?? '',
       maxTtlSeconds: input.maxTtlSeconds ?? null,
-      options: { crossProjectSource: 'deny', allowUnprotectedRefs: false, ...input.options },
+      options: { allowUnprotectedRefs: false, ...input.options },
       tier: this.tierOf(project, delegation),
       ...(delegation ? { delegation } : {}),
       issuer,
@@ -771,7 +770,7 @@ export class FakeCiApi extends CiApi {
       description: input.description ?? '',
       priority: 1,
       maxTtlSeconds: input.maxTtlSeconds ?? null,
-      options: { crossProjectSource: 'deny', allowUnprotectedRefs: false, ...input.options },
+      options: { allowUnprotectedRefs: false, ...input.options },
       tier: 'every-job',
       issuer,
       version: current ? current.version + 1 : 1,
@@ -846,7 +845,7 @@ export class FakeCiApi extends CiApi {
       }
     }
     if (selected.length === 0) {
-      return { crossProject: false, trace, selected: [], failure: 'no_matching_mapping', detail: 'No mapping of the issuer matches these claims.' };
+      return { trace, selected: [], failure: 'no_matching_mapping', detail: 'No mapping of the issuer matches these claims.' };
     }
     const grants: CiGrants = {
       policies: selected.flatMap((m) => m.grants.policies ?? []),
@@ -861,8 +860,7 @@ export class FakeCiApi extends CiApi {
     };
     const ttl = Math.min(...selected.map((m) => m.maxTtlSeconds ?? 900), 900);
     return {
-      crossProject: false,
-      trace,
+        trace,
       selected: selected.map((m) => m.name),
       grants,
       scope: request.scope ?? 'read deploy',

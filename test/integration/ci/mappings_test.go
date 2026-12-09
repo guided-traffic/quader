@@ -42,7 +42,7 @@ func TestR_CI_009_TheMappingLifecycle(t *testing.T) {
 	if got["tier"] != "system" || got["enabled"] != true || got["issuer"] != "gitlab-main" || got["version"] != float64(1) {
 		t.Errorf("created mapping = %v", got)
 	}
-	if opts, _ := got["options"].(map[string]any); opts["crossProjectSource"] != "deny" || opts["allowUnprotectedRefs"] != false {
+	if opts, _ := got["options"].(map[string]any); len(opts) != 1 || opts["allowUnprotectedRefs"] != false {
 		t.Errorf("options = %v, want the resolved defaults", got["options"])
 	}
 	if _, has := got["subjectKinds"]; has || got["unconfirmedProtection"] != nil {

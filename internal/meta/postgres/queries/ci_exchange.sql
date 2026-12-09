@@ -23,7 +23,7 @@ RETURNING exchange_count;
 -- are the allowlisted snapshot and the frozen bundle (internal/ci/claims.Frozen).
 INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, jti, repository_id, repository_path,
                                 tenant_id, run_id, job_id, ref, ref_type, ref_protected, event, environment,
-                                sha, actor_id, actor_login, workflow, claims, grants, requested_scope, granted_scope, cross_project,
+                                sha, actor_id, actor_login, workflow, claims, grants, requested_scope, granted_scope,
                                 issued_at, expires_at, client_ip, user_agent, claim_groups_ignored)
 VALUES (sqlc.arg(token_id)::text::uuid, sqlc.arg(issuer_id)::text::uuid, sqlc.arg(mapping_ids)::text[]::uuid[], sqlc.arg(mapping_names)::text[],
         NULLIF(sqlc.arg(jti)::text, ''), NULLIF(sqlc.arg(repository_id)::text, ''), NULLIF(sqlc.arg(repository_path)::text, ''),
@@ -31,7 +31,7 @@ VALUES (sqlc.arg(token_id)::text::uuid, sqlc.arg(issuer_id)::text::uuid, sqlc.ar
         NULLIF(sqlc.arg(ref_type)::text, ''), NULLIF(sqlc.arg(ref_protected)::text, '')::boolean, NULLIF(sqlc.arg(event)::text, ''),
         NULLIF(sqlc.arg(environment)::text, ''), NULLIF(sqlc.arg(sha)::text, ''), NULLIF(sqlc.arg(actor_id)::text, ''),
         NULLIF(sqlc.arg(actor_login)::text, ''), NULLIF(sqlc.arg(workflow)::text, ''), sqlc.arg(claims)::text::jsonb, sqlc.arg(grants)::text::jsonb,
-        NULLIF(sqlc.arg(requested_scope)::text, ''), sqlc.arg(granted_scope)::text, sqlc.arg(cross_project)::boolean, now(),
+        NULLIF(sqlc.arg(requested_scope)::text, ''), sqlc.arg(granted_scope)::text, now(),
         to_timestamp(sqlc.arg(expires_us)::bigint / 1000000.0), NULLIF(sqlc.arg(client_ip)::text, '')::inet,
         NULLIF(sqlc.arg(user_agent)::text, ''), NULLIF(sqlc.arg(claim_groups_ignored)::text, '')::jsonb);
 

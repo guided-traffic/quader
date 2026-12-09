@@ -104,8 +104,8 @@ func parseScopeItem(raw string, i int) (ScopeItem, error) {
 // as far as the text tells (the same selector, `@any`, a key pattern matching the item's key);
 // everything the text cannot decide (a class or a format filter against a key) is held's to answer,
 // with the repository index. An inline grant keeps, per selector, the actions of the items whose
-// selector may overlap it; the stored scope is the exact ceiling at use time (R-AUTHZ-013). Caps
-// apply before: narrow the result of [ApplyCaps]. No items is no narrowing.
+// selector may overlap it; the stored scope is the exact ceiling at use time (R-AUTHZ-013). No items is
+// no narrowing.
 func Narrow(r Rendered, items []ScopeItem, held func(Action, string) bool) (Rendered, error) {
 	if len(items) == 0 {
 		return r, nil
@@ -123,8 +123,7 @@ func notGranted(it ScopeItem) *Error {
 }
 
 // NarrowFrozen is Narrow over every contributing mapping of a bundle (R-CI-009 unites one match per
-// tier): an item is granted when the inline grants of any mapping, under that mapping's caps, hold
-// it, or held does; then each mapping's inline grants are narrowed as Narrow narrows them.
+// tier): an item is granted when the inline grants of any mapping hold it, or held does; then each mapping's inline grants are narrowed as Narrow narrows them.
 func NarrowFrozen(f Frozen, items []ScopeItem, held func(Action, string) bool) (Frozen, error) {
 	if len(items) == 0 {
 		return f, nil
@@ -132,7 +131,7 @@ func NarrowFrozen(f Frozen, items []ScopeItem, held func(Action, string) bool) (
 	for _, it := range items {
 		granted := false
 		for _, m := range f.Contributions {
-			granted = granted || inlineHolds(ApplyCaps(Rendered{Inline: m.Inline}, m.Caps).Inline, it)
+			granted = granted || inlineHolds(m.Inline, it)
 		}
 		if !granted && (held == nil || !held(it.Action, it.selector())) {
 			return Frozen{}, notGranted(it)
@@ -198,22 +197,21 @@ func narrowInline(grants []InlineGrant, items []ScopeItem) []InlineGrant {
 }
 
 // FormatScope renders the `scope` member of the exchange response (R-CI-007): one item per action and
-// repository selector of the effective grants after narrowing and caps, selectors as written in the
+// repository selector of the effective grants after narrowing, selectors as written in the
 // grants, in a stable order. Package and path patterns are not shown.
 //
 // The items are those of the inline grants, grant by grant, selector by selector, in the grant's
 // action order, each once. Policy and group grants are not known here: the exchange puts their items
 // in front, as the example of R-CI-007 shows.
-func FormatScope(r Rendered, caps []Cap) string {
-	return strings.Join(scopeItems(nil, ApplyCaps(r, caps).Inline), " ")
+func FormatScope(r Rendered) string {
+	return strings.Join(scopeItems(nil, r.Inline), " ")
 }
 
-// InlineScope is FormatScope over every contributing mapping of a bundle, each under its own caps,
-// in the order of the contributions.
+// InlineScope is FormatScope over every contributing mapping of a bundle, in the order of the contributions.
 func (f Frozen) InlineScope() string {
 	var items []string
 	for _, m := range f.Contributions {
-		items = scopeItems(items, ApplyCaps(Rendered{Inline: m.Inline}, m.Caps).Inline)
+		items = scopeItems(items, m.Inline)
 	}
 	return strings.Join(items, " ")
 }
@@ -234,15 +232,13 @@ func scopeItems(items []string, grants []InlineGrant) []string {
 
 // Freeze builds the contribution of one matched mapping to a token (Q-CI-17): the mapping's identity as m gives it
 // (reference, ID, tier, project, grant version and the IDs of the groups it lists, R-CI-013) and its rendered inline
-// grants bounded by its caps ([ApplyCaps]), so a frozen grant never holds an action its own cap removes; the caps stay
-// recorded for the policy and group grants, which are bounded at use time. A project tier lists no groups (Q-CI-26). The
+// grants. A project tier lists no groups (Q-CI-26). The
 // kinds of R-CI-024 that the exchange resolved pass as m carries them: the triggering user, the service accounts, the claim
 // groups and their read cap (Q-CI-106); Frozen.Check holds their tiers.
-func Freeze(m FrozenMapping, r Rendered, caps []Cap) FrozenMapping {
+func Freeze(m FrozenMapping, r Rendered) FrozenMapping {
 	project := m.Project
-	capped := ApplyCaps(r, caps)
-	inline := make([]InlineGrant, 0, len(capped.Inline))
-	for _, g := range capped.Inline {
+	inline := make([]InlineGrant, 0, len(r.Inline))
+	for _, g := range r.Inline {
 		c := g.clone()
 		if project != nil {
 			// A project mapping writes bare keys; the token carries instance selectors, which the
@@ -254,7 +250,7 @@ func Freeze(m FrozenMapping, r Rendered, caps []Cap) FrozenMapping {
 		inline = append(inline, c)
 	}
 	out := FrozenMapping{
-		Ref: m.Ref, ID: m.ID, Tier: m.Tier, Project: project, GrantVersion: m.GrantVersion, Inline: inline, Caps: slices.Clone(caps),
+		Ref: m.Ref, ID: m.ID, Tier: m.Tier, Project: project, GrantVersion: m.GrantVersion, Inline: inline,
 		TriggeringUser: m.TriggeringUser, ServiceAccounts: slices.Clone(m.ServiceAccounts), ClaimGroups: slices.Clone(m.ClaimGroups),
 		DerivedReadOnly: m.DerivedReadOnly,
 	}

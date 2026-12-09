@@ -3353,7 +3353,7 @@ export interface paths {
          *     or the token, the endpoint's exposure rule (only when `endpoint` is named), the repository, the gate of a virtual repository and
          *     its deploy target, and per action `content:bypass`, the visibility level, `content:metadata-read`, every source that grants it
          *     (a policy with the principal of the set it names, a project role with the member it came through, the repository's own service
-         *     account, a CI mapping's inline grant), the token's scope, a CI token's caps, and for `deploy` on a name of a local repository the
+         *     account, a CI mapping's inline grant), the token's scope, that a CI token never holds `manage`, and for `deploy` on a name of a local repository the
          *     package ownership with the name's owners and reservation (R-AUTHZ-018). `decision`, `reason` and `status` are those the
          *     enforcement gives a request for the first refused action in the order asked; the step that decided carries `decides`.
          *
@@ -14312,11 +14312,6 @@ export interface components {
              */
             maxTtlSeconds?: number | null;
             options?: {
-                /**
-                 * @default deny
-                 * @enum {string}
-                 */
-                crossProjectSource: "deny" | "read_only";
                 /** @default false */
                 allowUnprotectedRefs: boolean;
             };
@@ -14355,11 +14350,6 @@ export interface components {
              */
             maxTtlSeconds: number | null;
             options: {
-                /**
-                 * @default deny
-                 * @enum {string}
-                 */
-                crossProjectSource: "deny" | "read_only";
                 /** @default false */
                 allowUnprotectedRefs: boolean;
             };
@@ -14575,7 +14565,7 @@ export interface components {
         /** @description A finding of a save or a dry run that does not refuse it (R-CI-010, R-CI-011, R-CI-019). A client matches on `code`; the screen says the warning per code with `names` in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API. */
         CiWarning: {
             /** @enum {string} */
-            code: "unpinned_condition" | "repository_template_unconstrained" | "shared_ownership" | "sub_pattern" | "mutable_user_claim" | "unguarded_template_claim" | "write_without_event_condition" | "unprotected_refs_allowed" | "cross_project_read_only" | "scope_policy_grants_not_checked";
+            code: "unpinned_condition" | "repository_template_unconstrained" | "shared_ownership" | "sub_pattern" | "mutable_user_claim" | "unguarded_template_claim" | "write_without_event_condition" | "unprotected_refs_allowed" | "scope_policy_grants_not_checked";
             pointer?: string;
             /** @description The claims or the scope items the sentence names: the issuer's pin claims (`unpinned_condition`), the claim (`mutable_user_claim`, `unguarded_template_claim`), the scope items no policy was read for (`scope_policy_grants_not_checked`); absent for the other codes. */
             names?: string[];
@@ -14607,17 +14597,16 @@ export interface components {
             tier: string;
             mapping: string;
             matched: boolean;
-            /** @description False for a matched mapping whose `crossProjectSource` is `deny` on a cross-project token. */
+            /** @description False for a mapping that did not match and for a matched one whose grants did not render. */
             contributes: boolean;
             failedLeaf?: string;
             detail?: string;
             leaves?: components["schemas"]["CiLeafResult"][];
         };
         CiEvaluateResult: {
-            crossProject: boolean;
             trace: components["schemas"]["CiTraceEntry"][];
             selected: string[];
-            /** @description The reason the exchange would fail with; absent when it would succeed. */
+            /** @description The reason the exchange would fail with; absent when it would succeed. `fork_pipeline_refused` for a fork's pipeline, with an empty trace: the exchange refuses one before any mapping (R-CI-012). */
             failure?: string;
             detail?: string;
             grants?: components["schemas"]["CiGrants"];
@@ -14654,7 +14643,7 @@ export interface components {
             claims: {
                 [key: string]: unknown;
             };
-            /** @description The frozen use-time bundle (version 4): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and its caps. */
+            /** @description The frozen use-time bundle (version 6): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and what it derived from the job's subject (R-CI-024). */
             grants: {
                 [key: string]: unknown;
             };
@@ -14663,7 +14652,6 @@ export interface components {
             requestedScope?: string | null;
             /** @description The scope the token was issued with. Empty in an Owner's view, whose kept contributions show their own inline grants (Q-CI-52). */
             grantedScope: string;
-            crossProject: boolean;
             /** Format: date-time */
             issuedAt: string;
             /** Format: date-time */
@@ -14943,7 +14931,10 @@ export interface components {
                 sha?: components["schemas"]["CiClaimPath"];
                 /** @description The claims a write pins where the token names no repository or branch (R-CI-032). */
                 identity?: components["schemas"]["CiClaimPath"][];
+                /** @description Claims that name a project; two that differ mark a fork's pipeline, which gets no token (R-CI-012). */
                 fork?: string[];
+                /** @description Values of the event claim whose job runs code a fork may control under the base's identity (`pull_request_target`); a token with one gets no token (R-CI-012). */
+                forkEvents?: string[];
                 mutable?: string[];
                 extra?: string[];
             };

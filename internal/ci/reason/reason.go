@@ -47,10 +47,11 @@ const (
 	// The exchange (R-CI-007 steps 3 to 10).
 	SubjectTokenReplayed        Reason = "subject_token_replayed"
 	SubjectTokenPredatesRestore Reason = "subject_token_predates_restore"
-	CrossProjectSourceDenied    Reason = "cross_project_source_denied"
-	NoMatchingMapping           Reason = "no_matching_mapping"
-	GrantRenderFailed           Reason = "grant_render_failed"
-	SubjectTokenExpiresTooSoon  Reason = "subject_token_expires_too_soon"
+	// ForkPipelineRefused: the token is a fork's pipeline (R-CI-012), refused before any mapping is evaluated.
+	ForkPipelineRefused        Reason = "fork_pipeline_refused"
+	NoMatchingMapping          Reason = "no_matching_mapping"
+	GrantRenderFailed          Reason = "grant_render_failed"
+	SubjectTokenExpiresTooSoon Reason = "subject_token_expires_too_soon"
 	// TTLBelowMinimum: the lifetime the request or a lifetime bound of the configuration leaves is below
 	// ci.token.min_ttl (R-CI-016, Q-CI-41); the subject token's own remaining lifetime is
 	// SubjectTokenExpiresTooSoon.
@@ -94,7 +95,7 @@ const (
 	// InvalidPattern: a repository selector, package pattern or path pattern has invalid syntax or exceeds the
 	// limits of R-AUTHZ-004 and R-AUTHZ-005 (1024 characters, 256 patterns per list).
 	InvalidPattern Reason = "invalid_pattern"
-	// InvalidValue: a member holds a value outside its closed set (an ownership, a crossProjectSource) or an inline grant names both or neither of packages and paths.
+	// InvalidValue: a member holds a value outside its closed set (an ownership) or an inline grant names both or neither of packages and paths.
 	InvalidValue Reason = "invalid_value"
 )
 
@@ -116,7 +117,6 @@ const (
 	WarnUnguardedTemplateClaim         Reason = "unguarded_template_claim"
 	WarnWriteWithoutEvent              Reason = "write_without_event_condition"
 	WarnUnprotectedRefsAllowed         Reason = "unprotected_refs_allowed"
-	WarnCrossProjectReadOnly           Reason = "cross_project_read_only"
 	// WarnDerivedGrantsReadOnly: the mapping's service accounts and claim groups give read only, because the mapping
 	// fails the write rules as if it wrote (R-CI-024, Q-CI-100).
 	WarnDerivedGrantsReadOnly Reason = "derived_grants_read_only"
@@ -158,7 +158,7 @@ func (r Reason) OAuth() (status int, oauthError string) {
 		ActorTokenNotSupported, SubjectTokenMalformed, WrongSubjectTokenType, UnknownIssuer, IssuerDisabled,
 		IssuerMismatch, AlgorithmNotAllowed, TokenTypeNotAllowed, UnknownSigningKey, SignatureInvalid,
 		AudienceInvalid, AudienceNotExclusive, TokenExpired, TokenNotYetValid, IssuedInFuture,
-		RequiredClaimMissing, SubjectTokenReplayed, SubjectTokenPredatesRestore, CrossProjectSourceDenied,
+		RequiredClaimMissing, SubjectTokenReplayed, SubjectTokenPredatesRestore, ForkPipelineRefused,
 		NoMatchingMapping, GrantRenderFailed, SubjectTokenExpiresTooSoon, TTLBelowMinimum:
 		return 400, "invalid_request"
 	}

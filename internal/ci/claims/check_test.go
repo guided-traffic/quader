@@ -13,7 +13,7 @@ var gitlabPins = []string{"project_id", "namespace_id", "job_project_id", "job_n
 
 var gitlabRequired = []string{
 	"iss", "aud", "exp", "iat", "jti", "sub", "project_id", "namespace_id", "project_path",
-	"namespace_path", "ref", "ref_type", "ref_protected", "pipeline_source", "pipeline_id", "job_id", "user_id", "user_login",
+	"namespace_path", "ref", "ref_type", "ref_protected", "pipeline_source", "pipeline_id", "job_id", "user_id", "user_login", "job_project_id",
 }
 
 // gitlabRoles are the roles of the GitLab profile that the save-time rules read (internal/ci/profile).
@@ -89,7 +89,7 @@ func TestTheReferenceMappingSaves(t *testing.T) {
 	if len(warnings) != 0 {
 		t.Fatalf("warnings %v", codes(warnings))
 	}
-	if checked.Grants.Inline[0].Ownership != claims.OwnershipBindProject || checked.Options.CrossProjectSource != claims.CrossProjectDeny {
+	if checked.Grants.Inline[0].Ownership != claims.OwnershipBindProject {
 		t.Fatalf("%+v", checked)
 	}
 	if _, ok := checked.Templates["/grants/inline/0/packages/include/0"]; !ok {
@@ -380,17 +380,6 @@ func TestR_CI_010_TheConditionWarnings(t *testing.T) {
 		refused(t, publicIssuer(), input(t, `{"all":[{"claim":"project_id","equals":"1"},{"claim":"ref","glob":"a**"}]}`, g), reason.ConditionInvalid, "/match/all/1/glob")
 		refused(t, publicIssuer(), input(t, `{}`, g), reason.CatchAllCondition, "/match")
 	})
-}
-
-func TestR_CI_012_TheReadOnlyOptInIsVisible(t *testing.T) {
-	in := input(t, publishMatch, claims.Spec{Policies: []string{"ci-read"}})
-	in.Options.CrossProjectSource = claims.CrossProjectReadOnly
-	checked, warnings, err := check(t, publicIssuer(), in)
-	if err != nil || !slices.Equal(codes(warnings), []string{string(reason.WarnCrossProjectReadOnly)}) || checked.Options.CrossProjectSource != claims.CrossProjectReadOnly {
-		t.Fatalf("%v %v", codes(warnings), err)
-	}
-	in.Options.CrossProjectSource = "allow"
-	refused(t, publicIssuer(), in, reason.InvalidValue, "/options/crossProjectSource")
 }
 
 func TestTheBoundsOfAProjectMapping(t *testing.T) {

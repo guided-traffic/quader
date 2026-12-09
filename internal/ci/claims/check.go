@@ -91,8 +91,8 @@ type SaveInput struct {
 }
 
 // Checked is a mapping that passed the save-time rules: Grants carries the resolved ownership of every
-// inline grant (R-CI-013, R-AUTHZ-014) and Options the resolved cross_project_source; the stored and
-// the returned record show these.
+// inline grant (R-CI-013, R-AUTHZ-014) and Options the mapping's options; the stored and the returned
+// record show these.
 type Checked struct {
 	Grants  Spec
 	Options Options
@@ -115,11 +115,11 @@ const maxPatterns = 256
 // The warnings are the list of R-CI-010 and R-CI-011: unpinned_condition, repository_template_unconstrained,
 // shared_ownership, a glob or regex on `sub`, a condition on user_login or user_email, a template claim
 // that is neither required nor guarded, a write mapping without a condition on the profile's event claim, and the
-// visible opt-ins (unprotected refs, cross-project read_only).
+// visible opt-in of unprotected refs.
 //
 // The order of the refusals: the condition
 // (catch_all_condition, condition_invalid), the grants (empty_grant, groups_not_allowed_in_project,
-// action_not_allowed, the shape and templates of each inline grant, then the kinds of R-CI-024 in checkDerived), the options, then pin_required,
+// action_not_allowed, the shape and templates of each inline grant, then the kinds of R-CI-024 in checkDerived), then pin_required,
 // unprotected_write or unconfirmed_write_unpinned, and unpinned_write. Every pointer is relative to the mapping's body ("/match/all/1",
 // "/grants/inline/0/packages/include/1").
 //
@@ -139,9 +139,7 @@ func Check(f IssuerFacts, in SaveInput, l Limits) (Checked, []Warning, error) {
 	if out.Grants, err = checkGrants(f, in, out.Templates); err != nil {
 		return Checked{}, nil, err
 	}
-	if out.Options, err = checkOptions(in.Options); err != nil {
-		return Checked{}, nil, err
-	}
+	out.Options = in.Options
 	if f.EveryJob {
 		if err := checkReadOnly(in, out.Grants); err != nil {
 			return Checked{}, nil, err
@@ -338,17 +336,6 @@ func checkPatternSet(set PatternSet, ptr string, templates map[string]*Template)
 	return nil
 }
 
-func checkOptions(o Options) (Options, error) {
-	switch o.CrossProjectSource {
-	case "":
-		o.CrossProjectSource = CrossProjectDeny
-	case CrossProjectDeny, CrossProjectReadOnly:
-	default:
-		return Options{}, refuse(reason.InvalidValue, "/options/crossProjectSource", "crossProjectSource is deny or read_only")
-	}
-	return o, nil
-}
-
 // writeFacts are the writes of a mapping as the rules see them.
 type writeFacts struct {
 	// policy: a policy or group grants deploy, overwrite or delete.
@@ -514,9 +501,6 @@ func warnings(f IssuerFacts, in SaveInput, c Checked) []Warning {
 	out = append(out, derivedWarnings(f, in, c)...)
 	if in.Options.AllowUnprotectedRefs {
 		add(reason.WarnUnprotectedRefsAllowed, "/options/allowUnprotectedRefs", "the mapping may write from unprotected refs: anyone who can push a branch matching the condition gets its grants")
-	}
-	if c.Options.CrossProjectSource == CrossProjectReadOnly {
-		add(reason.WarnCrossProjectReadOnly, "/options/crossProjectSource", "cross-project (fork) pipelines receive this mapping's grants capped to read; fork code can read everything the token reads")
 	}
 	return out
 }

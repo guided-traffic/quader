@@ -62,9 +62,12 @@ type Roles struct {
 	// (Azure DevOps via Entra, Kubernetes service accounts): a write mapping pins each of them with equals
 	// (R-CI-032, the owner's D4).
 	Identity []ClaimRef `json:"identity,omitempty"`
-	// Fork are the top-level claims that name a project; two that differ mark a cross-project token (R-CI-012).
+	// Fork are the top-level claims that name a project; two that differ mark a fork's pipeline (R-CI-012).
 	// Empty where the system has no such claim.
 	Fork []string `json:"fork,omitempty"`
+	// ForkEvents are the values of the Event role whose job runs code a fork may control under the base's identity
+	// (GitHub's and Forgejo's pull_request_target); a token with one is a fork's pipeline (R-CI-012).
+	ForkEvents []string `json:"forkEvents,omitempty"`
 	// Mutable are claims a user of the CI system can change; a condition on one is warned (R-CI-010).
 	Mutable []string `json:"mutable,omitempty"`
 	// Extra are further top-level claims the issuance record keeps beside the roles' (R-CI-020).
@@ -107,11 +110,14 @@ func (r Roles) Of(c Claims) Identity {
 	return id
 }
 
-// CrossProject classifies a token before mapping evaluation (R-CI-012): true when two of the profile's fork claims
-// are both present and differ. A present fork claim that is not one scalar cannot be compared and classifies the
-// token as cross-project: the default of a cross-project token is deny, so the odd shape fails closed. A profile
-// without fork claims never classifies a token as cross-project.
-func (r Roles) CrossProject(c Claims) bool {
+// ForkPipeline classifies a token before mapping evaluation (R-CI-012): true when two of the profile's fork claims
+// are both present and differ, or when the Event role holds one of the profile's ForkEvents. A present fork claim
+// that is not one scalar cannot be compared and classifies the token as a fork's: a fork's token is refused, so the
+// odd shape fails closed. A profile without fork claims and fork events never classifies a token as a fork's.
+func (r Roles) ForkPipeline(c Claims) bool {
+	if ev, ok := r.Event.Value(c); ok && slices.Contains(r.ForkEvents, ev) {
+		return true
+	}
 	var seen []string
 	for _, name := range r.Fork {
 		v, ok := c.lookup(name, nil)

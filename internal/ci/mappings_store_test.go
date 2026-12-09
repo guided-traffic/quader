@@ -69,7 +69,7 @@ func TestR_CI_009_TheShapeOfAMapping(t *testing.T) {
 		})
 	}
 	enabled, opts := withDefaults(MappingInput{})
-	if !enabled || opts.AllowUnprotectedRefs || opts.CrossProjectSource != "" {
+	if !enabled || opts.AllowUnprotectedRefs {
 		t.Errorf("defaults: %v %+v", enabled, opts)
 	}
 }
@@ -78,7 +78,7 @@ func sampleMapping(enabled bool) Mapping {
 	return Mapping{
 		ID: "m1", IssuerID: "i1", Issuer: "gitlab-main", Name: "publish", Tier: ProjectTier("web"), Project: "web", Priority: 10,
 		Enabled: enabled, Version: 3,
-		Grants: claims.Spec{Policies: []string{"ci-read"}}, Options: claims.Options{CrossProjectSource: claims.CrossProjectDeny},
+		Grants: claims.Spec{Policies: []string{"ci-read"}},
 	}
 }
 

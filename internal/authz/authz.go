@@ -109,7 +109,7 @@ type Subject struct {
 	// Mappings are the CI identity mapping references ("ci:<issuer>/<mapping>") recorded on a CI
 	// token at exchange (R-AUTHZ-002); the principal set of a CI subject.
 	Mappings []string
-	// CI is the frozen use-time bundle of a CI token (R-AUTHZ-014, Q-CI-17): its inline grants, caps,
+	// CI is the frozen use-time bundle of a CI token (R-AUTHZ-014, Q-CI-17): its inline grants,
 	// groups and project identity. Nil for every other subject. It travels with the token cache
 	// entry, so reading it costs no query (R-AUTHZ-015).
 	CI *claims.Frozen

@@ -207,35 +207,20 @@ func TestR_CI_019_TheDryRunOfTheExampleClaimSet(t *testing.T) {
 	})
 }
 
-func TestR_CI_012_TheDryRunClassifiesAForkPipelineAndHonoursTheOptIn(t *testing.T) {
+// R-CI-012: the dry run refuses a fork's pipeline as the exchange does, before any mapping, so a mapping that matches the
+// claims shows no trace entry.
+func TestR_CI_012_TheDryRunRefusesAForkPipeline(t *testing.T) {
 	e := newEnv(t, options{valkey: true})
 	a := e.web("web-a")
 	e.issuer(t, a, "gitlab-main", false)
 	e.stack.Repository("npm-internal", "local", "npm", "{}")
-	path := mappingsOf("gitlab-main")
 	fork := map[string]any{"project_id": "900", "job_project_id": "42", "ref_protected": "false", "pipeline_source": "merge_request_event"}
-	evaluate := func() map[string]any {
-		r := e.do(a, "POST", issuersPath+"/gitlab-main/evaluate", map[string]any{"claims": fork})
-		wantStatus(t, r, 200, "")
-		return r.JSON(t)
-	}
-	wantStatus(t, e.do(a, "POST", path, readOnlyMapping("first", 10, all(eq("pipeline_source", "merge_request_event")), "it/npm-internal")), 201, "")
-	got := evaluate()
-	if got["crossProject"] != true || got["failure"] != "cross_project_source_denied" {
-		t.Errorf("crossProject %v, failure %v, want the default deny", got["crossProject"], got["failure"])
-	}
-	entry := got["trace"].([]any)[0].(map[string]any)
-	if entry["matched"] != true || entry["contributes"] != false {
-		t.Errorf("the trace entry = %v: matched, and contributes nothing", entry)
-	}
-	// An opt-in on the first match; the later mapping stays out of the evaluation (first match per tier).
-	body := e.do(a, "GET", path+"/first", nil).JSON(t)
-	body["options"] = map[string]any{"crossProjectSource": "read_only"}
-	body["grants"] = grants(inline("it/npm-internal", []string{"*"}, "read"))
-	wantStatus(t, e.do(a, "PUT", path+"/first", body, "If-Match", "*"), 200, "")
-	got = evaluate()
-	if got["failure"] != nil || got["scope"] != "read:it/npm-internal" {
-		t.Errorf("failure %v, scope %v: with read_only the token holds read items only", got["failure"], got["scope"])
+	wantStatus(t, e.do(a, "POST", mappingsOf("gitlab-main"), readOnlyMapping("first", 10, all(eq("pipeline_source", "merge_request_event")), "it/npm-internal")), 201, "")
+	r := e.do(a, "POST", issuersPath+"/gitlab-main/evaluate", map[string]any{"claims": fork})
+	wantStatus(t, r, 200, "")
+	got := r.JSON(t)
+	if _, has := got["crossProject"]; has || got["failure"] != "fork_pipeline_refused" || len(got["trace"].([]any)) != 0 || len(got["selected"].([]any)) != 0 {
+		t.Errorf("the dry run of a fork pipeline = %v", got)
 	}
 }
 

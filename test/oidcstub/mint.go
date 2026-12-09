@@ -95,7 +95,7 @@ const DefaultLifetime = time.Hour
 // JSON strings; runner_id and the NumericDates are numbers; jti is a UUID; nbf is iat - 5.
 //
 // GitLab 19.0.1 sends no source_project_id or source_project_path (GitLab documents them from
-// 19.5): a test of the cross-project guard adds them through MintOptions.Claims.
+// 19.5): a test of the fork guard adds them through MintOptions.Claims.
 func DefaultClaims(issuer string, audience any, now time.Time) map[string]any {
 	if audience == nil {
 		audience = DefaultAudience

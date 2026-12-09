@@ -22,7 +22,7 @@ func replayIssuerFixture() Issuer {
 		ID: "0192f0c4-0000-7000-8000-000000000001", Name: "gitlab-com", Kind: KindGitLab, Issuer: "https://gitlab.example.com", Enabled: true,
 		AllowedAudiences: []string{"https://quader.example.com", "npm:quader.example.com"}, ExclusiveAudience: true,
 		AllowedAlgorithms: []string{"RS256", "ES256"}, AllowedTyp: []string{"JWT"}, ClockSkewSeconds: 60,
-		RequiredClaims: []string{"project_id"}, PinClaims: []string{"project_id", "namespace_id"}, MaxTTLSeconds: i64p(3600),
+		RequiredClaims: []string{"project_id", "job_project_id"}, PinClaims: []string{"project_id", "namespace_id"}, MaxTTLSeconds: i64p(3600),
 		Source: SourceAPI, Version: 4,
 	}
 }
@@ -45,7 +45,7 @@ func replayMappingFixture() Mapping {
 				Actions: []claims.Action{claims.Read, claims.Deploy}, Ownership: claims.OwnershipBindProject,
 			}},
 		},
-		MaxTTLSeconds: i64p(3600), Options: claims.Options{CrossProjectSource: claims.CrossProjectDeny},
+		MaxTTLSeconds: i64p(3600),
 	}
 }
 
@@ -77,7 +77,7 @@ func TestR_CI_020_TheIssuerComparator(t *testing.T) {
 		for name, after := range map[string]issuerJournalState{
 			"audiences a non-empty subset":  with(func(is *Issuer) { is.AllowedAudiences = []string{"https://quader.example.com"} }),
 			"algorithms a non-empty subset": with(func(is *Issuer) { is.AllowedAlgorithms = []string{"RS256"} }),
-			"required claims a superset":    with(func(is *Issuer) { is.RequiredClaims = []string{"project_id", "ref_protected"} }),
+			"required claims a superset":    with(func(is *Issuer) { is.RequiredClaims = []string{"project_id", "job_project_id", "ref_protected"} }),
 			"single use on":                 with(func(is *Issuer) { is.SingleUseSubjectTokens = true }),
 			"a smaller clock skew":          with(func(is *Issuer) { is.ClockSkewSeconds = 30 }),
 			"a smaller max_ttl":             with(func(is *Issuer) { is.MaxTTLSeconds = i64p(600) }),
@@ -166,9 +166,9 @@ func TestR_CI_020_TheMappingComparator(t *testing.T) {
 			}
 		}
 		ro := replayMappingFixture()
-		ro.Options = claims.Options{CrossProjectSource: claims.CrossProjectReadOnly, AllowUnprotectedRefs: true}
+		ro.Options = claims.Options{AllowUnprotectedRefs: true}
 		if !cmp.Narrows(journaledMapping(ro), journaledMapping(base)) {
-			t.Error("cross_project_source deny and allow_unprotected_refs false narrow")
+			t.Error("allow_unprotected_refs false narrows")
 		}
 		two := replayMappingFixture()
 		two.Grants.Inline[0].Packages.Include = []string{"@acme/*", "@acme-labs/*"}
@@ -202,7 +202,6 @@ func TestR_CI_020_TheMappingComparator(t *testing.T) {
 			}),
 			"no grant left":            with(func(m *Mapping) { m.Grants = claims.Spec{} }),
 			"an unbounded lifetime":    with(func(m *Mapping) { m.MaxTTLSeconds = nil }),
-			"cross-project read_only":  with(func(m *Mapping) { m.Options.CrossProjectSource = claims.CrossProjectReadOnly }),
 			"unprotected refs allowed": with(func(m *Mapping) { m.Options.AllowUnprotectedRefs = true }),
 			"another tier":             with(func(m *Mapping) { m.Tier, m.Project = ProjectTier("web"), "web" }),
 			"another name":             with(func(m *Mapping) { m.Name = "other" }),
@@ -278,6 +277,8 @@ func TestR_CI_020_JournaledRecordsAreReadStrictly(t *testing.T) {
 			"type":                  func(m map[string]any) { m["enabled"] = "true" },
 			"unknown grant member":  func(m map[string]any) { m["grants"].(map[string]any)["groupsFromClaim"] = "groups" },
 			"unknown condition key": func(m map[string]any) { m["match"] = map[string]any{"claim": "x", "equals": "y", "or": 1} },
+			// R-CI-012: no option admits a fork's pipeline, so a record that names the removed opt-in is no record of this code.
+			"the removed fork opt-in": func(m map[string]any) { m["options"] = map[string]any{"crossProjectSource": "read_only"} },
 		} {
 			m := map[string]any{}
 			b, _ := json.Marshal(good)

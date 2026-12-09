@@ -21,8 +21,7 @@ type EvaluateRequest struct {
 // EvaluateResult is the decision trace of the dry run (R-CI-019, R-UI-036). It issues nothing and
 // records no jti.
 type EvaluateResult struct {
-	CrossProject bool
-	Trace        []TraceEntry
+	Trace []TraceEntry
 	// Selected are the references of the contributing mappings.
 	Selected []string
 	// Failure is the reason the exchange would fail with, "" when it would succeed.

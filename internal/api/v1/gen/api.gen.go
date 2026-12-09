@@ -1354,42 +1354,6 @@ func (e CiIssuerInputKind) Valid() bool {
 	}
 }
 
-// Defines values for CiMappingOptionsCrossProjectSource.
-const (
-	CiMappingOptionsCrossProjectSourceDeny     CiMappingOptionsCrossProjectSource = "deny"
-	CiMappingOptionsCrossProjectSourceReadOnly CiMappingOptionsCrossProjectSource = "read_only"
-)
-
-// Valid indicates whether the value is a known member of the CiMappingOptionsCrossProjectSource enum.
-func (e CiMappingOptionsCrossProjectSource) Valid() bool {
-	switch e {
-	case CiMappingOptionsCrossProjectSourceDeny:
-		return true
-	case CiMappingOptionsCrossProjectSourceReadOnly:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for CiMappingInputOptionsCrossProjectSource.
-const (
-	CiMappingInputOptionsCrossProjectSourceDeny     CiMappingInputOptionsCrossProjectSource = "deny"
-	CiMappingInputOptionsCrossProjectSourceReadOnly CiMappingInputOptionsCrossProjectSource = "read_only"
-)
-
-// Valid indicates whether the value is a known member of the CiMappingInputOptionsCrossProjectSource enum.
-func (e CiMappingInputOptionsCrossProjectSource) Valid() bool {
-	switch e {
-	case CiMappingInputOptionsCrossProjectSourceDeny:
-		return true
-	case CiMappingInputOptionsCrossProjectSourceReadOnly:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for CiProfileKind.
 const (
 	CiProfileKindBitbucket CiProfileKind = "bitbucket"
@@ -1659,7 +1623,6 @@ func (e CiViewRepositoryFactVisibility) Valid() bool {
 
 // Defines values for CiWarningCode.
 const (
-	CrossProjectReadOnly            CiWarningCode = "cross_project_read_only"
 	MutableUserClaim                CiWarningCode = "mutable_user_claim"
 	RepositoryTemplateUnconstrained CiWarningCode = "repository_template_unconstrained"
 	ScopePolicyGrantsNotChecked     CiWarningCode = "scope_policy_grants_not_checked"
@@ -1674,8 +1637,6 @@ const (
 // Valid indicates whether the value is a known member of the CiWarningCode enum.
 func (e CiWarningCode) Valid() bool {
 	switch e {
-	case CrossProjectReadOnly:
-		return true
 	case MutableUserClaim:
 		return true
 	case RepositoryTemplateUnconstrained:
@@ -14162,10 +14123,9 @@ type CiEvaluateRequest struct {
 
 // CiEvaluateResult defines model for CiEvaluateResult.
 type CiEvaluateResult struct {
-	CrossProject bool    `json:"crossProject"`
-	Detail       *string `json:"detail,omitempty"`
+	Detail *string `json:"detail,omitempty"`
 
-	// Failure The reason the exchange would fail with; absent when it would succeed.
+	// Failure The reason the exchange would fail with; absent when it would succeed. `fork_pipeline_refused` for a fork's pipeline, with an empty trace: the exchange refuses one before any mapping (R-CI-012).
 	Failure *string `json:"failure,omitempty"`
 
 	// Grants The grant specification of a mapping (R-CI-013). `manage` is never grantable.
@@ -14282,17 +14242,16 @@ type CiIssuance struct {
 	ActorLogin *string `json:"actorLogin,omitempty"`
 
 	// Claims The allowlisted claim snapshot.
-	Claims       map[string]interface{} `json:"claims"`
-	ClientIp     *string                `json:"clientIp,omitempty"`
-	CrossProject bool                   `json:"crossProject"`
-	Environment  *string                `json:"environment,omitempty"`
-	Event        *string                `json:"event,omitempty"`
-	ExpiresAt    time.Time              `json:"expiresAt"`
+	Claims      map[string]interface{} `json:"claims"`
+	ClientIp    *string                `json:"clientIp,omitempty"`
+	Environment *string                `json:"environment,omitempty"`
+	Event       *string                `json:"event,omitempty"`
+	ExpiresAt   time.Time              `json:"expiresAt"`
 
 	// GrantedScope The scope the token was issued with. Empty in an Owner's view, whose kept contributions show their own inline grants (Q-CI-52).
 	GrantedScope string `json:"grantedScope"`
 
-	// Grants The frozen use-time bundle (version 4): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and its caps.
+	// Grants The frozen use-time bundle (version 6): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and what it derived from the job's subject (R-CI-024).
 	Grants map[string]interface{} `json:"grants"`
 
 	// Groups The groups the bundle lists, each once in the bundle's order, with the name each has now (R-CI-020): the bundle holds their principal IDs (R-AUTHZ-002). Empty in an Owner's view, whose project mappings list no group.
@@ -14705,8 +14664,7 @@ type CiMapping struct {
 	MaxTtlSeconds *int64 `json:"maxTtlSeconds"`
 	Name          string `json:"name"`
 	Options       struct {
-		AllowUnprotectedRefs *bool                               `json:"allowUnprotectedRefs,omitempty"`
-		CrossProjectSource   *CiMappingOptionsCrossProjectSource `json:"crossProjectSource,omitempty"`
+		AllowUnprotectedRefs *bool `json:"allowUnprotectedRefs,omitempty"`
 	} `json:"options"`
 
 	// Priority Unique within the issuer's tier.
@@ -14727,9 +14685,6 @@ type CiMapping struct {
 	Version               int64        `json:"version"`
 	Warnings              *[]CiWarning `json:"warnings,omitempty"`
 }
-
-// CiMappingOptionsCrossProjectSource defines model for CiMapping.Options.CrossProjectSource.
-type CiMappingOptionsCrossProjectSource string
 
 // CiMappingInput The full representation of a mapping that a client writes (R-CI-019). The read-only members of `CiMapping` are accepted and ignored.
 type CiMappingInput struct {
@@ -14757,8 +14712,7 @@ type CiMappingInput struct {
 	MaxTtlSeconds *int64 `json:"maxTtlSeconds,omitempty"`
 	Name          string `json:"name"`
 	Options       *struct {
-		AllowUnprotectedRefs *bool                                    `json:"allowUnprotectedRefs,omitempty"`
-		CrossProjectSource   *CiMappingInputOptionsCrossProjectSource `json:"crossProjectSource,omitempty"`
+		AllowUnprotectedRefs *bool `json:"allowUnprotectedRefs,omitempty"`
 	} `json:"options,omitempty"`
 
 	// Priority Unique within the issuer's tier.
@@ -14770,9 +14724,6 @@ type CiMappingInput struct {
 	Version   *int64       `json:"version,omitempty"`
 	Warnings  *[]CiWarning `json:"warnings,omitempty"`
 }
-
-// CiMappingInputOptionsCrossProjectSource defines model for CiMappingInput.Options.CrossProjectSource.
-type CiMappingInputOptionsCrossProjectSource string
 
 // CiMappingList defines model for CiMappingList.
 type CiMappingList struct {
@@ -14865,7 +14816,12 @@ type CiProfile struct {
 		// Event A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
 		Event *CiClaimPath `json:"event,omitempty"`
 		Extra *[]string    `json:"extra,omitempty"`
-		Fork  *[]string    `json:"fork,omitempty"`
+
+		// Fork Claims that name a project; two that differ mark a fork's pipeline, which gets no token (R-CI-012).
+		Fork *[]string `json:"fork,omitempty"`
+
+		// ForkEvents Values of the event claim whose job runs code a fork may control under the base's identity (`pull_request_target`); a token with one gets no token (R-CI-012).
+		ForkEvents *[]string `json:"forkEvents,omitempty"`
 
 		// Identity The claims a write pins where the token names no repository or branch (R-CI-032).
 		Identity *[]CiClaimPath `json:"identity,omitempty"`
@@ -15020,7 +14976,7 @@ type CiRevokeResult struct {
 
 // CiTraceEntry defines model for CiTraceEntry.
 type CiTraceEntry struct {
-	// Contributes False for a matched mapping whose `crossProjectSource` is `deny` on a cross-project token.
+	// Contributes False for a mapping that did not match and for a matched one whose grants did not render.
 	Contributes bool            `json:"contributes"`
 	Detail      *string         `json:"detail,omitempty"`
 	FailedLeaf  *string         `json:"failedLeaf,omitempty"`

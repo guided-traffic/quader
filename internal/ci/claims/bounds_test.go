@@ -120,19 +120,19 @@ func TestR_CI_010_TheCompiledConditionCompilesNothingPerEvaluation(t *testing.T)
 	}
 }
 
-// Q-CI-17 as amended by Q-CI-47, R-CI-017 and R-CI-024: the bundle is version 5, with a per-contribution expiry, the authorization
+// Q-CI-17 as amended by Q-CI-47, R-CI-017 and R-CI-024: the bundle is version 6, with a per-contribution expiry, the authorization
 // epoch of the exchange, the groups of a contribution by principal ID and the grant version of its mapping; a bundle of an
 // earlier version does not decode (pre-alpha, no reader of an older shape).
 func TestR_CI_017_TheBundleCarriesGroupIDsAndGrantVersions(t *testing.T) {
 	at := time.Date(2026, 11, 3, 12, 0, 0, 0, time.UTC)
 	sysID := mapping("ci:gitlab-com/acme-read", "m-1", "system", nil, "0b5c6f7e-0000-4000-8000-000000000001")
 	sysID.GrantVersion = 4
-	sys := claims.Freeze(sysID, claims.Rendered{Groups: []string{"readers"}}, nil)
-	proj := claims.Freeze(mapping("ci:gitlab-com/web-read", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"}), claims.Rendered{}, nil)
+	sys := claims.Freeze(sysID, claims.Rendered{Groups: []string{"readers"}})
+	proj := claims.Freeze(mapping("ci:gitlab-com/web-read", "m-2", "project:web", &claims.FrozenProject{Key: "web", ID: "p-7"}), claims.Rendered{})
 	proj.ExpiresAt = &at
 	f := frozenOf(t, sys, proj)
 	f.AuthzEpoch = 42
-	if claims.FrozenVersion != 5 || f.Version != 5 {
+	if claims.FrozenVersion != 6 || f.Version != 6 {
 		t.Fatalf("the bundle this code writes is version %d", f.Version)
 	}
 	raw, err := json.Marshal(f)
@@ -152,12 +152,12 @@ func TestR_CI_017_TheBundleCarriesGroupIDsAndGrantVersions(t *testing.T) {
 	if back.Contributions[1].ExpiredAt(at.Add(-time.Second)) || !back.Contributions[1].ExpiredAt(at) || back.Contributions[0].ExpiredAt(at.Add(time.Hour)) {
 		t.Fatal("ExpiredAt")
 	}
-	v5 := string(raw)
+	v6 := string(raw)
 	for name, s := range map[string]string{
-		"version 4":                   strings.Replace(v5, `"version":5`, `"version":4`, 1),
-		"version 1":                   strings.Replace(v5, `"version":5`, `"version":1`, 1),
-		"a negative epoch":            strings.Replace(v5, `"authzEpoch":42`, `"authzEpoch":-1`, 1),
-		"a contribution of version 2": strings.Replace(v5, `"grantVersion":4`, `"grantVersion":0`, 1),
+		"version 5":                   strings.Replace(v6, `"version":6`, `"version":5`, 1),
+		"version 1":                   strings.Replace(v6, `"version":6`, `"version":1`, 1),
+		"a negative epoch":            strings.Replace(v6, `"authzEpoch":42`, `"authzEpoch":-1`, 1),
+		"a contribution of version 2": strings.Replace(v6, `"grantVersion":4`, `"grantVersion":0`, 1),
 	} {
 		if _, err := claims.DecodeFrozen([]byte(s)); err == nil {
 			t.Errorf("%s decoded", name)

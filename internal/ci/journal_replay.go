@@ -584,17 +584,8 @@ func (mappingNarrower) Narrows(current, after mappingJournalState) bool {
 	return grantsNarrow(c.Grants, a.Grants)
 }
 
-// optionsNarrow: options.cross_project_source may become deny, options.allow_unprotected_refs may become false.
+// optionsNarrow: options.allow_unprotected_refs may become false.
 func optionsNarrow(c, a claims.Options) bool {
-	cps := func(o claims.Options) string {
-		if o.CrossProjectSource == "" {
-			return claims.CrossProjectDeny
-		}
-		return o.CrossProjectSource
-	}
-	if cps(a) != cps(c) && cps(a) != claims.CrossProjectDeny {
-		return false
-	}
 	return c.AllowUnprotectedRefs || !a.AllowUnprotectedRefs
 }
 

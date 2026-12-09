@@ -1,7 +1,7 @@
 // Package claims is the pure claim engine of the CI exchange (R-CI-010 to R-CI-014): normalized
 // claims, the condition tree, glob and regular-expression matching, the template language, the grant
 // specification and its rendering, the scope request grammar of the exchange (R-CI-007, Q-CI-2), the
-// cross-project classification (R-CI-012), the save-time rules of a mapping and the frozen bundle a
+// classification of a fork's pipeline (R-CI-012), the save-time rules of a mapping and the frozen bundle a
 // CI token carries (Q-CI-17).
 //
 // It does no I/O: every function is a function of its arguments, so the exchange, the dry run
@@ -15,8 +15,8 @@
 // so a mapping read from PostgreSQL decodes with the same types the API decodes a request with; a
 // [Node] decodes through [ParseCondition] wherever it is decoded.
 //
-// Where the files are: claims.go (normalization, CrossProject, Snapshot), condition.go (the tree,
+// Where the files are: claims.go (normalization), roles.go (ForkPipeline, Snapshot), condition.go (the tree,
 // its parse and its limits), evaluate.go (Evaluate and the trace), glob.go, regex.go, template.go,
-// grants.go (Spec, Render, ApplyCaps, Frozen), scope.go (ParseScope, Narrow, FormatScope, Freeze),
+// grants.go (Spec, Render, Frozen), scope.go (ParseScope, Narrow, FormatScope, Freeze),
 // selector.go (the selector syntax of R-AUTHZ-004), check.go (Check and the warnings).
 package claims

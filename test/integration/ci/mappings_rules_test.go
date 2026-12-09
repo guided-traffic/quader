@@ -173,12 +173,12 @@ func TestR_CI_010_TheWarningsOfASave(t *testing.T) {
 			t.Errorf("the explicit none reads back %v", got["ownership"])
 		}
 	})
-	t.Run("R-CI-011 and R-CI-012 the visible opt-ins and a write without a pipeline_source", func(t *testing.T) {
+	t.Run("R-CI-011 the visible opt-in and a write without a pipeline_source", func(t *testing.T) {
 		r := e.do(a, "POST", path, mapping("optin", 3, all(eq("project_id", "4242")), grants(inline("it/npm-internal", []string{"@a/*"}, "deploy")),
-			map[string]any{"options": map[string]any{"allowUnprotectedRefs": true, "crossProjectSource": "read_only"}}))
+			map[string]any{"options": map[string]any{"allowUnprotectedRefs": true}}))
 		wantStatus(t, r, 201, "")
 		codes := warningCodes(t, r)
-		for _, want := range []string{"unprotected_refs_allowed", "cross_project_read_only", "write_without_event_condition"} {
+		for _, want := range []string{"unprotected_refs_allowed", "write_without_event_condition"} {
 			if !contains(codes, want) {
 				t.Errorf("warnings %v lack %s", codes, want)
 			}

@@ -355,7 +355,7 @@ func TestR_CI_024_FreezeAndTheScopeKeepWhatTheExchangeResolved(t *testing.T) {
 	m := mapping("ci:gitlab-com/acme", "m-1", "system", nil)
 	m.TriggeringUser, m.ServiceAccounts, m.ClaimGroups, m.DerivedReadOnly = &user, []string{"sa-1"}, []string{"g-1"}, true
 	read := claims.InlineGrant{Repositories: []string{"it/npm"}, Packages: &claims.PatternSet{Include: []string{"*"}}, Actions: []claims.Action{claims.Read}}
-	frozen := claims.Freeze(m, claims.Rendered{Inline: []claims.InlineGrant{read}}, nil)
+	frozen := claims.Freeze(m, claims.Rendered{Inline: []claims.InlineGrant{read}})
 	f := frozenOf(t, frozen)
 	narrowed, err := claims.NarrowFrozen(f, []claims.ScopeItem{{Action: claims.Read, Selector: "it/npm"}}, nil)
 	if err != nil {

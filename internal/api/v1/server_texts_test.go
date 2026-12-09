@@ -24,7 +24,7 @@ func TestR_UI_214_EveryCodeASentenceStandsForIsInTheAPIsEnum(t *testing.T) {
 	for _, c := range []reason.Reason{
 		reason.WarnUnpinnedCondition, reason.WarnRepositoryTemplateUnconstraint, reason.WarnSharedOwnership, reason.WarnSubjectPattern,
 		reason.WarnMutableUserClaim, reason.WarnUnguardedTemplateClaim, reason.WarnWriteWithoutEvent, reason.WarnUnprotectedRefsAllowed,
-		reason.WarnCrossProjectReadOnly, ci.WarnScopeNotChecked,
+		ci.WarnScopeNotChecked,
 	} {
 		if !gen.CiWarningCode(c).Valid() {
 			t.Errorf("the CI warning %q is not a value of CiWarning.code", c)

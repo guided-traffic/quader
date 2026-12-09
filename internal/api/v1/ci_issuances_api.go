@@ -132,7 +132,7 @@ func issuanceBody(is ci.Issuance) gen.CiIssuance {
 	out := gen.CiIssuance{
 		TokenId: parseUUID(is.TokenID), Issuer: is.Issuer, MappingNames: orEmpty(is.MappingNames),
 		RepositoryId: nonEmpty(is.RepositoryID), JobId: nonEmpty(is.JobID),
-		Claims: is.Claims, GrantedScope: is.GrantedScope, CrossProject: is.CrossProject,
+		Claims: is.Claims, GrantedScope: is.GrantedScope,
 		IssuedAt: is.IssuedAt, ExpiresAt: is.ExpiresAt, RevokedAt: is.RevokedAt, Active: is.Active(), State: gen.CiIssuanceState(is.State),
 		Jti: nonEmpty(is.JTI), RepositoryPath: nonEmpty(is.RepositoryPath), TenantId: nonEmpty(is.TenantID),
 		RunId: nonEmpty(is.RunID), Ref: nonEmpty(is.Ref), RefType: nonEmpty(is.RefType), RefProtected: is.RefProtected,

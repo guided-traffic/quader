@@ -156,7 +156,7 @@ func TestR_CI_008_EveryReasonOfTheErrorTable(t *testing.T) {
 		{"a required claim missing", "invalid_request", "required_claim_missing", 400, func() testenv.Answer {
 			return x.exchange(a, x.mint(oidcstub.MintOptions{Remove: []string{"user_login"}}))
 		}},
-		{"a fork pipeline in the parent (R-CI-012)", "invalid_request", "cross_project_source_denied", 400, func() testenv.Answer {
+		{"a fork pipeline in the parent (R-CI-012)", "invalid_request", "fork_pipeline_refused", 400, func() testenv.Answer {
 			return x.exchange(a, x.mint(oidcstub.MintOptions{Claims: map[string]any{"project_id": "900", "job_project_id": "42"}}))
 		}},
 		{"claims no mapping matches", "invalid_request", "no_matching_mapping", 400, func() testenv.Answer {

@@ -112,10 +112,9 @@ var forbiddenRE = regexp.MustCompile(`(?i)\b403\b|forbidden`)
 
 // pipelineRun is what a scenario of TestCIPipeline leaves for the dry run of E4.5.
 type pipelineRun struct {
-	name     string
-	claims   map[string]any
-	record   issuance
-	crossing bool
+	name   string
+	claims map[string]any
+	record issuance
 }
 
 // TestCIPipeline runs the reference pipeline (R-CI-028): E4.1 on a protected tag and on an unprotected branch, E4.4 for a
@@ -233,16 +232,9 @@ func TestCIPipeline(t *testing.T) {
 	parent := t
 	t.Run("R-CI-012 R-CI-028 E4.4 a fork's merge request pipeline run in the parent cannot publish to npm-internal", func(t *testing.T) {
 		claims := fixtureClaims(t, "merge-request-fork-in-parent")
-		if !crossProject(claims) {
-			t.Fatal("the fixture's claim set is not a cross-project one")
-		}
 		vars := map[string]string{"CI_COMMIT_TAG": "v1.4.2"}
-		exchangeOnly := func(name string) ciJobResult {
-			return fx.runJob(t, ciJob{kind: "npm", pod: 0, name: name, claims: claims, vars: vars, files: fx.npmRepoFiles(), steps: fx.spec.pipeline.Before})
-		}
-		// 1. the fork's namespace (4712) is pinned by no mapping
-		wantRefusal(t, exchangeOnly("fork-nomatch"), "no_matching_mapping")
-		// 2. a mapping that pins the fork's namespace and keeps the default for pipelines of other projects
+		// A mapping that pins the fork's namespace (4712) matches the job, and the exchange still refuses it before any
+		// mapping: no fork pipeline gets a token (Q-CI-9).
 		mapping := map[string]any{
 			"name": "partner-read", "description": "the partner namespace reads", "priority": 800,
 			"match":  map[string]any{"all": []any{map[string]any{"claim": "namespace_id", "equals": "4712"}}},
@@ -250,42 +242,27 @@ func TestCIPipeline(t *testing.T) {
 		}
 		fx.adm.do(http.MethodPost, ciMappingsPath(), mapping).want(t, "create partner-read", 201)
 		parent.Cleanup(func() { fx.adm.do(http.MethodDelete, ciMappingsPath()+"/partner-read", nil) })
-		wantRefusal(t, exchangeOnly("fork-denied"), "cross_project_source_denied")
-		// 3. the opt-in read_only: the exchange works, the token reads and cannot publish
-		g := fx.adm.get(ciMappingsPath()+"/partner-read").want(t, "read partner-read", 200)
-		mapping["options"] = map[string]any{"crossProjectSource": "read_only"}
-		fx.adm.do(http.MethodPut, ciMappingsPath()+"/partner-read", mapping, "If-Match", g.Header.Get("ETag")).want(t, "opt partner-read in", 200)
-		r := fx.npmJob(t, 0, "fork-readonly", claims, vars)
-		noSecrets(t, "fork npm job", r)
-		if r.Code == 0 || !forbiddenRE.MatchString(r.Out) {
-			t.Errorf("npm publish of the fork's pipeline should fail with 403 (exit %d):\n%s", r.Code, tailLines(r.Out, 30))
-		}
-		if !strings.Contains(r.Out, "added 1 package") {
-			t.Errorf("the read-only token should install:\n%s", tailLines(r.Out, 30))
-		}
-		recs := fx.issuancesOf(t, r.JobID)
-		if len(recs) != 1 || !recs[0].CrossProject || strings.Contains(recs[0].GrantedScope, "deploy") {
-			t.Fatalf("issuance of the fork's job: %+v", recs)
+		r := fx.runJob(t, ciJob{kind: "npm", pod: 0, name: "fork-refused", claims: claims, vars: vars, files: fx.npmRepoFiles(), steps: fx.spec.pipeline.Before})
+		wantRefusal(t, r, "fork_pipeline_refused")
+		if recs := fx.issuancesOf(t, r.JobID); len(recs) != 0 {
+			t.Fatalf("the fork's job left issuances: %+v", recs)
 		}
 		if contains(fx.versionsOfNPM(t, ciNpmInt, npmPackageName), "1.4.2") {
 			t.Error("the fork's pipeline published version 1.4.2")
 		}
-		runs = append(runs, pipelineRun{name: "fork merge request in the parent", claims: decodeJWTClaims(t, r.IDToken), record: recs[0], crossing: true})
-		fx.revokeJob(t, r.JobID)
 	})
 
 	t.Run("R-CI-019 R-UI-036 E4.5 the dry run and the claim tester answer the grants the real exchange issued", func(t *testing.T) {
-		if len(runs) < 5 {
-			t.Fatalf("the earlier scenarios left %d runs, want 5", len(runs))
+		if len(runs) < 4 {
+			t.Fatalf("the earlier scenarios left %d runs, want 4", len(runs))
 		}
 		for _, run := range runs {
 			t.Run(run.name, func(t *testing.T) {
 				var res struct {
-					Selected  []string       `json:"selected"`
-					Scope     string         `json:"scope"`
-					Failure   string         `json:"failure"`
-					CrossProj bool           `json:"crossProject"`
-					Grants    map[string]any `json:"grants"`
+					Selected []string       `json:"selected"`
+					Scope    string         `json:"scope"`
+					Failure  string         `json:"failure"`
+					Grants   map[string]any `json:"grants"`
 				}
 				fx.adm.do(http.MethodPost, "/api/v1/ci/issuers/"+ciIssuerName+"/evaluate", map[string]any{"claims": run.claims}).want(t, "dry run", 200).JSON(t, &res)
 				if res.Failure != "" {
@@ -312,9 +289,6 @@ func TestCIPipeline(t *testing.T) {
 						t.Errorf("the issued scope item %q is neither in the dry run's scope nor a read of a policy", item)
 					}
 				}
-				if res.CrossProj != run.crossing || run.record.CrossProject != run.crossing {
-					t.Errorf("crossProject: dry run %v, issuance %v, want %v", res.CrossProj, run.record.CrossProject, run.crossing)
-				}
 				var dryInline, issuedInline []string
 				for _, g := range asList(res.Grants["inline"]) {
 					raw, _ := json.Marshal(g)
@@ -334,11 +308,6 @@ func TestCIPipeline(t *testing.T) {
 			})
 		}
 	})
-}
-
-// crossProject says whether a claim set is cross-project in the sense of R-CI-012: project_id and job_project_id differ.
-func crossProject(c *ciClaims) bool {
-	return str(c.set["project_id"]) != "" && str(c.set["job_project_id"]) != "" && str(c.set["project_id"]) != str(c.set["job_project_id"])
 }
 
 var refusalField = regexp.MustCompile(`"(reason|requestId)":\s*"([^"]*)"`)

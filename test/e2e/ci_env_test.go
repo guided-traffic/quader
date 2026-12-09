@@ -933,7 +933,6 @@ type issuance struct {
 	Sha            string         `json:"sha"`
 	GrantedScope   string         `json:"grantedScope"`
 	Grants         map[string]any `json:"grants"`
-	CrossProject   bool           `json:"crossProject"`
 	ExpiresAt      time.Time      `json:"expiresAt"`
 	RevokedAt      *time.Time     `json:"revokedAt"`
 	Active         bool           `json:"active"`

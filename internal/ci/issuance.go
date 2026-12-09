@@ -43,7 +43,6 @@ type Issuance struct {
 	ClaimGroupsIgnored *ClaimGroupsIgnored
 	RequestedScope     string
 	GrantedScope       string
-	CrossProject       bool
 	IssuedAt           time.Time
 	ExpiresAt          time.Time
 	ClientIP           string

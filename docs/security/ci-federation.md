@@ -169,9 +169,11 @@ hand an anonymous caller more than its author meant:
 - a condition is bounded in size (a literal 1,024 characters, a claim name 256, a path 16 members, the whole 64 KiB) and a project's
   tier in count (`ci.mappings.max_per_project`), because every exchange of the issuer evaluates every tier
   ([Q-CI-49](../spec/ci-federation.md#q-ci-49--what-bounds-the-cost-of-an-exchange), [H-426](#h-426--several-projects-together-can-fill-an-issuers-mapping-limit));
-- a cross-project (fork) job gets nothing from a mapping that has not opted in with `read_only`, and then only `read`; the first match
-  of a tier decides, so a denying mapping does not fall through to a later one that would opt in
-  ([select.go](../../internal/ci/select.go)).
+- a fork's pipeline gets no token, whatever the mappings say: the exchange refuses it with `fork_pipeline_refused` before any
+  mapping is evaluated, and no mapping has an option for forks ([Q-CI-9](../spec/ci-federation.md#q-ci-9--default-for-cross-project-fork-pipelines),
+  `selectOn` of [select.go](../../internal/ci/select.go)). GitLab's profile requires `job_project_id`, which the guard compares, and
+  GitHub and Forgejo refuse `pull_request_target`; `workflow_run` is not refused
+  ([H-2884](../spec/ci-federation.md#h-2884--a-github-workflow_run-job-after-a-forks-workflow-is-not-refused)).
 
 **A project's mapping** is bounded like a project policy ([Q-CI-26](../spec/ci-federation.md), [Q-CI-37](../spec/ci-federation.md)):
 its name is a name within the project (the principal is `<issuer>/<projectKey>/<name>`), its policies are the project's, it has no groups, its
@@ -324,9 +326,9 @@ own grants hold, never which repositories exist ([Q-CI-51](../spec/ci-federation
 
 A CI token (`qdr_cit_`) carries the frozen bundle of its exchange in `api_token.ci_context` ([Q-CI-17](../spec/ci-federation.md)):
 its issuer, its GitLab project, the authorization epoch of its exchange and, per contributing mapping, the tier, the project of a
-project tier, the IDs of its groups, the rendered inline grants, the caps, its mapping's grant version and the end of its own window
+project tier, the IDs of its groups, the rendered inline grants, its mapping's grant version and the end of its own window
 when its mapping's `maxTtlSeconds` is shorter than the token's lifetime. The token validator decodes it with
-`claims.DecodeFrozen` into the token cache entry (version 3 only); a bundle of another version or an inconsistent one is a storage
+`claims.DecodeFrozen` into the token cache entry (version 6 only); a bundle of another version or an inconsistent one is a storage
 fault and the request fails, never an acceptance without it ([H-427](#h-427--replicas-of-two-releases-refuse-each-others-ci-tokens-of-another-bundle-version)). The
 evaluator ([internal/authz/ci.go](../../internal/authz/ci.go)) reads the bundle and the grant index and queries nothing
 ([R-AUTHZ-015](../spec/authorization.md)). A contribution counts until its own window ends, and only while its mapping is enabled with
@@ -339,7 +341,6 @@ that contribution only:
 | policies naming the mapping (`ci:<issuer>/<mapping>` of the system tier, `ci:<issuer>/<projectKey>/<mapping>` of a project's tier) | their grants, live: removing the mapping from a policy ends the right on every replica within the bound of R-AUTHZ-028 | a project tier is granted by its project's own policies only |
 | groups the mapping lists | the grants of those groups, by principal ID, live: a group deleted since gives nothing, one created again under the name is not listed | the system tier only; a project tier lists none, and a bundle that names some is refused ([Q-CI-26](../spec/ci-federation.md)) |
 | inline grants | the grants rendered at the exchange, matched like a token scope's elements, until an edit of the mapping that is not a pure widening ends them (above) | a project tier's grants cover its project's repositories only, so `@any` is the project and a repository that leaves it is inert |
-| the cap `read` | removes every other action of this contribution's three sources, and of no other contribution | [R-CI-012](../spec/ci-federation.md) |
 
 The token's scope is the ceiling of the union, as for every token. A CI token never holds `manage` (not even through a policy or a
 group that grants it), never a system role, no capability, no project role, no user identity, no `authenticated` and no

@@ -337,15 +337,11 @@ func (t *trace) scope(a Action, result, reason string) {
 	t.add(s)
 }
 
-func (t *trace) ciCaps(a Action, c *ciContribution) {
+func (t *trace) ciCaps(a Action) {
 	if t == nil {
 		return
 	}
-	detail := "A CI token never holds manage."
-	if a != Manage {
-		detail = fmt.Sprintf("The cap read of ci:%s keeps its grants to read.", c.name)
-	}
-	t.add(ExplainStep{Check: CheckCICaps, Action: a, Result: ResultInfo, Detail: detail})
+	t.add(ExplainStep{Check: CheckCICaps, Action: a, Result: ResultInfo, Detail: "A CI token never holds manage."})
 }
 
 func (t *trace) anonymousVirtual(reason string) {

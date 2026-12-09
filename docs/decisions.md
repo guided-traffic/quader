@@ -125,7 +125,7 @@ checked every earlier decision against them:
 | [ADR-059](#adr-059--ci-tokens-through-a-standard-token-exchange-endpoint) | CI tokens through a standard token-exchange endpoint | Decided by the development agent — it stands until the owner objects |
 | [ADR-060](#adr-060--ordered-identity-mappings-first-match-per-tier-union-across-tiers) | Ordered identity mappings: first match per tier, union across tiers | Decided by the development agent — it stands until the owner objects |
 | [ADR-061](#adr-061--a-small-claim-template-language-with-escaping) | A small claim-template language with escaping | Decided by the development agent — it stands until the owner objects |
-| [ADR-062](#adr-062--fork-pipelines-are-denied-by-default) | Fork pipelines are denied by default | Decided by the development agent — it stands until the owner objects |
+| [ADR-062](#adr-062--no-pipeline-of-a-fork-gets-a-token) | No pipeline of a fork gets a token | Decided by the owner on 2026-12-09 |
 | [ADR-063](#adr-063--a-ci-tokens-lifetime-is-bounded-by-its-job) | A CI token's lifetime is bounded by its job | Decided by the development agent — it stands until the owner objects |
 | [ADR-064](#adr-064--subject-token-reuse-is-recorded-single-use-depends-on-the-issuer-kind) | Subject-token reuse is recorded; single use depends on the issuer kind | Decided by the development agent — it stands until the owner objects |
 | [ADR-065](#adr-065--further-ci-issuers-through-the-same-mechanism-p1) | Further CI issuers through the same mechanism (P1) | Decided by the development agent — it stands until the owner objects |
@@ -6794,35 +6794,34 @@ rules. No templating: one mapping per project.
 
 **Spec:** [R-CI-013](spec/ci-federation.md#r-ci-013--grant-specification), [R-CI-014](spec/ci-federation.md#r-ci-014--claim-templating-and-escaping), [R-CI-024](spec/ci-federation.md#r-ci-024--grants-derived-from-the-jobs-subject).
 
-### ADR-062 · Fork pipelines are denied by default
+### ADR-062 · No pipeline of a fork gets a token
 
-**Status:** Decided by the development agent — it stands until the owner objects
+**Status:** Decided by the owner on 2026-12-09
 
 **Context.** A merge request pipeline from a fork can run in the parent project, with the fork's CI
-configuration and the parent's runners. Its code can exfiltrate anything the token can read.
+configuration and the parent's runners. Its code can exfiltrate anything the token can read, so a
+read-only token contains nothing.
 
-**Decision.** Before mapping evaluation, a subject token is cross-project when two of `project_id`,
-`job_project_id` and `source_project_id` are present and differ. Such a token is denied by default,
-and each matched mapping decides for itself ([Q-CI-9](spec/ci-federation.md#q-ci-9--default-for-cross-project-fork-pipelines), option (d)):
-- **Opt-in per mapping.** Only a matched mapping that opts into `read_only` contributes, with its
-  own grants capped to `read`.
-- **Others contribute nothing.** A mapping without the opt-in contributes nothing and is not
-  recorded as one of the token's mappings, so policies naming it cannot reach the token.
-- **No issuer-wide switch.** If no matched mapping contributes, the exchange fails.
+**Decision.** Before any mapping is evaluated, the exchange and the dry run refuse a fork's pipeline
+with `400 invalid_request` [`fork_pipeline_refused`], whatever the mappings say
+([Q-CI-9](spec/ci-federation.md#q-ci-9--default-for-cross-project-fork-pipelines), option (c), the owner's):
+- **GitLab.** Two of `project_id`, `job_project_id` and `source_project_id` are present and differ;
+  `job_project_id` is required, so a token that cannot be classified gets nothing
+  ([Q-CI-109](spec/ci-federation.md#q-ci-109--a-gitlab-token-without-job_project_id-is-refused)).
+- **GitHub, Forgejo.** `event_name` is `pull_request_target`
+  ([Q-CI-110](spec/ci-federation.md#q-ci-110--pull_request_target-is-refused-on-github-and-forgejo)).
+- **No opt-in.** A mapping has no option for forks; a body that names one is refused.
 
-**Consequences.** Fork contributions cannot reach private packages through CI unless a group opts in
-deliberately, on the very mapping whose grants it exposes. An opt-in never reaches another mapping
-or one created later, delegated mappings (P1) included. GitLab requires a parent-project member to
-start such a pipeline, but that member may not review the fork's CI configuration. A group that
-wants the opt-in on many mappings sets it on each.
+**Consequences.** No configuration exposes a package to a fork's code through CI. A maintainer who
+wants a fork's change built with a token runs it from a branch of the parent. `workflow_run` on
+GitHub is not refused (H-2884).
 
-**Alternatives considered.** `read_only` by default: private packages readable by fork code
-([Q-CI-9](spec/ci-federation.md#q-ci-9--default-for-cross-project-fork-pipelines)). An issuer-wide switch, the earlier draft: it silently extends to every mapping
-created later, and one opted-in mapping released the capped grants of every matched mapping.
-Always deny, without any opt-in: removes a deliberate choice for groups whose packages are not
-confidential.
+**Alternatives considered.** `read_only` by default: private packages readable by fork code. An
+issuer-wide switch: it silently extends to every mapping created later. An opt-in per mapping, the
+development agent's earlier choice (d): one mapping's author could expose its read grants to fork
+code ([Q-CI-9](spec/ci-federation.md#q-ci-9--default-for-cross-project-fork-pipelines)).
 
-**Spec:** [R-CI-001](spec/ci-federation.md#r-ci-001--ci-issuer-configuration), [R-CI-007](spec/ci-federation.md#r-ci-007--token-exchange-endpoint), [R-CI-012](spec/ci-federation.md#r-ci-012--fork-and-merge-request-pipelines); decided: [Q-CI-9](spec/ci-federation.md#q-ci-9--default-for-cross-project-fork-pipelines).
+**Spec:** [R-CI-007](spec/ci-federation.md#r-ci-007--token-exchange-endpoint), [R-CI-012](spec/ci-federation.md#r-ci-012--fork-and-merge-request-pipelines); decided: [Q-CI-9](spec/ci-federation.md#q-ci-9--default-for-cross-project-fork-pipelines), [Q-CI-109](spec/ci-federation.md#q-ci-109--a-gitlab-token-without-job_project_id-is-refused), [Q-CI-110](spec/ci-federation.md#q-ci-110--pull_request_target-is-refused-on-github-and-forgejo).
 
 ### ADR-063 · A CI token's lifetime is bounded by its job
 
@@ -9198,7 +9197,7 @@ request; the answer must not depend on other projects. The handler narrows (404 
 **Status:** Decided by the development agent — it stands until the owner objects
 
 **Context.** A CI token (R-CI-017) has rights no policy row holds: the inline grants rendered at the exchange, the cap `read`
-of a cross-project token and the project identity of its package-ownership records (R-AUTHZ-014). The evaluator must not
+of a cross-project token (removed with Q-CI-9's option (c)) and the project identity of its package-ownership records (R-AUTHZ-014). The evaluator must not
 query PostgreSQL for them (R-AUTHZ-015), a revocation must reach every replica within the bound of R-AUTH-023, and a CI token
 must stay off the management API except for its own `GET` and `DELETE /tokens/current` (R-CI-013).
 
@@ -12015,10 +12014,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-93 questions on [spec/ci-federation.md](spec/ci-federation.md).
+96 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 93 questions</summary>
+<summary>Q-CI: 96 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12030,7 +12029,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-6](spec/ci-federation.md#q-ci-6--how-a-ci-project-acquires-package-ownership) | How a CI project acquires package ownership | Decided by the development agent | (d) — claim on first publish, with `bind_project` as the default of writing inline grants: an inline grant whose `actions` contain `deploy`, `overwrite` or `delete` and that omits `ownership` is saved as `bind_project`, any other inline grant as `none`, and an explicit `none` on a writing grant is saved with the warning `shared_ownership` (R-CI-013, R-CI-010). | [ADR-056](#adr-056--package-ownership-is-decided-by-the-first-publish) |
 | [Q-CI-7](spec/ci-federation.md#q-ci-7--revoke-ci-tokens-when-the-gitlab-job-ends) | Revoke CI tokens when the GitLab job ends | Decided by the development agent | (c) — the TTL bound stays the guarantee, and each job revokes its own token as its last step. | [ADR-063](#adr-063--a-ci-tokens-lifetime-is-bounded-by-its-job) |
 | [Q-CI-8](spec/ci-federation.md#q-ci-8--status-code-for-rejected-subject-tokens) | Status code for rejected subject tokens | Decided by the development agent | (a) — 400 `invalid_request` with a stable `reason`, in the OAuth error body. | [ADR-059](#adr-059--ci-tokens-through-a-standard-token-exchange-endpoint) |
-| [Q-CI-9](spec/ci-federation.md#q-ci-9--default-for-cross-project-fork-pipelines) | Default for cross-project (fork) pipelines | Decided by the development agent | (d) — `deny` by default, with an explicit opt-in to `read_only` on the mapping, applied to that mapping's grants only. | [ADR-062](#adr-062--fork-pipelines-are-denied-by-default) |
+| [Q-CI-9](spec/ci-federation.md#q-ci-9--default-for-cross-project-fork-pipelines) | Default for cross-project (fork) pipelines | Decided by the owner on 2026-12-09 | (c), the owner's. | [ADR-062](#adr-062--no-pipeline-of-a-fork-gets-a-token), [ADR-147](#adr-147--a-ci-token-carries-its-frozen-grants-in-its-cache-entry-and-the-management-api-refuses-ci-tokens-by-default) |
 | [Q-CI-10](spec/ci-federation.md#q-ci-10--principal-name-of-an-identity-mapping) | Principal name of an identity mapping | Decided by the development agent | (a) — the principal name is `<CI issuer name>/<mapping name>`. | [ADR-060](#adr-060--ordered-identity-mappings-first-match-per-tier-union-across-tiers) |
 | [Q-CI-11](spec/ci-federation.md#q-ci-11--replaying-a-mapping-disable-under-first-match) | Replaying a mapping disable under first match | Decided by the development agent | (b) — when replay disables a mapping that was enabled, it also suspends every later enabled mapping of the same tier. | [ADR-078](#adr-078--restores-keep-metadata-and-blobs-consistent-by-ordering-not-by-coordination) |
 | [Q-CI-12](spec/ci-federation.md#q-ci-12--ci-issuer-key-sets-across-replicas-and-restores) | CI issuer key sets across replicas and restores | Decided by the development agent | (a) — the key set lives in one PostgreSQL row per CI issuer with in-process copies on every replica. | [ADR-021](#adr-021--gitlab-ci-identity-through-id-token-exchange-inv-10) |
@@ -12114,7 +12113,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-105](spec/ci-federation.md#q-ci-105--the-exchange-resolves-the-triggering-user-in-its-transaction-and-refuses-per-tier) | The exchange resolves the triggering user in its transaction and refuses per tier | Decided by the development agent | (a) In the exchange transaction; the system tier fails the exchange, another tier drops its contribution; an inactive user and a provider gone are always refused | — |
 | [Q-CI-106](spec/ci-federation.md#q-ci-106--the-bundle-freezes-the-derived-ids-and-their-read-cap-their-grants-stay-live) | The bundle freezes the derived IDs and their read cap, their grants stay live | Decided by the development agent | (a) The IDs (the user, the accounts, the claim groups) and `DerivedReadOnly`; status and grants are read live | — |
 | [Q-CI-107](spec/ci-federation.md#q-ci-107--the-issuance-record-lists-at-most-100-ignored-claim-groups-with-a-reason-each) | The issuance record lists at most 100 ignored claim groups with a reason each | Decided by the development agent | (a) A nullable `jsonb` column, at most 100 names each cut to 256 bytes, with a reason each, and the count of all | — |
-| [Q-CI-108](spec/ci-federation.md#q-ci-108--the-exchange-scope-counts-the-derived-principals-the-dry-run-shows-the-claim-groups) | The exchange scope counts the derived principals, the dry run shows the claim groups | Decided by the development agent | (a) The scope counts the claim groups and the active accounts with their groups and their accounts of a repository, under the contribution's caps and `DerivedReadOnly`; the user does not narrow it; the dry run renders the claim groups and shows each outcome | — |
+| [Q-CI-108](spec/ci-federation.md#q-ci-108--the-exchange-scope-counts-the-derived-principals-the-dry-run-shows-the-claim-groups) | The exchange scope counts the derived principals, the dry run shows the claim groups | Decided by the development agent | (a) The scope counts the claim groups and the active accounts with their groups and their accounts of a repository, under `DerivedReadOnly`; the user does not narrow it; the dry run renders the claim groups and shows each outcome | — |
+| [Q-CI-109](spec/ci-federation.md#q-ci-109--a-gitlab-token-without-job_project_id-is-refused) | A GitLab token without `job_project_id` is refused | Decided by the development agent on 2026-12-09 | (a) `job_project_id` is a required claim of the GitLab profile | [ADR-062](#adr-062--no-pipeline-of-a-fork-gets-a-token) |
+| [Q-CI-110](spec/ci-federation.md#q-ci-110--pull_request_target-is-refused-on-github-and-forgejo) | `pull_request_target` is refused on GitHub and Forgejo | Decided by the development agent on 2026-12-09 | (a) The profile's `forkEvents` refuse it with `fork_pipeline_refused` | [ADR-062](#adr-062--no-pipeline-of-a-fork-gets-a-token) |
+| [Q-CI-111](spec/ci-federation.md#q-ci-111--a-private-issuer-is-a-ci-of-the-organization-itself) | A private issuer is a CI of the organization itself | Decided by the owner on 2026-12-09 | (a), the owner's. | — |
 
 </details>
 

@@ -43,7 +43,7 @@ func settings() subject.Settings {
 		RequiredClaims: []string{
 			"iss", "aud", "exp", "iat", "jti", "sub", "project_id", "namespace_id",
 			"project_path", "namespace_path", "ref", "ref_type", "ref_protected", "pipeline_source",
-			"pipeline_id", "job_id", "user_id", "user_login",
+			"pipeline_id", "job_id", "user_id", "user_login", "job_project_id",
 		},
 	}
 }

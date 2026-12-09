@@ -333,16 +333,6 @@
             [error]="fieldError('/maxTtlSeconds')"
             [hint]="ttlHint()"
           />
-          <quader-select-field
-            i18n-label="@@ci.editor.cross"
-            label="Pipelines from other projects"
-            name="crossProjectSource"
-            width="full"
-            [options]="crossOptions"
-            [value]="form().crossProjectSource"
-            (valueChange)="patch({ crossProjectSource: $any($event) })"
-            [error]="fieldError('/options/crossProjectSource')"
-          />
           <quader-checkbox [checked]="form().allowUnprotectedRefs" (checkedChange)="patch({ allowUnprotectedRefs: $event })" i18n="@@ci.editor.allow-unprotected">
             Allow unprotected refs to use write grants
           </quader-checkbox>

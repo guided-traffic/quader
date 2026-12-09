@@ -273,7 +273,7 @@ func (s *ExchangeService) mint(ctx context.Context, tx meta.Tx, qs exchangeQueri
 	id := roles.Of(v.Claims)
 	f := claims.Frozen{
 		Version: claims.FrozenVersion, Issuer: row.Name, IssuerID: row.ID, RepositoryID: id.RepositoryID, RepositoryPath: id.RepositoryPath,
-		CrossProject: sel.CrossProject, AuthzEpoch: clock.AuthzEpoch,
+		AuthzEpoch: clock.AuthzEpoch,
 	}
 	names := make([]string, 0, len(sel.Contributions))
 	for _, c := range sel.Contributions {
@@ -365,14 +365,14 @@ func (s *ExchangeService) record(ctx context.Context, tx meta.Tx, qs exchangeQue
 		RunID: id.RunID, JobID: id.JobID, Ref: id.Ref, RefType: id.RefType, RefProtected: id.RefProtected,
 		Event: id.Event, Environment: id.Environment, Sha: id.SHA, ActorID: id.ActorID,
 		ActorLogin: id.ActorLogin, Workflow: id.Workflow, Claims: string(claimsJSON), Grants: string(grants), RequestedScope: req.Scope,
-		GrantedScope: sc.granted, CrossProject: sc.bundle.CrossProject, ExpiresUs: tok.ExpiresAt.UnixMicro(),
+		GrantedScope: sc.granted, ExpiresUs: tok.ExpiresAt.UnixMicro(),
 		ClientIp: req.Source.ClientAddr, UserAgent: boundedAgent(req.Source.UserAgent), ClaimGroupsIgnored: ignored,
 	}); err != nil {
 		return err
 	}
 	d := map[string]any{
 		"tokenId": tok.ID, "issuer": row.Name, "mappings": sc.bundle.Mappings, "claims": snapshot, "grantedScope": sc.granted,
-		"ttlSeconds": int64(ttl / time.Second), "crossProject": sc.bundle.CrossProject,
+		"ttlSeconds": int64(ttl / time.Second),
 	}
 	derivedDetails(sc.bundle, ignoredCount, d)
 	if req.Scope != "" {

@@ -34,7 +34,7 @@ func (q *Queries) CiExchangeClock(ctx context.Context) (CiExchangeClockRow, erro
 const ciExchangeInsertIssuance = `-- name: CiExchangeInsertIssuance :exec
 INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, jti, repository_id, repository_path,
                                 tenant_id, run_id, job_id, ref, ref_type, ref_protected, event, environment,
-                                sha, actor_id, actor_login, workflow, claims, grants, requested_scope, granted_scope, cross_project,
+                                sha, actor_id, actor_login, workflow, claims, grants, requested_scope, granted_scope,
                                 issued_at, expires_at, client_ip, user_agent, claim_groups_ignored)
 VALUES ($1::text::uuid, $2::text::uuid, $3::text[]::uuid[], $4::text[],
         NULLIF($5::text, ''), NULLIF($6::text, ''), NULLIF($7::text, ''),
@@ -42,9 +42,9 @@ VALUES ($1::text::uuid, $2::text::uuid, $3::text[]::uuid[], $4::text[],
         NULLIF($12::text, ''), NULLIF($13::text, '')::boolean, NULLIF($14::text, ''),
         NULLIF($15::text, ''), NULLIF($16::text, ''), NULLIF($17::text, ''),
         NULLIF($18::text, ''), NULLIF($19::text, ''), $20::text::jsonb, $21::text::jsonb,
-        NULLIF($22::text, ''), $23::text, $24::boolean, now(),
-        to_timestamp($25::bigint / 1000000.0), NULLIF($26::text, '')::inet,
-        NULLIF($27::text, ''), NULLIF($28::text, '')::jsonb)
+        NULLIF($22::text, ''), $23::text, now(),
+        to_timestamp($24::bigint / 1000000.0), NULLIF($25::text, '')::inet,
+        NULLIF($26::text, ''), NULLIF($27::text, '')::jsonb)
 `
 
 type CiExchangeInsertIssuanceParams struct {
@@ -71,7 +71,6 @@ type CiExchangeInsertIssuanceParams struct {
 	Grants             string
 	RequestedScope     string
 	GrantedScope       string
-	CrossProject       bool
 	ExpiresUs          int64
 	ClientIp           string
 	UserAgent          string
@@ -105,7 +104,6 @@ func (q *Queries) CiExchangeInsertIssuance(ctx context.Context, arg CiExchangeIn
 		arg.Grants,
 		arg.RequestedScope,
 		arg.GrantedScope,
-		arg.CrossProject,
 		arg.ExpiresUs,
 		arg.ClientIp,
 		arg.UserAgent,

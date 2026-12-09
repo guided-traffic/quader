@@ -31,11 +31,11 @@ exchange ([below](#r-ci-024-package-p2-the-exchange)); the evaluator does not re
 - **A CI token carries its frozen grants** (Q-CI-17): `claims.Frozen` is written to `api_token.ci_context` by the exchange, read into the token
   cache entry, and travels `token.Info.CI` → `auth.Result.CI` → `httpserver.Principal.CI` → `authz.Subject.CI`. It is per contributing mapping
   (Q-CI-17 as amended 2026-11-02): `Frozen.Contributions` holds one `claims.FrozenMapping` per tier that matched, with its tier, its project
-  (key and ID) for a project tier, its groups by principal ID, its inline grants, its caps, its mapping's `GrantVersion` and its own
-  `ExpiresAt`; a cap bounds only its own mapping's grants (R-CI-012). Policy and group grants stay live through the principal set
+  (key and ID) for a project tier, its groups by principal ID, its inline grants, its mapping's `GrantVersion` and its own
+  `ExpiresAt`. Policy and group grants stay live through the principal set
   (`Subject.Mappings`, each contribution's `Groups`); the derived principals of R-CI-024 are frozen by ID beside them (`TriggeringUser`,
-  `ServiceAccounts`, `ClaimGroups`, `DerivedReadOnly`). The JSON is versioned (`claims.FrozenVersion` 5, with `AuthzEpoch`);
-  `claims.DecodeFrozen` reads version 5 only ([below](#issued-tokens-follow-a-narrowing)).
+  `ServiceAccounts`, `ClaimGroups`, `DerivedReadOnly`). The JSON is versioned (`claims.FrozenVersion` 6, with `AuthzEpoch`);
+  `claims.DecodeFrozen` reads version 6 only ([below](#issued-tokens-follow-a-narrowing)).
 - **Each contribution is its tier's** (Q-CI-47, [below](#fix-wave-a-tier-isolation-and-issuer-hardening)). The token belongs to the system tier's
   contributing mapping, else to the longest-lived project contribution (`tokenOwner`); a project's render failure, `max_ttl_seconds` and disable or
   delete reach its own contribution only, and the evaluator drops a contribution after its `ExpiresAt` and once an index at least as fresh as the
@@ -83,7 +83,7 @@ values are `NULLIF(text, '')` or `0`. [TestCIMigration](../../test/integration/p
 | Where | What |
 |---|---|
 | [internal/ci/reason](../../internal/ci/reason/reason.go) | every `reason` of R-CI-008 (`Reason.OAuth()` gives status and OAuth `error`), every management `code`, the warnings |
-| [internal/ci/claims](../../internal/ci/claims) | `Claims` (normalization), `Roles` (`CrossProject`, `Snapshot`, the identity, P1), `Node` (parse, `Validate`, `Evaluate` with `LeafResult` trace, `Pins`), `GlobValid`, `GlobMatch`, `Template`, `Spec`, `InlineGrant`, `Rendered`, `ApplyCaps`, `Options`, `Frozen`, `FrozenMapping`, `Freeze`, `DecodeFrozen`, `ParseScope`, `Narrow`, `NarrowFrozen`, `FormatScope`, `Check` (save-time rules; `IssuerFacts.Project`) (built, W2) |
+| [internal/ci/claims](../../internal/ci/claims) | `Claims` (normalization), `Roles` (`ForkPipeline`, `Snapshot`, the identity, P1), `Node` (parse, `Validate`, `Evaluate` with `LeafResult` trace, `Pins`), `GlobValid`, `GlobMatch`, `Template`, `Spec`, `InlineGrant`, `Rendered`, `Options`, `Frozen`, `FrozenMapping`, `Freeze`, `DecodeFrozen`, `ParseScope`, `Narrow`, `NarrowFrozen`, `FormatScope`, `Check` (save-time rules; `IssuerFacts.Project`) (built, W2) |
 | [internal/ci/subject](../../internal/ci/subject/subject.go) | `Parse` (steps 1, 2, 3 shape, 4), `CheckIssuer` (step 5 for the caller's lookup) and `Unverified.Verify` (3 alg and typ, 6 to 9); `Settings`, `Key`, `KeySource` (the unknown-`kid` protocol is the key source's), `Failure` (built, W2) |
 | [internal/ci](../../internal/ci) | types (`Issuer`, `IssuerInput`, `KeyStatus`, `Mapping`, `MappingInput`, `MappingOptions`, `MappingSet`, `Issuance`, `IssuanceFilter`, `EvaluateRequest`, `EvaluateResult`), the interfaces `Issuers` (W1), `Mappings` (W3), `Exchanger` (W4, built: `ExchangeService`), `Revoker`, `Issuances` (W5, built: `TokenRevoker`, `IssuanceStore`), `Select`, `ComputeTTL`, `Metrics`, `DeclaredFromConfig`; `NotImplemented` for a service option left nil |
 | [internal/auth/jws](../../internal/auth/jws) | the compact-JWS verifier and JWK sets the login, the key store and the CI validation share (Q-CI-19, Q-CI-42): `Parse`, `Token.VerifyWith`, `Fits`, `ParseJWKS` with the report of ignored keys (the one implementation of R-CI-003's key rules), `SelectKey` (the login's), `Candidates` (the key store's), `DecodeObject` (also the exchange's JSON body) (built, W2) |
@@ -92,7 +92,7 @@ values are `NULLIF(text, '')` or `0`. [TestCIMigration](../../test/integration/p
 
 | Step | Where |
 |---|---|
-| W4 builds the bundle | `Frozen{Version: claims.FrozenVersion, Issuer, IssuerID, RepositoryID, RepositoryPath, CrossProject, AuthzEpoch}` (the repository of the normalised identity, P1) (the epoch of `CiExchangeClock`), then `Frozen.Add(claims.Freeze(identity, rendered, caps))` per contributing mapping (`Contribution.Frozen`: the identity carries ref, ID, tier, project, group IDs and grant version) in evaluation order (`Freeze` bounds the inline grants by the mapping's caps), then `claims.NarrowFrozen` with the request's `scope` items, then `ExpiresAt` = the clock's `now()` plus the window of `ComputeLifetime` for every contribution whose window is shorter than the token's; `Frozen.Check` before the write |
+| W4 builds the bundle | `Frozen{Version: claims.FrozenVersion, Issuer, IssuerID, RepositoryID, RepositoryPath, AuthzEpoch}` (the repository of the normalised identity, P1) (the epoch of `CiExchangeClock`), then `Frozen.Add(claims.Freeze(identity, rendered))` per contributing mapping (`Contribution.Frozen`: the identity carries ref, ID, tier, project, group IDs and grant version) in evaluation order, then `claims.NarrowFrozen` with the request's `scope` items, then `ExpiresAt` = the clock's `now()` plus the window of `ComputeLifetime` for every contribution whose window is shorter than the token's; `Frozen.Check` before the write |
 | W4 issues the token in the exchange transaction | `token.Service.IssueCITx(ctx, tx, token.CITRequest{OwnerID: the owner's principal (tokenOwner), Frozen, Scope, TTL, Claims, Source})` in [cit.go](../../internal/auth/token/cit.go) (built by W5): `created_via` `ci-exchange`, the owner read `FOR SHARE` and checked active and of kind `ci_mapping`, the expiry the database clock plus `TTL` (1 s to `auth.tokens.cit.max_ttl`), `Frozen.Check` before the write, `token.created` with `ciIssuer`, `ciMappings`, `ciClaims`; no user token list, no per-principal limit; the issuance record is written beside it (`CiExchangeInsertIssuance`) with `grants` = the same bundle and `expires_us` = `CITIssued.ExpiresAt` |
 | the validator reads it | `Service.load` decodes `ci_context` into `Info.CI` for type `cit` with `claims.DecodeFrozen` (built, W5): a missing bundle, another version and an inconsistent bundle are storage faults, never an acceptance |
 | the stage and the chain pass it on | `auth.Result.CI`, `Principal.CI` and `Principal.Mappings` ([m1_convert.go](../../internal/app/m1_convert.go)), `authz.Subject.CI` ([edge/subject.go](../../internal/api/edge/subject.go)) (done) |
@@ -234,7 +234,7 @@ The tests of W1 itself are [test/integration/ci](../../test/integration/ci) (`is
 
 | `TestR_CI_004_*` of [subject_test.go](../../internal/ci/subject/subject_test.go) | every step of R-CI-004 with a failing token from the issuer double and its reason, the algorithm-confusion token (Q-CI-24), the audience and skew criteria, the step order, at most 10 keys without `kid` |
 | `TestR_CI_004_*` of [jws_test.go](../../internal/auth/jws/jws_test.go), `TestTheKeyRulesOfAJWKSet` | every supported algorithm, `none` and HMAC never, key fit, no key from a header, the parser's refusals, R-CI-003's key rules and their reasons |
-| `TestR_CI_010_*`, `TestR_CI_011_*`, `TestR_CI_012_*`, `TestR_CI_013_*`, `TestR_CI_014_*`, the scope tests `TestR_CI_007_*` (the IDs restored with the exchange), `TestR_AUTHZ_014_AnEscapedClaimMatchesOnlyItsLiteralName` ([internal/ci/claims](../../internal/ci/claims)) | the glob table, normalization, arrays, `null` and missing claims, `(a+)+$` (median under 1 ms without the race detector, the p99 with `QUADER_PERF_GATE=1`), the limits, the save-time rules and warnings, the cross-project classification and the per-mapping cap, the grant specification, every template example and render error, the pure scope cases |
+| `TestR_CI_010_*`, `TestR_CI_011_*`, `TestR_CI_012_*`, `TestR_CI_013_*`, `TestR_CI_014_*`, the scope tests `TestR_CI_007_*` (the IDs restored with the exchange), `TestR_AUTHZ_014_AnEscapedClaimMatchesOnlyItsLiteralName` ([internal/ci/claims](../../internal/ci/claims)) | the glob table, normalization, arrays, `null` and missing claims, `(a+)+$` (median under 1 ms without the race detector, the p99 with `QUADER_PERF_GATE=1`), the limits, the save-time rules and warnings, the fork classification, the grant specification, every template example and render error, the pure scope cases |
 | the login's tests of [internal/auth/oidc](../../internal/auth/oidc) | unchanged and green on the shared verifier |
 
 ## W2: the claim engine and the validation
@@ -255,11 +255,11 @@ anchors), and the per-mapping bundle (Q-CI-17 as amended).
 | [jws/jwk.go](../../internal/auth/jws/jwk.go) | `ParseJWKS` with `Set.Ignored` and the stable reasons (`use_not_sig`, `key_ops_without_verify`, `unsupported_key_type`, `unsupported_curve`, `rsa_key_too_small`, `unsupported_algorithm`, `algorithm_key_mismatch`, `private_key_material`, `invalid_key_material`), `SelectKey`, `Candidates` |
 | [oidc/jws.go](../../internal/auth/oidc/jws.go) | the login's names over the leaf; the login's behavior and tests are unchanged |
 | [subject/subject.go](../../internal/ci/subject/subject.go) | `Parse`, `CheckIssuer`, `Unverified.Verify` and its steps |
-| [claims/claims.go](../../internal/ci/claims/claims.go) | `Error`, normalization (`Normalized`, `First`), `CrossProject`, `Snapshot`, the three reasons the reason leaf does not name yet |
+| [claims/claims.go](../../internal/ci/claims/claims.go) | `Error`, normalization (`Normalized`, `First`), `Snapshot`, the three reasons the reason leaf does not name yet |
 | [claims/condition.go](../../internal/ci/claims/condition.go), [evaluate.go](../../internal/ci/claims/evaluate.go) | the tree, `ParseCondition` (also `Node.UnmarshalJSON`), `Validate`, `Pins`, `RequiresProtectedRef`, `TestsPipelineSource`, `GuardedClaims`; `Evaluate` and the trace |
 | [claims/glob.go](../../internal/ci/claims/glob.go), [regex.go](../../internal/ci/claims/regex.go) | the glob of R-CI-010 (greedy, at most the product of the lengths); RE2 anchored as `^(?:…)$` |
 | [claims/template.go](../../internal/ci/claims/template.go) | the grammar, the filters, the contexts, `Anchored` |
-| [claims/grants.go](../../internal/ci/claims/grants.go) | `Spec.Render`, `ApplyCaps`, `InlineGrant.ResolvedOwnership`, `Frozen`, `FrozenMapping`, `DecodeFrozen` |
+| [claims/grants.go](../../internal/ci/claims/grants.go) | `Spec.Render`, `InlineGrant.ResolvedOwnership`, `Frozen`, `FrozenMapping`, `DecodeFrozen` |
 | [claims/scope.go](../../internal/ci/claims/scope.go), [selector.go](../../internal/ci/claims/selector.go) | `ParseScope`, `Narrow`, `NarrowFrozen`, `FormatScope`, `Frozen.InlineScope`, `Freeze`; the selector grammar of R-AUTHZ-004 through `qname.ParseSelector` (a test holds the scope grammar equal to `authz.ValidateSelector`); `instanceForm`, `covers`, `disjoint` over instance selectors |
 | [claims/check.go](../../internal/ci/claims/check.go) | `Check` and the warnings |
 | [claims/own_rights.go](../../internal/ci/claims/own_rights.go) | `Rights`, `CheckOwnRights`: a Maintainer's project mapping within what it holds itself (R-CI-019, Q-CI-98), each member outside an `outside_own_rights` |
@@ -273,9 +273,9 @@ anchors), and the per-mapping bundle (Q-CI-17 as amended).
 - **W3, the save.** Decode `match` with `claims.ParseCondition` (or `json.Unmarshal` into `Node`, the same rules) and prefix its pointers
   with `/match`; `Check`'s pointers are already relative to the body. Fill `SaveInput.Name` and `SaveInput.PolicyActions` (the actions the
   listed policies and groups give the mapping: `unprotected_write` and `unpinned_write` count them, `manage` among them is
-  `action_not_allowed`). Store `Checked.Grants` and `Checked.Options` (resolved ownership and `crossProjectSource`). Whether a key selector
+  `action_not_allowed`). Store `Checked.Grants` and `Checked.Options` (resolved ownership). Whether a key selector
   of a project mapping is the project's (`repository_outside_project`) and whether policies and groups exist stay the service's.
-- **W3, `Select`.** `Claims.CrossProject`, `Node.Evaluate` (the trace: `FailedLeaf` "" is the root leaf), `Spec.Render` (an `*Error`
+- **W3, `Select`.** `Roles.ForkPipeline` (before any mapping), `Node.Evaluate` (the trace: `FailedLeaf` "" is the root leaf), `Spec.Render` (an `*Error`
   `grant_render_failed` whose pointer is relative to `grants`), and per contributing mapping `claims.Freeze`. `Selection.Rendered` of the
   contracts is the union; W3 and W4 keep the per-mapping rendering for the bundle.
 - **W4, the exchange.** `subject.Parse(raw, ci.exchange.max_subject_token_bytes)`, the lookup by `Unverified.Issuer`, `subject.CheckIssuer`,
@@ -360,9 +360,9 @@ then calls `Revoker.RevokeMappingTx` in the same transaction.
 
 - **W4, the exchange.** `Mappings.Set(ctx, issuerID)` is the copy with the versions it was read at (read as: the issuer's counters first,
   then the rows, so a set is never labelled newer than it is); `SetTx` reads PostgreSQL in the exchange's transaction with every mapping
-  row `FOR SHARE` and refreshes the copy. `Select(set, "id_token", claims)` returns `Selection{CrossProject, Contributions, Dropped,
+  row `FOR SHARE` and refreshes the copy. `Select(set, "id_token", claims)` returns `Selection{Contributions, Dropped,
   Failure, Detail}` without a trace (the exchange's, Q-CI-49) and `SelectTraced` the same with `Trace` (the dry run's); there is no flat
-  union of the rendered grants, because a cap and a project bound only their own mapping's. Build the
+  union of the rendered grants, because a project bounds only its own mapping's. Build the
   bundle with `Frozen.Add(c.Frozen())` per contribution. `Contribution.Mapping` has `ID`, `Ref`, `Tier`, `Project`, `ProjectID`,
   `Version` and `PrincipalID`. `Mapping.Grants.Policies` is read from the policies' principal lists for display; the evaluator reads
   the live index, not this field. The dry run computes the lifetime with `ComputeLifetime`, the exchange's formula (`dryRunTTL` builds its
@@ -647,7 +647,7 @@ flowchart LR
     P --> R[claims.Roles]
     R -->|Check: R-CI-011 or R-CI-032| S[mapping save]
     R -->|Of: claims.Identity| X[exchange: record, owner key, bundle]
-    R -->|CrossProject, Snapshot| X
+    R -->|ForkPipeline, Snapshot| X
 ```
 
 ### Files
@@ -657,7 +657,7 @@ flowchart LR
 | [internal/ci/profile/profile.go](../../internal/ci/profile/profile.go) | `Profile`, `Host`, `Fixture`; `All`, `ByID`, `Recipes`, `Generic`, `Of` (the profile an issuer evaluates with), `PublicByConstruction`; `check` holds every entry to its fixture at start |
 | [internal/ci/profile/table.go](../../internal/ci/profile/table.go) | the table: `gitlab`, `github`, `bitbucket` and the recipes `forgejo`, `jenkins`, `circleci`, `buildkite`, `entra`, `kubernetes` |
 | [internal/ci/profile/fixtures](../../internal/ci/profile/fixtures) | one token per profile, `{"source": "recorded …" or "documented <url>", "claims": …}` (Q-CI-88); a profile with `AudienceRequired` (Entra: `aud` is the app registration's client ID) refuses a fixture whose `aud` is a URL |
-| [internal/ci/claims/roles.go](../../internal/ci/claims/roles.go) | `ClaimRef` (a claim path), `Roles` (`Of` the identity, `CrossProject`, `Snapshot`, `Unconfirmed`, `WritePins`), `Identity` |
+| [internal/ci/claims/roles.go](../../internal/ci/claims/roles.go) | `ClaimRef` (a claim path), `Roles` (`Of` the identity, `ForkPipeline` with `Fork` and `ForkEvents`, `Snapshot`, `Unconfirmed`, `WritePins`), `Identity` |
 | [internal/ci/claims/check.go](../../internal/ci/claims/check.go) | `checkProtection` (R-CI-011 on the profile's protection claim, else R-CI-032), `pinnedBy` (an identity pin counts as a pin), `Unconfirmed` (the note) |
 | [internal/ci/issuers_validate.go](../../internal/ci/issuers_validate.go) | `presetOf`, `buildProfile` (kind, recipe, role claims, tolerated audiences), the profile's defaults in `buildPolicy` |
 | [internal/ci/issuers_test_connection.go](../../internal/ci/issuers_test_connection.go) | `Service.Test`, behind `POST /api/v1/ci/issuers:test` |
@@ -1003,7 +1003,7 @@ flowchart TD
 | [exchange_derived.go](../../internal/ci/exchange_derived.go) | `resolveDerived` (the tier rule of Q-CI-105), `triggeringUser`, `resolveClaimGroups` and `unchecked` (the reasons of Q-CI-107), `ignoredRecord`, `liveAccounts`, `derivedDetails`; every judgement of a public issuer is marked there |
 | [select.go](../../internal/ci/select.go) | `Contribution.ClaimGroupNames` (rendered at the selection), `Contribution.Derived`, `Contribution.Frozen` with the derived IDs |
 | [exchange_tx.go](../../internal/ci/exchange_tx.go), [exchange_service.go](../../internal/ci/exchange_service.go), [exchange.go](../../internal/ci/exchange.go) | the call in `inTx`, the accounts passed to the scope, the record and the event; `ExchangeOptions.LoginIssuer`; `ExchangeError.Detail` (the audit event only) |
-| [ci_scope.go](../../internal/authz/ci_scope.go), [index.go](../../internal/authz/index.go) | `CIScopeOf(f, accounts)`: claim groups, active accounts, their groups and their accounts of a repository, under the caps and `DerivedReadOnly`; `ciTexts` holds service accounts' policy texts |
+| [ci_scope.go](../../internal/authz/ci_scope.go), [index.go](../../internal/authz/index.go) | `CIScopeOf(f, accounts)`: claim groups, active accounts, their groups and their accounts of a repository, under `DerivedReadOnly`; `ciTexts` holds service accounts' policy texts |
 | [mappings_evaluate.go](../../internal/ci/mappings_evaluate.go), [services.go](../../internal/ci/services.go) | `dryRunClaimGroups`: `EvaluateResult.ClaimGroups`, one `ClaimGroupOutcome` per name |
 | [issuances.go](../../internal/ci/issuances.go), [issuance.go](../../internal/ci/issuance.go) | `Issuance.ClaimGroupsIgnored`; `onlyProject` drops it and the triggering user |
 | [ci_exchange.sql](../../internal/meta/postgres/queries/ci_exchange.sql), [00221_ci_claim_groups_ignored.sql](../../internal/meta/postgres/migrations/00221_ci_claim_groups_ignored.sql) | `CiExchangeTriggeringUser`, `CiExchangeServiceAccounts`, the column `claim_groups_ignored` |
@@ -1033,3 +1033,36 @@ The issuer and mapping entries of R-CI-020 are replayed by [journal_replay.go](.
 package E); [backup.md](backup.md#exposure-and-ci-in-the-journal-package-e) describes the handler, the comparators and their tests.
 `ci.token.revoked` is replayed by `internal/auth/token`; its cause `contribution` is skipped, because the mapping's own entry ends the
 contribution again (Q-CI-70).
+
+## No token for a fork's pipeline (R-CI-012)
+
+No pipeline of a fork gets a token, under any configuration ([Q-CI-9](../spec/ci-federation.md#q-ci-9--default-for-cross-project-fork-pipelines)).
+`selectOn` asks the profile's roles first and answers `fork_pipeline_refused` (400 `invalid_request`) before any mapping is evaluated,
+so the dry run shows the same failure with an empty trace.
+
+```mermaid
+flowchart LR
+    C[verified claims] --> F{"Roles.ForkPipeline"}
+    F -- "GitLab: project_id, job_project_id,<br/>source_project_id differ" --> R[fork_pipeline_refused]
+    F -- "GitHub, Forgejo: event_name<br/>in ForkEvents" --> R
+    F -- no --> M[mappings, tier by tier]
+```
+
+| File | Responsibility |
+|---|---|
+| [claims/roles.go](../../internal/ci/claims/roles.go) | `Roles.Fork` (claims that must agree), `Roles.ForkEvents` (events that run a fork's code), `ForkPipeline` |
+| [profile/table.go](../../internal/ci/profile/table.go) | GitLab requires `job_project_id` (Q-CI-109); GitHub and Forgejo list `pull_request_target` (Q-CI-110) |
+| [issuers_validate.go](../../internal/ci/issuers_validate.go) | an issuer's `required_claims` keep every claim of the profile's `Fork` that the profile requires (`invalid_claims`) |
+| [select.go](../../internal/ci/select.go) | the guard in `selectOn`; no caps, no `Selection.CrossProject` |
+| migration `00222_ci_no_fork_pipelines.sql` | drops `ci_token_issuances.cross_project` and the option from stored mappings |
+
+What the other packages rely on: a mapping has no option for forks, and a body that names `crossProjectSource` is refused as an unknown
+member; the bundle is version 6 and has no cross-project flag and no caps (`DecodeFrozen` reads 6 only); the issuance record and the dry
+run have no `crossProject`.
+
+| Test | Tier | What it shows |
+|---|---|---|
+| `TestR_CI_012_AForkPipelineIsRefusedBeforeAnyMapping`, `TestR_CI_012_PullRequestTargetIsRefusedOnGitHubAndForgejo`, `TestR_CI_012_AGitLabTokenWithoutJobProjectIDIsRefused` of [fork_guard_test.go](../../internal/ci/fork_guard_test.go) | unit, recorded fixtures | refused whatever the mappings, in both selections; the event; the missing claim and the issuer that leaves it out |
+| `TestR_CI_012_TheForkPipelineClassification` of [scope_test.go](../../internal/ci/claims/scope_test.go) | unit | the classification per profile |
+| `TestR_CI_012_AMappingThatOptsInToForkPipelinesIsRefusedAtDecode` of [ci_mappings_fork_test.go](../../internal/api/v1/ci_mappings_fork_test.go) | unit | the removed option is an unknown member |
+| `TestR_CI_012_TheDryRunRefusesAForkPipeline` of [dryrun_test.go](../../test/integration/ci/dryrun_test.go) | integration, area `ci` | the dry run's failure and its empty trace |

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/ci/claims"
+	"github.com/guided-traffic/quader/internal/ci/reason"
 )
 
 // The every-job mapping in the evaluation (R-CI-039, R-CI-009, Q-CI-87): its own tier, so it adds to what the system
@@ -49,13 +50,10 @@ func TestR_CI_039_EveryJobNeverShadowsTheSystemTier(t *testing.T) {
 		t.Errorf("the every-job contribution freezes as %+v", f)
 	}
 
-	t.Run("a cross-project token is denied unless the mapping opts in (R-CI-012)", func(t *testing.T) {
+	t.Run("a fork's pipeline gets nothing from the every-job mapping (R-CI-012)", func(t *testing.T) {
 		fork := claims.Claims{"project_id": "2", "job_project_id": "3", "source_project_id": "3"}
-		if !gitlabRoles().CrossProject(fork) {
-			t.Fatal("the GitLab profile does not classify the claims as cross-project")
-		}
-		if sel := Select(set, gitlabRoles(), fork); len(sel.Contributions) != 0 {
-			t.Errorf("a fork pipeline got %v", names(sel.Mappings()))
+		if sel := Select(set, gitlabRoles(), fork); len(sel.Contributions) != 0 || sel.Failure != reason.ForkPipelineRefused {
+			t.Errorf("a fork pipeline got %v (%s)", names(sel.Mappings()), sel.Failure)
 		}
 	})
 }

@@ -33,7 +33,7 @@ export const maintainerMapping = {
     ],
   },
   maxTtlSeconds: 900,
-  options: { crossProjectSource: 'deny', allowUnprotectedRefs: false },
+  options: { allowUnprotectedRefs: false },
   labels: {},
   tier: `project:${mainProject}`,
   project: mainProject,

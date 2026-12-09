@@ -74,7 +74,7 @@ sequenceDiagram
     end
     A->>A: verify alg, signature, iss, aud, exp/nbf/iat, required claims
     A->>VK: per-subject rate-limit counter
-    A->>A: cross-project (fork) guard, evaluate mappings in order, render grants, compute TTL
+    A->>A: fork guard (refuse a fork's pipeline), evaluate mappings in order, render grants, compute TTL
     A->>PG: one transaction: re-check issuer and mappings (validate again if changed), restore cut-off, record jti, insert token hash, issuance record, audit event
     A-->>J: 200 access_token = qdr_cit_..., expires_in, scope
     J->>C: export QUADER_TOKEN (.npmrc / nuget.config read it from the environment)
@@ -131,7 +131,7 @@ cannot be mixed up):
 | `allow_missing_typ` | Accept tokens without a `typ` header | `true` # default (proposed) |
 | `clock_skew_seconds` | Leeway for `exp`, `nbf`, `iat`; at most 300 | `60` # default (proposed) |
 | `required_claims` | Claims that must be present and non-null; a `generic` issuer requires at least `iss`, `aud`, `exp`, `sub` | the profile's (R-CI-031; GitLab's in R-CI-006) # default |
-| `public_issuer` | Every mapping must pin an ID claim (R-CI-005, R-CI-010). `false` only where only trusted people can create groups and projects on the instance: there a read-only mapping may match by path alone (H-30) | `true` # default (proposed) |
+| `public_issuer` | Every mapping must pin an ID claim (R-CI-005, R-CI-010). `false` only for a CI of the organization itself, an internal GitLab included (Q-CI-111): there a read-only mapping may match by path alone (H-30) | `true` # default (proposed) |
 | `pin_claims` | Claims that count as immutable identifiers for the pinning rule | the profile's (`gitlab`: `project_id`, `namespace_id`, `job_project_id`, `job_namespace_id`) # default |
 | `single_use_subject_tokens` | Reject a second exchange of the same `jti` (R-CI-018, Q-CI-4) | the profile's: `false` for `gitlab`, `bitbucket` and a recipe whose token reuses one ID token or has no `jti`, `true` for `github`, Buildkite and a `generic` issuer without a recipe # default |
 | `max_ttl_seconds` | Upper bound for CI tokens of this issuer, between `ci.token.min_ttl` and `ci.token.max_ttl` ([Q-CI-47](#q-ci-47--a-project-tier-changes-only-what-its-own-tier-gives-a-token)) | `null` (global bound only) # default (proposed) |
@@ -187,7 +187,7 @@ ci:
     - name: gitlab-main                        # example
       kind: gitlab
       issuer: https://gitlab.example.com       # example
-      public_issuer: false                     # example: only trusted people create groups and projects there
+      public_issuer: false                     # example: the organization's own CI, an internal GitLab
       allowed_audiences: ["https://packages.example.com"]   # example; without it the default audiences above
       ca_bundle_ref: file:/var/run/secrets/gitlab-ca/ca.crt  # example: an instance behind a private CA
 ```
@@ -678,14 +678,13 @@ Priority: **MVP** · Covers: CIOIDC-001, CIOIDC-002, CIOIDC-033
   `pin_claims` (R-CI-010), which the issuer's profile names (R-CI-031). Path claims alone are not enough: GitLab paths change on rename and
   transfer, and a freed path can be taken by anyone who may create a group or project there.
   GitLab's own guidance is to prefer `project_id` and `namespace_id` over path claims.
-- `public_issuer: false` is for an instance where only trusted people can create groups and
-  projects. Closed sign-up is not that criterion: on a company GitLab without open sign-up,
-  every employee who may create a group can take a freed path.
+- `public_issuer: false` is for a CI of the organization itself, an internal GitLab included; a CI anyone can use, such as
+  gitlab.com or github.com, stays `true` ([Q-CI-111](#q-ci-111--a-private-issuer-is-a-ci-of-the-organization-itself)).
 
   | `public_issuer` | A pin is required for | For |
   |---|---|---|
-  | `true` (default; always for `https://gitlab.com`) | every mapping (`pin_required`) | every instance where people other than trusted ones can create groups or projects |
-  | `false` | a mapping that writes (`unpinned_write`, R-CI-010); a read-only mapping may match by path alone and is saved with the warning `unpinned_condition` (H-30) | an instance where only trusted people can create groups and projects |
+  | `true` (default; always for `https://gitlab.com`) | every mapping (`pin_required`) | a CI anyone can use, such as gitlab.com or github.com |
+  | `false` | a mapping that writes (`unpinned_write`, R-CI-010); a read-only mapping may match by path alone and is saved with the warning `unpinned_condition` (H-30) | a CI of the organization itself, an internal GitLab included |
 
 - "Every job" of an issuer (R-CI-039) exists only where `public_issuer` is `false`: on a public issuer every job would be every
   account of the CI service. There the broadest mapping is every job of one tenant, a pin on the tenant claim alone
@@ -758,8 +757,9 @@ job timeout, schedule, API, same-project and fork merge requests;
 | `sub` | yes | Audit only |
 | `project_id`, `namespace_id` | yes | Pinning, ownership key (R-CI-015) |
 | `project_path`, `namespace_path` | yes | Conditions, templating, display |
-| `job_project_id`, `job_project_path`, `job_namespace_id`, `job_namespace_path` | no (GitLab 18.4+; present on 19.0.1) | Cross-project guard (R-CI-012) |
-| `source_project_id`, `source_project_path` | no (documented for GitLab 19.5+; absent on 19.0.1) | Cross-project guard (R-CI-012) |
+| `job_project_id` | yes (GitLab 18.4+; present on 19.0.1; Q-CI-109) | Fork guard (R-CI-012) |
+| `job_project_path`, `job_namespace_id`, `job_namespace_path` | no (GitLab 18.4+; present on 19.0.1) | Conditions, pins |
+| `source_project_id`, `source_project_path` | no (documented for GitLab 19.5+; absent on 19.0.1) | Fork guard (R-CI-012) |
 | `ref`, `ref_type`, `ref_path`, `ref_protected` | yes (`ref_path` no) | Conditions (R-CI-011) |
 | `pipeline_source`, `pipeline_id`, `job_id` | yes | Conditions, audit |
 | `job_source` | no | Audit. Equal to `pipeline_source` in every recorded case; which other values it takes is not recorded |
@@ -842,7 +842,7 @@ selector  = repository selector of an instance context, authorization.md R-AUTHZ
 - An unknown action, `manage` or an invalid selector answers 400 `invalid_scope` [`scope_malformed`] at
   step 1. A bare key without its project (`deploy:npm-internal`) is an invalid selector: a token's scope is an instance
   context ([Q-AUTHZ-216](authorization.md#q-authz-216--repository-selectors-name-the-project-in-instance-contexts-and-a-bare-key-inside-a-project)). An item that admits no action the matched grants hold at exchange time answers 400 `invalid_scope`
-  [`scope_not_granted`] at step 8; no partial token is issued. A key selector naming no existing repository is
+  [`scope_not_granted`] at step 7; no partial token is issued. A key selector naming no existing repository is
   such an item and answers the same, with the same description, so neither an anonymous caller nor a matched job
   learns which repositories exist ([Q-CI-51](#q-ci-51--what-the-exchange-tells-a-caller-and-when-a-replica-learns-an-issuer)). At use time the scope is a ceiling like every token scope
   (R-AUTHZ-013).
@@ -854,16 +854,15 @@ Processing order:
 1. Parse and validate the request.
 2. Validate the subject token (R-CI-004).
 3. Record the `jti` (R-CI-018).
-4. Classify the subject token as cross-project or not (R-CI-012).
+4. Refuse a fork's pipeline (`fork_pipeline_refused`, R-CI-012), before any mapping.
 5. Select mappings (R-CI-009).
 6. Render grants (R-CI-013, R-CI-014).
-7. Apply caps per matched mapping (cross-project opt-in, R-CI-012).
-8. Intersect with `scope`.
-9. Compute the TTL (R-CI-016).
-10. Issue the token.
+7. Intersect with `scope`.
+8. Compute the TTL (R-CI-016).
+9. Issue the token.
 
-Step 3 and step 10 run in one PostgreSQL transaction together with the issuance record and the
-audit event. Steps 4 to 9 compute in memory inside it and make no call to Valkey, an issuer or any
+Step 3 and step 9 run in one PostgreSQL transaction together with the issuance record and the
+audit event. Steps 4 to 8 compute in memory inside it and make no call to Valkey, an issuer or any
 other service ([architecture.md](architecture.md) R-ARCH-019). A failed transaction leaves no trace
 of the `jti`, so a client retry is safe even with single-use enforcement, and the retry may reach
 any `web` replica (INV-18). The rate limits of R-CI-021 are checked outside that transaction: the
@@ -994,7 +993,7 @@ response header (R-API-019) and links the answer to the audit event:
 
 | HTTP | `error` | `reason` values |
 |---|---|---|
-| 400 | `invalid_request` | `malformed_request`, `unsupported_content_type`, `unsupported_subject_token_type`, `unsupported_requested_token_type`, `actor_token_not_supported`, `subject_token_malformed`, `wrong_subject_token_type`, `unknown_issuer`, `issuer_disabled`, `issuer_mismatch`, `algorithm_not_allowed`, `token_type_not_allowed`, `unknown_signing_key`, `signature_invalid`, `audience_invalid`, `audience_not_exclusive`, `token_expired`, `token_not_yet_valid`, `issued_in_future`, `required_claim_missing`, `subject_token_replayed`, `subject_token_predates_restore`, `cross_project_source_denied`, `no_matching_mapping`, `grant_render_failed`, `subject_token_expires_too_soon`, `ttl_below_minimum` |
+| 400 | `invalid_request` | `malformed_request`, `unsupported_content_type`, `unsupported_subject_token_type`, `unsupported_requested_token_type`, `actor_token_not_supported`, `subject_token_malformed`, `wrong_subject_token_type`, `unknown_issuer`, `issuer_disabled`, `issuer_mismatch`, `algorithm_not_allowed`, `token_type_not_allowed`, `unknown_signing_key`, `signature_invalid`, `audience_invalid`, `audience_not_exclusive`, `token_expired`, `token_not_yet_valid`, `issued_in_future`, `required_claim_missing`, `subject_token_replayed`, `subject_token_predates_restore`, `fork_pipeline_refused`, `no_matching_mapping`, `grant_render_failed`, `subject_token_expires_too_soon`, `ttl_below_minimum` |
 | 400 | `unsupported_grant_type` | `grant_type_unsupported` |
 | 400 | `invalid_scope` | `scope_malformed`, `scope_not_granted` |
 | 400 | `invalid_target` | `audience_not_this_server` |
@@ -1030,8 +1029,7 @@ An identity mapping belongs to one CI issuer and consists of:
 - a condition `match` (R-CI-010);
 - a grant specification `grants` (R-CI-013);
 - an optional `max_ttl_seconds`;
-- `options`: `cross_project_source` (`deny` by default, or `read_only`; R-CI-012) and
-  `allow_unprotected_refs` (`false` by default; R-CI-011);
+- `options`: `allow_unprotected_refs` (`false` by default; R-CI-011). No option admits a fork's pipeline (R-CI-012);
 - a description.
 
 Evaluation per exchange:
@@ -1321,13 +1319,11 @@ Warnings (returned in the save response's `warnings` array with their `code`; th
   `event_name` for GitHub; R-CI-011, R-CI-031);
 - `unprotected_refs_allowed`: `options.allow_unprotected_refs: true`, the visible opt-in of
   R-CI-011;
-- `cross_project_read_only`: `options.cross_project_source: read_only`, the visible opt-in of
-  R-CI-012;
 - `derived_grants_read_only`: the mapping names service accounts or claim groups (R-CI-024) and would not pass the write rules
   above if a listed group gave it `deploy`, so the exchange caps what those principals give to `read`
   ([Q-CI-100](#q-ci-100--grants-of-service-accounts-and-claim-groups-write-only-where-the-mapping-could)).
 
-These ten codes are the whole list; the reason names live in `internal/ci/reason`.
+These nine codes are the whole list; the reason names live in `internal/ci/reason`.
 
 **Acceptance criteria**
 
@@ -1402,56 +1398,45 @@ GitLab facts
   - `user_*` name the user who ran or opened it;
   - there is no `source_project_*` claim, which GitLab documents from 19.5.
 
-Cross-project guard: before mapping evaluation, a subject token is classified as
-*cross-project* when two of the profile's fork claims (R-CI-031) are both present and differ: GitLab's `project_id`,
-`job_project_id` and `source_project_id`. GitHub has no fork claim (a fork's pull request in a public repository gets no ID token,
-and `pull_request_target` runs in the base repository's context): a write mapping without a condition on `event_name` is warned
-(`write_without_event_condition`, R-CI-011). The other profiles have none, and their tokens are never cross-project. For a cross-project token, the opt-in is decided per matched mapping, by that
-mapping's `options.cross_project_source`:
+Fork guard: no pipeline of a fork gets a token, under any configuration (Q-CI-9, the owner's). Before any mapping is
+evaluated, the exchange and the dry run refuse a subject token of a fork's pipeline with `400 invalid_request`
+[`fork_pipeline_refused`]; whatever the mappings say, none is looked at. A token is a fork's pipeline when the profile
+(R-CI-031) says so:
 
-- `deny` (the default): the mapping contributes nothing. It is not recorded as one of the token's
-  mappings, so it is not in the token's principal set ([authorization.md](authorization.md)
-  R-AUTHZ-002) and policies naming it never apply to the token.
-- `read_only`: the mapping contributes its grants. The token carries the cap `read`, which bounds
-  its policy, group and inline grants at use time (R-CI-013).
-- If no matched mapping contributes, the exchange fails [`cross_project_source_denied`].
+| Profile | A fork's pipeline | Why |
+|---|---|---|
+| GitLab | two of the fork claims `project_id`, `job_project_id`, `source_project_id` are present and differ; a fork claim that is not one scalar fails closed | a fork's merge request pipeline in the parent names the fork in `project_id` and the parent in `job_project_id` |
+| GitHub, Forgejo | `event_name` is `pull_request_target` (the profile's `forkEvents`, Q-CI-110) | the job runs with the base repository's identity while it may check out the fork's code |
+| the others | never | their tokens carry no fork claim and no such event |
 
-There is no CI-issuer-wide switch. An opt-in covers exactly the grants of the mapping that
-carries it, and never those of another mapping matched in the same exchange (from P1, one per
-tier, R-CI-009). A mapping created later starts at `deny`. Setting `read_only` is visible in the
-API, the UI and the audit event of the save (R-CI-019).
+GitLab's profile requires `job_project_id` (Q-CI-109): a GitLab before 18.4 does not send it, so its tokens fail
+`required_claim_missing` instead of passing unclassified, and an issuer keeps that claim and `project_id` among its required
+claims. A fork's pull request in a public GitHub repository gets no ID token at all. No mapping has an option for forks.
 
-Fork code running in the parent pipeline controls its own CI configuration and could
-exfiltrate anything the token can read. Hence the default `deny`, not `read_only` (Q-CI-9).
-
-Older GitLab (before 18.4) has no `job_project_*` claims, so the guard cannot detect these
-pipelines. The protections that remain:
-
-- They carry the fork's `project_id`, so they match only mappings that do not pin the parent.
-- `ref_protected` is `"false"`, so the `unprotected_write` rule (R-CI-011) keeps them from
-  writing.
+Fork code running in the parent pipeline controls its own CI configuration and could exfiltrate anything a token can read,
+so even a read-only token would expose every package the token reads.
 
 Same-project merge request pipelines (`pipeline_source = merge_request_event`) carry the source
 branch in `ref`. `ref_protected` describes the source branch, so R-CI-011 governs them.
 
 **Acceptance criteria**
 
-- A synthetic token with `project_id = "900"` and `job_project_id = "42"` is rejected with
-  `cross_project_source_denied` under the default settings. With a matched mapping that sets
-  `read_only`, the issued `scope` contains only `read:` items.
-- From P1 (two tiers): a cross-project token that matches a system mapping without the opt-in
-  and a delegated mapping with `read_only` receives only the delegated mapping's grants, capped
-  to `read`. A policy that names the system mapping grants that token nothing.
+- A synthetic token with `project_id = "900"` and `job_project_id = "42"` is rejected with `fork_pipeline_refused`, whatever
+  the mappings; the dry run of its claims answers the same failure with an empty trace.
 - A token that the issuer double mints with the claim set recorded from a fork merge request
   pipeline run in the parent project
   ([id-token-merge-request-fork-in-parent.json](../../test/oidcstub/testdata/id-token-merge-request-fork-in-parent.json))
-  cannot publish to `web/npm-internal`.
+  is refused with `fork_pipeline_refused`, also under a mapping that pins the parent and would publish.
+- A GitLab token without `job_project_id` fails `required_claim_missing`; an issuer whose required claims leave it out is
+  refused at the save (`422 invalid_claims`).
+- A GitHub or Forgejo token with `event_name: pull_request_target` is refused with `fork_pipeline_refused`.
+- A mapping body that names `options.crossProjectSource` is refused as an unknown member (400).
 
 ### R-CI-013 · Grant specification
 Priority: **MVP** · Covers: CIOIDC-010, CIOIDC-013, CIOIDC-014
 
 A mapping grants permissions in three combinable ways. The token's grant is the union of all
-three, before caps and `scope` narrowing:
+three, before `scope` narrowing:
 
 ```json
 {
@@ -1539,7 +1524,7 @@ three, before caps and `scope` narrowing:
 
 How the CI side uses this grant at request time (the evaluation itself is defined in
 [authorization.md](authorization.md)): the effective permission is
-`(policy grants ∪ group grants ∪ frozen inline grants) ∩ caps ∩ scope`, followed by the
+`(policy grants ∪ group grants ∪ frozen inline grants) ∩ scope`, followed by the
 ownership check of R-CI-015 on writes.
 
 **Acceptance criteria**
@@ -1790,8 +1775,8 @@ Priority: **MVP** · Covers: CIOIDC-010, CIOIDC-014, CIOIDC-018
   limits names it as `{"kind": "ciProject", "issuer": "<name>", "projectId": "<ID>"}`; its default is the profile Technical.
 - The token row carries what its use needs: `api_token.ci_context` holds the frozen bundle (the issuer, the project
   identity and, per contributing mapping, its tier and for a project tier its project, the principal IDs of its groups, its
-  rendered inline grants, its caps, its mapping's grant version and the end of its own window when that is shorter than the
-  token's; the bundle carries its format version, 3 since the grant version, and the authorization epoch the exchange read,
+  rendered inline grants, its mapping's grant version and the end of its own window when that is shorter than the
+  token's; the bundle carries its format version, 6 since the fork guard (R-CI-012), and the authorization epoch the exchange read,
   Q-CI-17), written in the exchange's
   transaction. The token cache entry of R-AUTH-023 carries it to the request, so the evaluator reads no row of
   PostgreSQL for it (R-AUTHZ-015, Q-CI-17). The issuance record holds the same bundle for the administrator.
@@ -2079,7 +2064,7 @@ Mapping record sketch:
   ]},
   "grants": {"policies": ["ci-read-internal"], "groups": [], "inline": ["… as in R-CI-013 …"]},
   "max_ttl_seconds": 1800,
-  "options": {"cross_project_source": "deny", "allow_unprotected_refs": false},
+  "options": {"allow_unprotected_refs": false},
   "version": 1
 }
 ```
@@ -2087,7 +2072,7 @@ Mapping record sketch:
 Dry run: the request carries a claim set, not a token, so nobody has to paste a live credential.
 The response shows the decision trace. It performs no signature or time check unless `now` and
 the time claims (`exp` and `iat`) are given, issues nothing and records no `jti`. The wire members are lowerCamelCase
-(`failedLeaf`, `ttlSeconds`, `crossProject`); `selected` names the contributing mappings; `failedLeaf` is the pointer of
+(`failedLeaf`, `ttlSeconds`); `selected` names the contributing mappings; `failedLeaf` is the pointer of
 the leaf that decided a mapping's failure, `""` for a condition that is a single leaf. The dry run reads the mapping set from
 PostgreSQL, and it reads no policy: a `scope` item that only a listed policy or group could hold is taken as held, with the
 warning `scope_policy_grants_not_checked` (Q-CI-36):
@@ -2104,7 +2089,6 @@ warning `scope_policy_grants_not_checked` (Q-CI-36):
 
 ```json
 {
-  "cross_project": false,
   "trace": [
     {"tier": "system", "mapping": "acme-mr-readonly", "matched": false,
      "failed_leaf": "/all/1", "detail": "pipeline_source equals \"merge_request_event\": value \"push\""},
@@ -2191,10 +2175,9 @@ CREATE TABLE ci_token_issuances (
   actor_login        text,
   workflow           text,
   claims             jsonb NOT NULL,            -- allowlisted snapshot
-  grants             jsonb NOT NULL,            -- the frozen bundle: inline grants, group IDs, grant versions, caps
+  grants             jsonb NOT NULL,            -- the frozen bundle: inline grants, group IDs, grant versions
   requested_scope    text,
   granted_scope      text NOT NULL,
-  cross_project      boolean NOT NULL DEFAULT false,
   issued_at          timestamptz NOT NULL,
   expires_at         timestamptz NOT NULL,
   client_ip          inet,
@@ -2329,7 +2312,6 @@ keeps); a record the API would refuse proves nothing, so the update rule suspend
 | CI issuer | `enabled`, `discovery_url`, `jwks_uri`, `ca_bundle_ref`, `use_outbound_proxy`, `public_issuer`, `pin_claims`, `recipe`, the four role claims | none, must be equal |
 | Mapping | `grants` | `after` is a pure removal (below) |
 | Mapping | `max_ttl_seconds` | `after` is not larger; `null` counts as unbounded |
-| Mapping | `options.cross_project_source` | `after` is `deny` |
 | Mapping | `options.allow_unprotected_refs` | `after` is `false` |
 | Mapping | `enabled`, `priority`, `match` | none, must be equal |
 
@@ -2636,7 +2618,7 @@ flowchart LR
     A --> C["groups_from_claim:<br/>render, allowed, name pattern,<br/>one lookup"] --> G["freeze group IDs (≤ 64)<br/>record ignored (≤ 100 + count)"]
     A --> D["service_accounts"] --> H["freeze IDs and DerivedReadOnly"]
   end
-  F & G & H --> S["scope: claim groups, active accounts<br/>and their groups, capped"]
+  F & G & H --> S["scope: claim groups, active accounts<br/>and their groups,<br/>read only under DerivedReadOnly"]
 ```
 
 What the save checks ([Q-CI-99](#q-ci-99--each-derived-grant-kind-is-allowed-in-the-tiers-whose-grants-it-matches) to
@@ -2725,7 +2707,7 @@ Same mechanism, kind `github`, with the profile of R-CI-031:
 
   Discovery of github.com publishes `jwks_uri` `https://token.actions.githubusercontent.com/.well-known/jwks` and RS256
   (fetched 2026-10-28).
-- Preset: `public_issuer: true` (an Enterprise Server where only trusted people create repositories may switch it off,
+- Preset: `public_issuer: true` (an Enterprise Server of the organization itself may switch it off,
   R-CI-005); `pin_claims`: `repository_id`, `repository_owner_id`, `enterprise_id`;
   `required_claims`: `iss`, `sub`, `aud`, `exp`, `iat`, `jti`, `repository`, `repository_id`,
   `repository_owner`, `repository_owner_id`, `ref`, `ref_type`, `event_name`, `run_id`;
@@ -2746,8 +2728,8 @@ Same mechanism, kind `github`, with the profile of R-CI-031:
 - Quader never reads `sub` (R-CI-006). Repositories created after 2026-07-15 carry the immutable default
   `repo:OWNER@OWNER-ID/REPO@REPO-ID:ref:refs/heads/BRANCH` (not on Enterprise Server); older ones `repo:OWNER/REPO:ref:…`.
 - GitHub has no fork claim: a fork's pull request in a public repository gets no ID token, and `pull_request_target`
-  runs in the base repository's context. The profile has no fork claim; R-CI-012 warns a write mapping without an `event_name`
-  condition.
+  runs in the base repository's context while it may check out the fork's code, so the profile's `forkEvents` refuses it
+  (R-CI-012, [Q-CI-110](#q-ci-110--pull_request_target-is-refused-on-github-and-forgejo)); `workflow_run` is not refused (H-2884).
 - Workflow side ([GitHub OIDC](https://docs.github.com/en/actions/concepts/security/openid-connect)):
 
   ```yaml
@@ -3013,6 +2995,7 @@ flowchart LR
   | actor ID, login | `user_id`, `user_login` | `actor_id`, `actor` | — |
   | event | `pipeline_source` | `event_name` | — |
   | workflow | `ci_config_ref_uri` | `workflow_ref` | `pipelineUuid` |
+  | fork (R-CI-012) | `project_id`, `job_project_id`, `source_project_id` differ | `event_name` is `pull_request_target` (`forkEvents`) | — |
 
   A profile also holds the issuer URL templates of its hosts, `pin_claims`, `required_claims`, the default of
   `single_use_subject_tokens`, the fork rule (R-CI-012), sample claims and claim suggestions with one line of help each.
@@ -3024,7 +3007,7 @@ flowchart LR
 - **Uses of the identity.** The issuance record (R-CI-020) stores the normalised columns (`repository_id`, `repository_path`,
   `tenant_id`, `run_id`, `job_id`, `ref`, `ref_type`, `ref_protected`, `event`, `environment`, `sha`, `actor_id`, `actor_login`,
   `workflow`); the package owner key is `ci:<issuer>:repo:<repository id>` (R-CI-015); a signature's CI origin, the CI view
-  (R-CI-036), the cross-project guard and the rule of R-CI-032 read the same roles.
+  (R-CI-036), the fork guard (R-CI-012) and the rule of R-CI-032 read the same roles.
 - `GET /api/v1/ci/profiles` (`ci:read`) lists the profiles and recipes with their roles, hosts, suggestions and sample claims; the
   issuer editor and the condition builder read it ([api-and-ui.md](api-and-ui.md) R-UI-035).
 - The issuer double (test/oidcstub) serves one issuer per profile on its listener and mints from the profile's recorded or
@@ -3175,8 +3158,8 @@ Befugnisse in welchen Pipelines freigeschaltet sind", [Q-CI-75](#q-ci-75--one-in
 - **By pipeline:** one row per issuer and the repository pin of a mapping's top-level `all` (or its tenant pin: "every
   repository of <tenant>"), ref and environment, named by the picker's label (R-CI-038), else the newest issuance's repository
   path, else the ID. Per row: the mappings (tier, project, name, enabled), the effective grants (inline grants, the policies'
-  entries and the groups' policies resolved to actions per Quader repository), the notes (R-CI-032, `allow_unprotected_refs`,
-  cross-project opt-in) and the last exchange. An `every-job` mapping (R-CI-039) heads its issuer's group.
+  entries and the groups' policies resolved to actions per Quader repository), the notes (R-CI-032, `allow_unprotected_refs`) and the
+  last exchange. An `every-job` mapping (R-CI-039) heads its issuer's group.
 - **By repository:** each Quader repository with the pipelines that reach it and their actions; an `internal` repository adds
   "every CI token: read" (H-1052 of [security/visibility.md](../security/visibility.md)). A virtual repository counts with read
   alone (R-AUTHZ-009); `manage` is never a CI token's.
@@ -3309,8 +3292,7 @@ instance reads a set of repositories named once, without a grant per repository.
   ([Q-CI-89](#q-ci-89--the-every-job-mapping-is-written-by-one-put-and-its-refusals-reuse-the-mapping-rules)). The issuer's
   mapping list (`GET …/mappings`) holds it with the other tiers; the dry run traces it as a tier of its own.
 - What it gives a token freezes like any contribution, and its disable, replace and delete end it in the issued tokens within the
-  revocation bound (R-CI-017). The cross-project guard of R-CI-012 applies: a fork pipeline gets nothing from it unless its
-  `options.cross_project_source` is `read_only`.
+  revocation bound (R-CI-017). The fork guard of R-CI-012 applies: a fork's pipeline gets nothing from it.
 - It is the administrators' grant on the issuer, not a project's reference to it: withdrawing the issuer from projects (R-CI-035)
   neither suspends it nor ends what it gave, and an issuer that was never available to projects may have one
   ([Q-CI-92](#q-ci-92--withdrawing-an-issuer-from-projects-leaves-its-every-job-mapping)).
@@ -3910,37 +3892,30 @@ naming rule lists `requestId` as the one member that keeps Quader's spelling.
 
 ### Q-CI-9 · Default for cross-project (fork) pipelines
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the owner on 2026-12-09** — option (c), replacing the development agent's choice (d).
+
+The owner: "Lässt ein Mapping Pipelines aus Forks zu? Nein, natürlich nicht."
 
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) `deny` by default, opt-in per CI issuer or per mapping | A cross-project subject token gets no token unless the CI issuer or a matched mapping sets `read_only`, which caps grants to `read`. | One issuer-wide switch for groups that accept fork reads everywhere. | The issuer-wide switch reaches mappings written later, including delegated ones (P1), whose authors never chose it. As specified, one opted-in mapping released the capped grants of every matched mapping. |
 | (b) `read_only` by default | Cross-project tokens get read grants. | Fork merge request pipelines work out of the box. | Fork code controls its own CI configuration and can exfiltrate every package the token reads. The parent member who starts the pipeline may not have read the fork's `.gitlab-ci.yml` change. |
-| (c) Always deny, no opt-in | No cross-project token under any configuration. | No configuration can expose packages to fork code. | Removes a legitimate, deliberate choice for groups whose packages behind Quader are not confidential. |
+| (c) Always deny, no opt-in (chosen) | No cross-project token under any configuration. | No configuration can expose packages to fork code. | Removes a legitimate, deliberate choice for groups whose packages behind Quader are not confidential. |
 | (d) `deny` by default, opt-in per mapping only | Each matched mapping decides for itself: with `read_only` it contributes its grants capped to `read`; otherwise it contributes nothing and is not one of the token's mappings. No issuer-wide switch. | The opt-in sits on the grants it exposes, is visible in API, UI and audit, and never reaches another mapping or a later one. | A group that wants the opt-in on many mappings sets it on each. |
 
-**Choice:** (d) — `deny` by default, with an explicit opt-in to `read_only` on the mapping, applied
-to that mapping's grants only.
+**Choice:** (c), the owner's. No configuration gives a fork's code a token; the per-mapping opt-in of (d) goes.
 
-**Rationale:** The exposure in (b) is reading, so a read-only cap does not contain it, and the
-default must be the safe one. (c) removes a decision that some groups can make knowingly. The
-choice before this review, (a), had two flaws. Its issuer-wide switch silently extends to every mapping created
-later, the trap [authorization.md](authorization.md) R-AUTHZ-003 closes for `anonymous` by refusing
-dynamic selectors. Its rule also capped and released the grants of all matched mappings once any
-one opted in, so from P1 a delegate's opt-in on a delegated mapping would have exposed the system
-mappings' read grants to fork code. (d) ties the decision to the grants it exposes, and the rule is
-simpler to build: one option per mapping, no inheritance. A mapping that does not contribute is
-left out of the token's mappings, so policies naming it cannot reach the token at use time. The
-development agent would revisit this towards (c) if audits show opt-ins on mappings that cover
-private repositories, and would add an issuer-wide default only if many mappings carry the opt-in
-and the owner accepts that it reaches later mappings.
+**Rationale:** the owner's decision. The exposure is reading, so a read-only cap never contained it: fork code controls its own
+CI configuration and can send on whatever the token reads. With no opt-in there is nothing to audit, to warn about or to carry in a
+token's bundle.
 
-**Applied in the spec:** R-CI-001: `cross_project_source` removed from the CI issuer (settings
-table, now 21 entries, and data model). R-CI-012: the guard classifies the token before mapping
-evaluation and decides per matched mapping; a non-contributing mapping is not recorded as one of
-the token's mappings; no issuer-wide switch; new P1 acceptance criterion. R-CI-007: processing
-steps 4 and 7. R-CI-009: option values and defaults. R-CI-022: the per-mapping rule for job-token
-subjects.
+**Applied in the spec:** R-CI-012 (the fork guard refuses before any mapping with `fork_pipeline_refused`; the profile table;
+[Q-CI-109](#q-ci-109--a-gitlab-token-without-job_project_id-is-refused) and
+[Q-CI-110](#q-ci-110--pull_request_target-is-refused-on-github-and-forgejo)), R-CI-007 (step 4, the reason), R-CI-009 (the option
+`cross_project_source` and its warning are gone; a body that names it is refused as unknown), R-CI-017 (bundle version 6),
+R-CI-020 (the issuance record has no `cross_project`), R-CI-039 (the every-job mapping gives a fork nothing).
+Code: `selectOn` of [select.go](../../internal/ci/select.go), `Roles.ForkPipeline` of
+[roles.go](../../internal/ci/claims/roles.go), migration `00222_ci_no_fork_pipelines.sql`.
 
 ### Q-CI-10 · Principal name of an identity mapping
 
@@ -4282,6 +4257,10 @@ version 2.
 IDs of its mapping's groups instead of their names and its mapping's `grantVersion`; the evaluator ignores a contribution whose mapping
 an index at least as fresh as the bundle holds at another grant version. `DecodeFrozen` reads version 3 only: pre-alpha, no reader of
 an earlier shape is kept (H-427).
+
+**Amended 2026-12-09 by [Q-CI-9](#q-ci-9--default-for-cross-project-fork-pipelines) (R-CI-012, R-CI-017):** the bundle is version 6. No
+fork's pipeline gets a token, so the bundle carries no cross-project classification and a contribution no caps; `DecodeFrozen` reads
+version 6 only.
 
 ### Q-CI-18 · Where the gate lives that admits CI tokens on a few operations only
 
@@ -5265,13 +5244,13 @@ For the project view of a record the options were: (d) keep the scope strings an
 **Choice:** (a) for the state, (f) for the project view. `GET /api/v1/ci/issuances` and the read of one record carry `state`
 (`active`, `revoked`, `expired`, `removed`) beside `active` (true exactly for `active`); `removed` means the token row is gone before
 the expiry because it went with its mapping, and has no `revokedAt`. A project administrator's view of a record keeps the
-mappings, the contributions, the cross-project flag and the identity of the job its mapping matched (GitLab project, pipeline, job,
+mappings, the contributions and the identity of the job its mapping matched (GitLab project, pipeline, job,
 ref, sha, environment, pipeline source, the times and the state), and leaves out `grantedScope`, `requestedScope`, `jti`,
 `userId`, `userLogin`, `clientIp`, `userAgent` and, from the claim snapshot, `user_id`, `user_login`, `jti`, `runner_id` and
 `runner_environment`. `grantedScope` stays a required string of the representation (a nullable member would break the clients of the released contract) and is empty in that view; `requestedScope` is absent as it is for a record without one.
 
 **Rationale:** the filter and the column read the same computed value, so they cannot disagree again. The scope strings are the
-result of the evaluation over every contributing tier and carry no per-tier part to rebuild (the caps and the intersection with the
+result of the evaluation over every contributing tier and carry no per-tier part to rebuild (the read-only bound of derived grants and the intersection with the
 request make the string no sum of its tiers); the inline grants of the kept contributions show what the project's mapping gave,
 which is what its administrator needs. The person who started a pipeline and the address of the runner belong to the job of another
 GitLab project when the mapping matched more than the project's own pipelines, and a project administrator manages mappings, not
@@ -6223,7 +6202,7 @@ Open were whether the derived principals count there, and what the dry run (R-CI
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The scope counts the claim groups and the active accounts with their groups and their accounts of a repository, under the contribution's caps and `DerivedReadOnly`; the user does not narrow it; the dry run renders the claim groups and shows each outcome (chosen) | A job can request what an account gives; the dry run says which names count and why | The scope and the use time agree on what is granted; the user's rights are a use-time bound and may change during the token's life | The granted scope may list an item the triggering user lacks at use time |
+| (a) The scope counts the claim groups and the active accounts with their groups and their accounts of a repository, under `DerivedReadOnly`; the user does not narrow it; the dry run renders the claim groups and shows each outcome (chosen) | A job can request what an account gives; the dry run says which names count and why | The scope and the use time agree on what is granted; the user's rights are a use-time bound and may change during the token's life | The granted scope may list an item the triggering user lacks at use time |
 | (b) The scope ignores the derived principals | Less code | — | A job could not request what an account gives |
 | (c) The dry run also resolves the user and the accounts | More complete | — | The dry run resolves no policy (Q-CI-36) |
 
@@ -6233,6 +6212,70 @@ or deleted account is not read and gives nothing. Capabilities, roles and `manag
 The development agent would revisit the user term if a granted scope that the user's rights cut later confuses callers.
 **Applied:** R-CI-024, R-CI-007, R-CI-019; `CIScope` of [ci_scope.go](../../internal/authz/ci_scope.go), `liveAccounts` and
 `CiExchangeServiceAccounts`, `dryRunClaimGroups` of [mappings_evaluate.go](../../internal/ci/mappings_evaluate.go).
+
+### Q-CI-109 · A GitLab token without `job_project_id` is refused
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+Context: the fork guard of R-CI-012 tells a fork's merge request pipeline in the parent by `project_id` and `job_project_id`. GitLab
+sends `job_project_id` from 18.4; a token without it cannot be classified.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `job_project_id` is a required claim of the GitLab profile (chosen) | A token without it fails `required_claim_missing`; an issuer whose required claims leave it out is refused at the save | Every token can be classified; Q-CI-9 holds on every version | GitLab before 18.4 gets no token |
+| (b) A token without it counts as a fork | The guard reads a missing claim as a fork | Same effect | A second reading of a missing claim, and a reason that blames a fork for an old GitLab |
+| (c) A token without it passes | The guard compares what is there | Old GitLab works | A fork pipeline in the parent passes unclassified |
+
+**Choice:** (a).
+
+**Rationale:** the claim is what the guard compares, so its absence is a missing claim and says so. The development agent would
+revisit this only if a supported GitLab without the claim had to be served, which the owner's Q-CI-9 leaves no room for.
+
+**Applied in the spec:** R-CI-012, the GitLab claims table of R-CI-003. Code: the GitLab profile of
+[table.go](../../internal/ci/profile/table.go), `buildIssuer` of [issuers_validate.go](../../internal/ci/issuers_validate.go).
+
+### Q-CI-110 · `pull_request_target` is refused on GitHub and Forgejo
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+Context: GitHub and Forgejo tokens carry no fork claim. A job of the event `pull_request_target` runs with the base repository's
+identity on the base's ref while it may check out the fork's code.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The profile's `forkEvents` refuse it with `fork_pipeline_refused` (chosen) | The guard reads `event_name` against the profile's list | The event that runs a fork's code under the base's identity gets no token | A maintainer's own use of the event needs another trigger |
+| (b) A mapping's `event_name` condition decides | Each mapping leaves the event out or not | Flexible | Every mapping must remember it; Q-CI-9 says no configuration |
+
+**Choice:** (a).
+
+**Rationale:** the owner's Q-CI-9 leaves no fork's code to a mapping's choice, and this event is the one where a fork's code runs
+with the base's identity. `workflow_run` stays allowed: it serves the base's own runs too (H-2884).
+
+**Applied in the spec:** R-CI-012 (the profile table), R-CI-031 (the roles of a profile carry `forkEvents`). Code: the GitHub and
+Forgejo profiles of [table.go](../../internal/ci/profile/table.go), `Roles.ForkPipeline` of
+[roles.go](../../internal/ci/claims/roles.go).
+
+### Q-CI-111 · A private issuer is a CI of the organization itself
+
+Status: **Decided by the owner on 2026-12-09.**
+
+The owner: "Ein öffentliche CI ja eine private wie ein internes Gitlab natürlich nicht."
+
+Context: R-CI-005 had put `public_issuer: false` where only trusted people can create groups and projects, and said that closed
+sign-up is not that criterion. The owner's answer to the fork question names the line himself.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `false` for a CI of the organization itself, an internal GitLab included (chosen) | A CI anyone can use, such as gitlab.com or github.com, is public; the organization's own CI is private | The owner's words; an administrator can tell at once which his CI is | On an internal GitLab, a person of the organization who takes a freed path reads what a path-only read mapping gives (H-30) |
+| (b) `false` only where only trusted people can create groups and projects | The earlier criterion | Closes H-30 by definition | Almost no internal GitLab meets it, so the setting had no clear use |
+
+**Choice:** (a), the owner's. The default stays `true`: a wrong `false` lets the every-job mapping (R-CI-039) reach strangers, a
+wrong `true` only asks for a pin.
+
+**Rationale:** the owner's decision.
+
+**Applied in the spec:** R-CI-001 (the setting's row), R-CI-005 (the criterion and its table), H-30. The issuer form's hint says it
+in the owner's terms.
 
 ## What this does not cover
 
@@ -6291,9 +6334,26 @@ writing without ownership binding, but a read-only mapping may be path-only and 
 every package its grant can read.
 
 Dormant under the default: `public_issuer` is `true` unless an administrator switches it off, and
-it cannot be switched off for `https://gitlab.com`. Live per issuer where an administrator
-switched it off against the stated criterion (R-CI-005), on a GitLab where people other than
-trusted ones may create groups or projects; the actor is any such user, the exposure the read
-grants of the issuer's unpinned mappings. The `unpinned_condition` warning at every such save is
+it cannot be switched off for `https://gitlab.com`. Live per issuer with `public_issuer: false`, the
+CI of the organization itself (R-CI-005, Q-CI-111); the actor is any person of the organization who may
+create a group or project on it, the exposure the read grants of the issuer's unpinned mappings. The `unpinned_condition` warning at every such save is
 the only signal. Kept open by the owner's decision of 2026-11-30: no pin rule for reads, the
 switch's criterion corrected instead.
+
+### H-2884 · A GitHub `workflow_run` job after a fork's workflow is not refused
+
+Component: the fork guard of R-CI-012 for the GitHub profile (Q-CI-110). Subject: a job of `event_name: workflow_run` that a
+workflow of a fork's pull request started. It runs in the base repository's context with the base's identity, and its token names
+no fork. A job that runs what the fork's workflow produced (an artifact, a cache) runs the fork's code with what its mapping grants.
+Not refused: the same event serves the base repository's own runs, and the token cannot tell the two apart. Live per GitHub
+issuer whose base repository has such a workflow and a mapping that matches its `workflow_run` jobs; a writing mapping names the
+event in its `event_name` condition (R-CI-011), so for writes it is a deliberate choice. What makes it real: a workflow of the base
+that executes what a fork's run left behind.
+
+### H-2885 · GitHub may send fork pull requests of a private repository a token
+
+Component: the fork guard of R-CI-012 for the GitHub profile. Subject: a private repository whose owner turned on GitHub's setting
+that sends write tokens to workflows of fork pull requests. Such a job's token carries `event_name: pull_request` and no fork
+claim, so the guard does not refuse it. Not observed: no such token was recorded, and which repository its claims name is not
+known. Dormant under GitHub's default, which sends no such token. What makes it real: a repository with the setting on and a
+mapping that matches `pull_request`.

@@ -16,25 +16,20 @@ type TraceEntry struct {
 	Tier    string
 	Mapping string
 	Matched bool
-	// Contributes is false for a matched mapping whose cross_project_source is deny on a
-	// cross-project token (R-CI-012): it is not one of the token's mappings. It is also false for
-	// a mapping that did not match, and for a matched one whose grants did not render (Detail names
-	// the failure; a project tier's is Selection.Dropped, Q-CI-47).
+	// Contributes is false for a mapping that did not match and for a matched one whose grants did not
+	// render (Detail names the failure; a project tier's is Selection.Dropped, Q-CI-47).
 	Contributes bool
 	FailedLeaf  string
 	Detail      string
 	Leaves      []claims.LeafResult
 }
 
-// Contribution is what one contributing mapping gives a token (R-CI-009, R-CI-012): the mapping, what
-// its grants render to for the claims and the caps of its cross-project opt-in. The contributions stay
-// separate because a cap bounds only its own mapping's grants and an inline grant is compiled against
-// its own tier's project (Q-CI-17 as amended); [Contribution.Frozen] builds the entry of the token's
-// bundle.
+// Contribution is what one contributing mapping gives a token (R-CI-009): the mapping and what its grants
+// render to for the claims. The contributions stay separate because an inline grant is compiled against its
+// own tier's project (Q-CI-17 as amended); [Contribution.Frozen] builds the entry of the token's bundle.
 type Contribution struct {
 	Mapping  Mapping
 	Rendered claims.Rendered
-	Caps     []claims.Cap
 	// ClaimGroupNames are the names groups_from_claim rendered from the claims, one per element (R-CI-014, R-CI-024),
 	// unchecked: which of them count is the exchange's question (resolveDerived) and the dry run's display.
 	ClaimGroupNames []string
@@ -57,9 +52,9 @@ type Derived struct {
 	Ignored []IgnoredClaimGroup
 }
 
-// Frozen is the contribution as the token's bundle carries it: the inline grants bounded by the caps,
-// the groups by principal ID, the mapping's grant version, the caps themselves (claims.Freeze), for a
-// project tier the project, and what the exchange resolved of the kinds of R-CI-024 (Derived).
+// Frozen is the contribution as the token's bundle carries it: the inline grants, the groups by principal
+// ID, the mapping's grant version (claims.Freeze), for a project tier the project, and what the exchange
+// resolved of the kinds of R-CI-024 (Derived).
 func (c Contribution) Frozen() claims.FrozenMapping {
 	m := claims.FrozenMapping{
 		Ref: c.Mapping.Ref, ID: c.Mapping.ID, Tier: c.Mapping.Tier, GrantVersion: c.Mapping.GrantVersion, Groups: c.Mapping.GroupIDs,
@@ -69,7 +64,7 @@ func (c Contribution) Frozen() claims.FrozenMapping {
 	if c.Mapping.Project != "" {
 		m.Project = &claims.FrozenProject{Key: c.Mapping.Project, ID: c.Mapping.ProjectID}
 	}
-	return claims.Freeze(m, c.Rendered, c.Caps)
+	return claims.Freeze(m, c.Rendered)
 }
 
 // Dropped is a matched mapping of a project tier whose grants did not render (R-CI-009 step 6, Q-CI-47): its tier
@@ -81,12 +76,10 @@ type Dropped struct {
 	Detail  string
 }
 
-// Selection is the result of steps 4 to 7 of the exchange on one mapping set (R-CI-007): the
-// classification, the trace, the contributing mappings with their rendered grants and caps, one
-// contribution each. It is a pure function of the mapping set and the claims, so the dry run and the
-// exchange share it.
+// Selection is the result of steps 4 to 7 of the exchange on one mapping set (R-CI-007): the trace and
+// the contributing mappings with their rendered grants, one contribution each. It is a pure function of
+// the mapping set and the claims, so the dry run and the exchange share it.
 type Selection struct {
-	CrossProject bool
 	// Trace is the dry run's ([SelectTraced]); the exchange's selection has none ([Select], Q-CI-49).
 	Trace []TraceEntry
 	// Contributions are the contributing mappings in evaluation order, at most one per tier. There is no
@@ -94,8 +87,8 @@ type Selection struct {
 	Contributions []Contribution
 	// Dropped are the project tiers whose match did not render (Q-CI-47), in evaluation order.
 	Dropped []Dropped
-	// Failure is no_matching_mapping, cross_project_source_denied or grant_render_failed, "" on a
-	// success; Detail names the mapping or the claim and holds no claim value.
+	// Failure is fork_pipeline_refused, no_matching_mapping or grant_render_failed, "" on a success;
+	// Detail names the mapping or the claim and holds no claim value.
 	Failure Reason
 	Detail  string
 }
@@ -118,18 +111,14 @@ func tierLess(a, b string) bool {
 	return a < b
 }
 
-// Select evaluates the mapping set for a verified ID token (R-CI-009): the enabled
-// mappings that are not suspended (R-CI-035), per tier in ascending priority, the first match per tier;
-// the cross-project classification by the issuer profile's fork claims and the per-mapping opt-in (R-CI-012); the rendering of the
-// matched mappings' grants (R-CI-013, R-CI-014) without falling through on a render failure; the cap
-// `read` for a read_only opt-in. It is the exchange's: the conditions the set holds compiled, evaluated
-// with short-circuit and without a trace (Q-CI-49). [SelectTraced] is the same decision with the trace of
-// every mapping it looked at, for the dry run.
-//
-// The first match of a tier decides the tier, also when it does not contribute: a cross-project token
-// whose first match in a tier has the default `deny` gets nothing from that tier and does not fall
-// through to a later, possibly broader mapping (R-CI-012, R-CI-009). The set's own order is not
-// relied on.
+// Select evaluates the mapping set for a verified ID token (R-CI-009): first the guard of R-CI-012, which
+// refuses a fork's pipeline (the profile's fork claims differ, or its event is one of the profile's fork
+// events) with fork_pipeline_refused before any mapping is looked at, whatever the mappings are; then the
+// enabled mappings that are not suspended (R-CI-035), per tier in ascending priority, the first match per
+// tier, and the rendering of the matched mappings' grants (R-CI-013, R-CI-014) without falling through on a
+// render failure. It is the exchange's: the conditions the set holds compiled, evaluated with short-circuit
+// and without a trace (Q-CI-49). [SelectTraced] is the same decision with the trace of every mapping it
+// looked at, for the dry run. The set's own order is not relied on.
 //
 // A render failure never falls through to the tier's next mapping (R-CI-009 step 6). What it fails is the
 // tier's (Q-CI-47): a failure of the system tier, the administrators', fails the selection with
@@ -147,9 +136,12 @@ func SelectTraced(set MappingSet, roles claims.Roles, c claims.Claims) Selection
 }
 
 func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced bool) Selection {
-	sel := Selection{CrossProject: roles.CrossProject(c)}
+	var sel Selection
+	if roles.ForkPipeline(c) {
+		sel.Failure, sel.Detail = reason.ForkPipelineRefused, "a fork's pipeline gets no token, whatever the mappings say"
+		return sel
+	}
 	decided := map[string]bool{}
-	matched := false
 	trace := func(e TraceEntry) {
 		if traced {
 			sel.Trace = append(sel.Trace, e)
@@ -170,15 +162,7 @@ func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced bool) 
 			trace(entry)
 			continue
 		}
-		decided[m.Tier], matched = true, true
-		var caps []claims.Cap
-		if sel.CrossProject {
-			if m.Options.CrossProjectSource != claims.CrossProjectReadOnly {
-				trace(entry)
-				continue
-			}
-			caps = []claims.Cap{claims.CapRead}
-		}
+		decided[m.Tier] = true
 		rendered, names, err := renderGrants(m, c)
 		if err != nil {
 			entry.Detail = renderDetail(err)
@@ -193,15 +177,13 @@ func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced bool) 
 		}
 		entry.Contributes = true
 		trace(entry)
-		sel.Contributions = append(sel.Contributions, Contribution{Mapping: m, Rendered: rendered, Caps: caps, ClaimGroupNames: names})
+		sel.Contributions = append(sel.Contributions, Contribution{Mapping: m, Rendered: rendered, ClaimGroupNames: names})
 	}
 	switch {
 	case len(sel.Contributions) > 0:
 	case len(sel.Dropped) > 0:
 		d := sel.Dropped[0]
 		sel.Failure, sel.Detail = reason.GrantRenderFailed, "the grants of the mapping "+d.Mapping.Name+" cannot be rendered: "+d.Detail
-	case matched:
-		sel.Failure, sel.Detail = reason.CrossProjectSourceDenied, "the matched mappings do not opt in to cross-project pipelines (options.crossProjectSource)"
 	default:
 		sel.Failure, sel.Detail = reason.NoMatchingMapping, "no enabled mapping of the issuer matches the claims"
 	}
@@ -244,12 +226,12 @@ func renderDetail(err error) string {
 	return strings.TrimSpace(err.Error())
 }
 
-// unionRendered is the display of a selection: the rendered grants of every contribution under its caps,
-// policies and groups once each, in evaluation order. The token's bundle never uses it.
+// unionRendered is the display of a selection: the rendered grants of every contribution, policies and
+// groups once each, in evaluation order. The token's bundle never uses it.
 func unionRendered(contributions []Contribution) claims.Rendered {
 	var out claims.Rendered
 	for _, c := range contributions {
-		r := claims.ApplyCaps(c.Rendered, c.Caps)
+		r := c.Rendered
 		for _, p := range r.Policies {
 			if !slices.Contains(out.Policies, p) {
 				out.Policies = append(out.Policies, p)

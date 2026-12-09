@@ -180,8 +180,7 @@ func grantsOut(g claims.Spec) ciGrantsOut {
 }
 
 type ciOptionsOut struct {
-	CrossProjectSource   string `json:"crossProjectSource"`
-	AllowUnprotectedRefs bool   `json:"allowUnprotectedRefs"`
+	AllowUnprotectedRefs bool `json:"allowUnprotectedRefs"`
 }
 
 // ciMappingOut is a mapping as the API shows it (CiMapping): the resolved defaults, the version, and on the
@@ -214,7 +213,7 @@ func mappingOut(m ci.Mapping, warnings []claims.Warning, saved bool) ciMappingOu
 	out := ciMappingOut{
 		Name: m.Name, Description: m.Description, Priority: m.Priority, Enabled: m.Enabled,
 		Match: m.Match, Grants: grantsOut(m.Grants), MaxTTLSeconds: m.MaxTTLSeconds,
-		Options: ciOptionsOut{CrossProjectSource: m.Options.CrossProjectSource, AllowUnprotectedRefs: m.Options.AllowUnprotectedRefs},
+		Options: ciOptionsOut{AllowUnprotectedRefs: m.Options.AllowUnprotectedRefs},
 		Labels:  m.Labels,
 		Tier:    m.Tier, Project: m.Project, Delegation: m.Delegation, Issuer: m.Issuer, Suspended: m.Suspended, Version: m.Version, CreatedBy: m.CreatedBy,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
@@ -465,20 +464,19 @@ type ciTraceOut struct {
 }
 
 type ciEvaluateOut struct {
-	CrossProject bool             `json:"crossProject"`
-	Trace        []ciTraceOut     `json:"trace"`
-	Selected     []string         `json:"selected"`
-	Failure      string           `json:"failure,omitempty"`
-	Detail       string           `json:"detail,omitempty"`
-	Grants       *ciGrantsOut     `json:"grants,omitempty"`
-	Scope        *string          `json:"scope,omitempty"`
-	TTLSeconds   *int64           `json:"ttlSeconds,omitempty"`
-	Warnings     []claims.Warning `json:"warnings"`
+	Trace      []ciTraceOut     `json:"trace"`
+	Selected   []string         `json:"selected"`
+	Failure    string           `json:"failure,omitempty"`
+	Detail     string           `json:"detail,omitempty"`
+	Grants     *ciGrantsOut     `json:"grants,omitempty"`
+	Scope      *string          `json:"scope,omitempty"`
+	TTLSeconds *int64           `json:"ttlSeconds,omitempty"`
+	Warnings   []claims.Warning `json:"warnings"`
 }
 
 func evaluateOut(res ci.EvaluateResult) ciEvaluateOut {
 	out := ciEvaluateOut{
-		CrossProject: res.CrossProject, Trace: make([]ciTraceOut, 0, len(res.Trace)), Selected: orEmpty(res.Selected),
+		Trace: make([]ciTraceOut, 0, len(res.Trace)), Selected: orEmpty(res.Selected),
 		Failure: string(res.Failure), Detail: res.Detail, Warnings: res.Warnings,
 	}
 	if out.Warnings == nil {

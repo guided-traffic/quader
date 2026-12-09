@@ -220,9 +220,6 @@ export interface PipelineLinkFilters {
                               @if (m.mapping.options.allowUnprotectedRefs) {
                                 <p class="note-line"><span class="material-icons" aria-hidden="true">warning</span><span i18n="@@ci.view.unprotected">Writes from unprotected refs too.</span></p>
                               }
-                              @if (m.mapping.options.crossProjectSource === 'read_only') {
-                                <p class="note-line"><span class="material-icons" aria-hidden="true">info</span><span i18n="@@ci.view.cross-project">Pipelines of another project read with it.</span></p>
-                              }
                               <ul class="grant-list">
                                 @for (g of m.grants; track g.kind + (g.policy ?? '') + (g.group ?? '') + (g.ordinal ?? '') + g.actions.join()) {
                                   <li class="grant-row">

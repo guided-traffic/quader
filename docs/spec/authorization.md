@@ -102,8 +102,8 @@ rules. A subject's rights can be
 narrowed only by:
 
 1. exclude patterns inside the same resource set (R-AUTHZ-005);
-2. the token scope (R-AUTHZ-013) and, for CI tokens, the caps and the triggering-user bound of
-   [ci-federation.md](ci-federation.md) (R-CI-013, R-CI-024), except for a read that a `public` level admits, which needs
+2. the token scope (R-AUTHZ-013) and, for CI tokens, the triggering-user bound of
+   [ci-federation.md](ci-federation.md) (R-CI-024), except for a read that a `public` level admits, which needs
    no credential at all (R-AUTHZ-035);
 3. the exposure of the endpoint the request arrived on ([endpoints.md](endpoints.md) R-EP-013): a
    ceiling of the same kind, which binds every subject, `content:bypass` included, and never grants;
@@ -172,7 +172,7 @@ Principal kinds and their reference syntax in this page's API:
 | UI session of user `u` | `user:u` plus every group of `u`; carries the project roles of `u`; internal unless `u` is external (R-AUTHZ-030, R-AUTH-044) |
 | Personal access token (`qdr_pat_`) of `u` | the same, resolved when the token is used; carries the project roles of `u` within its scope |
 | Service-account token (`qdr_sat_`) of `s` | `sa:s` plus every group of `s` (a project's account has none). Internal (R-AUTHZ-030); never a project role. |
-| CI token (`qdr_cit_`) | `ci:<issuer>/<m>` for every mapping `m` recorded as the token's mapping at exchange, plus the groups those mappings list, by principal ID (R-CI-013); the token additionally carries its frozen inline grants and, from P1, the service accounts of R-CI-024. For a cross-project subject token, a matched mapping without the `read_only` opt-in contributes nothing and is not recorded ([ci-federation.md](ci-federation.md) R-CI-012), so policies naming it never reach that token. Internal (R-AUTHZ-030). |
+| CI token (`qdr_cit_`) | `ci:<issuer>/<m>` for every mapping `m` recorded as the token's mapping at exchange, plus the groups those mappings list, by principal ID (R-CI-013); the token additionally carries its frozen inline grants and, from P1, the service accounts of R-CI-024. A fork's pipeline gets no CI token at all ([ci-federation.md](ci-federation.md) R-CI-012). Internal (R-AUTHZ-030). |
 | Client certificate on an endpoint with `auth.client_certificates` ([endpoints.md](endpoints.md) R-EP-010) | none: the certificate subject below, which reads by its fixed rule only |
 | A link (`qdr_lnk_`) in the path of `/files/-/<link>/<name>` ([storage.md](storage.md) R-STOR-113) | none: the link subject, which reads its one file by its fixed rule only (R-AUTHZ-044) |
 | No credential | none: the subject `anonymous`, which reads only what a `public` level admits, on an endpoint that admits requests without a credential (R-AUTHZ-003) |
@@ -521,7 +521,7 @@ func leveled(sub Subject, idx *Index, a Action, c Coordinate) bool {
 2. **The endpoint first.** The exposure of the endpoint (R-EP-013) binds every read by a level: a `public` repository that an
    endpoint with rules does not expose answers 404 there.
 3. **Ceilings.** The token scope narrows a read by `internal` like a grant. A read by `public` needs no credential, so neither
-   the token scope, nor the caps of a CI token, nor the triggering-user bound of R-CI-024 narrows it: a client whose token is
+   the token scope nor the triggering-user bound of R-CI-024 narrows it: a client whose token is
    scoped elsewhere reads public content as it would without the token. An invalid credential is still refused with 401 and
    never read as anonymous (R-AUTH-001).
 4. **Path-scoped grants.** A level admits every package and every path of its part; a grant narrowed by package or path
@@ -1525,8 +1525,7 @@ requirement fixes how the evaluator applies a scope:
 - **CI tokens** carry `{"inherit": true}` over their CI grants, unless the exchange request
   narrowed them with `scope` ([ci-federation.md](ci-federation.md) R-CI-007), in which case the
   token carries the translated repository grants as its scope (`{"inherit": false,
-  "repositories": [...]}`, one element per scope item); the caps of R-CI-013 act as a further
-  ceiling of the same kind.
+  "repositories": [...]}`, one element per scope item).
 
 Differences from the catalog, kept on purpose:
 
@@ -1570,8 +1569,7 @@ R-CI-020). This requirement fixes how the evaluator treats a CI token:
   (`ci:<issuer>/<mapping>` or, for a project's tier, `ci:<issuer>/<projectKey>/<mapping>`; the mappings recorded at
   exchange, R-AUTHZ-002); policies naming the groups those mappings list; the frozen inline
   grants of the issuance record; and from P1 the service accounts of R-CI-024. This union is
-  narrowed by the caps of R-CI-013 and, where configured, by the triggering user's own rights at
-  use time (R-CI-024, P1).
+  narrowed, where configured, by the triggering user's own rights at use time (R-CI-024, P1).
 - **Inline grants are resource sets.** Each rendered inline grant MUST have the shape of
   R-AUTHZ-004 and R-AUTHZ-005 (selectors, `packages` or `paths`, `actions`) plus its `ownership`
   value, so the same matcher evaluates policies, scopes and CI grants. The selectors of a system-tier grant are those
@@ -1591,7 +1589,7 @@ R-CI-020). This requirement fixes how the evaluator treats a CI token:
   `manage` is rejected with 422 `action_not_allowed`.
 - **Project identity.** The issuance record's issuer and `project_id` give the token the owner
   identity `ci:<issuer>:repo:<repository id>` (R-CI-015), which package ownership uses
-  (R-AUTHZ-018). The token carries them, the frozen inline grants, the caps and the mappings in its cache entry
+  (R-AUTHZ-018). The token carries them, the frozen inline grants and the mappings in its cache entry
   (`api_token.ci_context`, read with the token for authentication), so the evaluator queries nothing for them
   (R-AUTHZ-015, [ci-federation.md](ci-federation.md) Q-CI-17).
 - **Lifecycle.** Disabling or deleting a mapping or CI issuer revokes its tokens (R-CI-017).
@@ -1696,7 +1694,7 @@ func Allowed(sub Subject, idx *Index, a Action, c Coordinate) bool {
     if leveled(sub, idx, a, c) {                                    // visibility levels, R-AUTHZ-035: public is
         return true                                                 // read without a scope, internal within it
     }
-    if !sub.Scope.Admits(a, c) || !sub.Caps.Admits(a, c) {          // ceilings, R-AUTHZ-013
+    if !sub.Scope.Admits(a, c) {                                    // ceiling, R-AUTHZ-013
         return false
     }
     if !granted(sub, idx, a, c) {
@@ -1809,8 +1807,8 @@ func MayPopulate(sub Subject, idx *Index, m Repo, mc Coordinate) bool {
 - The shadowing check on the first version of a name (R-AUTHZ-007, R-REPO-048) is not part of
   `Decide`, because it may probe an upstream: it runs after `Decide` allowed the write and before
   the commit, without a database transaction held open. It asks `Allowed(sub, idx, Manage, c)`
-  for the local repository, so a token's scope and the CI caps bound it like any action, and
-  refuses with reason `deny.shadowing`.
+  for the local repository, so a token's scope bounds it like any action and a CI token, which never holds `manage`, never
+  passes it, and refuses with reason `deny.shadowing`.
 - Performance target: with 10,000 policies, 200 groups in a principal set, 1,000 repositories and 100 projects,
   one `Decide` call SHOULD take at most 1 ms at the 99th percentile on one CPU core, measured by
   `quader_authz_evaluation_seconds`.
@@ -2548,7 +2546,7 @@ Both halves are built: the effective read (#113, Q-AUTHZ-361) and the explanatio
     the subject), `metadata-read`, `grant` (every source that gives the action, also after the first: `policy` with `via`, the
     principal of the set its entry names; `role` with `via`, the member it came through; `account`, the repository's own service
     account, R-AUTHZ-039; `ci-inline` with its `ordinal` and `ownership` mode), `scope` (a token's ceiling, R-AUTHZ-013), `ci-caps`
-    (what a CI token's caps keep from it), and for `deploy` on a name of a local repository `ownership` (state, versions, owners,
+    (that a CI token never holds `manage`), and for `deploy` on a name of a local repository `ownership` (state, versions, owners,
     the reservation and its owners, and the verdict in the words of the effective read's `publish`, R-AUTHZ-018) and `shadowing`
     (stated, never probed: it may ask an upstream, R-REPO-048); for a read of a remote repository `populate` (its
     `cacheFillAction`; it decides no asked action, and the explanation does not read an endpoint's `cache_fill`).
@@ -3384,7 +3382,7 @@ Fields of `authz.decision`:
 | `allow.visibility` | A visibility level allowed the read; the source is `visibility:internal` or `visibility:public` (R-AUTHZ-035) |
 | `deny.unauthenticated` | No credential, and no `public` level admits the request |
 | `deny.no-grant` | No grant for the action |
-| `deny.scope` | A grant exists, but the token scope or the CI caps exclude it |
+| `deny.scope` | A grant exists, but the token scope excludes it |
 | `deny.triggering-user` | P1: the triggering user lacks the action (R-CI-024) |
 | `deny.virtual-gate` | No `read` on the virtual repository |
 | `deny.anonymous-partial-virtual` | Anonymous caller; a member's artifacts are not `public` |
@@ -6935,7 +6933,7 @@ authority of the moment of the request.
 
 **Choice:** (b). The subject a batch decides on is built in `internal/authz` from the two halves (`JobSubject.Subject`), so the
 architecture test of R-EP-013 still finds no subject built elsewhere. What is fixed by design is read from where it is fixed: a
-token's scope does not change for the token, and a CI token's inline grants, caps and contributing mappings are frozen at the
+token's scope does not change for the token, and a CI token's inline grants and contributing mappings are frozen at the
 exchange (Q-CI-17), so both come from the token's row, which says the same as the request did; the state of a contributing
 mapping is the index's, as for a request (Q-CI-47). What is live is read live: the principal's status, kind, name and groups,
 the token's revocation and the session's end or withdrawal (Q-AUTHZ-262). The batch's subject takes the principal's current name,

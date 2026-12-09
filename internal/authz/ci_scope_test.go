@@ -56,16 +56,6 @@ func TestR_CI_007_TheScopeQuestionsOfTheExchange(t *testing.T) {
 		}
 	})
 
-	t.Run("R-CI-012 a capped contribution holds read only, and lists read items only", func(t *testing.T) {
-		capped := e.CIScopeOf(frozenOf("900", capped(acme)), nil)
-		if capped.Held(claims.Deploy, "it/npm-internal") || capped.Held(claims.Deploy, "web/npm-web") || !capped.Held(claims.Read, "web/npm-web") {
-			t.Error("the cap read does not bound what is held")
-		}
-		if slices.Contains(capped.PolicyItems(), "deploy:web/npm-web") {
-			t.Errorf("PolicyItems() under the cap = %v", capped.PolicyItems())
-		}
-	})
-
 	t.Run("H-418 a key selector naming no repository is held by nothing, as one the grants do not cover", func(t *testing.T) {
 		for _, sel := range []string{"it/npm-nowhere", "shop/npm-shop", "web/npm-internal"} {
 			if s.Held(claims.Read, sel) {

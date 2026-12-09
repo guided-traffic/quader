@@ -192,29 +192,16 @@ func TestR_CI_012_ForkPipelines(t *testing.T) {
 	x.issuer(a)
 	x.addMapping(a, releaseMapping("acme-release-publish", 100))
 
-	t.Run("R-CI-012 a synthetic token with project_id 900 and job_project_id 42 is cross_project_source_denied", func(t *testing.T) {
+	t.Run("R-CI-012 a synthetic token with project_id 900 and job_project_id 42 is fork_pipeline_refused", func(t *testing.T) {
 		wantOAuth(t, x.exchange(a, x.mint(oidcstub.MintOptions{Claims: map[string]any{"project_id": "900", "job_project_id": "42"}})),
-			400, "invalid_request", "cross_project_source_denied")
-	})
-	t.Run("R-CI-012 with a matched mapping that opts in to read_only, the scope holds only read items", func(t *testing.T) {
-		x.addMapping(a, mapping("fork-read", 10, all(eq("job_project_id", "42")),
-			grants(inline("it/npm-internal", []string{"@acme-billing/*"}, "read")), map[string]any{"options": map[string]any{"crossProjectSource": "read_only"}}))
-		g := wantToken(t, x.exchange(a, x.mint(oidcstub.MintOptions{Claims: map[string]any{"project_id": "900", "job_project_id": "42"}})))
-		for _, it := range strings.Fields(g.Scope) {
-			if !strings.HasPrefix(it, "read:") {
-				t.Errorf("a cross-project token holds %q (scope %q)", it, g.Scope)
-			}
-		}
-		if g.Mappings[0] != "fork-read" {
-			t.Errorf("mappings %v", g.Mappings)
-		}
+			400, "invalid_request", "fork_pipeline_refused")
 	})
 	t.Run("R-CI-012 the recorded fork merge request pipeline run in the parent cannot publish to npm-internal", func(t *testing.T) {
 		// The parent's mapping pins the project the job runs in, the parent (job_project_id 1), and would publish.
 		x.addMapping(a, mapping("parent-publish", 20, all(eq("job_project_id", "1"), eq("ref_protected", false)),
 			grants(inline("it/npm-internal", []string{"*"}, "read", "deploy")), map[string]any{"options": map[string]any{"allowUnprotectedRefs": true}}))
 		tok := x.mint(oidcstub.MintOptions{RawPayload: x.forkInParent(t)})
-		wantOAuth(t, x.exchange(a, tok), 400, "invalid_request", "cross_project_source_denied")
+		wantOAuth(t, x.exchange(a, tok), 400, "invalid_request", "fork_pipeline_refused")
 	})
 }
 
