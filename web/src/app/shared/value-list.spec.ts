@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { joinValueTexts, plainText, valueText, ValueTextView } from './value-list';
+import { joinValueTexts, plainText, valueText, ValueList, ValueTextView } from './value-list';
 
 // A sentence built in code marks its values (Q-UI-1213, R-UI-171): unit tier, microseconds, pure functions and one small component.
 
@@ -30,5 +30,23 @@ describe('A sentence built in code with marked values', () => {
     expect(el.textContent).toBe('They update from https://quader.example.com/api/clamav.');
     const code = el.querySelector('span.with-stop > code[translate="no"]');
     expect(code?.textContent).toBe('https://quader.example.com/api/clamav');
+  });
+
+  it('R-UI-171 a list of values keeps its full stop with its last value, one value or several', () => {
+    const fixture = TestBed.createComponent(ValueList);
+    fixture.componentRef.setInput('values', ['registry.gitlab.com', 'gitlab.com']);
+    fixture.componentRef.setInput('stop', '.');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toBe('registry.gitlab.com and gitlab.com.');
+    expect(el.querySelectorAll('code[translate="no"]')).toHaveLength(2);
+    expect(el.querySelector('span.with-stop')?.textContent).toBe('gitlab.com.');
+    fixture.componentRef.setInput('values', ['harbor.registry-of-the-build-farm-in-frankfurt.example.com']);
+    fixture.detectChanges();
+    expect(el.querySelector('span.with-stop')?.textContent).toBe('harbor.registry-of-the-build-farm-in-frankfurt.example.com.');
+    fixture.componentRef.setInput('stop', '');
+    fixture.detectChanges();
+    expect(el.querySelector('span.with-stop')).toBeNull();
+    expect(el.textContent).toBe('harbor.registry-of-the-build-farm-in-frankfurt.example.com');
   });
 });

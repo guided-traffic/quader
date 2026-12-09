@@ -24,7 +24,7 @@ import { busyFindings } from './busy-rule.mjs';
 import { viewFindings } from './views-rule.mjs';
 import { bastionBundleFindings } from './bastion-bundle-rule.mjs';
 import { TIME_FORMATTER, directTimeFormatting } from './time-format-rule.mjs';
-import { unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
+import { spacedWrappers, spacedWrappersInTargets, unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const eslint = new ESLint({ cwd: root });
@@ -746,7 +746,7 @@ test('R-UI-171 a marked value before a mark outside the with-stop wrapper fails 
   const good = [
     'from <span class="with-stop"><code translate="no">QUADER_TOKEN</code>.</span>',
     '&ngsp;<span class="with-stop">(<code translate="no">{{ p.id }}</code>)</span>:',
-    '<span class="with-stop"> (<code translate="no">{{ f.malware.signature }}</code>)</span>.',
+    ' (<span class="with-stop"><code translate="no">{{ f.malware.signature }}</code>).</span>',
     'the key <code translate="no">{{ key }}</code> stays',
   ];
   for (const text of good) assert.deepEqual(unwrappedStops(text), [], text);
@@ -763,4 +763,19 @@ test('R-UI-171 a marked value before a mark outside the with-stop wrapper fails 
     unit('no-mark', `der Schlüssel ${code(0)}k</pc> bleibt`),
   ].join('\n');
   assert.deepEqual(unwrappedStopsInTargets(xlf), ['bare', 'placeholder']);
+});
+
+test('R-UI-171 a with-stop wrapper that starts with a space fails the lint, in a template and in a German target', () => {
+  assert.deepEqual(spacedWrappers('in <code translate="no">f</code><span class="with-stop"> (<code translate="no">s</code>).</span>'), [1]);
+  assert.deepEqual(spacedWrappers('x\n<span class="with-stop">\n  (<code translate="no">s</code>)</span>'), [2]);
+  const good = [
+    'in <code translate="no">f</code> (<span class="with-stop"><code translate="no">s</code>).</span>',
+    '<span class="with-stop">\n  <code translate="no">{{ key }}</code>.</span>',
+    '&ngsp;<span class="with-stop">(<code translate="no">{{ p.id }}</code>)</span>:',
+  ];
+  for (const text of good) assert.deepEqual(spacedWrappers(text), [], text);
+  const span = `<pc id="2" equivStart="START_TAG_SPAN" equivEnd="CLOSE_TAG_SPAN" type="other" dispStart="&lt;span class=&quot;with-stop&quot;&gt;" dispEnd="&lt;/span&gt;">`;
+  const unit = (id, target) => `<unit id="${id}"><segment><source>x</source><target>${target}</target></segment></unit>`;
+  const xlf = [unit('spaced', `in f${span} (s).</pc>`), unit('outside', `in f (${span}s).</pc>`)].join('\n');
+  assert.deepEqual(spacedWrappersInTargets(xlf), ['spaced']);
 });

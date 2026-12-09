@@ -53,13 +53,18 @@ code[translate='no'] {
 }
 
 // Such a value and the punctuation after it stay on one line: an inline-block ends with a break opportunity of its own, so "QUADER_TOKEN"
-// and its full stop broke apart on the set-up page at 390 px. The template wraps the two in `<span class="with-stop">`; the value inside
-// still breaks where it is longer than the line.
+// and its full stop broke apart on the set-up page at 390 px. The template wraps the two in `<span class="with-stop">`, which is the
+// value's box in its place: it moves to the next line whole while value and mark fit on one, and where they do not, the value breaks inside
+// it and the mark follows its last character. With the value's own box the mark stood after a box as wide as the line, at the line's
+// end, apart from a long host's last line (R-UI-171, the credential's hosts at 390 px). Its text starts at its first character: a space
+// before it stands outside it, since a box drops the space its first line starts with.
 .with-stop {
-  white-space: nowrap;
+  display: inline-block;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
 
-  > code {
-    white-space: normal;
+  > code[translate='no'] {
+    display: inline;
   }
 }
 

@@ -215,7 +215,7 @@
         <span class="material-icons inline warn" aria-hidden="true">bug_report</span>
         @if (f.malware?.state === 'infected') {
           <span i18n="@@pkg.malware.found"
-            >Malware found in <code translate="no">{{ fileName(f.path) }}</code><span class="with-stop"> (<code translate="no">{{ f.malware.signature }}</code>)</span>. Downloads are
+            >Malware found in <code translate="no">{{ fileName(f.path) }}</code> (signature <span class="with-stop"><code translate="no">{{ f.malware.signature }}</code>).</span> Downloads are
             refused.</span
           >
         } @else if (notCheckedWhy(f.malware); as why) {

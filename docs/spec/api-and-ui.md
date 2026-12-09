@@ -9678,7 +9678,9 @@ A sentence the code builds with values marks them (`valueText` and `<quader-valu
 of values stands as one (`<quader-value-list>`). A
 value that a punctuation mark follows stands with it in `<span class="with-stop">`, so the mark does not begin the next line
 ([Q-UI-1615](#q-ui-1615--a-value-and-the-punctuation-after-it-stay-on-one-line)); where only the German sentence puts a mark after the
-value, the template wraps the value alone and the German unit wraps it with its mark.
+value, the template wraps the value alone and the German unit wraps it with its mark. The wrapper is the value's box in its place: a
+value longer than the line breaks inside it and the mark follows its last character, not the end of the line (the credential's hosts at
+390 px, 2026-12-09); a space before the value stands before the wrapper, since a box drops the space it starts with.
 
 A word of a list's cell does not break inside itself: a column that wraps declares a least width that holds its words (the
 audit log's project broke into "Platfor" / "m enginee" / "ring" beside a target that took the room). A token longer than any
@@ -9713,7 +9715,10 @@ Acceptance criteria:
 - `make web-i18n-check` fails on a German text with a word of more than 20 letters without a soft hyphen (`longWords` of
   [i18n-check.mjs](../../web/scripts/i18n-check.mjs), tested by `lint-rules.test.mjs`).
 - The web lint refuses a `code` before a full stop, a comma, a colon, a semicolon or a closing parenthesis outside
-  `<span class="with-stop">`, in a template and in a German target (`with-stop-rule.mjs`, tested by `lint-rules.test.mjs`).
+  `<span class="with-stop">`, in a template and in a German target, and a wrapper that starts with a space (`with-stop-rule.mjs`,
+  tested by `lint-rules.test.mjs`).
+- The states' browser measures a value longer than the line with its full stop in the wrapper: the mark on the value's last line, right
+  after its last character ([value-list.states.spec.ts](../../web/src/app/shared/value-list.states.spec.ts)).
 
 ### R-UI-172 · A row reads along one line, and its actions are built like its neighbours'
 Priority: **MVP** · Covers: quader-only
@@ -31157,6 +31162,10 @@ after the value wraps the value in the template without one, so that the German 
 only the placeholders of its source.
 **Applied in the spec:** R-UI-171's paragraph of values. Code: [main.scss](../../web/src/styles/main.scss),
 [client-setup.html](../../web/src/app/features/setup/client-setup.html).
+
+*Revised on 2026-12-09:* the wrapper is the value's box (`inline-block`, the `code` inside it inline) in place of `white-space: nowrap`
+around the value's own box. A value longer than the line made its own box as wide as the line, and the mark stood after it at the line's
+end, apart from the value's last character (the credential's hosts at 390 px). A space before the value stands before the wrapper.
 
 ### Q-UI-1219 · A sentence that names the reader or a kind of caller is a unit of its own
 

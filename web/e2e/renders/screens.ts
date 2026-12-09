@@ -2595,6 +2595,15 @@ function upstreamWalk(preset: string | null, full: boolean): Screen['walk'] {
     await rows.nth(n - 2).fill('cdn.registry.example-company.com');
     await rows.nth(n - 1).fill('a-very-long-host-name-of-a-token-service.eu-central.example-co.com');
     yield 'details';
+    if (full && preset) {
+      // Both further hosts receive the credential: the line under the password names every host, the long one last, and its full
+      // stop stays with it where the line wraps (R-UI-171, `with-stop`).
+      const receives = upstream.getByRole('checkbox', { name: 'Receives the credential' });
+      await receives.nth((await receives.count()) - 2).check();
+      await receives.last().check();
+      await expect(page.locator('#d-remote-credential-hosts code')).toHaveCount(3);
+      yield 'credential-hosts';
+    }
   };
 }
 

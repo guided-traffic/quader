@@ -150,7 +150,7 @@
       @case ('unreachable') {
         <p class="docs-note" data-testid="upstream-readme-unreachable">
           @let s = unreachable();
-          {{ s.before }}<code translate="no">{{ a.host }}</code>{{ s.after }}
+          {{ s.before }}@if (s.stop) {<span class="with-stop"><code translate="no">{{ a.host }}</code>{{ s.stop }}</span>} @else {<code translate="no">{{ a.host }}</code>}{{ s.after }}
         </p>
       }
       @case ('limited') {

@@ -72,8 +72,27 @@ describe('a value in running text (R-UI-171)', () => {
     }
   });
 
+  it('R-UI-171 a value longer than the line keeps its full stop right after its last character, inside the box', () => {
+    box = document.createElement('p');
+    box.style.inlineSize = '20rem';
+    box.innerHTML =
+      'The credential is sent to <span class="with-stop"><code id="v" translate="no">a-very-long-host-name-of-a-token-service.eu-central.example-co.com</code><span id="s">.</span></span>';
+    document.body.append(box);
+    const range = document.createRange();
+    range.selectNodeContents(box.querySelector('#v')!);
+    const rects = [...range.getClientRects()];
+    const last = rects.reduce((a, b) => (b.top > a.top + 1 || (Math.abs(b.top - a.top) <= 1 && b.right > a.right) ? b : a));
+    const stop = box.querySelector('#s')!.getBoundingClientRect();
+    expect(new Set(rects.map((r) => Math.round(r.top))).size).toBeGreaterThan(1);
+    // On the value's last line and touching its last character: the box as wide as the line put it at the line's end, apart from it.
+    expect(Math.abs(stop.top - last.top)).toBeLessThan(4);
+    expect(stop.left - last.right).toBeLessThan(1);
+    expect(stop.right).toBeLessThanOrEqual(box.getBoundingClientRect().right + 0.5);
+  });
+
   it('R-UI-171 a sentence of the translation splits at the place of its value', () => {
-    expect(aroundValue((v) => `The credential is sent to ${v}.`)).toEqual({ before: 'The credential is sent to ', after: '.' });
-    expect(aroundValue((v) => `${v} geprüft`)).toEqual({ before: '', after: ' geprüft' });
+    expect(aroundValue((v) => `The credential is sent to ${v}.`)).toEqual({ before: 'The credential is sent to ', stop: '.', after: '' });
+    expect(aroundValue((v) => `on ${v}, a host`)).toEqual({ before: 'on ', stop: ',', after: ' a host' });
+    expect(aroundValue((v) => `${v} geprüft`)).toEqual({ before: '', stop: '', after: ' geprüft' });
   });
 });

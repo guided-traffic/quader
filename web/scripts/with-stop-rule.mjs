@@ -44,3 +44,27 @@ export function unwrappedStopsInTargets(xlf) {
   }
   return found;
 }
+
+// The wrapper is the value's box (main.scss): a box drops the space its first line starts with, so "file (sig)" read "file(sig)" with a
+// space inside the wrapper. The space before a value stands outside the wrapper, as text before it ("… in <code>f</code> (<span …>").
+// Space before an element inside the wrapper is a whitespace-only text node, which Angular drops: only space before text counts.
+const SPACED_TEMPLATE = /<span class="with-stop">\s+(?=[^\s<])/g;
+const SPACED_UNIT = /dispStart="&lt;span class=&quot;with-stop&quot;&gt;"[^>]*>\s/;
+
+/**
+ * The lines of a template or a component whose with-stop wrapper starts with a space.
+ * @param {string} text
+ * @returns {number[]}
+ */
+export function spacedWrappers(text) {
+  return [...text.matchAll(SPACED_TEMPLATE)].map((m) => text.slice(0, m.index).split('\n').length);
+}
+
+/**
+ * The units of a translation file whose target has a with-stop wrapper that starts with a space.
+ * @param {string} xlf
+ * @returns {string[]} the units' IDs
+ */
+export function spacedWrappersInTargets(xlf) {
+  return [...xlf.matchAll(TARGET)].filter(([, , target]) => SPACED_UNIT.test(target)).map(([, id]) => id);
+}

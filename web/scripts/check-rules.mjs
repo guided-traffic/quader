@@ -32,7 +32,7 @@
 //  - R-UI-250: no time is formatted beside the one formatter: no DatePipe, | date, formatDate, Intl.DateTimeFormat or
 //    toLocale(Date|Time)String outside src/app/shared/time-format.ts (time-format-rule.mjs).
 //  - R-UI-171: a marked value before a full stop, a comma, a colon, a semicolon or a closing parenthesis stands with its mark in
-//    <span class="with-stop">, in a template and in a German target (with-stop-rule.mjs).
+//    <span class="with-stop">, in a template and in a German target, and the wrapper does not start with a space (with-stop-rule.mjs).
 //  - R-UI-047: a count before a plural noun is said in the singular for one: an ICU plural in a template, a choice by the count in
 //    the code, or a reviewed exception of the rule (plural-rule.mjs).
 //  - R-UI-045: a count and its noun or unit stand together: a no-break space between them in the translation source, the German
@@ -58,7 +58,7 @@ import { clearedBeforeAnswer, handMadeFailures } from './read-failure-rule.mjs';
 import { busyFindings } from './busy-rule.mjs';
 import { viewFindings } from './views-rule.mjs';
 import { directTimeFormatting } from './time-format-rule.mjs';
-import { unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
+import { spacedWrappers, spacedWrappersInTargets, unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
 import { countsWithoutOne } from './plural-rule.mjs';
 import { brokenCounts, brokenCountsInTargets, brokenUnitsInCode } from './count-space-rule.mjs';
 
@@ -256,6 +256,18 @@ for (const file of sources.filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('
 for (const id of unwrappedStopsInTargets(readFileSync(join(root, 'src/locale/messages.de.xlf'), 'utf8'))) {
   failed = true;
   console.error(`R-UI-171: src/locale/messages.de.xlf: unit ${id} puts a mark after a marked value outside <span class="with-stop">`);
+}
+// The wrapper is a box, which drops the space it starts with: the space stands before it.
+for (const file of sources.filter((p) => /\.(ts|html)$/.test(p) && !p.endsWith('.spec.ts'))) {
+  const rel = relative(root, file).split(sep).join('/');
+  for (const line of spacedWrappers(readFileSync(file, 'utf8'))) {
+    failed = true;
+    console.error(`R-UI-171: ${rel}:${line}: <span class="with-stop"> starts with a space, which its box drops: put the space before it`);
+  }
+}
+for (const id of spacedWrappersInTargets(readFileSync(join(root, 'src/locale/messages.de.xlf'), 'utf8'))) {
+  failed = true;
+  console.error(`R-UI-171: src/locale/messages.de.xlf: unit ${id} starts a with-stop wrapper with a space, which its box drops`);
 }
 
 // The views read through the abstract reads and act nowhere: a second application composes them without a session (R-UI-223).

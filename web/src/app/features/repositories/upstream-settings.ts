@@ -278,7 +278,7 @@ export function upstreamAuthLabel(mode: string): string {
               }
             </p>
             @if (credentialLine(); as line) {
-              <p id="d-remote-credential-hosts" class="hint credential-hosts">{{ line.before }}<quader-value-list [values]="line.hosts" />{{ line.after }}</p>
+              <p id="d-remote-credential-hosts" class="hint credential-hosts">{{ line.before }}<quader-value-list [values]="line.hosts" [stop]="line.stop" />{{ line.after }}</p>
             } @else {
               <p id="d-remote-credential-hosts" class="hint credential-hosts"></p>
             }

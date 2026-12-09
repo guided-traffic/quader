@@ -8,16 +8,23 @@ import { ChangeDetectionStrategy, Component, LOCALE_ID, computed, inject, input 
  */
 export interface AroundValue {
   readonly before: string;
+  /** The punctuation mark right after the value ("." of "… sent to auth.docker.io."), which stays on its line (`with-stop`, R-UI-171). */
+  readonly stop: string;
   readonly after: string;
 }
 
 /** A mark no translation holds, standing for the value while the sentence is split. */
 const MARK = '\u0000';
+/** A punctuation mark that follows a value and stays on its line. */
+const STOP = /^[.,:;)]/;
 
 export function aroundValue(sentence: (value: string) => string): AroundValue {
   const text = sentence(MARK);
   const at = text.indexOf(MARK);
-  return at < 0 ? { before: text, after: '' } : { before: text.slice(0, at), after: text.slice(at + MARK.length) };
+  if (at < 0) return { before: text, stop: '', after: '' };
+  const after = text.slice(at + MARK.length);
+  const stop = STOP.test(after) ? after[0]! : '';
+  return { before: text.slice(0, at), stop, after: after.slice(stop.length) };
 }
 
 /**
@@ -34,7 +41,6 @@ export interface ValueText {
 /** The marks of the slots while a sentence is split: characters of the private use area, which no translation holds. */
 const SLOT = (i: number): string => String.fromCharCode(0xe000 + i);
 const SLOTS = /[\ue000-\uefff]/g;
-const STOP = /^[.,:;)]/;
 
 /**
  * Builds a sentence whose slots are values (Q-UI-1213): a string slot is a value, set as `<code translate="no">`; a ValueText slot is a
@@ -107,15 +113,19 @@ export class ValueTextView {
 
 /**
  * Values as one list of the reader's language, "registry-1.docker.io and auth.docker.io", each a value of running text (Q-UI-1213): a
- * host, a key or a path that stands in a sentence keeps its hyphens and dots on one line while it fits on one.
+ * host, a key or a path that stands in a sentence keeps its hyphens and dots on one line while it fits on one. `stop` is the punctuation
+ * mark after the list (`AroundValue.stop`): it stands with the last value in `with-stop`, so it never begins a line alone (R-UI-171).
  */
 @Component({
   selector: 'quader-value-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `@for (p of parts(); track $index) {@if (p.type === 'element') {<code translate="no">{{ p.value }}</code>} @else {{{ p.value }}}}`,
+  template: `@for (p of parts(); track $index) {@if (p.type === 'element') {@if ($last && stop()) {<span class="with-stop"><code translate="no">{{ p.value }}</code>{{ stop() }}</span>} @else {<code translate="no">{{ p.value }}</code>}} @else {{{ p.value }}}}@if (stop() && !endsWithValue()) {{{ stop() }}}`,
 })
 export class ValueList {
   private readonly locale = inject(LOCALE_ID);
   readonly values = input.required<readonly string[]>();
+  readonly stop = input('');
   protected readonly parts = computed(() => new Intl.ListFormat(this.locale, { type: 'conjunction' }).formatToParts(this.values()));
+  /** The list ends with a value, as every list of the reader's languages does; the stop follows the list's last part otherwise. */
+  protected readonly endsWithValue = computed(() => this.parts().at(-1)?.type === 'element');
 }
