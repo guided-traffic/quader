@@ -30,9 +30,10 @@ const (
 	// KindDispatch is the periodic task that enqueues the due passes: queue QueueDispatch, exclusive under its name, every
 	// minute.
 	KindDispatch = "mirror-dispatch"
-	// QueueDispatch is the queue of the dispatch: the maintenance queue, so that hours-long passes holding the slots of the
-	// queue mirror cannot starve the one-minute task that enqueues the next passes (Q-ARCH-321).
-	QueueDispatch = "maintenance"
+	// QueueDispatch is the queue of the dispatch: the queue dispatch of the tasks that queue other queues' work, so that neither
+	// hours-long passes holding the slots of the queue mirror (Q-ARCH-321) nor an hours-long task of the queue maintenance (the
+	// orphan sweep, gc-full, a scrub) holds back the one-minute task that enqueues the next passes (Q-ARCH-1106).
+	QueueDispatch = "dispatch"
 	// QueueMirror is the queue of the passes; its slots per claiming process are jobs.workers.mirror, and a pool of its own can
 	// claim it alone (ha-and-helm.md R-HA-062).
 	QueueMirror = "mirror"

@@ -26,7 +26,8 @@ import (
 // The download queue of the remote repositories (remote-curation.md R-CUR-010 to R-CUR-013, docs/developer/remote-curation.md R4): the
 // queue's service over PostgreSQL, built at its first use in every role (a web replica inserts rows and answers the API, a worker
 // runs them); the job remote-download, one attempt of one row on the queue downloads; the task remote-downloads-dispatch on the queue
-// maintenance; the format host's port for a probe's row (R-CUR-013) and the remote engine's for a client's failed fetch (Q-CUR-19).
+// dispatch (Q-ARCH-1106); the format host's port for a probe's row (R-CUR-013) and the remote engine's for a client's failed fetch
+// (Q-CUR-19).
 
 const (
 	// downloadRunTimeout bounds one attempt (R-REPO-065's bound of one download, R-CUR-011).
@@ -342,7 +343,7 @@ func (c clientFailures) ClientFailure(ctx context.Context, repoID int64, name, v
 }
 
 // registerDownloadJobs registers the kind remote-download (queue downloads, exclusive per row, one attempt, 30 minutes) and the task
-// remote-downloads-dispatch with its kind (queue maintenance, exclusive). The handlers find the queue's service and the mirror host at
+// remote-downloads-dispatch with its kind (queue dispatch, exclusive, Q-ARCH-1106). The handlers find the queue's service and the mirror host at
 // run time; only a worker and the role all claim their jobs.
 func (a *App) registerDownloadJobs(r *jobs.Registry) {
 	r.RegisterKind(remotecuration.KindDownload, jobs.KindSpec{
@@ -350,7 +351,7 @@ func (a *App) registerDownloadJobs(r *jobs.Registry) {
 		Handler: a.downloadHandler(),
 	})
 	r.RegisterKind(remotecuration.TaskDispatch, jobs.KindSpec{
-		Queue: "maintenance", DedupMode: jobs.Exclusive, MaxAttempts: 1, Handler: a.downloadsDispatchHandler(),
+		Queue: "dispatch", DedupMode: jobs.Exclusive, MaxAttempts: 1, Handler: a.downloadsDispatchHandler(),
 	})
 	spec := jobs.TaskSpec{Schedule: defaultDownloadsDispatchSchedule}
 	if c, ok := a.cfg.Maintenance.Tasks[remotecuration.TaskDispatch]; ok && c.Schedule != "" {

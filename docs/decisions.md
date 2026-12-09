@@ -10814,10 +10814,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-317 questions on [spec/architecture.md](spec/architecture.md).
+318 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 317 questions</summary>
+<summary>Q-ARCH: 318 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11138,6 +11138,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1103](spec/architecture.md#q-arch-1103--check-13-reaches-a-query-and-a-stated-refusal-and-asks-a-content-case-again-on-a-fresh-seeded-host) | Check 13 reaches a query and a stated refusal, and asks a content case again on a fresh, seeded host | Decided by the development agent | (a) `Host.NewRequest` splits a case's path at the first `?` and the request carries the query; `RouteAction.Refused` states, with the reason, the status a route answers a refusal of its own decision with, and a stated status that is the decision point's own, no refusal, or met by no case fails; the refused request runs on a fresh host its case's seed prepared, as a change case's refusal does, and the host's state (items, package rows and `rev_seq`, versions, notifications) after it is the state before it | — |
 | [Q-ARCH-1104](spec/architecture.md#q-arch-1104--three-tables-of-format-rows-share-one-installation-each-the-importer-the-download-budget-and-the-purgers) | Three tables of format rows share one installation each: the importer, the download budget and the purgers | Decided by the development agent | (a) One table per area whose rows are the formats, on one installation: every case names its own packages, counts what it changed rather than what the installation holds, and sets a stub's mode for its own name only; the one order a row relies on (a second run after the full import) is written in the table | — |
 | [Q-ARCH-1105](spec/architecture.md#q-arch-1105--check-17-holds-the-vulnerability-blocks-refusals-in-the-declared-error-shape) | Check 17 holds the vulnerability block's refusals in the declared error shape | Decided by the development agent | (a) Check 17's gate answers include `vulnerability_blocked` and `vulnerability_data_missing` as the gate builds them, and every answer is read in the declared error shape with the gate's code and text | — |
+| [Q-ARCH-1106](spec/architecture.md#q-arch-1106--the-tasks-that-queue-other-queues-work-have-a-queue-of-their-own) | The tasks that queue other queues' work have a queue of their own | Decided by the development agent | (a) A queue `dispatch` for `mirror-dispatch`, `remote-downloads-dispatch`, `cleanup-dispatch` and `deb-index-refresh`, one slot per worker by default. | — |
 
 </details>
 

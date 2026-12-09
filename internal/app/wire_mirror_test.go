@@ -8,15 +8,15 @@ import (
 	"github.com/guided-traffic/quader/internal/mirror"
 )
 
-// R-REPO-053 (Q-ARCH-321): the dispatch runs on the maintenance queue, so that passes that hold the slots of the queue mirror for
-// hours cannot starve it; the passes stay on the queue mirror; both are exclusive with one attempt, and the dispatch is a task that
-// runs every minute.
-func TestR_REPO_053_TheDispatchRunsOnTheMaintenanceQueue(t *testing.T) {
+// R-REPO-053 (Q-ARCH-321, Q-ARCH-1106): the dispatch runs on the queue dispatch, so that neither passes that hold the slots of the
+// queue mirror for hours nor an hours-long task of the queue maintenance can starve it; the passes stay on the queue mirror; both are
+// exclusive with one attempt, and the dispatch is a task that runs every minute.
+func TestR_REPO_053_TheDispatchRunsOnTheDispatchQueue(t *testing.T) {
 	a := &App{cfg: &config.Config{}}
 	r := jobs.NewRegistry()
 	a.registerMirrorJobs(r)
 	dispatch, ok := r.Kind(mirror.KindDispatch)
-	if !ok || dispatch.Queue != "maintenance" || dispatch.DedupMode != jobs.Exclusive || dispatch.MaxAttempts != 1 {
+	if !ok || dispatch.Queue != "dispatch" || dispatch.DedupMode != jobs.Exclusive || dispatch.MaxAttempts != 1 {
 		t.Errorf("dispatch: %+v", dispatch)
 	}
 	pass, ok := r.Kind(mirror.KindPass)

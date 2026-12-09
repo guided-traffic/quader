@@ -2779,6 +2779,13 @@
               "type": "integer",
               "x-quader-env": "QUADER_JOBS_WORKERS_DELIVERY"
             },
+            "dispatch": {
+              "default": 1,
+              "description": "The tasks that queue the work of other queues every minute, mirror-dispatch, remote-downloads-dispatch, cleanup-dispatch and deb-index-refresh (architecture.md Q-ARCH-1106): a queue of its own, so that an hours-long task of the queue maintenance (the orphan sweep, gc-full, a scrub) never holds back the mirror passes, the download queues, the cleanup runs and the Debian index builds they start; each run takes seconds, so one slot is enough.",
+              "minimum": 0,
+              "type": "integer",
+              "x-quader-env": "QUADER_JOBS_WORKERS_DISPATCH"
+            },
             "downloads": {
               "default": 4,
               "description": "The runs of the download queues of remote repositories, the job remote-download (remote-curation.md R-CUR-011): a queue of its own, so that downloads ahead of a client never wait behind the default queue's work; each run takes one of its repository's background slots (R-REPO-055).",

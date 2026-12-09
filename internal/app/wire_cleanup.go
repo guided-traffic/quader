@@ -16,8 +16,9 @@ import (
 
 // The cleanup rules (storage.md R-STOR-037 to R-STOR-042, docs/developer/cleanup.md): the engine over PostgreSQL, built at its first use
 // in every role (a web replica answers the API and queues runs, a worker runs them); the job cleanup-run on the queue default, one
-// attempt; the task cleanup-dispatch on the queue maintenance. The engine removes through the item store, which the files area builds
-// later, and asks the formats through the contract's optional VersionLiner and CleanupProtector (W82-B) and their view adapters.
+// attempt; the task cleanup-dispatch on the queue dispatch (Q-ARCH-1106). The engine removes through the item store, which the files
+// area builds later, and asks the formats through the contract's optional VersionLiner and CleanupProtector (W82-B) and their view
+// adapters.
 
 // cleanupState is the App's part of the engine, built once.
 type cleanupState struct {
@@ -154,7 +155,8 @@ func (f cleanupFormat) Withheld(ctx context.Context, repo string) (map[int64]boo
 }
 
 // registerCleanupJobs registers the kind cleanup-run (queue default, exclusive per run, one attempt: a lost worker fails the run) and
-// the task cleanup-dispatch with its kind (queue maintenance, exclusive, mutating: none is queued in the read-only maintenance mode).
+// the task cleanup-dispatch with its kind (queue dispatch, Q-ARCH-1106; exclusive, mutating: none is queued in the read-only maintenance
+// mode).
 func (a *App) registerCleanupJobs(r *jobs.Registry) {
 	r.RegisterKind(cleanup.JobKind, jobs.KindSpec{DedupMode: jobs.Exclusive, MaxAttempts: 1, Handler: func(ctx context.Context, run *jobs.Run) error {
 		svc, err := a.cleanupEngine()
@@ -164,7 +166,7 @@ func (a *App) registerCleanupJobs(r *jobs.Registry) {
 		return svc.RunJob(ctx, run)
 	}})
 	r.RegisterKind(cleanup.TaskDispatch, jobs.KindSpec{
-		Queue: "maintenance", DedupMode: jobs.Exclusive, MaxAttempts: 1,
+		Queue: "dispatch", DedupMode: jobs.Exclusive, MaxAttempts: 1,
 		Handler: func(ctx context.Context, run *jobs.Run) error {
 			svc, err := a.cleanupEngine()
 			if err != nil {

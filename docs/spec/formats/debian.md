@@ -1408,7 +1408,7 @@ Priority: **P2** · Covers: PKG-DEB-023
   rules or settings, and a change of a member that is a remote's keys or patterns, without delay (an earlier run time moves a
   waiting job, Q-ARCH-384); a write of manual claims, in its transaction, for every virtual Debian repository that lists the
   repository and for every one when a global claim changed (`repository.RegisterClaimsChangedHook`, Q-DEB-65); and the periodic task
-  `deb-index-refresh` (queue `maintenance`, every minute, `exclusive`), which enqueues a `deb-index` job for each virtual
+  `deb-index-refresh` (queue `dispatch`, [architecture.md](../architecture.md) Q-ARCH-1106, every minute, `exclusive`), which enqueues a `deb-index` job for each virtual
   repository whose last check is older than its `virtual.mergedMetadataTtlSeconds`, so a change upstream reaches the virtual
   repository without a client request (Q-DEB-21). The task enqueues and deletes nothing itself (Q-DEB-33).
 - **Remote members during a build.** Their release documents and index files go through the remote engine as background requests:

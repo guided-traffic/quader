@@ -383,11 +383,11 @@ func (r *rig) replica(name, role string, extra ...string) *testenv.Replica {
 	return r.st.Start(r.t, testenv.ReplicaOptions{Name: name, Role: role, Env: extra, DialOverride: r.dial, Mirror: r.override})
 }
 
-// runner is a process that claims the queue mirror (R-REPO-053, R-HA-062) and the queue maintenance, where the dispatch
-// runs (Q-ARCH-321): the suite has no other worker.
+// runner is a process that claims the queue mirror (R-REPO-053, R-HA-062) and the queue dispatch, where the dispatch runs
+// (Q-ARCH-1106): the suite has no other worker, and no task of the queue maintenance runs in it.
 func (r *rig) runner(name string, extra ...string) *testenv.Replica {
 	r.t.Helper()
-	return r.replica(name, "worker", append([]string{`QUADER_JOBS_QUEUES=["mirror","maintenance"]`}, extra...)...)
+	return r.replica(name, "worker", append([]string{`QUADER_JOBS_QUEUES=["mirror","dispatch"]`}, extra...)...)
 }
 
 // web is a client-serving process: the package protocols and the management API, no jobs.

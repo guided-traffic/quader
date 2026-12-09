@@ -4912,8 +4912,8 @@ Priority: **MVP** · Covers: quader-only
   R-ARCH-016) on their own queue `mirror`. Whatever process claims that queue runs them: every process that claims jobs, or
   a pool of its own that claims only this queue ([ha-and-helm.md](ha-and-helm.md) R-HA-062). A process that serves clients
   and claims no jobs only enqueues and reads the state. Nothing below depends on which process that is.
-- **Dispatch.** The periodic task `mirror-dispatch` (every minute, queue `maintenance` so that passes that hold the slots of
-  the queue `mirror` for hours cannot starve it, Q-ARCH-321, `exclusive`; [architecture.md](architecture.md) R-ARCH-016) ensures a `mirror_state` row for every remote repository in mode `mirror`
+- **Dispatch.** The periodic task `mirror-dispatch` (every minute, queue `dispatch` so that neither passes that hold the slots
+  of the queue `mirror` for hours nor a task of hours in the queue `maintenance` can starve it, Q-ARCH-321, Q-ARCH-1106, `exclusive`; [architecture.md](architecture.md) R-ARCH-016) ensures a `mirror_state` row for every remote repository in mode `mirror`
   of the repository snapshot and enqueues a `mirror-pass` job under the dedup key `mirror-pass:<repository id>`
   (`exclusive`) for every row that is due: not paused, `next_pass_at` passed or a pass requested (R-REPO-056), and
   `rate_limited_until` passed. One pass per repository runs at a time; an enqueue while one is queued or running returns it. A

@@ -468,6 +468,8 @@ The mechanisms of this page add:
   does not check that the old installation is stopped.
 - [H-2883](#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens): a copy restored from a backup accepts the
   original's Quader tokens.
+- [H-2893](#h-2893--the-journal-waits-behind-a-maintenance-task-of-hours-where-one-slot-runs-maintenance): the journal waits behind a
+  maintenance task of hours where one slot runs maintenance.
 
 ### H-569 · Upstream, storage and format settings of a repository come back with a restore
 
@@ -536,3 +538,20 @@ copy does with them: end them, keep them (a disaster-recovery copy takes over it
 where a backup is restored as a second installation that the source's callers reach (a staging copy, a test of the backup); dormant where
 the source is restored in its own place. What makes it real: a token that leaked at the source, used against a copy guarded less well, or a
 token revoked at the source after the copy was made.
+
+### H-2893 · The journal waits behind a maintenance task of hours where one slot runs maintenance
+
+Component: the shipping of the revocation journal ([R-HA-054](../spec/ha-and-helm.md#r-ha-054--revocation-journal-in-object-storage) "Outbox and shipping",
+[Q-HA-144](../spec/ha-and-helm.md#q-ha-144--how-the-shipper-is-triggered-and-what---credentials-file-holds)), the job
+`revocation-journal-ship` on the queue `maintenance` ([journal.go](../../internal/jobs/journal.go)). Subject: an access removal that
+commits while every slot of `maintenance` is held by a task of hours: the orphan sweep (its settle wait and its walk of every object of
+every connection), `gc-full`, the scrub. The timer queues the shipper's job every `ship_interval` (5 s by default) while the outbox holds a row, the job waits behind
+the long task, and the removal lies in `revocation_outbox` in PostgreSQL alone meanwhile. A restore that replaces the database in that
+window undoes the removal ([H-37](../spec/ha-and-helm.md#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants)): the
+window is the long task's hours instead of the interval. Live where every process that claims `maintenance` has its one slot (the default
+of `jobs.workers.maintenance`) busy with such a task: an installation with one worker, or a worker pool of one; dormant while another slot
+is free. What makes it real: a database lost during a sweep, and a removal of the same hours. Mitigation: a second slot
+(`jobs.workers.maintenance: 2`) or a second worker, and the gauge `quader_revocation_journal_pending`, which shows the rows that wait and
+the age of the oldest. Found with
+[Q-ARCH-1106](../spec/architecture.md#q-arch-1106--the-tasks-that-queue-other-queues-work-have-a-queue-of-their-own), which took the
+tasks that only queue other queues' work off `maintenance` for the same wait; the shipper writes to the stores itself and stayed.

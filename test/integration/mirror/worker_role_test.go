@@ -78,9 +78,9 @@ func TestR_REPO_055_AWorkerRunsAPassThroughItsOwnEngineAgainstTheNpmUpstream(t *
 	st.Repository(repoKey, "remote", "npm", string(raw))
 
 	// No MirrorOverride: the host is the one the composition root builds for a worker. The worker claims the queue mirror
-	// for the pass and maintenance for the dispatch, which runs there (Q-ARCH-321).
+	// for the pass and the queue dispatch for the dispatch, which runs there (Q-ARCH-1106).
 	rep := st.Start(t, testenv.ReplicaOptions{
-		Name: "worker-1", Role: "worker", Env: append(append([]string{}, fastJobs...), `QUADER_JOBS_QUEUES=["mirror","maintenance"]`),
+		Name: "worker-1", Role: "worker", Env: append(append([]string{}, fastJobs...), `QUADER_JOBS_QUEUES=["mirror","dispatch"]`),
 	})
 	dispatch := func() {
 		if _, err := rep.App.Queue().EnqueueNow(context.Background(), jobs.EnqueueSpec{Kind: mirror.KindDispatch}); err != nil {

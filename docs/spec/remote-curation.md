@@ -902,7 +902,7 @@ Priority: **P1** · Covers: RMT-027
 - **Execution.** At most `proxy.downloads.per_repository` (4) rows of a repository are `running` at once; the rest wait, in the order of
   their creation, rows of a person and of a request before rows of a bulk, of a sync and of a probe (Q-CUR-247). A row becomes `running` when its repository has a
   free place: at its insert, at the end of another row's run (in that run's settling transaction), and by the task `remote-downloads-dispatch`
-  (every minute, on the queue `maintenance` as the mirror's dispatch, R-OPS-019) for rows whose `not_before` came. Each run is one job `remote-download` on the queue `downloads`
+  (every minute, on the queue `dispatch` as the mirror's dispatch, [architecture.md](architecture.md) Q-ARCH-1106, R-OPS-019) for rows whose `not_before` came. Each run is one job `remote-download` on the queue `downloads`
   (`jobs.workers.downloads`, 4 per replica by default), `MaxAttempts 1`, exclusive per row, 30 minutes (R-REPO-065's bounds of one
   download: at most 1,000 files, at most the repository's `limits.maxArtifactBytes`). Every start takes the repository's row with
   `FOR NO KEY UPDATE` first, so the bound holds across replicas ([Q-CUR-82](#q-cur-82--the-bound-of-running-rows-holds-across-replicas-by-the-repositorys-row-lock)). The job of R-REPO-065,
@@ -5073,9 +5073,9 @@ counter lags its fold. What makes it real: a bound close to the repository's siz
 ### H-2034 · A dispatch without the remote engine does not see that a repository is offline
 
 Component: the look of the dispatch at a due sync (R-CUR-027). Subject: an offline remote (R-REPO-030). Dormant: the task runs on the
-queue `maintenance`, which a `worker` claims, and a worker builds the remote engine. A process that runs the task without it (a role
-that claims the queue `maintenance` and builds no engine) treats the repository as online: the run starts, its expansion fails or its
-rows end `skipped`, and the sync's last outcome reads `started`. What makes it real: such a role running the maintenance queue.
+queue `dispatch` (Q-ARCH-1106), which a `worker` claims, and a worker builds the remote engine. A process that runs the task without it
+(a role that claims the queue `dispatch` and builds no engine) treats the repository as online: the run starts, its expansion fails or
+its rows end `skipped`, and the sync's last outcome reads `started`. What makes it real: such a role running the queue `dispatch`.
 
 ### H-1884 · An account that lifts an upstream's limit is offered only where the preset says so
 

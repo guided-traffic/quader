@@ -83,8 +83,8 @@ func (a *App) wireMirror(_ context.Context, in infra, repo repositoryArea) (mirr
 	return mirrorArea{engine: &lazyMirror{make: build}}, nil
 }
 
-// registerMirrorJobs registers the kinds mirror-dispatch and mirror-pass (queue mirror, exclusive, MaxAttempts 1, no timeout)
-// and the dispatch task. A pass is continued by the next dispatch after a failure, a release or a crash, never by the job
+// registerMirrorJobs registers the kinds mirror-dispatch (queue dispatch) and mirror-pass (queue mirror), exclusive, MaxAttempts 1,
+// no timeout, and the dispatch task. A pass is continued by the next dispatch after a failure, a release or a crash, never by the job
 // framework's retries (R-REPO-053, Q-REPO-136). The handlers find the engine at run time; a process that claims no job has
 // none, and none runs a job of this queue there.
 func (a *App) registerMirrorJobs(r *jobs.Registry) {

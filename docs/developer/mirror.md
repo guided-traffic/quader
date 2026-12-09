@@ -163,7 +163,7 @@ PostgreSQL through `mirror.Store`.
 
 ### How a pass runs
 
-1. **The dispatch** (every minute, exclusive, on the queue `maintenance`, Q-ARCH-321; it fails with the cause when `Host.Ready` errs, Q-ARCH-320): lists the snapshot, ensures a `mirror_state` row for every remote in mode mirror,
+1. **The dispatch** (every minute, exclusive, on the queue `dispatch`, Q-ARCH-1106; it fails with the cause when `Host.Ready` errs, Q-ARCH-320): lists the snapshot, ensures a `mirror_state` row for every remote in mode mirror,
    clears the pass and the pending names of every remote repository of the snapshot that left the mode (Q-REPO-162; an empty snapshot clears nothing), reads the rows that are due
    (`next_pass_at` passed or null, or a request, and no `rate_limited_until` ahead, nor an `until` of the repository's
    `remote_download_limits` row) and enqueues `mirror-pass` under `PassKey` for
@@ -277,8 +277,8 @@ stay: they prove the fence, the lost lease, the pause and the mode switch at the
 
 **The rig** ([rig_test.go](../../test/integration/mirror/rig_test.go)). `newRig` starts the stack, the stub as a TLS server in the test process
 behind a recorder (`traffic`: every request with its time, host, path, query and credential scheme, and the tarball requests in flight), and the
-repository `npm-mirror` (or a NuGet remote, `newNugetRig`). `rig.runner` is a `worker` that claims the queue `mirror` alone
-(`QUADER_JOBS_QUEUES=["mirror"]`), `rig.web` a client-serving replica; neither has a fake host, so the passes run through the real
+repository `npm-mirror` (or a NuGet remote, `newNugetRig`). `rig.runner` is a `worker` that claims the queues `mirror` and
+`dispatch`, where the dispatch runs (`QUADER_JOBS_QUEUES=["mirror","dispatch"]`, Q-ARCH-1106), `rig.web` a client-serving replica; neither has a fake host, so the passes run through the real
 `mirror.Host`. The state row of the repository is created with `next_pass_at` an hour ahead, so that the dispatch the scheduler runs when a
 replica starts starts nothing: `rig.pass` makes the pass due and dispatches, and `waitPass` waits for a `mirror-pass` job created after a time to
 end with an outcome (the job's result is the summary; `last_pass.startedAt` has whole seconds only).

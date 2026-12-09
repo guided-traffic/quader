@@ -18,8 +18,8 @@ const (
 	// directory and index path). Its handler is [RunRemoteParseJob] (remote_parse.go).
 	RemoteParseJobKind = "deb-remote-parse"
 	// RefreshTaskName is the periodic task that enqueues what is due: retention of a repository, the check of a virtual repository, a
-	// remote's housekeeping (queue maintenance, every minute, exclusive). It deletes nothing itself (Q-DEB-33). Its handler is
-	// [runRefresh] (refresh.go).
+	// remote's housekeeping (queue dispatch, every minute, exclusive; architecture.md Q-ARCH-1106). It deletes nothing itself
+	// (Q-DEB-33). Its handler is [runRefresh] (refresh.go).
 	RefreshTaskName = "deb-index-refresh"
 )
 
@@ -76,7 +76,7 @@ func RegisterJobs(r *jobs.Registry, remote Handlers) {
 		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: remoteParseTimeout, Handler: parse,
 	})
 	r.RegisterKind(RefreshTaskName, jobs.KindSpec{
-		Queue: "maintenance", DedupMode: jobs.Exclusive, MaxAttempts: 3, Timeout: refreshTimeout, Handler: runRefresh(refresh, remote.Indexer),
+		Queue: "dispatch", DedupMode: jobs.Exclusive, MaxAttempts: 3, Timeout: refreshTimeout, Handler: runRefresh(refresh, remote.Indexer),
 	})
 	r.RegisterTask(RefreshTaskName, jobs.TaskSpec{Schedule: RefreshSchedule})
 }

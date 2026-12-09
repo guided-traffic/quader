@@ -6724,7 +6724,7 @@ Priority: **P1** · Covers: RET-011, RET-012, RET-018
   queue `default` (exclusive per run, one attempt), claimed by a `worker` (R-STOR-046).
 - **Schedules** use the dialect of R-STOR-025 (five fields, UTC, day of week 0-6 or `SUN`-`SAT`; `invalid_schedule` otherwise). A
   schedule two of whose fire times within the 1,461 days after the save lie closer than `cleanup.min_schedule_interval` answers
-  `422 schedule_too_frequent`. The task `cleanup-dispatch` (every minute, queue `maintenance`, mutating: none is queued in the read-only
+  `422 schedule_too_frequent`. The task `cleanup-dispatch` (every minute, queue `dispatch` ([architecture.md](architecture.md) Q-ARCH-1106), mutating: none is queued in the read-only
   maintenance mode, R-OPS-024) queues a run of every enabled rule whose `next_run_at` came, moves a permanent rule's to its next fire
   time and clears a one-time rule's; a rule with an open run skips that slot.
 - **One run per rule** (the unique index of the open runs; a second trigger answers `409 cleanup_run_active`). **At most

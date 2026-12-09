@@ -3928,13 +3928,14 @@ kind belongs to one queue, and
 | `maintenance` | the scheduled housekeeping: `gc`, `gc-full`, sweeps, cleanups, prunes, `data_migration_*`, `secrets-reencrypt`, `vuln-findings-retention`, `vuln-dismissal-expiry` | 1 |
 | `index` | `nuget-symbol-index` and later index builds | 2 |
 | `delivery` | webhook deliveries (P1) | 8 |
-| `mirror` | `mirror-pass` (phase 6b); `mirror-dispatch` runs on `maintenance` (Q-ARCH-321) | 2 |
+| `mirror` | `mirror-pass` (phase 6b); `mirror-dispatch` runs on `dispatch` (Q-ARCH-321, Q-ARCH-1106) | 2 |
 | `vuln` | the advisory sync: `vuln-sync-osv`, `vuln-sync-osv-full`, `vuln-sync-kev`, `vuln-sync-eol` | 1 |
 | `malware` | the malware scanning's job and its database task ([malware-scanning.md](malware-scanning.md) R-MAL-004, R-MAL-010) | 1 |
 | `signatures` | `signature-verify`, `signature-trust`, `signature-trust-root` ([signatures.md](signatures.md) R-SIG-011, R-SIG-012, R-SIG-017) | 1 |
 | `signing` | `signing` ([signatures.md](signatures.md) R-SIG-049) | 1 |
 | `downloads` | `remote-download` ([remote-curation.md](remote-curation.md) R-CUR-011) | 4 |
 | `contents` | the reads of a stored package's contents: `deb-contents`, `nuget-contents` ([Q-ARCH-1079](#q-arch-1079--the-reads-of-a-stored-packages-contents-have-a-queue-of-their-own)) | 4 |
+| `dispatch` | the tasks that queue other queues' work every minute: `mirror-dispatch`, `remote-downloads-dispatch`, `cleanup-dispatch`, `deb-index-refresh` ([Q-ARCH-1106](#q-arch-1106--the-tasks-that-queue-other-queues-work-have-a-queue-of-their-own)) | 1 |
 
 - **Which queues a process claims.** `jobs.queues` lists the queues a worker claims; empty (the default) means every
   queue. `jobs.exclude_queues` lists queues a worker does not claim; empty (the default) excludes none. Setting both, or
@@ -4118,7 +4119,7 @@ Normative rules:
 | `vuln-rescan` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-011 (from M4b) | Dedup key `vuln-rescan:<repository id>`, `coalesce`; its manual trigger answers `409` with the waiting job. A run that finds other scanning inputs of its repository at its end than at its start runs again before it ends; a change after that waits as the job behind it (Q-VULN-18). |
 | `vuln-findings-retention` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-014 (from M4b) | `exclusive` under its name; deletes in batches |
 | `vuln-dismissal-expiry` | [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-031 | `exclusive` under its name; returns ended dismissals in batches of 500 |
-| `mirror-dispatch` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053 (phase 6b) | Queue `maintenance` (Q-ARCH-321), `exclusive` under its name, every minute. Ensures a `mirror_state` row per remote in mode `mirror` and enqueues the due passes. |
+| `mirror-dispatch` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053 (phase 6b) | Queue `dispatch` (Q-ARCH-321, Q-ARCH-1106), `exclusive` under its name, every minute. Ensures a `mirror_state` row per remote in mode `mirror` and enqueues the due passes. |
 | `mirror-pass` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-053 (phase 6b) | Queue `mirror`, which any process that claims jobs, or a pool of its own ([ha-and-helm.md](ha-and-helm.md) R-HA-062), claims. Dedup key `mirror-pass:<repository id>`, `exclusive`; `MaxAttempts: 1`, no timeout. The pass's state lives in `mirror_state` and `mirror_pending`, not in the job's checkpoint, so that a pass outlives its jobs: a release continues it in another process that claims the queue, and a lost lease, a failure or a long rate-limit wait end the job and the next dispatch continues it under the fence of Q-ARCH-287. |
 
 Tasks of other pages, such as those in R-OPS-019's table, register their kinds by the same rule.
@@ -10945,7 +10946,9 @@ The seam of the engine now names `ErrShuttingDown` (a request the process's shut
 
 ### Q-ARCH-321 · The dispatch runs on the maintenance queue
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Superseded in part
+by [Q-ARCH-1106](#q-arch-1106--the-tasks-that-queue-other-queues-work-have-a-queue-of-their-own): the dispatch runs on the queue
+`dispatch`, because `maintenance` holds tasks of hours as well.
 
 The dispatch and the passes shared the two slots of the queue `mirror`; two passes of hours held both, and the one-minute task that enqueues the next passes (and so a pass after a failure, a deferral or a crash) waited behind them.
 
@@ -14730,6 +14733,42 @@ on npm, in `test/integration/vulnblock`.
 
 **Applied:** [checks_malware.go](../../internal/formats/formattest/checks_malware.go) (`gateRefusals`, `judgeGateShape`), the test
 format's `RewordsGateRefusals` (`TestR_VULN_016_KitCheck17RefusalsOfTheVulnerabilityBlock`).
+### Q-ARCH-1106 · The tasks that queue other queues' work have a queue of their own
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+[R-ARCH-016](#r-arch-016--background-job-framework-on-postgresql), supersedes
+[Q-ARCH-321](#q-arch-321--the-dispatch-runs-on-the-maintenance-queue) in part.
+
+Q-ARCH-321 moved `mirror-dispatch` to `maintenance` on the assumption that it shares that queue with tasks of a minute. It does not:
+`maintenance` (one slot per worker) also runs the orphan sweep, which walks every object of every connection, `gc-full`, the hourly
+scrub and the data migrations. With the mirror's integration tests at a load of about 100 (2026-12-09) the orphan sweep that a fresh
+database's first scheduler tick queued held the one slot of the suite's only worker until it shut down, and the `mirror-dispatch`
+queued 21 s later never started, so the pass the test waited for was never queued. In an installation with one worker the same holds
+for the hours a sweep of a large store takes, and for three more tasks whose whole work is to queue other queues' jobs every minute:
+`remote-downloads-dispatch` (the download queues of R-CUR-011), `cleanup-dispatch` (the cleanup runs of R-STOR-040) and
+`deb-index-refresh` (the due Debian builds, among them a virtual repository's check of R-DEB-026, whose delay bound counts in
+seconds).
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A queue `dispatch` for the four tasks, its slots in `jobs.workers.dispatch` (1 by default) (chosen)** | No task of hours ever holds their slot; one run takes seconds, so one slot per worker is enough; a worker pool may claim it like any queue ([ha-and-helm.md](ha-and-helm.md) R-HA-062) | One more queue and setting |
+| (b) Two slots on `maintenance` | No new queue | The sweep and `gc-full` or a scrub hold both, and the next long task makes it three |
+| (c) `mirror-dispatch` alone on a queue of its own | The finding's task only | The other three wait behind the sweep the same way |
+| (d) The test environment schedules no sweep | No change of the product | An installation's mirror, downloads, cleanups and Debian builds still stop for the sweep's hours |
+
+**Choice:** (a) A queue `dispatch` for `mirror-dispatch`, `remote-downloads-dispatch`, `cleanup-dispatch` and `deb-index-refresh`, one
+slot per worker by default.
+
+**Rationale:** a task that only queues work must not wait for work, of its own kind or of any other (the reason of
+Q-ARCH-321, applied to the queue it moved to). The queue holds the tasks whose work is to read state and queue other queues' jobs on a
+schedule of a minute; a task that does the work itself (`storage-reconcile`, `quota-watch`, the retentions) stays in `maintenance`.
+
+**Applied in the spec:** R-ARCH-016's queues and the task row of `mirror-dispatch`; [repositories-and-proxy.md](repositories-and-proxy.md)
+R-REPO-053; [storage.md](storage.md) R-STOR-040; [operations-and-observability.md](operations-and-observability.md) the table of tasks.
+Code: [jobs.go](../../internal/config/jobs.go) (`jobs.workers.dispatch`), [mirror.go](../../internal/mirror/mirror.go)
+(`QueueDispatch`), [wire_remote_downloads.go](../../internal/app/wire_remote_downloads.go),
+[wire_cleanup.go](../../internal/app/wire_cleanup.go), [jobs.go](../../internal/formatdata/deb/jobs.go), the chart's list of queues
+([_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl)). Test: `TestR_ARCH_016_TheDispatchersHaveAQueueOfTheirOwn`.
 
 ## What this does not cover
 
