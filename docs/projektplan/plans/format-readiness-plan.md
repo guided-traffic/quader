@@ -144,7 +144,9 @@ leave room for at least eight average formats before the next cut.
 
 ### Step 7 · Plan and the open items that a new format would copy (1 builder-day)
 
-- [FULL.md](../FULL.md) statuses brought up to date: block C's items built 2026-12-06/07 and the part of M12 that T-24 built still read ⚪.
+- The spec pages' status lines that still call built requirements open: `storage.md` l.3-4 (R-STOR-029's thresholds),
+  `api-and-ui.md` l.3-7 (R-API-026's properties, R-API-046), `ci-federation.md` l.6 (R-CI-027 for GitHub),
+  `developer/built-features.md` l.115-117 (found 2026-12-09 when [FULL.md](../FULL.md) block C was brought up to date).
 - Before formats, because each new format's page or screen would copy the gap: the manual's examples that put a token on the command
   line ([open.md](../open.md#2--open-work-not-started)), and the vulnerability coverage line that says "N not covered" without the reason.
 - Everything else of [open.md](../open.md) sections 2 to 4 is not a precondition of a new format and keeps its place there.

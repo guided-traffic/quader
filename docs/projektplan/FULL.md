@@ -1,7 +1,7 @@
 # Quader · Full product plan after the beta
 
 **Status:** ⚪ not started · 🟡 in progress or partly done · 🟢 done
-**Last updated:** 2026-11-28
+**Last updated:** 2026-12-09
 
 Everything that goes beyond the beta release in [the roadmap](../coverage/roadmap.md): the beta phase, the remaining
 registry types, and platform features. Releases after the beta are cut by Semantic Release from the
@@ -23,7 +23,7 @@ repositories) before it counts as done.
 | [A · Beta phase](#a--beta-phase) | Beta feedback, upgrade path, import tooling, user documentation | 🟡 |
 | [L · Local LLM models](#l--local-llm-models-first-after-the-beta-features) | **The first topic after the beta features** (owner, 2026-11-28): Hugging Face, Ollama, OCI model artifacts | ⚪ |
 | [B · Registries after the beta](#b--registries-after-the-beta-p1) | Ansible Galaxy first, then, after block L, generic, PyPI, Helm, OCI/Docker, Go, Maven | 🟡 |
-| [C · Platform features](#c--platform-features-p1) | npm/NuGet completion, retention, search, webhooks, identity breadth, HA breadth, curation | ⚪ |
+| [C · Platform features](#c--platform-features-p1) | npm/NuGet completion, retention, search, webhooks, identity breadth, HA breadth, curation | 🟡 |
 | [D · Further registries](#d--further-registries-p2) | 37 more registry types | ⚪ |
 | [E · Further platform work](#e--further-platform-work-p2) | Replication, query language, more storage back ends, … | ⚪ |
 | [F · Later](#f--later) | Federation, distribution, license scanning and SBOMs | ⚪ |
@@ -163,23 +163,23 @@ Milestones of the [roadmap](../coverage/roadmap.md#p1-platform-milestones); they
 parallel.
 
 ### M6 · npm and NuGet completion
-- ⚪ `npm login` (web and legacy flows), `npm search`, deprecate, single-version documents
-- ⚪ npm audit forwarding to the upstream as an opt-in (Quader answers audits from its own advisory data from beta phase 6), external dependency rewrite, metadata recalculation, upload without the npm client
-- ⚪ Further upstream registries with their own credentials
-- ⚪ NuGet autocomplete, symbol server and symbol proxy
-- ⚪ NuGet vulnerability information passed through from the upstream and in registrations (Quader's own `VulnerabilityInfo` ships in beta phase 6), embedded icon, license and README, metadata reindex
+- 🟡 `npm login` (web and legacy flows), `npm search`, deprecate, single-version documents — open: `npm search` (R-NPM-037)
+- 🟡 npm audit forwarding to the upstream as an opt-in (Quader answers audits from its own advisory data from beta phase 6), external dependency rewrite, metadata recalculation, upload without the npm client — open: R-NPM-034, R-NPM-035, R-NPM-036
+- 🟢 Further upstream registries with their own credentials
+- 🟢 NuGet autocomplete, symbol server and symbol proxy
+- 🟡 NuGet vulnerability information passed through from the upstream and in registrations (Quader's own `VulnerabilityInfo` ships in beta phase 6), embedded icon, license and README, metadata reindex — open: R-NUGET-023's `upstream` mode, R-VULN-032, R-NUGET-025's re-parse
 - ⚪ Revisit pnpm 11 and 12 unpublishing through a virtual repository (Q-NPM-49 point 5): whether a write through a virtual repository may accept the merge's _rev for packages only the deployment target holds
-- ⚪ Integration and e2e tests extended for every addition
+- 🟡 Integration and e2e tests extended for every addition — for what is built
 
 ### M7 · Storage lifecycle and retention
-- ⚪ Cleanup and retention policies with dry run
-- ⚪ Storage accounting and quotas
-- ⚪ Cleanup of unused cached remote content; trash can
+- 🟢 Cleanup and retention policies with dry run
+- 🟢 Storage accounting and quotas
+- 🟡 Cleanup of unused cached remote content; trash can — open: the trash can (R-STOR-022, R-STOR-023)
 
 ### M8 · Content operations and search
-- ⚪ Copy, move and properties on files and packages
-- ⚪ Checksum files, folder listings, chunked upload sessions
-- ⚪ Search API and search in the UI (spec page to write)
+- 🟡 Copy, move and properties on files and packages — open: copy and move (R-STOR-019, R-API-027, R-UI-013)
+- 🟢 Checksum files, folder listings, chunked upload sessions
+- 🟡 Search API and search in the UI (R-API-028, R-UI-015) — open: the `property` filter
 
 ### M9 · Automation and integration
 - ⚪ Webhooks with signed payloads, retries and delivery log
@@ -192,12 +192,12 @@ parallel.
   ([Q-UI-585](../spec/api-and-ui.md#q-ui-585--a-person-who-has-never-signed-in-is-not-found-and-the-field-says-so))
 
 ### M10 · Identity, access and CI breadth
-- ⚪ SCIM provisioning of users and groups; auto-join groups; deactivation of dormant users
-- ⚪ Further administrator roles: security administrator, repository and webhook administrators (the auditor is in the beta, owner 2026-11-02)
-- ⚪ Delegated administration: delegated policy and CI-mapping management (projects moved into the beta as [phase 5a](../coverage/roadmap.md#after-the-beta-p1), owner 2026-11-02)
-- ⚪ Token rotation and last-used tracking; browser login handoff for other command-line tools
-- ⚪ Further CI identity providers: GitHub Actions and generic OIDC issuers; CI setup snippets
-- ⚪ npm trusted publishing and provenance from CI
+- 🟢 SCIM provisioning of users and groups; auto-join groups; deactivation of dormant users
+- 🟢 Further administrator roles: security administrator, repository and webhook administrators (the auditor is in the beta, owner 2026-11-02)
+- 🟢 Delegated administration: delegated policy and CI-mapping management (projects moved into the beta as [phase 5a](../coverage/roadmap.md#after-the-beta-p1), owner 2026-11-02)
+- 🟢 Token rotation and last-used tracking; browser login handoff for other command-line tools
+- 🟡 Further CI identity providers: GitHub Actions and generic OIDC issuers; CI setup snippets — open: a delegated mapping's snippet (R-CI-027)
+- 🟡 npm trusted publishing and provenance from CI — open: the token exchange (R-NPM-022)
 - ⚪ **To be discussed with the owner, not decided:** resolving a GitLab group's ID to the IDs of its subgroups, so a
   mapping can pin a whole group by immutable ID (GitLab's ID tokens carry only the direct namespace's ID, H-27, observed on
   GitLab 19.0.1). Parked by the owner on 2026-11-02, explicitly without confirming that it is built. His first thought:
@@ -206,15 +206,15 @@ parallel.
   `namespace_id`s or, on a self-managed instance, by a path glob ([ci-pipelines.md](../manual/use/ci-pipelines.md#give-a-group-read-access))
 
 ### M11 · HA and deployment breadth
-- ⚪ Worker pools: further splits of the worker role by job queue
-- ⚪ Valkey primary-endpoint mode (managed Valkey without Sentinel access)
+- 🟢 Worker pools: further splits of the worker role by job queue
+- 🟢 Valkey primary-endpoint mode (managed Valkey without Sentinel access)
 - ⚪ Separate origin for package content in the browser
-- ⚪ Restore that reuses an existing blob store
-- ⚪ Container installation without Kubernetes (documented, not HA)
+- 🟢 Restore that reuses an existing blob store
+- 🟢 Container installation without Kubernetes (documented, not HA)
 
 ### M12 · Upstream curation
 - ⚪ Curation policies at the remote-repository boundary: vulnerable and too-new versions, dry run, waivers, compliant-version fallback (spec page to write); blocking of malicious versions, blocks set in triage and the advisory data source ship in beta phase 6, and a policy-based severity threshold, which the beta does not have, may come here ([Q-VULN-20](../spec/vulnerability-scanning.md#q-vuln-20--which-findings-block-a-download-and-who-sets-and-lifts-a-block))
-- ⚪ Further risk facts for curation (licenses, end of life, project health); curation audit
+- 🟡 Further risk facts for curation (licenses, end of life, project health); curation audit — built: end of life in the grade (R-VULN-056), the curation audit; open: the facts as curation conditions
 
 ### M13 · Quader Bastion
 
