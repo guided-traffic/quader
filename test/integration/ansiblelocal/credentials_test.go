@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection/collectiontest"
 )
 
@@ -58,35 +57,6 @@ func TestR_ANS_006_TheCredentialsTheGalaxyClientsSend(t *testing.T) {
 	}
 	if a := e.get("", ""); a.Status != 401 {
 		t.Errorf("the discovery document without a credential: %d", a.Status)
-	}
-}
-
-// TestR_ANS_007_PermissionsPerOperation: read reads, deploy publishes, a token that may only read is refused with permission_denied
-// in the shape ansible-galaxy prints, and a caller who may not read the repository learns nothing of it (R-ANS-007, R-AUTHZ-016).
-func TestR_ANS_007_PermissionsPerOperation(t *testing.T) {
-	e := newEnvOpts(t, envOpts{seed: func(e *env) {
-		blind := e.st.User("blind")
-		e.st.Policy("ansible-blind", []string{"deploy", "delete", "manage"}, []string{repo}, blind)
-		e.tokBlind = e.st.Token(blind, scope.Default())
-	}})
-	e.mustPublish("1.0.0")
-	if a := e.publish(e.tokC, collectiontest.Build(spec("1.1.0")), true); a.Status != 403 || code(t, a) != "permission_denied" {
-		t.Errorf("a reader publishes: %d %s", a.Status, a.Body)
-	}
-	if a := e.publish(e.tokB, collectiontest.Build(spec("1.1.0")), true); a.Status != 202 {
-		t.Errorf("a deployer publishes: %d %s", a.Status, a.Body)
-	}
-	for _, p := range []string{"", "v3/collections/acme/tools/", "v3/collections/acme/tools/versions/", "v3/collections/acme/tools/versions/1.0.0/", "v3/artifacts/collections/acme-tools-1.0.0.tar.gz"} {
-		if a := e.get(e.tokC, p); a.Status != 200 {
-			t.Errorf("GET %q as a reader: %d", p, a.Status)
-		}
-		if a := e.get(e.tokBlind, p); a.Status != 403 && a.Status != 404 {
-			t.Errorf("GET %q without read: %d", p, a.Status)
-		}
-	}
-	// The action of a publish is deploy and nothing else: a caller who holds it and cannot read publishes.
-	if a := e.publish(e.tokBlind, collectiontest.Build(spec("1.2.0")), true); a.Status != 202 {
-		t.Errorf("a publish with deploy alone: %d %s", a.Status, a.Body)
 	}
 }
 

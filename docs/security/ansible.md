@@ -103,8 +103,12 @@ read and publish into the one repository and cannot create a token. It is never 
 written to the console, an address or the browser's storage, and the publish route's answer, the address of the task, does not echo it. A
 refusal's notice and its "Copy report" hold the call's method and path and the answer's headers, never a request header, so the
 `Authorization` header that carries it is in no report ([failure.ts](../../web/src/app/core/http/failure.ts) `callOf`, `shownHeaders`). Proven by
-`TestR_ANS_061_TheScreensPublishRunsOnTheRolesTheChartRuns` and `TestR_ANS_061_TheScreensUploadWithASessionIsGuardedAsEveryManagementWrite`
-(integration `ansiblelocal`, a replica of the role `api` and one of the role `packages`).
+`TestR_ANS_061_TheScreensPublishRunsOnTheRolesTheChartRuns` (integration `ansiblelocal`, a replica of the role `api` and one of the role
+`packages`). The rows the upload shares with every session write and every protocol route are proven once for all of them: the CSRF
+refusal by `TestR_AUTH_012_CSRF` ([session_test.go](../../internal/auth/session/session_test.go)) and integration `login`, the cookie on a
+write below `/api/<format>/` by [apikey_test.go](../../internal/auth/apikey_test.go) and `TestR_EP_010_PackagesIgnoresASessionCookie`
+(integration `roles`), the bound by `TestR_ANS_008_TheArchiveLimitCountsTheDecodedBytesOfABase64Part`, the read-only mode by the R-OPS-024
+cases of integration `api`.
 
 The import tasks are read with `read` on the repository, the tombstones are listed and cleared with `manage`. A task names the collection and the version and
 nothing else of the archive; its id is a random UUID. A virtual repository lists its deployment target's tasks only to a caller who may read the

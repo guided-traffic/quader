@@ -18,7 +18,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
@@ -32,12 +31,11 @@ func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 
 // The repositories of the installation.
 const (
-	rLocal   = "ans-local"     // the local member and the deployment target
-	rGalaxy  = "galaxy"        // the remote member: the stub
-	rVirtual = "ans"           // virtual: ans-local, galaxy; deployment target ans-local
-	rReverse = "ans-rev"       // virtual: galaxy, ans-local; deployment target ans-local
-	rNoLocal = "ans-ro"        // virtual: galaxy; no deployment target
-	rLocalV  = "ans-localonly" // virtual: ans-local; deployment target ans-local
+	rLocal   = "ans-local" // the local member and the deployment target
+	rGalaxy  = "galaxy"    // the remote member: the stub
+	rVirtual = "ans"       // virtual: ans-local, galaxy; deployment target ans-local
+	rReverse = "ans-rev"   // virtual: galaxy, ans-local; deployment target ans-local
+	rNoLocal = "ans-ro"    // virtual: galaxy; no deployment target
 )
 
 // venv is one installation with the repositories above, a stub, a reader, a writer and a writer without manage.
@@ -94,7 +92,7 @@ func newEnv(t *testing.T, o options) *venv {
 	local := `{"local":{"autoClaim":false}}`
 	e.st.Repository(rLocal, "local", "ansible", local)
 	for key, members := range map[string][]string{
-		rVirtual: {rLocal, rGalaxy}, rReverse: {rGalaxy, rLocal}, rNoLocal: {rGalaxy}, rLocalV: {rLocal},
+		rVirtual: {rLocal, rGalaxy}, rReverse: {rGalaxy, rLocal}, rNoLocal: {rGalaxy},
 	} {
 		e.st.Repository(key, "virtual", "ansible", "{}")
 		for i, m := range members {
@@ -102,7 +100,7 @@ func newEnv(t *testing.T, o options) *venv {
 				SELECT v.id, $3, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, key, m, i)
 		}
 	}
-	for _, key := range []string{rVirtual, rReverse, rLocalV} {
+	for _, key := range []string{rVirtual, rReverse} {
 		e.st.Exec(`INSERT INTO virtual_deploy_targets (virtual_id, target_id)
 			SELECT v.id, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, key, rLocal)
 	}
@@ -115,11 +113,11 @@ func newEnv(t *testing.T, o options) *venv {
 	e.plain = e.st.Token(plain, scope.Default())
 	e.admin = e.st.Token(rita, scope.Scope{Inherit: true, Admin: true})
 	e.writerP, e.plainP = writer, plain
-	all := []string{rLocal, rGalaxy, rVirtual, rReverse, rNoLocal, rLocalV}
+	all := []string{rLocal, rGalaxy, rVirtual, rReverse, rNoLocal}
 	e.st.Policy("ans-readers", []string{"read"}, all, reader)
-	e.st.Policy("ans-writers", []string{"read", "deploy", "delete", "manage"}, []string{rLocal, rVirtual, rReverse, rLocalV, rNoLocal}, writer)
+	e.st.Policy("ans-writers", []string{"read", "deploy", "delete", "manage"}, []string{rLocal, rVirtual, rReverse, rNoLocal}, writer)
 	e.st.Policy("ans-writers-read", []string{"read"}, []string{rGalaxy}, writer)
-	e.st.Policy("ans-plain", []string{"read", "deploy"}, []string{rLocal, rVirtual, rReverse, rLocalV}, plain)
+	e.st.Policy("ans-plain", []string{"read", "deploy"}, []string{rLocal, rVirtual, rReverse}, plain)
 	e.st.Policy("ans-plain-read", []string{"read"}, []string{rGalaxy}, plain)
 	if len(o.levels) > 0 {
 		e.st.Exec(`UPDATE project SET visibility = 'internal' WHERE key = $1`, testenv.DefaultProject)
@@ -195,29 +193,12 @@ func spec(ns, name, version string) collectiontest.Spec {
 }
 
 type versionList struct {
-	Meta  struct{ Count int }    `json:"meta"`
-	Links struct{ Next *string } `json:"links"`
-	Data  []struct {
-		Version string `json:"version"`
-		Href    string `json:"href"`
-	} `json:"data"`
+	Meta struct{ Count int } `json:"meta"`
 }
 
-func (v versionList) versions() []string {
-	out := make([]string, len(v.Data))
-	for i, d := range v.Data {
-		out[i] = d.Version
-	}
-	return out
-}
-
-func (e *venv) versions(repo, ns, name, token string, query ...string) (versionList, testenv.Answer) {
+func (e *venv) versions(repo, ns, name, token string) (versionList, testenv.Answer) {
 	e.t.Helper()
-	path := "v3/collections/" + ns + "/" + name + "/versions/"
-	if len(query) > 0 {
-		path += "?" + query[0]
-	}
-	a := e.get(repo, path, token)
+	a := e.get(repo, "v3/collections/"+ns+"/"+name+"/versions/", token)
 	var v versionList
 	if a.Status == http.StatusOK {
 		if err := json.Unmarshal(a.Body, &v); err != nil {
@@ -256,14 +237,3 @@ func (e *venv) stubVersions(ns, name string) []ansiblestub.Version {
 	e.t.Fatalf("the stub holds no %s.%s", ns, name)
 	return nil
 }
-
-func has(list []string, v string) bool {
-	for _, x := range list {
-		if x == v {
-			return true
-		}
-	}
-	return false
-}
-
-func contains(a testenv.Answer, s string) bool { return strings.Contains(string(a.Body), s) }

@@ -46,6 +46,18 @@ func (u screenUpload) task(key string, publish testenv.Answer) testenv.Answer {
 	return u.e.st.Do(u.api, "GET", "/api/v1/projects/"+project+"/repositories/"+key+"/ansible/imports/"+id, "", nil, u.hdr...)
 }
 
+// browserOrigin is the origin of the default endpoint's base URL on a stack with a login provider, which a session's write must
+// send (R-AUTH-012).
+const browserOrigin = testenv.BrowserOrigin
+
+// browserSession opens a live session of the user as a sign-in leaves it (testenv.Stack.BrowserSession; the env needs signIn) and
+// returns the cookie and the CSRF token of that browser.
+func (e *env) browserSession(u testenv.Person) (cookie, csrf string) {
+	e.t.Helper()
+	b := e.st.BrowserSession(u)
+	return b.Cookie, b.CSRF
+}
+
 func isProblem(a testenv.Answer, status int, code string) bool {
 	return a.Status == status && strings.Contains(a.Header.Get("Content-Type"), "problem+json") && strings.Contains(string(a.Body), `"code":"`+code+`"`)
 }

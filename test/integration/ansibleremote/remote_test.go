@@ -126,80 +126,6 @@ func TestR_ANS_017_AListOf250VersionsIsStoredInPagesAndServedWithTheClientsLinks
 	}
 }
 
-func TestR_ANS_017_TheDocumentsCarryTheRepositorysAddressesAndTheStoredBytesAreTheUpstreams(t *testing.T) {
-	e := newEnv(t, options{})
-	r := e.start(1)[0]
-	repo := e.fresh()
-
-	col := e.get(r, repo, "v3/collections/acme/tools/")
-	if col.Status != http.StatusOK {
-		t.Fatalf("collection: %d %s", col.Status, col.Body)
-	}
-	cd := col.JSON(t)
-	if hv := obj(cd["highest_version"])["version"]; hv != "2.0.0" || !strings.HasPrefix(cd["versions_url"].(string), baseURL+base(repo)+"v3/collections/acme/tools/versions/") {
-		t.Errorf("collection document: %v", cd)
-	}
-
-	ver := e.get(r, repo, "v3/collections/acme/tools/versions/2.0.0/")
-	if ver.Status != http.StatusOK {
-		t.Fatalf("version: %d %s", ver.Status, ver.Body)
-	}
-	etag := ver.Header.Get("ETag")
-	vd := ver.JSON(t)
-	wantSum, wantSize := e.digest("acme.tools", "2.0.0")
-	art := obj(vd["artifact"])
-	if vd["download_url"] != baseURL+base(repo)+"v3/artifacts/collections/acme-tools-2.0.0.tar.gz" ||
-		art["sha256"] != wantSum || art["size"] != float64(wantSize) || vd["requires_ansible"] != ">=2.15.0" {
-		t.Errorf("version document: %v", vd)
-	}
-	meta := obj(vd["metadata"])
-	for _, k := range []string{"contents", "docs_blob", "manifest", "files"} {
-		if _, ok := meta[k]; ok {
-			t.Errorf("metadata.%s is served: the plugin listing is dropped", k)
-		}
-	}
-	if obj(meta["dependencies"])["acme.base"] != ">=1.0.0" {
-		t.Errorf("dependencies = %v", meta["dependencies"])
-	}
-	if strings.Contains(string(ver.Body), e.run.URL) {
-		t.Errorf("the version document still names the upstream: %s", ver.Body)
-	}
-
-	// The stored document is the upstream's, byte for byte.
-	upstream := e.direct(e.run.URL + "/api/v3/collections/acme/tools/versions/2.0.0/")
-	got := e.st.Text(`SELECT encode(blob_sha256, 'hex') FROM remote_cache_entries WHERE repo_id = $1 AND path = $2 AND variant = 'doc'`,
-		e.repoID(repo), "collections/acme/tools/2.0.0.json")
-	if got != sum(upstream) {
-		t.Errorf("the stored version document is %s, the upstream's is %s", got, sum(upstream))
-	}
-
-	// A conditional request is answered 304 without a request to the stub.
-	before := e.stub.Counts().Total()
-	if a := e.get(r, repo, "v3/collections/acme/tools/versions/2.0.0/", "If-None-Match", etag); a.Status != http.StatusNotModified {
-		t.Errorf("If-None-Match: %d", a.Status)
-	}
-	if after := e.stub.Counts().Total(); after != before {
-		t.Errorf("a 304 made %d requests to the stub", after-before)
-	}
-
-	// A signature passes unchanged.
-	sig := list(e.get(r, repo, "v3/collections/acme/signed/versions/1.0.0/").JSON(t)["signatures"])
-	if len(sig) != 1 || !strings.Contains(obj(sig[0])["signature"].(string), "opaque-signature-of-acme.signed-1.0.0") {
-		t.Errorf("signatures = %v", sig)
-	}
-
-	// An unknown collection is a 404 in the Galaxy shape and a negative entry: the stub is asked once.
-	for range 2 {
-		a := e.get(r, repo, "v3/collections/no/such/")
-		if a.Status != http.StatusNotFound || obj(list(a.JSON(t)["errors"])[0])["code"] != "not_found" {
-			t.Fatalf("unknown collection: %d %s", a.Status, a.Body)
-		}
-	}
-	if got := e.requests("/api/v3/collections/no/such/"); got != 1 {
-		t.Errorf("the stub saw %d requests for an unknown collection, want 1", got)
-	}
-}
-
 func TestR_ANS_018_AnArchiveIsFetchedOnceVerifiedAndServedFromTheCache(t *testing.T) {
 	e := newEnv(t, options{valkey: true})
 	reps := e.start(3)
@@ -357,47 +283,6 @@ func TestR_ANS_018_TheFirstDigestOfACachedVersionStaysWhenTheUpstreamAnnouncesAn
 	eventually(t, 15*time.Second, "the event proxy.upstream_digest_changed", func() bool {
 		return e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'proxy.upstream_digest_changed'`) >= 1
 	})
-}
-
-// TestR_ANS_017_R_REPO_029_AVersionTheUpstreamDroppedStaysListedAndInstalls: the upstream removes a version whose archive the remote
-// cached; the version list still lists it, and an install of that exact version (its version document, then its archive) is served,
-// the archive from the cache without an upstream request (Q-REPO-494). Seconds, archives of a few kilobytes.
-func TestR_ANS_017_R_REPO_029_AVersionTheUpstreamDroppedStaysListedAndInstalls(t *testing.T) {
-	e := newEnv(t, options{})
-	r := e.start(1)[0]
-	repo := e.fresh()
-	names := func() []string {
-		var out []string
-		for _, d := range list(e.get(r, repo, "v3/collections/acme/tools/versions/").JSON(t)["data"]) {
-			out = append(out, obj(d)["version"].(string))
-		}
-		return out
-	}
-	if got := strings.Join(names(), " "); got != "2.1.0-rc.1 2.0.0 1.1.0 1.0.0" {
-		t.Fatalf("versions = %s", got)
-	}
-	want, _ := e.digest("acme.tools", "1.0.0")
-	if a := e.get(r, repo, "v3/artifacts/collections/acme-tools-1.0.0.tar.gz"); a.Status != http.StatusOK || sum(a.Body) != want {
-		t.Fatalf("cache the archive: %d", a.Status)
-	}
-
-	if err := e.stub.DropVersion("acme.tools", "1.0.0"); err != nil {
-		t.Fatal(err)
-	}
-	e.expire(repo)
-	if got := strings.Join(names(), " "); got != "2.1.0-rc.1 2.0.0 1.1.0 1.0.0" {
-		t.Errorf("versions after the upstream dropped 1.0.0 = %s", got)
-	}
-	if a := e.get(r, repo, "v3/collections/acme/tools/versions/1.0.0/"); a.Status != http.StatusOK {
-		t.Errorf("the version document of the dropped version: %d %s", a.Status, a.Body)
-	}
-	total := e.stub.Counts().Total()
-	if a := e.get(r, repo, "v3/artifacts/collections/acme-tools-1.0.0.tar.gz"); a.Status != http.StatusOK || sum(a.Body) != want {
-		t.Errorf("the cached archive of the dropped version: %d", a.Status)
-	}
-	if after := e.stub.Counts().Total(); after != total {
-		t.Errorf("serving the cached archive made %d requests to the stub", after-total)
-	}
 }
 
 func TestR_ANS_017_ARedirectingUpstreamIsFollowed(t *testing.T) {

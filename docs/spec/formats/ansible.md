@@ -1177,11 +1177,11 @@ counting stub of the public Galaxy, and e2e with the real client on several repl
   corpus includes a collection with 250 versions (paging), a role with a `download_url` on an unlisted host, and a signed version
   (opaque signature strings).
 - **Integration** (`test/integration/…`, run on the shared stack through the slot wrapper, one area per class as for the other
-  formats): `ansiblelocal` (publish over HTTP in both orders of parts, task polling, immutability, tombstones, the three read
-  operations, `/files/` upload, error shapes, `Token`/Basic/Bearer, permissions, ownership, reindex), `ansibleremote` (discovery, paging,
-  rewriting, digest verification, the changed digest, FillInspector, roles, a mirror pass, negative entries, the hub exchange with the
-  stub's realm), `ansiblevirtual` (merge, first match, conflict counter, claims, shadowing check, publish through the target, roles by
-  member id), and `importer` gains `ansible_test.go`. The stack's Sentinel areas stay with the integration builder.
+  formats), each holding what only the stack shows; the publish and read rules, the documents' rewriting, the merge and the role ids are
+  the unit tests' and the kit's: `ansiblelocal` (task list and sweep, tombstones, `Token`/Basic/Bearer, the action map, ownership,
+  reindex), `ansibleremote` (discovery, paging, digest verification, the changed digest, FillInspector, roles, a mirror pass, the hub
+  exchange with the stub's realm), `ansiblevirtual` (the shadowing check, the partial merge, the screen's upload through the target), and
+  `importer` gains `ansible_test.go`. The stack's Sentinel areas stay with the integration builder.
 - **e2e** with the real `ansible-galaxy`, in a set of its own: **`ansible`** (`deploy/dev/e2e.sh`'s naming; CI job `e2e (ansible)`).
   Client pods of two images pin ansible-core **2.17.14** and **2.21.6** (their Python versions as each requires, checked at build); the
   tests: `collection publish` to a local repository on one replica and `install` through each of three replicas; `install` and
@@ -1808,13 +1808,13 @@ The engine, the bounds and the throttling are the core's; this is what the forma
 
 | Requirements | Unit | Integration (`test/integration/…`) | e2e set |
 |---|---|---|---|
-| R-ANS-001 to R-ANS-005 (format, names, root, documents, download) | grammars, semver order, route table, `Classify`, renderers | `ansiblelocal`: the three read operations, download with ranges, formats API | `ansible` |
-| R-ANS-006, R-ANS-007 (credentials, permissions, errors) | the stage's scheme rule, error renderers | `ansiblelocal`: `Token`, Basic, Bearer, anonymous, the action map `TestR_AUTHZ_007_AnsibleActionMap`, error shapes | `ansible` (token in `ansible.cfg`, netrc, a wrong token) |
-| R-ANS-008 to R-ANS-013 (publish, tasks, inspection, storage, delete, digests) | multipart reader, manifest parser, crafted archives | `ansiblelocal`: both part orders, task polling, immutability, tombstones, reindex, the raw body, `/files/` refused | `ansible` (publish with the real client) |
+| R-ANS-001 to R-ANS-005 (format, names, root, documents, download) | grammars, semver order, route table, `Classify`, renderers, the read operations over the twin; kit checks 7 and 20 | — | `ansible` |
+| R-ANS-006, R-ANS-007 (credentials, permissions, errors) | the stage's scheme rule, error renderers | `ansiblelocal`: `Token`, Basic, Bearer, anonymous, the action map `TestR_AUTHZ_007_AnsibleActionMap` | `ansible` (token in `ansible.cfg`, netrc, a wrong token) |
+| R-ANS-008 to R-ANS-013 (publish, tasks, inspection, storage, delete, digests) | multipart reader, manifest parser, crafted archives, both part orders, the raw body, immutability over the twin; `/files/` refused for every format | `ansiblelocal`: the task list and its failed-task event, the sweep, tombstones, reindex | `ansible` (publish with the real client) |
 | R-ANS-014, R-ANS-015, R-ANS-020 (roles) | role document rewrite, host rule | `ansibleremote`: translation, archive pull, dropped versions | `ansible` (role install with netrc) |
 | R-ANS-016 to R-ANS-019 (remote, hub) | discovery parse, paging cut, `Rewrite`, `PrepareFill` | `ansibleremote`: counts, digest, changed digest, FillInspector, the stub's realm | `ansible` (remote, one request per document) |
 | R-ANS-021 (mirror) | plan over fixtures | `ansibleremote` and `mirror`: a pass, a bound, a rate limit | `ansible` (mirror pass) |
-| R-ANS-022 to R-ANS-024 (virtual) | merge over fixtures | `ansiblevirtual`: merge, conflict, claims, publish through the target, role ids | `ansible` (virtual) |
+| R-ANS-022 to R-ANS-024 (virtual) | merge over fixtures, the handlers over a resolver (list, conflict, documents, role ids, publish and task through the target); kit check 5 | `ansiblevirtual`: the shadowing check, the partial merge, the screen's upload and a signature through the target | `ansible` (virtual) |
 | R-ANS-025, R-ANS-026 (setup, screens) | templates render, kit check 8 | view API | `ansible` (rendered snippets), browser journey of the package screen |
 | R-ANS-027 (import) | plan and held over the stub | `importer`: `ansible_test.go` | — |
 | R-ANS-033 to R-ANS-046 (documentation) | `docgen` over crafted sources, the markup converter and its fuzz target, the tree and entry builders, `Rewrite` of the stored document, the wiki gate registry | `ansiblelocal`, `ansibleremote`, `ansiblevirtual`: generation, job, rows, tree, entry, file, search, `docs-blob/`, the denying gate | `ansible`: a built collection published, the Documentation tab on local, remote and virtual |
@@ -2468,12 +2468,11 @@ Acceptance criteria:
   names the caller and the upload token; the token publishes into no other repository (`403`), reads none (`404`), mints no personal token
   (`403`) and no next upload token (`403`), and once revoked is refused (`401`); a client's token gets no upload token; an archive that is
   no collection is a failed task; a reader and a generic repository get no token; `packages` serves no management operation.
-- `TestR_ANS_061_TheScreensUploadWithASessionIsGuardedAsEveryManagementWrite` (integration `ansiblelocal`, about 3 s with the stack's start,
-  archives under a kilobyte and one body of 1 MiB and one byte; the split roles): the session's request for the token without the CSRF token,
-  with a wrong one or from a foreign origin is `403 csrf_failed` and issues no token; with it the session gets a token created via the UI and
-  the publish names the session's user; the session cookie on the Galaxy publish route is `401` with the Basic challenge; a body above
-  `ansible.max_archive_bytes` is `413` with the upload token as with the client's; the read-only maintenance mode refuses the publish and the
-  token ([docs/security/ansible.md](../../security/ansible.md#what-the-management-api-adds)).
+- The guards the upload shares with every session write and protocol route, each proven once for all of them
+  ([docs/security/ansible.md](../../security/ansible.md#what-the-management-api-adds)): the CSRF refusal (`TestR_AUTH_012_CSRF`, unit, and
+  integration `login`), the cookie on the Galaxy publish route (`internal/auth/apikey_test.go`, unit, and
+  `TestR_EP_010_PackagesIgnoresASessionCookie`, integration `roles`), `ansible.max_archive_bytes`
+  (`TestR_ANS_008_TheArchiveLimitCountsTheDecodedBytesOfABase64Part`, unit) and the read-only mode (R-OPS-024, integration `api`).
 - `TestR_ANS_061_TheScreensUploadThroughAVirtualRepositoryIsItsTargetsAndItsRefusalsAreTheClients` (integration `ansiblevirtual`, about 3 s
   with the stub): the token of a virtual repository covers its deployment target, the version is stored there and the task is read through
   the virtual repository; a first publish of a name a remote member serves is refused `shadows_remote_package` without manage; a virtual
@@ -3898,7 +3897,7 @@ collection the client built were refused by them.
 [archive_links_test.go](../../../internal/formats/ansible/collection/archive_links_test.go),
 [remote_role_links_test.go](../../../internal/formats/ansible/remote_role_links_test.go),
 [publish_links_test.go](../../../internal/formats/ansible/publish_links_test.go) (unit), `TestR_SIG_031_ALinkOfACollectionIsCheckedByItsTargetsDigest`,
-and the integration cases in [ansiblelocal/links_test.go](../../../test/integration/ansiblelocal/links_test.go) and
+kit check 20 (a download is the stored blob), and the integration case in
 [ansibleremote/links_test.go](../../../test/integration/ansibleremote/links_test.go).
 
 ### Q-ANS-92 · A collection version with a pre-release part is a pre-release on the screens
@@ -4704,12 +4703,12 @@ for the host; the guide and the manual say so, and no check of Quader can see it
 
 `TestAnsibleVirtual` and `TestAnsibleMirror` run (R-ANS-032), but a name that a local member published first is claimed by it (R-REPO-023,
 the default `local.autoClaim`), so the end-to-end set never has one name with versions in a local and in a remote member at once, and nothing
-runs with the real clients that the merged list of such a name is the union, first tier winning per version (R-ANS-022, Q-ANS-18). The kit and
-the integration area `ansiblevirtual` prove the merge; the clients' view of it, and of a conflict of digests, is not run. Live for a virtual
+runs with the real clients that the merged list of such a name is the union, first tier winning per version (R-ANS-022, Q-ANS-18). The kit
+(check 5) and the unit tests prove the merge; the clients' view of it, and of a conflict of digests, is not run. Live for a virtual
 repository whose local member has the claim switched off. No case with the clients is added for it (checked on 2026-11-23): the union and the
 first tier per version are properties of the documents the virtual repository answers, held where they are cheapest
-(`TestR_ANS_022_TheVersionListIsTheUnionOfTheMembersNewestFirstAndPagedAfterTheMerge`,
-`TestR_ANS_022_AVersionBothMembersHoldIsServedFromTheLocalMemberAndTheConflictIsCounted`, with the requests `ansible-galaxy` sends), and
+(`TestR_ANS_022_TheVersionListIsTheUnionNewestFirstCutAfterTheMergeAndTheDigestConflictIsCounted`,
+`TestR_ANS_022_ALocalVersionNeverLosesToARemoteOneAndTheSameDigestIsNoConflict`, unit, with the requests `ansible-galaxy` sends), and
 the client reads a virtual repository's version list and version document as it reads any other (`TestAnsibleVirtual` installs through
 one with `ansible-galaxy`). A case with the clients follows only if a client is found to treat such a list differently.
 

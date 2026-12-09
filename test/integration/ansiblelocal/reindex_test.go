@@ -64,14 +64,6 @@ func TestR_ANS_012_AReindexRestoresARowFromItsArchive(t *testing.T) {
 	}
 }
 
-// TestR_ANS_012_TheReindexOfAnotherClassOrFormatIsNotApplicable: a remote repository's index is the upstream's (R-REPO-016).
-func TestR_ANS_012_TheReindexOfAnotherFormatIsNotApplicable(t *testing.T) {
-	e := newEnvOpts(t, envOpts{seed: func(e *env) { e.st.Repository("generic-local", "local", "generic", "{}") }})
-	if a := e.st.Do(e.r, "POST", "/api/v1/projects/"+project+"/repositories/generic-local/reindex", e.tokAdmin, nil); a.Status != 405 {
-		t.Errorf("reindex of a generic repository: %d %s", a.Status, a.Body)
-	}
-}
-
 // TestR_ANS_009_TheSweepDeletesOldTasksAndKeepsTheVersions: the daily task removes the tasks older than ansible.import_task_keep.
 func TestR_ANS_009_TheSweepDeletesOldTasksAndKeepsTheVersions(t *testing.T) {
 	e := newEnv(t)

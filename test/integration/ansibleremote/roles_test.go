@@ -151,32 +151,3 @@ func TestR_ANS_020_ARoleArchiveAnnouncesNoDigestAndARequiringRepositoryRefusesIt
 		t.Errorf("checksumPolicy require: %d %s", a.Status, a.Body)
 	}
 }
-
-func TestR_ANS_006_TheCredentialsOfTheRoutes(t *testing.T) {
-	e := newEnv(t, options{})
-	r := e.start(1)[0]
-	repo := e.fresh()
-	const doc = "v3/collections/acme/tools/versions/2.0.0/"
-	e.get(r, repo, "v1/roles/?owner__username=geerlingguy&name=pip")
-	e.get(r, repo, "v1/roles/16/versions/")
-	const archive = "v1/roles/archives/16/2.0.0.tar.gz"
-
-	// No credential: 401 with the challenge a client that waits for one answers.
-	for _, p := range []string{"", doc, archive} {
-		a := e.as(r, "", repo, p)
-		if a.Status != http.StatusUnauthorized || !strings.HasPrefix(a.Header.Get("WWW-Authenticate"), "Basic") {
-			t.Errorf("%q without a credential: %d %q", p, a.Status, a.Header.Get("WWW-Authenticate"))
-		}
-	}
-	// The scheme Token of the Galaxy clients, Bearer and Basic with the token as password (what ~/.netrc does) are the same token.
-	for name, auth := range map[string]string{"Token": "Token " + e.reader, "Bearer": "Bearer " + e.reader, "Basic": basic(e.reader)} {
-		for _, p := range []string{doc, archive} {
-			if a := e.as(r, auth, repo, p); a.Status != http.StatusOK {
-				t.Errorf("%s on %s: %d %s", name, p, a.Status, a.Body)
-			}
-		}
-	}
-	if a := e.as(r, "Token not-a-token", repo, doc); a.Status != http.StatusUnauthorized {
-		t.Errorf("a token nobody issued: %d", a.Status)
-	}
-}

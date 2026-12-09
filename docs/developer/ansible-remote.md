@@ -58,7 +58,7 @@ whole is [ansible.md](ansible.md).
 | [`remote_bind.go`](../../internal/formats/ansible/remote_bind.go) | `Bind`: the replica's configuration and metrics (`quader_ansible_role_versions_dropped_total`, `quader_ansible_document_bytes`) |
 | [`internal/formatdata/ansible/remote_store.go`](../../internal/formatdata/ansible/remote_store.go) | `RecordAnnounced`, `Announced`, `AnnouncedNames` on `ansible_upstream_versions` (migration 00070, [ansible_remote.sql](../../internal/meta/postgres/queries/ansible_remote.sql)) |
 | [`remote_tables.go`](../../internal/formatdata/ansible/remote_tables.go), [`remote_purge.go`](../../internal/formatdata/ansible/remote_purge.go), [`internal/backup/fixup/ansible_remote.go`](../../internal/backup/fixup/ansible_remote.go) | the table's export class and the purge of a restore without remote caches |
-| [`test/integration/ansibleremote`](../../test/integration/ansibleremote) | the area: one request per document, paging, rewriting, digests, roles, credentials |
+| [`test/integration/ansibleremote`](../../test/integration/ansibleremote) | the area: one request per document, paging, digests, roles |
 
 ## The flows
 

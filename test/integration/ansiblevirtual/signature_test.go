@@ -76,8 +76,8 @@ func TestR_SIG_031_ASignaturePostedThroughAVirtualRepositoryIsStoredInItsTargetA
 	}
 	body, _ := json.Marshal(map[string]string{"signature": string(sig)})
 	// The decision point refuses deploy on a virtual repository without a target before the operation runs, as it refuses the publish
-	// (TestR_ANS_024_AVirtualRepositoryWithoutADeploymentTargetTakesNoPublish); a target that is no local repository is the format's
-	// 405 no_deploy_target, proven by the unit test of ansible.SignatureTarget.
+	// (internal/authz e13_test.go); a target that is no local repository is the format's 405 no_deploy_target, proven by the unit test
+	// of ansible.SignatureTarget.
 	if a := e.st.Do(e.rep, http.MethodPost, op(rNoLocal), e.writer, body, "Content-Type", "application/json"); a.Status != http.StatusForbidden {
 		t.Errorf("through a virtual repository without a target: %d %s", a.Status, a.Body)
 	}

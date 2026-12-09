@@ -109,8 +109,8 @@ XHR-based client the deploy dialog uses ([upload-transfer.ts](../../web/src/app/
 the tab Import log uses ([ansible-import-task.ts](../../web/src/app/features/packages/ansible-import-task.ts)). A page that names no repository (a
 role's, a namespace's) opens it through `collectionUpload` ([ansible-upload-targets.ts](../../web/src/app/features/repositories/content/ansible-upload-targets.ts)),
 which lists the Ansible Galaxy repositories of the page's scope the reader may deploy into. Tests: integration `ansiblelocal`
-`screen_publish_test.go` and `screen_session_test.go` on a replica of the role `api` and one of the role `packages` (the guard of the split
-roles), `ansiblevirtual` `screen_publish_test.go`; the unit tests of the client and the dialog, and the dialog's states
+`screen_publish_test.go` on a replica of the role `api` and one of the role `packages` (the guard of the split roles), `ansiblevirtual`
+`screen_publish_test.go`; the unit tests of the client and the dialog, and the dialog's states
 (`ansible-upload.states.spec.ts`, `make ui-states`).
 
 ## Signatures a client posts (signatures.md R-SIG-031)
@@ -196,7 +196,7 @@ The remote adapter implements `FillCommitter` (the commit of a cached archive) a
 | Unit | the leaf packages | semver precedence against a reference and fuzz; the archive reader against crafted archives and fuzz (`collectiontest` builds them); the documents against golden files (`go test ./internal/formats/ansible/galaxydoc -update` rewrites them) |
 | Format | `internal/formats/ansible` | the descriptor, the route table, the matchers, `Classify`, the error shapes, the settings, the real handlers and hooks over the twin (`publish_test.go`), the serve check, the conformance kit with a publish seed |
 | Stage | `internal/auth`, `internal/api/dispatch` | the scheme with and without the declaration, the metric label, the cookie; the dispatcher's answer to the stage ([tokenscheme_test.go](../../internal/api/dispatch/tokenscheme_test.go)) |
-| Integration | [test/integration/ansiblelocal](../../test/integration/ansiblelocal) | the publish over HTTP in both orders and as a raw body, the counting of rows, the tasks, immutability, tombstones and their replay, credentials, `TestR_AUTHZ_007_AnsibleActionMap`, the reindex and the sweep, the package screens, two replicas without Valkey |
+| Integration | [test/integration/ansiblelocal](../../test/integration/ansiblelocal) | what only PostgreSQL and the stack show: the task list and the failed-task event, tombstones and their replay, credentials, `TestR_AUTHZ_007_AnsibleActionMap`, ownership, the reindex and the sweep, the package screens, two replicas without Valkey |
 
 ## How to add a Galaxy field to the documents
 

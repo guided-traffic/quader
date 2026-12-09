@@ -2,9 +2,9 @@
 
 // Package ansibleremote tests the remote class of the Ansible Galaxy format against the integration stack and the counting stub Galaxy
 // of test/ansiblestub (R-ANS-016 to R-ANS-018, R-ANS-020, R-ANS-032): the API root and its prefixes, the version list stored in pages
-// and cut for the client, the documents rewritten onto the repository, the archive verified against the digest of its version
-// document and checked against its path, the first digest that stays, the roles by translation from the GitHub stand-in, and the
-// credentials of the routes. The stub runs in the test process on TLS with five host names (the Galaxy, the GitHub stand-in, the host
+// and cut for the client, the archive verified against the digest of its version document and checked against its path, the first
+// digest that stays, and the roles by translation from the GitHub stand-in. The documents' rewriting and the credentials are the unit
+// tests' and the kit's. The stub runs in the test process on TLS with five host names (the Galaxy, the GitHub stand-in, the host
 // it redirects to, a host a role version must not be fetched from and the realm of a hub); the replicas reach the names through
 // app.Options.DialOverride, so nothing resolves a name, and the egress rules apply to the loopback address the stub listens on,
 // which the installation admits as an operator would.
@@ -15,10 +15,7 @@
 package ansibleremote
 
 import (
-	"context"
-	"encoding/base64"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -61,16 +58,14 @@ const (
 
 // aenv is one installation with the repositories above, a stub and two principals.
 type aenv struct {
-	t      *testing.T
-	st     *testenv.Stack
-	stub   *ansiblestub.Server
-	run    *ansiblestub.Running
-	ss     *ansiblestub.SelfSigned
-	dial   map[string]string
-	admin  string
-	reader string
-	mu     sync.Mutex
-	used   int
+	t     *testing.T
+	st    *testenv.Stack
+	stub  *ansiblestub.Server
+	run   *ansiblestub.Running
+	dial  map[string]string
+	admin string
+	mu    sync.Mutex
+	used  int
 }
 
 type options struct {
@@ -86,7 +81,7 @@ func newEnv(t *testing.T, o options) *aenv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &aenv{t: t, ss: ss}
+	e := &aenv{t: t}
 	if e.stub, err = ansiblestub.New(o.stub); err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +117,6 @@ func newEnv(t *testing.T, o options) *aenv {
 	rita, reader := e.st.User("rita"), e.st.User("reader")
 	e.st.Bind("admin", rita)
 	e.admin = e.st.Token(rita, scope.Scope{Inherit: true, Admin: true})
-	e.reader = e.st.Token(reader, scope.Default())
 	names := []string{rRequire, rNoRoles, rNotGalaxy, rHub1, rHub2, rHub3, rHubNoHost, rDocsOff}
 	for i := 1; i <= scratchRepos; i++ {
 		names = append(names, "ans-"+strconv.Itoa(i))
@@ -233,20 +227,6 @@ func (e *aenv) get(r *testenv.Replica, repo, path string, hdr ...string) testenv
 	return e.st.Do(r, http.MethodGet, base(repo)+path, e.admin, nil, hdr...)
 }
 
-// as sends a GET with an Authorization header value ("" for none).
-func (e *aenv) as(r *testenv.Replica, authorization, repo, path string) testenv.Answer {
-	e.t.Helper()
-	if authorization == "" {
-		return e.st.Do(r, http.MethodGet, base(repo)+path, "", nil)
-	}
-	return e.st.Do(r, http.MethodGet, base(repo)+path, "", nil, "Authorization", authorization)
-}
-
-// basic is the Authorization value of a client that sends a quader token as the password of HTTP Basic, as netrc does.
-func basic(token string) string {
-	return "Basic " + base64.StdEncoding.EncodeToString([]byte("netrc:"+token))
-}
-
 // follow turns a link of a document into the path below the repository URL; the link is absolute on the response base URL.
 func (e *aenv) follow(repo, link string) string {
 	e.t.Helper()
@@ -296,25 +276,4 @@ func (e *aenv) expire(repo string) {
 	e.t.Helper()
 	e.st.Exec(`UPDATE remote_cache_entries SET expires_at = now() - interval '1 hour', validated_at = now() - interval '2 hours'
 	             WHERE repo_id = $1 AND kind = 'metadata'`, e.repoID(repo))
-}
-
-// direct reads a path of the stub itself, as a client of the upstream would; the request is counted.
-func (e *aenv) direct(rawURL string) []byte {
-	e.t.Helper()
-	tr := &http.Transport{TLSClientConfig: e.ss.ClientConfig(), DialContext: e.run.DialContext, DisableKeepAlives: true}
-	defer tr.CloseIdleConnections()
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, rawURL, nil)
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	res, err := (&http.Client{Transport: tr}).Do(req)
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	defer res.Body.Close()
-	b, err := io.ReadAll(res.Body)
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	return b
 }

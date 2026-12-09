@@ -1,9 +1,8 @@
 //go:build integration
 
-// Package ansiblelocal tests the local class of the Ansible Galaxy format against the integration stack: the publish over HTTP in both
-// orders of its parts with the counting of rows, the import tasks, immutability, tombstones and their journaled replay, the three
-// read operations, the credentials of the Galaxy clients, permissions and ownership, the reindex and the screens of the package
-// views (R-ANS-004 to R-ANS-012, R-ANS-028, R-ANS-029).
+// Package ansiblelocal tests what only the integration stack shows of the local class of the Ansible Galaxy format: the import tasks
+// and their sweep, tombstones and their journaled replay, the credentials of the Galaxy clients, ownership, the reindex and the screens
+// of the package views (R-ANS-006 to R-ANS-012, R-ANS-028, R-ANS-029). The publish and read rules are the unit tests' and the kit's.
 package ansiblelocal
 
 import (
@@ -46,7 +45,6 @@ type env struct {
 	alice, bob, carol testenv.Person
 	tokA, tokB, tokC  string
 	tokAdmin          string
-	tokBlind          string
 }
 
 type envOpts struct {
@@ -55,8 +53,6 @@ type envOpts struct {
 	valkey   bool
 	// seed adds principals, policies and rows before the replicas start, because their grant index is built from what exists then.
 	seed func(e *env)
-	// env are settings of every replica beside the stack's own (QUADER_…=value).
-	env []string
 	// split starts a replica of the role api (e.api) and one of the role packages (e.pkg) beside the others: the roles the chart
 	// serves the management API and the package protocols by (R-ARCH-001).
 	split bool
@@ -74,7 +70,7 @@ func newEnvOpts(t *testing.T, o envOpts) *env {
 	if o.replicas == 0 {
 		o.replicas = 1
 	}
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "ansiblelocal", Valkey: o.valkey, SignIn: o.signIn, Env: append([]string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}, o.env...)})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "ansiblelocal", Valkey: o.valkey, SignIn: o.signIn, Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
 	e := &env{t: t, st: st}
 	e.alice, e.bob, e.carol = st.User("alice"), st.User("bob"), st.User("carol")
 	st.Repository(repo, "local", "ansible", o.cfg)
