@@ -11,15 +11,18 @@ import { fieldErrorAt } from '../../shared/field-errors';
 import { asApiError } from '../../shared/paged-resource';
 import { ErrorNotice } from '../../shared/error-notice';
 import { Busy } from '../../shared/ui/busy';
+import { Disclosure } from '../../shared/ui/disclosure';
 
 /**
  * "New user" (R-UI-024, R-AUTH-016, Q-UI-573): creates the user's record in Quader before its first sign-in, so pre-provisions a user and optionally links the identity of a
- * configured provider; the first login at that provider completes the link. No password exists.
+ * configured provider; the first login at that provider completes the link. No password exists. The identity's subject, which links
+ * it at once, is an expert's detail behind **More options** of a chosen provider (Q-AUTH-667): the plain path is the name and the
+ * address, which a provider with a public issuer needs to link the first sign-in.
  * The idempotency key is generated when the dialog opens and kept until it closes (R-UI-042).
  */
 @Component({
   selector: 'quader-user-create-dialog',
-  imports: [Busy, DialogTitle, DialogClose, Checkbox, ErrorNotice, SelectField, TextField],
+  imports: [Busy, DialogTitle, DialogClose, Checkbox, Disclosure, ErrorNotice, SelectField, TextField],
   template: `
     <h2 quaderDialogTitle i18n="@@user-create.title">New user</h2>
     <form (submit)="submit($event)" novalidate>
@@ -50,8 +53,22 @@ import { Busy } from '../../shared/ui/busy';
             name="provider"
             [options]="providers()"
             [(value)]="provider"
-            [error]="fieldError('/identities')"
+            [error]="fieldError('/identities') ?? fieldError('/identities/0/provider')"
           />
+          @if (provider()) {
+            <quader-disclosure [inline]="true" [(expanded)]="more" i18n-heading="@@user-create.more" heading="More options">
+              <quader-text-field
+                width="name"
+                i18n-label="@@user-create.subject"
+                label="Subject at the identity provider"
+                name="subject"
+                [(value)]="subject"
+                [error]="fieldError('/identities/0/subject')"
+                i18n-hint="@@user-create.subject-hint"
+                hint="The identity's sub claim links it at once. Empty: the user's first sign-in links it."
+              />
+            </quader-disclosure>
+          }
         }
       </div>
       <div class="dialog-actions">
@@ -73,6 +90,10 @@ export class UserCreateDialog {
   protected readonly displayName = signal('');
   protected readonly email = signal('');
   protected readonly provider = signal('');
+  /** The identity's sub at the provider (Q-AUTH-667); empty makes a pending link. */
+  protected readonly subject = signal('');
+  /** **More options** is open: by the viewer, or by a refused subject the server points at. */
+  protected readonly more = signal(false);
   protected readonly providers = signal<readonly SelectOption[]>([]);
   /** The new user's own external flag (R-UI-056, R-AUTH-044): unticked, as every new user starts. */
   protected readonly external = signal(false);
@@ -111,7 +132,7 @@ export class UserCreateDialog {
       ...(this.email().trim() ? { email: this.email().trim() } : {}),
       ...(this.displayName().trim() ? { displayName: this.displayName().trim() } : {}),
       ...(this.external() ? { external: true } : {}),
-      ...(this.provider() ? { identities: [{ provider: this.provider() }] } : {}),
+      ...(this.provider() ? { identities: [{ provider: this.provider(), ...(this.subject().trim() ? { subject: this.subject().trim() } : {}) }] } : {}),
     };
     try {
       const created = await this.api.createUser(body, this.key);
@@ -119,6 +140,7 @@ export class UserCreateDialog {
       this.ref.close(created);
     } catch (e) {
       this.error.set(asApiError(e));
+      if (this.fieldError('/identities/0/subject')) this.more.set(true);
     } finally {
       this.busy.set(false);
     }

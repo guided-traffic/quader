@@ -108,3 +108,23 @@ func TestLoginConfig(t *testing.T) {
 		}
 	})
 }
+
+// TestR_AUTH_039_SCIMLinksByNameOnlyBehindAPrivateLoginProvider: at a public issuer anyone chooses a username, so the start-up refuses
+// link_by username for SCIM's login provider there and names external_id_claim; behind a private issuer the name still links.
+func TestR_AUTH_039_SCIMLinksByNameOnlyBehindAPrivateLoginProvider(t *testing.T) {
+	scim := func(linkBy string) string {
+		return "  scim:\n    enabled: true\n    login_provider: corp\n    link_by: " + linkBy + "\n    external_id_claim: oid\n"
+	}
+	public := strings.Replace(corpYAML, "        clock_skew: 30s\n", "        clock_skew: 30s\n        public_issuer: true\n        jit: false\n", 1)
+	public = strings.Replace(public, `"quader-team-(.+)"`, `"acme/quader-(.+)"`, 1)
+	_, err := loadLogin(t, public+scim(SCIMLinkByUsername))
+	if msgs := strings.Join(issuesOf(t, err), "\n"); !strings.Contains(msgs, "auth.scim.link_by") || !strings.Contains(msgs, "must be external_id_claim") {
+		t.Fatalf("link_by username at a public issuer: %s", msgs)
+	}
+	if _, err := loadLogin(t, public+scim(SCIMLinkByExternalIDClaim)); err != nil {
+		t.Fatalf("external_id_claim at a public issuer: %v", err)
+	}
+	if _, err := loadLogin(t, corpYAML+scim(SCIMLinkByUsername)); err != nil {
+		t.Fatalf("link_by username at a private issuer: %v", err)
+	}
+}

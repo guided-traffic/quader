@@ -197,6 +197,8 @@ export const SECRET_VALUE = 'qdr_pat_ABCDEFGHIJKLMNOPQRSTUVWXYZ012345';
 
 export class FakeIdentityApi extends IdentityApi {
   readonly calls: string[] = [];
+  /** The bodies of the user creates, in order. */
+  readonly created: NewUser[] = [];
   /** Page size of the list fetchers, to exercise "Load more". */
   pageSize = 50;
   meResult: User | ApiError = sampleUser();
@@ -338,6 +340,7 @@ export class FakeIdentityApi extends IdentityApi {
     this.fail();
     this.keys.push(idempotencyKey);
     this.calls.push(`createUser ${body.username}`);
+    this.created.push(body);
     const created = sampleUser({
       id: `u-${body.username}`,
       username: body.username,
@@ -348,7 +351,7 @@ export class FakeIdentityApi extends IdentityApi {
       isAdmin: false,
       adminVia: [],
       groups: [],
-      identities: (body.identities ?? []).map((i) => ({ provider: i.provider, linked: false })),
+      identities: (body.identities ?? []).map((i) => ({ provider: i.provider, linked: !!i.subject })),
     });
     this.userList = [...this.userList, created];
     return this.derived(created);

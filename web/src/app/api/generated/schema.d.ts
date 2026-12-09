@@ -1003,9 +1003,11 @@ export interface paths {
         /**
          * Create a user
          * @description Creates a user with origin `admin`; `external` sets the user's own external flag (R-AUTH-044, default `false`).
-         *     A pending identity link (`subject: null`) is completed by the user's first
-         *     login at that provider (R-AUTH-007). A username that is reserved, such as `me` or the local administrator's,
-         *     answers `422 reserved_name`; an existing one `409`. Optional `Idempotency-Key`.
+         *     An identity with a `subject` is linked at once; a subject linked to another user answers `409 identity_already_linked`.
+         *     A pending identity link (`subject` null or absent) is completed by the user's first login at that provider (R-AUTH-007):
+         *     at a provider with a public issuer only by a verified address equal to the user's, so a pending link there for a user
+         *     without `email` answers `422 subject_or_email_required` (Q-AUTH-667). A username that is reserved, such as `me` or the
+         *     local administrator's, answers `422 reserved_name`; an existing one `409`. Optional `Idempotency-Key`.
          */
         post: operations["createUser"];
         delete?: never;
@@ -1142,6 +1144,8 @@ export interface paths {
          *     (`401 reauthentication_required`, R-API-007). The body is a JSON merge patch; the read-only members of the user
          *     record are accepted and ignored, so a body obtained by `GET` can be sent back. A user of origin `scim` answers `409
          *     managed_by_scim` to a change of `displayName`, `email` or `identities`: the identity provider owns them (R-AUTH-039).
+         *     A patch that leaves a pending link at a provider with a public issuer on a user without `email` answers `422
+         *     subject_or_email_required` (Q-AUTH-667).
          */
         patch: operations["updateUser"];
         trace?: never;
@@ -13580,6 +13584,13 @@ export interface components {
             /** @description Always `null`: a pending link is completed by the first login (R-AUTH-007). */
             subject?: null;
         };
+        /** @description An identity of a new user at a configured provider (R-AUTH-016). */
+        NewIdentity: {
+            /** @description A provider ID of `auth.oidc.providers`. */
+            provider: string;
+            /** @description The identity's `sub` at the provider's issuer, which links it at once. `null` or absent makes a pending link that the first login completes (R-AUTH-007): at a provider with a public issuer only by a verified address equal to the user's (Q-AUTH-667). */
+            subject?: string | null;
+        };
         /**
          * @example {
          *       "username": "bob",
@@ -13600,7 +13611,7 @@ export interface components {
             displayName?: string | null;
             /** @description The user's own external flag (R-AUTH-044); absent is `false`. */
             external?: boolean;
-            identities?: components["schemas"]["PendingIdentity"][];
+            identities?: components["schemas"]["NewIdentity"][];
         };
         /** @description The members an administrator can correct. The read-only members of `User` are accepted and ignored. */
         UserPatch: {

@@ -30,6 +30,10 @@ export function describeAccessProblem(code: string | null): string | null {
       return $localize`:@@problem.username_invalid:The user name may contain lower-case letters, digits and . _ @ + - only, and must start with a letter or digit.`;
     case 'managed_by_scim':
       return $localize`:@@problem.managed_by_scim:This object is managed by SCIM and cannot be changed here.`;
+    case 'subject_or_email_required':
+      return $localize`:@@problem.subject_or_email_required:Anyone can choose a user name at this identity provider, so its first sign-in is linked only by a verified email address equal to the user's. The user needs an email address, or the subject of its identity.`;
+    case 'identity_already_linked':
+      return $localize`:@@problem.identity_already_linked:This subject is already linked to another user.`;
     case 'managed_by_config':
       return $localize`:@@problem.managed_by_config:This object is set in the Helm configuration and can only be changed there.`;
     case 'auto_join_admin_conflict':

@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -192,6 +193,35 @@ func TestIdentityErrors(t *testing.T) {
 		}
 		if _, err := s.pendingIdentities([]gen.PendingIdentity{{Provider: "corp", Subject: "sub"}}); asProblem(t, err).Status() != 422 {
 			t.Fatal("subject")
+		}
+		if _, err := s.pendingIdentities([]gen.PendingIdentity{{Provider: "corp"}, {Provider: "corp"}}); asProblem(t, err).Fields[0].Pointer != "/identities/1/provider" {
+			t.Fatal("a provider twice")
+		}
+	})
+	t.Run("R-AUTH-016 a new user's identity with a subject links at once, and one at a public issuer without it needs the address", func(t *testing.T) {
+		s := &Server{o: Options{Auth: AuthServices{Config: config.Auth{OIDC: config.AuthOIDC{Providers: map[string]config.AuthOIDCProvider{
+			"corp": {Issuer: "https://idp.example.com"}, "gitlab": {Issuer: "https://gitlab.com"},
+		}}}}}}
+		sub := "4711"
+		got, err := s.newIdentities([]gen.NewIdentity{{Provider: "corp", Subject: &sub}, {Provider: "gitlab"}})
+		if err != nil || got[0].Subject != "4711" || got[0].PublicIssuer || got[1].Subject != "" || !got[1].PublicIssuer {
+			t.Fatalf("%+v %v", got, err)
+		}
+		if got, err := s.newIdentities([]gen.NewIdentity{{Provider: "gitlab", Subject: &sub}}); err != nil || got[0].Subject != "4711" || !got[0].PublicIssuer {
+			t.Fatalf("%+v %v", got, err)
+		}
+		for _, bad := range []string{"", strings.Repeat("s", 256)} {
+			if _, err := s.newIdentities([]gen.NewIdentity{{Provider: "corp", Subject: &bad}}); asProblem(t, err).Fields[0].Pointer != "/identities/0/subject" {
+				t.Fatalf("subject of %d characters", len(bad))
+			}
+		}
+		// The manager refuses the pending link at the public issuer before it writes anything (Q-AUTH-667).
+		_, err = principal.NewManager(principal.ManagerOptions{}).CreateUser(context.Background(), principal.Caller{}, principal.NewUser{Name: "carla", Identities: got[1:]})
+		if e := asProblem(t, err); e.Status() != 422 || e.Code != errs.CodeSubjectOrEmailRequired || e.Fields[0].Pointer != "/email" {
+			t.Fatalf("%+v", e)
+		}
+		if p := s.publicProviders(); len(p) != 1 || p[0] != "gitlab" {
+			t.Fatalf("%v", p)
 		}
 	})
 	t.Run("R-AUTH-027 an owner other than the caller is refused", func(t *testing.T) {

@@ -68,7 +68,9 @@ auth:
         jit: true                   # default: create users at first sign-in
         require_verified_email: false  # default
         login_requires_groups: []   # default: admit only these group values
-        # default; gitlab.com and accounts.google.com are always public
+        # default; true wherever users choose their own names, also a
+        # GitHub connector behind your own broker; gitlab.com and
+        # accounts.google.com are always public
         public_issuer: false
 ```
 
@@ -77,17 +79,18 @@ With the Helm chart, list the provider under `secrets.oidc` with its Kubernetes 
 
 ## Users from claims
 
-The username claim is prefixed, normalized to lower case and must match `^[a-z0-9][a-z0-9._@+-]{0,127}$`. E-mail and display name are
+The username claim is prefixed, lower-cased and must match `^[a-z0-9][a-z0-9._@+-]{0,127}$`. E-mail and display name are
 updated at every sign-in. A first sign-in resolves in this order:
 
-1. The identity (issuer and subject) is linked to a user: that user signs in.
-2. A user pre-provisioned with this username and a pending link to this provider: the link completes.
-3. Another user holds the username: refused (`username_taken`).
-4. `jit` is on: a new user, joining every group with auto-join.
-5. Otherwise refused (`not_provisioned`).
+1. The identity (issuer and subject) is linked: that user.
+2. A pending link of this username and provider: it completes.
+3. Another user holds the username: `username_taken`.
+4. `jit` on: a new user, joining the auto-join groups.
+5. Otherwise `not_provisioned`.
 
-For a public issuer Quader refuses to start with `jit` on and `login_requires_groups` empty, since anyone could become a user; there a
-`match_regex` rule starts with a literal namespace such as `acme/`.
+Set `public_issuer: true` wherever users choose their own names, a GitHub connector behind your broker included. There a pending link
+needs the user's verified address, or the subject under **More options** of **New user**; start-up refuses `jit` without
+`login_requires_groups`, a `match_regex` without a namespace such as `acme/`, and `auth.scim.link_by: username`.
 
 A user who has not signed in for `auth.users.dormancy_period` (90 days) is warned in the audit log (`user.dormancy_warning`), then
 disabled by the nightly task `user-dormancy`; its tokens answer `401 principal_disabled` until it signs in through the provider again.

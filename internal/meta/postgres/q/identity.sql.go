@@ -235,33 +235,19 @@ func (q *Queries) IdentityBreakGlassLockedUntil(ctx context.Context) ([]pgtype.T
 
 const identityClaimPendingLink = `-- name: IdentityClaimPendingLink :many
 UPDATE user_identity SET subject = $1::text, issuer = $2::text, linked_at = now()
- WHERE id = (SELECT i.id FROM user_identity i JOIN principal p ON p.id = i.user_id
-              WHERE i.provider_id = $3::text AND i.subject IS NULL
-                AND p.kind = 'user' AND p.name = $4::text
-                AND NOT ($5::boolean
-                         AND EXISTS (SELECT 1 FROM app_user u WHERE u.principal_id = i.user_id AND u.origin = 'scim'))
-              LIMIT 1)
-   AND subject IS NULL
+ WHERE id = $3::bigint AND subject IS NULL
 RETURNING user_id::text AS user_id
 `
 
 type IdentityClaimPendingLinkParams struct {
-	Subject    string
-	Issuer     string
-	ProviderID string
-	Username   string
-	SkipScim   bool
+	Subject string
+	Issuer  string
+	ID      int64
 }
 
-// skip_scim leaves the pending links of SCIM users to their externalId (auth.scim.link_by external_id_claim, R-AUTH-039).
+// Completes the pending link of the ID; a concurrent login that completed it first leaves no row (R-AUTH-007).
 func (q *Queries) IdentityClaimPendingLink(ctx context.Context, arg IdentityClaimPendingLinkParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, identityClaimPendingLink,
-		arg.Subject,
-		arg.Issuer,
-		arg.ProviderID,
-		arg.Username,
-		arg.SkipScim,
-	)
+	rows, err := q.db.Query(ctx, identityClaimPendingLink, arg.Subject, arg.Issuer, arg.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -2634,6 +2620,49 @@ func (q *Queries) IdentityOIDCMemberships(ctx context.Context, arg IdentityOIDCM
 	for rows.Next() {
 		var i IdentityOIDCMembershipsRow
 		if err := rows.Scan(&i.GroupID, &i.GroupName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const identityPendingLinkByName = `-- name: IdentityPendingLinkByName :many
+SELECT i.id, coalesce(u.email, '')::text AS email
+  FROM user_identity i JOIN principal p ON p.id = i.user_id JOIN app_user u ON u.principal_id = i.user_id
+ WHERE i.provider_id = $1::text AND i.subject IS NULL
+   AND p.kind = 'user' AND p.name = $2::text
+   AND NOT ($3::boolean AND u.origin = 'scim')
+`
+
+type IdentityPendingLinkByNameParams struct {
+	ProviderID string
+	Username   string
+	SkipScim   bool
+}
+
+type IdentityPendingLinkByNameRow struct {
+	ID    int64
+	Email string
+}
+
+// The pending link of the provider that the user of the name holds, with the user's stored address: the provisioner decides in Go
+// whether the login may claim it (R-AUTH-007, Q-AUTH-667), since a public issuer's link needs a verified equal address and case is
+// folded by Quader, never by the database (Q-HA-511). skip_scim leaves the pending links of SCIM users to their externalId
+// (auth.scim.link_by external_id_claim, R-AUTH-039).
+func (q *Queries) IdentityPendingLinkByName(ctx context.Context, arg IdentityPendingLinkByNameParams) ([]IdentityPendingLinkByNameRow, error) {
+	rows, err := q.db.Query(ctx, identityPendingLinkByName, arg.ProviderID, arg.Username, arg.SkipScim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityPendingLinkByNameRow{}
+	for rows.Next() {
+		var i IdentityPendingLinkByNameRow
+		if err := rows.Scan(&i.ID, &i.Email); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

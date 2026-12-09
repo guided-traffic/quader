@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -112,10 +113,15 @@ type Identity struct {
 }
 
 // PendingIdentity pre-provisions a link: the user's first login at the provider
-// completes it (R-AUTH-007). Issuer is that of the provider's configuration.
+// completes it (R-AUTH-007). Issuer is that of the provider's configuration. A
+// Subject links the identity at once; PublicIssuer is the provider's
+// public_issuer, where a link without a subject needs the user's address
+// (Q-AUTH-667).
 type PendingIdentity struct {
-	Provider string
-	Issuer   string
+	Provider     string
+	Issuer       string
+	Subject      string
+	PublicIssuer bool
 }
 
 // Membership is one source of one group membership.
@@ -285,7 +291,42 @@ func (m *Manager) checkNewUser(in NewUser) error {
 	if !ValidUserName(in.Name, m.reserved...) {
 		return errs.E(errs.Invalid, errs.CodeUsernameInvalid, "The username does not match ^[a-z0-9][a-z0-9._@+-]{0,127}$.")
 	}
-	return checkDisplayName(in.DisplayName)
+	if err := checkDisplayName(in.DisplayName); err != nil {
+		return err
+	}
+	return checkPublicLinks(in.Email, in.Identities)
+}
+
+// checkStoredPublicLinks is checkPublicLinks of the user as the patch left it in the transaction.
+func checkStoredPublicLinks(ctx context.Context, qs *q.Queries, name string, public []string) error {
+	u, err := loadUser(ctx, qs, name)
+	if err != nil {
+		return err
+	}
+	pending := make([]PendingIdentity, 0, len(u.Identities))
+	for _, i := range u.Identities {
+		if !i.Linked {
+			pending = append(pending, PendingIdentity{Provider: i.Provider, PublicIssuer: slices.Contains(public, i.Provider)})
+		}
+	}
+	return checkPublicLinks(u.Email, pending)
+}
+
+// checkPublicLinks refuses a pending link at a public issuer that nothing but the name could claim: without a subject the first
+// login claims it only by a verified address equal to the user's stored one, so a user without an address could never sign in
+// there (R-AUTH-016, Q-AUTH-667). The answer points at the address, which is the plain fix.
+func checkPublicLinks(email string, ids []PendingIdentity) error {
+	if email != "" {
+		return nil
+	}
+	for _, pi := range ids {
+		if pi.PublicIssuer && pi.Subject == "" {
+			return errs.E(errs.Invalid, errs.CodeSubjectOrEmailRequired,
+				"The provider "+pi.Provider+" has a public issuer: its first sign-in claims the link only by the subject or by a verified address equal to the user's.",
+				errs.WithFields(errs.FieldError{Pointer: "/email", Code: errs.CodeSubjectOrEmailRequired, Detail: "give the address, or the subject of the identity"}))
+		}
+	}
+	return nil
 }
 
 // checkDisplayName refuses a display name an administrator sets that holds a bidirectional control, which would show the person by
@@ -319,9 +360,14 @@ func (m *Manager) createUser(ctx context.Context, tx meta.Tx, c Caller, in NewUs
 	}); err != nil {
 		return User{}, err
 	}
-	for _, pi := range in.Identities {
-		if _, err := qs.IdentityInsertIdentity(ctx, q.IdentityInsertIdentityParams{UserID: id, ProviderID: pi.Provider, Issuer: pi.Issuer}); err != nil {
+	for i, pi := range in.Identities {
+		rows, err := qs.IdentityInsertIdentity(ctx, q.IdentityInsertIdentityParams{UserID: id, ProviderID: pi.Provider, Issuer: pi.Issuer, Subject: pi.Subject})
+		if err != nil {
 			return User{}, err
+		}
+		if len(rows) == 0 && pi.Subject != "" {
+			return User{}, errs.E(errs.Conflict, errs.CodeIdentityAlreadyLinked, "The subject is linked to another user at the provider's issuer.",
+				errs.WithFields(errs.FieldError{Pointer: "/identities/" + strconv.Itoa(i) + "/subject", Code: errs.CodeIdentityAlreadyLinked, Detail: "linked to another user"}))
 		}
 	}
 	if err := m.applyAutoJoin(ctx, qs, id); err != nil {
@@ -605,6 +651,10 @@ type UserPatch struct {
 	// Identities, when non-nil, replaces the pending links (a linked identity
 	// stays).
 	Identities *[]PendingIdentity
+	// PublicProviders are the configured providers with a public issuer: a
+	// patch of the address or of the links must leave no pending link of one
+	// without an address (Q-AUTH-667).
+	PublicProviders []string
 	// External, when non-nil, sets the external flag (R-AUTH-044). A value the user has changes nothing; the break-glass account is
 	// never external (409 break_glass_immutable).
 	External *bool
@@ -672,6 +722,11 @@ func (m *Manager) UpdateUser(ctx context.Context, c Caller, name string, p UserP
 			}
 			removed = append(removed, gone...)
 			fields = append(fields, "identities")
+		}
+		if p.Identities != nil || p.Email != nil {
+			if err := checkStoredPublicLinks(ctx, qs, name, p.PublicProviders); err != nil {
+				return err
+			}
 		}
 		if p.External != nil {
 			changed, err := m.setExternal(ctx, tx, qs, c, p, id, name)

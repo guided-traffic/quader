@@ -19495,6 +19495,15 @@ type NewGroup struct {
 	Name string `json:"name"`
 }
 
+// NewIdentity An identity of a new user at a configured provider (R-AUTH-016).
+type NewIdentity struct {
+	// Provider A provider ID of `auth.oidc.providers`.
+	Provider string `json:"provider"`
+
+	// Subject The identity's `sub` at the provider's issuer, which links it at once. `null` or absent makes a pending link that the first login completes (R-AUTH-007): at a provider with a public issuer only by a verified address equal to the user's (Q-AUTH-667).
+	Subject *string `json:"subject,omitempty"`
+}
+
 // NewRepositoryServiceAccount defines model for NewRepositoryServiceAccount.
 type NewRepositoryServiceAccount struct {
 	// Actions The actions the account holds on the repository (R-AUTHZ-039); at least one; `[read]` when absent.
@@ -19582,8 +19591,8 @@ type NewUser struct {
 	Email       *string `json:"email,omitempty"`
 
 	// External The user's own external flag (R-AUTH-044); absent is `false`.
-	External   *bool              `json:"external,omitempty"`
-	Identities *[]PendingIdentity `json:"identities,omitempty"`
+	External   *bool          `json:"external,omitempty"`
+	Identities *[]NewIdentity `json:"identities,omitempty"`
 
 	// Username Matches `^[a-z0-9][a-z0-9._@+-]{0,127}$` and is not reserved (R-AUTH-007).
 	Username string `json:"username"`

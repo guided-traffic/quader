@@ -107,6 +107,12 @@ const (
 	CodeAutoJoinAdminConflict     = "auto_join_admin_conflict"
 	CodeAutoJoinMemberConflict    = "auto_join_member_conflict"
 	CodeUsernameInvalid           = "username_invalid"
+	// CodeSubjectOrEmailRequired: a pending identity link at a provider with a public issuer for a user without an e-mail address
+	// and without a subject, which no first sign-in could claim (422, R-AUTH-016, Q-AUTH-667).
+	CodeSubjectOrEmailRequired = "subject_or_email_required"
+	// CodeIdentityAlreadyLinked: the subject of an identity link of a new user is linked to another user at the provider's issuer
+	// (409, R-AUTH-016).
+	CodeIdentityAlreadyLinked = "identity_already_linked"
 )
 
 // <<< M1 identity
@@ -1035,6 +1041,8 @@ var registry = []CodeInfo{
 	{CodeAutoJoinAdminConflict, Conflict, "Auto-join conflicts with an administration role", "A group with an administration role binding cannot be an auto-join group."},
 	{CodeAutoJoinMemberConflict, Conflict, "Auto-join conflicts with a project membership", "A group that is a member of a project cannot be an auto-join group."},
 	{CodeUsernameInvalid, Invalid, "Invalid username", "The username does not match the name rule or is reserved."},
+	{CodeSubjectOrEmailRequired, Unprocessable, "Address or subject required", "The provider has a public issuer, where anyone chooses a username: its first sign-in claims a pending link only by a verified address equal to the user's. Give the user's e-mail address, or the subject of the identity, which links it at once."},
+	{CodeIdentityAlreadyLinked, Conflict, "Identity already linked", "The subject at the provider's issuer is linked to another user; an identity belongs to one user."},
 	// <<< M1 identity
 	//
 	// >>> M1 login

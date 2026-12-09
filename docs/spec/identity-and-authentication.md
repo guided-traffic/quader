@@ -583,7 +583,7 @@ Two provider entries with the same issuer resolve to the same user.
 | Quader attribute | Default claim | Rule |
 |---|---|---|
 | Username | `preferred_username` | The value goes through Unicode NFC; a value that then holds a character outside ASCII is refused, so no other letter becomes an ASCII one (`ſam` is no `sam`, `İsmail` no `ismail`); then it is folded to lower case (the one fold of [ha-and-helm.md](ha-and-helm.md) Q-HA-511) and `username_prefix` is prepended. The result must match `^[a-z0-9][a-z0-9._@+-]{0,127}$` and must not be reserved (`anonymous`, `authenticated`, `system`, `me`, the local administrator username; see below). Otherwise the login fails with `username_invalid`. |
-| Email | `email` | Stored together with `email_verified`. It never links an identity and grants nothing; the administrators' user search finds it and marks an unverified one (R-UI-024). An address an administrator changes loses the flag. |
+| Email | `email` | Stored together with `email_verified`. It grants nothing and never links a returning identity; at a public issuer a verified one claims a pending link (below). The administrators' user search finds it and marks an unverified one (R-UI-024). An address an administrator changes loses the flag. |
 | Display name | `name` | Free text, at most 256 characters. |
 | Groups | `groups` | See R-AUTH-008. |
 
@@ -610,10 +610,11 @@ local administrator username of `anonymous`, `authenticated`, `system` or `me` m
 **First login of an identity.** No (`iss`, `sub`) link exists yet. Exactly one of these applies:
 
 1. **Pending link.** An administrator or SCIM pre-provisioned a user with a pending link for
-   this provider and the mapped username (R-AUTH-016, R-AUTH-039). The link is completed by
+   this provider and the mapped username (R-AUTH-016, R-AUTH-039), and the login may claim it
+   ([Q-AUTH-667](#q-auth-667--at-a-public-login-issuer-a-pending-link-needs-more-than-the-name)). The link is completed by
    setting `subject`. Each pending link is used once.
-2. **Username taken.** Another user already holds the mapped username. The login fails with
-   `username_taken`. Accounts are never linked automatically by username or email address,
+2. **Username taken.** Another user already holds the mapped username, or its pending link is one the login may not claim.
+   The login fails with `username_taken`. Accounts are never linked automatically by username or email address alone,
    which prevents account takeover through a second IdP or a recycled address.
 3. **Just-in-time creation.** `jit` is true. A user with origin `jit` is created and linked, and
    auto-join groups are applied (R-AUTH-019).
@@ -626,6 +627,16 @@ finds the identity linked and continues as a returning login, or fails with `use
 different identity holds the name. A pending link is completed with a conditional update
 (`… SET subject = $1 WHERE id = $2 AND subject IS NULL`), so two concurrent logins cannot both use
 it.
+
+**Who claims a pending link** ([Q-AUTH-667](#q-auth-667--at-a-public-login-issuer-a-pending-link-needs-more-than-the-name)):
+
+| Provider | The login claims the pending link of the mapped username |
+|---|---|
+| Private issuer (`public_issuer: false`) | by the name: the provider's administrators assign it |
+| Public issuer | only with `email_verified: true` and an address equal to the user's stored one: the domain compared without regard to case, the local part exactly ([RFC 5321](https://www.rfc-editor.org/rfc/rfc5321) §2.4) |
+| Either, the administrator gave the subject | no pending link: the create linked the identity at once (R-AUTH-016), and the login is a returning one |
+
+A login at a public issuer that may not claim the link changes nothing of the user, its stored address included.
 
 **Every login.** On each login Quader:
 
@@ -646,10 +657,12 @@ it.
 | `require_verified_email` is set and `email_verified` is not `true` | `email_unverified` |
 | `login_requires_groups` is non-empty and none of its values is in the raw group claim | `not_in_allowed_group` |
 
-**Providers with open registration.** A provider entry sets `public_issuer: true` when anyone can
-obtain an account at the issuer (open sign-up, a public SaaS instance). Quader treats the issuers
-`https://gitlab.com` and `https://accounts.google.com` as public whatever the setting says. For a
-public issuer, startup MUST refuse:
+**Providers with open registration.** A provider entry sets `public_issuer: true` wherever users choose or change their own
+usernames: open sign-up, a public SaaS instance, and a connector of a public service behind a private issuer, such as a broker
+that forwards GitHub logins ([Q-AUTH-669](#q-auth-669--public_issuer-is-true-wherever-users-choose-their-own-names)). The
+setting is about who controls the username claim, not about who runs the issuer. Quader treats the issuers
+`https://gitlab.com` and `https://accounts.google.com` as public whatever the setting says. A public issuer's pending links need
+more than the name (above). For a public issuer, startup MUST refuse:
 
 - `jit: true` together with an empty `login_requires_groups`. Every account of the issuer would
   otherwise become a Quader user with the auto-join groups (R-AUTH-019).
@@ -657,7 +670,9 @@ public issuer, startup MUST refuse:
   a `match_regex` whose literal prefix starts with a namespace ending in `/` (a namespace the
   organization owns, such as `acme/` in `acme/quader-(.+)`, Q-AUTH-38). `login_requires_groups`
   values are compared exactly, so they always pass. On such issuers users create and name groups themselves, so a rule such as
-  `quader-team-(.+)` is satisfied by a group anyone can register.
+  `quader-team-(.+)` is satisfied by a group anyone can register;
+- `auth.scim.link_by: username` while `auth.scim.login_provider` is this provider (R-AUTH-039,
+  [Q-AUTH-668](#q-auth-668--scim-links-by-name-only-behind-a-private-login-provider)).
 
 Transient users do not exist. Every OIDC login persists the user, so every human principal can
 hold tokens and open the profile (AUTHN-006, R-AUTH-017).
@@ -691,7 +706,7 @@ Configuration (same provider entry as R-AUTH-004):
         jit: true                        # default (proposed)
         require_verified_email: false    # default (proposed)
         login_requires_groups: []        # default (proposed): any authenticated identity of this issuer
-        public_issuer: false             # default (proposed); forced true for known public issuers
+        public_issuer: false             # default (proposed); true wherever users choose their names; forced for known public issuers
 ```
 
 Acceptance criteria:
@@ -704,6 +719,10 @@ Acceptance criteria:
   PATs keep working, because policies and tokens reference the principal ID.
 - With `jit: false`, an unknown identity gets `not_provisioned`. A user pre-created with a
   pending link for `corp` logs in once and is linked.
+- At a provider with `public_issuer: true`, `carla` is pre-created with the address `carla@corp.example` and a pending link. A
+  login with the username claim `carla`, another subject and an unverified address fails with `username_taken` and leaves the
+  stored address; a login with `email_verified: true` and `carla@CORP.example` claims the link. A user created with the subject
+  of its identity signs in by that subject at once.
 - A provider with issuer `https://gitlab.com`, `jit: true` and no `login_requires_groups` makes
   startup fail with a message naming the provider. With `login_requires_groups: [acme]` and the
   group rule `match_regex: "acme/quader-(.+)"` it starts; with the rule
@@ -1657,8 +1676,8 @@ API (administrator unless stated; read operations also accept the system scope
 | `GET /api/v1/users?q=&status=&origin=&group=&admin=&external=&limit=&cursor=` | — | Page of users (paging per [api-and-ui.md](api-and-ui.md)) | 200 |
 | `GET /api/v1/users/{username}` | — | User record (below) | 200, 404 |
 | `GET /api/v1/users/me` | — | Own record; any authenticated user | 200, 401 |
-| `POST /api/v1/users` | `{"username", "email", "displayName", "external", "identities": [{"provider": "corp", "subject": null}]}`; `external` is `false` when absent (R-AUTH-044) | User with origin `admin`; `subject: null` is a pending link (R-AUTH-007) | 201, 400, 409 `already_exists`, 422 `reserved_name` (reserved username, R-AUTH-007) |
-| `PATCH /api/v1/users/{username}` | Any of `displayName`, `email` (the IdP overwrites both at the next login), `identities`, `external` (R-AUTH-044); recent authentication (R-API-007) | User | 200, 400, 404, 409 (`external` of the local administrator), 412, 428 |
+| `POST /api/v1/users` | `{"username", "email", "displayName", "external", "identities": [{"provider": "corp", "subject": null}]}`; `external` is `false` when absent (R-AUTH-044) | User with origin `admin`; a `subject` links the identity at once, `null` or none is a pending link (R-AUTH-007) | 201, 400, 409 `already_exists`, 409 `identity_already_linked` (the subject is another user's), 422 `reserved_name` (reserved username, R-AUTH-007), 422 `subject_or_email_required` (a pending link at a public issuer for a user without `email`, Q-AUTH-667) |
+| `PATCH /api/v1/users/{username}` | Any of `displayName`, `email` (the IdP overwrites both at the next login), `identities` (pending links only: a `subject` answers 422), `external` (R-AUTH-044); recent authentication (R-API-007) | User | 200, 400, 404, 409 (`external` of the local administrator), 412, 422 `subject_or_email_required` (the patch leaves a pending link at a public issuer on a user without `email`), 428 |
 | `POST /api/v1/users/{username}/disable` | `{"reason": "…", "revokeTokens": true}` | — | 204, 404, 409 (local administrator) |
 | `POST /api/v1/users/{username}/enable` | — (recent authentication, R-API-007) | — | 204, 401, 404 |
 | `DELETE /api/v1/users/{username}` | — | — | 204, 404, 409 (local administrator) |
@@ -3916,8 +3935,9 @@ the link through one of two settings:
 
 - `link_by: external_id_claim`: the configured claim (for example Entra ID's `oid`) must equal the SCIM `externalId`; the
   username claims no pending link of a SCIM user then;
-- `link_by: username` (the default): the mapped username must equal `userName` (H-2516 applies:
-  [Q-AUTH-664](#q-auth-664--the-link-rule-defaults-to-the-username)).
+- `link_by: username` (the default): the mapped username must equal `userName`
+  ([Q-AUTH-664](#q-auth-664--the-link-rule-defaults-to-the-username)); startup refuses it when the login provider is a public
+  issuer, where anyone chooses a name ([Q-AUTH-668](#q-auth-668--scim-links-by-name-only-behind-a-private-login-provider)).
 
 **The connector** ([Q-AUTH-660](#q-auth-660--the-scim-connector-is-a-marked-service-account-without-any-role)). The IdP
 authenticates with a token of the SCIM connector, the service account `scim` that `quader migrate` creates and marks
@@ -7553,11 +7573,12 @@ Status: **Decided by the development agent** (W-ID plan P5, 2026-12-06, and the 
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `link_by: username` by default, `external_id_claim` for providers whose tokens carry the directory ID (chosen) | The first login claims the pending link whose username equals the mapped one | Works behind Dex, whose ID tokens carry no `oid` | A pending link is claimed by its username alone (H-2516) |
+| (a) `link_by: username` by default, `external_id_claim` for providers whose tokens carry the directory ID (chosen) | The first login claims the pending link whose username equals the mapped one | Works behind Dex, whose ID tokens carry no `oid` | A pending link is claimed by its username alone (H-2516, closed by Q-AUTH-668) |
 | (b) `external_id_claim` by default | The claim must equal the `externalId` | Immune to a chosen username | Fails behind a broker that forwards no directory ID |
 
 **Choice:** (a). With `external_id_claim` the username claims no pending link of a SCIM user, so the link of a SCIM user cannot be
-taken by a login whose user chose its name ([H-2516](../security/login-and-sessions.md#h-2516--a-pending-account-is-claimed-by-its-username-alone)).
+taken by a login whose user chose its name. Since [Q-AUTH-668](#q-auth-668--scim-links-by-name-only-behind-a-private-login-provider)
+`link_by: username` is refused behind a public issuer.
 
 **Applied in the spec:** R-AUTH-039. Code: [provisioner.go](../../internal/auth/principal/provisioner.go),
 [claims.go](../../internal/auth/oidc/claims.go).
@@ -7578,6 +7599,55 @@ table refuses a route that is not, and the authorization step decides by the doc
 below `/api/v1/scim/v2/` are answered in SCIM's error shape.
 
 **Applied in the spec:** R-AUTH-039; [api-and-ui.md](api-and-ui.md) R-API-007 (the issue of the token needs a recent sign-in).
+
+### Q-AUTH-667 · At a public login issuer a pending link needs more than the name
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Public issuer: the subject, or a verified address equal to the stored one; private issuer: the name (chosen) | | Nobody signs up at a public service with a chosen name and takes an account | Pre-provisioning at a public issuer needs the address or the subject |
+| (b) The subject always | | Exact | Administrators rarely know it |
+| (c) A verified address always | | One rule | Private IdPs without `email_verified` |
+
+**Choice:** (a). The user create accepts a `subject` per identity and links it at once; a pending identity at a public provider without a
+subject and without a stored address answers `422`. **Applied in the spec:** R-AUTH-007 (first login, providers with open
+registration), R-AUTH-016.
+
+**As built:** the domain of the two addresses is compared without regard to case and the local part exactly (RFC 5321 §2.4), in Go,
+since Quader folds case and the database does not (Q-HA-511). A login that may not claim the link fails with `username_taken`. The
+422 is `subject_or_email_required` and points at `/email`; a patch that leaves such a link on a user without an address answers it too.
+A patch takes no subject (`must_be_null`): the subject is given when the user is created. Code:
+[pending.go](../../internal/auth/principal/pending.go), [users_api.go](../../internal/api/v1/users_api.go).
+
+### Q-AUTH-668 · SCIM links by name only behind a private login provider
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The start-up refuses `auth.scim.link_by: username` when `auth.scim.login_provider` is public; `external_id_claim` stays (chosen) | | The same rule as Q-AUTH-667 for SCIM's users | One configuration more to set |
+| (b) Allowed | | | H-2516 for SCIM |
+
+**Choice:** (a). Code: `validateAuthIdentity` in [auth_identity.go](../../internal/config/auth_identity.go). **Applied in the spec:**
+R-AUTH-039, R-AUTH-007 (providers with open registration).
+
+### Q-AUTH-669 · `public_issuer` is true wherever users choose their own names
+
+Status: **Decided by the development agent on 2026-12-09**; it stands until the owner objects.
+
+Q-AUTH-667 and Q-AUTH-668 hold only where `public_issuer` says the truth. An issuer that an organization runs can still pass on
+names its users chose: a broker such as Dex or Keycloak with a connector to GitHub, GitLab.com or a social login forwards the
+upstream account's name.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `public_issuer: true` wherever users choose or change their own usernames, a connector of a public service behind a private issuer included (chosen) | The setting names who controls the username claim | The pending-link rule and the group-rule checks hold where the risk is | An administrator has to know what the broker's connectors forward |
+| (b) `public_issuer: true` only for an issuer with open registration | The setting names who runs the issuer | Simple to decide | A GitHub connector behind a private Dex hands a pending account to whoever registers the name |
+
+**Choice:** (a). **Applied in the spec:** R-AUTH-007 (providers with open registration); the configuration reference
+([sign-in-and-identity.md](../manual/administer/sign-in-and-identity.md)) and
+[login-and-sessions.md](../security/login-and-sessions.md).
 
 ## What this does not cover
 

@@ -34,7 +34,7 @@ first: `quader admin scim token generate` prints one, and the migration stores i
 
 | Link rule | The first sign-in completes the SCIM user's link when | Use it with |
 |---|---|---|
-| `username` | the mapped username equals `userName` | Dex and other brokers without a directory ID |
+| `username` | the mapped username equals `userName` | Dex and other brokers without a directory ID; refused behind a public issuer |
 | `external_id_claim` | the claim (Entra ID's `oid`) equals `externalId` | Entra ID or Okta as login provider |
 
 ## Connect the identity provider

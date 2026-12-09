@@ -171,14 +171,9 @@ func (p *PGProvisioner) resolveUser(ctx context.Context, tx meta.Tx, qs *q.Queri
 			return first(byClaim), false, err
 		}
 	}
-	claimed, err := qs.IdentityClaimPendingLink(ctx, q.IdentityClaimPendingLinkParams{
-		Subject: c.Subject, Issuer: c.Issuer, ProviderID: c.Provider, Username: c.Username, SkipScim: c.SCIMByClaim,
-	})
-	if err != nil {
-		return "", false, err
-	}
-	if len(claimed) > 0 {
-		return claimed[0], false, nil
+	claimed, err := claimPendingLink(ctx, qs, c)
+	if err != nil || claimed != "" {
+		return claimed, false, err
 	}
 	taken, err := qs.IdentityPrincipalByName(ctx, q.IdentityPrincipalByNameParams{Kind: string(KindUser), Name: c.Username})
 	if err != nil {

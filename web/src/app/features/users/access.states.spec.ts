@@ -2,8 +2,11 @@ import { describe, it } from 'vitest';
 import { IdentityApi } from '../../api/identity-api';
 import { TechnicalTokensApi } from '../../api/technical-tokens-api';
 import { sampleTechnicalToken } from '../../api/testing/access-fakes';
+import { ApiError } from '../../api/problem';
 import {
   LONG_TEXT,
+  REQUEST_ID,
+  click,
   expectState,
   failAlways,
   failNext,
@@ -52,6 +55,33 @@ describe('dialogs of users, groups and service accounts in a browser (R-UI-025, 
       const { panel, get } = await newUser();
       failNext(get(IdentityApi), 'createUser', serverFailure());
       await fill(panel, 'User name', 'priya.ramanathan-subramaniam');
+      await submit(panel);
+    });
+  });
+
+  it('New user, a provider chosen and its subject refused: More options opened with the sentence under the subject', async () => {
+    await expectState('user-new-subject', async () => {
+      const { panel, get } = await newUser();
+      await fill(panel, 'User name', 'priya.ramanathan-subramaniam');
+      await fill(panel, 'Link to the identity provider', 'corp');
+      await click(panel, /More options$/);
+      await fill(panel, 'Subject at the identity provider', '8f14e45f-ceea-467a-9575-e1b6f2a9c3d4');
+      await click(panel, /More options$/);
+      failNext(
+        get(IdentityApi),
+        'createUser',
+        new ApiError(
+          409,
+          {
+            code: 'identity_already_linked',
+            status: 409,
+            detail: "The subject is linked to another user at the provider's issuer.",
+            requestId: REQUEST_ID,
+            errors: [{ pointer: '/identities/0/subject', code: 'identity_already_linked', detail: 'linked to another user' }],
+          },
+          REQUEST_ID,
+        ),
+      );
       await submit(panel);
     });
   });

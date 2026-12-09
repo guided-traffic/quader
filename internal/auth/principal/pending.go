@@ -1,0 +1,54 @@
+package principal
+
+import (
+	"context"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/textfold"
+)
+
+// claimPendingLink completes the pending link of the provider that the user of the login's name holds, when the login may claim
+// it (R-AUTH-007 "Pending link", Q-AUTH-667), and returns that user's ID; "" when there is none or the login may not claim it,
+// and also when a concurrent login completed it first.
+func claimPendingLink(ctx context.Context, qs *q.Queries, c LoginClaims) (string, error) {
+	rows, err := qs.IdentityPendingLinkByName(ctx, q.IdentityPendingLinkByNameParams{
+		ProviderID: c.Provider, Username: c.Username, SkipScim: c.SCIMByClaim,
+	})
+	if err != nil || len(rows) == 0 || !pendingClaimable(c, rows[0].Email) {
+		return "", err
+	}
+	claimed, err := qs.IdentityClaimPendingLink(ctx, q.IdentityClaimPendingLinkParams{ID: rows[0].ID, Subject: c.Subject, Issuer: c.Issuer})
+	return first(claimed), err
+}
+
+// pendingClaimable says whether a first login may complete a pending link whose user stores the address stored. At a private
+// issuer the provider's administrators assign the names, so the name suffices. At a public issuer anyone chooses a name, so the
+// login must carry email_verified true and an address equal to the stored one: a stranger needs the mailbox (Q-AUTH-667). The
+// administrator who knows the subject links it at the creation instead, and no pending link is left to claim.
+func pendingClaimable(c LoginClaims, stored string) bool {
+	if !c.PublicIssuer {
+		return true
+	}
+	return c.EmailVerified && SameAddress(stored, c.Email)
+}
+
+// SameAddress says whether two e-mail addresses name one mailbox: equal local parts and domains equal after the fold of
+// textfold (Q-HA-511). A domain is a DNS name and its case means nothing; a local part may be case-sensitive (RFC 5321 §2.4), so
+// it is compared exactly. An empty address or one without a local part or a domain equals nothing.
+func SameAddress(a, b string) bool {
+	al, ad, ok := splitAddress(a)
+	if !ok {
+		return false
+	}
+	bl, bd, ok := splitAddress(b)
+	return ok && al == bl && textfold.Fold(ad) == textfold.Fold(bd)
+}
+
+func splitAddress(s string) (local, domain string, ok bool) {
+	at := strings.LastIndexByte(s, '@')
+	if at <= 0 || at == len(s)-1 {
+		return "", "", false
+	}
+	return s[:at], s[at+1:], true
+}

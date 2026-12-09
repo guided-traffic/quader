@@ -150,6 +150,9 @@ type LoginClaims struct {
 	CreateGroups bool
 	// JIT lets an unknown identity become a user (provider jit).
 	JIT bool
+	// PublicIssuer is the provider's public_issuer: anyone can obtain an account and choose its name there, so the name alone
+	// claims no pending link (R-AUTH-007, Q-AUTH-667).
+	PublicIssuer bool
 	// SyncUsername renames the user to a changed mapped username (sync_username).
 	SyncUsername bool
 	// SCIMByClaim is set for a login of auth.scim.login_provider with link_by external_id_claim (R-AUTH-039): the pending link

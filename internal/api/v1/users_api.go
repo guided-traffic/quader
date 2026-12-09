@@ -96,25 +96,75 @@ func firstErr(errs ...error) error {
 	return nil
 }
 
-// pendingIdentities turns the identities of a request into pending links. The
-// subject is always null (a link is completed by the first login), and the
-// provider must be configured: its issuer is part of the link (R-AUTH-007).
+// maxSubject is the longest subject a link takes: OpenID Connect Core 1.0 §2 bounds sub to 255 ASCII characters.
+const maxSubject = 255
+
+// newIdentities turns the identities of a user create into links (R-AUTH-016). The provider must be configured, once: its issuer
+// is part of the link (R-AUTH-007). A subject links the identity at once; without one the link is pending, and the provider's
+// public_issuer goes with it, since a public issuer's link needs the user's address (Q-AUTH-667).
+func (s *Server) newIdentities(list []gen.NewIdentity) ([]principal.PendingIdentity, error) {
+	out := make([]principal.PendingIdentity, 0, len(list))
+	for i, ni := range list {
+		at := "/identities/" + itoa(i)
+		subject := derefString(ni.Subject)
+		if ni.Subject != nil && (subject == "" || len(subject) > maxSubject) {
+			return nil, errs.E(errs.Invalid, errs.CodeValidation, "A subject has 1 to 255 characters.",
+				errs.WithFields(errs.FieldError{Pointer: at + "/subject", Code: "invalid_value", Detail: "the identity's sub, 1 to 255 characters, or null for a pending link"}))
+		}
+		link, err := s.identityLink(out, at, ni.Provider)
+		if err != nil {
+			return nil, err
+		}
+		link.Subject = subject
+		out = append(out, link)
+	}
+	return out, nil
+}
+
+// pendingIdentities turns the identities of a user patch into pending links. The subject is always null: a patch adds no linked
+// identity, and the first login at the provider completes the link (R-AUTH-007).
 func (s *Server) pendingIdentities(list []gen.PendingIdentity) ([]principal.PendingIdentity, error) {
 	out := make([]principal.PendingIdentity, 0, len(list))
 	for i, pi := range list {
 		at := "/identities/" + itoa(i)
 		if pi.Subject != nil {
 			return nil, errs.E(errs.Invalid, errs.CodeValidation, "A pending identity link has no subject.",
-				errs.WithFields(errs.FieldError{Pointer: at + "/subject", Code: "must_be_null", Detail: "the first login at the provider completes the link"}))
+				errs.WithFields(errs.FieldError{Pointer: at + "/subject", Code: "must_be_null", Detail: "the first login at the provider completes the link; a subject is given when the user is created"}))
 		}
-		p, ok := s.o.Auth.Config.OIDC.Providers[pi.Provider]
-		if !ok {
-			return nil, errs.E(errs.Invalid, errs.CodeValidation, "The identity provider is not configured.",
-				errs.WithFields(errs.FieldError{Pointer: at + "/provider", Code: "unknown_provider", Detail: "no provider with this ID is configured"}))
+		link, err := s.identityLink(out, at, pi.Provider)
+		if err != nil {
+			return nil, err
 		}
-		out = append(out, principal.PendingIdentity{Provider: pi.Provider, Issuer: p.Issuer})
+		out = append(out, link)
 	}
 	return out, nil
+}
+
+// identityLink is the link of a configured provider that the list so far does not name yet.
+func (s *Server) identityLink(sofar []principal.PendingIdentity, at, provider string) (principal.PendingIdentity, error) {
+	p, ok := s.o.Auth.Config.OIDC.Providers[provider]
+	if !ok {
+		return principal.PendingIdentity{}, errs.E(errs.Invalid, errs.CodeValidation, "The identity provider is not configured.",
+			errs.WithFields(errs.FieldError{Pointer: at + "/provider", Code: "unknown_provider", Detail: "no provider with this ID is configured"}))
+	}
+	for _, l := range sofar {
+		if l.Provider == provider {
+			return principal.PendingIdentity{}, errs.E(errs.Invalid, errs.CodeValidation, "A user has one identity per provider.",
+				errs.WithFields(errs.FieldError{Pointer: at + "/provider", Code: "duplicate", Detail: "the provider is listed twice"}))
+		}
+	}
+	return principal.PendingIdentity{Provider: provider, Issuer: p.Issuer, PublicIssuer: p.Defaulted().PublicIssuer}, nil
+}
+
+// publicProviders are the configured providers with a public issuer (R-AUTH-007).
+func (s *Server) publicProviders() []string {
+	var out []string
+	for id, p := range s.o.Auth.Config.OIDC.Providers {
+		if p.Defaulted().PublicIssuer {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // CreateUser implements POST /api/v1/users (R-AUTH-016).
@@ -129,7 +179,7 @@ func (s *Server) CreateUser(w http.ResponseWriter, r *http.Request, _ gen.Create
 	}
 	var pending []principal.PendingIdentity
 	if err == nil {
-		pending, err = s.pendingIdentities(deref(in.Identities))
+		pending, err = s.newIdentities(deref(in.Identities))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -246,7 +296,7 @@ func (s *Server) UpdateUser(w http.ResponseWriter, r *http.Request, username str
 	if err == nil {
 		err = StrictUnmarshal(raw, &in)
 	}
-	p := principal.UserPatch{Expected: expectedRevision(pre)}
+	p := principal.UserPatch{Expected: expectedRevision(pre), PublicProviders: s.publicProviders()}
 	if err == nil {
 		err = errorsFirst(
 			func() (e error) { p.Email, e = patchString(in.Email, "/email"); return },

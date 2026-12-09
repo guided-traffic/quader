@@ -95,9 +95,19 @@ lock or a rotation reaches every replica.
   verify **Not verified**, so a lookup by address cannot pass such an account off as the owner (R-UI-024). An address an
   administrator changes loses the flag.
 - **The user of the login** (`resolveUser` in [provisioner.go](../../internal/auth/principal/provisioner.go)): the user linked to
-  (`iss`, `sub`); else a pending link of the provider, which an administrator created before the user's first sign-in, by the user's
-  name alone ([H-2516](#h-2516--a-pending-account-is-claimed-by-its-username-alone)); else `username_taken` for a name that is
-  taken, a new user under `jit`, and no user without it.
+  (`iss`, `sub`), which an administrator may give at the user's creation; else a pending link of the provider that the user of the
+  name holds and the login may claim (`pendingClaimable` in [pending.go](../../internal/auth/principal/pending.go), Q-AUTH-667); else
+  `username_taken` for a name that is taken or whose link the login may not claim, a new user under `jit`, and no user without it.
+
+  | Provider | Claims the pending link of the name | Who else can take the account |
+  |---|---|---|
+  | Private issuer | the name | whoever the provider gives the name ([H-2881](#h-2881--at-a-private-issuer-whoever-the-provider-gives-the-name-claims-the-pending-account)) |
+  | Public issuer (`public_issuer`, gitlab.com, accounts.google.com) | `email_verified: true` and the stored address | whoever reads the stored address's mailbox |
+  | Either, with the subject given at the creation | no pending link: (`iss`, `sub`) | nobody but that identity |
+
+  A login that may not claim the link changes nothing of the user, its stored address included. `public_issuer` is true wherever users
+  choose their own names, a connector of a public service (GitHub) behind an issuer the organization runs included (Q-AUTH-669): set
+  false there, the name claims again. The start-up refuses `auth.scim.link_by: username` behind a public issuer (Q-AUTH-668).
 - **Re-authentication**: the ID token's (`iss`, `sub`) must be linked to the session's user before anything is provisioned, and
   the provisioner's principal must be that user again (R-AUTH-011).
 
@@ -311,21 +321,6 @@ every `session_expired`. The outcome is one more sign-in, never a session of ano
 browser that kept an ended session's cookie in which the user opens Quader in two tabs at once and signs in in one of them while
 the other is still loading.
 
-### H-2516 · A pending account is claimed by its username alone
-
-Stage: `resolveUser` in [provisioner.go](../../internal/auth/principal/provisioner.go) and the statement `IdentityClaimPendingLink` of
-[identity.sql](../../internal/meta/postgres/queries/identity.sql), which matches the provider and the user's name and nothing else.
-Subject: a user an administrator created ahead with an identity of a provider and no subject, with the role bindings, groups and project
-memberships it was given before its first sign-in. Who can use it: whoever signs in first at that provider with the matching username
-claim (`preferred_username` by default), whatever its subject and e-mail address; the login then replaces the stored address with its own.
-Not live in a default installation (no provider is configured); live where an administrator pre-provisions users at a provider whose users
-choose or change their usernames, or at a public issuer with `jit: false`, which the start-up check admits without `login_requires_groups`
-([login.go](../../internal/config/login.go) refuses only `jit: true` without it). Low where only the provider's administrators assign
-usernames. The same holds for a user SCIM created with `auth.scim.link_by: username` (the default); with `external_id_claim` a
-SCIM user's link is claimed by the configured claim alone ([scim-provisioning.md](scim-provisioning.md#linking-a-scim-user-to-its-sign-in)).
-A repair has to decide what a pending link is bound to besides the name (the subject when the administrator knows it, a verified
-address the administrator entered), and whether a public issuer may run with pending links as its only gate.
-
 ### H-2521 · A sign-in through an older replica during the rollout that removes a provider keeps its synchronized groups
 
 Stage: `endRemovedLoginProviders` in [migrate_declared.go](../../internal/app/migrate_declared.go) runs in `quader migrate`, the chart's
@@ -387,3 +382,15 @@ only key. What makes it real: a first key registered at the wrong address, with 
 Settings › Authentication warns a signed-in administrator who opens it at such a host; the recovery is a new key registered at the right
 host, or the commands of R-AUTH-015. A repair would name the relying party ID in a public answer, which tells every visitor of an
 additional address the internal host.
+
+### H-2881 · At a private issuer whoever the provider gives the name claims the pending account
+
+Stage: `pendingClaimable` in [pending.go](../../internal/auth/principal/pending.go). Subject: a user an administrator or SCIM
+(`link_by: username`) created ahead with a pending link of a provider whose `public_issuer` is false, with the role bindings, groups and
+project memberships it was given before its first sign-in. Who can use it: whoever the provider issues a token with the matching
+username claim first, whatever its subject and address; the login then writes its own address as every login does. Live where users are
+pre-provisioned at a private issuer; dormant where every pre-provisioned user has a subject or the provider assigns names itself. What
+makes it real: a provider marked private whose users choose or change their names (Q-AUTH-669 says to mark it public), a recycled name at
+the provider, or a provider administrator who renames an account. Q-AUTH-667 keeps the name here on purpose: Entra ID and other private
+providers send no `email_verified`, so a verified-address rule would stop their pending links. An administrator who knows the subject
+closes it for one user by giving it at the creation.

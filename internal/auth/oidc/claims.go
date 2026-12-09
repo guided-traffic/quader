@@ -73,7 +73,7 @@ func (p *Provider) mapClaims(v validated, userinfo claims, breakGlass string) (m
 	cfg := p.cfg
 	m := mapping{claims: principal.LoginClaims{
 		Provider: p.ID, Issuer: v.issuer, Subject: v.subject,
-		JIT: *cfg.JIT, SyncUsername: *cfg.SyncUsername,
+		JIT: *cfg.JIT, SyncUsername: *cfg.SyncUsername, PublicIssuer: cfg.PublicIssuer,
 	}}
 	raw, _ := merged(v.claims, userinfo, cfg.Claims.Username)
 	name, ok := normalizeUsername(raw, cfg.UsernamePrefix, breakGlass)

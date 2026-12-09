@@ -60,6 +60,31 @@ describe('Users list (R-UI-024)', () => {
     expect(api.keys[0]).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it('R-AUTH-016 the subject of the identity waits behind More options of a chosen provider, and a refused one opens it', async () => {
+    const { fixture, root, get } = await renderScreen(UserList);
+    buttonByText(root, 'New user').click();
+    await settle(fixture);
+    const dialog = overlay().querySelector('quader-user-create-dialog') as HTMLElement;
+    expect(dialog.querySelector('quader-disclosure')).toBeNull();
+    const provider = dialog.querySelector<HTMLSelectElement>('select[name="provider"]')!;
+    provider.value = 'corp';
+    provider.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    const more = buttonByText(dialog, 'More options');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    typeInto(dialog, 'User name', 'carol');
+    typeInto(dialog, 'Subject at the identity provider', ' 4711 ');
+    const api = get(IdentityApi) as FakeIdentityApi;
+    api.failure = problem(409, 'identity_already_linked', { errors: [{ pointer: '/identities/0/subject', code: 'identity_already_linked' }] });
+    buttonByText(dialog, 'Create user').click();
+    await settle(fixture);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(text(dialog.querySelector('quader-disclosure .field-error')!)).toContain('already linked to another user');
+    buttonByText(dialog, 'Create user').click();
+    await settle(fixture);
+    expect(api.created.at(-1)!.identities).toEqual([{ provider: 'corp', subject: '4711' }]);
+  });
+
   it('R-UI-042 a refused create shows the field problem next to the field', async () => {
     const { fixture, root, get } = await renderScreen(UserList);
     (get(IdentityApi) as FakeIdentityApi).failure = problem(422, 'validation_failed', {

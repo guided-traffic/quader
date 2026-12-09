@@ -175,7 +175,7 @@ const (
 type AuthSCIM struct {
 	Enabled         bool   `yaml:"enabled" default:"false" doc:"Serve the SCIM routes below /api/v1/scim/v2/ (R-AUTH-039); off: they answer 404. quader migrate creates the connector account scim while on."`
 	LoginProvider   string `yaml:"login_provider" default:"" doc:"The OIDC provider (an ID of auth.oidc.providers) a SCIM user signs in with: SCIM creates the user with a pending link of this provider. Required while enabled."`
-	LinkBy          string `yaml:"link_by" default:"username" doc:"How the first login completes a SCIM user's pending link: username (the mapped username equals userName; works behind Dex) or external_id_claim (the claim external_id_claim equals externalId, for example Entra ID's oid)."`
+	LinkBy          string `yaml:"link_by" default:"username" doc:"How the first login completes a SCIM user's pending link: username (the mapped username equals userName; works behind Dex; refused when the login provider has a public issuer) or external_id_claim (the claim external_id_claim equals externalId, for example Entra ID's oid)."`
 	ExternalIDClaim string `yaml:"external_id_claim" default:"" doc:"The claim that carries the SCIM externalId; required with link_by external_id_claim."`
 	TokenFile       string `yaml:"token_file" default:"" secret:"file" doc:"File with the connector's token (qdr_sat_), read by quader migrate only: declared, it is the one token of the connector and the screen issues none; rendered by the chart from scim.token.existingSecret."`
 	SecretName      string `yaml:"secret_name" default:"" doc:"The Secret the chart mounts token_file from; the settings page names it. Rendered by the chart."`
@@ -240,8 +240,13 @@ func (c *Config) validateAuthIdentity(r *Report) {
 		r.Add("auth.revocation_bound", "(%s) must be at least 2 x cluster.epoch_poll_interval (%s) and at most 10s (R-AUTH-023)", b, poll)
 	}
 	if sc := c.Auth.SCIM; sc.Enabled {
-		if _, ok := c.Auth.OIDC.Providers[sc.LoginProvider]; !ok {
+		p, ok := c.Auth.OIDC.Providers[sc.LoginProvider]
+		switch {
+		case !ok:
 			r.Add("auth.scim.login_provider", "%q is not a provider of auth.oidc.providers: a SCIM user signs in through it (R-AUTH-039)", sc.LoginProvider)
+		case sc.LinkBy == SCIMLinkByUsername && p.Defaulted().PublicIssuer:
+			// Anyone chooses a name at a public issuer, so a name would hand a SCIM user to whoever registers it first (Q-AUTH-668).
+			r.Add("auth.scim.link_by", "must be %s: the login provider %s has a public issuer, where anyone chooses a username (R-AUTH-039)", SCIMLinkByExternalIDClaim, sc.LoginProvider)
 		}
 	}
 	if bg := c.Auth.BreakGlass; bg.Enabled && len(bg.SecurityKeys) > 0 {

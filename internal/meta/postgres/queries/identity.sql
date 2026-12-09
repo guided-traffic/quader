@@ -230,16 +230,21 @@ SELECT count(*) FROM ui_session WHERE principal_id = sqlc.arg(id)::text::uuid AN
 SELECT user_id::text AS user_id FROM user_identity
  WHERE issuer = sqlc.arg(issuer)::text AND subject = sqlc.arg(subject)::text;
 
+-- name: IdentityPendingLinkByName :many
+-- The pending link of the provider that the user of the name holds, with the user's stored address: the provisioner decides in Go
+-- whether the login may claim it (R-AUTH-007, Q-AUTH-667), since a public issuer's link needs a verified equal address and case is
+-- folded by Quader, never by the database (Q-HA-511). skip_scim leaves the pending links of SCIM users to their externalId
+-- (auth.scim.link_by external_id_claim, R-AUTH-039).
+SELECT i.id, coalesce(u.email, '')::text AS email
+  FROM user_identity i JOIN principal p ON p.id = i.user_id JOIN app_user u ON u.principal_id = i.user_id
+ WHERE i.provider_id = sqlc.arg(provider_id)::text AND i.subject IS NULL
+   AND p.kind = 'user' AND p.name = sqlc.arg(username)::text
+   AND NOT (sqlc.arg(skip_scim)::boolean AND u.origin = 'scim');
+
 -- name: IdentityClaimPendingLink :many
--- skip_scim leaves the pending links of SCIM users to their externalId (auth.scim.link_by external_id_claim, R-AUTH-039).
+-- Completes the pending link of the ID; a concurrent login that completed it first leaves no row (R-AUTH-007).
 UPDATE user_identity SET subject = sqlc.arg(subject)::text, issuer = sqlc.arg(issuer)::text, linked_at = now()
- WHERE id = (SELECT i.id FROM user_identity i JOIN principal p ON p.id = i.user_id
-              WHERE i.provider_id = sqlc.arg(provider_id)::text AND i.subject IS NULL
-                AND p.kind = 'user' AND p.name = sqlc.arg(username)::text
-                AND NOT (sqlc.arg(skip_scim)::boolean
-                         AND EXISTS (SELECT 1 FROM app_user u WHERE u.principal_id = i.user_id AND u.origin = 'scim'))
-              LIMIT 1)
-   AND subject IS NULL
+ WHERE id = sqlc.arg(id)::bigint AND subject IS NULL
 RETURNING user_id::text AS user_id;
 
 -- name: IdentityInsertIdentity :many

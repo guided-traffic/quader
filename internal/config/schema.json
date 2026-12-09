@@ -571,7 +571,7 @@
             },
             "link_by": {
               "default": "username",
-              "description": "How the first login completes a SCIM user's pending link: username (the mapped username equals userName; works behind Dex) or external_id_claim (the claim external_id_claim equals externalId, for example Entra ID's oid).",
+              "description": "How the first login completes a SCIM user's pending link: username (the mapped username equals userName; works behind Dex; refused when the login provider has a public issuer) or external_id_claim (the claim external_id_claim equals externalId, for example Entra ID's oid).",
               "type": "string",
               "x-quader-env": "QUADER_AUTH_SCIM_LINK_BY"
             },

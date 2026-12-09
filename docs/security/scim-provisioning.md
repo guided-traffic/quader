@@ -70,10 +70,12 @@ value revokes a leaked declared token as well, and the next rollout then needs a
 
 ## Linking a SCIM user to its sign-in
 
-SCIM creates a user with a pending link of `auth.scim.login_provider`. With `link_by: username` (the default) the first sign-in whose
-mapped username equals the user's name claims it ([H-2516](login-and-sessions.md#h-2516--a-pending-account-is-claimed-by-its-username-alone)
-applies to SCIM users too). With `link_by: external_id_claim` the configured claim (Entra ID's `oid`) must equal the `externalId`, and
-a username claims no pending link of a SCIM user.
+SCIM creates a user with a pending link of `auth.scim.login_provider`.
+
+| `link_by` | The first sign-in claims the link by | Behind a public issuer |
+|---|---|---|
+| `username` (the default) | the mapped username equal to the user's name ([H-2881](login-and-sessions.md#h-2881--at-a-private-issuer-whoever-the-provider-gives-the-name-claims-the-pending-account)) | the start-up refuses it (Q-AUTH-668) |
+| `external_id_claim` | the configured claim (Entra ID's `oid`) equal to the `externalId`; a username claims no SCIM user's link | allowed |
 
 ## What this does not cover
 
@@ -87,8 +89,9 @@ Stage: the SCIM routes ([service.go](../../internal/scim/service.go)) and the gr
 every user. Dormant on an installation without SCIM (`auth.scim.enabled: false`, the default) or without a role bound to a SCIM group;
 live once an administrator binds a role to a SCIM group. Who can use it: whoever holds the connector's token (read from the Secret, from
 the identity provider's configuration, or from a log that recorded the header) or administers the identity provider. They add any user to
-the role-bound group, and that user holds the role; with `link_by: username` at an issuer whose users choose their names (Dex with a
-GitHub connector) they can also create a user with a pending link that an account of their choosing claims at its first sign-in. Under
+the role-bound group, and that user holds the role; with `link_by: username` at an issuer whose users choose their names but that is
+marked private against Q-AUTH-669 (Dex with a GitHub connector and `public_issuer: false`) they can also create a user with a pending link
+that an account of their choosing claims at its first sign-in. Under
 the owner's decision this is the trust given to the identity provider, as a mapped group of OIDC group sync is (R-AUTH-008). What
 limits it: the token reaches nothing but identities; every write is an audit event with `source: scim` and the connector as actor;
 `quader_scim_requests_total` counts the requests; revoking the token by value ends it within the revocation bound.

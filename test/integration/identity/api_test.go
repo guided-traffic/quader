@@ -124,7 +124,7 @@ func TestAPIOperations(t *testing.T) {
 			want(t, next().call(post, "/api/v1/users", admin, map[string]any{"username": "breakglass"}), 422, "reserved_name")
 			want(t, next().call(post, "/api/v1/users", admin, map[string]any{"username": "Bad Name"}), 400, "username_invalid")
 			want(t, next().call(post, "/api/v1/users", admin, map[string]any{"username": "dave", "identities": []any{map[string]any{"provider": "nope", "subject": nil}}}), 422, "validation_failed")
-			want(t, next().call(post, "/api/v1/users", admin, map[string]any{"username": "dave", "identities": []any{map[string]any{"provider": "corp", "subject": "x"}}}), 422, "validation_failed")
+			want(t, next().call(post, "/api/v1/users", admin, map[string]any{"username": "dave", "identities": []any{map[string]any{"provider": "corp", "subject": ""}}}), 422, "validation_failed")
 			want(t, next().call(post, "/api/v1/users", admin, map[string]any{"username": "dave", "unknown": 1}), 400, "malformed_request")
 		})
 		t.Run("a read on another replica shows it at once (R-API-052)", func(t *testing.T) {
