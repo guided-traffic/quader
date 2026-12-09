@@ -79,6 +79,7 @@ type world struct {
 	nugetSrv  *httptest.Server
 
 	admin            string // an administrator's token
+	ops              testenv.Person
 	publisher        string
 	full, part, none who
 	bst              string // $BST, the Bastion token of `partners`
@@ -107,6 +108,8 @@ type worldOptions struct {
 	Egress []string
 	// Switches answers the registrations' switches gui and docs (app.Options.BastionSwitches); nil keeps them off.
 	Switches func(name string) iface.Switches
+	// SignIn lists a login provider, so the administrator acts in a browser session where only a session may (browser).
+	SignIn bool
 }
 
 func newWorld(t *testing.T, o worldOptions) *world {
@@ -164,12 +167,13 @@ func newWorld(t *testing.T, o worldOptions) *world {
 	if !o.NoRecordDownloads {
 		env = append(env, "QUADER_AUDIT_RECORD_DOWNLOADS=true")
 	}
-	st := testenv.NewStack(t, testenv.StackOptions{Name: "bast", Valkey: true, Env: append(env, o.Env...)})
+	st := testenv.NewStack(t, testenv.StackOptions{Name: "bast", Valkey: true, SignIn: o.SignIn, Env: append(env, o.Env...)})
 	w.st = st
 
 	// The fixture of the specification's conventions.
 	w.seedRepositories(nrun.URL, gsrv.URL+"/v3/index.json")
 	ops := st.User("ops")
+	w.ops = ops
 	st.Bind("admin", ops)
 	w.admin = st.Token(ops, scope.Scope{Inherit: true, Admin: true})
 	pub := st.ServiceAccount("publisher")
@@ -299,6 +303,13 @@ func (w *world) partPolicies() {
 func (w *world) api(method, path, token string, body any, hdr ...string) testenv.Answer {
 	w.t.Helper()
 	return w.st.Do(w.main, method, path, token, body, hdr...)
+}
+
+// browser is the headers of a request of the administrator in a browser session, on a world made with SignIn: a link is made by a
+// person signed in (storage.md Q-STOR-644).
+func (w *world) browser() []string {
+	w.t.Helper()
+	return w.st.BrowserSession(w.ops).Headers()
 }
 
 func (w *world) mustAPI(method, path string, want int, body any, hdr ...string) testenv.Answer {

@@ -85,7 +85,10 @@ func (f *fakeStore) List(_ context.Context, repoID int64, path, id string, _ int
 	return out, nil
 }
 
-func (f *fakeStore) Sealed(_ context.Context, repoID int64, id string) (string, bool, error) {
+func (f *fakeStore) Sealed(_ context.Context, repoID int64, id string, admin bool) (string, bool, error) {
+	if f.restricted && !admin {
+		return "", false, PublicRestricted()
+	}
 	r, ok := f.rows[id]
 	if _, revoked := f.revoked[id]; !ok || revoked || r.RepositoryID != repoID {
 		return "", false, nil
@@ -242,7 +245,7 @@ func TestR_STOR_112_ALinkIsShownAgainAcrossARotationOfTheKeyRing(t *testing.T) {
 	}
 	rotated := ring(t, dir, "k2", "k1", "k2")
 	s := New(Options{Store: f, Ring: rotated})
-	if got, ok, err := s.Secret(ctx, 5, c.Link.ID); !ok || err != nil || got != c.Secret {
+	if got, ok, err := s.Reveal(ctx, alice(), 5, c.Link.ID); !ok || err != nil || got != c.Secret {
 		t.Fatalf("shown again after the rotation: %q, %v, %v", got, ok, err)
 	}
 	row := f.rows[c.Link.ID]
@@ -251,36 +254,46 @@ func TestR_STOR_112_ALinkIsShownAgainAcrossARotationOfTheKeyRing(t *testing.T) {
 		t.Fatalf("reseal: %v, %v", changed, err)
 	}
 	row.Sealed = resealed
-	if got, ok, err := New(Options{Store: f, Ring: ring(t, dir, "k2", "k2")}).Secret(ctx, 5, c.Link.ID); !ok || err != nil || got != c.Secret {
+	if got, ok, err := New(Options{Store: f, Ring: ring(t, dir, "k2", "k2")}).Reveal(ctx, alice(), 5, c.Link.ID); !ok || err != nil || got != c.Secret {
 		t.Fatalf("shown again with the old key removed: %q, %v, %v", got, ok, err)
 	}
 	if _, err := New(Options{Store: f}).ResolveLink(ctx, token.Hash(c.Secret), token.Request{}); err != nil {
 		t.Fatalf("the lookup needed the ring: %v", err)
 	}
-	if _, ok, _ := s.Secret(ctx, 6, c.Link.ID); ok {
+	if _, ok, _ := s.Reveal(ctx, alice(), 6, c.Link.ID); ok {
 		t.Fatal("shown through another repository")
 	}
 	_, _ = s.Revoke(ctx, alice(), 5, target.Repo, c.Link.ID)
-	if _, ok, _ := s.Secret(ctx, 5, c.Link.ID); ok {
+	if _, ok, _ := s.Reveal(ctx, alice(), 5, c.Link.ID); ok {
 		t.Fatal("a revoked link was shown again")
 	}
 }
 
 // TestR_STOR_112_APublicLevelRestrictedToAdministratorsRestrictsLinks: while the installation restricts the level public to
-// administrators (R-AUTHZ-037), only a holder of security-settings:write creates a link (Q-STOR-534), refused with
-// visibility_level_restricted.
+// administrators (R-AUTHZ-037), only a holder of security-settings:write creates a link (Q-STOR-534) and is shown one again
+// (Q-STOR-646), refused with visibility_level_restricted.
 func TestR_STOR_112_APublicLevelRestrictedToAdministratorsRestrictsLinks(t *testing.T) {
 	f := newFake()
 	f.restricted = true
 	s := New(Options{Store: f, Ring: ring(t, t.TempDir(), "k1", "k1")})
-	_, err := s.Create(context.Background(), alice(), target)
-	if e, ok := errs.As(err); !ok || e.Code != errs.CodeVisibilityLevelRestricted {
+	restricted := func(err error) bool {
+		e, ok := errs.As(err)
+		return ok && e.Code == errs.CodeVisibilityLevelRestricted
+	}
+	if _, err := s.Create(context.Background(), alice(), target); !restricted(err) {
 		t.Fatalf("err = %v", err)
 	}
 	admin := alice()
 	admin.Admin = true
-	if _, err := s.Create(context.Background(), admin, target); err != nil {
+	c, err := s.Create(context.Background(), admin, target)
+	if err != nil {
 		t.Fatalf("an administrator: %v", err)
+	}
+	if _, _, err := s.Reveal(context.Background(), alice(), 5, c.Link.ID); !restricted(err) {
+		t.Fatalf("shown again to a caller who is no administrator: %v", err)
+	}
+	if got, ok, err := s.Reveal(context.Background(), admin, 5, c.Link.ID); !ok || err != nil || got != c.Secret {
+		t.Fatalf("shown again to an administrator: %v, %v", ok, err)
 	}
 }
 

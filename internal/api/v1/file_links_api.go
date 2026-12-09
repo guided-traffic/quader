@@ -1,6 +1,7 @@
 package v1
 
 import (
+	"errors"
 	"net/http"
 	"path"
 	"slices"
@@ -10,7 +11,9 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -18,10 +21,12 @@ import (
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-// The operations of the links to one stored file (R-API-088, storage.md R-STOR-112): create, list, show again and revoke. Each declares
-// deploy on the repository, or on the path where it names one, which the shared step decides first; the handler decides again on the
-// coordinate the format gives the file's path (files.Service.LinkTarget, MayLink), so whoever may deploy to a file manages its links
-// (Q-STOR-534). A link the caller may not manage is the 404 of a missing one.
+// The operations of the links to one stored file (R-API-088, storage.md R-STOR-112): create, list, read, show again and revoke. Each
+// declares deploy on the repository, or on the path where it names one, which the shared step decides first; the handler decides again
+// on the coordinate the format gives the file's path (files.Service.LinkTarget, MayLink), so whoever may deploy to a file lists and
+// revokes its links (Q-STOR-534). A link the caller may not manage is the 404 of a missing one. Only a person in a signed-in session
+// makes a link (Q-STOR-644), and only its creator is shown it again (Q-STOR-646); a link opens its file while its creator may deploy
+// there (Q-STOR-645), which the list shows as the state of each link (Q-STOR-647).
 
 // linkServices returns the files service, the links' service and the repository, or the error to answer.
 func (s *Server) linkServices(r *http.Request, repoKey qname.Repo) (*files.Service, *filelinks.Service, repository.Repository, error) {
@@ -39,14 +44,31 @@ func (s *Server) linkServices(r *http.Request, repoKey qname.Repo) (*files.Servi
 	return svc, s.o.FileLinks, repo, nil
 }
 
+// linkSession is the caller of a creation and of a reveal: a person in a signed-in session (Q-STOR-644, Q-STOR-646), or 403
+// session_required for every token, decided before anything is read. A token, a CI job or a narrow credential mints no permanent public
+// link and collects none of the links its owner made.
+func linkSession(r *http.Request) (httpserver.Principal, error) {
+	p := httpserver.PrincipalFrom(r.Context())
+	if p.Credential.Method != httpserver.MethodSession || p.Credential.SessionID == "" || p.ID == "" {
+		return httpserver.Principal{}, errs.E(errs.Forbidden, errs.CodeSessionRequired,
+			"A link is made and shown again by a person signed in in the browser: a token makes no link and is shown none.")
+	}
+	return p, nil
+}
+
 // CreateFileLink implements POST /api/v1/projects/{projectKey}/repositories/{repoKey}/links (R-API-088).
 func (s *Server) CreateFileLink(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, params gen.CreateFileLinkParams) {
 	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
 	ctx := r.Context()
-	svc, links, _, err := s.linkServices(r, repoKey)
-	var p string
+	p, err := linkSession(r)
+	var svc *files.Service
+	var links *filelinks.Service
 	if err == nil {
-		p, err = CheckItemPath(params.Path, PathOptions{})
+		svc, links, _, err = s.linkServices(r, repoKey)
+	}
+	var itemPath string
+	if err == nil {
+		itemPath, err = CheckItemPath(params.Path, PathOptions{})
 	}
 	var c files.Caller
 	if err == nil {
@@ -54,7 +76,7 @@ func (s *Server) CreateFileLink(w http.ResponseWriter, r *http.Request, projectK
 	}
 	var created filelinks.Created
 	if err == nil {
-		repo, it, lerr := svc.LinkTarget(ctx, c, repoKey, p)
+		repo, it, lerr := svc.LinkTarget(ctx, c, repoKey, itemPath)
 		var admin bool
 		if err = lerr; err == nil {
 			admin, err = s.holds(ctx, string(authz.SecuritySettingsWrite))
@@ -68,11 +90,11 @@ func (s *Server) CreateFileLink(w http.ResponseWriter, r *http.Request, projectK
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusCreated, fileLinkView(r, created.Link, created.Secret))
+	writeJSON(w, r, http.StatusCreated, fileLinkView(r, created.Link, p.ID, created.Secret, gen.FileLinkStateActive))
 }
 
 // ListFileLinks implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/links (R-API-088): the links of a file, or of the
-// repository, each of a path the caller may deploy to.
+// repository, each of a path the caller may deploy to, with its state.
 func (s *Server) ListFileLinks(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, params gen.ListFileLinksParams) {
 	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
 	ctx := r.Context()
@@ -89,15 +111,28 @@ func (s *Server) ListFileLinks(w http.ResponseWriter, r *http.Request, projectKe
 	if err == nil {
 		may, err = s.mayLink(r, svc, repoKey, list)
 	}
+	var shown []filelinks.Link
+	for _, l := range list {
+		if may[l.Path] {
+			shown = append(shown, l)
+		}
+	}
+	var opens map[creatorPath]bool
+	if err == nil {
+		opens, err = s.creatorsMayLink(r, svc, repoKey, shown)
+	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
 		return
 	}
+	caller := httpserver.PrincipalFrom(ctx).ID
 	out := gen.FileLinkList{Items: []gen.FileLink{}}
-	for _, l := range list {
-		if may[l.Path] {
-			out.Items = append(out.Items, fileLinkView(r, l, ""))
+	for _, l := range shown {
+		state := linkState(l)
+		if state == gen.FileLinkStateActive && !opens[creatorPath{l.CreatorID, l.Path}] {
+			state = gen.FileLinkStateCreatorWithoutAccess
 		}
+		out.Items = append(out.Items, fileLinkView(r, l, caller, "", state))
 	}
 	writeJSON(w, r, http.StatusOK, out)
 }
@@ -128,6 +163,69 @@ func (s *Server) mayLink(r *http.Request, svc *files.Service, repoKey qname.Repo
 	return out, nil
 }
 
+// creatorPath is one creator's question of the list: may it deploy to the path.
+type creatorPath struct{ creator, path string }
+
+// creatorsMayLink decides for the live links of the list whether each opens its file: its creator, read once from the principal cache,
+// an active user whose own decision allows deploy on the path (Q-STOR-645), each creator's paths in one question on the request's index.
+// A link whose creator is unknown, is not a user or is not active opens nothing.
+func (s *Server) creatorsMayLink(r *http.Request, svc *files.Service, repoKey qname.Repo, list []filelinks.Link) (map[creatorPath]bool, error) {
+	byCreator := map[string][]string{}
+	for _, l := range list {
+		if l.Active() && l.CreatorID != "" && !slices.Contains(byCreator[l.CreatorID], l.Path) {
+			byCreator[l.CreatorID] = append(byCreator[l.CreatorID], l.Path)
+		}
+	}
+	out := map[creatorPath]bool{}
+	if len(byCreator) == 0 {
+		return out, nil
+	}
+	if s.o.FileLinkCreators == nil {
+		return nil, unavailable("The links of files")
+	}
+	c, acc, err := s.filesAccess(r, repoKey)
+	if err != nil {
+		return nil, err
+	}
+	for id, paths := range byCreator {
+		creator, err := s.linkCreator(r, id)
+		if err != nil {
+			return nil, err
+		}
+		as, ok := acc.AsLinkCreator(creator)
+		if !ok {
+			continue
+		}
+		c.Access, c.Subject = as, as.Subject
+		allowed, err := svc.MayLink(r.Context(), c, repoKey, paths)
+		if err != nil {
+			return nil, err
+		}
+		for i, p := range paths {
+			out[creatorPath{id, p}] = allowed[i]
+		}
+	}
+	return out, nil
+}
+
+// linkCreator reads a link's creator from the principal cache with its groups, as the authentication stage reads it for a request on
+// the link route; nil for a creator the cache does not know.
+func (s *Server) linkCreator(r *http.Request, id string) (*authz.LinkCreator, error) {
+	ctx := r.Context()
+	p, err := s.o.FileLinkCreators.ByID(ctx, id)
+	if errors.Is(err, principal.ErrNotFound) {
+		return nil, nil
+	}
+	var groups []principal.GroupRef
+	if err == nil {
+		groups, err = s.o.FileLinkCreators.Groups(ctx, id)
+	}
+	if err != nil && !errors.Is(err, principal.ErrNotFound) {
+		return nil, errs.Wrap(err, "api.fileLinks")
+	}
+	return &authz.LinkCreator{ID: p.ID, Kind: p.Kind, Name: p.Name, Active: p.Status == principal.StatusActive, External: p.External, Groups: groups}, nil
+}
+
 // fileLink reads one link of the repository that the caller may manage; a link it may not manage is the 404 of a missing one.
 func (s *Server) fileLink(r *http.Request, repoKey qname.Repo, id string) (*filelinks.Service, repository.Repository, filelinks.Link, error) {
 	svc, links, repo, err := s.linkServices(r, repoKey)
@@ -151,15 +249,58 @@ func (s *Server) fileLink(r *http.Request, repoKey qname.Repo, id string) (*file
 	return links, repo, l, nil
 }
 
-// GetFileLink implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId} (R-API-088): a live link with the
-// link itself again (Q-STOR-535).
+// GetFileLink implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId} (R-API-088): one link as the list
+// shows it, never with the link itself.
 func (s *Server) GetFileLink(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, linkID openapi_types.UUID) {
 	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
-	links, repo, l, err := s.fileLink(r, repoKey, linkID.String())
+	_, _, l, err := s.fileLink(r, repoKey, linkID.String())
+	var opens map[creatorPath]bool
+	if err == nil {
+		var svc *files.Service
+		if svc, err = s.filesService(); err == nil {
+			opens, err = s.creatorsMayLink(r, svc, repoKey, []filelinks.Link{l})
+		}
+	}
+	if err != nil {
+		httpserver.Problem(w, r, err)
+		return
+	}
+	state := linkState(l)
+	if state == gen.FileLinkStateActive && !opens[creatorPath{l.CreatorID, l.Path}] {
+		state = gen.FileLinkStateCreatorWithoutAccess
+	}
+	writeJSON(w, r, http.StatusOK, fileLinkView(r, l, httpserver.PrincipalFrom(r.Context()).ID, "", state))
+}
+
+// errNotTheCreator is the refusal of a reveal by anyone but the link's creator who may manage the link (Q-STOR-646).
+func errNotTheCreator() error {
+	return errs.E(errs.Forbidden, errs.CodeForbidden, "Only the person who created a link is shown it again.")
+}
+
+// RevealFileLink implements POST /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}/reveal (R-API-088, Q-STOR-646):
+// a live link with the link itself, to its creator in a signed-in session who holds the creation's rights now: deploy on the file
+// (fileLink) and, while public is restricted, security-settings:write (filelinks.Service.Reveal). Its creator holds deploy there, so a
+// link shown again is active.
+func (s *Server) RevealFileLink(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, linkID openapi_types.UUID) {
+	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
+	ctx := r.Context()
+	p, err := linkSession(r)
+	var links *filelinks.Service
+	var repo repository.Repository
+	var l filelinks.Link
+	if err == nil {
+		links, repo, l, err = s.fileLink(r, repoKey, linkID.String())
+	}
+	if err == nil && (l.CreatorID == "" || l.CreatorID != p.ID) {
+		err = errNotTheCreator()
+	}
 	secret := ""
 	if err == nil && l.Active() {
-		var found bool
-		if secret, found, err = links.Secret(r.Context(), repo.NumericID(), l.ID); err == nil && !found {
+		var admin, found bool
+		if admin, err = s.holds(ctx, string(authz.SecuritySettingsWrite)); err == nil {
+			secret, found, err = links.Reveal(ctx, filelinks.Caller{Admin: admin}, repo.NumericID(), l.ID)
+		}
+		if err == nil && !found {
 			secret = "" // revoked since it was read: shown without the link
 		}
 	}
@@ -167,10 +308,11 @@ func (s *Server) GetFileLink(w http.ResponseWriter, r *http.Request, projectKey,
 		httpserver.Problem(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, fileLinkView(r, l, secret))
+	writeJSON(w, r, http.StatusOK, fileLinkView(r, l, p.ID, secret, linkState(l)))
 }
 
-// RevokeFileLink implements DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId} (R-API-088).
+// RevokeFileLink implements DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId} (R-API-088): whoever may manage
+// the link revokes it, its creator or not.
 func (s *Server) RevokeFileLink(w http.ResponseWriter, r *http.Request, projectKey, repoKeyText string, linkID openapi_types.UUID) {
 	repoKey := qname.Repo{Project: projectKey, Key: repoKeyText}
 	links, repo, l, err := s.fileLink(r, repoKey, linkID.String())
@@ -189,24 +331,31 @@ func (s *Server) RevokeFileLink(w http.ResponseWriter, r *http.Request, projectK
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// fileLinkView is the API's form of a link; secret is the link's own secret where the answer shows it, "" elsewhere.
-func fileLinkView(r *http.Request, l filelinks.Link, secret string) gen.FileLink {
-	v := gen.FileLink{
-		Path: l.Path, Name: path.Base(l.Path), Hint: l.Hint, State: gen.FileLinkStateActive, CreatedAt: l.CreatedAt, CreatedBy: l.CreatedBy,
-		RevokedAt: l.RevokedAt, Downloads: l.Downloads, LastUsedAt: l.LastUsedAt,
-	}
-	_ = v.Id.UnmarshalText([]byte(l.ID))
+// linkState is the state of a link by its row: active, revoked, or ended with its file. Whether an active one's creator may still deploy
+// there is the list's question (creatorsMayLink).
+func linkState(l filelinks.Link) gen.FileLinkState {
 	switch {
 	case l.RevokedAt != nil && l.RevokedReason == filelinks.ReasonRevoked:
-		v.State = gen.FileLinkStateRevoked
+		return gen.FileLinkStateRevoked
 	case l.RevokedAt != nil, !l.FilePresent:
-		v.State = gen.FileLinkStateFileDeleted
+		return gen.FileLinkStateFileDeleted
 	}
+	return gen.FileLinkStateActive
+}
+
+// fileLinkView is the API's form of a link in its state; caller is the principal ID of the request, secret the link's own secret where
+// the answer shows it (a creation, a reveal of a live link), "" elsewhere.
+func fileLinkView(r *http.Request, l filelinks.Link, caller, secret string, state gen.FileLinkState) gen.FileLink {
+	v := gen.FileLink{
+		Path: l.Path, Name: path.Base(l.Path), Hint: l.Hint, State: state, CreatedAt: l.CreatedAt, CreatedBy: l.CreatedBy,
+		CreatedByCaller: caller != "" && l.CreatorID == caller, RevokedAt: l.RevokedAt, Downloads: l.Downloads, LastUsedAt: l.LastUsedAt,
+	}
+	_ = v.Id.UnmarshalText([]byte(l.ID))
 	if l.RevokedAt != nil {
 		by := l.RevokedBy
 		v.RevokedBy = &by
 	}
-	if secret != "" && v.State == gen.FileLinkStateActive {
+	if secret != "" && state == gen.FileLinkStateActive {
 		address := filelinks.Address(secret, l.Path)
 		url := strings.TrimSuffix(httpserver.InfoFrom(r.Context()).BaseURL, "/") + address
 		v.Address, v.Url = &address, &url

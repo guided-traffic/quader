@@ -576,8 +576,9 @@ The operations of GitLab CI federation ([docs/developer/ci-federation.md](ci-fed
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/items` | `getItem` | action `read` on `path.projectKey`/`path.repoKey` |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/items` | `deleteItem` | action `delete` on `path.projectKey`/`path.repoKey` |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/links` | `listFileLinks` | action `deploy` on `path.projectKey`/`path.repoKey`; each link decided on its file's path (R-API-088) |
-| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/links` | `createFileLink` | action `deploy` on `path.projectKey`/`path.repoKey`; `security-settings:write` too while `public` is restricted |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/links` | `createFileLink` | action `deploy` on `path.projectKey`/`path.repoKey`; `security-settings:write` too while `public` is restricted; a session only · recent sign-in |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}` | `getFileLink` | action `deploy` on `path.projectKey`/`path.repoKey`, then on the link's file |
+| `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}/reveal` | `revealFileLink` | action `deploy` on `path.projectKey`/`path.repoKey`, then on the link's file; its creator in a session only · recent sign-in |
 | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}` | `revokeFileLink` | action `deploy` on `path.projectKey`/`path.repoKey`, then on the link's file |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/children` | `listChildren` | action `read` on `path.projectKey`/`path.repoKey` |
 | `GET /api/v1/projects/{projectKey}/repositories/{repoKey}/stats` | `getItemStats` | action `read` on `path.projectKey`/`path.repoKey` |

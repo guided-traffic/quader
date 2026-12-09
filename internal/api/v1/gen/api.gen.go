@@ -3378,15 +3378,18 @@ func (e ExposureCheckMode) Valid() bool {
 
 // Defines values for FileLinkState.
 const (
-	FileLinkStateActive      FileLinkState = "active"
-	FileLinkStateFileDeleted FileLinkState = "fileDeleted"
-	FileLinkStateRevoked     FileLinkState = "revoked"
+	FileLinkStateActive               FileLinkState = "active"
+	FileLinkStateCreatorWithoutAccess FileLinkState = "creatorWithoutAccess"
+	FileLinkStateFileDeleted          FileLinkState = "fileDeleted"
+	FileLinkStateRevoked              FileLinkState = "revoked"
 )
 
 // Valid indicates whether the value is a known member of the FileLinkState enum.
 func (e FileLinkState) Valid() bool {
 	switch e {
 	case FileLinkStateActive:
+		return true
+	case FileLinkStateCreatorWithoutAccess:
 		return true
 	case FileLinkStateFileDeleted:
 		return true
@@ -17339,7 +17342,7 @@ type FileHitPackage struct {
 }
 
 // FileLink A link to one stored file (storage.md R-STOR-112, R-API-088). `url` and `address` carry the link itself: in the answer of
-// its creation and of `GET …/links/{linkId}` while it is live, `null` everywhere else.
+// its creation and of its creator's `POST …/links/{linkId}/reveal` while it is live, `null` everywhere else.
 type FileLink struct {
 	// Address The link's path below a base URL: `/files/-/<link>/<name>`, for a Bastion's base URL as well.
 	Address   *string   `json:"address"`
@@ -17347,6 +17350,9 @@ type FileLink struct {
 
 	// CreatedBy `<kind>:<name>` of the principal who created the link, empty when it is gone.
 	CreatedBy string `json:"createdBy"`
+
+	// CreatedByCaller Whether the caller created the link; only its creator is shown it again (storage.md Q-STOR-646).
+	CreatedByCaller bool `json:"createdByCaller"`
 
 	// Downloads The downloads through the link the replicas counted, written every 30 seconds.
 	Downloads int64 `json:"downloads"`
@@ -17366,14 +17372,18 @@ type FileLink struct {
 	// RevokedBy `<kind>:<name>` of who revoked the link or deleted its file; null while it is live.
 	RevokedBy *string `json:"revokedBy"`
 
-	// State `active` opens the file; `revoked` was revoked; `fileDeleted` ended with the delete of its file.
+	// State `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
+	// active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
+	// `fileDeleted` ended with the delete of its file.
 	State FileLinkState `json:"state"`
 
 	// Url The link at the main installation's base URL of the request.
 	Url *string `json:"url"`
 }
 
-// FileLinkState `active` opens the file; `revoked` was revoked; `fileDeleted` ended with the delete of its file.
+// FileLinkState `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
+// active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
+// `fileDeleted` ended with the delete of its file.
 type FileLinkState string
 
 // FileLinkList defines model for FileLinkList.
@@ -33561,9 +33571,12 @@ type ServerInterface interface {
 	// RevokeFileLink Revoke a link
 	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId})
 	RevokeFileLink(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, linkId openapi_types.UUID)
-	// GetFileLink Show a link again
+	// GetFileLink Read a link
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId})
 	GetFileLink(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, linkId openapi_types.UUID)
+	// RevealFileLink Show a link again to its creator
+	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}/reveal)
+	RevealFileLink(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, linkId openapi_types.UUID)
 	// GetRepositoryMirror Read the status of a remote repository's mirror
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/mirror)
 	GetRepositoryMirror(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string)
@@ -49402,6 +49415,50 @@ func (siw *ServerInterfaceWrapper) GetFileLink(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// RevealFileLink operation middleware
+func (siw *ServerInterfaceWrapper) RevealFileLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "linkId" -------------
+	var linkId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "linkId", r.PathValue("linkId"), &linkId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "linkId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevealFileLink(w, r, projectKey, repoKey, linkId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRepositoryMirror operation middleware
 func (siw *ServerInterfaceWrapper) GetRepositoryMirror(w http.ResponseWriter, r *http.Request) {
 
@@ -61083,6 +61140,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/links", wrapper.CreateFileLink)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}", wrapper.RevokeFileLink)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}", wrapper.GetFileLink)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}/reveal", wrapper.RevealFileLink)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/children", wrapper.ListChildren)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/stats", wrapper.GetItemStats)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/endpoints", wrapper.ListEndpoints)

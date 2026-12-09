@@ -372,6 +372,7 @@ operations that require it when called with a session; the OpenAPI document mark
 | Settings | Changing authentication settings (R-API-037); changing the mode or the block time of the download limits (`updateLimitSettings`, [usage-and-limits.md](usage-and-limits.md) R-LIM-026: the whole operation is marked, the block time with the mode, [Q-API-350](#q-api-350--the-settings-of-the-download-limits-need-recent-authentication-as-one-operation)) |
 | Repositories | Deleting a repository (R-API-022); setting and resetting the address and setting and removing the account of a well-known repository, and raising its level ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-073, R-API-083) |
 | Endpoints | Creating, replacing, changing and deleting exposure rules ([endpoints.md](endpoints.md) R-EP-016) |
+| Links | Making a link and showing it again (`createFileLink`, `revealFileLink`; R-API-088, [storage.md](storage.md) R-STOR-112) |
 | Configuration | Applying configuration as code (R-API-044) |
 
 Token-authenticated callers are not affected; their token scope bounds them. The shared
@@ -3059,17 +3060,25 @@ The publisher's operations of the links of [storage.md](storage.md) R-STOR-112, 
 
 | Operation | Answer | Decided on |
 |---|---|---|
-| `POST …/links?path=` (`createFileLink`) | `201` with the link: `url` at the request's base URL, `address` (`/files/-/<link>/<name>`) for any base URL, a Bastion's included | `deploy` on the path's coordinate; `security-settings:write` too while `public` is restricted (R-AUTHZ-037) |
+| `POST …/links?path=` (`createFileLink`) | `201` with the link: `url` at the request's base URL, `address` (`/files/-/<link>/<name>`) for any base URL, a Bastion's included | a session with a recent sign-in, every token `403 session_required` ([storage.md](storage.md) Q-STOR-644); `deploy` on the path's coordinate; `security-settings:write` too while `public` is restricted (R-AUTHZ-037) |
 | `GET …/links?path=` (`listFileLinks`) | the file's links, or without `path` the repository's of the paths the caller may deploy to, newest first, at most 1,000; never the link | `deploy` on the path, or on the repository and then per path |
-| `GET …/links/{linkId}` (`getFileLink`) | one link; a live one with `url` and `address` again | `deploy` on the link's file |
-| `DELETE …/links/{linkId}` (`revokeFileLink`) | `204`; a revoked one, one whose file is gone, or one the caller may not manage: `404` | `deploy` on the link's file |
+| `GET …/links/{linkId}` (`getFileLink`) | one link as the list shows it; never the link | `deploy` on the link's file |
+| `POST …/links/{linkId}/reveal` (`revealFileLink`) | one link; a live one with `url` and `address` again | its creator alone, in a session with a recent sign-in, holding the creation's rights now; another who may manage it `403 forbidden`, a token `403 session_required` ([storage.md](storage.md) Q-STOR-646) |
+| `DELETE …/links/{linkId}` (`revokeFileLink`) | `204`; a revoked one, one whose file is gone, or one the caller may not manage: `404` | `deploy` on the link's file, its creator or not |
 
-A link entry (`FileLink`) carries its ID, the file's path and name, the hint, the state `active`, `revoked` or `fileDeleted`, who created it
-and when, who revoked it and when, the downloads and the last use. A remote, a virtual and an OCI repository answer the creation
-`400 not_applicable` with the reason, a path without a stored file `404`. The screens are R-UI-278.
+A link entry (`FileLink`) carries its ID, the file's path and name, the hint, its state, who created it and when, whether the caller did
+(`createdByCaller`), who revoked it and when, the downloads and the last use. The state is `active`, `creatorWithoutAccess` (live, but its
+creator may no longer deploy to its file, so it opens nothing until that access returns; decided once per creator of the page, [storage.md](storage.md)
+Q-STOR-645, Q-STOR-647), `revoked` or `fileDeleted`. A remote, a virtual and an OCI repository answer the creation `400 not_applicable`
+with the reason, a path without a stored file `404`. The screens are R-UI-278.
 
-Acceptance criteria: the operations against PostgreSQL through the HTTP stack, every answer validated against the document (integration,
-`test/integration/files`; `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted`).
+Acceptance criteria:
+
+- The operations against PostgreSQL through the HTTP stack, every answer validated against the document (integration,
+  `test/integration/files`; `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted`).
+- A personal, a service account's and a CI token each pass the declared `deploy` and get `403 session_required` for a creation and a
+  reveal; another deploy holder's reveal is `403 forbidden`; a read carries no `url` (unit, `internal/api/v1`, role `api`;
+  `TestR_API_088_OnlyASessionMakesAndRevealsALink`, milliseconds).
 
 Built (2026-12-01, package L1): [file_links_api.go](../../internal/api/v1/file_links_api.go), the decisions of
 [files/links.go](../../internal/files/links.go).
@@ -13818,10 +13827,14 @@ gefunden werden können." A publisher makes and ends a link ([storage.md](storag
   (R-UI-224). The server decides `deploy` on the file's path when the link is made and answers its words where patterns refuse it.
 - **The dialog.** One sentence of what a link does; **Create link**; the new link at once, for each address it works at with the copy
   button of the product: every deployment of a Bastion that distributes the repository first, the internet-facing ones, then this
-  installation (the repository's member `bastions`, R-UI-271). Below, the file's links, the live ones first: the hint, the state
-  (**Active**, **Revoked**, **File deleted**), who created it when, the downloads ("Not used yet") and the last use, who ended it when.
-  **Show** shows a live link again with its addresses; **Revoke** behind the row's menu asks the product's confirmation. The list reads
-  itself again every 30 seconds while the dialog is open (R-UI-213).
+  installation (the repository's member `bastions`, R-UI-271). Making a link needs a recent sign-in, which the session's re-authentication
+  asks as for any such act ([storage.md](storage.md) Q-STOR-644). Below, the file's links, the live ones first: the hint, the state
+  (**Active**, **Paused**, **Revoked**, **File deleted**), who created it when, the downloads ("Not used yet") and the last use, who ended
+  it when. A paused link says why: "The person who created it can no longer publish here. It opens again when they can."
+  ([Q-UI-1865](#q-ui-1865--a-link-whose-creator-can-no-longer-publish-is-paused-with-the-sentence-why)). **Show link** shows the caller's
+  own live link again with its addresses, and no other row has it; **Revoke** behind the row's menu, on every live link, the caller's or
+  another's, asks the product's confirmation ([Q-UI-1866](#q-ui-1866--show-link-only-on-the-callers-own-link-every-live-link-is-revoked)).
+  The list reads itself again every 30 seconds while the dialog is open (R-UI-213).
 - **Not there.** An expiry, a link to a folder or a version, a budget per link, a landing page (Q-STOR-539).
 
 *Built on 2026-12-01 (package L4):* [file-links-api.ts](../../web/src/app/api/file-links-api.ts),
@@ -13834,10 +13847,14 @@ Acceptance criteria:
 
 - Unit ([file-link-model.spec.ts](../../web/src/app/features/file-links/file-link-model.spec.ts), microseconds): `Share by link (R-UI-278)`
   (the Bastions' deployments first and once per host, this installation's address alone without destinations, none for a link not
-  shown; the three states' words; the live links first).
+  shown; the four states' words, the paused one's sentence; only the caller's own live link is shown again; the live links first).
+- Unit ([file-link-dialog.spec.ts](../../web/src/app/features/file-links/file-link-dialog.spec.ts), the component in jsdom, under a second):
+  **Show link** on the caller's own row alone, the menu on every live row, the paused row's word and sentence, and **Show link** shows the
+  link through the reveal.
 - Rendered (rule 11, [file-links.ts](../../web/e2e/renders/file-links.ts)): `files-share-link` (the file's page, the dialog with a link in
-  each state, one shown again, one created; power and admin, German as power), `files-share-link-plain` (no act), `files-share-link-row`,
-  and a version's files of npm, NuGet, Ansible and Debian (`package-version-*-share-link`); the manual's shot `file-share-link`.
+  each state, the caller's and another's, one paused, the caller's shown again, one created; power and admin, German as power),
+  `files-share-link-plain` (no act), `files-share-link-row`, and a version's files of npm, NuGet, Ansible and Debian
+  (`package-version-*-share-link`); the manual's shot `file-share-link`.
 
 ### R-UI-279 · The CI view
 Priority: **P1** · Covers: quader-only
@@ -37285,6 +37302,37 @@ types.
 path beside it while it is open, the list and the delegate's page show the IDs under their claim.
 **Applied:** [delegation-form.ts](../../web/src/app/features/ci/delegation-form.ts), [delegation-list.ts](../../web/src/app/features/ci/delegation-list.ts);
 R-UI-035.
+
+### Q-UI-1865 · A link whose creator can no longer publish is paused, with the sentence why
+
+Status: **Decided by the development agent** (2026-12-09, with [storage.md](storage.md) Q-STOR-645 and Q-STOR-647); it stands until the
+owner objects.
+
+Context: a live link whose creator may no longer deploy to its file opens nothing, and opens again when that access returns. The list must
+not call it **Active**, and a publisher who sees it must know why it stopped and that nobody ended it.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) The word **Paused** in the state's badge, and below the row the sentence "The person who created it can no longer publish here. It opens again when they can." (chosen) | One short word in the column every state uses, the reason where the row has room | A plain user reads that the link stops for now and why, without the API's term | A sentence more per such row |
+| (b) The word alone, the reason in a tooltip | A quieter row | | A touch screen and a screen reader miss a tooltip; the reason is the point |
+| (c) Listed as ended beside **Revoked** | | | It is not ended: it comes back, and a revoke ends it for good |
+
+**Choice:** (a). The row stays among the live links, with **Revoke** in its menu. **Applied:** [file-link-model.ts](../../web/src/app/features/file-links/file-link-model.ts),
+[file-link-dialog.ts](../../web/src/app/features/file-links/file-link-dialog.ts); R-UI-278.
+
+### Q-UI-1866 · Show link only on the caller's own link; every live link is revoked
+
+Status: **Decided by the development agent** (2026-12-09, with [storage.md](storage.md) Q-STOR-646); it stands until the owner objects.
+
+Context: only a link's creator is shown it again. Another who may manage the link would meet a refusal behind the button.
+
+| Option | What | For | Against |
+|---|---|---|---|
+| (a) **Show link** on the caller's own live link alone; every live row, the caller's or another's, keeps **Revoke** in its menu (chosen) | The API's `createdByCaller` decides the button | No button leads into a refusal; whoever may manage a link still ends it | Another publisher looks for a way to see the link and finds none |
+| (b) **Show link** on every live row, disabled with a reason on another's | The act stays in its place | Says why | A disabled act a plain user cannot use is noise in every row of a shared file |
+
+**Choice:** (a). The button's word is **Show link**, so that it reads alone in a row without the hint beside it. **Applied:**
+[file-link-model.ts](../../web/src/app/features/file-links/file-link-model.ts), [file-link-dialog.ts](../../web/src/app/features/file-links/file-link-dialog.ts); R-UI-278.
 
 ## What this does not cover
 

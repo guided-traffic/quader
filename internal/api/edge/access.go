@@ -124,6 +124,19 @@ func (a *Access) MayPopulateAct(ctx context.Context, c authz.Coordinate) authz.D
 	return a.D.MayPopulateOn(ctx, a.Index(), sub, c)
 }
 
+// AsLinkCreator returns a holder that decides as the creator of a link on the request's index: the creator's own decision, without the
+// ceilings of the request (authz.LinkCreatorSubject, storage.md Q-STOR-645), which the list of links asks for the state of each link
+// (R-API-088). ok is false for a creator that can hold no link's access.
+func (a *Access) AsLinkCreator(c *authz.LinkCreator) (*Access, bool) {
+	sub, ok := authz.LinkCreatorSubject(c)
+	if !ok {
+		return nil, false
+	}
+	out := &Access{Subject: sub, D: a.D}
+	out.idx.Store(a.Index())
+	return out, true
+}
+
 // Readable filters repository keys to those the subject may read.
 func (a *Access) Readable(ctx context.Context, keys []qname.Repo) ([]qname.Repo, error) {
 	return a.D.ReadableOn(ctx, a.Index(), a.Subject, keys)

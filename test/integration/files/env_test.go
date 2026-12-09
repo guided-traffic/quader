@@ -25,6 +25,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -43,6 +44,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
@@ -442,6 +444,54 @@ func (s sqlPrincipals) query(ctx context.Context, sql string, args ...any) (prin
 
 func (s sqlPrincipals) Groups(context.Context, string) ([]principal.GroupRef, error) { return nil, nil }
 
+// creators is the principal cache of the links' creators: the principal table, with the groups the test stage hands each person's
+// requests, so a person who leaves a group loses what the group gave its links as its requests do (storage.md Q-STOR-645).
+type creators struct{ sqlPrincipals }
+
+func (c creators) Groups(_ context.Context, id string) ([]principal.GroupRef, error) {
+	c.e.peopleMu.Lock()
+	defer c.e.peopleMu.Unlock()
+	for _, p := range c.e.people {
+		if p.ID == id {
+			return append([]principal.GroupRef(nil), p.Groups...), nil
+		}
+	}
+	return nil, nil
+}
+
+// leave takes a person out of a group as the test stage sees it: its requests and the links it made no longer carry the group.
+func (e *env) leave(name, group string) {
+	e.peopleMu.Lock()
+	defer e.peopleMu.Unlock()
+	p := e.people[name]
+	p.Groups = slices.DeleteFunc(slices.Clone(p.Groups), func(g principal.GroupRef) bool { return g.Name == group })
+	e.people[name] = p
+}
+
+// rejoin gives a person the groups it had when it was registered back, as the test stage sees them.
+func (e *env) rejoin(p person) {
+	e.peopleMu.Lock()
+	defer e.peopleMu.Unlock()
+	e.people[p.Name] = p
+}
+
+// linkSessions are the session settings of a replica that serves links: a sign-in counts as recent for an hour (R-AUTH-011).
+var linkSessions = config.AuthSessions{IdleTimeout: time.Hour, AbsoluteTimeout: 12 * time.Hour, MaxPerUser: 20, RecentAuthWindow: time.Hour}
+
+// session opens a session of the person in the replica's session store and returns the headers of a request in it: the person's
+// bearer name for the test stage, the marker that presents the credential as a session, and the cookie the recent sign-in is read from.
+func (r *replica) session(name string) []string {
+	r.t.Helper()
+	r.e.peopleMu.Lock()
+	p := r.e.people[name]
+	r.e.peopleMu.Unlock()
+	c, err := r.sessions.Create(context.Background(), session.NewSession{PrincipalID: p.ID, ProviderID: "test"})
+	if err != nil {
+		r.t.Fatalf("open a session of %s: %v", name, err)
+	}
+	return []string{sessionMarker, "1", "Cookie", session.CookieSession + "=" + c.Secret}
+}
+
 // replicaOpts describe one in-process replica.
 type replicaOpts struct {
 	// worker makes the replica run jobs (the deletion jobs).
@@ -503,6 +553,9 @@ type replica struct {
 	spoolDir string
 	// links are the links to one stored file the replica's API and /files/ serve, nil for none.
 	links *filelinks.Service
+	// sessions is the session store of a replica that serves links: making a link and showing it again ask a recent sign-in
+	// (R-API-007), which the store answers for a cookie the test opened (session); nil without links.
+	sessions *session.Store
 }
 
 func apiConfig() config.API {
@@ -658,6 +711,11 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 
 	if o.links != nil {
 		r.links = o.links(r)
+		st, err := session.New(session.Options{DB: r.db, Sessions: linkSessions, Providers: []string{"test"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.sessions = st
 	}
 	r.serve(o)
 	return r
@@ -714,6 +772,10 @@ func (r *replica) serve(o replicaOpts) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var linkAuth v1.AuthServices
+	if r.sessions != nil {
+		linkAuth = v1.AuthServices{Sessions: r.sessions, Config: config.Auth{Sessions: linkSessions}}
+	}
 	api := v1.New(v1.Options{
 		Document: doc, Identity: v1.Identity{Replica: r.name, Role: "web"}, Ready: func() bool { return true },
 		Access: v1.NewAccess(r.engine),
@@ -724,7 +786,10 @@ func (r *replica) serve(o replicaOpts) {
 		Files:        r.files,
 		FilesDecider: r.engine,
 		FileLinks:    r.links,
-		Cache:        v1.CacheServices{Invalidations: inv, Repositories: r.repos, Authz: r.engine},
+		Auth:         linkAuth,
+		// The creators of the links, read as the stage reads them: their groups are the test stage's (creators).
+		FileLinkCreators: creators{sqlPrincipals{r.e}},
+		Cache:            v1.CacheServices{Invalidations: inv, Repositories: r.repos, Authz: r.engine},
 		PropertySets: sets.New(sets.Options{
 			DB: r.db, Audit: r.rec, Reserved: func() properties.Reserved { return r.files.Reserved() },
 		}),

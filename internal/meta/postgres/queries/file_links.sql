@@ -7,10 +7,11 @@ VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(repository_id)::bigint, sqlc.arg(item
         sqlc.arg(secret_sha256)::bytea, sqlc.arg(hint)::text, sqlc.arg(sealed_secret)::text, NULLIF(sqlc.arg(created_by)::text, '')::uuid);
 
 -- name: FileLinkBySecret :many
--- The resolution of a link on the link route: one statement by the unique hash, with the live file the link opens and the name of its
--- repository. A link whose file is gone reads no path.
+-- The resolution of a link on the link route: one statement by the unique hash, with the live file the link opens, the name of its
+-- repository and the principal ID of its creator, whose access the decision asks at every request (Q-STOR-645). A link whose file is
+-- gone reads no path.
 SELECT l.id::text AS id, l.hint, (l.revoked_at IS NOT NULL)::boolean AS revoked, l.repository_id, l.item_id,
-       COALESCE(i.path, '')::text AS path, p.key AS project_key, r.key AS repository_key
+       COALESCE(i.path, '')::text AS path, p.key AS project_key, r.key AS repository_key, COALESCE(l.created_by::text, '')::text AS created_by
   FROM file_link l
   JOIN repositories r ON r.id = l.repository_id
   JOIN project p ON p.id = r.project_id
@@ -18,10 +19,11 @@ SELECT l.id::text AS id, l.hint, (l.revoked_at IS NOT NULL)::boolean AS revoked,
  WHERE l.secret_sha256 = sqlc.arg(secret_sha256)::bytea;
 
 -- name: FileLinksOfRepository :many
--- A repository's links, or the links of one path of it (an empty path names all), newest first, with the names of who created and revoked them and
--- whether the file is still there.
+-- A repository's links, or the links of one path of it (an empty path names all), newest first, with the names of who created and revoked them,
+-- the creator's principal ID and whether the file is still there.
 SELECT l.id::text AS id, l.item_id, l.path, l.hint, l.created_at,
        COALESCE(CASE cp.kind WHEN 'ci_mapping' THEN 'ci' ELSE cp.kind END || ':' || cp.name, '')::text AS created_by_name,
+       COALESCE(l.created_by::text, '')::text AS created_by_id,
        l.revoked_at, COALESCE(l.revoked_reason, '')::text AS revoked_reason,
        COALESCE(CASE rp.kind WHEN 'ci_mapping' THEN 'ci' ELSE rp.kind END || ':' || rp.name, '')::text AS revoked_by_name,
        l.downloads, l.last_used_at,
@@ -36,7 +38,7 @@ SELECT l.id::text AS id, l.item_id, l.path, l.hint, l.created_at,
  LIMIT sqlc.arg(row_limit)::int;
 
 -- name: FileLinkSealedSecret :many
--- The sealed secret of a live link of the repository, for the publisher who is shown it again.
+-- The sealed secret of a live link of the repository, for its creator, who is shown it again (Q-STOR-646).
 SELECT COALESCE(sealed_secret, '')::text AS sealed_secret FROM file_link
  WHERE repository_id = sqlc.arg(repository_id)::bigint AND id = sqlc.arg(id)::text::uuid AND revoked_at IS NULL;
 

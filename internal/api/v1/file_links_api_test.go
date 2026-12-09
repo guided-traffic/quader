@@ -1,0 +1,213 @@
+package v1
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/authz"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/filelinks"
+	"github.com/guided-traffic/quader/internal/files"
+	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
+	"github.com/guided-traffic/quader/internal/secrets"
+)
+
+// The operations of the links to one stored file over fakes of their store, the repository and the decision point; the statements and
+// the whole path through a real stage are the integration test's (test/integration/files/filelinks_test.go).
+
+const (
+	linkAlice = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10" // the creator of the link, a developer
+	linkBob   = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a11" // another developer: may deploy and manage the link
+	linkID    = "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12"
+	linkFile  = "releases/1.0/app.zip"
+)
+
+// linkRepos is the repository it/files-local.
+type linkRepos struct{ repository.Reader }
+
+func (linkRepos) ByName(_ context.Context, name qname.Repo) (repository.Repository, error) {
+	if name.Key != "files-local" {
+		return repository.Repository{}, errs.E(errs.NotFound, errs.CodeRepositoryNotFound, "no such repository")
+	}
+	return repository.Repository{ID: "7", Name: name, Class: repository.Local, Format: "generic"}, nil
+}
+
+// linkDecider allows deploy on every path to the principals of its set and nothing to anyone else.
+type linkDecider struct {
+	authz.Decider
+	deployers map[string]bool
+}
+
+func (linkDecider) Begin(context.Context, authz.Subject, ...qname.Repo) (*authz.Index, error) {
+	return authz.BuildIndex(&authz.Snapshot{}, nil, nil), nil
+}
+
+func (linkDecider) Know(_ context.Context, idx *authz.Index, _ authz.Subject, _ qname.Repo) (*authz.Index, error) {
+	return idx, nil
+}
+
+func (d linkDecider) PathsAllowedOn(_ context.Context, _ *authz.Index, sub authz.Subject, _ authz.Coordinate, a authz.Action, paths []string, _ authz.Classifier) ([]bool, error) {
+	out := make([]bool, len(paths))
+	for i := range paths {
+		out[i] = a == authz.Deploy && d.deployers[sub.ID]
+	}
+	return out, nil
+}
+
+// linkRows is the table file_link with one live link of alice's; its sealed secret is the secret itself.
+type linkRows struct{ filelinks.Store }
+
+func (linkRows) List(_ context.Context, _ int64, _, id string, _ int) ([]filelinks.Link, error) {
+	l := filelinks.Link{
+		ID: linkID, ItemID: 42, Path: linkFile, Hint: "qdr_lnk_7Hq2", CreatedAt: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC),
+		CreatedBy: "user:alice", CreatorID: linkAlice, FilePresent: true,
+	}
+	if id != "" && id != l.ID {
+		return nil, nil
+	}
+	return []filelinks.Link{l}, nil
+}
+
+func (linkRows) Sealed(context.Context, int64, string, bool) (string, bool, error) {
+	return "qdr_lnk_7Hq2secret", true, nil
+}
+
+type plainRing struct{}
+
+func (plainRing) Seal(_ secrets.Column, _ secrets.RowKey, p []byte) (string, error) {
+	return string(p), nil
+}
+
+func (plainRing) Open(_ secrets.Column, _ secrets.RowKey, s string) ([]byte, error) {
+	return []byte(s), nil
+}
+
+// linkPeople is the principal cache: alice and bob, active users.
+type linkPeople struct{}
+
+func (linkPeople) ByID(_ context.Context, id string) (principal.Principal, error) {
+	switch id {
+	case linkAlice:
+		return principal.Principal{ID: id, Kind: principal.KindUser, Name: "alice", Status: principal.StatusActive}, nil
+	case linkBob:
+		return principal.Principal{ID: id, Kind: principal.KindUser, Name: "bob", Status: principal.StatusActive}, nil
+	}
+	return principal.Principal{}, principal.ErrNotFound
+}
+
+func (linkPeople) ByName(context.Context, principal.Kind, string) (principal.Principal, error) {
+	return principal.Principal{}, principal.ErrNotFound
+}
+
+func (linkPeople) Groups(context.Context, string) ([]principal.GroupRef, error) { return nil, nil }
+
+// linkOptions wires the operations of the links on the role api, where only the deployers given may deploy.
+func linkOptions(t *testing.T, deployers ...string) func(*Options) {
+	return func(o *Options) {
+		svc, err := files.New(files.Options{Items: noLinkItems{}, Repos: linkRepos{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		d := linkDecider{deployers: map[string]bool{}}
+		for _, id := range deployers {
+			d.deployers[id] = true
+		}
+		o.Identity.Role = "api"
+		o.Files, o.FilesDecider, o.Repositories.Reader = svc, d, linkRepos{}
+		o.FileLinks, o.FileLinkCreators = filelinks.New(filelinks.Options{Store: linkRows{}, Ring: plainRing{}}), linkPeople{}
+	}
+}
+
+// noLinkItems is an item store no operation of these tests reads.
+type noLinkItems struct{ files.Items }
+
+// TestR_API_088_OnlyASessionMakesAndRevealsALink: making a link and showing it again are a person's acts in a signed-in session
+// (Q-STOR-644, Q-STOR-646): a personal access token, a service account's token and a CI token each pass the shared step's deploy and get
+// 403 session_required, before anything is read. A second deploy holder in a session reads and may revoke the link, but its reveal is
+// 403 forbidden; the creator's reveal shows the link. A read of one link never carries the link itself.
+func TestR_API_088_OnlyASessionMakesAndRevealsALink(t *testing.T) {
+	links := "/api/v1/projects/it/repositories/files-local/links"
+	person := func(id, name string, cred httpserver.Credential) httpserver.Principal {
+		return httpserver.Principal{Kind: httpserver.KindUser, ID: id, Name: name, Credential: cred}
+	}
+	sessionOf := func(id, name string) httpserver.Principal {
+		return person(id, name, httpserver.Credential{Method: httpserver.MethodSession, SessionID: "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e99"})
+	}
+	tokens := map[string]httpserver.Principal{
+		"a personal access token": person(linkAlice, "alice", httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "t1", TokenType: httpserver.TokenPAT}),
+		"a service account's token": {
+			Kind: httpserver.KindServiceAccount, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a30", Name: "deployer",
+			Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "t2", TokenType: httpserver.TokenSAT},
+		},
+		"a CI token": {
+			Kind: httpserver.KindCI, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a40", Name: "gitlab/deploy",
+			Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "t3", TokenType: httpserver.TokenCIT},
+		},
+	}
+	for name, p := range tokens {
+		s := newSetup(t, linkOptions(t, linkAlice), func(*http.Request) (httpserver.Principal, error) { return p, nil })
+		for _, call := range []struct{ what, path string }{
+			{"creates", links + "?path=" + linkFile},
+			{"reveals", links + "/" + linkID + "/reveal"},
+		} {
+			w := httptest.NewRecorder()
+			s.handler.ServeHTTP(w, httptest.NewRequest(http.MethodPost, call.path, nil))
+			if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), `"`+errs.CodeSessionRequired+`"`) {
+				t.Errorf("%s %s: %d %s, want 403 %s", name, call.what, w.Code, w.Body.String(), errs.CodeSessionRequired)
+			}
+		}
+	}
+
+	s := New(Options{})
+	linkOptions(t, linkAlice, linkBob)(&s.o)
+	call := func(p httpserver.Principal, method string) (*httptest.ResponseRecorder, gen.FileLink) {
+		t.Helper()
+		r := httptest.NewRequest(method, links+"/"+linkID, nil)
+		ctx := httpserver.WithResolved(httpserver.WithPrincipal(r.Context(), p), httpserver.RequestInfo{BaseURL: "https://quader.example.com"})
+		r = r.WithContext(ctx)
+		w := httptest.NewRecorder()
+		var id openapi_types.UUID
+		if err := id.UnmarshalText([]byte(linkID)); err != nil {
+			t.Fatal(err)
+		}
+		if method == http.MethodGet {
+			s.GetFileLink(w, r, "it", "files-local", id)
+		} else {
+			s.RevealFileLink(w, r, "it", "files-local", id)
+		}
+		var v gen.FileLink
+		if w.Code == http.StatusOK {
+			if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return w, v
+	}
+	bob, alice := sessionOf(linkBob, "bob"), sessionOf(linkAlice, "alice")
+	if w, v := call(bob, http.MethodGet); w.Code != http.StatusOK || v.Url != nil || v.Address != nil || strings.Contains(w.Body.String(), "secret") ||
+		v.State != gen.FileLinkStateActive || v.CreatedByCaller {
+		t.Errorf("another deploy holder's read: %d %s", w.Code, w.Body.String())
+	}
+	if w, v := call(alice, http.MethodGet); w.Code != http.StatusOK || v.Url != nil || v.Address != nil || !v.CreatedByCaller {
+		t.Errorf("the creator's read: %d %s", w.Code, w.Body.String())
+	}
+	if w, _ := call(bob, http.MethodPost); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "Only the person who created a link") ||
+		strings.Contains(w.Body.String(), "secret") {
+		t.Errorf("another deploy holder's reveal: %d %s, want 403", w.Code, w.Body.String())
+	}
+	if w, v := call(alice, http.MethodPost); w.Code != http.StatusOK || v.Url == nil ||
+		*v.Url != "https://quader.example.com/files/-/qdr_lnk_7Hq2secret/app.zip" {
+		t.Errorf("the creator's reveal: %d %s", w.Code, w.Body.String())
+	}
+}

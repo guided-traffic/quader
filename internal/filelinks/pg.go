@@ -101,7 +101,7 @@ func (s *PG) BySecret(ctx context.Context, hash [32]byte) (Found, bool, error) {
 	r := rows[0]
 	return Found{
 		ID: r.ID, Hint: r.Hint, Revoked: r.Revoked, RepositoryID: r.RepositoryID, ItemID: r.ItemID, Path: r.Path,
-		Repo: qname.Repo{Project: r.ProjectKey, Key: r.RepositoryKey},
+		Repo: qname.Repo{Project: r.ProjectKey, Key: r.RepositoryKey}, CreatedBy: r.CreatedBy,
 	}, true, nil
 }
 
@@ -118,7 +118,7 @@ func (s *PG) List(ctx context.Context, repoID int64, path, id string, limit int)
 	out := make([]Link, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, Link{
-			ID: r.ID, ItemID: r.ItemID, Path: r.Path, Hint: r.Hint, CreatedAt: r.CreatedAt.UTC(), CreatedBy: r.CreatedByName,
+			ID: r.ID, ItemID: r.ItemID, Path: r.Path, Hint: r.Hint, CreatedAt: r.CreatedAt.UTC(), CreatedBy: r.CreatedByName, CreatorID: r.CreatedByID,
 			RevokedAt: utc(r.RevokedAt), RevokedReason: r.RevokedReason, RevokedBy: r.RevokedByName,
 			Downloads: r.Downloads, LastUsedAt: utc(r.LastUsedAt), FilePresent: r.FilePresent,
 		})
@@ -134,10 +134,17 @@ func utc(t *time.Time) *time.Time {
 	return &u
 }
 
-// Sealed implements [Store].
-func (s *PG) Sealed(ctx context.Context, repoID int64, id string) (string, bool, error) {
+// Sealed implements [Store]: the installation's restricted levels are read with the secret, as a creation reads them (R-AUTHZ-037).
+func (s *PG) Sealed(ctx context.Context, repoID int64, id string, admin bool) (string, bool, error) {
 	var rows []string
-	err := s.read(ctx, func(qs *q.Queries) (err error) {
+	err := s.read(ctx, func(qs *q.Queries) error {
+		rules, err := visibility.ReadRules(ctx, qs)
+		if err != nil {
+			return err
+		}
+		if !rules.Allows(visibility.Public, admin) {
+			return PublicRestricted()
+		}
 		rows, err = qs.FileLinkSealedSecret(ctx, q.FileLinkSealedSecretParams{RepositoryID: repoID, ID: id})
 		return err
 	})

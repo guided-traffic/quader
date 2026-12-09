@@ -6403,12 +6403,12 @@ sequenceDiagram
   participant P as Publisher
   participant M as Main installation
   participant H as Holder of the link
-  P->>M: POST …/links?path=tools/x.msi (deploy on the path)
+  P->>M: POST …/links?path=tools/x.msi (a session, recent sign-in, deploy on the path)
   M-->>P: 201 url /files/-/qdr_lnk_…/x.msi
   P-->>H: the link, by any channel
   H->>M: GET /files/-/qdr_lnk_…/x.msi (no other credential)
-  M->>M: stage: link by SHA-256 → link subject of one file
-  M->>M: decision, name, Stat (patterns, gates), limits
+  M->>M: stage: link by SHA-256 → link subject of one file, with its creator
+  M->>M: decision: the file, and the creator may deploy there; name, Stat (patterns, gates), limits
   M-->>H: 200 the file, or 404 for every refusal
   P->>M: DELETE …/links/{id}, or DELETE the file
   M->>M: revoked in the transaction, file.link.revoked journaled
@@ -6437,13 +6437,25 @@ revocation of a removed file's links in [items/delete.go](../../internal/items/d
   remote repository's cache and a virtual repository's view change without their publisher. Both are refused with `400 not_applicable`
   and the reason.
 - **Who manages them** ([Q-STOR-534](#q-stor-534--whoever-may-deploy-to-the-files-path-manages-its-links)): whoever may `deploy` to the
-  file's path, decided on the coordinate the format gives the path (R-EP-014); where an administrator restricted the level `public`
-  (R-AUTHZ-037), creating one needs `security-settings:write` as well (`403 visibility_level_restricted`), because a link opens its file
-  wider than any level.
+  file's path, decided on the coordinate the format gives the path (R-EP-014), lists and revokes them; where an administrator restricted
+  the level `public` (R-AUTHZ-037), creating one and showing one again need `security-settings:write` as well
+  (`403 visibility_level_restricted`), because a link opens its file wider than any level.
+- **Who makes one** ([Q-STOR-644](#q-stor-644--only-a-person-makes-a-link-through-a-session-with-a-recent-sign-in)): a person in a
+  signed-in session with a recent sign-in (R-AUTH-011); every token, a CI token included, is refused with `403 session_required` before
+  anything is read, so no leaked, narrow or short-lived credential mints a permanent public one (R-AUTH-027).
+- **Who sees it again** ([Q-STOR-646](#q-stor-646--a-link-is-shown-again-to-its-creator-only)): its creator alone, in a session with a
+  recent sign-in, holding the creation's rights now; another who may manage it gets `403 forbidden`. No read returns the link.
+- **How long it opens** ([Q-STOR-645](#q-stor-645--a-link-opens-only-while-its-creator-may-deploy-to-its-path),
+  [Q-STOR-647](#q-stor-647--a-link-whose-creator-lost-access-stays-and-comes-back-with-the-access)): only while its creator is an active
+  user whose own decision (grants, roles, capabilities; no token scope, endpoint rule or Bastion ceiling) allows `deploy` on the file's
+  path, decided at every request. Removal from the project, a group or policy change, a disable and a delete all close it with the
+  refusal of an unknown link; it stays, listed as `creatorWithoutAccess`, and opens again when the access returns. A creator who is not a
+  user, or unknown, opens nothing.
 - **The operations** ([api-and-ui.md](api-and-ui.md) R-API-088): create (`201` with `url` at the request's base URL and `address`, the path
-  for any base URL), list a file's or a repository's links (state `active`, `revoked`, `fileDeleted`, who created and revoked, downloads,
-  last use; never the link), show one again (a live one with `url` and `address`), revoke one (`204`). A link the caller may not manage is
-  the `404` of a missing one.
+  for any base URL), list a file's or a repository's links (state `active`, `creatorWithoutAccess`, `revoked`, `fileDeleted`, who created
+  and revoked, whether the caller created it, downloads, last use; never the link), read one as the list shows it, show one again to its
+  creator (`POST …/reveal`, a live one with `url` and `address`), revoke one (`204`). A link the caller may not manage is the `404` of a
+  missing one.
 - **A leaked link** is revoked by whoever finds it at the revocation of a token by its value, `POST /api/v1/tokens/revoke`, without a
   credential ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-029, [Q-STOR-541](#q-stor-541--a-leaked-link-is-handed-in-where-a-leaked-token-is)).
 - **Events** ([operations-and-observability.md](operations-and-observability.md) R-OPS-016): `file.link.created`, and `file.link.revoked`
@@ -6463,11 +6475,20 @@ Acceptance criteria:
   milliseconds).
 - The feed maps `file.link.revoked` to a `token` entry of every link (unit, `internal/bastionmain`;
   `TestR_BAS_015_TheMappingTableOfTheFeed`, microseconds).
-- Against PostgreSQL through the HTTP stack: a link to a file of a private repository answers anonymous `curl`, an overwrite serves the new
-  bytes, the link is shown again, a revoke and the file's delete end it with the refusal of an unknown link, a new upload to the path opens
-  nothing of it, a link handed in anonymously at `POST /api/v1/tokens/revoke` is refused after with the event's reason `leaked`, the
-  revocations are recorded with their journal entry and the list shows both states (integration, `test/integration/files`;
-  `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted`, about 3 s with the stack's start, bytes).
+- A link opens its file while its creator may deploy there, also through an endpoint and a Bastion that bind the request and not the
+  creator; a creator without `deploy`, a disabled one, an unknown one, a service account and a CI mapping that may deploy open nothing
+  (unit, `internal/authz`; `TestR_STOR_112_ALinkOpensOnlyWhileItsCreatorMayDeploy`, milliseconds).
+- A personal, a service account's and a CI token each get `403 session_required` for a creation and a reveal; another deploy holder's
+  reveal is `403`, the creator's shows the link; a read carries no `url` (unit, `internal/api/v1`, role `api`;
+  `TestR_API_088_OnlyASessionMakesAndRevealsALink`, milliseconds).
+- Against PostgreSQL through the HTTP stack: a token's creation is refused and a session's made, a link to a file of a private repository
+  answers anonymous `curl`, an overwrite serves the new bytes, the creator is shown the link again and a read carries none, a revoke and the
+  file's delete end it with the refusal of an unknown link, a new upload to the path opens nothing of it, a link handed in anonymously at
+  `POST /api/v1/tokens/revoke` is refused after with the event's reason `leaked`, the revocations are recorded with their journal entry and
+  the list shows both states; a link whose creator leaves the group that gave it `deploy` is listed `creatorWithoutAccess` and answers as an
+  unknown link, another deploy holder's reveal of it is `403`, and it opens again when the creator is back (integration,
+  `test/integration/files`; `TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted`, about 3 s with the
+  stack's start, bytes).
 
 ### R-STOR-113 · The link route answers its file, and every refusal alike
 Priority: **P1** · Covers: quader-only
@@ -6485,14 +6506,17 @@ Priority: **P1** · Covers: quader-only
   (R-AUTH-038, `auth.credential_failures`); an address in that timeout is answered `429` without a lookup, unless the link opened its
   file on any replica within `auth.rate_limit.recent_token_window` (the tokens' marker in Valkey): then it is looked up as before, so the
   people behind one address keep the links that work while one of them guesses ([Q-STOR-542](#q-stor-542--a-link-that-opened-its-file-recently-passes-a-throttled-address)).
+- **The creator.** The lookup returns the link's creator, which the stage reads from the principal cache with its status and groups, as
+  for a token's owner; a link that names no creator, or one the cache does not know, is the refusal of an unknown link, counted alike
+  ([Q-STOR-645](#q-stor-645--a-link-opens-only-while-its-creator-may-deploy-to-its-path)).
 - **The subject.** A link that opens its file is the link subject ([authorization.md](authorization.md) R-AUTHZ-044): read of that one file
-  and nothing else, under the endpoint's exposure and a Bastion's distribution. The name after the link must be the file's own name. The
+  and nothing else, under the endpoint's exposure and a Bastion's distribution, while its creator may deploy there. The name after the link must be the file's own name. The
   file is then resolved and served as a `GET` of `/files/` would be: the repository's patterns, the format's serve-time check, the malware
   gate, the vulnerability block, the signature gate, the download limits (charged to the client address, R-LIM-001), and a handover per
   blob to a Bastion, which never carries the link. Through a Bastion the answer is marked a download of the link's repository with the
   subject `link=<ID>`, and the Bastion serves the link at its own address ([bastion.md](bastion.md) R-BAS-139).
 - **One refusal** ([Q-STOR-537](#q-stor-537--every-refusal-of-a-link-is-one-answer)): an unknown, revoked, malformed link, one the endpoint
-  does not accept, a name that is not the file's, a file that is gone, a refused decision and every answer of the checks of a stored file,
+  does not accept, one whose creator may no longer deploy there or is unknown, a name that is not the file's, a file that is gone, a refused decision and every answer of the checks of a stored file,
   the waits of the gates included, are the `404 not_found` of a missing resource: one status, one body, the same headers. Its `instance` is
   `/files/-/`, so no answer of the route echoes the link. A throttled address (`429`) and an outage (`503`) are answered as what they are.
 - **The headers** of every answer of the route: `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`;
@@ -6506,6 +6530,9 @@ Acceptance criteria:
 - The stage reads the link and ignores Authorization, a cookie and the API-key header; an unknown and a revoked link cost one lookup, a
   malformed one none, each counted on the address; an endpoint without `lnk` looks nothing up; an outage is no refusal; a `PUT` reads no
   credential; an escaped route is no link route (unit, `internal/auth`; `TestR_STOR_113_TheLinkRouteReadsTheLinkInItsPathAndNothingElse`,
+  milliseconds).
+- A link whose creator the principal cache does not know, or that names none, is the refusal of an unknown link, byte for byte, counted
+  alike; a known creator reaches the decision with its status (unit, `internal/auth`; `TestR_STOR_113_AnUnknownCreatorIsTheRefusalOfAnUnknownLink`,
   milliseconds).
 - The route answers its file with the headers and counts a `GET`; the walk of refusals is byte for byte one answer with the same headers
   for `GET` and `HEAD`, naming neither link, repository nor path, with no item lookup unless the link opened a file; `429`, `503` and
@@ -12711,6 +12738,56 @@ an OCI tag removed by any rule frees its layers only after the untagged retentio
 entries RET-035, REPO-025 and REPO-027 are covered by R-STOR-038), `local.caps` leaves the repository document (an unknown member now),
 `caps` leaves `GET /api/v1/formats`, `retention.caps` and `cap_outbox` are gone, R-STOR-038 says how a rule bounds a CI repository. Maven's
 planner decides the unit of a snapshot for the cleanup engine when Maven arrives.
+
+### Q-STOR-644 · Only a person makes a link, through a session with a recent sign-in
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A session with a recent sign-in; every token `403 session_required` (chosen) | R-AUTH-011's rule for an act that mints a long-lived credential | A leaked, narrow or CI token mints no permanent public credential (R-AUTH-027) | A pipeline cannot make a link |
+| (b) Every credential, the link derived from its token | The link ends with the token that made it | Pipelines make links | A CI token's link would live minutes; a personal token's link ends with a token the publisher rotates |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-112, R-API-088, R-UI-278; closes H-2513 with Q-STOR-645 and Q-STOR-646.
+
+### Q-STOR-645 · A link opens only while its creator may deploy to its path
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Decided at every request: the creator is an active user whose own decision allows `deploy` on the path (chosen) | The link is as alive as its creator's access | Removal, group and policy changes, disable and delete all end it; no event can be missed | One decision more per link request |
+| (b) The end of the creating token | The link lives as long as the token that made it | R-AUTH-027 word for word | A session has no token |
+| (c) An expiry | Every link ends at a set time | Bounds a leak | Against the owner's purpose (Q-STOR-539) |
+| (d) Revoked by events | A member's removal or a disable revokes the member's links | Never comes back | Misses group and policy changes |
+
+**Choice:** (a). A creator who is not a user, or is unknown, opens nothing; the list names the state `creatorWithoutAccess`, and the
+link opens again when the access returns, as the creator's personal tokens do. The creator's own decision has no token scope, no
+endpoint rule and no Bastion ceiling: those belong to a request, and the request of the link's holder is decided under them as well.
+**Applied in the spec:** R-STOR-112, R-STOR-113, [authorization.md](authorization.md) R-AUTHZ-044.
+
+### Q-STOR-646 · A link is shown again to its creator only
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The creator, through a session with a recent sign-in, with the creation's rights now; `POST …/links/{linkId}/reveal` (chosen) | Another who may manage the link lists and revokes it | One credential no longer collects the links of every publisher | Another publisher makes a link of their own |
+| (b) The creator and the project's Owners | An Owner recovers a departed publisher's link | | That link stops by Q-STOR-645 anyway |
+| (c) Every holder of `deploy` (built until 2026-12-09) | | | The gap H-2513 |
+
+**Choice:** (a). `GET …/links/{linkId}` never returns the link. **Applied in the spec:** R-STOR-112, R-API-088, R-UI-278.
+
+### Q-STOR-647 · A link whose creator lost access stays and comes back with the access
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) It stays, shown as `creatorWithoutAccess`, and opens again when the access returns (chosen) | Nothing is stored about the refusal | A dormant publisher's links come back with the next sign-in, as the personal tokens do (R-AUTH-021) | A link stays in the list until someone revokes it |
+| (b) Revoked for good on the first refusal | A request writes a revoke | Never comes back | A request decides a revoke; a short disable ends every published link |
+
+**Choice:** (a). **Applied in the spec:** R-STOR-112, R-API-088, R-UI-278.
 
 ## What this does not cover
 

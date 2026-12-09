@@ -6,13 +6,56 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 )
 
-// linkSub is the link subject of a request on the link route, as edge.SubjectOf builds it: the one file the link opens, or none.
+// linkSub is the link subject of a request on the link route, as edge.SubjectOf builds it: the one file the link opens, or none, made by
+// alice, a developer who may deploy everywhere in the fixtures.
 func linkSub(endpoint, repo, path string) Subject {
+	return linkBy(endpoint, repo, path, creatorOf(aliceSub))
+}
+
+// linkBy is linkSub made by the creator given (nil: unknown).
+func linkBy(endpoint, repo, path string, creator *LinkCreator) Subject {
 	s := Subject{Kind: principal.KindLink, Name: "qdr_lnk_7Hq2", TokenID: "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12", AuthMethod: "link", Endpoint: endpoint}
 	if repo != "" {
-		s.Link = &LinkTarget{Repo: qr(repo), Path: path}
+		s.Link = &LinkTarget{Repo: qr(repo), Path: path, Creator: creator}
 	}
 	return s
+}
+
+// creatorOf is a principal as the stage reads it for a link's creator: active, with its groups.
+func creatorOf(sub Subject) *LinkCreator {
+	return &LinkCreator{ID: sub.ID, Kind: sub.Kind, Name: sub.Name, Active: true, Groups: sub.Groups}
+}
+
+// TestR_STOR_112_ALinkOpensOnlyWhileItsCreatorMayDeploy: a link opens its file only while its creator is an active user whose own
+// decision allows deploy on the file's path (Q-STOR-645): a creator who may deploy opens it, also on an endpoint and through a Bastion
+// that bind the request and not the creator; a creator without deploy, a disabled one, an unknown one, a service account and a CI
+// mapping that may deploy open nothing, each with the refusal of a link that opens nothing. The creator's access comes back with its
+// grant: nothing is stored about the refusal.
+func TestR_STOR_112_ALinkOpensOnlyWhileItsCreatorMayDeploy(t *testing.T) {
+	f := exposureFixture().levels("generic-local", "private", "private").distribute(bastionPartners, "generic-other").
+		policy(policyDef{name: "bot-deploy", selectors: []string{"@any"}, entries: map[string][]string{idBot: {"read", "deploy"}}})
+	e := newTestEngine(t, f, func(o *Options) { o.Ceiling = exposureCeiling() })
+	const file = "releases/1.0/app.zip"
+	disabled := creatorOf(aliceSub)
+	disabled.Active = false
+	ci := &LinkCreator{ID: "ci-mapping-1", Kind: principal.KindCI, Name: "gitlab/deploy", Active: true}
+	bot := &LinkCreator{ID: idBot, Kind: principal.KindServiceAccount, Name: "ci-bot", Active: true}
+	n := 0
+	runAuthzCases(t, e, []authzCase{
+		{"a creator who may deploy opens the file", linkSub("default", "generic-local", file), read("generic-local", "", file), Allow, ReasonAllowLink, ""},
+		{"through a Bastion's endpoint the creator's own decision counts", through(linkSub("default", "generic-other", file), bastionPartners), read("generic-other", "", file), Allow, ReasonAllowLink, ""},
+		{"a creator without deploy", linkBy("default", "generic-local", file, creatorOf(carolSub)), read("generic-local", "", file), DenyHidden, ReasonNoGrant, Read},
+		{"a disabled creator", linkBy("default", "generic-local", file, disabled), read("generic-local", "", file), DenyHidden, ReasonNoGrant, Read},
+		{"an unknown creator", linkBy("default", "generic-local", file, nil), read("generic-local", "", file), DenyHidden, ReasonNoGrant, Read},
+		{"a service account that may deploy", linkBy("default", "generic-local", file, bot), read("generic-local", "", file), DenyHidden, ReasonNoGrant, Read},
+		{"a CI mapping", linkBy("default", "generic-local", file, ci), read("generic-local", "", file), DenyHidden, ReasonNoGrant, Read},
+	}, &n)
+	if _, ok := LinkCreatorSubject(bot); ok {
+		t.Fatal("a service account is a link creator's subject")
+	}
+	if sub, ok := LinkCreatorSubject(creatorOf(aliceSub)); !ok || sub.Endpoint != "" || sub.Bastion != "" || sub.Scope != nil || sub.ID != idAlice {
+		t.Fatalf("the creator's subject carries a request's ceiling: %+v", sub)
+	}
 }
 
 // TestR_AUTHZ_044_TheLinkSubjectReadsExactlyOneFile: the link subject reads the artifact at its link's path of its link's local

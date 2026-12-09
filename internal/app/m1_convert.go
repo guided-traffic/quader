@@ -2,6 +2,7 @@ package app
 
 import (
 	"github.com/guided-traffic/quader/internal/auth"
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/config"
@@ -77,8 +78,8 @@ func principalFromResult(r auth.Result) httpserver.Principal {
 		p.Credential.ClientCert = &httpserver.ClientCert{Subject: c.Subject, Issuer: c.Issuer, Serial: c.Serial}
 	}
 	if l := r.Credential.Link; l != nil {
-		// The one file of a link, or the reason it opens none (R-STOR-113).
-		p.Credential.Link = &httpserver.LinkReach{Repo: l.Repo, ItemID: l.ItemID, Path: l.Path, Refusal: l.Refusal}
+		// The one file of a link and its creator, or the reason it opens none (R-STOR-113, Q-STOR-645).
+		p.Credential.Link = &httpserver.LinkReach{Repo: l.Repo, ItemID: l.ItemID, Path: l.Path, Creator: linkCreator(l.Creator), Refusal: l.Refusal}
 	}
 	if b := r.Credential.Blob; b != nil {
 		// The reach of a blob token, the malware scanner's read (R-MAL-006).
@@ -93,6 +94,20 @@ func principalFromResult(r auth.Result) httpserver.Principal {
 		p.Mappings = append([]string(nil), r.CI.Mappings...)
 	}
 	return p
+}
+
+// linkCreator converts the creator of a link to the edge's value; nil stays nil.
+func linkCreator(c *auth.LinkCreator) *httpserver.LinkCreator {
+	if c == nil {
+		return nil
+	}
+	out := &httpserver.LinkCreator{
+		ID: c.ID, Kind: httpserver.PrincipalKind(c.Kind), Name: c.Name, Active: c.Status == principal.StatusActive, External: c.External,
+	}
+	for _, g := range c.Groups {
+		out.Groups = append(out.Groups, httpserver.GroupRef{ID: g.ID, Name: g.Name})
+	}
+	return out
 }
 
 // registryGrant converts the grant of a registry token to the edge's value (R-OCI-005); nil stays nil.

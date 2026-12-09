@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/netip"
+	"reflect"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
@@ -52,11 +53,11 @@ func TestR_STOR_113_TheLinkRouteReadsTheLinkInItsPathAndNothingElse(t *testing.T
 	revoked, _ := token.Generate(token.TypeLNK)
 	unknown, _ := token.Generate(token.TypeLNK)
 	pat, _ := token.Generate(token.TypePAT)
-	file := Link{ID: "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12", Hint: token.Hint(good), Repo: qname.Repo{Project: "web", Key: "generic-local"}, ItemID: 42, Path: "tools/x.msi"}
+	file := Link{ID: "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12", Hint: token.Hint(good), Repo: qname.Repo{Project: "web", Key: "generic-local"}, ItemID: 42, Path: "tools/x.msi", CreatedBy: alice.ID}
 	links := &fakeLinks{known: map[[32]byte]Link{token.Hash(good): file, token.Hash(revoked): file}, revoked: map[[32]byte]bool{token.Hash(revoked): true}}
 	lim := &countingLimiter{n: map[string]int{}}
 	ft := &fakeTokens{known: map[string]token.Info{}}
-	s := newStage(ft, Options{Links: links, Limiter: lim, ClientAddr: func(*http.Request) netip.Addr { return netip.MustParseAddr("203.0.113.7") }})
+	s := newStage(ft, Options{Links: links, Limiter: lim, Principals: creators(alice), ClientAddr: func(*http.Request) netip.Addr { return netip.MustParseAddr("203.0.113.7") }})
 	foreign := []string{
 		"Authorization", "Bearer " + pat,
 		"Cookie", SessionCookie + "=whatever",
@@ -73,6 +74,9 @@ func TestR_STOR_113_TheLinkRouteReadsTheLinkInItsPathAndNothingElse(t *testing.T
 		if err != nil || res.Principal.Kind != principal.KindLink || l == nil || l.Refusal != "" || l.ID != file.ID || l.ItemID != 42 ||
 			res.Credential.Method != MethodLink || res.Credential.TokenID != file.ID || res.Principal.Name != file.Hint || res.Anonymous {
 			t.Fatalf("headers %v: %+v, %v", hdr, res, err)
+		}
+		if c := l.Creator; c == nil || c.ID != alice.ID || c.Status != principal.StatusActive || len(c.Groups) != 1 {
+			t.Fatalf("headers %v: the creator %+v", hdr, c)
 		}
 	}
 	if ft.calls.Load() != 0 {
@@ -108,7 +112,7 @@ func TestR_STOR_113_TheLinkRouteReadsTheLinkInItsPathAndNothingElse(t *testing.T
 		})
 	}
 	t.Run("a database that does not answer is no refusal of the link", func(t *testing.T) {
-		down := newStage(ft, Options{Links: &fakeLinks{down: true}})
+		down := newStage(ft, Options{Links: &fakeLinks{down: true}, Principals: creators(alice)})
 		res, err := down.Authenticate(req(http.MethodHead, LinkPrefix+good+"/x.msi"), accepting)
 		if err != nil || res.Credential.Link == nil || res.Credential.Link.Refusal != LinkUnavailable {
 			t.Fatalf("%+v, %v", res, err)
@@ -137,4 +141,63 @@ func flipLast(token string) string {
 		repl = 'y'
 	}
 	return token[:len(token)-1] + string(repl)
+}
+
+// creators is a principal cache that knows the principals given, alice a member of team-web.
+func creators(ps ...principal.Principal) fakeStore {
+	f := fakeStore{groups: map[string][]principal.GroupRef{alice.ID: {{ID: "g1", Name: "team-web"}}}, byID: map[string]principal.Principal{}}
+	for _, p := range ps {
+		f.byID[p.ID] = p
+	}
+	return f
+}
+
+// TestR_STOR_113_AnUnknownCreatorIsTheRefusalOfAnUnknownLink: a link whose creator the principal cache does not know, or that names
+// none, is refused as a link that does not exist (Q-STOR-645): the same refusal, counted on the address's throttle the same way, so the
+// answer says nothing about the creator. A creator the cache knows reaches the decision point with its status and groups, whatever its
+// kind: the decision refuses a disabled one or one that is not a user (internal/authz).
+func TestR_STOR_113_AnUnknownCreatorIsTheRefusalOfAnUnknownLink(t *testing.T) {
+	unknownLink, _ := token.Generate(token.TypeLNK)
+	byGhost, _ := token.Generate(token.TypeLNK)
+	byNobody, _ := token.Generate(token.TypeLNK)
+	byDisabled, _ := token.Generate(token.TypeLNK)
+	disabled := principal.Principal{ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a99", Kind: principal.KindUser, Name: "dora", Status: principal.StatusDisabled}
+	link := func(creator string) Link {
+		return Link{ID: "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12", Repo: qname.Repo{Project: "web", Key: "generic-local"}, ItemID: 42, Path: "x.msi", CreatedBy: creator}
+	}
+	links := &fakeLinks{known: map[[32]byte]Link{
+		token.Hash(byGhost):    link("0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a00"),
+		token.Hash(byNobody):   link(""),
+		token.Hash(byDisabled): link(disabled.ID),
+	}}
+	lim := &countingLimiter{n: map[string]int{}}
+	s := newStage(&fakeTokens{known: map[string]token.Info{}}, Options{
+		Links: links, Limiter: lim, Principals: creators(alice, disabled),
+		ClientAddr: func(*http.Request) netip.Addr { return netip.MustParseAddr("203.0.113.7") },
+	})
+	accepting := closedRules()
+	accepting.TokenTypes = append(accepting.TokenTypes, token.TypeLNK)
+	open := func(raw string) (Result, int) {
+		t.Helper()
+		before := lim.of("203.0.113.7")
+		res, err := s.Authenticate(req(http.MethodGet, LinkPrefix+raw+"/x.msi"), accepting)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res, lim.of("203.0.113.7") - before
+	}
+	want, wantCounted := open(unknownLink)
+	if want.Credential.Link == nil || want.Credential.Link.Refusal != LinkUnknown || wantCounted != 1 {
+		t.Fatalf("an unknown link: %+v, %d counted", want, wantCounted)
+	}
+	for name, raw := range map[string]string{"a creator the cache does not know": byGhost, "a link that names no creator": byNobody} {
+		got, counted := open(raw)
+		if !reflect.DeepEqual(got, want) || counted != wantCounted {
+			t.Fatalf("%s: %+v, %d counted; an unknown link is %+v, %d counted", name, got, counted, want, wantCounted)
+		}
+	}
+	got, counted := open(byDisabled)
+	if l := got.Credential.Link; l == nil || l.Refusal != "" || l.Creator == nil || l.Creator.Status != principal.StatusDisabled || counted != 0 {
+		t.Fatalf("a disabled creator: %+v, %d counted", got, counted)
+	}
 }

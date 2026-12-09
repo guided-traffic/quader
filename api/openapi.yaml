@@ -13522,10 +13522,12 @@ paths:
       summary: List the links of a file or a repository
       description: |
         The links to stored files of the repository (R-API-088, storage.md R-STOR-112), newest first, at most 1,000: with `path`
-        the links of that file, without it every link of the repository whose file's path the caller may deploy to. Live, revoked
-        and those whose file was deleted are listed alike, each with its state, who created and revoked it, and how often it was
-        downloaded. No entry carries the link itself: `GET …/links/{linkId}` shows it again. Needs `deploy` on the path, or on the
-        repository without one; the entries are decided per path on the coordinate the format gives it.
+        the links of that file, without it every link of the repository whose file's path the caller may deploy to. Live, revoked,
+        ended with their file and those whose creator may no longer deploy there (`creatorWithoutAccess`, Q-STOR-647) are listed
+        alike, each with its state, who created and revoked it, whether the caller created it, and how often it was downloaded. No
+        entry carries the link itself: its creator is shown it again with `POST …/links/{linkId}/reveal`. Needs `deploy` on the path,
+        or on the repository without one; the entries are decided per path on the coordinate the format gives it, and a creator's
+        access once per creator and path.
       x-quader-permission:
         action: deploy
         repository: path.repoKey
@@ -13554,6 +13556,7 @@ paths:
                     state: active
                     createdAt: "2026-12-01T10:14:03Z"
                     createdBy: user:alice
+                    createdByCaller: true
                     revokedAt: null
                     revokedBy: null
                     downloads: 12
@@ -13583,11 +13586,14 @@ paths:
         with no other credential, at `/files/-/<link>/<name>` below the main installation's base URL; `address` is the same path
         for another base URL, such as a Bastion's that distributes the repository. The link is a token of the type `lnk`
         (R-AUTH-022); the file's own name follows it for the downloader and is no part of the secret. A link follows its file: an
-        overwrite serves the new bytes, a delete ends it for good. It has no expiry; revoke it with `DELETE …/links/{linkId}`.
-        Needs `deploy` on the path, decided on the coordinate the format gives it; where an administrator restricted the level
-        `public` to administrators (R-AUTHZ-037), `security-settings:write` as well, because a link opens the file wider than its
-        repository's level (`403 visibility_level_restricted`). A file of a remote or virtual repository and an OCI repository
-        have no links (`400 not_applicable` with the reason); a path that holds no stored file answers `404`.
+        overwrite serves the new bytes, a delete ends it for good. It has no expiry; it opens the file only while its creator may
+        deploy there (Q-STOR-645); revoke it with `DELETE …/links/{linkId}`. Only a person in a signed-in session makes one, with a
+        recent sign-in (`401 reauthentication_required`, R-API-007): every token is answered `403 session_required` before anything
+        is read (Q-STOR-644). Needs `deploy` on the path, decided on the coordinate the format gives it; where an administrator
+        restricted the level `public` to administrators (R-AUTHZ-037), `security-settings:write` as well, because a link opens the
+        file wider than its repository's level (`403 visibility_level_restricted`). A file of a remote or virtual repository and an
+        OCI repository have no links (`400 not_applicable` with the reason); a path that holds no stored file answers `404`.
+      x-quader-recent-auth: true
       x-quader-permission:
         action: deploy
         repository: path.repoKey
@@ -13615,6 +13621,7 @@ paths:
                 state: active
                 createdAt: "2026-12-01T10:14:03Z"
                 createdBy: user:alice
+                createdByCaller: true
                 revokedAt: null
                 revokedBy: null
                 downloads: 0
@@ -13652,12 +13659,11 @@ paths:
     get:
       operationId: getFileLink
       tags: [items]
-      summary: Show a link again
+      summary: Read a link
       description: |
-        One link of the repository (R-API-088): a live one with `url` and `address`, so that a publisher who lost the link gets it
-        back without breaking what he sent out (storage.md Q-STOR-535); a revoked one, or one whose file was deleted, without them.
-        Needs `deploy` on the link's file, decided on the coordinate the format gives its path; a link the caller may not manage
-        answers `404` like a missing one.
+        One link of the repository (R-API-088), as the list shows it: never with the link itself (`url` and `address` are null);
+        its creator is shown it again with `POST …/links/{linkId}/reveal`. Needs `deploy` on the link's file, decided on the
+        coordinate the format gives its path; a link the caller may not manage answers `404` like a missing one.
       x-quader-permission:
         action: deploy
         repository: path.repoKey
@@ -13698,6 +13704,58 @@ paths:
       responses:
         "204":
           description: The link is revoked.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/links/{linkId}/reveal:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - name: repoKey
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: linkId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: revealFileLink
+      tags: [items]
+      summary: Show a link again to its creator
+      description: |
+        One link of the repository with the link itself in `url` and `address` while it is live, so that a publisher who lost it gets
+        it back without breaking what he sent out (R-API-088, storage.md Q-STOR-535); a revoked one, or one whose file was deleted,
+        without them. Only the link's creator is shown it (Q-STOR-646), in a signed-in session with a recent sign-in
+        (`401 reauthentication_required`, R-API-007) and with the rights of a creation now: `deploy` on the link's file and, while
+        `public` is restricted to administrators, `security-settings:write` (`403 visibility_level_restricted`). Every token is
+        answered `403 session_required` before anything is read; anyone else who may manage the link `403 forbidden`; a link the
+        caller may not manage answers `404` like a missing one. A `POST`, so that no `GET` answer carries a credential.
+      x-quader-recent-auth: true
+      x-quader-permission:
+        action: deploy
+        repository: path.repoKey
+        project: path.projectKey
+      responses:
+        "200":
+          description: The link, with the link itself in `url` and `address` while it is live.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileLink"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -38000,8 +38058,8 @@ components:
       additionalProperties: false
       description: |
         A link to one stored file (storage.md R-STOR-112, R-API-088). `url` and `address` carry the link itself: in the answer of
-        its creation and of `GET …/links/{linkId}` while it is live, `null` everywhere else.
-      required: [id, path, name, hint, state, createdAt, createdBy, revokedAt, revokedBy, downloads, lastUsedAt, url, address]
+        its creation and of its creator's `POST …/links/{linkId}/reveal` while it is live, `null` everywhere else.
+      required: [id, path, name, hint, state, createdAt, createdBy, createdByCaller, revokedAt, revokedBy, downloads, lastUsedAt, url, address]
       properties:
         id:
           type: string
@@ -38017,14 +38075,20 @@ components:
           description: The prefix and the first four characters of the link's random part, which tell links apart; no secret.
         state:
           type: string
-          enum: [active, revoked, fileDeleted]
-          description: "`active` opens the file; `revoked` was revoked; `fileDeleted` ended with the delete of its file."
+          enum: [active, creatorWithoutAccess, revoked, fileDeleted]
+          description: |
+            `active` opens the file; `creatorWithoutAccess` opens nothing while its creator may not deploy to the file, is no longer an
+            active user, or is gone, and opens again when the access returns (storage.md Q-STOR-647); `revoked` was revoked;
+            `fileDeleted` ended with the delete of its file.
         createdAt:
           type: string
           format: date-time
         createdBy:
           type: string
           description: "`<kind>:<name>` of the principal who created the link, empty when it is gone."
+        createdByCaller:
+          type: boolean
+          description: Whether the caller created the link; only its creator is shown it again (storage.md Q-STOR-646).
         revokedAt:
           type: [string, "null"]
           format: date-time

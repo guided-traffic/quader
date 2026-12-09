@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/buildinfo"
@@ -252,6 +253,9 @@ type Options struct {
 	FilesDecider authz.Decider
 	// FileLinks keeps the links to one stored file (file_links_api.go, storage.md R-STOR-112); nil disables their operations with 503.
 	FileLinks *filelinks.Service
+	// FileLinkCreators is the principal cache the list of links reads each creator from, whose access decides a link's state
+	// (Q-STOR-647); nil answers the list with 503.
+	FileLinkCreators principal.Store
 	// <<< M1 files
 
 	// >>> M2 proxy

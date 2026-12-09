@@ -3,14 +3,15 @@
 // file and nothing else, with no other credential.
 //
 // The database knows a link by the SHA-256 of its secret, as every token, and keeps the secret sealed by the key ring as well
-// (R-ARCH-021), so that whoever may create links on the file is shown it again (Q-STOR-535): nothing is derived from a key, a rotation of
+// (R-ARCH-021), so that its creator is shown it again (Q-STOR-535, Q-STOR-646): nothing is derived from a key, a rotation of
 // the ring reseals the column like every sealed one, and the lookup by the hash does not touch the ring at all. A link opens the item it
 // was created for: an overwrite in place serves the new bytes, a delete revokes it for good (the item store revokes in the removing
 // transaction, internal/items), and a later upload to the path opens nothing of it.
 //
 // The package decides nothing about who may do what: the management API decides a link's operations on the file's coordinate before it
-// calls them (R-API-088), and the decision point decides the link subject's read (R-AUTHZ-044). Nothing is cached per replica: a link is
-// looked up by one indexed statement per request, so a revocation ends it on every replica at its commit.
+// calls them (R-API-088), and the decision point decides the link subject's read with its creator's access (R-AUTHZ-044, Q-STOR-645).
+// Nothing is cached per replica: a link is looked up by one indexed statement per request, so a revocation ends it on every replica at
+// its commit.
 package filelinks
 
 import (
@@ -72,7 +73,8 @@ type Row struct {
 	CreatedBy    string
 }
 
-// Found is a link the lookup by its hash found: its repository, the item it opens and the item's path now ("" when the file is gone).
+// Found is a link the lookup by its hash found: its repository, the item it opens, the item's path now ("" when the file is gone) and the
+// principal ID of its creator ("" for none), whose access decides whether it opens the file (Q-STOR-645).
 type Found struct {
 	ID           string
 	Hint         string
@@ -81,6 +83,7 @@ type Found struct {
 	Repo         qname.Repo
 	ItemID       int64
 	Path         string
+	CreatedBy    string
 }
 
 // Link is a link as a list shows it. It holds no secret.
@@ -90,7 +93,9 @@ type Link struct {
 	Path      string
 	Hint      string
 	CreatedAt time.Time
+	// CreatedBy is `<kind>:<name>` of the creator, "" when it is gone; CreatorID its principal ID, "" for a link without one.
 	CreatedBy string
+	CreatorID string
 	// RevokedAt is nil for a live link; RevokedReason is ReasonRevoked or ReasonFileDeleted then, RevokedBy who revoked it.
 	RevokedAt     *time.Time
 	RevokedReason string
@@ -120,8 +125,9 @@ type Store interface {
 	BySecret(ctx context.Context, hash [32]byte) (Found, bool, error)
 	// List lists the repository's links, of one path when path is set, of one ID when id is set, newest first, at most limit.
 	List(ctx context.Context, repoID int64, path, id string, limit int) ([]Link, error)
-	// Sealed reads the sealed secret of a live link of the repository; false for none.
-	Sealed(ctx context.Context, repoID int64, id string) (string, bool, error)
+	// Sealed reads the sealed secret of a live link of the repository; false for none. admin is as for Insert: without it the read fails
+	// with PublicRestricted while the installation restricts the level public, as a creation would (Q-STOR-646).
+	Sealed(ctx context.Context, repoID int64, id string, admin bool) (string, bool, error)
 	// Revoke revokes a live link of the repository and records the event ev returns for it; false when there is none.
 	Revoke(ctx context.Context, repoID int64, id, by string, ev func(path string) audit.Event) (bool, error)
 	// NoteUses adds the counted downloads to their links.
@@ -211,7 +217,7 @@ func PublicRestricted() error {
 		"The installation restricts the level public to administrators. A link opens its file to whoever holds it, so creating one needs security-settings:write.")
 }
 
-// Created is a new link with its secret, which the answer of the creation shows and every later reveal opens again.
+// Created is a new link with its secret, which the answer of the creation shows and every later reveal by its creator opens again.
 type Created struct {
 	Link   Link
 	Secret string
@@ -272,16 +278,17 @@ func (s *Service) Get(ctx context.Context, repoID int64, id string) (Link, bool,
 	return ls[0], true, nil
 }
 
-// Secret opens the secret of a live link of the repository again (Q-STOR-535); false for a link that is revoked or not there. The
-// caller decided that it may create links on the link's file.
-func (s *Service) Secret(ctx context.Context, repoID int64, id string) (string, bool, error) {
+// Reveal opens the secret of a live link of the repository again for its creator (Q-STOR-535, Q-STOR-646); false for a link that is
+// revoked or not there. The caller decided that it is the link's creator and may deploy to the link's file; c.Admin is the rest of the
+// creation's rights, read with the installation's restricted levels as a creation reads them.
+func (s *Service) Reveal(ctx context.Context, c Caller, repoID int64, id string) (string, bool, error) {
 	if s.o.Store == nil || s.o.Ring == nil {
 		return "", false, unavailable()
 	}
 	if !isID(id) {
 		return "", false, nil
 	}
-	sealed, ok, err := s.o.Store.Sealed(ctx, repoID, id)
+	sealed, ok, err := s.o.Store.Sealed(ctx, repoID, id, c.Admin)
 	if err != nil || !ok {
 		return "", false, err
 	}

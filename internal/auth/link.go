@@ -24,21 +24,31 @@ type LinkResolver interface {
 	ResolveLink(ctx context.Context, hash [32]byte, req token.Request) (Link, error)
 }
 
-// Link is the file a link opens.
+// Link is the file a link opens, with the principal ID of its creator ("" for none).
 type Link struct {
-	ID     string
-	Hint   string
-	Repo   qname.Repo
-	ItemID int64
-	Path   string
+	ID        string
+	Hint      string
+	Repo      qname.Repo
+	ItemID    int64
+	Path      string
+	CreatedBy string
 }
 
-// LinkCredential is the credential of a request on the link route: the link's ID and the file it opens, or the reason the stage
-// opened nothing. It holds no secret and no hash.
+// LinkCredential is the credential of a request on the link route: the link's ID, the file it opens and its creator as the principal
+// cache knows it now, or the reason the stage opened nothing. It holds no secret and no hash.
 type LinkCredential struct {
 	Link
+	// Creator is the link's creator with its status, its external flag and its groups, read at this request (Q-STOR-645): the decision
+	// point opens the file only while the creator is an active user who may deploy to its path. Nil whenever Refusal is set.
+	Creator *LinkCreator
 	// Refusal is "" for a link that opens its file; otherwise one of the Link* reasons.
 	Refusal string
+}
+
+// LinkCreator is the principal who created a link, with its groups, as the principal cache answers at the request.
+type LinkCreator struct {
+	principal.Principal
+	Groups []principal.GroupRef
 }
 
 // The reasons of a link that opens nothing. Every one but LinkThrottled and LinkUnavailable is answered with the route's one
@@ -69,7 +79,9 @@ func linkSecret(raw string) string {
 // The stage refuses nothing here: a link that opens nothing is the link subject without a file, which the route answers with its one
 // refusal, so that an unknown, a revoked, a malformed link and one the endpoint does not accept look alike, and no answer of the chain
 // echoes the path. A link that fails the syntax or the checksum, and a link the lookup does not know, count as a failed credential of
-// the client address (R-AUTH-038); a throttled address is not looked up.
+// the client address (R-AUTH-038); a throttled address is not looked up. A link whose creator the principal cache does not know (none
+// recorded, or deleted) is a link the lookup does not know (Q-STOR-645): the same refusal, counted alike. A creator the cache knows
+// travels with the credential, whatever its kind and status, and the decision point decides whether its access opens the file.
 func (s *Stage) byLink(r *http.Request, ep EndpointRules, raw string) (Result, error) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		return anonymousResult(), nil
@@ -97,11 +109,21 @@ func (s *Stage) byLink(r *http.Request, ep EndpointRules, raw string) (Result, e
 		req.Throttle = addrThrottle{l: s.o.Limiter, bucket: addr.String()}
 	}
 	l, err := s.o.Links.ResolveLink(ctx, token.Hash(secret), req)
+	var creator *LinkCreator
+	if err == nil {
+		creator, err = s.linkCreator(ctx, l.CreatedBy)
+		if errors.Is(err, principal.ErrNotFound) {
+			if req.Throttle != nil {
+				req.Throttle.Count(ctx)
+			}
+			err = token.ErrUnknown
+		}
+	}
 	var throttled *token.ThrottledError
 	switch {
 	case err == nil:
 		s.o.Metrics.Attempt(metricMethod(MethodLink), "success", "")
-		return linkResult(LinkCredential{Link: l}), nil
+		return linkResult(LinkCredential{Link: l, Creator: creator}), nil
 	case errors.As(err, &throttled):
 		s.o.Metrics.RateLimited("credential_failures")
 		return refused(LinkThrottled)
@@ -112,6 +134,23 @@ func (s *Stage) byLink(r *http.Request, ep EndpointRules, raw string) (Result, e
 		s.log.Warn("link resolution failed", "err", err)
 	}
 	return refused(LinkUnavailable)
+}
+
+// linkCreator reads the creator of a link from the principal cache with its groups; principal.ErrNotFound for a link without one or a
+// creator the cache does not know.
+func (s *Stage) linkCreator(ctx context.Context, id string) (*LinkCreator, error) {
+	if id == "" || s.o.Principals == nil {
+		return nil, principal.ErrNotFound
+	}
+	p, err := s.o.Principals.ByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	groups, err := s.o.Principals.Groups(ctx, id)
+	if err != nil && !errors.Is(err, principal.ErrNotFound) {
+		return nil, err
+	}
+	return &LinkCreator{Principal: p, Groups: groups}, nil
 }
 
 // linkResult is the result of the link route: the link subject, named by the link's public hint, with the file it opens or none.

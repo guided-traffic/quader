@@ -2,7 +2,7 @@
 
 Status: built on 2026-12-01 at the main installation ([storage.md](../spec/storage.md) R-STOR-112, R-STOR-113,
 [authorization.md](../spec/authorization.md) R-AUTHZ-044, [api-and-ui.md](../spec/api-and-ui.md) R-API-088) and at a Bastion
-([bastion.md](../spec/bastion.md) R-BAS-139).
+([bastion.md](../spec/bastion.md) R-BAS-139); bound to its creator on 2026-12-09 (Q-STOR-644 to Q-STOR-647).
 
 The perspective of this page is what changes when a file is opened by whoever holds an address: what the address is, what it opens and
 under which ceilings, what keeps it out of other hands, and what a holder, a guesser and a taken-over component can do.
@@ -12,7 +12,10 @@ under which ceilings, what keeps it out of other hands, and what a holder, a gue
 | Fact | Where it holds |
 |---|---|
 | A token of the type `lnk` in the format of every token: 256 random bits, 232 after the public hint, a CRC-32 that a scanner and a Bastion check offline ([identity-and-authentication.md](../spec/identity-and-authentication.md) R-AUTH-022) | [format.go](../../internal/auth/token/format.go) |
-| The database knows it by its SHA-256 and keeps it sealed by the key ring, so the publisher is shown it again ([Q-STOR-535](../spec/storage.md#q-stor-535--a-link-is-stored-sealed-and-shown-again)) | [filelinks.go](../../internal/filelinks/filelinks.go), column `file_link.sealed_secret` registered with `internal/secrets` |
+| The database knows it by its SHA-256 and keeps it sealed by the key ring, so its creator is shown it again ([Q-STOR-535](../spec/storage.md#q-stor-535--a-link-is-stored-sealed-and-shown-again)) | [filelinks.go](../../internal/filelinks/filelinks.go), column `file_link.sealed_secret` registered with `internal/secrets` |
+| Only a person in a session with a recent sign-in makes one; every token, a CI token included, is `403 session_required` before anything is read ([Q-STOR-644](../spec/storage.md#q-stor-644--only-a-person-makes-a-link-through-a-session-with-a-recent-sign-in)) | [file_links_api.go](../../internal/api/v1/file_links_api.go) `linkSession`, `x-quader-recent-auth` of `createFileLink` |
+| Only its creator is shown it again, in a session with a recent sign-in and the creation's rights now; no read carries it ([Q-STOR-646](../spec/storage.md#q-stor-646--a-link-is-shown-again-to-its-creator-only)) | [file_links_api.go](../../internal/api/v1/file_links_api.go) `RevealFileLink`, [pg.go](../../internal/filelinks/pg.go) `Sealed` |
+| It opens only while its creator is an active user whose own decision allows `deploy` on the file's path, decided at every request; a creator who is not a user, or unknown, opens nothing ([Q-STOR-645](../spec/storage.md#q-stor-645--a-link-opens-only-while-its-creator-may-deploy-to-its-path)) | [auth/link.go](../../internal/auth/link.go) `linkCreator`, [authz/link.go](../../internal/authz/link.go) `creatorMayDeploy` |
 | It is a credential of its route's path only: in `Authorization` it is an unknown token, refused without a lookup | [validate.go](../../internal/auth/token/validate.go) |
 | On the route, the stage reads the link and nothing else: `Authorization`, the session cookie, the API-key header and a client certificate are ignored, valid or not | [link.go](../../internal/auth/link.go) `byLink` |
 | The link subject reads the artifact at one path of one local repository; no listing, no description, no other path, no write, no fill | [authz/link.go](../../internal/authz/link.go) |
@@ -35,6 +38,9 @@ under which ceilings, what keeps it out of other hands, and what a holder, a gue
 | Browser history, shell history, chat | The link is a bearer for its life (H-2487) |
 | Redirect to the object store | `/files/` hands a client no signed link; a handover per blob goes to a Bastion only and carries the object's link, never the file's |
 | The malware and signature gates | A file a gate refuses or waits for is the one refusal: through a link a file behind a strict gate is not available until its check passed |
+| A token, a CI job, a narrow token | Makes no link and is shown none: a leaked or short-lived credential mints no permanent public one (R-AUTH-027) |
+| Another publisher of the repository | Lists and revokes every link of the files it may deploy to, and is shown none of them again: one credential no longer collects every publisher's links |
+| A creator removed from the project, a group or a policy, disabled or deleted | The link opens nothing from the next request on, the one refusal; it is listed `creatorWithoutAccess` and opens again when the access returns ([Q-STOR-647](../spec/storage.md#q-stor-647--a-link-whose-creator-lost-access-stays-and-comes-back-with-the-access)); a Bastion's kept answer lags (H-2878) |
 | A taken-over Bastion | It sees the links that pass through it and can mint none: no key that makes links leaves the main installation ([Q-STOR-533](../spec/storage.md#q-stor-533--a-link-is-a-token-in-the-path-of-a-route-of-its-own-not-a-signed-address)) |
 | A holder of the database and the key ring | Reads every live link, as every stored secret ([Q-STOR-535](../spec/storage.md#q-stor-535--a-link-is-stored-sealed-and-shown-again)) |
 
@@ -44,8 +50,10 @@ under which ceilings, what keeps it out of other hands, and what a holder, a gue
    │        endpoint accepts lnk? ──no──▶ the same
    │        address throttled and the link not marked recently? ──yes──▶ 429, no lookup
    │        one statement by SHA-256 ──unknown/revoked/gone──▶ the same, failure counted
+   │        its creator in the principal cache ──none/unknown──▶ the same, failure counted
    ├─ route: name is the file's? ──no──▶ 404
    ├─ decision: exposure, distribution, the link's one file ──no──▶ 404
+   │           its creator an active user who may deploy there ──no──▶ 404
    ├─ Stat: patterns, the item, the format, the gates ──no──▶ 404
    └─ limits, then 200 with the link's headers
 ```
@@ -103,15 +111,21 @@ Bastion only with its next feed poll; a Bastion cut off from the main installati
 token's answer would be served, at most `bastion.answers.grace_period` (15 minutes by default) past the answer's period. What makes it
 real: a link revoked because it leaked while the Bastion is cut off; the operator who must end it at once stops the Bastion's replicas.
 
-### H-2513 · A link outlives the token and the access of whoever created it
+### H-2877 · A link opens every later version of its file written in place while its creator may deploy
 
-Component: `CreateFileLink` and `GetFileLink` ([file_links_api.go](../../internal/api/v1/file_links_api.go)), `ResolveLink` in
-[filelinks.go](../../internal/filelinks/filelinks.go). Subject: every stored file of a local repository. Live in a default installation.
-Who can use it: every holder of `deploy` on the file's path, a CI token, a narrow or short-lived token and a member about to be removed
-among them; creating a link asks for no recent sign-in. The link row keeps `created_by` only, with no expiry and no token: it stays valid
-after the creating token expires or is revoked, the CI job ends, or its creator is removed from the project, disabled or deleted, and it
-follows the file through every overwrite in place, so its holder reads later versions too. The same `deploy` lists every live link of the
-repository and shows each one again, so one token collects the links other publishers made. Where an administrator restricted the level
-`public`, creating a link needs `security-settings:write` too; showing one again does not. A repair has to decide what ends a link (its
-creator's access, the end of the token that made it, an expiry), who may create one (a session only, or every token), and who may see one
-again (its creator and the project's Owners, or every holder of `deploy`).
+Component: the link's item ([Q-STOR-536](../spec/storage.md#q-stor-536--a-link-follows-its-item-and-a-delete-ends-it)). Subject: a link to
+a file that is overwritten in place. Live for every link of a repository that allows an overwrite. A link opens the item it was made for,
+and an overwrite keeps the item, so its holder downloads the new bytes too, also those another publisher wrote, for as long as the link's
+creator may deploy to the path. That is the publisher's purpose (a stable download address); what makes it a risk: a link sent for one
+release of a file that later holds something its holder must not read. The publisher's lever is the revoke, or a new path per release.
+
+### H-2878 · A Bastion serves a link whose creator lost access until its kept answer ends
+
+Component: the Bastion's link flow ([linkflow.go](../../internal/bastion/engine/linkflow.go), R-BAS-139, R-BAS-020). Subject: a link
+served through a Bastion whose creator was removed from the project or a group, lost a policy, or was disabled. Live while the Bastion
+holds the link's answer. The main installation decides the creator at every request; a Bastion serves the link from its cache while the
+link's kept answer allows it and the entry is fresh, and while it cannot reach the main installation within the answer's grace. A change of
+the creator's access is no feed entry that names the link, as its revoke is, so the Bastion learns it when it asks again: at most after the
+kept answer's period, `bastion.answers.grace_period` (15 minutes by default) past it while the main installation is unreachable. What makes
+it real: a publisher removed for cause whose links must stop at once; whoever ends them revokes the links, which reaches the Bastion with
+the feed (H-2502 for a Bastion cut off).

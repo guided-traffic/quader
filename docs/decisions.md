@@ -14127,10 +14127,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-STOR
 
-291 questions on [spec/storage.md](spec/storage.md).
+295 questions on [spec/storage.md](spec/storage.md).
 
 <details>
-<summary>Q-STOR: 291 questions</summary>
+<summary>Q-STOR: 295 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14425,15 +14425,19 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-STOR-641](spec/storage.md#q-stor-641--a-checksum-file-sent-before-its-file-binds-only-its-uploaders-upload) | A checksum file sent before its file binds only its uploader's upload | Decided by the development agent | (a) A declaration binds the upload of the same uploader key (`authz.Subject.UploaderKey`; the anonymous callers share one) | — |
 | [Q-STOR-642](spec/storage.md#q-stor-642--a-checksum-file-is-decided-on-its-own-path-and-its-files-and-is-the-files-metadata) | A checksum file is decided on its own path and its file's, and is the file's metadata | Decided by the development agent | — | — |
 | [Q-STOR-643](spec/storage.md#q-stor-643--no-repository-caps-a-cleanup-rules-keepnewest-is-the-one-way-to-bound-versions) | No repository caps: a cleanup rule's keepNewest is the one way to bound versions | Decided by the owner on 2026-12-06 | (a) No separate caps; "keep the newest N" of a cleanup rule is the one way | [ADR-336](#adr-336--the-format-contract-trades-the-fact-caps-for-checksumsidecars) |
+| [Q-STOR-644](spec/storage.md#q-stor-644--only-a-person-makes-a-link-through-a-session-with-a-recent-sign-in) | Only a person makes a link, through a session with a recent sign-in | Decided by the development agent on 2026-12-09 | (a) A session with a recent sign-in; every token `403 session_required` | — |
+| [Q-STOR-645](spec/storage.md#q-stor-645--a-link-opens-only-while-its-creator-may-deploy-to-its-path) | A link opens only while its creator may deploy to its path | Decided by the development agent on 2026-12-09 | (a) Decided at every request: the creator is an active user whose own decision allows `deploy` on the path | — |
+| [Q-STOR-646](spec/storage.md#q-stor-646--a-link-is-shown-again-to-its-creator-only) | A link is shown again to its creator only | Decided by the development agent on 2026-12-09 | (a) The creator, through a session with a recent sign-in, with the creation's rights now; `POST …/links/{linkId}/reveal` | — |
+| [Q-STOR-647](spec/storage.md#q-stor-647--a-link-whose-creator-lost-access-stays-and-comes-back-with-the-access) | A link whose creator lost access stays and comes back with the access | Decided by the development agent on 2026-12-09 | (a) It stays, shown as `creatorWithoutAccess`, and opens again when the access returns | — |
 
 </details>
 
 ### Q-UI
 
-945 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+947 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 945 questions</summary>
+<summary>Q-UI: 947 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15382,6 +15386,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1850](spec/api-and-ui.md#q-ui-1850--a-debian-suites-release-is-a-column-of-the-index-state-in-the-words-of-a-runtime) | A Debian suite's release is a column of the index state, in the words of a runtime | Decided by the development agent under the owner's rules "a pattern decided at one format holds for every format", "facts in the same words" and "column help never row-specific" | (a) A column **End of life** in the index state, after **State**: "Debian 12: supported", "Debian 11: end of life since 31.08.2026" in the warning's colour, a dash for an own name | — |
 | [Q-UI-1860](spec/api-and-ui.md#q-ui-1860--a-delegate-finds-its-ci-mappings-under-your-work) | A delegate finds its CI mappings under Your work | Decided by the development agent | (a) **CI mappings** under **Your work** of the home side bar, `/ci`, shown while `ciDelegations` is not empty | — |
 | [Q-UI-1861](spec/api-and-ui.md#q-ui-1861--a-delegation-is-a-page-of-its-issuer-and-starts-with-read-and-deploy) | A delegation is a page of its issuer and starts with read and deploy | Decided by the development agent | (a) A page under the issuer, `…/delegations/new` and `…/delegations/{id}`; a new one with read and deploy ticked and 900 seconds in the lifetime | — |
+| [Q-UI-1865](spec/api-and-ui.md#q-ui-1865--a-link-whose-creator-can-no-longer-publish-is-paused-with-the-sentence-why) | A link whose creator can no longer publish is paused, with the sentence why | Decided by the development agent | (a) The word **Paused** in the state's badge, and below the row the sentence "The person who created it can no longer publish here. It opens again when they can." | — |
+| [Q-UI-1866](spec/api-and-ui.md#q-ui-1866--show-link-only-on-the-callers-own-link-every-live-link-is-revoked) | Show link only on the caller's own link; every live link is revoked | Decided by the development agent | (a) **Show link** on the caller's own live link alone; every live row, the caller's or another's, keeps **Revoke** in its menu | — |
 
 </details>
 

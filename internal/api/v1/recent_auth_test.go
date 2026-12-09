@@ -65,6 +65,8 @@ var recentAuthOperations = []string{
 	"enableProjectServiceAccount", "enableRepositoryServiceAccount", "updateRepositoryServiceAccount", "createProject",
 	// R-AUTH-034, R-AUTH-036: the decision of a command-line login, whose approval mints a token of the approver.
 	"approveCliLogin", "denyCliLogin",
+	// R-API-088: making a link and showing it again hand out a credential that reads a file.
+	"createFileLink", "revealFileLink",
 }
 
 func TestR_API_007_DocumentDeclaresRecentAuth(t *testing.T) {

@@ -13,7 +13,7 @@ import (
 
 const fileLinkBySecret = `-- name: FileLinkBySecret :many
 SELECT l.id::text AS id, l.hint, (l.revoked_at IS NOT NULL)::boolean AS revoked, l.repository_id, l.item_id,
-       COALESCE(i.path, '')::text AS path, p.key AS project_key, r.key AS repository_key
+       COALESCE(i.path, '')::text AS path, p.key AS project_key, r.key AS repository_key, COALESCE(l.created_by::text, '')::text AS created_by
   FROM file_link l
   JOIN repositories r ON r.id = l.repository_id
   JOIN project p ON p.id = r.project_id
@@ -30,10 +30,12 @@ type FileLinkBySecretRow struct {
 	Path          string
 	ProjectKey    string
 	RepositoryKey string
+	CreatedBy     string
 }
 
-// The resolution of a link on the link route: one statement by the unique hash, with the live file the link opens and the name of its
-// repository. A link whose file is gone reads no path.
+// The resolution of a link on the link route: one statement by the unique hash, with the live file the link opens, the name of its
+// repository and the principal ID of its creator, whose access the decision asks at every request (Q-STOR-645). A link whose file is
+// gone reads no path.
 func (q *Queries) FileLinkBySecret(ctx context.Context, secretSha256 []byte) ([]FileLinkBySecretRow, error) {
 	rows, err := q.db.Query(ctx, fileLinkBySecret, secretSha256)
 	if err != nil {
@@ -52,6 +54,7 @@ func (q *Queries) FileLinkBySecret(ctx context.Context, secretSha256 []byte) ([]
 			&i.Path,
 			&i.ProjectKey,
 			&i.RepositoryKey,
+			&i.CreatedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -200,7 +203,7 @@ type FileLinkSealedSecretParams struct {
 	ID           string
 }
 
-// The sealed secret of a live link of the repository, for the publisher who is shown it again.
+// The sealed secret of a live link of the repository, for its creator, who is shown it again (Q-STOR-646).
 func (q *Queries) FileLinkSealedSecret(ctx context.Context, arg FileLinkSealedSecretParams) ([]string, error) {
 	rows, err := q.db.Query(ctx, fileLinkSealedSecret, arg.RepositoryID, arg.ID)
 	if err != nil {
@@ -266,6 +269,7 @@ func (q *Queries) FileLinksNoteUses(ctx context.Context, uses json.RawMessage) (
 const fileLinksOfRepository = `-- name: FileLinksOfRepository :many
 SELECT l.id::text AS id, l.item_id, l.path, l.hint, l.created_at,
        COALESCE(CASE cp.kind WHEN 'ci_mapping' THEN 'ci' ELSE cp.kind END || ':' || cp.name, '')::text AS created_by_name,
+       COALESCE(l.created_by::text, '')::text AS created_by_id,
        l.revoked_at, COALESCE(l.revoked_reason, '')::text AS revoked_reason,
        COALESCE(CASE rp.kind WHEN 'ci_mapping' THEN 'ci' ELSE rp.kind END || ':' || rp.name, '')::text AS revoked_by_name,
        l.downloads, l.last_used_at,
@@ -294,6 +298,7 @@ type FileLinksOfRepositoryRow struct {
 	Hint          string
 	CreatedAt     time.Time
 	CreatedByName string
+	CreatedByID   string
 	RevokedAt     *time.Time
 	RevokedReason string
 	RevokedByName string
@@ -302,8 +307,8 @@ type FileLinksOfRepositoryRow struct {
 	FilePresent   bool
 }
 
-// A repository's links, or the links of one path of it (an empty path names all), newest first, with the names of who created and revoked them and
-// whether the file is still there.
+// A repository's links, or the links of one path of it (an empty path names all), newest first, with the names of who created and revoked them,
+// the creator's principal ID and whether the file is still there.
 func (q *Queries) FileLinksOfRepository(ctx context.Context, arg FileLinksOfRepositoryParams) ([]FileLinksOfRepositoryRow, error) {
 	rows, err := q.db.Query(ctx, fileLinksOfRepository,
 		arg.RepositoryID,
@@ -325,6 +330,7 @@ func (q *Queries) FileLinksOfRepository(ctx context.Context, arg FileLinksOfRepo
 			&i.Hint,
 			&i.CreatedAt,
 			&i.CreatedByName,
+			&i.CreatedByID,
 			&i.RevokedAt,
 			&i.RevokedReason,
 			&i.RevokedByName,

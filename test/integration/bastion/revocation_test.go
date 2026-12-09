@@ -153,7 +153,7 @@ func TestR_BAS_015_R_BAS_026_RevocationByEveryFeedKind(t *testing.T) {
 // feed entry arrives before the answer: the answer is stored after the revocation and must not be used (the
 // answer's own time is the time the request was sent, R-BAS-020).
 func TestR_BAS_020_R_BAS_026_AnAnswerObtainedBeforeARevocationAndStoredAfterItIsNotUsed(t *testing.T) {
-	w := newWorld(t, worldOptions{})
+	w := newWorld(t, worldOptions{SignIn: true})
 	w.content()
 	b := w.newBastion(t, bastionOptions{}).wait()
 	r := b.reps[0]
@@ -202,8 +202,12 @@ func TestR_BAS_020_R_BAS_026_AnAnswerObtainedBeforeARevocationAndStoredAfterItIs
 	// own refusal of the link route.
 	t.Run("R-BAS-139 a link through the Bastion until it is revoked", func(t *testing.T) {
 		links := "/api/v1/projects/" + testenv.DefaultProject + "/repositories/npm-local/links"
-		created := w.mustAPI("POST", links+"?path="+url.QueryEscape("@acme/sdk/-/sdk-1.0.0.tgz"), http.StatusCreated, nil).JSON(t)
-		address, id := created["address"].(string), created["id"].(string)
+		created := w.st.Do(w.main, "POST", links+"?path="+url.QueryEscape("@acme/sdk/-/sdk-1.0.0.tgz"), "", nil, w.browser()...)
+		if created.Status != http.StatusCreated {
+			t.Fatalf("create the link in a session: %d %s", created.Status, created.Body)
+		}
+		link := created.JSON(t)
+		address, id := link["address"].(string), link["id"].(string)
 		lc := callOpts{addr: "198.51.100.43"}
 		for i := 0; i < 2; i++ {
 			got := r.do(t, "GET", address, lc)

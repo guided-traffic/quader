@@ -170,10 +170,12 @@ type Narrowing struct {
 	External bool
 }
 
-// LinkTarget is the file a link opens (storage.md R-STOR-112): the repository and the item's path.
+// LinkTarget is the file a link opens (storage.md R-STOR-112): the repository, the item's path and the link's creator, whose access
+// decides whether the link opens it (Q-STOR-645, link.go).
 type LinkTarget struct {
-	Repo qname.Repo
-	Path string
+	Repo    qname.Repo
+	Path    string
+	Creator *LinkCreator
 }
 
 // Coordinate is the authorization view of the request descriptor (R-REPO-003).

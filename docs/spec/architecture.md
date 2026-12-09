@@ -5256,7 +5256,7 @@ ring is also the root of the encryption of stored content: it seals the storage 
 the encrypted connections (`storage_keys.sealed_key`) and the data key of an open upload session on one
 (`upload_sessions.sealed_data_key`), registered like every other sealed column, so that the steps below
 rotate them and no object of a bucket is touched ([storage.md](storage.md) R-STOR-083, R-STOR-084). It seals the links to stored
-files too (`file_link.sealed_secret`), so that their publisher is shown them again; a link is looked up by its hash, never by the seal
+files too (`file_link.sealed_secret`), so that their creator is shown them again; a link is looked up by its hash, never by the seal
 ([storage.md](storage.md) R-STOR-112). It seals the random keys of the local administrator's password fingerprints
 (`break_glass_fingerprint_key.sealed_key`, [identity-and-authentication.md](identity-and-authentication.md) Q-AUTH-610) and of the
 declared accounts' fingerprints (`upstream_account_fingerprint_key.sealed_key`, [repositories-and-proxy.md](repositories-and-proxy.md)

@@ -33,7 +33,7 @@ func (l linkResolver) ResolveLink(ctx context.Context, hash [32]byte, req token.
 	if err != nil {
 		return auth.Link{}, err
 	}
-	return auth.Link{ID: f.ID, Hint: f.Hint, Repo: f.Repo, ItemID: f.ItemID, Path: f.Path}, nil
+	return auth.Link{ID: f.ID, Hint: f.Hint, Repo: f.Repo, ItemID: f.ItemID, Path: f.Path, CreatedBy: f.CreatedBy}, nil
 }
 
 // linkUsesComponent owns the flush loop of the links' download counts (R-STOR-113), as lastUsedComponent owns the tokens' last uses:

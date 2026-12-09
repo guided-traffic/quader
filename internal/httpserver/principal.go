@@ -148,15 +148,28 @@ type Credential struct {
 }
 
 // LinkReach is what the link of a request on /files/-/<link>/<name> opens, as the stage resolved it (R-STOR-113): the repository and
-// the stored file, by the item's row and its path. Refusal is why the stage accepted no file ("" when it did): every refusal is answered
-// alike by the route, so the reason only reaches the request's metrics. Throttled and Unavailable are the two that are answered as what
-// they are, as for every credential (R-AUTH-038).
+// the stored file, by the item's row and its path, and the link's creator. Refusal is why the stage accepted no file ("" when it did):
+// every refusal is answered alike by the route, so the reason only reaches the request's metrics. Throttled and Unavailable are the two
+// that are answered as what they are, as for every credential (R-AUTH-038).
 type LinkReach struct {
 	Repo   qname.Repo
 	ItemID int64
 	Path   string
+	// Creator is who created the link, as the stage read it at this request; the decision point opens the file only while its access
+	// allows deploy on the path (storage.md Q-STOR-645). Nil for a link that opens nothing.
+	Creator *LinkCreator
 	// Refusal is "" for a link that opens its file, otherwise the reason of the stage.
 	Refusal string
+}
+
+// LinkCreator is the creator of a link as the edge carries it: the principal with its status, its external flag and its groups.
+type LinkCreator struct {
+	ID       string
+	Kind     PrincipalKind
+	Name     string
+	Active   bool
+	External bool
+	Groups   []GroupRef
 }
 
 // The refusals of a link the route answers as what they are (the values of auth.LinkThrottled and auth.LinkUnavailable); every

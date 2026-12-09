@@ -142,8 +142,8 @@ const (
 
 // Codes of connected accounts at CI providers (identity-and-authentication.md R-AUTH-047).
 const (
-	// CodeSessionRequired: an operation on a connected account's access without a UI session; the access is sealed with the
-	// session cookie, which a token does not carry (403).
+	// CodeSessionRequired: an operation that only a person in a UI session takes, called with a token (403): a connected account's
+	// access, sealed with the session cookie; the approval of a command-line login; a link to a stored file (storage.md Q-STOR-644).
 	CodeSessionRequired = "session_required"
 	// CodeCIProviderTokenOnly: a connect through an app at a connection without an app registration (409).
 	CodeCIProviderTokenOnly = "ci_provider_token_only"
@@ -1059,7 +1059,7 @@ var registry = []CodeInfo{
 	{CodeBreakGlassLocked, RateLimited, "Local administrator locked", "Too many failed local logins; the account is locked until the Retry-After period has passed or an administrator unlocks it."},
 	{CodeSecurityKeyRequired, Unauthenticated, "Security key required", "A security key is declared for the local administrator: the sign-in needs the password and the assertion of a declared key, from POST /auth/local/challenge and the browser's security-key step."},
 	{CodeSecurityKeyNotDeclared, Conflict, "No security key declared", "No security key is declared for the local administrator, so there is no challenge to answer; sign in with the password alone."},
-	{CodeSessionRequired, Forbidden, "Session required", "The operation acts on a connected account's access, which is sealed with the browser session's cookie: sign in in the browser. A personal access token, a service-account token or a CI token never reaches it."},
+	{CodeSessionRequired, Forbidden, "Session required", "The operation is taken only by a person signed in in the browser: a connected account's access, which is sealed with the session's cookie, the approval of a command-line login, and making or showing again a link to a stored file. A personal access token, a service-account token or a CI token never reaches it."},
 	{CodeCIProviderTokenOnly, Conflict, "Connect with a token", "The provider connection has no app registration: paste a token with read access instead."},
 	{CodeCIProviderAppOnly, Conflict, "Connect through the app", "The provider connection has an app registration: connect through it instead of pasting a token."},
 	{CodeCIProviderTokenRejected, Unprocessable, "Token rejected by the provider", "The provider did not accept the token: it is unknown, expired or lacks read access to the user's account."},

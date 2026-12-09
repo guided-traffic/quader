@@ -66,8 +66,9 @@ func SubjectOf(ctx context.Context) authz.Subject {
 		s.SystemRepo = p.Credential.Registry.Entries[0].Repo
 	}
 	if l := p.Credential.Link; p.Kind == httpserver.KindLink && l.Opens() {
-		// The one file the link subject reads (R-AUTHZ-044); a link that opens nothing leaves it nil and reads nothing.
-		s.Link = &authz.LinkTarget{Repo: l.Repo, Path: l.Path}
+		// The one file the link subject reads and its creator, whose access opens it (R-AUTHZ-044, Q-STOR-645); a link that opens
+		// nothing leaves it nil and reads nothing.
+		s.Link = &authz.LinkTarget{Repo: l.Repo, Path: l.Path, Creator: LinkCreator(l.Creator)}
 	}
 	if c := p.Credential.ClientCert; p.Kind == httpserver.KindCertificate && c != nil {
 		s.CertSerial = c.Serial // the certificate subject's serial, which its audit events name (Q-CLAMAV-12)
@@ -78,6 +79,18 @@ func SubjectOf(ctx context.Context) authz.Subject {
 		s.Endpoint, s.CacheFill = ep.Name(), ep.CacheFill()
 	}
 	return s
+}
+
+// LinkCreator is the creator of a link in the decision point's form; nil stays nil.
+func LinkCreator(c *httpserver.LinkCreator) *authz.LinkCreator {
+	if c == nil {
+		return nil
+	}
+	out := &authz.LinkCreator{ID: c.ID, Kind: principal.Kind(c.Kind), Name: c.Name, Active: c.Active, External: c.External}
+	for _, g := range c.Groups {
+		out.Groups = append(out.Groups, principal.GroupRef{ID: g.ID, Name: g.Name})
+	}
+	return out
 }
 
 // bastionOf is the Bastion registration the request came through, whose distribution is a ceiling of every decision on the subject

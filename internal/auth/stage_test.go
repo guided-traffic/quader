@@ -71,9 +71,13 @@ func (f *fakeTokens) Check(ctx context.Context, raw string, req token.Request) (
 
 type fakeStore struct {
 	groups map[string][]principal.GroupRef
+	byID   map[string]principal.Principal
 }
 
-func (fakeStore) ByID(context.Context, string) (principal.Principal, error) {
+func (s fakeStore) ByID(_ context.Context, id string) (principal.Principal, error) {
+	if p, ok := s.byID[id]; ok {
+		return p, nil
+	}
 	return principal.Principal{}, principal.ErrNotFound
 }
 

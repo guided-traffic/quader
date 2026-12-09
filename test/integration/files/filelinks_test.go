@@ -33,7 +33,7 @@ func (l linkResolver) ResolveLink(ctx context.Context, hash [32]byte, req token.
 	if err != nil {
 		return auth.Link{}, err
 	}
-	return auth.Link{ID: f.ID, Hint: f.Hint, Repo: f.Repo, ItemID: f.ItemID, Path: f.Path}, nil
+	return auth.Link{ID: f.ID, Hint: f.Hint, Repo: f.Repo, ItemID: f.ItemID, Path: f.Path, CreatedBy: f.CreatedBy}, nil
 }
 
 // linkRing is a key ring of one key in a file of the test's own.
@@ -52,10 +52,24 @@ func linkRing(t *testing.T) *secrets.KeyRing {
 
 var requestID = regexp.MustCompile(`"requestId":"[^"]*"`)
 
+// linkCreator is the creator the stage read for the link route, as the composition root hands it on (internal/app m1_convert.go).
+func linkCreator(c *auth.LinkCreator) *httpserver.LinkCreator {
+	if c == nil {
+		return nil
+	}
+	out := &httpserver.LinkCreator{ID: c.ID, Kind: httpserver.PrincipalKind(c.Kind), Name: c.Name, Active: c.Status == "active", External: c.External}
+	for _, g := range c.Groups {
+		out.Groups = append(out.Groups, httpserver.GroupRef{ID: g.ID, Name: g.Name})
+	}
+	return out
+}
+
 // TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted: in a private repository the publisher creates a
-// link; anonymous curl fetches the file through it whatever else it sends, an overwrite serves the new bytes, the publisher is shown the
-// link again; a revoke ends it and so does the delete of the file, journaled, and a later upload to the path opens nothing of it. Every
-// refusal is one answer, byte for byte but for the request ID, and names nothing.
+// link in a signed-in session, a token makes none; anonymous curl fetches the file through it whatever else it sends, an overwrite serves
+// the new bytes, the publisher is shown the link again and a read of the link never carries it; a revoke ends it and so does the delete of
+// the file, journaled, and a later upload to the path opens nothing of it. A link opens its file only while its creator may deploy there:
+// when the creator leaves the group that gave it deploy, the list shows creatorWithoutAccess and the link answers as an unknown one, and it
+// opens again when the creator is back. Every refusal is one answer, byte for byte but for the request ID, and names nothing.
 func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIsDeleted(t *testing.T) {
 	e := newEnv(t)
 	e.breakGlass()
@@ -63,7 +77,7 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 	a := e.newReplica("a", replicaOpts{validate: apitest.New(t, v1.EmbeddedYAML()), links: func(r *replica) *filelinks.Service {
 		return filelinks.New(filelinks.Options{Store: filelinks.NewPG(r.db, r.rec), Ring: ring})
 	}})
-	stage := auth.New(auth.Options{Links: linkResolver{a.links}})
+	stage := auth.New(auth.Options{Links: linkResolver{a.links}, Principals: creators{sqlPrincipals{e}}})
 	rules := auth.EndpointRules{Name: "default", TokenTypes: []token.Type{token.TypePAT, token.TypeSAT, token.TypeCIT, token.TypeLNK}, Anonymous: true}
 	e.links = func(r *http.Request) (httpserver.Principal, bool) {
 		if !strings.HasPrefix(r.URL.EscapedPath(), auth.LinkPrefix) {
@@ -76,7 +90,7 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 		l := res.Credential.Link
 		return httpserver.Principal{Kind: httpserver.KindLink, Name: res.Principal.Name, Credential: httpserver.Credential{
 			Method: httpserver.MethodLink, TokenID: l.ID, TokenType: httpserver.TokenLNK,
-			Link: &httpserver.LinkReach{Repo: l.Repo, ItemID: l.ItemID, Path: l.Path, Refusal: l.Refusal},
+			Link: &httpserver.LinkReach{Repo: l.Repo, ItemID: l.ItemID, Path: l.Path, Refusal: l.Refusal, Creator: linkCreator(l.Creator)},
 		}}, true
 	}
 	a.createRepository("generic-local", map[string]any{"visibility": map[string]any{"artifacts": "private", "wiki": "private"}})
@@ -89,7 +103,11 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 	}
 
 	links := "/api/v1/projects/it/repositories/generic-local/links"
-	created := a.do("maint", http.MethodPost, links+"?path=tools/x.bin", nil)
+	if res := a.do("maint", http.MethodPost, links+"?path=tools/x.bin", nil); res.status != http.StatusForbidden || !strings.Contains(res.text(), `"session_required"`) {
+		t.Fatalf("a token's create: %d %s, want 403 session_required", res.status, res.body)
+	}
+	maint := a.session("maint")
+	created := a.do("maint", http.MethodPost, links+"?path=tools/x.bin", nil, maint...)
 	if created.status != http.StatusCreated {
 		t.Fatalf("create: %d %s", created.status, created.body)
 	}
@@ -114,8 +132,11 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 	if got := a.get("", address); got.text() != "two" {
 		t.Fatalf("after the overwrite: %d %q", got.status, got.body)
 	}
-	if shown := a.get("maint", links+"/"+id).json(t); shown["address"] != address {
+	if shown := a.do("maint", http.MethodPost, links+"/"+id+"/reveal", nil, maint...).json(t); shown["address"] != address {
 		t.Fatalf("shown again: %v", shown)
+	}
+	if read := a.get("maint", links+"/"+id); read.status != http.StatusOK || strings.Contains(read.text(), secret) {
+		t.Fatalf("a read of the link: %d %s", read.status, read.body)
 	}
 
 	unknown, _ := token.Generate(token.TypeLNK)
@@ -137,7 +158,7 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 	}
 	same("a revoked link", a.get("", address))
 
-	second := a.do("maint", http.MethodPost, links+"?path=tools/x.bin", nil).json(t)
+	second := a.do("maint", http.MethodPost, links+"?path=tools/x.bin", nil, maint...).json(t)
 	if got := a.get("", second["address"].(string)); got.status != http.StatusOK {
 		t.Fatalf("the second link: %d", got.status)
 	}
@@ -151,7 +172,7 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 	same("the deleted file's link after a new upload", a.get("", second["address"].(string)))
 
 	// R-AUTH-029: whoever finds a link hands it in at the revocation of a token by its value, without a credential.
-	leaked := a.do("maint", http.MethodPost, links+"?path=tools/x.bin", nil).json(t)
+	leaked := a.do("maint", http.MethodPost, links+"?path=tools/x.bin", nil, maint...).json(t)
 	leakedSecret := strings.TrimSuffix(strings.TrimPrefix(leaked["address"].(string), "/files/-/"), "/x.bin")
 	for i := 0; i < 2; i++ {
 		if res := a.postJSON("", "/api/v1/tokens/revoke", map[string]any{"token": leakedSecret}); res.status != http.StatusAccepted {
@@ -174,8 +195,50 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 		t.Fatalf("list %v", list)
 	}
 
+	// Q-STOR-645, Q-STOR-647: a link opens its file while its creator may deploy there. dev deploys through the group devs; out of
+	// it, its link is listed as creatorWithoutAccess to whoever manages it and answers as an unknown link; back in, it opens again.
+	dev := e.user("dev", "devs")
+	e.grant(a, "devs-deploy", []string{"generic-local"}, authz.PatternLists{}, map[string][]string{"group:devs": {"read", "deploy"}})
+	waitFor(t, "the policy of devs", 10*time.Second, func() bool {
+		return a.do("dev", http.MethodPost, links+"?path=tools/x.bin", nil, a.session("dev")...).status == http.StatusCreated
+	})
+	var devLink map[string]any
+	stateOf := func() string {
+		t.Helper()
+		devLink = nil
+		for _, it := range a.get("maint", links+"?path=tools/x.bin").json(t)["items"].([]any) {
+			if l := it.(map[string]any); l["createdBy"] == "user:dev" && l["revokedAt"] == nil {
+				devLink = l
+			}
+		}
+		if devLink == nil {
+			t.Fatal("dev's link is not listed")
+		}
+		return devLink["state"].(string)
+	}
+	if st := stateOf(); st != "active" || devLink["createdByCaller"] != false {
+		t.Fatalf("dev's link while dev may deploy: %v", devLink)
+	}
+	devAddress := a.do("dev", http.MethodPost, links+"/"+devLink["id"].(string)+"/reveal", nil, a.session("dev")...).json(t)["address"].(string)
+	if res := a.do("maint", http.MethodPost, links+"/"+devLink["id"].(string)+"/reveal", nil, maint...); res.status != http.StatusForbidden ||
+		strings.Contains(res.text(), devAddress) {
+		t.Fatalf("another deploy holder's reveal: %d %s, want 403", res.status, res.body)
+	}
+	if got := a.get("", devAddress); got.status != http.StatusOK {
+		t.Fatalf("dev's link: %d", got.status)
+	}
+	e.leave("dev", "devs")
+	if st := stateOf(); st != "creatorWithoutAccess" {
+		t.Fatalf("dev's link after dev left devs: %v", devLink)
+	}
+	same("a link whose creator may no longer deploy", a.get("", devAddress))
+	e.rejoin(dev)
+	if got := a.get("", devAddress); got.status != http.StatusOK || stateOf() != "active" {
+		t.Fatalf("dev's link with dev back in devs: %d, %v", got.status, devLink)
+	}
+
 	// A link is bound to its repository: under another repository its creator manages, its ID names nothing, and the link lives on.
-	live := a.do("maint", http.MethodPost, links+"?path=tools/x.bin", nil).json(t)
+	live := a.do("maint", http.MethodPost, links+"?path=tools/x.bin", nil, maint...).json(t)
 	a.createRepository("generic-other", nil)
 	e.grant(a, "maint-other", []string{"generic-other"}, authz.PatternLists{}, map[string][]string{"user:maint": {"read", "deploy", "overwrite", "delete"}})
 	waitFor(t, "the policy of generic-other", 10*time.Second, func() bool { return a.put("maint", "/files/it/generic-other/probe.bin", "p").status/100 == 2 })
