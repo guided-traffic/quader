@@ -13897,13 +13897,15 @@ connections** (R-CI-037); `?tab=` names the open one.
 - **Repositories:** each repository with the pipelines that reach it and their actions; an `internal` one says "every CI token:
   read".
 - Edits in place: enable, disable, an inline grant's actions, remove a grant or a repository from it, delete; the full mapping editor
-  opens as a dialog on the page. Filters: issuer, project, repository, writes only, text. The view reads itself again while seen
+  opens as a dialog on the page. An edit in place sends the whole mapping (the save replaces it), with the condition's labels of
+  R-CI-038 as stored, so that it changes only what it shows. Filters: issuer, project, repository, writes only, text. The view reads itself again while seen
   (R-UI-213); one scrollbar (R-UI-215); stacked tables share their column lines (R-UI-277); loads show the spinner (R-UI-217).
 
 Acceptance criteria:
 
 - Rendered: both tabs with ten pipelines over three kinds, a note of R-CI-032, a tenant-wide row and an `internal` repository; an
   expanded row; the editor dialog; the empty states.
+- **Disable** of a mapping whose condition has labels keeps them (`ci-view.spec.ts`).
 
 ### R-UI-280 · Connected accounts
 Priority: **P1** · Covers: quader-only

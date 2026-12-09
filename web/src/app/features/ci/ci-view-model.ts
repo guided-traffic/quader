@@ -107,6 +107,8 @@ export function mappingInputOf(m: CiMapping, change: Partial<Pick<CiMappingInput
     },
     maxTtlSeconds: m.maxTtlSeconds,
     options: { ...m.options },
+    // A save replaces the mapping, and an absent member clears its labels: the view changes no condition, so they stay as stored (R-CI-038).
+    labels: { ...m.labels },
   };
 }
 

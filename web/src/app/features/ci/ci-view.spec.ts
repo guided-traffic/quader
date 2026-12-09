@@ -48,8 +48,14 @@ describe('The CI view by pipeline (R-UI-279, R-CI-036)', () => {
     await expectAccessible(root);
   });
 
-  it('R-UI-279 Disable at the row\'s end is the mapping\'s PUT with the ETag the row was read with', async () => {
-    const { root, fixture, get } = await renderScreen(PipelineList, { setup: twoMappings });
+  it('R-UI-279 R-CI-038 Disable at the row\'s end is the mapping\'s PUT with the ETag the row was read with, the labels as stored', async () => {
+    const labels = { '4711': 'acme' };
+    const { root, fixture, get } = await renderScreen(PipelineList, {
+      setup: (g) => {
+        twoMappings(g);
+        ci(g).mappings[0] = { ...ci(g).mappings[0]!, labels };
+      },
+    });
     root.querySelector<HTMLButtonElement>('button[aria-label^="Actions for Every project"]')!.click();
     await settle(fixture);
     expect([...overlay().querySelectorAll('.menu-item')].map((i) => text(i))).toEqual(['Edit', 'Disable', 'Delete']);
@@ -58,6 +64,8 @@ describe('The CI view by pipeline (R-UI-279, R-CI-036)', () => {
     expect(ci(get).calls).toContain('replaceMapping system gitlab-com/team-a-release');
     expect(ci(get).ifMatch).toEqual(['"1"']);
     expect(ci(get).mappings[0]!.enabled).toBe(false);
+    // A save replaces the mapping: without the labels in its body it would clear them.
+    expect(ci(get).mappings[0]!.labels).toEqual(labels);
     expect(text(root.querySelector('tbody > tr')!)).toContain('Disabled');
   });
 

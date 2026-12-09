@@ -756,7 +756,8 @@ export class FakeCiApi extends CiApi {
     const current = (await this.getMapping(issuer, name, project, delegation)).value;
     if (etag !== `"${current.version}"`) throw problem(412, 'precondition_failed', { currentEtag: `"${current.version}"` });
     const { warnings } = this.check({ ...input, name }, project, name, delegation, issuer);
-    const next: CiMapping = { ...current, ...(input as Partial<CiMapping>), name, version: current.version + 1, warnings };
+    // As the server: a save replaces the mapping, so a body without labels stores none.
+    const next: CiMapping = { ...current, ...(input as Partial<CiMapping>), labels: input.labels ?? {}, name, version: current.version + 1, warnings };
     this.mappings = this.mappings.map((m) => (m === current ? { ...next, warnings: undefined } : m));
     return { value: next, etag: `"${next.version}"` };
   }
