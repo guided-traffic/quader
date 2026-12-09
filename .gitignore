@@ -28,3 +28,6 @@ __pycache__/
 .vscode/
 *.swp
 .DS_Store
+
+# Worktrees of the development agent's builders
+/.claude/worktrees/
