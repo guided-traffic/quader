@@ -11,6 +11,13 @@
 -- repositories of its project (R-AUTHZ-026).
 SELECT id::text AS id, name, resource_type, COALESCE(project_id::text, '')::text AS project_id FROM authz_policy ORDER BY name;
 
+-- name: AuthzBuildStatementTimeout :one
+-- The statement timeout of the build, SET LOCAL through set_config so that it
+-- ends with the transaction and works behind a transaction-mode pooler. It is the
+-- first statement of the build's pipeline: every later statement of the batch
+-- starts its timer with it.
+SELECT set_config('statement_timeout', sqlc.arg(millis)::text, true)::text AS statement_timeout;
+
 -- name: AuthzBuildSelectors :many
 SELECT policy_id::text AS policy_id, ordinal, kind, COALESCE(repository_id, 0)::bigint AS repository_id,
        COALESCE(key_pattern, '')::text AS key_pattern, COALESCE(repo_class, '')::text AS repo_class, COALESCE(format, '')::text AS format

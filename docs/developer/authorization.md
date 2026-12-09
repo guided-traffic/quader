@@ -164,8 +164,10 @@ only removes rights.
 ### Build, label and install
 
 `Source.Snapshot` runs one `REPEATABLE READ READ ONLY` transaction on the request pool: `SET TRANSACTION ISOLATION LEVEL`
-is issued before the first query, the statement timeout is `authz.cache.max_staleness`, and the first query reads
-`epoch` and `changed_at` of `authz` and `repo_config`. The result is labelled with those four values (`Label`); two labels
+is issued before the first query, then one `q.Pipeline` sets the statement timeout (`authz.cache.max_staleness`,
+`AuthzBuildStatementTimeout`), reads `epoch` and `changed_at` of `authz` and `repo_config` and then every input. A build is
+four round trips (`BEGIN`, the isolation level, the pipeline, `COMMIT`) whatever the number of its inputs; a new input is
+one more statement in the pipeline, never one more round trip. The result is labelled with those four values (`Label`); two labels
 are equal only if the instants are equal too, which is how a reused epoch after a failover that lost commits is told apart.
 
 `Engine.install` swaps the index in atomically if its epochs are not lower than the installed index's, or if a flush is

@@ -507,6 +507,21 @@ func (q *Queries) AuthzBuildSelectors(ctx context.Context) ([]AuthzBuildSelector
 	return items, nil
 }
 
+const authzBuildStatementTimeout = `-- name: AuthzBuildStatementTimeout :one
+SELECT set_config('statement_timeout', $1::text, true)::text AS statement_timeout
+`
+
+// The statement timeout of the build, SET LOCAL through set_config so that it
+// ends with the transaction and works behind a transaction-mode pooler. It is the
+// first statement of the build's pipeline: every later statement of the batch
+// starts its timer with it.
+func (q *Queries) AuthzBuildStatementTimeout(ctx context.Context, millis string) (string, error) {
+	row := q.db.QueryRow(ctx, authzBuildStatementTimeout, millis)
+	var statement_timeout string
+	err := row.Scan(&statement_timeout)
+	return statement_timeout, err
+}
+
 const authzClearPolicyChildren = `-- name: AuthzClearPolicyChildren :exec
 WITH s AS (DELETE FROM authz_policy_selector WHERE policy_id = $1::text::uuid),
      p AS (DELETE FROM authz_policy_pattern WHERE policy_id = $1::text::uuid),

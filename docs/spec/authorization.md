@@ -3032,6 +3032,10 @@ table and `LISTEN/NOTIFY` on a dedicated connection per replica; both are gone (
   - A read-only transaction never meets a serialization failure.
   - It is transaction-scoped, so it works through a transaction-mode pooler.
   - Its context deadline and its `SET LOCAL statement_timeout` are `authz.cache.max_staleness`.
+  - Its statement timeout and its reads go to the database in one pipeline, so a build costs four
+    round trips whatever the number of its inputs: `BEGIN`, the isolation level, the pipeline and
+    `COMMIT`. With a round trip per read a build took nineteen, and a database that answered each in
+    0.3 to 2.4 s made it pass its deadline and a replica fail its start.
   - It holds its connection only for its queries, never across a wait (R-ARCH-019).
   - It runs on the request pool, like the epoch reads below, never on the replica's control
     connection (R-ARCH-019). Authorization work therefore never delays the change-log poll, the
