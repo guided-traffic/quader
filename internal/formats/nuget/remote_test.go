@@ -140,6 +140,12 @@ func TestR_NUGET_015_PrepareFillRefusesADocumentThatIsNotWhatItsPathPromises(t *
 	if _, err := fill(".nuget/index.json", `{"resources":[]}`); err == nil {
 		t.Error("an invalid service index was accepted")
 	}
+	// A service index without the package content resource is the 502 that names it, which the engine passes on and does not
+	// store (R-NUGET-014; the engine's side is TestFillRefusal of test/integration/proxy).
+	_, err := fill(".nuget/index.json", `{"resources":[{"@id":"https://h.test/r/","@type":"RegistrationsBaseUrl/3.6.0"}]}`)
+	if e, ok := errs.As(err); !ok || e.Kind != errs.UpstreamFailed || e.Code != errs.CodeUpstreamError || !strings.Contains(e.Detail, "PackageBaseAddress/3.0.0") {
+		t.Errorf("a service index without package content: %v, want a 502 upstream_error naming PackageBaseAddress/3.0.0", err)
+	}
 	if _, err := fill("acme.widgets/index.json", `{"versions":["1.0.0"]}`); err != nil {
 		t.Errorf("a version list: %v", err)
 	}
@@ -150,7 +156,7 @@ func TestR_NUGET_015_PrepareFillRefusesADocumentThatIsNotWhatItsPathPromises(t *
 			t.Errorf("variant %q: %v", v, err)
 		}
 	}
-	_, err := a.PrepareFill(context.Background(), rc, formats.Path{Path: "acme.widgets/index.json"}, "other", strings.NewReader("{}"), 2)
+	_, err = a.PrepareFill(context.Background(), rc, formats.Path{Path: "acme.widgets/index.json"}, "other", strings.NewReader("{}"), 2)
 	if err == nil {
 		t.Error("another variant was filled")
 	}

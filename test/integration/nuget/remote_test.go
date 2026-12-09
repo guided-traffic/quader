@@ -260,25 +260,6 @@ func TestR_NUGET_015_ABlockingRuleKeepsAnIDAwayFromTheUpstreamAndLeavesTheServic
 	}
 }
 
-func TestR_NUGET_014_AnUpstreamWithoutPackageContentAnswers502OnTheFirstFetch(t *testing.T) {
-	e := newRemoteEnv(t, remoteOptions{})
-	rep := e.start(1)[0]
-	if err := e.stub.SetMode(nugetstub.Mode{OmitResources: []string{"PackageBaseAddress"}}); err != nil {
-		t.Fatal(err)
-	}
-	a := e.get(rep, rRemote, "v3/flatcontainer/newtonsoft.json/index.json")
-	if a.Status != 502 || code(t, a) != "upstream_error" || !strings.Contains(string(a.Body), "PackageBaseAddress/3.0.0") {
-		t.Fatalf("%d %s", a.Status, a.Body)
-	}
-	// Nothing was stored: the repaired index is used at once.
-	if err := e.stub.SetMode(nugetstub.Mode{}); err != nil {
-		t.Fatal(err)
-	}
-	if b := e.get(rep, rRemote, "v3/flatcontainer/newtonsoft.json/index.json"); b.Status != 200 {
-		t.Errorf("after the repair: %d %s", b.Status, b.Body)
-	}
-}
-
 // gzipHives answers the documents of the gzip registration hive gzip-coded whatever the request
 // asked for, as an upstream does whose blobs carry the coding themselves.
 func gzipHives(next http.Handler) http.Handler {

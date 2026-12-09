@@ -285,6 +285,57 @@ func TestFillHook(t *testing.T) {
 	})
 }
 
+// TestFillRefusal is R-ARCH-019 at the engine: a document the format's PrepareFill refuses (a NuGet service index without a
+// resource the format needs, an npm document that names another package) answers 502, is not stored and leaves no negative
+// entry, so the next request asks the upstream again; a refused refresh keeps the stored copy served (R-REPO-029). The period
+// is 0, so every request revalidates and nothing waits for a clock. Documents of a few bytes.
+func TestFillRefusal(t *testing.T) {
+	e := newEnv(t)
+	up := e.upstream()
+	refused := []byte("not the document its path promises")
+	up.Set("/pkg/r", proxytest.Route{Body: refused, Type: "application/json"})
+	rem := e.remote("refusal", up, func(s *repository.RemoteSettings) { s.Cache.MetadataTTLSeconds = 0 })
+	r := e.newReplica("a", replicaOpts{})
+	ad := &proxytest.Adapter{Prepare: func(_ string, body []byte) error {
+		if bytes.Equal(body, refused) {
+			return errors.New("refused")
+		}
+		return nil
+	}}
+	with := func(rq *proxy.Request) { rq.Adapter = ad }
+	entries := func() int64 { return e.number("SELECT count(*) FROM remote_cache_entries WHERE path = 'pkg/r'") }
+
+	t.Run("R-ARCH-019 a refused document answers 502 upstream_error and is not stored", func(t *testing.T) {
+		s := r.metadata(rem, "pkg/r", with)
+		if s.status != http.StatusBadGateway || !strings.Contains(string(s.body), "upstream_error") {
+			t.Fatalf("%d %s", s.status, s.body)
+		}
+		if n := entries(); n != 0 {
+			t.Fatalf("%d cache entries of a refused document", n)
+		}
+	})
+	t.Run("R-ARCH-019 the next request asks the upstream again and stores what the format accepts", func(t *testing.T) {
+		up.Set("/pkg/r", proxytest.Route{Body: []byte(`{"ok":1}`), Type: "application/json"})
+		s := r.metadata(rem, "pkg/r", with)
+		if s.status != 200 || string(s.body) != `{"ok":1}` {
+			t.Fatalf("%d %s", s.status, s.body)
+		}
+		if got, n := up.Count("GET", "/pkg/r"), entries(); got != 2 || n != 1 {
+			t.Fatalf("%d upstream GETs, %d entries; want 2 and 1", got, n)
+		}
+	})
+	t.Run("R-REPO-029 a refused refresh serves the stored copy", func(t *testing.T) {
+		up.Set("/pkg/r", proxytest.Route{Body: refused, Type: "application/json"})
+		s := r.metadata(rem, "pkg/r", with)
+		if s.status != 200 || string(s.body) != `{"ok":1}` || !strings.Contains(s.cacheStatus(), "detail=served-stale") {
+			t.Fatalf("%d %q %s", s.status, s.cacheStatus(), s.body)
+		}
+		if got := up.Count("GET", "/pkg/r"); got != 3 {
+			t.Fatalf("%d upstream GETs, want the refresh as the third", got)
+		}
+	})
+}
+
 // TestDiscoveryDocument is WP3.0b: a format whose addressing follows a discovery document gets it resolved by the
 // engine before any other path, and the URL map applies to metadata paths too.
 func TestDiscoveryDocument(t *testing.T) {
