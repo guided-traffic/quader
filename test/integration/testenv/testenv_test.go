@@ -160,3 +160,31 @@ func TestCheckTLSScopeS3(t *testing.T) {
 		}
 	})
 }
+
+// A failed test shows, beside a replica's tail, the cause of a 5xx that a busy replica's later lines pushed out of the tail: the
+// request line and the line that logged the cause under the request's trace ID, and the lines of level ERROR, each bounded.
+func TestFailuresShowsTheCauseOfA5xxTheTailLost(t *testing.T) {
+	log := strings.Join([]string{
+		`{"level":"WARN","msg":"ci exchange failed","request_id":"t1","error":"statement timeout"}`,
+		`{"level":"INFO","msg":"request completed","trace_id":"t1","status":500,"duration_ms":5001}`,
+		`{"level":"INFO","msg":"request completed","trace_id":"t2","status":200}`,
+		`{"level":"ERROR","msg":"listener failed"}`,
+		`{"level":"INFO","msg":"request completed","trace_id":"t3","status":503}`,
+		`{"level":"INFO","msg":"request completed","trace_id":"t4","status":503}`,
+		`not json`,
+	}, "\n")
+	got := Failures(log, 2)
+	for _, want := range []string{`"error":"statement timeout"`, `"trace_id":"t1","status":500`, `"listener failed"`, `"trace_id":"t3"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("Failures lacks %s:\n%s", want, got)
+		}
+	}
+	for _, not := range []string{`"trace_id":"t2"`, `"trace_id":"t4"`, "not json"} {
+		if strings.Contains(got, not) {
+			t.Errorf("Failures holds %s beyond its bound or its subject:\n%s", not, got)
+		}
+	}
+	if got := Failures(`{"level":"INFO","msg":"request completed","trace_id":"t2","status":200}`, 2); got != "" {
+		t.Errorf("Failures of a log without errors and 5xx = %q, want empty", got)
+	}
+}

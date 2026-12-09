@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -175,6 +176,9 @@ func (s *Stack) Start(tb testing.TB, o ReplicaOptions) *Replica {
 		}
 		if tb.Failed() {
 			tb.Logf("log of %s:\n%s", o.Name, Tail(logs.String(), 40))
+			if f := Failures(logs.String(), 20); f != "" {
+				tb.Logf("errors and 5xx answers of %s:\n%s", o.Name, f)
+			}
 		}
 	})
 	select {
@@ -271,6 +275,61 @@ func Tail(s string, n int) string {
 		lines = lines[len(lines)-n:]
 	}
 	return strings.Join(lines, "\n")
+}
+
+// status5xx finds the status of a request line that answered 5xx.
+var status5xx = regexp.MustCompile(`"status":5\d\d[,}]`)
+
+// Failures returns what a failed test needs of a replica's JSON log beside its tail, which a busy replica fills with later lines:
+// the first n lines of level ERROR, and the first n request lines that answered 5xx, each after the lines that carry its trace ID
+// as trace_id or request_id (the line that logged the cause, at whatever level). Empty when the log has neither.
+func Failures(log string, n int) string {
+	lines := strings.Split(strings.TrimRight(log, "\n"), "\n")
+	var errorLines []string
+	traces := map[string]bool{}
+	for _, l := range lines {
+		if strings.Contains(l, `"level":"ERROR"`) && len(errorLines) < n {
+			errorLines = append(errorLines, l)
+		}
+		if len(traces) < n && status5xx.MatchString(l) {
+			if id := traceOf(l); id != "" {
+				traces[id] = true
+			}
+		}
+	}
+	var b strings.Builder
+	if len(errorLines) > 0 {
+		b.WriteString("lines of level ERROR:\n" + strings.Join(errorLines, "\n") + "\n")
+	}
+	if len(traces) > 0 {
+		b.WriteString("5xx answers with the lines of their trace IDs:\n")
+		kept := 0
+		for _, l := range lines {
+			if kept < 4*n && traces[traceOf(l)] {
+				b.WriteString(l + "\n")
+				kept++
+			}
+		}
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+// traceOf is the trace ID a log line names: its trace_id, else its request_id; empty for a line that is no JSON object.
+func traceOf(line string) string {
+	if !strings.Contains(line, "trace_id") && !strings.Contains(line, "request_id") {
+		return ""
+	}
+	var rec struct {
+		TraceID   string `json:"trace_id"`
+		RequestID string `json:"request_id"`
+	}
+	if json.Unmarshal([]byte(line), &rec) != nil {
+		return ""
+	}
+	if rec.TraceID != "" {
+		return rec.TraceID
+	}
+	return rec.RequestID
 }
 
 // Client is the HTTP client of the harness: no connection is reused, so every
