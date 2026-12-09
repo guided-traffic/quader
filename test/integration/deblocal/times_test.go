@@ -152,8 +152,10 @@ func TestR_DEB_016_AFreshlyBoundImportedKeySignsOnlyAfterItsSelfSignature(t *tes
 	a := e.mustUpload(e.tokA, "hello_2.10-3_amd64.deb", build(t, "hello", "2.10-3", nil), 201, []string{"stable"})
 	first := e.waitIndex("stable", seqOf(e, a, "stable"))
 
+	// A Date is later than the self-signature and at most the database time minus 59 s (Q-DEB-30), so the build waits about
+	// bound + 60 s - now: five seconds, enough for the samples to see no early generation.
 	now := e.dbNow()
-	bound := now.Add(-20 * time.Second)
+	bound := now.Add(-55 * time.Second)
 	secret := importable(t, now.Add(-24*time.Hour), bound)
 	c := e.st.Do(e.r, "POST", e.keysPath(), e.tokAdmin, map[string]any{"privateKey": string(secret)})
 	if c.Status/100 != 2 {

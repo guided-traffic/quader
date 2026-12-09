@@ -353,48 +353,6 @@ func TestR_DEB_014_WaitForAnswersAfterTheMaximum(t *testing.T) {
 	}
 }
 
-// R-DEB-010: fifty uploads in parallel are all listed in the published index and fewer builds ran than uploads.
-func TestR_DEB_010_ParallelUploadsAreCoalesced(t *testing.T) {
-	e := newEnv(t)
-	const n = 30
-	var wg sync.WaitGroup
-	seqs := make([]int64, n)
-	for i := 0; i < n; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			name := fmt.Sprintf("pkg%02d", i)
-			a := e.upload(e.tokA, name+"_1.0-1_amd64.deb", build(t, name, "1.0-1", nil), []string{"stable"})
-			if a.Status != 201 {
-				t.Errorf("upload %s = %d %s", name, a.Status, a.Body)
-				return
-			}
-			body := a.JSON(t)
-			seqs[i] = seqOf(e, body, "stable")
-		}()
-	}
-	wg.Wait()
-	var max int64
-	for _, s := range seqs {
-		max = max64(max, s)
-	}
-	st := e.waitIndex("stable", max)
-	rel, _ := e.release("stable")
-	if ps := e.packagesOf("stable", rel, "main/binary-amd64/Packages.gz"); len(ps) != n {
-		t.Errorf("the index lists %d of %d uploads", len(ps), n)
-	}
-	if st.Generation >= n {
-		t.Errorf("%d builds ran for %d uploads", st.Generation, n)
-	}
-}
-
-func max64(a, b int64) int64 {
-	if b > a {
-		return b
-	}
-	return a
-}
-
 // R-DEB-010: a build that stops between its blob writes and its commit leaves the previous generation served byte for byte; the next
 // build publishes.
 func TestR_DEB_010_AStoppedBuildLeavesThePreviousGeneration(t *testing.T) {

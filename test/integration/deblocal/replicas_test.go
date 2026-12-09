@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -143,12 +144,9 @@ func TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas(t *testing.T) {
 		}()
 	}
 	wg.Wait()
-	var max int64
-	for _, s := range seqs {
-		max = max64(max, s)
-	}
+	top := slices.Max(seqs)
 	for i := range e.rs {
-		e.waitIndexOn(e.rs[i], "stable", max)
+		e.waitIndexOn(e.rs[i], "stable", top)
 	}
 	close(stop)
 	sampler.Wait()

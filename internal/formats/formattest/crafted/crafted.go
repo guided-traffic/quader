@@ -109,6 +109,36 @@ func TarGzEntry(name string, size int64) Input {
 	}}
 }
 
+// TarGzBomb is the archive of TarGzEntry held in memory: the compressed block of bombBlock zeros repeated after the
+// compressed tar header, about a kilobyte per mebibyte, with the CRC and length of what it expands to. It is for a
+// format that wraps the archive into a container whose header states the member's length (a .deb's ar member).
+func TarGzBomb(name string, size int64) Input {
+	var hdr bytes.Buffer
+	if err := tar.NewWriter(&hdr).WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: size, Typeflag: tar.TypeReg}); err != nil {
+		panic("crafted: " + err.Error())
+	}
+	// Everything after the header is zeros: the content, its padding to the block and the two blocks that end the archive.
+	zeros := size + (512-size%512)%512 + 1024
+	var out bytes.Buffer
+	out.Write([]byte{0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff})
+	fw, _ := flate.NewWriter(&out, flate.BestCompression)
+	_, _ = fw.Write(hdr.Bytes())
+	_ = fw.Flush()
+	out.Write(bytes.Repeat(deflateZeros(bombBlock), int(zeros/bombBlock)))
+	if rest := zeros % bombBlock; rest > 0 {
+		out.Write(deflateZeros(int(rest)))
+	}
+	out.Write([]byte{0x01, 0x00, 0x00, 0xff, 0xff})
+	crc := mulmod(xpow8(zeros), crc32.ChecksumIEEE(hdr.Bytes())^0xFFFFFFFF) ^ 0xFFFFFFFF
+	out.Write(binary.LittleEndian.AppendUint32(nil, crc))
+	out.Write(binary.LittleEndian.AppendUint32(nil, uint32(int64(hdr.Len())+zeros))) //nolint:gosec // ISIZE is the length modulo 2^32 (RFC 1952)
+	b := out.Bytes()
+	return Input{
+		Name: fmt.Sprintf("tar.gz with %q of %d bytes, in memory", name, size), Size: int64(len(b)),
+		Open: func() io.ReadCloser { return io.NopCloser(bytes.NewReader(b)) }, ReaderAt: bytes.NewReader(b),
+	}
+}
+
 // TarGzEntries is a tar.gz archive of n empty regular files "f0" to "f<n-1>".
 func TarGzEntries(n int) Input {
 	return Input{Name: fmt.Sprintf("tar.gz with %d entries", n), Size: int64(n)*8 + 4096, Open: func() io.ReadCloser {

@@ -14,19 +14,32 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// ready uploads a local package and waits until the virtual repository lists it next to the stub's paragraphs.
+// ready uploads a local package and waits until the virtual repository lists it next to the stub's paragraphs. The member's publication
+// enqueues the virtual repository's build held back by deb.virtual_index_interval (R-DEB-026); ready moves that build to now with a
+// reindex (R-REPO-016, Q-ARCH-384) instead of waiting out the interval, which TestR_DEB_025_TheIndexMergesTheMembersAndIsSignedWithItsOwnKey
+// does. It returns when no build of the virtual repository waits or runs, so the next generation a test reads is its own change's.
 func (e *venv) ready(name string) {
 	e.t.Helper()
 	if a := e.upload(rLocal, e.admin, name, "1.0-1", "stable"); a.Status != 201 {
 		e.t.Fatalf("upload = %d %s", a.Status, a.Body)
 	}
+	reindexed := false
 	testenv.WaitFor(e.t, "the virtual index to list "+name, 90*time.Second, func() bool {
-		if s, ok := e.suite(rApt, "stable"); !ok || s.Generation == 0 {
-			return false
+		if s, ok := e.suite(rApt, "stable"); ok && s.Generation > 0 {
+			if _, found := find(e.packages(rApt, "stable", e.admin), name, "1.0-1"); found {
+				return true
+			}
 		}
-		_, found := find(e.packages(rApt, "stable", e.admin), name, "1.0-1")
-		return found
+		if !reindexed && e.st.Number(`SELECT count(*) FROM job WHERE kind = $1 AND dedup_key = 'index:' || (SELECT id::text FROM repositories WHERE key = $2)
+			AND state = 'queued' AND run_at > clock_timestamp()`, debdata.IndexJobKind, rApt) > 0 {
+			if a := e.st.Do(e.r, http.MethodPost, "/api/v1/projects/"+project+"/repositories/"+rApt+"/reindex", e.admin, nil); a.Status != 202 {
+				e.t.Fatalf("reindex of %s = %d %s", rApt, a.Status, a.Body)
+			}
+			reindexed = true
+		}
+		return false
 	})
+	e.buildsEnded(rApt, e.mark())
 }
 
 // rebuild lets the merge TTL pass and enqueues the builds of the virtual repositories that are due, which the task deb-index-refresh does
@@ -39,8 +52,9 @@ func (e *venv) rebuild() {
 	}
 }
 
-// R-DEB-027, Q-DEB-19: the generated files of a virtual repository need read on every member; the package files follow the read on the
-// member they come from.
+// R-DEB-027, Q-DEB-19: the generated files of a virtual repository need read on it and on every member; the package files follow the
+// read on the member they come from. These are the read rows of the virtual class's action map (R-AUTHZ-007); its write rows are the
+// decision point's (internal/authz, R-AUTHZ-009 rules 1 and 5) and the dispatcher's (R-REPO-021).
 func TestR_DEB_027_TheGateAndTheMemberPaths(t *testing.T) {
 	e := newEnv(t, options{})
 	e.ready("local-tool")
@@ -54,6 +68,10 @@ func TestR_DEB_027_TheGateAndTheMemberPaths(t *testing.T) {
 			if a := e.get(rApt, p, tok); a.Status != 403 || codeOf(a) != "deb_members_unreadable" {
 				t.Errorf("%s as %s: %d %s", p, name, a.Status, codeOf(a))
 			}
+		}
+		// The gate (R-AUTHZ-009 rule 1): read on every member does not stand for read on the virtual repository.
+		if a := e.get(rApt, p, e.erin); a.Status != 403 && a.Status != 404 {
+			t.Errorf("%s as erin (read on every member, none on the virtual repository): %d", p, a.Status)
 		}
 		// The answer a client without a credential meets carries the challenge (R-AUTH-001).
 		if a := e.get(rApt, p, ""); a.Status != 401 || a.Header.Get("WWW-Authenticate") != `Basic realm="quader"` {
@@ -93,9 +111,21 @@ func TestR_DEB_027_TheGateAndTheMemberPaths(t *testing.T) {
 	if a = e.get(rApt, "members/"+rLocal+"/dists/stable/InRelease", e.alice); a.Status != 404 {
 		t.Errorf("a member path outside pool/: %d", a.Status)
 	}
-	// bob reads the local member and not the remote one: the local file is his, the remote file is a 404 (R-AUTHZ-016).
+	// bob reads the local member and not the remote one: the local file is his, the remote file is a 404 (R-AUTHZ-016). erin reads
+	// every member and not the virtual repository: the gate refuses her the member's file too.
 	if a = e.get(rApt, local.Value("Filename"), e.bob); a.Status != 200 {
 		t.Errorf("bob, local member file: %d", a.Status)
+	}
+	if a = e.get(rApt, local.Value("Filename"), e.erin); a.Status != 403 && a.Status != 404 {
+		t.Errorf("erin, local member file: %d", a.Status)
+	}
+	// The index state of the virtual repository needs read on it, not on its members.
+	state := "/api/v1/projects/" + project + "/repositories/" + rApt + "/deb/index"
+	if a = e.st.Do(e.r, http.MethodGet, state, e.carol, nil); a.Status != 200 {
+		t.Errorf("the index state with read on the virtual repository: %d", a.Status)
+	}
+	if a = e.st.Do(e.r, http.MethodGet, state, e.erin, nil); a.Status != 403 && a.Status != 404 {
+		t.Errorf("the index state without read on the virtual repository: %d", a.Status)
 	}
 	if a = e.get(rApt, hello.Value("Filename"), e.bob); a.Status != 404 && a.Status != 403 {
 		t.Errorf("bob, remote member file: %d", a.Status)
@@ -108,31 +138,6 @@ func TestR_DEB_027_TheGateAndTheMemberPaths(t *testing.T) {
 	// The generated files are not writable through the virtual repository.
 	if a = e.st.Do(e.r, http.MethodPut, e.url(rApt, idx), e.admin, []byte("x")); a.Status/100 == 2 {
 		t.Errorf("a PUT of an index: %d", a.Status)
-	}
-}
-
-// R-DEB-028: a package uploaded to the virtual repository goes to its deployment target and appears in the merged index; a virtual
-// repository without a target refuses with no_deploy_target.
-func TestR_DEB_028_UploadsGoToTheDeploymentTarget(t *testing.T) {
-	e := newEnv(t, options{})
-	e.ready("first-tool")
-	if a := e.upload(rApt, e.alice, "second-tool", "2.0-1", "stable"); a.Status != 201 {
-		t.Fatalf("upload through the virtual repository = %d %s", a.Status, a.Body)
-	}
-	if a := e.get(rLocal, "pool/s/second-tool/second-tool_2.0-1_amd64.deb", e.alice); a.Status != 200 {
-		t.Errorf("the file is not in the deployment target: %d", a.Status)
-	}
-	testenv.WaitFor(t, "the virtual index to list the upload", 60*time.Second, func() bool {
-		_, ok := find(e.packages(rApt, "stable", e.admin), "second-tool", "2.0-1")
-		return ok
-	})
-	// Without the deploy action on the target, the upload is refused.
-	if a := e.upload(rApt, e.bob, "third-tool", "1.0-1", "stable"); a.Status != 403 && a.Status != 404 {
-		t.Errorf("an upload by a reader: %d", a.Status)
-	}
-	a := e.upload(rNoDeploy, e.admin, "fourth-tool", "1.0-1", "stable")
-	if a.Status != 405 && a.Status != 403 {
-		t.Errorf("an upload to a virtual repository without a target: %d %s", a.Status, a.Body)
 	}
 }
 

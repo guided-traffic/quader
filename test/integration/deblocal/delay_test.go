@@ -84,9 +84,10 @@ func (e *env) metric(name, labels string) float64 {
 
 // R-DEB-010: from the answer of an upload to the commit of a generation that lists it, p99 at most deb.index_delay + 5 s while Valkey is
 // available and deb.index_delay + jobs.poll_interval + 5 s while it is not, for a local repository of 10,000 package files in three
-// suites under ten uploads per second spread over three replicas. The per-change tier runs a smaller load and asserts that every upload
-// is published and the p50; the nightly performance run (QUADER_PERF_GATE=1) runs the reference load and asserts the p99. The delay
-// metric of R-DEB-033 is read afterwards.
+// suites under ten uploads per second spread over three replicas. The per-change tier runs a smaller load with Valkey and asserts that
+// every upload is published and the p50; the nightly performance run (QUADER_PERF_GATE=1) runs the reference load in both modes and
+// asserts the p99. Without Valkey only the nightly runs it: every other test of the area publishes without Valkey, and the bound is a
+// tail latency (P-13). The delay metric of R-DEB-033 is read afterwards.
 func TestR_DEB_010_DelayBound(t *testing.T) {
 	const indexDelay, poll = time.Second, 2 * time.Second
 	for _, mode := range []struct {
@@ -98,6 +99,9 @@ func TestR_DEB_010_DelayBound(t *testing.T) {
 		{"with Valkey stopped", false, indexDelay + poll + 5*time.Second},
 	} {
 		t.Run(mode.name, func(t *testing.T) {
+			if !mode.valkey && !perfGate() {
+				t.Skip("runs with QUADER_PERF_GATE=1 (make test-performance, the nightly) only")
+			}
 			files, perSecond, duration := 150, 5, 4*time.Second
 			if perfGate() {
 				files, perSecond, duration = 10_000, 10, 90*time.Second

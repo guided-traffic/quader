@@ -13,7 +13,8 @@ import (
 )
 
 // The crafted packages of R-DEB-034: each stays inside a few megabytes in memory and crosses exactly one bound of the package reader,
-// so the refusal is the bound's. The reader is held to 413 or 422 for every one.
+// so the refusal is the bound's. The reader is held to 413 or 422 for every one; the last three are the spec's list (a control archive
+// that expands to 10 GiB, a control file with 100,000 fields, a duplicate control.tar.gz).
 
 type arPart struct {
 	name string
@@ -85,6 +86,17 @@ func inspectDeb(path string) []formattest.InspectCase {
 	}
 	manyFields := sb.String()
 	bigField := minimalControl + "X-Big: " + strings.Repeat("a", 2<<20) + "\n"
+	var hundredK strings.Builder
+	hundredK.WriteString(minimalControl)
+	for i := 0; i < 100_000; i++ {
+		fmt.Fprintf(&hundredK, "X-Field-%d: v\n", i)
+	}
+	bomb, err := io.ReadAll(crafted.TarGzBomb("./control", 10<<30).Open())
+	if err != nil {
+		panic(err)
+	}
+	good := controlTarGz(minimalControl, 0, 0)
+	data := arPart{name: "data.tar.gz", data: controlTarGz("x", 0, 0)}
 	members := make([]arPart, 0, 8)
 	for i := 0; i < 8; i++ {
 		members = append(members, arPart{name: fmt.Sprintf("extra%d", i), data: []byte("x")})
@@ -97,8 +109,11 @@ func inspectDeb(path string) []formattest.InspectCase {
 		{"ar archive with ten members", debWith(controlTarGz(minimalControl, 0, 0), members...)},
 		{"control archive with 1,001 entries", debWith(controlTarGz(minimalControl, 1001, 0))},
 		{"control archive expanding to 70 MiB", debWith(controlTarGz(minimalControl, 0, 70<<20))},
-		{"control file with 600 fields", debWith(controlTarGz(manyFields, 0, 0))},
+		{"control file with 600 fields", debWith(controlTarGz(manyFields, 0, 0), data)},
 		{"control file with a field of 2 MiB", debWith(controlTarGz(bigField, 0, 0))},
+		{"control archive expanding to 10 GiB", debWith(bomb, data)},
+		{"control file with 100,000 fields", debWith(controlTarGz(hundredK.String(), 0, 0), data)},
+		{"ar archive with a duplicate control.tar.gz", debWith(good, arPart{name: "control.tar.gz", data: good}, data)},
 	}
 	out := make([]formattest.InspectCase, 0, len(cases))
 	for _, c := range cases {

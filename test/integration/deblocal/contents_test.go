@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -171,6 +172,34 @@ func brokenData(t *testing.T, name, version string) []byte {
 		arMember{"control.tar.gz", tarGz(t, "./control", ctl)},
 		arMember{"data.tar.gz", gz.Bytes()},
 	)
+}
+
+type arMember struct {
+	name string
+	data []byte
+}
+
+// arArchive writes an ar archive with the members in order.
+func arArchive(members ...arMember) []byte {
+	var b bytes.Buffer
+	b.WriteString("!<arch>\n")
+	for _, m := range members {
+		fmt.Fprintf(&b, "%-16s%-12d%-6d%-6d%-8s%-10d`\n", m.name+"/", 0, 0, 0, "100644", len(m.data))
+		b.Write(m.data)
+		if len(m.data)%2 == 1 {
+			b.WriteByte('\n')
+		}
+	}
+	return b.Bytes()
+}
+
+func tarGz(t *testing.T, name, content string) []byte {
+	t.Helper()
+	b, err := debgen.TarGz(map[string][]byte{name: []byte(content)}, []string{name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
 }
 
 func eventually(t *testing.T, within time.Duration, what string, ok func() bool) {

@@ -78,6 +78,30 @@ func TestR_ARCH_010_CraftedGenerators(t *testing.T) {
 			t.Fatalf("end: %v", err)
 		}
 	})
+	t.Run("R-ARCH-010 the tar.gz bomb is a valid tar.gz whose entry holds the declared zeros", func(t *testing.T) {
+		for _, size := range []int64{0, 1, bombBlock - 1024, bombBlock + 5} {
+			zr, err := gzip.NewReader(TarGzBomb("control", size).Open())
+			if err != nil {
+				t.Fatal(err)
+			}
+			tr := tar.NewReader(zr)
+			if h, err := tr.Next(); err != nil || h.Name != "control" || h.Size != size {
+				t.Fatalf("size %d: %+v %v", size, h, err)
+			}
+			if n, err := io.Copy(io.Discard, tr); err != nil || n != size {
+				t.Fatalf("size %d: %d %v", size, n, err)
+			}
+			if _, err := tr.Next(); err != io.EOF {
+				t.Fatalf("size %d, end: %v", size, err)
+			}
+			if _, err := io.Copy(io.Discard, zr); err != nil { // verifies the CRC and the length at the end
+				t.Fatalf("size %d, trailer: %v", size, err)
+			}
+		}
+		if in := TarGzBomb("control", 10<<30); in.Size > 16<<20 {
+			t.Fatalf("the archive of 10 GiB holds %d bytes", in.Size)
+		}
+	})
 	t.Run("R-ARCH-010 the entry generators count their entries", func(t *testing.T) {
 		rc := TarGzEntries(2500).Open()
 		zr, _ := gzip.NewReader(rc)

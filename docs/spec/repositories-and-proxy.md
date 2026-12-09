@@ -9904,7 +9904,7 @@ npm, NuGet and Ansible Galaxy write the generic package and version rows in the 
 data names the rows, also of a file no parsed index lists, and the index row of the file's digest must agree; (a) stays for a file Quader's
 reader refuses. **Applied in the spec:**
 [api-and-ui.md](api-and-ui.md) R-API-081. Code: `commitFill` and `removeCached` in [hooks.go](../../internal/formats/deb/hooks.go). Tests:
-`TestR_API_081_ARemoteListsThePackageFilesClientsFetchedThroughIt` in [test/integration/debremote](../../test/integration/debremote).
+`TestR_API_081_ARemoteListsThePackageFileItCachedAndItsRemovalTakesTheVersion` in [remote_listing_test.go](../../internal/formats/deb/remote_listing_test.go).
 
 ### Q-REPO-331 · The first answer of a remote miss, streamed while it is fetched, counts as a download
 

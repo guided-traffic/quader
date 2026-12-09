@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"os"
 	"testing"
 	"time"
 
@@ -17,9 +18,10 @@ import (
 
 // R-DEB-026, the delay bound: with a remote member whose index holds 70,000 paragraphs and deb.compression ["xz"], a package published to
 // the local member is listed in the virtual repository within deb.virtual_index_interval + 60 s. The interval of the installation is 10 s.
+// The size and the tail latency are what it tests, so only the nightly runs it (make test-performance, P-13).
 func TestR_DEB_026_TheDelayOfAVirtualBuildOverALargeIndexStaysWithinItsBound(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds an index of 70,000 paragraphs")
+	if os.Getenv("QUADER_PERF_GATE") != "1" {
+		t.Skip("builds an index of 70,000 paragraphs: runs with QUADER_PERF_GATE=1 (make test-performance, the nightly) only")
 	}
 	e := newEnv(t, options{bulk: debstub.DefaultBulkParagraphs})
 	const interval, slack = 10 * time.Second, 60 * time.Second

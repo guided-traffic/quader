@@ -2077,7 +2077,9 @@ Acceptance criteria:
   two; the `GET` of a platform manifest leaves it at two.
 - Integration (`proxy`, `TestR_STOR_015_TheStreamedFirstAnswerOfAMissIsADownload`): the streamed first answer of a miss calls the engine's `Streamed` once with the stored item; a
   hit and a ranged miss are answered through `Serve` and do not.
-- Integration (`debremote`, `TestR_API_081_…`): a package file a client fetched through a Debian remote has one download.
+- Unit (`all`, `TestR_API_079_…` of [all_test.go](../../internal/formats/all/all_test.go)): Debian fetches a version with `FetchAnyFile`, so a
+  package file a client fetched through a Debian remote is one download; the count itself is the platform's (the `ociremote` and `proxy`
+  tests above).
 
 ### R-API-080 · A size that is not known is not a number
 Priority: **P1** · Covers: quader-only
@@ -2143,8 +2145,8 @@ Acceptance criteria:
 - Integration (`ociremote`, `TestR_API_081_…`): a `HEAD` of a tag lists nothing on a remote whose `downloadOnProbe` is off; the `GET`
   of the tag lists it. With `downloadOnProbe` on, the `HEAD` lists the tag once its background download stored the content
   (`TestR_REPO_065_…`).
-- Integration (`debremote`, `TestR_API_081_…`): a Debian remote that holds only indexes lists nothing; the package file a client fetched
-  lists its package and version with the file's size; its removal takes the version with it.
+- Unit (`deb`, `TestR_API_081_…`): a Debian remote that holds only indexes lists nothing; the package file it cached lists its package
+  and version; the removal of the lead takes the version with it.
 
 ### R-API-053 · Guides of the formats
 Priority: **MVP** · Covers: quader-only

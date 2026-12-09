@@ -5,7 +5,8 @@ package e2e
 // The local class of the Debian format with the real clients (R-DEB-035, R-DEB-031, R-DEB-006, R-DEB-016, R-DEB-018): a package is
 // uploaded with curl from the pod of each image, the index is waited for with the index state read, and apt-get update --error-on=any and
 // apt-get install run against the repository with the setup snippet's source and key. Every request of a client may reach another
-// packages replica (the scatter profile), and the signatures are checked by the verifier of the image (sqv or gpgv).
+// packages replica (the scatter profile), and the signatures are checked by the verifier of the image (sqv or gpgv). A repository that
+// lists xz is read by Packages.xz by hash (R-DEB-011).
 
 import (
 	"fmt"
@@ -60,9 +61,49 @@ func TestDebLocal(t *testing.T) {
 		})
 	}
 
+	t.Run("R-DEB-011 "+aptDebian13.name+" fetches Packages.xz by hash from a repository that lists xz", func(t *testing.T) {
+		xz := fx.localRepo(t, "xz", map[string]any{"compression": []string{"xz"}})
+		p := newDebPackage(t, fx.name("xz"), "1.0")
+		fx.awaitPublished(t, xz, debSuite, fx.upload(t, xz, p, debSuite))
+		index := "main/binary-" + aptArch(t, aptDebian13) + "/Packages"
+		hashes := releaseSHA256(t, fx.registry(t).get(debRepoPath(xz)+"/dists/"+debSuite+"/Release").want(t, "Release of "+xz, 200).Body)
+		if hashes[index+".xz"] == "" || hashes[index+".gz"] == "" {
+			t.Fatalf("the Release lists %s.xz %q and %s.gz %q", index, hashes[index+".xz"], index, hashes[index+".gz"])
+		}
+		c := fx.client(t, aptDebian13)
+		c.configure(xz)
+		out := c.must("apt-get update --error-on=any -o Debug::pkgAcquire::Worker=1")
+		if !strings.Contains(out, "by-hash/SHA256/"+hashes[index+".xz"]) {
+			t.Errorf("the client did not request %s.xz by its hash:\n%s", index, tailLines(out, 30))
+		}
+		if strings.Contains(out, "by-hash/SHA256/"+hashes[index+".gz"]) {
+			t.Errorf("the client requested %s.gz although xz is listed", index)
+		}
+	})
+
 	t.Run("R-DEB-018 an anonymous request for the key of a repository that requires authentication is refused", func(t *testing.T) {
 		newAPI(t).do(http.MethodGet, debRepoPath(repo)+"/signing-key.asc", nil).want(t, "anonymous signing-key.asc", 401)
 	})
+}
+
+// releaseSHA256 reads the SHA256 field of a Release: the digest of each file it names.
+func releaseSHA256(t *testing.T, release []byte) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	in := false
+	for _, l := range strings.Split(string(release), "\n") {
+		switch {
+		case strings.HasPrefix(l, "SHA256:"):
+			in = true
+		case in && strings.HasPrefix(l, " "):
+			if f := strings.Fields(l); len(f) == 3 {
+				out[f[2]] = f[0]
+			}
+		default:
+			in = false
+		}
+	}
+	return out
 }
 
 // TestDebAnonymous is the anonymous read: the repository has public artifacts (R-AUTHZ-033), the clients carry no credential file, and

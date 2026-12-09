@@ -589,8 +589,8 @@ Acceptance criteria:
 - A by-hash item that a test deletes between two builds is present again after the next build that lists it (the commit upserts
   every by-hash item of its generation).
 - `TestR_DEB_010_DelayBound` holds the bound under the reference load in the nightly performance run (`make test-performance` with
-  `QUADER_PERF_GATE=1`, [architecture.md](../architecture.md) Q-ARCH-293, Q-DEB-59); per change it asserts that every upload of a smaller load is published
-  and the p50.
+  `QUADER_PERF_GATE=1`, [architecture.md](../architecture.md) Q-ARCH-293, Q-DEB-59), with Valkey and with Valkey stopped; per change it asserts, with
+  Valkey, that every upload of a smaller load is published and the p50 (every other integration case of the local class publishes with Valkey stopped).
 
 ### R-DEB-011 · Index content: Packages, Release and their variants
 Priority: **P2** · Covers: PKG-DEB-006, PKG-DEB-011, PKG-DEB-014, PKG-DEB-015
@@ -1894,8 +1894,8 @@ Priority: **P2** · Covers: quader-only
   `pullThrough`, `debian-mirror` after a pass with the stub stopped, and `apt` (a local and a remote package; the claim row); an
   anonymous read; a keyring with another key, which must fail; the rotation table of R-DEB-017 on Debian 13, Ubuntu 24.04 and
   Ubuntu 22.04; the flat root `deb <repo URL> ./` on Ubuntu 24.04. No set `deb-long` (2026-11-23): the delay bound of
-  R-DEB-010 under load runs in `make test-performance` (Q-DEB-59), the bound of R-DEB-026 with `compression: ["xz"]` is an
-  integration case of `debvirtual`, and what a drain of the worker that runs a build shows, a build stopped before its commit, is an
+  R-DEB-010 under load and the bound of R-DEB-026 with `compression: ["xz"]` (a case of `debvirtual`) run in `make test-performance`
+  (Q-DEB-59), and what a drain of the worker that runs a build shows, a build stopped before its commit, is an
   integration case of R-DEB-010 ([deb.md](../../developer/deb.md#what-is-built-and-what-is-not)). One cluster shares one clock, so the time rules of Q-DEB-30 are proven by the
   integration asserts of R-DEB-010 and R-DEB-016, not by the e2e set. The set `deb` carries a Debian mirror of the stub (`TestDebMirror`), and a pass on two worker processes while clients install through it and
   the drain of the node whose process runs a Debian pass are not built (R-REPO-058, R-REPO-059, Q-REPO-306).
@@ -1988,11 +1988,11 @@ against PostgreSQL, Valkey with Sentinel and S3 plus the conformance kit, and e2
 |---|---|---|---|
 | R-DEB-001 to R-DEB-005 (format, names, layout, permissions, errors) | grammars, version order, route table, `Classify` | formats API, `TestR_AUTHZ_007_DebActionMap`, error shapes, headers | `deb` |
 | R-DEB-006 to R-DEB-009 (upload, control, storage, coordinates) | `ar` reader, deb822 parser, crafted inputs, canonical paths | uploads over HTTP, idempotency, immutability, coordinates API, properties | `deb` (upload by the test, install) |
-| R-DEB-010 to R-DEB-014 (builds, content, by-hash, deletion, state) | renderers, determinism | parallel uploads on three replicas, fault-injected build, Valkey stopped, by-hash retention, trash, reindex, index wait | `deb`; the delay bound in `make test-performance` (Q-DEB-59) |
+| R-DEB-010 to R-DEB-014 (builds, content, by-hash, deletion, state) | renderers, determinism | parallel uploads on three replicas, fault-injected build, Valkey stopped, by-hash retention, trash, reindex, index wait | `deb` (`Packages.xz` by hash); the delay bound in `make test-performance` (Q-DEB-59) |
 | R-DEB-015 to R-DEB-018 (keys, signatures, rotation, public key) | signer and verifier | key API, sealing, import rules, dual signatures, promotion, journal entry | `deb` (verification in four images, a wrong keyring fails, the rotation table) |
 | R-DEB-019 to R-DEB-023 (remote) | release parser, anti-rollback decision | the counting stub: byte-for-byte release, verification, rollback, pair, by-hash, plain-path check, pool digests, parse rows, shadowing check | `deb` (remote `pullThrough`) |
 | R-DEB-024, Mirror discovery | plan over fixtures | stub passes (suites, components, architectures, patterns, versions, bound, moved suite, unknown key, offline) | `deb` (a pass, `TestDebMirror`; a pass on two worker processes while clients install and the drain are not built) |
-| R-DEB-025 to R-DEB-028 (virtual) | merge over fixtures | merge order, claims, member paths, gate, member without stored copy, refresh, uploads through the target | `deb` (local and remote packages through `apt`, the claim row) |
+| R-DEB-025 to R-DEB-028 (virtual) | merge over fixtures; uploads through the target (the dispatcher, the decision point) | merge order, claims, member paths, gate, member without stored copy, refresh; the delay bound in `make test-performance` | `deb` (local and remote packages through `apt`, the claim row) |
 | R-DEB-029, R-DEB-030 (setup, screens) | templates render, kit check 8 | view API | `deb` (rendered snippets), browser journey of the package and key screens |
 | R-DEB-031 to R-DEB-035 (replicas, backups, metrics, limits, suites) | crafted inputs (kit) | Valkey stopped, journal replay of deletions and retirements, read budget rows | `deb` in `scatter`; closing run with Valkey stopped; restore drill (R-BAK-029) |
 
@@ -3269,8 +3269,8 @@ uncompressed `Packages` added to the `Release` worked on both.
 **Rationale:** it is the smallest thing the verified client needs, and APT never requests the uncompressed path when a compressed one is listed
 (by hash or not). The development agent would revisit it if a client was found that requests it.
 
-**Applied in the spec:** R-DEB-011. Code: `Suite.Listed` in `internal/formats/deb/index/release.go`. Test: `TestR_DEB_011_BuildLayoutAndRelease`, the integration test
-`TestR_DEB_016_AptGetUpdateAndInstallAgainstALocalRepository`.
+**Applied in the spec:** R-DEB-011. Code: `Suite.Listed` in `internal/formats/deb/index/release.go`. Test: `TestR_DEB_011_BuildLayoutAndRelease`, the e2e test
+`TestDebLocal` (set `deb`).
 
 ### Q-DEB-57 · The snapshot of an index build is a REPEATABLE READ transaction, an exception to R-ARCH-019
 
@@ -3462,7 +3462,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Rationale:** the upload route of the local class is the only writer of rows. The development agent would revisit it if a Debian write needed the virtual repository itself.
 
-**Applied in the spec:** R-DEB-028. Tests: `TestR_DEB_028_UploadsGoToTheDeploymentTarget`, `TestR_AUTHZ_007_DebActionMapOfTheVirtualClass`.
+**Applied in the spec:** R-DEB-028. Tests: the unit tests `TestR_NPM_029_EveryKindOfWriteToAVirtualRepositoryGoesToItsDeployTarget` (the dispatcher) and `TestE1_3_AuthorizationCases` (R-AUTHZ-009 rule 5).
 
 ### Q-DEB-68 · A virtual build is enqueued by a publication of a member, by a change of the repository or a member, at creation, and by the period
 
