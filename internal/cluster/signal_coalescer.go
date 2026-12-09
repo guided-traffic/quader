@@ -123,15 +123,11 @@ func (s *Signals) Subscribe(ctx context.Context, area string, h SignalHandler) (
 	s.mu.Unlock()
 
 	if first && s.bus != nil {
-		ch, err := s.bus.channel(sigChannels, area)
+		c, err := s.bus.SubscribeSignals(ctx, area, func(m kv.Message) { s.receive(area, m.Payload) })
 		if err == nil {
-			var c func()
-			c, err = s.bus.subscribe(ctx, ch, func(m kv.Message) { s.receive(area, m.Payload) })
-			if err == nil {
-				s.mu.Lock()
-				a.cancel = c
-				s.mu.Unlock()
-			}
+			s.mu.Lock()
+			a.cancel = c
+			s.mu.Unlock()
 		}
 		if err != nil {
 			s.mu.Lock()
@@ -245,17 +241,12 @@ func (s *Signals) flush(a *signalArea) {
 		s.log.Warn("signal not published", "area", a.name, "error", err)
 		return
 	}
-	ch, err := s.bus.channel(sigChannels, a.name)
-	if err != nil {
-		s.log.Warn("signal not published", "area", a.name, "error", err)
-		return
-	}
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
-		if err := s.bus.publish(ctx, ch, body); err != nil {
+		if err := s.bus.PublishSignal(ctx, a.name, body); err != nil {
 			s.m.dropped.WithLabelValues(a.name).Inc()
 			s.bus.CountDegraded(kv.MechanismSignal)
 			return

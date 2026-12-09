@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// ErrNotFound is returned by an ObjectStore for a missing key. It is not a
+// ErrNotFound is returned by a [Store] for a missing key. It is not a
 // failure of the store: the circuit breaker ignores it (R-STOR-033).
 var ErrNotFound = errors.New("object not found")
 

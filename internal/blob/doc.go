@@ -17,8 +17,8 @@
 //     (R-STOR-033).
 //   - Conformance and StartupCheck: the object-store checks of R-STOR-035.
 //
-// The ObjectStore interface is implemented by internal/blob/s3, the only
-// package that imports the AWS SDK; internal/blob/blobtest has an in-memory
+// The ObjectStore interface of internal/blob/object is implemented by
+// internal/blob/s3, the adapter over the AWS SDK; internal/blob/blobtest has an in-memory
 // implementation with fault injection for tests.
 //
 // Nothing here uses Valkey or a session-level advisory lock (R-STOR-046):

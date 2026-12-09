@@ -1,5 +1,6 @@
 // Package s3 implements object.Store with the AWS SDK for Go v2 (R-STOR-030
-// to R-STOR-033). It is the only package of quader that imports the SDK.
+// to R-STOR-033). It and its subpackage s3target, the backup half, are the only
+// packages of quader that import the SDK.
 //
 // All HTTP goes through a client from internal/outbound (purpose objectstore),
 // so the trust store, timeouts and request log are the process's. The package

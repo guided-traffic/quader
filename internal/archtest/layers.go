@@ -58,11 +58,11 @@ func layerTable() []layerRule {
 		{"internal/cache", layerLeaf},
 		{"internal/meta", layerLeaf},
 		{"internal/backup/tables", layerLeaf},
-		// The port of the backup target and its in-memory fake: standard library only, so that the S3 client of internal/blob/s3
+		// The port of the backup target and its in-memory fake: standard library only, so that the backup target over S3 (internal/blob/s3/s3target)
 		// implements it without importing a domain package (R-BAK-002, Q-BAK-15).
 		{"internal/backup/target", layerLeaf},
 		// The on-target format of backups (IDs, layout, manifest, blob lists): standard library and zstd only, a leaf so that the
-		// S3 sink of a restore (internal/blob/s3) can name its digest type without importing a domain package (R-BAK-021).
+		// S3 sink of a restore (internal/blob/s3/s3target) can name its digest type without importing a domain package (R-BAK-021).
 		{"internal/backup/format", layerLeaf},
 		{"internal/tlsfiles", layerLeaf},
 		// The one write of a large local file, flushed every 32 MiB (vulnerability-scanning.md Q-VULN-225, storage.md Q-STOR-486):

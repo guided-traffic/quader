@@ -1,7 +1,10 @@
 package kv
 
 import (
+	"bytes"
+	"log/slog"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -195,3 +198,15 @@ func TestR_BAS_136_AMarkTheBastionMayNotReadIsAConfigurationError(t *testing.T) 
 	}
 	eventually(t, "a retry", 3*time.Second, func() bool { return srv.accepted() > 1 })
 }
+
+func logTo(buf *syncBuf) *slog.Logger { return slog.New(slog.NewTextHandler(buf, nil)) }
+
+// syncBuf is a log sink the client's goroutines and the case read at once.
+type syncBuf struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuf) Write(p []byte) (int, error) { s.mu.Lock(); defer s.mu.Unlock(); return s.b.Write(p) }
+
+func (s *syncBuf) String() string { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }

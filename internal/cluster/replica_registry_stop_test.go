@@ -195,6 +195,10 @@ func (f *flakyDB) executed() []string {
 	return append([]string(nil), f.ran...)
 }
 
+// waitGuard ends a case whose Stop or Drain never returns. It is no bound of the requirement: a slow runner only makes the
+// case take longer.
+const waitGuard = 30 * time.Second
+
 func logTo(buf *syncBuf) *slog.Logger { return slog.New(slog.NewTextHandler(buf, nil)) }
 
 type syncBuf struct {
@@ -239,7 +243,7 @@ func TestR_ARCH_024_RegistryDrainRetriesEndWithTheDrainStep(t *testing.T) {
 	defer cancel()
 	done := make(chan struct{})
 	go func() { r.Drain(ctx); close(done) }()
-	eventually(t, "a retry of the mark", waitGuard, func() bool { return db.attempts() >= 2 })
+	waitFor(t, "a retry of the mark", waitGuard, func() bool { return db.attempts() >= 2 })
 	select {
 	case <-done:
 		t.Fatal("Drain gave up before the end of its step")

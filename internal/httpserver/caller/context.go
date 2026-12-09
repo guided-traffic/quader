@@ -1,6 +1,45 @@
 package caller
 
-import "context"
+import (
+	"context"
+	"net/http"
+
+	"github.com/guided-traffic/quader/internal/httpserver"
+)
+
+type ctxKey int
+
+const (
+	keyPrincipal ctxKey = iota
+	keyPrincipalNote
+	keyBastion
+)
+
+// Stage is stage 6 of httpserver.Chain (R-ARCH-005), its Authenticate: it runs authenticate on every request and stores
+// the caller it returns for PrincipalFrom. An error is answered with httpserver.RefuseCredential (a credential that is
+// present but invalid gives 401); an accepted caller with a credential gets the replica header through
+// httpserver.MarkAuthenticated. Without authenticate every caller is anonymous.
+func Stage(authenticate func(*http.Request) (Principal, error)) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			p := AnonymousPrincipal()
+			if authenticate != nil {
+				var err error
+				if p, err = authenticate(r); err != nil {
+					httpserver.RefuseCredential(w, r, err)
+					return
+				}
+			}
+			if !p.Anonymous {
+				httpserver.MarkAuthenticated(w, r)
+			}
+			if note, ok := r.Context().Value(keyPrincipalNote).(func(Principal)); ok {
+				note(p) // a stage before this one asked to learn who the caller is (WithPrincipalNote)
+			}
+			next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), p)))
+		})
+	}
+}
 
 // PrincipalFrom returns the caller; anonymous outside the chain.
 func PrincipalFrom(ctx context.Context) Principal {

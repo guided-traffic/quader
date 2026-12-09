@@ -14,7 +14,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/hopmark"
-	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
@@ -106,10 +105,10 @@ type Chain struct {
 	Resolver *Resolver
 	Annotate func(*http.Request, RequestInfo)
 
-	// Authenticate is stage 6. An error is rendered as problem+json (a credential
-	// that is present but invalid gives 401, R-ARCH-005). Nil means every caller is
-	// anonymous.
-	Authenticate func(*http.Request) (caller.Principal, error)
+	// Authenticate is stage 6, which establishes the caller (R-ARCH-005): caller.Stage builds it from a function that
+	// authenticates a request, so this package knows no principal. The stage answers a refused credential with
+	// RefuseCredential and marks an accepted one with MarkAuthenticated. Nil means every caller is anonymous.
+	Authenticate func(http.Handler) http.Handler
 	// AuthFailed learns every refusal of stage 6 before it is answered: the download limits record a failed credential as
 	// a request and a refused request of the client's address (usage-and-limits.md R-LIM-003). Nil learns nothing.
 	AuthFailed func(*http.Request, error)
@@ -377,26 +376,42 @@ func (c Chain) addrStage(next http.Handler) http.Handler {
 	})
 }
 
-// authStage is step 6.
+// authStage is step 6. It runs Authenticate with what the chain knows of a refusal and of the replica header in the
+// request's context, where RefuseCredential and MarkAuthenticated find it.
 func (c Chain) authStage(next http.Handler) http.Handler {
+	if c.Authenticate == nil {
+		return next
+	}
+	hooks := &authHooks{failed: c.AuthFailed}
+	if c.ReplicaHeader == ReplicaAuthenticated {
+		hooks.replica = c.Replica
+	}
+	h := c.Authenticate(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p := caller.AnonymousPrincipal()
-		if c.Authenticate != nil {
-			var err error
-			if p, err = c.Authenticate(r); err != nil {
-				if c.AuthFailed != nil {
-					c.AuthFailed(r, err)
-				}
-				Problem(w, r, err)
-				return
-			}
-		}
-		if c.ReplicaHeader == ReplicaAuthenticated && !p.Anonymous && c.Replica != "" {
-			w.Header().Set(HeaderReplica, c.Replica)
-		}
-		if note, ok := r.Context().Value(keyPrincipalNote).(func(caller.Principal)); ok {
-			note(p) // a stage before this one asked to learn who the caller is (WithPrincipalNote)
-		}
-		next.ServeHTTP(w, r.WithContext(caller.WithPrincipal(r.Context(), p)))
+		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), keyAuthStage, hooks)))
 	})
+}
+
+// authHooks is what stage 6 needs of the chain: who learns a refusal, and the replica name an authenticated caller's
+// response carries ("" for none).
+type authHooks struct {
+	failed  func(*http.Request, error)
+	replica string
+}
+
+// RefuseCredential answers a request whose credential stage 6 refused: the chain's AuthFailed learns err first, then
+// Problem renders it (a credential that is present but invalid gives 401, R-ARCH-005).
+func RefuseCredential(w http.ResponseWriter, r *http.Request, err error) {
+	if h, ok := r.Context().Value(keyAuthStage).(*authHooks); ok && h.failed != nil {
+		h.failed(r, err)
+	}
+	Problem(w, r, err)
+}
+
+// MarkAuthenticated sets X-Quader-Replica on the response of a request stage 6 accepted with a credential, when the
+// endpoint names the replica to authenticated callers (R-OPS-002).
+func MarkAuthenticated(w http.ResponseWriter, r *http.Request) {
+	if h, ok := r.Context().Value(keyAuthStage).(*authHooks); ok && h.replica != "" {
+		w.Header().Set(HeaderReplica, h.replica)
+	}
 }

@@ -18,10 +18,8 @@ type ctxKey int
 const (
 	keyRequestID ctxKey = iota
 	keyInfo
-	keyPrincipal
 	keyShapes
-	keyPrincipalNote
-	keyBastion
+	keyAuthStage
 )
 
 // RequestInfo is what the chain resolves once per request (R-ARCH-005 step 5).

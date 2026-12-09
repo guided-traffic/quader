@@ -181,14 +181,9 @@ func (c *Changes) publish(ctx context.Context, it pubItem) {
 		}
 		return
 	}
-	ch, err := bus.channel(invChannels)
-	if err != nil {
-		c.m.dropped.WithLabelValues(area).Inc()
-		return
-	}
 	pctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	if err := bus.publish(pctx, ch, msg); err != nil {
+	if err := bus.PublishChange(pctx, msg); err != nil {
 		c.m.dropped.WithLabelValues(area).Inc()
 		bus.CountDegraded(kv.MechanismChangeMessage)
 		return

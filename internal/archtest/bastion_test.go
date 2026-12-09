@@ -31,16 +31,16 @@ func TestBastionImportAllowlist(t *testing.T) {
 	})
 	t.Run("R-BAS-001 the Valkey client and the S3 client are allowed in the packages that need them only", func(t *testing.T) {
 		wantClean(t, CheckBastionBinary(mod, []Package{
-			pkg("internal/bastion/shared", "internal/cluster"),
-			pkg("internal/bastion/shared/valkey", "internal/cluster"),
+			pkg("internal/bastion/shared", "internal/cluster/kv"),
+			pkg("internal/bastion/shared/valkey", "internal/cluster/kv"),
 			pkg("internal/bastion/cache", "internal/blob/s3"),
 			pkg("internal/bastion/cache/bucket", "internal/blob/s3"),
 		}))
 		vs := CheckBastionBinary(mod, []Package{
-			pkg("internal/bastion/engine", "internal/cluster", "internal/blob/s3"),
+			pkg("internal/bastion/engine", "internal/cluster/kv", "internal/blob/s3"),
 			pkg("internal/bastion/guard", "internal/blob/s3"),
 		})
-		wantEdge(t, vs, "R-BAS-001", "internal/bastion/engine", "internal/cluster")
+		wantEdge(t, vs, "R-BAS-001", "internal/bastion/engine", "internal/cluster/kv")
 		wantEdge(t, vs, "R-BAS-001", "internal/bastion/engine", "internal/blob/s3")
 		wantEdge(t, vs, "R-BAS-001", "internal/bastion/guard", "internal/blob/s3")
 	})
@@ -87,28 +87,29 @@ func TestBastionImportAllowlist(t *testing.T) {
 			t.Fatalf("violations = %v, want one naming the chain", Strings(vs))
 		}
 	})
-	t.Run("R-BAS-001 a listed transitive package passes from its importer only", func(t *testing.T) {
+	t.Run("R-BAS-001 no exception: what an allowed package imports outside the list is named, the coordination of the Valkey client's parent included", func(t *testing.T) {
 		wantClean(t, CheckBastionBinary(mod, []Package{
-			pkg("internal/bastion/shared", "internal/cluster"),
-			pkg("internal/cluster", "internal/errs", "internal/meta", "internal/meta/postgres"),
-			pkg("internal/meta/postgres", "internal/meta", "internal/meta/postgres/q"),
+			pkg("internal/bastion/shared", "internal/cluster/kv"),
+			pkg("internal/cluster/kv", "internal/errs", "internal/config", "internal/outbound", "github.com/valkey-io/valkey-go"),
+			pkg("internal/bastion/cache", "internal/blob/s3"),
+			pkg("internal/blob/s3", "internal/blob/object", "internal/outbound"),
 		}))
 		vs := CheckBastionBinary(mod, []Package{
+			pkg("internal/bastion/shared", "internal/cluster", "internal/cluster/kv"),
+			pkg("internal/cluster/kv", "internal/cluster"),
+			pkg("internal/bastion/cache", "internal/blob/s3"),
+			pkg("internal/blob/s3", "internal/blob/s3/s3target", "internal/blob"),
 			pkg("internal/bastion/server", "internal/httpserver"),
-			pkg("internal/httpserver", "internal/meta/postgres"),
+			pkg("internal/httpserver", "internal/httpserver/caller", "internal/meta/postgres"),
 		})
+		wantEdge(t, vs, "R-BAS-001", "internal/bastion/shared", "internal/cluster")
+		wantEdge(t, vs, "R-BAS-001", "internal/cluster/kv", "internal/cluster")
+		wantEdge(t, vs, "R-BAS-001", "internal/blob/s3", "internal/blob/s3/s3target")
+		wantEdge(t, vs, "R-BAS-001", "internal/blob/s3", "internal/blob")
+		wantEdge(t, vs, "R-BAS-001", "internal/httpserver", "internal/httpserver/caller")
 		wantEdge(t, vs, "R-BAS-001", "internal/httpserver", "internal/meta/postgres")
-	})
-	t.Run("R-BAS-001 every transitive exception names its importers and its reason", func(t *testing.T) {
-		for name, e := range bastionTransitive() {
-			if len(e.importers) == 0 || len(e.reason) < 20 {
-				t.Errorf("%s: importers %v, reason %q", name, e.importers, e.reason)
-			}
-			for _, imp := range e.importers {
-				if !inList(imp, bastionAllowed()) && bastionScoped()[imp] == nil {
-					t.Errorf("%s: importer %s is not an allowed platform package", name, imp)
-				}
-			}
+		if len(vs) != 6 {
+			t.Fatalf("want the 6 edges, got %v", Strings(vs))
 		}
 	})
 	t.Run("R-BAS-116 the web interface reaches neither the main installation's client, nor the handover, nor the engine", func(t *testing.T) {
@@ -154,7 +155,7 @@ func TestBastionImportAllowlist(t *testing.T) {
 	})
 }
 
-// The Bastion's binary, its third-party closure and the product's binary (#99, H-473): fixtures of a few packages, milliseconds.
+// The Bastion's binary, its third-party closure and the product's binary (#99): fixtures of a few packages, milliseconds.
 func TestBastionBinaryGuards(t *testing.T) {
 	t.Run("R-BAS-001 the rule is rooted at the Bastion's binary: its own import and a chain through an allowed package are named", func(t *testing.T) {
 		vs := CheckBastionBinary(mod, []Package{
@@ -179,37 +180,23 @@ func TestBastionBinaryGuards(t *testing.T) {
 		g := Graph{
 			mod + "/cmd/quader-bastion":      {mod + "/internal/bastion/server"},
 			mod + "/internal/bastion/server": {mod + "/internal/bastion/shared", "github.com/jackc/pgx/v5", "example.org/helper"},
-			mod + "/internal/bastion/shared": {mod + "/internal/cluster"},
-			mod + "/internal/cluster":        {"github.com/jackc/pgx/v5", "net/http"},
+			mod + "/internal/bastion/shared": {mod + "/internal/cluster/kv"},
+			mod + "/internal/cluster/kv":     {"github.com/valkey-io/valkey-go", "github.com/jackc/pgx/v5", "net/http"},
 			"github.com/jackc/pgx/v5":        {"github.com/jackc/puddle/v2"},
 			"example.org/helper":             {"github.com/sigstore/sigstore/pkg/signature"},
 		}
 		vs := CheckBastionModules(mod, g)
 		wantEdge(t, vs, "R-BAS-001", "internal/bastion/server", "github.com/jackc/pgx/v5")
+		wantEdge(t, vs, "R-BAS-001", "internal/cluster/kv", "github.com/jackc/pgx/v5")
 		wantEdge(t, vs, "R-BAS-001", "example.org/helper", "github.com/sigstore/sigstore/pkg/signature")
-		if len(vs) != 2 {
-			t.Fatalf("want the two edges (internal/cluster's is held, puddle is pgx's own), got %v", Strings(vs))
+		if len(vs) != 3 {
+			t.Fatalf("want the three edges (no platform package is excepted, puddle is pgx's own), got %v", Strings(vs))
 		}
 		if !strings.Contains(Strings(vs)[0], "cmd/quader-bastion -> internal/bastion/server -> example.org/helper -> github.com/sigstore") {
 			t.Fatalf("the chain is not named: %v", Strings(vs))
 		}
 		if vs := CheckBastionModules(mod, Graph{}); len(vs) != 1 || vs[0].From != "cmd/quader-bastion" {
 			t.Fatalf("a graph without the binary is not named: %v", Strings(vs))
-		}
-	})
-	t.Run("R-BAS-001 every held library is banned and comes in through a listed platform package", func(t *testing.T) {
-		for prefix, e := range bastionModuleHeld() {
-			if b, ok := bastionBanOf(prefix); !ok || b.prefix != prefix {
-				t.Errorf("%s is held but not a ban", prefix)
-			}
-			for _, imp := range e.importers {
-				if _, transitive := bastionTransitive()[imp]; !transitive && bastionScoped()[imp] == nil && !inList(imp, bastionAllowed()) {
-					t.Errorf("%s: importer %s is neither a listed transitive package nor an allowed platform package", prefix, imp)
-				}
-			}
-			if len(e.reason) < 20 {
-				t.Errorf("%s: reason %q", prefix, e.reason)
-			}
 		}
 	})
 	t.Run("R-BAS-001 the product's binary links of the Bastion only the wire contract", func(t *testing.T) {

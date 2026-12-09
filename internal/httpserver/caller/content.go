@@ -7,7 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/httpserver/content"
 )
 
-// ContentWriterFor is [ContentWriter] for the response to r. When a session
+// ContentWriterFor is [httpserver.ContentWriter] for the response to r. When a session
 // cookie authenticated r, the resource policy is same-origin instead of
 // same-site (Q-ARCH-86); a token or anonymous response keeps same-site.
 func ContentWriterFor(w http.ResponseWriter, r *http.Request, kind httpserver.ContentKind, fileName string) http.ResponseWriter {

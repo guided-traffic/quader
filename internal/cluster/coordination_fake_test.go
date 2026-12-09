@@ -35,26 +35,44 @@ func (b *fakeBus) setAvailable(v bool) {
 	b.mu.Unlock()
 }
 
-func (b *fakeBus) publish(_ context.Context, ch kv.Channel, msg string) error {
+// The fake's channel names follow the real ones under the keyspace "test".
+const (
+	fakeChangeChannel = "quader:test:inv:v1"
+	fakeSignalChannel = "quader:test:sig:v1:"
+)
+
+func (b *fakeBus) publish(name, msg string) error {
 	b.mu.Lock()
-	b.published = append(b.published, ch.name+" "+msg)
-	hs := append([]kv.Handler(nil), b.handlers[ch.name]...)
+	b.published = append(b.published, name+" "+msg)
+	hs := append([]kv.Handler(nil), b.handlers[name]...)
 	b.mu.Unlock()
 	for _, h := range hs {
-		h(kv.Message{Channel: ch.name, Payload: msg})
+		h(kv.Message{Channel: name, Payload: msg})
 	}
 	return nil
 }
 
-func (b *fakeBus) subscribe(_ context.Context, ch kv.Channel, h kv.Handler) (func(), error) {
+func (b *fakeBus) subscribe(name string, h kv.Handler) (func(), error) {
 	b.mu.Lock()
-	b.handlers[ch.name] = append(b.handlers[ch.name], h)
+	b.handlers[name] = append(b.handlers[name], h)
 	b.mu.Unlock()
 	return func() {}, nil
 }
 
-func (b *fakeBus) channel(f *kv.ChannelFamily, parts ...string) (kv.Channel, error) {
-	return kv.Channel{name: "quader:test:" + join("", f.mechanism, f.version, parts)}, nil
+func (b *fakeBus) PublishChange(_ context.Context, msg string) error {
+	return b.publish(fakeChangeChannel, msg)
+}
+
+func (b *fakeBus) SubscribeChanges(_ context.Context, h kv.Handler) (func(), error) {
+	return b.subscribe(fakeChangeChannel, h)
+}
+
+func (b *fakeBus) PublishSignal(_ context.Context, area, msg string) error {
+	return b.publish(fakeSignalChannel+area, msg)
+}
+
+func (b *fakeBus) SubscribeSignals(_ context.Context, area string, h kv.Handler) (func(), error) {
+	return b.subscribe(fakeSignalChannel+area, h)
 }
 
 func (b *fakeBus) OnSubscribed(fn func(bool)) {

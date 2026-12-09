@@ -375,8 +375,9 @@ func TestImportBans(t *testing.T) {
 		vs := CheckImportBans([]Package{pkg("internal/proxy", "github.com/valkey-io/valkey-go")})
 		wantEdge(t, vs, "R-ARCH-002", "internal/proxy", "github.com/valkey-io/valkey-go")
 	})
-	t.Run("R-ARCH-002 the Valkey client in internal/cluster passes", func(t *testing.T) {
-		wantClean(t, CheckImportBans([]Package{pkg("internal/cluster", "github.com/valkey-io/valkey-go", "github.com/valkey-io/valkey-go/valkeycompat")}))
+	t.Run("R-ARCH-002 the Valkey client in internal/cluster/kv passes, in its parent it names the edge", func(t *testing.T) {
+		wantClean(t, CheckImportBans([]Package{pkg("internal/cluster/kv", "github.com/valkey-io/valkey-go", "github.com/valkey-io/valkey-go/valkeycompat")}))
+		wantEdge(t, CheckImportBans([]Package{pkg("internal/cluster", "github.com/valkey-io/valkey-go")}), "R-ARCH-002", "internal/cluster", "github.com/valkey-io/valkey-go")
 	})
 	t.Run("R-ARCH-002 the AWS SDK outside blob/s3 names the edge", func(t *testing.T) {
 		vs := CheckImportBans([]Package{

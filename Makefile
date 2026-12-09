@@ -635,7 +635,7 @@ test-performance: ## Latency targets of the per-change tier enforced (P-13, P-14
 	  QUADER_PERF_GATE=1 go test -count=1 -p 1 -run 'TestR_EP_013_CeilingPerformance' \
 	    -json ./internal/authz/ | tee -a .out/test-performance.json | $(TESTLOG) || rc=$$?; \
 	  QUADER_PERF_GATE=1 go test -count=1 -p 1 -run 'TestFlightLockWait' \
-	    -json ./internal/cluster/ | tee -a .out/test-performance.json | $(TESTLOG) || rc=$$?; \
+	    -json ./internal/cluster/kv/ | tee -a .out/test-performance.json | $(TESTLOG) || rc=$$?; \
 	  QUADER_PERF_GATE=1 go test -count=1 -p 1 -run 'TestR_BAS_026_AFeedPageOfAThousandEntries' \
 	    -json ./internal/bastion/engine/ | tee -a .out/test-performance.json | $(TESTLOG) || rc=$$?; \
 	  QUADER_PERF_GATE=1 go test -count=1 -p 1 -run 'TestR_API_055_TheWorstCaseInputsAreAccepted|TestR_API_055_TheSlowestAcceptedImagesDecodeInsideTheDeadline' \

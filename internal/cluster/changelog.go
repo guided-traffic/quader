@@ -300,14 +300,11 @@ func (c *Changes) trySubscribe() {
 	if c.o.Bus == nil || c.subscribed || c.closed.Load() {
 		return
 	}
-	ch, err := c.o.Bus.channel(invChannels)
+	cancel, err := c.o.Bus.SubscribeChanges(c.life.ctx, c.onMessage)
 	if err == nil {
-		var cancel func()
-		if cancel, err = c.o.Bus.subscribe(c.life.ctx, ch, c.onMessage); err == nil {
-			c.subs = append(c.subs, cancel)
-			c.subscribed = true
-			return
-		}
+		c.subs = append(c.subs, cancel)
+		c.subscribed = true
+		return
 	}
 	if !c.warnedSub {
 		c.warnedSub = true

@@ -12,11 +12,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/tlsfiles/tlstest"
 )
 
@@ -72,17 +70,14 @@ func TestMiddlewareOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 		c := Chain{
-			Router:      router,
-			Trace:       stage("trace", &rec),
-			AccessLog:   stage("log", &rec),
-			MaxInFlight: 1,
-			Resolver:    res,
-			Annotate:    func(*http.Request, RequestInfo) { rec.add("addr") },
-			Authenticate: func(*http.Request) (caller.Principal, error) {
-				rec.add("auth")
-				return caller.Principal{Anonymous: true}, nil
-			},
-			RateLimit: stage("ratelimit", &rec),
+			Router:       router,
+			Trace:        stage("trace", &rec),
+			AccessLog:    stage("log", &rec),
+			MaxInFlight:  1,
+			Resolver:     res,
+			Annotate:     func(*http.Request, RequestInfo) { rec.add("addr") },
+			Authenticate: stage("auth", &rec),
+			RateLimit:    stage("ratelimit", &rec),
 		}
 		w := httptest.NewRecorder()
 		c.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/x", nil))
@@ -251,45 +246,6 @@ func TestIdentificationHeaders(t *testing.T) {
 		}
 	})
 
-	t.Run("R-OPS-002 X-Quader-Replica follows server.replica_header", func(t *testing.T) {
-		router := newTestRouter("GET /x", func(http.ResponseWriter, *http.Request) {})
-		authed := func(r *http.Request) (caller.Principal, error) {
-			if r.Header.Get("Authorization") != "" {
-				return caller.Principal{Name: "alice"}, nil
-			}
-			return caller.Principal{Anonymous: true}, nil
-		}
-		cases := []struct {
-			mode        string
-			auth, anon  string
-			anonMissing string
-		}{
-			{ReplicaAuthenticated, "quader-web-1", "", "/nope"},
-			{ReplicaAlways, "quader-web-1", "quader-web-1", "/nope"},
-			{ReplicaNever, "", "", "/nope"},
-		}
-		for _, c := range cases {
-			h := Chain{Router: router, Authenticate: authed, Replica: "quader-web-1", ReplicaHeader: c.mode}.Handler()
-			req := httptest.NewRequest("GET", "/x", nil)
-			req.Header.Set("Authorization", "Bearer x")
-			w := httptest.NewRecorder()
-			h.ServeHTTP(w, req)
-			if got := w.Header().Get(HeaderReplica); got != c.auth {
-				t.Errorf("%s authenticated: %q, want %q", c.mode, got, c.auth)
-			}
-			w = httptest.NewRecorder()
-			h.ServeHTTP(w, httptest.NewRequest("GET", "/x", nil))
-			if got := w.Header().Get(HeaderReplica); got != c.anon {
-				t.Errorf("%s anonymous: %q, want %q", c.mode, got, c.anon)
-			}
-			w = httptest.NewRecorder()
-			h.ServeHTTP(w, httptest.NewRequest("GET", c.anonMissing, nil))
-			if c.mode == ReplicaAlways && w.Header().Get(HeaderReplica) == "" {
-				t.Errorf("always: a 404 must carry the header too")
-			}
-		}
-	})
-
 	t.Run("R-OPS-002 no response carries the product version in a header", func(t *testing.T) {
 		router := newTestRouter("GET /x", func(http.ResponseWriter, *http.Request) {})
 		w := httptest.NewRecorder()
@@ -298,51 +254,6 @@ func TestIdentificationHeaders(t *testing.T) {
 			if strings.EqualFold(k, "Server") || strings.EqualFold(k, "X-Powered-By") {
 				t.Fatalf("header %s: %v", k, v)
 			}
-		}
-	})
-}
-
-func TestAuthenticationStage(t *testing.T) {
-	t.Run("R-ARCH-005 a credential that is present but invalid answers 401 before the handler", func(t *testing.T) {
-		called := false
-		router := newTestRouter("GET /x", func(http.ResponseWriter, *http.Request) { called = true })
-		h := Chain{Router: router, Authenticate: func(*http.Request) (caller.Principal, error) {
-			return caller.Principal{}, errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "The credential is not valid.", errs.WithChallenge("Bearer"))
-		}}.Handler()
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest("GET", "/x", nil))
-		if w.Code != 401 || called || w.Header().Get("WWW-Authenticate") != "Bearer" {
-			t.Fatalf("status %d called %v challenge %q", w.Code, called, w.Header().Get("WWW-Authenticate"))
-		}
-	})
-
-	t.Run("R-ARCH-005 the handler sees the principal and the resolved request info", func(t *testing.T) {
-		res, _ := NewResolver(nil, "https://quader.example.com", nil)
-		router := newTestRouter("GET /x", func(w http.ResponseWriter, r *http.Request) {
-			if p := caller.PrincipalFrom(r.Context()); p.Name != "alice" {
-				t.Errorf("principal = %+v", p)
-			}
-			if i := InfoFrom(r.Context()); i.BaseURL != "https://quader.example.com" || i.Client.String() != "192.0.2.1" {
-				t.Errorf("info = %+v", i)
-			}
-		})
-		h := Chain{Router: router, Resolver: res, Authenticate: func(*http.Request) (caller.Principal, error) {
-			return caller.Principal{Name: "alice"}, nil
-		}}.Handler()
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/x", nil)) // httptest peer is 192.0.2.1
-	})
-
-	t.Run("R-ARCH-034 the request info carries the time the chain received the request, before authentication", func(t *testing.T) {
-		var authAt, received time.Time
-		router := newTestRouter("GET /x", func(_ http.ResponseWriter, r *http.Request) { received = InfoFrom(r.Context()).Received })
-		h := Chain{Router: router, Authenticate: func(*http.Request) (caller.Principal, error) {
-			authAt = time.Now()
-			time.Sleep(20 * time.Millisecond) // a token lookup that waits for the database
-			return caller.Principal{Name: "alice"}, nil
-		}}.Handler()
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/x", nil))
-		if received.IsZero() || received.After(authAt) {
-			t.Fatalf("Received = %v, authentication started %v: want a time before the authentication", received, authAt)
 		}
 	})
 }

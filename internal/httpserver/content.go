@@ -3,7 +3,6 @@ package httpserver
 import (
 	"net/http"
 
-	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/httpserver/content"
 )
 
@@ -31,5 +30,5 @@ const (
 // handler); see [content.Wrap]. fileName is the name for Content-Disposition
 // (ContentFile).
 func ContentWriter(w http.ResponseWriter, kind ContentKind, fileName string) http.ResponseWriter {
-	return caller.ContentWriterFor(w, nil, kind, fileName)
+	return content.Wrap(w, kind, fileName, false)
 }

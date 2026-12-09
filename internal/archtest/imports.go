@@ -25,14 +25,14 @@ func importBans() []importBan {
 		{
 			rule:      "R-ARCH-002",
 			forbidden: []string{"github.com/valkey-io/valkey-go"},
-			allowedIn: []string{"internal/cluster"},
-			why:       "only internal/cluster imports the Valkey client (R-ARCH-031)",
+			allowedIn: []string{"internal/cluster/kv"},
+			why:       "only internal/cluster/kv imports the Valkey client (R-ARCH-031)",
 		},
 		{
 			rule:      "R-ARCH-002",
 			forbidden: []string{"github.com/aws/aws-sdk-go-v2", "github.com/aws/aws-sdk-go", "github.com/aws/smithy-go"},
 			allowedIn: []string{"internal/blob/s3"},
-			why:       "only internal/blob/s3 imports the AWS SDK",
+			why:       "only internal/blob/s3 and its backup half s3target import the AWS SDK",
 		},
 		{
 			rule:      "R-ARCH-026",
