@@ -564,7 +564,7 @@ func requireMigrationsDone(t testing.TB, version string) {
 		t.Errorf("migrations after the upgrade to %s: pending %+v, applied %d, required %d", version, rep.Pending, rep.Schema.Applied, rep.Binary.RequiredSchema)
 	}
 	if len(rep.Background) == 0 {
-		t.Errorf("the report of %s lists no background migration; the binary declares nuget_semver2 (Q-HA-114)", version)
+		t.Errorf("the report of %s lists no background migration; the binary declares version_sort_key (Q-HA-114)", version)
 	}
 	deadline := time.Now().Add(3 * time.Minute)
 	for len(rep.unfinished()) > 0 {

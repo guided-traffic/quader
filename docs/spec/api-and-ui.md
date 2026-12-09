@@ -2887,7 +2887,7 @@ Acceptance criteria:
   the filter; `TestR_API_086_AnArchitecturesFileThatGoesTakesItsRelationsAlong`: one architecture's file deleted, the other's relations
   left; `TestR_API_086_AProvidedNameHoldsTheVersionItsProvidesNames`: a versioned and an unversioned `Provides` held against a
   constraint, and the `404` of a version not held; the same name in `internal/formats/deb`, unit: the trash and the restore),
-  `debremote` (`TestR_DEB_037_…`: the describe job), `ansiblelocal` (`TestR_ANS_060_…`), `nuget` (the push of `semver2Push`),
+  `debremote` (`TestR_DEB_037_…`: the describe job), `ansiblelocal` (`TestR_ANS_060_…`), `nuget` (`TestR_NUGET_008_TheDocumentsOfPushedVersions`),
   `npm` (`TestR_NPM_050_…`: the describe job), each read on the role api where the area reads.
 - Integration (`search`, `TestR_API_086_TheReadOfDependentsWalksTheIndexOfTheRepositoriesTheCallerMayRead`, about a second): both
   statements walk `package_dependencies_by_name` by the repositories they are given; the marks' statement finds the dependents of the page

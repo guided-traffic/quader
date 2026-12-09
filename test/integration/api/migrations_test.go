@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/app"
 	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/packages/sortkey"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -68,9 +69,9 @@ func TestMigrationStatus(t *testing.T) {
 		}
 		return r
 	}
-	semver2 := func(r report) string {
+	sortKeys := func(r report) string {
 		for _, b := range r.Background {
-			if b.Name == "nuget_semver2" {
+			if b.Name == sortkey.Name {
 				return b.State
 			}
 		}
@@ -116,18 +117,18 @@ func TestMigrationStatus(t *testing.T) {
 	})
 
 	t.Run("R-HA-022 R-HA-021 the binary's background migration is pending until a worker runs it, then succeeded", func(t *testing.T) {
-		if got := semver2(get(t)); got != "pending" {
-			t.Fatalf("nuget_semver2 before any worker ran: %s, want pending (no replica claims jobs yet)", got)
+		if got := sortKeys(get(t)); got != "pending" {
+			t.Fatalf("%s before any worker ran: %s, want pending (no replica claims jobs yet)", sortkey.Name, got)
 		}
 		e.newNode("worker-1", nodeOpts{role: "worker"})
 		var last report
-		waitFor(t, "nuget_semver2 to succeed on the worker", 60*time.Second, func() bool {
+		waitFor(t, sortkey.Name+" to succeed on the worker", 60*time.Second, func() bool {
 			last = get(t)
-			return semver2(last) == "succeeded"
+			return sortKeys(last) == "succeeded"
 		})
 		for _, b := range last.Background {
-			if b.Name == "nuget_semver2" && (b.Release != "0.10.0" || b.StartedAt == nil) {
-				t.Fatalf("nuget_semver2 = %+v", b)
+			if b.Name == sortkey.Name && (b.Release != sortkey.Release || b.StartedAt == nil) {
+				t.Fatalf("%s = %+v", sortkey.Name, b)
 			}
 		}
 	})

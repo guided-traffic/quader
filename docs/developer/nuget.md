@@ -253,7 +253,7 @@ The order of the checks and what each refusal answers is on [the security page](
 | [servecheck.go](../../internal/formats/nuget/servecheck.go) | `ServeCheck`: a stored version is served, listed or not; a tombstoned one and a file without a NuGet row are 404. It decides on the rows the item lookup of the download read (`ServeFactsKey`, `ItemRef.Facts`, [download-statements.md](download-statements.md)) and asks `Store.ServeState` only when they were not read |
 | [metrics.go](../../internal/formats/nuget/metrics.go) | `quader_nuget_push_replayed_total{repo}` |
 | [rows/write.go](../../internal/formats/nuget/rows/write.go) | the values of a removal, a listing change, a lookup and the serve state |
-| [internal/formatdata/nuget](../../internal/formatdata/nuget) | `store.go` (every write and the audit events in the change's transaction, the journal entries), `read.go` (`Versions`, `FlatIndex` with the package's revision in the statement of the versions, `Registration`), `search.go` (the search read, replaced by the search package), `semver2.go` (the recomputation of `is_semver2` below) |
+| [internal/formatdata/nuget](../../internal/formatdata/nuget) | `store.go` (every write and the audit events in the change's transaction, the journal entries), `read.go` (`Versions`, `FlatIndex` with the package's revision in the statement of the versions, `Registration`), `search.go` (the search read, replaced by the search package) |
 | [nugettest](../../internal/formats/nuget/nugettest/store.go) | the twin with real state: the rows of versions, tombstones and listing, the blob digests a removal reads, a rollback that leaves no trace, the logs `Published`, `Tombstones`, `Listings` and `Journal`; `Revisions` binds the revision and the display name to the host of a test |
 
 How a push goes, in the order of the code:
@@ -283,39 +283,6 @@ restore replays the journal entries (R-NUGET-033, [journal_replay.go](../../inte
 Tests: `go test ./internal/formats/nuget/ ./internal/formats/nuget/nugettest/ ./internal/formatdata/nuget/` (push, unlist, delete, hooks and the kit's checks 6 and 9 with the twin),
 and [test/integration/nuget](../../test/integration/nuget) `push_test.go` against PostgreSQL and the object store (the rows, the events, the outbox, the replica counter, two replicas,
 concurrent pushes, a push racing a delete), and `lockorder_test.go` (a push and a hard delete of another version, arranged and raced, without a deadlock).
-
-### The recomputation of `is_semver2` (Q-NUGET-93)
-
-Release 0.9.0 and older classified a version by its own number alone; since then a bound of a dependency range counts as well
-(R-NUGET-004). The rows they stored are recomputed once per installation by the background data migration
-`data_migration_nuget_semver2` (R-HA-022), from the version and the ranges the row holds: every row carries its dependency groups in
-`nuget_version.metadata`, so no `.nuspec` is read.
-
-| File | Responsibility |
-|---|---|
-| [internal/formatdata/nuget/semver2.go](../../internal/formatdata/nuget/semver2.go) | `Semver2` with `Enqueue` (queue the run unless `system_state` holds `nuget_semver2_recomputed`, in the transaction that reads it) and `Run`, the handler; `Semver2JobSpec` (queue `maintenance`, `coalesce`); `semver2Of`, the classification of a stored row with `version.PackageIsSemver2`; `Semver2Background`, its declaration as the background migration `nuget_semver2` of release 0.10.0, which `GET /api/v1/system/migrations` and `quader migrate status` list with its state ([database.md](database.md#background-data-migrations), Q-HA-114) |
-| [nuget_semver2.sql](../../internal/meta/postgres/queries/nuget_semver2.sql) | the keyset batch of rows that say SemVer 1, the package row lock, the flag under it, the completion key |
-| [gate.go](../../internal/meta/postgres/gate.go) | `ReplicasUpTo`: the live replicas of a release or an older one, which the run waits for |
-| [wire_formats.go](../../internal/app/wire_formats.go) | `startFormatMigrations` builds it and queues it on a `worker` and `all` replica at start-up; `registerFormatJobs` registers the kind |
-
-How a run goes, in the order of the code:
-
-1. The completion key exists: the result is `done`, nothing else happens.
-2. A live replica runs 0.9.0 or older (`Semver2LastOldRelease`): the run queues the next one a minute later and records `waiting`
-   with the replicas' names and versions.
-3. Batches of `jobs.background_migrations.batch_size` rows after the cursor, `pause_between_batches` apart. Each row that the rule now
-   classifies SemVer 2 is set in one transaction per package: the package row lock, the flag where it is still `false`, then
-   `packages.Writer.BumpRevision` with the `metadata_changed` signal. The cursor and the counts are the checkpoint after each batch.
-4. The replica check again, then the key with the counts (`examined`, `changed`, `packages`, `unreadable`), which are also the job's result.
-
-The completion is removed by hand (`DELETE FROM system_state WHERE key = 'nuget_semver2_recomputed'`) to run it once more; the next worker
-that starts queues it, and a run over rows that are right changes nothing.
-
-Tests: `go test ./internal/formatdata/nuget/ ./internal/formats/nuget/ ./internal/formats/nuget/version/` (`semver2Of`, the push and
-`PackageIsSemver2` over one table of cases, [dependency-semver2.json](../../internal/formats/nuget/version/testdata/dependency-semver2.json)),
-`go test ./internal/meta/postgres/` (`TestR_HA_022_ReplicasUpToARelease`), and [semver2_test.go](../../test/integration/nuget/semver2_test.go)
-against PostgreSQL: the rows set back to the state 0.9.0 left, a worker's run, the revision, the SemVer 1 hive and its validator, the
-search, a second worker, a second run and a run resumed from a saved cursor, and the wait for a replica of 0.9.0.
 
 ## Symbol packages
 

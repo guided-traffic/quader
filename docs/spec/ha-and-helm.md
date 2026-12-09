@@ -3389,18 +3389,18 @@ Acceptance criteria:
 ### R-HA-022 · Background data migrations
 Priority: **MVP** · Covers: OPS-074
 
-**Status.** Partly built. Two background migrations exist: `data_migration_nuget_semver2`
-([formats/nuget.md](formats/nuget.md) Q-NUGET-93), a job on the queue `maintenance`, a singleton through `coalesce`, in keyset
-batches with a checkpoint, started only once no replica of the release before it is live; and `data_migration_version_sort_key`
-([Q-HA-492](#q-ha-492--the-fill-of-the-versions-sort-keys-records-its-completion-after-a-pass-that-leaves-no-row-without-a-key)), which fills the sort key of the version rows written without one ([api-and-ui.md](api-and-ui.md) Q-API-430) the same
-way, starts at once and records its completion only after a pass that leaves no such row. The table `background_migration`, the
+**Status.** Partly built. One background migration exists: `data_migration_version_sort_key`
+([Q-HA-492](#q-ha-492--the-fill-of-the-versions-sort-keys-records-its-completion-after-a-pass-that-leaves-no-row-without-a-key)), which fills the sort key of the version rows written without one ([api-and-ui.md](api-and-ui.md) Q-API-430):
+a job on the queue `maintenance`, a singleton through `coalesce`, in keyset batches with a checkpoint; it starts at once and records its
+completion only after a pass that leaves no such row. The table `background_migration`, the
 pause and resume operations and a shared runner are not built. Until they are, each migration is declared by its package with the
 `system_state` key of its completion, and the report of R-HA-018 and the guard read its state from that record and its newest job
 ([Q-HA-114](#q-ha-114--which-background-migrations-the-migration-report-lists-before-r-ha-022s-table-exists)); a contract step
 declares its dependency with `-- quader:requires-background <name>`
 ([Q-HA-115](#q-ha-115--how-a-contract-step-declares-the-background-migration-it-depends-on-and-what-the-guard-does-with-it)). The
-acceptance criteria are not tested in their form (a test migration over 1 million rows with three worker restarts); the wait for
-the previous release is tested for the NuGet recomputation ([semver2_test.go](../../test/integration/nuget/semver2_test.go)).
+acceptance criteria are not tested in their form (a test migration over 1 million rows with three worker restarts). The wait for
+the previous release, `postgres.ReplicasUpTo`, is unit-tested and used by no migration since the NuGet recomputation went
+([formats/nuget.md](formats/nuget.md) Q-NUGET-93).
 
 - A data change too large for the migration Job (backfills, re-hashing, re-indexing metadata) is a
   named background migration. It runs as a job of kind `data_migration_<name>` on the job queue
@@ -9395,8 +9395,8 @@ then reads its row, the document stays) or when a migration needs a state the re
 **Applied in the spec:** R-HA-018 (the members of the report), R-HA-021 and R-HA-022 (the status lines). Code:
 [background.go](../../internal/meta/postgres/background.go) (`BackgroundMigration`, `ReadBackground`), `BackgroundMigrationJob` in
 [migration.sql](../../internal/meta/postgres/queries/migration.sql), `Report` in [migrate.go](../../internal/meta/postgres/migrate.go),
-`Semver2Background` in [semver2.go](../../internal/formatdata/nuget/semver2.go), [migration_report.go](../../internal/app/migration_report.go).
-Tests: `TestBackgroundState`, `TestR_HA_022_TheRecomputationIsDeclaredAsABackgroundMigration`, `TestBackgroundMigrations`,
+`Background` in [sortkey.go](../../internal/packages/sortkey/sortkey.go), [migration_report.go](../../internal/app/migration_report.go).
+Tests: `TestBackgroundState`, `TestBackgroundMigrations`,
 `TestR_HA_021_UpgradePreparation`, `TestMigrationStatus`.
 
 ### Q-HA-115 · How a contract step declares the background migration it depends on, and what the guard does with it

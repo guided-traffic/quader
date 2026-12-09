@@ -33,7 +33,6 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/docserver"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
-	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/hopmark"
@@ -205,9 +204,8 @@ type App struct {
 	// catalogue is the builder of the Bastions' public catalogues, the job bastion-catalogue's (wire_bastion_catalogue.go).
 	catalogue late[catalogueRuntime]
 	// badges is the store and the reader of the job status-badges (wire_status_badges.go).
-	badges  late[statusBadgeRuntime]
-	host    late[formats.Host]
-	semver2 late[*nugetdata.Semver2]
+	badges late[statusBadgeRuntime]
+	host   late[formats.Host]
 	// sortKeys is the background migration version_sort_key (Q-HA-492).
 	sortKeys late[*sortkey.Fill]
 	ociSweep late[*ocidata.Sweeper]

@@ -12151,7 +12151,7 @@ export interface components {
          *     `data_migration_<name>` on a worker. Its state comes from its completion record and from the newest job of its kind.
          */
         BackgroundMigration: {
-            /** @example nuget_semver2 */
+            /** @example version_sort_key */
             name: string;
             /** @description The release that introduced it; it starts once every live replica runs that release or a newer one. */
             release: string;

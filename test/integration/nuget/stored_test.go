@@ -130,6 +130,11 @@ func TestR_NUGET_008_TheDocumentsOfPushedVersions(t *testing.T) {
 		if groups[0].(map[string]any)["targetFramework"] != "net8.0" || dep["id"] != "Contoso.Util" || dep["range"] != "[1.0.0, 2.0.0)" {
 			t.Errorf("dependency groups = %v", groups)
 		}
+		// The push wrote who depends on what (R-API-086): the dependency's ID in lower case, with its range.
+		if got := e.st.Text(`SELECT COALESCE(string_agg(d.name || ' ' || d.range || ' "' || d.kind || '"', ', ' ORDER BY d.name), '') FROM package_dependencies d
+			JOIN package_versions pv ON pv.id = d.version_id JOIN packages p ON p.id = pv.package_id WHERE p.name = 'acme.widgets'`); got != `contoso.util [1.0.0, 2.0.0) ""` {
+			t.Errorf("the dependency rows of Acme.Widgets: %q", got)
+		}
 		if plain := leaves(t, decode(t, get(a, "registration/acme.widgets/index.json"))); len(plain) != 2 {
 			t.Errorf("the SemVer 1 hive lists %d versions, want 2 (1.1.0-ci.5 has a dotted label and 1.3.0-beta.1+sha.abc has build metadata: both are SemVer 2)", len(plain))
 		}

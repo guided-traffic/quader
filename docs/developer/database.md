@@ -199,8 +199,8 @@ live replica runs a release below its `requires-app` (the contract guard), and o
    outside gets a name the revision-column rule does not claim, not a registration.
 3. A table with a blob reference: column `blob_sha256`, FK to `blobs`, index, both triggers
    (`TestBlobReferenceRules`).
-4. Backfills are background data migrations (R-HA-022), not migration steps; the first is `data_migration_nuget_semver2`
-   ([nuget.md](nuget.md#the-recomputation-of-is_semver2-q-nuget-93)). The one exception is the fill of folded text, which
+4. Backfills are background data migrations (R-HA-022), not migration steps
+   ([below](#background-data-migrations)). The one exception is the fill of folded text, which
    `quader migrate` runs after its steps (rule 8).
 5. A step may drop, rename or tighten what it needs; nothing has to stay for the previous release. Mark it
    `-- quader:phase contract` with `requires-app` only when the runner shall refuse it while older replicas are live.
@@ -280,15 +280,14 @@ from its completion record (`BackgroundMigration.Processed`), which outlives the
 any run of the kind (`BackgroundMigrationJob` in [migration.sql](../../internal/meta/postgres/queries/migration.sql)).
 
 `app.BackgroundMigrations()` ([migration_report.go](../../internal/app/migration_report.go)) lists the declarations of the binary;
-`quader migrate` passes them to the guard and the report, the `api` role to the report. Today it holds two: `nuget_semver2`
-(`nugetdata.Semver2Background`, [nuget.md](nuget.md#the-recomputation-of-is_semver2-q-nuget-93)) and `version_sort_key`
+`quader migrate` passes them to the guard and the report, the `api` role to the report. Today it holds one: `version_sort_key`
 (`sortkey.Background`, [packages.md](packages.md#the-fill-of-the-sort-keys-q-ha-492)), which fills the sort key of the version rows
-written without one (Q-HA-492). How to add one:
+written without one (Q-HA-492). Until the first stable release a backfill exists only where a schema step needs it: no data migration
+path for rows an older release stored ([CLAUDE.md](../../CLAUDE.md)). How to add one:
 
-1. Run it as a job kind `data_migration_<name>` that records its completion in a `system_state` key (as
-   [semver2.go](../../internal/formatdata/nuget/semver2.go) does), and start it only once every live replica runs its release
-   (`postgres.ReplicasUpTo`), or, when a row of the old shape is recognizable in the data (a column that is NULL), record the
-   completion only after a pass that finds no such row and queue the next run otherwise, as
+1. Run it as a job kind `data_migration_<name>` that records its completion in a `system_state` key, and start it only once every
+   live replica runs its release (`postgres.ReplicasUpTo`), or, when a row of the old shape is recognizable in the data (a column
+   that is NULL), record the completion only after a pass that finds no such row and queue the next run otherwise, as
    [sortkey.go](../../internal/packages/sortkey/sortkey.go) does (Q-HA-492).
 2. Declare it next to the job (`Name`, `Release`, `DoneKey`, optionally `Processed`) and add it to `app.BackgroundMigrations()`.
    `TestBackgroundMigrations` ([migration_report_test.go](../../internal/app/migration_report_test.go)) checks that the

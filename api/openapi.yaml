@@ -30475,7 +30475,7 @@ components:
       properties:
         name:
           type: string
-          examples: ["nuget_semver2"]
+          examples: ["version_sort_key"]
         release:
           type: string
           description: The release that introduced it; it starts once every live replica runs that release or a newer one.

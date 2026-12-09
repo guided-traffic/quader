@@ -12713,7 +12713,7 @@ type BackgroundMigration struct {
 	// EstimatedTotal The migration's own estimate of its rows; `null` while it has none.
 	EstimatedTotal *int64 `json:"estimatedTotal"`
 
-	// Name Examples: nuget_semver2
+	// Name Examples: version_sort_key
 	Name string `json:"name"`
 
 	// Processed The rows converted so far; for a succeeded migration the count of its completion.
