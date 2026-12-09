@@ -31,7 +31,7 @@ Select **Vulnerabilities** in a project's side bar.
 | **Filter findings**, **Filters** | Search name, identifier and summary; filter by severity, status, repository, format, advisory or alias, fix, block and dates |
 | **Export CSV** | The rows of the current filter; refused above the installation's size bound |
 
-Filters, sort and the trend's period stand in the address, so a link shows a colleague the same list.
+Filters, sort and the trend's period stand in the address: a link shows the same list.
 
 A finding's page shows its history and the advisory: aliases, CVSS vector, affected ranges, references, the source and its licence,
 rendered so that nothing in it runs. **Where else is it used?** lists its findings you may read. An advisory you read
@@ -85,7 +85,7 @@ count.
 | **Queued**, **Scanning** | On its own |
 | **No scanner**, **No database**, **No advisory data** | Once an administrator provides it |
 | **Scan failed** | Tried again, or waits for raised limits; the code is under **Technical details** |
-| **Scanning off**, **Not matched**, **Internal**, **Not scanned**, **Not an image** | Never by itself: a setting, or what the artifact is |
+| **Scanning off**, **Not imported**, **Not matched**, **Internal**, **Not scanned**, **Not an image** | Never by itself: a setting, or what the artifact is |
 
 A version whose runtime ended (a Helm chart's is the Kubernetes of its `kubeVersion`) says **runtime end of life** after its counts,
 also beside N/A, which it never changes. A NuGet target such as `net6.0` whose release ended runs on .NET 10, uncapped; its card says so.

@@ -51,7 +51,7 @@ func (a *App) wireVulnEvaluation(_ context.Context, in infra, rp repositoryArea,
 	cfg := a.cfg.Vulnerabilities
 	svc, err := evaluate.New(evaluate.Options{
 		Runner: in.db, Repos: rp.reader, Claims: vr.routing, States: out.states, Recorder: in.rec, Metrics: out.metrics,
-		Ecosystems: vulnEcosystems(), Enabled: cfg.Enabled, Enforcement: vuln.Enforcement(cfg.Enforcement),
+		Ecosystems: vulnEcosystems(), Imports: out.imports, Enabled: cfg.Enabled, Enforcement: vuln.Enforcement(cfg.Enforcement),
 		PublicUpstreams: cfg.Matching.PublicUpstreams, Retention: cfg.Findings.ResolvedRetention,
 		ImageRescan: func(ctx context.Context, repoID int64, enabled bool) error {
 			if svc := part[vulnArea](a.parts).images; svc != nil {

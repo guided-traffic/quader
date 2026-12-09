@@ -91,8 +91,8 @@ A `missing_data` block carries what it is missing, `Block.Missing` ([missing.go]
 every version that is not checked, blocked or not (`report.notChecked`, Q-VULN-273): a package waiting for its data `advisory_data`, an image
 the cause `imageMissing` reads from its scan rows; it is the cause of a block. What every screen says of a version that is not checked
 is the grade's `state` (R-VULN-039, Q-VULN-274), one derivation in [report/check.go](../../internal/vuln/report/check.go): `coverOf`
-decides the repository's cause from facts `coverage` reads (the format, the installation's and the repository's switch, the scope, the
-data), and `imageCheck` the state of an image's scan per manifest from the rows of `VulnImageGradeScans` and `VulnImageManifests`
+decides the repository's cause from facts `coverage` reads (the format, the installation's switch and import list, the repository's
+switch, the scope, the data), and `imageCheck` the state of an image's scan per manifest from the rows of `VulnImageGradeScans` and `VulnImageManifests`
 (`created_at`, `started_at`, `error_code`, `judged`, and the `kind` of a tag's own manifest). While no database is in use the base is `no_database`, and
 `imageCheck` still reads the rows: a failure says its class, a call that runs `scanning`, another artifact `not_an_image`, and only what
 waits for the database stays `no_database` (Q-VULN-298). Whether a scanner is connected is
@@ -435,7 +435,10 @@ snapshot (`repository.Repository.VulnerabilityPolicy`, through `enforce.Enforcer
 **The missing-data rule is scoped by the repository (C6, Q-VULN-75).** `Enforcer.PolicyOf` fills `vuln.Policy.Covered` through `enforce.Options.Covered`,
 which [app/wire_vuln.go](../../internal/app/wire_vuln.go) wires to `evaluate.RepositoryCovered` ([scope.go](../../internal/vuln/evaluate/scope.go): the
 repository-level part of `scopeOf`, no query), and `Enforcer.verdict` applies `onMissingData: block` to a covered policy only, so a remote with a non-public
-upstream is served on the miss and on the stored download alike. A policy built by hand must set `Covered`. In a local repository with `auto` the claims
+upstream is served on the miss and on the stored download alike. A policy built by hand must set `Covered`. An ecosystem the installation does
+not import is not covered either ([Q-VULN-344](../spec/vulnerability-scanning.md#q-vuln-344--an-ecosystem-the-installation-does-not-import-is-not-covered-by-a-reason-of-its-own)): `vulnArea.imports` holds `sources.osv.ecosystems` as the replica read it at its
+start, and `vuln.Imported` over it decides for `enforce.Options.Imports` (`PolicyOf`), `report.Config.Ecosystems` (`coverOf`'s
+`ecosystem_not_imported`) and `evaluate.Options.Imports` (`EvaluateMiss` drops a missing-data block, `Covers` and `InScope` answer false). In a local repository with `auto` the claims
 decide by name: `PolicyOf` sets `ClaimFormat` (`Options.NameDecides`, wired to `evaluate.NameDecides`), and `Decide` lifts a missing-data block when
 `Options.Internal` (`evaluate.ClaimRule.Claim`) finds the version's name internal; the name is read only on that path.
 

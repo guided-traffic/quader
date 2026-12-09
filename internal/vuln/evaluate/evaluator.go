@@ -200,7 +200,13 @@ func (s *Service) EvaluateMiss(ctx context.Context, m vuln.Miss) (vuln.Block, er
 			s.o.Metrics.UnevaluableRanges.WithLabelValues(eco.Name).Add(float64(st.unevaluable))
 		}
 	}
-	return missVerdict(pol, in, s.state(eco.Name)), nil
+	b := missVerdict(pol, in, s.state(eco.Name))
+	if b.Reason == vuln.BlockMissingData && !s.imported(eco.Name) {
+		// The installation does not import the ecosystem's data, so it never comes: the version is not covered, and the missing-data
+		// rule does not hold it (Q-VULN-344). A finding of data an earlier import left still blocks, as it does the stored version.
+		return vuln.Block{}, nil
+	}
+	return b, nil
 }
 
 // missInput is what the evaluation of a miss reads: the advisories that affect the version, the findings of the version in the
@@ -321,10 +327,10 @@ func missVerdict(pol vuln.Policy, in missInput, data advisory.DataState) vuln.Bl
 	return vuln.Verdict(pol, vuln.BlockRow{}, data)
 }
 
-// Covers reports whether the evaluation applies to versions of the format: the format has an ecosystem adapter and the scanning is on
-// (R-VULN-001). The upstream catalogue asks it before it shows the verdicts of versions not stored (remote-curation.md R-CUR-009,
-// vuln.MissVerdicts).
+// Covers reports whether the evaluation applies to versions of the format: the format has an ecosystem adapter, the scanning is on
+// (R-VULN-001) and the installation imports the ecosystem's advisory data (Q-VULN-344). The upstream catalogue asks it before it shows
+// the verdicts of versions not stored (remote-curation.md R-CUR-009, vuln.MissVerdicts).
 func (s *Service) Covers(format string) bool {
-	_, ok := s.byFmt[format]
-	return ok && s.o.Enabled
+	e, ok := s.byFmt[format]
+	return ok && s.o.Enabled && s.imported(e.Name)
 }

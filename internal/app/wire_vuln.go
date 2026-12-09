@@ -44,6 +44,9 @@ type vulnArea struct {
 	evaluator vuln.Evaluator
 	// enabled is vulnerabilities.enabled; the Host hands it to the formats' audits (R-VULN-017).
 	enabled bool
+	// imports are the ecosystems whose advisory data the installation imports (vulnerabilities.sources.osv.ecosystems, read once at the
+	// start): the one list the report, the gate and the evaluation of the replica read, so that they never disagree (Q-VULN-344).
+	imports []string
 	// advisories reads advisory data for the client audits; nil while vulnerabilities.enabled is false.
 	advisories vuln.Advisories
 	// rule is the internal-names rule of R-VULN-010 behind the advisories; the report's views apply it too.
@@ -102,7 +105,7 @@ func (a *App) wireVuln(ctx context.Context, in infra, repo repositoryArea, vir v
 		return vulnArea{}, fmt.Errorf("vulnerability metrics: %w", err)
 	}
 	vcfg := a.cfg.Vulnerabilities
-	out := vulnArea{metrics: m, enabled: vcfg.Enabled}
+	out := vulnArea{metrics: m, enabled: vcfg.Enabled, imports: vcfg.Sources.OSV.EffectiveEcosystems()}
 
 	// The data state: the sync service owns it on a role that runs jobs, a web replica builds the reader alone.
 	if a.sub.JobLoops {
@@ -156,6 +159,7 @@ func (a *App) wireVuln(ctx context.Context, in infra, repo repositoryArea, vir v
 	rule := evaluate.ClaimRule{Claims: vir.routing, Repos: repo.reader}
 	out.enforcer = enforce.New(enforce.Options{
 		Covered:     func(r repository.Repository) bool { return evaluate.RepositoryCovered(public, r) },
+		Imports:     out.imports,
 		NameDecides: func(r repository.Repository) bool { return evaluate.NameDecides(public, r) },
 		Internal: func(ctx context.Context, format, name string) (bool, error) {
 			_, internal, err := rule.Claim(ctx, format, name)

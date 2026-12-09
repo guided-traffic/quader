@@ -15433,10 +15433,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-224 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+225 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 224 questions</summary>
+<summary>Q-VULN: 225 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15664,6 +15664,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-341](spec/vulnerability-scanning.md#q-vuln-341--an-advisory-exists-for-a-caller-only-where-it-names-a-finding-the-caller-reads) | An advisory exists for a caller only where it names a finding the caller reads | Decided by the development agent on 2026-12-09 | (a) Every caller: an advisory of which the caller reads no finding answers the `404` of a missing one, with the same statements; a caller who reads every repository is told every advisory | — |
 | [Q-VULN-342](spec/vulnerability-scanning.md#q-vuln-342--a-refusal-before-a-fetch-links-the-advisorys-record-at-its-source) | A refusal before a fetch links the advisory's record at its source | Decided by the development agent on 2026-12-09 | (a) The link is the advisory's record at its source, the URL of R-VULN-003's attribution (`https://osv.dev/vulnerability/MAL-…`, a GHSA identifier at the GitHub Advisory Database) | — |
 | [Q-VULN-343](spec/vulnerability-scanning.md#q-vuln-343--the-summary-counts-the-repositories-that-are-not-covered-by-the-state-that-says-why) | The summary counts the repositories that are not covered by the state that says why | Decided by the development agent on 2026-12-09 | (a) `coverage.notCoveredReasons`, a list of `{state, count}` with the state of R-VULN-039: one entry per state that has a repository, the most first and a tie in the order above, the counts adding up to `notCovered` | — |
+| [Q-VULN-344](spec/vulnerability-scanning.md#q-vuln-344--an-ecosystem-the-installation-does-not-import-is-not-covered-by-a-reason-of-its-own) | An ecosystem the installation does not import is not covered, by a reason of its own | Decided by the development agent on 2026-12-09 | (a) A not-covered state of its own, `ecosystem_not_imported`, decided right after the installation's switch; the gate's `Policy.Covered` is false for it | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

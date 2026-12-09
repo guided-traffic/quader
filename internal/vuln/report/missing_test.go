@@ -57,10 +57,10 @@ func TestR_VULN_021_TheCoverageCountsARepositoryByWhatItWaitsFor(t *testing.T) {
 
 // R-VULN-021, Q-VULN-343: a repository that is not covered is counted by the state that says why, as coverOf decides it from the
 // repository's facts: a format without the adapter, the installation's scanning off (for a repository of images also the image
-// scanning), the repository's own switch off, matchPublicAdvisories never, and a remote whose upstream is no public registry. Unit,
-// microseconds; no data.
+// scanning), an ecosystem the installation does not import (Q-VULN-344), the repository's own switch off, matchPublicAdvisories never,
+// and a remote whose upstream is no public registry. Unit, microseconds; no data.
 func TestR_VULN_021_ARepositoryThatIsNotCoveredIsCountedByWhy(t *testing.T) {
-	on := coverFacts{Ecosystem: "npm", Installation: true, Images: true, Repository: true, Complete: true}
+	on := coverFacts{Ecosystem: "npm", Installation: true, Images: true, Imported: true, Repository: true, Complete: true}
 	with := func(change func(*coverFacts)) coverFacts { f := on; change(&f); return f }
 	for _, tc := range []struct {
 		name string
@@ -70,6 +70,7 @@ func TestR_VULN_021_ARepositoryThatIsNotCoveredIsCountedByWhy(t *testing.T) {
 		{"a format without the adapter", with(func(f *coverFacts) { f.Ecosystem = "" }), vuln.CheckFormatNotScanned},
 		{"the installation's scanning off", with(func(f *coverFacts) { f.Installation = false }), vuln.CheckOffInstallation},
 		{"the image scanning off", with(func(f *coverFacts) { f.Ecosystem, f.Images = advisory.EcosystemOCI, false }), vuln.CheckOffInstallation},
+		{"an ecosystem the installation does not import", with(func(f *coverFacts) { f.Imported, f.Complete = false, false }), vuln.CheckEcosystemNotImported},
 		{"the repository's scanning off", with(func(f *coverFacts) { f.Repository = false }), vuln.CheckOffRepository},
 		{"never matched", with(func(f *coverFacts) { f.Scope, f.MatchNever = evaluate.ScopeNotCovered, true }), vuln.CheckNotMatched},
 		{"an upstream that is no public registry", with(func(f *coverFacts) { f.Scope = evaluate.ScopeNotCovered }), vuln.CheckUnknownUpstream},
@@ -94,12 +95,16 @@ func TestR_VULN_021_TheReasonsAddUpToTheRepositoriesNotCovered(t *testing.T) {
 	c.add(vuln.EvaluationNotCovered, vuln.CheckFormatNotScanned, "")
 	c.add(vuln.EvaluationNotCovered, vuln.CheckFormatNotScanned, "")
 	c.add(vuln.EvaluationPendingData, vuln.CheckNoAdvisoryData, "npm")
+	c.add(vuln.EvaluationNotCovered, vuln.CheckEcosystemNotImported, "NuGet")
 	c.sortReasons()
 	want := []CoverageReason{
-		{State: vuln.CheckFormatNotScanned, Count: 2}, {State: vuln.CheckOffRepository, Count: 1}, {State: vuln.CheckUnknownUpstream, Count: 1},
+		{State: vuln.CheckFormatNotScanned, Count: 2},
+		{State: vuln.CheckEcosystemNotImported, Count: 1},
+		{State: vuln.CheckOffRepository, Count: 1},
+		{State: vuln.CheckUnknownUpstream, Count: 1},
 	}
-	if c.NotCovered != 4 || !reflect.DeepEqual(c.NotCoveredBy, want) {
-		t.Errorf("%d %+v, want 4 %+v", c.NotCovered, c.NotCoveredBy, want)
+	if c.NotCovered != 5 || !reflect.DeepEqual(c.NotCoveredBy, want) {
+		t.Errorf("%d %+v, want 5 %+v", c.NotCovered, c.NotCoveredBy, want)
 	}
 }
 

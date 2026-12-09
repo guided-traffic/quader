@@ -9585,30 +9585,33 @@ func (e VulnerabilityBlockReason) Valid() bool {
 
 // Defines values for VulnerabilityCheckState.
 const (
-	VulnerabilityCheckStateChecked          VulnerabilityCheckState = "checked"
-	VulnerabilityCheckStateFormatNotScanned VulnerabilityCheckState = "format_not_scanned"
-	VulnerabilityCheckStateInternal         VulnerabilityCheckState = "internal"
-	VulnerabilityCheckStateNoAdvisoryData   VulnerabilityCheckState = "no_advisory_data"
-	VulnerabilityCheckStateNoDatabase       VulnerabilityCheckState = "no_database"
-	VulnerabilityCheckStateNoScanner        VulnerabilityCheckState = "no_scanner"
-	VulnerabilityCheckStateNotAnImage       VulnerabilityCheckState = "not_an_image"
-	VulnerabilityCheckStateNotChecked       VulnerabilityCheckState = "not_checked"
-	VulnerabilityCheckStateNotMatched       VulnerabilityCheckState = "not_matched"
-	VulnerabilityCheckStateOffInstallation  VulnerabilityCheckState = "off_installation"
-	VulnerabilityCheckStateOffRepository    VulnerabilityCheckState = "off_repository"
-	VulnerabilityCheckStateOverLimits       VulnerabilityCheckState = "over_limits"
-	VulnerabilityCheckStatePending          VulnerabilityCheckState = "pending"
-	VulnerabilityCheckStateQueued           VulnerabilityCheckState = "queued"
-	VulnerabilityCheckStateScanFailed       VulnerabilityCheckState = "scan_failed"
-	VulnerabilityCheckStateScanning         VulnerabilityCheckState = "scanning"
-	VulnerabilityCheckStateUnknownUpstream  VulnerabilityCheckState = "unknown_upstream"
-	VulnerabilityCheckStateUnreadable       VulnerabilityCheckState = "unreadable"
+	VulnerabilityCheckStateChecked              VulnerabilityCheckState = "checked"
+	VulnerabilityCheckStateEcosystemNotImported VulnerabilityCheckState = "ecosystem_not_imported"
+	VulnerabilityCheckStateFormatNotScanned     VulnerabilityCheckState = "format_not_scanned"
+	VulnerabilityCheckStateInternal             VulnerabilityCheckState = "internal"
+	VulnerabilityCheckStateNoAdvisoryData       VulnerabilityCheckState = "no_advisory_data"
+	VulnerabilityCheckStateNoDatabase           VulnerabilityCheckState = "no_database"
+	VulnerabilityCheckStateNoScanner            VulnerabilityCheckState = "no_scanner"
+	VulnerabilityCheckStateNotAnImage           VulnerabilityCheckState = "not_an_image"
+	VulnerabilityCheckStateNotChecked           VulnerabilityCheckState = "not_checked"
+	VulnerabilityCheckStateNotMatched           VulnerabilityCheckState = "not_matched"
+	VulnerabilityCheckStateOffInstallation      VulnerabilityCheckState = "off_installation"
+	VulnerabilityCheckStateOffRepository        VulnerabilityCheckState = "off_repository"
+	VulnerabilityCheckStateOverLimits           VulnerabilityCheckState = "over_limits"
+	VulnerabilityCheckStatePending              VulnerabilityCheckState = "pending"
+	VulnerabilityCheckStateQueued               VulnerabilityCheckState = "queued"
+	VulnerabilityCheckStateScanFailed           VulnerabilityCheckState = "scan_failed"
+	VulnerabilityCheckStateScanning             VulnerabilityCheckState = "scanning"
+	VulnerabilityCheckStateUnknownUpstream      VulnerabilityCheckState = "unknown_upstream"
+	VulnerabilityCheckStateUnreadable           VulnerabilityCheckState = "unreadable"
 )
 
 // Valid indicates whether the value is a known member of the VulnerabilityCheckState enum.
 func (e VulnerabilityCheckState) Valid() bool {
 	switch e {
 	case VulnerabilityCheckStateChecked:
+		return true
+	case VulnerabilityCheckStateEcosystemNotImported:
 		return true
 	case VulnerabilityCheckStateFormatNotScanned:
 		return true
@@ -27154,7 +27157,8 @@ type VulnerabilityBlockReason string
 // vulnerability database for images is in use and the image waits for one, Q-VULN-298), `no_advisory_data` (a package's ecosystem's advisory data is incomplete). The
 // scan failed (`stateCode` has the code): `scan_failed` (it is tried again), `over_limits` (a bound of the scanning; an operator raises
 // it), `unreadable` (a release that reads it). Not checked by setting or by what it is: `off_installation` (the installation's scanning,
-// or for an image its image scanning, is off), `off_repository` (the repository's), `not_matched` (the repository's
+// or for an image its image scanning, is off), `ecosystem_not_imported` (the installation does not import the advisory data of the
+// package's ecosystem, `vulnerabilities.sources.osv.ecosystems` leaves it out, Q-VULN-344), `off_repository` (the repository's), `not_matched` (the repository's
 // `matchPublicAdvisories` is `never`), `unknown_upstream` (a remote whose upstream is no public registry of its format, R-VULN-010),
 // `internal` (a name of the organisation's own), `format_not_scanned` (a format without the vulnerability adapter: Debian, Ansible
 // Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
@@ -27175,7 +27179,8 @@ type VulnerabilityCoverageReason struct {
 	// vulnerability database for images is in use and the image waits for one, Q-VULN-298), `no_advisory_data` (a package's ecosystem's advisory data is incomplete). The
 	// scan failed (`stateCode` has the code): `scan_failed` (it is tried again), `over_limits` (a bound of the scanning; an operator raises
 	// it), `unreadable` (a release that reads it). Not checked by setting or by what it is: `off_installation` (the installation's scanning,
-	// or for an image its image scanning, is off), `off_repository` (the repository's), `not_matched` (the repository's
+	// or for an image its image scanning, is off), `ecosystem_not_imported` (the installation does not import the advisory data of the
+	// package's ecosystem, `vulnerabilities.sources.osv.ecosystems` leaves it out, Q-VULN-344), `off_repository` (the repository's), `not_matched` (the repository's
 	// `matchPublicAdvisories` is `never`), `unknown_upstream` (a remote whose upstream is no public registry of its format, R-VULN-010),
 	// `internal` (a name of the organisation's own), `format_not_scanned` (a format without the vulnerability adapter: Debian, Ansible
 	// Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
@@ -27451,7 +27456,8 @@ type VulnerabilityGrade struct {
 	// vulnerability database for images is in use and the image waits for one, Q-VULN-298), `no_advisory_data` (a package's ecosystem's advisory data is incomplete). The
 	// scan failed (`stateCode` has the code): `scan_failed` (it is tried again), `over_limits` (a bound of the scanning; an operator raises
 	// it), `unreadable` (a release that reads it). Not checked by setting or by what it is: `off_installation` (the installation's scanning,
-	// or for an image its image scanning, is off), `off_repository` (the repository's), `not_matched` (the repository's
+	// or for an image its image scanning, is off), `ecosystem_not_imported` (the installation does not import the advisory data of the
+	// package's ecosystem, `vulnerabilities.sources.osv.ecosystems` leaves it out, Q-VULN-344), `off_repository` (the repository's), `not_matched` (the repository's
 	// `matchPublicAdvisories` is `never`), `unknown_upstream` (a remote whose upstream is no public registry of its format, R-VULN-010),
 	// `internal` (a name of the organisation's own), `format_not_scanned` (a format without the vulnerability adapter: Debian, Ansible
 	// Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
@@ -27799,7 +27805,8 @@ type VulnerabilitySummary struct {
 
 		// NotCoveredReasons The repositories of `notCovered` by the state of R-VULN-039 that says why (Q-VULN-343): `format_not_scanned` (a format
 		// without the vulnerability adapter), `off_installation` (the installation's scanning, or for a repository of images its
-		// image scanning, is off), `off_repository` (the repository's), `not_matched` (its `matchPublicAdvisories` is `never`),
+		// image scanning, is off), `ecosystem_not_imported` (the installation does not import the advisory data of its ecosystem,
+		// Q-VULN-344), `off_repository` (the repository's), `not_matched` (its `matchPublicAdvisories` is `never`),
 		// `unknown_upstream` (a remote whose upstream is no public registry of its format). One entry per state that has a
 		// repository, the most repositories first, a tie in that order; the counts add up to `notCovered`, empty when it is zero.
 		NotCoveredReasons []VulnerabilityCoverageReason `json:"notCoveredReasons"`

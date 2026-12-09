@@ -25,6 +25,7 @@ export const CHECK_STATES = [
   'format_not_scanned',
   'not_an_image',
   'no_advisory_data',
+  'ecosystem_not_imported',
 ] as const;
 
 type Grade = Record<string, unknown>;

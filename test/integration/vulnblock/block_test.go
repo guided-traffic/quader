@@ -3,6 +3,7 @@
 package vulnblock
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"testing"
@@ -477,6 +478,46 @@ func TestR_VULN_015_MissingDataAppliesOnlyToVersionsInScope(t *testing.T) {
 	refused("the stored download")
 	if a := e.do(r, "GET", path, e.tokReader); a.Status != 200 {
 		t.Errorf("the not public remote after the data went incomplete again: %d %s", a.Status, a.Body)
+	}
+}
+
+// R-VULN-015, R-VULN-021, Q-VULN-344: an installation that imports npm's advisory data only reads a NuGet repository that blocks missing
+// data as not covered, in the report and at the gate alike, because both read the one import list: the summary counts it under
+// ecosystem_not_imported, not as waiting for data, and its download is served while NuGet's data is not there; the npm repository of
+// the same settings is still refused while npm's data is missing. Integration, one replica, one package of bytes per format.
+func TestR_VULN_015_AnEcosystemTheInstallationDoesNotImportIsNotCoveredInTheReportAndAtTheGate(t *testing.T) {
+	e := newEnv(t, options{})
+	r := e.replica("web-1", `QUADER_VULNERABILITIES_SOURCES_OSV_ECOSYSTEMS=["npm"]`)
+	e.states.set("npm", advisory.DataState{})
+	e.states.set("NuGet", advisory.DataState{})
+	e.push(r, rNuGetStrict, "Contoso.Json.Codecs", "1.0.0")
+	e.publish(r, rBlockMD, mal, "1.0.0")
+	if a := e.do(r, "GET", nupkgPath(rNuGetStrict, "Contoso.Json.Codecs", "1.0.0"), e.tokReader); a.Status != 200 {
+		t.Errorf("the ecosystem not imported, refused: %d %s", a.Status, a.Body)
+	}
+	if a := e.do(r, "GET", tgzPath(rBlockMD, mal, "1.0.0"), e.tokReader); a.Status != http.StatusForbidden || npmError(t, a)["code"] != errs.CodeVulnerabilityDataMissing {
+		t.Errorf("the imported ecosystem without its data: %d %s, want refused for missing data", a.Status, a.Body)
+	}
+	a := e.do(r, "GET", "/api/v1/vulnerabilities/summary?repository=it/"+rNuGetStrict, e.tokReader)
+	if a.Status != 200 {
+		t.Fatalf("summary: %d %s", a.Status, a.Body)
+	}
+	var s struct {
+		Coverage struct {
+			PendingData       int `json:"pendingData"`
+			NotCovered        int `json:"notCovered"`
+			NotCoveredReasons []struct {
+				State string `json:"state"`
+				Count int    `json:"count"`
+			} `json:"notCoveredReasons"`
+		} `json:"coverage"`
+	}
+	if err := json.Unmarshal(a.Body, &s); err != nil {
+		t.Fatal(err)
+	}
+	c := s.Coverage
+	if c.PendingData != 0 || c.NotCovered != 1 || len(c.NotCoveredReasons) != 1 || c.NotCoveredReasons[0].State != string(vuln.CheckEcosystemNotImported) {
+		t.Errorf("coverage = %+v, want one repository not covered because its ecosystem is not imported", c)
 	}
 }
 

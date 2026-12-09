@@ -6567,7 +6567,7 @@
                 },
                 "ecosystems": {
                   "default": [],
-                  "description": "OSV ecosystems to import. Empty: every ecosystem of a format that has the vulnerability adapter in this release (npm, NuGet). The list may only narrow that set; an ecosystem without an adapter is refused.",
+                  "description": "OSV ecosystems to import. Empty: every ecosystem of a format that has the vulnerability adapter in this release (npm, NuGet). The list may only narrow that set; an ecosystem without an adapter is refused. A repository of an ecosystem left out is not covered: it never waits for advisory data, and onMissingData block does not refuse its versions.",
                   "items": {
                     "type": "string"
                   },

@@ -12,11 +12,12 @@ import (
 )
 
 // R-VULN-039, Q-VULN-274: a version that is not checked says why, from the repository alone, in the order a reader acts on it: what the
-// version is (a format without the adapter, a virtual repository), the installation's switch (for an image also the image scanning's),
-// the repository's, the scope of R-VULN-010 (internal, never matched, an upstream that is no public registry), and the data of its
-// ecosystem (an image the database for images, a package its advisory data). Unit, microseconds.
+// version is (a format without the adapter, a virtual repository), the installation's switch (for an image also the image scanning's)
+// and its import of the ecosystem's advisory data (Q-VULN-344), the repository's switch, the scope of R-VULN-010 (internal, never
+// matched, an upstream that is no public registry), and the data of its ecosystem (an image the database for images, a package its
+// advisory data). Unit, microseconds.
 func TestR_VULN_039_ARepositorySaysWhyItsVersionsAreNotChecked(t *testing.T) {
-	on := coverFacts{Ecosystem: "npm", Installation: true, Images: true, Repository: true, Complete: true}
+	on := coverFacts{Ecosystem: "npm", Installation: true, Images: true, Imported: true, Repository: true, Complete: true}
 	image := on
 	image.Ecosystem = advisory.EcosystemOCI
 	with := func(f coverFacts, change func(*coverFacts)) coverFacts { change(&f); return f }
@@ -33,6 +34,10 @@ func TestR_VULN_039_ARepositorySaysWhyItsVersionsAreNotChecked(t *testing.T) {
 		{"the installation's scanning off", with(on, func(f *coverFacts) { f.Installation = false }), vuln.EvaluationNotCovered, vuln.CheckOffInstallation},
 		{"the image scanning off", with(image, func(f *coverFacts) { f.Images = false }), vuln.EvaluationNotCovered, vuln.CheckOffInstallation},
 		{"the image scanning off leaves packages", with(on, func(f *coverFacts) { f.Images = false }), vuln.EvaluationEvaluated, vuln.CheckChecked},
+		{"an ecosystem the installation does not import", with(on, func(f *coverFacts) { f.Imported = false }), vuln.EvaluationNotCovered, vuln.CheckEcosystemNotImported},
+		{"not imported, never waiting for its data", with(on, func(f *coverFacts) { f.Imported, f.Complete = false, false }), vuln.EvaluationNotCovered, vuln.CheckEcosystemNotImported},
+		{"not imported before the repository's switch", with(on, func(f *coverFacts) { f.Imported, f.Repository = false, false }), vuln.EvaluationNotCovered, vuln.CheckEcosystemNotImported},
+		{"the installation's switch before the import", with(on, func(f *coverFacts) { f.Imported, f.Installation = false, false }), vuln.EvaluationNotCovered, vuln.CheckOffInstallation},
 		{"the repository's scanning off", with(on, func(f *coverFacts) { f.Repository = false }), vuln.EvaluationNotCovered, vuln.CheckOffRepository},
 		{"an internal name", with(on, func(f *coverFacts) { f.Scope = evaluate.ScopeInternal }), vuln.EvaluationInternal, vuln.CheckInternal},
 		{"never matched", with(on, func(f *coverFacts) { f.Scope, f.MatchNever = evaluate.ScopeNotCovered, true }), vuln.EvaluationNotCovered, vuln.CheckNotMatched},

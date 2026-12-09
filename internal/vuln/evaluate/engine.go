@@ -39,6 +39,10 @@ type Options struct {
 	Metrics *vmetrics.Metrics
 	// Ecosystems are the ecosystems of the formats that have the adapter.
 	Ecosystems []Ecosystem
+	// Imports are the ecosystems whose advisory data the installation imports (vuln.Imported, vulnerabilities.sources.osv.ecosystems);
+	// empty imports every ecosystem. A version of another ecosystem is not covered (Q-VULN-344): its data never comes, so the
+	// missing-data rule never holds it.
+	Imports []string
 	// Enabled is vulnerabilities.enabled, Enforcement vulnerabilities.enforcement.
 	Enabled     bool
 	Enforcement vuln.Enforcement

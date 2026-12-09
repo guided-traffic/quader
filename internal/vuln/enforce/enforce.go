@@ -61,6 +61,9 @@ type Options struct {
 	// scope. A repository that is not covered is never refused for missing data (R-VULN-015, Q-VULN-75). Nil covers every
 	// repository, which is the fail-closed answer.
 	Covered func(repository.Repository) bool
+	// Imports are the ecosystems whose advisory data the installation imports (vuln.Imported): a repository of another ecosystem is
+	// not covered, its data never comes, so it is never refused for missing data (Q-VULN-344). Empty imports every ecosystem.
+	Imports []string
 	// NameDecides reports whether the namespace claims decide the scope of a version of the repository by its name (R-VULN-010:
 	// a local repository with matchPublicAdvisories auto); nil decides none by name.
 	NameDecides func(repository.Repository) bool
@@ -120,7 +123,7 @@ func (e *Enforcer) PolicyOf(r repository.Repository) vuln.Policy {
 		return vuln.Policy{}
 	}
 	p := r.VulnerabilityPolicy(e.o.Enabled, e.o.Enforcement)
-	p.Covered = e.o.Covered == nil || e.o.Covered(r)
+	p.Covered = vuln.Imported(e.o.Imports, p.Ecosystem) && (e.o.Covered == nil || e.o.Covered(r))
 	if e.o.NameDecides != nil && e.o.NameDecides(r) {
 		p.ClaimFormat = r.Format
 	}

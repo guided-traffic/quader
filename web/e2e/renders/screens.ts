@@ -3835,7 +3835,8 @@ async function* vulnerabilitiesTab(page: Page): AsyncGenerator<string> {
  * administrator reads the banners with their link to the advisory sources; a reader who cannot act on them finds the same facts in
  * the report's closed section **About these counts**, with the coverage line. The database for images is not imported either, and is
  * named as what it is, never as advisory data, in its banner and in the coverage line's part for the repositories of images waiting
- * for it (Q-VULN-273). Three repositories are not covered, for two reasons, which the line lists under it (Q-UI-1870).
+ * for it (Q-VULN-273). Four repositories are not covered, for three reasons, which the line lists under it (Q-UI-1870), the longest
+ * an ecosystem whose advisory data the installation does not import (Q-VULN-344).
  */
 async function* staleAdvisories(page: Page): AsyncGenerator<string> {
   const summary = '**/api/v1/vulnerabilities/summary?**';
@@ -3844,10 +3845,11 @@ async function* staleAdvisories(page: Page): AsyncGenerator<string> {
     coverage: {
       ...(b['coverage'] as Record<string, number>),
       pendingDatabase: 1,
-      // Why the repositories are not covered (Q-UI-1870): two reasons, the plural and the singular.
-      notCovered: 3,
+      // Why the repositories are not covered (Q-UI-1870): three reasons, the plural and the singular.
+      notCovered: 4,
       notCoveredReasons: [
         { state: 'format_not_scanned', count: 2 },
+        { state: 'ecosystem_not_imported', count: 1 },
         { state: 'unknown_upstream', count: 1 },
       ],
     },

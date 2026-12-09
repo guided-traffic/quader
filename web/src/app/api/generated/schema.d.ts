@@ -22694,7 +22694,8 @@ export interface components {
          *     vulnerability database for images is in use and the image waits for one, Q-VULN-298), `no_advisory_data` (a package's ecosystem's advisory data is incomplete). The
          *     scan failed (`stateCode` has the code): `scan_failed` (it is tried again), `over_limits` (a bound of the scanning; an operator raises
          *     it), `unreadable` (a release that reads it). Not checked by setting or by what it is: `off_installation` (the installation's scanning,
-         *     or for an image its image scanning, is off), `off_repository` (the repository's), `not_matched` (the repository's
+         *     or for an image its image scanning, is off), `ecosystem_not_imported` (the installation does not import the advisory data of the
+         *     package's ecosystem, `vulnerabilities.sources.osv.ecosystems` leaves it out, Q-VULN-344), `off_repository` (the repository's), `not_matched` (the repository's
          *     `matchPublicAdvisories` is `never`), `unknown_upstream` (a remote whose upstream is no public registry of its format, R-VULN-010),
          *     `internal` (a name of the organisation's own), `format_not_scanned` (a format without the vulnerability adapter: Debian, Ansible
          *     Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
@@ -22704,7 +22705,7 @@ export interface components {
          *     `pending` and `not_checked` are never answered to a caller with a credential.
          * @enum {string}
          */
-        VulnerabilityCheckState: "checked" | "queued" | "scanning" | "no_scanner" | "no_database" | "no_advisory_data" | "scan_failed" | "over_limits" | "unreadable" | "off_installation" | "off_repository" | "not_matched" | "unknown_upstream" | "internal" | "format_not_scanned" | "not_an_image" | "pending" | "not_checked";
+        VulnerabilityCheckState: "checked" | "queued" | "scanning" | "no_scanner" | "no_database" | "no_advisory_data" | "scan_failed" | "over_limits" | "unreadable" | "off_installation" | "ecosystem_not_imported" | "off_repository" | "not_matched" | "unknown_upstream" | "internal" | "format_not_scanned" | "not_an_image" | "pending" | "not_checked";
         /** @description A reason why repositories are not covered, with how many it holds (R-VULN-021, Q-VULN-343). */
         VulnerabilityCoverageReason: {
             state: components["schemas"]["VulnerabilityCheckState"];
@@ -22742,7 +22743,8 @@ export interface components {
                 /**
                  * @description The repositories of `notCovered` by the state of R-VULN-039 that says why (Q-VULN-343): `format_not_scanned` (a format
                  *     without the vulnerability adapter), `off_installation` (the installation's scanning, or for a repository of images its
-                 *     image scanning, is off), `off_repository` (the repository's), `not_matched` (its `matchPublicAdvisories` is `never`),
+                 *     image scanning, is off), `ecosystem_not_imported` (the installation does not import the advisory data of its ecosystem,
+                 *     Q-VULN-344), `off_repository` (the repository's), `not_matched` (its `matchPublicAdvisories` is `never`),
                  *     `unknown_upstream` (a remote whose upstream is no public registry of its format). One entry per state that has a
                  *     repository, the most repositories first, a tie in that order; the counts add up to `notCovered`, empty when it is zero.
                  */

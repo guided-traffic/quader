@@ -50,6 +50,8 @@ const (
 	// rBlockMD is a local repository with onMissingData block whose versions are in scope whatever their claims
 	// (matchPublicAdvisories always): with auto, the name its first publish claims is internal and served (Q-VULN-75).
 	rBlockMD = "npm-strict"
+	// rNuGetStrict is the NuGet repository of the same settings, for an installation that does not import NuGet's data (Q-VULN-344).
+	rNuGetStrict = "nuget-strict"
 	// rPrivate is a remote repository whose upstream is not public (matchPublicAdvisories auto, and the stub is no public
 	// upstream) with onMissingData block: its versions are never in scope.
 	rPrivate = "npm-remote-private"
@@ -146,6 +148,7 @@ func newEnv(t *testing.T, o options) *env {
 	st.Repository(rHidden, "local", "npm", `{}`)
 	st.Repository(rNuGet, "local", "nuget", `{}`)
 	st.Repository(rBlockMD, "local", "npm", `{"vulnerabilities":{"matchPublicAdvisories":"always","onMissingData":"block"}}`)
+	st.Repository(rNuGetStrict, "local", "nuget", `{"vulnerabilities":{"matchPublicAdvisories":"always","onMissingData":"block"}}`)
 	st.Repository(rRemote, "remote", "npm", e.remoteConfig(`{}`))
 	st.Repository("npm-remote-strict", "remote", "npm", e.remoteConfig(`{"vulnerabilities":{"matchPublicAdvisories":"always","onMissingData":"block"}}`))
 	st.Repository(rPrivate, "remote", "npm", e.remoteConfig(`{"vulnerabilities":{"onMissingData":"block"}}`))
@@ -158,8 +161,8 @@ func newEnv(t *testing.T, o options) *env {
 	}
 	virtual(rVirtual, rNPM, rRemote)
 	virtual(rTwin, rNPM, rNPMB)
-	st.Policy("readers", []string{"read"}, []string{rNPM, rNPMB, rNuGet, rRemote, rVirtual, rTwin, rBlockMD, "npm-remote-strict", rPrivate}, reader)
-	st.Policy("writers", []string{"read", "deploy", "delete"}, []string{rNPM, rNPMB, rHidden, rNuGet, rBlockMD}, rita)
+	st.Policy("readers", []string{"read"}, []string{rNPM, rNPMB, rNuGet, rRemote, rVirtual, rTwin, rBlockMD, "npm-remote-strict", rPrivate, rNuGetStrict}, reader)
+	st.Policy("writers", []string{"read", "deploy", "delete"}, []string{rNPM, rNPMB, rHidden, rNuGet, rBlockMD, rNuGetStrict}, rita)
 	st.Policy("fillers", []string{"read"}, []string{rRemote, rVirtual, rTwin, "npm-remote-strict", rPrivate}, rita)
 	return e
 }

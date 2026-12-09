@@ -39,6 +39,9 @@ const (
 
 	// CheckOffInstallation: the installation's scanning is off (vulnerabilities.enabled, or vulnerabilities.images.enabled for an image).
 	CheckOffInstallation CheckState = "off_installation"
+	// CheckEcosystemNotImported: a package of an ecosystem that vulnerabilities.sources.osv.ecosystems leaves out: the installation does
+	// not import its advisory data, so the data never comes (R-VULN-003, Q-VULN-344).
+	CheckEcosystemNotImported CheckState = "ecosystem_not_imported"
 	// CheckOffRepository: the repository's scanning is off (its member vulnerabilities.enabled).
 	CheckOffRepository CheckState = "off_repository"
 	// CheckNotMatched: the repository's setting matchPublicAdvisories is never.

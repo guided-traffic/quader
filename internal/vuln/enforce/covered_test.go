@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/vuln"
 )
@@ -63,6 +64,49 @@ func TestR_VULN_015_PolicyOfFillsCovered(t *testing.T) {
 	e := New(Options{Enabled: true, States: st, Covered: func(repository.Repository) bool { return false }})
 	if p := e.PolicyOf(r); p.Covered {
 		t.Error("the option's answer is not applied")
+	}
+}
+
+// R-VULN-015, Q-VULN-344: a repository of an ecosystem the installation does not import (left out of
+// vulnerabilities.sources.osv.ecosystems) is not covered: its data never comes, so onMissingData block refuses none of its versions, on
+// a stored item and on a miss, while a repository of an imported ecosystem stays refused. A finding still blocks it. Unit, microseconds.
+func TestR_VULN_015_AnEcosystemTheInstallationDoesNotImportIsNeverRefusedForMissingData(t *testing.T) {
+	cat := catalog.NewRegistry()
+	for _, f := range []struct{ id, eco string }{{"npm", "npm"}, {"nuget", "NuGet"}} {
+		cat.Register(catalog.Entry{Facts: catalog.Facts{
+			ID: catalog.ID(f.id), Classes: []catalog.Class{catalog.Local}, Layout: "plain", ProtocolBasePath: "/api/" + f.id + "/{project}/{key}/",
+			PatternSubject: catalog.SubjectPath,
+		}, Ecosystem: f.eco})
+	}
+	strict := []byte(`{"vulnerabilities":{"matchPublicAdvisories":"always","onMissingData":"block"}}`)
+	build := func(id int64, key, format string) repository.Repository {
+		r, err := repository.Build(id, 1, qr(key), repository.Local, format, strict, cat)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	npm, nuget := build(1, "npm-strict", "npm"), build(2, "nuget-strict", "nuget")
+	e := New(Options{Enabled: true, Imports: []string{"npm"}, States: states{"npm": {}, "NuGet": {}}, Evaluator: &evaluator{}})
+	ctx := context.Background()
+	p := e.PolicyOf(nuget)
+	if p.Ecosystem != "NuGet" || !p.Enabled || p.Covered || p.OnMissingData != vuln.MissingBlock {
+		t.Fatalf("policy of the ecosystem not imported = %+v, want enabled, blocking missing data, not covered", p)
+	}
+	if b := e.Decide(ctx, p, vuln.BlockRow{}, 7); b.Active() {
+		t.Errorf("a stored version refused for missing data: %+v", b)
+	}
+	if err := e.gate(ctx, p, Miss{Repo: nuget, Package: "Contoso.Json", Version: "1.0.0"}); err != nil {
+		t.Errorf("a miss refused for missing data: %v", err)
+	}
+	if b := e.Decide(ctx, p, malRow(), 7); !b.Refused() || b.Reason != vuln.BlockMalicious {
+		t.Errorf("a malicious finding: %+v, want refused", b)
+	}
+	if b := e.Decide(ctx, e.PolicyOf(npm), vuln.BlockRow{}, 7); b.Reason != vuln.BlockMissingData || !b.Refused() {
+		t.Errorf("the imported ecosystem without its data: %+v, want refused for missing data", b)
+	}
+	if p := New(Options{Enabled: true, States: states{}}).PolicyOf(nuget); !p.Covered {
+		t.Error("an enforcer without an import list does not cover every ecosystem")
 	}
 }
 

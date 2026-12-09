@@ -275,6 +275,10 @@ export function notCoveredReasonText(state: VulnerabilityCheckState, count: numb
       return one
         ? $localize`:@@vuln.coverage.reason.off-installation-one:1 is not scanned because scanning is off for this installation`
         : $localize`:@@vuln.coverage.reason.off-installation:${count}:count: are not scanned because scanning is off for this installation`;
+    case 'ecosystem_not_imported':
+      return one
+        ? $localize`:@@vuln.coverage.reason.not-imported-one:1 is not scanned because this installation does not import the advisory data of its ecosystem`
+        : $localize`:@@vuln.coverage.reason.not-imported:${count}:count: are not scanned because this installation does not import the advisory data of their ecosystem`;
     case 'off_repository':
       return one
         ? $localize`:@@vuln.coverage.reason.off-repository-one:1 has scanning switched off in its own settings`

@@ -93,7 +93,7 @@ func TestR_VULN_015_EvaluateMissAppliesTheRuleOfTheDownloadAndWritesNothing(t *t
 }
 
 // R-VULN-015: blockMalicious false turns the malicious block off in the repository, and onMissingData block refuses a version
-// while the ecosystem's data was never imported completely.
+// while the ecosystem's data was never imported completely, unless the installation does not import the ecosystem at all.
 func TestR_VULN_015_EvaluateMissReadsTheRepositoryPolicyAndTheDataState(t *testing.T) {
 	e := newEnv(t)
 	e.addAdvisory("npm", "MAL-2026-1234", "", "malicious", "critical")
@@ -122,5 +122,17 @@ func TestR_VULN_015_EvaluateMissReadsTheRepositoryPolicyAndTheDataState(t *testi
 	}
 	if b, err := svc.EvaluateMiss(ctx, vuln.Miss{Repo: qr("npm-remote"), Format: "npm", Name: "quader-test-mal", Version: "1.0.0"}); err != nil || b.Reason != vuln.BlockMalicious {
 		t.Errorf("malicious again: %+v, %v", b, err)
+	}
+	// Q-VULN-344: an installation that does not import npm's data never gets it, so the miss is not covered: missing data refuses nothing
+	// and the upstream catalogue says not covered, while an advisory an earlier import left still blocks.
+	notImported := e.service(evaluate.Options{Imports: []string{"NuGet"}})
+	if b, err := notImported.EvaluateMiss(ctx, vuln.Miss{Repo: qr("npm-remote"), Format: "npm", Name: "left-pad", Version: "1.3.0"}); err != nil || b.Active() {
+		t.Errorf("an ecosystem not imported, refused for missing data: %+v, %v", b, err)
+	}
+	if b, err := notImported.EvaluateMiss(ctx, vuln.Miss{Repo: qr("npm-remote"), Format: "npm", Name: "quader-test-mal", Version: "1.0.0"}); err != nil || b.Reason != vuln.BlockMalicious {
+		t.Errorf("an ecosystem not imported, an advisory left by an earlier import: %+v, %v", b, err)
+	}
+	if notImported.Covers("npm") || !notImported.Covers("nuget") || !svc.Covers("npm") {
+		t.Error("Covers does not follow the import list")
 	}
 }

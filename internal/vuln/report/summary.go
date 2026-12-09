@@ -42,14 +42,16 @@ func notCoveredRank(s vuln.CheckState) int {
 		return 0
 	case vuln.CheckOffInstallation:
 		return 1
-	case vuln.CheckOffRepository:
+	case vuln.CheckEcosystemNotImported:
 		return 2
-	case vuln.CheckNotMatched:
+	case vuln.CheckOffRepository:
 		return 3
-	case vuln.CheckUnknownUpstream:
+	case vuln.CheckNotMatched:
 		return 4
+	case vuln.CheckUnknownUpstream:
+		return 5
 	}
-	return 5
+	return 6
 }
 
 // add counts one repository of the ecosystem by its evaluation state and, for one that is not covered, by the state that says why.

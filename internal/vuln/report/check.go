@@ -51,6 +51,8 @@ type coverFacts struct {
 	Virtual   bool
 	// Installation is vulnerabilities.enabled, Images vulnerabilities.images.enabled, Repository the repository's own switch.
 	Installation, Images, Repository bool
+	// Imported says that the installation imports the ecosystem's advisory data (vuln.Imported, vulnerabilities.sources.osv.ecosystems).
+	Imported bool
 	// Scope is the scope of R-VULN-010 for the name; MatchNever the repository's matchPublicAdvisories never.
 	Scope      evaluate.Scope
 	MatchNever bool
@@ -59,8 +61,9 @@ type coverFacts struct {
 }
 
 // coverOf is the evaluation state of a repository's versions (R-VULN-001) and the cause of one that is not evaluated (Q-VULN-274), in the
-// order a reader acts on them: what the version is, the switches, the scope, the data. An image's checked state is refined by its scans
-// (imageCheck).
+// order a reader acts on them: what the version is, the switches, the scope, the data. An ecosystem whose advisory data the installation
+// does not import is the installation's choice, decided beside its switch (Q-VULN-344): its data never comes, so it is not covered, never
+// waiting for data. An image's checked state is refined by its scans (imageCheck).
 func coverOf(f coverFacts) (vuln.Evaluation, vuln.CheckState) {
 	image := f.Ecosystem == advisory.EcosystemOCI
 	switch {
@@ -68,6 +71,8 @@ func coverOf(f coverFacts) (vuln.Evaluation, vuln.CheckState) {
 		return vuln.EvaluationNotCovered, vuln.CheckFormatNotScanned
 	case !f.Installation || (image && !f.Images):
 		return vuln.EvaluationNotCovered, vuln.CheckOffInstallation
+	case !f.Imported:
+		return vuln.EvaluationNotCovered, vuln.CheckEcosystemNotImported
 	case !f.Repository:
 		return vuln.EvaluationNotCovered, vuln.CheckOffRepository
 	}
@@ -97,8 +102,9 @@ func (s *Service) coverage(ctx context.Context, r repository.Repository, name st
 		Ecosystem: r.VulnerabilityEcosystem(), Virtual: r.Class == repository.Virtual, Installation: s.cfg.Enabled, Images: s.cfg.ImagesEnabled,
 		Repository: settings.Enabled, MatchNever: settings.MatchPublicAdvisories == vuln.MatchNever,
 	}
+	f.Imported = vuln.Imported(s.cfg.Ecosystems, f.Ecosystem)
 	f.Complete = data[f.Ecosystem].Complete
-	if f.Ecosystem != "" && !f.Virtual && f.Installation && f.Repository {
+	if f.Ecosystem != "" && !f.Virtual && f.Installation && f.Imported && f.Repository {
 		// An error of the rule leaves the name matched, as the evaluation does: a rule that cannot read a claim withholds less.
 		f.Scope, _, _ = evaluate.ScopeOf(ctx, r, name, s.rule, s.cfg.PublicUpstreams)
 	}

@@ -1,6 +1,8 @@
 package vuln
 
 import (
+	"slices"
+
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 )
@@ -32,14 +34,24 @@ type Policy struct {
 	BlockMalicious bool
 	OnMissingData  OnMissingData
 	// Covered is true when versions of the repository can be in scope of public advisories, as the repository's settings and
-	// upstream alone say (R-VULN-010). Only a covered policy can be pending data: a repository whose versions are never
-	// evaluated (a remote whose upstream is not public, a local one with matchPublicAdvisories never) is never refused for
-	// missing data (R-VULN-015, Q-VULN-75). The enforcer fills it; a policy built elsewhere leaves it false.
+	// upstream alone say (R-VULN-010), and the installation imports the advisory data of its ecosystem (Imported). Only a covered
+	// policy can be pending data: a repository whose versions are never evaluated (a remote whose upstream is not public, a local
+	// one with matchPublicAdvisories never, an ecosystem whose data the installation does not import) is never refused for missing
+	// data (R-VULN-015, Q-VULN-75, Q-VULN-344). The enforcer fills it; a policy built elsewhere leaves it false.
 	Covered bool
 	// ClaimFormat is the format of a repository whose versions' scope the namespace claims decide by name (a local repository
 	// with matchPublicAdvisories auto, R-VULN-010): a claimed name is internal and needs no advisory data. Empty when the
 	// repository alone decides. The enforcer fills it.
 	ClaimFormat string
+}
+
+// Imported reports whether the installation imports the advisory data of the ecosystem (R-VULN-003, Q-VULN-344). imports is the list
+// the OSV source imports (config VulnerabilityOSV.EffectiveEcosystems), read once at the start: the one list the report, the gate and the
+// evaluation of a replica are given, so that they never disagree. An empty list imports every ecosystem, as the configuration's empty
+// list does. The ecosystem of images is never on the list: its data is the image scanning's database (R-VULN-035), which
+// vulnerabilities.images.enabled switches.
+func Imported(imports []string, ecosystem string) bool {
+	return len(imports) == 0 || ecosystem == advisory.EcosystemOCI || slices.Contains(imports, ecosystem)
 }
 
 // PolicyFor resolves the repository's member for its format's ecosystem and the installation's switches.

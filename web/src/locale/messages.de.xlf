@@ -71577,9 +71577,27 @@
         <target><ph id="0" equiv="count" disp="count"/> werden nicht geprüft, weil die Prüfung für diese Installation ausgeschaltet ist</target>
       </segment>
     </unit>
-    <unit id="vuln.coverage.reason.off-repository-one">
+    <unit id="vuln.coverage.reason.not-imported-one">
       <notes>
         <note category="location">src/app/features/vulnerabilities/report-summary.ts:280</note>
+      </notes>
+      <segment>
+        <source>1 is not scanned because this installation does not import the advisory data of its ecosystem</source>
+        <target>1 wird nicht geprüft, weil diese Installation die Advisory-Daten seines Ökosystems nicht importiert</target>
+      </segment>
+    </unit>
+    <unit id="vuln.coverage.reason.not-imported">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:281</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="count"/> are not scanned because this installation does not import the advisory data of their ecosystem</source>
+        <target><ph id="0" equiv="count" disp="count"/> werden nicht geprüft, weil diese Installation die Advisory-Daten ihres Ökosystems nicht importiert</target>
+      </segment>
+    </unit>
+    <unit id="vuln.coverage.reason.off-repository-one">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:284</note>
       </notes>
       <segment>
         <source>1 has scanning switched off in its own settings</source>
@@ -71588,7 +71606,7 @@
     </unit>
     <unit id="vuln.coverage.reason.off-repository">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:281</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:285</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> have scanning switched off in their own settings</source>
@@ -71597,7 +71615,7 @@
     </unit>
     <unit id="vuln.coverage.reason.not-matched-one">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:284</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:288</note>
       </notes>
       <segment>
         <source>1 is set not to match public advisories</source>
@@ -71606,7 +71624,7 @@
     </unit>
     <unit id="vuln.coverage.reason.not-matched">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:285</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:289</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> are set not to match public advisories</source>
@@ -71615,7 +71633,7 @@
     </unit>
     <unit id="vuln.coverage.reason.unknown-upstream-one">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:288</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:292</note>
       </notes>
       <segment>
         <source>1 has an upstream that is not a known public registry</source>
@@ -71624,7 +71642,7 @@
     </unit>
     <unit id="vuln.coverage.reason.unknown-upstream">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:289</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:293</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="count"/> have an upstream that is not a known public registry</source>
@@ -71633,7 +71651,7 @@
     </unit>
     <unit id="vuln.banner.image-database-pending">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:303</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:307</note>
       </notes>
       <segment>
         <source>No vulnerability database for images has been imported yet. Images are not scanned until it has.</source>
@@ -71642,7 +71660,7 @@
     </unit>
     <unit id="vuln.banner.image-database-stale">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:310</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:314</note>
       </notes>
       <segment>
         <source>The vulnerability database for images is stale, it was last synchronised <ph id="0" equiv="age" disp="age"/>.</source>
@@ -71651,7 +71669,7 @@
     </unit>
     <unit id="vuln.banner.pending">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:330</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:334</note>
       </notes>
       <segment>
         <source>The advisory data of <ph id="0" equiv="ecosystem" disp="d.ecosystem"/> has not been imported completely yet. Versions of <ph id="1" equiv="ecosystemAgain" disp="d.ecosystem"/> are not evaluated until it has.</source>
@@ -71660,7 +71678,7 @@
     </unit>
     <unit id="vuln.banner.stale">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:336</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:340</note>
       </notes>
       <segment>
         <source>The advisory data of <ph id="0" equiv="ecosystem" disp="d.ecosystem"/> is stale, it was last synchronised <ph id="1" equiv="age" disp="age"/>.</source>
@@ -71669,7 +71687,7 @@
     </unit>
     <unit id="vuln.banner.failing-one">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:347</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:351</note>
       </notes>
       <segment>
         <source>The last synchronisation of <ph id="0" equiv="ecosystem" disp="name"/> failed.</source>
@@ -71678,7 +71696,7 @@
     </unit>
     <unit id="vuln.banner.failing">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:348</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:352</note>
       </notes>
       <segment>
         <source>The last <ph id="0" equiv="failures" disp="s.failures"/> synchronisations of <ph id="1" equiv="ecosystem" disp="name"/> failed.</source>
@@ -80002,9 +80020,18 @@
         <target>Keine Schwachstellen-Advisories</target>
       </segment>
     </unit>
+    <unit id="vuln.check.summary.not-imported">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:164</note>
+      </notes>
+      <segment>
+        <source>Vulnerability advisories not imported</source>
+        <target>Schwachstellen-Advisories nicht importiert</target>
+      </segment>
+    </unit>
     <unit id="vuln.check.summary.failed">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:166</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:168</note>
       </notes>
       <segment>
         <source>Vulnerability scan failed</source>
@@ -80013,7 +80040,7 @@
     </unit>
     <unit id="vuln.check.summary.off">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:170</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:172</note>
       </notes>
       <segment>
         <source>Vulnerability scan off</source>
@@ -80022,7 +80049,7 @@
     </unit>
     <unit id="vuln.check.summary.not-matched">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:175</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:177</note>
       </notes>
       <segment>
         <source>Vulnerabilities not matched</source>
@@ -80031,7 +80058,7 @@
     </unit>
     <unit id="vuln.check.summary.not-an-image">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:177</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:179</note>
       </notes>
       <segment>
         <source>Vulnerabilities not scanned (no image)</source>
@@ -80040,7 +80067,7 @@
     </unit>
     <unit id="vuln.check.summary.pending">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:179</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:181</note>
       </notes>
       <segment>
         <source>Vulnerabilities not checked yet</source>
@@ -80049,7 +80076,7 @@
     </unit>
     <unit id="vuln.check.summary.not-checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:181</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:183</note>
       </notes>
       <segment>
         <source>Vulnerabilities unchecked</source>
@@ -80058,7 +80085,7 @@
     </unit>
     <unit id="vuln.check.summary.not-scanned">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:183</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:185</note>
       </notes>
       <segment>
         <source>Vulnerabilities not scanned</source>
@@ -80067,7 +80094,7 @@
     </unit>
     <unit id="vuln.grade.rule.s-image">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:200</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:202</note>
       </notes>
       <segment>
         <source>No known vulnerabilities, and the OS is supported</source>
@@ -80076,7 +80103,7 @@
     </unit>
     <unit id="vuln.grade.rule.s">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:201</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:203</note>
       </notes>
       <segment>
         <source>No known vulnerabilities</source>
@@ -80085,7 +80112,7 @@
     </unit>
     <unit id="vuln.grade.rule.a">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:203</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:205</note>
       </notes>
       <segment>
         <source>Only Low or Unknown, at most <ph id="0" equiv="max" disp="GRADE_A_MAX_LOW"/></source>
@@ -80094,7 +80121,7 @@
     </unit>
     <unit id="vuln.grade.rule.b-medium">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:206</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:208</note>
       </notes>
       <segment>
         <source>Medium found, no High or Critical</source>
@@ -80103,7 +80130,7 @@
     </unit>
     <unit id="vuln.grade.rule.b-low">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:207</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:209</note>
       </notes>
       <segment>
         <source>More than <ph id="0" equiv="max" disp="GRADE_A_MAX_LOW"/> Low or Unknown</source>
@@ -80112,7 +80139,7 @@
     </unit>
     <unit id="vuln.grade.rule.c">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:209</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:211</note>
       </notes>
       <segment>
         <source>High found, no Critical</source>
@@ -80121,7 +80148,7 @@
     </unit>
     <unit id="vuln.grade.rule.c-runtime-eol">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:211</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:213</note>
       </notes>
       <segment>
         <source>Runtime end of life: no more security updates for the runtime it needs</source>
@@ -80130,7 +80157,7 @@
     </unit>
     <unit id="vuln.grade.rule.c-eosl">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:212</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:214</note>
       </notes>
       <segment>
         <source>OS end of life: no more security updates, the scan may miss vulnerabilities</source>
@@ -80139,7 +80166,7 @@
     </unit>
     <unit id="vuln.grade.rule.d">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:214</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:216</note>
       </notes>
       <segment>
         <source>1 to <ph id="0" equiv="max" disp="GRADE_D_MAX_CRITICAL"/> Critical</source>
@@ -80148,7 +80175,7 @@
     </unit>
     <unit id="vuln.grade.rule.e">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:216</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:218</note>
       </notes>
       <segment>
         <source>More than <ph id="0" equiv="max" disp="GRADE_D_MAX_CRITICAL"/> Critical</source>
@@ -80157,7 +80184,7 @@
     </unit>
     <unit id="vuln.check.word.checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:229</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:231</note>
       </notes>
       <segment>
         <source>Checked</source>
@@ -80166,7 +80193,7 @@
     </unit>
     <unit id="vuln.check.word.queued">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:231</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:233</note>
       </notes>
       <segment>
         <source>Queued</source>
@@ -80175,7 +80202,7 @@
     </unit>
     <unit id="vuln.check.word.scanning">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:233</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:235</note>
       </notes>
       <segment>
         <source>Scanning</source>
@@ -80184,7 +80211,7 @@
     </unit>
     <unit id="vuln.check.word.no-scanner">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:235</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:237</note>
       </notes>
       <segment>
         <source>No scanner</source>
@@ -80193,7 +80220,7 @@
     </unit>
     <unit id="vuln.check.word.no-database">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:237</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:239</note>
       </notes>
       <segment>
         <source>No database</source>
@@ -80202,16 +80229,25 @@
     </unit>
     <unit id="vuln.check.word.no-advisory-data">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:239</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:241</note>
       </notes>
       <segment>
         <source>No advisory data</source>
         <target>Keine Advisory-Daten</target>
       </segment>
     </unit>
-    <unit id="vuln.check.word.failed">
+    <unit id="vuln.check.word.not-imported">
       <notes>
         <note category="location">src/app/shared/vulnerability/grade-words.ts:243</note>
+      </notes>
+      <segment>
+        <source>Not imported</source>
+        <target>Nicht importiert</target>
+      </segment>
+    </unit>
+    <unit id="vuln.check.word.failed">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:247</note>
       </notes>
       <segment>
         <source>Scan failed</source>
@@ -80220,7 +80256,7 @@
     </unit>
     <unit id="vuln.check.word.off">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:247</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:251</note>
       </notes>
       <segment>
         <source>Scanning off</source>
@@ -80229,7 +80265,7 @@
     </unit>
     <unit id="vuln.check.word.unknown-upstream">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:249</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:253</note>
       </notes>
       <segment>
         <source>Not matched</source>
@@ -80238,7 +80274,7 @@
     </unit>
     <unit id="vuln.check.word.internal">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:251</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:255</note>
       </notes>
       <segment>
         <source>Internal</source>
@@ -80247,7 +80283,7 @@
     </unit>
     <unit id="vuln.check.word.not-an-image">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:253</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:257</note>
       </notes>
       <segment>
         <source>Not an image</source>
@@ -80256,7 +80292,7 @@
     </unit>
     <unit id="vuln.check.word.pending">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:256</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:260</note>
       </notes>
       <segment>
         <source>Not checked yet</source>
@@ -80265,7 +80301,7 @@
     </unit>
     <unit id="vuln.check.word.not-checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:258</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:262</note>
       </notes>
       <segment>
         <source>Not checked</source>
@@ -80274,7 +80310,7 @@
     </unit>
     <unit id="vuln.check.word.not-scanned">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:260</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:264</note>
       </notes>
       <segment>
         <source>Not scanned</source>
@@ -80283,7 +80319,7 @@
     </unit>
     <unit id="vuln.check.checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:308</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:312</note>
       </notes>
       <segment>
         <source>Checked for vulnerabilities</source>
@@ -80292,7 +80328,7 @@
     </unit>
     <unit id="vuln.check.queued-since">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:311</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:315</note>
       </notes>
       <segment>
         <source>Waits for its vulnerability scan since <ph id="0" equiv="time" disp="since"/>. It is scanned in turn, without anyone having to act.</source>
@@ -80301,7 +80337,7 @@
     </unit>
     <unit id="vuln.check.queued">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:312</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:316</note>
       </notes>
       <segment>
         <source>Waits for its vulnerability scan. It is scanned in turn, without anyone having to act.</source>
@@ -80310,7 +80346,7 @@
     </unit>
     <unit id="vuln.check.queued-reason">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:314</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:318</note>
       </notes>
       <segment>
         <source>Last attempt: <ph id="0" equiv="reason" disp="reason"/>.</source>
@@ -80319,7 +80355,7 @@
     </unit>
     <unit id="vuln.check.scanning-since">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:318</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:322</note>
       </notes>
       <segment>
         <source>Being scanned for vulnerabilities, since <ph id="0" equiv="time" disp="since"/>.</source>
@@ -80328,7 +80364,7 @@
     </unit>
     <unit id="vuln.check.scanning">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:319</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:323</note>
       </notes>
       <segment>
         <source>Being scanned for vulnerabilities.</source>
@@ -80337,7 +80373,7 @@
     </unit>
     <unit id="vuln.check.no-scanner">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:321</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:325</note>
       </notes>
       <segment>
         <source>No vulnerability scanner is connected, so it cannot be scanned now. It is scanned once one is.</source>
@@ -80346,7 +80382,7 @@
     </unit>
     <unit id="vuln.check.no-database">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:323</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:327</note>
       </notes>
       <segment>
         <source>No vulnerability database for images is in use, so it cannot be scanned now. It is scanned once one is imported.</source>
@@ -80355,7 +80391,7 @@
     </unit>
     <unit id="vuln.check.no-advisory-data">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:325</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:329</note>
       </notes>
       <segment>
         <source>The advisory data of its ecosystem has not been imported yet. It is checked once the data is there.</source>
@@ -80364,7 +80400,7 @@
     </unit>
     <unit id="vuln.check.scan-failed">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:327</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:331</note>
       </notes>
       <segment>
         <source>The scan did not finish and is tried again.</source>
@@ -80373,7 +80409,7 @@
     </unit>
     <unit id="vuln.check.over-limits">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:329</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:333</note>
       </notes>
       <segment>
         <source>The image exceeds the limits of the scan. It is scanned once an administrator raises them.</source>
@@ -80382,7 +80418,7 @@
     </unit>
     <unit id="vuln.check.unreadable">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:331</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:335</note>
       </notes>
       <segment>
         <source>The scan could not read the image. It is scanned again by a release of Quader that reads it.</source>
@@ -80391,16 +80427,25 @@
     </unit>
     <unit id="vuln.check.off-installation">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:333</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:337</note>
       </notes>
       <segment>
         <source>Vulnerability scanning is switched off for this installation.</source>
         <target>Die Schwachstellen&#xAD;prüfung ist für diese Installation ausgeschaltet.</target>
       </segment>
     </unit>
+    <unit id="vuln.check.not-imported">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:339</note>
+      </notes>
+      <segment>
+        <source>This installation does not import the advisory data of its ecosystem, so it is not checked. An administrator can add the ecosystem to the imported ones.</source>
+        <target>Diese Installation importiert die Advisory-Daten des Ökosystems nicht, daher wird nicht geprüft. Ein Administrator kann das Ökosystem zu den importierten hinzufügen.</target>
+      </segment>
+    </unit>
     <unit id="vuln.check.off-repository">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:335</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:341</note>
       </notes>
       <segment>
         <source>Vulnerability scanning is switched off for this repository.</source>
@@ -80409,7 +80454,7 @@
     </unit>
     <unit id="vuln.check.not-matched">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:337</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:343</note>
       </notes>
       <segment>
         <source>This repository is set not to match public advisories.</source>
@@ -80418,7 +80463,7 @@
     </unit>
     <unit id="vuln.check.unknown-upstream">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:339</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:345</note>
       </notes>
       <segment>
         <source>Its upstream is not a known public registry, so public advisories are not matched. The repository&apos;s settings can match them.</source>
@@ -80427,7 +80472,7 @@
     </unit>
     <unit id="vuln.check.internal">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:341</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:347</note>
       </notes>
       <segment>
         <source>An internal name: public advisories do not apply.</source>
@@ -80436,7 +80481,7 @@
     </unit>
     <unit id="vuln.check.not-an-image">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:343</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:349</note>
       </notes>
       <segment>
         <source>Not a container image: this kind of artifact is not scanned for vulnerabilities.</source>
@@ -80445,7 +80490,7 @@
     </unit>
     <unit id="vuln.check.pending">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:345</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:351</note>
       </notes>
       <segment>
         <source>This version has not been checked for vulnerabilities yet.</source>
@@ -80454,7 +80499,7 @@
     </unit>
     <unit id="vuln.check.not-checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:347</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:353</note>
       </notes>
       <segment>
         <source>This version is not checked for vulnerabilities.</source>
@@ -80463,7 +80508,7 @@
     </unit>
     <unit id="vuln.check.format-not-scanned">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:350</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:356</note>
       </notes>
       <segment>
         <source>Packages of this type are not scanned for vulnerabilities.</source>
@@ -80472,7 +80517,7 @@
     </unit>
     <unit id="vuln.grade.count.critical">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:362</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:368</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:26</note>
       </notes>
       <segment>
@@ -80482,7 +80527,7 @@
     </unit>
     <unit id="vuln.grade.count.high">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:363</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:369</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:28</note>
       </notes>
       <segment>
@@ -80492,7 +80537,7 @@
     </unit>
     <unit id="vuln.grade.count.medium">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:364</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:370</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:30</note>
       </notes>
       <segment>
@@ -80502,7 +80547,7 @@
     </unit>
     <unit id="vuln.grade.count.low">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:365</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:371</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:32</note>
       </notes>
       <segment>
@@ -80512,7 +80557,7 @@
     </unit>
     <unit id="vuln.grade.count.unknown">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:366</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:372</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:34</note>
       </notes>
       <segment>
@@ -80522,7 +80567,7 @@
     </unit>
     <unit id="vuln.col.help.package">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:389</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:395</note>
       </notes>
       <segment>
         <source>The grade of the newest version, from S (no known vulnerabilities) to E (more than 5 Critical); N/A when it is not checked, with the reason beside it. C at best when the OS of an image or the runtime a package needs is at its end of life. Open the grade for when, by what and against which data it was checked.</source>
@@ -80531,7 +80576,7 @@
     </unit>
     <unit id="vuln.col.help.version">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:390</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:396</note>
       </notes>
       <segment>
         <source>The grade of the version, from S (no known vulnerabilities) to E (more than 5 Critical); N/A when it is not checked, with the reason beside it. C at best when the OS of an image or the runtime a package needs is at its end of life. Open the grade for when, by what and against which data it was checked.</source>
@@ -80540,7 +80585,7 @@
     </unit>
     <unit id="repo.content.col.vulnerabilities">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:399</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:405</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
