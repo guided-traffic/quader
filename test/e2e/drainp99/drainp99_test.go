@@ -57,6 +57,7 @@ func TestR_HA_059_TheDrainIsHeldToTheLargerOfWarmUpAndPostDrain(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			v := judge(run(tc.warm, tc.drain, tc.post))
+			v.Floor = 0 // the rule of the two baselines alone; the floor is TestR_HA_059_TheDocumentsBoundHasAFloor's
 			if v.Warm.P99 != tc.warm || v.Drain.P99 != tc.drain || v.Post.P99 != tc.post {
 				t.Fatalf("p99 warm %s drain %s post %s, want %s %s %s", v.Warm.P99, v.Drain.P99, v.Post.P99, tc.warm, tc.drain, tc.post)
 			}
@@ -67,6 +68,34 @@ func TestR_HA_059_TheDrainIsHeldToTheLargerOfWarmUpAndPostDrain(t *testing.T) {
 				t.Errorf("counts warm %d drain %d post %d, want 1000 each", v.Warm.N, v.Drain.N, v.Post.N)
 			}
 		})
+	}
+}
+
+// TestR_HA_059_TheDocumentsBoundHasAFloor: the documents' bound is twice the baseline but at least DocumentFloor (Q-HA-542). The
+// night of 2026-12-08 (352 ms in the drain window against a warm-up of 159 ms and 143 ms after it, a quiet host) passes; a drain
+// whose cold renders take longer than the floor fails on a quiet host; above the floor the factor holds as before (2026-12-07).
+// The mix of every kind has no floor.
+func TestR_HA_059_TheDocumentsBoundHasAFloor(t *testing.T) {
+	for name, tc := range map[string]struct {
+		warm, drain, post time.Duration
+		bound             time.Duration
+		within            bool
+	}{
+		"the quiet night of 2026-12-08":         {159 * ms, 352 * ms, 143 * ms, time.Second, true},
+		"cold renders beyond the floor":         {159 * ms, 1200 * ms, 143 * ms, time.Second, false},
+		"a busy post-drain minute, 2026-12-07":  {497 * ms, 437 * ms, 1046 * ms, 2092 * ms, true},
+		"a regression above twice a busy night": {497 * ms, 2200 * ms, 1046 * ms, 2092 * ms, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			v := judge(run(tc.warm, tc.drain, tc.post))
+			if v.Bound() != tc.bound || v.Within() != tc.within {
+				t.Errorf("bound %s within %t, want %s %t", v.Bound(), v.Within(), tc.bound, tc.within)
+			}
+		})
+	}
+	all := Judge(run(159*ms, 352*ms, 143*ms), "", t0, t0.Add(time.Minute), t0.Add(2*time.Minute), t0.Add(3*time.Minute))
+	if all.Floor != 0 {
+		t.Errorf("the mix of every kind has the floor %s", all.Floor)
 	}
 }
 

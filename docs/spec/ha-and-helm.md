@@ -1902,7 +1902,8 @@ starts 3.5 minutes before the first eviction: its first 90 s fill the replicas' 
 - the p99 latency of k6's npm requests from the first eviction until 2 minutes after the last replacement is ready is at most
   twice the larger of the warm-up's p99 and the p99 of the post-drain window (from there until the load ends, about a minute), and
   so is the p99 of k6's document requests on their own against the same windows' documents (the tarballs of 1–5 MB set the p99 of
-  the mix); each window holds at least 1,000 requests, and the p99 of each role's phase is logged beside them
+  the mix), whose bound is at least 1 s ([Q-HA-542](#q-ha-542--the-documents-bound-of-the-drain-per-role-is-at-least-1-s)); each
+  window holds at least 1,000 requests, and the p99 of each role's phase is logged beside them
   ([Q-HA-497](#q-ha-497--the-drain-per-role-holds-its-p99-to-the-larger-of-the-warm-ups-and-the-post-drain-windows));
 - every acknowledged publish installs afterwards;
 - no transfer and no management call fails, and no download returns other bytes than were uploaded;
@@ -8875,7 +8876,8 @@ How (c) is applied (the development agent, 2026-11-05, after the first local run
   replaced replica rendered 22 documents again, and the tarballs set the p99 of the mix: in the first local run the documents' p99
   was 402 ms in the warm-up and 400 ms in the drain window, the tarballs' 1,063 and 1,108 ms, the mix's 834 and 838 ms. The drain
   per role therefore asks for the document of every package the fixture locks (`npmLoadOpts.allDocuments`; `TestNPMHA` keeps its
-  set), holds the documents' p99 to twice the warm-up's on its own, and checks that every replacement `packages` replica answered
+  set), holds the documents' p99 to twice the warm-up's on its own (at least 1 s since
+  [Q-HA-542](#q-ha-542--the-documents-bound-of-the-drain-per-role-is-at-least-1-s)), and checks that every replacement `packages` replica answered
   at least half of them with `200`, which shows that the cold caches were exercised.
 - k6 cycles through its 406 documents in order at 75 documents/s, so the warm-up starts after 90 s of load, 16 cycles in which a
   replica has missed a given document with a chance of about (2/3)^16 (0.15 %): a warm-up that still rendered every document once
@@ -13709,7 +13711,34 @@ runs 3 minutes after the drain, so a minute after the drain window is measured a
 a window below 1,000 requests, logs the p99 of each role's phase (from its first eviction to its last replacement's readiness) and
 writes all of them into the leg's note. **Applied in the spec:** R-HA-059 ("A drain per role", the pass conditions). Measured: the
 unit test of the comparison (`TestR_HA_059_TheDrainIsHeldToTheLargerOfWarmUpAndPostDrain`) with the failing night's 115 and 269 ms;
-the post-drain p99 of a real night is shown by the next nightly, which logs it for the first time.
+the post-drain p99 of a real night is shown by the next nightly, which logs it for the first time. **Amended** on 2026-12-09 by
+[Q-HA-542](#q-ha-542--the-documents-bound-of-the-drain-per-role-is-at-least-1-s): the documents' bound is at least 1 s.
+
+### Q-HA-542 · The documents' bound of the drain per role is at least 1 s
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+Context: `e2e (drain-roles)` failed the documents' condition on 2 of the last 4 nightlies with a quiet host, the last a p99 of 352 ms
+in the drain window against a warm-up of 159 ms and 143 ms after it (HA and Performance 48069772257), the other 581 ms against
+190 ms. On the six nights of 2026-12-01 to 2026-12-08 that logged it, the drain window's document p99 was 352 to 619 ms, and 1,394 ms
+on one whose warm-up was as slow: every `packages` replacement renders each of the 406 documents again, and those cold renders are
+the window's top percent. Twice a quiet warm-up of small documents is 318 to 490 ms, below that floor, so a quiet night fails and a
+loaded one passes. The same reason kept NuGet's
+documents out of a bound of their own ([Q-HA-100](#q-ha-100--the-nuget-part-of-r-ha-059s-load-and-how-it-runs-beside-npms), "a bound
+on scheduling noise, not on the drain").
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The documents' bound is twice the baseline, at least 1 s (chosen) | `drainp99.DocumentFloor`; the mix keeps twice the baseline | A quiet night passes the cold renders it cannot avoid; a cold render slower than 1 s at the p99, or a drain twice as slow as a loaded baseline, still fails | A regression below 1 s on a quiet night goes unseen |
+| (b) Three times the baseline | The factor raised | Nothing new to explain | Still below the floor on the quietest nights (3 × 115 ms), and hides half again on a loaded one |
+| (c) Measure the documents after the replacements' caches are warm | The drain window starts when every replacement rendered each document once | Compares warm with warm | Leaves out what the drain per role exists to show: the cold caches (Q-HA-94) |
+| (d) Drop the documents' own condition | The mix's bound alone | No floor to choose | The tarballs hide the documents in the mix, which Q-HA-94 added the condition for |
+
+**Choice:** (a). **Rationale:** the floor is what a replaced replica's first render costs at the p99 under the leg's load, with 60 %
+room over the slowest quiet night (619 ms); above it the rule of Q-HA-497 is unchanged. Revisit when the cold render gets faster
+(a shared rendition cache) or a quiet night exceeds the floor. **Applied in the spec:** R-HA-059 ("A drain per role", the pass
+conditions). Code: [drainp99.go](../../test/e2e/drainp99/drainp99.go), `TestR_HA_059_TheDocumentsBoundHasAFloor` (unit) with the
+night of 2026-12-08.
 
 ### Q-HA-505 · Capacity is a key of the element, a size with the schema's pattern
 

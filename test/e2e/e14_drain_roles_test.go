@@ -11,8 +11,8 @@ package e2e
 // replica, so every replica's caches of documents (the rendition cache, the merged documents of npm-all, the remote's stored
 // documents) are cold afterwards. npm ci asks for tarballs only, so k6 asks for the document of every package the lockfile
 // locks (npmLoadOpts.allDocuments), and the documents' p99 is held on its own: the tarballs of 1 to 5 MiB set the p99 of the mix.
-// Both p99s of the drain window are held to twice the larger of the warm-up's and the post-drain window's (drainp99, Q-HA-497), and
-// the p99 of each role's phase is logged. A long leg: the set drain-roles of the nightly workflow, on dispatch and locally (owner,
+// Both p99s of the drain window are held to twice the larger of the warm-up's and the post-drain window's (drainp99, Q-HA-497), the
+// documents' to at least 1 s (Q-HA-542), and the p99 of each role's phase is logged. A long leg: the set drain-roles of the nightly workflow, on dispatch and locally (owner,
 // 2026-11-01), not of a change.
 
 import (
@@ -295,10 +295,10 @@ func TestDrainRoles(t *testing.T) {
 			t.Errorf("R-HA-059: the p99 of k6's npm requests from the first eviction until 2 minutes after the last replacement was ready is %s, more than twice the larger of the warm-up's %s and the post-drain window's %s",
 				all.Drain.P99, all.Warm.P99, all.Post.P99)
 		}
-		// Q-HA-94: the documents on their own, which the tarballs would hide in the mix
+		// Q-HA-94: the documents on their own, which the tarballs would hide in the mix; their bound has a floor (Q-HA-542)
 		if !docs.Within() {
-			t.Errorf("R-HA-059 Q-HA-94: the p99 of k6's document requests from the first eviction until 2 minutes after the last replacement was ready is %s, more than twice the larger of the warm-up's %s and the post-drain window's %s",
-				docs.Drain.P99, docs.Warm.P99, docs.Post.P99)
+			t.Errorf("R-HA-059 Q-HA-94: the p99 of k6's document requests from the first eviction until 2 minutes after the last replacement was ready is %s, more than %s: twice the larger of the warm-up's %s and the post-drain window's %s, and at least %s",
+				docs.Drain.P99, docs.Bound(), docs.Warm.P99, docs.Post.P99, docs.Floor)
 		}
 		// The load reached the cold caches: every packages replica that replaced one rendered at least half of the documents.
 		replaced := 0
