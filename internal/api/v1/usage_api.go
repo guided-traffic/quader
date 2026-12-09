@@ -1,9 +1,12 @@
 package v1
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/csv"
+	"encoding/json"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -661,7 +664,45 @@ type usageQuery struct {
 	sort   string
 	asc    bool
 	limit  int
-	offset int
+	// after is the place of the last row of the previous page, from the cursor; nil on the first page.
+	after *usageKey
+}
+
+// usageKey is the place of a row in the list's order (R-API-010): the value of the sort field (0 for the name), the subject's name,
+// and the subject's kind and ID, which no two rows share, as the tie-breaker.
+type usageKey struct {
+	Value float64 `json:"v"`
+	Name  string  `json:"n"`
+	Kind  string  `json:"k"`
+	Ref   string  `json:"r"`
+}
+
+// usageCursor is the cursor of the usage list: the place of the last row of a page and the order it is a place in, so that a
+// cursor of another sort or direction answers 400 invalid_cursor instead of a page of another place.
+type usageCursor struct {
+	Sort string   `json:"s"`
+	Asc  bool     `json:"a"`
+	Key  usageKey `json:"p"`
+}
+
+func encodeUsageCursor(c usageCursor) string {
+	b, _ := json.Marshal(c)
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// decodeUsageCursor reads a cursor of the query's sort and direction; anything else is 400 invalid_cursor.
+func decodeUsageCursor(raw string, uq usageQuery) (*usageKey, error) {
+	b, err := base64.RawURLEncoding.DecodeString(raw)
+	if err != nil {
+		return nil, invalidCursor()
+	}
+	var c usageCursor
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&c); err != nil || dec.More() || c.Sort != uq.sort || c.Asc != uq.asc || c.Key.Kind == "" {
+		return nil, invalidCursor()
+	}
+	return &c.Key, nil
 }
 
 func parseUsageQuery(r *http.Request) (usageQuery, error) {
@@ -715,12 +756,11 @@ func parseUsageQuery(r *http.Request) (usageQuery, error) {
 		uq.limit = min(n, 200)
 	}
 	if c := v.Get("cursor"); c != "" {
-		raw, err := base64.RawURLEncoding.DecodeString(c)
-		n, cerr := strconv.Atoi(strings.TrimPrefix(string(raw), "o:"))
-		if err != nil || cerr != nil || n < 0 {
-			return uq, invalidCursor()
+		after, err := decodeUsageCursor(c, uq)
+		if err != nil {
+			return uq, err
 		}
-		uq.offset = n
+		uq.after = after
 	}
 	return uq, nil
 }
@@ -831,39 +871,66 @@ func filterSort(rows []usageRow, uq usageQuery) []usageRow {
 		}
 		out = append(out, r)
 	}
-	key := func(r usageRow) float64 {
-		switch uq.sort {
-		case "cachedBytes":
-			return float64(r.u.Cached)
-		case "uncachedBytes":
-			return float64(r.u.Uncached)
-		case "upstreamRequests":
-			return float64(r.u.Upstream)
-		case "refused":
-			return float64(r.u.Refused)
-		case "utilisation":
-			return r.u.Utilisation
-		}
-		return float64(r.u.Requests)
-	}
-	sort.SliceStable(out, func(i, j int) bool {
-		a, b := out[i], out[j]
-		if uq.sort == "name" {
-			if uq.asc {
-				return a.name < b.name
-			}
-			return a.name > b.name
-		}
-		ka, kb := key(a), key(b)
-		if ka == kb {
-			return a.name < b.name
-		}
-		if uq.asc {
-			return ka < kb
-		}
-		return ka > kb
-	})
+	sort.Slice(out, func(i, j int) bool { return uq.compare(uq.key(out[i]), uq.key(out[j])) < 0 })
 	return out
+}
+
+// key answers the place of a row in the query's order.
+func (uq usageQuery) key(r usageRow) usageKey {
+	k := usageKey{Name: r.name, Kind: string(r.u.Kind), Ref: r.u.Ref}
+	switch uq.sort {
+	case "name":
+	case "cachedBytes":
+		k.Value = float64(r.u.Cached)
+	case "uncachedBytes":
+		k.Value = float64(r.u.Uncached)
+	case "upstreamRequests":
+		k.Value = float64(r.u.Upstream)
+	case "refused":
+		k.Value = float64(r.u.Refused)
+	case "utilisation":
+		k.Value = r.u.Utilisation
+	default:
+		k.Value = float64(r.u.Requests)
+	}
+	return k
+}
+
+// compare is the list's order, a total one (R-API-010): the sort field in the query's direction, then the name (in the query's
+// direction when the name is the sort field, ascending otherwise), then the subject's kind and ID.
+func (uq usageQuery) compare(a, b usageKey) int {
+	c := cmp.Compare(a.Value, b.Value)
+	if !uq.asc {
+		c = -c
+	}
+	if c == 0 {
+		if c = strings.Compare(a.Name, b.Name); uq.sort == "name" && !uq.asc {
+			c = -c
+		}
+	}
+	if c == 0 {
+		c = strings.Compare(a.Kind, b.Kind)
+	}
+	if c == 0 {
+		c = strings.Compare(a.Ref, b.Ref)
+	}
+	return c
+}
+
+// usagePage answers one page of the list: the rows the query filters, in its order, after the cursor's place, at most limit of
+// them, and the cursor of the next page ("" after the last). The cursor is the place of the page's last row, not a position, so a
+// row that comes or goes before it moves no other row into the next page twice or out of it (R-API-010).
+func usagePage(rows []usageRow, uq usageQuery) ([]usageRow, string) {
+	rows = filterSort(rows, uq)
+	start := 0
+	if uq.after != nil {
+		start = sort.Search(len(rows), func(i int) bool { return uq.compare(uq.key(rows[i]), *uq.after) > 0 })
+	}
+	end := min(len(rows), start+uq.limit)
+	if end == len(rows) {
+		return rows[start:end], ""
+	}
+	return rows[start:end], encodeUsageCursor(usageCursor{Sort: uq.sort, Asc: uq.asc, Key: uq.key(rows[end-1])})
 }
 
 func (s *Server) listUsage(w http.ResponseWriter, r *http.Request, scope usage.Scope) {
@@ -883,17 +950,15 @@ func (s *Server) listUsage(w http.ResponseWriter, r *http.Request, scope usage.S
 		httpserver.Problem(w, r, err)
 		return
 	}
-	rows = filterSort(rows, uq)
-	end := min(len(rows), uq.offset+uq.limit)
-	items := make([]map[string]any, 0, max(0, end-uq.offset))
-	for i := uq.offset; i < end; i++ {
-		items = append(items, rows[i].rep)
+	page, cursor := usagePage(rows, uq)
+	items := make([]map[string]any, 0, len(page))
+	for _, row := range page {
+		items = append(items, row.rep)
 	}
 	var next any
-	if end < len(rows) {
-		c := base64.RawURLEncoding.EncodeToString([]byte("o:" + strconv.Itoa(end)))
-		next = c
-		w.Header().Set("Link", "<"+nextURL(r, c)+`>; rel="next"`)
+	if cursor != "" {
+		next = cursor
+		w.Header().Set("Link", "<"+nextURL(r, cursor)+`>; rel="next"`)
 	}
 	writeJSON(w, r, http.StatusOK, map[string]any{
 		"period": map[string]any{"from": from.UTC(), "to": to.UTC()}, "mode": mode,

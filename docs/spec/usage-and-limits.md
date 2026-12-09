@@ -2076,7 +2076,9 @@ Priority: **MVP** · Covers: BEYOND-030
 five-minute buckets) or `30d` (the last 30 days of hourly buckets), default `day`; `kind` = one or more of `user`, `technicalToken`,
 `ci`, `anonymous`, `system`; `state` = `close`, `limitReached`, `wouldBeLimited`, `blocked`; `q` = a search on the subject's name or
 address; `sort` = `requests`, `cachedBytes`, `uncachedBytes`, `upstreamRequests`, `refused`, `utilisation` or `name`, `order` =
-`desc` (default) or `asc`; `limit`, `cursor`.
+`desc` (default) or `asc`; `limit`, `cursor`. The order ends with the name (in `order` when it is the sort field, ascending otherwise)
+and the subject's kind and ID, and the cursor holds the last row's place in it (R-API-010,
+[Q-LIM-45](#q-lim-45--the-overviews-utilisation-state-and-order-are-computed-by-the-api-from-one-aggregation-per-scope)).
 
 **`{kind}/{id}`**: `user/<username>`, `technicalToken/<ID>`, `ci/<issuer name>:<project ID>`, `anonymous/<address or prefix,
 percent-encoded>`, `system/system`.
@@ -2903,17 +2905,21 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) SQL aggregates per subject and place (hour and day sums with the limits the rows recorded); the ratio, the state, the filter and the order in the API; an offset cursor (chosen) | Two to three statements per list | One reading of the formula, in Go, the same for the list, the export and the detail | The whole scope is aggregated for every page; with 2,000 subjects in a day that is 2,000 rows |
+| (a) SQL aggregates per subject and place (hour and day sums with the limits the rows recorded); the ratio, the state, the filter and the order in the API; a cursor of the last row's place (chosen) | Two to three statements per list | One reading of the formula, in Go, the same for the list, the export and the detail | The whole scope is aggregated for every page; with 2,000 subjects in a day that is 2,000 rows |
 | (b) Everything in one SQL statement | As R-LIM-034 words it | Paging in the database | The state needs the mode and the active blocks, which the statement would join as well |
 
 **Choice:** (a). **Rationale:** the overview is an administrator's page, read rarely; its cost is bounded by the subjects of one period.
 Revisit when an installation has more than 50,000 subjects in a day. **Applied in the spec:** R-LIM-034.
 
-**The cursor stays an offset** (the development agent, 2026-11-23, when a builder named it for a refactor): every page aggregates the
-scope again and sorts the rows in Go (`listUsage` of [usage_api.go](../../internal/api/v1/usage_api.go)), so there is no stored order a
-keyset cursor could point into, and one would save nothing. What an offset costs is said here: a subject whose counts change between
-two pages can move in the order, so a page may repeat or miss a row; the export reads the whole scope in one answer (up to 100,000
-rows) and has no such seam. Revisit with the rest of this choice.
+**The cursor is the last row's place, not an offset** (the development agent, 2026-12-09, correcting its addendum of 2026-11-23, which
+kept an offset): every page aggregates the scope again and sorts the rows in Go (`usagePage` of
+[usage_api.go](../../internal/api/v1/usage_api.go)), and the rows came from a map in another order on every read, so two subjects
+equal in the sort field and the name changed places between pages, and a page repeated or missed a row that had not changed; a
+row that went away before the cursor moved one more out of the walk. The order is now total (the sort field, the name, the
+subject's kind and ID), and the cursor holds the last row's values of it with the sort and the direction, which a page of another
+order refuses with 400 `invalid_cursor` (R-API-010). It saves no reading: the place is found in the sorted rows of the page's own
+read. A subject whose counts change between two pages can still move past the cursor; the screen keys its rows by the subject. The
+export reads the whole scope in one answer (up to 100,000 rows) and has no such seam.
 
 ### Q-LIM-46 · The usage list names its cursor nextCursor, as every list
 
