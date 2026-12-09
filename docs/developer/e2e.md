@@ -354,6 +354,9 @@ that touches every format:
   holds every figure, subject, block, ceiling and the switch of the mode, in seconds ([Q-LIM-55](../spec/usage-and-limits.md#q-lim-55--the-limits-are-tested-once-in-the-integration-set-a-format-adds-one-case-of-its-client)).
 - **A format contributes only what its client does differently**, as one small case in its own set, with the client image its leg has
   loaded already. No set of a cross-cutting feature starts the clients of every format.
+- **Shared sets keep npm and NuGet as their carriers.** A set that is no format's own (`ci`, `bastion`, `vuln`, `edge`, `upgrade`,
+  `backup`, the HA and drain sets) loads no client but npm's and NuGet's. What a new format's client shows of such a
+  feature (its vulnerabilities, a curated remote, a Bastion) is a case in the format's own set, as the table below says.
 - **Adding a format adds a constant, small amount of test time to its own leg, and nothing to any other leg.** A case finishes in well
   under a minute; the cases a feature adds to one leg stay under two minutes together.
 - **No test moves more data than its assertion needs.** Payloads are bytes to kilobytes, unless size is what is tested (the 6 GiB of
