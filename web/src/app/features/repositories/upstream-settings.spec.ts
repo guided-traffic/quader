@@ -136,6 +136,7 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
         username: 'ci',
         password: '',
         passwordStored: 'sealed',
+        storedUrl: 'https://npm.internal.example/',
         clearPassword: false,
         metadataTtl: 60,
         notFoundTtl: 1800,
@@ -726,6 +727,23 @@ describe('The upstream settings of a remote repository (F-54, R-UI-021, R-UI-082
       expect(text(r.root.querySelector('#d-remote-password')!)).toContain('A password is stored and is not shown');
       expect(r.root.textContent).not.toContain(SECRET);
       expect(r.root.querySelector('#f-remote-clearPassword')).not.toBeNull();
+    });
+
+    it('R-REPO-033 while the address differs from the stored one the hint asks for the password again, and says to keep it once the address is back', async () => {
+      const { r } = await open();
+      const hint = () => text(r.root.querySelector('#d-remote-password')!);
+      type(control(r.root, 'f-remote-url'), 'https://npm.other.example/');
+      await settle(r.fixture);
+      expect(hint()).toContain('The address differs from the stored one');
+      expect(hint()).not.toContain('Leave the field empty to keep it');
+      // Compared as the server stores URLs (Q-REPO-503): the host's case and the default port are no change.
+      type(control(r.root, 'f-remote-url'), 'https://NPM.internal.example:443/');
+      await settle(r.fixture);
+      expect(hint()).toContain('Leave the field empty to keep it');
+      const reference = await open(stored({ password: { secretRef: { file: 'npm.internal.example/token' } } }));
+      type(control(reference.r.root, 'f-remote-url'), 'https://npm.other.example/');
+      await settle(reference.r.fixture);
+      expect(text(reference.r.root.querySelector('#d-remote-password')!)).toContain('A reference to a secret file or variable is stored');
     });
 
     it('R-UI-021 R-REPO-033 changing the URL patches the URL only; leaving the password empty keeps it', async () => {

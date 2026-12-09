@@ -23,6 +23,7 @@ import {
   credentialHosts,
   effectiveUrl,
   normalizedUrl,
+  passwordAskedAgain,
   shownHosts,
   upstreamDefaultsOf,
   upstreamTestBody,
@@ -253,9 +254,16 @@ export function upstreamAuthLabel(mode: string): string {
             <p id="d-remote-password" class="hint">
               @switch (upstream().passwordStored) {
                 @case ('sealed') {
-                  <ng-container i18n="@@upstream.password.stored"
-                    >A password is stored and is not shown. Leave the field empty to keep it; type one to replace it.</ng-container
-                  >
+                  @if (askedAgain()) {
+                    <ng-container i18n="@@upstream.password.address-changed"
+                      >The address differs from the stored one, so the stored password is not kept for it: type it again to save, or remove
+                      it.</ng-container
+                    >
+                  } @else {
+                    <ng-container i18n="@@upstream.password.stored"
+                      >A password is stored and is not shown. Leave the field empty to keep it; type one to replace it.</ng-container
+                    >
+                  }
                 }
                 @case ('reference') {
                   <ng-container i18n="@@upstream.password.reference"
@@ -590,6 +598,10 @@ export function upstreamAuthLabel(mode: string): string {
       gap: var(--quader-space-3);
       margin-block: var(--quader-space-4) var(--quader-space-2);
     }
+    /* The global hint's top margin would push the sentence 1.3 px below the middle of Test connection (R-UI-175). */
+    .test > .hint {
+      margin: 0;
+    }
     .allow {
       display: flex;
       flex-direction: column;
@@ -657,6 +669,8 @@ export class UpstreamSettings {
   private readonly urlLeft = signal(false);
 
   protected readonly upstream = computed(() => this.form().upstream);
+  /** The address differs from the stored one, so the save asks for the sealed password again (Q-REPO-503). */
+  protected readonly askedAgain = computed(() => passwordAskedAgain(this.upstream()));
   protected readonly proposed = computed(() => upstreamDefaultsOf(this.format(), this.remoteDefaults(), this.own()));
   /** A cache period's field has the focus. */
   protected readonly periodFocused = signal(false);

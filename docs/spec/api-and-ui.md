@@ -5662,7 +5662,10 @@ Acceptance criteria:
   `remote: {url, authMode: "basic", username, password: {value}, cache: {metadataTtlSeconds}}` and nothing else of `remote`;
   the value of the password is nowhere on the page, in the request shown under **Show as API request**, in browser storage or in a
   read of the repository, which shows `password: {set: true}`. On the settings page its field is empty and says that one is stored,
-  and a save of another member does not touch it. "Test connection" posts the unsaved section and shows the answer: reachable and the credentials
+  and a save of another member does not touch it. While the URL differs from the stored one (compared as the server stores it, so
+  the host's case and a default port are no change), the line under the field says instead that the stored password is not kept for
+  the new address and is typed again or removed, since such a save keeps no stored value (Q-REPO-503); once the URL is back, it
+  says again that the stored one is kept. "Test connection" posts the unsaved section and shows the answer: reachable and the credentials
   accepted, or the reason of an upstream that could not be reached.
 - A remote npm repository in the form shows the Mirror group of **Advanced settings** in mode pull-through; choosing
   mirror shows its members with their defaults, and a create with only `intervalSeconds` changed
@@ -17632,7 +17635,9 @@ Status: **Decided by the development agent** — selected from the options below
 
 **Choice:** (a). A stored `secretRef` reads as a reference: the hint says so and the field replaces it only when a password is typed. The request body and the `curl` of the review and of the **API** tab show
 `<the password>` instead of the value; the drafts kept across a sign-in (R-UI-042) never hold it; and **Test connection** uses only a typed password, because an unsaved test cannot refer to a stored one
-(`{"set": true}` is `422 invalid_secret` there), which the page says.
+(`{"set": true}` is `422 invalid_secret` there), which the page says. While the URL differs from the stored one, the hint of a sealed
+password says that it is not kept for the new address (`passwordAskedAgain` of `upstream-model.ts`), before the save would be refused
+with `secret_value_required` (Q-REPO-503); the hint of a reference stays, because a reference is bound to its domain instead.
 
 **Rationale:** R-UI-043 keeps secrets out of storage and logs; the API already gives the shape. The development agent would revisit the removal
 checkbox if the API grows an operation to rotate the stored secret.

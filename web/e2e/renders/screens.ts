@@ -1414,6 +1414,37 @@ async function* remoteSections(page: Page): AsyncGenerator<string> {
 }
 
 /**
+ * The settings page of a remote whose upstream keeps a sealed password (R-UI-021, Q-REPO-503): after the sections of remoteSections, the
+ * line under the password field as it opens and while the URL differs from the stored one, which says that the stored password is not
+ * kept for the new address. The seed stores no password, so the read of the repository is answered in the browser with `{"set": true}`;
+ * the URL is typed back before the walk ends, and nothing is saved. No control is found by an English word, so the German pass walks it.
+ */
+async function* storedPasswordAddress(page: Page): AsyncGenerator<string> {
+  for await (const step of remoteSections(page)) yield step;
+  const item = (url: URL): boolean => /^\/api\/v1\/projects\/[^/]+\/repositories\/nuget-org$/.test(url.pathname);
+  await page.route(item, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const res = await route.fetch();
+    const repo = (await res.json()) as { remote?: Record<string, unknown> };
+    const remote = { ...repo.remote, authMode: 'basic', username: 'ci-robot', password: { set: true } };
+    await route.fulfill({ response: res, body: JSON.stringify({ ...repo, remote }) });
+  });
+  await page.reload();
+  const hint = page.locator('main #d-remote-password');
+  await expect(hint).toBeVisible();
+  const stored = (await hint.textContent()) ?? '';
+  yield 'password-stored';
+  const url = page.locator('main #f-remote-url');
+  const before = await url.inputValue();
+  await url.fill('https://nuget.example-company.com/v3/index.json');
+  await expect(hint).not.toHaveText(stored);
+  yield 'password-address-changed';
+  await url.fill(before);
+  await expect(hint).toHaveText(stored);
+  await page.unroute(item);
+}
+
+/**
  * A remote repository's section **Mirror** switched to the mode mirror (G5-65, R-UI-088): the format's own mirror settings (an OCI
  * remote's tags and platforms, a Debian remote's distributions and architectures) appear under the bounds, which no stored repository of
  * the seed shows; nothing is saved.
@@ -4941,7 +4972,7 @@ export const screens: readonly Screen[] = [
   { id: 'repository-settings-oci-remote', path: `${O}/repositories/docker-hub-remote/settings`, kinds: all, walk: remoteSections },
   { id: 'repository-settings-oci-virtual', path: `${O}/repositories/containers/settings`, kinds: admins, walk: allSections },
   { id: 'repository-settings-deb', path: `${O}/repositories/${longDebKey}/settings`, kinds: admins, walk: allSections, de: true },
-  { id: 'repository-settings-nuget-remote', path: `${O}/repositories/nuget-org/settings`, kinds: admins, walk: remoteSections, de: true },
+  { id: 'repository-settings-nuget-remote', path: `${O}/repositories/nuget-org/settings`, kinds: admins, walk: storedPasswordAddress, de: true },
   { id: 'repository-settings-deb-remote', path: `${O}/repositories/debian/settings`, kinds: admins, walk: remoteSections },
   // The section Mirror of an OCI and a Debian remote switched to the mode mirror, with the format's own mirror settings (G5-65).
   { id: 'repository-settings-oci-mirror', path: `${O}/repositories/docker-hub-remote/settings`, kinds: ['admin'], walk: mirrorMode },

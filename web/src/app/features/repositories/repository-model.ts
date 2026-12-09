@@ -129,6 +129,7 @@ function upstreamFormOf(repo: Repository): UpstreamForm {
     username: r.username ?? '',
     password: '',
     passwordStored: password?.secretRef ? 'reference' : password?.set ? 'sealed' : 'none',
+    storedUrl: r.url ?? '',
     clearPassword: false,
     metadataTtl: r.cache?.metadataTtlSeconds ?? null,
     notFoundTtl: r.cache?.notFoundTtlSeconds ?? null,

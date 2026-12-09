@@ -40,6 +40,8 @@ export interface UpstreamForm {
   readonly password: string;
   /** The document holds a sealed value (`{"set": true}`) or a reference. */
   readonly passwordStored: 'none' | 'sealed' | 'reference';
+  /** The URL the stored document holds; empty for a new repository. A sealed password is kept only while the URL is this one (Q-REPO-503). */
+  readonly storedUrl: string;
   /** Remove the stored password (`"password": null`). */
   readonly clearPassword: boolean;
   /** `remote.cache.metadataTtlSeconds`; `null` follows the format's default. A text that is no number stays text for the server to reject. */
@@ -63,6 +65,7 @@ export const EMPTY_UPSTREAM: UpstreamForm = {
   username: '',
   password: '',
   passwordStored: 'none',
+  storedUrl: '',
   clearPassword: false,
   metadataTtl: null,
   notFoundTtl: null,
@@ -186,6 +189,14 @@ export function normalizedUrl(url: string): string {
   } catch {
     return url;
   }
+}
+
+/**
+ * Whether the save would have to send the stored sealed password to another address (Q-REPO-503): the server keeps it only while the URL
+ * is the stored one, compared as it stores URLs, and asks for it again otherwise. A reference stays bound to its domain and is kept.
+ */
+export function passwordAskedAgain(form: UpstreamForm): boolean {
+  return form.passwordStored === 'sealed' && form.storedUrl !== '' && normalizedUrl(form.url.trim()) !== normalizedUrl(form.storedUrl);
 }
 
 /** The URL the repository would use: the entered one, else the format's default preset, else none. */
