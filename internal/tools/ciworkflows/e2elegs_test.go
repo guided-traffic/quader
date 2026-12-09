@@ -430,8 +430,14 @@ func TestTheE2ELegsTakeTheirRunFromTheDecision(t *testing.T) {
 			}
 		}
 	}
-	// The evidence runs past a skipped, failed or cancelled leg (Q-ARCH-811): its condition names the result of no leg.
+	// The evidence runs past a skipped, failed or cancelled leg (Q-ARCH-811): its condition names the result of no leg. It waits for
+	// every leg, so that a leg's report is in the record of its run.
 	evidence := w.Jobs["coverage-evidence"]
+	for _, leg := range e2eLegs {
+		if !slices.Contains(needsOf("coverage-evidence", evidence), "e2e-"+leg) {
+			t.Errorf("coverage-evidence does not need e2e-%s: the leg's report would miss the record of its run", leg)
+		}
+	}
 	if !strings.Contains(evidence.If, "!cancelled()") {
 		t.Errorf("coverage-evidence runs if %q, which lacks !cancelled(): a skipped leg would skip it", evidence.If)
 	}
