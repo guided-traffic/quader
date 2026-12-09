@@ -1138,7 +1138,10 @@ export interface paths {
         /**
          * Correct a user's profile data
          * @description An administrator can correct `displayName`, `email` and the pending `identities` until the user's next login
-         *     overwrites the first two (R-AUTH-016), and sets the user's own `external` flag (R-AUTH-044): a change of it writes
+         *     overwrites the first two (R-AUTH-016); an identity with a `subject` links it at once, which completes a pending link
+         *     without creating the user again (Q-AUTH-671), and answers `409 identity_already_linked` when the subject is another
+         *     user's or the user's identity at that provider is linked to another subject. The patch also sets the user's own
+         *     `external` flag (R-AUTH-044): a change of it writes
          *     `user.external_changed` and answers `409` for the local administrator. A pending link hands the account to the next login
          *     that claims it and clearing the flag widens what the user reads, so a session needs recent authentication
          *     (`401 reauthentication_required`, R-API-007). The body is a JSON merge patch; the read-only members of the user
@@ -13613,13 +13616,7 @@ export interface components {
             /** @description Opaque; `null` on the last page. */
             nextCursor: string | null;
         };
-        PendingIdentity: {
-            /** @description A provider ID of `auth.oidc.providers`. */
-            provider: string;
-            /** @description Always `null`: a pending link is completed by the first login (R-AUTH-007). */
-            subject?: null;
-        };
-        /** @description An identity of a new user at a configured provider (R-AUTH-016). */
+        /** @description An identity of a user at a configured provider (R-AUTH-016). */
         NewIdentity: {
             /** @description A provider ID of `auth.oidc.providers`. */
             provider: string;
@@ -13654,8 +13651,8 @@ export interface components {
             displayName?: string | null;
             /** @description The user's own external flag (R-AUTH-044); a change needs recent authentication. */
             external?: boolean;
-            /** @description Replaces the pending links; a linked identity stays. */
-            identities?: components["schemas"]["PendingIdentity"][];
+            /** @description Replaces the pending links; a linked identity stays. An entry with a `subject` links the identity at once, and so completes the user's pending link of that provider (Q-AUTH-671). */
+            identities?: components["schemas"]["NewIdentity"][];
         };
         DisableRequest: {
             /** @description Recorded in the audit event. */

@@ -99,7 +99,7 @@ func firstErr(errs ...error) error {
 // maxSubject is the longest subject a link takes: OpenID Connect Core 1.0 §2 bounds sub to 255 ASCII characters.
 const maxSubject = 255
 
-// newIdentities turns the identities of a user create into links (R-AUTH-016). The provider must be configured, once: its issuer
+// newIdentities turns the identities of a user create or patch into links (R-AUTH-016). The provider must be configured, once: its issuer
 // is part of the link (R-AUTH-007). A subject links the identity at once; without one the link is pending, and the provider's
 // public_issuer goes with it, since a public issuer's link needs the user's address (Q-AUTH-667).
 func (s *Server) newIdentities(list []gen.NewIdentity) ([]principal.PendingIdentity, error) {
@@ -116,25 +116,6 @@ func (s *Server) newIdentities(list []gen.NewIdentity) ([]principal.PendingIdent
 			return nil, err
 		}
 		link.Subject = subject
-		out = append(out, link)
-	}
-	return out, nil
-}
-
-// pendingIdentities turns the identities of a user patch into pending links. The subject is always null: a patch adds no linked
-// identity, and the first login at the provider completes the link (R-AUTH-007).
-func (s *Server) pendingIdentities(list []gen.PendingIdentity) ([]principal.PendingIdentity, error) {
-	out := make([]principal.PendingIdentity, 0, len(list))
-	for i, pi := range list {
-		at := "/identities/" + itoa(i)
-		if pi.Subject != nil {
-			return nil, errs.E(errs.Invalid, errs.CodeValidation, "A pending identity link has no subject.",
-				errs.WithFields(errs.FieldError{Pointer: at + "/subject", Code: "must_be_null", Detail: "the first login at the provider completes the link; a subject is given when the user is created"}))
-		}
-		link, err := s.identityLink(out, at, pi.Provider)
-		if err != nil {
-			return nil, err
-		}
 		out = append(out, link)
 	}
 	return out, nil
@@ -319,31 +300,32 @@ func (s *Server) UpdateUser(w http.ResponseWriter, r *http.Request, username str
 	writeJSON(w, r, http.StatusOK, toUser(u))
 }
 
-// patchIdentities reads the identities member of a user patch: pending links
-// replace the pending links, and an entry the user record shows as linked is
-// kept as it is, so a body obtained by GET can be sent back.
+// patchIdentities reads the identities member of a user patch: the entries
+// replace the pending links, one with a subject links its identity at once
+// (Q-AUTH-671), and an entry the user record shows as linked is kept as it is,
+// so a body obtained by GET can be sent back.
 func (s *Server) patchIdentities(raw json.RawMessage) (*[]principal.PendingIdentity, error) {
 	if raw == nil {
 		return nil, nil
 	}
 	var list []struct {
-		Provider string `json:"provider"`
-		Subject  any    `json:"subject"`
-		Linked   bool   `json:"linked"`
+		Provider string  `json:"provider"`
+		Subject  *string `json:"subject"`
+		Linked   bool    `json:"linked"`
 	}
 	if string(raw) != "null" {
 		if err := StrictUnmarshal(raw, &list); err != nil {
 			return nil, malformed("/identities", "type", "the value must be an array of identity links", err)
 		}
 	}
-	pending := make([]gen.PendingIdentity, 0, len(list))
+	links := make([]gen.NewIdentity, 0, len(list))
 	for _, e := range list {
 		if e.Linked {
 			continue
 		}
-		pending = append(pending, gen.PendingIdentity{Provider: e.Provider, Subject: e.Subject})
+		links = append(links, gen.NewIdentity{Provider: e.Provider, Subject: e.Subject})
 	}
-	out, err := s.pendingIdentities(pending)
+	out, err := s.newIdentities(links)
 	return &out, err
 }
 

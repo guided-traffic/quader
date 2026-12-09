@@ -15,6 +15,9 @@ var (
 	ErrUserDisabled = errors.New("principal: user disabled")
 	// ErrUsernameTaken: another user holds the mapped username.
 	ErrUsernameTaken = errors.New("principal: username taken")
+	// ErrPendingLinkUnverified: the user of the mapped username waits for its first sign-in at a public issuer, and the login
+	// carries no verified address equal to the user's stored one (Q-AUTH-667, Q-AUTH-671).
+	ErrPendingLinkUnverified = errors.New("principal: pending link not claimable")
 	// ErrNotProvisioned: the identity is unknown and jit is off.
 	ErrNotProvisioned = errors.New("principal: not provisioned")
 	// ErrUsernameInvalid: the mapped username violates the name rule or is reserved.

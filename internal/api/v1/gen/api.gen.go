@@ -19650,7 +19650,7 @@ type NewGroup struct {
 	Name string `json:"name"`
 }
 
-// NewIdentity An identity of a new user at a configured provider (R-AUTH-016).
+// NewIdentity An identity of a user at a configured provider (R-AUTH-016).
 type NewIdentity struct {
 	// Provider A provider ID of `auth.oidc.providers`.
 	Provider string `json:"provider"`
@@ -20955,15 +20955,6 @@ type PendingChecksumAlgorithm string
 
 // PendingChecksumState defines model for PendingChecksum.State.
 type PendingChecksumState string
-
-// PendingIdentity defines model for PendingIdentity.
-type PendingIdentity struct {
-	// Provider A provider ID of `auth.oidc.providers`.
-	Provider string `json:"provider"`
-
-	// Subject Always `null`: a pending link is completed by the first login (R-AUTH-007).
-	Subject any `json:"subject,omitempty"`
-}
 
 // PendingMigrationStep defines model for PendingMigrationStep.
 type PendingMigrationStep struct {
@@ -26897,8 +26888,8 @@ type UserPatch struct {
 	// External The user's own external flag (R-AUTH-044); a change needs recent authentication.
 	External *bool `json:"external,omitempty"`
 
-	// Identities Replaces the pending links; a linked identity stays.
-	Identities *[]PendingIdentity `json:"identities,omitempty"`
+	// Identities Replaces the pending links; a linked identity stays. An entry with a `subject` links the identity at once, and so completes the user's pending link of that provider (Q-AUTH-671).
+	Identities *[]NewIdentity `json:"identities,omitempty"`
 }
 
 // UserSuggestion defines model for UserSuggestion.

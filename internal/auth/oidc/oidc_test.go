@@ -349,6 +349,7 @@ func TestR_AUTH_007_RefusalReasons(t *testing.T) {
 		reason string
 	}{
 		{principal.ErrUsernameTaken, ReasonUsernameTaken},
+		{principal.ErrPendingLinkUnverified, ReasonPendingLinkUnverified},
 		{principal.ErrNotProvisioned, ReasonNotProvisioned},
 		{principal.ErrUserDisabled, ReasonUserDisabled},
 		{principal.ErrUsernameInvalid, ReasonUsernameInvalid},

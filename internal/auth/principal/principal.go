@@ -167,8 +167,8 @@ type LoginClaims struct {
 // Provisioner is the seam between the OIDC login flow (package oidc) and the
 // principal tables: it creates or updates the user just in time, synchronizes
 // groups and records the user.* and user.groups.synced events in its own
-// transaction. A refused sign-in is [ErrUsernameTaken], [ErrNotProvisioned],
-// [ErrUserDisabled] or [ErrUsernameInvalid]; the login maps each to the reason
+// transaction. A refused sign-in is [ErrUsernameTaken], [ErrPendingLinkUnverified],
+// [ErrNotProvisioned], [ErrUserDisabled] or [ErrUsernameInvalid]; the login maps each to the reason
 // of its failure event and error page. Any other error is a failure of the
 // system.
 type Provisioner interface {

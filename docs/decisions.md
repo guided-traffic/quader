@@ -11144,10 +11144,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-133 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+134 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 133 questions</summary>
+<summary>Q-AUTH: 134 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11284,6 +11284,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-667](spec/identity-and-authentication.md#q-auth-667--at-a-public-login-issuer-a-pending-link-needs-more-than-the-name) | At a public login issuer a pending link needs more than the name | Decided by the development agent on 2026-12-09 | (a) Public issuer: the subject, or a verified address equal to the stored one; private issuer: the name | — |
 | [Q-AUTH-668](spec/identity-and-authentication.md#q-auth-668--scim-links-by-name-only-behind-a-private-login-provider) | SCIM links by name only behind a private login provider | Decided by the development agent on 2026-12-09 | (a) The start-up refuses `auth.scim.link_by: username` when `auth.scim.login_provider` is public; `external_id_claim` stays | — |
 | [Q-AUTH-669](spec/identity-and-authentication.md#q-auth-669--public_issuer-is-true-wherever-users-choose-their-own-names) | `public_issuer` is true wherever users choose their own names | Decided by the development agent on 2026-12-09 | (a) `public_issuer: true` wherever users choose or change their own usernames, a connector of a public service behind a private issuer included | — |
+| [Q-AUTH-671](spec/identity-and-authentication.md#q-auth-671--a-pending-link-the-sign-in-may-not-claim-has-a-reason-of-its-own-and-a-patch-links-it-by-the-subject) | A pending link the sign-in may not claim has a reason of its own, and a patch links it by the subject | Decided by the development agent on 2026-12-09 | (a) A reason `pending_link_unverified` whose error page says what to do; a patch's identity takes a `subject` and links it | — |
 
 </details>
 

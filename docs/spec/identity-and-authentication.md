@@ -613,9 +613,12 @@ local administrator username of `anonymous`, `authenticated`, `system` or `me` m
    this provider and the mapped username (R-AUTH-016, R-AUTH-039), and the login may claim it
    ([Q-AUTH-667](#q-auth-667--at-a-public-login-issuer-a-pending-link-needs-more-than-the-name)). The link is completed by
    setting `subject`. Each pending link is used once.
-2. **Username taken.** Another user already holds the mapped username, or its pending link is one the login may not claim.
-   The login fails with `username_taken`. Accounts are never linked automatically by username or email address alone,
-   which prevents account takeover through a second IdP or a recycled address.
+2. **Username taken.** Another user already holds the mapped username. The login fails with `username_taken`; when that user's
+   pending link of this provider is one the login may not claim, it fails with `pending_link_unverified`, whose error page tells the
+   person to verify the address at the provider or ask an administrator to link the account
+   ([Q-AUTH-671](#q-auth-671--a-pending-link-the-sign-in-may-not-claim-has-a-reason-of-its-own-and-a-patch-links-it-by-the-subject)).
+   Accounts are never linked automatically by username or email address alone, which prevents account takeover through a
+   second IdP or a recycled address.
 3. **Just-in-time creation.** `jit` is true. A user with origin `jit` is created and linked, and
    auto-join groups are applied (R-AUTH-019).
 4. **Not provisioned.** None of the above holds. The login fails with `not_provisioned`.
@@ -634,7 +637,7 @@ it.
 |---|---|
 | Private issuer (`public_issuer: false`) | by the name: the provider's administrators assign it |
 | Public issuer | only with `email_verified: true` and an address equal to the user's stored one: the domain compared without regard to case, the local part exactly ([RFC 5321](https://www.rfc-editor.org/rfc/rfc5321) §2.4) |
-| Either, the administrator gave the subject | no pending link: the create linked the identity at once (R-AUTH-016), and the login is a returning one |
+| Either, the administrator gave the subject | no pending link: the create or a patch of the user linked the identity at once (R-AUTH-016), and the login is a returning one |
 
 A login at a public issuer that may not claim the link changes nothing of the user, its stored address included.
 
@@ -720,9 +723,10 @@ Acceptance criteria:
 - With `jit: false`, an unknown identity gets `not_provisioned`. A user pre-created with a
   pending link for `corp` logs in once and is linked.
 - At a provider with `public_issuer: true`, `carla` is pre-created with the address `carla@corp.example` and a pending link. A
-  login with the username claim `carla`, another subject and an unverified address fails with `username_taken` and leaves the
-  stored address; a login with `email_verified: true` and `carla@CORP.example` claims the link. A user created with the subject
-  of its identity signs in by that subject at once.
+  login with the username claim `carla`, another subject and an unverified address fails with `pending_link_unverified` and
+  leaves the stored address; a login with `email_verified: true` and `carla@CORP.example` claims the link. A user created with the
+  subject of its identity, or a pending user patched with it, signs in by that subject at once; a subject linked to another user is
+  refused with `409 identity_already_linked` and leaves the pending link.
 - A provider with issuer `https://gitlab.com`, `jit: true` and no `login_requires_groups` makes
   startup fail with a message naming the provider. With `login_requires_groups: [acme]` and the
   group rule `match_regex: "acme/quader-(.+)"` it starts; with the rule
@@ -1677,7 +1681,7 @@ API (administrator unless stated; read operations also accept the system scope
 | `GET /api/v1/users/{username}` | — | User record (below) | 200, 404 |
 | `GET /api/v1/users/me` | — | Own record; any authenticated user | 200, 401 |
 | `POST /api/v1/users` | `{"username", "email", "displayName", "external", "identities": [{"provider": "corp", "subject": null}]}`; `external` is `false` when absent (R-AUTH-044) | User with origin `admin`; a `subject` links the identity at once, `null` or none is a pending link (R-AUTH-007) | 201, 400, 409 `already_exists`, 409 `identity_already_linked` (the subject is another user's), 422 `reserved_name` (reserved username, R-AUTH-007), 422 `subject_or_email_required` (a pending link at a public issuer for a user without `email`, Q-AUTH-667) |
-| `PATCH /api/v1/users/{username}` | Any of `displayName`, `email` (the IdP overwrites both at the next login), `identities` (pending links only: a `subject` answers 422), `external` (R-AUTH-044); recent authentication (R-API-007) | User | 200, 400, 404, 409 (`external` of the local administrator), 412, 422 `subject_or_email_required` (the patch leaves a pending link at a public issuer on a user without `email`), 428 |
+| `PATCH /api/v1/users/{username}` | Any of `displayName`, `email` (the IdP overwrites both at the next login), `identities` (replace the pending links; an entry with a `subject` links that identity at once and so completes the pending link, Q-AUTH-671), `external` (R-AUTH-044); recent authentication (R-API-007) | User | 200, 400, 404, 409 (`external` of the local administrator), 409 `identity_already_linked` (the subject is another user's, or the user's identity at the provider is linked to another subject), 412, 422 `subject_or_email_required` (the patch leaves a pending link at a public issuer on a user without `email`), 428 |
 | `POST /api/v1/users/{username}/disable` | `{"reason": "…", "revokeTokens": true}` | — | 204, 404, 409 (local administrator) |
 | `POST /api/v1/users/{username}/enable` | — (recent authentication, R-API-007) | — | 204, 401, 404 |
 | `DELETE /api/v1/users/{username}` | — | — | 204, 404, 409 (local administrator) |
@@ -5254,9 +5258,9 @@ decide what it writes (R-AUTH-007, R-AUTH-008).
   R-AUTH-018), `GroupSync` (bool: `group_sync.enabled`), `ClaimState` (`""` usable, or `absent`, `wrong_type`,
   `overage`), `KeepOnMissing` (`on_missing_claim: keep`), `CreateGroups`, `JIT`, `SyncUsername` and `Source`
   (`audit.Source`). The deny policy and the gates are the login's: it never calls the provisioner for them.
-- The refusals are the errors `ErrUsernameTaken`, `ErrNotProvisioned`, `ErrUserDisabled` and `ErrUsernameInvalid`
-  (`errors.Is`); the login maps them to the failure reasons `username_taken`, `not_provisioned`, `user_disabled` and
-  `username_invalid` of `auth.login.failed` and of its error page (`refusalReason` in `internal/auth/oidc/flow.go`). Any
+- The refusals are the errors `ErrUsernameTaken`, `ErrPendingLinkUnverified`, `ErrNotProvisioned`, `ErrUserDisabled` and
+  `ErrUsernameInvalid` (`errors.Is`); the login maps them to the failure reasons `username_taken`, `pending_link_unverified`,
+  `not_provisioned`, `user_disabled` and `username_invalid` of `auth.login.failed` and of its error page (`refusalReason` in `internal/auth/oidc/flow.go`). Any
   other error is a failure of the system (`provisioning_failed`, or 503 when PostgreSQL does not answer).
 - The provisioner records `user.*` and `user.groups.*` events and the metric
   `quader_auth_group_claim_missing_total{name,reason}` (Q-AUTH-39: `name` is the provider ID); the login records `auth.login.*` and does not count the claim.
@@ -7652,9 +7656,9 @@ subject and without a stored address answers `422`. **Applied in the spec:** R-A
 registration), R-AUTH-016.
 
 **As built:** the domain of the two addresses is compared without regard to case and the local part exactly (RFC 5321 §2.4), in Go,
-since Quader folds case and the database does not (Q-HA-511). A login that may not claim the link fails with `username_taken`. The
-422 is `subject_or_email_required` and points at `/email`; a patch that leaves such a link on a user without an address answers it too.
-A patch takes no subject (`must_be_null`): the subject is given when the user is created. Code:
+since Quader folds case and the database does not (Q-HA-511). A login that may not claim the link fails with `pending_link_unverified`
+(Q-AUTH-671). The 422 is `subject_or_email_required` and points at `/email`; a patch that leaves such a link on a user without an
+address answers it too. A patch links a pending user by its subject (Q-AUTH-671). Code:
 [pending.go](../../internal/auth/principal/pending.go), [users_api.go](../../internal/api/v1/users_api.go).
 
 ### Q-AUTH-668 · SCIM links by name only behind a private login provider
@@ -7685,6 +7689,30 @@ upstream account's name.
 **Choice:** (a). **Applied in the spec:** R-AUTH-007 (providers with open registration); the configuration reference
 ([sign-in-and-identity.md](../manual/administer/sign-in-and-identity.md)) and
 [login-and-sessions.md](../security/login-and-sessions.md).
+
+### Q-AUTH-671 · A pending link the sign-in may not claim has a reason of its own, and a patch links it by the subject
+
+Status: **Decided by the development agent on 2026-12-09**; it stands until the owner objects.
+
+Context: Q-AUTH-667 refused a first sign-in at a public issuer that may not claim a pending link with `username_taken`, which tells
+the real person that someone else holds the name. And the subject could be given only at the create, so a pending user had to be
+deleted and created again to be linked.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A reason `pending_link_unverified` whose error page says what to do; a patch's identity takes a `subject` and links it (chosen) | The page names the two ways out: the verified address, or an administrator who links the account | The person learns the account waits for them; the administrator keeps the user, its groups and its grants | The reason tells a stranger who chose the name that an account of it waits for its first sign-in, where `username_taken` told only that the name is held |
+| (b) Keep `username_taken`, link by deleting and creating again | Nothing to build | — | The real person asks for a name that is theirs; a delete drops the user's memberships and grants |
+
+**Choice:** (a). The error page speaks English or German by `Accept-Language`, as the web interface's locales. A patch's identity with
+a subject replaces the user's pending link of that provider with the linked identity; the same subject again changes nothing; a subject
+that is another user's, or a provider at which the user is linked to another subject, answers `409 identity_already_linked`. The
+replaced pending link is named in `pendingLinksRemoved` of `user.updated` (Q-AUTH-205), so a replay after a restore removes the link
+the administrator narrowed to one subject rather than bringing back the claim by address.
+**Rationale:** the stranger learns nothing that changes what they can do: the link still needs the mailbox or the subject.
+**Applied in the spec:** R-AUTH-007 (first login, acceptance criteria), R-AUTH-016 (the `PATCH` row), Q-AUTH-21's refusals. Code:
+`claimPendingLink` in [pending.go](../../internal/auth/principal/pending.go), `patchIdentity` in
+[manager.go](../../internal/auth/principal/manager.go), [page.go](../../internal/api/login/page.go);
+`TestR_AUTH_007_APendingLinkAtAPublicIssuerIsNotClaimedByTheName` (integration), `TestR_AUTH_006_ErrorPage` (unit).
 
 ## What this does not cover
 

@@ -40,6 +40,7 @@ The page **Sign-in failed** names a reason; **Start the sign-in again** returns 
 | `browser_mismatch` | Start and finish it in the same browser and profile |
 | `user_disabled`, `not_provisioned`, `not_in_allowed_group` | Your account is disabled, missing or not in an admitted group: ask an administrator |
 | `email_unverified` | Verify your email address at your identity provider |
+| `pending_link_unverified` | Your account waits for its first sign-in: verify your email address at your identity provider, or ask an administrator to link your account |
 | `provider_unavailable` | Try again later |
 | any other | Tell an administrator the code and the time |
 

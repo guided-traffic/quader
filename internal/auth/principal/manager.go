@@ -649,7 +649,7 @@ type UserPatch struct {
 	DisplayName *string
 	Email       *string
 	// Identities, when non-nil, replaces the pending links (a linked identity
-	// stays).
+	// stays); an entry with a Subject links its identity at once (Q-AUTH-671).
 	Identities *[]PendingIdentity
 	// PublicProviders are the configured providers with a public issuer: a
 	// patch of the address or of the links must leave no pending link of one
@@ -710,11 +710,13 @@ func (m *Manager) UpdateUser(ctx context.Context, c Caller, name string, p UserP
 		}
 		if p.Identities != nil {
 			providers := make([]string, 0, len(*p.Identities))
-			for _, pi := range *p.Identities {
+			for i, pi := range *p.Identities {
 				providers = append(providers, pi.Provider)
-				if _, err := qs.IdentityInsertIdentity(ctx, q.IdentityInsertIdentityParams{UserID: id, ProviderID: pi.Provider, Issuer: pi.Issuer}); err != nil {
+				gone, err := patchIdentity(ctx, qs, id, i, pi)
+				if err != nil {
 					return err
 				}
+				removed = append(removed, gone...)
 			}
 			gone, err := qs.IdentityReplaceIdentities(ctx, q.IdentityReplaceIdentitiesParams{UserID: id, Providers: providers})
 			if err != nil {
@@ -751,6 +753,39 @@ func (m *Manager) UpdateUser(ctx context.Context, c Caller, name string, p UserP
 		return User{}, DBErr("principal.UpdateUser", err)
 	}
 	return m.GetUser(ctx, name)
+}
+
+// patchIdentity writes the i-th identity of a user patch. Without a subject it is a pending link, added when the user has none
+// at the provider. With one it links the identity at once (Q-AUTH-671): the pending link of the provider is replaced by the linked
+// identity, and its provider is returned, since the journal entry of user.updated names the pending links the change removed and a
+// replay must not bring back a link the administrator narrowed to one subject (Q-AUTH-205). A subject the user's identity has
+// already changes nothing; one that is another user's, or a provider where the user is linked to another subject, answers 409.
+func patchIdentity(ctx context.Context, qs *q.Queries, userID string, i int, pi PendingIdentity) ([]string, error) {
+	if pi.Subject == "" {
+		_, err := qs.IdentityInsertIdentity(ctx, q.IdentityInsertIdentityParams{UserID: userID, ProviderID: pi.Provider, Issuer: pi.Issuer})
+		return nil, err
+	}
+	gone, err := qs.IdentityDeletePendingLinks(ctx, q.IdentityDeletePendingLinksParams{UserID: userID, Providers: []string{pi.Provider}})
+	if err != nil {
+		return nil, err
+	}
+	rows, err := qs.IdentityInsertIdentity(ctx, q.IdentityInsertIdentityParams{UserID: userID, ProviderID: pi.Provider, Issuer: pi.Issuer, Subject: pi.Subject})
+	if err != nil || len(rows) > 0 {
+		return gone, err
+	}
+	holder, err := qs.IdentityUserByIdentity(ctx, q.IdentityUserByIdentityParams{Issuer: pi.Issuer, Subject: pi.Subject})
+	if err != nil {
+		return nil, err
+	}
+	if len(holder) > 0 && holder[0] == userID {
+		return gone, nil
+	}
+	detail := "linked to another user"
+	if len(holder) == 0 {
+		detail = "the user's identity at this provider is linked to another subject"
+	}
+	return nil, errs.E(errs.Conflict, errs.CodeIdentityAlreadyLinked, "The identity is linked already.",
+		errs.WithFields(errs.FieldError{Pointer: "/identities/" + strconv.Itoa(i) + "/subject", Code: errs.CodeIdentityAlreadyLinked, Detail: detail}))
 }
 
 // setExternal sets the external flag of the user (R-AUTH-044) and records user.external_changed, journaled with the user by ID and

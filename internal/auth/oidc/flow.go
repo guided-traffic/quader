@@ -269,6 +269,8 @@ func refusalReason(err error) (string, bool) {
 	switch {
 	case errors.Is(err, principal.ErrUsernameTaken):
 		return ReasonUsernameTaken, true
+	case errors.Is(err, principal.ErrPendingLinkUnverified):
+		return ReasonPendingLinkUnverified, true
 	case errors.Is(err, principal.ErrNotProvisioned):
 		return ReasonNotProvisioned, true
 	case errors.Is(err, principal.ErrUserDisabled), errors.Is(err, session.ErrPrincipalNotActive):

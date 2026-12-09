@@ -182,19 +182,24 @@ func TestIdentityErrors(t *testing.T) {
 			t.Fatal("a cursor of two values")
 		}
 	})
-	t.Run("R-AUTH-007 a pending identity names a configured provider and has no subject", func(t *testing.T) {
+	t.Run("R-AUTH-016 a patch's identity names a configured provider once, and a subject links it", func(t *testing.T) {
 		s := &Server{o: Options{Auth: AuthServices{Config: config.Auth{OIDC: config.AuthOIDC{Providers: map[string]config.AuthOIDCProvider{"corp": {Issuer: "https://idp.example.com"}}}}}}}
-		got, err := s.pendingIdentities([]gen.PendingIdentity{{Provider: "corp"}})
-		if err != nil || got[0].Issuer != "https://idp.example.com" {
+		got, err := s.patchIdentities(json.RawMessage(`[{"provider":"corp","subject":null}]`))
+		if err != nil || (*got)[0].Issuer != "https://idp.example.com" || (*got)[0].Subject != "" {
 			t.Fatalf("%+v %v", got, err)
 		}
-		if _, err := s.pendingIdentities([]gen.PendingIdentity{{Provider: "nope"}}); asProblem(t, err).Status() != 422 {
+		// Q-AUTH-671: an administrator links an existing pending user by the subject, without creating the user again.
+		got, err = s.patchIdentities(json.RawMessage(`[{"provider":"corp","subject":"4711"},{"provider":"other","linked":true}]`))
+		if err != nil || len(*got) != 1 || (*got)[0].Subject != "4711" {
+			t.Fatalf("%+v %v", got, err)
+		}
+		if _, err := s.patchIdentities(json.RawMessage(`[{"provider":"nope"}]`)); asProblem(t, err).Status() != 422 {
 			t.Fatal("unknown provider")
 		}
-		if _, err := s.pendingIdentities([]gen.PendingIdentity{{Provider: "corp", Subject: "sub"}}); asProblem(t, err).Status() != 422 {
-			t.Fatal("subject")
+		if _, err := s.patchIdentities(json.RawMessage(`[{"provider":"corp","subject":""}]`)); asProblem(t, err).Fields[0].Pointer != "/identities/0/subject" {
+			t.Fatal("an empty subject")
 		}
-		if _, err := s.pendingIdentities([]gen.PendingIdentity{{Provider: "corp"}, {Provider: "corp"}}); asProblem(t, err).Fields[0].Pointer != "/identities/1/provider" {
+		if _, err := s.patchIdentities(json.RawMessage(`[{"provider":"corp"},{"provider":"corp"}]`)); asProblem(t, err).Fields[0].Pointer != "/identities/1/provider" {
 			t.Fatal("a provider twice")
 		}
 	})

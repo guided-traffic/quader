@@ -95,15 +95,17 @@ lock or a rotation reaches every replica.
   verify **Not verified**, so a lookup by address cannot pass such an account off as the owner (R-UI-024). An address an
   administrator changes loses the flag.
 - **The user of the login** (`resolveUser` in [provisioner.go](../../internal/auth/principal/provisioner.go)): the user linked to
-  (`iss`, `sub`), which an administrator may give at the user's creation; else a pending link of the provider that the user of the
-  name holds and the login may claim (`pendingClaimable` in [pending.go](../../internal/auth/principal/pending.go), Q-AUTH-667); else
-  `username_taken` for a name that is taken or whose link the login may not claim, a new user under `jit`, and no user without it.
+  (`iss`, `sub`), which an administrator may give at the user's creation or by a patch of a pending user (Q-AUTH-671); else a pending
+  link of the provider that the user of the name holds and the login may claim (`pendingClaimable` in
+  [pending.go](../../internal/auth/principal/pending.go), Q-AUTH-667); else `pending_link_unverified` for a pending link the login
+  may not claim, `username_taken` for a name that is taken, a new user under `jit`, and no user without it. `pending_link_unverified`
+  tells whoever chose the name that an account of it waits for its first sign-in; the link still needs the mailbox or the subject.
 
   | Provider | Claims the pending link of the name | Who else can take the account |
   |---|---|---|
   | Private issuer | the name | whoever the provider gives the name ([H-2881](#h-2881--at-a-private-issuer-whoever-the-provider-gives-the-name-claims-the-pending-account)) |
   | Public issuer (`public_issuer`, gitlab.com, accounts.google.com) | `email_verified: true` and the stored address | whoever reads the stored address's mailbox |
-  | Either, with the subject given at the creation | no pending link: (`iss`, `sub`) | nobody but that identity |
+  | Either, with the subject given at the creation or by a patch | no pending link: (`iss`, `sub`) | nobody but that identity |
 
   A login that may not claim the link changes nothing of the user, its stored address included. `public_issuer` is true wherever users
   choose their own names, a connector of a public service (GitHub) behind an issuer the organization runs included (Q-AUTH-669): set
@@ -393,4 +395,4 @@ pre-provisioned at a private issuer; dormant where every pre-provisioned user ha
 makes it real: a provider marked private whose users choose or change their names (Q-AUTH-669 says to mark it public), a recycled name at
 the provider, or a provider administrator who renames an account. Q-AUTH-667 keeps the name here on purpose: Entra ID and other private
 providers send no `email_verified`, so a verified-address rule would stop their pending links. An administrator who knows the subject
-closes it for one user by giving it at the creation.
+closes it for one user by giving it at the creation or by a patch of the pending user (Q-AUTH-671).

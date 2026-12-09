@@ -84,13 +84,13 @@ updated at every sign-in. A first sign-in resolves in this order:
 
 1. The identity (issuer and subject) is linked: that user.
 2. A pending link of this username and provider: it completes.
-3. Another user holds the username: `username_taken`.
+3. Another user holds the username: `username_taken`, or `pending_link_unverified` (below).
 4. `jit` on: a new user, joining the auto-join groups.
 5. Otherwise `not_provisioned`.
 
-Set `public_issuer: true` wherever users choose their own names, a GitHub connector behind your broker included. There a pending link
-needs the user's verified address, or the subject under **More options** of **New user**; start-up refuses `jit` without
-`login_requires_groups`, a `match_regex` without a namespace such as `acme/`, and `auth.scim.link_by: username`.
+At a `public_issuer` a pending link needs the user's verified address or its subject: under **More options** of **New user**, for an
+existing user in `PATCH /api/v1/users/{username}`. Start-up refuses `jit` without `login_requires_groups`, a `match_regex` without a
+namespace such as `acme/`, and `auth.scim.link_by: username`.
 
 A user who has not signed in for `auth.users.dormancy_period` (90 days) is warned in the audit log (`user.dormancy_warning`), then
 disabled by the nightly task `user-dormancy`; its tokens answer `401 principal_disabled` until it signs in through the provider again.
@@ -227,5 +227,6 @@ Every sign-in is recorded as `auth.login.succeeded` or `auth.login.failed`, whos
 | `flow_expired`, `browser_mismatch`, `provider_mismatch`, `issuer_mismatch` | The sign-in took over 10 minutes, or its callback belongs to another browser's sign-in |
 | `id_token_invalid`, `id_token_expired`, `nonce_mismatch`, `userinfo_mismatch` | Compare `allowed_signing_algs`, `clock_skew` and the clocks |
 | `username_invalid`, `username_taken`, `not_provisioned` | A missing or reserved username, another user's name, or `jit` off without a pre-provisioned user |
+| `pending_link_unverified` | See [Users from claims](#users-from-claims) |
 | `email_unverified`, `not_in_allowed_group`, `groups_claim_missing` | `require_verified_email`, `login_requires_groups`, `on_missing_claim: deny` |
 | `idp_error`, `token_exchange_failed`, `userinfo_failed`, `provider_unavailable` | The provider answered with an error, or not at all |

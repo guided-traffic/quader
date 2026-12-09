@@ -74,7 +74,8 @@ func (p *PGProvisioner) SignIn(ctx context.Context, c LoginClaims) (Principal, e
 
 func mapSignInErr(err error) error {
 	switch {
-	case err == nil, errors.Is(err, ErrUserDisabled), errors.Is(err, ErrUsernameTaken), errors.Is(err, ErrNotProvisioned), errors.Is(err, ErrUsernameInvalid):
+	case err == nil, errors.Is(err, ErrUserDisabled), errors.Is(err, ErrUsernameTaken), errors.Is(err, ErrPendingLinkUnverified),
+		errors.Is(err, ErrNotProvisioned), errors.Is(err, ErrUsernameInvalid):
 		return err
 	}
 	return DBErr("principal.SignIn", err)
@@ -171,7 +172,7 @@ func (p *PGProvisioner) resolveUser(ctx context.Context, tx meta.Tx, qs *q.Queri
 			return first(byClaim), false, err
 		}
 	}
-	claimed, err := claimPendingLink(ctx, qs, c)
+	claimed, unclaimable, err := claimPendingLink(ctx, qs, c)
 	if err != nil || claimed != "" {
 		return claimed, false, err
 	}
@@ -190,6 +191,9 @@ func (p *PGProvisioner) resolveUser(ctx context.Context, tx meta.Tx, qs *q.Queri
 		}
 		if len(again) > 0 {
 			return again[0], false, nil
+		}
+		if unclaimable {
+			return "", false, ErrPendingLinkUnverified
 		}
 		return "", false, ErrUsernameTaken
 	}

@@ -10,16 +10,20 @@ import (
 
 // claimPendingLink completes the pending link of the provider that the user of the login's name holds, when the login may claim
 // it (R-AUTH-007 "Pending link", Q-AUTH-667), and returns that user's ID; "" when there is none or the login may not claim it,
-// and also when a concurrent login completed it first.
-func claimPendingLink(ctx context.Context, qs *q.Queries, c LoginClaims) (string, error) {
+// and also when a concurrent login completed it first. unclaimable reports a link the login may not claim: the sign-in then fails
+// with pending_link_unverified, not username_taken, so the person the account waits for learns what to do (Q-AUTH-671).
+func claimPendingLink(ctx context.Context, qs *q.Queries, c LoginClaims) (id string, unclaimable bool, err error) {
 	rows, err := qs.IdentityPendingLinkByName(ctx, q.IdentityPendingLinkByNameParams{
 		ProviderID: c.Provider, Username: c.Username, SkipScim: c.SCIMByClaim,
 	})
-	if err != nil || len(rows) == 0 || !pendingClaimable(c, rows[0].Email) {
-		return "", err
+	if err != nil || len(rows) == 0 {
+		return "", false, err
+	}
+	if !pendingClaimable(c, rows[0].Email) {
+		return "", true, nil
 	}
 	claimed, err := qs.IdentityClaimPendingLink(ctx, q.IdentityClaimPendingLinkParams{ID: rows[0].ID, Subject: c.Subject, Issuer: c.Issuer})
-	return first(claimed), err
+	return first(claimed), false, err
 }
 
 // pendingClaimable says whether a first login may complete a pending link whose user stores the address stored. At a private

@@ -153,7 +153,7 @@ func (h *Handler) HandleCallback(w http.ResponseWriter, r *http.Request) {
 		var f *oidc.LoginFailure
 		if errors.As(err, &f) {
 			clearFlow(w, providerID, query.Get("state"), flow)
-			writeErrorPage(w, f)
+			writeErrorPage(w, r, f)
 			return
 		}
 		httpserver.Problem(w, r, err)

@@ -152,7 +152,7 @@ func TestR_AUTH_006_ErrorPage(t *testing.T) {
 	for _, c := range cases {
 		t.Run("R-AUTH-006 "+c.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			writeErrorPage(rec, &c.f)
+			writeErrorPage(rec, httptest.NewRequest(http.MethodGet, "/auth/oidc/corp/callback", nil), &c.f)
 			if rec.Code != c.want {
 				t.Fatalf("status %d, want %d", rec.Code, c.want)
 			}
@@ -164,7 +164,8 @@ func TestR_AUTH_006_ErrorPage(t *testing.T) {
 
 	t.Run("R-AUTH-006 R-AUTH-012 the page escapes the provider's text and keeps out of frames and caches", func(t *testing.T) {
 		rec := httptest.NewRecorder()
-		writeErrorPage(rec, &oidc.LoginFailure{Reason: oidc.ReasonIDPError, Provider: true, Detail: `<script>alert(1)</script>`})
+		writeErrorPage(rec, httptest.NewRequest(http.MethodGet, "/auth/oidc/corp/callback", nil),
+			&oidc.LoginFailure{Reason: oidc.ReasonIDPError, Provider: true, Detail: `<script>alert(1)</script>`})
 		body := rec.Body.String()
 		if strings.Contains(body, "<script>") || !strings.Contains(body, "&lt;script&gt;") {
 			t.Fatalf("the provider's text is not escaped: %s", body)
@@ -174,6 +175,30 @@ func TestR_AUTH_006_ErrorPage(t *testing.T) {
 			!strings.Contains(h.Get("Content-Security-Policy"), "frame-ancestors 'none'") ||
 			!strings.HasPrefix(h.Get("Content-Type"), "text/html") {
 			t.Fatalf("headers %v", h)
+		}
+	})
+
+	t.Run("R-AUTH-007 a pending link the sign-in may not claim says what to do, in the visitor's language", func(t *testing.T) {
+		f := &oidc.LoginFailure{Reason: oidc.ReasonPendingLinkUnverified}
+		for _, c := range []struct{ accept, lang, sentence string }{
+			{"", "en", "Verify your address at the identity provider"},
+			{"de-DE,de;q=0.9,en;q=0.5", "de", "Bestätigen Sie Ihre Adresse beim Identitätsanbieter"},
+			{"fr", "en", "ask an administrator to link your account"},
+		} {
+			r := httptest.NewRequest(http.MethodGet, "/auth/oidc/corp/callback", nil)
+			r.Header.Set("Accept-Language", c.accept)
+			rec := httptest.NewRecorder()
+			writeErrorPage(rec, r, f)
+			body := rec.Body.String()
+			if rec.Code != http.StatusBadRequest || !strings.Contains(body, `<html lang="`+c.lang+`">`) || !strings.Contains(body, c.sentence) ||
+				!strings.Contains(body, `<code id="reason">pending_link_unverified</code>`) || rec.Header().Get("Content-Language") != c.lang {
+				t.Fatalf("Accept-Language %q: %d %s", c.accept, rec.Code, body)
+			}
+		}
+		rec := httptest.NewRecorder()
+		writeErrorPage(rec, httptest.NewRequest(http.MethodGet, "/auth/oidc/corp/callback", nil), &oidc.LoginFailure{Reason: oidc.ReasonUsernameTaken})
+		if strings.Contains(rec.Body.String(), `id="hint"`) {
+			t.Fatalf("a taken name got the pending link's sentence: %s", rec.Body)
 		}
 	})
 }
