@@ -57,8 +57,8 @@ const (
 	IgnoredNoSuchGroup = "no_such_group"
 	// IgnoredOverLimit: the contribution holds claims.MaxFrozenClaimGroups groups already.
 	IgnoredOverLimit = "over_limit"
-	// IgnoredPublicIssuer: the issuer is public now, where a claim proves no membership (public issuer): the save refuses
-	// groups_from_claim there, and a mapping saved before the issuer became public gives none.
+	// IgnoredPublicIssuer: the issuer is public, where a claim proves no membership: the save refuses groups_from_claim there
+	// and the issuer write refuses to become public under such a mapping, so this is the exchange's own check of the same rule.
 	IgnoredPublicIssuer = "public_issuer"
 )
 

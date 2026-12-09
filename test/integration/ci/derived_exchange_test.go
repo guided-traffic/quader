@@ -24,8 +24,12 @@ import (
 // issuer; the job's actor ID finds its user through user_identity, a disabled one is refused and an unknown one is refused
 // under ifUnknown deny; the names of groups_from_claim are looked up in the transaction, and the ignored ones land in the
 // issuance's claim_groups_ignored; the service account's group gives its policy through the scope, and a disabled account
-// gives nothing at the next exchange; the dry run shows each name's outcome. The units of internal/ci and internal/authz hold
-// the rules; this holds the queries. One web replica, rows of bytes; about 3 s, most of it the replica's start.
+// gives nothing at the next exchange; the dry run shows each name's outcome. At use the token does what the mapping gives and
+// the triggering user may do (Q-AUTHZ-421), a mapping that fails a write rule gets read from its account (Q-CI-100), the
+// issuance record names what was derived, an issuer with groups from a claim does not become public, and a user disabled
+// while the token lives bounds it to nothing at the next request (Q-AUTH-666). The units of internal/ci and internal/authz hold
+// the rules; this holds the queries and the wiring. One web replica, rows of bytes and four npm tarballs of a few hundred bytes;
+// about 4 s, most of it the replica's start.
 func TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase(t *testing.T) {
 	d := startDouble(t, oidcstub.Config{Audience: testenv.BrowserOrigin})
 	secret := testenv.WriteFile(t, t.TempDir(), "gitlab-login-secret", "gitlab-login-secret")
@@ -57,6 +61,11 @@ func TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase(t *testi
 	identity(e.aliceID, "42")
 	identity(e.bobID, "43")
 	e.exec(`UPDATE principal SET status = 'disabled' WHERE id = $1::uuid`, e.bobID)
+	// The users' own rights, which bound what the mapping gives their jobs: alice reads both repositories, carol also deploys.
+	carol := st.User("carol")
+	identity(carol.ID, "44")
+	st.Policy("alice-read", []string{"read"}, []string{"npm-internal", "npm-bots"}, testenv.Person{ID: e.aliceID, Name: "alice", Kind: "user"})
+	st.Policy("carol-deploy", []string{"read", "deploy"}, []string{"npm-internal", "npm-bots"}, carol)
 
 	a := x.web("web-a")
 	x.issuer(a)
@@ -106,6 +115,77 @@ func TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase(t *testi
 			t.Errorf("claim_groups_ignored %+v, want %v", ignored, want)
 		}
 	})
+	reads := func(tok, repo string) int { return st.Do(a, "GET", npmBase(repo)+"-/whoami", tok, nil).Status }
+	publish := func(tok, repo, name string) int {
+		return st.Do(a, "PUT", npmPath(repo, name), tok, npmBody(t, name, "1.0.0")).Status
+	}
+	var aliceTok string
+	t.Run("R-CI-024 at use the token does what the mapping gives and the triggering user may do", func(t *testing.T) {
+		aliceTok = wantToken(t, x.exchange(a, job("42"))).Token
+		if got := reads(aliceTok, "npm-internal"); got != 200 {
+			t.Errorf("alice's job reads npm-internal through its claim group: %d", got)
+		}
+		if got := reads(aliceTok, "npm-bots"); got != 200 {
+			t.Errorf("alice's job reads npm-bots through the service account: %d", got)
+		}
+		if got := publish(aliceTok, "npm-bots", "bound-a"); got != 403 {
+			t.Errorf("alice may not deploy, so her job may not either: %d", got)
+		}
+		if got := publish(wantToken(t, x.exchange(a, job("44"))).Token, "npm-bots", "bound-c"); got != 201 {
+			t.Errorf("carol deploys, so her job deploys through the service account: %d", got)
+		}
+	})
+	t.Run("R-CI-024 a service account gives read only to a mapping that fails a write rule, and the API shows it", func(t *testing.T) {
+		r := x.do(a, "POST", mappingsOf(xIssuer), mapping("accounts", 20, eq("project_id", "5678"), map[string]any{"serviceAccounts": []string{"deploy-bot"}}))
+		wantStatus(t, r, 201, "")
+		if got := warningCodes(t, r); !slices.Contains(got, "derived_grants_read_only") {
+			t.Errorf("warnings %v", got)
+		}
+		if got := strs(r.JSON(t)["grants"].(map[string]any)["serviceAccounts"]); !slices.Equal(got, []string{"deploy-bot"}) {
+			t.Errorf("the read shows the accounts %v", got)
+		}
+		x.settled()
+		tok := wantToken(t, x.exchange(a, x.mint(oidcstub.MintOptions{Claims: map[string]any{"project_id": "5678", "job_project_id": "5678"}}))).Token
+		if got := reads(tok, "npm-bots"); got != 200 {
+			t.Errorf("the account's read: %d", got)
+		}
+		if got := publish(tok, "npm-bots", "capped"); got != 403 {
+			t.Errorf("the account's deploy is capped to read: %d", got)
+		}
+	})
+	t.Run("R-CI-024 the issuance record names the user, the accounts and the claim groups", func(t *testing.T) {
+		r := x.do(a, "GET", issuancesPath+"?issuer="+xIssuer+"&mapping=derived", nil)
+		wantStatus(t, r, 200, "")
+		var rec map[string]any
+		for _, it := range items(t, r.JSON(t)) {
+			if d := it["derived"].(map[string]any); d["triggeringUser"] != nil && d["triggeringUser"].(map[string]any)["name"] == "alice" {
+				rec = it
+				break
+			}
+		}
+		if rec == nil {
+			t.Fatalf("no record of alice's job in %s", r.Body)
+		}
+		d := rec["derived"].(map[string]any)
+		accounts := d["serviceAccounts"].([]any)
+		if d["triggeringUserBound"] != true || len(accounts) != 1 || accounts[0].(map[string]any)["name"] != "deploy-bot" {
+			t.Errorf("derived %v", d)
+		}
+		if ig, _ := d["claimGroupsIgnored"].(map[string]any); ig == nil || ig["count"] != 3.0 {
+			t.Errorf("the ignored names %v", d["claimGroupsIgnored"])
+		}
+		groups := rec["groups"].([]any)
+		if len(groups) != 1 || groups[0].(map[string]any)["name"] != "gitlab-readers" || groups[0].(map[string]any)["fromClaim"] != true {
+			t.Errorf("groups %v", groups)
+		}
+	})
+	t.Run("R-CI-024 an issuer whose mapping takes groups from a claim does not become public", func(t *testing.T) {
+		r := x.replaceIssuer(a, xIssuer, map[string]any{"publicIssuer": true})
+		wantStatus(t, r, 422, "claim_groups_on_public_issuer")
+		if got := strs(r.JSON(t)["mappings"]); !slices.Equal(got, []string{"derived"}) {
+			t.Errorf("mappings %v", got)
+		}
+	})
 	t.Run("R-CI-024 a disabled user and an unknown one under ifUnknown deny are refused, with the detail in the audit event", func(t *testing.T) {
 		for actor, detail := range map[string]string{"43": ci.DetailTriggeringUserInactive, "99": ci.DetailTriggeringUserUnknown} {
 			wantOAuth(t, x.exchangeFrom(a, "198.51.100."+actor, job(actor)), 400, "invalid_request", "no_matching_mapping")
@@ -134,5 +214,9 @@ func TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase(t *testi
 		if !slices.Equal(res.ClaimGroups, want) {
 			t.Errorf("dry run %+v, want %+v", res.ClaimGroups, want)
 		}
+	})
+	t.Run("R-CI-024 a user disabled while the token lives bounds it to nothing at the next request", func(t *testing.T) {
+		wantStatus(t, x.do(a, "POST", "/api/v1/users/alice/disable", nil), 204, "")
+		within(t, "alice's job no longer reads", 10*time.Second, func() bool { return reads(aliceTok, "npm-internal") == 404 })
 	})
 }

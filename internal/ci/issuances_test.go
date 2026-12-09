@@ -115,10 +115,11 @@ func TestR_CI_020_AnIssuancesGroupsAreNamedAndADeletedOneHasNoName(t *testing.T)
 		{Grants: bundle([]string{"g-deploy"})},
 		{Grants: bundle(nil)},
 	}
-	if got := bundleGroups(items); !slices.Equal(got, []string{"g-release", "g-gone", "g-deploy"}) {
+	setGroups(items, nil)
+	if got := bundlePrincipals(items); !slices.Equal(got, []string{"g-release", "g-gone", "g-deploy"}) {
 		t.Fatalf("the page asks for %v", got)
 	}
-	if got := bundleGroups(items[2:]); len(got) != 0 {
+	if got := bundlePrincipals(items[2:]); len(got) != 0 {
 		t.Fatalf("a record without a group asks for %v", got)
 	}
 	setGroups(items, map[string]string{"g-release": "release-managers", "g-deploy": "deployers"})
@@ -131,5 +132,42 @@ func TestR_CI_020_AnIssuancesGroupsAreNamedAndADeletedOneHasNoName(t *testing.T)
 	}
 	if items[2].Groups != nil {
 		t.Errorf("a record without a group has %+v", items[2].Groups)
+	}
+}
+
+// R-CI-024, Q-CI-107: a record lists the claim groups its bundle froze after the listed groups, marked as from the claim, and names
+// the user its contributions are bound to and the service accounts they add; a project's view says only that a kept contribution is
+// bound.
+func TestR_CI_024_ARecordNamesItsClaimGroupsUserAndAccounts(t *testing.T) {
+	var f claims.Frozen
+	f.Version, f.Issuer, f.IssuerID = claims.FrozenVersion, "gitlab-main", "i"
+	user := "u-7"
+	f.Add(claims.FrozenMapping{
+		Ref: "ci:gitlab-main/release", ID: "m1", Tier: "system", Groups: []string{"g-release"}, GrantVersion: 1,
+		ClaimGroups: []string{"g-release", "g-claim"}, ServiceAccounts: []string{"sa-1", "sa-gone"}, TriggeringUser: &user,
+	})
+	f.Add(claims.FrozenMapping{
+		Ref: "ci:gitlab-main/web/publish", ID: "m2", Tier: "project:web", Project: &claims.FrozenProject{Key: "web", ID: "p"},
+		GrantVersion: 1, TriggeringUser: &user,
+	})
+	items := []Issuance{{Grants: f, Derived: derivedOf(f)}}
+	setGroups(items, nil)
+	if got := bundlePrincipals(items); !slices.Equal(got, []string{"g-release", "g-claim", "u-7", "sa-1", "sa-gone"}) {
+		t.Fatalf("the page asks for %v", got)
+	}
+	setGroups(items, map[string]string{"g-release": "release-managers", "g-claim": "team-a", "u-7": "alice", "sa-1": "deployer"})
+	is := items[0]
+	if want := []IssuanceGroup{{ID: "g-release", Name: "release-managers"}, {ID: "g-claim", Name: "team-a", FromClaim: true}}; !slices.Equal(is.Groups, want) {
+		t.Errorf("groups %+v", is.Groups)
+	}
+	if !is.Derived.TriggeringUserBound || is.Derived.TriggeringUser == nil || *is.Derived.TriggeringUser != (IssuancePrincipal{ID: "u-7", Name: "alice"}) {
+		t.Errorf("triggering user %+v", is.Derived)
+	}
+	if want := []IssuancePrincipal{{ID: "sa-1", Name: "deployer"}, {ID: "sa-gone"}}; !slices.Equal(is.Derived.ServiceAccounts, want) {
+		t.Errorf("service accounts %+v", is.Derived.ServiceAccounts)
+	}
+	web := onlyProject(Issuance{Grants: f, Derived: derivedOf(f)}, ProjectTier("web"))
+	if !web.Derived.TriggeringUserBound || web.Derived.TriggeringUser != nil || web.Derived.ServiceAccounts != nil {
+		t.Errorf("the project's view %+v", web.Derived)
 	}
 }

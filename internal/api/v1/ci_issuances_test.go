@@ -18,7 +18,7 @@ func TestR_CI_020_AnIssuanceShowsItsGroupsByName(t *testing.T) {
 		return string(raw)
 	}
 	got := body([]ci.IssuanceGroup{{ID: "g1", Name: "release-managers"}, {ID: "g2"}})
-	if want := `[{"id":"g1","name":"release-managers"},{"id":"g2","name":null}]`; got != want {
+	if want := `[{"fromClaim":false,"id":"g1","name":"release-managers"},{"fromClaim":false,"id":"g2","name":null}]`; got != want {
 		t.Errorf("groups %s, want %s", got, want)
 	}
 	if got := body(nil); got != `[]` {

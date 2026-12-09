@@ -220,6 +220,7 @@ export function sampleIssuance(over: Partial<CiIssuance> = {}): CiIssuance {
     claims: { project_path: 'team-a/app', ref: 'v1.0.0' },
     grants: { inline: [{ repositories: ['npm-internal'], actions: ['read', 'deploy'] }] },
     groups: [],
+    derived: { triggeringUserBound: false, serviceAccounts: [] },
     requestedScope: null,
     grantedScope: 'read deploy:npm-internal',
     issuedAt: '2026-11-02T08:00:00Z',
@@ -845,7 +846,7 @@ export class FakeCiApi extends CiApi {
       }
     }
     if (selected.length === 0) {
-      return { trace, selected: [], failure: 'no_matching_mapping', detail: 'No mapping of the issuer matches these claims.' };
+      return { trace, selected: [], failure: 'no_matching_mapping', detail: 'No mapping of the issuer matches these claims.', claimGroups: [] };
     }
     const grants: CiGrants = {
       policies: selected.flatMap((m) => m.grants.policies ?? []),
@@ -866,6 +867,7 @@ export class FakeCiApi extends CiApi {
       scope: request.scope ?? 'read deploy',
       ttlSeconds: ttl,
       warnings: [],
+      claimGroups: [],
     };
   }
 

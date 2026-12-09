@@ -66,6 +66,9 @@ func (s *Service) checkPinsTx(ctx context.Context, qs *q.Queries, before, next I
 	if !pinsNarrowed(before, next) {
 		return nil
 	}
+	if err := checkClaimGroupsTx(ctx, qs, before, next); err != nil {
+		return err
+	}
 	names, everyJob, err := unpinnedMappings(ctx, qs, next)
 	if err != nil || len(names) == 0 {
 		return err
@@ -77,6 +80,39 @@ func (s *Service) checkPinsTx(ctx context.Context, qs *q.Queries, before, next I
 		detail += " The issuer's every-job mapping lets every job of the issuer read and exists only on an issuer that is not public: delete it first."
 	}
 	return errs.E(errs.Conflict, errs.CodeMappingsUnpinned, detail, errs.WithExtension("mappings", names))
+}
+
+// checkClaimGroupsTx refuses public_issuer switched on while a mapping of the issuer takes groups from a claim (R-CI-024,
+// Q-CI-102): on a public issuer anyone can create a group at the CI service and join it, so the save rule that keeps
+// groups_from_claim off a public issuer holds for the mappings already saved too. The answer is 422
+// claim_groups_on_public_issuer at /publicIssuer with the names in mappings; a mapping save holds the issuer row as this
+// write does, so none slips in between.
+func checkClaimGroupsTx(ctx context.Context, qs *q.Queries, before, next Issuer) error {
+	if !next.PublicIssuer || before.PublicIssuer {
+		return nil
+	}
+	rows, err := qs.CiMappingsOfIssuerID(ctx, next.ID)
+	if err != nil {
+		return err
+	}
+	ms, err := readMappings(ctx, qs, listRows(rows))
+	if err != nil {
+		return err
+	}
+	var names []string
+	for _, m := range ms {
+		if m.Grants.GroupsFromClaim != nil {
+			names = append(names, m.Name)
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	detail := fmt.Sprintf("The mappings %s of the issuer %q take groups from a claim, which a public issuer cannot prove: remove groupsFromClaim from them, or delete them, first.",
+		strings.Join(names, ", "), next.Name)
+	return errs.E(errs.Invalid, errs.CodeClaimGroupsOnPublicIssuer, detail,
+		errs.WithFields(errs.FieldError{Pointer: "/publicIssuer", Code: errs.CodeClaimGroupsOnPublicIssuer, Detail: detail}),
+		errs.WithExtension("mappings", names))
 }
 
 // unpinnedMappings lists the mappings of the issuer that fail claims.PinViolation under its settings next, in

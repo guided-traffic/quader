@@ -50,8 +50,8 @@ const issuance = sampleIssuance({
     ],
   },
   groups: [
-    { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20', name: 'platform-engineering-release-managers' },
-    { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a21', name: null },
+    { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20', name: 'platform-engineering-release-managers', fromClaim: false },
+    { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a21', name: null, fromClaim: false },
   ],
 });
 

@@ -10613,9 +10613,18 @@
         <target>Der Scope verlangt <ph id="0" equiv="items" disp="names"/>, was nur eine aufgeführte Richtlinie oder Gruppe geben kann; der Testlauf liest keine Richtlinie und hat es als vorhanden angenommen.</target>
       </segment>
     </unit>
+    <unit id="ci.warning.derived-read-only">
+      <notes>
+        <note category="location">src/app/features/ci/ci-common.ts:31</note>
+      </notes>
+      <segment>
+        <source>The service accounts and the groups from a claim give this mapping read only: its condition fails a rule a mapping that writes has to meet. Pin the project and require a protected ref to let them write.</source>
+        <target>Die Servicekonten und die Gruppen aus einem Claim geben dieser Zuordnung nur Lesezugriff: Ihre Bedingung verletzt eine Regel, die eine schreibende Zuordnung erfüllen muss. Legen Sie das Projekt fest und verlangen Sie eine geschützte Ref, damit sie schreiben dürfen.</target>
+      </segment>
+    </unit>
     <unit id="ci.keys.error.egress">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:43</note>
+        <note category="location">src/app/features/ci/ci-common.ts:45</note>
       </notes>
       <segment>
         <source>This installation does not allow connections to the issuer&apos;s address.</source>
@@ -10624,7 +10633,7 @@
     </unit>
     <unit id="ci.keys.error.timeout">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:45</note>
+        <note category="location">src/app/features/ci/ci-common.ts:47</note>
       </notes>
       <segment>
         <source>The issuer did not answer in time.</source>
@@ -10633,7 +10642,7 @@
     </unit>
     <unit id="ci.keys.error.connection">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:47</note>
+        <note category="location">src/app/features/ci/ci-common.ts:49</note>
       </notes>
       <segment>
         <source>The connection to the issuer failed.</source>
@@ -10642,7 +10651,7 @@
     </unit>
     <unit id="ci.keys.error.tls">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:49</note>
+        <note category="location">src/app/features/ci/ci-common.ts:51</note>
       </notes>
       <segment>
         <source>The issuer&apos;s certificate is not trusted by this installation.</source>
@@ -10651,7 +10660,7 @@
     </unit>
     <unit id="ci.keys.error.trust-store">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:51</note>
+        <note category="location">src/app/features/ci/ci-common.ts:53</note>
       </notes>
       <segment>
         <source>The certificates this installation trusts could not be read.</source>
@@ -10660,7 +10669,7 @@
     </unit>
     <unit id="ci.keys.error.redirects">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:53</note>
+        <note category="location">src/app/features/ci/ci-common.ts:55</note>
       </notes>
       <segment>
         <source>The issuer redirected too many times.</source>
@@ -10669,7 +10678,7 @@
     </unit>
     <unit id="ci.keys.error.insecure-redirect">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:55</note>
+        <note category="location">src/app/features/ci/ci-common.ts:57</note>
       </notes>
       <segment>
         <source>The issuer redirected from https to plain http, which is not followed.</source>
@@ -10678,7 +10687,7 @@
     </unit>
     <unit id="ci.keys.error.status-code">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:58</note>
+        <note category="location">src/app/features/ci/ci-common.ts:60</note>
       </notes>
       <segment>
         <source>The issuer answered with the error status <ph id="0" equiv="status" disp="status"/>.</source>
@@ -10687,7 +10696,7 @@
     </unit>
     <unit id="ci.keys.error.status">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:59</note>
+        <note category="location">src/app/features/ci/ci-common.ts:61</note>
       </notes>
       <segment>
         <source>The issuer answered with an error status.</source>
@@ -10696,7 +10705,7 @@
     </unit>
     <unit id="ci.keys.error.too-large">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:61</note>
+        <note category="location">src/app/features/ci/ci-common.ts:63</note>
       </notes>
       <segment>
         <source>The issuer&apos;s answer is larger than allowed.</source>
@@ -10705,7 +10714,7 @@
     </unit>
     <unit id="ci.keys.error.invalid">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:63</note>
+        <note category="location">src/app/features/ci/ci-common.ts:65</note>
       </notes>
       <segment>
         <source>The issuer&apos;s answer cannot be read.</source>
@@ -10714,7 +10723,7 @@
     </unit>
     <unit id="ci.keys.error.issuer-mismatch">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:65</note>
+        <note category="location">src/app/features/ci/ci-common.ts:67</note>
       </notes>
       <segment>
         <source>The issuer&apos;s discovery document names another issuer.</source>
@@ -10723,7 +10732,7 @@
     </unit>
     <unit id="ci.keys.error.algorithms">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:67</note>
+        <note category="location">src/app/features/ci/ci-common.ts:69</note>
       </notes>
       <segment>
         <source>The issuer offers none of the signing algorithms allowed here.</source>
@@ -10732,7 +10741,7 @@
     </unit>
     <unit id="ci.keys.error.no-keys">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:69</note>
+        <note category="location">src/app/features/ci/ci-common.ts:71</note>
       </notes>
       <segment>
         <source>The issuer&apos;s key set holds no key that can be used.</source>
@@ -10741,7 +10750,7 @@
     </unit>
     <unit id="ci.keys.error.url">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:71</note>
+        <note category="location">src/app/features/ci/ci-common.ts:73</note>
       </notes>
       <segment>
         <source>The address of the issuer&apos;s keys is not valid.</source>
@@ -10750,7 +10759,7 @@
     </unit>
     <unit id="ci.keys.error.other">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:73</note>
+        <note category="location">src/app/features/ci/ci-common.ts:75</note>
       </notes>
       <segment>
         <source>Fetching the keys failed.</source>
@@ -10759,7 +10768,7 @@
     </unit>
     <unit id="ci.note.unconfirmed-identity">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:102</note>
+        <note category="location">src/app/features/ci/ci-common.ts:104</note>
       </notes>
       <segment>
         <source>The CI system names no repository or branch: every pipeline that may use this identity can publish.</source>
@@ -10768,7 +10777,7 @@
     </unit>
     <unit id="ci.note.unconfirmed-branch">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:103</note>
+        <note category="location">src/app/features/ci/ci-common.ts:105</note>
       </notes>
       <segment>
         <source>The CI system does not confirm that this branch is protected: everyone who can push to it can publish.</source>
@@ -10777,7 +10786,7 @@
     </unit>
     <unit id="ci.warnings.title">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:192</note>
+        <note category="location">src/app/features/ci/ci-common.ts:194</note>
       </notes>
       <segment>
         <source>Saved, with warnings</source>
@@ -10786,7 +10795,7 @@
     </unit>
     <unit id="ci.mappings.external">
       <notes>
-        <note category="location">src/app/features/ci/ci-common.ts:207</note>
+        <note category="location">src/app/features/ci/ci-common.ts:209</note>
       </notes>
       <segment>
         <source>As an external user you write no CI mappings: the token a mapping gives reads every internal repository. An Owner or an administrator who is not external writes them.</source>

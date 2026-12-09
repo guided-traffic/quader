@@ -1078,6 +1078,33 @@ func (e CiExchangeResponseTokenType) Valid() bool {
 	}
 }
 
+// Defines values for CiIgnoredClaimGroupReason.
+const (
+	CiIgnoredClaimGroupReasonInvalidName  CiIgnoredClaimGroupReason = "invalid_name"
+	CiIgnoredClaimGroupReasonNoSuchGroup  CiIgnoredClaimGroupReason = "no_such_group"
+	CiIgnoredClaimGroupReasonNotAllowed   CiIgnoredClaimGroupReason = "not_allowed"
+	CiIgnoredClaimGroupReasonOverLimit    CiIgnoredClaimGroupReason = "over_limit"
+	CiIgnoredClaimGroupReasonPublicIssuer CiIgnoredClaimGroupReason = "public_issuer"
+)
+
+// Valid indicates whether the value is a known member of the CiIgnoredClaimGroupReason enum.
+func (e CiIgnoredClaimGroupReason) Valid() bool {
+	switch e {
+	case CiIgnoredClaimGroupReasonInvalidName:
+		return true
+	case CiIgnoredClaimGroupReasonNoSuchGroup:
+		return true
+	case CiIgnoredClaimGroupReasonNotAllowed:
+		return true
+	case CiIgnoredClaimGroupReasonOverLimit:
+		return true
+	case CiIgnoredClaimGroupReasonPublicIssuer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CiInlineGrantActions.
 const (
 	CiInlineGrantActionsAnnotate  CiInlineGrantActions = "annotate"
@@ -1492,6 +1519,24 @@ func (e CiProviderKind) Valid() bool {
 	}
 }
 
+// Defines values for CiTriggeringUserIfUnknown.
+const (
+	CiTriggeringUserIfUnknownDeny        CiTriggeringUserIfUnknown = "deny"
+	CiTriggeringUserIfUnknownMappingOnly CiTriggeringUserIfUnknown = "mapping_only"
+)
+
+// Valid indicates whether the value is a known member of the CiTriggeringUserIfUnknown enum.
+func (e CiTriggeringUserIfUnknown) Valid() bool {
+	switch e {
+	case CiTriggeringUserIfUnknownDeny:
+		return true
+	case CiTriggeringUserIfUnknownMappingOnly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CiViewGrantKind.
 const (
 	CiViewGrantKindGroup  CiViewGrantKind = "group"
@@ -1623,6 +1668,7 @@ func (e CiViewRepositoryFactVisibility) Valid() bool {
 
 // Defines values for CiWarningCode.
 const (
+	DerivedGrantsReadOnly           CiWarningCode = "derived_grants_read_only"
 	MutableUserClaim                CiWarningCode = "mutable_user_claim"
 	RepositoryTemplateUnconstrained CiWarningCode = "repository_template_unconstrained"
 	ScopePolicyGrantsNotChecked     CiWarningCode = "scope_policy_grants_not_checked"
@@ -1637,6 +1683,8 @@ const (
 // Valid indicates whether the value is a known member of the CiWarningCode enum.
 func (e CiWarningCode) Valid() bool {
 	switch e {
+	case DerivedGrantsReadOnly:
+		return true
 	case MutableUserClaim:
 		return true
 	case RepositoryTemplateUnconstrained:
@@ -13995,6 +14043,22 @@ type CiBrowseTenantPage struct {
 	Next *string `json:"next"`
 }
 
+// CiClaimGroupOutcome One rendered name of a dry run's `groupsFromClaim`; exactly one of `groupId` and `reason` is set.
+type CiClaimGroupOutcome struct {
+	// GroupId The principal ID of the group the name names.
+	GroupId *string `json:"groupId,omitempty"`
+	Name    string  `json:"name"`
+
+	// Reason Why a rendered name gave no group (Q-CI-107): `not_allowed` no `allowed` glob matches it, `invalid_name` no group can have it, `no_such_group` no group has it, `over_limit` the contribution holds the most claim groups already, `public_issuer` the issuer is public, where a claim proves no membership.
+	Reason *CiIgnoredClaimGroupReason `json:"reason,omitempty"`
+}
+
+// CiClaimGroupsIgnored The names `groupsFromClaim` rendered that gave no group: the first 100 in the order of the claim, and the count of all.
+type CiClaimGroupsIgnored struct {
+	Count int                   `json:"count"`
+	Names []CiIgnoredClaimGroup `json:"names"`
+}
+
 // CiClaimPath A claim path (R-CI-031): one member is a top-level claim, more members a path through nested objects; never split at dots.
 type CiClaimPath = []string
 
@@ -14123,12 +14187,14 @@ type CiEvaluateRequest struct {
 
 // CiEvaluateResult defines model for CiEvaluateResult.
 type CiEvaluateResult struct {
-	Detail *string `json:"detail,omitempty"`
+	// ClaimGroups The names the matched mappings' `groupsFromClaim` rendered (R-CI-024, Q-CI-108), each once in the order of the claim, with the group each names or the reason an exchange would ignore it. The dry run resolves neither the triggering user nor the service accounts.
+	ClaimGroups []CiClaimGroupOutcome `json:"claimGroups"`
+	Detail      *string               `json:"detail,omitempty"`
 
 	// Failure The reason the exchange would fail with; absent when it would succeed. `fork_pipeline_refused` for a fork's pipeline, with an empty trace: the exchange refuses one before any mapping (R-CI-012).
 	Failure *string `json:"failure,omitempty"`
 
-	// Grants The grant specification of a mapping (R-CI-013). `manage` is never grantable.
+	// Grants The grant specification of a mapping (R-CI-013), with the grants derived from the job's subject (R-CI-024). `manage` is never grantable. A read shows `serviceAccounts` always and `groupsFromClaim` and `triggeringUser` when set. Each derived kind is allowed in some tiers only (`422 derived_grant_not_allowed_in_tier`): `serviceAccounts` and `groupsFromClaim` in the system tier, `triggeringUser` in every tier but the every-job mapping.
 	Grants     *CiGrants      `json:"grants,omitempty"`
 	Scope      *string        `json:"scope,omitempty"`
 	Selected   []string       `json:"selected"`
@@ -14210,12 +14276,44 @@ type CiExchangeResponseIssuedTokenType string
 // CiExchangeResponseTokenType defines model for CiExchangeResponse.TokenType.
 type CiExchangeResponseTokenType string
 
-// CiGrants The grant specification of a mapping (R-CI-013). `manage` is never grantable.
+// CiGrants The grant specification of a mapping (R-CI-013), with the grants derived from the job's subject (R-CI-024). `manage` is never grantable. A read shows `serviceAccounts` always and `groupsFromClaim` and `triggeringUser` when set. Each derived kind is allowed in some tiers only (`422 derived_grant_not_allowed_in_tier`): `serviceAccounts` and `groupsFromClaim` in the system tier, `triggeringUser` in every tier but the every-job mapping.
 type CiGrants struct {
-	Groups   *[]string        `json:"groups,omitempty"`
-	Inline   *[]CiInlineGrant `json:"inline,omitempty"`
-	Policies *[]string        `json:"policies,omitempty"`
+	Groups *[]string `json:"groups,omitempty"`
+
+	// GroupsFromClaim Groups named by a claim of the job (R-CI-024, Q-CI-102): the template renders once per element of the claim's array (or once for a string), and a rendered name counts when a group of that name exists and an `allowed` glob matches it; the issuance record lists the others with their reason. Refused on a public issuer (`422 claim_groups_on_public_issuer`).
+	GroupsFromClaim *CiGroupsFromClaim `json:"groupsFromClaim,omitempty"`
+	Inline          *[]CiInlineGrant   `json:"inline,omitempty"`
+	Policies        *[]string          `json:"policies,omitempty"`
+
+	// ServiceAccounts Service accounts whose live grants the token also carries, by name without the `sa:` prefix (`deploy-bot`, `web/publisher`, `web/npm-internal/publisher`); stored by ID, so a deleted account drops out of a read (Q-CI-101). `422 unknown_service_account` at the index of a name that names none; at most 64 (`422 invalid_value`). Under `derived_grants_read_only` they give read only (Q-CI-100).
+	ServiceAccounts *[]string `json:"serviceAccounts,omitempty"`
+
+	// TriggeringUser Bounds what the mapping gives a job by the own rights of the user who triggered it (R-CI-024, Q-CI-103): the user whose login identity at the login provider is the job's actor-ID claim. The provider's issuer is the CI issuer's (`422 login_provider_issuer_mismatch`); a provider that is not configured is `422 unknown_login_provider`.
+	TriggeringUser *CiTriggeringUser `json:"triggeringUser,omitempty"`
 }
+
+// CiGroupsFromClaim Groups named by a claim of the job (R-CI-024, Q-CI-102): the template renders once per element of the claim's array (or once for a string), and a rendered name counts when a group of that name exists and an `allowed` glob matches it; the issuance record lists the others with their reason. Refused on a public issuer (`422 claim_groups_on_public_issuer`).
+type CiGroupsFromClaim struct {
+	// Allowed Globs a rendered name must match, each with a character other than `*` and `?` (`422 claim_groups_allowed_unanchored`).
+	Allowed []string `json:"allowed"`
+
+	// Claim A top-level claim, such as GitLab's `groups_direct`.
+	Claim string `json:"claim"`
+
+	// Template Substitutes `{{ value }}`, the element, for example `gitlab-{{ value | slug }}` (`422 template_invalid` otherwise).
+	Template string `json:"template"`
+}
+
+// CiIgnoredClaimGroup defines model for CiIgnoredClaimGroup.
+type CiIgnoredClaimGroup struct {
+	Name string `json:"name"`
+
+	// Reason Why a rendered name gave no group (Q-CI-107): `not_allowed` no `allowed` glob matches it, `invalid_name` no group can have it, `no_such_group` no group has it, `over_limit` the contribution holds the most claim groups already, `public_issuer` the issuer is public, where a claim proves no membership.
+	Reason CiIgnoredClaimGroupReason `json:"reason"`
+}
+
+// CiIgnoredClaimGroupReason Why a rendered name gave no group (Q-CI-107): `not_allowed` no `allowed` glob matches it, `invalid_name` no group can have it, `no_such_group` no group has it, `over_limit` the contribution holds the most claim groups already, `public_issuer` the issuer is public, where a claim proves no membership.
+type CiIgnoredClaimGroupReason string
 
 // CiInlineGrant One inline grant (R-CI-013); patterns may be templates (R-CI-014). Exactly one of `packages` or `paths`.
 type CiInlineGrant struct {
@@ -14242,11 +14340,14 @@ type CiIssuance struct {
 	ActorLogin *string `json:"actorLogin,omitempty"`
 
 	// Claims The allowlisted claim snapshot.
-	Claims      map[string]interface{} `json:"claims"`
-	ClientIp    *string                `json:"clientIp,omitempty"`
-	Environment *string                `json:"environment,omitempty"`
-	Event       *string                `json:"event,omitempty"`
-	ExpiresAt   time.Time              `json:"expiresAt"`
+	Claims   map[string]interface{} `json:"claims"`
+	ClientIp *string                `json:"clientIp,omitempty"`
+
+	// Derived What the record's contributions derived from the job's subject (R-CI-024, Q-CI-107). In an Owner's view only `triggeringUserBound` of the project's contributions: the user, the service accounts and the ignored names are the system administrators' business.
+	Derived     CiIssuanceDerived `json:"derived"`
+	Environment *string           `json:"environment,omitempty"`
+	Event       *string           `json:"event,omitempty"`
+	ExpiresAt   time.Time         `json:"expiresAt"`
 
 	// GrantedScope The scope the token was issued with. Empty in an Owner's view, whose kept contributions show their own inline grants (Q-CI-52).
 	GrantedScope string `json:"grantedScope"`
@@ -14254,7 +14355,7 @@ type CiIssuance struct {
 	// Grants The frozen use-time bundle (version 6): per contributing mapping its tier, the IDs of its groups, its grant version, its rendered inline grants and what it derived from the job's subject (R-CI-024).
 	Grants map[string]interface{} `json:"grants"`
 
-	// Groups The groups the bundle lists, each once in the bundle's order, with the name each has now (R-CI-020): the bundle holds their principal IDs (R-AUTHZ-002). Empty in an Owner's view, whose project mappings list no group.
+	// Groups The groups the bundle lists, each once in the bundle's order, with the name each has now (R-CI-020): the bundle holds their principal IDs (R-AUTHZ-002). The groups a mapping lists come first, then the groups its `groupsFromClaim` named (`fromClaim`, R-CI-024). Empty in an Owner's view, whose project mappings list no group.
 	Groups       []CiIssuanceGroup `json:"groups"`
 	IssuedAt     time.Time         `json:"issuedAt"`
 	Issuer       string            `json:"issuer"`
@@ -14294,6 +14395,19 @@ type CiIssuance struct {
 // because it went with the principal of a deleted mapping; no revocation time is known.
 type CiIssuanceState string
 
+// CiIssuanceDerived What the record's contributions derived from the job's subject (R-CI-024, Q-CI-107). In an Owner's view only `triggeringUserBound` of the project's contributions: the user, the service accounts and the ignored names are the system administrators' business.
+type CiIssuanceDerived struct {
+	// ClaimGroupsIgnored The names `groupsFromClaim` rendered that gave no group: the first 100 in the order of the claim, and the count of all.
+	ClaimGroupsIgnored *CiClaimGroupsIgnored `json:"claimGroupsIgnored,omitempty"`
+
+	// ServiceAccounts The service accounts whose live grants the token carries, each once in the bundle's order.
+	ServiceAccounts []CiIssuancePrincipal `json:"serviceAccounts"`
+	TriggeringUser  *CiIssuancePrincipal  `json:"triggeringUser,omitempty"`
+
+	// TriggeringUserBound True when a contribution is bounded by the rights of the user who triggered the job.
+	TriggeringUserBound bool `json:"triggeringUserBound"`
+}
+
 // CiIssuanceDetail An issuance record and its usage summary from the audit store.
 type CiIssuanceDetail struct {
 	// Issuance The record of one exchange (R-CI-020). It holds no token, no hash and no claim outside the allowlist.
@@ -14307,6 +14421,9 @@ type CiIssuanceDetail struct {
 
 // CiIssuanceGroup defines model for CiIssuanceGroup.
 type CiIssuanceGroup struct {
+	// FromClaim True for a group only a mapping's `groupsFromClaim` named, not a mapping's list (R-CI-024).
+	FromClaim bool `json:"fromClaim"`
+
 	// Id The group's principal ID as the bundle holds it.
 	Id string `json:"id"`
 
@@ -14318,6 +14435,15 @@ type CiIssuanceGroup struct {
 type CiIssuanceList struct {
 	Items      []CiIssuance `json:"items"`
 	NextCursor *string      `json:"nextCursor"`
+}
+
+// CiIssuancePrincipal defines model for CiIssuancePrincipal.
+type CiIssuancePrincipal struct {
+	// Id The principal ID the bundle holds.
+	Id string `json:"id"`
+
+	// Name The principal's name now; null when it was deleted since the exchange: a deleted service account grants nothing, and a contribution bound to a deleted user gives nothing.
+	Name *string `json:"name"`
 }
 
 // CiIssuer A CI issuer with all defaults filled in (R-CI-001). `version` is the ETag source.
@@ -14648,7 +14774,7 @@ type CiMapping struct {
 	Description string  `json:"description"`
 	Enabled     bool    `json:"enabled"`
 
-	// Grants The grant specification of a mapping (R-CI-013). `manage` is never grantable.
+	// Grants The grant specification of a mapping (R-CI-013), with the grants derived from the job's subject (R-CI-024). `manage` is never grantable. A read shows `serviceAccounts` always and `groupsFromClaim` and `triggeringUser` when set. Each derived kind is allowed in some tiers only (`422 derived_grant_not_allowed_in_tier`): `serviceAccounts` and `groupsFromClaim` in the system tier, `triggeringUser` in every tier but the every-job mapping.
 	Grants CiGrants `json:"grants"`
 	Issuer string   `json:"issuer"`
 
@@ -14694,7 +14820,7 @@ type CiMappingInput struct {
 	Description *string    `json:"description,omitempty"`
 	Enabled     *bool      `json:"enabled,omitempty"`
 
-	// Grants The grant specification of a mapping (R-CI-013). `manage` is never grantable.
+	// Grants The grant specification of a mapping (R-CI-013), with the grants derived from the job's subject (R-CI-024). `manage` is never grantable. A read shows `serviceAccounts` always and `groupsFromClaim` and `triggeringUser` when set. Each derived kind is allowed in some tiers only (`422 derived_grant_not_allowed_in_tier`): `serviceAccounts` and `groupsFromClaim` in the system tier, `triggeringUser` in every tier but the every-job mapping.
 	Grants CiGrants `json:"grants"`
 
 	// Issuer Required to create a project mapping; the issuer routes take it from the path.
@@ -14985,6 +15111,18 @@ type CiTraceEntry struct {
 	Matched     bool            `json:"matched"`
 	Tier        string          `json:"tier"`
 }
+
+// CiTriggeringUser Bounds what the mapping gives a job by the own rights of the user who triggered it (R-CI-024, Q-CI-103): the user whose login identity at the login provider is the job's actor-ID claim. The provider's issuer is the CI issuer's (`422 login_provider_issuer_mismatch`); a provider that is not configured is `422 unknown_login_provider`.
+type CiTriggeringUser struct {
+	// IfUnknown What a job whose user is not found gets: `deny` no contribution of this mapping, `mapping_only` the mapping's grant without the bound. A read shows the resolved value.
+	IfUnknown *CiTriggeringUserIfUnknown `json:"ifUnknown,omitempty"`
+
+	// LoginProvider The ID of a login provider of `auth.oidc.providers`.
+	LoginProvider string `json:"loginProvider"`
+}
+
+// CiTriggeringUserIfUnknown What a job whose user is not found gets: `deny` no contribution of this mapping, `mapping_only` the mapping's grant without the bound. A read shows the resolved value.
+type CiTriggeringUserIfUnknown string
 
 // CiViewGrant One way a mapping holds actions, resolved from the authorization index (R-CI-036).
 type CiViewGrant struct {

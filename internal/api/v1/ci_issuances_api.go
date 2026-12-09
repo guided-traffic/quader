@@ -146,8 +146,9 @@ func issuanceBody(is ci.Issuance) gen.CiIssuance {
 	// The bundle's group IDs with their names now (R-CI-020): null for a group deleted since.
 	out.Groups = make([]gen.CiIssuanceGroup, 0, len(is.Groups))
 	for _, g := range is.Groups {
-		out.Groups = append(out.Groups, gen.CiIssuanceGroup{Id: g.ID, Name: nonEmpty(g.Name)})
+		out.Groups = append(out.Groups, gen.CiIssuanceGroup{Id: g.ID, Name: nonEmpty(g.Name), FromClaim: g.FromClaim})
 	}
+	out.Derived = derivedBody(is)
 	// The bundle is shown in its stored form, the JSON of claims.Frozen (Q-CI-17).
 	raw, _ := json.Marshal(is.Grants)
 	_ = json.Unmarshal(raw, &out.Grants)
@@ -155,6 +156,29 @@ func issuanceBody(is ci.Issuance) gen.CiIssuance {
 		out.Grants = map[string]any{}
 	}
 	return out
+}
+
+// derivedBody is what the record's contributions derived from the job's subject (R-CI-024, Q-CI-107), with the names the
+// principals have now; a project's view keeps only the bound flag (ci.IssuanceStore.ListForProject).
+func derivedBody(is ci.Issuance) gen.CiIssuanceDerived {
+	d := gen.CiIssuanceDerived{
+		TriggeringUserBound: is.Derived.TriggeringUserBound,
+		ServiceAccounts:     make([]gen.CiIssuancePrincipal, 0, len(is.Derived.ServiceAccounts)),
+	}
+	if u := is.Derived.TriggeringUser; u != nil {
+		d.TriggeringUser = &gen.CiIssuancePrincipal{Id: u.ID, Name: nonEmpty(u.Name)}
+	}
+	for _, a := range is.Derived.ServiceAccounts {
+		d.ServiceAccounts = append(d.ServiceAccounts, gen.CiIssuancePrincipal{Id: a.ID, Name: nonEmpty(a.Name)})
+	}
+	if ig := is.ClaimGroupsIgnored; ig != nil {
+		names := make([]gen.CiIgnoredClaimGroup, 0, len(ig.Names))
+		for _, n := range ig.Names {
+			names = append(names, gen.CiIgnoredClaimGroup{Name: n.Name, Reason: gen.CiIgnoredClaimGroupReason(n.Reason)})
+		}
+		d.ClaimGroupsIgnored = &gen.CiClaimGroupsIgnored{Names: names, Count: ig.Count}
+	}
+	return d
 }
 
 func nonEmpty(s string) *string {

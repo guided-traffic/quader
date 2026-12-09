@@ -12,6 +12,10 @@ import (
 // write rule that caps the grants of service accounts and claim groups (Q-CI-100), groups_from_claim (Q-CI-102) and
 // triggering_user (Q-CI-103). Whether a service account exists needs the database and is the mapping service's (Q-CI-101).
 
+// MaxServiceAccounts bounds a mapping's service accounts (Q-CI-101): each is read on every exchange and every request of
+// its tokens, so the list stays small; the OpenAPI's maxItems says the same.
+const MaxServiceAccounts = 64
+
 // claimNamePattern is a top-level claim name of the template language (R-CI-014), the claim of groups_from_claim.
 var claimNamePattern = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,255}$`)
 
@@ -23,6 +27,9 @@ func checkDerived(f IssuerFacts, in SaveInput, out *Spec, templates map[string]*
 	if len(g.ServiceAccounts) > 0 {
 		if err := derivedTier(f, "/grants/serviceAccounts", "service accounts", true); err != nil {
 			return err
+		}
+		if len(g.ServiceAccounts) > MaxServiceAccounts {
+			return refuse(reason.InvalidValue, "/grants/serviceAccounts", "a mapping names at most "+strconv.Itoa(MaxServiceAccounts)+" service accounts")
 		}
 		out.ServiceAccounts = slices.Clone(g.ServiceAccounts)
 	}

@@ -77,18 +77,19 @@ func (s *IssuanceStore) List(ctx context.Context, f IssuanceFilter) (IssuancePag
 	return out, s.nameGroups(ctx, out.Items)
 }
 
-// nameGroups sets each record's Groups from the group IDs of its bundle, with the names the groups have now, in one read for the
-// whole page: the bundle holds IDs since a mapping stores its groups by ID (R-CI-013, R-AUTHZ-002), and a reader names a group by
-// its name. A page without a group reads nothing.
+// nameGroups sets each record's Groups from the group and claim group IDs of its bundle and names its derived principals, with
+// the names they have now, in one read for the whole page: the bundle holds IDs since a mapping stores its groups and accounts by ID
+// (R-CI-013, R-AUTHZ-002, Q-CI-101), and a reader names a principal by its name. A page without one reads nothing.
 func (s *IssuanceStore) nameGroups(ctx context.Context, items []Issuance) error {
-	ids := bundleGroups(items)
+	setGroups(items, nil)
+	ids := bundlePrincipals(items)
 	if len(ids) == 0 {
 		return nil
 	}
-	var rows []q.CiGroupsByIDRow
+	var rows []q.CiIssuancePrincipalNamesRow
 	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
 		var err error
-		rows, err = q.New(db).CiGroupsByID(ctx, ids)
+		rows, err = q.New(db).CiIssuancePrincipalNames(ctx, ids)
 		return err
 	})
 	if err != nil {
@@ -102,26 +103,51 @@ func (s *IssuanceStore) nameGroups(ctx context.Context, items []Issuance) error 
 	return nil
 }
 
-// bundleGroups are the group IDs of the records' bundles, each once.
-func bundleGroups(items []Issuance) []string {
+// bundlePrincipals are the principal IDs the records name: the groups and claim groups of their bundles, their triggering users and
+// their service accounts, each once.
+func bundlePrincipals(items []Issuance) []string {
 	var ids []string
+	add := func(id string) {
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
 	for _, is := range items {
-		for _, id := range is.Grants.Groups() {
-			if !slices.Contains(ids, id) {
-				ids = append(ids, id)
-			}
+		for _, g := range is.Groups {
+			add(g.ID)
+		}
+		if u := is.Derived.TriggeringUser; u != nil {
+			add(u.ID)
+		}
+		for _, a := range is.Derived.ServiceAccounts {
+			add(a.ID)
 		}
 	}
 	return ids
 }
 
-// setGroups sets each record's Groups in the order of its bundle, named by names; a group missing from names was deleted and keeps
-// its ID without a name.
+// setGroups sets each record's Groups in the order of its bundle, the listed groups first and then the claim groups that no mapping
+// lists, and the names of its groups and derived principals from names; a principal missing from names was deleted and keeps its ID
+// without a name.
 func setGroups(items []Issuance, names map[string]string) {
 	for i := range items {
-		items[i].Groups = nil
-		for _, id := range items[i].Grants.Groups() {
-			items[i].Groups = append(items[i].Groups, IssuanceGroup{ID: id, Name: names[id]})
+		is := &items[i]
+		is.Groups = nil
+		for _, id := range is.Grants.Groups() {
+			is.Groups = append(is.Groups, IssuanceGroup{ID: id, Name: names[id]})
+		}
+		for _, m := range is.Grants.Contributions {
+			for _, id := range m.ClaimGroups {
+				if !slices.ContainsFunc(is.Groups, func(g IssuanceGroup) bool { return g.ID == id }) {
+					is.Groups = append(is.Groups, IssuanceGroup{ID: id, Name: names[id], FromClaim: true})
+				}
+			}
+		}
+		if u := is.Derived.TriggeringUser; u != nil {
+			u.Name = names[u.ID]
+		}
+		for j := range is.Derived.ServiceAccounts {
+			is.Derived.ServiceAccounts[j].Name = names[is.Derived.ServiceAccounts[j].ID]
 		}
 	}
 }
@@ -170,16 +196,18 @@ func projectHiddenClaims() []string {
 // grants bundle follows the kept contributions. The two scope strings are left out: they
 // list the items of every tier and cannot be rebuilt from one tier's contributions (the kept inline grants show what
 // the project's mapping gave). The person, the subject token's ID and the client are left out of the record and of the
-// claim snapshot; so are the triggering user a kept contribution is bound to and the ignored claim groups (Q-CI-107).
+// claim snapshot; so are the triggering user a kept contribution is bound to and the ignored claim groups (Q-CI-107): the record
+// says only whether a kept contribution is bound (Derived.TriggeringUserBound).
 func onlyProject(is Issuance, tier string) Issuance {
 	var keep claims.Frozen
 	keep.Version, keep.Issuer, keep.IssuerID = is.Grants.Version, is.Grants.Issuer, is.Grants.IssuerID
 	keep.RepositoryID, keep.RepositoryPath = is.Grants.RepositoryID, is.Grants.RepositoryPath
-	is.MappingIDs, is.MappingNames, is.ClaimGroupsIgnored = nil, nil, nil
+	is.MappingIDs, is.MappingNames, is.ClaimGroupsIgnored, is.Derived = nil, nil, nil, IssuanceDerived{}
 	for _, m := range is.Grants.Contributions {
 		if m.Tier != tier {
 			continue
 		}
+		is.Derived.TriggeringUserBound = is.Derived.TriggeringUserBound || m.TriggeringUser != nil
 		m.TriggeringUser = nil
 		keep.Add(m)
 		is.MappingIDs = append(is.MappingIDs, m.ID)
@@ -348,6 +376,7 @@ func issuanceOf(r q.CiIssuanceListRow) Issuance {
 	_ = json.Unmarshal(r.Claims, &is.Claims)
 	_ = json.Unmarshal(r.Grants, &is.Grants)
 	_ = json.Unmarshal(r.ClaimGroupsIgnored, &is.ClaimGroupsIgnored) // JSON null: none ignored
+	is.Derived = derivedOf(is.Grants)
 	return is
 }
 

@@ -437,8 +437,8 @@ describe('The issued CI tokens (R-UI-035, R-CI-020)', () => {
     const record = sampleIssuance({
       grants: { version: 3, contributions: [{ ref: 'ci:gitlab/release', tier: 'system', groups: [kept, gone], grantVersion: 1 }] },
       groups: [
-        { id: kept, name: 'release-managers' },
-        { id: gone, name: null },
+        { id: kept, name: 'release-managers', fromClaim: false },
+        { id: gone, name: null, fromClaim: false },
       ],
     });
     const { root, fixture } = await renderScreen(IssuancesPage, { setup: (g) => (ci(g).issuances = [record]) });

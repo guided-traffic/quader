@@ -503,6 +503,38 @@ func (q *Queries) CiIssuanceListForProject(ctx context.Context, arg CiIssuanceLi
 	return items, nil
 }
 
+const ciIssuancePrincipalNames = `-- name: CiIssuancePrincipalNames :many
+SELECT p.id::text AS id, p.name FROM principal p WHERE p.id::text = ANY($1::text[])
+`
+
+type CiIssuancePrincipalNamesRow struct {
+	ID   string
+	Name string
+}
+
+// The principals of the IDs that still exist, with their names: a record names the groups, the claim groups, the service accounts
+// and the triggering user of its bundle by the names they have now (R-CI-020, R-CI-024), in one read for a page. A value that is no
+// ID names none.
+func (q *Queries) CiIssuancePrincipalNames(ctx context.Context, ids []string) ([]CiIssuancePrincipalNamesRow, error) {
+	rows, err := q.db.Query(ctx, ciIssuancePrincipalNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiIssuancePrincipalNamesRow{}
+	for rows.Next() {
+		var i CiIssuancePrincipalNamesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ciIssuanceTokensOfIssuer = `-- name: CiIssuanceTokensOfIssuer :many
 SELECT t.id::text AS id, t.secret_sha256
   FROM ci_token_issuances s

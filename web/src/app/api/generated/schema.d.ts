@@ -4040,8 +4040,10 @@ export interface paths {
          *     `source: configuration` answers `409 issuer_managed_by_configuration`. One event is recorded, chosen by `enabled`:
          *     `ci.issuer.disabled`, `ci.issuer.enabled` or `ci.issuer.updated`; disabling revokes the unexpired tokens issued through
          *     the issuer in the same transaction (R-CI-017). Switching `publicIssuer` on, or removing a claim from `pinClaims`, answers
-         *     `409 mappings_unpinned` with the names in `mappings` while a mapping of the issuer would fail the pin rules of a save; a
-         *     changed `jwksUri` or `discoveryUrl` replaces the stored key set with the fail-closed placeholder in the same transaction and
+         *     `409 mappings_unpinned` with the names in `mappings` while a mapping of the issuer would fail the pin rules of a save;
+         *     switching `publicIssuer` on answers `422 claim_groups_on_public_issuer` at `/publicIssuer`, with the names in
+         *     `mappings`, first while a mapping of the issuer takes `groupsFromClaim` (R-CI-024). A changed `jwksUri` or
+         *     `discoveryUrl` replaces the stored key set with the fail-closed placeholder in the same transaction and
          *     fetches from the new location after the commit (Q-CI-50).
          */
         put: operations["replaceCiIssuer"];
@@ -14289,11 +14291,35 @@ export interface components {
              */
             ownership?: "bind_project" | "none";
         };
-        /** @description The grant specification of a mapping (R-CI-013). `manage` is never grantable. */
+        /** @description The grant specification of a mapping (R-CI-013), with the grants derived from the job's subject (R-CI-024). `manage` is never grantable. A read shows `serviceAccounts` always and `groupsFromClaim` and `triggeringUser` when set. Each derived kind is allowed in some tiers only (`422 derived_grant_not_allowed_in_tier`): `serviceAccounts` and `groupsFromClaim` in the system tier, `triggeringUser` in every tier but the every-job mapping. */
         CiGrants: {
             policies?: string[];
             groups?: string[];
             inline?: components["schemas"]["CiInlineGrant"][];
+            /** @description Service accounts whose live grants the token also carries, by name without the `sa:` prefix (`deploy-bot`, `web/publisher`, `web/npm-internal/publisher`); stored by ID, so a deleted account drops out of a read (Q-CI-101). `422 unknown_service_account` at the index of a name that names none; at most 64 (`422 invalid_value`). Under `derived_grants_read_only` they give read only (Q-CI-100). */
+            serviceAccounts?: string[];
+            groupsFromClaim?: components["schemas"]["CiGroupsFromClaim"];
+            triggeringUser?: components["schemas"]["CiTriggeringUser"];
+        };
+        /** @description Groups named by a claim of the job (R-CI-024, Q-CI-102): the template renders once per element of the claim's array (or once for a string), and a rendered name counts when a group of that name exists and an `allowed` glob matches it; the issuance record lists the others with their reason. Refused on a public issuer (`422 claim_groups_on_public_issuer`). */
+        CiGroupsFromClaim: {
+            /** @description A top-level claim, such as GitLab's `groups_direct`. */
+            claim: string;
+            /** @description Substitutes `{{ value }}`, the element, for example `gitlab-{{ value | slug }}` (`422 template_invalid` otherwise). */
+            template: string;
+            /** @description Globs a rendered name must match, each with a character other than `*` and `?` (`422 claim_groups_allowed_unanchored`). */
+            allowed: string[];
+        };
+        /** @description Bounds what the mapping gives a job by the own rights of the user who triggered it (R-CI-024, Q-CI-103): the user whose login identity at the login provider is the job's actor-ID claim. The provider's issuer is the CI issuer's (`422 login_provider_issuer_mismatch`); a provider that is not configured is `422 unknown_login_provider`. */
+        CiTriggeringUser: {
+            /** @description The ID of a login provider of `auth.oidc.providers`. */
+            loginProvider: string;
+            /**
+             * @description What a job whose user is not found gets: `deny` no contribution of this mapping, `mapping_only` the mapping's grant without the bound. A read shows the resolved value.
+             * @default deny
+             * @enum {string}
+             */
+            ifUnknown: "deny" | "mapping_only";
         };
         /** @description The full representation of a mapping that a client writes (R-CI-019). The read-only members of `CiMapping` are accepted and ignored. */
         CiMappingInput: {
@@ -14564,7 +14590,7 @@ export interface components {
         /** @description A finding of a save or a dry run that does not refuse it (R-CI-010, R-CI-011, R-CI-019). A client matches on `code`; the screen says the warning per code with `names` in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API. */
         CiWarning: {
             /** @enum {string} */
-            code: "unpinned_condition" | "repository_template_unconstrained" | "shared_ownership" | "sub_pattern" | "mutable_user_claim" | "unguarded_template_claim" | "write_without_event_condition" | "unprotected_refs_allowed" | "scope_policy_grants_not_checked";
+            code: "unpinned_condition" | "repository_template_unconstrained" | "shared_ownership" | "sub_pattern" | "mutable_user_claim" | "unguarded_template_claim" | "write_without_event_condition" | "unprotected_refs_allowed" | "scope_policy_grants_not_checked" | "derived_grants_read_only";
             pointer?: string;
             /** @description The claims or the scope items the sentence names: the issuer's pin claims (`unpinned_condition`), the claim (`mutable_user_claim`, `unguarded_template_claim`), the scope items no policy was read for (`scope_policy_grants_not_checked`); absent for the other codes. */
             names?: string[];
@@ -14613,7 +14639,21 @@ export interface components {
             /** Format: int64 */
             ttlSeconds?: number;
             warnings?: components["schemas"]["CiWarning"][];
+            /** @description The names the matched mappings' `groupsFromClaim` rendered (R-CI-024, Q-CI-108), each once in the order of the claim, with the group each names or the reason an exchange would ignore it. The dry run resolves neither the triggering user nor the service accounts. */
+            claimGroups: components["schemas"]["CiClaimGroupOutcome"][];
         };
+        /** @description One rendered name of a dry run's `groupsFromClaim`; exactly one of `groupId` and `reason` is set. */
+        CiClaimGroupOutcome: {
+            name: string;
+            /** @description The principal ID of the group the name names. */
+            groupId?: string;
+            reason?: components["schemas"]["CiIgnoredClaimGroupReason"];
+        };
+        /**
+         * @description Why a rendered name gave no group (Q-CI-107): `not_allowed` no `allowed` glob matches it, `invalid_name` no group can have it, `no_such_group` no group has it, `over_limit` the contribution holds the most claim groups already, `public_issuer` the issuer is public, where a claim proves no membership.
+         * @enum {string}
+         */
+        CiIgnoredClaimGroupReason: "not_allowed" | "invalid_name" | "no_such_group" | "over_limit" | "public_issuer";
         /** @description The record of one exchange (R-CI-020). It holds no token, no hash and no claim outside the allowlist. */
         CiIssuance: {
             /** Format: uuid */
@@ -14646,8 +14686,9 @@ export interface components {
             grants: {
                 [key: string]: unknown;
             };
-            /** @description The groups the bundle lists, each once in the bundle's order, with the name each has now (R-CI-020): the bundle holds their principal IDs (R-AUTHZ-002). Empty in an Owner's view, whose project mappings list no group. */
+            /** @description The groups the bundle lists, each once in the bundle's order, with the name each has now (R-CI-020): the bundle holds their principal IDs (R-AUTHZ-002). The groups a mapping lists come first, then the groups its `groupsFromClaim` named (`fromClaim`, R-CI-024). Empty in an Owner's view, whose project mappings list no group. */
             groups: components["schemas"]["CiIssuanceGroup"][];
+            derived: components["schemas"]["CiIssuanceDerived"];
             requestedScope?: string | null;
             /** @description The scope the token was issued with. Empty in an Owner's view, whose kept contributions show their own inline grants (Q-CI-52). */
             grantedScope: string;
@@ -14676,6 +14717,32 @@ export interface components {
             /** @description The group's principal ID as the bundle holds it. */
             id: string;
             /** @description The group's name now; null when the group was deleted since the exchange, and it grants nothing then. */
+            name: string | null;
+            /** @description True for a group only a mapping's `groupsFromClaim` named, not a mapping's list (R-CI-024). */
+            fromClaim: boolean;
+        };
+        /** @description What the record's contributions derived from the job's subject (R-CI-024, Q-CI-107). In an Owner's view only `triggeringUserBound` of the project's contributions: the user, the service accounts and the ignored names are the system administrators' business. */
+        CiIssuanceDerived: {
+            /** @description True when a contribution is bounded by the rights of the user who triggered the job. */
+            triggeringUserBound: boolean;
+            triggeringUser?: components["schemas"]["CiIssuancePrincipal"];
+            /** @description The service accounts whose live grants the token carries, each once in the bundle's order. */
+            serviceAccounts: components["schemas"]["CiIssuancePrincipal"][];
+            claimGroupsIgnored?: components["schemas"]["CiClaimGroupsIgnored"];
+        };
+        /** @description The names `groupsFromClaim` rendered that gave no group: the first 100 in the order of the claim, and the count of all. */
+        CiClaimGroupsIgnored: {
+            names: components["schemas"]["CiIgnoredClaimGroup"][];
+            count: number;
+        };
+        CiIgnoredClaimGroup: {
+            name: string;
+            reason: components["schemas"]["CiIgnoredClaimGroupReason"];
+        };
+        CiIssuancePrincipal: {
+            /** @description The principal ID the bundle holds. */
+            id: string;
+            /** @description The principal's name now; null when it was deleted since the exchange: a deleted service account grants nothing, and a contribution bound to a deleted user gives nothing. */
             name: string | null;
         };
         CiIssuanceList: {

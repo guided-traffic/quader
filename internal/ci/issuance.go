@@ -1,6 +1,7 @@
 package ci
 
 import (
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/ci/claims"
@@ -35,11 +36,14 @@ type Issuance struct {
 	Claims map[string]any
 	// Grants is the frozen use-time bundle: the same value api_token.ci_context holds (Q-CI-17).
 	Grants claims.Frozen
-	// Groups are the groups the bundle lists by ID ([claims.Frozen.Groups]), each with its name now; a group deleted since has
-	// none. The bundle keeps IDs (R-AUTHZ-002), so a reader sees the names only through the read.
+	// Groups are the groups the bundle lists by ID ([claims.Frozen.Groups]) and then the claim groups of R-CI-024 that are not
+	// listed as well, marked FromClaim, each once with its name now; a group deleted since has none. The bundle keeps IDs
+	// (R-AUTHZ-002), so a reader sees the names only through the read.
 	Groups []IssuanceGroup
+	// Derived is what the bundle derived from the job's subject besides the claim groups (R-CI-024, Q-CI-107).
+	Derived IssuanceDerived
 	// ClaimGroupsIgnored are the names groups_from_claim rendered that gave no group, each with its reason (R-CI-024,
-	// Q-CI-107); nil when none was ignored. The bundle holds the claim groups that count, by ID.
+	// Q-CI-107); nil when none was ignored and in a project's view. The bundle holds the claim groups that count, by ID.
 	ClaimGroupsIgnored *ClaimGroupsIgnored
 	RequestedScope     string
 	GrantedScope       string
@@ -55,10 +59,49 @@ type Issuance struct {
 	State string
 }
 
-// IssuanceGroup is a group of an issuance's bundle: its principal ID and its name, empty when the group no longer exists.
+// IssuanceGroup is a group of an issuance's bundle: its principal ID and its name, empty when the group no longer exists, and
+// whether groups_from_claim named it rather than a mapping's list (R-CI-024).
 type IssuanceGroup struct {
+	ID        string
+	Name      string
+	FromClaim bool
+}
+
+// IssuancePrincipal is a user or a service account of an issuance's bundle: its principal ID and its name now, empty when the
+// principal no longer exists.
+type IssuancePrincipal struct {
 	ID   string
 	Name string
+}
+
+// IssuanceDerived is what an issuance's bundle froze of the job's subject besides the claim groups (R-CI-024): whether a
+// contribution is bound to the triggering user, that user, and the service accounts. A project's view keeps only the bound flag
+// of its own contributions and never names the user (Q-CI-107).
+type IssuanceDerived struct {
+	TriggeringUserBound bool
+	// TriggeringUser is the user the first bound contribution is bound to; nil when none is bound, and in a project's view. The
+	// contributions of one token come from one job, so they name one user.
+	TriggeringUser  *IssuancePrincipal
+	ServiceAccounts []IssuancePrincipal
+}
+
+// derivedOf is the IssuanceDerived of a bundle, with IDs and without names.
+func derivedOf(f claims.Frozen) IssuanceDerived {
+	var d IssuanceDerived
+	for _, m := range f.Contributions {
+		if m.TriggeringUser != nil {
+			d.TriggeringUserBound = true
+			if d.TriggeringUser == nil {
+				d.TriggeringUser = &IssuancePrincipal{ID: *m.TriggeringUser}
+			}
+		}
+		for _, id := range m.ServiceAccounts {
+			if !slices.ContainsFunc(d.ServiceAccounts, func(p IssuancePrincipal) bool { return p.ID == id }) {
+				d.ServiceAccounts = append(d.ServiceAccounts, IssuancePrincipal{ID: id})
+			}
+		}
+	}
+	return d
 }
 
 // The states of an issuance record (R-CI-020, Q-CI-52). Only StateActive is active.

@@ -75,6 +75,15 @@ func TestR_CI_024_TheDerivedGrantKindsDecodeAndCheck(t *testing.T) {
 	if _, _, err := check(t, derivedIssuer(), derivedInput(t, pinnedWrite, claims.Spec{ServiceAccounts: g.ServiceAccounts})); err != nil {
 		t.Fatalf("service accounts alone grant: %v", err)
 	}
+	// Q-CI-101: at most MaxServiceAccounts service accounts.
+	many := make([]string, claims.MaxServiceAccounts+1)
+	for i := range many {
+		many[i] = "bot-" + strconv.Itoa(i)
+	}
+	if _, _, err := check(t, derivedIssuer(), derivedInput(t, pinnedWrite, claims.Spec{ServiceAccounts: many[1:]})); err != nil {
+		t.Fatalf("%d service accounts refused: %v", claims.MaxServiceAccounts, err)
+	}
+	refused(t, derivedIssuer(), derivedInput(t, pinnedWrite, claims.Spec{ServiceAccounts: many}), reason.InvalidValue, "/grants/serviceAccounts")
 }
 
 // Q-CI-99: service accounts and claim groups only in the system tier, the triggering user in every tier but the every-job

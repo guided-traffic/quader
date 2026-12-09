@@ -27,6 +27,8 @@ export function ciWarningText(w: CiWarning): string {
       return $localize`:@@ci.warning.unprotected-refs:The mapping may write from unprotected refs: anyone who can push a branch that matches the condition gets its grants.`;
     case 'scope_policy_grants_not_checked':
       return $localize`:@@ci.warning.scope-not-checked:The scope asks for ${names}:items:, which only a listed policy or group can give; the dry run reads no policy and took them as held.`;
+    case 'derived_grants_read_only':
+      return $localize`:@@ci.warning.derived-read-only:The service accounts and the groups from a claim give this mapping read only: its condition fails a rule a mapping that writes has to meet. Pin the project and require a protected ref to let them write.`;
   }
 }
 

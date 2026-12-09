@@ -1144,7 +1144,7 @@ var registry = []CodeInfo{
 	{CodeUnknownServiceAccount, Invalid, "Unknown service account", "A mapping names a service account that does not exist."},
 	{CodeUnknownLoginProvider, Invalid, "Unknown login provider", "The triggering user of a mapping names a login provider that auth.oidc.providers does not configure."},
 	{CodeLoginProviderIssuerMismatch, Invalid, "Login provider of another issuer", "The login provider of the triggering user has another issuer than the CI issuer: the user IDs of two instances are unrelated numbers and would bind the job to a stranger's account."},
-	{CodeClaimGroupsOnPublicIssuer, Invalid, "Groups from a claim on a public issuer", "On a public CI issuer anyone can create a group under any free path and join it, so a claim proves no membership: groups from a claim need an issuer with public_issuer false."},
+	{CodeClaimGroupsOnPublicIssuer, Invalid, "Groups from a claim on a public issuer", "On a public CI issuer anyone can create a group under any free path and join it, so a claim proves no membership: groups from a claim need an issuer with public_issuer false, and an issuer whose mappings take groups from a claim does not become public; the problem lists them in mappings."},
 	{CodeClaimGroupsAllowedUnanchored, Invalid, "Unanchored allowed pattern", "Every allowed pattern of groups from a claim has a literal character beside * and ?, so a claim value cannot name any group."},
 	// <<< M4 ci
 	//

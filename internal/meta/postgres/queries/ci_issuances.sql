@@ -312,3 +312,9 @@ SELECT p.issuer_id::text AS issuer_id, p.repository_id::text AS repository_id, l
         WHERE t.issuer_id = p.issuer_id::uuid AND t.repository_id = p.repository_id
         ORDER BY t.issued_at DESC
         LIMIT 1) l;
+
+-- name: CiIssuancePrincipalNames :many
+-- The principals of the IDs that still exist, with their names: a record names the groups, the claim groups, the service accounts
+-- and the triggering user of its bundle by the names they have now (R-CI-020, R-CI-024), in one read for a page. A value that is no
+-- ID names none.
+SELECT p.id::text AS id, p.name FROM principal p WHERE p.id::text = ANY(sqlc.arg(ids)::text[]);

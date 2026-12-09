@@ -70,9 +70,6 @@ func (s *Server) decodeMapping(w http.ResponseWriter, r *http.Request) (ci.Mappi
 	if err := DecodeJSON(w, r, &body, s.bodyLimit()); err != nil {
 		return ci.MappingInput{}, err
 	}
-	if err := refuseDerivedGrants(body.Grants); err != nil {
-		return ci.MappingInput{}, err
-	}
 	in := ci.MappingInput{
 		Issuer: derefStr(body.Issuer), Name: body.Name, Description: derefStr(body.Description), Priority: body.Priority,
 		Enabled: body.Enabled, Grants: body.Grants, MaxTTLSeconds: body.MaxTTL, Options: body.Options, Labels: body.Labels,
@@ -92,21 +89,6 @@ func (s *Server) decodeMapping(w http.ResponseWriter, r *http.Request) (ci.Mappi
 	}
 	in.Match = node
 	return in, nil
-}
-
-// refuseDerivedGrants keeps the grant kinds of R-CI-024 out of the API until the exchange and the evaluator apply them: the
-// model and the save rules exist (claims.Spec), but a save that stored a triggering user no exchange applied would promise a
-// narrowing that is not in force. A body that names one is refused as an unknown member (400), as before the model existed.
-func refuseDerivedGrants(g claims.Spec) error {
-	for _, m := range []struct {
-		name string
-		set  bool
-	}{{"serviceAccounts", g.ServiceAccounts != nil}, {"groupsFromClaim", g.GroupsFromClaim != nil}, {"triggeringUser", g.TriggeringUser != nil}} {
-		if m.set {
-			return malformed("/grants/"+m.name, "unknown", "the member is not part of the resource", nil)
-		}
-	}
-	return nil
 }
 
 // refuseInlinePaths refuses a mapping whose inline grant has a path pattern with an upper-case letter outside a
@@ -164,15 +146,22 @@ func asClaimsError(err error, target **claims.Error) bool {
 	return ok
 }
 
-// ciGrantsOut is the grants of a mapping as the API shows them: the three lists always present.
+// ciGrantsOut is the grants of a mapping as the API shows them (CiGrants): the four lists always present, the claim groups and
+// the triggering user when set (R-CI-024).
 type ciGrantsOut struct {
-	Policies []string             `json:"policies"`
-	Groups   []string             `json:"groups"`
-	Inline   []claims.InlineGrant `json:"inline"`
+	Policies        []string               `json:"policies"`
+	Groups          []string               `json:"groups"`
+	Inline          []claims.InlineGrant   `json:"inline"`
+	ServiceAccounts []string               `json:"serviceAccounts"`
+	GroupsFromClaim *claims.ClaimGroups    `json:"groupsFromClaim,omitempty"`
+	TriggeringUser  *claims.TriggeringUser `json:"triggeringUser,omitempty"`
 }
 
 func grantsOut(g claims.Spec) ciGrantsOut {
-	out := ciGrantsOut{Policies: orEmpty(g.Policies), Groups: orEmpty(g.Groups), Inline: g.Inline}
+	out := ciGrantsOut{
+		Policies: orEmpty(g.Policies), Groups: orEmpty(g.Groups), Inline: g.Inline, ServiceAccounts: orEmpty(g.ServiceAccounts),
+		GroupsFromClaim: g.GroupsFromClaim, TriggeringUser: g.TriggeringUser,
+	}
 	if out.Inline == nil {
 		out.Inline = []claims.InlineGrant{}
 	}
@@ -478,6 +467,14 @@ type ciEvaluateOut struct {
 	Scope      *string          `json:"scope,omitempty"`
 	TTLSeconds *int64           `json:"ttlSeconds,omitempty"`
 	Warnings   []claims.Warning `json:"warnings"`
+	// ClaimGroups are the names groupsFromClaim rendered, with the group or the reason (CiClaimGroupOutcome).
+	ClaimGroups []ciClaimGroupOut `json:"claimGroups"`
+}
+
+type ciClaimGroupOut struct {
+	Name    string `json:"name"`
+	GroupID string `json:"groupId,omitempty"`
+	Reason  string `json:"reason,omitempty"`
 }
 
 func evaluateOut(res ci.EvaluateResult) ciEvaluateOut {
@@ -487,6 +484,10 @@ func evaluateOut(res ci.EvaluateResult) ciEvaluateOut {
 	}
 	if out.Warnings == nil {
 		out.Warnings = []claims.Warning{}
+	}
+	out.ClaimGroups = make([]ciClaimGroupOut, 0, len(res.ClaimGroups))
+	for _, c := range res.ClaimGroups {
+		out.ClaimGroups = append(out.ClaimGroups, ciClaimGroupOut{Name: c.Name, GroupID: c.GroupID, Reason: c.Reason})
 	}
 	for _, t := range res.Trace {
 		e := ciTraceOut{Tier: t.Tier, Mapping: t.Mapping, Matched: t.Matched, Contributes: t.Contributes, Detail: t.Detail, Leaves: t.Leaves}
