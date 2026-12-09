@@ -78,11 +78,14 @@ func (s Subject) Internal() bool {
 	return kindOf(s) != kindBastion
 }
 
-// ciInternal is Internal for a CI token with its bundle (Q-AUTHZ-423): true when a contribution is unbound, or bound to a user the
-// stage read as an active user who is not external. The bundle holds the contributions that still count: a mapping's end takes its
-// contribution out (Q-CI-70).
+// ciInternal is Internal for a CI token with its bundle (Q-AUTHZ-423): true when a contribution whose writer allows it is unbound, or
+// bound to a user the stage read as an active user who is not external. The bundle holds the contributions that still count: a
+// mapping's end takes its contribution out (Q-CI-70).
 func (s Subject) ciInternal() bool {
 	for _, m := range s.CI.Contributions {
+		if !s.writerInternal(m.Writer, m.WriterWasExternal) {
+			continue
+		}
 		if m.TriggeringUser == nil {
 			return true
 		}
@@ -91,4 +94,19 @@ func (s Subject) ciInternal() bool {
 		}
 	}
 	return false
+}
+
+// writerInternal is Q-AUTHZ-430 for one contribution: the user who last wrote its mapping is not external as the stage read it, was
+// not external when it was deleted, and is known to the stage; a mapping that records no writer reads as before. A writer the stage
+// did not find was deleted after the exchange, and the contribution reads as external until the token ends: the next exchange
+// reads the mapping's row again.
+func (s Subject) writerInternal(writer string, wasExternal bool) bool {
+	if wasExternal {
+		return false
+	}
+	if writer == "" {
+		return true
+	}
+	p, ok := s.ciPrincipal(writer)
+	return ok && !p.External
 }

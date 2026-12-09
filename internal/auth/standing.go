@@ -5,11 +5,9 @@ import (
 	"errors"
 
 	"github.com/guided-traffic/quader/internal/auth/principal"
-	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/authz"
-	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -81,11 +79,16 @@ func (s *JobStanding) Standing(ctx context.Context, j authz.JobSubject) (authz.S
 	out := authz.Standing{Kind: p.Kind, Name: p.Name, Groups: groups, External: p.External}
 	switch {
 	case j.TokenID != "":
-		sc, ci, err := s.token(ctx, j, jobVoice)
+		info, err := s.token(ctx, j, jobVoice)
 		if err != nil {
 			return authz.Standing{}, err
 		}
-		out.Scope, out.CI = sc, ci
+		sc, ci := info.Scope, info.CI
+		out.Scope, out.CI = &sc, ci
+		// A technical token reads as external while the user who issued it is (Q-AUTHZ-430).
+		if out.External, err = tokenExternal(ctx, s.principals, out.External, info); err != nil {
+			return authz.Standing{}, err
+		}
 		if out.CIPrincipals, err = ciPrincipals(ctx, s.principals, ci); err != nil {
 			return authz.Standing{}, err
 		}
@@ -122,8 +125,13 @@ func (s *JobStanding) Reauthenticate(ctx context.Context, sub authz.Subject) (au
 		return sub, err
 	}
 	j := authz.JobSubjectOf(sub)
+	external := p.External
 	if j.TokenID != "" {
-		_, _, err = s.token(ctx, j, writeVoice)
+		var info token.Info
+		if info, err = s.token(ctx, j, writeVoice); err == nil {
+			// A technical token reads as external while the user who issued it is (Q-AUTHZ-430).
+			external, err = tokenExternal(ctx, s.principals, external, info)
+		}
 	} else {
 		err = s.session(ctx, j, writeVoice)
 	}
@@ -137,7 +145,7 @@ func (s *JobStanding) Reauthenticate(ctx context.Context, sub authz.Subject) (au
 	case err != nil:
 		return sub, unavailable(err)
 	}
-	renewed := sub.Renewed(groups, p.External)
+	renewed := sub.Renewed(groups, external)
 	if sub.CI != nil {
 		// The triggering users and service accounts of the bundle as they are now (Q-AUTH-666): a user disabled while the body
 		// arrived bounds the write to nothing.
@@ -166,22 +174,21 @@ func (s *JobStanding) principal(ctx context.Context, id string, kind principal.K
 	return p, nil
 }
 
-// token reads the token of j: its scope and a CI token's bundle, or the refusal of a revoked, purged or foreign token.
-func (s *JobStanding) token(ctx context.Context, j authz.JobSubject, v voice) (*scope.Scope, *claims.Frozen, error) {
+// token reads the token of j: its scope, a CI token's bundle and its issuer, or the refusal of a revoked, purged or foreign token.
+func (s *JobStanding) token(ctx context.Context, j authz.JobSubject, v voice) (token.Info, error) {
 	info, err := s.tokens.Standing(ctx, j.TokenID)
 	switch {
 	case errors.Is(err, token.ErrRevoked):
-		return nil, nil, v.withdrawn(errs.CodeInvalidToken, "The token that "+v.did+" was revoked")
+		return token.Info{}, v.withdrawn(errs.CodeInvalidToken, "The token that "+v.did+" was revoked")
 	case errors.Is(err, token.ErrUnknown):
-		return nil, nil, v.withdrawn(errs.CodeInvalidToken,
+		return token.Info{}, v.withdrawn(errs.CodeInvalidToken,
 			"The token that "+v.did+" no longer exists: its row was removed after it ended, so it can no longer be checked")
 	case err != nil:
-		return nil, nil, unavailable(err)
+		return token.Info{}, unavailable(err)
 	case info.Owner.ID != j.ID:
-		return nil, nil, v.withdrawn(errs.CodeInvalidToken, "The token that "+v.did+" belongs to another principal")
+		return token.Info{}, v.withdrawn(errs.CodeInvalidToken, "The token that "+v.did+" belongs to another principal")
 	}
-	sc := info.Scope
-	return &sc, info.CI, nil
+	return info, nil
 }
 
 // session reads the session of j: nothing when it still stands, else the refusal of a withdrawn, purged or foreign session.

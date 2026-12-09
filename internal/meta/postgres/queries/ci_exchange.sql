@@ -5,8 +5,9 @@
 -- through internal/auth/token (IssueCITx), not from here.
 
 -- name: CiExchangeLockMappings :many
--- The matched mappings, re-read FOR SHARE: still enabled, still at the version the evaluation used.
-SELECT id::text AS id, enabled, version
+-- The matched mappings, re-read FOR SHARE: still enabled, still at the version the evaluation used; and the user each was last
+-- written by, which a user's deletion changes without moving the version (authorization.md Q-AUTHZ-430).
+SELECT id::text AS id, enabled, version, coalesce(written_by::text, '')::text AS written_by, writer_was_external
   FROM ci_mappings WHERE id = ANY(sqlc.arg(ids)::text[]::uuid[]) FOR SHARE;
 
 -- name: CiExchangeClaimJTI :one

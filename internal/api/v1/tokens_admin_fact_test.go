@@ -34,7 +34,7 @@ const (
 	factOther  = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a32" // a token of bob
 )
 
-// tokenRow is one row of IdentityListTokens and IdentityTokenRow, which share their columns.
+// tokenRow is one row of IdentityListTokens; IdentityTokenRow adds the issuer (tokenReadRow).
 func tokenRow(id, ownerID, ownerName string) []any {
 	at := pgtype.Timestamptz{Time: time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC), Valid: true}
 	none := pgtype.Timestamptz{}
@@ -44,11 +44,17 @@ func tokenRow(id, ownerID, ownerName string) []any {
 	}
 }
 
+// tokenReadRow is one row of IdentityTokenRow: the columns of IdentityListTokens, then the issuer's ID and whether it was
+// external (Q-AUTHZ-430); none recorded here.
+func tokenReadRow(id, ownerID, ownerName string) []any {
+	return append(tokenRow(id, ownerID, ownerName), "", false)
+}
+
 func adminFactSetup(t *testing.T, held grants) setup {
 	t.Helper()
 	store := &overviewStore{db: overviewDB{rows: map[string][][]any{
 		"IdentityListTokens":     {tokenRow(factOther, factAdmin, "bob"), tokenRow(factOwn, factCaller, "alice")},
-		"IdentityTokenRow":       {tokenRow(factOther, factAdmin, "bob")},
+		"IdentityTokenRow":       {tokenReadRow(factOther, factAdmin, "bob")},
 		"IdentityAdminHolderIDs": {{factAdmin}},
 	}}}
 	return newSetup(t, func(o *Options) {

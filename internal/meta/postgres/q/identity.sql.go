@@ -1454,7 +1454,7 @@ func (q *Queries) IdentityInsertTechnicalToken(ctx context.Context, arg Identity
 
 const identityInsertToken = `-- name: IdentityInsertToken :one
 INSERT INTO api_token (id, type, secret_sha256, hint, principal_id, description, scope, self_rotatable, created_by, created_via,
-                       expires_at, rotated_from, derived_from, technical_token_id)
+                       expires_at, rotated_from, derived_from, technical_token_id, issuer_id, issuer_was_external)
 VALUES ($1::text::uuid, $2::text, $3::bytea, $4::text,
         $5::text::uuid, $6::text, $7::text::jsonb, $8::boolean,
         NULLIF($9::text, '')::uuid, $10::text,
@@ -1463,26 +1463,29 @@ VALUES ($1::text::uuid, $2::text, $3::bytea, $4::text,
                   THEN least(now() + make_interval(secs => $11::float8), to_timestamp($12::bigint / 1000000.0))
              ELSE now() + make_interval(secs => $11::float8) END,
         NULLIF($13::text, '')::uuid, NULLIF($14::text, '')::uuid,
-        NULLIF($15::text, '')::uuid)
+        NULLIF($15::text, '')::uuid, NULLIF($16::text, '')::uuid,
+        $17::boolean)
 RETURNING expires_at, created_at
 `
 
 type IdentityInsertTokenParams struct {
-	ID               string
-	Type             string
-	SecretSha256     []byte
-	Hint             string
-	PrincipalID      string
-	Description      string
-	Scope            string
-	SelfRotatable    bool
-	CreatedBy        string
-	CreatedVia       string
-	TtlSecs          float64
-	CapMicros        int64
-	RotatedFrom      string
-	DerivedFrom      string
-	TechnicalTokenID string
+	ID                string
+	Type              string
+	SecretSha256      []byte
+	Hint              string
+	PrincipalID       string
+	Description       string
+	Scope             string
+	SelfRotatable     bool
+	CreatedBy         string
+	CreatedVia        string
+	TtlSecs           float64
+	CapMicros         int64
+	RotatedFrom       string
+	DerivedFrom       string
+	TechnicalTokenID  string
+	IssuerID          string
+	IssuerWasExternal bool
 }
 
 type IdentityInsertTokenRow struct {
@@ -1491,7 +1494,8 @@ type IdentityInsertTokenRow struct {
 }
 
 // ttl_secs is relative to the database clock, negative for no expiry; cap_micros (Unix microseconds, 0 for none)
-// keeps a derived token from outliving the token that created it, whatever the clocks say (R-AUTH-027).
+// keeps a derived token from outliving the token that created it, whatever the clocks say (R-AUTH-027). issuer_id and
+// issuer_was_external are the issuer the token reads its status by (token.IssuerOf, authorization.md Q-AUTHZ-430).
 func (q *Queries) IdentityInsertToken(ctx context.Context, arg IdentityInsertTokenParams) (IdentityInsertTokenRow, error) {
 	row := q.db.QueryRow(ctx, identityInsertToken,
 		arg.ID,
@@ -1509,6 +1513,8 @@ func (q *Queries) IdentityInsertToken(ctx context.Context, arg IdentityInsertTok
 		arg.RotatedFrom,
 		arg.DerivedFrom,
 		arg.TechnicalTokenID,
+		arg.IssuerID,
+		arg.IssuerWasExternal,
 	)
 	var i IdentityInsertTokenRow
 	err := row.Scan(&i.ExpiresAt, &i.CreatedAt)
@@ -3434,7 +3440,8 @@ SELECT t.id::text AS id, t.type, t.scope, t.principal_id::text AS owner_id,
        t.expires_at, coalesce(t.expires_at IS NOT NULL AND t.expires_at <= now(), false)::boolean AS expired,
        (t.revoked_at IS NOT NULL)::boolean AS revoked, t.hint, t.ci_context,
        coalesce(t.technical_token_id::text, '')::text AS technical_token_id,
-       coalesce(t.rejection_logged_at IS NULL OR t.rejection_logged_at < now() - interval '1 hour', true)::boolean AS rejection_due
+       coalesce(t.rejection_logged_at IS NULL OR t.rejection_logged_at < now() - interval '1 hour', true)::boolean AS rejection_due,
+       coalesce(t.issuer_id::text, '')::text AS issuer_id, t.issuer_was_external
   FROM api_token t JOIN principal p ON p.id = t.principal_id LEFT JOIN app_user u ON u.principal_id = p.id
  WHERE t.secret_sha256 = $1::bytea
 `
@@ -3456,6 +3463,8 @@ type IdentityTokenBySecretRow struct {
 	CiContext           json.RawMessage
 	TechnicalTokenID    string
 	RejectionDue        bool
+	IssuerID            string
+	IssuerWasExternal   bool
 }
 
 // Tokens ---------------------------------------------------------------------
@@ -3486,6 +3495,8 @@ func (q *Queries) IdentityTokenBySecret(ctx context.Context, secretSha256 []byte
 			&i.CiContext,
 			&i.TechnicalTokenID,
 			&i.RejectionDue,
+			&i.IssuerID,
+			&i.IssuerWasExternal,
 		); err != nil {
 			return nil, err
 		}
@@ -3604,6 +3615,37 @@ func (q *Queries) IdentityTokenHeld(ctx context.Context, id string) ([]IdentityT
 	return items, nil
 }
 
+const identityTokenIssuer = `-- name: IdentityTokenIssuer :many
+SELECT coalesce(issuer_id::text, '')::text AS issuer_id, issuer_was_external FROM api_token WHERE id = $1::text::uuid
+`
+
+type IdentityTokenIssuerRow struct {
+	IssuerID          string
+	IssuerWasExternal bool
+}
+
+// The issuer a token reads its status by (authorization.md Q-AUTHZ-430): what a credential that the token issues inherits when the
+// token's principal is no user.
+func (q *Queries) IdentityTokenIssuer(ctx context.Context, id string) ([]IdentityTokenIssuerRow, error) {
+	rows, err := q.db.Query(ctx, identityTokenIssuer, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityTokenIssuerRow{}
+	for rows.Next() {
+		var i IdentityTokenIssuerRow
+		if err := rows.Scan(&i.IssuerID, &i.IssuerWasExternal); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const identityTokenLineageFacts = `-- name: IdentityTokenLineageFacts :many
 SELECT a.id::text AS id, a.self_rotatable,
        (a.revoked_at IS NULL AND (a.expires_at IS NULL OR a.expires_at > now()))::boolean AS live,
@@ -3657,7 +3699,8 @@ SELECT t.id::text AS id, t.type, t.hint, t.principal_id::text AS owner_id, p.kin
        coalesce(t.revocation_reason, '')::text AS revocation_reason, coalesce(t.rotated_from::text, '')::text AS rotated_from,
        coalesce(t.derived_from::text, '')::text AS derived_from, t.last_used_at, coalesce(host(t.last_used_addr), '')::text AS last_used_addr,
        coalesce(t.expires_at IS NOT NULL AND t.expires_at <= now(), false)::boolean AS expired, t.ci_context,
-       coalesce(t.technical_token_id::text, '')::text AS technical_token_id, coalesce(tt.name, '')::text AS technical_token_name
+       coalesce(t.technical_token_id::text, '')::text AS technical_token_id, coalesce(tt.name, '')::text AS technical_token_name,
+       coalesce(t.issuer_id::text, '')::text AS issuer_id, t.issuer_was_external
   FROM api_token t JOIN principal p ON p.id = t.principal_id LEFT JOIN technical_token tt ON tt.id = t.technical_token_id
  WHERE t.id = $1::text::uuid AND t.type <> 'bst'
 `
@@ -3687,6 +3730,8 @@ type IdentityTokenRowRow struct {
 	CiContext          json.RawMessage
 	TechnicalTokenID   string
 	TechnicalTokenName string
+	IssuerID           string
+	IssuerWasExternal  bool
 }
 
 // A Bastion token (type bst) is managed through its registration (queries/bastion_registration.sql, R-BAS-004)
@@ -3725,6 +3770,8 @@ func (q *Queries) IdentityTokenRow(ctx context.Context, id string) ([]IdentityTo
 			&i.CiContext,
 			&i.TechnicalTokenID,
 			&i.TechnicalTokenName,
+			&i.IssuerID,
+			&i.IssuerWasExternal,
 		); err != nil {
 			return nil, err
 		}

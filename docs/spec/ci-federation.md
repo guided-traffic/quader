@@ -2012,7 +2012,9 @@ with its `tier`.
 
 **An external caller writes no mapping** (R-AUTH-044, [Q-AUTHZ-428](authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)). A create or a replace in any tier, the every-job mapping's
 included, answers an external user, through its session or a token, `403 external_cannot_issue`, whatever role, capability or
-delegation it holds: the CI token a mapping gives is internal whoever wrote it. It reads, tests and deletes as before.
+delegation it holds. It reads, tests and deletes as before. A mapping records the user who last created or replaced it, and a CI
+token reads `internal` through the mapping's contribution only while that user is not external
+([Q-AUTHZ-430](authorization.md#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is)).
 
 Representation rules (closed enums, PUT as full replacement, ETag concurrency with `If-Match`
 required on PUT, lowerCamelCase on the wire) are those of R-CI-002.

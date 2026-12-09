@@ -436,34 +436,37 @@ func (q *Queries) CiMappingHasIssuances(ctx context.Context, arg CiMappingHasIss
 
 const ciMappingInsert = `-- name: CiMappingInsert :many
 INSERT INTO ci_mappings (id, issuer_id, principal_id, tier, project_id, delegation_id, name, priority, enabled, match, grants, max_ttl,
-                         options, labels, description, created_by)
+                         options, labels, description, created_by, written_by, writer_was_external)
 VALUES ($1::text::uuid, $2::text::uuid, $3::text::uuid, $4::text, NULLIF($5::text, '')::uuid,
         NULLIF($6::text, '')::uuid, $7::text,
         $8::int, $9::boolean, $10::text::jsonb,
         $11::text::jsonb,
         CASE WHEN $12::bigint > 0 THEN make_interval(secs => $12::bigint::float8) END,
-        $13::text::jsonb, $14::text::jsonb, $15::text, $16::text)
+        $13::text::jsonb, $14::text::jsonb, $15::text, $16::text,
+        NULLIF($17::text, '')::uuid, $18::boolean)
 ON CONFLICT DO NOTHING
 RETURNING id::text AS id, version
 `
 
 type CiMappingInsertParams struct {
-	ID           string
-	IssuerID     string
-	PrincipalID  string
-	Tier         string
-	ProjectID    string
-	DelegationID string
-	Name         string
-	Priority     int32
-	Enabled      bool
-	Match        string
-	Grants       string
-	MaxTtlSecs   int64
-	Options      string
-	Labels       string
-	Description  string
-	CreatedBy    string
+	ID                string
+	IssuerID          string
+	PrincipalID       string
+	Tier              string
+	ProjectID         string
+	DelegationID      string
+	Name              string
+	Priority          int32
+	Enabled           bool
+	Match             string
+	Grants            string
+	MaxTtlSecs        int64
+	Options           string
+	Labels            string
+	Description       string
+	CreatedBy         string
+	WrittenBy         string
+	WriterWasExternal bool
 }
 
 type CiMappingInsertRow struct {
@@ -472,7 +475,8 @@ type CiMappingInsertRow struct {
 }
 
 // No row back means the name or the priority of the tier is taken; the caller tells them apart
-// (409 already_exists or priority_taken).
+// (409 already_exists or priority_taken). written_by and writer_was_external are the user the mapping's tokens read their status by
+// (token.IssuerOf, authorization.md Q-AUTHZ-430).
 func (q *Queries) CiMappingInsert(ctx context.Context, arg CiMappingInsertParams) ([]CiMappingInsertRow, error) {
 	rows, err := q.db.Query(ctx, ciMappingInsert,
 		arg.ID,
@@ -491,6 +495,8 @@ func (q *Queries) CiMappingInsert(ctx context.Context, arg CiMappingInsertParams
 		arg.Labels,
 		arg.Description,
 		arg.CreatedBy,
+		arg.WrittenBy,
+		arg.WriterWasExternal,
 	)
 	if err != nil {
 		return nil, err
@@ -893,32 +899,40 @@ func (q *Queries) CiMappingPriorityHolder(ctx context.Context, arg CiMappingPrio
 const ciMappingUpdate = `-- name: CiMappingUpdate :many
 UPDATE ci_mappings
    SET priority = $1::int, enabled = $2::boolean,
-       match = $3::text::jsonb, grants = $4::text::jsonb,
-       max_ttl = CASE WHEN $5::bigint > 0 THEN make_interval(secs => $5::bigint::float8) END,
-       options = $6::text::jsonb, labels = $7::text::jsonb, description = $8::text,
+       written_by = CASE WHEN $3::boolean THEN NULLIF($4::text, '')::uuid ELSE written_by END,
+       writer_was_external = CASE WHEN $3::boolean THEN $5::boolean ELSE writer_was_external END,
+       match = $6::text::jsonb, grants = $7::text::jsonb,
+       max_ttl = CASE WHEN $8::bigint > 0 THEN make_interval(secs => $8::bigint::float8) END,
+       options = $9::text::jsonb, labels = $10::text::jsonb, description = $11::text,
        version = version + 1, updated_at = now()
- WHERE id = $9::text::uuid
+ WHERE id = $12::text::uuid
 RETURNING version
 `
 
 type CiMappingUpdateParams struct {
-	Priority    int32
-	Enabled     bool
-	Match       string
-	Grants      string
-	MaxTtlSecs  int64
-	Options     string
-	Labels      string
-	Description string
-	ID          string
+	Priority          int32
+	Enabled           bool
+	SetWriter         bool
+	WrittenBy         string
+	WriterWasExternal bool
+	Match             string
+	Grants            string
+	MaxTtlSecs        int64
+	Options           string
+	Labels            string
+	Description       string
+	ID                string
 }
 
 // The full replacement of a mapping row after the issuer row was locked; name, tier and project are
-// immutable. version moves by one.
+// immutable. version moves by one. set_writer: a caller's replace records its writer (Q-AUTHZ-430); a replay keeps the one there.
 func (q *Queries) CiMappingUpdate(ctx context.Context, arg CiMappingUpdateParams) ([]int64, error) {
 	rows, err := q.db.Query(ctx, ciMappingUpdate,
 		arg.Priority,
 		arg.Enabled,
+		arg.SetWriter,
+		arg.WrittenBy,
+		arg.WriterWasExternal,
 		arg.Match,
 		arg.Grants,
 		arg.MaxTtlSecs,

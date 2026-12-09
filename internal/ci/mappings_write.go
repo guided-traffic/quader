@@ -6,6 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth/principal"
+	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -314,11 +315,16 @@ func (s *MappingService) createTx(ctx context.Context, tx meta.Tx, qs *q.Queries
 		if _, err := qs.CiMappingPrincipalInsert(ctx, q.CiMappingPrincipalInsertParams{ID: principalID, Name: principalNameOf(is.Name, tr.segment(), in.Name), Actor: principal.IDOrEmpty(caller.ID)}); err != nil {
 			return err
 		}
+		writer, err := token.IssuerOf(ctx, qs, actor)
+		if err != nil {
+			return err
+		}
 		rows, err := qs.CiMappingInsert(ctx, q.CiMappingInsertParams{
 			ID: id, IssuerID: is.ID, PrincipalID: principalID, Tier: tr.tier, ProjectID: projectID, DelegationID: tr.delegation, Name: in.Name,
 			Priority: int32(in.Priority), Enabled: sv.enabled, //nolint:gosec // 1 to 1000000, checked
 			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs, sv.grants.accountIDs), MaxTtlSecs: derefInt(sv.maxTTL),
 			Options: optionsJSON(sv.checked.Options), Labels: labelsJSON(in.Labels), Description: in.Description, CreatedBy: mappingLabel(caller),
+			WrittenBy: writer.ID, WriterWasExternal: writer.WasExternal,
 		})
 		if err != nil {
 			return err
@@ -561,10 +567,16 @@ func (s *MappingService) replaceTx(ctx context.Context, tx meta.Tx, qs *q.Querie
 				return err
 			}
 		}
+		// The replace's caller is the mapping's writer from now on (Q-AUTHZ-430).
+		writer, err := token.IssuerOf(ctx, qs, actor)
+		if err != nil {
+			return err
+		}
 		rows, err := qs.CiMappingUpdate(ctx, q.CiMappingUpdateParams{
 			ID: before.ID, Priority: int32(in.Priority), Enabled: sv.enabled, //nolint:gosec // 1 to 1000000, checked
 			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs, sv.grants.accountIDs), MaxTtlSecs: derefInt(sv.maxTTL),
 			Options: optionsJSON(sv.checked.Options), Labels: labelsJSON(in.Labels), Description: in.Description,
+			SetWriter: true, WrittenBy: writer.ID, WriterWasExternal: writer.WasExternal,
 		})
 		if err != nil {
 			return err

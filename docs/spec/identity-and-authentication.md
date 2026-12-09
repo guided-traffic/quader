@@ -1748,12 +1748,19 @@ flowchart LR
 - **Nothing else sets it.** A new user's flag is `false` unless an administrator names it in `POST /api/v1/users`; no
   identity-provider claim, no SCIM attribute and no installation default writes it. The local administrator is never external: its
   flag answers 409 and no group makes it so. A project Owner can neither set the flag nor turn a group's switch.
-- **Only users.** Service accounts, CI mappings and Bastion registrations carry no status (owner, 2026-11-20): a service account in a
-  marked group stays internal, as its technical token and a CI token are; a Bastion registration is not internal, since it reads
-  nothing on its own credential ([authorization.md](authorization.md) R-AUTHZ-030, Q-AUTHZ-268, Q-AUTHZ-320).
+- **Only users.** Service accounts, CI mappings and Bastion registrations carry no status of their own (owner, 2026-11-20): a service
+  account in a marked group stays internal, as its technical token and a CI token are while their issuer is; a Bastion registration is
+  not internal, since it reads nothing on its own credential ([authorization.md](authorization.md) R-AUTHZ-030, Q-AUTHZ-268, Q-AUTHZ-320).
 - **The user and its tokens.** The status acts on every credential of the user: its sessions and each personal access token.
+- **What it issued.** The status also acts on every credential the user issued
+  ([Q-AUTHZ-430](authorization.md#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is)): a technical token
+  records the user who issued its secret, a CI mapping the user who last created or replaced it, and a rotation or a derivation keeps
+  the issuer of the token it came from ([Q-AUTHZ-431](authorization.md#q-authz-431--the-issuer-of-a-credential-is-the-user-at-the-root-of-its-chain)).
+  While that user is external the technical token reads as external and a CI token reads `internal` through no contribution of that
+  mapping; cleared, both read as before. A user deleted while external leaves its credentials external for good; one deleted while
+  internal leaves them as they were. Enabling a disabled service account changes no issuer: its tokens read as their issuers do.
 - **What it does not issue.** An external user issues no technical token, no new secret of one and no CI mapping, and rotates no
-  service account's token (`403 external_cannot_issue`, [Q-AUTHZ-428](authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)): those credentials are internal whoever issued them.
+  service account's token (`403 external_cannot_issue`, [Q-AUTHZ-428](authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)). What it issued before reads as external from the mark on (the bullet above).
 - **Where it is resolved.** The principal cache of R-AUTH-023 derives the status from the flag and the groups it reads into the same
   entry; the authentication stage hands it to authorization in the subject, and a job reads it again before each step
   ([authorization.md](authorization.md) Q-AUTHZ-260). A change of the flag, of a membership or of a group's switch records itself in
@@ -1762,7 +1769,8 @@ flowchart LR
   `group:<name>`, as `adminVia`); the group record carries `membersExternal`. `GET /api/v1/users?external=` filters by the status.
 - **Journal.** Setting the flag and turning a switch on narrow, so a restore to a point before either sets it again; clearing
   either is not replayed (R-AUTH-041). An addition to a marked group is not replayed (added members never are, R-AUTH-041).
-- **What it does not change.** Project memberships, grants, roles, tokens and sessions stay. The status never refuses a login.
+- **What it does not change.** Project memberships, grants, roles, tokens and sessions stay; a credential the user issued is not
+  revoked. The status never refuses a login.
 
 Acceptance criteria:
 
@@ -2848,7 +2856,7 @@ and no `system` item (422 `invalid_scope`), and is not self-rotatable (422 `vali
 
 **An external caller issues no technical token** (R-AUTH-044, [Q-AUTHZ-428](authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)). A technical token and a new secret of one
 answer an external user, through its session or any of its tokens, `403 external_cannot_issue`, an administrator's and an Owner's
-alike: the token is internal whoever issued it.
+alike. A token it issued before it became external reads as external from then on (Q-AUTHZ-430).
 
 This holds for `Bearer` and for Basic with a token as password. A token can never mint a
 credential that outlives or outranks itself. The new token records the presenting token in

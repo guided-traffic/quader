@@ -345,6 +345,19 @@ and `CreateTx` refuse a SAT without a technical token (`notTechnical`), so a sec
 stage hands the technical token's ID on as `Credential.TechnicalTokenID` ([principal.go](../../internal/httpserver/principal.go)),
 the subject of the download budgets of package 2 ([usage-and-limits.md](usage-and-limits.md)).
 
+Every secret records its issuer (`api_token.issuer_id`, `issuer_was_external`, migration
+[00224](../../internal/meta/postgres/migrations/00224_credential_issuer.sql), Q-AUTHZ-430, Q-AUTHZ-431): `insertTx` of
+[service.go](../../internal/auth/token/service.go) and the SCIM tokens of [scim.go](../../internal/auth/token/scim.go) take it from
+`IssuerOf` of [token/issuer.go](../../internal/auth/token/issuer.go), the caller when it is a user, else the issuer of the token it
+presents, so a rotation and a derivation keep the user at the root. `Info.Issuer` carries it from the row. The stage, `Standing`,
+`Reauthenticate` and the explanation of a token ask `tokenExternal` of [auth/issuer.go](../../internal/auth/issuer.go): the subject is
+external when its owner is, when its issuer is now (the principal cache, as for the owner), when the cache no longer knows the issuer,
+or when the issuer was deleted while external. The trigger `principal_issuer_gone` sets `issuer_was_external` (and a mapping's
+`writer_was_external`) before the deletion clears the reference. `TestR_AUTHZ_030_ATechnicalTokenReadsAsExternalWhileItsIssuerIs` of
+[issuer_test.go](../../internal/auth/issuer_test.go) holds it at the unit tier, the last step of
+`TestR_AUTHZ_026_OwnerServiceAccountsAndTokens` of [projects_test.go](../../test/integration/identity/projects_test.go) against the
+database.
+
 | `createToken` | `POST /api/v1/tokens` | authenticated (handler: a user with a recent session, or a PAT under the derivation rule), idempotent |
 | `listTokens` | `GET /api/v1/tokens` | authenticated (own tokens, through a narrowed token only its line, `ListFilter.Line`; all with `tokens:read`) |
 | `getToken` | `GET /api/v1/tokens/{id}` | authenticated (404 for a token the caller may not see; a narrowed token sees only its line, `inLine` in `visible`) |

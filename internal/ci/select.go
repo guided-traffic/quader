@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/ci/reason"
 )
@@ -36,6 +37,10 @@ type Contribution struct {
 	// Derived is what the exchange resolved of the mapping's grant kinds of R-CI-024 in its transaction; the selection
 	// leaves it empty, and so does the dry run, which resolves neither the user nor the accounts (Q-CI-108).
 	Derived Derived
+	// Writer is the user who last created or replaced the mapping, as the exchange re-read it under its lock (authorization.md
+	// Q-AUTHZ-430): the contribution reads as internal only while that user is not external. The selection and the dry run leave it
+	// empty.
+	Writer token.Issuer
 }
 
 // Derived is what one contribution's grant kinds of R-CI-024 give its token, as the exchange resolved them (Q-CI-105,
@@ -59,7 +64,7 @@ func (c Contribution) Frozen() claims.FrozenMapping {
 	m := claims.FrozenMapping{
 		Ref: c.Mapping.Ref, ID: c.Mapping.ID, Tier: c.Mapping.Tier, GrantVersion: c.Mapping.GrantVersion, Groups: c.Mapping.GroupIDs,
 		TriggeringUser: c.Derived.TriggeringUser, ServiceAccounts: c.Derived.ServiceAccounts, ClaimGroups: c.Derived.ClaimGroups,
-		DerivedReadOnly: c.Derived.ReadOnly,
+		DerivedReadOnly: c.Derived.ReadOnly, Writer: c.Writer.ID, WriterWasExternal: c.Writer.WasExternal,
 	}
 	if c.Mapping.Project != "" {
 		m.Project = &claims.FrozenProject{Key: c.Mapping.Project, ID: c.Mapping.ProjectID}

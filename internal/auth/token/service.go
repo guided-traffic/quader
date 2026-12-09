@@ -582,11 +582,15 @@ func (s *Service) insertTx(ctx context.Context, tx meta.Tx, sp insertSpec) (Crea
 	if r.Type == TypeSAT && r.TechnicalTokenID == "" {
 		return Created{}, errs.E(errs.Internal, errs.CodeInternal, "", errs.WithOp("token.insert: a service-account token without its technical token"))
 	}
+	issuer, err := IssuerOf(ctx, qs, r.Caller.Actor)
+	if err != nil {
+		return Created{}, err
+	}
 	row, err := qs.IdentityInsertToken(ctx, q.IdentityInsertTokenParams{
 		ID: id, Type: string(r.Type), SecretSha256: hash[:], Hint: Hint(secret), PrincipalID: r.OwnerID,
 		Description: r.Description, Scope: string(sp.scope.Marshal()), SelfRotatable: r.SelfRotatable,
 		CreatedBy: r.Caller.Actor.ID, CreatedVia: sp.via, TtlSecs: ttl, CapMicros: capAt, RotatedFrom: sp.rotatedFrom, DerivedFrom: sp.derivedFrom,
-		TechnicalTokenID: r.TechnicalTokenID,
+		TechnicalTokenID: r.TechnicalTokenID, IssuerID: issuer.ID, IssuerWasExternal: issuer.WasExternal,
 	})
 	if err != nil {
 		return Created{}, err

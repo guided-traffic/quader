@@ -335,6 +335,11 @@ func TestR_CI_020_TheIssuanceRecordOfAnExchange(t *testing.T) {
 		if n := x.number(`SELECT count(*) FROM ci_token_issuances i JOIN api_token t ON t.id = i.token_id WHERE i.expires_at = t.expires_at AND i.grants = t.ci_context`); n != 1 {
 			t.Errorf("%d records agree with their token row", n)
 		}
+		// authorization.md Q-AUTHZ-430: the bundle names the user who wrote the mapping, whose status the token reads as internal by.
+		if n := x.number(`SELECT count(*) FROM api_token t JOIN ci_mappings m ON m.name = 'acme-release-publish'
+		                   WHERE t.type = 'cit' AND m.written_by IS NOT NULL AND t.ci_context->'contributions'->0->>'writer' = m.written_by::text`); n != 1 {
+			t.Errorf("%d tokens name the mapping's writer", n)
+		}
 	})
 
 	t.Run("R-CI-020 ci.exchange.succeeded records the token, the mappings, the snapshot, the scope and the TTL in the transaction", func(t *testing.T) {

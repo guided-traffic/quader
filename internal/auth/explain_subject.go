@@ -66,8 +66,15 @@ func (r *ExplainResolver) Token(ctx context.Context, id string) (authz.Who, erro
 		return authz.Who{}, unavailable(err)
 	}
 	w, err := r.who(ctx, p)
+	if err != nil {
+		return authz.Who{}, err
+	}
 	w.Token = t
-	return w, err
+	// A technical token reads as external while the user who issued it is, as a request of it would read it now (Q-AUTHZ-430).
+	if w.External, err = tokenExternal(ctx, r.principals, w.External, info); err != nil {
+		return authz.Who{}, err
+	}
+	return w, nil
 }
 
 // who is the principal with its groups now; a CI mapping is no group's member.

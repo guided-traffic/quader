@@ -45,7 +45,8 @@ func (s *Service) Explained(ctx context.Context, id string) (info Info, revoked 
 		r := rows[0]
 		info = Info{
 			ID: r.ID, Type: Type(r.Type),
-			Owner: principal.Principal{ID: r.OwnerID, Kind: principal.KindFromRow(r.OwnerKind, false), Name: r.OwnerName},
+			Owner:  principal.Principal{ID: r.OwnerID, Kind: principal.KindFromRow(r.OwnerKind, false), Name: r.OwnerName},
+			Issuer: Issuer{ID: r.IssuerID, WasExternal: r.IssuerWasExternal},
 		}
 		if r.ExpiresAt.Valid {
 			t := r.ExpiresAt.Time

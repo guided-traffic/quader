@@ -38,7 +38,7 @@ claims). It also covers the permission entries of
 |---|---|
 | Principal | Something a grant can name: a user, a group, a service account or a CI identity mapping (R-AUTHZ-002). Principals live in the `principal` table of [identity-and-authentication.md](identity-and-authentication.md) (R-AUTH-016). A request without a credential runs as the subject `anonymous` (R-AUTHZ-003), which no grant names. |
 | Visibility level | `private`, `internal` or `public`: who reads besides the members of the project and the principals a grant names. A default of the installation, a level of each project, and two levels of each repository, one for its artifacts and one for its wiki; the only way to open content to every internal subject or to everyone (R-AUTHZ-033, R-AUTHZ-035). |
-| Internal subject | Every authenticated subject - a user through a UI session or a personal access token, a service account's technical token (of the instance, a project or a repository), a CI token - except an external user (its own flag or a group that marks its members external, R-AUTH-044) and that user's tokens (R-AUTHZ-030). The anonymous subject is not internal, and neither is a Bastion registration, which reads nothing on its own credential. The channel plays no part: a request through a Bastion is decided as any other. |
+| Internal subject | Every authenticated subject - a user through a UI session or a personal access token, a service account's technical token (of the instance, a project or a repository), a CI token - except an external user (its own flag or a group that marks its members external, R-AUTH-044), that user's tokens and the credentials that user issued (R-AUTHZ-030). The anonymous subject is not internal, and neither is a Bastion registration, which reads nothing on its own credential. The channel plays no part: a request through a Bastion is decided as any other. |
 | Artifacts, wiki | The two parts of a repository: what package clients resolve, install and download, and the documentation of its packages that Quader serves or shows apart from their files (R-AUTHZ-034). A coordinate names its part (`Part`). |
 | Subject | What authentication hands to authorization for one request: the principal set, the system roles the credential may exercise, whether the credential carries project roles (a UI session or a personal access token, Q-AUTHZ-215), the token scope and, for CI tokens, the frozen inline grants and the job's project identity. |
 | Permission policy | A named, stored object: one resource set, and entries that give actions on that resource set to principals (R-AUTHZ-021). |
@@ -74,7 +74,7 @@ Decisions this page takes:
 | Can a token scope grant rights? | Never; it only narrows. Its repository part uses the policy resource set; its resource types are repository content, system capabilities and, from P1, build records (Q-AUTHZ-9, Q-AUTHZ-10). | R-AUTHZ-013 |
 | How do "all signed-in people" or everyone get read access? | Through a visibility level, never a policy entry: `internal` reads for every internal subject, `public` for every request. The anonymous switch, the principal `authenticated` and `requireAuthentication` are gone (Q-AUTHZ-263, [ADR-192](../decisions.md#adr-192--visibility-levels-replace-the-anonymous-switch-and-the-principal-authenticated)). | R-AUTHZ-033, R-AUTHZ-035 |
 | How do the installation, a project and a repository combine? | The installation's default is copied when a project or repository is created; a repository is never more open than its project and its wiki never more open than its artifacts; lowering a project lowers its repositories (Q-AUTHZ-264 to Q-AUTHZ-266). | R-AUTHZ-033 |
-| Who is internal? | Every authenticated subject - users, the service accounts of the instance, of a project and of a repository, CI tokens - except an external user (its own flag or a group that marks its members external), through its session and its tokens; a request through a Bastion is decided as any other (owner, Q-AUTHZ-268). | R-AUTHZ-030 |
+| Who is internal? | Every authenticated subject - users, the service accounts of the instance, of a project and of a repository, CI tokens - except an external user (its own flag or a group that marks its members external), through its session, its tokens and the credentials it issued (Q-AUTHZ-430); a request through a Bastion is decided as any other (owner, Q-AUTHZ-268). | R-AUTHZ-030 |
 | Can an administrator keep a level to administrators? | Yes: the installation's restricted levels. Whoever does not hold `security-settings:write` cannot choose them for a project or a repository; an object that has one keeps it (Q-AUTHZ-283 to Q-AUTHZ-288). | R-AUTHZ-037, R-AUTHZ-038 |
 | What is the wiki, and what does a caller get who reads the artifacts but not the wiki? | The documentation Quader serves or shows apart from the files; a route that serves only wiki content refuses the read, a document that embeds it leaves the members out (Q-AUTHZ-270, Q-AUTHZ-271). | R-AUTHZ-034 |
 | Who may publish the next version of a package? | Its owners, or a holder of `manage` on it. The grants that allowed the first publish decide the owners. Ownership is enforced by default in new npm and NuGet local repositories (Q-AUTHZ-2). | R-AUTHZ-018 |
@@ -171,7 +171,7 @@ Principal kinds and their reference syntax in this page's API:
 |---|---|
 | UI session of user `u` | `user:u` plus every group of `u`; carries the project roles of `u`; internal unless `u` is external (R-AUTHZ-030, R-AUTH-044) |
 | Personal access token (`qdr_pat_`) of `u` | the same, resolved when the token is used; carries the project roles of `u` within its scope |
-| Service-account token (`qdr_sat_`) of `s` | `sa:s` plus every group of `s` (a project's account has none). Internal (R-AUTHZ-030); never a project role. |
+| Service-account token (`qdr_sat_`) of `s` | `sa:s` plus every group of `s` (a project's account has none). Internal unless the user who issued it is external (R-AUTHZ-030); never a project role. |
 | CI token (`qdr_cit_`) | `ci:<issuer>/<m>` for every mapping `m` recorded as the token's mapping at exchange, plus the groups those mappings list, by principal ID (R-CI-013); the token additionally carries its frozen inline grants and the claim groups and live service accounts of R-CI-024, each contribution bounded by its triggering user where its mapping names one ([Q-AUTHZ-421](#q-authz-421--the-triggering-user-bounds-each-contribution-it-is-frozen-for)). Internal by [Q-AUTHZ-423](#q-authz-423--a-bound-ci-token-is-internal-only-through-an-internal-user-and-never-narrows-a-public-read). A fork's pipeline gets no CI token at all ([ci-federation.md](ci-federation.md) R-CI-012). |
 | Client certificate on an endpoint with `auth.client_certificates` ([endpoints.md](endpoints.md) R-EP-010) | none: the certificate subject below, which reads by its fixed rule only |
 | A link (`qdr_lnk_`) in the path of `/files/-/<link>/<name>` ([storage.md](storage.md) R-STOR-113) | none: the link subject, which reads its one file by its fixed rule only (R-AUTHZ-044) |
@@ -189,7 +189,7 @@ Principal kinds and their reference syntax in this page's API:
 - There are no transient users. A CI token never stands for a user account and never picks up
   auto-join groups (R-AUTH-019, R-CI-013), which removes the catalog's widening of CI tokens through default groups (TOK-015,
   CIOIDC-014). It is internal (R-AUTHZ-030): it reads what a level `internal` opens, as every authenticated subject but an
-  external user does.
+  external user does, through each contribution whose mapping no external user wrote (Q-AUTHZ-430).
 - A disabled or deleted principal's credentials are refused by authentication
   ([identity-and-authentication.md](identity-and-authentication.md)); authorization never sees them.
 - **System subjects** (kind `system`): work of the product itself, never a principal row, a grant, a role, a membership or an owner
@@ -295,8 +295,8 @@ set or who is a member of a group that marks its members external. The level `in
 | A user through a UI session | yes, unless the user is external ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-044: its own flag or a group that marks its members external), as the authentication stage resolved it for the request with the user's status and groups |
 | A user through a personal access token | the same: the token carries its user's status, resolved when it is used |
 | The local administrator | yes (it is never external) |
-| A technical token (`qdr_sat_`, R-AUTH-045) of a service account of the instance, of a project or of a repository | yes |
-| A CI token | yes |
+| A technical token (`qdr_sat_`, R-AUTH-045) of a service account of the instance, of a project or of a repository | yes, unless the user who issued it is external now, or was when it was deleted ([Q-AUTHZ-430](#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is)) |
+| A CI token | through a contribution whose mapping's writer is not external (or no user wrote it) and, if bound, whose triggering user is an active internal user (Q-AUTHZ-423, Q-AUTHZ-430) |
 | The anonymous subject | no |
 | A Bastion registration (`bastion:<name>`) | no: it reads nothing on its own credential ([Q-AUTHZ-320](#q-authz-320--a-bastion-registration-is-not-internal-a-bastion-reads-for-the-caller-it-forwards-for)) |
 | The certificate subject (R-AUTHZ-002) | no: its fixed rule reads `internal` content only of the repositories that admit certificate readers ([formats/clamav.md](formats/clamav.md) R-CLAMAV-010) |
@@ -308,12 +308,20 @@ set or who is a member of a group that marks its members external. The level `in
   internal at the door. The subject carries the Bastion only as the ceiling of what it distributes (R-AUTHZ-043,
   [Q-AUTHZ-342](#q-authz-342--a-bastions-distribution-is-a-ceiling-in-the-decision-point-carried-by-the-subject)).
 - **Only a user is external.** Its status is the only thing that keeps an authenticated subject from `internal`; a service
-  account, a CI mapping and a Bastion registration carry none, also a service account in a group that marks its members external
-  (R-AUTH-044). A service account's rights are what it is granted, and it reads
+  account, a CI mapping and a Bastion registration carry none of their own, also a service account in a group that marks its members
+  external (R-AUTH-044). A service account's rights are what it is granted, and it reads
   what `internal` opens like every signed-in caller; nothing makes one service account external and another internal.
+- **A credential reads as its issuer** ([Q-AUTHZ-430](#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is),
+  [Q-AUTHZ-431](#q-authz-431--the-issuer-of-a-credential-is-the-user-at-the-root-of-its-chain)): a technical token records the user who
+  issued it, and a CI mapping the user who last wrote it. While that user is external, and for good once it was deleted while
+  external, the technical token reads as external and the CI token does not read `internal` through that mapping's contribution;
+  marking the user internal again restores both. The status is read when the credential is used, from the same principal cache as
+  the user's own (R-AUTH-044), so it follows a mark within `auth.revocation_bound`. A credential no user issued (a configuration, a
+  command) and every credential whose issuer stays internal read as before.
 - **An external user issues nothing that reads as internal** ([Q-AUTHZ-428](#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)): through its session or a token, it creates no
   technical token and no new secret of one, rotates no service account's token and creates or replaces no CI mapping
-  (`403 external_cannot_issue`), since those credentials are internal whoever issued them. Its other acts stay.
+  (`403 external_cannot_issue`). Its other acts stay; what it issued before it became external reads as external from then on
+  (the bullet above).
 - **Read only.** `internal` gives `read` on the part of the repository its level opens, never a write, a role, a capability or an
   owner record (R-AUTHZ-033 rule 6). A write needs a grant, a project role or a capability of its own.
 - An external user reads what its grants and its project roles give and what is `public`: it sees only what it is a member of
@@ -334,6 +342,10 @@ Acceptance criteria:
 - An administrator flags that user external (`PATCH /api/v1/users/alice` with `{"external": true}`). Within
   `auth.revocation_bound` her next `npm view` with the same token gets `E404` on every replica, also with Valkey stopped,
   and `GET /api/v1/repositories` no longer lists `web/npm-internal`. Made a `reader` of `web`, she reads it again.
+- An Owner of `web` issues a technical token of `sa:web/partner` and writes a CI mapping while internal; both read `web/npm-internal`.
+  An administrator flags the Owner external: within `auth.revocation_bound` the technical token and a CI token through that mapping
+  get `E404` for `web/npm-internal` and still read `web/npm-public`; a technical token an administrator issued for the same account
+  reads on. Unflagged, the Owner's token reads again; deleted while flagged, it never does.
 - Through a Bastion, an internal user's token reads `web/npm-internal` and `web/npm-public`, the token of a user flagged external
   reads `web/npm-public` and gets `404` for `web/npm-internal`, and a request without a credential gets `401` for
   `web/npm-internal`.
@@ -2816,8 +2828,8 @@ outside projects is R-CI-023's, an administrator's grant on a CI issuer; a proje
   ([Q-AUTHZ-175](#q-authz-175--a-project-service-account-is-granted-by-its-projects-policies-only)).
 - Owners issue its tokens (`qdr_sat_`, endpoint-bound ones included) and revoke them. A token an Owner issues is never
   non-expiring, lives at most as long as the installation's maximum for service-account tokens, has `admin: false` and
-  names no `system` item (R-AUTH-020, R-AUTH-027, Q-AUTHZ-177). An external Owner issues none (`403 external_cannot_issue`, Q-AUTHZ-428):
-  the token reads every `internal` repository whoever issued it.
+  names no `system` item (R-AUTH-020, R-AUTH-027, Q-AUTHZ-177). An external Owner issues none (`403 external_cannot_issue`, Q-AUTHZ-428),
+  and a token an Owner issued reads as external while that Owner is (Q-AUTHZ-430).
 - It can be disabled (all its tokens fail with `principal_disabled`) and deleted (its tokens go) by an Owner of the
   project and by `identities:write`.
 - A project with a service account is not empty and cannot be deleted.
@@ -8414,7 +8426,7 @@ Owner and a Maintainer of a project, a delegate of R-CI-023, an administrator fl
 the rotation of a service account's token are its acts). The check runs before anything is looked up (`refuseExternalIssuer` in
 [external_issue.go](../../internal/api/v1/external_issue.go)), so the answer tells nothing about the account, the project or the
 mapping. Reading, testing, deleting and revoking stay. A credential issued before its issuer became external keeps reading as internal
-until it is revoked ([H-2879](../security/visibility.md#h-2879--a-credential-issued-before-its-issuer-became-external-keeps-reading-as-internal)).
+reads as external while its issuer is ([Q-AUTHZ-430](#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is)).
 
 **Applied in the spec:** R-AUTHZ-026, R-AUTHZ-030, Q-AUTHZ-177; [identity-and-authentication.md](identity-and-authentication.md)
 R-AUTH-027, R-AUTH-030, R-AUTH-044; [ci-federation.md](ci-federation.md) R-CI-019, R-CI-023. Closes H-2514. Tests:
@@ -8441,6 +8453,70 @@ server's refusal: an external administrator is a corner nobody plans for. The ma
 [technical-tokens.ts](../../web/src/app/features/service-accounts/technical-tokens.ts),
 [mapping-list.ts](../../web/src/app/features/ci/mapping-list.ts), [mapping-editor.ts](../../web/src/app/features/ci/mapping-editor.ts),
 the access table of the problem texts.
+
+### Q-AUTHZ-430 · A credential reads as external while the user who issued it is
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+Context: Q-AUTHZ-428 refuses an external caller a new credential, but a technical token, a new secret of one or a CI mapping an Owner
+issued while internal kept reading every `internal` repository after the Owner was marked external (its own flag, a group that marks its
+members external, a membership or a group synchronization, R-AUTH-044). The status changes by more paths than one, and the credential
+outlives every one of them.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) At the mark | Every path that makes a user external revokes, or marks external, what the user issued | Nothing asked per request | Five paths (the flag, a group's mark, a membership, a sync, a deletion) and every future one must remember it; unmarking cannot restore what was revoked; a missed path is a silent leak |
+| (b) At use (chosen) | A credential records its issuer; the authentication stage asks the principal cache for the issuer's status with every request, as it asks for the owner's | One place for every path, present and future; unmarking restores; a mark reaches the credential within `auth.revocation_bound`, as the user's own tokens | One more principal-cache read per request of a technical token whose issuer is another user, and one per distinct mapping writer of a CI token; the cache is in memory, no database read in the steady state |
+| (c) Leave it | Revocation by hand | Nothing to build | The external Owner keeps reading every `internal` repository through what it issued |
+
+**Choice:** (b). A technical token's subject is external when its owner is or its issuer is; a CI token reads `internal` only through
+a contribution whose mapping's writer is internal (and, if bound, whose triggering user is, Q-AUTHZ-423). An issuer deleted while
+external keeps the credential external for good (`issuer_was_external`, `writer_was_external`, set by the deletion before its reference
+is cleared); an issuer the cache no longer knows reads as external until the credential's row is read again. A credential that records
+no issuer reads as its owner, so the local administrator's credentials, the system subjects and every credential of an internal issuer
+read as before, and a credential never reads wider than before.
+
+**The enable path.** An external Owner may still disable and enable a service account of its project (R-AUTHZ-026). The options were
+(e1) refusing the enable to an external caller with `external_cannot_issue`, (e2) no refusal, and (e3) recording the enabler as the
+issuer of the account's tokens. **Choice:** (e2). Under (b) an enabled account's tokens read as their own issuers: what the external
+Owner issued reads as external, what an internal user issued reads as before, so the enable restores the state before the disable and
+opens nothing. (e1) would keep an external Owner from undoing its own disable for no gain; (e3) would rewrite the issuer of tokens an
+internal user issued, which makes an administrator's token external by an act of someone else.
+
+**Rationale:** the status is a property of the user, and the principal cache already carries it, with its freshness gate, to every
+request; a credential that reads its issuer's status there follows every path that changes it, the paths that do not exist yet
+included. Revocation stays the final act.
+
+**Applied:** R-AUTHZ-030, [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-044; `issuerExternal` and
+`tokenExternal` of [issuer.go](../../internal/auth/issuer.go), `writerInternal` of [visibility.go](../../internal/authz/visibility.go),
+`ciPrincipals` of [ci_principals.go](../../internal/auth/ci_principals.go), migration
+[00224_credential_issuer.sql](../../internal/meta/postgres/migrations/00224_credential_issuer.sql). Tests:
+`TestR_AUTHZ_030_ATechnicalTokenReadsAsExternalWhileItsIssuerIs` (unit, auth),
+`TestR_AUTHZ_030_ACITokenReadsInternalOnlyThroughAMappingAnInternalUserWrote` (unit, authz) and the last step of
+`TestR_AUTHZ_026_OwnerServiceAccountsAndTokens` (integration, identity).
+
+### Q-AUTHZ-431 · The issuer of a credential is the user at the root of its chain
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+Context: Q-AUTHZ-430 needs one user per credential. A technical token is also rotated by itself (R-AUTH-029) and minted by another token
+(`derived_from`); a mapping is written by a session or a token of any principal.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The caller if it is a user, else the issuer of the token it presents (chosen) | A rotation, a derivation and an account that administers another inherit the issuer of the presenting token; a configuration and a command record none | No chain sheds its user: a token cannot launder its issuer by rotating | A token of a row from an earlier release records none and reads as its owner |
+| (b) The caller, whatever it is | A service account's rotation records the account | Simple | The rotated token would read as internal whoever issued the first |
+| (c) The owner of the project | — | — | Names nobody who acted; an internal Owner's token would follow an external co-Owner |
+
+**Choice:** (a). The mapping's writer is the user who last created or replaced it, by the same rule; a write that only replays a journal
+keeps the writer. `token.IssuerOf` decides both.
+
+**Rationale:** the status follows the person who acted, through every token that person's act produced.
+
+**Applied:** `IssuerOf` of [issuer.go](../../internal/auth/token/issuer.go); the token's issuance in
+[service.go](../../internal/auth/token/service.go) and [scim.go](../../internal/auth/token/scim.go), the mapping's write in
+[mappings_write.go](../../internal/ci/mappings_write.go), the writer frozen into a CI token's contribution in
+[select.go](../../internal/ci/select.go) and [exchange_tx.go](../../internal/ci/exchange_tx.go).
 
 ## What this does not cover
 

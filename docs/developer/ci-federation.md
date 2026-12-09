@@ -1067,6 +1067,23 @@ flowchart LR
 | `TestR_CI_024_AMappingBodyCarriesTheDerivedGrantKinds`, `TestR_CI_024_TheDryRunAndTheRecordShowWhatWasDerived` of [ci_mappings_api_test.go](../../internal/api/v1/ci_mappings_api_test.go) | unit | milliseconds; the decode and the read of the three kinds, `claimGroups`, `derived` |
 | the use-time subtests of `TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase` of [derived_exchange_test.go](../../test/integration/ci/derived_exchange_test.go) | integration, area `ci`, in process | part of its run; four npm tarballs of a few hundred bytes: the bound with and without the user's deploy, the read cap, the record's API shape, the refused switch to public, a user disabled while the token lives |
 
+## The writer of a mapping (Q-AUTHZ-430)
+
+A mapping records the user who last created or replaced it (`ci_mappings.written_by`, `writer_was_external`, migration
+[00224](../../internal/meta/postgres/migrations/00224_credential_issuer.sql)); `createTx` and `replaceTx` of
+[mappings_write.go](../../internal/ci/mappings_write.go) take it from `token.IssuerOf` (the caller when a user, else the issuer of the
+token it presents), the journal's replay keeps it. The exchange reads it again under its lock (`CiExchangeLockMappings`, so a cached
+mapping set never hands on a writer deleted meanwhile) into `Contribution.Writer` of [select.go](../../internal/ci/select.go), and
+`Frozen` stores it as `writer` and `writerWasExternal` of the contribution. `ciPrincipals` reads each writer once with the triggering
+users and accounts; `writerInternal` of [visibility.go](../../internal/authz/visibility.go) lets a contribution count for `internal`
+only while its writer is known and not external. A mapping that records no writer counts as before.
+
+| Test | Tier | Time, data |
+|---|---|---|
+| `TestR_AUTHZ_030_ACITokenReadsInternalOnlyThroughAMappingAnInternalUserWrote` of [ci_writer_test.go](../../internal/authz/ci_writer_test.go) | unit | milliseconds; an internal, a marked and an unknown writer, one deleted while external, none recorded, a second contribution, a bound one; the grant and the public read stay |
+| the writer's assertions in `TestR_CI_009_*` of [select_test.go](../../internal/ci/select_test.go) | unit | microseconds |
+| the frozen writer in `TestR_CI_020_*` of [exchange_mappings_test.go](../../test/integration/ci/exchange_mappings_test.go) | integration, area `ci` | one SQL read, about 0 s more |
+
 ## The CI entries of the revocation journal
 
 The issuer and mapping entries of R-CI-020 are replayed by [journal_replay.go](../../internal/ci/journal_replay.go) (the backup lane's

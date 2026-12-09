@@ -935,6 +935,13 @@ three tables are `data` ([tables_signing.go](../../internal/meta/postgres/tables
 a key that is not ECDSA P-256 has no npm keyid ([Q-SIG-53](../spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only)). The type is not a column; the
 store reads it from `public_key`. `NPMLocalDocument` and `NPMLocalVersion` serve no signature while the current identity has no keyid.
 
+[00224_credential_issuer](../../internal/meta/postgres/migrations/00224_credential_issuer.sql), an expand step, records who issued a
+credential ([Q-AUTHZ-430](../spec/authorization.md#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is)):
+`api_token.issuer_id` and `ci_mappings.written_by` reference `principal ON DELETE SET NULL`, and `issuer_was_external` and
+`writer_was_external` keep what the user was when it was deleted. The trigger `principal_issuer_gone` (`BEFORE DELETE` on a user's
+`principal` row) sets them while the user's flag and memberships still exist, by the rule of R-AUTH-044; the local administrator never
+counts. Rows of an earlier release record no issuer and read as before.
+
 ## The gate per repository of the signatures (00102)
 
 [00102_signature_gate](../../internal/meta/postgres/migrations/00102_signature_gate.sql) is an expand step of stage 3's first package

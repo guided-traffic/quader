@@ -252,7 +252,7 @@ func Freeze(m FrozenMapping, r Rendered) FrozenMapping {
 	out := FrozenMapping{
 		Ref: m.Ref, ID: m.ID, Tier: m.Tier, Project: project, GrantVersion: m.GrantVersion, Inline: inline,
 		TriggeringUser: m.TriggeringUser, ServiceAccounts: slices.Clone(m.ServiceAccounts), ClaimGroups: slices.Clone(m.ClaimGroups),
-		DerivedReadOnly: m.DerivedReadOnly,
+		DerivedReadOnly: m.DerivedReadOnly, Writer: m.Writer, WriterWasExternal: m.WriterWasExternal,
 	}
 	if project == nil {
 		out.Groups = slices.Clone(m.Groups)

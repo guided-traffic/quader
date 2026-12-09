@@ -332,10 +332,12 @@ A project service account has no group, no role and only its project's policies,
 ([Q-AUTHZ-175](../spec/authorization.md#q-authz-175--a-project-service-account-is-granted-by-its-projects-policies-only)).
 A repository's service account has no group, no role and no policy: its rights are the actions stored with it on its own
 repository (R-AUTHZ-039), so its token reaches that repository and nothing else, whatever the token's scope names; the scope
-narrows those actions as it narrows every grant. [permissions.md](permissions.md#account-grants) holds the source. An account's token is
-internal whoever issued it, so an external user issues none, an external Owner or administrator included (`403 external_cannot_issue`,
-[Q-AUTHZ-428](../spec/authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)); one issued before
-its issuer became external stays ([H-2879](visibility.md#h-2879--a-credential-issued-before-its-issuer-became-external-keeps-reading-as-internal)).
+narrows those actions as it narrows every grant. [permissions.md](permissions.md#account-grants) holds the source. An account's token
+reads as internal while the user who issued it is internal, and as external while that user is external or after it was deleted while
+external ([Q-AUTHZ-430](../spec/authorization.md#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is),
+[visibility.md](visibility.md#what-a-leaked-credential-reads)); an external user issues none, an external Owner or administrator
+included (`403 external_cannot_issue`,
+[Q-AUTHZ-428](../spec/authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)).
 
 ## CI tokens
 

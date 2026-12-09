@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/ci/reason"
 )
@@ -161,7 +162,11 @@ func TestR_CI_009_SelectUnitesTheTiersAndKeepsTheContributionsApart(t *testing.T
 	if sel.Contributions[0].Rendered.Inline[0].Repositories[0] != "web/npm-internal" || sel.Contributions[1].Rendered.Inline[0].Repositories[0] != "web-npm" {
 		t.Errorf("the contributions do not hold their own grants: %+v", sel.Contributions)
 	}
+	sel.Contributions[1].Writer = token.Issuer{ID: "user-1", WasExternal: true}
 	f := sel.Contributions[1].Frozen()
+	if f.Writer != "user-1" || !f.WriterWasExternal {
+		t.Errorf("the contribution freezes its writer as %q, %v (authorization.md Q-AUTHZ-430)", f.Writer, f.WriterWasExternal)
+	}
 	if got := f.Inline[0].Repositories[0]; got != "web/web-npm" {
 		t.Errorf("a project mapping's bare key is frozen as the instance selector of the token: %q", got)
 	}

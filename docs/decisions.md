@@ -11289,10 +11289,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-174 questions on [spec/authorization.md](spec/authorization.md).
+176 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 174 questions</summary>
+<summary>Q-AUTHZ: 176 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11470,6 +11470,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-425](spec/authorization.md#q-authz-425--the-kit-holds-every-protocol-route-to-the-action-of-its-row) | The kit holds every protocol route to the action of its row | Decided by the development agent | (a) Check 13 of the kit holds the action | — |
 | [Q-AUTHZ-428](spec/authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal) | An external caller issues no credential that reads as internal | Decided by the development agent on 2026-12-09 | (a) Refused | — |
 | [Q-AUTHZ-429](spec/authorization.md#q-authz-429--what-an-external-caller-is-told-where-it-cannot-issue) | What an external caller is told where it cannot issue | Decided by the development agent on 2026-12-09 | (a) One code, the reason and whom to ask | — |
+| [Q-AUTHZ-430](spec/authorization.md#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is) | A credential reads as external while the user who issued it is | Decided by the development agent on 2026-12-09 | (b) At use | — |
+| [Q-AUTHZ-431](spec/authorization.md#q-authz-431--the-issuer-of-a-credential-is-the-user-at-the-root-of-its-chain) | The issuer of a credential is the user at the root of its chain | Decided by the development agent on 2026-12-09 | (a) The caller if it is a user, else the issuer of the token it presents | — |
 
 </details>
 

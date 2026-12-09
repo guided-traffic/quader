@@ -93,10 +93,15 @@ func (s *Service) ApplyDeclaredSCIMTx(ctx context.Context, tx meta.Tx, c princip
 		return SCIMDeclaredResult{}, err
 	}
 	id := principal.NewID()
+	issuer, err := IssuerOf(ctx, qs, c.Actor)
+	if err != nil {
+		return SCIMDeclaredResult{}, err
+	}
 	// No description and no expiry: the values file declares it, and the settings page words it from its declaration (R-UI-214).
 	if _, err := qs.IdentityInsertToken(ctx, q.IdentityInsertTokenParams{
 		ID: id, Type: string(TypeSAT), SecretSha256: declared.Hash[:], Hint: declared.Hint, PrincipalID: acct.ID, Description: "",
 		Scope: string(sc.Marshal()), CreatedBy: c.Actor.ID, CreatedVia: ViaConfiguration, TtlSecs: -1, TechnicalTokenID: ttID,
+		IssuerID: issuer.ID, IssuerWasExternal: issuer.WasExternal,
 	}); err != nil {
 		return SCIMDeclaredResult{}, err
 	}

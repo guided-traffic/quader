@@ -411,6 +411,11 @@ type FrozenMapping struct {
 	// DerivedReadOnly caps the grants of ServiceAccounts and ClaimGroups to read (Q-CI-100): the mapping fails the write
 	// rules of R-CI-010 and R-CI-011 as if it wrote.
 	DerivedReadOnly bool `json:"derivedReadOnly,omitempty"`
+	// Writer is the principal ID of the user who last created or replaced the mapping, as the exchange read it (authorization.md
+	// Q-AUTHZ-430): the contribution reads as internal only while that user is not external, asked with every request. "" when the
+	// mapping records none; WriterWasExternal when it was deleted while external, and the contribution never reads as internal.
+	Writer            string `json:"writer,omitempty"`
+	WriterWasExternal bool   `json:"writerWasExternal,omitempty"`
 }
 
 // FrozenProject names the quader project of a project-tier mapping by key and ID; the ID survives a

@@ -5,6 +5,7 @@ package identity
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -566,6 +567,61 @@ func TestR_AUTHZ_026_OwnerServiceAccountsAndTokens(t *testing.T) {
 		want(t, s.call(post, "/api/v1/tokens/"+str(rp.json(t), "secretId")+"/rotate", erikaTok, nil), 403, "external_cannot_issue")
 		// Revoking stays.
 		want(t, s.call(del, "/api/v1/projects/web/service-accounts/web-partner/tokens", wandaTok, nil), 204, "")
+	})
+	t.Run("R-AUTHZ-030 a technical token reads as external while the user who issued it is", func(t *testing.T) {
+		// Q-AUTHZ-430: a secret records the user who issued it, and the stage reads that user's status with every request, so her flag,
+		// its removal and her deletion reach the token; the administrator's token, also after it rotated itself, keeps reading internal.
+		ctx := context.Background()
+		external := func(tok string) bool {
+			res, err := a.bearer(tok, "/api/v1/auth/whoami")
+			return err == nil && res.Principal.External
+		}
+		flag := func(v bool) {
+			if _, err := a.manager.UpdateUser(ctx, admin, "wanda", principal.UserPatch{Expected: errs.AnyRevision, External: ptr(v)}); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, fmt.Sprintf("wanda external=%v", v), revocationBound, func() bool { return external(wandaTok) == v })
+		}
+		flag(false)
+		path := "/api/v1/projects/web/service-accounts/web-partner/technical-tokens"
+		release := s.call(post, path, wandaTok, map[string]any{"name": "release", "ttlSeconds": 3600})
+		want(t, release, 201, "")
+		ops := s.call(post, path, fx.adminToken, map[string]any{"name": "ops", "ttlSeconds": 3600, "selfRotatable": true})
+		want(t, ops, 201, "")
+		rel, op := str(release.json(t), "token"), str(ops.json(t), "token")
+		if external(rel) || external(op) {
+			t.Fatal("a token an internal user issued reads as external")
+		}
+		flag(true)
+		waitFor(t, "the token wanda issued reads external", revocationBound, func() bool { return external(rel) })
+		rotated := s.call(post, "/api/v1/tokens/current/rotate", op, nil)
+		want(t, rotated, 201, "")
+		if external(op) || external(str(rotated.json(t), "token")) {
+			t.Error("the administrator's token, or its rotation, reads as external")
+		}
+		if n := e.scalar(`SELECT count(*) FROM api_token WHERE rotated_from = $1::uuid AND issuer_id = $2::uuid`, str(ops.json(t), "secretId"), fx.admin.ID); n != 1 {
+			t.Errorf("%d successors keep the administrator as issuer, want 1", n)
+		}
+		// Enabling the account again revives the tokens as they read: wanda's as external.
+		want(t, s.call(post, "/api/v1/projects/web/service-accounts/web-partner/disable", wandaTok, nil), 204, "")
+		want(t, s.call(post, "/api/v1/projects/web/service-accounts/web-partner/enable", wandaTok, nil), 204, "")
+		waitFor(t, "the token wanda issued reads again, as external", revocationBound, func() bool { return external(rel) })
+		flag(false)
+		waitFor(t, "the token wanda issued reads internal again", revocationBound, func() bool {
+			res, err := a.bearer(rel, "/api/v1/auth/whoami")
+			return err == nil && !res.Principal.External
+		})
+		// Deleted while external, she stays the token's reason to read as external.
+		flag(true)
+		if err := a.manager.DeleteUser(ctx, admin, "wanda"); err != nil {
+			t.Fatal(err)
+		}
+		if n := e.scalar(`SELECT count(*) FROM api_token WHERE id = $1::uuid AND issuer_id IS NULL AND issuer_was_external`, str(release.json(t), "secretId")); n != 1 {
+			t.Error("the token does not keep that its issuer was deleted while external")
+		}
+		if !external(rel) {
+			t.Error("the token reads internal once its external issuer is deleted")
+		}
 	})
 }
 

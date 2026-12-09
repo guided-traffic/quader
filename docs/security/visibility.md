@@ -56,8 +56,8 @@ write: a write is always a grant's, a role's or a capability's (R-AUTHZ-033 rule
 | Credential | Reads by a level | Doors | Ends |
 |---|---|---|---|
 | Personal access token of a user not external | every `internal` and `public` artifact, and every wiki whose level is `internal` or `public`, within the token's scope | the default endpoint; every further endpoint whose `auth.token_types` admit personal tokens and whose binding the token meets; every Bastion | revocation, within `auth.revocation_bound` at the main installation and the feed's poll interval at a Bastion (R-BAS-026); the user becoming external, within the same bounds |
-| Technical token of a service account (instance, project or repository) | the same as a personal token | the same, for the token type `sat` | revocation, the token's expiry, disabling the account |
-| CI token | the same, within the token's stored scope | the same, for the token type `cit` | its lifetime (R-CI-016), revocation |
+| Technical token of a service account (instance, project or repository) | the same as a personal token | the same, for the token type `sat` | revocation, the token's expiry, disabling the account; the user who issued it becoming external, within `auth.revocation_bound` |
+| CI token | the same, within the token's stored scope | the same, for the token type `cit` | its lifetime (R-CI-016), revocation; for the contribution of a mapping, the user who last wrote it becoming external, within `auth.revocation_bound` |
 | Token of an external user | `public` only | every door that accepts it | — |
 | Bastion token | nothing: it is refused by type on every route but the Bastion interface | the interface | revocation, expiry |
 | Session cookie of a user not external | as a personal token, without a scope | every endpoint that accepts the session cookie; never through a Bastion, which forwards no cookie (R-BAS-003) | sign-out, session end |
@@ -67,8 +67,8 @@ a row real.
 
 **An external user issues nothing that reads as internal**
 ([Q-AUTHZ-428](../spec/authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)). A technical token
-and a CI token read every `internal` repository whoever issued them, so the rows above would let an external Owner read through its
-account what it does not read itself. `refuseExternalIssuer` ([external_issue.go](../../internal/api/v1/external_issue.go)) answers an
+and a CI token read every `internal` repository while their issuer is internal, so without this an external Owner would read through
+its account what it does not read itself. `refuseExternalIssuer` ([external_issue.go](../../internal/api/v1/external_issue.go)) answers an
 external user, through its session or any of its tokens, before anything is looked up:
 
 | Act of an external user (an Owner's, a delegate's, an administrator's) | Answer |
@@ -77,8 +77,26 @@ external user, through its session or any of its tokens, before anything is look
 | A create or a replace of a CI mapping, in a project's, a delegation's or the system tier, and the every-job mapping | `403 external_cannot_issue` |
 | A service account, its actions, a policy that grants it, every read, test, delete and revocation | as for an internal user |
 
-A partner who owns a project asks an Owner or an administrator who is not external to issue. What was issued before the mark stays
-([H-2879](#h-2879--a-credential-issued-before-its-issuer-became-external-keeps-reading-as-internal)).
+A partner who owns a project asks an Owner or an administrator who is not external to issue.
+
+**What was issued before the mark reads as its issuer**
+([Q-AUTHZ-430](../spec/authorization.md#q-authz-430--a-credential-reads-as-external-while-the-user-who-issued-it-is),
+[Q-AUTHZ-431](../spec/authorization.md#q-authz-431--the-issuer-of-a-credential-is-the-user-at-the-root-of-its-chain)). A technical
+token records the user who issued its secret (`api_token.issuer_id`), a rotation or a derivation the issuer of the token it came from,
+and a CI mapping the user who last created or replaced it (`ci_mappings.written_by`), frozen into each CI token's contribution at the
+exchange. The authentication stage asks the principal cache for that user's status with every request, as it asks for the owner's
+([issuer.go](../../internal/auth/issuer.go), `writerInternal` of [visibility.go](../../internal/authz/visibility.go)):
+
+| The issuer | Technical token | CI token, the mapping's contribution |
+|---|---|---|
+| Internal, or none recorded (a configuration, a command) | internal | counts for `internal` |
+| External now: its own flag, a marked group, a membership, a group synchronization | external, within `auth.revocation_bound` | counts for nothing by a level |
+| Marked internal again | internal again | counts again |
+| Deleted while external (`issuer_was_external`, `writer_was_external`, set by the deletion's trigger) | external for good | counts for nothing |
+| Deleted while internal | internal | counts; a CI token exchanged before the deletion reads as external until it ends, the next exchange reads the mapping again |
+
+Enabling a disabled account changes no issuer: an external Owner who enables its account revives tokens that read as their issuers
+do, so what it issued stays external. A credential never reads wider than before: the issuer can only take `internal` away.
 
 ## Who decides
 
@@ -327,17 +345,5 @@ installation that restores while a marked group gained members after that point.
 would also restore the group's grants), so the person is in no marked group after the restore and reads what an internal user reads
 until an administrator adds them again or sets their own flag; the journal holds membership removals only, so nothing lists the
 additions that were lost. What bounds it: a person whose identity provider's group sync puts them into the marked group is external
-again at their next sign-in, and their personal tokens follow within the revocation bound after it. What makes it real: a restore on an installation whose partners are
+again at their next sign-in, and their personal tokens and the credentials they issued (Q-AUTHZ-430) follow within the revocation bound after it. What makes it real: a restore on an installation whose partners are
 marked through a local group, followed by a partner's read of `internal` content before an administrator repairs the membership.
-
-### H-2879 · A credential issued before its issuer became external keeps reading as internal
-
-Component: the check of [Q-AUTHZ-428](../spec/authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)
-(`refuseExternalIssuer` in [external_issue.go](../../internal/api/v1/external_issue.go)), which asks at the issue only. Subject: every
-`internal` repository. A technical token an Owner issued, and a CI mapping it wrote, while it was not external keep reading every
-`internal` repository after it is marked external (its own flag or a marked group, R-AUTH-044): the mark changes nothing stored, and no
-credential records that its issuer's status mattered. As an external Owner it still enables a disabled account of its project, whose
-earlier tokens then read again. What bounds it: the token's lifetime (an Owner's is at most `auth.tokens.sat.max_ttl`, Q-AUTHZ-177), and
-an administrator who marks a partner external revokes the tokens of its projects' accounts and reviews their CI mappings. Not live in a
-default installation, which has no external user; live where a partner issued credentials as an internal Owner and was marked external
-later.

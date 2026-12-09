@@ -80,15 +80,17 @@ UPDATE ci_mappings SET grant_version = grant_version + 1 WHERE id = sqlc.arg(id)
 
 -- name: CiMappingInsert :many
 -- No row back means the name or the priority of the tier is taken; the caller tells them apart
--- (409 already_exists or priority_taken).
+-- (409 already_exists or priority_taken). written_by and writer_was_external are the user the mapping's tokens read their status by
+-- (token.IssuerOf, authorization.md Q-AUTHZ-430).
 INSERT INTO ci_mappings (id, issuer_id, principal_id, tier, project_id, delegation_id, name, priority, enabled, match, grants, max_ttl,
-                         options, labels, description, created_by)
+                         options, labels, description, created_by, written_by, writer_was_external)
 VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(issuer_id)::text::uuid, sqlc.arg(principal_id)::text::uuid, sqlc.arg(tier)::text, NULLIF(sqlc.arg(project_id)::text, '')::uuid,
         NULLIF(sqlc.arg(delegation_id)::text, '')::uuid, sqlc.arg(name)::text,
         sqlc.arg(priority)::int, sqlc.arg(enabled)::boolean, sqlc.arg(match)::text::jsonb,
         sqlc.arg(grants)::text::jsonb,
         CASE WHEN sqlc.arg(max_ttl_secs)::bigint > 0 THEN make_interval(secs => sqlc.arg(max_ttl_secs)::bigint::float8) END,
-        sqlc.arg(options)::text::jsonb, sqlc.arg(labels)::text::jsonb, sqlc.arg(description)::text, sqlc.arg(created_by)::text)
+        sqlc.arg(options)::text::jsonb, sqlc.arg(labels)::text::jsonb, sqlc.arg(description)::text, sqlc.arg(created_by)::text,
+        NULLIF(sqlc.arg(written_by)::text, '')::uuid, sqlc.arg(writer_was_external)::boolean)
 ON CONFLICT DO NOTHING
 RETURNING id::text AS id, version;
 
@@ -154,9 +156,11 @@ SELECT m.id::text AS id, m.issuer_id::text AS issuer_id, i.name AS issuer, m.pri
 
 -- name: CiMappingUpdate :many
 -- The full replacement of a mapping row after the issuer row was locked; name, tier and project are
--- immutable. version moves by one.
+-- immutable. version moves by one. set_writer: a caller's replace records its writer (Q-AUTHZ-430); a replay keeps the one there.
 UPDATE ci_mappings
    SET priority = sqlc.arg(priority)::int, enabled = sqlc.arg(enabled)::boolean,
+       written_by = CASE WHEN sqlc.arg(set_writer)::boolean THEN NULLIF(sqlc.arg(written_by)::text, '')::uuid ELSE written_by END,
+       writer_was_external = CASE WHEN sqlc.arg(set_writer)::boolean THEN sqlc.arg(writer_was_external)::boolean ELSE writer_was_external END,
        match = sqlc.arg(match)::text::jsonb, grants = sqlc.arg(grants)::text::jsonb,
        max_ttl = CASE WHEN sqlc.arg(max_ttl_secs)::bigint > 0 THEN make_interval(secs => sqlc.arg(max_ttl_secs)::bigint::float8) END,
        options = sqlc.arg(options)::text::jsonb, labels = sqlc.arg(labels)::text::jsonb, description = sqlc.arg(description)::text,

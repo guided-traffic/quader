@@ -45,6 +45,9 @@ type Info struct {
 	// TechnicalTokenID is the technical token a service-account token is a secret of (R-AUTH-045), read with the row into
 	// the cache entry; empty for every other type.
 	TechnicalTokenID string
+	// Issuer is the user the token reads its status by besides its owner (authorization.md Q-AUTHZ-430): a token reads as external
+	// while its issuer is external. Read with the row into the cache entry.
+	Issuer Issuer
 }
 
 // Rejection reasons the validator reports (R-AUTH-023 step 3); the stage maps

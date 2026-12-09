@@ -442,7 +442,12 @@ func (s *Stage) accept(r *http.Request, ep EndpointRules, info token.Info, cred 
 	if info.Owner.External, err = s.external(r.Context(), info.Owner.ID); err != nil {
 		return Result{}, err
 	}
-	// The triggering users and service accounts a CI token's bundle names, read now like the owner's groups (Q-AUTH-666).
+	// A technical token reads as external while the user who issued it is (Q-AUTHZ-430).
+	if info.Owner.External, err = tokenExternal(r.Context(), s.o.Principals, info.Owner.External, info); err != nil {
+		return Result{}, err
+	}
+	// The triggering users, the service accounts and the writers a CI token's bundle names, read now like the owner's groups
+	// (Q-AUTH-666, Q-AUTHZ-430).
 	cps, err := ciPrincipals(r.Context(), s.o.Principals, info.CI)
 	if err != nil {
 		return Result{}, err

@@ -560,7 +560,8 @@ SELECT t.id::text AS id, t.type, t.scope, t.principal_id::text AS owner_id,
        t.expires_at, coalesce(t.expires_at IS NOT NULL AND t.expires_at <= now(), false)::boolean AS expired,
        (t.revoked_at IS NOT NULL)::boolean AS revoked, t.hint, t.ci_context,
        coalesce(t.technical_token_id::text, '')::text AS technical_token_id,
-       coalesce(t.rejection_logged_at IS NULL OR t.rejection_logged_at < now() - interval '1 hour', true)::boolean AS rejection_due
+       coalesce(t.rejection_logged_at IS NULL OR t.rejection_logged_at < now() - interval '1 hour', true)::boolean AS rejection_due,
+       coalesce(t.issuer_id::text, '')::text AS issuer_id, t.issuer_was_external
   FROM api_token t JOIN principal p ON p.id = t.principal_id LEFT JOIN app_user u ON u.principal_id = p.id
  WHERE t.secret_sha256 = sqlc.arg(secret_sha256)::bytea;
 
@@ -579,9 +580,10 @@ SELECT count(*) FROM api_token
 
 -- name: IdentityInsertToken :one
 -- ttl_secs is relative to the database clock, negative for no expiry; cap_micros (Unix microseconds, 0 for none)
--- keeps a derived token from outliving the token that created it, whatever the clocks say (R-AUTH-027).
+-- keeps a derived token from outliving the token that created it, whatever the clocks say (R-AUTH-027). issuer_id and
+-- issuer_was_external are the issuer the token reads its status by (token.IssuerOf, authorization.md Q-AUTHZ-430).
 INSERT INTO api_token (id, type, secret_sha256, hint, principal_id, description, scope, self_rotatable, created_by, created_via,
-                       expires_at, rotated_from, derived_from, technical_token_id)
+                       expires_at, rotated_from, derived_from, technical_token_id, issuer_id, issuer_was_external)
 VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(type)::text, sqlc.arg(secret_sha256)::bytea, sqlc.arg(hint)::text,
         sqlc.arg(principal_id)::text::uuid, sqlc.arg(description)::text, sqlc.arg(scope)::text::jsonb, sqlc.arg(self_rotatable)::boolean,
         NULLIF(sqlc.arg(created_by)::text, '')::uuid, sqlc.arg(created_via)::text,
@@ -590,8 +592,14 @@ VALUES (sqlc.arg(id)::text::uuid, sqlc.arg(type)::text, sqlc.arg(secret_sha256):
                   THEN least(now() + make_interval(secs => sqlc.arg(ttl_secs)::float8), to_timestamp(sqlc.arg(cap_micros)::bigint / 1000000.0))
              ELSE now() + make_interval(secs => sqlc.arg(ttl_secs)::float8) END,
         NULLIF(sqlc.arg(rotated_from)::text, '')::uuid, NULLIF(sqlc.arg(derived_from)::text, '')::uuid,
-        NULLIF(sqlc.arg(technical_token_id)::text, '')::uuid)
+        NULLIF(sqlc.arg(technical_token_id)::text, '')::uuid, NULLIF(sqlc.arg(issuer_id)::text, '')::uuid,
+        sqlc.arg(issuer_was_external)::boolean)
 RETURNING expires_at, created_at;
+
+-- name: IdentityTokenIssuer :many
+-- The issuer a token reads its status by (authorization.md Q-AUTHZ-430): what a credential that the token issues inherits when the
+-- token's principal is no user.
+SELECT coalesce(issuer_id::text, '')::text AS issuer_id, issuer_was_external FROM api_token WHERE id = sqlc.arg(id)::text::uuid;
 
 -- name: IdentityTokenHeld :many
 -- A job's token read again in the transaction of a batch the job runs, its row held FOR SHARE until the batch commits (file-transfer.md,
@@ -610,7 +618,8 @@ SELECT t.id::text AS id, t.type, t.hint, t.principal_id::text AS owner_id, p.kin
        coalesce(t.revocation_reason, '')::text AS revocation_reason, coalesce(t.rotated_from::text, '')::text AS rotated_from,
        coalesce(t.derived_from::text, '')::text AS derived_from, t.last_used_at, coalesce(host(t.last_used_addr), '')::text AS last_used_addr,
        coalesce(t.expires_at IS NOT NULL AND t.expires_at <= now(), false)::boolean AS expired, t.ci_context,
-       coalesce(t.technical_token_id::text, '')::text AS technical_token_id, coalesce(tt.name, '')::text AS technical_token_name
+       coalesce(t.technical_token_id::text, '')::text AS technical_token_id, coalesce(tt.name, '')::text AS technical_token_name,
+       coalesce(t.issuer_id::text, '')::text AS issuer_id, t.issuer_was_external
   FROM api_token t JOIN principal p ON p.id = t.principal_id LEFT JOIN technical_token tt ON tt.id = t.technical_token_id
  WHERE t.id = sqlc.arg(id)::text::uuid AND t.type <> 'bst';
 

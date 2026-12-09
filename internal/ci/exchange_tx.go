@@ -189,7 +189,8 @@ func configurationChanged() *ExchangeError {
 }
 
 // matchedUnchanged re-reads the contributing mappings FOR SHARE and reports whether each is still enabled and at
-// the version the evaluation used (R-CI-007).
+// the version the evaluation used (R-CI-007). It sets each contribution's writer from the row it read (Q-AUTHZ-430): a user's
+// deletion changes the writer without moving the version, so the replica's copy of the set may hold one that is gone.
 func (s *ExchangeService) matchedUnchanged(ctx context.Context, qs exchangeQueries, sel Selection) (bool, error) {
 	if len(sel.Contributions) == 0 {
 		return true, nil
@@ -207,10 +208,15 @@ func (s *ExchangeService) matchedUnchanged(ctx context.Context, qs exchangeQueri
 	if len(rows) != len(ids) {
 		return false, nil
 	}
+	writers := make(map[string]token.Issuer, len(rows))
 	for _, r := range rows {
 		if !r.Enabled || r.Version != want[r.ID] {
 			return false, nil
 		}
+		writers[r.ID] = token.Issuer{ID: r.WrittenBy, WasExternal: r.WriterWasExternal}
+	}
+	for i := range sel.Contributions {
+		sel.Contributions[i].Writer = writers[sel.Contributions[i].Mapping.ID]
 	}
 	return true, nil
 }

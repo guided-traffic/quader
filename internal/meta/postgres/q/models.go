@@ -198,6 +198,8 @@ type ApiToken struct {
 	ExpiryNotifiedAt  pgtype.Timestamptz
 	CiContext         json.RawMessage
 	TechnicalTokenID  pgtype.UUID
+	IssuerID          pgtype.UUID
+	IssuerWasExternal bool
 }
 
 type AppUser struct {
@@ -618,26 +620,28 @@ type CiIssuerKey struct {
 }
 
 type CiMapping struct {
-	ID           pgtype.UUID
-	IssuerID     pgtype.UUID
-	PrincipalID  pgtype.UUID
-	Tier         string
-	ProjectID    pgtype.UUID
-	DelegationID pgtype.UUID
-	Name         string
-	Priority     int32
-	Enabled      bool
-	Match        json.RawMessage
-	Grants       json.RawMessage
-	MaxTtl       pgtype.Interval
-	Options      json.RawMessage
-	Description  string
-	Version      int64
-	CreatedBy    string
-	CreatedAt    pgtype.Timestamptz
-	UpdatedAt    pgtype.Timestamptz
-	GrantVersion int64
-	Labels       json.RawMessage
+	ID                pgtype.UUID
+	IssuerID          pgtype.UUID
+	PrincipalID       pgtype.UUID
+	Tier              string
+	ProjectID         pgtype.UUID
+	DelegationID      pgtype.UUID
+	Name              string
+	Priority          int32
+	Enabled           bool
+	Match             json.RawMessage
+	Grants            json.RawMessage
+	MaxTtl            pgtype.Interval
+	Options           json.RawMessage
+	Description       string
+	Version           int64
+	CreatedBy         string
+	CreatedAt         pgtype.Timestamptz
+	UpdatedAt         pgtype.Timestamptz
+	GrantVersion      int64
+	Labels            json.RawMessage
+	WrittenBy         pgtype.UUID
+	WriterWasExternal bool
 }
 
 type CiProviderConnection struct {

@@ -133,14 +133,16 @@ func (q *Queries) CiExchangeInsertIssuance(ctx context.Context, arg CiExchangeIn
 
 const ciExchangeLockMappings = `-- name: CiExchangeLockMappings :many
 
-SELECT id::text AS id, enabled, version
+SELECT id::text AS id, enabled, version, coalesce(written_by::text, '')::text AS written_by, writer_was_external
   FROM ci_mappings WHERE id = ANY($1::text[]::uuid[]) FOR SHARE
 `
 
 type CiExchangeLockMappingsRow struct {
-	ID      string
-	Enabled bool
-	Version int64
+	ID                string
+	Enabled           bool
+	Version           int64
+	WrittenBy         string
+	WriterWasExternal bool
 }
 
 // Queries of the token exchange (R-CI-007, R-CI-018, R-CI-020), the statements of work package W4
@@ -148,7 +150,8 @@ type CiExchangeLockMappingsRow struct {
 // mappings FOR SHARE (the issuer row is re-read by ci_issuers.sql CiIssuerByIDShare, the issuer service's
 // LockShareTx), the replay upsert, the restore cut-off, the issuance record. The token row is written
 // through internal/auth/token (IssueCITx), not from here.
-// The matched mappings, re-read FOR SHARE: still enabled, still at the version the evaluation used.
+// The matched mappings, re-read FOR SHARE: still enabled, still at the version the evaluation used; and the user each was last
+// written by, which a user's deletion changes without moving the version (authorization.md Q-AUTHZ-430).
 func (q *Queries) CiExchangeLockMappings(ctx context.Context, ids []string) ([]CiExchangeLockMappingsRow, error) {
 	rows, err := q.db.Query(ctx, ciExchangeLockMappings, ids)
 	if err != nil {
@@ -158,7 +161,13 @@ func (q *Queries) CiExchangeLockMappings(ctx context.Context, ids []string) ([]C
 	items := []CiExchangeLockMappingsRow{}
 	for rows.Next() {
 		var i CiExchangeLockMappingsRow
-		if err := rows.Scan(&i.ID, &i.Enabled, &i.Version); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Enabled,
+			&i.Version,
+			&i.WrittenBy,
+			&i.WriterWasExternal,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
