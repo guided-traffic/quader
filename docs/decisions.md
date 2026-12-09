@@ -12558,10 +12558,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-HA
 
-278 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
+279 questions on [spec/ha-and-helm.md](spec/ha-and-helm.md).
 
 <details>
-<summary>Q-HA: 278 questions</summary>
+<summary>Q-HA: 279 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12843,6 +12843,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-HA-540](spec/ha-and-helm.md#q-ha-540--a-managed-valkey-behind-a-primary-endpoint-is-a-production-topology-beside-sentinel) | A managed Valkey behind a primary endpoint is a production topology beside Sentinel | Decided by the owner on 2026-12-06 | (a) Yes, beside Sentinel | [ADR-023](#adr-023--high-availability-and-horizontal-scale-on-ha-postgresql-ha-valkey-and-s3-inv-12), [ADR-092](#adr-092--high-availability-on-ha-postgresql-ha-valkey-with-sentinel-and-s3), [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
 | [Q-HA-541](spec/ha-and-helm.md#q-ha-541--how-the-endpoint-mode-follows-a-failover) | How the endpoint mode follows a failover | Decided by the development agent on 2026-12-06 | (a) Rebind on `READONLY`: a new client to the same address, checked by `HELLO`'s `mode` and `role`, swapped in; the Pub/Sub connection checks `ROLE` | [ADR-099](#adr-099--valkey-client-valkey-go-against-valkey-90-and-later-sentinel-in-production) |
 | [Q-HA-542](spec/ha-and-helm.md#q-ha-542--the-documents-bound-of-the-drain-per-role-is-at-least-1-s) | The documents' bound of the drain per role is at least 1 s | Decided by the development agent on 2026-12-09 | (a) The documents' bound is twice the baseline, at least 1 s | — |
+| [Q-HA-544](spec/ha-and-helm.md#q-ha-544--the-revocation-journals-shipper-has-a-queue-of-its-own) | The revocation journal's shipper has a queue of its own | Decided by the development agent on 2026-12-09 | (a) A queue `journal` for `revocation-journal-ship` alone, one slot per worker by default. | — |
 
 </details>
 

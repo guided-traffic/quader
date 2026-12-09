@@ -4171,7 +4171,8 @@ restore does not revive it and it is not journaled.
   Quader never deletes a journal object. `_journal/` is a key family of
   [storage.md](storage.md) R-STOR-001, so the orphan sweep leaves it alone.
 - Shipping is triggered by a signal ([architecture.md](architecture.md) R-ARCH-018) and runs at
-  least every `backup.revocation_journal.ship_interval`.
+  least every `backup.revocation_journal.ship_interval`, on a queue of its own, `journal`, that no other kind uses, so a task of
+  hours in another queue never holds it back ([Q-HA-544](#q-ha-544--the-revocation-journals-shipper-has-a-queue-of-its-own)).
 - A change never waits for object storage. During an object-store outage the outbox grows and ships
   afterwards; an outage of one connection keeps only that connection's copy pending. The gauge
   `quader_revocation_journal_pending{connection}` shows the backlog per connection.
@@ -10154,9 +10155,39 @@ Status: Decided by the development agent — selected from the options below; it
 | (b) A signal published by the audit writer after commit | Ships at once | The audit writer gains a Valkey dependency it must not have (INV-3) |
 | (c) A periodic task, and an AWS shared credentials file | Registry-only | The finest cron schedule is one minute; profiles and fallbacks are ambiguous |
 
-**Choice:** (a). `revocation-journal-ship` is `Coalesce` in the `maintenance` queue; `internal/app/wire_journal.go` starts the timer. With `enabled: false` the same job deletes the rows without writing objects. A credentials file also switches the journal reader to listing object versions; an unknown key in it is refused, so a typo cannot fall back to the runtime credential.
+**Choice:** (a). `revocation-journal-ship` is `Coalesce` in the queue `journal` (first `maintenance`, moved by [Q-HA-544](#q-ha-544--the-revocation-journals-shipper-has-a-queue-of-its-own)); `internal/app/wire_journal.go` starts the timer. With `enabled: false` the same job deletes the rows without writing objects. A credentials file also switches the journal reader to listing object versions; an unknown key in it is refused, so a typo cannot fall back to the runtime credential.
 **Rationale:** The interval alone meets the acceptance criterion (the object appears within `ship_interval` after the store returns). The runtime credential lacks `s3:ListBucketVersions` (R-HA-023), so a file is the way to give a restore one. Revisit when the 5 s latency matters for the recovery point, or when the restore Job's identity replaces files.
 **Applied:** R-HA-054 "Outbox and shipping" is read as triggered by the interval; `internal/jobs/journal.go`, `internal/journal/ship`, `internal/app/wire_journal.go`, `internal/journal/replay/open.go`.
+
+### Q-HA-544 · The revocation journal's shipper has a queue of its own
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+[R-HA-054](#r-ha-054--revocation-journal-in-object-storage) "Outbox and shipping", amends
+[Q-HA-144](#q-ha-144--how-the-shipper-is-triggered-and-what---credentials-file-holds).
+
+`revocation-journal-ship` ran on `maintenance`, whose one slot per worker also runs the orphan sweep (its settle wait and its walk of
+every object of every connection), `gc-full` and the scrub. Where every process that claims `maintenance` had that slot busy (one
+worker, or a pool of one), the timer queued the shipper every `ship_interval` and the job waited the task's hours; an access removal
+lay in `revocation_outbox` alone meanwhile, and a database restored in that window undid it ([H-37](#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants)).
+[Q-ARCH-1106](architecture.md#q-arch-1106--the-tasks-that-queue-other-queues-work-have-a-queue-of-their-own) found the wait and left
+the shipper there, because it writes to the stores itself.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A queue `journal` for the shipper alone, `jobs.workers.journal` (1 by default) (chosen)** | Nothing else runs in it, so the shipper waits only for its own previous run (`Coalesce`: two runs never overlap); a slow store or a crashed run holds this queue alone, up to the job's 5 minutes or its lease; claimed wherever `maintenance` is: by every process of the default configuration, and by the chart's main worker unless a pool lists `journal` ([R-HA-062](#r-ha-062--further-splits-of-a-role-into-several-deployments)) | One more queue and setting, which no operator has to set |
+| (b) The queue `dispatch` | No new queue | Its tasks only queue other queues' work and stay short (Q-ARCH-1106); the shipper writes to every connection, so a slow store would hold the mirror passes, downloads, cleanups and Debian builds for up to 5 minutes, and `deb-index-refresh` (up to 2 minutes) would hold the shipper |
+| (c) The timer ships itself, outside the job queue | No queue at all | Every job-running replica has a timer, so the runs need a lease of their own; the attempts, the timeout, the result and the Jobs tab's record of a run are lost or built again |
+| (d) Two slots on `maintenance` | No new queue | The sweep and `gc-full` or a scrub hold both, as Q-ARCH-1106 (b) found |
+
+**Choice:** (a) A queue `journal` for `revocation-journal-ship` alone, one slot per worker by default.
+
+**Rationale:** the window of H-37 is `ship_interval` only while the shipper waits for nothing but itself; a queue of its own gives
+that for every topology without a value to set. More than one slot adds nothing, because two runs never overlap.
+
+**Applied in the spec:** R-HA-054 "Outbox and shipping"; [architecture.md](architecture.md) R-ARCH-016's queues. Code:
+[journal.go](../../internal/jobs/journal.go) (`QueueJournal`), [jobs.go](../../internal/config/jobs.go) (`jobs.workers.journal`), the
+chart's list of queues ([_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl)). Test:
+`TestR_HA_054_TheShipperHasAQueueOfItsOwn` (unit).
 
 ### Q-HA-157 · How a platform restore keeps replicas away from the restored database until the replay has run
 
@@ -14042,8 +14073,8 @@ stream and in the revocation journal.
 
 - **Mitigated in the MVP** by the revocation journal (R-HA-054, Q-HA-9): both restore paths
   re-apply the journal kept in object storage. What stays live: removals whose outbox rows had not
-  been shipped when the old database stopped (normally less than one shipping interval, default
-  5 s), every removal made while `backup.revocation_journal.enabled` was false, the whole journal
+  been shipped when the old database stopped (normally less than one shipping interval, default 5 s:
+  the shipper waits for no other job, [Q-HA-544](#q-ha-544--the-revocation-journals-shipper-has-a-queue-of-its-own)), every removal made while `backup.revocation_journal.enabled` was false, the whole journal
   when the blob bucket that holds it is lost together with the database, and, without bucket
   versioning, journal objects deleted with the runtime S3 credential. Access granted after *t* is
   lost rather than revived, and objects whose history replay cannot reproduce exactly are

@@ -301,6 +301,11 @@ a missing member, an oversized value or a digest that is not the expected shape 
   point that completed changes nothing; a run after a failed one resumes at the replay. The chart renders the Job with the
   owner credential: it should be switched off after the restore, and it refuses replicas while it is on (the chart's part).
   A failed post-restore leaves the installation not ready until it is run again, on purpose.
+- **The shipper waits for no other job.** `revocation-journal-ship` has the queue `journal` to itself, so an orphan sweep, `gc-full`
+  or a scrub holding the slot of `maintenance` for hours does not keep a removal in PostgreSQL alone: the window in which a restore
+  undoes it ([H-37](../spec/ha-and-helm.md#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants)) is the
+  `ship_interval` (5 s by default) while the stores answer ([Q-HA-544](../spec/ha-and-helm.md#q-ha-544--the-revocation-journals-shipper-has-a-queue-of-its-own),
+  `TestR_HA_054_TheShipperHasAQueueOfItsOwn`).
 - **A row the shipper cannot encode** is set aside (`system_state.journal_quarantined`, `quader_revocation_journal_quarantined_total`)
   and the rows behind it ship; post-restore prints the count, because the change that row recorded is not in the journal.
 - **What the values file declares wins** (the owner, 2026-11-30: "Values Datei rules them all!",
@@ -468,8 +473,6 @@ The mechanisms of this page add:
   does not check that the old installation is stopped.
 - [H-2883](#h-2883--a-copy-restored-from-a-backup-accepts-the-originals-quader-tokens): a copy restored from a backup accepts the
   original's Quader tokens.
-- [H-2893](#h-2893--the-journal-waits-behind-a-maintenance-task-of-hours-where-one-slot-runs-maintenance): the journal waits behind a
-  maintenance task of hours where one slot runs maintenance.
 
 ### H-569 · Upstream, storage and format settings of a repository come back with a restore
 
@@ -538,20 +541,3 @@ copy does with them: end them, keep them (a disaster-recovery copy takes over it
 where a backup is restored as a second installation that the source's callers reach (a staging copy, a test of the backup); dormant where
 the source is restored in its own place. What makes it real: a token that leaked at the source, used against a copy guarded less well, or a
 token revoked at the source after the copy was made.
-
-### H-2893 · The journal waits behind a maintenance task of hours where one slot runs maintenance
-
-Component: the shipping of the revocation journal ([R-HA-054](../spec/ha-and-helm.md#r-ha-054--revocation-journal-in-object-storage) "Outbox and shipping",
-[Q-HA-144](../spec/ha-and-helm.md#q-ha-144--how-the-shipper-is-triggered-and-what---credentials-file-holds)), the job
-`revocation-journal-ship` on the queue `maintenance` ([journal.go](../../internal/jobs/journal.go)). Subject: an access removal that
-commits while every slot of `maintenance` is held by a task of hours: the orphan sweep (its settle wait and its walk of every object of
-every connection), `gc-full`, the scrub. The timer queues the shipper's job every `ship_interval` (5 s by default) while the outbox holds a row, the job waits behind
-the long task, and the removal lies in `revocation_outbox` in PostgreSQL alone meanwhile. A restore that replaces the database in that
-window undoes the removal ([H-37](../spec/ha-and-helm.md#h-37--a-database-restore-revives-revoked-credentials-and-removed-grants)): the
-window is the long task's hours instead of the interval. Live where every process that claims `maintenance` has its one slot (the default
-of `jobs.workers.maintenance`) busy with such a task: an installation with one worker, or a worker pool of one; dormant while another slot
-is free. What makes it real: a database lost during a sweep, and a removal of the same hours. Mitigation: a second slot
-(`jobs.workers.maintenance: 2`) or a second worker, and the gauge `quader_revocation_journal_pending`, which shows the rows that wait and
-the age of the oldest. Found with
-[Q-ARCH-1106](../spec/architecture.md#q-arch-1106--the-tasks-that-queue-other-queues-work-have-a-queue-of-their-own), which took the
-tasks that only queue other queues' work off `maintenance` for the same wait; the shipper writes to the stores itself and stayed.

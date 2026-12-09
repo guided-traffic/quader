@@ -2799,6 +2799,13 @@
               "type": "integer",
               "x-quader-env": "QUADER_JOBS_WORKERS_INDEX"
             },
+            "journal": {
+              "default": 1,
+              "description": "The shipper of the revocation journal, the job revocation-journal-ship (ha-and-helm.md R-HA-054, Q-HA-544): a queue of its own, so that an access removal reaches object storage within backup.revocation_journal.ship_interval and never waits behind an hours-long task of the queue maintenance (the orphan sweep, gc-full, a scrub) or behind the dispatchers; two runs never overlap, so one slot is enough.",
+              "minimum": 0,
+              "type": "integer",
+              "x-quader-env": "QUADER_JOBS_WORKERS_JOURNAL"
+            },
             "maintenance": {
               "default": 1,
               "minimum": 0,

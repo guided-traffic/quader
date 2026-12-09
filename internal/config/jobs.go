@@ -34,6 +34,7 @@ type JobsWorkers struct {
 	Downloads   int `yaml:"downloads" default:"4" validate:"min=0" doc:"The runs of the download queues of remote repositories, the job remote-download (remote-curation.md R-CUR-011): a queue of its own, so that downloads ahead of a client never wait behind the default queue's work; each run takes one of its repository's background slots (R-REPO-055)."`
 	Contents    int `yaml:"contents" default:"4" validate:"min=0" doc:"The reads of a stored package's contents, the jobs deb-contents and nuget-contents (formats/debian.md R-DEB-039, formats/nuget.md R-NUGET-038, R-NUGET-039; architecture.md Q-ARCH-1079): a queue of its own, so that many large uploads delay only other contents reads, never the default queue's work."`
 	Dispatch    int `yaml:"dispatch" default:"1" validate:"min=0" doc:"The tasks that queue the work of other queues every minute, mirror-dispatch, remote-downloads-dispatch, cleanup-dispatch and deb-index-refresh (architecture.md Q-ARCH-1106): a queue of its own, so that an hours-long task of the queue maintenance (the orphan sweep, gc-full, a scrub) never holds back the mirror passes, the download queues, the cleanup runs and the Debian index builds they start; each run takes seconds, so one slot is enough."`
+	Journal     int `yaml:"journal" default:"1" validate:"min=0" doc:"The shipper of the revocation journal, the job revocation-journal-ship (ha-and-helm.md R-HA-054, Q-HA-544): a queue of its own, so that an access removal reaches object storage within backup.revocation_journal.ship_interval and never waits behind an hours-long task of the queue maintenance (the orphan sweep, gc-full, a scrub) or behind the dispatchers; two runs never overlap, so one slot is enough."`
 }
 
 // JobsBackgroundMigrations paces data migrations that run as jobs (R-ARCH-026).
@@ -98,7 +99,7 @@ func (j *Jobs) Claims(queue string) bool { return slices.Contains(j.ClaimedQueue
 // order. A kind registered in another queue is a programming error that the
 // jobs package reports at start-up.
 func (w JobsWorkers) Queues() []string {
-	return []string{"default", "maintenance", "index", "delivery", "mirror", "vuln", "malware", "signatures", "signing", "downloads", "contents", "dispatch"}
+	return []string{"default", "maintenance", "index", "delivery", "mirror", "vuln", "malware", "signatures", "signing", "downloads", "contents", "dispatch", "journal"}
 }
 
 // Count returns the concurrent jobs of a queue and whether the queue exists.
@@ -128,6 +129,8 @@ func (w JobsWorkers) Count(queue string) (int, bool) {
 		return w.Contents, true
 	case "dispatch":
 		return w.Dispatch, true
+	case "journal":
+		return w.Journal, true
 	}
 	return 0, false
 }

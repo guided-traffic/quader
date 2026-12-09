@@ -466,7 +466,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `jobs`
 
 <details>
-<summary>21 keys</summary>
+<summary>22 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -485,6 +485,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `jobs.workers.dispatch` `QUADER_JOBS_WORKERS_DISPATCH` | integer, at least 0; default `1` | The tasks that queue the work of other queues every minute, mirror-dispatch, remote-downloads-dispatch, cleanup-dispatch and deb-index-refresh: a queue of its own, so that an hours-long task of the queue maintenance (the orphan sweep, gc-full, a scrub) never holds back the mirror passes, the download queues, the cleanup runs and the Debian index builds they start; each run takes seconds, so one slot is enough. |
 | `jobs.workers.downloads` `QUADER_JOBS_WORKERS_DOWNLOADS` | integer, at least 0; default `4` | The runs of the download queues of remote repositories, the job remote-download: a queue of its own, so that downloads ahead of a client never wait behind the default queue's work; each run takes one of its repository's background slots. |
 | `jobs.workers.index` `QUADER_JOBS_WORKERS_INDEX` | integer, at least 0; default `2` |  |
+| `jobs.workers.journal` `QUADER_JOBS_WORKERS_JOURNAL` | integer, at least 0; default `1` | The shipper of the revocation journal, the job revocation-journal-ship: a queue of its own, so that an access removal reaches object storage within backup.revocation\_journal.ship\_interval and never waits behind an hours-long task of the queue maintenance (the orphan sweep, gc-full, a scrub) or behind the dispatchers; two runs never overlap, so one slot is enough. |
 | `jobs.workers.maintenance` `QUADER_JOBS_WORKERS_MAINTENANCE` | integer, at least 0; default `1` |  |
 | `jobs.workers.malware` `QUADER_JOBS_WORKERS_MALWARE` | integer, at least 0; default `1` | The malware scanning's job and its database task: one job at a time in the installation, the scan controller, keeps its calls in flight to the malware scanner replicas (malware.controller.max\_in\_flight at most), so one slot is enough. |
 | `jobs.workers.mirror` `QUADER_JOBS_WORKERS_MIRROR` | integer, at least 0; default `2` | The passes of mirrored remote repositories and their dispatch. |

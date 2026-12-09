@@ -3936,6 +3936,7 @@ kind belongs to one queue, and
 | `downloads` | `remote-download` ([remote-curation.md](remote-curation.md) R-CUR-011) | 4 |
 | `contents` | the reads of a stored package's contents: `deb-contents`, `nuget-contents` ([Q-ARCH-1079](#q-arch-1079--the-reads-of-a-stored-packages-contents-have-a-queue-of-their-own)) | 4 |
 | `dispatch` | the tasks that queue other queues' work every minute: `mirror-dispatch`, `remote-downloads-dispatch`, `cleanup-dispatch`, `deb-index-refresh` ([Q-ARCH-1106](#q-arch-1106--the-tasks-that-queue-other-queues-work-have-a-queue-of-their-own)) | 1 |
+| `journal` | `revocation-journal-ship`, the shipper of the revocation journal ([ha-and-helm.md](ha-and-helm.md) R-HA-054, [Q-HA-544](ha-and-helm.md#q-ha-544--the-revocation-journals-shipper-has-a-queue-of-its-own)) | 1 |
 
 - **Which queues a process claims.** `jobs.queues` lists the queues a worker claims; empty (the default) means every
   queue. `jobs.exclude_queues` lists queues a worker does not claim; empty (the default) excludes none. Setting both, or
