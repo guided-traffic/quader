@@ -137,7 +137,8 @@ func clientsOfSets(t *testing.T) map[string][]string {
 	}
 	defer f.Close()
 	line := regexp.MustCompile(`^  ([a-z0-9|-]+)\) (.*;;)\s*$`)
-	vars := []struct{ name, set string }{{"NPM_CLIENTS", "npm"}, {"NUGET_CLIENTS", "nuget"}, {"OCI_CLIENTS", "oci"}, {"APT_CLIENTS", "apt"}, {"ANSIBLE_CLIENTS", "ansible"}}
+	// A set's client pods are <SET>_CLIENTS=1 for each set of client-images.sh; a variable of another name is a set it lacks.
+	sets := clientImageSets(t)
 	out := map[string][]string{}
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
@@ -146,10 +147,12 @@ func clientsOfSets(t *testing.T) map[string][]string {
 			continue
 		}
 		var need []string
-		for _, v := range vars {
-			if regexp.MustCompile(`\b` + v.name + `=1\b`).MatchString(m[2]) {
-				need = append(need, v.set)
+		for _, v := range regexp.MustCompile(`\b([A-Z]+)_CLIENTS=1\b`).FindAllStringSubmatch(m[2], -1) {
+			set := strings.ToLower(v[1])
+			if _, ok := sets[set]; !ok {
+				t.Errorf("deploy/dev/e2e.sh: the set %s loads %s_CLIENTS, which is no set of .github/scripts/client-images.sh", m[1], v[1])
 			}
+			need = append(need, set)
 		}
 		for _, s := range strings.Split(m[1], "|") {
 			out[s] = need

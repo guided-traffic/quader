@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -297,8 +298,7 @@ func TestClientImagesTheKeyDoesNotDependOnTheCommit(t *testing.T) {
 // anything else, and the OCI set, whose Dockerfiles fetch nothing, neither (Q-ARCH-639).
 func TestClientImagesTheKeyFollowsTheFetchScriptsItsBuildRuns(t *testing.T) {
 	t.Parallel()
-	dirs := map[string]string{"npm": "clients", "nuget": "nugetclients", "oci": "ociclients", "apt": "aptclients", "ansible": "ansibleclients"}
-	for set, dir := range dirs {
+	for set, dir := range clientImageSets(t) {
 		var text strings.Builder
 		files, _ := filepath.Glob(filepath.Join(repoRoot, "test", "e2e", dir, "Dockerfile*"))
 		for _, f := range files {
@@ -483,4 +483,19 @@ func pinValue(t *testing.T, name string) string {
 	}
 	t.Fatalf("tools/versions.env has no %s", name)
 	return ""
+}
+
+// clientImageSets are the sets of .github/scripts/client-images.sh with the directory of each under test/e2e, read from its case
+// statement, so that a new format's set is checked without a list here.
+func clientImageSets(t *testing.T) map[string]string {
+	t.Helper()
+	src := readRepoFile(t, filepath.Join(".github", "scripts", "client-images.sh"))
+	sets := map[string]string{}
+	for _, m := range regexp.MustCompile(`(?m)^  ([a-z0-9]+)\)\n    dir=test/e2e/([a-z0-9]+)$`).FindAllStringSubmatch(src, -1) {
+		sets[m[1]] = m[2]
+	}
+	if len(sets) < 5 || sets["npm"] != "clients" {
+		t.Fatalf("the sets of client-images.sh did not parse: %v", sets)
+	}
+	return sets
 }
