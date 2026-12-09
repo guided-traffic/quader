@@ -61,7 +61,7 @@ export interface AnchorRowControls {
           </th>
           <td>
             @if (expiry(a); as at) {
-              <quader-time-ago [class.expired]="isPast(at)" [at]="at" absolute="title" />
+              <quader-time-ago [class.warn]="isPast(at)" [at]="at" absolute="title" />
               @if (isPast(at)) {
                 <span class="secondary">{{ expiredWord }}</span>
               }
@@ -115,9 +115,6 @@ export interface AnchorRowControls {
     }
     .icon-name-text > .secondary {
       display: block;
-    }
-    .expired {
-      color: var(--quader-status-warn);
     }
     .word {
       color: var(--quader-text-muted);

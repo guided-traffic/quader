@@ -92,6 +92,8 @@ describe('Signing identity (R-SIG-056)', () => {
     const rows = root.querySelectorAll('quader-disclosure quader-data-table tbody tr');
     expect(rows.length).toBe(2);
     expect(text(rows[1]!)).toContain('expired');
+    // Q-UI-1876: an end of validity that has passed is amber, as an anchor's expiry is.
+    expect(rows[1]!.querySelector('time.warn')).not.toBeNull();
     buttonByText(rows[0] as HTMLElement, 'Retire').click();
     await settle(fixture);
     expect(text(overlay())).toContain(

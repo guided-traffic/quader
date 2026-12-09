@@ -236,7 +236,7 @@
             </th>
             <td>{{ sourceText(p) }}</td>
             <td class="nowrap">
-              <time [attr.datetime]="p.notAfter">{{ p.notAfter | time: 'date' }}</time>
+              <time [attr.datetime]="p.notAfter" [class.warn]="validity(p) === 'expired'">{{ p.notAfter | time: 'date' }}</time>
               @if (validity(p) === 'expired') {
                 <span class="secondary block" i18n="@@signing.expired">expired</span>
               }

@@ -1574,8 +1574,9 @@ Priority: **P1** · Covers: quader-only
 - **The lists' form** ([api-and-ui.md](api-and-ui.md) [Q-UI-969](api-and-ui.md#q-ui-969--the-signatures-lists-keep-one-form-a-table-at-1440-and-1024-px-blocks-at-390-px)): a
   list of anchors (here and in a project, R-SIG-037) has the columns **Trust anchor**, **Expires**, **Signatures**, **State** and the
   row's action; the kind and the source (or the project) are a line under the anchor's name, the expiry a relative time with the date
-  as its title. **Blocked signers** has **Signer** (the reason under it), **Signatures**, **Blocked** and the row's action. Each list is
-  a table at 1,440 and 1,024 px and stands as blocks only at 390 px.
+  as its title, amber with "expired" under it once passed ([api-and-ui.md](api-and-ui.md) Q-UI-1876). **Blocked signers** has
+  **Signer** (the reason under it), **Signatures**, **Blocked** and the row's action. Each list is a table at 1,440 and 1,024 px and
+  stands as blocks only at 390 px.
 
 Acceptance criteria:
 
@@ -2617,7 +2618,8 @@ Simple by default ([CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details
     certificate's fingerprint, the key's type, the npm key ID or, for a key that is not P-256, "npm packages are not signed with this key
     type: npm's client takes an ECDSA P-256 key alone." in its place (Q-UI-1868), the state; **Download chain** and **Download trusted
     root**.
-  - **Previous identities**, closed: each with its dates and **Retire**, which asks "Retire this identity? Its key leaves npm's keys at
+  - **Previous identities**, closed: each with its dates (an end of validity that has passed amber with "expired" under it, as an
+    anchor's expiry, Q-UI-1876) and **Retire**, which asks "Retire this identity? Its key leaves npm's keys at
     once; Quader signs its packages and attestations again with the current identity."
 - **At a version and a file** (R-SIG-035): the details list Quader's npm signature as **Origin confirmed by registry · this installation**
   with the key ID, and under **Attestations** **Receipt attestation by this installation** with its issue time, the malware state it names,
