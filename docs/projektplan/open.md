@@ -14,7 +14,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    with H-1052 (a) after his answer below, in the packages of
    [plans/security-gaps-plan.md](plans/security-gaps-plan.md): P-PUB after his answer. H-2513, H-2515, H-2516, H-2519, H-2517,
    H-2463, H-1052 (b), H-2514, H-2518 and Q-SIG-53 closed on 2026-12-09 (P-LNK, P-REM, P-PEND, P-RGT, P-FORK, P-EXT, P-ADV,
-   P-SIG).
+   P-SIG), and with them the residual H-2879 (a credential reads as external while its issuer is, Q-AUTHZ-430) and H-2893 (the
+   revocation journal's shipper on a queue of its own, Q-HA-544).
 3. **New formats once the plan's gate holds** ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). The order is
    [FULL.md](FULL.md): block L (local LLM models: Hugging Face first, research in [llm-models.md](llm-models.md)) before every other
    block ([decisions.md](decisions.md#2026-11-28--local-llm-models-first-after-the-beta-features)), then block B's order (generic
@@ -27,9 +28,12 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   stored `.nupkg` is not built, and the reindex has no screen (API only; Debian's index state has the action).
 - **npm deploy without the npm client** ([R-NPM-036](../spec/formats/npm.md#r-npm-036--deploy-a-tarball-without-the-npm-client)):
   `PUT /files/…` with a `.tgz` and the deploy dialog; `/files/` answers 409 for npm today.
-- **Paths for data that older releases stored** (in work): the background fill of `version_sort_key` and NuGet's `nuget-contents` job for
-  versions stored before its reader. Pre-alpha keeps no data migration path (CLAUDE.md); remove each that is Go code, as
-  package 3.2 of the kit move removed NuGet's reclassification of 0.9.0's rows. An applied SQL migration stays.
+- **Other paths for older data, to decide** (the cleanup of 2026-12-09 removed the sort-key fill and `nuget-contents`, which only
+  older rows needed, and left these because none is clearly migration-only): Q-API-430's read fallback for versions without a stored
+  sort key (needs a NOT NULL step first: migrations 00116, 00123 and 00126 can leave NULL keys after a format's answer changes); the
+  vulnerability backfill of Q-VULN-67 (probably migration-only; open: a version row deleted while its cached item stays); the text
+  folds of `quader migrate` (Q-HA-511, they also serve new columns); the `describe` entries deb-contents, oci-describe, the Ansible
+  reindex and NuGet's symbol-index port; `dependents.Fill` and `runtimes.Fill` (used after a restore).
 - **Permission explainer, the rest** ([R-UI-028](../spec/api-and-ui.md#r-ui-028--effective-permission-explainer)): the entry
   point in a file's Details, the no-access state, the claim tester.
 - **Remote curation, the rest of T-24**: Debian's long descriptions and **Read the index**
@@ -43,11 +47,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **The platform matrix starts no pod**: [R-HA-049](../spec/ha-and-helm.md#r-ha-049--platform-prerequisites-and-network-locality)
   is partly built ([H-805](../spec/ha-and-helm.md#h-805--the-platform-matrix-installs-the-chart-and-starts-no-pod)); the smoke
   subset of R-HA-052 on the `k8s-matrix` legs is missing. The beta's one exit criterion named as not met.
-- **`make npm-reference-check` runs in no CI job** (in work): wire it into a workflow or drop the target.
 - **A glossary check** (in work): a unit test that fails when one thing has two words in the translations (seven pairs seen on 2026-11-25;
   `web/scripts/i18n-check.mjs` checks long compounds only).
-- **`/docs` errors** (in work): an error other than 401 still answers as a problem body, not a page.
-- **The coverage line's reasons link nowhere**: a repository's own scanning switch and `matchPublicAdvisories` have no screen (API
+- **The coverage line's reasons link nowhere** (in work): a repository's own scanning switch and `matchPublicAdvisories` have no screen (API
   only), so the lines `off_repository`, `not_matched` and `unknown_upstream` of the report (Q-UI-1870) link once repository settings
   have that section.
 - **Self-refreshing lists' sort keys** (in work): after the job list's double row, the other sixteen lists that page and refresh themselves
@@ -56,37 +58,23 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   verdict again; removing a block a check names fails on the foreign key and is retried; the lock order's freedom from deadlock is
   reasoned, not shown against PostgreSQL.
 - **UI points builders reported and nobody reworked** (in work): a refused version's install box still offers its command beside the banner
-  (malware or signature refusal); dashboard rows show the storage path under the name; a previous signing identity's expiry is grey
-  where an expired anchor's date is amber; the System repositories' Format and Class columns sit about 120 px right of the list's;
-  the project switcher lists Upstream under **Your projects**; the signing identity's dialogs and hint speak of "your company's CA" (in work)
-  (`signing-dialogs.ts`, `signing-identity.html`), where Quader is for anyone and a CA may be anyone's (the owner, 2026-12-09);
+  (malware or signature refusal); a previous signing identity's expiry is grey where an expired anchor's date is amber;
+  the project switcher lists Upstream under **Your projects**; the spec, the security page, the chart's values comment and Go comments still speak of "your company's CA", where Quader is for
+  anyone and a CA may be anyone's (the owner, 2026-12-09; the screens say "your CA" since 2026-12-09); the remote form's "The credential
+  is sent to …" puts its full stop alone on a line at 390 px when a long host is typed;
   the claim tester's trace tables scroll sideways at 390 px (R-CI-024 P4's render walk, the first to evaluate claims).
   Check each on the current screens, rework what holds.
 
-- **Delete a switched-off remote's cache** (R-UI-011, not built): asked on 2026-12-03 and decided by the development agent on
+- **Delete a switched-off remote's cache** (R-UI-011, not built, in work): asked on 2026-12-03 and decided by the development agent on
   2026-12-09 from his rules (simple by default, details on demand): the remote's detail view offers the action with a
   confirmation, the status sentence links to it; the cleanup rules on remotes stay the automatic path.
-- **A pending link's sign-in, the rest** (P-PEND's builder, decided by the development agent on 2026-12-09; in work): a sign-in at a public
-  issuer that may not claim a pending link answers `username_taken`, which misleads the real person; it gets a failure reason of its
-  own (`pending_link_unverified`) with its sentence on the login page. And a user's PATCH takes a `subject` for a pending identity,
-  so an administrator links an existing pending user without creating the user again.
-- **A file link, the rest** (P-LNK's builder, 2026-12-09; in work): a test in the Bastion area whether a permission entry of the feed drops a
-  kept link answer sooner, then H-2878's bound worded from it; `ResolveLink` marks a link used before its creator is checked, so a
-  refused link still moves the mark: the mark moves after `decideLink`.
-- **A remote's password hint while its address changes** (P-REM's builder, decided on 2026-12-09; in work): editing a remote with a stored
-  password and a new URL still says "Leave the field empty to keep it", though the save then asks for the password again; the hint
-  changes while the address differs from the stored one (i18n and renders).
-- **A user marked external keeps what was issued before** (P-EXT's builder, 2026-12-09; in work;
-  [H-2879](../security/visibility.md)): a technical token, a secret or a CI mapping an Owner issued before being marked external
-  keeps reading as internal, and so does an account enabled again; revoke or mark them when the flag is set, as a package of its own.
-- **An edit from the CI view drops a mapping's labels** (R-CI-024 P4's builder, 2026-12-09; in work): `mappingInputOf`
-  (`web/src/app/features/ci/ci-view-model.ts`) builds the saved body without `labels`, the picker's display texts (R-CI-038), so
-  enabling a mapping or narrowing its grants there sends none; whether the save then clears the stored ones is not checked.
-- **npm signing work under a key npm cannot use** (P-SIG's builder, 2026-12-09; in work): while the signing identity holds a P-384 or RSA key,
-  npm packages stay unsigned (Q-SIG-53), but a stored npm version still queues its signing work, which then does nothing; the work
-  is not queued while the identity's key is not P-256.
 
 ## 3 · Findings of tests and CI
+
+- **Render mocks are untyped, and a lander's walk picks screens by name** (in work): R-CI-024 made `claimGroups` part of every
+  claim tester answer; the render mock in `web/e2e/renders/server-texts.ts` lacked it, no type check saw it, and the landing's render
+  walk took only the new screens, so 48408451589 went red in UI layout part 3 (fixed in the next push). Type the mocks by the API's
+  generated types, and let a walk take every screen of a changed component.
 
 - **`TestValkeyClientFollowsASentinelFailover` flakes**: red twice (a landing gate; run 47547099617 on 2026-12-05), each time the
   old primary not back as a replica within 60 s; green alone and on the next run. Not chased.
@@ -111,21 +99,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   the button "not stable" and then "detached from the DOM", so the form was drawn again under the click; `nuget vectors` of
   48295575506: the pull of the .NET SDK image from `mcr.microsoft.com` was reset by the peer ("connection reset by peer", a gating
   job; a second time makes the image a cache entry of the runners).
-- **Tests the kit move found** (2026-12-09, in work with the two findings below): `AlwaysVerify` of a virtual's remote members (`formathost/virtual_remotes.go:110`)
-  fails no test when turned off: one formathost unit case. `TestR_NPM_030_APublishToTheTarget…` is a measurement (100 runs of two
-  publishes, 18.8 s in CI): the store's `rev_seq` freshness becomes a SQL store test, a small virtual case stays on a push, the 100
-  runs go to the nightly behind `QUADER_PERF_GATE` as `TestR_DEB_026` did.
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red (again in 48324172976: `libcups2t64` answered 404 from security.ubuntu.com, green on a rerun). The fix
   is in the owner's runner image (`container-images`, his word per commit).
-- **A replica's grant index waits past its bound under overload** (F-LOAD's runs, 2026-12-09, load 78 to 135; in work): "grant index at
-  epoch 2 did not happen within 10s" and "building the grant index: timeout" in the CI area's setup. Not measured whether the index
-  build or the change poll stalls; that measurement comes first.
-- **The mirror's tests starve at a load of about 100** (3.11's run, 2026-12-09; in work, with package 3.13's mirror part): `TestR_CUR_017_AMirrorStores…` and
-  `TestR_REPO_051_NpmAHeldPackage…` found a `mirror-dispatch` job still queued after 90 s and the area ran into its 30 min; alone it
-  passed in 427 s. The `maintenance` queue has one worker (`internal/config/jobs.go`) and an `orphan-sweep` ran in both failures;
-  that the sweep held the slot is not checked. If it does, `mirror-dispatch` leaves that queue or the sweep leaves the mirror's
-  test environment.
 - **What a bound CI token costs a listing** (R-CI-024 P3's builder, 2026-12-09): a token whose mapping names a triggering user
   decides every row of a listing for that user too; the answers are remembered per token, but nothing measured a pipeline that lists
   a large repository. Measure it once with a bound mapping before the beta.

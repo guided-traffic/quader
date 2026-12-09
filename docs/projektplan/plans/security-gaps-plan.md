@@ -1,10 +1,10 @@
 # The security gaps of 2026-12-01 and H-1052
 
-> **State (2026-12-09, 22:30):** P-LNK (H-2513), P-REM (H-2515, H-2519) and P-PEND (H-2516) landed with R-CI-024's P2, P-RGT
+> **State (2026-12-09, 23:30):** P-LNK (H-2513), P-REM (H-2515, H-2519) and P-PEND (H-2516) landed with R-CI-024's P2, P-RGT
 > (H-2517, H-2463), P-FORK (H-1052 (b)), P-EXT (H-2514), P-ADV (H-2518) and P-SIG (Q-SIG-53) after it; their sections are gone (the spec's Q-STOR-644 to Q-STOR-647,
 > Q-UI-1865, Q-UI-1866, Q-REPO-503, Q-REPO-504, Q-REPO-195, Q-AUTH-667 to Q-AUTH-669, Q-OCI-282, Q-OCI-283, Q-CI-9, Q-CI-109 to
 > Q-CI-111, Q-AUTHZ-428, Q-AUTHZ-429, Q-VULN-341, Q-VULN-342, Q-SIG-425 to Q-SIG-428 and Q-UI-1867 to Q-UI-1869 hold them;
-> H-2879, H-2883, H-2884, H-2885 and H-2886 are the residuals); P-PUB waits for the owner (R-CI-024 landed whole). Item 2 of [open.md](../open.md). The owner's order of 2026-12-09: "Die "Sieben
+> H-2883, H-2884, H-2885 and H-2886 are the residuals, H-2879 closed after them by Q-AUTHZ-430); P-PUB waits for the owner (R-CI-024 landed whole). Item 2 of [open.md](../open.md). The owner's order of 2026-12-09: "Die "Sieben
 > Sicherheitslücken vom 2026-12-01" können jetzt bearbeitet und geschlossen werden. Arbeite alles ab (außer die ausstehenden Formate)
 > was wir vorher noch erledigen sollten." Nine packages; eight start without a question, one (P-PUB) waits for the one item for the
 > owner at the end of this page.
