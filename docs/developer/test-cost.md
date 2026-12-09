@@ -1588,3 +1588,37 @@ each announced digest compared on its own (`internal/proxy`), the settings schem
 path and `check-exposure` on a package path (`api/v1`, `internal/authz`), NuGet's service index without the package content, the upstream
 README of either markup and a virtual repository's upload token (`api/v1`). `test/ocistub` lost the modes `schema1`, `wrong_type` and
 `pull_quota`, which no test set since section 16. Not measured: the same on a runner, and the areas locally before the change.
+
+## 19. The write refusals in the kit, and what of the areas it covers (2026-12-09)
+
+Check 27 of the kit refuses, on the in-memory host, the claim, the early check and the shadowing check each change case asked, and holds
+the request that met the refusal to the declared error shape and to storing nothing
+([architecture.md](../spec/architecture.md#q-arch-1091--check-27-refuses-what-a-change-case-asked-and-holds-the-answer-to-the-declared-shape-and-the-hosts-state)
+Q-ARCH-1091). The ownership and shadowing tests of the seven areas the step named were read against it one by one: two rows of one table
+went, the rest stay for what the in-memory host does not hold. CI seconds [V] are the tests' own in Test and Release 48324172976 (shards a
+and d); local seconds [V] are `test/integration/run.sh -json` on the developer workstation at a load of 20 to 31 while other work ran.
+
+| Area (shard) | Test | Decision | Cover, or what only the area shows | CI seconds [V] |
+|---|---|---|---|---:|
+| `npm` (a) | `TestR_NPM_016_DistTagWrites`, the two rows of "the refusals" for a deployer who does not own the name | removed | check 27's "a dist-tag set" and "a dist-tag removed" with the claim refused at the commit ([conformance_test.go](../../internal/formats/npm/conformance_test.go)); the rule's refusal of a non-owner, `TestR_AUTHZ_018_OwnershipAtPublish` | about 0.01 of the subtest's 0.06 [I] |
+| `npm` (a) | `TestR_AUTHZ_018_OwnershipAtPublish` | kept | two replicas, two concurrent first publishes, the early check before the body is read (S-4) | 2.07 |
+| `npm` (a) | `TestR_AUTHZ_018_RawRemovalsAskOwnership`, `TestR_STOR_018_ARawRemovalAboveTheSyncLimit…` | kept | removals of `/files/` and its job: the core's, no change case of a format | 1.04, 3.54 |
+| `npm` (a) | `TestR_NPM_030_ALocalNameThatAClaimCovers…`, `TestR_REPO_048_TheShadowingCheckWhileTheUpstreamCannotBeAsked` | kept | the audit events (`repository.remote_package_shadowed`, `shadowCheck: undetermined`) and the stub's requests | 0.88, 0.82 |
+| `ocivirtual` (d) | `TestAFirstPushOfANameARemoteMemberServesNeedsTheShadowingDecision` | kept | a push through the virtual repository decides on its deployment target's request (R-OCI-028); the kit's change cases push to a local one | 0.82 |
+| `debvirtual` (d) | `TestR_DEB_029_ALocalMemberCannotShadowTheNamesOfItsRemoteMember` | kept | Debian's answer from the remote member's index rows in PostgreSQL (`ServesName`, Q-REPO-270) and the wait until they exist | 5.45 |
+| `deblocal` (a) | `TestR_AUTHZ_018_OwnershipHoldsForUploadAndCoordinates` | kept | the coordinates of the management API, which no route of the format writes | 1.34 |
+| `ansiblelocal` (a) | `TestR_ANS_007_OwnershipOfAName` | kept | the area's one test with ownership enforced: the first publish's `FirstVersion` lets a deployer claim, which no unit test of Galaxy holds | 1.54 |
+| `ansiblevirtual` (d) | `TestR_ANS_024_AFirstPublishOfANameARemoteMemberServesIsRefusedWithoutManage` | kept | a publish through the virtual repository, a holder of manage passes, a name no remote member serves passes | 0.92 |
+| `ansibleremote` (c) | none | | no write of a remote asks a claim or the shadowing check | |
+
+Locally [V], the package seconds of the seven areas on the commit before: `npm` 189.4, `ocivirtual` 24.2, `debvirtual` 98.9, `deblocal`
+142.1, `ansiblelocal` 46.6, `ansibleremote` 55.3, `ansiblevirtual` 14.6, all passing; `npm` after: 277.0, passing, while the unit tests ran
+beside it at a load of 25 to 37, so the two are not a difference; "the refusals" 0.05 → 0.05 s. The other six areas build nothing this step
+changed, so their run before is their run after.
+
+Per shard per push [I]: a about −0.01 s. Added at the unit tier [V]: check 27 in every format's kit, at most 0.02 s a format in five runs
+each (npm 0.01, NuGet 0.00, OCI 0.00, Debian 0.02, Ansible 0.01, generic and the ClamAV definitions skip it; Go's 10 ms resolution), with
+bytes of data; `TestR_AUTHZ_018_KitCheck27` of the test format (eleven subtests, six defects that run every check but 6): 0.2 to 0.9 s
+plain, 1.0 s under the race detector. With 25 formats [I]: about 10 ms a kit, a quarter of a second in all. The mutation proof, run once
+and not a test: npm's dist-tag set without its claim, NuGet's first push past a refusing check, OCI's push past a failing check, Debian's
+refused claim answered `409`, Ansible's publish without its claim each failed check 27 and no other check.

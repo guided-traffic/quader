@@ -79,6 +79,7 @@ func TestR_NPM_016_DistTagWrites(t *testing.T) {
 		}
 	})
 	t.Run("the refusals", func(t *testing.T) {
+		// A deployer who does not own the name is refused by the ownership rule: kit check 27 (R-AUTHZ-018), for every format.
 		for _, c := range []struct {
 			name, method, path, token string
 			body                      any
@@ -92,8 +93,6 @@ func TestR_NPM_016_DistTagWrites(t *testing.T) {
 			{"removing latest", "DELETE", "-/package/tagged/dist-tags/latest", e.tokA, nil, 400, "npm_invalid_tag"},
 			{"removing a tag that is not there", "DELETE", "-/package/tagged/dist-tags/nothing", e.tokA, nil, 404, "not_found"},
 			{"a caller who may only read", "PUT", "-/package/tagged/dist-tags/beta", e.tokC, `"1.0.0"`, 403, "forbidden"},
-			{"a deployer who does not own the name", "PUT", "-/package/tagged/dist-tags/beta", e.tokB, `"1.0.0"`, 403, "package_owned_by_other_owner"},
-			{"a deployer who does not own the name removing a tag", "DELETE", "-/package/tagged/dist-tags/stable", e.tokB, nil, 403, "package_owned_by_other_owner"},
 		} {
 			ans := e.send(a, c.method, "npm-local", c.path, c.token, c.body)
 			if ans.Status != c.status || code(t, ans) != c.code {

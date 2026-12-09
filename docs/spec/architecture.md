@@ -14395,7 +14395,8 @@ and a format's own write path (a push through a virtual repository, Debian's nam
 
 **Applied:** check 27 ([checks_refusals.go](../../internal/formats/formattest/checks_refusals.go)), the host's kept answers
 ([host.go](../../internal/formats/formattest/host.go)), the test format's option `ChecksShadowing` and six defects
-(`TestR_AUTHZ_018_KitCheck27`).
+(`TestR_AUTHZ_018_KitCheck27`), the two ownership rows of npm's dist-tag refusals
+([test-cost.md](../developer/test-cost.md#19-the-write-refusals-in-the-kit-and-what-of-the-areas-it-covers-2026-12-09)).
 
 ## What this does not cover
 
