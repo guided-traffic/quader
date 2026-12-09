@@ -26966,6 +26966,28 @@ type VulnerabilityBlockReason string
 // `pending` and `not_checked` are never answered to a caller with a credential.
 type VulnerabilityCheckState string
 
+// VulnerabilityCoverageReason A reason why repositories are not covered, with how many it holds (R-VULN-021, Q-VULN-343).
+type VulnerabilityCoverageReason struct {
+	Count int64 `json:"count"`
+
+	// State Whether a version is checked for vulnerabilities and, when it is not, why and what comes (R-VULN-039, Q-VULN-274): the one state
+	// every list cell, the version page's card and the security screens say, in the reader's language. `checked`: evaluated, the grade
+	// says the rest. Waits and is checked without anyone's act: `queued` (an image waits for its scan), `scanning` (a call of the scanner
+	// for it runs now, Q-VULN-276). Cannot be checked now: `no_scanner` (no scanner of images is connected, Q-VULN-277), `no_database` (no
+	// vulnerability database for images is in use and the image waits for one, Q-VULN-298), `no_advisory_data` (a package's ecosystem's advisory data is incomplete). The
+	// scan failed (`stateCode` has the code): `scan_failed` (it is tried again), `over_limits` (a bound of the scanning; an operator raises
+	// it), `unreadable` (a release that reads it). Not checked by setting or by what it is: `off_installation` (the installation's scanning,
+	// or for an image its image scanning, is off), `off_repository` (the repository's), `not_matched` (the repository's
+	// `matchPublicAdvisories` is `never`), `unknown_upstream` (a remote whose upstream is no public registry of its format, R-VULN-010),
+	// `internal` (a name of the organisation's own), `format_not_scanned` (a format without the vulnerability adapter: Debian, Ansible
+	// Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
+	// grade N/A. An image's state is read per manifest, so every tag of one image says the same. An anonymous caller is told the public
+	// form only (Q-VULN-280): `checked`, `format_not_scanned`, `not_an_image`, `pending` (not checked yet: every state that waits, cannot be
+	// checked now or failed) or `not_checked` (every state of a setting, of an upstream that is not matched, or of an internal name);
+	// `pending` and `not_checked` are never answered to a caller with a credential.
+	State VulnerabilityCheckState `json:"state"`
+}
+
 // VulnerabilityCvss The vector the severity was scored from (R-VULN-007); Quader never mixes versions in one value.
 type VulnerabilityCvss struct {
 	Score   float32                  `json:"score"`
@@ -27571,9 +27593,18 @@ type VulnerabilitySummary struct {
 
 	// Coverage The readable repositories by the evaluation state of their scanning.
 	Coverage struct {
-		Evaluated  int `json:"evaluated"`
-		Internal   int `json:"internal"`
+		Evaluated int `json:"evaluated"`
+		Internal  int `json:"internal"`
+
+		// NotCovered Repositories whose versions are not scanned; `notCoveredReasons` says why.
 		NotCovered int `json:"notCovered"`
+
+		// NotCoveredReasons The repositories of `notCovered` by the state of R-VULN-039 that says why (Q-VULN-343): `format_not_scanned` (a format
+		// without the vulnerability adapter), `off_installation` (the installation's scanning, or for a repository of images its
+		// image scanning, is off), `off_repository` (the repository's), `not_matched` (its `matchPublicAdvisories` is `never`),
+		// `unknown_upstream` (a remote whose upstream is no public registry of its format). One entry per state that has a
+		// repository, the most repositories first, a tie in that order; the counts add up to `notCovered`, empty when it is zero.
+		NotCoveredReasons []VulnerabilityCoverageReason `json:"notCoveredReasons"`
 
 		// PendingData Repositories of packages waiting for the advisory data of their ecosystem.
 		PendingData int `json:"pendingData"`

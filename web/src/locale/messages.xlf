@@ -63560,7 +63560,7 @@
     </unit>
     <unit id="vuln.banner.sources">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:58,60</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:72,74</note>
       </notes>
       <segment>
         <source>Open the advisory sources</source>
@@ -63568,7 +63568,7 @@
     </unit>
     <unit id="vuln.summary.loading">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:64,66</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:78,80</note>
       </notes>
       <segment>
         <source>Loading the summary.</source>
@@ -63576,7 +63576,7 @@
     </unit>
     <unit id="vuln.counts.state-label">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:70</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:84</note>
       </notes>
       <segment>
         <source>Open findings by state</source>
@@ -63584,7 +63584,7 @@
     </unit>
     <unit id="vuln.about.heading">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:92,93</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:106,107</note>
       </notes>
       <segment>
         <source>About these counts</source>
@@ -63592,15 +63592,23 @@
     </unit>
     <unit id="vuln.about.hint">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:94,95</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:108,109</note>
       </notes>
       <segment>
         <source>How current the advisory data is, and which repositories are scanned.</source>
       </segment>
     </unit>
+    <unit id="vuln.coverage.reasons-label">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:121</note>
+      </notes>
+      <segment>
+        <source>Why repositories are not covered</source>
+      </segment>
+    </unit>
     <unit id="vuln.counts.malicious">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:181</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:202</note>
       </notes>
       <segment>
         <source>Malicious</source>
@@ -63608,7 +63616,7 @@
     </unit>
     <unit id="vuln.counts.needs-triage">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:189</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:210</note>
       </notes>
       <segment>
         <source>Needs triage</source>
@@ -63616,7 +63624,7 @@
     </unit>
     <unit id="vuln.counts.blocked">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:197</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:218</note>
       </notes>
       <segment>
         <source>Blocked versions</source>
@@ -63624,7 +63632,7 @@
     </unit>
     <unit id="vuln.about.note">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:215</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:236</note>
       </notes>
       <segment>
         <source>Advisory data not current</source>
@@ -63632,7 +63640,7 @@
     </unit>
     <unit id="vuln.coverage.internal-one">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:225</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:246</note>
       </notes>
       <segment>
         <source>1 internal name only</source>
@@ -63640,7 +63648,7 @@
     </unit>
     <unit id="vuln.coverage.internal">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:226</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:247</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="c.internal"/> internal names only</source>
@@ -63648,23 +63656,103 @@
     </unit>
     <unit id="vuln.coverage.with-database">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:228</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:249</note>
       </notes>
       <segment>
-        <source>Coverage of the repositories you can read: <ph id="0" equiv="scanned" disp="c.evaluated"/> scanned, <ph id="1" equiv="internal" disp="internal"/>, <ph id="2" equiv="pending" disp="c.pendingData"/> waiting for advisory data, <ph id="3" equiv="pendingDatabase" disp="c.pendingDatabase"/> waiting for the vulnerability database for images, <ph id="4" equiv="notCovered" disp="c.notCovered"/> not covered.</source>
+        <source>Coverage of the repositories you can read: <ph id="0" equiv="scanned" disp="c.evaluated"/> scanned, <ph id="1" equiv="internal" disp="internal"/>, <ph id="2" equiv="pending" disp="c.pendingData"/> waiting for advisory data, <ph id="3" equiv="pendingDatabase" disp="c.pendingDatabase"/> waiting for the vulnerability database for images, <ph id="4" equiv="notCovered" disp="c.notCovered"/> not covered</source>
       </segment>
     </unit>
     <unit id="vuln.coverage">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:229</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:250</note>
       </notes>
       <segment>
-        <source>Coverage of the repositories you can read: <ph id="0" equiv="scanned" disp="c.evaluated"/> scanned, <ph id="1" equiv="internal" disp="internal"/>, <ph id="2" equiv="pending" disp="c.pendingData"/> waiting for advisory data, <ph id="3" equiv="notCovered" disp="c.notCovered"/> not covered.</source>
+        <source>Coverage of the repositories you can read: <ph id="0" equiv="scanned" disp="c.evaluated"/> scanned, <ph id="1" equiv="internal" disp="internal"/>, <ph id="2" equiv="pending" disp="c.pendingData"/> waiting for advisory data, <ph id="3" equiv="notCovered" disp="c.notCovered"/> not covered</source>
+      </segment>
+    </unit>
+    <unit id="vuln.coverage.reason.format-one">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:272</note>
+      </notes>
+      <segment>
+        <source>1 has no vulnerability check for its format</source>
+      </segment>
+    </unit>
+    <unit id="vuln.coverage.reason.format">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:273</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="count"/> have no vulnerability check for their format</source>
+      </segment>
+    </unit>
+    <unit id="vuln.coverage.reason.off-installation-one">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:276</note>
+      </notes>
+      <segment>
+        <source>1 is not scanned because scanning is off for this installation</source>
+      </segment>
+    </unit>
+    <unit id="vuln.coverage.reason.off-installation">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:277</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="count"/> are not scanned because scanning is off for this installation</source>
+      </segment>
+    </unit>
+    <unit id="vuln.coverage.reason.off-repository-one">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:280</note>
+      </notes>
+      <segment>
+        <source>1 has scanning switched off in its own settings</source>
+      </segment>
+    </unit>
+    <unit id="vuln.coverage.reason.off-repository">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:281</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="count"/> have scanning switched off in their own settings</source>
+      </segment>
+    </unit>
+    <unit id="vuln.coverage.reason.not-matched-one">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:284</note>
+      </notes>
+      <segment>
+        <source>1 is set not to match public advisories</source>
+      </segment>
+    </unit>
+    <unit id="vuln.coverage.reason.not-matched">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:285</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="count"/> are set not to match public advisories</source>
+      </segment>
+    </unit>
+    <unit id="vuln.coverage.reason.unknown-upstream-one">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:288</note>
+      </notes>
+      <segment>
+        <source>1 has an upstream that is not a known public registry</source>
+      </segment>
+    </unit>
+    <unit id="vuln.coverage.reason.unknown-upstream">
+      <notes>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:289</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="count" disp="count"/> have an upstream that is not a known public registry</source>
       </segment>
     </unit>
     <unit id="vuln.banner.image-database-pending">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:241</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:303</note>
       </notes>
       <segment>
         <source>No vulnerability database for images has been imported yet. Images are not scanned until it has.</source>
@@ -63672,7 +63760,7 @@
     </unit>
     <unit id="vuln.banner.image-database-stale">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:248</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:310</note>
       </notes>
       <segment>
         <source>The vulnerability database for images is stale, it was last synchronised <ph id="0" equiv="age" disp="age"/>.</source>
@@ -63680,7 +63768,7 @@
     </unit>
     <unit id="vuln.banner.pending">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:268</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:330</note>
       </notes>
       <segment>
         <source>The advisory data of <ph id="0" equiv="ecosystem" disp="d.ecosystem"/> has not been imported completely yet. Versions of <ph id="1" equiv="ecosystemAgain" disp="d.ecosystem"/> are not evaluated until it has.</source>
@@ -63688,7 +63776,7 @@
     </unit>
     <unit id="vuln.banner.stale">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:274</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:336</note>
       </notes>
       <segment>
         <source>The advisory data of <ph id="0" equiv="ecosystem" disp="d.ecosystem"/> is stale, it was last synchronised <ph id="1" equiv="age" disp="age"/>.</source>
@@ -63696,7 +63784,7 @@
     </unit>
     <unit id="vuln.banner.failing-one">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:285</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:347</note>
       </notes>
       <segment>
         <source>The last synchronisation of <ph id="0" equiv="ecosystem" disp="name"/> failed.</source>
@@ -63704,7 +63792,7 @@
     </unit>
     <unit id="vuln.banner.failing">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/report-summary.ts:286</note>
+        <note category="location">src/app/features/vulnerabilities/report-summary.ts:348</note>
       </notes>
       <segment>
         <source>The last <ph id="0" equiv="failures" disp="s.failures"/> synchronisations of <ph id="1" equiv="ecosystem" disp="name"/> failed.</source>

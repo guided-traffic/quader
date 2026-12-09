@@ -236,8 +236,14 @@ func TestR_VULN_021_Summary(t *testing.T) {
 		BySeverity                                 struct{ Critical, High, Low int64 }
 		ByKind                                     struct{ Vulnerability, Malicious int64 }
 		NeedsTriage, BlockedVersions, FixAvailable int64
-		Coverage                                   struct{ Evaluated, PendingData, Internal, NotCovered int }
-		Data                                       []struct {
+		Coverage                                   struct {
+			Evaluated, PendingData, Internal, NotCovered int
+			NotCoveredReasons                            []struct {
+				State string
+				Count int
+			}
+		}
+		Data []struct {
 			Ecosystem, State string
 			Stale            bool
 		}
@@ -256,6 +262,15 @@ func TestR_VULN_021_Summary(t *testing.T) {
 	}
 	// The remote repository's upstream is not a public registry: not covered. The npm and NuGet repositories are matched.
 	if s.Coverage.NotCovered < 1 || s.Coverage.Evaluated < 1 {
+		t.Errorf("coverage = %+v", s.Coverage)
+	}
+	// Q-VULN-343: the repositories not covered by why, adding up to notCovered: npm-mirror's upstream, npm-off's own switch, gen-local's
+	// format.
+	reasons, sum := map[string]int{}, 0
+	for _, r := range s.Coverage.NotCoveredReasons {
+		reasons[r.State], sum = r.Count, sum+r.Count
+	}
+	if sum != s.Coverage.NotCovered || reasons["unknown_upstream"] < 1 || reasons["off_repository"] < 1 || reasons["format_not_scanned"] < 1 {
 		t.Errorf("coverage = %+v", s.Coverage)
 	}
 	foundNPM := false

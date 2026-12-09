@@ -45612,6 +45612,14 @@ components:
         form only (Q-VULN-280): `checked`, `format_not_scanned`, `not_an_image`, `pending` (not checked yet: every state that waits, cannot be
         checked now or failed) or `not_checked` (every state of a setting, of an upstream that is not matched, or of an internal name);
         `pending` and `not_checked` are never answered to a caller with a credential.
+    VulnerabilityCoverageReason:
+      type: object
+      additionalProperties: false
+      required: [state, count]
+      description: A reason why repositories are not covered, with how many it holds (R-VULN-021, Q-VULN-343).
+      properties:
+        state: {$ref: "#/components/schemas/VulnerabilityCheckState"}
+        count: {type: integer, format: int64}
     VulnerabilitySummary:
       type: object
       additionalProperties: false
@@ -45632,14 +45640,24 @@ components:
         coverage:
           type: object
           additionalProperties: false
-          required: [evaluated, pendingData, pendingDatabase, internal, notCovered]
+          required: [evaluated, pendingData, pendingDatabase, internal, notCovered, notCoveredReasons]
           description: The readable repositories by the evaluation state of their scanning.
           properties:
             evaluated: {type: integer}
             pendingData: {type: integer, description: "Repositories of packages waiting for the advisory data of their ecosystem."}
             pendingDatabase: {type: integer, description: "Repositories of images waiting for the vulnerability database for images."}
             internal: {type: integer}
-            notCovered: {type: integer}
+            notCovered: {type: integer, description: "Repositories whose versions are not scanned; `notCoveredReasons` says why."}
+            notCoveredReasons:
+              type: array
+              maxItems: 20
+              description: |
+                The repositories of `notCovered` by the state of R-VULN-039 that says why (Q-VULN-343): `format_not_scanned` (a format
+                without the vulnerability adapter), `off_installation` (the installation's scanning, or for a repository of images its
+                image scanning, is off), `off_repository` (the repository's), `not_matched` (its `matchPublicAdvisories` is `never`),
+                `unknown_upstream` (a remote whose upstream is no public registry of its format). One entry per state that has a
+                repository, the most repositories first, a tie in that order; the counts add up to `notCovered`, empty when it is zero.
+              items: {$ref: "#/components/schemas/VulnerabilityCoverageReason"}
         data:
           type: array
           maxItems: 100

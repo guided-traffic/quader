@@ -3,7 +3,13 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { Component, computed, inject, input, resource } from '@angular/core';
 import { LIVE_IDLE_MS, live, refreshResource } from '../../core/live-refresh';
 import { RouterLink } from '@angular/router';
-import { OPEN_STATUSES, VulnerabilitiesApi, VulnerabilitySourceState, VulnerabilitySummary } from '../../api/vulnerabilities-api';
+import {
+  OPEN_STATUSES,
+  VulnerabilitiesApi,
+  VulnerabilityCheckState,
+  VulnerabilitySourceState,
+  VulnerabilitySummary,
+} from '../../api/vulnerabilities-api';
 import { SessionStore } from '../../core/session-store';
 import { VULN_CONTEXT } from './vuln-context';
 import { ErrorNotice } from '../../shared/error-notice';
@@ -11,6 +17,7 @@ import { failureOf, valueOf } from '../../shared/paged-resource';
 import { BAR_SEVERITIES, BarQueries, SeverityBar } from '../../shared/vulnerability/severity-bar';
 import { timeAgo } from '../../shared/ui/time-ago';
 import { Loading } from '../../shared/ui/loading';
+import { checkWord } from '../../shared/vulnerability/grade-words';
 
 /** One count of the header: a link that applies its filter (R-VULN-022). */
 export interface SummaryCount {
@@ -21,6 +28,12 @@ export interface SummaryCount {
   readonly count: number;
   /** The query of the link; the scope (project, repository, format) is kept, every other filter is replaced. */
   readonly query: Readonly<Record<string, string | readonly string[]>>;
+}
+
+/** One reason of the repositories that are not covered, as the coverage line lists it (Q-VULN-343, Q-UI-1870). */
+export interface CoverageReason {
+  readonly state: VulnerabilityCheckState;
+  readonly text: string;
 }
 
 /** A line of the banner about the advisory data of one ecosystem. */
@@ -37,7 +50,8 @@ export interface DataNotice {
  *
  * The banner is for whoever can act on it (Q-UI-966): a holder of `settings:read`, who reaches the advisory sources from it. Every
  * other reader finds the same lines in the closed section **About these counts** at the end of the summary, whose note says
- * that the data is not current; the coverage line stands there for everyone (R-UI-067: details behind one disclosure).
+ * that the data is not current; the coverage line stands there for everyone (R-UI-067: details behind one disclosure), and when
+ * repositories are not covered it ends in a colon and lists why, one short line per reason (Q-UI-1870).
  */
 @Component({
   selector: 'quader-vuln-summary',
@@ -102,7 +116,14 @@ export interface DataNotice {
             </p>
           }
         }
-        <p class="vuln-coverage">{{ line }}</p>
+        <p class="vuln-coverage">{{ line }}{{ reasons().length > 0 ? ':' : '.' }}</p>
+        @if (reasons().length > 0) {
+          <ul class="vuln-coverage-reasons" aria-label="Why repositories are not covered" i18n-aria-label="@@vuln.coverage.reasons-label">
+            @for (r of reasons(); track r.state) {
+              <li>{{ r.text }}</li>
+            }
+          </ul>
+        }
       </quader-disclosure>
     }
   `,
@@ -225,9 +246,50 @@ export class ReportSummary {
         ? $localize`:@@vuln.coverage.internal-one:1\u00a0internal name only`
         : $localize`:@@vuln.coverage.internal:${c.internal}:count:\u00a0internal names only`;
     return c.pendingDatabase > 0
-      ? $localize`:@@vuln.coverage.with-database:Coverage of the repositories you can read: ${c.evaluated}:scanned: scanned, ${internal}:internal:, ${c.pendingData}:pending: waiting for advisory data, ${c.pendingDatabase}:pendingDatabase: waiting for the vulnerability database for images, ${c.notCovered}:notCovered: not covered.`
-      : $localize`:@@vuln.coverage:Coverage of the repositories you can read: ${c.evaluated}:scanned: scanned, ${internal}:internal:, ${c.pendingData}:pending: waiting for advisory data, ${c.notCovered}:notCovered: not covered.`;
+      ? $localize`:@@vuln.coverage.with-database:Coverage of the repositories you can read: ${c.evaluated}:scanned: scanned, ${internal}:internal:, ${c.pendingData}:pending: waiting for advisory data, ${c.pendingDatabase}:pendingDatabase: waiting for the vulnerability database for images, ${c.notCovered}:notCovered: not covered`
+      : $localize`:@@vuln.coverage:Coverage of the repositories you can read: ${c.evaluated}:scanned: scanned, ${internal}:internal:, ${c.pendingData}:pending: waiting for advisory data, ${c.notCovered}:notCovered: not covered`;
   });
+
+  /**
+   * Why the repositories of "N not covered" are not covered, in the server's order (the most first, Q-VULN-343): one short line each.
+   * None of the reasons has a page where a reader acts on it, so none is a link (Q-UI-1870): a format without the adapter is no setting,
+   * the installation's switches are configuration keys, and a repository's own switch and matching are set through the API.
+   */
+  protected readonly reasons = computed<readonly CoverageReason[]>(() =>
+    (valueOf(this.summary)?.coverage.notCoveredReasons ?? []).map((r) => ({ state: r.state, text: notCoveredReasonText(r.state, r.count) })),
+  );
+}
+
+/**
+ * One reason of the repositories that are not covered, with their count (Q-UI-1870): what the repositories are or how they are set, in
+ * words a plain user reads, the count said in the singular for one. A state the server adds later is said by its word of R-VULN-039.
+ */
+export function notCoveredReasonText(state: VulnerabilityCheckState, count: number): string {
+  const one = count === 1;
+  switch (state) {
+    case 'format_not_scanned':
+      return one
+        ? $localize`:@@vuln.coverage.reason.format-one:1 has no vulnerability check for its format`
+        : $localize`:@@vuln.coverage.reason.format:${count}:count: have no vulnerability check for their format`;
+    case 'off_installation':
+      return one
+        ? $localize`:@@vuln.coverage.reason.off-installation-one:1 is not scanned because scanning is off for this installation`
+        : $localize`:@@vuln.coverage.reason.off-installation:${count}:count: are not scanned because scanning is off for this installation`;
+    case 'off_repository':
+      return one
+        ? $localize`:@@vuln.coverage.reason.off-repository-one:1 has scanning switched off in its own settings`
+        : $localize`:@@vuln.coverage.reason.off-repository:${count}:count: have scanning switched off in their own settings`;
+    case 'not_matched':
+      return one
+        ? $localize`:@@vuln.coverage.reason.not-matched-one:1 is set not to match public advisories`
+        : $localize`:@@vuln.coverage.reason.not-matched:${count}:count: are set not to match public advisories`;
+    case 'unknown_upstream':
+      return one
+        ? $localize`:@@vuln.coverage.reason.unknown-upstream-one:1 has an upstream that is not a known public registry`
+        : $localize`:@@vuln.coverage.reason.unknown-upstream:${count}:count: have an upstream that is not a known public registry`;
+    default:
+      return `${count} · ${checkWord(state)}`;
+  }
 }
 
 /** The ecosystem of the vulnerability database for images (the trivy source's): its banner names the database, not advisory data. */

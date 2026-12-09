@@ -101,8 +101,10 @@ waits for the database stays `no_database` (Q-VULN-298). Whether a scanner is co
 every record of a result clears the mark. The screens say the state with `checkWord` and `checkSentence`
 ([grade-words.ts](../../web/src/app/shared/vulnerability/grade-words.ts)). A new state is one constant in
 [check.go](../../internal/vuln/check.go), its rule in `coverOf` or `imageCheck`, its value in `VulnerabilityCheckState` of the API, and
-its word and sentence. The summary's coverage counts a repository of images waiting for that database
-as `pendingDatabase`, apart from `pendingData` (`Coverage.add` in [summary.go](../../internal/vuln/report/summary.go)).
+its word and sentence. The summary's coverage counts a repository of images waiting for that database as `pendingDatabase`, apart
+from `pendingData`, and a repository that is not covered once more by its state, in `notCoveredReasons` (Q-VULN-343; `Coverage.add` in
+[summary.go](../../internal/vuln/report/summary.go)): a new reason of not covered also joins `notCoveredRank` there and
+`notCoveredReasonText` of [report-summary.ts](../../web/src/app/features/vulnerabilities/report-summary.ts).
 `Policy.BlockReasonOf(kind, status)` is the same rule for the API's `blocked` and `blockReason`, so the report and the download agree.
 
 ### Format contract

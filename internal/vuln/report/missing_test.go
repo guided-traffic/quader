@@ -1,10 +1,12 @@
 package report
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
+	"github.com/guided-traffic/quader/internal/vuln/evaluate"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 )
 
@@ -39,13 +41,65 @@ func TestR_VULN_020_AVersionThatIsNotCheckedNamesWhatItIsMissing(t *testing.T) {
 // images, every other for its advisory data. Unit, microseconds.
 func TestR_VULN_021_TheCoverageCountsARepositoryByWhatItWaitsFor(t *testing.T) {
 	var c Coverage
-	c.add(vuln.EvaluationPendingData, "npm")
-	c.add(vuln.EvaluationPendingData, advisory.EcosystemOCI)
-	c.add(vuln.EvaluationEvaluated, advisory.EcosystemOCI)
-	c.add(vuln.EvaluationInternal, "npm")
-	c.add(vuln.EvaluationNotCovered, "")
-	if want := (Coverage{Evaluated: 1, PendingData: 1, PendingDatabase: 1, Internal: 1, NotCovered: 1}); c != want {
+	c.add(vuln.EvaluationPendingData, vuln.CheckNoAdvisoryData, "npm")
+	c.add(vuln.EvaluationPendingData, vuln.CheckNoDatabase, advisory.EcosystemOCI)
+	c.add(vuln.EvaluationEvaluated, vuln.CheckChecked, advisory.EcosystemOCI)
+	c.add(vuln.EvaluationInternal, vuln.CheckInternal, "npm")
+	c.add(vuln.EvaluationNotCovered, vuln.CheckFormatNotScanned, "")
+	want := Coverage{
+		Evaluated: 1, PendingData: 1, PendingDatabase: 1, Internal: 1, NotCovered: 1,
+		NotCoveredBy: []CoverageReason{{State: vuln.CheckFormatNotScanned, Count: 1}},
+	}
+	if !reflect.DeepEqual(c, want) {
 		t.Errorf("%+v, want %+v", c, want)
+	}
+}
+
+// R-VULN-021, Q-VULN-343: a repository that is not covered is counted by the state that says why, as coverOf decides it from the
+// repository's facts: a format without the adapter, the installation's scanning off (for a repository of images also the image
+// scanning), the repository's own switch off, matchPublicAdvisories never, and a remote whose upstream is no public registry. Unit,
+// microseconds; no data.
+func TestR_VULN_021_ARepositoryThatIsNotCoveredIsCountedByWhy(t *testing.T) {
+	on := coverFacts{Ecosystem: "npm", Installation: true, Images: true, Repository: true, Complete: true}
+	with := func(change func(*coverFacts)) coverFacts { f := on; change(&f); return f }
+	for _, tc := range []struct {
+		name string
+		f    coverFacts
+		want vuln.CheckState
+	}{
+		{"a format without the adapter", with(func(f *coverFacts) { f.Ecosystem = "" }), vuln.CheckFormatNotScanned},
+		{"the installation's scanning off", with(func(f *coverFacts) { f.Installation = false }), vuln.CheckOffInstallation},
+		{"the image scanning off", with(func(f *coverFacts) { f.Ecosystem, f.Images = advisory.EcosystemOCI, false }), vuln.CheckOffInstallation},
+		{"the repository's scanning off", with(func(f *coverFacts) { f.Repository = false }), vuln.CheckOffRepository},
+		{"never matched", with(func(f *coverFacts) { f.Scope, f.MatchNever = evaluate.ScopeNotCovered, true }), vuln.CheckNotMatched},
+		{"an upstream that is no public registry", with(func(f *coverFacts) { f.Scope = evaluate.ScopeNotCovered }), vuln.CheckUnknownUpstream},
+	} {
+		var c Coverage
+		e, state := coverOf(tc.f)
+		c.add(e, state, tc.f.Ecosystem)
+		want := Coverage{NotCovered: 1, NotCoveredBy: []CoverageReason{{State: tc.want, Count: 1}}}
+		if !reflect.DeepEqual(c, want) {
+			t.Errorf("%s: %+v, want %+v", tc.name, c, want)
+		}
+	}
+}
+
+// R-VULN-021, Q-VULN-343: the reasons add up to the repositories that are not covered, the most repositories first and a tie in the
+// order coverOf decides them, and a repository that is covered adds no reason. Unit, microseconds; no data.
+func TestR_VULN_021_TheReasonsAddUpToTheRepositoriesNotCovered(t *testing.T) {
+	var c Coverage
+	c.add(vuln.EvaluationNotCovered, vuln.CheckUnknownUpstream, "npm")
+	c.add(vuln.EvaluationEvaluated, vuln.CheckChecked, "npm")
+	c.add(vuln.EvaluationNotCovered, vuln.CheckOffRepository, "NuGet")
+	c.add(vuln.EvaluationNotCovered, vuln.CheckFormatNotScanned, "")
+	c.add(vuln.EvaluationNotCovered, vuln.CheckFormatNotScanned, "")
+	c.add(vuln.EvaluationPendingData, vuln.CheckNoAdvisoryData, "npm")
+	c.sortReasons()
+	want := []CoverageReason{
+		{State: vuln.CheckFormatNotScanned, Count: 2}, {State: vuln.CheckOffRepository, Count: 1}, {State: vuln.CheckUnknownUpstream, Count: 1},
+	}
+	if c.NotCovered != 4 || !reflect.DeepEqual(c.NotCoveredBy, want) {
+		t.Errorf("%d %+v, want 4 %+v", c.NotCovered, c.NotCoveredBy, want)
 	}
 }
 

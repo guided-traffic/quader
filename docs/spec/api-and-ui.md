@@ -27679,6 +27679,31 @@ demand. The development agent would revisit it if readers misread the counts bec
 **Applied in the spec:** [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-022, R-UI-067. Code:
 [report-summary.ts](../../web/src/app/features/vulnerabilities/report-summary.ts).
 
+### Q-UI-1870 · Why repositories are not covered is a short list under the coverage line, without links
+
+Status: **Decided by the development agent** on 2026-12-09, with
+[Q-VULN-343](vulnerability-scanning.md#q-vuln-343--the-summary-counts-the-repositories-that-are-not-covered-by-the-state-that-says-why);
+it stands until the owner objects.
+
+Context: the coverage line of the report's closed section **About these counts** (Q-UI-966) ended "… 3 not covered." with no reason. The
+summary now answers the reasons (`notCoveredReasons`); the question is their shape, and whether a reason links to where it is changed.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The line ends in a colon while repositories are not covered, and a list under it says each reason in one short line, the API's order, the count in the singular for one: "2 have no vulnerability check for their format", "1 has scanning switched off in its own settings" (chosen) | `ul.vuln-coverage-reasons` | One line per reason, readable at 390 px; room for a reason's action when one gets a page; nothing more in the closed default | Three or more lines in the section where there was one |
+| (b) The reasons inside the sentence: "… 3 not covered: 2 have …, 1 has …." | One paragraph | Shortest | A sentence of seven or more clauses after two colons; no place for a link |
+| (c) A second disclosure for the reasons | Nested | Hidden until asked | A detail behind a detail; the section is already the detail on demand |
+
+**Choice:** (a), and no reason is a link. **Rationale:** the section is already the detail a reader opens (R-UI-067), so its reasons stand
+open in it, one per line. A link is offered only where a page exists on which the reader can change the reason; none does today: a format
+without the adapter is no setting, the installation's switches are keys of the configuration file, and a repository's own switch and its
+`matchPublicAdvisories` are set through the API only, no screen edits them. A reason gets its link in the change that builds that page.
+
+**Applied in the spec:** [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-022. Code:
+[report-summary.ts](../../web/src/app/features/vulnerabilities/report-summary.ts) (`reasons`, `notCoveredReasonText`),
+`.vuln-coverage-reasons` of [_vulnerabilities.scss](../../web/src/styles/_vulnerabilities.scss). Tests: the report's Vitest cases
+(`vulnerability-report.spec.ts`).
+
 ### Q-UI-967 · A Details section is remembered per user, screen and section in the browser's local storage
 
 Status: **Decided by the development agent** on 2026-11-23, building what Q-UI-319 decided and R-UI-067 asks ("remembers per user

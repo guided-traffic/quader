@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/advisory"
 	"github.com/guided-traffic/quader/internal/vuln/store"
@@ -39,14 +38,6 @@ func (s *Service) dataStates(ctx context.Context) (map[string]DataInfo, []store.
 
 func (s *Service) stale(syncedAt *time.Time, now time.Time) bool {
 	return syncedAt != nil && s.cfg.StaleAfter > 0 && now.Sub(*syncedAt) > s.cfg.StaleAfter
-}
-
-// evaluation derives the evaluation state of a repository's versions (R-VULN-001) with the scope function of the evaluation
-// (R-VULN-010, [evaluate.ScopeOf]): name is the package of a version, "" for the repository as a whole, which a local
-// repository's names count as public for.
-func (s *Service) evaluation(ctx context.Context, r repository.Repository, name string, data map[string]DataInfo) vuln.Evaluation {
-	e, _ := s.coverage(ctx, r, name, data)
-	return e
 }
 
 // RepositoryVersion is what the scanning says of one version in one repository.

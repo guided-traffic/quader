@@ -1,6 +1,7 @@
 package report
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -18,11 +19,41 @@ func SummaryFilter(repos []int64, hasRepos bool, formats []string) store.Filter 
 
 // Coverage counts the readable repositories by the evaluation state of their scanning. A repository that waits for its data is
 // counted by what it waits for: a repository of packages for the advisory data of its ecosystem (PendingData), a repository of images
-// for the vulnerability database for images (PendingDatabase), so that neither is told it waits for the other's.
-type Coverage struct{ Evaluated, PendingData, PendingDatabase, Internal, NotCovered int64 }
+// for the vulnerability database for images (PendingDatabase), so that neither is told it waits for the other's. A repository that is
+// not covered is counted again by the state that says why (NotCoveredBy, Q-VULN-343), so that the line never says "not covered" alone.
+type Coverage struct {
+	Evaluated, PendingData, PendingDatabase, Internal, NotCovered int64
+	// NotCoveredBy splits NotCovered by the state of R-VULN-039 that says why, one entry per state that has a repository, the most
+	// repositories first and a tie in the order coverOf decides the states in (sortReasons).
+	NotCoveredBy []CoverageReason
+}
 
-// add counts one repository of the ecosystem by its evaluation state.
-func (c *Coverage) add(e vuln.Evaluation, ecosystem string) {
+// CoverageReason is one reason of the repositories that are not covered, with how many it holds.
+type CoverageReason struct {
+	State vuln.CheckState
+	Count int64
+}
+
+// notCoveredRank is the place of a state in the order in which coverOf decides why a repository is not covered (what it is, the
+// switches, the scope): the order of a tie between two reasons, a state outside it after those in it.
+func notCoveredRank(s vuln.CheckState) int {
+	switch s {
+	case vuln.CheckFormatNotScanned:
+		return 0
+	case vuln.CheckOffInstallation:
+		return 1
+	case vuln.CheckOffRepository:
+		return 2
+	case vuln.CheckNotMatched:
+		return 3
+	case vuln.CheckUnknownUpstream:
+		return 4
+	}
+	return 5
+}
+
+// add counts one repository of the ecosystem by its evaluation state and, for one that is not covered, by the state that says why.
+func (c *Coverage) add(e vuln.Evaluation, state vuln.CheckState, ecosystem string) {
 	switch {
 	case e == vuln.EvaluationEvaluated:
 		c.Evaluated++
@@ -34,7 +65,24 @@ func (c *Coverage) add(e vuln.Evaluation, ecosystem string) {
 		c.Internal++
 	default:
 		c.NotCovered++
+		for i := range c.NotCoveredBy {
+			if c.NotCoveredBy[i].State == state {
+				c.NotCoveredBy[i].Count++
+				return
+			}
+		}
+		c.NotCoveredBy = append(c.NotCoveredBy, CoverageReason{State: state, Count: 1})
 	}
+}
+
+// sortReasons orders NotCoveredBy: the most repositories first, a tie by notCoveredRank.
+func (c *Coverage) sortReasons() {
+	slices.SortStableFunc(c.NotCoveredBy, func(a, b CoverageReason) int {
+		if a.Count != b.Count {
+			return cmp.Compare(b.Count, a.Count)
+		}
+		return cmp.Compare(notCoveredRank(a.State), notCoveredRank(b.State))
+	})
 }
 
 // DataAge is the state of one ecosystem's advisory data.
@@ -88,8 +136,10 @@ func (s *Service) Summary(ctx context.Context, sc Scope, f store.Filter) (Summar
 		if f.HasRepos && !slices.Contains(f.Repos, id) {
 			continue
 		}
-		out.Coverage.add(s.evaluation(ctx, r, "", data), r.VulnerabilityEcosystem())
+		e, state := s.coverage(ctx, r, "", data)
+		out.Coverage.add(e, state, r.VulnerabilityEcosystem())
 	}
+	out.Coverage.sortReasons()
 	for _, eco := range s.ecosystems(data) {
 		d := data[eco]
 		out.Data = append(out.Data, DataAge{Ecosystem: eco, Complete: d.Complete, Stale: d.Stale, SyncedAt: d.SyncedAt})

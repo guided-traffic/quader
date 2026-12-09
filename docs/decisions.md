@@ -14451,10 +14451,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-947 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+948 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 947 questions</summary>
+<summary>Q-UI: 948 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15405,15 +15405,16 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1861](spec/api-and-ui.md#q-ui-1861--a-delegation-is-a-page-of-its-issuer-and-starts-with-read-and-deploy) | A delegation is a page of its issuer and starts with read and deploy | Decided by the development agent | (a) A page under the issuer, `…/delegations/new` and `…/delegations/{id}`; a new one with read and deploy ticked and 900 seconds in the lifetime | — |
 | [Q-UI-1865](spec/api-and-ui.md#q-ui-1865--a-link-whose-creator-can-no-longer-publish-is-paused-with-the-sentence-why) | A link whose creator can no longer publish is paused, with the sentence why | Decided by the development agent | (a) The word **Paused** in the state's badge, and below the row the sentence "The person who created it can no longer publish here. It opens again when they can." | — |
 | [Q-UI-1866](spec/api-and-ui.md#q-ui-1866--show-link-only-on-the-callers-own-link-every-live-link-is-revoked) | Show link only on the caller's own link; every live link is revoked | Decided by the development agent | (a) **Show link** on the caller's own live link alone; every live row, the caller's or another's, keeps **Revoke** in its menu | — |
+| [Q-UI-1870](spec/api-and-ui.md#q-ui-1870--why-repositories-are-not-covered-is-a-short-list-under-the-coverage-line-without-links) | Why repositories are not covered is a short list under the coverage line, without links | Decided by the development agent on 2026-12-09, with [Q-VULN-343](spec/vulnerability-scanning.md#q-vuln-343--the-summary-counts-the-repositories-that-are-not-covered-by-the-state-that-says-why) | (a), and no reason is a link. | — |
 
 </details>
 
 ### Q-VULN
 
-223 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+224 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 223 questions</summary>
+<summary>Q-VULN: 224 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15640,6 +15641,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-340](spec/vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename) | A chart's kubeVersion is read from its facts, and a Debian suite is judged by its codename | Decided by the development agent | — | — |
 | [Q-VULN-341](spec/vulnerability-scanning.md#q-vuln-341--an-advisory-exists-for-a-caller-only-where-it-names-a-finding-the-caller-reads) | An advisory exists for a caller only where it names a finding the caller reads | Decided by the development agent on 2026-12-09 | (a) Every caller: an advisory of which the caller reads no finding answers the `404` of a missing one, with the same statements; a caller who reads every repository is told every advisory | — |
 | [Q-VULN-342](spec/vulnerability-scanning.md#q-vuln-342--a-refusal-before-a-fetch-links-the-advisorys-record-at-its-source) | A refusal before a fetch links the advisory's record at its source | Decided by the development agent on 2026-12-09 | (a) The link is the advisory's record at its source, the URL of R-VULN-003's attribution (`https://osv.dev/vulnerability/MAL-…`, a GHSA identifier at the GitHub Advisory Database) | — |
+| [Q-VULN-343](spec/vulnerability-scanning.md#q-vuln-343--the-summary-counts-the-repositories-that-are-not-covered-by-the-state-that-says-why) | The summary counts the repositories that are not covered by the state that says why | Decided by the development agent on 2026-12-09 | (a) `coverage.notCoveredReasons`, a list of `{state, count}` with the state of R-VULN-039: one entry per state that has a repository, the most first and a tie in the order above, the counts adding up to `notCovered` | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

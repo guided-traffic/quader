@@ -22626,6 +22626,12 @@ export interface components {
          * @enum {string}
          */
         VulnerabilityCheckState: "checked" | "queued" | "scanning" | "no_scanner" | "no_database" | "no_advisory_data" | "scan_failed" | "over_limits" | "unreadable" | "off_installation" | "off_repository" | "not_matched" | "unknown_upstream" | "internal" | "format_not_scanned" | "not_an_image" | "pending" | "not_checked";
+        /** @description A reason why repositories are not covered, with how many it holds (R-VULN-021, Q-VULN-343). */
+        VulnerabilityCoverageReason: {
+            state: components["schemas"]["VulnerabilityCheckState"];
+            /** Format: int64 */
+            count: number;
+        };
         /** @description The open findings the caller can read (R-VULN-021). */
         VulnerabilitySummary: {
             bySeverity: components["schemas"]["VulnerabilitySeverityCounts"];
@@ -22652,7 +22658,16 @@ export interface components {
                 /** @description Repositories of images waiting for the vulnerability database for images. */
                 pendingDatabase: number;
                 internal: number;
+                /** @description Repositories whose versions are not scanned; `notCoveredReasons` says why. */
                 notCovered: number;
+                /**
+                 * @description The repositories of `notCovered` by the state of R-VULN-039 that says why (Q-VULN-343): `format_not_scanned` (a format
+                 *     without the vulnerability adapter), `off_installation` (the installation's scanning, or for a repository of images its
+                 *     image scanning, is off), `off_repository` (the repository's), `not_matched` (its `matchPublicAdvisories` is `never`),
+                 *     `unknown_upstream` (a remote whose upstream is no public registry of its format). One entry per state that has a
+                 *     repository, the most repositories first, a tie in that order; the counts add up to `notCovered`, empty when it is zero.
+                 */
+                notCoveredReasons: components["schemas"]["VulnerabilityCoverageReason"][];
             };
             data: {
                 ecosystem: string;

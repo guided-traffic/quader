@@ -3834,13 +3834,22 @@ async function* vulnerabilitiesTab(page: Page): AsyncGenerator<string> {
  * administrator reads the banners with their link to the advisory sources; a reader who cannot act on them finds the same facts in
  * the report's closed section **About these counts**, with the coverage line. The database for images is not imported either, and is
  * named as what it is, never as advisory data, in its banner and in the coverage line's part for the repositories of images waiting
- * for it (Q-VULN-273).
+ * for it (Q-VULN-273). Three repositories are not covered, for two reasons, which the line lists under it (Q-UI-1870).
  */
 async function* staleAdvisories(page: Page): AsyncGenerator<string> {
   const summary = '**/api/v1/vulnerabilities/summary?**';
   await answerWith(page, summary, (b) => ({
     ...b,
-    coverage: { ...(b['coverage'] as Record<string, number>), pendingDatabase: 1 },
+    coverage: {
+      ...(b['coverage'] as Record<string, number>),
+      pendingDatabase: 1,
+      // Why the repositories are not covered (Q-UI-1870): two reasons, the plural and the singular.
+      notCovered: 3,
+      notCoveredReasons: [
+        { state: 'format_not_scanned', count: 2 },
+        { state: 'unknown_upstream', count: 1 },
+      ],
+    },
     data: [
       { ecosystem: 'npm', state: 'complete', stale: true, syncedAt: new Date(Date.now() - 9 * 86_400_000).toISOString() },
       { ecosystem: 'NuGet', state: 'empty', stale: false, syncedAt: null },
