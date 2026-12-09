@@ -502,6 +502,55 @@ func TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles(t *testing.T) {
 	}
 }
 
+// The two lists of e2e-legs.sh that answer a default for a name they do not know name every format: the job e2e-<f> belongs to the
+// leg <f> (an edit of it starts no leg otherwise), and every pin of a clients image in tools/versions.env belongs to a leg (shared
+// code otherwise, which starts npm instead of the format's leg).
+func TestE2ELegsOwnEveryFormatsJobAndClientsPins(t *testing.T) {
+	t.Parallel()
+	owner := func(kind, name string) string {
+		cmd := exec.Command("bash", filepath.Join(".github", "scripts", "e2e-legs.sh"), "--owner", kind, name)
+		cmd.Dir = repoRoot
+		cmd.Env = append(os.Environ(), "GITHUB_OUTPUT="+os.DevNull)
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("e2e-legs.sh --owner %s %s: %v", kind, name, err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	for _, f := range e2eFormats {
+		if got := owner("job", "e2e-"+f); got != f {
+			t.Errorf("workflow_job_owner gives the job e2e-%s to %q, want %s", f, got, f)
+		}
+	}
+	raw, err := os.ReadFile(filepath.Join(repoRoot, "tools", "versions.env"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pins := regexp.MustCompile(`(?m)^(?:export )?(E2E_[A-Z]*CLIENTS_[A-Z0-9_]*)=`).FindAllStringSubmatch(string(raw), -1)
+	if len(pins) == 0 {
+		t.Fatal("tools/versions.env names no pin of a clients image; the pattern reads it wrongly")
+	}
+	for _, m := range pins {
+		if got := owner("pin", m[1]); got == "shared" || got == "none" {
+			t.Errorf("pin_owner gives the clients pin %s to %s: name the format whose leg loads the image", m[1], got)
+		}
+	}
+}
+
+// Every format has its set in deploy/dev/e2e.sh: an unknown set runs as a pattern of its own name, without client pods or a stub.
+func TestEveryFormatHasItsSetInE2ESh(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile(filepath.Join(repoRoot, "deploy", "dev", "e2e.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range e2eFormats {
+		if !regexp.MustCompile(`(?m)^  (?:[a-z0-9-]+\|)*` + regexp.QuoteMeta(f) + `(?:\|[a-z0-9-]+)*\) run=`).Match(raw) {
+			t.Errorf("deploy/dev/e2e.sh has no set %s", f)
+		}
+	}
+}
+
 // Every registered format has an e2e leg of its own, so a new format that has none fails here instead of running nowhere. generic
 // has none: its /files/ protocol is curl's, which the sets push (e03, e16) and edge drive; clamav is the scanner's signature
 // database, which no client fetches.

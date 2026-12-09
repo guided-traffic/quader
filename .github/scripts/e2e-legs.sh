@@ -13,6 +13,8 @@
 #       `git ls-files | .github/scripts/e2e-legs.sh --classify` shows the whole tree as the rules see it
 #   e2e-legs.sh --lists
 #       prints "<list><TAB><pattern>" for every pattern of every list
+#   e2e-legs.sh --owner job|pin <name>
+#       prints the leg that owns a job of release.yml or a pin of tools/versions.env (none or shared when no leg does)
 #
 # The legs decided here: npm, nuget, oci, deb and ansible (each format's own leg), bastion and vuln. The legs push, access-long and
 # ci run on every change and are not decided here.
@@ -435,9 +437,17 @@ case "${1:-}" in
     done
     exit 0
     ;;
+  --owner)
+    case "${2:-}" in
+      job) workflow_job_owner "${3:-}" ;;
+      pin) pin_owner "${3:-}" ;;
+      *) echo "usage: e2e-legs.sh --owner job|pin <name>" >&2; exit 2 ;;
+    esac
+    exit 0
+    ;;
   "") ;;
   *)
-    echo "usage: e2e-legs.sh [--classify | --lists]" >&2
+    echo "usage: e2e-legs.sh [--classify | --lists | --owner job|pin <name>]" >&2
     exit 2
     ;;
 esac
