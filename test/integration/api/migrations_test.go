@@ -11,7 +11,6 @@ import (
 	"github.com/guided-traffic/quader/internal/app"
 	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
-	"github.com/guided-traffic/quader/internal/packages/sortkey"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -69,15 +68,6 @@ func TestMigrationStatus(t *testing.T) {
 		}
 		return r
 	}
-	sortKeys := func(r report) string {
-		for _, b := range r.Background {
-			if b.Name == sortkey.Name {
-				return b.State
-			}
-		}
-		return "absent"
-	}
-
 	t.Run("R-HA-020 R-HA-018 a migrated installation: nothing pending, every embedded step applied, the replica's binary", func(t *testing.T) {
 		r := get(t)
 		steps, err := postgres.EmbeddedSteps()
@@ -112,23 +102,6 @@ func TestMigrationStatus(t *testing.T) {
 		for i := range cli.Background {
 			if cli.Background[i].Name != r.Background[i].Name || cli.Background[i].Release != r.Background[i].Release {
 				t.Fatalf("background[%d]: endpoint %+v, CLI %+v", i, r.Background[i], cli.Background[i])
-			}
-		}
-	})
-
-	t.Run("R-HA-022 R-HA-021 the binary's background migration is pending until a worker runs it, then succeeded", func(t *testing.T) {
-		if got := sortKeys(get(t)); got != "pending" {
-			t.Fatalf("%s before any worker ran: %s, want pending (no replica claims jobs yet)", sortkey.Name, got)
-		}
-		e.newNode("worker-1", nodeOpts{role: "worker"})
-		var last report
-		waitFor(t, sortkey.Name+" to succeed on the worker", 60*time.Second, func() bool {
-			last = get(t)
-			return sortKeys(last) == "succeeded"
-		})
-		for _, b := range last.Background {
-			if b.Name == sortkey.Name && (b.Release != sortkey.Release || b.StartedAt == nil) {
-				t.Fatalf("%s = %+v", sortkey.Name, b)
 			}
 		}
 	})

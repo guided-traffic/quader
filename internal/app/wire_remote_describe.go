@@ -58,7 +58,6 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 	if !ok {
 		return fmt.Errorf("formats: the NuGet data port is not the PostgreSQL store")
 	}
-	a.nugetContents.set(nugetdata.ContentsHandler(nuget))
 	a.nugetDescribe.set(nugetdata.DescribeHandler(nugetBackground{a}, func(ctx context.Context, up discover.Upstream, repoID int64, id string) error {
 		return nugetformat.DescribeCached(ctx, up, nuget, repoID, id)
 	}))
@@ -86,9 +85,6 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 			// The runtimes versions declare (R-VULN-038): the rows of package_runtimes of every version stored before the table existed,
 			// after a restore or read by an older extractor, from the formats' stored rows, as the dependencies above.
 			{Port: runtimes.Fill{DB: in.db, Sources: runtimeSources()}},
-			// The file lists of NuGet packages a local or a remote repository stored before the ingestion read them: the frameworks of
-			// their folders and the files that run code when a project uses them (R-NUGET-038, R-NUGET-039).
-			{Kind: nugetdata.ContentsJobKind, Port: nugetdata.ContentsPort{S: nuget}},
 			// The NuGet symbol packages that wait for their indexing without a job: stored before the job existed, or their job failed
 			// after its attempts (R-NUGET-021, Q-NUGET-181).
 			{Kind: nugetdata.IndexJobKind, Port: nugetdata.SymbolIndexPort{S: nuget}},

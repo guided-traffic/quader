@@ -394,7 +394,7 @@ func licenseFile(md map[string]any, raw json.RawMessage) {
 // never read sends none of them, and so no word that it has none.
 func contentFacts(md map[string]any, raw, groups json.RawMessage) {
 	var c rows.Contents
-	if len(raw) == 0 || json.Unmarshal(raw, &c) != nil || string(raw) == "null" || c.Unreadable {
+	if len(raw) == 0 || json.Unmarshal(raw, &c) != nil || string(raw) == "null" {
 		return
 	}
 	md["frameworks"] = nonNil(c.Frameworks)

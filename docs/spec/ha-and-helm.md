@@ -3393,11 +3393,11 @@ Acceptance criteria:
 ### R-HA-022 · Background data migrations
 Priority: **MVP** · Covers: OPS-074
 
-**Status.** Partly built. One background migration exists: `data_migration_version_sort_key`
-([Q-HA-492](#q-ha-492--the-fill-of-the-versions-sort-keys-records-its-completion-after-a-pass-that-leaves-no-row-without-a-key)), which fills the sort key of the version rows written without one ([api-and-ui.md](api-and-ui.md) Q-API-430):
-a job on the queue `maintenance`, a singleton through `coalesce`, in keyset batches with a checkpoint; it starts at once and records its
-completion only after a pass that leaves no such row. The table `background_migration`, the
-pause and resume operations and a shared runner are not built. Until they are, each migration is declared by its package with the
+**Status.** Partly built. No background migration exists: until the first stable release none is kept for rows an older release
+stored ([CLAUDE.md](../../CLAUDE.md), [Q-ARCH-341](architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)); the last, the fill of the versions' sort keys
+([Q-HA-492](#q-ha-492--the-fill-of-the-versions-sort-keys-records-its-completion-after-a-pass-that-leaves-no-row-without-a-key)), went on
+2026-12-09. The table `background_migration`, the pause and resume operations, a shared runner and the configuration keys below are not
+built; the keys come with the first migration that runs as a job. Until they are, each migration is declared by its package with the
 `system_state` key of its completion, and the report of R-HA-018 and the guard read its state from that record and its newest job
 ([Q-HA-114](#q-ha-114--which-background-migrations-the-migration-report-lists-before-r-ha-022s-table-exists)); a contract step
 declares its dependency with `-- quader:requires-background <name>`
@@ -5028,9 +5028,6 @@ config:
     schedule_tick: 10s
     lease_duration: 60s
     heartbeat_interval: 15s
-    background_migrations:
-      batch_size: 1000
-      pause_between_batches: 100ms
   migrate:
     advisory_lock_wait: 5m              # also how long a migration waits for a backup's database phase (R-HA-019)
     ddl_lock_timeout: 5s
@@ -9403,7 +9400,7 @@ then reads its row, the document stays) or when a migration needs a state the re
 **Applied in the spec:** R-HA-018 (the members of the report), R-HA-021 and R-HA-022 (the status lines). Code:
 [background.go](../../internal/meta/postgres/background.go) (`BackgroundMigration`, `ReadBackground`), `BackgroundMigrationJob` in
 [migration.sql](../../internal/meta/postgres/queries/migration.sql), `Report` in [migrate.go](../../internal/meta/postgres/migrate.go),
-`Background` in [sortkey.go](../../internal/packages/sortkey/sortkey.go), [migration_report.go](../../internal/app/migration_report.go).
+[migration_report.go](../../internal/app/migration_report.go).
 Tests: `TestBackgroundState`, `TestBackgroundMigrations`,
 `TestR_HA_021_UpgradePreparation`, `TestMigrationStatus`.
 
@@ -13611,32 +13608,13 @@ Elsewhere: [local-profile.md](../developer/local-profile.md#one-cluster-port-and
 
 ### Q-HA-492 · The fill of the versions' sort keys records its completion after a pass that leaves no row without a key
 
-Status: **Decided by the development agent on 2026-11-24** — selected from the options below; it stands until the owner objects.
+Status: **Superseded by [Q-ARCH-341](architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)**
+on 2026-12-09: pre-alpha keeps no data migration path ([CLAUDE.md](../../CLAUDE.md)). The background migration
+`data_migration_version_sort_key`, which filled the sort key and the pre-release flag of the version rows written without them, is
+removed with its statements, its declaration in the migration report and its tests; such a row keeps no key, and the reads give it the
+key its format gives it ([api-and-ui.md](api-and-ui.md) Q-API-430). The rule it added to R-HA-022, a completion recorded only after a
+pass that finds no row of the old shape, stays as R-HA-022's option for a migration whose old rows the data show.
 
-Context: migration 00116 adds the sort key of a version and its pre-release flag ([api-and-ui.md](api-and-ui.md) Q-API-429), which only
-the format's code can compute, so the rows stored before it have neither, and a replica of the release before it writes more such rows
-while a rolling upgrade runs (R-HA-020). R-HA-022 starts a background migration only once no replica of an older release is live, which
-the NuGet recomputation reads from a release number written into the code (`Semver2LastOldRelease`). The release that will carry this
-change is not known when it is written: semantic-release sets it at the release, and a patch release of the commits before it may come
-first. The reads stay right without the keys ([api-and-ui.md](api-and-ui.md) Q-API-430); the fill makes them cheap again.
-
-| Option | What it means | For | Against |
-|---|---|---|---|
-| (a) The fill starts at once and records its completion only after a pass that leaves no row without a key (chosen) | `data_migration_version_sort_key`: keyset batches by id over the rows whose key is NULL (index `package_versions_unkeyed`), locked with `SKIP LOCKED`, the key from `formathost.VersionOrder`; at the end of a pass a row without a key left (written behind the cursor, or held by a writer) queues the next run a minute later and records nothing; a worker that starts queues it while the completion is missing or such a row exists, and deletes a completion that such a row followed | The data say when the old writers are gone, so no release number can be wrong; a rollback and an upgrade again, or a restore of an older backup, are filled again by the next worker; filling early costs nothing, because a filled row is never written again | A run during the roll may find rows left and wait a minute; the report shows `pending` while it waits |
-| (b) Wait while a replica of the release before is live, as the NuGet recomputation does | `postgres.ReplicasUpTo(<the release before>)` | The rule of R-HA-022 as written | The release before is a number the change cannot know: it was 0.122.2 when this was written and 0.122.3 an hour later, when the fix before it on `main` was released; a wrong number lets an old replica write behind the fill, or makes the fill wait for no one |
-| (c) Wait while any live replica runs a release lower than the fill's own binary | No constant | No number to keep | A dev build counts as newest; every later upgrade waits for the replicas before it whenever the fill runs again |
-| (d) The migration Job fills the keys | Go code in `quader migrate` | Done before a replica starts | The Job must load every format's code; the replicas of the release before keep writing rows without a key after it |
-
-**Choice:** (a). **Rationale:** what R-HA-022's version gate protects against is a row of the old shape left behind the backfill; where the
-data show such a row, a check of the data at the end of a pass protects against it exactly, whoever wrote it and whenever, and needs no
-release number. The development agent would revisit it if a migration's old shape cannot be seen in the data, which needs the version gate
-of R-HA-022. **Applied in the spec:** R-HA-022 (the status, the start rule and its acceptance criterion). Code:
-[sortkey.go](../../internal/packages/sortkey/sortkey.go) (`Fill`, `Background`), [version_sort_key.sql](../../internal/meta/postgres/queries/version_sort_key.sql),
-`startSortKeyFill` in [wire_formats.go](../../internal/app/wire_formats.go), `app.BackgroundMigrations`. Tests:
-`TestR_API_029_VersionsWithoutAStoredKeyKeepTheirPlaceBeforeAndAfterTheFill` ([packages](../../test/integration/packages/versions_unkeyed_test.go)),
-`TestR_HA_020_TheSortKeyStepPassesOnADatabaseOfThePreviousRelease` ([postgres](../../test/integration/postgres/version_sort_key_test.go)),
-`TestBackgroundMigrations`, the unit tests of [sortkey_test.go](../../internal/packages/sortkey/sortkey_test.go), and the set `upgrade-release`,
-whose check of `GET /api/v1/system/migrations` waits for it to succeed.
 ### Q-HA-493 · The accounts of the upstream registries are one projected volume with optional sources in the pods of api, packages and worker
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.

@@ -3892,7 +3892,7 @@ sections it owns, in the requirements above and below.
 | `proxy` (including `proxy.outbound`), `repositories` | [repositories-and-proxy.md](repositories-and-proxy.md) |
 | `npm`, `nuget` | [formats/npm.md](formats/npm.md), [formats/nuget.md](formats/nuget.md) |
 | `api`, `ui` | [api-and-ui.md](api-and-ui.md) |
-| `process`, `jobs`, `cluster`, `cache`, `secrets` | [architecture.md](architecture.md); [ha-and-helm.md](ha-and-helm.md) adds `jobs.background_migrations` |
+| `process`, `jobs`, `cluster`, `cache`, `secrets` | [architecture.md](architecture.md); [ha-and-helm.md](ha-and-helm.md) specifies `jobs.background_migrations` (not built, R-HA-022) |
 | `system`, `health`, `log`, `metrics`, `tracing`, `audit`, `maintenance`, `support`, `config_as_code`, `webhooks`, `mail`, `content_types` | this page |
 
 <details>

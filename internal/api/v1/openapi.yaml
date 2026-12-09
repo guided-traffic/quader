@@ -30541,7 +30541,7 @@ components:
       properties:
         name:
           type: string
-          examples: ["version_sort_key"]
+          examples: ["backfill_package_tags"]
         release:
           type: string
           description: The release that introduced it; it starts once every live replica runs that release or a newer one.

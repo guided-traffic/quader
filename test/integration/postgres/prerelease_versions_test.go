@@ -13,13 +13,13 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
-// TestR_HA_020_ThePrereleaseStepRefillsTheRowsWhoseAnswerChanged: the step that has a format say which version is a pre-release beside
+// TestR_HA_020_ThePrereleaseStepClearsTheRowsWhoseAnswerChanged: the step that has a format say which version is a pre-release beside
 // its order (api-and-ui.md Q-API-433, ADR-282) migrates a database the release before it filled (R-HA-020): a local image tag and an
-// Ansible collection version that are pre-releases, stored as none, lose their key and flag, which the background migration
-// version_sort_key fills again with the format's answer (Q-HA-492, Q-API-430); an image release, an Ansible version with build metadata
+// Ansible collection version that are pre-releases, stored as none, lose their key and flag, so the reads give them the format's answer
+// (Q-API-430); an image release, an Ansible version with build metadata
 // and an npm pre-release keep theirs; a remote's tag entry gets the flag the format gives its tag. One tiny row of each on a database of
 // its own; about 3 s.
-func TestR_HA_020_ThePrereleaseStepRefillsTheRowsWhoseAnswerChanged(t *testing.T) {
+func TestR_HA_020_ThePrereleaseStepClearsTheRowsWhoseAnswerChanged(t *testing.T) {
 	st := getStack(t)
 	name, admin := st.newDatabase(t)
 	cfg := st.config(t, name)

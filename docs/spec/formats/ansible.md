@@ -3923,7 +3923,7 @@ the exact version.
 [api-and-ui.md](../api-and-ui.md) R-API-029. Code: `Prerelease` in [view.go](../../../internal/formats/ansible/view.go); migration
 [00126](../../../internal/meta/postgres/migrations/00126_version_prerelease.sql) refills the stored rows. Tests:
 `TestR_API_029_ACollectionVersionIsAPrereleaseByItsSemanticVersion` (unit), kit check 11 (`TestR_ARCH_010_Conformance`, the sample holds
-`2.0.0-beta.1`), `TestR_HA_020_ThePrereleaseStepRefillsTheRowsWhoseAnswerChanged` (area `postgres`).
+`2.0.0-beta.1`), `TestR_HA_020_ThePrereleaseStepClearsTheRowsWhoseAnswerChanged` (area `postgres`).
 
 ### Q-ANS-93 · An anchor is parameter- or return- and the path of names, and a generated version_added counts in its own collection
 

@@ -115,9 +115,7 @@ Cake's). To add a form: a template in `setup.go`, its line in `TestR_NUGET_037_T
 **What the file list says** (R-NUGET-038, R-NUGET-039, Q-NUGET-158, Q-NUGET-159) is `nupkg.ContentsOf` over the entries `nupkg.Open` checked: the
 frameworks of the folders, the build logic MSBuild imports, the analyzers and the PowerShell scripts, at most 20 names a list. `metadataJSON` stores it as
 the member `contents` at a push and a remote's fill; the view sends `frameworks`, `dependencyFrameworks`, `buildFiles`, `analyzers` and `scripts`. A
-version stored before has no member: the task `describe` queues `nuget-contents` for it (`ContentsPort` of
-[formatdata/nuget/contents.go](../../internal/formatdata/nuget/contents.go) over [nuget_contents.sql](../../internal/meta/postgres/queries/nuget_contents.sql)),
-whose `ReadContents` opens the stored package with ranged reads and writes the member once.
+version stored before the reader has no member and sends none of them; nothing reads it later (Q-NUGET-158).
 
 **The icon and the licence file on the screen** (R-NUGET-038, Q-NUGET-157) are `Format.ViewEmbedded`, the optional `formats.ViewEmbedder` the host's
 view bridge asks: it reads the file the `.nuspec` names through the data port's `ViewEmbedded` (the lead item's blob, `EmbeddedFile`, at most 1 MiB).

@@ -38,7 +38,6 @@ import (
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/packages"
-	"github.com/guided-traffic/quader/internal/packages/sortkey"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
 	sigfetch "github.com/guided-traffic/quader/internal/signatures/fetch"
@@ -77,9 +76,6 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	}
 	a.registerNuGetSymbolLag(ports)
 	if a.sub.JobLoops {
-		if err := a.startSortKeyFill(ctx, in); err != nil {
-			return formatPortsArea{}, err
-		}
 		if err := a.startRemoteCacheCleanup(in); err != nil {
 			return formatPortsArea{}, err
 		}
@@ -101,29 +97,6 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	}
 	ociStore, _ := ports[ociformat.ID].(*ocidata.Store)
 	return formatPortsArea{bindings: b, views: formathost.NewViewAdapters(formats.List(), b), oci: ociStore}, nil
-}
-
-// startSortKeyFill builds the fill of the sort keys of the version rows written without one (data_migration_version_sort_key,
-// Q-HA-492) with the key the host's package writer stores (formathost.VersionOrder), and queues it unless it has completed and no
-// such row exists (R-HA-022). A queue that fails stops the start-up, so the worker does not run without it.
-func (a *App) startSortKeyFill(ctx context.Context, in infra) error {
-	bm := a.cfg.Jobs.BackgroundMigrations
-	fill, err := sortkey.New(sortkey.Options{
-		DB: in.db, Jobs: in.queue, Key: formathost.VersionOrder, BatchSize: bm.BatchSize, Pause: bm.PauseBetweenBatches,
-		Log: a.log.With("component", "version-sort-key"),
-	})
-	if err != nil {
-		return err
-	}
-	a.sortKeys.set(fill)
-	queued, err := fill.Enqueue(ctx)
-	if err != nil {
-		return fmt.Errorf("formats: queueing %s: %w", sortkey.JobKind, err)
-	}
-	if queued {
-		a.log.Info("queued a background data migration", "kind", sortkey.JobKind)
-	}
-	return nil
 }
 
 // startOCISweep builds the sweeper of the job oci-sweep (R-OCI-019) on a replica that claims jobs. It removes through the item
@@ -156,13 +129,9 @@ func (a *App) startOCISweep(in infra, ports map[formats.ID]any) error {
 }
 
 // registerFormatJobs registers the kinds of the format data ports that the composition root
-// binds, among them data_migration_version_sort_key (Q-HA-492). Their handlers find the replica's
-// runner at run time; startSortKeyFill builds the fill on a replica that claims jobs.
+// binds. Their handlers find the replica's runner at run time; the start functions build it on a
+// replica that claims jobs.
 func (a *App) registerFormatJobs(r *jobs.Registry) {
-	r.RegisterKind(sortkey.JobKind, sortkey.JobSpec(
-		a.sortKeys.handler("version sort key fill", func(ctx context.Context, f *sortkey.Fill, run *jobs.Run) error {
-			return f.Run(ctx, run)
-		})))
 	r.RegisterKind(ocidata.SweepJobKind, ocidata.SweepJobSpec(
 		a.ociSweep.handler("OCI sweep", func(ctx context.Context, sw *ocidata.Sweeper, run *jobs.Run) error {
 			return sw.Run(ctx, run)
@@ -178,7 +147,6 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	debdata.RegisterDescribeJob(r, a.debDescribe.handler("Debian remote describe", runLate))
 	debdata.RegisterContentsJob(r, a.debContents.handler("the reading of a Debian data archive", runLate))
 	ocidata.RegisterDescribeJob(r, a.ociDescribe.handler("OCI describe", runLate))
-	nugetdata.RegisterContentsJob(r, a.nugetContents.handler("the reading of a NuGet package's file list", runLate))
 	nugetdata.RegisterDescribeJob(r, a.nugetDescribe.handler("NuGet remote describe", runLate))
 	nugetdata.RegisterIndexJob(r, a.nugetSymbols.handler("NuGet symbol indexing", runLate))
 	nugetdata.RegisterReindexJob(r, a.nugetReindex.handler("NuGet reindex", runLate))

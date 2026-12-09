@@ -6,14 +6,14 @@ import (
 	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
-	"github.com/guided-traffic/quader/internal/packages/sortkey"
 )
 
 // BackgroundMigrations are the background data migrations of this binary (R-HA-022, Q-HA-114), declared by the packages
 // that run them: `quader migrate` hands them to the contract guard, which refuses a contract step that depends on one that
-// has not succeeded (Q-HA-115), and GET /api/v1/system/migrations and `quader migrate status` list their states.
+// has not succeeded (Q-HA-115), and GET /api/v1/system/migrations and `quader migrate status` list their states. There is none
+// today: until the first stable release no data migration path exists for rows an older release stored (CLAUDE.md, Q-ARCH-341).
 func BackgroundMigrations() []postgres.BackgroundMigration {
-	return []postgres.BackgroundMigration{sortkey.Background()}
+	return nil
 }
 
 // migrationReport is the source of GET /api/v1/system/migrations: postgres.Report, the code of `quader migrate status`, on

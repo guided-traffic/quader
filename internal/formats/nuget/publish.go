@@ -160,8 +160,7 @@ func (in *incoming) versionInput(repo formats.RepoRef, versionID int64, c *pushC
 }
 
 // isSemver2 is the SemVer 2.0.0 classification of the package (R-NUGET-004):
-// version.PackageIsSemver2 over its version and its dependency ranges, the rule the
-// recomputation of the rows stored before it applies too (Q-NUGET-93). readIncoming has parsed
+// version.PackageIsSemver2 over its version and its dependency ranges. readIncoming has parsed
 // every range already.
 func (in *incoming) isSemver2() bool {
 	var ranges []string

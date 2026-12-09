@@ -15,8 +15,8 @@ import (
 
 // TestR_HA_020_TheSortKeyStepPassesOnADatabaseOfThePreviousRelease: migration 00116 adds the versions' sort key (Q-API-429) to a
 // database the release before it filled, without refusing it, and the release before it keeps writing version rows after the step,
-// as it does during a rolling upgrade (R-HA-020). The rows of both carry no key until the background migration version_sort_key fills
-// them (Q-HA-492, Q-API-430); a row has a key and a flag or neither. Three tiny versions on a database of its own; about 3 s.
+// as it does during a rolling upgrade (R-HA-020). The rows of both carry no key, and the reads give them the format's (Q-API-430); a
+// row has a key and a flag or neither. Three tiny versions on a database of its own; about 3 s.
 func TestR_HA_020_TheSortKeyStepPassesOnADatabaseOfThePreviousRelease(t *testing.T) {
 	st := getStack(t)
 	name, admin := st.newDatabase(t)

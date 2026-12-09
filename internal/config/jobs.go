@@ -9,15 +9,14 @@ import (
 // Jobs configures the queue, workers and leases (R-ARCH-016, R-ARCH-017). Only
 // `worker` replicas claim jobs; `web` replicas enqueue them.
 type Jobs struct {
-	Workers              JobsWorkers              `yaml:"workers" doc:"Concurrent jobs per replica and queue."`
-	Queues               []string                 `yaml:"queues" default:"[]" doc:"Queues this worker claims; empty: every queue. Mutually exclusive with exclude_queues. As an environment variable the list is written as JSON, for example QUADER_JOBS_QUEUES='[\"index\"]'."`
-	ExcludeQueues        []string                 `yaml:"exclude_queues" default:"[]" doc:"Queues this worker does not claim; empty: none. Mutually exclusive with queues. As an environment variable the list is written as JSON, for example QUADER_JOBS_EXCLUDE_QUEUES='[\"index\",\"mirror\"]'."`
-	PollInterval         time.Duration            `yaml:"poll_interval" default:"2s" validate:"min=100ms"`
-	LeaseDuration        time.Duration            `yaml:"lease_duration" default:"60s" validate:"min=1s"`
-	HeartbeatInterval    time.Duration            `yaml:"heartbeat_interval" default:"15s" validate:"min=1s"`
-	ScheduleTick         time.Duration            `yaml:"schedule_tick" default:"10s" validate:"min=1s"`
-	Retention            time.Duration            `yaml:"retention" default:"720h" validate:"min=1h" doc:"How long finished jobs are kept."`
-	BackgroundMigrations JobsBackgroundMigrations `yaml:"background_migrations"`
+	Workers           JobsWorkers   `yaml:"workers" doc:"Concurrent jobs per replica and queue."`
+	Queues            []string      `yaml:"queues" default:"[]" doc:"Queues this worker claims; empty: every queue. Mutually exclusive with exclude_queues. As an environment variable the list is written as JSON, for example QUADER_JOBS_QUEUES='[\"index\"]'."`
+	ExcludeQueues     []string      `yaml:"exclude_queues" default:"[]" doc:"Queues this worker does not claim; empty: none. Mutually exclusive with queues. As an environment variable the list is written as JSON, for example QUADER_JOBS_EXCLUDE_QUEUES='[\"index\",\"mirror\"]'."`
+	PollInterval      time.Duration `yaml:"poll_interval" default:"2s" validate:"min=100ms"`
+	LeaseDuration     time.Duration `yaml:"lease_duration" default:"60s" validate:"min=1s"`
+	HeartbeatInterval time.Duration `yaml:"heartbeat_interval" default:"15s" validate:"min=1s"`
+	ScheduleTick      time.Duration `yaml:"schedule_tick" default:"10s" validate:"min=1s"`
+	Retention         time.Duration `yaml:"retention" default:"720h" validate:"min=1h" doc:"How long finished jobs are kept."`
 }
 
 // JobsWorkers is the number of concurrent jobs per queue.
@@ -32,15 +31,9 @@ type JobsWorkers struct {
 	Signatures  int `yaml:"signatures" default:"1" validate:"min=0" doc:"The jobs of the signatures on artifacts, signature-verify and signature-trust, and the task signature-trust-root (signatures.md R-SIG-011, R-SIG-012, R-SIG-017): a queue of its own, so neither the malware scanning nor the advisory sync waits behind a backlog of signatures; one job keeps signatures.concurrency checks in flight, so one slot is enough."`
 	Signing     int `yaml:"signing" default:"1" validate:"min=0" doc:"The job signing and its task (signatures.md R-SIG-049): a queue of its own, so that a signature of a publish never waits behind the verification of signatures; one job keeps signing.concurrency operations in flight, so one slot is enough."`
 	Downloads   int `yaml:"downloads" default:"4" validate:"min=0" doc:"The runs of the download queues of remote repositories, the job remote-download (remote-curation.md R-CUR-011): a queue of its own, so that downloads ahead of a client never wait behind the default queue's work; each run takes one of its repository's background slots (R-REPO-055)."`
-	Contents    int `yaml:"contents" default:"4" validate:"min=0" doc:"The reads of a stored package's contents, the jobs deb-contents and nuget-contents (formats/debian.md R-DEB-039, formats/nuget.md R-NUGET-038, R-NUGET-039; architecture.md Q-ARCH-1079): a queue of its own, so that many large uploads delay only other contents reads, never the default queue's work."`
+	Contents    int `yaml:"contents" default:"4" validate:"min=0" doc:"The reads of a stored package's contents, the job deb-contents (formats/debian.md R-DEB-039; architecture.md Q-ARCH-1079): a queue of its own, so that many large uploads delay only other contents reads, never the default queue's work."`
 	Dispatch    int `yaml:"dispatch" default:"1" validate:"min=0" doc:"The tasks that queue the work of other queues every minute, mirror-dispatch, remote-downloads-dispatch, cleanup-dispatch and deb-index-refresh (architecture.md Q-ARCH-1106): a queue of its own, so that an hours-long task of the queue maintenance (the orphan sweep, gc-full, a scrub) never holds back the mirror passes, the download queues, the cleanup runs and the Debian index builds they start; each run takes seconds, so one slot is enough."`
 	Journal     int `yaml:"journal" default:"1" validate:"min=0" doc:"The shipper of the revocation journal, the job revocation-journal-ship (ha-and-helm.md R-HA-054, Q-HA-544): a queue of its own, so that an access removal reaches object storage within backup.revocation_journal.ship_interval and never waits behind an hours-long task of the queue maintenance (the orphan sweep, gc-full, a scrub) or behind the dispatchers; two runs never overlap, so one slot is enough."`
-}
-
-// JobsBackgroundMigrations paces data migrations that run as jobs (R-ARCH-026).
-type JobsBackgroundMigrations struct {
-	BatchSize           int           `yaml:"batch_size" default:"1000" validate:"min=1"`
-	PauseBetweenBatches time.Duration `yaml:"pause_between_batches" default:"100ms" validate:"min=0s"`
 }
 
 // Validate checks the cross-field rules of the section.

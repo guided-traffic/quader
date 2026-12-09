@@ -466,12 +466,10 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `jobs`
 
 <details>
-<summary>22 keys</summary>
+<summary>20 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
-| `jobs.background_migrations.batch_size` `QUADER_JOBS_BACKGROUND_MIGRATIONS_BATCH_SIZE` | integer, at least 1; default `1000` |  |
-| `jobs.background_migrations.pause_between_batches` `QUADER_JOBS_BACKGROUND_MIGRATIONS_PAUSE_BETWEEN_BATCHES` | duration, at least 0s; default `100ms` |  |
 | `jobs.exclude_queues` `QUADER_JOBS_EXCLUDE_QUEUES` | list; default `[]` | Queues this worker does not claim; empty: none. Mutually exclusive with queues. As an environment variable the list is written as JSON, for example QUADER\_JOBS\_EXCLUDE\_QUEUES='\["index","mirror"\]'. |
 | `jobs.heartbeat_interval` `QUADER_JOBS_HEARTBEAT_INTERVAL` | duration, at least 1s; default `15s` |  |
 | `jobs.lease_duration` `QUADER_JOBS_LEASE_DURATION` | duration, at least 1s; default `1m` |  |
@@ -479,7 +477,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `jobs.queues` `QUADER_JOBS_QUEUES` | list; default `[]` | Queues this worker claims; empty: every queue. Mutually exclusive with exclude\_queues. As an environment variable the list is written as JSON, for example QUADER\_JOBS\_QUEUES='\["index"\]'. |
 | `jobs.retention` `QUADER_JOBS_RETENTION` | duration, at least 1h; default `720h` | How long finished jobs are kept. |
 | `jobs.schedule_tick` `QUADER_JOBS_SCHEDULE_TICK` | duration, at least 1s; default `10s` |  |
-| `jobs.workers.contents` `QUADER_JOBS_WORKERS_CONTENTS` | integer, at least 0; default `4` | The reads of a stored package's contents, the jobs deb-contents and nuget-contents: a queue of its own, so that many large uploads delay only other contents reads, never the default queue's work. |
+| `jobs.workers.contents` `QUADER_JOBS_WORKERS_CONTENTS` | integer, at least 0; default `4` | The reads of a stored package's contents, the job deb-contents: a queue of its own, so that many large uploads delay only other contents reads, never the default queue's work. |
 | `jobs.workers.default` `QUADER_JOBS_WORKERS_DEFAULT` | integer, at least 0; default `4` |  |
 | `jobs.workers.delivery` `QUADER_JOBS_WORKERS_DELIVERY` | integer, at least 0; default `8` | Webhook deliveries (P1). |
 | `jobs.workers.dispatch` `QUADER_JOBS_WORKERS_DISPATCH` | integer, at least 0; default `1` | The tasks that queue the work of other queues every minute, mirror-dispatch, remote-downloads-dispatch, cleanup-dispatch and deb-index-refresh: a queue of its own, so that an hours-long task of the queue maintenance (the orphan sweep, gc-full, a scrub) never holds back the mirror passes, the download queues, the cleanup runs and the Debian index builds they start; each run takes seconds, so one slot is enough. |

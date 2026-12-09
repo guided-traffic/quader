@@ -487,9 +487,9 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at
 -- The caller picks the latest of a package among its rows' candidates (latestOf: a release, else a pre-release, else the newest
 -- unranked one), and a package row with a candidate is a repository that holds a visible version. It reads no version past the ones it
 -- returns and those the scope or the withheld list drops on the way.
--- A visible version row without a key (written before migration 00116 or by a replica of the release before it, until the background
--- migration version_sort_key has filled it) is a candidate as well, every one of them (Q-API-430): the caller's order decides among
--- them and the keyed candidates, so such a row is never passed over; once the rows are filled the branch reads nothing.
+-- A visible version row without a key (written before migration 00116, or whose key a later step cleared because the format's answer
+-- changed) is a candidate as well, every one of them (Q-API-430): the caller's order decides among them and the keyed candidates, so
+-- such a row is never passed over; on a database without such a row the branch reads nothing.
 -- The package rows are found by their names, taken out of packages, in the index packages_repo_id_name_key; the comparison of
 -- "<format>\x1f<name>" alone serves no index and read every package of the installation (H-1683).
 SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_id, l.version_id, l.version, l.created_at
@@ -628,9 +628,9 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
 -- it returns and those the scope or the withheld list drops on the way, and none past its limit. The first page passes '\x02', above
 -- every key (a key starts with 0x00 or 0x01). It reads the versions the format ranks (a key of the class 0x01), the first part of the
 -- order of the versions; the versions it does not rank follow by their time (PackageViewVersionUnranked*, Q-API-431). After them come the package's visible rows without a key, every one (Q-API-430), with a
--- NULL sort_key: rows written before migration 00116 or by a replica of the release before it, until the background migration
--- version_sort_key has filled them. The caller computes their keys with the format's code and merges them; once the rows are filled the
--- second part reads nothing (package_versions_by_key holds the NULL keys).
+-- NULL sort_key: rows written before migration 00116, or whose key a later step cleared because the format's answer changed. The caller
+-- computes their keys with the format's code and merges them; on a database without such a row the second part reads nothing
+-- (package_versions_by_key holds the NULL keys).
 (SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
    FROM package_versions pv
   WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL
@@ -952,8 +952,8 @@ SELECT c.i::int AS idx
 
 -- name: PackageViewImageUnkeyed :many
 -- The list by content (Q-API-432, Q-API-430): the visible version rows of one holder without a stored key that name the given contents,
--- which PackageViewImageSeen cannot place; the caller gives each the key its format gives it. Empty once the background migration
--- version_sort_key has filled the rows (package_versions_by_document holds the NULL keys).
+-- which PackageViewImageSeen cannot place; the caller gives each the key its format gives it. Empty on a database without such a row
+-- (package_versions_by_document holds the NULL keys).
 SELECT s.version::text AS version, s.created_at, s.document_sha256::bytea AS digest
   FROM package_versions s
  WHERE s.package_id = sqlc.arg(package_id)::bigint AND s.trashed_at IS NULL AND s.document_sha256 = ANY(sqlc.arg(digests)::bytea[])

@@ -23,7 +23,7 @@ func Runtimes(metadata []byte) []runtimes.Need {
 		return nil
 	}
 	var frameworks []string
-	if c := m.Contents; c != nil && !c.Unreadable {
+	if c := m.Contents; c != nil {
 		frameworks = c.Frameworks
 	}
 	if len(frameworks) == 0 {
@@ -56,13 +56,4 @@ func RuntimeSource(ctx context.Context, qs *q.Queries, versionIDs []int64) (map[
 		out[r.VersionID] = Runtimes(r.Metadata)
 	}
 	return out, nil
-}
-
-// putRuntimes writes the runtimes of a version again from its stored metadata, in the transaction of qs: after its file list was read.
-func putRuntimes(ctx context.Context, qs *q.Queries, versionID int64) error {
-	needs, err := RuntimeSource(ctx, qs, []int64{versionID})
-	if err != nil {
-		return err
-	}
-	return runtimes.Put(ctx, qs, versionID, needs[versionID])
 }

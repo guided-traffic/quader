@@ -6,7 +6,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/config"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
-	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 )
 
 // TestR_ARCH_016_TheContentsReadsHaveAQueueOfTheirOwn: the replica's registry puts the reads of a stored package's contents, and
@@ -31,7 +30,7 @@ func TestR_ARCH_016_TheContentsReadsHaveAQueueOfTheirOwn(t *testing.T) {
 		}
 	}
 	slices.Sort(inContents)
-	if want := []string{debdata.ContentsJobKind, nugetdata.ContentsJobKind}; !slices.Equal(inContents, want) {
+	if want := []string{debdata.ContentsJobKind}; !slices.Equal(inContents, want) {
 		t.Errorf("the queue contents holds %v, want %v", inContents, want)
 	}
 	for _, k := range []string{KindBastionCatalogue, KindStatusBadges} {

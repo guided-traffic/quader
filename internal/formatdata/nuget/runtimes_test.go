@@ -22,7 +22,6 @@ func TestR_VULN_038_ANuGetVersionDeclaresItsTargetFrameworks(t *testing.T) {
 		"netstandard runs everywhere": {`{"contents":{"frameworks":["net462","netstandard2.0"],"build":[],"analyzers":[],"scripts":[]}}`, nil},
 		"groups when no folder":       {`{"dependencyGroups":[{"targetFramework":".NETFramework4.6.2"},{"targetFramework":"net8.0"},{}]}`, []runtimes.Need{{Product: "dotnetfx", Declared: "net462"}, {Product: "dotnet", Declared: "net8.0"}}},
 		"folders win over groups":     {`{"contents":{"frameworks":["netcoreapp3.1"],"build":[],"analyzers":[],"scripts":[]},"dependencyGroups":[{"targetFramework":"net45"}]}`, []runtimes.Need{{Product: "dotnet", Declared: "netcoreapp3.1"}}},
-		"an unreadable file list":     {`{"contents":{"frameworks":[],"build":[],"analyzers":[],"scripts":[],"unreadable":true},"dependencyGroups":[{"targetFramework":"net8.0"}]}`, []runtimes.Need{{Product: "dotnet", Declared: "net8.0"}}},
 		"no runtime of the data":      {`{"contents":{"frameworks":["monoandroid10","uap10.0"],"build":[],"analyzers":[],"scripts":[]}}`, nil},
 		"nothing":                     {`{}`, nil},
 		"not json":                    {`[`, nil},

@@ -34,9 +34,8 @@ type ViewAdapter interface {
 	// Compare wherever Compare is not zero, and two different strings have two different keys. The host stores it with every
 	// version row, so that the version list in the order of the versions and the latest version of a package are read by an index.
 	// It is built with internal/formats/versionkey: a string that is no version is [versionkey.NotVersion] and its bytes. A stored
-	// key is recomputed only when it is missing: the background migration version_sort_key fills a row without one (Q-HA-492) and
-	// the reads give such a row this key meanwhile (Q-API-430). A change of the encoding is therefore a migration step that sets the
-	// format's stored keys to NULL; the next worker that starts queues the fill again.
+	// key is never recomputed: the reads give a row without one this key (Q-API-430). A change of the encoding is therefore a
+	// migration step that sets the format's stored keys to NULL.
 	SortKey(version string) []byte
 	// Prerelease reports whether a version is a pre-release of the format (R-API-029, Q-API-433): a version the format ranks (SortKey of
 	// the class [versionkey.Version]) that its ecosystem's clients pass over for a release unless asked for it. It is false for a string

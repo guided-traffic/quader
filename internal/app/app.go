@@ -45,7 +45,6 @@ import (
 	"github.com/guided-traffic/quader/internal/observability/health"
 	"github.com/guided-traffic/quader/internal/packages/readme"
 	"github.com/guided-traffic/quader/internal/packages/remotedescribe"
-	"github.com/guided-traffic/quader/internal/packages/sortkey"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 	"github.com/guided-traffic/quader/internal/remotecache"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -204,10 +203,8 @@ type App struct {
 	// catalogue is the builder of the Bastions' public catalogues, the job bastion-catalogue's (wire_bastion_catalogue.go).
 	catalogue late[catalogueRuntime]
 	// badges is the store and the reader of the job status-badges (wire_status_badges.go).
-	badges late[statusBadgeRuntime]
-	host   late[formats.Host]
-	// sortKeys is the background migration version_sort_key (Q-HA-492).
-	sortKeys late[*sortkey.Fill]
+	badges   late[statusBadgeRuntime]
+	host     late[formats.Host]
 	ociSweep late[*ocidata.Sweeper]
 	// remoteCache is the cleaner of the task remote-cache-cleanup (wire_remote_cache.go).
 	remoteCache late[*remotecache.Cleaner]
@@ -226,8 +223,6 @@ type App struct {
 	debDescribe late[jobs.Handler]
 	// debContents is the handler of the job deb-contents, which reads a package file's data archive (wire_remote_describe.go).
 	debContents late[jobs.Handler]
-	// nugetContents is the handler of the job nuget-contents, which reads a stored package's file list (wire_remote_describe.go).
-	nugetContents late[jobs.Handler]
 	// nugetDescribe is the handler of the job nuget-remote-describe, which writes a cached version's deprecation from the registration
 	// (wire_remote_describe.go).
 	nugetDescribe late[jobs.Handler]

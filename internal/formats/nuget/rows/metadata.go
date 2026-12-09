@@ -42,8 +42,8 @@ type Metadata struct {
 	// and taken from the upstream's registration for a remote's cached one (R-NUGET-036), in the registration's shape.
 	Deprecation *Deprecation `json:"deprecation,omitempty"`
 	// Contents is not of the .nuspec either: what the file list of the package says (R-NUGET-038, R-NUGET-039), read from the names
-	// of its central directory at ingestion and at a remote's fill. Absent for a version stored before the reader existed, which the
-	// task describe queues for nuget-contents.
+	// of its central directory at ingestion and at a remote's fill. Absent for a version stored before the reader existed, which shows
+	// none of these facts (no data migration path before the first stable release).
 	Contents *Contents `json:"contents,omitempty"`
 }
 
@@ -59,9 +59,6 @@ type Contents struct {
 	// Scripts are the PowerShell scripts Visual Studio runs for a packages.config project (tools/init.ps1, install.ps1, uninstall.ps1).
 	Scripts []string `json:"scripts"`
 	More    int      `json:"more,omitempty"`
-	// Unreadable says that the reader of a version stored before it refused the stored package within its bounds of today: the
-	// lists say nothing, and the screens show none of them.
-	Unreadable bool `json:"unreadable,omitempty"`
 }
 
 // Deprecation is a version's deprecation in the shape of the registration's catalog entry (R-NUGET-036): at least one reason, an

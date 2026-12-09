@@ -1358,9 +1358,9 @@ func (s *Service) keyBatch(ctx context.Context, a Adapter, ks []keysetQuery, at 
 
 // keyRows appends a batch of the package's version rows after the key at, in the order of the keys, to out, and reports how many of
 // them carry a stored key. The statement returns the rows without a stored key after them, every visible one of the package (rows
-// written before migration 00116 or by a replica of the release before it, until the background migration version_sort_key has filled
-// them, Q-API-430): each gets the key a's format gives it, the one the fill stores, and is kept when it lies after at. So such a row
-// takes its place in the order of the versions on every page, and none is dropped or listed twice.
+// written before migration 00116, or whose key a later step cleared because the format's answer changed, Q-API-430): each gets the key
+// a's format gives it, the one the package writer stores, and is kept when it lies after at. So such a row takes its place in the order
+// of the versions on every page, and none is dropped or listed twice.
 func keyRows(ctx context.Context, qs *q.Queries, a Adapter, k keysetQuery, at []byte, n int, out []pageKey) ([]pageKey, int, error) {
 	keyed := 0
 	add := func(version string, created time.Time, key, digest []byte) {

@@ -12193,7 +12193,7 @@ export interface components {
          *     `data_migration_<name>` on a worker. Its state comes from its completion record and from the newest job of its kind.
          */
         BackgroundMigration: {
-            /** @example version_sort_key */
+            /** @example backfill_package_tags */
             name: string;
             /** @description The release that introduced it; it starts once every live replica runs that release or a newer one. */
             release: string;

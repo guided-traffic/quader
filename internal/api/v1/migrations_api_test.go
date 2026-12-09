@@ -49,7 +49,7 @@ func TestGetMigrationStatus(t *testing.T) {
 		Applied: []postgres.AppliedInfo{{Version: 57, Name: "00057_package_tags", Class: "expand", Release: "0.4.0", AppliedAt: applied, DurationMs: 412}},
 		Background: []postgres.BackgroundInfo{
 			{Name: "backfill_package_tags", Release: "0.4.0", State: postgres.BackgroundRunning, Processed: 120000, EstimatedTotal: &total, StartedAt: &started},
-			{Name: "version_sort_key", Release: "0.123.0", State: postgres.BackgroundPending},
+			{Name: "rehash_items", Release: "0.4.0", State: postgres.BackgroundPending},
 		},
 		Servable: true,
 	}

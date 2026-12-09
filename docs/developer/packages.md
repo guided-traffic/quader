@@ -16,9 +16,9 @@ the client setup page of the admin UI ([web-ui.md](web-ui.md#package-screens-and
   format's `ViewAdapter` over its data port (Q-API-166). The order is also stored: every version row carries the format's sort key
   (`ViewAdapter.SortKey`, bytewise the order of `Compare`) and its pre-release answer (`ViewAdapter.Prerelease`, Q-API-433), which the host's package writer writes, so that
   PostgreSQL orders the versions by an index ([Q-API-429](../spec/api-and-ui.md#q-api-429--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row)).
-  A row may lack the key (written before migration 00116, or by a replica of the release before it during an upgrade): the reads give it the
-  key its format gives it ([Q-API-430](../spec/api-and-ui.md#q-api-430--a-version-row-without-a-stored-sort-key-is-ordered-by-the-key-its-format-gives-it)),
-  and the background migration `version_sort_key` fills it ([below](#the-fill-of-the-sort-keys-q-ha-492)).
+  A row may lack the key (written before migration 00116, or cleared by a step that changed a format's answer): the reads give it the
+  key its format gives it ([Q-API-430](../spec/api-and-ui.md#q-api-430--a-version-row-without-a-stored-sort-key-is-ordered-by-the-key-its-format-gives-it),
+  [below](#versions-without-a-stored-key-q-api-430)).
 - **The server never builds an address from the `Host` of a request**, and never puts a token into a snippet (Q-API-168).
 - **A hidden thing and a missing thing look the same**: `404`, the same problem body.
 
@@ -29,7 +29,6 @@ the client setup page of the admin UI ([web-ui.md](web-ui.md#package-screens-and
 | [internal/api/v1/packages_api.go](../../internal/api/v1/packages_api.go) | The seven handlers; `PackageServices`; the request's scope (`packageScope`); `writeTagged`; the download URL; `GetClientSetup` and `publishTarget` |
 | [internal/api/v1/setup_snippets.go](../../internal/api/v1/setup_snippets.go) | Runs a format's `SetupTemplate`s: the credential modes, the package substitution, `shellQuote`, the snippet ids, the token-shape check |
 | [internal/packages/view/](../../internal/packages/view) | The read model (domain layer): `Service` (`Scope`, `List`, `Package`, `Versions`, `Version`, `ReadmeOf`), `Topology` (the repositories by database ID, which virtual repository contains which, the name of an ID), `ID`/`ParseID`, the `Adapter` interface and the value types |
-| [internal/packages/sortkey/](../../internal/packages/sortkey) | The background migration `version_sort_key` (Q-HA-492): `Fill` with `Enqueue` and `Run`, `Background`, `JobSpec` ([below](#the-fill-of-the-sort-keys-q-ha-492)) |
 | [internal/packages/readme/](../../internal/packages/readme) | The README renderer: goldmark, bluemonday, the finishing pass, `HeadingSlug`, `Version`, `PolicyHash` |
 | [internal/legaltext/](../../internal/legaltext) | The imprint and the privacy notice (R-UI-225): `Build` renders each text once over a renderer the caller hands in, `Pages.For` chooses a locale's text or the other language's; standard library only, shared by the main installation ([wire_legal.go](../../internal/app/wire_legal.go), [legal_api.go](../../internal/api/v1/legal_api.go)) and the Bastion ([internal/bastion/legal](../../internal/bastion/legal)) |
 | [internal/authz/visible.go](../../internal/authz/visible.go) | `ReadScoper`, `ReadScope`, `ReadShape` (`ReadAll`, `ReadNone`, `ReadRows`): the classification of a repository for a listing |
@@ -183,7 +182,7 @@ the format decides what that holds.
 **The runtimes a version declares** follow the same path ([vulnerabilities.md](vulnerabilities.md#the-end-of-life-of-a-runtime-r-vuln-038-r-vuln-056),
 R-VULN-038): [internal/packages/runtimes](../../internal/packages/runtimes) keeps `package_runtimes` (migration 00209) with `Put`, `Reader`
 and `Fill`; each writer above calls the format's `Runtimes` and `runtimes.Put` beside `dependents.Put` (npm `engines.node`, NuGet's target
-frameworks, also after `nuget-contents` read a file list, Ansible's `requires_ansible`).
+frameworks, Ansible's `requires_ansible`).
 
 **Privacy and time.** The read takes the repositories of the format the scope reads, whole or row by row, and walks
 `package_dependencies_by_name (repo_id, name)` for those alone; the list's visibility (`whole`, `rows`, `withheld`) applies to each row
@@ -250,28 +249,15 @@ budget cuts the trailing commit tags into a short page, and the lead check of 64
 `TestR_API_029_AMovedTagMovesBetweenImagesOfTheListByContent` (area `oci`, about 3 s, three pushes), the `group=content` subtest of
 `TestR_API_029_VersionList` (area `packages`).
 
-## The fill of the sort keys (Q-HA-492)
+## Versions without a stored key (Q-API-430)
 
-Migration 00116 adds `package_versions.sort_key` and `prerelease` as nullable columns (a row has both or neither, the check
-`package_versions_sort_key_whole`): the key is the format's code's, and the release before it keeps writing rows without them while a
-rolling upgrade runs (R-HA-020). The background migration `version_sort_key` ([sortkey.go](../../internal/packages/sortkey/sortkey.go),
-R-HA-022) fills them:
-
-- A worker that starts calls `Fill.Enqueue` (`startSortKeyFill` in [wire_formats.go](../../internal/app/wire_formats.go)): it queues the job
-  `data_migration_version_sort_key` (queue `maintenance`, `coalesce`) unless the `system_state` key `version_sort_key_filled` exists and no row
-  lacks a key; a completion that rows without a key followed (a rollback and an upgrade again, a restore of an old backup) is deleted first, so
-  the report shows the fill pending again.
-- `Fill.Run` reads the rows without a key by id after its cursor (`VersionSortKeyBatch` in
-  [version_sort_key.sql](../../internal/meta/postgres/queries/version_sort_key.sql), index `package_versions_unkeyed`, locked with
-  `SKIP LOCKED` so it never waits for a writer), computes each key with `formathost.VersionOrder` (the function the package writer stores
-  with), writes them (`VersionSortKeyFill`, only where the key is still NULL) and saves its cursor after every batch of
-  `jobs.background_migrations.batch_size`, with `pause_between_batches` between them.
-- At the end of a pass it asks whether a row without a key is left (`VersionSortKeyUnkeyed`): a replica of the release before can still be
-  writing, or a writer held a row. Then it queues the next run a minute later and records no completion (result `waiting`); otherwise it
-  records `{"state":"filled","filled":<rows>}` under `version_sort_key_filled`. It names no release it waits for.
-
-`GET /api/v1/system/migrations` lists it as `version_sort_key` (`sortkey.Background`, `app.BackgroundMigrations`). Tests:
-`TestR_API_029_VersionsWithoutAStoredKeyKeepTheirPlaceBeforeAndAfterTheFill`
+Migration 00116 added `package_versions.sort_key` and `prerelease` as nullable columns (a row has both or neither, the check
+`package_versions_sort_key_whole`); the host's package writer writes both with every row it adds, and a migration step that changes a
+format's answer sets that format's stored keys to NULL (00123, 00126). Nothing fills a row without a key: until the first stable release
+no data migration path exists for rows an older release stored ([CLAUDE.md](../../CLAUDE.md)). The reads give such a row the key its
+format gives it, merged into the keyset by `keyRows` ([service.go](../../internal/packages/view/service.go)) from the second part of each
+statement of [package_view.sql](../../internal/meta/postgres/queries/package_view.sql); on a database without such a row that part reads
+nothing. Tests: `TestR_API_029_VersionsWithoutAStoredKeyKeepTheirPlace`
 ([versions_unkeyed_test.go](../../test/integration/packages/versions_unkeyed_test.go)) and
 `TestR_HA_020_TheSortKeyStepPassesOnADatabaseOfThePreviousRelease`
 ([version_sort_key_test.go](../../test/integration/postgres/version_sort_key_test.go)).

@@ -568,7 +568,7 @@ Metadata extracted from the `.nuspec` into `nuget_version.metadata`:
 | `repository` | `repository` element: `type`, `url`, `branch`, `commit` | UI |
 | `dependencyGroups` | `dependencies/group` with `targetFramework` (verbatim) and each `dependency` `id` and `version` (verbatim range); a flat `dependencies` list becomes one group without `targetFramework` | registration |
 | `packageTypes` | `packageTypes/packageType` `name` and `version`; none declared means `Dependency` | search filter, symbol checks |
-| `contents` | not of the `.nuspec`: what the archive's file list says, `frameworks`, `build`, `analyzers`, `scripts` (at most 20 names each) and `more`, read at ingestion and at a remote's fill, or by the job `nuget-contents` (R-NUGET-038, R-NUGET-039) | UI |
+| `contents` | not of the `.nuspec`: what the archive's file list says, `frameworks`, `build`, `analyzers`, `scripts` (at most 20 names each) and `more`, read at ingestion and at a remote's fill (R-NUGET-038, R-NUGET-039) | UI |
 | `deprecation` | not of the `.nuspec`: `reasons`, `message`, `alternatePackage` (`id`, `range`), set through the management operation or taken from a remote's upstream registration (R-NUGET-036) | registration, search, UI |
 
 Storage layout. Canonical paths inside a NuGet repository, as seen through `/files/<projectKey>/<repoKey>/`;
@@ -3019,17 +3019,14 @@ links, in the same note, with the format's own sentence and the files, as text:
 The file list is read once, at ingestion and at a remote's fill, from the names of the central directory the reader of R-NUGET-005 checked
 (no name that climbs, a bounded count and length); no entry is inflated and nothing is unpacked to disk. Each list keeps 20 names and
 counts the rest. It is stored as the member `contents` of `nuget_version.metadata` (jsonb; no migration). A version stored before the
-reader existed has none and shows none of these facts until the job `nuget-contents` read its stored package: the task `describe`
-queues it for every live version, local or remote, whose metadata has no `contents`, in its batches and under its bounds, and the job
-(queue `contents`, [Q-ARCH-1079](../architecture.md#q-arch-1079--the-reads-of-a-stored-packages-contents-have-a-queue-of-their-own)) opens the stored `.nupkg` with ranged reads of its end record and central directory and writes the member once
+reader existed has none and shows none of these facts: nothing reads it later, since pre-alpha keeps no data migration path
 ([Q-NUGET-158](#q-nuget-158--the-file-list-is-read-from-the-central-directory-at-ingestion-and-by-a-job-for-a-version-stored-before)).
 
 Acceptance criteria:
 
 - Unit (`nuget`, milliseconds): the build logic, the analyzers and the scripts of a file list and its bound
   (`TestR_NUGET_039_WhatRunsWhenAProjectUsesThePackage`).
-- Integration (`nuget`, under a second): a version without the member is selected, its job queued once, read and written, and nothing is
-  left (`TestR_NUGET_039_AVersionStoredBeforeTheReaderIsReadByItsJob`); the members on a replica of the role `api` (R-NUGET-038's case).
+- Integration (`nuget`, under a second): the members on a replica of the role `api` (R-NUGET-038's case).
 - Web unit (`package-version.spec.ts`): the three notes with their files, none for a package that runs nothing.
 
 ## Used by
@@ -6077,6 +6074,10 @@ are not applied here, as for the README of the same page ([H-2230](../../securit
 ### Q-NUGET-158 · The file list is read from the central directory at ingestion, and by a job for a version stored before
 
 Status: **Decided by the development agent** on 2026-11-26 — selected from the options below; it stands until the owner objects.
+**Revised on 2026-12-09** ([Q-ARCH-341](../architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)):
+pre-alpha keeps no data migration path ([CLAUDE.md](../../../CLAUDE.md)), so the job `nuget-contents` that read the file list of a version
+stored before the reader is removed with its entry in the task `describe`, its statements and its test; such a version shows none of the
+facts. The ingestion and a remote's fill read the list as before.
 
 Context: R-NUGET-038, R-NUGET-039. The frameworks and what runs are facts of the archive's names; the ingestion opens the archive anyway.
 

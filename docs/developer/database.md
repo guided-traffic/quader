@@ -200,8 +200,8 @@ live replica runs a release below its `requires-app` (the contract guard), and o
 3. A table with a blob reference: column `blob_sha256`, FK to `blobs`, index, both triggers
    (`TestBlobReferenceRules`).
 4. Backfills are background data migrations (R-HA-022), not migration steps
-   ([below](#background-data-migrations)). The one exception is the fill of folded text, which
-   `quader migrate` runs after its steps (rule 8).
+   ([below](#background-data-migrations)); until the first stable release none exists for rows an older release stored
+   ([CLAUDE.md](../../CLAUDE.md)). The one exception is the fill of folded text, which `quader migrate` runs after its steps (rule 8).
 5. A step may drop, rename or tighten what it needs; nothing has to stay for the previous release. Mark it
    `-- quader:phase contract` with `requires-app` only when the runner shall refuse it while older replicas are live.
    A contract step that removes what a background data migration converts names it with `requires-background <name>`; the
@@ -280,15 +280,14 @@ from its completion record (`BackgroundMigration.Processed`), which outlives the
 any run of the kind (`BackgroundMigrationJob` in [migration.sql](../../internal/meta/postgres/queries/migration.sql)).
 
 `app.BackgroundMigrations()` ([migration_report.go](../../internal/app/migration_report.go)) lists the declarations of the binary;
-`quader migrate` passes them to the guard and the report, the `api` role to the report. Today it holds one: `version_sort_key`
-(`sortkey.Background`, [packages.md](packages.md#the-fill-of-the-sort-keys-q-ha-492)), which fills the sort key of the version rows
-written without one (Q-HA-492). Until the first stable release a backfill exists only where a schema step needs it: no data migration
-path for rows an older release stored ([CLAUDE.md](../../CLAUDE.md)). How to add one:
+`quader migrate` passes them to the guard and the report, the `api` role to the report. It holds none: until the first stable release
+no data migration path exists for rows an older release stored ([CLAUDE.md](../../CLAUDE.md), Q-ARCH-341); the last one, the fill of
+the versions' sort keys, went on 2026-12-09. The mechanism stays for the first stable release. How to add one:
 
 1. Run it as a job kind `data_migration_<name>` that records its completion in a `system_state` key, and start it only once every
    live replica runs its release (`postgres.ReplicasUpTo`), or, when a row of the old shape is recognizable in the data (a column
-   that is NULL), record the completion only after a pass that finds no such row and queue the next run otherwise, as
-   [sortkey.go](../../internal/packages/sortkey/sortkey.go) does (Q-HA-492).
+   that is NULL), record the completion only after a pass that finds no such row and queue the next run otherwise. Its pacing keys
+   (`jobs.background_migrations.batch_size`, `pause_between_batches`, R-HA-022) come with it.
 2. Declare it next to the job (`Name`, `Release`, `DoneKey`, optionally `Processed`) and add it to `app.BackgroundMigrations()`.
    `TestBackgroundMigrations` ([migration_report_test.go](../../internal/app/migration_report_test.go)) checks that the
    declarations are valid and that every `requires-background` of the embedded steps names one of them.
@@ -1273,8 +1272,8 @@ partial indexes `remote_cache_entries_tag_latest_release` and `remote_cache_entr
 tag_sort_key)` that `PackageViewLatest` walks for a remote image's highest release and highest pre-release; the views `oci_remote_tags` and
 `package_version_listing` with the remote tag's flag (a new last column of the former); and it sets `sort_key` and `prerelease` to NULL on
 the version rows whose answer changes (an OCI tag the rule calls a pre-release, an Ansible version with a pre-release part, both stored as
-none), which the background migration `version_sort_key` fills again at the next start (the reads give such a row its format's key
-meanwhile, Q-API-430). `TestR_HA_020_ThePrereleaseStepRefillsTheRowsWhoseAnswerChanged` (area `postgres`) migrates a database of the
+none); the reads give such a row its format's key (Q-API-430). `TestR_HA_020_ThePrereleaseStepClearsTheRowsWhoseAnswerChanged` (area
+`postgres`) migrates a database of the
 release before it; the SQL-against-Go table of `TestR_API_010_APageOfARemotesTagsReadsNoTagPastItsLimit` (area `ociremote`) holds the
 function equal to the format's answer.
 
@@ -1296,8 +1295,8 @@ the column for local rows.
 (`latest`, `main`, `sha-5ccfd1a`) a string its format does not rank, `versionkey.NotVersion` ([api-and-ui.md](../spec/api-and-ui.md)
 Q-API-431, [formats/oci.md](../spec/formats/oci.md) Q-OCI-269). It replaces `oci_tag_sort_key` (the one of 00116); writes the remote tag
 entries whose generated `tag_sort_key` has the old class (0x01 0x00) again (`UPDATE … SET path = path`: `ALTER COLUMN … SET EXPRESSION` needs
-PostgreSQL 17); sets `sort_key` and `prerelease` of the local OCI version rows of the old class to NULL, which the background migration
-`version_sort_key` fills again with the format's key (the reads give such a row that key meanwhile, Q-API-430); and adds the two partial
+PostgreSQL 17); sets `sort_key` and `prerelease` of the local OCI version rows of the old class to NULL, which the reads give the
+format's key (Q-API-430); and adds the two partial
 indexes of the second part of the order of the versions, `package_versions_unranked (package_id, created_at, version COLLATE "C")` and
 `remote_cache_entries_tag_unranked (repo_id, tag_name, fetched_at, tag)`, both `WHERE … sort_key < '\x01'`.
 `TestR_HA_020_TheUnrankedVersionsStepPassesOnADatabaseOfThePreviousRelease` (area `postgres`) migrates a database of the release before it.

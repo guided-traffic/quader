@@ -2677,26 +2677,6 @@
     "jobs": {
       "additionalProperties": false,
       "properties": {
-        "background_migrations": {
-          "additionalProperties": false,
-          "properties": {
-            "batch_size": {
-              "default": 1000,
-              "minimum": 1,
-              "type": "integer",
-              "x-quader-env": "QUADER_JOBS_BACKGROUND_MIGRATIONS_BATCH_SIZE"
-            },
-            "pause_between_batches": {
-              "default": "100ms",
-              "pattern": "^[0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))*$|^0$",
-              "type": "string",
-              "x-quader-env": "QUADER_JOBS_BACKGROUND_MIGRATIONS_PAUSE_BETWEEN_BATCHES",
-              "x-quader-minimum": "0s",
-              "x-quader-type": "duration"
-            }
-          },
-          "type": "object"
-        },
         "exclude_queues": {
           "default": [],
           "description": "Queues this worker does not claim; empty: none. Mutually exclusive with queues. As an environment variable the list is written as JSON, for example QUADER_JOBS_EXCLUDE_QUEUES='[\"index\",\"mirror\"]'.",
@@ -2761,7 +2741,7 @@
           "properties": {
             "contents": {
               "default": 4,
-              "description": "The reads of a stored package's contents, the jobs deb-contents and nuget-contents (formats/debian.md R-DEB-039, formats/nuget.md R-NUGET-038, R-NUGET-039; architecture.md Q-ARCH-1079): a queue of its own, so that many large uploads delay only other contents reads, never the default queue's work.",
+              "description": "The reads of a stored package's contents, the job deb-contents (formats/debian.md R-DEB-039; architecture.md Q-ARCH-1079): a queue of its own, so that many large uploads delay only other contents reads, never the default queue's work.",
               "minimum": 0,
               "type": "integer",
               "x-quader-env": "QUADER_JOBS_WORKERS_CONTENTS"

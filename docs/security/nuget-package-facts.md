@@ -9,8 +9,7 @@ This page describes what a `.nupkg` can make a NuGet version's page show beyond 
 read from the archive's file list, and the icon and the licence file, read out of the stored package. Two parties write the package and
 neither is trusted: an **uploader** who holds `deploy` on a local repository, and the **upstream** of a remote repository. The reader is any
 caller who may read the version. The bounds of the archive itself are R-NUGET-005's, on [nuget-publish.md](nuget-publish.md). The code is
-[nupkg/contents.go](../../internal/formats/nuget/nupkg/contents.go) (the names), [contents.go](../../internal/formatdata/nuget/contents.go)
-(the job of a version stored before), `ViewEmbedded` of [view.go](../../internal/formats/nuget/view.go) and
+[nupkg/contents.go](../../internal/formats/nuget/nupkg/contents.go) (the names), `ViewEmbedded` of [view.go](../../internal/formats/nuget/view.go) and
 [package_embedded_api.go](../../internal/api/v1/package_embedded_api.go) (the two operations).
 
 ## The file list
@@ -19,8 +18,7 @@ caller who may read the version. The bounds of the archive itself are R-NUGET-00
 |---|---|---|---|
 | 1 | Only the names of the central directory are read, the ones `nupkg.Open` checked: no absolute name, no drive, no `..` segment, no control character, at most 65,535 entries and 4,096 bytes a name; no entry is inflated and nothing is written to disk | `nupkg.ContentsOf` | A name is a label |
 | 2 | Each list (frameworks, build logic, analyzers, scripts) keeps 20 names; a name over 256 bytes is counted, not kept; a framework is kept only in the shape of a framework folder | `keep`, `tfmShape` | A package of a million names stores 80 and a count |
-| 3 | A version stored before is read by the job `nuget-contents` in the queue `contents` (its slots `jobs.workers.contents`), one version a job, coalesced, with ranged reads of the end record and the central directory and no transaction open while it reads | `ReadContents` | A read costs a worker slot and two ranged reads |
-| 4 | The screens show the names as text in the code font; nothing builds a link or a path from them | `package-version.html` | A name that looks like markup is shown as written |
+| 3 | The screens show the names as text in the code font; nothing builds a link or a path from them | `package-version.html` | A name that looks like markup is shown as written |
 
 ## The icon and the licence file
 

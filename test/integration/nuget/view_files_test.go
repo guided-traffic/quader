@@ -4,16 +4,10 @@ package nuget
 
 import (
 	"bytes"
-	"context"
-	"crypto/sha256"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/audit"
-	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
-	"github.com/guided-traffic/quader/internal/jobs"
-	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -117,49 +111,4 @@ func TestR_NUGET_038_TheFactsAndTheEmbeddedFilesOnAReplicaOfTheRoleAPI(t *testin
 			t.Errorf("setup %d %s", s.Status, s.Body)
 		}
 	})
-}
-
-// TestR_NUGET_039_AVersionStoredBeforeTheReaderIsReadByItsJob: a version whose metadata has no file list is selected by the task
-// describe's NuGet entry, its job reads the names of the stored package's central directory and writes the list once, and the
-// store then holds nothing left to read. Cost: one push and a ranged read of a package of a few hundred bytes, well under a second.
-func TestR_NUGET_039_AVersionStoredBeforeTheReaderIsReadByItsJob(t *testing.T) {
-	e := newWriteEnv(t)
-	a := e.replica("web-a")
-	pkg := richPackage(t, "Acme.Old", png)
-	e.mustPush(a, "nuget-local", e.tokDev, pkg)
-	vid := e.st.Number(`SELECT version_id FROM nuget_version WHERE lower_id = 'acme.old'`)
-	e.st.Exec(`UPDATE nuget_version SET metadata = metadata - 'contents' WHERE version_id = $1`, vid)
-
-	db, err := postgres.Open(context.Background(), e.st.DatabaseConfig(), "nuget-contents", "worker", testenv.Quiet())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(db.Close)
-	sum := sha256.Sum256(pkg)
-	reg := jobs.NewRegistry()
-	nugetdata.RegisterContentsJob(reg, nil)
-	reg.Freeze()
-	st, err := nugetdata.New(nugetdata.Options{DB: db, Recorder: audit.Nop{}, Blobs: blobBytes{string(sum[:]): pkg}, Jobs: jobs.NewQueue(jobs.QueueOptions{Registry: reg})})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, port := context.Background(), nugetdata.ContentsPort{S: st}
-	if left, err := port.HasUndescribed(ctx); err != nil || !left {
-		t.Fatalf("left %v %v", left, err)
-	}
-	if next, queued, done, err := port.QueueUndescribed(ctx, 0, 100, 200); err != nil || queued != 1 || !done || next != vid {
-		t.Fatalf("queued %d done %v next %d (want %d): %v", queued, done, next, vid, err)
-	}
-	if n := e.st.Number(`SELECT count(*) FROM job WHERE kind = 'nuget-contents' AND dedup_key = 'nuget-contents:' || $1::bigint`, vid); n != 1 {
-		t.Errorf("jobs %d", n)
-	}
-	if err := st.ReadContents(ctx, vid); err != nil {
-		t.Fatal(err)
-	}
-	if got := e.st.Text(`SELECT metadata -> 'contents' ->> 'build' FROM nuget_version WHERE version_id = $1`, vid); got != `["build/Acme.Old.targets"]` {
-		t.Errorf("build %s", got)
-	}
-	if left, err := port.HasUndescribed(ctx); err != nil || left {
-		t.Errorf("left after the job: %v %v", left, err)
-	}
 }

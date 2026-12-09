@@ -16,8 +16,8 @@ import (
 
 // TestR_HA_020_TheUnrankedVersionsStepPassesOnADatabaseOfThePreviousRelease: the step that makes an image tag that is no version a
 // string its format does not rank (api-and-ui.md Q-API-431, formats/oci.md Q-OCI-269) migrates a database the release before it filled
-// (R-HA-020): a local OCI tag of the old class (0x01 0x00) loses its key and flag, which the background migration version_sort_key fills
-// again with the format's (Q-HA-492, Q-API-430), a version tag and an npm version keep theirs, and a remote's tag entry of the old class is
+// (R-HA-020): a local OCI tag of the old class (0x01 0x00) loses its key and flag, so the reads give it the format's (Q-API-430), a
+// version tag and an npm version keep theirs, and a remote's tag entry of the old class is
 // written again, so its generated key is the new function's. One tiny row of each on a database of its own; about 3 s.
 func TestR_HA_020_TheUnrankedVersionsStepPassesOnADatabaseOfThePreviousRelease(t *testing.T) {
 	st := getStack(t)
