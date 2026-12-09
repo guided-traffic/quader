@@ -38,6 +38,9 @@ func (s *Server) GetCiEveryJob(w http.ResponseWriter, r *http.Request, issuer st
 // PutCiEveryJob implements PUT /api/v1/ci/issuers/{issuer}/every-job.
 func (s *Server) PutCiEveryJob(w http.ResponseWriter, r *http.Request, issuer string, _ gen.PutCiEveryJobParams) {
 	svc, err := s.ciMappingService()
+	if err == nil {
+		err = refuseExternalIssuer(r.Context())
+	}
 	var pre Precondition
 	if err == nil {
 		pre, err = ParseIfMatch(r)

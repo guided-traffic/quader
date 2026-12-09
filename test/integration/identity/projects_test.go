@@ -407,6 +407,10 @@ func TestR_AUTHZ_026_OwnerServiceAccountsAndTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 	wandaTok, devonTok := a.ownerToken(wanda), a.ownerToken(devon)
+	// An administrator who becomes external in the last step.
+	erika := a.user("erika")
+	e.bindAdmin(erika.ID)
+	erikaTok := a.ownerToken(erika)
 	s := a.serve(e, nil)
 
 	t.Run("R-AUTHZ-026 an Owner creates an account of its project and only of it", func(t *testing.T) {
@@ -537,6 +541,31 @@ func TestR_AUTHZ_026_OwnerServiceAccountsAndTokens(t *testing.T) {
 		}
 		want(t, s.call(del, "/api/v1/projects/web/service-accounts/web-ci", wandaTok, nil), 204, "")
 		want(t, s.call(get, "/api/v1/projects/web/service-accounts/web-ci", fx.adminToken, nil), 404, "")
+	})
+	t.Run("R-AUTHZ-026 an external Owner keeps its accounts and issues no technical token", func(t *testing.T) {
+		// Q-AUTHZ-428: a technical token reads every internal repository whoever issued it, so an external caller issues none, and
+		// no new secret of one; the account itself and every other act of the Owner stay. The flag reaches each of the user's tokens
+		// within the revocation bound.
+		for name, tok := range map[string]string{"wanda": wandaTok, "erika": erikaTok} {
+			if _, err := a.manager.UpdateUser(context.Background(), admin, name, principal.UserPatch{Expected: errs.AnyRevision, External: ptr(true)}); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, name+" external", revocationBound, func() bool {
+				res, err := a.bearer(tok, "/api/v1/auth/whoami")
+				return err == nil && res.Principal.External
+			})
+		}
+		want(t, s.call(post, "/api/v1/projects/web/service-accounts", wandaTok, map[string]any{"name": "web-partner"}), 201, "")
+		path := "/api/v1/projects/web/service-accounts/web-partner/technical-tokens"
+		want(t, s.call(post, path, wandaTok, map[string]any{"name": "deploy", "ttlSeconds": 3600}), 403, "external_cannot_issue")
+		want(t, s.call(post, path+"/deploy/secrets", wandaTok, nil), 403, "external_cannot_issue")
+		// An administrator who is not external issues it; one who is external neither issues nor rotates.
+		rp := s.call(post, path, fx.adminToken, map[string]any{"name": "deploy", "ttlSeconds": 3600})
+		want(t, rp, 201, "")
+		want(t, s.call(post, path, erikaTok, map[string]any{"name": "nightly", "ttlSeconds": 3600}), 403, "external_cannot_issue")
+		want(t, s.call(post, "/api/v1/tokens/"+str(rp.json(t), "secretId")+"/rotate", erikaTok, nil), 403, "external_cannot_issue")
+		// Revoking stays.
+		want(t, s.call(del, "/api/v1/projects/web/service-accounts/web-partner/tokens", wandaTok, nil), 204, "")
 	})
 }
 

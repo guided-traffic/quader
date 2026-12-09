@@ -27,7 +27,7 @@ import { asApiError } from '../../shared/paged-resource';
 import { HasUnsavedChanges } from '../../shared/unsaved-guard';
 import { ProjectNeeds, ciWriteState } from '../projects/project-access';
 import { Needs } from '../../shared/access/needs';
-import { CiWarnings, DelegationScope, UnconfirmedNote, changedMembers, ciRoutes, overwriteBody } from './ci-common';
+import { CiWarnings, DelegationScope, UnconfirmedNote, changedMembers, ciExternalNote, ciRoutes, overwriteBody } from './ci-common';
 import { DelegationPin, delegationPins, outsideDelegationText } from './delegation-words';
 import { OwnRights, heldActions, heldRepositories, holdsEverywhere, outsideOwnRightsText } from './own-rights-words';
 import { SessionApi } from '../../api/session-api';
@@ -274,9 +274,12 @@ export class MappingEditor implements HasUnsavedChanges {
   /** The bounds of the screen: the system administrators', or the Owners' of the project. */
   protected readonly state = computed(() => ciWriteState(this.session, this.project() ?? ''));
   /** The delegate writes its delegation's tier; the server bounds every save (R-CI-023). */
-  protected readonly writable = computed(() =>
+  protected readonly mayWrite = computed(() =>
     this.scope()?.delegate ? true : this.project() ? this.state() === 'enabled' : this.session.has('ci:write'),
   );
+  /** An external user writes no mapping, whatever its role (Q-AUTHZ-428): the editor reads only. */
+  protected readonly writable = computed(() => this.mayWrite() && !this.session.isExternal());
+  protected readonly externalNote = ciExternalNote();
   /**
    * The snippet is read by ci:read or, in a project, by its Owner (`getProjectCiSnippet`); a delegated mapping has none, since the
    * snippet's route names the mapping of the system tier.

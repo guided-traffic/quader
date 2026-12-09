@@ -11,7 +11,7 @@ import { Confirm } from '../../shared/confirm-dialog';
 import { asApiError } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 import { ProjectNeeds, ciWriteState } from '../projects/project-access';
-import { DelegationScope, ciRoutes, UnconfirmedNote } from './ci-common';
+import { DelegationScope, ciExternalNote, ciRoutes, UnconfirmedNote } from './ci-common';
 import { summarizeCondition, summarizeGrants, tierLabel } from './ci-model';
 import { ErrorNotice } from '../../shared/error-notice';
 import { Busy } from '../../shared/ui/busy';
@@ -36,7 +36,7 @@ import { localAdministratorName } from '../../shared/access/local-administrator'
   imports: [Busy, CdkMenu, CdkMenuItem, CdkMenuTrigger, RouterLink, ErrorNotice, DataTable, Help, Needs, PrincipalLine, ProjectNeeds, UnconfirmedNote],
   template: `
     <div class="toolbar">
-      @if (writable() && !blocked()) {
+      @if (writable() && !why()) {
         <a class="btn btn-confirm" [routerLink]="newLink()" [queryParams]="newQuery()" i18n="@@ci.mappings.add">New mapping</a>
       } @else {
         <button class="btn btn-confirm" type="button" disabled aria-describedby="needs-ci-mappings" i18n="@@ci.mappings.add-disabled">New mapping</button>
@@ -45,7 +45,7 @@ import { localAdministratorName } from '../../shared/access/local-administrator'
         <a class="btn btn-default" [routerLink]="testLink()" [queryParams]="testQuery()" i18n="@@ci.mappings.test-all">Test with claims</a>
       }
     </div>
-    @if (writable() && blocked(); as reason) {
+    @if (writable() && why(); as reason) {
       <p id="needs-ci-mappings" class="muted">{{ reason }}</p>
     } @else if (delegate()) {
       <!-- The delegate writes the mappings of its delegation; the server bounds each save (R-CI-023). -->
@@ -126,7 +126,9 @@ import { localAdministratorName } from '../../shared/access/local-administrator'
                 </button>
                 <ng-template #rowMenu>
                   <div class="menu" cdkMenu>
-                    <a class="menu-item" cdkMenuItem [routerLink]="mappingLink(m)" [queryParams]="linkQuery(m)" i18n="@@ci.mappings.edit">Edit</a>
+                    @if (!session.isExternal()) {
+                      <a class="menu-item" cdkMenuItem [routerLink]="mappingLink(m)" [queryParams]="linkQuery(m)" i18n="@@ci.mappings.edit">Edit</a>
+                    }
                     @if (testable()) {
                       <a class="menu-item" cdkMenuItem [routerLink]="testLink(m)" [queryParams]="testQuery(m)" i18n="@@ci.mappings.test">Test</a>
                     }
@@ -180,7 +182,7 @@ export class MappingList {
   private readonly members = signal<readonly ProjectMember[]>([]);
   private readonly confirmer = inject(Confirm);
   private readonly notifier = inject(Notifier);
-  private readonly session = inject(SessionStore);
+  protected readonly session = inject(SessionStore);
   private readonly locale = inject(LOCALE_ID);
 
   protected readonly mappings = signal<readonly CiMapping[]>([]);
@@ -197,6 +199,11 @@ export class MappingList {
   protected readonly error = signal<ApiError | null>(null);
 
   protected readonly state = computed(() => ciWriteState(this.session, this.project() ?? ''));
+  /**
+   * Why a writer creates no mapping here: first that an external user writes none (Q-AUTHZ-428), which also leaves the rows' Edit out
+   * while reading, testing and deleting stay; else the input's reason.
+   */
+  protected readonly why = computed(() => (this.session.isExternal() ? ciExternalNote() : this.blocked()));
   protected readonly writable = computed(() =>
     this.delegate() ? true : this.project() ? this.state() === 'enabled' : this.session.has('ci:write'),
   );

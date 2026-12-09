@@ -1996,6 +1996,10 @@ delegation, R-CI-023); a mapping of a project's tier is addressed under the proj
 capability holder as well, because its name is unique only within the project. The list shows every tier, each record
 with its `tier`.
 
+**An external caller writes no mapping** (R-AUTH-044, [Q-AUTHZ-428](authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)). A create or a replace in any tier, the every-job mapping's
+included, answers an external user, through its session or a token, `403 external_cannot_issue`, whatever role, capability or
+delegation it holds: the CI token a mapping gives is internal whoever wrote it. It reads, tests and deletes as before.
+
 Representation rules (closed enums, PUT as full replacement, ETag concurrency with `If-Match`
 required on PUT, lowerCamelCase on the wire) are those of R-CI-002.
 
@@ -2508,7 +2512,8 @@ covers:
 - The delegate manages mappings in the delegation's own tier through the same mapping API, with
   `?tier=delegation:<id>`. The shared authorization step admits it there (`ciDelegation: query.tier`, Q-CI-94): a caller whose user
   or one of whose groups is the delegate, through a session or a token with `admin: true`; without the parameter, or on another
-  delegation, it is refused like any caller without `ci:read` or `ci:write`. A delegated mapping:
+  delegation, it is refused like any caller without `ci:read` or `ci:write`. An external delegate writes none
+  (`403 external_cannot_issue`, R-CI-019). A delegated mapping:
   - MUST pin, at the top level, one of the delegation's IDs on the profile's repository or tenant claim: an `equals` or `in` leaf whose
     values are all the delegation's;
   - may contain inline grants only, within the delegation's repositories and actions: a repository selector is literal, and one of the

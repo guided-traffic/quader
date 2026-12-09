@@ -65,6 +65,21 @@ write: a write is always a grant's, a role's or a capability's (R-AUTHZ-033 rule
 Every row is bounded by the exposure rules of the endpoint the request arrives on (R-EP-013). H-884 and H-1052 below say what makes
 a row real.
 
+**An external user issues nothing that reads as internal**
+([Q-AUTHZ-428](../spec/authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)). A technical token
+and a CI token read every `internal` repository whoever issued them, so the rows above would let an external Owner read through its
+account what it does not read itself. `refuseExternalIssuer` ([external_issue.go](../../internal/api/v1/external_issue.go)) answers an
+external user, through its session or any of its tokens, before anything is looked up:
+
+| Act of an external user (an Owner's, a delegate's, an administrator's) | Answer |
+|---|---|
+| A technical token, a new secret of one, the rotation of a service account's token | `403 external_cannot_issue` |
+| A create or a replace of a CI mapping, in a project's, a delegation's or the system tier, and the every-job mapping | `403 external_cannot_issue` |
+| A service account, its actions, a policy that grants it, every read, test, delete and revocation | as for an internal user |
+
+A partner who owns a project asks an Owner or an administrator who is not external to issue. What was issued before the mark stays
+([H-2879](#h-2879--a-credential-issued-before-its-issuer-became-external-keeps-reading-as-internal)).
+
 ## Who decides
 
 | Decision | Who | Bound |
@@ -315,15 +330,14 @@ additions that were lost. What bounds it: a person whose identity provider's gro
 again at their next sign-in, and their personal tokens follow within the revocation bound after it. What makes it real: a restore on an installation whose partners are
 marked through a local group, followed by a partner's read of `internal` content before an administrator repairs the membership.
 
-### H-2514 · An external project Owner issues a credential that reads every `internal` repository
+### H-2879 · A credential issued before its issuer became external keeps reading as internal
 
-Component: the delegated issue of technical tokens (`technicalIssuer` in [technical_tokens_api.go](../../internal/api/v1/technical_tokens_api.go)
-asks whether the caller owns the project, never whether it is external) and the internal subject (`Subject.Internal` in
-[visibility.go](../../internal/authz/visibility.go), true for every service account). Subject: every `internal` repository of the installation.
-Who can use it: a user flagged external, by its own flag or a marked group, whom an administrator or another Owner made Owner of a project;
-nothing refuses an external user that role. Through a session it creates an account of its project or of one of its repositories and a
-technical token of it with the default scope `inherit: true`; that token reads every `internal` repository, which the Owner's own session and
-tokens do not, and so does a CI token of a project-tier mapping it writes where an issuer lets its own pipeline match (H-1052). Not live in a
-default installation, which has no external user; live where an external Owner and `internal` content exist. A repair has to decide what an
-external user's delegated credentials read: whether an external caller may issue technical tokens, create accounts and write CI mappings at
-all, or whether what it issues carries its external mark.
+Component: the check of [Q-AUTHZ-428](../spec/authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)
+(`refuseExternalIssuer` in [external_issue.go](../../internal/api/v1/external_issue.go)), which asks at the issue only. Subject: every
+`internal` repository. A technical token an Owner issued, and a CI mapping it wrote, while it was not external keep reading every
+`internal` repository after it is marked external (its own flag or a marked group, R-AUTH-044): the mark changes nothing stored, and no
+credential records that its issuer's status mattered. As an external Owner it still enables a disabled account of its project, whose
+earlier tokens then read again. What bounds it: the token's lifetime (an Owner's is at most `auth.tokens.sat.max_ttl`, Q-AUTHZ-177), and
+an administrator who marks a partner external revokes the tokens of its projects' accounts and reviews their CI mappings. Not live in a
+default installation, which has no external user; live where a partner issued credentials as an internal Owner and was marked external
+later.

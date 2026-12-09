@@ -981,6 +981,29 @@ describe('The CI identity of a project (R-UI-035)', () => {
     expect(text(sections[1]!.querySelector('tbody tr th')!)).toContain('Suspended');
     await expectAccessible(root);
   });
+
+  it('R-AUTHZ-026 an external Owner reads, tests and deletes the mappings, writes none, and reads why in the list and the editor', async () => {
+    const external = (g: Get): void => {
+      projectAdmin()(g);
+      const session = g(SessionApi) as FakeSessionApi;
+      session.meResult = { ...(session.meResult as object), capabilities: [], internal: false };
+      ci(g).mappings = [sampleMapping({ name: 'web-x', tier: 'project:web', project: 'web' })];
+    };
+    const { root, fixture } = await renderScreen(ProjectCi, { inputs: { project: 'web' }, capabilities: [], setup: external });
+    await settle(fixture);
+    const list = root.querySelector('quader-ci-mapping-list') as HTMLElement;
+    const add = buttonByText(list, 'New mapping') as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    expect(document.getElementById(add.getAttribute('aria-describedby')!)!.textContent).toContain('As an external user you write no CI mappings');
+    await expectAccessible(root);
+
+    const editor = await renderScreen(MappingEditor, { inputs: { project: 'web', issuer: 'gitlab-com', mapping: 'web-x' }, capabilities: [], setup: external });
+    await settle(editor.fixture);
+    expect(text(editor.root)).toContain('As an external user you write no CI mappings');
+    expect(editor.root.querySelector<HTMLFieldSetElement>('fieldset.plain')!.disabled).toBe(true);
+    expect(text(editor.root)).not.toContain('Save mapping');
+    expect(text(editor.root)).toContain('Test with claims');
+  });
 });
 
 describe('The project sidebar links to the CI identity (R-UI-035, R-UI-002)', () => {

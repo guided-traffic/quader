@@ -338,7 +338,9 @@ handlers serves the three ([technical_tokens_api.go](../../internal/api/v1/techn
 The command `quader admin token create --name` calls `IssueTechnical`: a new technical token of that name, or a new secret of it. With `--replace` it first revokes the live secrets of that technical token (`revokeLiveSecrets`, Q-AUTH-421); without it a live secret makes the command refuse with a message that names the flag.
 
 `technicalIssuer` decides who may issue: an administrator, an Owner of the account's project (the request is then `Delegated`, never
-non-expiring, `admin: false`), or a token of the account itself under the derivation rule; anyone else 403. `token.Service.Create`
+non-expiring, `admin: false`), or a token of the account itself under the derivation rule; anyone else 403. An external user is none of
+them: `refuseExternalIssuer` ([external_issue.go](../../internal/api/v1/external_issue.go)) answers it `403 external_cannot_issue` first,
+and the rotation of a service account's token and every CI mapping write ask it too (Q-AUTHZ-428). `token.Service.Create`
 and `CreateTx` refuse a SAT without a technical token (`notTechnical`), so a secret is never issued outside these calls. The
 stage hands the technical token's ID on as `Credential.TechnicalTokenID` ([principal.go](../../internal/httpserver/principal.go)),
 the subject of the download budgets of package 2 ([usage-and-limits.md](usage-and-limits.md)).

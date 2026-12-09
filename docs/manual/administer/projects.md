@@ -66,8 +66,8 @@ creating a project, needs a recent sign-in.
 | Members | Add, change and remove users and groups |
 | Repositories | Create, change and delete repositories of every class; test a remote's upstream; move one to another project it owns |
 | Permission policies | Grant any action to users, groups, the project's service accounts and CI mappings |
-| Service accounts | Create and manage them and their technical tokens ([Tokens](tokens.md#tokens-of-users-and-service-accounts)) |
-| CI mappings | Manage the project's mappings, test them, read their issuances ([CI pipelines](../use/ci-pipelines.md)) |
+| Service accounts | Create and manage them, issue their technical tokens unless [external](sign-in-and-identity.md#internal-and-external-users) ([Tokens](tokens.md#tokens-of-users-and-service-accounts)) |
+| CI mappings | Manage the project's mappings, write none while external, test them, read their issuances ([CI pipelines](../use/ci-pipelines.md)) |
 | **Settings** | Change the display name and description; **Visibility** is shown read-only |
 
 An Owner creates no project, binds no system role and sees no global policy. The system roles act in every project as elsewhere:

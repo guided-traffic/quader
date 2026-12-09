@@ -194,6 +194,22 @@ describe('Service accounts (R-UI-026, R-UI-181)', () => {
     expect(root.textContent).toContain('Rotate');
   });
 
+  it('R-AUTHZ-026 an external Owner of the account\'s project sees the tokens and revokes, issues none, and reads why', async () => {
+    const { root } = await renderScreen(ServiceAccountDetail, {
+      inputs: { name: 'web-ci', project: 'web' },
+      capabilities: [],
+      setup: (api: Get) => {
+        (api(SessionApi) as FakeSessionApi).meResult = { capabilities: [], internal: false, projects: [{ key: 'web', role: 'owner' }] };
+        (api(IdentityApi) as FakeIdentityApi).accounts = [sampleAccount({ name: 'web-ci', project: 'web', technicalTokens: 1 })];
+        (api(TechnicalTokensApi) as FakeTechnicalTokensApi).tokens = { 'sa:web/web-ci': [sampleTechnicalToken()] };
+      },
+    });
+    const section = text(technicalSection(root));
+    expect(section).not.toContain('New technical token');
+    expect(section).toContain('As an external user you issue no technical tokens');
+    expect(section).toContain('Revoke');
+  });
+
   it('R-UI-181 a row names the token, the hint of its secret and its description', async () => {
     const { root } = await renderScreen(ServiceAccountDetail, asRole(['admin'], ['identities:read']));
     const row = technicalSection(root).querySelector('tbody tr') as HTMLElement;

@@ -75,6 +75,11 @@ export class SessionStore {
    * the search's admin suggestions (R-UI-099); the other system roles reach their screens through the Admin button.
    */
   readonly isInstanceAdmin = computed(() => (this._me()?.roles ?? []).includes('admin'));
+  /**
+   * A signed-in user who is external (`authz/me` `internal: false`, R-AUTH-044): it issues no technical token and writes no CI mapping,
+   * whatever its role (Q-AUTHZ-428), so the screens leave those actions out and say why (Q-AUTHZ-429).
+   */
+  readonly isExternal = computed(() => this._me()?.internal === false);
 
   constructor() {
     this.channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL);

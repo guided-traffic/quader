@@ -311,6 +311,9 @@ set or who is a member of a group that marks its members external. The level `in
   account, a CI mapping and a Bastion registration carry none, also a service account in a group that marks its members external
   (R-AUTH-044). A service account's rights are what it is granted, and it reads
   what `internal` opens like every signed-in caller; nothing makes one service account external and another internal.
+- **An external user issues nothing that reads as internal** ([Q-AUTHZ-428](#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)): through its session or a token, it creates no
+  technical token and no new secret of one, rotates no service account's token and creates or replaces no CI mapping
+  (`403 external_cannot_issue`), since those credentials are internal whoever issued them. Its other acts stay.
 - **Read only.** `internal` gives `read` on the part of the repository its level opens, never a write, a role, a capability or an
   owner record (R-AUTHZ-033 rule 6). A write needs a grant, a project role or a capability of its own.
 - An external user reads what its grants and its project roles give and what is `public`: it sees only what it is a member of
@@ -2736,9 +2739,9 @@ What the Owner may do, within its project and nowhere else:
 | Repositories | Create, change and delete the project's repositories of every class: local, remote and virtual ([Q-AUTHZ-173](#q-authz-173--a-project-administrator-creates-remote-repositories)); read their full configuration (as `repositories:read-config` does, never a secret value); test the saved and the unsaved upstream of a remote; request a pass of a mirror (R-REPO-056); move a repository to another project of which it is Owner too (R-REPO-060). A remote's upstream stays subject to the outbound address rules of the installation ([security/egress.md](../security/egress.md)). An Owner without `repositories:write-config` gives an upstream secret as a value, never as a reference of the installation, and a stored one does not follow a new address ([Q-REPO-127](repositories-and-proxy.md#q-repo-127--a-project-administrator-gives-an-upstream-secret-as-a-value-and-a-stored-one-stays-with-its-hosts), 422 `secret_value_required`); it takes the installation's outbound path ([Q-REPO-128](repositories-and-proxy.md#q-repo-128--a-project-administrators-remote-repository-takes-the-installations-outbound-path), 422 `outbound_path_restricted`); and it keeps `remote.mode`, `remote.mirror`, the include and exclude lists, `remote.url` and `remote.extraHosts` of a mirror as stored (Q-REPO-193), pauses and resumes it, or turns the mode back to `pullThrough` ([Q-REPO-142](repositories-and-proxy.md#q-repo-142--who-may-switch-a-remote-to-mirror), 422 `mirror_restricted`) |
 | Policies | Create, change and delete the project's policies, granting any action (`manage` included, except to CI mappings) to users, groups, the project's service accounts, service accounts of no project and CI mappings, never to an auto-join group; validate a policy of the project |
 | Visibility | Set the levels of the project's repositories, artifacts and wiki, up to the project's level (R-AUTHZ-033); the project's own level is the administrator's |
-| Service accounts | Create, change, disable, enable and delete the project's service accounts and the service accounts of its repositories with their actions (R-AUTHZ-039); issue, renew and revoke their technical tokens within the bounds below ([Q-AUTHZ-177](#q-authz-177--what-a-project-administrator-may-do-with-service-accounts-and-their-tokens), [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-045, R-AUTH-046) |
+| Service accounts | Create, change, disable, enable and delete the project's service accounts and the service accounts of its repositories with their actions (R-AUTHZ-039); issue, renew and revoke their technical tokens within the bounds below, unless the Owner is external ([Q-AUTHZ-428](#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)) ([Q-AUTHZ-177](#q-authz-177--what-a-project-administrator-may-do-with-service-accounts-and-their-tokens), [identity-and-authentication.md](identity-and-authentication.md) R-AUTH-045, R-AUTH-046) |
 | Download limits | Rules at the project and its repositories, capped by the instance's values and the project's maximum; the ceilings of its remote repositories; lift the blocks of its places; read the usage of its repositories, with the names and addresses of their callers ([usage-and-limits.md](usage-and-limits.md) R-LIM-016, R-LIM-029) |
-| CI mappings | Manage the mappings of the tier `project:<projectKey>`, dry-run them and read the issuances of tokens through them, with the bounds of a project policy: the project's repositories only, its policies only, no groups, never `manage` ([ci-federation.md](ci-federation.md) R-CI-019). A Maintainer does the same within its own rights ([Q-CI-98](ci-federation.md#q-ci-98--what-a-maintainers-own-rights-are-at-the-save-and-what-it-may-change)) |
+| CI mappings | Manage the mappings of the tier `project:<projectKey>`, dry-run them and read the issuances of tokens through them, with the bounds of a project policy: the project's repositories only, its policies only, no groups, never `manage` ([ci-federation.md](ci-federation.md) R-CI-019). An external Owner creates and replaces none ([Q-AUTHZ-428](#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)). A Maintainer does the same within its own rights ([Q-CI-98](ci-federation.md#q-ci-98--what-a-maintainers-own-rights-are-at-the-save-and-what-it-may-change)) |
 | Settings | Change the display name and the description; read the project's level |
 
 An Owner cannot bind system roles, see policies of no project (unless it holds `policies:read`), see or change anything of
@@ -2782,7 +2785,8 @@ outside projects is R-CI-023's, an administrator's grant on a CI issuer; a proje
   ([Q-AUTHZ-175](#q-authz-175--a-project-service-account-is-granted-by-its-projects-policies-only)).
 - Owners issue its tokens (`qdr_sat_`, endpoint-bound ones included) and revoke them. A token an Owner issues is never
   non-expiring, lives at most as long as the installation's maximum for service-account tokens, has `admin: false` and
-  names no `system` item (R-AUTH-020, R-AUTH-027, Q-AUTHZ-177).
+  names no `system` item (R-AUTH-020, R-AUTH-027, Q-AUTHZ-177). An external Owner issues none (`403 external_cannot_issue`, Q-AUTHZ-428):
+  the token reads every `internal` repository whoever issued it.
 - It can be disabled (all its tokens fail with `principal_disabled`) and deleted (its tokens go) by an Owner of the
   project and by `identities:write`.
 - A project with a service account is not empty and cannot be deleted.
@@ -5506,7 +5510,8 @@ R-AUTH-027 (a token never carries more than its owner holds): the account holds 
 authentication is required of a session that issues a token (R-API-007). The development agent revisits the single
 switch when an installation wants to let a team issue tokens but not create accounts.
 
-**Applied in the spec:** R-AUTHZ-026 (project service accounts, the table of operations), R-AUTH-020, R-AUTH-027.
+**Applied in the spec:** R-AUTHZ-026 (project service accounts, the table of operations), R-AUTH-020, R-AUTH-027. Amended by
+[Q-AUTHZ-428](#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal): an external Owner issues no token.
 
 ### Q-AUTHZ-178 · A virtual repository of a project administrator stays inside the project
 
@@ -8275,6 +8280,53 @@ unchanged. A row no kit case reaches (OCI's upload session and blob delete, Ansi
 
 **Applied:** [checks_actions.go](../../internal/formats/formattest/checks_actions.go), `Fixture.Actions` (npm's routes of what it
 does not implement are decided with `read`); the protocol rows of the five action-map tests are removed, npm's and NuGet's tests whole.
+
+### Q-AUTHZ-428 · An external caller issues no credential that reads as internal
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+Context: a service account's technical token and a CI token are internal whoever issued them (Q-AUTHZ-268, the owner's: "Ein
+Service-Account für ein Projekt ist IMMER ein direkter Zugang zum Projekt"). An external Owner (R-AUTH-044) reads no `internal`
+repository, but through a technical token of its project's account, or a CI token of a mapping it writes, it read every one.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Refused (chosen) | A technical token, a new secret of one, the rotation of a service account's token and the create or replace of a CI mapping in any tier answer an external caller `403 external_cannot_issue` | Q-AUTHZ-268 unchanged; the account, its grants and every other act of the Owner stay | An external Owner asks an internal one or an administrator to issue |
+| (b) Marked | What an external caller issues is external | The external Owner works alone | The flag on service accounts the owner rejected (Q-AUTHZ-268); a token would read differently from its account |
+| (c) No external Owner | The role is refused to an external user | Simplest | A partner who runs its own project is a purpose of the role |
+
+**Choice:** (a). It holds for every external caller, through a session or a token, whatever role, capability or delegation it holds: an
+Owner and a Maintainer of a project, a delegate of R-CI-023, an administrator flagged external (the system tier, the every-job mapping and
+the rotation of a service account's token are its acts). The check runs before anything is looked up (`refuseExternalIssuer` in
+[external_issue.go](../../internal/api/v1/external_issue.go)), so the answer tells nothing about the account, the project or the
+mapping. Reading, testing, deleting and revoking stay. A credential issued before its issuer became external keeps reading as internal
+until it is revoked ([H-2879](../security/visibility.md#h-2879--a-credential-issued-before-its-issuer-became-external-keeps-reading-as-internal)).
+
+**Applied in the spec:** R-AUTHZ-026, R-AUTHZ-030, Q-AUTHZ-177; [identity-and-authentication.md](identity-and-authentication.md)
+R-AUTH-027, R-AUTH-030, R-AUTH-044; [ci-federation.md](ci-federation.md) R-CI-019, R-CI-023. Closes H-2514. Tests:
+`TestR_AUTHZ_026_AnExternalCallerWritesNoCiMappingAndIssuesNoTechnicalToken` (unit, every mapping write and the token's issuer) and the
+last step of `TestR_AUTHZ_026_OwnerServiceAccountsAndTokens` (integration, identity).
+
+### Q-AUTHZ-429 · What an external caller is told where it cannot issue
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One code, the reason and whom to ask (chosen) | `external_cannot_issue` on every path; its text names what is refused and that an Owner or an administrator who is not external issues it. The screens leave out the action and say the same in one sentence where it was | One rule, one sentence; the user knows whom to ask before trying | The sentence stands where an internal Owner sees a button |
+| (b) `forbidden` | The generic refusal | Nothing new | Tells an Owner nothing about why its own project refuses it |
+| (c) The action shown, refused on use | The screen as for an internal Owner | No screen logic | A form filled in for nothing |
+
+**Choice:** (a). The technical tokens' section of an account shows no **New technical token**, **Issue new secret** or **Rotate**, and the
+sentence in their place; a list of CI mappings disables **New mapping** with the sentence and leaves out **Edit**, and the editor is
+read-only with it. The administrators' other screens (an issuer's mappings, the every-job mapping, the token list's **Rotate**) show the
+server's refusal: an external administrator is a corner nobody plans for. The manual says it under the Owner's table
+([projects.md](../manual/administer/projects.md#what-an-owner-may-do)).
+
+**Applied:** `isExternal` of [session-store.ts](../../web/src/app/core/session-store.ts) (`authz/me` `internal: false`),
+[technical-tokens.ts](../../web/src/app/features/service-accounts/technical-tokens.ts),
+[mapping-list.ts](../../web/src/app/features/ci/mapping-list.ts), [mapping-editor.ts](../../web/src/app/features/ci/mapping-editor.ts),
+the access table of the problem texts.
 
 ## What this does not cover
 

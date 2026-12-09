@@ -13,7 +13,10 @@
   </quader-page-header>
 }
 
-@if (scope()?.delegate) {
+@if (mayWrite() && session.isExternal()) {
+  <!-- An external user writes no mapping, whatever its role (Q-AUTHZ-428): the editor reads only, and says why. -->
+  <p class="muted" role="note">{{ externalNote }}</p>
+} @else if (scope()?.delegate) {
   <!-- The delegate writes its delegation's mappings; the server bounds each save (R-CI-023). -->
 } @else if (project()) {
   <quader-project-needs [state]="state()" capability="ci:write" />

@@ -145,7 +145,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 403 Forbidden
 
 <details>
-<summary>34 codes</summary>
+<summary>35 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -159,6 +159,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `delegate_policy_fixed` | **Fixed for a manager.** A manager of a project's policy changes who is in it and nothing else: its name, description and repositories are changed by the project's Owners. |
 | `derivation_exceeds_parent` | **Derivation exceeds the presenting token.** A token created with a token must not outlive or outrank it. |
 | `endpoint_read_only` | **Endpoint is read-only.** This endpoint serves content under exposure rules and takes no writes; deploy through the default endpoint. |
+| `external_cannot_issue` | **External users issue no credentials.** An external user issues no technical token, no new secret of one and no CI mapping: what it issued would read every internal repository, which the user does not read. An Owner or an administrator who is not external issues it. |
 | `forbidden` | **Forbidden.** The credential is valid but the operation is not permitted. |
 | `local_login_disabled` | **Local login disabled.** The local administrator is disabled or has no password configured. |
 | `malware_found` | **Malware found.** Quader's malware scan found a signature of ClamAV in the stored bytes, and no instance auditor released them. The problem names the signature and the date of the signature database; the response is never cached. |

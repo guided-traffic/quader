@@ -303,7 +303,8 @@ func (s *Server) deleteTechnical(w http.ResponseWriter, r *http.Request, a accou
 
 // technicalIssuer is who issues a secret of a technical token, decided before the account is looked up so that a caller who may
 // not issue one gets the same 403 whether the account exists or not (R-AUTH-027): an administrator of Quader, an Owner of the
-// account's project (a delegated token, Q-AUTHZ-177), or a token of the account itself under the derivation rule.
+// account's project (a delegated token, Q-AUTHZ-177), or a token of the account itself under the derivation rule. An external caller
+// is none of them (Q-AUTHZ-428).
 type technicalIssuer struct {
 	admin, owner, derived bool
 	parent                *token.Info
@@ -312,6 +313,9 @@ type technicalIssuer struct {
 func (s *Server) technicalIssuer(ctx context.Context, a accountRoute) (technicalIssuer, error) {
 	p := httpserver.PrincipalFrom(ctx)
 	var out technicalIssuer
+	if err := refuseExternalIssuer(ctx); err != nil {
+		return out, err
+	}
 	out.derived = p.Kind == httpserver.KindServiceAccount && p.Name == a.stored() && tokenAuthenticated(p)
 	admin, err := s.holds(ctx, "role:admin")
 	if err != nil {

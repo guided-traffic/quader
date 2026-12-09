@@ -70,6 +70,7 @@ import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConn
 import { pickerBitbucket, pickerBounce, pickerEmpty, pickerErrors, pickerGitLab, pickerSetting, pickerSteps } from './ci-picker';
 import { delegateEditor, delegateNew, delegateTester, delegationRefused, delegationsTab } from './ci-delegations';
 import { maintainerEditor, maintainerList } from './ci-maintainer';
+import { externalMappings, externalTokens } from './external-owner';
 import { mirrorFilled } from './mirror';
 import { namesLong, namesNone, namesOff, namesOpened, namesReserved, namesSearch } from './names';
 import { namespacePublishers, ownersMany, ownersOne, ownersOpened, ownersPublishers, ownersReserved, ownersTwelve } from './owners';
@@ -4861,6 +4862,8 @@ export const screens: readonly Screen[] = [
   { id: 'policy-new', path: `${P}/policies/new`, kinds: owners },
   { id: 'project-service-accounts', path: `${P}/service-accounts`, kinds: owners },
   { id: 'project-service-account', path: `${P}/service-accounts/${projectServiceAccount}`, kinds: owners, walk: technicalTokens },
+  // The project's Owner as an external user issues no technical token and reads why (Q-AUTHZ-428, renders/external-owner.ts).
+  { id: 'project-service-account-external', path: `${P}/service-accounts/${projectServiceAccount}`, kinds: ['power'], walk: externalTokens, de: true },
   // A repository's service account and the section of the repository's settings that lists them (R-UI-181).
   { id: 'repository-service-account', path: `${P}/repositories/npm-internal/service-accounts/${repositoryServiceAccount}`, kinds: owners, walk: technicalTokens },
   // The section Names (R-UI-087, Q-UI-1730): three claims and a reservation with the person search open, no manual claim, long ID
@@ -5291,6 +5294,8 @@ export const screens: readonly Screen[] = [
     notices: [{ match: /./, why: 'the refused save, the state the walk renders' }],
     states: overlays('refused'),
   },
+  // The project's Owner as an external user writes no mapping: New mapping unavailable with the reason, the editor read-only (Q-AUTHZ-428).
+  { id: 'project-ci-external', path: `${P}/ci`, kinds: ['power'], walk: externalMappings, de: true, states: overlays('editor') },
   { id: 'delegate-ci-test', path: '/ui/ci', kinds: ['power'], walk: delegateTester },
   { id: 'admin-ci-issuer-states', path: `/ui/admin/ci/${ciIssuer}`, kinds: ['admin'], walk: issuerStates, states: { ...sections, ...overlays('mapping-menu') } },
   // The issuer as one of the Helm configuration: its mark and Delete issuer unavailable, the reason tapped (R-UI-270, renders/helm-fixed.ts).

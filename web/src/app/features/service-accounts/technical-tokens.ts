@@ -31,7 +31,8 @@ type FormFor = { readonly kind: 'token' } | { readonly kind: 'secret'; readonly 
  *
  * Who sees what (R-UI-181, R-AUTH-027, R-AUTH-030): the administrator role creates, rotates and revokes; an Owner of the account's
  * project creates (with the bounds of Q-AUTHZ-177), issues new secrets and revokes, and does not rotate, which the server keeps
- * for administrators; `tokens:revoke` revokes. A holder of `identities:write` alone sees the list and creates nothing.
+ * for administrators; `tokens:revoke` revokes. A holder of `identities:write` alone sees the list and creates nothing. An external
+ * user issues nothing, as Owner or administrator (Q-AUTHZ-428, Q-AUTHZ-429): the section says so in place of the action.
  */
 @Component({
   selector: 'quader-technical-tokens',
@@ -41,6 +42,12 @@ type FormFor = { readonly kind: 'token' } | { readonly kind: 'secret'; readonly 
       <div class="toolbar">
         <button class="btn btn-confirm" type="button" (click)="openCreate()" i18n="@@tt.create">New technical token</button>
       </div>
+    } @else if (issuesAsExternal()) {
+      <!-- An external user issues no technical token, whatever its role (Q-AUTHZ-428): the action is left out and this says why. -->
+      <p class="muted" role="note" i18n="@@tt.external">
+        As an external user you issue no technical tokens: they read every internal repository. An Owner or an administrator who is not
+        external issues them.
+      </p>
     }
 
     @if (secret(); as s) {
@@ -82,7 +89,7 @@ type FormFor = { readonly kind: 'token' } | { readonly kind: 'secret'; readonly 
       <quader-technical-token-table
         [tokens]="active()"
         [emptyText]="tokens().length === 0 ? noToken : noActiveToken"
-        [canRotate]="isAdmin()"
+        [canRotate]="isAdmin() && canIssue()"
         [canRevoke]="canRevoke()"
         [canManage]="canManage()"
         [limits]="limits()"
@@ -161,7 +168,9 @@ export class TechnicalTokens {
   protected readonly isAdmin = computed(() => this.session.hasRole('admin'));
   /** An Owner of the account's project issues its technical tokens (R-AUTH-027, Q-AUTHZ-177). */
   private readonly owner = computed(() => this.session.isOwnerOf(this.account().project ?? null));
-  protected readonly canIssue = computed(() => this.isAdmin() || this.owner());
+  /** Would issue but is external: the server refuses it with `external_cannot_issue` (Q-AUTHZ-428). */
+  protected readonly issuesAsExternal = computed(() => (this.isAdmin() || this.owner()) && this.session.isExternal());
+  protected readonly canIssue = computed(() => (this.isAdmin() || this.owner()) && !this.session.isExternal());
   /**
    * Administrator rights are offered for the token of an instance-wide account that holds the role itself, to a caller who holds
    * it: for any other account the choice would take effect nowhere (Q-UI-220).

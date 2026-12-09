@@ -128,6 +128,9 @@ func (s *Server) ListProjectCiMappings(w http.ResponseWriter, r *http.Request, k
 // CreateProjectCiMapping implements POST /api/v1/projects/{key}/ci/mappings.
 func (s *Server) CreateProjectCiMapping(w http.ResponseWriter, r *http.Request, key string) {
 	svc, err := s.projectMappings(r, "ci:write", key)
+	if err == nil {
+		err = refuseExternalIssuer(r.Context())
+	}
 	var in ci.MappingInput
 	if err == nil {
 		in, err = s.decodeMapping(w, r)
@@ -173,6 +176,9 @@ func (s *Server) GetProjectCiMapping(w http.ResponseWriter, r *http.Request, key
 // ReplaceProjectCiMapping implements PUT /api/v1/projects/{key}/ci/mappings/{issuer}/{name}.
 func (s *Server) ReplaceProjectCiMapping(w http.ResponseWriter, r *http.Request, key, issuer, name string, _ gen.ReplaceProjectCiMappingParams) {
 	svc, err := s.projectMappings(r, "ci:write", key)
+	if err == nil {
+		err = refuseExternalIssuer(r.Context())
+	}
 	var pre Precondition
 	if err == nil {
 		pre, err = ParseIfMatch(r)

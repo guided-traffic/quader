@@ -18,7 +18,7 @@ project's objects inside it. It does not repeat the model of permissions ([permi
 | Party | Trusted with | Not trusted with |
 |---|---|---|
 | Administrator of Quader (`admin`; `projects:write`, `repositories:write-config`) | Creating and deleting projects, the members of every project (the first Owner among them, and a new one for a project left without), moving any repository | — |
-| Owner (user, or member of a group with the role) | Every action on every repository of the project; the project's members, policies, service accounts, CI mappings, settings; moving a repository to another project it owns, removing or demoting the last Owner (itself too) | Anything outside the project; system roles; global policies, users and groups; `anonymous` and `authenticated` grants |
+| Owner (user, or member of a group with the role) | Every action on every repository of the project; the project's members, policies, service accounts, CI mappings, settings; moving a repository to another project it owns, removing or demoting the last Owner (itself too) | Anything outside the project; system roles; global policies, users and groups; `anonymous` and `authenticated` grants; while external, a technical token and a CI mapping ([Q-AUTHZ-428](../spec/authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)) |
 | Maintainer | Every action on every repository of the project (`manage` included) | The administration of the project |
 | Developer | `read`, `annotate`, `deploy` on every repository of the project | `overwrite`, `delete`, `manage`; the administration |
 | Reader | `read` on every repository of the project, reading the project and its members | Every write |
@@ -52,6 +52,10 @@ project's objects inside it. It does not repeat the model of permissions ([permi
   The administration of an Owner needs a session or a token with `admin: true` (`mayAdminister`); through any other credential an Owner
   holds what a Maintainer holds, which is what `RoleOn` and `MembershipsOn` answer. A leaked everyday token of an Owner reads and writes
   content within its scope and changes no member, policy or setting.
+- **An external Owner or Maintainer.** Its role acts as any member's, but it issues no technical token of the project's accounts and
+  creates or replaces no CI mapping of the project (`403 external_cannot_issue`, `refuseExternalIssuer` in
+  [external_issue.go](../../internal/api/v1/external_issue.go)): both credentials read every `internal` repository, which it does not
+  ([visibility.md](visibility.md#what-a-leaked-credential-reads)).
 - **What a token sees of its projects.** The scope also bounds the role outside the content: `MembershipsOn` and `RoleOn` answer a
   token only for the projects its scope reaches (`scopeReachesProject` in [project.go](../../internal/authz/project.go)): every
   membership for no scope (a session), `inherit`, `admin: true` or the system item `projects:read`; otherwise the projects one of its

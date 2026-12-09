@@ -303,6 +303,9 @@ func (s *Server) ListCiMappings(w http.ResponseWriter, r *http.Request, issuer s
 // mapping of the delegation's tier within its bounds (403 outside_delegation, R-CI-023).
 func (s *Server) CreateCiMapping(w http.ResponseWriter, r *http.Request, issuer string, params gen.CreateCiMappingParams) {
 	delegation, err := tierParam(params.Tier)
+	if err == nil {
+		err = refuseExternalIssuer(r.Context())
+	}
 	var in ci.MappingInput
 	if err == nil {
 		in, err = s.decodeMapping(w, r)
@@ -364,6 +367,9 @@ func (s *Server) GetCiMapping(w http.ResponseWriter, r *http.Request, issuer, na
 // ReplaceCiMapping implements PUT /api/v1/ci/issuers/{issuer}/mappings/{name}.
 func (s *Server) ReplaceCiMapping(w http.ResponseWriter, r *http.Request, issuer, name string, params gen.ReplaceCiMappingParams) {
 	delegation, err := tierParam(params.Tier)
+	if err == nil {
+		err = refuseExternalIssuer(r.Context())
+	}
 	var pre Precondition
 	if err == nil {
 		pre, err = ParseIfMatch(r)

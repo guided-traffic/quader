@@ -4414,7 +4414,7 @@ paths:
       summary: Rotate a token
       description: |
         Replaces the secret and keeps description, scope and owner (R-AUTH-030). A PAT only by its owner; a SAT by an
-        administrator or under the derivation rule. Another user's PAT answers `403 forbidden`, even for an
+        administrator who is not external (`403 external_cannot_issue`, Q-AUTHZ-428) or under the derivation rule. Another user's PAT answers `403 forbidden`, even for an
         administrator. A token whose scope does not inherit its owner's rights rotates only itself and the tokens
         derived from it: another token of its owner answers `404` like any token it may not see, and `403 forbidden`
         when the scope's `tokens:read` lets it see it (Q-AUTH-199). `overlapSeconds` keeps the
@@ -4980,7 +4980,7 @@ paths:
       summary: Create a technical token of an instance-wide service account
       description: |
         Creates a technical token named for the system that uses it, with its first `qdr_sat_` secret (R-AUTH-045, R-AUTH-027). The
-        caller is an administrator of Quader (a session with recent authentication, or a token with `admin: true`), or a secret of a technical token of the same account under the derivation rule. The name is unique among the account's technical tokens (`409 already_exists`); the account holds
+        caller is an administrator of Quader (a session with recent authentication, or a token with `admin: true`), or a secret of a technical token of the same account under the derivation rule. An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428). The name is unique among the account's technical tokens (`409 already_exists`); the account holds
         at most `auth.tokens.max_active_per_principal.sat` technical tokens with a live secret (`409 token_limit_reached`) and
         at most `auth.tokens.max_technical_tokens_per_account` in all (`409 technical_token_limit_reached`). The secret is in this
         answer only and the answer is never cached.
@@ -5300,7 +5300,7 @@ paths:
       summary: Create a technical token of a project's service account
       description: |
         Creates a technical token named for the system that uses it, with its first `qdr_sat_` secret (R-AUTH-045, R-AUTH-027). The
-        caller is an administrator of Quader, an Owner of the project through a UI session (with recent authentication) or a token with `admin: true` (a delegated token: never non-expiring, at most `auth.tokens.sat.max_ttl`, `admin: false`, no `system` item, not self-rotatable; Q-AUTHZ-177), or a secret of a technical token of the same account under the derivation rule. The name is unique among the account's technical tokens (`409 already_exists`); the account holds
+        caller is an administrator of Quader, an Owner of the project through a UI session (with recent authentication) or a token with `admin: true` (a delegated token: never non-expiring, at most `auth.tokens.sat.max_ttl`, `admin: false`, no `system` item, not self-rotatable; Q-AUTHZ-177), or a secret of a technical token of the same account under the derivation rule. An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428). The name is unique among the account's technical tokens (`409 already_exists`); the account holds
         at most `auth.tokens.max_active_per_principal.sat` technical tokens with a live secret (`409 token_limit_reached`) and
         at most `auth.tokens.max_technical_tokens_per_account` in all (`409 technical_token_limit_reached`). The secret is in this
         answer only and the answer is never cached.
@@ -5631,7 +5631,7 @@ paths:
       summary: Create a technical token of a repository's service account
       description: |
         Creates a technical token named for the system that uses it, with its first `qdr_sat_` secret (R-AUTH-045, R-AUTH-027). The
-        caller is an administrator of Quader, an Owner of the project through a UI session (with recent authentication) or a token with `admin: true` (a delegated token: never non-expiring, at most `auth.tokens.sat.max_ttl`, `admin: false`, no `system` item, not self-rotatable; Q-AUTHZ-177), or a secret of a technical token of the same account under the derivation rule. The name is unique among the account's technical tokens (`409 already_exists`); the account holds
+        caller is an administrator of Quader, an Owner of the project through a UI session (with recent authentication) or a token with `admin: true` (a delegated token: never non-expiring, at most `auth.tokens.sat.max_ttl`, `admin: false`, no `system` item, not self-rotatable; Q-AUTHZ-177), or a secret of a technical token of the same account under the derivation rule. An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428). The name is unique among the account's technical tokens (`409 already_exists`); the account holds
         at most `auth.tokens.max_active_per_principal.sat` technical tokens with a live secret (`409 token_limit_reached`) and
         at most `auth.tokens.max_technical_tokens_per_account` in all (`409 technical_token_limit_reached`). The secret is in this
         answer only and the answer is never cached.
@@ -11102,7 +11102,7 @@ paths:
         rules answer `422` with a `code` and the pointer of the member (`pin_required`, `catch_all_condition`,
         `unprotected_write`, `unpinned_write`, `action_not_allowed`, `empty_grant`, `template_invalid`, `template_unanchored`,
         `condition_invalid`); a priority that is taken in the tier answers `409 priority_taken`. The answer carries the
-        `warnings` of the save (R-CI-010, R-CI-011).
+        `warnings` of the save (R-CI-010, R-CI-011). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
       x-quader-recent-auth: true
       x-quader-permission:
         permission: ci:write
@@ -11208,7 +11208,7 @@ paths:
         sets the principal `disabled`. Every change but a pure widening (more grants, a longer lifetime bound, a looser option,
         or the description alone) ends what the tokens already issued hold of the mapping, as a disable does: their unexpired
         tokens are revoked (a project mapping's own only) and the mapping's share in a token another tier owns ends at use time
-        (R-CI-013, R-CI-017).
+        (R-CI-013, R-CI-017). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
       x-quader-recent-auth: true
       x-quader-permission:
         permission: ci:write
@@ -11568,7 +11568,7 @@ paths:
         `public_issuer: true`, `422 every_job_tier_only` for another condition; the other save rules of a mapping apply
         (R-CI-010, R-CI-013). Every valid job of the issuer then reads what the mapping names, and, being an internal
         subject, every `internal` repository (H-1052, H-2574). A replace that is not a pure widening ends what the issued
-        tokens hold of the mapping, as for any mapping (R-CI-017).
+        tokens hold of the mapping, as for any mapping (R-CI-017). An external caller (R-AUTH-044), through its session or a token, is refused `403 external_cannot_issue` (Q-AUTHZ-428).
       x-quader-recent-auth: true
       x-quader-permission:
         permission: ci:write
@@ -12435,7 +12435,7 @@ paths:
       tags: [ci]
       summary: Create a CI mapping of a project
       description: |
-        The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. A Maintainer of the project who is not its Owner and holds no `ci:write` saves only a mapping within its own rights (Q-CI-97, Q-CI-98): every inline grant on repositories and with actions it holds itself, policies only where it holds what they give on every repository of the project; otherwise `403 outside_own_rights` with every member outside in `errors[]`. Notifies `ci_mappings` and records `ci.mapping.created` with the project.
+        The body names the `issuer`. The mapping takes the tier `project:<key>`; its name is unique within the project and stored and referenced as `<key>/<name>` (principal `ci:<issuer>/<key>/<name>`, Q-AUTHZ-209); it grants through policies of the project and inline grants over the project's repositories (`@any` means every repository of the project; repositories are named by their bare keys), never `groups` (`422 groups_not_allowed_in_project`) and never `manage`. The issuer must be available to projects (`422 issuer_not_available`, R-CI-035). Every save-time rule of R-CI-010 and R-CI-011 applies. A Maintainer of the project who is not its Owner and holds no `ci:write` saves only a mapping within its own rights (Q-CI-97, Q-CI-98): every inline grant on repositories and with actions it holds itself, policies only where it holds what they give on every repository of the project; otherwise `403 outside_own_rights` with every member outside in `errors[]`. An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428). Notifies `ci_mappings` and records `ci.mapping.created` with the project.
       x-quader-recent-auth: true
       x-quader-permission:
         permission: ci:write
@@ -12543,7 +12543,7 @@ paths:
       tags: [ci]
       summary: Replace a CI mapping of a project
       description: |
-        As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required. A Maintainer who is not the project's Owner replaces only a mapping that is within its own rights as stored and after the change (`403 outside_own_rights`, Q-CI-98).
+        As `replaceCiMapping`, within the bounds of a project mapping, on an issuer available to projects (`422 issuer_not_available`, R-CI-035; a delete is never refused for it). `If-Match` is required. A Maintainer who is not the project's Owner replaces only a mapping that is within its own rights as stored and after the change (`403 outside_own_rights`, Q-CI-98). An external Owner or Maintainer is refused `403 external_cannot_issue` (Q-AUTHZ-428).
       x-quader-recent-auth: true
       x-quader-permission:
         permission: ci:write

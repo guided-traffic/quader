@@ -11269,10 +11269,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-168 questions on [spec/authorization.md](spec/authorization.md).
+170 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 168 questions</summary>
+<summary>Q-AUTHZ: 170 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11444,6 +11444,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-401](spec/authorization.md#q-authz-401--who-may-ask-an-explanation-about-whom) | Who may ask an explanation about whom | Decided by the development agent for the permission explainer (2026-12-06, X1) | — | — |
 | [Q-AUTHZ-420](spec/authorization.md#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies) | Delegated policy management is one fixed rule for a project's policies | Decided by the development agent on 2026-12-06 | (b), as the planning round wrote it ([the plan's decisions](projektplan/decisions.md#2026-12-06--the-planning-round-of-the-global-features)): "delegated policy management (R-AUTHZ-025) as project policies with one fixed rule (a manager the project's Owner named may add and remove entries of that policy with at most the actions it holds there, never `manage`, never its own entry; no mode setting; instance-wide policies stay with administrators)". | — |
 | [Q-AUTHZ-425](spec/authorization.md#q-authz-425--the-kit-holds-every-protocol-route-to-the-action-of-its-row) | The kit holds every protocol route to the action of its row | Decided by the development agent | (a) Check 13 of the kit holds the action | — |
+| [Q-AUTHZ-428](spec/authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal) | An external caller issues no credential that reads as internal | Decided by the development agent on 2026-12-09 | (a) Refused | — |
+| [Q-AUTHZ-429](spec/authorization.md#q-authz-429--what-an-external-caller-is-told-where-it-cannot-issue) | What an external caller is told where it cannot issue | Decided by the development agent on 2026-12-09 | (a) One code, the reason and whom to ask | — |
 
 </details>
 

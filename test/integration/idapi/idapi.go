@@ -118,6 +118,7 @@ func principalOf(res auth.Result) httpserver.Principal {
 	}
 	p := httpserver.Principal{
 		Kind: httpserver.PrincipalKind(res.Principal.Kind), ID: res.Principal.ID, Name: res.Principal.Name,
+		External: res.Principal.External,
 		Credential: httpserver.Credential{
 			Method: httpserver.AuthMethod(res.Credential.Method), SessionID: res.Credential.SessionID,
 			TokenID: res.Credential.TokenID, TokenType: httpserver.TokenType(res.Credential.TokenType),

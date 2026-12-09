@@ -1752,6 +1752,8 @@ flowchart LR
   marked group stays internal, as its technical token and a CI token are; a Bastion registration is not internal, since it reads
   nothing on its own credential ([authorization.md](authorization.md) R-AUTHZ-030, Q-AUTHZ-268, Q-AUTHZ-320).
 - **The user and its tokens.** The status acts on every credential of the user: its sessions and each personal access token.
+- **What it does not issue.** An external user issues no technical token, no new secret of one and no CI mapping, and rotates no
+  service account's token (`403 external_cannot_issue`, [Q-AUTHZ-428](authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)): those credentials are internal whoever issued them.
 - **Where it is resolved.** The principal cache of R-AUTH-023 derives the status from the flag and the groups it reads into the same
   entry; the authentication stage hands it to authorization in the subject, and a job reads it again before each step
   ([authorization.md](authorization.md) Q-AUTHZ-260). A change of the flag, of a membership or of a group's switch records itself in
@@ -2844,6 +2846,10 @@ and no `system` item (422 `invalid_scope`), and is not self-rotatable (422 `vali
 [Q-AUTH-192](#q-auth-192--a-token-a-project-administrator-issues-is-not-self-rotatable)); repository grants, `inherit` and an
 `endpoints` binding are allowed.
 
+**An external caller issues no technical token** (R-AUTH-044, [Q-AUTHZ-428](authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)). A technical token and a new secret of one
+answer an external user, through its session or any of its tokens, `403 external_cannot_issue`, an administrator's and an Owner's
+alike: the token is internal whoever issued it.
+
 This holds for `Bearer` and for Basic with a token as password. A token can never mint a
 credential that outlives or outranks itself. The new token records the presenting token in
 `derived_from`, and revoking the presenting token revokes it too (R-AUTH-029). Otherwise a thief
@@ -3080,7 +3086,7 @@ R-AUTH-027, not the revocation rules of R-AUTH-029:
 | Endpoint | Token | Callers |
 |---|---|---|
 | `POST /api/v1/tokens/{id}/rotate` | PAT | Only its owner: through a session with recent authentication (R-AUTH-011), or through a token of the owner under the derivation rule (R-AUTH-027), so the rotated token's scope and new expiry must not exceed the presenting token's (403 `derivation_exceeds_parent`). A presenting token whose scope does not inherit the owner's rights rotates only itself and its line (R-AUTH-028): any other token of the owner answers 404 as a token it does not see, or 403 `forbidden` when its scope's `tokens:read` lets it see the token (Q-AUTH-199) |
-| `POST /api/v1/tokens/{id}/rotate` | SAT | Administrators (session with recent authentication, or token with `admin: true`), owners of the service account (P1), or a SAT of that account under the derivation rule; a SAT whose scope does not inherit the account's rights only on itself and its line, with the answers of the PAT row (Q-AUTH-199). Outside its line it still rotates as an administrator when it is one (the account holds the administrator role and the scope has `admin: true`); that rotation has no presenting parent, so the successor keeps the predecessor's lineage and no derivation limits apply, as for an administrator's session |
+| `POST /api/v1/tokens/{id}/rotate` | SAT | Administrators who are not external (session with recent authentication, or token with `admin: true`; an external one `403 external_cannot_issue`, [Q-AUTHZ-428](authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal)), owners of the service account (P1), or a SAT of that account under the derivation rule; a SAT whose scope does not inherit the account's rights only on itself and its line, with the answers of the PAT row (Q-AUTH-199). Outside its line it still rotates as an administrator when it is one (the account holds the administrator role and the scope has `admin: true`); that rotation has no presenting parent, so the successor keeps the predecessor's lineage and no derivation limits apply, as for an administrator's session |
 | `POST /api/v1/tokens/current/rotate` | PAT or SAT | The token itself, only if it was created with `selfRotatable: true`. This is the one case in which a token extends its own lifetime; the holder opted in at creation. |
 
 Nobody else may rotate. Administrators and holders of the system item `tokens:revoke` can revoke

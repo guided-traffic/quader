@@ -197,6 +197,11 @@ const (
 // authz.role_bindings declares (R-AUTHZ-010, Q-AUTHZ-170).
 const CodeRoleBindingManagedByConfiguration = "role_binding_managed_by_configuration"
 
+// CodeExternalCannotIssue: an external caller (R-AUTH-044), through its session or any of its tokens, issues no technical token
+// and no new secret of one and writes no CI mapping (403, authorization.md Q-AUTHZ-428): what it issued would read every internal
+// repository, which the caller itself does not read.
+const CodeExternalCannotIssue = "external_cannot_issue"
+
 // <<< M1 authz
 //
 // >>> M5a projects
@@ -1085,6 +1090,7 @@ var registry = []CodeInfo{
 	{CodeDuplicatePrincipal, Invalid, "Duplicate principal", "A policy holds at most one entry per principal."},
 	{CodeVirtualActionNotApplicable, Invalid, "Action not applicable to a virtual repository", "A key selector that names a virtual repository accepts only read and manage."},
 	{CodeRoleBindingManagedByConfiguration, Conflict, "Role binding managed by the Helm configuration", "The binding is declared in config.authz.role_bindings of the Helm configuration and is applied by quader migrate; remove it there."},
+	{CodeExternalCannotIssue, Forbidden, "External users issue no credentials", "An external user issues no technical token, no new secret of one and no CI mapping: what it issued would read every internal repository, which the user does not read. An Owner or an administrator who is not external issues it."},
 	// <<< M1 authz
 	//
 	// >>> M5a projects

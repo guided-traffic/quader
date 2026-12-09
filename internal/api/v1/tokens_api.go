@@ -863,7 +863,7 @@ func (s *Server) rotationParent(ctx context.Context, p httpserver.Principal, rec
 		return s.presenting(ctx, p)
 	}
 	// A service-account token: its own token under the derivation rule (a narrowed one only itself and its
-	// derived tokens), or an administrator.
+	// derived tokens), or an administrator who is not external (Q-AUTHZ-428).
 	own := p.Kind == httpserver.KindServiceAccount && p.ID == rec.Owner.ID && tokenAuthenticated(p)
 	if own {
 		in, err := s.inLine(ctx, p, rec)
@@ -879,7 +879,7 @@ func (s *Server) rotationParent(ctx context.Context, p httpserver.Principal, rec
 	case err != nil:
 		return nil, err
 	case admin:
-		return nil, nil
+		return nil, refuseExternalIssuer(ctx)
 	case own:
 		return nil, lineageRefusal()
 	}
