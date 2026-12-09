@@ -1,40 +1,20 @@
 # Quader · What is open
 
-Only what is open, as of 2026-12-08. An item that is done is deleted in the commit that closes it, never moved to a "closed"
+Only what is open, as of 2026-12-09. An item that is done is deleted in the commit that closes it, never moved to a "closed"
 list ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). Gaps (`H-…`) live on their spec and security pages; an item here
 names one only when the plan tracks it as work. The open plans are in [plans/](plans/README.md).
 
 ## 1 · Next, in this order
 
-1. **W99-S, the package split of the Bastion binary** (the last package of #99; A and B landed). The Bastion's closure still
-   links `github.com/jackc` and `filippo.io/age`, held by name in `bastionModuleHeld` of
-   [bastion.go](../../internal/archtest/bastion.go). Split `cluster` → `cluster/kv`, `httpserver` → `httpserver/caller`,
-   `blob/objects.go` → `blob/object`, the backup half of `blob/s3` → `blob/s3/s3target`; delete the held entries and
-   `bastionTransitive`; rewrite the doc links; close [H-473](../spec/bastion.md#h-473--the-bastions-binary-links-packages-of-the-main-installation-it-never-starts)
-   where it is recorded and measure the binary again. The `config` remainder stays a gap
-   ([H-2585](../spec/bastion.md#h-2585--the-bastions-binary-carries-the-main-installations-configuration-types-and-their-validation)).
-   Detailed plan: [plans/w99-plan.md](plans/w99-plan.md); its rewrite tool `hack/w99-movedecl` is not written yet and is part of W99-S.
-2. **Read the nightly** `HA and Performance (nightly)` on `fa936e8d0` (run 48069772257). The one of 2026-12-07 had seven red legs
-   from three causes: the drain upload probes under W68-C's per-caller spool share (each probe now runs as its own service
-   account, [drain_transfers_test.go](../../test/e2e/drain_transfers_test.go), not yet run on kind); neighbours taking the CPU in
-   `ha-suite`, `drain-load-pooler` and `nuget-ha`'s p99; `npm-ha`'s clearing after the Valkey outage (R-HA-057) at 15.03 s against
-   15 s (earlier 10.3 to 14.4 s: a recurrence read, not a change).
-3. **R-CI-024, grants derived from the job's subject**: not built
-   ([R-CI-024](../spec/ci-federation.md#r-ci-024--grants-derived-from-the-jobs-subject)). Each kind (`triggering_user`,
-   `service_accounts`, `groups_from_claim`) needs machinery that does not exist (a use-time subject of another principal, the live
-   groups of a service account, the `value` template source, a group lookup at exchange time); a mapping that names one is refused
-   with 400. Plan it as a package; present only what his rules do not answer.
-4. **Before the first new format (Thursday 2026-12-10)**, by the development agent's decision of 2026-11-22/23
-   ([Q-ARCH-1063](../spec/architecture.md#q-arch-1063--where-the-minutes-of-the-suite-are-each-of-the-six-ranked-costs-decided)):
-   the kit move (packages 2 to 9: the formats' repeated integration tests into the format contract's kit) and the case runner (one
-   installation per new format's area), so that a format adds a constant ([CLAUDE.md](../../CLAUDE.md), "Tests stay runnable").
-   Their plans were scratch files and are lost; [test-cost.md](../developer/test-cost.md) holds the first step and the measurement.
-5. **New formats from 2026-12-10** ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). The order is
+1. **The [format readiness plan](plans/format-readiness-plan.md), step by step in its order** (the owner, 2026-12-08: new formats
+   only after the work before them is done). It holds the green base (the four red legs of the nightly 48069772257 and the flakes),
+   the harness regression of 2026-11-29, the kit move, CI that grows by a rule, the format onboarding, W99-S, R-CI-024 and the
+   FULL.md statuses, and the gate that ends it.
+2. **New formats once the plan's gate holds** ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). The order is
    [FULL.md](FULL.md): block L (local LLM models: Hugging Face first, research in [llm-models.md](llm-models.md)) before every other
    block ([decisions.md](decisions.md#2026-11-28--local-llm-models-first-after-the-beta-features)), then block B's order (generic
    remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page from its catalog page, FULL.md 🟡
-   then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`. When FULL.md is opened again, bring its
-   statuses up to date first: block C's items built 2026-12-06/07 and the part of M12 that T-24 built still read ⚪.
+   then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
 
 ## 2 · Open work, not started
 

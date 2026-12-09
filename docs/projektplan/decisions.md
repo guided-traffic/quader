@@ -5,6 +5,13 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-08 · New formats only after the work before them is done
+
+The owner: "Wir verschieben die neuen Formate definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet sind. Deshalb
+solltest du bitte genau ausarbeiten welche Steps wir noch zutun haben, bevor wir neue Formate entwickeln können und diese auch
+skalieren können." The start date of 2026-12-10 is replaced by the gate of
+[plans/format-readiness-plan.md](plans/format-readiness-plan.md); the rule is in [rules.md](rules.md#7--pace-nights-and-plan-upkeep).
+
 ## 2026-12-06 · New formats from Thursday, the global features first
 
 The owner: "Bitte wird brauchen neue Aufgaben die du erledigen kannst um das Projekt weiter zu bringen. Wir wollen am Donnerstag
