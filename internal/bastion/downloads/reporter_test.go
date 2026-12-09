@@ -40,6 +40,13 @@ func (s *sender) Downloads(_ context.Context, req iface.DownloadsRequest) error 
 	return nil
 }
 
+// tries is the number of calls, taken or not.
+func (s *sender) tries() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.calls
+}
+
 func (s *sender) events() []iface.DownloadEvent {
 	s.mu.Lock()
 	defer s.mu.Unlock()

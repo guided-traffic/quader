@@ -136,7 +136,9 @@ func TestR_BAS_140_AReportWaitsWithItsIDUntilTheMainInstallationTookIt(t *testin
 	}
 	e.r.Add(hit("web/npm-all", 'a', t0))
 	e.run(t)
-	time.Sleep(100 * time.Millisecond)
+	// The first minute's report was sent and not taken before the clock moves: a sleep here let a loaded host cut it after the
+	// move, together with the next minute's download.
+	eventually(t, "the first report, not taken", func() bool { return e.snd.tries() > 0 })
 	clk.Advance(5 * time.Minute)
 	e.r.Add(hit("web/npm-all", 'b', clk.Now()))
 	mu.Lock()
