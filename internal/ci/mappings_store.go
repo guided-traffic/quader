@@ -49,6 +49,7 @@ func toMapping(r q.CiMappingListRow) (Mapping, error) {
 		return Mapping{}, fmt.Errorf("ci: the stored grants of the mapping %s/%s do not decode: %w", r.Issuer, r.Name, err)
 	}
 	m.GroupIDs, m.Grants.Groups = m.Grants.Groups, nil
+	m.ServiceAccountIDs, m.Grants.ServiceAccounts = m.Grants.ServiceAccounts, nil
 	if err := json.Unmarshal(r.Options, &m.Options); err != nil {
 		return Mapping{}, fmt.Errorf("ci: the stored options of the mapping %s/%s do not decode: %w", r.Issuer, r.Name, err)
 	}
@@ -64,10 +65,10 @@ func toMapping(r q.CiMappingListRow) (Mapping, error) {
 }
 
 // storedGrants is the stored form of the grants: the binding of the policies is the policy's, so it is not
-// kept here (R-CI-013), and the groups are their principal IDs (R-AUTHZ-002); a read fills the policies from
-// the policies' principal lists and the groups' names from the IDs.
-func storedGrants(g claims.Spec, groupIDs []string) string {
-	g.Policies, g.Groups = nil, groupIDs
+// kept here (R-CI-013), and the groups and the service accounts are their principal IDs (R-AUTHZ-002, Q-CI-101); a read
+// fills the policies from the policies' principal lists and the names of the groups and the accounts from the IDs.
+func storedGrants(g claims.Spec, groupIDs, accountIDs []string) string {
+	g.Policies, g.Groups, g.ServiceAccounts = nil, groupIDs, accountIDs
 	return string(mustJSON(g))
 }
 

@@ -55,6 +55,9 @@ type resolvedGrants struct {
 	listed []string
 	// groupIDs are the principal IDs of the groups the save lists, in the order of the grants (R-CI-013).
 	groupIDs []string
+	// accountIDs are the principal IDs of the service accounts the save lists, in the order of the grants (R-CI-024,
+	// Q-CI-101).
+	accountIDs []string
 }
 
 // storedPolicyName is the stored name of the policy a mapping of the project lists by name: a project's mapping
@@ -68,11 +71,13 @@ func storedPolicyName(project, name string) string {
 
 // resolveGrants reads and locks what the grants name: it answers the unknown policies and groups, a
 // project mapping's policy that is not the project's, the groups' IDs, and the actions the policies' entries
-// and the groups give. project is the key of the mapping's project, "" for the system tier; principalID is the
-// mapping's principal, "" for a mapping that is created. The principal rows of the mapping and of its groups
-// are locked before the actions are read (CiPrincipalsLock), so a concurrent policy write that widens one of
-// them is either counted here or sees the saved mapping in its own check (PolicyGuard).
-func (s *MappingService) resolveGrants(ctx context.Context, qs *q.Queries, project, principalID string, spec claims.Spec) (resolvedGrants, []errs.FieldError, error) {
+// and the groups give, and, in the system tier, the service accounts' IDs (Q-CI-101; another tier refuses them in
+// claims.Check). tr is the mapping's tier; principalID is the mapping's principal, "" for a mapping that is created. The
+// principal rows of the mapping and of its groups are locked before the actions are read (CiPrincipalsLock), so a
+// concurrent policy write that widens one of them is either counted here or sees the saved mapping in its own check
+// (PolicyGuard).
+func (s *MappingService) resolveGrants(ctx context.Context, qs *q.Queries, tr tierRef, principalID string, spec claims.Spec) (resolvedGrants, []errs.FieldError, error) {
+	project, system := tr.project, tr.tier == TierSystem
 	rg := resolvedGrants{locked: map[string]lockedPolicy{}}
 	if principalID != "" {
 		rows, err := qs.CiMappingPolicyBindings(ctx, []string{principalID})
@@ -120,22 +125,18 @@ func (s *MappingService) resolveGrants(ctx context.Context, qs *q.Queries, proje
 		}
 	}
 	if project == "" && len(spec.Groups) > 0 {
-		found, err := qs.CiGroupsByName(ctx, spec.Groups)
+		ids, fe, err := resolveGroups(ctx, qs, spec.Groups)
 		if err != nil {
 			return rg, nil, err
 		}
-		byName := make(map[string]string, len(found))
-		for _, g := range found {
-			byName[g.Name] = g.ID
+		rg.groupIDs, fields = ids, append(fields, fe...)
+	}
+	if system && len(spec.ServiceAccounts) > 0 {
+		ids, fe, err := resolveServiceAccounts(ctx, qs, spec.ServiceAccounts)
+		if err != nil {
+			return rg, nil, err
 		}
-		for i, name := range spec.Groups {
-			id, ok := byName[name]
-			if !ok {
-				fields = append(fields, field("/grants/groups/"+strconv.Itoa(i), errs.CodeUnknownGroup, fmt.Sprintf("No group %q exists.", name)))
-				continue
-			}
-			rg.groupIDs = append(rg.groupIDs, id)
-		}
+		rg.accountIDs, fields = ids, append(fields, fe...)
 	}
 	if err := lockPrincipals(ctx, qs, principalID, rg.groupIDs); err != nil {
 		return rg, nil, err
@@ -162,6 +163,56 @@ func (s *MappingService) resolveGrants(ctx context.Context, qs *q.Queries, proje
 		}
 	}
 	return rg, fields, nil
+}
+
+// resolveGroups resolves the names of a mapping's groups to their principal IDs, in the order of the grants, and answers
+// unknown_group for each name no group has.
+func resolveGroups(ctx context.Context, qs *q.Queries, names []string) ([]string, []errs.FieldError, error) {
+	found, err := qs.CiGroupsByName(ctx, names)
+	if err != nil {
+		return nil, nil, err
+	}
+	byName := make(map[string]string, len(found))
+	for _, g := range found {
+		byName[g.Name] = g.ID
+	}
+	var ids []string
+	var fields []errs.FieldError
+	for i, name := range names {
+		id, ok := byName[name]
+		if !ok {
+			fields = append(fields, field("/grants/groups/"+strconv.Itoa(i), errs.CodeUnknownGroup, fmt.Sprintf("No group %q exists.", name)))
+			continue
+		}
+		ids = append(ids, id)
+	}
+	return ids, fields, nil
+}
+
+// resolveServiceAccounts resolves the names of a system mapping's service accounts (R-CI-024) to their principal IDs, in the
+// order of the grants, and answers unknown_service_account for each name no account has (Q-CI-101). The accounts' grants are
+// not counted by the write rules: they are capped at the exchange instead (Q-CI-100), so no principal row is locked here.
+func resolveServiceAccounts(ctx context.Context, qs *q.Queries, names []string) ([]string, []errs.FieldError, error) {
+	found, err := qs.CiServiceAccountsByName(ctx, names)
+	if err != nil {
+		return nil, nil, err
+	}
+	byName := make(map[string]string, len(found))
+	for _, a := range found {
+		byName[a.Name] = a.ID
+	}
+	var ids []string
+	var fields []errs.FieldError
+	for i, name := range names {
+		id, ok := byName[name]
+		if !ok {
+			fields = append(fields, field("/grants/serviceAccounts/"+strconv.Itoa(i), errs.CodeUnknownServiceAccount,
+				fmt.Sprintf("No service account %q exists; name it without the sa: prefix.", name)))
+			continue
+		}
+		ids = append(ids, id)
+	}
+	return ids, fields, nil
 }
 
 // lockPrincipals locks the principal rows of a mapping ("" for one that is created) and of its groups, so that a

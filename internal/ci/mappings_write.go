@@ -185,7 +185,7 @@ func storedWithinOwnRights(ctx context.Context, qs *q.Queries, rights *claims.Ri
 // checkRules is check without the bounds of a delegation.
 func (s *MappingService) checkRules(ctx context.Context, qs *q.Queries, is Issuer, tr tierRef, projectID, principalID string, in MappingInput) (saved, error) {
 	enabled, opts := withDefaults(in)
-	rg, fields, err := s.resolveGrants(ctx, qs, tr.project, principalID, in.Grants)
+	rg, fields, err := s.resolveGrants(ctx, qs, tr, principalID, in.Grants)
 	if err != nil {
 		return saved{}, err
 	}
@@ -194,8 +194,9 @@ func (s *MappingService) checkRules(ctx context.Context, qs *q.Queries, is Issue
 	}
 	facts := is.Facts(tr.project)
 	facts.EveryJob = tr.tier == TierEveryJob
+	facts.Delegation = tr.delegation != ""
 	checked, warnings, err := claims.Check(facts, claims.SaveInput{
-		Name: in.Name, Match: in.Match, Grants: in.Grants, Options: opts, PolicyActions: rg.actions,
+		Name: in.Name, Match: in.Match, Grants: in.Grants, Options: opts, PolicyActions: rg.actions, LoginIssuer: s.loginIssuer(is),
 	}, claims.DefaultLimits())
 	if err != nil {
 		if fe := fieldOfCheck(err); fe != nil {
@@ -316,7 +317,7 @@ func (s *MappingService) createTx(ctx context.Context, tx meta.Tx, qs *q.Queries
 		rows, err := qs.CiMappingInsert(ctx, q.CiMappingInsertParams{
 			ID: id, IssuerID: is.ID, PrincipalID: principalID, Tier: tr.tier, ProjectID: projectID, DelegationID: tr.delegation, Name: in.Name,
 			Priority: int32(in.Priority), Enabled: sv.enabled, //nolint:gosec // 1 to 1000000, checked
-			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs), MaxTtlSecs: derefInt(sv.maxTTL),
+			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs, sv.grants.accountIDs), MaxTtlSecs: derefInt(sv.maxTTL),
 			Options: optionsJSON(sv.checked.Options), Labels: labelsJSON(in.Labels), Description: in.Description, CreatedBy: mappingLabel(caller),
 		})
 		if err != nil {
@@ -562,7 +563,7 @@ func (s *MappingService) replaceTx(ctx context.Context, tx meta.Tx, qs *q.Querie
 		}
 		rows, err := qs.CiMappingUpdate(ctx, q.CiMappingUpdateParams{
 			ID: before.ID, Priority: int32(in.Priority), Enabled: sv.enabled, //nolint:gosec // 1 to 1000000, checked
-			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs), MaxTtlSecs: derefInt(sv.maxTTL),
+			Match: conditionJSON(in.Match), Grants: storedGrants(sv.checked.Grants, sv.grants.groupIDs, sv.grants.accountIDs), MaxTtlSecs: derefInt(sv.maxTTL),
 			Options: optionsJSON(sv.checked.Options), Labels: labelsJSON(in.Labels), Description: in.Description,
 		})
 		if err != nil {

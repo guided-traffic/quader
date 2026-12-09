@@ -1322,9 +1322,12 @@ Warnings (returned in the save response's `warnings` array with their `code`; th
 - `unprotected_refs_allowed`: `options.allow_unprotected_refs: true`, the visible opt-in of
   R-CI-011;
 - `cross_project_read_only`: `options.cross_project_source: read_only`, the visible opt-in of
-  R-CI-012.
+  R-CI-012;
+- `derived_grants_read_only`: the mapping names service accounts or claim groups (R-CI-024) and would not pass the write rules
+  above if a listed group gave it `deploy`, so the exchange caps what those principals give to `read`
+  ([Q-CI-100](#q-ci-100--grants-of-service-accounts-and-claim-groups-write-only-where-the-mapping-could)).
 
-These nine codes are the whole list; the reason names live in `internal/ci/reason`.
+These ten codes are the whole list; the reason names live in `internal/ci/reason`.
 
 **Acceptance criteria**
 
@@ -1598,6 +1601,7 @@ the value is inserted into literal text):
 | `repositories` | The value MUST match `^[a-z0-9._-]+$`, otherwise it is a render error. No glob characters and no `/` can be inserted, so a value never adds a part: in a system mapping the `/` between project and key is literal text. |
 | `packages` | Glob metacharacters (`\ * ? [ ] { }`) are backslash-escaped. The value MUST NOT contain `/`, so a claim cannot add a segment to an npm scope. |
 | `paths` | Glob metacharacters are escaped. The value MUST NOT be empty, contain `..` or empty segments, or start with `/`. |
+| `groups` (`groups_from_claim`, R-CI-024) | No escaping: the rendered name is compared literally with the `allowed` globs and the group names and is never read as a pattern. The template MUST substitute `value`, otherwise the save answers 422 `template_invalid`. A claim of more than 256 elements is a render error ([Q-CI-102](#q-ci-102--groups-from-a-claim-render-each-element-and-need-an-anchored-allow-list)). |
 | all | The value MUST NOT be empty (Q-CI-29). Control characters (U+0000–U+001F, U+007F) are a render error. The rendered pattern is at most 1024 characters (IAM-021). |
 
 So a claim can never widen a pattern: a value of `*` renders as the literal `\*`, and an empty
@@ -2335,7 +2339,9 @@ keeps); a record the API would refuse proves nothing, so the update rule suspend
   `groups_from_claim` is unchanged or removed, and `triggering_user` is unchanged. The result is not
   empty (R-CI-013 refuses an empty grant). Removing the last include pattern never counts, because
   an empty include list is unrestricted ([authorization.md](authorization.md) R-AUTHZ-005).
-  Removing `triggering_user` widens the grant, because it narrows by intersection (R-CI-024).
+  Removing `triggering_user` widens the grant, because it narrows by intersection (R-CI-024); adding it ends the old grants
+  instead of narrowing them, so it counts as not narrowing either
+  ([Q-CI-104](#q-ci-104--the-comparator-reads-the-derived-grant-kinds-as-sets-and-the-bound-as-unchanged)).
 - **Conditions and order are never a narrowing.** Every change of `match` counts as not narrowing,
   even one that only removes a leaf: removing a leaf widens an `all`, narrows an `any` and flips
   under `not`. Changes of `enabled` and `priority` count the same way, because each
@@ -2607,15 +2613,29 @@ of the delegation's tier.
 ### R-CI-024 · Grants derived from the job's subject
 Priority: **P1** · Covers: CIOIDC-012, CIOIDC-010
 
-Not built (checked against the code on 2026-12-07). None of the three grant kinds exists in `claims.Spec`, the save, the exchange or the
-evaluator, and none of the acceptance criteria below holds. A mapping body that names one is refused with `400` as an unknown member
-(`TestR_CI_024_TheDerivedGrantKindsAreRefusedUntilBuilt`), so no save stores a narrowing that is not in force. What each needs beyond
-what exists: `triggering_user` a use-time subject of another principal (the triggering user's groups, project roles, status and
-external flag, which the authentication stage resolves for a user's own credential only) and its intersection in every decision of
-the evaluator (`Allowed`, the read shape, the ownership claim, the explanation); `service_accounts` the live groups and repository
-grants of a service account at use time, which only the stage resolves for the account's own token; `groups_from_claim` the `value`
-source of the template language, a group lookup in the exchange's transaction, the ignored names in the issuance record, and a decision
-of how the write rules of R-CI-010 and R-CI-011 count groups that are only known at the exchange.
+Not built (checked against the code on 2026-12-09). Package P1 built the model and the save: the three kinds in `claims.Spec`
+and the frozen bundle (`claims.FrozenVersion` 5), the tiers, the save rules and the warning below, the `value` source and the
+`groups` context of R-CI-014, the storage of service accounts by principal ID, and the journal replay's comparator. Neither the
+exchange nor the evaluator reads them yet, so the API still refuses a mapping body that names one with `400` as an unknown member
+(`TestR_CI_024_TheDerivedGrantKindsAreRefusedUntilBuilt`), and no save stores a narrowing that is not in force. Still missing: the
+exchange's resolution (the triggering user by actor ID, the claim groups by name, `DerivedReadOnly`), the use-time subject of
+another principal in the stage and its intersection in every decision of the evaluator, the issuance record's ignored names, the
+API members and the screens.
+
+What the save checks ([Q-CI-99](#q-ci-99--each-derived-grant-kind-is-allowed-in-the-tiers-whose-grants-it-matches) to
+[Q-CI-103](#q-ci-103--the-triggering-user-is-named-by-a-configured-login-provider-and-refuses-by-default)), each a 422 with its
+`reason` at the member:
+
+| Kind | system | every-job | project | delegation | Further rules |
+|---|---|---|---|---|---|
+| `service_accounts` | yes | no | no | no | each name exists as a service account, without the `sa:` prefix (`unknown_service_account`) |
+| `groups_from_claim` | yes | no | no | no | not on a public issuer (`claim_groups_on_public_issuer`); `claim` a top-level claim name; `template` substitutes `value`; 1 to 256 `allowed` globs, each valid and with a literal character other than `*` and `?` (`claim_groups_allowed_unanchored`) |
+| `triggering_user` | yes | no | yes | yes | `login_provider` names a configured login provider (`unknown_login_provider`) whose issuer equals the CI issuer's (`login_provider_issuer_mismatch`); `if_unknown` is `deny` (the default) or `mapping_only` |
+
+A kind outside its tiers is `derived_grant_not_allowed_in_tier`. A mapping with service accounts or claim groups that would not
+pass the write rules of R-CI-010 and R-CI-011 if a listed group gave it `deploy` saves with the warning `derived_grants_read_only`
+([Q-CI-100](#q-ci-100--grants-of-service-accounts-and-claim-groups-write-only-where-the-mapping-could)). Service accounts and claim
+groups make a grant non-empty; `triggering_user` alone does not, because it adds nothing.
 
 Three additional grant kinds. They combine with R-CI-013 by union, except `triggering_user`,
 which narrows:
@@ -5979,6 +5999,133 @@ Owners ask for it.
 **Applied:** R-CI-019; `claims.CheckOwnRights` ([own_rights.go](../../internal/ci/claims/own_rights.go)), `withinOwnRights` and
 `storedWithinOwnRights` ([mappings_write.go](../../internal/ci/mappings_write.go)), `Server.ownRights`
 ([ci_project_api.go](../../internal/api/v1/ci_project_api.go)), `authz.Engine.ProjectWideOn`.
+
+### Q-CI-99 · Each derived grant kind is allowed in the tiers whose grants it matches
+
+Status: **Decided by the development agent** (2026-12-09, when R-CI-024's model was built) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-CI-024 names three kinds but no tier. The tiers already differ in what they may grant: groups only in the system tier
+(R-CI-019), inline grants only in a delegation (R-CI-023), read only in the every-job mapping (R-CI-039).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The kinds that add principals in the system tier only, the bound everywhere but the every-job mapping (chosen) | `service_accounts` and `groups_from_claim` system only; `triggering_user` system, project and delegation; otherwise 422 `derived_grant_not_allowed_in_tier` at the member | Follows the existing line: a project or a delegation names no principal whose grants reach beyond it; the bound only narrows, so any tier that writes may use it | A project cannot move its own pipelines from a service account's token to OIDC through `service_accounts` |
+| (b) Every kind in every tier | One rule | Simple | A project's mapping could hand a job a service account's grants in other projects, the very reach groups are refused for |
+| (c) System tier only for all three | Smallest surface | Simple | A project or a delegate could not bind its jobs to the person who triggered them, the narrowing R-CI-024 exists for |
+
+**Choice:** (a). The every-job mapping takes none: it means "every valid job reads" (R-CI-039), and a bound or a further principal
+would make it something else. A delegated mapping is told apart by `IssuerFacts.Delegation`; the bundle's `Frozen.Check` holds the
+same table, so a bundle the exchange writes cannot carry a kind outside its tier.
+**Rationale:** the tiers' existing rule on principals decides, and the bound narrows only. The development agent would revisit (a)
+for service accounts of the project itself once a project's service accounts carry no grant outside it.
+**Applied:** R-CI-024; `checkDerived` of [derived.go](../../internal/ci/claims/derived.go), `FrozenMapping.checkTier` of
+[grants.go](../../internal/ci/claims/grants.go).
+
+### Q-CI-100 · Grants of service accounts and claim groups write only where the mapping could
+
+Status: **Decided by the development agent** (2026-12-09, when R-CI-024's model was built) — selected from the options below; it
+stands until the owner objects.
+
+Context: the write rules of R-CI-010 (`unpinned_write`, `write_without_event_condition`) and R-CI-011 (`unprotected_write`) count
+the actions of a mapping's policies and listed groups at the save. A service account's grants change after the save, and the claim
+groups are only known at the exchange.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Capped to read unless the mapping passes the write rules as if a group gave it `deploy` (chosen) | The save passes and warns `derived_grants_read_only`; the exchange computes the same rule from the mapping and issuer it reads and freezes `DerivedReadOnly`; the evaluator caps those grants to `read` | A write always meets the pin, the protected ref and the event condition, whatever the principals give later; the save never refuses what is harmless for reads | A mapping that should write through an account needs the pin and conditions a writing mapping needs anyway |
+| (b) Refuse the save without them | Strict | Visible at once | A read-only use (most claim groups) is refused for a rule about writes |
+| (c) Count only what the principals give at the save | Like groups | No new rule | Wrong as soon as an account gains `deploy` or a claim names a writing group |
+
+**Choice:** (a). The rule is `claims.DerivedWriteRule`: the write rules with `deploy` added to the actions the mapping's principals
+give. `triggering_user` adds no grant, so the write rules ignore it.
+**Rationale:** the rules exist for writes; deciding them for the worst case keeps a later grant from bypassing them. The development
+agent would revisit (b) if the warning turns out to be overlooked in practice.
+**Applied:** R-CI-010, R-CI-024; `DerivedWriteRule` and `derivedWarnings` of [derived.go](../../internal/ci/claims/derived.go),
+`reason.WarnDerivedGrantsReadOnly`.
+
+### Q-CI-101 · A service account is named without its prefix and stored by its principal ID
+
+Status: **Decided by the development agent** (2026-12-09, when R-CI-024's model was built) — selected from the options below; it
+stands until the owner objects.
+
+Context: a policy entry names a service account `sa:<name>` (`deploy-bot`, `web/publisher`); `service_accounts` is a list of
+service accounts only. A name can be freed and taken again after a delete.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The bare name in the body, the principal ID in the row, read back by name (chosen) | An unknown name is 422 `unknown_service_account` at its index; a deleted account drops out of the read and grants nothing | Like groups (R-CI-019): a new account under a freed name gains no grant it was not given | The body and the row differ |
+| (b) The `sa:` reference in the body | One spelling with policy entries | — | A prefix that can only have one value |
+| (c) The name in the row | No lookup | Simple | A later account of the same name inherits the grant |
+
+**Choice:** (a). The name is the account's principal name: `deploy-bot`, a project's `web/publisher` or a repository's
+`web/npm-internal/publisher` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-020, R-AUTH-046).
+**Rationale:** the stored ID is what makes the grant follow the account and not its name. The development agent would revisit (b)
+if the API learns to take every principal reference in one form.
+**Applied:** R-CI-024; `resolveServiceAccounts` of [mappings_bind.go](../../internal/ci/mappings_bind.go), `storedGrants`,
+`fillServiceAccountNames`.
+
+### Q-CI-102 · Groups from a claim render each element and need an anchored allow list
+
+Status: **Decided by the development agent** (2026-12-09, when R-CI-024's model was built) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-CI-024 gives `groups_from_claim` a claim, a template and a mandatory `allowed` list, and R-CI-014 the `value` source. Open
+were what makes `allowed` a real bound, what a template must contain, and how much of a claim is read.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every glob has a literal character other than `*` and `?`, the template substitutes `value`, at most 256 elements and 256 globs, an element's render error fails the contribution (chosen) | `claim_groups_allowed_unanchored`, `template_invalid`, `invalid_value` at the member; a claim of more elements, of another type or missing is `grant_render_failed` | `allowed: ["*"]` would let the claim name any group, the very thing R-CI-024 forbids; a template without `value` names one fixed group for every element; R-CI-014 knows no partial outcome | A claim of more than 256 groups gives none (GitLab caps at 200) |
+| (b) Only a non-empty list | As written | Least text | `*` passes |
+| (c) Skip elements that fail to render | Tolerant | More groups | A partial outcome, which R-CI-014 rules out |
+
+**Choice:** (a). The rendered name is not escaped: it is compared literally with the globs and the group names and is never a
+pattern. A claim that is neither required nor guarded warns `unguarded_template_claim`.
+**Rationale:** each rule closes a way a claim value could reach further than the globs say. The development agent would revisit the
+element limit if a CI system sends larger lists.
+**Applied:** R-CI-014, R-CI-024; `checkClaimGroups` of [derived.go](../../internal/ci/claims/derived.go), `ClaimGroups.Render`,
+`Template.RenderValue` and `UsesValue` of [template.go](../../internal/ci/claims/template.go).
+
+### Q-CI-103 · The triggering user is named by a configured login provider and refuses by default
+
+Status: **Decided by the development agent** (2026-12-09, when R-CI-024's model was built) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-CI-024 writes `{"login_provider", "if_unknown"}` and requires the provider's issuer to equal the CI issuer's. Open were what
+names a provider, when it is checked, and the default of `if_unknown`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The ID of `auth.oidc.providers`, checked at the save, `if_unknown` defaults to `deny` (chosen) | An unknown ID is 422 `unknown_login_provider`, another issuer `login_provider_issuer_mismatch`; the exchange re-reads the provider | The configuration is the one list of login providers; a missing user refuses, so a mapping never silently widens to its full grant | A provider renamed in the configuration needs the mapping saved again |
+| (b) The issuer URL | The member names the login issuer itself | Independent of the configuration's IDs | It must equal the CI issuer's anyway, so the member would add nothing |
+| (c) Default `mapping_only` | Fewer failed exchanges | — | A typo or an unknown user widens the job to the mapping's full grant |
+
+**Choice:** (a). A replay of the journal answers every provider with the CI issuer's own issuer, as it leaves the `ci.token` ceiling
+open (Q-CI-68); the exchange decides again.
+**Rationale:** the bound exists to narrow, so its default narrows. The development agent would revisit (b) if login providers become
+records of their own.
+**Applied:** R-CI-024; `checkTriggeringUser` of [derived.go](../../internal/ci/claims/derived.go), `MappingsOptions.LoginIssuer`,
+`loginIssuers` of [wire_ci.go](../../internal/app/wire_ci.go).
+
+### Q-CI-104 · The comparator reads the derived grant kinds as sets and the bound as unchanged
+
+Status: **Decided by the development agent** (2026-12-09, when R-CI-024's model was built) — selected from the options below; it
+stands until the owner objects.
+
+Context: the journal replay writes an after-state only when it narrows the current one (R-HA-054). The derived kinds narrow in
+different directions: accounts and claim groups add grants, the bound removes them.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Accounts a subset, claim groups unchanged or removed, the bound unchanged both ways (chosen) | Adding an account or claim groups widens; adding or removing the bound, or changing its provider or `if_unknown`, is not narrowing | Adding the bound ends a token's old grants rather than narrowing them; a changed template or glob cannot be ordered | A replay suspends an edit that only adds the bound |
+| (b) Adding the bound narrows | More replays pass | — | A bound with `deny` can end a job that ran, which is no narrowing of what it holds |
+| (c) A removed glob narrows | Finer | — | A glob's reach depends on the groups that exist then |
+
+**Choice:** (a). A journaled record that names the members is read like any other (its members of the right type); one that
+cannot be ordered suspends the mapping, as R-HA-054 says.
+**Rationale:** only differences whose direction is certain count as narrowing. The development agent would revisit (c) if suspended
+replays turn out frequent.
+**Applied:** R-CI-024; `grantsNarrow` of [journal_replay.go](../../internal/ci/journal_replay.go).
 
 ## What this does not cover
 

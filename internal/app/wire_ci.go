@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -78,7 +79,8 @@ func (a *App) wireCI(_ context.Context, in infra) (ciArea, error) {
 	// collaborator for the cascade of a deletion.
 	mappings, err := ci.NewMappings(ci.MappingsOptions{
 		DB: in.db, Changes: in.changes, Recorder: in.rec, Caches: in.caches, Revoker: out.revoker,
-		Config: a.cfg.CI, BaseURL: a.cfg.Server.BaseURL, Log: a.log.With("component", "ci"),
+		Config: a.cfg.CI, BaseURL: a.cfg.Server.BaseURL, LoginIssuer: loginIssuers(a.cfg.Auth.OIDC.Providers),
+		Log: a.log.With("component", "ci"),
 	})
 	if err != nil {
 		return ciArea{}, err
@@ -95,6 +97,15 @@ func (a *App) wireCI(_ context.Context, in infra) (ciArea, error) {
 	}
 	out.issuers = issuers
 	return out, nil
+}
+
+// loginIssuers answers the issuer of a login provider of auth.oidc.providers by its ID, which the save rules of a mapping's
+// triggering_user compare with the CI issuer's (R-CI-024).
+func loginIssuers(providers map[string]config.AuthOIDCProvider) func(string) (string, bool) {
+	return func(id string) (string, bool) {
+		p, ok := providers[id]
+		return p.Issuer, ok
+	}
 }
 
 // CIIssuers returns the issuer and key service; nil in the shell profile. The integration tests of the key

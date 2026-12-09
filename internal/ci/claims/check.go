@@ -33,6 +33,8 @@ const (
 type IssuerFacts struct {
 	// Kind is gitlab, github, bitbucket or generic.
 	Kind string
+	// Issuer is the issuer's `iss`, which the login provider of a triggering_user must have (R-CI-024).
+	Issuer string
 	// Roles are the roles of the issuer's profile (R-CI-031): the protection claim of R-CI-011, the pins of
 	// R-CI-032, the event claim and the mutable claims of the warnings.
 	Roles Roles
@@ -51,6 +53,21 @@ type IssuerFacts struct {
 	// exists only on an issuer that is not public, and it grants `read` only; the pin and write rules have nothing to
 	// judge in it. Unset, the node {"everyJob": true} is refused anywhere in a condition.
 	EveryJob bool
+	// Delegation is set for a mapping of a delegation's tier (R-CI-023), whose bounds are CheckDelegated's.
+	Delegation bool
+}
+
+// tierName names the tier of the save for the refusal of a grant kind of R-CI-024 in it, "" for the system tier (Q-CI-99).
+func (f IssuerFacts) tierName() string {
+	switch {
+	case f.EveryJob:
+		return "the every-job mapping"
+	case f.Project != "":
+		return "a project's mapping"
+	case f.Delegation:
+		return "a delegation's mapping"
+	}
+	return ""
 }
 
 // SaveInput is a mapping as submitted, before any storage.
@@ -65,8 +82,12 @@ type SaveInput struct {
 	// only the mapping service can read (from the policy store) before it calls Check. The rules
 	// unprotected_write and unpinned_write count writes granted through policies and groups
 	// (R-CI-010, R-CI-011), and `manage` among them is action_not_allowed (R-AUTHZ-014). Nil when the
-	// grants list no policy and no group.
+	// grants list no policy and no group. The service accounts and claim groups of R-CI-024 are not counted: their
+	// grants are known only at use time, and the write rules cap them instead (DerivedWriteRule, Q-CI-100).
 	PolicyActions []Action
+	// LoginIssuer answers the issuer of a login provider of auth.oidc.providers by its ID, for triggering_user
+	// (R-CI-024); known is false for a provider that is not configured. Nil knows no provider.
+	LoginIssuer func(provider string) (issuer string, known bool)
 }
 
 // Checked is a mapping that passed the save-time rules: Grants carries the resolved ownership of every
@@ -98,7 +119,7 @@ const maxPatterns = 256
 //
 // The order of the refusals: the condition
 // (catch_all_condition, condition_invalid), the grants (empty_grant, groups_not_allowed_in_project,
-// action_not_allowed, the shape and templates of each inline grant), the options, then pin_required,
+// action_not_allowed, the shape and templates of each inline grant, then the kinds of R-CI-024 in checkDerived), the options, then pin_required,
 // unprotected_write or unconfirmed_write_unpinned, and unpinned_write. Every pointer is relative to the mapping's body ("/match/all/1",
 // "/grants/inline/0/packages/include/1").
 //
@@ -198,7 +219,7 @@ func under(prefix string, err error) error {
 func checkGrants(f IssuerFacts, in SaveInput, templates map[string]*Template) (Spec, error) {
 	g := in.Grants
 	if g.Empty() {
-		return Spec{}, refuse(reason.EmptyGrant, "/grants", "the mapping grants nothing: list a policy, a group or an inline grant")
+		return Spec{}, refuse(reason.EmptyGrant, "/grants", "the mapping grants nothing: list a policy, a group, an inline grant, a service account or groups from a claim; a triggering user only narrows")
 	}
 	if f.Project != "" && len(g.Groups) > 0 {
 		return Spec{}, refuse(reason.GroupsNotAllowedInProject, "/grants/groups", "a project's mapping grants through the project's policies and inline grants; groups are global grants")
@@ -215,6 +236,9 @@ func checkGrants(f IssuerFacts, in SaveInput, templates map[string]*Template) (S
 			return Spec{}, err
 		}
 		out.Inline = append(out.Inline, resolved)
+	}
+	if err := checkDerived(f, in, &out, templates); err != nil {
+		return Spec{}, err
 	}
 	return out, nil
 }
@@ -487,6 +511,7 @@ func warnings(f IssuerFacts, in SaveInput, c Checked) []Warning {
 			add(reason.WarnSharedOwnership, "/grants/inline/"+strconv.Itoa(i)+"/ownership", "a writing grant with ownership none: the mapping owns the names it claims, so every project it matches can publish versions of them")
 		}
 	}
+	out = append(out, derivedWarnings(f, in, c)...)
 	if in.Options.AllowUnprotectedRefs {
 		add(reason.WarnUnprotectedRefsAllowed, "/options/allowUnprotectedRefs", "the mapping may write from unprotected refs: anyone who can push a branch matching the condition gets its grants")
 	}
@@ -515,6 +540,9 @@ func templateWarnings(f IssuerFacts, in SaveInput, c Checked) []Warning {
 			})
 		}
 		for _, name := range t.ClaimNames() {
+			if name == ValueSource && strings.HasPrefix(p, "/grants/groupsFromClaim/") {
+				continue // the element of the claim, which derivedWarnings judges
+			}
 			if !slices.Contains(f.RequiredClaims, name) && !slices.Contains(guarded, name) {
 				out = append(out, Warning{
 					Code: reason.WarnUnguardedTemplateClaim, Pointer: p, Names: []string{name},

@@ -44,7 +44,10 @@ type MappingsOptions struct {
 	Config config.CI
 	// BaseURL is server.base_url, which the snippet names.
 	BaseURL string
-	Log     *slog.Logger
+	// LoginIssuer answers the issuer of a login provider of auth.oidc.providers by its ID, for the save rules of
+	// triggering_user (R-CI-024, Q-CI-103); nil knows no provider, so every triggering_user is unknown_login_provider.
+	LoginIssuer func(provider string) (issuer string, known bool)
+	Log         *slog.Logger
 	// Now overrides the clock, for tests.
 	Now func() time.Time
 }
@@ -53,6 +56,8 @@ type MappingsOptions struct {
 type MappingService struct {
 	o   MappingsOptions
 	now func() time.Time
+	// replay is set for the service of a journal replay (newCIReplayWriter), which knows no login provider (loginIssuer).
+	replay bool
 
 	// sets is the in-process copy of the mapping sets, one entry per issuer ID, each with the issuer's
 	// versions it was read at. Invalidated by the change area ci_mappings; the exchange does not rely on
@@ -99,6 +104,17 @@ func NewMappings(o MappingsOptions) (*MappingService, error) {
 		},
 	})
 	return s, nil
+}
+
+// loginIssuer is the login-provider lookup of a save on the issuer (R-CI-024). A journal replay does not know the
+// installation's login providers and answers every provider with the issuer's own issuer, as it leaves the ci.token ceiling
+// open (Q-CI-68): the comparator keeps triggering_user equal to the restored mapping's, which passed the rule at its save
+// (Q-CI-104).
+func (s *MappingService) loginIssuer(is Issuer) func(string) (string, bool) {
+	if s.replay {
+		return func(string) (string, bool) { return is.Issuer, true }
+	}
+	return s.o.LoginIssuer
 }
 
 // notifyMappings notifies the change area ci_mappings of a write of an issuer's mappings.

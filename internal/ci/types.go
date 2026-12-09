@@ -138,16 +138,17 @@ func (i Issuer) Profile() profile.Profile {
 // the key of the mapping's project, "" for the system tier.
 func (i Issuer) Facts(project string) claims.IssuerFacts {
 	return claims.IssuerFacts{
-		Kind: i.Kind, Roles: i.Profile().Roles, PublicIssuer: i.PublicIssuer, PinClaims: i.PinClaims, RequiredClaims: i.RequiredClaims,
-		Project: project,
+		Kind: i.Kind, Issuer: i.Issuer, Roles: i.Profile().Roles, PublicIssuer: i.PublicIssuer, PinClaims: i.PinClaims,
+		RequiredClaims: i.RequiredClaims, Project: project,
 	}
 }
 
 // FactsOf are the facts of a saved mapping of the issuer: those of its project's tier, and for the every-job mapping
-// the rules of its tier (R-CI-039).
+// the rules of its tier (R-CI-039), and for a delegation's mapping its tier (R-CI-023).
 func (i Issuer) FactsOf(m Mapping) claims.IssuerFacts {
 	f := i.Facts(m.Project)
 	f.EveryJob = m.Tier == TierEveryJob
+	f.Delegation = m.Delegation != ""
 	return f
 }
 
@@ -239,7 +240,8 @@ const (
 
 // Mapping is an identity mapping (R-CI-009, R-CI-019). Match, Grants and Options are the wire forms
 // of ci_mappings.match, .grants and .options (lowerCamelCase JSON); Grants.Groups holds the names of the
-// groups that still exist, GroupIDs their principal IDs, which the stored form keeps (R-CI-013).
+// groups that still exist, GroupIDs their principal IDs, which the stored form keeps (R-CI-013), and so do
+// Grants.ServiceAccounts and ServiceAccountIDs for the service accounts (R-CI-024, Q-CI-101).
 type Mapping struct {
 	ID          string
 	IssuerID    string
@@ -260,9 +262,12 @@ type Mapping struct {
 	Grants     claims.Spec
 	// GroupIDs are the principal IDs of the groups of Grants.Groups, in the same order; the token's bundle
 	// carries them (R-AUTHZ-002: a group created again under a listed name is another principal).
-	GroupIDs      []string
-	MaxTTLSeconds *int64
-	Options       claims.Options
+	GroupIDs []string
+	// ServiceAccountIDs are the principal IDs of the service accounts of Grants.ServiceAccounts, in the same order
+	// (R-CI-024, Q-CI-101): an account deleted and created again under its name is another principal.
+	ServiceAccountIDs []string
+	MaxTTLSeconds     *int64
+	Options           claims.Options
 	// Labels are the picker's display texts of the values the condition's pins compare (R-CI-038, Q-CI-84): a
 	// repository's or a tenant's ID → its path. Shown beside the ID, never evaluated.
 	Labels      map[string]string

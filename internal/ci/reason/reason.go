@@ -117,6 +117,27 @@ const (
 	WarnWriteWithoutEvent              Reason = "write_without_event_condition"
 	WarnUnprotectedRefsAllowed         Reason = "unprotected_refs_allowed"
 	WarnCrossProjectReadOnly           Reason = "cross_project_read_only"
+	// WarnDerivedGrantsReadOnly: the mapping's service accounts and claim groups give read only, because the mapping
+	// fails the write rules as if it wrote (R-CI-024, Q-CI-100).
+	WarnDerivedGrantsReadOnly Reason = "derived_grants_read_only"
+)
+
+// The save rules of the grant kinds derived from the job's subject (R-CI-024, Q-CI-99 to Q-CI-103).
+const (
+	// DerivedGrantNotAllowedInTier: service accounts and claim groups belong to the system tier, the triggering user to
+	// every tier but the every-job one (Q-CI-99).
+	DerivedGrantNotAllowedInTier Reason = "derived_grant_not_allowed_in_tier"
+	// UnknownServiceAccount: a listed service account does not exist (Q-CI-101).
+	UnknownServiceAccount Reason = "unknown_service_account"
+	// UnknownLoginProvider: triggering_user names no login provider of auth.oidc.providers (Q-CI-103).
+	UnknownLoginProvider Reason = "unknown_login_provider"
+	// LoginProviderIssuerMismatch: the login provider's issuer is not the CI issuer's, so its user IDs are another
+	// instance's numbers (R-CI-024).
+	LoginProviderIssuerMismatch Reason = "login_provider_issuer_mismatch"
+	// ClaimGroupsOnPublicIssuer: groups_from_claim on an issuer with public_issuer true (R-CI-024).
+	ClaimGroupsOnPublicIssuer Reason = "claim_groups_on_public_issuer"
+	// ClaimGroupsAllowedUnanchored: an allowed glob of groups_from_claim has no literal character (Q-CI-102).
+	ClaimGroupsAllowedUnanchored Reason = "claim_groups_allowed_unanchored"
 )
 
 // OAuth is the HTTP status and the OAuth `error` member of an exchange reason

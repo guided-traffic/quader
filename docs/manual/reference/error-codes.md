@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>102 codes</summary>
+<summary>108 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -23,16 +23,19 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `catalogue_not_offered` | **Not offered by the upstream.** The upstream of this remote repository does not answer this call of the catalogue, for example a search where it has none. Look the package up by its exact name. |
 | `catch_all_condition` | **Catch-all condition.** A condition needs at least one leaf; a mapping that matches every token is refused. |
 | `checksum_invalid` | **Checksum file invalid.** An uploaded checksum file (.sha256, .sha512, .sha1, .md5) must start with the file's digest of that algorithm in hexadecimal; the detail says what was found. Nothing was recorded. |
+| `claim_groups_allowed_unanchored` | **Unanchored allowed pattern.** Every allowed pattern of groups from a claim has a literal character beside \* and ?, so a claim value cannot name any group. |
+| `claim_groups_on_public_issuer` | **Groups from a claim on a public issuer.** On a public CI issuer anyone can create a group under any free path and join it, so a claim proves no membership: groups from a claim need an issuer with public\_issuer false. |
 | `condition_invalid` | **Condition invalid.** The condition exceeds depth 4, 64 leaves, 256 values in an in list, 512 characters of a regular expression, 1,024 characters of a literal or a glob, 256 characters of a claim name or path member, 16 path members or 64 KiB in all, or a leaf has no or several operators, an invalid glob or a regular expression that does not compile. |
 | `deb_distribution_required` | **Debian distribution required.** An upload to a Debian repository names at least one distribution (suite) with the distribution parameter. |
 | `deb_invalid_coordinate` | **Invalid Debian coordinate.** A distribution or component is outside the grammar ^\[a-z0-9\]\[a-z0-9.\_+-\]{0,63}$, or a request names more than 16 of them. |
 | `deb_invalid_file_name` | **Invalid Debian file name.** The file name of an upload must end in .deb; Quader names the stored file itself. |
 | `default_above_maximum` | **Default above maximum.** A default lifetime must not exceed its maximum. |
+| `derived_grant_not_allowed_in_tier` | **Not allowed in this tier.** Service accounts and groups from a claim belong to the system tier's mappings; the triggering user to every tier's but the every-job mapping's. |
 | `description_required` | **Description required.** A token needs a description of 1 to 1024 characters. |
 | `dimension_not_supported` | **Dimension not supported.** The repository's format has no package names, versions or tags for this exposure rule dimension; generic repositories are exposed through paths. |
 | `discovery_unreachable` | **Discovery unreachable.** The discovery document or the key set of the issuer could not be fetched; the detail names the failure class, never a response body. |
 | `duplicate_principal` | **Duplicate principal.** A policy holds at most one entry per principal. |
-| `empty_grant` | **Empty grant.** A mapping needs at least one policy, group or inline grant. |
+| `empty_grant` | **Empty grant.** A mapping needs at least one policy, group, inline grant, service account or claim group. |
 | `every_job_on_public_issuer` | **Every job on a public issuer.** On a public issuer "every job" would be every job of every account at the CI service: an every-job mapping exists only on an issuer with public\_issuer false. On a public issuer the broadest mapping pins one group, organisation or workspace by its ID. |
 | `every_job_read_only` | **Every job reads only.** An every-job mapping grants read and nothing else, inline, through its policies or through its groups. |
 | `every_job_tier_only` | **Every job only in its own mapping.** The condition {"everyJob": true} is the whole condition of an issuer's every-job mapping and stands nowhere else; that mapping has no other condition. |
@@ -57,6 +60,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `issuer_mismatch` | **Issuer mismatch.** The issuer value of the discovery document is not exactly the configured issuer, or the ci\_issuer of an exchange names another issuer than the token's iss. |
 | `issuer_not_available` | **Issuer not available to projects.** A project's mapping can be created or changed only on a CI issuer that an administrator made available to projects. |
 | `kind_not_available` | **Issuer kind not available.** The kinds github and generic are not available in this release. |
+| `login_provider_issuer_mismatch` | **Login provider of another issuer.** The login provider of the triggering user has another issuer than the CI issuer: the user IDs of two instances are unrelated numbers and would bind the job to a stranger's account. |
 | `malformed_request` | **Malformed request.** The request cannot be parsed: unparsable JSON, wrong types, an unknown or duplicate field, or an unknown query parameter. |
 | `mapping_limit_reached` | **Mapping limit reached.** The issuer holds ci.mappings.max\_per\_issuer mappings, or the project's tier holds ci.mappings.max\_per\_project mappings of the issuer. |
 | `mirror_restricted` | **Mirror restricted.** Only a holder of repositories:write-config sets remote.mode mirror or changes remote.mirror; a project Owner keeps the stored settings, pauses, resumes or turns the mode back to pullThrough. |
@@ -99,11 +103,13 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `unconfirmed_write_unpinned` | **Unconfirmed write unpinned.** The CI system confirms no branch protection: a write mapping pins the repository and the exact branch (and the environment where the system has one), or, where the token names no repository or branch, its identity, each with equals. |
 | `unknown_format` | **Unknown format.** The format is not in the format catalog; GET /api/v1/formats lists the formats. |
 | `unknown_group` | **Unknown group.** A mapping names a group that does not exist. |
+| `unknown_login_provider` | **Unknown login provider.** The triggering user of a mapping names a login provider that auth.oidc.providers does not configure. |
 | `unknown_policy` | **Unknown policy.** A mapping names a permission policy that does not exist. |
 | `unknown_principal` | **Unknown principal.** No principal of this reference exists. |
 | `unknown_project` | **Unknown project.** The project does not exist, or the caller does not administer it; the answer does not tell which. |
 | `unknown_repository` | **Unknown repository.** A key selector names a repository that does not exist. |
 | `unknown_role` | **Unknown role.** The role is not one of admin, security-admin, auditor, repository-admin, webhook-admin. |
+| `unknown_service_account` | **Unknown service account.** A mapping names a service account that does not exist. |
 | `unpinned_write` | **Unpinned write.** A write granted through a policy or a group needs a pin on an immutable ID claim; an inline grant with ownership bind\_project is the exception on a private issuer. |
 | `unprotected_write` | **Unprotected write.** A mapping that grants deploy, overwrite or delete needs the issuer's protection claim (ref\_protected for GitLab and GitHub) equals true in its top-level all, or options.allowUnprotectedRefs. |
 | `unsupported_class` | **Unsupported class.** The class is unknown, or the format does not support it. |

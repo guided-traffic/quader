@@ -389,3 +389,65 @@ func TestR_CI_020_TheBoundsReadAsTheWriterStoresThem(t *testing.T) {
 		})
 	}
 }
+
+// The comparator of the grant kinds of R-CI-024 (R-CI-020's pure removal, Q-CI-104): a service account removed and claim
+// groups removed narrow; anything added does not narrow but widens, so an edit keeps the issued tokens' grants; a triggering
+// user added, removed or changed neither narrows nor widens, so a replay suspends it and an edit ends the issued tokens'
+// grants. Microseconds, no data.
+func TestR_CI_024_TheComparatorOfTheDerivedGrantKinds(t *testing.T) {
+	cmp := mappingNarrower{}
+	derived := func(f func(*claims.Spec)) Mapping {
+		m := replayMappingFixture()
+		m.Grants.ServiceAccounts = []string{"deploy-bot", "web/publisher"}
+		m.Grants.GroupsFromClaim = &claims.ClaimGroups{Claim: "groups_direct", Template: "gitlab-{{ value | slug }}", Allowed: []string{"gitlab-*", "ci-*"}}
+		m.Grants.TriggeringUser = &claims.TriggeringUser{LoginProvider: "gitlab", IfUnknown: claims.IfUnknownDeny}
+		if f != nil {
+			f(&m.Grants)
+		}
+		return m
+	}
+	base := derived(nil)
+	for _, tc := range []struct {
+		name            string
+		after           Mapping
+		narrows, widens bool
+	}{
+		{"nothing changed", derived(nil), true, true},
+		{"a service account removed", derived(func(g *claims.Spec) { g.ServiceAccounts = g.ServiceAccounts[:1] }), true, false},
+		{"a service account added", derived(func(g *claims.Spec) { g.ServiceAccounts = append(g.ServiceAccounts, "admin-bot") }), false, true},
+		{"the claim groups removed", derived(func(g *claims.Spec) { g.GroupsFromClaim = nil }), true, false},
+		{"the allowed globs reordered", derived(func(g *claims.Spec) { g.GroupsFromClaim.Allowed = []string{"ci-*", "gitlab-*"} }), true, true},
+		{"an allowed glob removed", derived(func(g *claims.Spec) { g.GroupsFromClaim.Allowed = []string{"gitlab-*"} }), false, false},
+		{"the claim changed", derived(func(g *claims.Spec) { g.GroupsFromClaim.Claim = "groups" }), false, false},
+		{"the template changed", derived(func(g *claims.Spec) { g.GroupsFromClaim.Template = "{{ value }}" }), false, false},
+		{"the triggering user removed", derived(func(g *claims.Spec) { g.TriggeringUser = nil }), false, false},
+		{"mapping_only instead of deny", derived(func(g *claims.Spec) { g.TriggeringUser.IfUnknown = claims.IfUnknownMappingOnly }), false, false},
+		{"another login provider", derived(func(g *claims.Spec) { g.TriggeringUser.LoginProvider = "gitlab-2" }), false, false},
+		{"deny written as the default", derived(func(g *claims.Spec) { g.TriggeringUser.IfUnknown = "" }), true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := cmp.Narrows(journaledMapping(base), journaledMapping(tc.after)); got != tc.narrows {
+				t.Errorf("narrows = %v, want %v", got, tc.narrows)
+			}
+			if got := widens(base, tc.after); got != tc.widens {
+				t.Errorf("widens = %v, want %v", got, tc.widens)
+			}
+		})
+	}
+	unbound := replayMappingFixture()
+	if cmp.Narrows(journaledMapping(unbound), journaledMapping(base)) || widens(unbound, base) {
+		t.Error("adding the kinds with a triggering user must neither narrow nor widen")
+	}
+	withoutUser := derived(func(g *claims.Spec) { g.TriggeringUser = nil })
+	if cmp.Narrows(journaledMapping(unbound), journaledMapping(withoutUser)) || !widens(unbound, withoutUser) {
+		t.Error("adding service accounts and claim groups widens and never narrows")
+	}
+	fewer := derived(func(g *claims.Spec) { g.ServiceAccounts = g.ServiceAccounts[:1] })
+	var me mappingJournalEntry
+	if err := json.Unmarshal(mappingEvent(audit.EventCIMappingUpdated, audit.Actor{Kind: "user"}, &base, &fewer, false).Journal, &me); err != nil {
+		t.Fatal(err)
+	}
+	if st := readMappingState(me.After); !st.Valid || !cmp.Narrows(journaledMapping(base), st) {
+		t.Fatalf("the journaled record with the derived kinds must read strictly and narrow: %s", me.After)
+	}
+}

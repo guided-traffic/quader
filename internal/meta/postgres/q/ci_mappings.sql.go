@@ -1468,3 +1468,67 @@ func (q *Queries) CiRepositoryFormats(ctx context.Context, names []string) ([]Ci
 	}
 	return items, nil
 }
+
+const ciServiceAccountsByID = `-- name: CiServiceAccountsByID :many
+SELECT p.id::text AS id, p.name FROM principal p JOIN service_account a ON a.principal_id = p.id
+ WHERE p.kind = 'service_account' AND p.id::text = ANY($1::text[])
+`
+
+type CiServiceAccountsByIDRow struct {
+	ID   string
+	Name string
+}
+
+// The service accounts of the IDs that still exist, with their names: a read shows a mapping's service accounts by name, and a
+// deleted account drops out of the list (Q-CI-101). A value that is no ID names no account.
+func (q *Queries) CiServiceAccountsByID(ctx context.Context, ids []string) ([]CiServiceAccountsByIDRow, error) {
+	rows, err := q.db.Query(ctx, ciServiceAccountsByID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiServiceAccountsByIDRow{}
+	for rows.Next() {
+		var i CiServiceAccountsByIDRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ciServiceAccountsByName = `-- name: CiServiceAccountsByName :many
+SELECT p.id::text AS id, p.name FROM principal p JOIN service_account a ON a.principal_id = p.id
+ WHERE p.kind = 'service_account' AND p.name = ANY($1::text[])
+`
+
+type CiServiceAccountsByNameRow struct {
+	ID   string
+	Name string
+}
+
+// The service accounts a save names, by name without the sa: prefix, with their principal IDs: a mapping stores them by ID
+// (R-CI-024, Q-CI-101). A disabled account exists; what it gives is the use time's question.
+func (q *Queries) CiServiceAccountsByName(ctx context.Context, names []string) ([]CiServiceAccountsByNameRow, error) {
+	rows, err := q.db.Query(ctx, ciServiceAccountsByName, names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiServiceAccountsByNameRow{}
+	for rows.Next() {
+		var i CiServiceAccountsByNameRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

@@ -2,6 +2,7 @@ package claims
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -24,7 +25,15 @@ const (
 	// ContextPaths: glob metacharacters are escaped; the value must not be empty, contain "..", an
 	// empty segment, or start with "/".
 	ContextPaths Context = "paths"
+	// ContextGroups: the template of groups_from_claim (R-CI-024, Q-CI-102), rendered with [Template.RenderValue] only.
+	// Nothing is escaped: the result is a group name compared literally, never a pattern; one that misses the group-name
+	// pattern of R-AUTH-018 counts as no group, which the exchange lists.
+	ContextGroups Context = "groups"
 )
+
+// ValueSource is the source name of a groups_from_claim template that stands for the current element of the claim
+// (R-CI-014): inside such a template it shadows a claim of the same name.
+const ValueSource = "value"
 
 // MaxRenderedLength is the longest rendered pattern (R-CI-014, IAM-021).
 const MaxRenderedLength = 1024
@@ -414,13 +423,29 @@ func renderFailed(detail string) *Error { return refuse(reason.GrantRenderFailed
 // So that no claim widens a pattern, an empty substituted value and a `segment` index outside the
 // value are render errors in every context too (Q-CI-29); a number that is not an integer is no value.
 func (t *Template) Render(c Claims, ctx Context) (string, error) {
-	if t == nil {
-		return "", nil
-	}
 	switch ctx {
 	case ContextRepositories, ContextPackages, ContextPaths:
 	default:
 		return "", renderFailed("unknown rendering context " + strconv.Quote(string(ctx)))
+	}
+	return t.render(c, ctx, nil)
+}
+
+// RenderValue renders a groups_from_claim template for one element of its claim (R-CI-014, R-CI-024): the source `value`
+// is the element, every other claim is read from c, and the result is in ContextGroups. The render errors are those of
+// [Template.Render].
+func (t *Template) RenderValue(c Claims, element string) (string, error) {
+	return t.render(c, ContextGroups, &element)
+}
+
+// UsesValue reports whether the template substitutes the source `value`, which a groups_from_claim template must.
+func (t *Template) UsesValue() bool {
+	return slices.Contains(t.ClaimNames(), ValueSource)
+}
+
+func (t *Template) render(c Claims, ctx Context, element *string) (string, error) {
+	if t == nil {
+		return "", nil
 	}
 	var b strings.Builder
 	for _, p := range t.pieces {
@@ -428,7 +453,7 @@ func (t *Template) Render(c Claims, ctx Context) (string, error) {
 			b.WriteString(p.literal)
 			continue
 		}
-		v, err := p.expr.value(c)
+		v, err := p.expr.value(c, element)
 		if err != nil {
 			return "", err
 		}
@@ -453,10 +478,14 @@ func (e *expression) label() string {
 	return "a string source"
 }
 
-// value is the substitution's value after its filters.
-func (e *expression) value(c Claims) (string, error) {
+// value is the substitution's value after its filters; element is the current element of a groups_from_claim claim, which
+// the source `value` names, nil outside one.
+func (e *expression) value(c Claims, element *string) (string, error) {
 	v := e.str
-	if e.claim != "" {
+	switch {
+	case e.claim == ValueSource && element != nil:
+		v = *element
+	case e.claim != "":
 		raw, ok := c[e.claim]
 		if !ok || raw == nil {
 			return "", renderFailed("the claim " + e.claim + " is missing or null")
@@ -554,6 +583,8 @@ func substitute(v string, ctx Context, label string) (string, error) {
 		if !repositoryValue.MatchString(v) {
 			return "", renderFailed("the value substituted for " + label + " is not of [a-z0-9._-], as a repositories template needs")
 		}
+		return v, nil
+	case ContextGroups:
 		return v, nil
 	case ContextPackages:
 		if strings.Contains(v, "/") {

@@ -224,6 +224,18 @@ SELECT p.id::text AS id, p.name FROM principal p JOIN user_group g ON g.principa
 SELECT p.id::text AS id, p.name FROM principal p JOIN user_group g ON g.principal_id = p.id
  WHERE p.kind = 'group' AND p.id::text = ANY(sqlc.arg(ids)::text[]);
 
+-- name: CiServiceAccountsByName :many
+-- The service accounts a save names, by name without the sa: prefix, with their principal IDs: a mapping stores them by ID
+-- (R-CI-024, Q-CI-101). A disabled account exists; what it gives is the use time's question.
+SELECT p.id::text AS id, p.name FROM principal p JOIN service_account a ON a.principal_id = p.id
+ WHERE p.kind = 'service_account' AND p.name = ANY(sqlc.arg(names)::text[]);
+
+-- name: CiServiceAccountsByID :many
+-- The service accounts of the IDs that still exist, with their names: a read shows a mapping's service accounts by name, and a
+-- deleted account drops out of the list (Q-CI-101). A value that is no ID names no account.
+SELECT p.id::text AS id, p.name FROM principal p JOIN service_account a ON a.principal_id = p.id
+ WHERE p.kind = 'service_account' AND p.id::text = ANY(sqlc.arg(ids)::text[]);
+
 -- name: CiGroupActions :many
 -- Every action the groups (by principal ID) hold in any policy, for the write rules of R-CI-010 and R-CI-011.
 SELECT DISTINCT x.action::text AS action FROM (

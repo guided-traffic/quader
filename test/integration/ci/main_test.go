@@ -50,6 +50,8 @@ type options struct {
 	kidInterval string
 	// env is appended to every replica's environment.
 	env []string
+	// signIn lists the login provider testenv.LoginProvider (issuer https://sso.invalid) on every replica.
+	signIn bool
 }
 
 // env is one installation: its database, the principals and the replicas.
@@ -77,7 +79,7 @@ func newEnv(t *testing.T, o options) *env {
 	if o.kidInterval == "" {
 		o.kidInterval = defaultKIDInterval.String()
 	}
-	s := testenv.NewStack(t, testenv.StackOptions{Valkey: o.valkey, Name: "ci", Env: append([]string{
+	s := testenv.NewStack(t, testenv.StackOptions{Valkey: o.valkey, Name: "ci", SignIn: o.signIn, Env: append([]string{
 		// The issuer double listens on the loopback address, which the egress policy denies by default.
 		`QUADER_PROXY_OUTBOUND_ADDRESS_POLICY_ALLOW_CIDRS=["127.0.0.0/8","::1/128"]`,
 		"QUADER_CLUSTER_EPOCH_POLL_INTERVAL=" + epochPollInterval.String(), "QUADER_JOBS_POLL_INTERVAL=200ms",

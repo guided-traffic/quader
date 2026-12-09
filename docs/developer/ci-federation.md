@@ -14,7 +14,7 @@ P3 ([below](#the-ci-view-package-p3)), the provider connections (R-CI-037) by pa
 (R-CI-039) by package P7 ([below](#p7-every-job-of-an-issuer-reads)). The CI systems beside GitLab
 (R-CI-031 to R-CI-034) are built by package P1 ([below](#p1-ci-systems-beside-gitlab)), which also removed the code of the withdrawn
 R-CI-022. The delegations of mappings (R-CI-023) are built in the server, the API and the screens ([below](#delegations-of-mappings-r-ci-023));
-R-CI-024 is not built.
+Of R-CI-024, package P1 built the model and the save rules ([below](#r-ci-024-package-p1-the-model-and-the-save-rules)); the API still refuses its members.
 
 ## What has to be in your head
 
@@ -32,8 +32,8 @@ R-CI-024 is not built.
   (Q-CI-17 as amended 2026-11-02): `Frozen.Contributions` holds one `claims.FrozenMapping` per tier that matched, with its tier, its project
   (key and ID) for a project tier, its groups by principal ID, its inline grants, its caps, its mapping's `GrantVersion` and its own
   `ExpiresAt`; a cap bounds only its own mapping's grants (R-CI-012). Policy and group grants stay live through the principal set
-  (`Subject.Mappings`, each contribution's `Groups`). The JSON is versioned (`claims.FrozenVersion` 3, with `AuthzEpoch`);
-  `claims.DecodeFrozen` reads version 3 only ([below](#issued-tokens-follow-a-narrowing)).
+  (`Subject.Mappings`, each contribution's `Groups`). The JSON is versioned (`claims.FrozenVersion` 5, with `AuthzEpoch`);
+  `claims.DecodeFrozen` reads version 5 only ([below](#issued-tokens-follow-a-narrowing)).
 - **Each contribution is its tier's** (Q-CI-47, [below](#fix-wave-a-tier-isolation-and-issuer-hardening)). The token belongs to the system tier's
   contributing mapping, else to the longest-lived project contribution (`tokenOwner`); a project's render failure, `max_ttl_seconds` and disable or
   delete reach its own contribution only, and the evaluator drops a contribution after its `ExpiresAt` and once an index at least as fresh as the
@@ -924,6 +924,55 @@ project or groups).
 | `TestR_AUTHZ_025_AMappingOfTheManagersCIDelegationIsItsOwn` of [delegate_test.go](../../internal/authz/delegate_test.go) | unit | milliseconds |
 | `TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation` of [delegations_test.go](../../test/integration/ci/delegations_test.go) | integration, one web replica | about 6 s on an idle host; three npm repositories, two packages of a few hundred bytes, one exchange: both acceptance criteria, the admission, the delegate's read of its delegation with the issuer's profile, the 403s, the policy entry, the narrowing, the delete and a deleted delegate |
 | the screens: [ci-delegation-screens.spec.ts](../../web/src/app/features/ci/ci-delegation-screens.spec.ts), the delegate's routes of [ci-routes.spec.ts](../../web/src/app/features/ci/ci-routes.spec.ts) | web unit, against the fakes | about a second; the tab, the delete's question, the form with its 409 and 422, the side bar's entry, the delegate's page, editor (its 403 at every member) and claim tester, a delegated row of the issuer's list |
+
+## R-CI-024 package P1: the model and the save rules
+
+[R-CI-024](../spec/ci-federation.md#r-ci-024--grants-derived-from-the-jobs-subject), decisions Q-CI-99 to Q-CI-104. P1 adds
+`triggering_user`, `service_accounts` and `groups_from_claim` to `claims.Spec`, checks them at the save and stores them; nothing
+reads them at the exchange or the evaluator yet, so `decodeMapping` of [ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go)
+refuses the three members with `400` until the API package lifts the guard.
+
+```mermaid
+flowchart LR
+  body[mapping body] -->|guard: 400| api[decodeMapping]
+  svc[MappingService.check] --> rules[claims.Check: checkDerived]
+  rules -->|tier, provider, claim, allowed| r422[422 at the member]
+  rules -->|DerivedWriteRule fails| warn[warning derived_grants_read_only]
+  svc --> bind[resolveGrants: service accounts by name]
+  bind --> store[(ci_mappings.grants: account IDs)]
+```
+
+### Files
+
+| File | Responsibility |
+|---|---|
+| [claims/grants.go](../../internal/ci/claims/grants.go) | `Spec.ServiceAccounts`, `ClaimGroups` (`Allows`, `Render`: one name per element, at most `MaxClaimGroupElements`), `TriggeringUser` (`ResolvedIfUnknown`); `Spec.Derived`; the bundle's `FrozenMapping.TriggeringUser`, `ServiceAccounts`, `ClaimGroups`, `DerivedReadOnly` and their tiers in `checkTier` |
+| [claims/derived.go](../../internal/ci/claims/derived.go) | `checkDerived` (the tiers, `checkClaimGroups`, `checkTriggeringUser`), `DerivedWriteRule` (the write rules as if a group gave `deploy`), `derivedWarnings` |
+| [claims/template.go](../../internal/ci/claims/template.go) | the source `value` (`RenderValue`, `UsesValue`) and the context `groups` (no escaping) |
+| [claims/check.go](../../internal/ci/claims/check.go) | `IssuerFacts.Issuer`, `IssuerFacts.Delegation`, `SaveInput.LoginIssuer` |
+| [mappings_bind.go](../../internal/ci/mappings_bind.go), [mappings_store.go](../../internal/ci/mappings_store.go), [mappings_read.go](../../internal/ci/mappings_read.go) | service accounts by name → principal ID in the system tier (`unknown_service_account`), stored by ID, read back by name; a deleted account drops out |
+| [mappings.go](../../internal/ci/mappings.go), [wire_ci.go](../../internal/app/wire_ci.go) | `MappingsOptions.LoginIssuer` from `auth.oidc.providers`; a replay answers every provider with the CI issuer's own issuer |
+| [journal_replay.go](../../internal/ci/journal_replay.go) | `grantsNarrow`: accounts a subset, claim groups unchanged or removed, the bound unchanged |
+| [ci_mappings.sql](../../internal/meta/postgres/queries/ci_mappings.sql) | `CiServiceAccountsByName`, `CiServiceAccountsByID` |
+
+### What the other packages rely on
+
+- **The bundle is version 5.** A contribution may carry `triggeringUser` (a user ID), `serviceAccounts` and `claimGroups` (principal
+  IDs, at most 64 claim groups) and `derivedReadOnly`; `Frozen.Check` holds the tier table of Q-CI-99 for them.
+- **The write rule is one call.** The exchange computes `DerivedReadOnly` as `claims.DerivedWriteRule(facts, input) != nil` from the
+  mapping and issuer it reads; the save's warning uses the same call.
+- **A claim group is a rendered name**, not yet a group: `ClaimGroups.Render` gives the names, `Allows` the glob test; the lookup, the
+  name pattern and the ignored list belong to the exchange.
+- **`triggering_user` is checked against the configuration at the save only.** The exchange re-reads the provider's issuer.
+
+### Tests
+
+| Test | Tier | Time, data |
+|---|---|---|
+| `TestR_CI_024_*`, `TestR_CI_014_ValueRendersEachElementOfAGroupsClaim` of [claims/derived_test.go](../../internal/ci/claims/derived_test.go) | unit | milliseconds; the decode, the tier table, the provider rules, the claim-group rules, the write rule and its warning, the unguarded claim, `value`, the bundle |
+| `TestR_CI_024_TheComparatorOfTheDerivedGrantKinds` of [journal_replay_test.go](../../internal/ci/journal_replay_test.go) | unit | milliseconds; every clause narrows or widens, and a journaled record with the members reads |
+| `TestR_CI_024_TheDerivedGrantKindsAreRefusedUntilBuilt` of [ci_delegations_api_test.go](../../internal/api/v1/ci_delegations_api_test.go) | unit | milliseconds; the guard of each member |
+| `TestR_CI_024_TheMappingServiceStoresServiceAccountsAndChecksLoginProviders` of [derived_model_test.go](../../test/integration/ci/derived_model_test.go) | integration, area `ci`, in process | about 3.3 s; one service account, one project; the name resolution and storage, a deleted account, the project tier's refusal, the configured login provider |
 
 ## The CI entries of the revocation journal
 

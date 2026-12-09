@@ -116,10 +116,116 @@ type Spec struct {
 	Groups []string `json:"groups,omitempty"`
 	// Inline are the grants defined in the mapping, rendered once at exchange time.
 	Inline []InlineGrant `json:"inline,omitempty"`
+	// ServiceAccounts are service accounts whose live grants the token also carries (R-CI-024): in the API their names
+	// without the "sa:" prefix ("deploy-bot", "web/publisher"), which a save resolves to principal IDs and a read shows
+	// again by name; the stored form keeps the IDs, as for Groups (Q-CI-101). The system tier only (Q-CI-99).
+	ServiceAccounts []string `json:"serviceAccounts,omitempty"`
+	// GroupsFromClaim names quader groups by a claim of the job (R-CI-024, Q-CI-102); the system tier only (Q-CI-99).
+	GroupsFromClaim *ClaimGroups `json:"groupsFromClaim,omitempty"`
+	// TriggeringUser bounds the token by the rights of the user who triggered the job (R-CI-024, Q-CI-103). It grants
+	// nothing: a spec that holds only it is empty.
+	TriggeringUser *TriggeringUser `json:"triggeringUser,omitempty"`
 }
 
-// Empty reports whether the spec grants nothing (422 empty_grant).
-func (s Spec) Empty() bool { return len(s.Policies) == 0 && len(s.Groups) == 0 && len(s.Inline) == 0 }
+// ClaimGroups is groups_from_claim (R-CI-024, R-CI-014, Q-CI-102): the template renders once per element of the claim's
+// array, with the source `value` for the element, and a rendered name counts only when a group of that name exists and an
+// Allowed glob matches it.
+type ClaimGroups struct {
+	// Claim is the top-level claim, a JSON array of strings or one string (never split).
+	Claim string `json:"claim"`
+	// Template renders a group name in ContextGroups; it substitutes `value`.
+	Template string `json:"template"`
+	// Allowed are condition globs (R-CI-010) a rendered name must match; required, each with a literal character.
+	Allowed []string `json:"allowed"`
+}
+
+// Allows reports whether a rendered name matches one of the Allowed globs, compared literally: the name is a value, never
+// a pattern, so a `*` in it matches only a `*`.
+func (g ClaimGroups) Allows(name string) bool {
+	return slices.ContainsFunc(g.Allowed, func(glob string) bool { return GlobMatch(glob, name, false) })
+}
+
+// MaxClaimGroupElements is the most elements of a groups_from_claim claim that render (Q-CI-102): a longer array is a
+// render error, so one claim bounds the work of an exchange. GitLab omits groups_direct for a user in more than 200 groups.
+const MaxClaimGroupElements = 256
+
+// Render renders the template once per element of the claim (R-CI-014): a JSON array of strings gives one name per
+// element, a JSON string one name and is never split. A missing or null claim, another type, an element that is no
+// string, more than MaxClaimGroupElements elements and a render error of any element are a render error
+// (grant_render_failed at /groupsFromClaim/…); there is no partial outcome. The names are returned unchecked: whether one
+// is a valid group name, matches Allowed and exists is the exchange's.
+func (g ClaimGroups) Render(c Claims) ([]string, error) {
+	const ptr = "/groupsFromClaim"
+	raw, ok := c[g.Claim]
+	if !ok || raw == nil {
+		return nil, &Error{Reason: reason.GrantRenderFailed, Pointer: ptr + "/claim", Detail: "the claim " + g.Claim + " is missing or null"}
+	}
+	var elems []string
+	switch v := raw.(type) {
+	case string:
+		elems = []string{v}
+	case []any:
+		if len(v) > MaxClaimGroupElements {
+			detail := "the claim " + g.Claim + " has more than " + strconv.Itoa(MaxClaimGroupElements) + " elements"
+			return nil, &Error{Reason: reason.GrantRenderFailed, Pointer: ptr + "/claim", Detail: detail}
+		}
+		for _, el := range v {
+			s, isString := el.(string)
+			if !isString {
+				return nil, &Error{Reason: reason.GrantRenderFailed, Pointer: ptr + "/claim", Detail: "an element of the claim " + g.Claim + " is not a string"}
+			}
+			elems = append(elems, s)
+		}
+	default:
+		return nil, &Error{Reason: reason.GrantRenderFailed, Pointer: ptr + "/claim", Detail: "the claim " + g.Claim + " is neither a string nor an array of strings"}
+	}
+	t, err := ParseTemplate(g.Template)
+	if err != nil {
+		return nil, renderErrorAt(err, ptr+"/template")
+	}
+	out := make([]string, 0, len(elems))
+	for _, el := range elems {
+		name, err := t.RenderValue(c, el)
+		if err != nil {
+			return nil, renderErrorAt(err, ptr+"/template")
+		}
+		out = append(out, name)
+	}
+	return out, nil
+}
+
+// TriggeringUser is triggering_user (R-CI-024, Q-CI-103): the login provider whose users the job's actor-ID claim names,
+// and what the exchange does when it names none.
+type TriggeringUser struct {
+	// LoginProvider is the ID of a login provider of auth.oidc.providers; its issuer equals the CI issuer's.
+	LoginProvider string `json:"loginProvider"`
+	// IfUnknown is IfUnknownDeny (the default) or IfUnknownMappingOnly; a saved mapping carries the resolved value.
+	IfUnknown string `json:"ifUnknown,omitempty"`
+}
+
+// The values of TriggeringUser.IfUnknown.
+const (
+	// IfUnknownDeny: no user found, no contribution (Q-CI-103's default).
+	IfUnknownDeny = "deny"
+	// IfUnknownMappingOnly: no user found, the mapping's grant without the bound.
+	IfUnknownMappingOnly = "mapping_only"
+)
+
+// ResolvedIfUnknown is the value of IfUnknown, IfUnknownDeny when it names none.
+func (u TriggeringUser) ResolvedIfUnknown() string {
+	if u.IfUnknown == "" {
+		return IfUnknownDeny
+	}
+	return u.IfUnknown
+}
+
+// Empty reports whether the spec grants nothing (422 empty_grant). TriggeringUser grants nothing: it only narrows.
+func (s Spec) Empty() bool {
+	return len(s.Policies) == 0 && len(s.Groups) == 0 && len(s.Inline) == 0 && len(s.ServiceAccounts) == 0 && s.GroupsFromClaim == nil
+}
+
+// Derived reports whether the spec holds a grant kind of R-CI-024 that adds grants: service accounts or claim groups.
+func (s Spec) Derived() bool { return len(s.ServiceAccounts) > 0 || s.GroupsFromClaim != nil }
 
 // Actions returns every action of the inline grants.
 func (s Spec) Actions() []Action {
@@ -255,9 +361,14 @@ const (
 // added the per-contribution expiry (FrozenMapping.ExpiresAt) and the authorization epoch of the exchange
 // (Frozen.AuthzEpoch); version 3 (R-CI-013, R-CI-017) carries the groups of a contribution by principal ID and the
 // grant version of its mapping (FrozenMapping.GrantVersion); version 4 (R-CI-031) names the job's repository of the
-// normalised identity instead of a GitLab project. A bundle of any other version is a storage fault, never an
-// acceptance: pre-alpha, no reader of an earlier shape is kept.
-const FrozenVersion = 4
+// normalised identity instead of a GitLab project; version 5 (R-CI-024) carries per contribution the triggering user, the
+// service accounts and the claim groups by principal ID and whether those grants are capped to read. A bundle of any other
+// version is a storage fault, never an acceptance: pre-alpha, no reader of an earlier shape is kept.
+const FrozenVersion = 5
+
+// MaxFrozenClaimGroups is the most claim groups one contribution carries (Q-CI-102): the bundle lives in the token cache
+// entry, so what a claim names is bounded there too.
+const MaxFrozenClaimGroups = 64
 
 // Frozen is what a CI token carries to its use (R-AUTHZ-014, Q-CI-17): the identity, the mappings that
 // make its principal set and, per contributing mapping, its tier, its groups, its frozen inline
@@ -327,6 +438,19 @@ type FrozenMapping struct {
 	// not a pure widening moves it, and the evaluator ignores the contribution once a grant index at least as fresh as
 	// the bundle holds the mapping at another version, as it ignores one whose mapping was disabled.
 	GrantVersion int64 `json:"grantVersion"`
+	// TriggeringUser is the principal ID of the user who triggered the job when the mapping sets triggering_user and the
+	// exchange found the user (R-CI-024): the contribution allows only what that user's own rights allow at use time.
+	// nil: unbound. The system, a project's and a delegation's tier (Q-CI-99).
+	TriggeringUser *string `json:"triggeringUser,omitempty"`
+	// ServiceAccounts are the principal IDs of the mapping's service accounts, whose live grants the contribution
+	// carries (R-CI-024); the system tier only (Q-CI-99).
+	ServiceAccounts []string `json:"serviceAccounts,omitempty"`
+	// ClaimGroups are the principal IDs of the groups groups_from_claim named for this job (R-CI-024), at most
+	// MaxFrozenClaimGroups; the system tier only (Q-CI-99).
+	ClaimGroups []string `json:"claimGroups,omitempty"`
+	// DerivedReadOnly caps the grants of ServiceAccounts and ClaimGroups to read (Q-CI-100): the mapping fails the write
+	// rules of R-CI-010 and R-CI-011 as if it wrote.
+	DerivedReadOnly bool `json:"derivedReadOnly,omitempty"`
 }
 
 // FrozenProject names the quader project of a project-tier mapping by key and ID; the ID survives a
@@ -369,8 +493,7 @@ func (f Frozen) Groups() []string {
 
 // Check reports why a bundle must not be used: a version other than FrozenVersion, a negative epoch, no issuer,
 // no contribution, Mappings and MappingIDs out of step with Contributions, a contribution without ref, tier or grant
-// version, a project tier without its project or with another project's key or with groups, a system tier with a
-// project.
+// version, and a contribution that carries what its tier may not (checkTier, Q-CI-99).
 func (f Frozen) Check() error {
 	switch {
 	case f.Version != FrozenVersion:
@@ -391,26 +514,48 @@ func (f Frozen) Check() error {
 		if m.GrantVersion < 1 {
 			return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " without a grant version")
 		}
-		switch key, isProject := strings.CutPrefix(m.Tier, "project:"); {
-		case m.Tier == "system", m.Tier == TierEveryJob:
-			if m.Project != nil {
-				return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " of the " + m.Tier + " tier names a project")
-			}
-		case isProject:
-			if m.Project == nil || m.Project.Key != key || m.Project.ID == "" {
-				return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " of a project tier without its project")
-			}
-			if len(m.Groups) > 0 {
-				return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " of a project tier lists groups")
-			}
-		case strings.HasPrefix(m.Tier, TierDelegationPrefix) && len(m.Tier) > len(TierDelegationPrefix):
-			// A delegation's mapping grants inline only (R-CI-023): no project, no group.
-			if m.Project != nil || len(m.Groups) > 0 {
-				return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " of a delegation's tier names a project or groups")
-			}
-		default:
-			return errors.New("claims: frozen contribution " + strconv.Itoa(i) + " of an unknown tier")
+		if err := m.checkTier(i); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+// checkTier holds what a contribution of its tier may carry (Q-CI-99): a project only in a project tier; groups only in the
+// system and the every-job tier; service accounts, claim groups and their read cap only in the system tier; the triggering
+// user in every tier but the every-job one.
+func (m FrozenMapping) checkTier(i int) error {
+	at := "claims: frozen contribution " + strconv.Itoa(i)
+	derived := len(m.ServiceAccounts) > 0 || len(m.ClaimGroups) > 0 || m.DerivedReadOnly
+	switch {
+	case len(m.ClaimGroups) > MaxFrozenClaimGroups:
+		return errors.New(at + " carries more than " + strconv.Itoa(MaxFrozenClaimGroups) + " claim groups")
+	case m.TriggeringUser != nil && *m.TriggeringUser == "":
+		return errors.New(at + " names an empty triggering user")
+	}
+	switch key, isProject := strings.CutPrefix(m.Tier, "project:"); {
+	case m.Tier == "system":
+		if m.Project != nil {
+			return errors.New(at + " of the system tier names a project")
+		}
+	case m.Tier == TierEveryJob:
+		if m.Project != nil || derived || m.TriggeringUser != nil {
+			return errors.New(at + " of the every-job tier names a project or a grant derived from the job's subject")
+		}
+	case isProject:
+		if m.Project == nil || m.Project.Key != key || m.Project.ID == "" {
+			return errors.New(at + " of a project tier without its project")
+		}
+		if len(m.Groups) > 0 || derived {
+			return errors.New(at + " of a project tier lists groups, service accounts or claim groups")
+		}
+	case strings.HasPrefix(m.Tier, TierDelegationPrefix) && len(m.Tier) > len(TierDelegationPrefix):
+		// A delegation's mapping grants inline only (R-CI-023): no project, no group; the triggering user only narrows.
+		if m.Project != nil || len(m.Groups) > 0 || derived {
+			return errors.New(at + " of a delegation's tier names a project, groups, service accounts or claim groups")
+		}
+	default:
+		return errors.New(at + " of an unknown tier")
 	}
 	return nil
 }

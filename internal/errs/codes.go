@@ -302,6 +302,13 @@ const (
 	// CodeOutsideOwnRights: a mapping of a project's tier that a Maintainer saves, replaces or deletes grants beyond what the
 	// Maintainer holds itself (R-CI-019, Q-CI-98); 403 with errors[].
 	CodeOutsideOwnRights = "outside_own_rights"
+	// The save rules of the grant kinds derived from the job's subject (R-CI-024, Q-CI-99 to Q-CI-103).
+	CodeDerivedGrantNotAllowedInTier = "derived_grant_not_allowed_in_tier"
+	CodeUnknownServiceAccount        = "unknown_service_account"
+	CodeUnknownLoginProvider         = "unknown_login_provider"
+	CodeLoginProviderIssuerMismatch  = "login_provider_issuer_mismatch"
+	CodeClaimGroupsOnPublicIssuer    = "claim_groups_on_public_issuer"
+	CodeClaimGroupsAllowedUnanchored = "claim_groups_allowed_unanchored"
 )
 
 // <<< M4 ci
@@ -1100,7 +1107,7 @@ var registry = []CodeInfo{
 	{CodeCatchAllCondition, Invalid, "Catch-all condition", "A condition needs at least one leaf; a mapping that matches every token is refused."},
 	{CodeUnprotectedWrite, Invalid, "Unprotected write", "A mapping that grants deploy, overwrite or delete needs the issuer's protection claim (ref_protected for GitLab and GitHub) equals true in its top-level all, or options.allowUnprotectedRefs."},
 	{CodeUnpinnedWrite, Invalid, "Unpinned write", "A write granted through a policy or a group needs a pin on an immutable ID claim; an inline grant with ownership bind_project is the exception on a private issuer."},
-	{CodeEmptyGrant, Invalid, "Empty grant", "A mapping needs at least one policy, group or inline grant."},
+	{CodeEmptyGrant, Invalid, "Empty grant", "A mapping needs at least one policy, group, inline grant, service account or claim group."},
 	{CodeTemplateInvalid, Invalid, "Template invalid", "The template has a syntax error, an unknown filter or source, or a bad argument."},
 	{CodeTemplateUnanchored, Invalid, "Template unanchored", "A template in repositories needs literal text next to every substitution, so a claim value alone cannot select a repository."},
 	{CodeUnknownPolicy, Invalid, "Unknown policy", "A mapping names a permission policy that does not exist."},
@@ -1119,6 +1126,12 @@ var registry = []CodeInfo{
 	{CodeOutsideDelegation, Forbidden, "Outside the delegation", "A mapping of a delegation's tier pins one of the delegation's repository or tenant IDs at the top level of its condition, grants inline only, on repositories the delegation's selectors cover and with its actions, and within its lifetime bound; errors[] names every member outside it."},
 	{CodeMappingsOutsideDelegation, Conflict, "Mappings outside the delegation", "The change of a delegation would leave mappings of its tier outside its new bounds; the problem lists them in mappings. Change or delete them first."},
 	{CodeOutsideOwnRights, Forbidden, "Outside your own rights", "A Maintainer of a project writes the project's CI mappings within its own rights: every inline grant on repositories and with actions it holds itself (a pattern, a class or a template only with actions it holds on every repository of the project), policies only where it holds what they give on every repository of the project. It replaces and deletes only a mapping that is within them; errors[] names every member outside."},
+	{CodeDerivedGrantNotAllowedInTier, Invalid, "Not allowed in this tier", "Service accounts and groups from a claim belong to the system tier's mappings; the triggering user to every tier's but the every-job mapping's."},
+	{CodeUnknownServiceAccount, Invalid, "Unknown service account", "A mapping names a service account that does not exist."},
+	{CodeUnknownLoginProvider, Invalid, "Unknown login provider", "The triggering user of a mapping names a login provider that auth.oidc.providers does not configure."},
+	{CodeLoginProviderIssuerMismatch, Invalid, "Login provider of another issuer", "The login provider of the triggering user has another issuer than the CI issuer: the user IDs of two instances are unrelated numbers and would bind the job to a stranger's account."},
+	{CodeClaimGroupsOnPublicIssuer, Invalid, "Groups from a claim on a public issuer", "On a public CI issuer anyone can create a group under any free path and join it, so a claim proves no membership: groups from a claim need an issuer with public_issuer false."},
+	{CodeClaimGroupsAllowedUnanchored, Invalid, "Unanchored allowed pattern", "Every allowed pattern of groups from a claim has a literal character beside * and ?, so a claim value cannot name any group."},
 	// <<< M4 ci
 	//
 	// >>> M4b vulnerabilities

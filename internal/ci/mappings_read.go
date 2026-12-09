@@ -26,8 +26,8 @@ func projectNotFound(key string) error {
 }
 
 // readMappings converts rows and fills each mapping's policies from the principal lists of the policies
-// (R-CI-013) and the names of its groups from their IDs, in the order of the rows. A group that no longer
-// exists drops out of the mapping's list (R-CI-013, R-AUTHZ-002).
+// (R-CI-013) and the names of its groups and service accounts from their IDs, in the order of the rows. A group or an
+// account that no longer exists drops out of the mapping's list (R-CI-013, R-AUTHZ-002, Q-CI-101).
 func readMappings(ctx context.Context, qs *q.Queries, rows []q.CiMappingListRow) ([]Mapping, error) {
 	out := make([]Mapping, 0, len(rows))
 	ids := make([]string, 0, len(rows))
@@ -69,7 +69,10 @@ func readMappings(ctx context.Context, qs *q.Queries, rows []q.CiMappingListRow)
 		sort.Strings(names)
 		out[i].Grants.Policies = names
 	}
-	return out, fillGroupNames(ctx, qs, out)
+	if err := fillGroupNames(ctx, qs, out); err != nil {
+		return nil, err
+	}
+	return out, fillServiceAccountNames(ctx, qs, out)
 }
 
 // fillUnconfirmed sets the note of R-CI-032 on mappings read for the management API: the case of the mapping's issuer
@@ -156,6 +159,37 @@ func fillGroupNames(ctx context.Context, qs *q.Queries, ms []Mapping) error {
 			}
 		}
 		ms[i].GroupIDs, ms[i].Grants.Groups = kept, names
+	}
+	return nil
+}
+
+// fillServiceAccountNames sets Grants.ServiceAccounts to the names of the service accounts of ServiceAccountIDs that exist
+// and drops the others from ServiceAccountIDs, keeping the stored order (R-CI-024, Q-CI-101), as fillGroupNames does for
+// the groups. No query when no mapping names an account.
+func fillServiceAccountNames(ctx context.Context, qs *q.Queries, ms []Mapping) error {
+	var ids []string
+	for _, m := range ms {
+		ids = append(ids, m.ServiceAccountIDs...)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := qs.CiServiceAccountsByID(ctx, ids)
+	if err != nil {
+		return err
+	}
+	byID := make(map[string]string, len(rows))
+	for _, r := range rows {
+		byID[r.ID] = r.Name
+	}
+	for i := range ms {
+		var kept, names []string
+		for _, id := range ms[i].ServiceAccountIDs {
+			if name, ok := byID[id]; ok {
+				kept, names = append(kept, id), append(names, name)
+			}
+		}
+		ms[i].ServiceAccountIDs, ms[i].Grants.ServiceAccounts = kept, names
 	}
 	return nil
 }

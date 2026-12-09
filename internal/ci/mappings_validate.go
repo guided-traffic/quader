@@ -26,6 +26,8 @@ func namedMappingCodes() []string {
 		errs.CodeEveryJobOnPublicIssuer, errs.CodeEveryJobReadOnly, errs.CodeEveryJobTierOnly,
 		errs.CodeGroupsNotAllowedInProject, errs.CodePolicyOutsideProject, errs.CodeRepositoryOutsideProject,
 		errs.CodeUnknownPolicy, errs.CodeUnknownGroup, errs.CodeMappingLimitReached, errs.CodeIssuerNotAvailable,
+		errs.CodeDerivedGrantNotAllowedInTier, errs.CodeUnknownServiceAccount, errs.CodeUnknownLoginProvider,
+		errs.CodeLoginProviderIssuerMismatch, errs.CodeClaimGroupsOnPublicIssuer, errs.CodeClaimGroupsAllowedUnanchored,
 	}
 }
 

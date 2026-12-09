@@ -66,7 +66,7 @@ func newCIReplayWriter(env journal.Env) ciReplayWriter {
 	cfg := replayCIConfig()
 	return ciReplayWriter{
 		issuers:  &Service{o: Options{Changes: env, Recorder: audit.Nop{}, Revoker: revoker, Config: cfg}},
-		mappings: &MappingService{o: MappingsOptions{Changes: env, Recorder: audit.Nop{}, Revoker: revoker, Config: cfg}},
+		mappings: &MappingService{o: MappingsOptions{Changes: env, Recorder: audit.Nop{}, Revoker: revoker, Config: cfg}, replay: true},
 	}
 }
 
@@ -418,7 +418,7 @@ func (w ciReplayWriter) updateMapping(ctx context.Context, tx meta.Tx, qs *q.Que
 func (w ciReplayWriter) writeMapping(ctx context.Context, tx meta.Tx, qs *q.Queries, m Mapping, after mappingRecord, rg resolvedGrants) error {
 	rows, err := qs.CiMappingUpdate(ctx, q.CiMappingUpdateParams{
 		ID: m.ID, Priority: int32(m.Priority), Enabled: m.Enabled, //nolint:gosec // a stored priority, 1 to 1000000
-		Match: conditionJSON(m.Match), Grants: storedGrants(after.Grants, rg.groupIDs), MaxTtlSecs: derefInt(after.MaxTTLSeconds),
+		Match: conditionJSON(m.Match), Grants: storedGrants(after.Grants, rg.groupIDs, rg.accountIDs), MaxTtlSecs: derefInt(after.MaxTTLSeconds),
 		Options: optionsJSON(after.Options), Labels: labelsJSON(m.Labels), Description: m.Description,
 	})
 	if err != nil {
@@ -530,7 +530,7 @@ func (w ciReplayWriter) disableOne(ctx context.Context, tx meta.Tx, qs *q.Querie
 	}
 	rows, err := qs.CiMappingUpdate(ctx, q.CiMappingUpdateParams{
 		ID: m.ID, Priority: int32(m.Priority), Enabled: false, //nolint:gosec // a stored priority, 1 to 1000000
-		Match: conditionJSON(m.Match), Grants: storedGrants(m.Grants, m.GroupIDs), MaxTtlSecs: derefInt(m.MaxTTLSeconds),
+		Match: conditionJSON(m.Match), Grants: storedGrants(m.Grants, m.GroupIDs, m.ServiceAccountIDs), MaxTtlSecs: derefInt(m.MaxTTLSeconds),
 		Options: optionsJSON(m.Options), Labels: labelsJSON(m.Labels), Description: m.Description,
 	})
 	if err != nil {
@@ -598,10 +598,16 @@ func optionsNarrow(c, a claims.Options) bool {
 	return c.AllowUnprotectedRefs || !a.AllowUnprotectedRefs
 }
 
-// grantsNarrow is the pure removal of R-CI-020: policies and groups are subsets; every inline grant of after narrows
-// an inline grant of current; the result is not empty.
+// grantsNarrow is the pure removal of R-CI-020: policies, groups and service accounts are subsets; groups_from_claim is
+// unchanged or removed; triggering_user is unchanged (Q-CI-104: adding it ends what the unbound tokens hold, removing it
+// widens); every inline grant of after narrows an inline grant of current; the result is not empty.
 func grantsNarrow(c, a claims.Spec) bool {
-	if a.Empty() || !subset(a.Policies, c.Policies) || !subset(a.Groups, c.Groups) {
+	switch {
+	case a.Empty(), !subset(a.Policies, c.Policies), !subset(a.Groups, c.Groups), !subset(a.ServiceAccounts, c.ServiceAccounts):
+		return false
+	case a.GroupsFromClaim != nil && !sameClaimGroups(c.GroupsFromClaim, a.GroupsFromClaim):
+		return false
+	case !sameTriggeringUser(c.TriggeringUser, a.TriggeringUser):
 		return false
 	}
 	for _, g := range a.Inline {
@@ -610,6 +616,19 @@ func grantsNarrow(c, a claims.Spec) bool {
 		}
 	}
 	return true
+}
+
+// sameClaimGroups: the same claim and template and the same allowed globs as a set; current nil is never the same.
+func sameClaimGroups(c, a *claims.ClaimGroups) bool {
+	return c != nil && a != nil && c.Claim == a.Claim && c.Template == a.Template && sameSet(c.Allowed, a.Allowed)
+}
+
+// sameTriggeringUser: both unset, or the same provider and the same resolved ifUnknown.
+func sameTriggeringUser(c, a *claims.TriggeringUser) bool {
+	if c == nil || a == nil {
+		return c == nil && a == nil
+	}
+	return c.LoginProvider == a.LoginProvider && c.ResolvedIfUnknown() == a.ResolvedIfUnknown()
 }
 
 // inlineNarrows: the repositories, the actions and the include list of the packages or paths may be non-empty

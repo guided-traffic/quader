@@ -12002,10 +12002,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-83 questions on [spec/ci-federation.md](spec/ci-federation.md).
+89 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 83 questions</summary>
+<summary>Q-CI: 89 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12092,6 +12092,12 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-96](spec/ci-federation.md#q-ci-96--a-delegation-change-that-would-leave-a-mapping-outside-is-refused) | A delegation change that would leave a mapping outside is refused | Decided by the development agent | (a) Refused while a mapping of the tier would fall outside the new bounds: `409 mappings_outside_delegation` naming them | — |
 | [Q-CI-97](spec/ci-federation.md#q-ci-97--a-projects-maintainers-write-its-ci-mappings-within-their-own-rights) | A project's Maintainers write its CI mappings within their own rights | Decided by the owner on 2026-12-08 | (a), the owner's: "Wer darf die CI-Zuordnungen eines Projekts schreiben? (a) Auch Maintainer, aber nur im Rahmen ihrer eigenen Rechte". | — |
 | [Q-CI-98](spec/ci-federation.md#q-ci-98--what-a-maintainers-own-rights-are-at-the-save-and-what-it-may-change) | What a Maintainer's own rights are at the save, and what it may change | Decided by the development agent | (a) The authorization engine answers, per action: an action held on every repository of the project passes with any selector; any other only on a key the caller's own check holds it on | — |
+| [Q-CI-99](spec/ci-federation.md#q-ci-99--each-derived-grant-kind-is-allowed-in-the-tiers-whose-grants-it-matches) | Each derived grant kind is allowed in the tiers whose grants it matches | Decided by the development agent | (a) The kinds that add principals in the system tier only, the bound everywhere but the every-job mapping | — |
+| [Q-CI-100](spec/ci-federation.md#q-ci-100--grants-of-service-accounts-and-claim-groups-write-only-where-the-mapping-could) | Grants of service accounts and claim groups write only where the mapping could | Decided by the development agent | (a) Capped to read unless the mapping passes the write rules as if a group gave it `deploy` | — |
+| [Q-CI-101](spec/ci-federation.md#q-ci-101--a-service-account-is-named-without-its-prefix-and-stored-by-its-principal-id) | A service account is named without its prefix and stored by its principal ID | Decided by the development agent | (a) The bare name in the body, the principal ID in the row, read back by name | — |
+| [Q-CI-102](spec/ci-federation.md#q-ci-102--groups-from-a-claim-render-each-element-and-need-an-anchored-allow-list) | Groups from a claim render each element and need an anchored allow list | Decided by the development agent | (a) Every glob has a literal character other than `*` and `?`, the template substitutes `value`, at most 256 elements and 256 globs, an element's render error fails the contribution | — |
+| [Q-CI-103](spec/ci-federation.md#q-ci-103--the-triggering-user-is-named-by-a-configured-login-provider-and-refuses-by-default) | The triggering user is named by a configured login provider and refuses by default | Decided by the development agent | (a) The ID of `auth.oidc.providers`, checked at the save, `if_unknown` defaults to `deny` | — |
+| [Q-CI-104](spec/ci-federation.md#q-ci-104--the-comparator-reads-the-derived-grant-kinds-as-sets-and-the-bound-as-unchanged) | The comparator reads the derived grant kinds as sets and the bound as unchanged | Decided by the development agent | (a) Accounts a subset, claim groups unchanged or removed, the bound unchanged both ways | — |
 
 </details>
 
