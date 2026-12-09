@@ -23,7 +23,10 @@ var (
 	seedConfig   = []byte("{}")
 	seedLayer    = []byte("layer one")
 	seedManifest = imageManifestBytes(sha(seedConfig), sha(seedLayer))
-	seedDigest   = sha(seedManifest)
+	// deliveredLayer and deliveredManifest are the image of the tag 2.0.0 of the Delivery fixture's upstream.
+	deliveredLayer    = []byte("old layer")
+	deliveredManifest = imageManifestBytes(sha(seedConfig), sha(deliveredLayer))
+	seedDigest        = sha(seedManifest)
 )
 
 // bind gives the twin of the data port the Host it reads items and package rows through.
@@ -167,6 +170,9 @@ func conformance() formattest.Fixture {
 		// is served as stored.
 		Remote: &formattest.RemoteFixture{
 			Upstream: "https://registry.example.org",
+			// A mirror pass stores the tags its settings select, latest alone by default (Q-OCI-181): check 28 holds what it plans for
+			// every tag.
+			Settings: json.RawMessage(`{"mirror":{"tags":["*"]}}`),
 			Docs: []formattest.RemoteDoc{
 				{Name: "tags list", Path: "acme/app/_taglist", Request: "acme/app/tags/list", Body: []byte(`{"name":"registry.example.org/acme/app","tags":["1","2","latest"]}`)},
 			},
@@ -181,15 +187,24 @@ func conformance() formattest.Fixture {
 			},
 		},
 		Catalogue: catalogueFixture(),
+		// Check 28 (R-REPO-065, Q-OCI-224): a HEAD of the manifest of 2.0.0 by its digest and of its layer, beside the manifest of the tag.
+		Probes: []string{"app/manifests/" + sha(deliveredManifest), "app/blobs/" + sha(deliveredLayer)},
+		// A pull of 2.0.0 reads the tag's manifest, then its config and its layer: check 28 holds the plans to all three.
+		Download: []string{"app/blobs/" + sha(seedConfig), "app/blobs/" + sha(deliveredLayer)},
 		// The delivery rules of a remote (check 23, R-CUR-003, R-OCI-038): the version is the tag, so a rule that refuses the tag
 		// "2.0.0" leaves it out of the tags list and refuses its manifest, and a rule that refuses the image refuses its tags list. The
 		// tags are versions of the tag order, so the range of the image's allow can hold one and not the other (R-CUR-026).
+		// The manifests under their digests and the blobs are the content a plan of a tag names (check 28, R-CUR-011, Q-OCI-224).
 		Delivery: &formattest.DeliveryFixture{
 			Remote: func() *formattest.MemRemote {
 				return &formattest.MemRemote{Docs: map[string][]byte{
 					TaglistPath("app"):      []byte(`{"name":"app","tags":["1.0.0","2.0.0"]}`),
 					TagPath("app", "1.0.0"): seedManifest,
-					TagPath("app", "2.0.0"): imageManifestBytes(sha(seedConfig), sha([]byte("old layer"))),
+					TagPath("app", "2.0.0"): deliveredManifest,
+				}, Artifacts: map[string][]byte{
+					ManifestPath("app", sha(seedManifest)): seedManifest, ManifestPath("app", sha(deliveredManifest)): deliveredManifest,
+					BlobPath("app", sha(seedConfig)): seedConfig, BlobPath("app", sha(seedLayer)): seedLayer,
+					BlobPath("app", sha(deliveredLayer)): deliveredLayer,
 				}}
 			},
 			Package: "app", Refused: "2.0.0", Kept: "1.0.0",
@@ -202,7 +217,7 @@ func conformance() formattest.Fixture {
 					return &formattest.MemRemote{Docs: map[string][]byte{
 						TaglistPath("app"):      []byte(`{"name":"app","tags":["1.0.0"]}`),
 						TagPath("app", "1.0.0"): seedManifest,
-						TagPath("app", "2.0.0"): imageManifestBytes(sha(seedConfig), sha([]byte("old layer"))),
+						TagPath("app", "2.0.0"): deliveredManifest,
 					}}
 				},
 				Hold: func(h *formattest.Host) error {

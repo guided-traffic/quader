@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -51,6 +52,20 @@ func (t *twinStore) listed(e rows.Entry) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.entries[e.Path] = e
+}
+
+// MirrorEntries lists the rows of the parsed indexes for a package name, whatever the scope: what a plan of a version reads
+// (R-CUR-011, kit check 28).
+func (t *twinStore) MirrorEntries(_ context.Context, _ rows.MirrorScope, name string) ([]rows.Entry, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []rows.Entry
+	for _, p := range slices.Sorted(maps.Keys(t.entries)) {
+		if e := t.entries[p]; e.Package == name {
+			out = append(out, e)
+		}
+	}
+	return out, nil
 }
 
 func (t *twinStore) EntryDigest(_ context.Context, _ int64, path string) (rows.Entry, bool, error) {

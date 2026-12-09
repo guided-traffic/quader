@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"path"
@@ -264,6 +265,18 @@ const (
 	// ShadowWithoutRetryAfter lets the tarball route answer an undetermined shadowing check 503 without the wait: the client is not
 	// told when to retry. Check 27 (R-REPO-048). It implies ChecksShadowing.
 	ShadowWithoutRetryAfter Defect = "shadow-without-retry-after"
+	// PlanNamesEveryVersion lets ProbeContent name the tarball of every version the upstream's document lists beside the probed one: a
+	// download ahead of one version stores the others. Check 28 (remote-curation.md R-CUR-011).
+	PlanNamesEveryVersion Defect = "plan-names-every-version"
+	// PlanReadsAnotherVersion lets VersionProbe read the tarball of another version through the run's upstream, which stores what it
+	// reads: the plan of one version stores another's file. Check 28 (R-CUR-011).
+	PlanReadsAnotherVersion Defect = "plan-reads-another-version"
+	// FillListsNoVersion lets the fill of a remote's tarball record no version: a version a download ahead stored is not listed. Check
+	// 28 (repositories-and-proxy.md R-REPO-065, api-and-ui.md R-API-081).
+	FillListsNoVersion Defect = "fill-lists-no-version"
+	// GetIsAProbe lets a GET of a remote's tarball hand the host a probe: a client's fetch of a file starts a second download of it.
+	// Check 28 (R-REPO-065).
+	GetIsAProbe Defect = "get-is-a-probe"
 )
 
 // UndeclaredHeader is the protocol header the defect UndeclaredReplayHeader puts on the package document.
@@ -500,7 +513,7 @@ func (f Format) Descriptor() formats.Descriptor {
 			Bastion: bastion, NoPackageDocument: noDocument, PinsAndClaims: f.checksShadowing(),
 		},
 		ContractVersion: formats.ContractVersion,
-		NoProbe:         "the kit's test format answers no request of its remote class without fetching it; the formats hold their probes in their own tests",
+		NoProbe:         "the kit's test format answers no request of its remote class without fetching it; check 28 holds the probes of the formats that declare them",
 		// The kit's test format declares the floor of the upstream catalogue (R-CUR-007); its remote adapter browses nothing.
 		Catalogue: formats.CatalogueDeclaration{
 			Lookup:   true,
@@ -508,6 +521,7 @@ func (f Format) Descriptor() formats.Descriptor {
 			NoLevels: "the kit's test format has no levels",
 		},
 		VersionCanon:     versionCanon{},
+		VersionFetch:     formats.FetchLeadFile,
 		DownloadUnit:     formats.DownloadUnitVersion,
 		Names:            names{caseSensitive: f.has(string(NamesCaseSensitive))},
 		Clients:          []formats.Client{{ID: "tf", DisplayName: "tf", Versions: []string{"1"}}},
@@ -885,7 +899,7 @@ func (f Format) OnCommit(ctx context.Context, _ formats.Tx, c formats.CommitEven
 		return err
 	}
 	if c.Inspection == nil {
-		return nil
+		return f.fillCommitted(ctx, c)
 	}
 	pkg, created, err := c.Packages.EnsureLocked(ctx, c.Repo, c.Inspection.Package, c.Inspection.Package)
 	if err != nil {
@@ -901,6 +915,21 @@ func (f Format) OnCommit(ctx context.Context, _ formats.Tx, c formats.CommitEven
 		c.Data.(Store).SetTag(pkg.Name, "latest", c.Inspection.Version)
 	}
 	return nil
+}
+
+// fillCommitted records the version of a tarball a remote repository fetched, which carries no inspection: the file is the version
+// (api-and-ui.md R-API-081), as a client's fetch lists it.
+func (f Format) fillCommitted(ctx context.Context, c formats.CommitEvent) error {
+	info := f.Classify(c.Path)
+	if c.Origin != formats.OriginFill || info.Package == "" || info.Version == "" || f.has(string(FillListsNoVersion)) {
+		return nil
+	}
+	pkg, _, err := c.Packages.EnsureLocked(ctx, c.Repo, info.Package, info.Package)
+	if err != nil {
+		return err
+	}
+	_, err = c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: info.Version, LeadItem: &c.Item})
+	return err
 }
 
 // OnItemsRemoved implements formats.Format: a removed item takes its version with
@@ -1213,6 +1242,10 @@ func (f Format) tarballGet(ctx context.Context, rq *formats.Request, w http.Resp
 	}
 	err = rq.Host.Items().Serve(ctx, rq, w, it, formats.ServeStored)
 	f.strip(w)
+	if err == nil && f.has(string(GetIsAProbe)) && rq.Repo.Class == formats.Remote {
+		info := f.Classify(rq.Path)
+		rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: info.Package, Version: info.Version, Files: []formats.Path{rq.Path}})
+	}
 	return err
 }
 
@@ -1401,8 +1434,20 @@ type remoteAdapter struct {
 }
 
 // ProbeContent implements formats.RemoteAdapter: a version is the files the probe names.
-func (remoteAdapter) ProbeContent(_ context.Context, _ discover.Upstream, p formats.Probe) ([]discover.Item, error) {
-	return formats.ProbeFiles(p), nil
+func (a remoteAdapter) ProbeContent(ctx context.Context, u discover.Upstream, p formats.Probe) ([]discover.Item, error) {
+	out := formats.ProbeFiles(p)
+	if a.f.has(string(PlanNamesEveryVersion)) {
+		d, _, err := a.document(ctx, u, p.Name)
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range slices.Sorted(maps.Keys(d.Versions)) {
+			if v != p.Version {
+				out = append(out, discover.Item{Version: v, Path: p.Name + "/-/" + p.Name + "-" + v + ".tgz"})
+			}
+		}
+	}
+	return out, nil
 }
 
 // UpstreamRequest builds the address the way every format does (R-REPO-025, upstreamurl.Path).

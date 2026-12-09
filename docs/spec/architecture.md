@@ -3383,10 +3383,30 @@ Check 27 is specified with the ownership rule and the shadowing check ([authoriz
     that request as they were before it. A format with package names and a route that writes asks `Claim` in a case, one that takes
     claims asks `ShadowCheck` in a case. In process, bytes, milliseconds.
 
+Check 28 is specified with the download ahead, the mirror pass and the probes ([remote-curation.md](remote-curation.md) R-CUR-011,
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-051, R-REPO-065, built in `checks_plan.go`,
+[Q-ARCH-1092](#q-arch-1092--check-28-stores-a-versions-plan-on-the-in-memory-host-as-the-engine-stores-it),
+[Q-ARCH-1093](#q-arch-1093--a-later-download-is-the-delivery-fixtures-file-and-the-requests-the-fixture-names)):
+
+28. Version plan, for a format with the class remote, over check 23's fixture and its version `Refused`, on a remote repository of the
+    in-memory host whose upstream is the fixture's: what a download ahead plans for the version (`VersionProbe`, then `ProbeContent`) and,
+    where the format mirrors, what a mirror pass plans for it (`MirrorPlan`) names files of that version only, each a `Content` path of
+    the package and version `Classify` gives it, at most `MaxProbeFiles`, none twice. Storing the plan as the engine stores it (the
+    documents the plan read filled with `PrepareFill` and `OnFill` and their aliases, each file through `BeforeArtifact`, the fill
+    inspection where the format declares one, and a commit of the origin `fill`) stores those files and nothing of another version, and
+    raises no version but this one; with `VersionFetch` `FetchLeadFile` or `FetchAnyFile` the version is listed after it. A later download
+    of the version (the fixture's `Artifact` and `Fixture.Download`, a GET each) answers `200` from what was stored, the upstream's files
+    out of reach. The download ahead and the mirror pass store the same; `VersionProbe` of a version the upstream does not have answers
+    not found and no error. The probe hand-off: a GET and a HEAD of the version's file and of each `Fixture.Probes` request and a GET of
+    each of the package's documents hand the host one probe of the package if the format declares the request's method and route as a probe
+    (`Descriptor.Probes`), and none otherwise; the probe's files are the version's plan, or a part of it for a probe of one file whose
+    version the format cannot tell (an OCI manifest by digest). Every declared probe of the class remote is sent, or
+    `Fixture.UnsentProbes` says why not. In process, bytes, milliseconds.
+
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
-checks 1, 3, 7, 12 and 13 on a format that has routes, check 4 on one with a remote adapter, check 5 with a
+checks 1, 3, 7, 12 and 13 on a format that has routes, checks 4, 22, 23, 24 and 28 on one with a remote adapter, check 5 with a
 virtual adapter, check 6 with an `Upload` route, check 8 with clients, setup templates or a guide, check 9 with
 package names or a route that writes, check 10 with package names, check 11 with a view adapter, check 14 with a
 vulnerability adapter, check 15 with wiki content, checks 16 and 17 with a `Download` route, check 26 on a format that declares
@@ -3453,6 +3473,10 @@ Acceptance criteria:
   without its wait, fails kit check 27 and no other check; a fixture whose change cases never claim, or, for a format that takes
   claims, never publish a new name, fails it, and so does a change that commits past a refusal it met outside a request
   (`TestR_AUTHZ_018_KitCheck27`).
+- A test format whose download ahead names the files of every version, whose plan reads another version's file, whose fill lists no
+  version, or whose GET of a file hands the host a probe fails kit check 28 and no other check; an `UnsentProbes` entry for a request
+  the format does not declare as a probe, a `Probes` request that matches no route and a `Download` request the plans did not store fail
+  it (`TestR_CUR_011_KitCheck28`).
 
 ## Request paths
 
@@ -14484,6 +14508,55 @@ and a format's own write path (a push through a virtual repository, Debian's nam
 ([host.go](../../internal/formats/formattest/host.go)), the test format's option `ChecksShadowing` and six defects
 (`TestR_AUTHZ_018_KitCheck27`), the two ownership rows of npm's dist-tag refusals
 ([test-cost.md](../developer/test-cost.md#19-the-write-refusals-in-the-kit-and-what-of-the-areas-it-covers-2026-12-09)).
+
+### Q-ARCH-1092 · Check 28 stores a version's plan on the in-memory host as the engine stores it
+
+Status: **Decided by the development agent** (step 3.11 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: a download ahead (R-CUR-011) and a mirror pass (R-REPO-051) store what the format's plan names for a version, and a probe
+hands the host what a client's request named (R-REPO-065). Each format's integration area showed one download ahead against its stub
+and the database; a plan that names another version's files, reads them, stores too little for a later download, or a request that
+hands over a probe it is not failed no check of the kit.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Run the format's plan against the Delivery fixture's upstream on the in-memory host, store it through the format's own fill path (`PrepareFill`, `OnFill`, `BeforeArtifact`, the fill inspection, a commit of the origin `fill`), and judge the plan's items, what was stored, a later download without the upstream's files, and every declared probe (chosen) | The upstream and version check 23 already has; three small fixture fields | Every format, and every later one, at milliseconds; the hand-off is held to the routes the format declares, not to a list per format | The engine's own upstream (its documents' revalidation, its counters) and the twin's rows are a model, not the database |
+| (b) A fixture list of each version's files to compare the plan with | Each format writes the expected paths | The exact set | Data per format that repeats what `Classify` and the plan already say; a list and a plan can agree and both be wrong |
+| (c) Keep it per format in the integration areas | Nothing changes | The engine and the database | A stack and a stub per format: grows with the formats |
+
+**Choice:** (a). **Rationale:** the plan is the format's, and what it stores is decided by the format's own fill path, so running that
+path on the kit's host shows a wrong plan where it is made; a later download with the upstream's files out of reach shows a plan that
+stores too little, which a comparison of lists cannot. The queue's rows, the engine's upstream and the database stay with the shared
+queue case (npm's `TestR_CUR_010_ADownloadAheadOfOneVersionAndOfAPackage`) and with the integration tests of what only a format's store
+holds (Debian's parsed indexes, R-DEB-036).
+
+**Applied:** check 28 ([checks_plan.go](../../internal/formats/formattest/checks_plan.go)), `Host.Fill`
+([host.go](../../internal/formats/formattest/host.go)), `Fixture.Probes` and `Fixture.UnsentProbes`, four defects of the test format
+(`TestR_CUR_011_KitCheck28`), the download-ahead tests of `nuget`, `ociremote` and `ansibleremote`
+([test-cost.md](../developer/test-cost.md#20-the-version-plan-in-the-kit-and-the-download-ahead-tests-of-the-areas-2026-12-09)).
+
+### Q-ARCH-1093 · A later download is the Delivery fixture's file and the requests the fixture names
+
+Status: **Decided by the development agent** (step 3.11 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: check 28 holds a stored plan to a later download of the version. A version of npm, NuGet, Debian and Ansible Galaxy is one
+file, the Delivery fixture's `Artifact`; an OCI image is its manifest, its config and its layers, and the fixture's `Artifact` is the
+tag's manifest, a document read from the upstream. A plan that left the config out passed (the mutation proof of the step).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The fixture names the further requests of a client's download, `Fixture.Download`, a GET each with the upstream's files out of reach (chosen) | OCI names its config and its layer; a format whose version is one file names nothing | What a client asks is the format's protocol, which the code under test cannot be asked for | Data per format that has such files, two paths for OCI |
+| (b) Derive the requests from `ProbeContent` | No fixture data | None | The code under test answers its own question: a plan that leaves a file out leaves it out of the answer too |
+| (c) Every upstream file of the fixture whose version `Classify` gives | No fixture data | None | A blob of OCI has no version, and one blob is shared by two tags |
+
+**Choice:** (a). **Rationale:** only the protocol says what a client fetches for a version, and a fixture field is the place for what the
+format must declare and the code cannot tell; with it the mutation fails check 28 for the download ahead and the mirror pass.
+
+**Applied:** `Fixture.Download` ([kit.go](../../internal/formats/formattest/kit.go)), OCI's fixture
+([conformance_test.go](../../internal/formats/oci/conformance_test.go)), the case "a download request the plans did not store" of
+`TestR_CUR_011_KitCheck28`.
 
 ## What this does not cover
 

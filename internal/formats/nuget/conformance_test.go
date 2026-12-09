@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
 	"testing"
@@ -260,9 +261,11 @@ func conformance(f *Format) formattest.Fixture {
 		OptionNames: []string{"--password", "--store-password-in-clear-text", "-Password", "ClearTextPassword", " password: ", "QUADER_TOKEN"},
 		Remote:      remoteFixture(),
 		Delivery:    deliveryFixture(),
-		Catalogue:   catalogueFixture(),
-		Merge:       mergeFixture(),
-		Discovery:   discoveryFixture(),
+		// Check 28 (R-REPO-065, Q-NUGET-124): the registration leaf and the .nuspec of 2.0.0, beside the HEAD of its .nupkg.
+		Probes:    []string{"v3/registration-semver2/acme.widgets/2.0.0.json", "v3/flatcontainer/acme.widgets/2.0.0/acme.widgets.nuspec"},
+		Catalogue: catalogueFixture(),
+		Merge:     mergeFixture(),
+		Discovery: discoveryFixture(),
 	}
 }
 
@@ -298,17 +301,25 @@ func discoveryFixture() []formattest.DiscoveryCase {
 	}
 }
 
-// deliveryFixture is the fixture of check 23 (R-NUGET-035): an upstream with the version list, an inlined registration and the
-// packages of 1.0.0 and 2.0.0 of acme.widgets; the documents that list versions are the version list and the registration index of
-// every hive.
+// deliveryFixture is the fixture of check 23 (R-NUGET-035): an upstream with its service index, the version list, an inlined
+// registration and the packages of 1.0.0 and 2.0.0 of acme.widgets; the documents that list versions are the version list and the
+// registration index of every hive. The packages are real ones, which the fill of check 28 reads (R-NUGET-015).
 func deliveryFixture() *formattest.DeliveryFixture {
+	packages := map[string][]byte{}
+	for _, v := range []string{"1.0.0", "2.0.0"} {
+		b, err := makeNupkg("Acme.Widgets", v)
+		if err != nil {
+			panic(err)
+		}
+		packages[NupkgPath("acme.widgets", v)] = b
+		packages[NuspecPath("acme.widgets", v)] = []byte("<package/>")
+	}
 	return &formattest.DeliveryFixture{
 		Remote: func() *formattest.MemRemote {
 			docs := registrationUpstream([]string{"1.0.0", "2.0.0"}, 64, true)
 			docs[PackageDocumentPath("acme.widgets")] = []byte(`{"versions":["1.0.0","2.0.0"]}`)
-			return &formattest.MemRemote{Docs: docs, Artifacts: map[string][]byte{
-				NupkgPath("acme.widgets", "1.0.0"): []byte("nupkg 1"), NupkgPath("acme.widgets", "2.0.0"): []byte("nupkg 2"),
-			}}
+			docs[canonDiscovery+"/"+indexFile] = []byte(upstreamIndex)
+			return &formattest.MemRemote{Docs: docs, Artifacts: maps.Clone(packages)}
 		},
 		Package: "acme.widgets", Refused: "2.0.0", Kept: "1.0.0",
 		Documents: []string{
@@ -322,9 +333,7 @@ func deliveryFixture() *formattest.DeliveryFixture {
 			Dropped: func() *formattest.MemRemote {
 				docs := registrationUpstream([]string{"1.0.0"}, 64, true)
 				docs[PackageDocumentPath("acme.widgets")] = []byte(`{"versions":["1.0.0"]}`)
-				return &formattest.MemRemote{Docs: docs, Artifacts: map[string][]byte{
-					NupkgPath("acme.widgets", "1.0.0"): []byte("nupkg 1"), NupkgPath("acme.widgets", "2.0.0"): []byte("nupkg 2"),
-				}}
+				return &formattest.MemRemote{Docs: docs, Artifacts: maps.Clone(packages)}
 			},
 			Hold: func(h *formattest.Host) error {
 				ds, ok := h.FormatData(ID).(*docStore)

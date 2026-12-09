@@ -214,7 +214,16 @@ func Fixture() formattest.Fixture {
 			Package:   "left-pad", Absent: "right-pad", Limit: 2,
 		}}},
 		Delivery: &formattest.DeliveryFixture{
-			Remote:  func() *formattest.MemRemote { return &formattest.MemRemote{} },
+			// The upstream's document and tarballs are what a plan of a version reads and stores (check 28); the documents the remote
+			// serves are rendered from the rows the seed stored.
+			Remote: func() *formattest.MemRemote {
+				return &formattest.MemRemote{
+					Docs: map[string][]byte{"left-pad": []byte(`{"name":"left-pad","versions":{"1.0.0":{},"2.0.0":{}}}`)},
+					Artifacts: map[string][]byte{
+						"left-pad/-/left-pad-1.0.0.tgz": Tarball("left-pad", "1.0.0"), "left-pad/-/left-pad-2.0.0.tgz": Tarball("left-pad", "2.0.0"),
+					},
+				}
+			},
 			Package: "left-pad", Refused: "2.0.0", Kept: "1.0.0",
 			Documents: []string{"left-pad"}, Artifact: "left-pad/-/left-pad-2.0.0.tgz",
 			NoHeld: "the test format renders its documents from the items its seed stored, not from an upstream's document",

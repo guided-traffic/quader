@@ -56,9 +56,15 @@ func conformance(t testing.TB) formattest.Fixture {
 		WikiSamples: []string{"# tools 1.0.0", "# tools 1.1.0", "# tools 2.0.0"},
 		Remote:      remoteFixture(),
 		Delivery:    deliveryFixture(),
-		Catalogue:   catalogueFixture(),
-		Merge:       mergeFixture(),
-		Discovery:   discoveryFixture(),
+		// Check 28 (R-REPO-065, Q-ANS-80): the version document of 2.0.0, beside the HEAD of its archive.
+		Probes: []string{"v3/collections/acme/tools/versions/2.0.0/"},
+		UnsentProbes: map[string]string{
+			"HEAD ansible.role.archive": "a role is a package of its own, which the Delivery fixture's collection is not; " +
+				"TestR_REPO_065_WhatAProbeOfTheGalaxyIs holds the HEAD of a role's archive",
+		},
+		Catalogue: catalogueFixture(),
+		Merge:     mergeFixture(),
+		Discovery: discoveryFixture(),
 		Names: []formattest.NameCase{
 			{Spellings: []string{"acme.tools"}},
 			{Spellings: []string{"community.general", "Community.General", "COMMUNITY.general"}},

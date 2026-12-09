@@ -5,11 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/ansible/ansibletest"
+	"github.com/guided-traffic/quader/internal/formats/ansible/collection/collectiontest"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/ansible/version"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
@@ -79,9 +81,20 @@ func remoteFixture() *formattest.RemoteFixture {
 
 // deliveryFixture is the fixture of check 23 (remote-curation.md R-CUR-003, R-ANS-047): acme.tools with 1.0.0 and 2.0.0 upstream, the
 // collection document naming 2.0.0 as its highest version, so that a rule refusing 2.0.0 moves highest_version and leaves 2.0.0 out of
-// the version list and its count.
+// the version list and its count. The version documents and the archives are real ones, which the plan of a version and its fill read
+// (check 28, R-CUR-011, R-ANS-018).
 func deliveryFixture() *formattest.DeliveryFixture {
 	const idx = upstreamHost + "/api/v3/plugin/ansible/content/published/collections/index/acme/tools/"
+	archives := map[string][]byte{}
+	docs := map[string][]byte{}
+	for _, v := range []string{"1.0.0", "2.0.0"} {
+		archives[ArtifactPath("acme", "tools", v)] = collectiontest.Build(collectionSpec(v))
+		docs[VersionDocumentPath("acme", "tools", v)] = deliveredVersion(v, archives[ArtifactPath("acme", "tools", v)])
+	}
+	announced := func(v string) rows.Announced {
+		b := archives[ArtifactPath("acme", "tools", v)]
+		return rows.Announced{Name: "acme.tools", Version: v, SHA256: sha256.Sum256(b), Size: int64(len(b))}
+	}
 	entry := func(v string) string {
 		return `{"version":"` + v + `","href":"` + idx + `versions/` + v + `/","created_at":"2026-10-01T10:00:00Z","updated_at":"2026-10-01T10:00:00Z","requires_ansible":null,"marks":[]}`
 	}
@@ -90,16 +103,10 @@ func deliveryFixture() *formattest.DeliveryFixture {
 		`"highest_version":{"href":"` + idx + `versions/2.0.0/","version":"2.0.0"},"created_at":"2026-10-01T10:00:00Z","updated_at":"2026-10-01T10:00:00Z"}`
 	return &formattest.DeliveryFixture{
 		Remote: func() *formattest.MemRemote {
-			return &formattest.MemRemote{
-				Docs: map[string][]byte{
-					CollectionDocumentPath("acme", "tools"): []byte(collectionDoc),
-					VersionsDocumentPath("acme", "tools"):   []byte(versions),
-				},
-				Artifacts: map[string][]byte{
-					ArtifactPath("acme", "tools", "1.0.0"): []byte("archive 1"),
-					ArtifactPath("acme", "tools", "2.0.0"): []byte("archive 2"),
-				},
-			}
+			d := maps.Clone(docs)
+			d[CollectionDocumentPath("acme", "tools")] = []byte(collectionDoc)
+			d[VersionsDocumentPath("acme", "tools")] = []byte(versions)
+			return &formattest.MemRemote{Docs: d, Artifacts: maps.Clone(archives)}
 		},
 		Package: "acme.tools", Refused: "2.0.0", Kept: "1.0.0",
 		Documents: []string{"v3/collections/acme/tools/", "v3/collections/acme/tools/versions/"},
@@ -111,10 +118,7 @@ func deliveryFixture() *formattest.DeliveryFixture {
 			if !ok {
 				return nil
 			}
-			_, err := st.RecordAnnounced(context.Background(), nil, h.Ref().ID, []rows.Announced{
-				{Name: "acme.tools", Version: "1.0.0", SHA256: sha256.Sum256([]byte("archive 1")), Size: 9},
-				{Name: "acme.tools", Version: "2.0.0", SHA256: sha256.Sum256([]byte("archive 2")), Size: 9},
-			})
+			_, err := st.RecordAnnounced(context.Background(), nil, h.Ref().ID, []rows.Announced{announced("1.0.0"), announced("2.0.0")})
 			return err
 		},
 		// Check 24 (R-ANS-017, Q-REPO-494): the upstream dropped 2.0.0, whose archive the remote cached; the version list and the
@@ -125,11 +129,8 @@ func deliveryFixture() *formattest.DeliveryFixture {
 				doc := `{"href":"` + idx + `","namespace":"acme","name":"tools","deprecated":false,"versions_url":"` + idx + `versions/",` +
 					`"highest_version":{"href":"` + idx + `versions/1.0.0/","version":"1.0.0"},"created_at":"2026-10-01T10:00:00Z","updated_at":"2026-10-01T10:00:00Z"}`
 				return &formattest.MemRemote{
-					Docs: map[string][]byte{CollectionDocumentPath("acme", "tools"): []byte(doc), VersionsDocumentPath("acme", "tools"): []byte(dropped)},
-					Artifacts: map[string][]byte{
-						ArtifactPath("acme", "tools", "1.0.0"): []byte("archive 1"),
-						ArtifactPath("acme", "tools", "2.0.0"): []byte("archive 2"),
-					},
+					Docs:      map[string][]byte{CollectionDocumentPath("acme", "tools"): []byte(doc), VersionsDocumentPath("acme", "tools"): []byte(dropped)},
+					Artifacts: maps.Clone(archives),
 				}
 			},
 			Hold: func(h *formattest.Host) error {
@@ -142,13 +143,31 @@ func deliveryFixture() *formattest.DeliveryFixture {
 					return err
 				}
 				return st.PutCachedVersion(context.Background(), nil, rows.VersionRow{
-					RepoID: h.Ref().ID, Name: "acme.tools", Version: "2.0.0", SortKey: version.SortKey(v), SHA256: sha256.Sum256([]byte("archive 2")),
-					Size: 9, PublishedAt: time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC),
+					RepoID: h.Ref().ID, Name: "acme.tools", Version: "2.0.0", SortKey: version.SortKey(v), SHA256: announced("2.0.0").SHA256,
+					Size: announced("2.0.0").Size, PublishedAt: time.Date(2026, 10, 1, 10, 0, 0, 0, time.UTC),
 				})
 			},
 			Lists: []string{"v3/collections/acme/tools/versions/", "v3/collections/acme/tools/"},
 		},
 	}
+}
+
+// deliveredVersion is the upstream's version document of acme.tools at v, announcing the digest and the size of its archive.
+func deliveredVersion(v string, archive []byte) []byte {
+	const idx = upstreamHost + "/api/v3/plugin/ansible/content/published/collections/index/acme/tools/"
+	doc, err := json.Marshal(map[string]any{
+		"version": v, "href": idx + "versions/" + v + "/", "created_at": "2026-10-01T10:00:00Z", "updated_at": "2026-10-01T10:00:00Z",
+		"requires_ansible": ">=2.14.0", "marks": []string{},
+		"artifact":     map[string]any{"filename": "acme-tools-" + v + ".tar.gz", "sha256": hexSHA(sha256.Sum256(archive)), "size": len(archive)},
+		"collection":   map[string]any{"id": "11111111-2222-3333-4444-555555555555", "name": "tools", "href": idx},
+		"download_url": upstreamHost + "/api/v3/plugin/ansible/content/published/collections/artifacts/acme-tools-" + v + ".tar.gz",
+		"name":         "tools", "namespace": map[string]any{"name": "acme"}, "signatures": []any{},
+		"metadata": map[string]any{"authors": []string{"a"}, "dependencies": map[string]string{"community.general": ">=1.0.0"}},
+	})
+	if err != nil {
+		panic(err)
+	}
+	return doc
 }
 
 // discoveryFixture are the API roots of check 6 (R-ANS-016): the one the public Galaxy serves, one without v1 (a hub), and crafted

@@ -454,7 +454,7 @@ Priority: **P1** · Covers: quader-only
 
 - **No upload, no delete, no client write.** The format has no route of the kinds `Upload`, `Delete` or `Admin`; `/files/` deploys nothing
   into it (its protocol base is not `/files/`, [developer/formats.md](../../developer/formats.md)); the repository refuses a delete by hand
-  (R-REPO-075). The kit's check 6 (no `Upload` route), 4 and 5 (no remote or virtual class), 15 (no wiki content), 16 and 17 (no
+  (R-REPO-075). The kit's check 6 (no `Upload` route), 4, 5 and 28 (no remote or virtual class), 15 (no wiki content), 16 and 17 (no
   `Download` route) and 27 (no route that writes, so no write a claim or the shadowing check could refuse) are skipped with these
   reasons.
 - **No patch files.** No `<db>-<n>.cdiff`: `freshclam` with `DatabaseMirror` pointed at the endpoint would wait while it is one version

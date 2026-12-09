@@ -24,6 +24,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -548,6 +549,34 @@ func (h *Host) OwnershipChecks() []ClaimCall {
 
 // Ingest implements formats.Host.
 func (h *Host) Ingest() formats.Ingestor { return ingestor{h} }
+
+// Fill stores a remote repository's file at p as the remote engine stores what it fetched (items.Store.Commit with Origin Fill): the
+// item and the rows the format's OnCommit writes commit together, the inspection of the format's FillInspector reaches the hook as
+// CommitEvent.Inspection, the actor is the system's, and the same content at the same path is an identical fill that runs no hook.
+// Check 28 stores a version's plan with it.
+func (h *Host) Fill(ctx context.Context, p formats.Path, mediaType string, data []byte, ins *formats.Inspection) (formats.Committed, error) {
+	var out formats.Committed
+	err := h.Write(ctx, nil, func(tx formats.Tx, w formats.PackageWriter) error {
+		mt := tx.(*memTx)
+		h.mu.Lock()
+		old := h.items[p.Path]
+		replaced := old != nil && !old.removed
+		if replaced && slices.Equal(old.digests.SHA256, digests(data).SHA256) {
+			h.mu.Unlock()
+			out = formats.Committed{Item: old.ref, Identical: true}
+			return nil
+		}
+		rec := h.putLocked(p.Path, mediaType, data, &mt.undo)
+		h.mu.Unlock()
+		out = formats.Committed{Item: rec.ref, Created: !replaced, Overwritten: replaced}
+		h.noteHook("OnCommit")
+		return h.f.OnCommit(ctx, tx, formats.CommitEvent{
+			Origin: formats.OriginFill, Repo: h.ref, Item: rec.ref, Path: p, Size: int64(len(data)), Digests: rec.digests,
+			Inspection: ins, Replaced: replaced, Packages: w, Data: h.opts.Data,
+		})
+	})
+	return out, err
+}
 
 // Items implements formats.Host.
 func (h *Host) Items() formats.ItemStore { return itemStore{h} }

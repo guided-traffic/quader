@@ -51,7 +51,7 @@ var kitChecks = [...]Check{
 	CheckAmbiguity, CheckTraversal, CheckClassify, CheckRewrite, CheckMerge, CheckInspect, CheckHeaders, CheckSetup,
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
 	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
-	CheckWriteRefusals,
+	CheckWriteRefusals, CheckVersionPlan,
 }
 
 // name is the short name of the check.
@@ -109,6 +109,8 @@ func (c Check) name() string {
 		return "checksum sidecars"
 	case CheckWriteRefusals:
 		return "write refusals"
+	case CheckVersionPlan:
+		return "version plan"
 	}
 	return "unknown"
 }
@@ -127,7 +129,7 @@ func (c Check) judgesRoutes() bool {
 
 // judgesRemote reports whether the check judges a format's remote adapter, so that a format with one cannot skip it.
 func (c Check) judgesRemote() bool {
-	return c == CheckRewrite || c == CheckDelivery || c == CheckCatalogue || c == CheckUpstreamDeleted
+	return c == CheckRewrite || c == CheckDelivery || c == CheckCatalogue || c == CheckUpstreamDeleted || c == CheckVersionPlan
 }
 
 // String is the name of the subtest: "R-ARCH-010 check 7 content headers".
@@ -224,6 +226,16 @@ type Fixture struct {
 	Catalogue *CatalogueFixture
 	// Delivery is the fixture of check 23 (remote-curation.md R-CUR-003): a remote's package whose rules refuse one version.
 	Delivery *DeliveryFixture
+	// Probes are the escaped request paths of the declared probes of the format (repositories-and-proxy.md R-REPO-065) that name the
+	// Delivery fixture's Refused version or a file of it, besides Delivery.Artifact: check 28 sends a GET and a HEAD of each to a remote
+	// repository over the Delivery fixture's upstream. UnsentProbes lists, by "METHOD route", a declared probe of the class remote that no
+	// such request reaches, with the reason (a layout the fixture's upstream does not have).
+	Probes       []string
+	UnsentProbes map[string]string
+	// Download are the escaped request paths a client sends, besides Delivery.Artifact, to download the Delivery fixture's Refused
+	// version, for a format whose version is more than one file (an image's config and layers): check 28 sends a GET of each, with the
+	// upstream's files out of reach, after a download ahead and a mirror pass stored their plans.
+	Download []string
 	// OtherPackage is the second package of check 21 (bastion.md R-BAS-086): a package beside the one a content case reads, stored
 	// after the case's own seed. Required for a format with package names; a format without them leaves it nil.
 	OtherPackage *OtherPackage
@@ -565,6 +577,8 @@ func runCheck(c Check, f formats.Format, fx Fixture) (res Result) {
 		r.sidecars()
 	case CheckWriteRefusals:
 		r.writeRefusals()
+	case CheckVersionPlan:
+		r.versionPlan()
 	}
 	return res
 }

@@ -294,6 +294,8 @@ func conformance(t *testing.T) formattest.Fixture {
 			DownloadLinks: tarballLinks,
 		},
 		Catalogue: catalogueFixture(t),
+		// Check 28 (R-REPO-065, Q-NPM-89): the version document of 2.0.0 by its number, beside the tarball and the document of latest.
+		Probes: []string{"left-pad/2.0.0"},
 		// Check 23 (R-NPM-049): the upstream's latest is the refused 2.0.0, so the package document, the dist-tags and the document
 		// of latest show that latest moved to 1.0.0.
 		Delivery: &formattest.DeliveryFixture{

@@ -4674,7 +4674,9 @@ Acceptance criteria:
   downloaded; in `audit` it is downloaded and the overview records `would_limit`.
 - Integration: with `downloadOnProbe: false`, and for a tag whose image the exclude patterns refuse, a probe stores nothing.
 - Unit, per format: the requests of the table call `Probed` with the files named there, and the package documents, the version lists
-  and a GET of a version's file do not; through a virtual repository the same (`TestR_REPO_065_*`).
+  and a GET of a version's file do not; through a virtual repository the same (`TestR_REPO_065_*`). Kit check 28 of
+  [architecture.md](architecture.md) R-ARCH-010 sends every declared probe of the class remote for a version of the Delivery fixture and
+  holds the probe's files to that version's plan, and a request that is no declared probe to handing over none.
 - Integration (`ociremote`, `TestR_REPO_065_*`): a `HEAD` of a tag through a virtual repository whose member is the remote stores the
   image at the member; the usage row of the background download names the caller's place at the virtual repository and the member;
   the member's switch off starts nothing; the member's ceiling used up by the probe starts nothing.

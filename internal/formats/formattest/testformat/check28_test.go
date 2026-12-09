@@ -1,0 +1,108 @@
+package testformat_test
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
+)
+
+// TestR_CUR_011_KitCheck28: what a download ahead plans for a version names that version's files alone, storing it stores them and
+// lists the version, a later download of it asks the upstream for no file, and only a declared probe hands the host a probe
+// (remote-curation.md R-CUR-011, repositories-and-proxy.md R-REPO-065). The test format passes check 28, each of the four defects fails
+// it and no other check, and a fixture that names a probe request the format does not declare, or exempts a probe it does not have,
+// fails it. That npm, NuGet, OCI, Debian and Ansible Galaxy pass it, and that generic and the ClamAV definitions skip it, is each
+// format's TestR_ARCH_010_Conformance.
+//
+// The shared fixture's seed stores both versions, as the test format's documents are rendered from its rows; the fill of a plan runs
+// only on a fixture whose seed stores the kept version alone, so the defect of the fill runs check 28 on that one and every other check
+// on the shared fixture.
+func TestR_CUR_011_KitCheck28(t *testing.T) {
+	notInspect := slices.DeleteFunc(formattest.Checks(), func(c formattest.Check) bool { return c == formattest.CheckInspect })
+	base := sharedFixture()
+	fresh := base // a copy; Delivery is replaced, never written through
+	d := *base.Delivery
+	d.Seed = func(h *formattest.Host) error {
+		return testformat.Publish(context.Background(), h, "left-pad", "1.0.0")
+	}
+	fresh.Delivery = &d
+	check28 := func(rep formattest.Report) string {
+		return strings.Join(rep.Result(formattest.CheckVersionPlan).Failures, "\n")
+	}
+	t.Run("R-CUR-011 the test format passes check 28 with the version stored and not stored", func(t *testing.T) {
+		for _, fx := range []formattest.Fixture{base, fresh} {
+			if got := check28(formattest.EvaluateChecks(testformat.New(), fx, formattest.CheckVersionPlan)); got != "" {
+				t.Fatalf("check 28 fails:\n%s", got)
+			}
+		}
+	})
+	for _, c := range []struct {
+		name   string
+		defect testformat.Defect
+		fx     formattest.Fixture
+		match  string
+	}{
+		{
+			"R-CUR-011 a plan that names the files of every version", testformat.PlanNamesEveryVersion, base,
+			`the download ahead of left-pad 2.0.0 names left-pad/-/left-pad-1.0.0.tgz as a file of the version "1.0.0"`,
+		},
+		{
+			"R-CUR-011 a plan that reads another version's file", testformat.PlanReadsAnotherVersion, base,
+			`storing what the download ahead plans for left-pad 2.0.0 stores left-pad/-/left-pad-1.0.0.tgz, a file of the version 1.0.0`,
+		},
+		{
+			"R-REPO-065 a fill that lists no version", testformat.FillListsNoVersion, fresh,
+			`left-pad 2.0.0 is not a version of the remote after the download ahead stored its plan`,
+		},
+		{
+			"R-REPO-065 a GET of a file that hands over a probe", testformat.GetIsAProbe, base,
+			`GET left-pad/-/left-pad-2.0.0.tgz (GET tf.tarball.get) is no declared probe and handed the host 1 probes`,
+		},
+	} {
+		t.Run(c.name+" fails check 28 and no other check", func(t *testing.T) {
+			rep := formattest.EvaluateChecks(testformat.With(c.defect), base, notInspect...)
+			failed := rep.Failed()
+			if c.fx.Delivery != base.Delivery {
+				failed = slices.DeleteFunc(failed, func(ch formattest.Check) bool { return ch == formattest.CheckVersionPlan })
+				rep = formattest.EvaluateChecks(testformat.With(c.defect), c.fx, formattest.CheckVersionPlan)
+				failed = append(failed, rep.Failed()...)
+			}
+			if !slices.Equal(failed, []formattest.Check{formattest.CheckVersionPlan}) {
+				t.Fatalf("failed checks = %v, want check 28 alone:\n%v", failed, rep)
+			}
+			if got := check28(rep); !strings.Contains(got, c.match) {
+				t.Fatalf("failures do not say %q:\n%s", c.match, got)
+			}
+		})
+	}
+	t.Run("R-REPO-065 a probe request of an undeclared probe and an exemption of no probe fail check 28", func(t *testing.T) {
+		fx := base
+		fx.UnsentProbes = map[string]string{"HEAD tf.tarball.get": "the test format declares no probe"}
+		if got := check28(formattest.EvaluateChecks(testformat.New(), fx, formattest.CheckVersionPlan)); !strings.Contains(got, "UnsentProbes exempts HEAD tf.tarball.get, which the format does not declare as a probe") {
+			t.Fatalf("check 28 says:\n%s", got)
+		}
+		fx = base
+		fx.Probes = []string{"no/such/route/at/all/-/x"}
+		if got := check28(formattest.EvaluateChecks(testformat.New(), fx, formattest.CheckVersionPlan)); !strings.Contains(got, "matches no route") {
+			t.Fatalf("check 28 says:\n%s", got)
+		}
+	})
+	t.Run("R-CUR-011 a download request the plans did not store fails check 28", func(t *testing.T) {
+		fx := base
+		fx.Download = []string{"left-pad/-/left-pad-1.0.0.tgz"} // seeded, so served; the plan of 2.0.0 stores it not, nor needs to
+		if got := check28(formattest.EvaluateChecks(testformat.New(), fx, formattest.CheckVersionPlan)); got != "" {
+			t.Fatalf("a download request the remote holds fails check 28:\n%s", got)
+		}
+		empty := *base.Delivery
+		empty.Seed = func(*formattest.Host) error { return nil }
+		fx.Delivery = &empty
+		// The test format serves a remote's file from what the repository stores, so the file the plan did not store answers 404.
+		if got := check28(formattest.EvaluateChecks(testformat.New(), fx, formattest.CheckVersionPlan)); !strings.Contains(got,
+			"(left-pad/-/left-pad-1.0.0.tgz) after the download ahead stored its plan answered 404, want 200") {
+			t.Fatalf("check 28 says:\n%s", got)
+		}
+	})
+}

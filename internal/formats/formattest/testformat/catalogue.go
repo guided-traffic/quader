@@ -3,6 +3,8 @@ package testformat
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 	"sort"
 
 	"github.com/guided-traffic/quader/internal/formats"
@@ -85,6 +87,16 @@ func (a remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, na
 	}
 	if _, ok := d.Versions[version]; !ok {
 		return formats.Probe{}, false, nil
+	}
+	if a.f.has(string(PlanReadsAnotherVersion)) {
+		for _, v := range slices.Sorted(maps.Keys(d.Versions)) {
+			if v == version {
+				continue
+			}
+			if _, _, err := u.Artifact(ctx, name+"/-/"+name+"-"+v+".tgz", 0); err != nil {
+				return formats.Probe{}, false, err
+			}
+		}
 	}
 	return formats.Probe{Name: name, Version: version, Files: []formats.Path{{Path: name + "/-/" + name + "-" + version + ".tgz"}}}, true, nil
 }

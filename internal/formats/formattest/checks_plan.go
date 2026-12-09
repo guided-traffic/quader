@@ -1,0 +1,703 @@
+package formattest
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/mirror/discover"
+	"github.com/guided-traffic/quader/internal/repository"
+)
+
+// CheckVersionPlan is check 28 (remote-curation.md R-CUR-011, repositories-and-proxy.md R-REPO-051, R-REPO-065), for a format with the
+// class remote, over the Delivery fixture's upstream and its version Refused: what a download ahead (VersionProbe, then ProbeContent)
+// and a mirror pass (MirrorPlan, where the format mirrors) plan for the version names files of that version alone, each an artifact of
+// the package; storing the plan as the engine stores it (the gate, the fill inspection, the fill commit, and the aliases of the documents
+// the plan filled) stores those files and nothing else, lists the version where a file is the version (VersionFetch), and a later
+// download of the version (its file and the fixture's Download requests) asks the upstream for no file; the download ahead and the mirror pass store the same; a version the
+// upstream does not have is no plan; and the probe hand-off: every declared probe of the class remote, sent for the version, hands the
+// host one probe of the package whose content is the plan's (the plan's whole content for a probe of the version, a part of it for a
+// probe of one file), and a GET of the version's file and of the package's documents hands over none.
+const CheckVersionPlan Check = 28
+
+// absentVersion is a version no fixture's upstream has.
+const absentVersion = "9.9.9"
+
+// planUpstream is the upstream a plan reads through, as the worker's upstream of a run or a pass (discover.Upstream): a document is
+// filled (the format's PrepareFill reads it and its OnFill runs in a transaction of the host, and its aliases are stored with it), a file
+// it reads is stored, and Get answers 404.
+type planUpstream struct {
+	base     *url.URL
+	settings json.RawMessage
+	up       *MemRemote
+	ra       formats.RemoteAdapter
+	rc       formats.RemoteContext
+	h        *Host
+
+	mu      sync.Mutex
+	filled  map[string]bool
+	aliases map[string][]byte
+	read    map[string]bool
+	// of is the version a plan read an alias or a file for (discover.ForVersion), "" for the package.
+	of map[string]string
+}
+
+var (
+	_ discover.Upstream       = (*planUpstream)(nil)
+	_ discover.RepositoryIDer = (*planUpstream)(nil)
+)
+
+func (u *planUpstream) Base() *url.URL            { b := *u.base; return &b }
+func (u *planUpstream) Settings() json.RawMessage { return u.settings }
+func (u *planUpstream) RepositoryID() int64       { return 1 }
+
+// Get answers a document of the fixture's upstream at the address the format's UpstreamRequest gives its path (an OCI tags list a plan
+// reads by its address), and 404 for every other address.
+func (u *planUpstream) Get(ctx context.Context, target *url.URL, _ string, _ int64) (*discover.Response, error) {
+	for _, p := range sortedKeys(u.up.Docs) {
+		req, err := u.ra.UpstreamRequest(ctx, u.rc, formats.Path{Path: p}, "")
+		if err == nil && req.URL.Host == target.Host && req.URL.Path == target.Path {
+			return &discover.Response{Status: http.StatusOK, Header: http.Header{}, Body: append([]byte(nil), u.up.Docs[p]...)}, nil
+		}
+	}
+	return &discover.Response{Status: http.StatusNotFound, Header: http.Header{}}, nil
+}
+
+func (u *planUpstream) Document(ctx context.Context, path, variant string) ([]byte, bool, error) {
+	b, ok := u.up.Docs[path]
+	if !ok {
+		return nil, false, nil
+	}
+	prep, err := u.ra.PrepareFill(ctx, u.rc, formats.Path{Path: path}, variant, bytes.NewReader(b), int64(len(b)))
+	if err != nil {
+		return nil, false, fmt.Errorf("PrepareFill refuses the upstream's document %s: %w", path, err)
+	}
+	err = u.h.Write(ctx, nil, func(tx formats.Tx, w formats.PackageWriter) error {
+		_, err := u.ra.OnFill(ctx, tx, formats.FillEvent{
+			Repo: u.h.Ref(), Path: formats.Path{Path: path}, Variant: variant, Digest: sha256.Sum256(b), Prepared: prep,
+			FetchedAt: time.Now(), Packages: w, Data: u.h.opts.Data,
+		})
+		return err
+	})
+	if err != nil {
+		return nil, false, fmt.Errorf("OnFill of the upstream's document %s fails: %w", path, err)
+	}
+	u.mu.Lock()
+	u.filled[path] = true
+	for _, a := range prep.Aliases {
+		u.aliases[a.Path], u.of[a.Path] = b, discover.VersionOf(ctx)
+	}
+	u.mu.Unlock()
+	return append([]byte(nil), b...), true, nil
+}
+
+func (u *planUpstream) Artifact(ctx context.Context, path string, max int64) ([]byte, bool, error) {
+	b, ok := u.up.Artifacts[path]
+	if !ok {
+		return nil, false, nil
+	}
+	u.mu.Lock()
+	u.read[path], u.of[path] = true, discover.VersionOf(ctx)
+	u.mu.Unlock()
+	if max > 0 && int64(len(b)) > max {
+		return nil, true, nil
+	}
+	return append([]byte(nil), b...), true, nil
+}
+
+// planRemote is the remote engine of check 28's host: online, it is the fixture's upstream; offline, after a plan was stored, it serves
+// a file from what the host stores after the format's gate, as the cache tier serves one, and notes every other file a request asks.
+type planRemote struct {
+	*MemRemote
+	f formats.Format
+	h *Host
+
+	mu      sync.Mutex
+	offline bool
+	missing []string
+}
+
+func (p *planRemote) Artifact(ctx context.Context, rq *formats.Request, path formats.Path, d formats.Digests, w http.ResponseWriter) error {
+	p.mu.Lock()
+	offline := p.offline
+	p.mu.Unlock()
+	if !offline {
+		return p.MemRemote.Artifact(ctx, rq, path, d, w)
+	}
+	data, ok := p.h.liveData(path.Path)
+	if !ok {
+		p.mu.Lock()
+		p.missing = append(p.missing, path.Path)
+		p.mu.Unlock()
+		return errs.E(errs.NotFound, errs.CodeNotFound, "The file is not stored and the upstream is not asked.")
+	}
+	if ra := p.f.Remote(); ra != nil {
+		if _, err := ra.BeforeArtifact(ctx, rq.Host, rq, path); err != nil {
+			return err
+		}
+	}
+	w.Header().Set("Content-Length", fmt.Sprint(len(data)))
+	w.WriteHeader(http.StatusOK)
+	if rq.Method == http.MethodHead {
+		return nil
+	}
+	_, err := w.Write(data)
+	return err
+}
+
+func (p *planRemote) Cached(_ context.Context, rq *formats.Request, path formats.Path) (formats.Item, bool, error) {
+	data, ok := p.h.liveData(path.Path)
+	if !ok {
+		return formats.Item{}, false, nil
+	}
+	return formats.Item{Ref: formats.ItemRef{Repo: rq.RepoRef(), Path: path.Path}, Size: int64(len(data))}, true, nil
+}
+
+// liveData returns the content of the live item at p.
+func (h *Host) liveData(p string) ([]byte, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	rec, ok := h.items[p]
+	if !ok || rec.removed {
+		return nil, false
+	}
+	return append([]byte(nil), rec.data...), true
+}
+
+// livePaths returns the paths of the live items.
+func (h *Host) livePaths() map[string]bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := map[string]bool{}
+	for p, rec := range h.items {
+		if !rec.removed {
+			out[p] = true
+		}
+	}
+	return out
+}
+
+// planWorld is a remote repository of the format over the Delivery fixture's upstream, seeded, with the upstream a plan reads through.
+type planWorld struct {
+	h  *Host
+	rm *planRemote
+	u  *planUpstream
+}
+
+// planWorld builds a world.
+func (r *run) planWorld(fx *DeliveryFixture) (*planWorld, bool) {
+	var o HostOptions
+	if r.fx.Host != nil {
+		o = r.fx.Host()
+	}
+	up := fx.Remote()
+	rm := &planRemote{MemRemote: up, f: r.f}
+	o.Class, o.Remote = formats.Remote, rm
+	h := NewHost(r.f, o)
+	rm.h = h
+	if fx.Seed != nil {
+		if err := fx.Seed(h); err != nil {
+			r.failf("the Delivery fixture's seed fails: %v", err)
+			return nil, false
+		}
+	}
+	base := "https://upstream.kit.test/"
+	var settings json.RawMessage
+	if r.fx.Remote != nil {
+		if r.fx.Remote.Upstream != "" {
+			base = r.fx.Remote.Upstream
+		}
+		settings = r.fx.Remote.Settings
+	}
+	if rs, ok := h.Repo().Remote(); ok && rs.URL != "" {
+		base = rs.URL
+	}
+	bu, err := url.Parse(base)
+	if err != nil {
+		r.failf("the upstream %q is no URL", base)
+		return nil, false
+	}
+	rc := formats.RemoteContext{Repo: h.Repo(), Upstream: bu, Settings: settings, Data: o.Data}
+	// A format that follows a discovery document reads its addresses from it (NuGet's service index): the remote holds it before a plan
+	// runs.
+	if dc := formats.CapabilitiesOf(r.f).Remote.Discovery; dc != nil {
+		if p, _, ok := dc.DiscoveryDocument(); ok {
+			if doc, found := up.Docs[p.Path]; found {
+				if rc.Discovery, err = dc.ParseDiscovery(context.Background(), rc, doc); err != nil {
+					r.failf("ParseDiscovery of the fixture's discovery document %s fails: %v", p.Path, err)
+					return nil, false
+				}
+			}
+		}
+	}
+	u := &planUpstream{base: bu, settings: settings, up: up, ra: r.f.Remote(), rc: rc, h: h, filled: map[string]bool{}, aliases: map[string][]byte{}, read: map[string]bool{}, of: map[string]string{}}
+	return &planWorld{h: h, rm: rm, u: u}, true
+}
+
+// versionPlan is check 28.
+func (r *run) versionPlan() {
+	ra := r.f.Remote()
+	if ra == nil {
+		r.failf("check 28 has nothing to run over: the format has no remote adapter (skip it with that reason)")
+		return
+	}
+	vp := formats.CapabilitiesOf(r.f).Remote.VersionProbe
+	if vp == nil {
+		r.failf("the format has the class remote and its remote adapter does not implement formats.VersionProber (R-CUR-011)")
+		return
+	}
+	fx := r.fx.Delivery
+	if fx == nil || fx.Remote == nil || fx.Package == "" || fx.Refused == "" || fx.Artifact == "" {
+		r.failf("the format has the class remote and no Delivery fixture with Remote, Package, Refused and Artifact: check 28 has no version to plan")
+		return
+	}
+	v := r.canonical(fx.Refused)
+	ahead, aheadStored, ok := r.storedPlan(fx, v, "the download ahead", func(ctx context.Context, u *planUpstream) ([]discover.Item, error) {
+		p, found, err := vp.VersionProbe(ctx, u, fx.Package, v)
+		switch {
+		case err != nil:
+			return nil, fmt.Errorf("VersionProbe: %w", err)
+		case !found:
+			return nil, fmt.Errorf("VersionProbe of %s %s answers that the upstream does not have it", fx.Package, v)
+		case p.Name != fx.Package || p.Version != v || len(p.Files) == 0:
+			return nil, fmt.Errorf("VersionProbe of %s %s answers the probe %s %s with %d files, want the package, the version and its files", fx.Package, v, p.Name, p.Version, len(p.Files))
+		}
+		return ra.ProbeContent(ctx, u, p)
+	})
+	if !ok {
+		return
+	}
+	r.absentPlan(fx, vp)
+	if ml := formats.CapabilitiesOf(r.f).Remote.Mirror; ml != nil {
+		_, mirrorStored, ok := r.storedPlan(fx, v, "a mirror pass", func(ctx context.Context, u *planUpstream) ([]discover.Item, error) {
+			plan, err := ml.MirrorPlan(ctx, u, fx.Package)
+			if err != nil {
+				return nil, fmt.Errorf("MirrorPlan: %w", err)
+			}
+			var out []discover.Item
+			for _, it := range plan.Items {
+				if it.Version == v {
+					out = append(out, it)
+				}
+			}
+			return out, nil
+		})
+		if ok {
+			for _, p := range sortedKeys(mirrorStored) {
+				if !aheadStored[p] {
+					r.failf("a mirror pass stores %s for %s %s and the download ahead does not: the two store the same for a version", p, fx.Package, v)
+				}
+			}
+			for _, p := range sortedKeys(aheadStored) {
+				if !mirrorStored[p] {
+					r.failf("the download ahead stores %s for %s %s and a mirror pass does not: the two store the same for a version", p, fx.Package, v)
+				}
+			}
+		}
+	}
+	r.probeHandoff(fx, v, ahead)
+}
+
+// storedPlan plans the version with plan on a world of its own, holds the items to the version, stores them as the engine does and holds
+// what was stored to the plan, and serves the version's file once more with the upstream's files out of reach. It returns the paths the
+// plan's content named and the paths storing it stored.
+func (r *run) storedPlan(fx *DeliveryFixture, v, what string, plan func(context.Context, *planUpstream) ([]discover.Item, error)) (named, stored map[string]bool, ok bool) {
+	ctx := context.Background()
+	w, ok := r.planWorld(fx)
+	if !ok {
+		return nil, nil, false
+	}
+	before := w.h.livePaths()
+	versionsBefore := w.h.versionSet()
+	items, err := plan(ctx, w.u)
+	if err != nil {
+		r.failf("%s of %s %s fails: %v", what, fx.Package, v, err)
+		return nil, nil, false
+	}
+	named = r.planItems(fx, v, what, items)
+	if named == nil {
+		return nil, nil, false
+	}
+	// What the engine stores, in its order: the aliases of the documents the plan filled, the files the plan read, the plan's items. A
+	// file stored already costs nothing (Present). What a plan of the package read for another of its versions (a mirror pass reads
+	// every tag's document, each for its tag) is that version's.
+	want := map[string]bool{}
+	for _, p := range sortedKeys(w.u.aliases) {
+		if of := w.u.of[p]; of != "" && r.canonical(of) != v {
+			continue
+		}
+		want[p] = true
+		if !w.h.stored(p) {
+			if _, err := w.h.Fill(ctx, formats.Path{Path: p}, "", w.u.aliases[p], nil); err != nil {
+				r.failf("%s of %s %s: storing the alias %s of a document it filled fails: %v", what, fx.Package, v, p, err)
+			}
+		}
+	}
+	files := slices.DeleteFunc(sortedKeys(w.u.read), func(p string) bool { of := w.u.of[p]; return of != "" && r.canonical(of) != v })
+	for _, it := range items {
+		if !slices.Contains(files, it.Path) {
+			files = append(files, it.Path)
+		}
+	}
+	for _, p := range files {
+		want[p] = true
+		if !w.h.stored(p) {
+			r.fillPlanned(ctx, w, what, p)
+		}
+	}
+	// What the plan stores beside its items, the files it read and the aliases of its documents, is of the version too.
+	for _, p := range sortedKeys(want) {
+		if named[p] {
+			continue
+		}
+		switch info := r.f.Classify(formats.Path{Path: p}); {
+		case info.Package != "" && info.Package != fx.Package:
+			r.failf("storing what %s plans for %s %s stores %s, a file of the package %s", what, fx.Package, v, p, info.Package)
+		case info.Version != "" && r.canonical(info.Version) != v:
+			r.failf("storing what %s plans for %s %s stores %s, a file of the version %s", what, fx.Package, v, p, info.Version)
+		}
+	}
+	stored = map[string]bool{}
+	for p := range w.h.livePaths() {
+		if !before[p] {
+			stored[p] = true
+		}
+	}
+	for _, p := range sortedKeys(stored) {
+		if !want[p] {
+			r.failf("storing what %s plans for %s %s stored %s, which the plan does not name", what, fx.Package, v, p)
+		}
+	}
+	for _, p := range sortedKeys(want) {
+		if !w.h.stored(p) {
+			r.failf("storing what %s plans for %s %s did not store %s", what, fx.Package, v, p)
+		}
+	}
+	r.planVersions(fx, v, what, versionsBefore, w.h.versionSet())
+	r.laterDownload(fx, v, what, w)
+	return named, stored, true
+}
+
+// planItems holds the items of a plan to the version: at least one, at most formats.MaxProbeFiles, each once, of the version, and each
+// an artifact of the package, never of another package or another version. It returns the items' paths, nil after a failure that
+// leaves nothing to store.
+func (r *run) planItems(fx *DeliveryFixture, v, what string, items []discover.Item) map[string]bool {
+	if len(items) == 0 {
+		r.failf("%s of %s %s names no file", what, fx.Package, v)
+		return nil
+	}
+	if len(items) > formats.MaxProbeFiles {
+		r.failf("%s of %s %s names %d files, more than %d", what, fx.Package, v, len(items), formats.MaxProbeFiles)
+	}
+	named := map[string]bool{}
+	for _, it := range items {
+		info := r.f.Classify(formats.Path{Path: it.Path})
+		switch {
+		case named[it.Path]:
+			r.failf("%s of %s %s names %s twice", what, fx.Package, v, it.Path)
+		case it.Version != v:
+			r.failf("%s of %s %s names %s as a file of the version %q", what, fx.Package, v, it.Path, it.Version)
+		case info.Kind != formats.Content:
+			r.failf("%s of %s %s names %s, which the format classifies as %v and not as content: a plan names files, its documents are filled", what, fx.Package, v, it.Path, info.Kind)
+		case info.Package != "" && info.Package != fx.Package:
+			r.failf("%s of %s %s names %s, a file of the package %s", what, fx.Package, v, it.Path, info.Package)
+		case info.Version != "" && r.canonical(info.Version) != v:
+			r.failf("%s of %s %s names %s, a file of the version %s", what, fx.Package, v, it.Path, info.Version)
+		}
+		named[it.Path] = true
+	}
+	return named
+}
+
+// fillPlanned stores one file as the engine's fill of a plan does: the path held to a client's rules, the format's gate, the upstream's
+// bytes, the format's fill inspection and the fill commit with the system as its actor.
+func (r *run) fillPlanned(ctx context.Context, w *planWorld, what, p string) {
+	fail := func(format string, a ...any) { r.failf("%s: storing %s: "+format, append([]any{what, p}, a...)...) }
+	if err := repository.CheckPath(p); err != nil {
+		fail("the path is not one a client may name: %v", err)
+		return
+	}
+	data, ok := w.u.up.Artifacts[p]
+	if !ok {
+		fail("the fixture's upstream does not have the file (Delivery.Remote's Artifacts)")
+		return
+	}
+	path := formats.Path{Path: p}
+	rq := w.h.bareRequest(ctx, http.MethodGet, p)
+	if _, err := w.u.ra.BeforeArtifact(ctx, w.h, rq, path); err != nil {
+		fail("the format's gate refuses it: %v", err)
+		return
+	}
+	var ins *formats.Inspection
+	if fi := formats.CapabilitiesOf(r.f).Remote.Fill; fi != nil && fi.InspectsFill(path) {
+		var err error
+		if ins, err = fi.InspectFill(ctx, w.u.rc, path, Spool(data)); err != nil {
+			fail("the format's fill inspection refuses it: %v", err)
+			return
+		}
+	}
+	if _, err := w.h.Fill(ctx, path, "", data, ins); err != nil {
+		fail("the fill commit fails: %v", err)
+	}
+}
+
+// versionKey is a version of the host's rows.
+type versionKey struct{ pkg, version string }
+
+// versionSet returns the live versions of the host's packages.
+func (h *Host) versionSet() map[versionKey]bool {
+	out := map[versionKey]bool{}
+	for _, sv := range h.StoredVersions() {
+		out[versionKey{sv.Package, sv.Version}] = true
+	}
+	return out
+}
+
+// planVersions holds the versions storing a plan raised: no other one than the version, and the version itself where a file is the
+// version (formats.FetchLeadFile, formats.FetchAnyFile), as a client's fetch lists it (R-REPO-065, R-API-081). An OCI tag is listed by
+// its document once the content is stored (FetchDocument), which the engine marks, not the format.
+func (r *run) planVersions(fx *DeliveryFixture, v, what string, before, after map[versionKey]bool) {
+	var raised []versionKey
+	for k := range after {
+		if !before[k] {
+			raised = append(raised, k)
+		}
+	}
+	sort.Slice(raised, func(i, j int) bool { return raised[i].pkg+" "+raised[i].version < raised[j].pkg+" "+raised[j].version })
+	for _, k := range raised {
+		if k.pkg != fx.Package || r.canonical(k.version) != v {
+			r.failf("storing what %s plans for %s %s raised the version %s %s", what, fx.Package, v, k.pkg, k.version)
+		}
+	}
+	if vf := r.d.VersionFetch; vf == formats.FetchLeadFile || vf == formats.FetchAnyFile {
+		listed := false
+		for k := range after {
+			listed = listed || (k.pkg == fx.Package && r.canonical(k.version) == v)
+		}
+		if !listed {
+			r.failf("%s %s is not a version of the remote after %s stored its plan: a stored file of a version lists it (R-REPO-065, R-API-081)", fx.Package, v, what)
+		}
+	}
+}
+
+// laterDownload sends the requests of a client's download of the version (the Delivery fixture's Artifact and the fixture's Download)
+// with the upstream's files out of reach: each answers from what storing the plan stored.
+func (r *run) laterDownload(fx *DeliveryFixture, v, what string, w *planWorld) {
+	for _, target := range append([]string{fx.Artifact}, r.fx.Download...) {
+		w.rm.mu.Lock()
+		w.rm.offline, w.rm.missing = true, nil
+		w.rm.mu.Unlock()
+		resp, err := w.h.Serve(context.Background(), http.MethodGet, target, nil, false)
+		if err != nil {
+			r.failf("the download request %s of %s %s matches no route: %v", target, fx.Package, v, err)
+			continue
+		}
+		w.rm.mu.Lock()
+		missing := slices.Clone(w.rm.missing)
+		w.rm.mu.Unlock()
+		for _, p := range missing {
+			r.failf("a download of %s %s after %s stored its plan asks the upstream for %s, which the plan did not store", fx.Package, v, what, p)
+		}
+		if len(missing) == 0 && resp.Code != http.StatusOK {
+			r.failf("a download of %s %s (%s) after %s stored its plan answered %d, want 200 from what it stored: %s", fx.Package, v, target, what, resp.Code, snippet(resp.Body.String()))
+		}
+	}
+}
+
+// absentPlan holds VersionProbe to a version the upstream does not have: not there, and no error (R-CUR-011).
+func (r *run) absentPlan(fx *DeliveryFixture, vp formats.VersionProber) {
+	w, ok := r.planWorld(fx)
+	if !ok {
+		return
+	}
+	if p, found, err := vp.VersionProbe(context.Background(), w.u, fx.Package, absentVersion); err != nil || found {
+		r.failf("VersionProbe of %s %s, a version the upstream does not have, answers found %v with %d files and %v, want not found and no error", fx.Package, absentVersion, found, len(p.Files), err)
+	}
+}
+
+// probeHandoff sends a GET and a HEAD of the version's file and of every probe request of the fixture and a GET of every document of
+// the package, and holds what each hands the host (R-REPO-065): a request whose method and route the format declares as a probe hands
+// over one probe of the package whose content is the plan of its version (a part of the plan of the version for a probe of a file whose
+// version the format cannot tell), every other request none; every declared probe of the class remote is sent, or UnsentProbes says why not.
+func (r *run) probeHandoff(fx *DeliveryFixture, v string, plan map[string]bool) {
+	declared := map[string]bool{}
+	for _, p := range r.d.Probes {
+		declared[p.Method+" "+p.Route] = true
+	}
+	plans := map[string]map[string]bool{v: plan}
+	met := map[string]bool{}
+	type send struct{ method, path string }
+	var sends []send
+	for _, p := range append([]string{fx.Artifact}, r.fx.Probes...) {
+		sends = append(sends, send{http.MethodGet, p}, send{http.MethodHead, p})
+	}
+	for _, p := range fx.Documents {
+		sends = append(sends, send{http.MethodGet, p})
+	}
+	for _, s := range sends {
+		route, _, err := r.f.Match(s.method, s.path)
+		if err != nil {
+			continue
+		}
+		key := s.method + " " + route.Name
+		met[key] = met[key] || declared[key]
+		r.handoff(fx, v, plans, s.method, s.path, key, declared[key])
+	}
+	for _, p := range r.fx.Probes {
+		_, _, gErr := r.f.Match(http.MethodGet, p)
+		_, _, hErr := r.f.Match(http.MethodHead, p)
+		if gErr != nil && hErr != nil {
+			r.failf("the probe request %s matches no route", p)
+		}
+	}
+	routes := map[string]formats.Route{}
+	for _, rt := range r.f.Routes() {
+		routes[rt.Name] = rt
+	}
+	for _, p := range r.d.Probes {
+		key := p.Method + " " + p.Route
+		reason, exempt := r.fx.UnsentProbes[key]
+		switch {
+		case met[key] && exempt:
+			r.failf("UnsentProbes exempts %s and a request of the fixture is that probe", key)
+		case met[key]:
+		case !servesRemote(routes, p.Route):
+			if exempt {
+				r.failf("UnsentProbes exempts %s, whose route does not serve the class remote: check 28 does not ask for it", key)
+			}
+		case !exempt:
+			r.failf("no request of the fixture (Delivery.Artifact, Delivery.Documents, Probes) is the declared probe %s: name its request in Fixture.Probes or why there is none in UnsentProbes", key)
+		case strings.TrimSpace(reason) == "":
+			r.failf("UnsentProbes exempts %s without a reason", key)
+		}
+	}
+	for key := range r.fx.UnsentProbes {
+		if !declared[key] {
+			r.failf("UnsentProbes exempts %s, which the format does not declare as a probe", key)
+		}
+	}
+}
+
+// contentOf is the content a download ahead of a version plans, without storing it: nil when the upstream does not have the version.
+func (r *run) contentOf(fx *DeliveryFixture, version string) map[string]bool {
+	w, ok := r.planWorld(fx)
+	if !ok {
+		return nil
+	}
+	ctx := context.Background()
+	p, found, err := formats.CapabilitiesOf(r.f).Remote.VersionProbe.VersionProbe(ctx, w.u, fx.Package, version)
+	if err != nil || !found {
+		return nil
+	}
+	items, err := r.f.Remote().ProbeContent(ctx, w.u, p)
+	if err != nil {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, it := range items {
+		out[it.Path] = true
+	}
+	return out
+}
+
+// handoff sends one request on a world of its own and holds the probes it handed the host.
+func (r *run) handoff(fx *DeliveryFixture, v string, plans map[string]map[string]bool, method, path, key string, isProbe bool) {
+	w, ok := r.planWorld(fx)
+	if !ok {
+		return
+	}
+	ctx := context.Background()
+	resp, err := w.h.Serve(ctx, method, path, nil, false)
+	if err != nil {
+		r.failf("%s %s: %v", method, path, err)
+		return
+	}
+	got := w.rm.ProbesSeen()
+	if !isProbe {
+		if len(got) > 0 {
+			r.failf("%s %s (%s) is no declared probe and handed the host %d probes: a request that names a package with its versions, or "+
+				"fetches the file it names, starts nothing (R-REPO-065)", method, path, key, len(got))
+		}
+		return
+	}
+	switch {
+	case resp.Code >= 300:
+		r.failf("the probe %s %s (%s) answered %d, want an answer of success: %s", method, path, key, resp.Code, snippet(resp.Body.String()))
+		return
+	case len(got) != 1:
+		r.failf("the probe %s %s (%s) handed the host %d probes, want one", method, path, key, len(got))
+		return
+	}
+	p := got[0]
+	if p.Name != fx.Package || len(p.Files) == 0 {
+		r.failf("the probe %s %s (%s) handed over %s %q with %d files, want a probe of %s with its files", method, path, key, p.Name, p.Version, len(p.Files), fx.Package)
+		return
+	}
+	// A probe of a version is held to that version's plan. A probe of one file whose version the format cannot tell (an OCI blob) or
+	// names by the file itself (an OCI manifest by its digest) names a part of the plan of the version the fixture's request is of.
+	of, whole := p.Version, p.Version != ""
+	want, planned := plans[of]
+	if !planned && whole {
+		want = r.contentOf(fx, of)
+		plans[of] = want
+	}
+	if want == nil {
+		of, whole, want = v, false, plans[v]
+	}
+	items, err := r.f.Remote().ProbeContent(ctx, w.u, p)
+	if err != nil {
+		r.failf("ProbeContent of the probe %s %s (%s) fails: %v", method, path, key, err)
+		return
+	}
+	content := map[string]bool{}
+	for _, it := range items {
+		content[it.Path] = true
+		if !want[it.Path] {
+			r.failf("the probe %s %s (%s) names %s, which the plan of %s %s does not", method, path, key, it.Path, fx.Package, of)
+		}
+	}
+	if !whole {
+		if len(content) == 0 {
+			r.failf("the probe %s %s (%s) names no content", method, path, key)
+		}
+		return
+	}
+	for _, q := range sortedKeys(want) {
+		if !content[q] {
+			r.failf("the probe %s %s (%s) of %s %s leaves out %s, which the version's plan names", method, path, key, fx.Package, of, q)
+		}
+	}
+}
+
+// servesRemote reports whether the named route serves the class remote.
+func servesRemote(routes map[string]formats.Route, name string) bool {
+	rt, ok := routes[name]
+	return ok && rt.ServesClass(formats.Remote)
+}
+
+// stored reports whether a live item is at p.
+func (h *Host) stored(p string) bool {
+	_, ok := h.liveData(p)
+	return ok
+}
+
+// sortedKeys returns the keys of a map in order.
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}

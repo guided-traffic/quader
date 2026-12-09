@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -129,6 +130,15 @@ func conformance(t testing.TB) formattest.Fixture {
 	const generated = "the files are generated items that only the publication port writes, which the kit's host does not have; test/integration/deblocal serves them"
 	const remoteOnly = "the route serves the remote class, which the kit's local host does not address: the answers are covered against a remote engine and the counting stub in test/integration/debremote"
 	versions := []string{"1.0-1", "1.0-2", "1.1-1"}
+	// The pool of the Delivery fixture's upstream: real package files, which the fill of check 28 reads (R-DEB-036).
+	pool := map[string][]byte{}
+	for _, v := range []string{"1.0", "2.0"} {
+		d, err := debgen.Build(debgen.Hello("hello", v, "amd64"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		pool["pool/main/h/hello/hello_"+v+"_amd64.deb"] = d.Bytes
+	}
 	return formattest.Fixture{
 		Signatures: signatureCases(t),
 		GateCases:  gateCases(),
@@ -163,6 +173,12 @@ func conformance(t testing.TB) formattest.Fixture {
 			routeDists:     generated, routeByHash: generated,
 			routeFlatRelease: remoteOnly, routeFlatIndex: remoteOnly, routeFlatFile: remoteOnly,
 		},
+		// Check 28 (R-REPO-065, Q-DEB-122): the HEAD of a pool file is the fixture's Artifact; a flat repository is another layout of
+		// an upstream, and a member path is a virtual repository's.
+		UnsentProbes: map[string]string{
+			"HEAD deb.flat.file": "a flat repository is another layout of an upstream than the Delivery fixture's pool; " +
+				"TestR_REPO_065_WhatAProbeOfAnAPTArchiveIs holds the HEAD of its file",
+		},
 		Remote: &formattest.RemoteFixture{
 			Upstream: "https://deb.upstream.test", Identity: "an APT archive's documents hold no address of the upstream: they are passed through byte for byte (R-DEB-019)",
 			Docs: []formattest.RemoteDoc{
@@ -177,9 +193,7 @@ func conformance(t testing.TB) formattest.Fixture {
 		Catalogue: catalogueFixture(),
 		Delivery: &formattest.DeliveryFixture{
 			Remote: func() *formattest.MemRemote {
-				return &formattest.MemRemote{Docs: map[string][]byte{"dists/stable/InRelease": []byte(kitRelease)}, Artifacts: map[string][]byte{
-					"pool/main/h/hello/hello_1.0_amd64.deb": []byte("deb 1"), "pool/main/h/hello/hello_2.0_amd64.deb": []byte("deb 2"),
-				}}
+				return &formattest.MemRemote{Docs: map[string][]byte{"dists/stable/InRelease": []byte(kitRelease)}, Artifacts: maps.Clone(pool)}
 			},
 			Package: "hello", Refused: "2.0", Kept: "1.0",
 			Passthrough: []string{"dists/stable/InRelease"},
@@ -187,11 +201,16 @@ func conformance(t testing.TB) formattest.Fixture {
 			NoHeld: "a remote serves its upstream's signed release and indexes unchanged (Q-CUR-9), which Quader cannot change without breaking " +
 				"the upstream's signature: a package the upstream dropped stays downloadable by its pool path, and a virtual repository over the " +
 				"remote, whose index Quader signs, keeps listing it (R-DEB-025, test/integration/debvirtual)",
-			// A pool file is decided by the version its parsed index lists, never by its file name (R-DEB-036).
+			// A pool file is decided by the version its parsed index lists, never by its file name (R-DEB-036); the plan of a version
+			// reads the rows through the format's bound data port (check 28, R-CUR-011).
 			Seed: func(h *formattest.Host) error {
 				tw := h.FormatData(ID).(twinPort).twinStore
 				for _, v := range []string{"1.0", "2.0"} {
-					tw.listed(rows.Entry{Package: "hello", Version: v, Architecture: "amd64", Path: "pool/main/h/hello/hello_" + v + "_amd64.deb"})
+					p := "pool/main/h/hello/hello_" + v + "_amd64.deb"
+					tw.listed(rows.Entry{Package: "hello", Version: v, Architecture: "amd64", Path: p, Size: int64(len(pool[p]))})
+				}
+				if f, ok := h.Format().(*Format); ok {
+					f.Bind(h, nil, nil)
 				}
 				return nil
 			},

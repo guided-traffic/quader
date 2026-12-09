@@ -46,6 +46,7 @@ func conformance(t testing.TB) formattest.Fixture {
 				"shape applies to what a Bastion keeps of it (R-BAS-081)",
 			formattest.CheckAbsent:        "no routes: a 404 of /files/ is marked by the generic layer's own lookup of the path (files.Download, R-BAS-013)",
 			formattest.CheckWriteRefusals: "no package names: a file of /files/ has no owner and shadows no package (R-AUTHZ-018, R-REPO-048)",
+			formattest.CheckVersionPlan:   "local class only: no remote class, so no download ahead and no mirror pass (remote-curation.md R-CUR-011)",
 		},
 	}
 }
