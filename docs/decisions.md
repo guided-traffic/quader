@@ -10807,10 +10807,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-308 questions on [spec/architecture.md](spec/architecture.md).
+311 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 308 questions</summary>
+<summary>Q-ARCH: 311 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15410,10 +15410,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-VULN
 
-221 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
+223 questions on [spec/vulnerability-scanning.md](spec/vulnerability-scanning.md).
 
 <details>
-<summary>Q-VULN: 221 questions</summary>
+<summary>Q-VULN: 223 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15638,6 +15638,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-VULN-321](spec/vulnerability-scanning.md#q-vuln-321--a-dismissal-for-an-accepted-risk-ends-after-90-days-every-other-reason-is-permanent) | A dismissal for an accepted risk ends after 90 days, every other reason is permanent | Decided by the development agent in the planning round of 2026-12-06, under the owner's rules (W-DM, D1; recorded in [the plan's decisions](projektplan/decisions.md#2026-12-06--the-planning-round-of-the-global-features)) | (c) By reason: *90 days* for *Risk accepted*, *Permanently* for the four others | — |
 | [Q-VULN-322](spec/vulnerability-scanning.md#q-vuln-322--a-dismissal-ends-by-an-hourly-task-in-the-shape-of-a-reopen-and-tells-nobody-in-advance) | A dismissal ends by an hourly task in the shape of a reopen, and tells nobody in advance | Decided by the development agent | (a) The task of the specification, hourly, each return the evaluation's reopen in shape | — |
 | [Q-VULN-340](spec/vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename) | A chart's kubeVersion is read from its facts, and a Debian suite is judged by its codename | Decided by the development agent | — | — |
+| [Q-VULN-341](spec/vulnerability-scanning.md#q-vuln-341--an-advisory-exists-for-a-caller-only-where-it-names-a-finding-the-caller-reads) | An advisory exists for a caller only where it names a finding the caller reads | Decided by the development agent on 2026-12-09 | (a) Every caller: an advisory of which the caller reads no finding answers the `404` of a missing one, with the same statements; a caller who reads every repository is told every advisory | — |
+| [Q-VULN-342](spec/vulnerability-scanning.md#q-vuln-342--a-refusal-before-a-fetch-links-the-advisorys-record-at-its-source) | A refusal before a fetch links the advisory's record at its source | Decided by the development agent on 2026-12-09 | (a) The link is the advisory's record at its source, the URL of R-VULN-003's attribution (`https://osv.dev/vulnerability/MAL-…`, a GHSA identifier at the GitHub Advisory Database) | — |
 
 </details>
 <!-- coverage-gen:end decisions -->

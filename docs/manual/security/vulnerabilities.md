@@ -33,9 +33,9 @@ Select **Vulnerabilities** in a project's side bar.
 
 Filters, sort and the trend's period stand in the address, so a link shows a colleague the same list.
 
-A finding's page shows its history and the advisory: aliases, CVSS vector, affected ranges, references, the source and its licence. The
-advisory text is untrusted and rendered without anything that could run. **Where else is it used?** lists every finding of the advisory
-you may read.
+A finding's page shows its history and the advisory: aliases, CVSS vector, affected ranges, references, the source and its licence,
+rendered so that nothing in it runs. **Where else is it used?** lists its findings you may read. An advisory you read
+no finding of opens only if you read every repository.
 
 ## Triage
 
@@ -62,7 +62,7 @@ the grade again. The status then reads **Dismissed until** the end; the history 
 > **Block downloads** refuses the version to every client of that repository and of the virtual repositories over it, with `403`. It
 > applies to that repository only. A malicious package is blocked without triage; dismissing its finding lifts the block.
 
-If someone changed the finding while you had it open, your change is refused and the page shows the current state.
+A change to a finding someone changed meanwhile is refused, and the page shows the current state.
 
 ## Grades
 

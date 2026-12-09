@@ -524,15 +524,16 @@ func missingText(b vuln.Block, ecosystem string) string {
 		"try again later, and ask an administrator if it stays refused"
 }
 
-// link is the UI page the text points to: the finding when there is one, the advisory page for a miss without a finding, the
-// report otherwise.
+// link is the page the text points to: the finding when there is one; for a miss without a finding the advisory's record at its
+// source, because the installation's advisory page answers the 404 of a missing advisory to whoever reads no finding of it
+// (Q-VULN-341, Q-VULN-342); the report otherwise.
 func link(baseURL string, d Download) string {
 	base := strings.TrimRight(baseURL, "/")
 	switch {
 	case d.Block.FindingID != "":
 		return base + "/ui/vulnerabilities/findings/" + url.PathEscape(d.Block.FindingID)
-	case d.Block.AdvisoryID != "" && d.Ecosystem != "":
-		return base + "/ui/vulnerabilities/advisories/" + url.PathEscape(d.Ecosystem) + "/" + url.PathEscape(d.Block.AdvisoryID)
+	case d.Block.AdvisoryID != "":
+		return advisory.SourceIn(d.Ecosystem, d.Block.AdvisoryID).URL
 	}
 	return base + "/ui/vulnerabilities"
 }

@@ -48,6 +48,14 @@ func ImageSource(id string) Source {
 	return Source{Name: "Trivy vulnerability database", License: "Apache-2.0", URL: "https://avd.aquasec.com/nvd/" + url.PathEscape(strings.ToLower(id))}
 }
 
+// SourceIn is the attribution of an advisory of the ecosystem: an image's by ImageSource, any other by SourceOf.
+func SourceIn(ecosystem, id string) Source {
+	if ecosystem == EcosystemOCI {
+		return ImageSource(id)
+	}
+	return SourceOf(id)
+}
+
 // KEVSource is the attribution of the known-exploited flag (R-VULN-003).
 func KEVSource() Source {
 	return Source{Name: "CISA KEV", License: "CC0 1.0", URL: "https://www.cisa.gov/known-exploited-vulnerabilities-catalog"}

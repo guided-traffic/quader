@@ -188,6 +188,8 @@ type Scope struct {
 	virtual map[int64]bool
 	// anonymous is Caller.Anonymous.
 	anonymous bool
+	// readsEvery is ReadsEveryRepository.
+	readsEvery bool
 }
 
 func tooBroad() error {
@@ -206,18 +208,21 @@ func (s *Service) build(sn *Snapshot, c Caller, formats []string, withWhole bool
 	load func(repoIDs []int64, max int) ([]store.Candidate, error),
 	loadPackages func(repoIDs []int64, max int) ([]store.Pair, int, error),
 ) (Scope, error) {
-	sc := Scope{snap: sn, virtual: map[int64]bool{}, anonymous: c.Anonymous}
+	physical := sn.Topo.Physical()
+	sc := Scope{snap: sn, virtual: map[int64]bool{}, anonymous: c.Anonymous, readsEvery: !c.Anonymous && len(physical) > 0}
 	for _, v := range c.VirtualReadable {
 		sc.virtual[v] = true
 	}
 	whole := map[int64]bool{}
 	var loadIDs []int64
-	for _, id := range sn.Topo.Physical() {
+	for _, id := range physical {
 		r, _ := sn.Topo.Repository(id)
+		shape := c.Reads.Shape(r.Name)
+		sc.readsEvery = sc.readsEvery && shape == authz.ReadAll
 		if len(formats) > 0 && !slices.Contains(formats, r.Format) {
 			continue
 		}
-		switch shape := c.Reads.Shape(r.Name); {
+		switch {
 		case shape == authz.ReadAll && !sn.Topo.Restricts(id):
 			sc.Whole = append(sc.Whole, id)
 			whole[id] = true
@@ -317,6 +322,12 @@ func (s *Service) PackageScope(ctx context.Context, sn *Snapshot, c Caller, form
 
 // Anonymous reports whether the scope is the anonymous subject's (Caller.Anonymous).
 func (sc Scope) Anonymous() bool { return sc.anonymous }
+
+// ReadsEveryRepository reports whether the caller reads every physical repository whole, by the classification the scope was built
+// from (authz.ReadAll): an administrator, or a reader of everything. Such a caller may read every finding, of any status, so the
+// existence of an advisory tells it nothing it could not read (Q-VULN-341). The anonymous subject never does: it reads the open
+// findings only (Q-VULN-280). An installation without a repository has no reader of everything.
+func (sc Scope) ReadsEveryRepository() bool { return sc.readsEvery }
 
 // forCaller narrows a filter to what the scope's caller is shown of the findings: the anonymous subject the open ones only
 // (Q-VULN-280, the owner's decision of 2026-11-26: no dismissed and no resolved finding, so that no row, no count and no reason of

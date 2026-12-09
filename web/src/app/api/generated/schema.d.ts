@@ -7430,12 +7430,11 @@ export interface paths {
         /**
          * Read an advisory with its readable findings
          * @description An advisory by identifier or alias (R-VULN-020), with its source and license (R-VULN-003) and the findings of it that
-         *     the caller can read, across repositories and versions: the "where is it used" view. The advisory is public data and
-         *     visible to every signed-in caller; the list of findings is filtered as the findings list is (R-VULN-019). An anonymous
-         *     caller is decided by the levels as the package reads are (`401` while the endpoint admits no anonymous caller, the
-         *     endpoint's exposure rules, a virtual repository only while every member is public): it reads the open findings only
-         *     (`needs_triage`, `confirmed`, `blocked`), and an advisory of which it can read no open finding answers it `404`, as one
-         *     that does not exist (Q-VULN-281).
+         *     the caller can read, across repositories and versions: the "where is it used" view. The list of findings is filtered as
+         *     the findings list is (R-VULN-019). An anonymous caller is decided by the levels as the package reads are (`401` while
+         *     the endpoint admits no anonymous caller, the endpoint's exposure rules, a virtual repository only while every member is
+         *     public) and reads the open findings only (`needs_triage`, `confirmed`, `blocked`). An advisory of which the caller can
+         *     read no finding answers it `404`, as one that does not exist, unless the caller reads every repository (Q-VULN-341).
          */
         get: operations["getVulnerabilityAdvisory"];
         put?: never;

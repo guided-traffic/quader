@@ -171,6 +171,9 @@ func (e *env) addAdvisory(ecosystem, id, summary, severity string, aliases ...st
 	if strings.HasPrefix(id, "MAL-") {
 		kind = "malicious"
 	}
+	if aliases == nil {
+		aliases = []string{}
+	}
 	e.st.Exec(`INSERT INTO vuln_advisory (ecosystem, id, canonical_id, modified, kind, aliases, summary, details, severity, severity_source,
 			cvss_version, cvss_vector, cvss_score, record_sha256, cwe_ids)
 		VALUES ($1, $2, $2, now(), $3, $4, $5, 'The details.', $6, 'cvss', '3.1', 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H', 9.8, '\x00', ARRAY['CWE-79'])`,

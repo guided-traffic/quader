@@ -697,7 +697,7 @@ The operations of the vulnerability scanning ([docs/developer/vulnerabilities.md
 | `POST /api/v1/vulnerabilities/findings/set-status` | `setVulnerabilityFindingsStatus` | `vulnerabilities:triage` and `read` on each finding · idempotent; up to 500 ids in one transaction, one result per id |
 | `GET /api/v1/vulnerabilities/findings/{id}` | `getVulnerabilityFinding` | authenticated; `404` for a finding the caller cannot read |
 | `PATCH /api/v1/vulnerabilities/findings/{id}` | `updateVulnerabilityFinding` | `vulnerabilities:triage` and `read` on the finding · `If-Match`; a JSON merge patch with `status`, `dismissalReason`, `comment` |
-| `GET /api/v1/vulnerabilities/advisories/{ecosystem}/{id}` | `getVulnerabilityAdvisory` | public, decided as the package reads; the advisory is public data, its findings are the readable ones; an anonymous caller's are the open ones, and an advisory it reads none of is its `404` |
+| `GET /api/v1/vulnerabilities/advisories/{ecosystem}/{id}` | `getVulnerabilityAdvisory` | public, decided as the package reads; its findings are the readable ones, an anonymous caller's the open ones; an advisory the caller reads none of is its `404`, unless the caller reads every repository |
 | `GET /api/v1/vulnerabilities/summary` | `getVulnerabilitySummary` | authenticated; counted over the readable findings |
 | `GET /api/v1/vulnerabilities/trend` | `getVulnerabilityTrend` | authenticated; as above, at most 400 days |
 | `GET /api/v1/vulnerabilities/sources` | `listVulnerabilitySources` | `settings:read` |

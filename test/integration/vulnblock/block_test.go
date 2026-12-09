@@ -370,7 +370,8 @@ func TestR_VULN_015_ACachedRemoteArtifactIsRefusedOnEveryRouteAndTheDismissalRea
 }
 
 // R-VULN-015 "Remote miss": a version the evaluation blocks is not fetched, stored or served, and the upstream is not asked for
-// its tarball; the refusal names the advisory page when no finding exists. The miss through a virtual repository is refused too.
+// its tarball; the refusal links the advisory's record at its source when no finding exists (Q-VULN-342). The miss through a virtual
+// repository is refused too.
 func TestR_VULN_015_ABlockedRemoteMissIsNeitherFetchedNorStored(t *testing.T) {
 	e := newEnv(t, options{})
 	r := e.replica("web-1")
@@ -387,7 +388,7 @@ func TestR_VULN_015_ABlockedRemoteMissIsNeitherFetchedNorStored(t *testing.T) {
 			if method == "GET" {
 				body := npmError(t, a)
 				if body["code"] != errs.CodeVulnerabilityBlocked || !strings.Contains(body["error"], "malicious package ("+malA+")") ||
-					!strings.Contains(body["error"], "/ui/vulnerabilities/advisories/npm/"+malA) {
+					!strings.Contains(body["error"], "Details: https://osv.dev/vulnerability/"+malA) {
 					t.Errorf("body = %v", body)
 				}
 			}

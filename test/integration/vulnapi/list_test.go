@@ -271,10 +271,20 @@ func TestR_VULN_020_Advisory(t *testing.T) {
 	if a.Status != 200 || len(d.Findings) != 1 || d.Findings[0].Package != "@team-a/ui" {
 		t.Errorf("carol: %d %s", a.Status, a.Body)
 	}
-	if a := e.get(e.r, "/api/v1/vulnerabilities/advisories/npm/CVE-2000-0000", e.tokRita); a.Status != 404 {
-		t.Errorf("unknown: %d", a.Status)
+	unknown := e.get(e.r, "/api/v1/vulnerabilities/advisories/npm/CVE-2000-0000", e.tokRita)
+	if unknown.Status != 404 {
+		t.Errorf("unknown: %d", unknown.Status)
 	}
-	if a := e.get(e.r, "/api/v1/vulnerabilities/advisories/npm/CVE-2021-23337", e.tokDave); a.Status != 200 {
-		t.Errorf("dave reads public data: %d %s", a.Status, a.Body)
+	// An advisory of which the caller reads no finding is a missing one, whoever asks; who reads every repository is told every
+	// advisory (Q-VULN-341).
+	if a := e.get(e.r, "/api/v1/vulnerabilities/advisories/npm/CVE-2021-23337", e.tokDave); a.Status != 404 || a.Problem(t) != unknown.Problem(t) {
+		t.Errorf("dave reads no finding of it: %d %s", a.Status, a.Body)
+	}
+	e.addAdvisory("npm", "GHSA-dddd-eeee-ffff", "No finding", "low")
+	if a := e.get(e.r, "/api/v1/vulnerabilities/advisories/npm/GHSA-dddd-eeee-ffff", e.tokCarol); a.Status != 404 {
+		t.Errorf("carol, an advisory without a finding: %d %s", a.Status, a.Body)
+	}
+	if a := e.get(e.r, "/api/v1/vulnerabilities/advisories/npm/GHSA-dddd-eeee-ffff", e.tokRita); a.Status != 200 {
+		t.Errorf("rita reads every repository: %d %s", a.Status, a.Body)
 	}
 }

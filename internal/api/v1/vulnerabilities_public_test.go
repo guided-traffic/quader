@@ -2,11 +2,24 @@ package v1
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
+	"slices"
+	"strings"
+	"sync"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+	"github.com/guided-traffic/quader/internal/qname"
+	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/vuln/report"
 	"github.com/guided-traffic/quader/internal/vuln/store"
 )
@@ -84,5 +97,158 @@ func TestR_VULN_019_AnAnonymousFindingCarriesNoReason(t *testing.T) {
 	signed := findingFor(report.Caller{}, row)
 	if signed.DismissalReason == nil || signed.ResolvedReason == nil {
 		t.Errorf("signed in: %+v", signed)
+	}
+}
+
+// advisoryDB answers the statements of the advisory read by their name and writes down each it is asked: the advisory resolves where
+// known is true, and the list of findings holds one finding of the repository finding when the caller reads that repository whole.
+// The SQL itself is the integration test's (test/integration/vulnapi).
+type advisoryDB struct {
+	known   bool
+	finding int64
+	mu      sync.Mutex
+	asked   []string
+}
+
+func (d *advisoryDB) InTx(context.Context, func(meta.Tx) error) error {
+	return errors.New("the advisory read writes nothing")
+}
+
+func (d *advisoryDB) Read(_ context.Context, fn func(q.DBTX) error) error { return fn(d) }
+
+func (d *advisoryDB) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
+	return pgconn.CommandTag{}, errors.New("the advisory read writes nothing")
+}
+
+func (d *advisoryDB) name(sql string) string {
+	name, _, _ := strings.Cut(strings.TrimPrefix(sql, "-- name: "), " ")
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.asked = append(d.asked, name)
+	return name
+}
+
+func (d *advisoryDB) QueryRow(_ context.Context, sql string, _ ...any) pgx.Row {
+	if d.name(sql) == "VulnAdvisoryResolve" && d.known {
+		return zeroRow{}
+	}
+	return fakeRow{err: pgx.ErrNoRows}
+}
+
+func (d *advisoryDB) Query(_ context.Context, sql string, args ...any) (pgx.Rows, error) {
+	// The second parameter of the list is the repositories the caller reads whole.
+	if d.name(sql) == "VulnFindingsList" && d.finding != 0 {
+		if whole, _ := args[1].([]int64); slices.Contains(whole, d.finding) {
+			return &findingRows{repo: d.finding}, nil
+		}
+	}
+	return &fakeRows{at: -1}, nil
+}
+
+// zeroRow is a row of zero values.
+type zeroRow struct{}
+
+func (zeroRow) Scan(...any) error { return nil }
+
+// findingRows is one row of the list of findings: its id and repository, the rest zero.
+type findingRows struct {
+	fakeRows
+	repo int64
+	done bool
+}
+
+func (r *findingRows) Next() bool {
+	more := !r.done
+	r.done = true
+	return more
+}
+
+func (r *findingRows) Scan(dest ...any) error {
+	*dest[0].(*string) = "01933b2a-7c1e-7d10-9a4b-3f0e2c1d0a11"
+	*dest[1].(*int64) = r.repo
+	return nil
+}
+
+// advisoryScope reads the repositories it names whole and no other.
+type advisoryScope struct{ reads []string }
+
+func (s advisoryScope) Shape(key qname.Repo) authz.ReadShape {
+	if slices.Contains(s.reads, key.Key) {
+		return authz.ReadAll
+	}
+	return authz.ReadNone
+}
+
+func (s advisoryScope) MayRead(key qname.Repo, _, _ string) bool {
+	return s.Shape(key) == authz.ReadAll
+}
+
+func (s advisoryScope) MayReadWiki(key qname.Repo, _, _ string) bool {
+	return s.Shape(key) == authz.ReadAll
+}
+
+func (s advisoryScope) ReadScopeOn(context.Context, *authz.Index, authz.Subject, qname.Repo, []qname.Repo) (authz.ReadScope, error) {
+	return s, nil
+}
+
+// advisoryServer serves the advisory read to a signed-in caller who reads the repositories named, over two image repositories.
+func advisoryServer(t *testing.T, db *advisoryDB, reads ...string) http.Handler {
+	t.Helper()
+	repos := packagesReader{repos: map[string]repository.Repository{
+		"oci-a": {ID: "1", Name: qr("oci-a"), Class: repository.Local, Format: "oci"},
+		"oci-b": {ID: "2", Name: qr("oci-b"), Class: repository.Local, Format: "oci"},
+	}}
+	rep, err := report.New(report.Options{Store: store.NewAPI(db), Repositories: repos})
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := httpserver.NewClientRouter()
+	New(Options{
+		Document: testDocument(t), Identity: Identity{Replica: "r", Role: "api"}, Ready: func() bool { return true },
+		Access: allowAll{}, Replicas: fakeReplicas{}, Facts: fakeFacts{},
+		Vuln: VulnServices{Report: rep, Decider: packagesDecider{}, Scoper: advisoryScope{reads: reads}},
+	}).Register(router)
+	res, err := httpserver.NewResolver(nil, "https://quader.example.com", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return httpserver.Chain{Router: router, Resolver: res, Authenticate: authed, Replica: "r", ReplicaHeader: httpserver.ReplicaAuthenticated}.Handler()
+}
+
+// TestR_VULN_019_AnAdvisoryExistsForASignedInCallerOnlyWhereItNamesAFindingTheCallerReads: an advisory of images is stored as a scan
+// detects it, so its existence tells that some image of the installation has it. A signed-in caller who reads no finding of an OCI
+// advisory gets the 404 of a missing advisory, with the same body and the same statements; one who reads a finding of it gets 200 with
+// that finding; one who reads every repository is told every advisory, a found one without a finding with an empty list. Unit,
+// milliseconds; no payload.
+func TestR_VULN_019_AnAdvisoryExistsForASignedInCallerOnlyWhereItNamesAFindingTheCallerReads(t *testing.T) {
+	const path = "/api/v1/vulnerabilities/advisories/OCI/CVE-2026-0001"
+	ask := func(db *advisoryDB, reads ...string) (int, string, []string) {
+		w := get(advisoryServer(t, db, reads...), path)
+		var p map[string]any
+		if w.Code != http.StatusOK && json.Unmarshal(w.Body.Bytes(), &p) == nil {
+			// The request's id is the one member of a problem that differs from request to request.
+			delete(p, "requestId")
+			b, _ := json.Marshal(p)
+			return w.Code, string(b), db.asked
+		}
+		return w.Code, w.Body.String(), db.asked
+	}
+	missingCode, missingBody, missingAsked := ask(&advisoryDB{}, "oci-a")
+	if missingCode != http.StatusNotFound || !strings.Contains(missingBody, "The advisory does not exist.") {
+		t.Fatalf("a missing advisory: %d %s", missingCode, missingBody)
+	}
+	code, body, asked := ask(&advisoryDB{known: true, finding: 2}, "oci-a")
+	if code != missingCode || body != missingBody || !slices.Equal(asked, missingAsked) {
+		t.Errorf("a stored advisory of an image the caller does not read: %d %s %v, want the missing one's %d %s %v",
+			code, body, asked, missingCode, missingBody, missingAsked)
+	}
+	if code, body, _ := ask(&advisoryDB{known: true, finding: 2}, "oci-b"); code != http.StatusOK || !strings.Contains(body, `"findings":[{`) {
+		t.Errorf("a reader of the finding: %d %s", code, body)
+	}
+	if code, body, _ := ask(&advisoryDB{known: true}, "oci-a", "oci-b"); code != http.StatusOK || !strings.Contains(body, `"findings":[]`) {
+		t.Errorf("a reader of every repository: %d %s", code, body)
+	}
+	if code, _, _ := ask(&advisoryDB{}, "oci-a", "oci-b"); code != http.StatusNotFound {
+		t.Errorf("a missing advisory for a reader of every repository: %d", code)
 	}
 }

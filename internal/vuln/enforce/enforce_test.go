@@ -244,7 +244,7 @@ func TestR_CUR_014_AFillWithoutAClientIsNoRefusedDownload(t *testing.T) {
 }
 
 // R-VULN-015 "Remote miss": the evaluation names the block, the installation's mode decides whether it is enforced, and a miss
-// without a finding links the advisory page.
+// without a finding links the advisory's record at its source (Q-VULN-342).
 func TestR_VULN_015_TheMissGateAppliesTheEvaluationAndTheMissingDataRule(t *testing.T) {
 	f := newFixture(t, states{"npm": {Complete: true}}, vuln.EnforceBlocks)
 	m := Miss{Package: "quader-test-mal", Version: "1.0.0", Path: "quader-test-mal/-/quader-test-mal-1.0.0.tgz"}
@@ -258,7 +258,7 @@ func TestR_VULN_015_TheMissGateAppliesTheEvaluationAndTheMissingDataRule(t *test
 	if !ok || e.Code != errs.CodeVulnerabilityBlocked {
 		t.Fatalf("gate = %v", err)
 	}
-	if !strings.HasSuffix(e.Detail, "Details: https://quader.example.com/ui/vulnerabilities/advisories/npm/MAL-2026-1234") ||
+	if !strings.HasSuffix(e.Detail, "Details: https://osv.dev/vulnerability/MAL-2026-1234") ||
 		!strings.Contains(e.Detail, "quader-test-mal@1.0.0 in it/npm-remote: malicious package (MAL-2026-1234)") {
 		t.Errorf("text = %q", e.Detail)
 	}
