@@ -698,6 +698,8 @@ The one checklist; [repositories.md](repositories.md#how-to-add-a-format) and [e
 Each step ends with what fails when it is missed. **Held** names the test, the kit check or the refusal of `Register` (a refusal panics
 at init, so every test binary that imports `formats/all` fails); a kit check holds a format only through its conformance test of step 6.
 **Not held** fails nothing: a list that ranges over its own rows, a default a new format falls into, a table in a document.
+A format's phase states what it costs per tier against [the budget of today's formats](test-cost.md#17-what-a-format-costs-per-tier-2026-12-09)
+and writes its row there.
 
 1. Write the spec page `docs/spec/formats/<id>.md` (routes, grammar, error shape, hooks, tables) and its decisions, in the numbers the owning plan assigns,
    and add the page to the table in [spec/README.md](../spec/README.md).

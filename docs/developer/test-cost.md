@@ -1505,3 +1505,26 @@ of the five areas on the commit before and after, back to back on the developer 
 Per shard per push [I]: a −10.0 s, b about −5.5, c about −33, d −5.5; about 54 s in all. Added: two cases of the unit test
 `TestR_OCI_038_ARuleOfEitherSpellingDecidesAnOfficialImage` (the tags list and the layer of both spellings; milliseconds, no data). Not
 measured: the four moved tests and the longer wrong-digest test on a runner.
+
+## 17. What a format costs, per tier (2026-12-09)
+
+The budget a new format's phase states its own numbers against (CLAUDE.md, "Say what it costs"): the five formats with clients today,
+read once from the records of the pipeline. A format's phase writes its row here; a tier above today's largest says why.
+
+| Tier | npm | NuGet | OCI | Debian | Ansible | Mean | Source |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Unit, package seconds (race and coverage) | 135 | 115 | 50 | 47 | 95 | 88 | [V] the job `unit tests` of Test and Release 48284849502: `internal/formats/<f>/...` and `internal/formatdata/<f>` |
+| Kit, its plain run (R-ARCH-028's bounds) | 0.5 | 0.5 | 0.1 | 0.8 | 0.6 | 0.5 | [V] the same job, `go test -run TestR_ARCH_010 ./internal/formats/...` |
+| Integration, package seconds | 261 | 108 | 221 | 307 | 101 | 200 | [V] the four shards of the same run: the format's areas (`npm`; `nuget`; `oci`, `ocilocal`, `ociremote`, `ocivirtual`; `debkeys`, `deblocal`, `debremote`, `debvirtual`; `ansiblelocal`, `ansibleremote`, `ansiblevirtual`) |
+| e2e leg, minutes (median) | 24 | 18 | 22 | 12.5 | 14 | 18 | [V] the green legs of the last 25 runs of Test and Release on `main` (18, 6, 2, 3 and 2 of them) |
+| Render tests (a screen as a kind of user, light and dark at three widths) | 123 | 37 | 100 | 49 | 71 | 76 | [V] `playwright test --list` of `playwright.renders.config.ts`, screens whose name holds the format's ID as a word; [I] screens of shared views that show a format are not counted |
+| Render runner minutes | 20 | 6 | 16 | 8 | 12 | 13 | [I] about 9.7 s a render test: the five screen parts of 48284849502 took 156.5 minutes for 969 tests |
+| Manual screenshots, bytes | 174,023 | 91,926 | 86,597 | 119,309 | 84,075 | 111,186 | [V] `docs/manual/shots`: the setup shot's pair (npm two pairs), outside the manual's 6 MiB bound (R-UI-276) |
+| Nightly set, minutes | 24 | 20 | 20 | 11 | 15 | 18 | [V] the nightlies 47638922542 and 48069772257 (`format-nuget` GitHub-hosted, outside the lanes; [Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)) |
+
+What a mean format adds to each push [I]: the unit job ran 3,108 package seconds in 12.2 minutes (about 4.3 at once), so 88 package
+seconds are about 20 s of its wall time; 200 seconds to the shards its areas go into by
+[Q-ARCH-565](../spec/architecture.md#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks);
+its leg's 18 minutes only to a push that changes it; about 13 runner minutes of renders, spread over the six screen parts; 18 minutes to
+the nightly, in a lane that ends before lane 1. Not measured: the share of a format in the render time of screens that every format
+shows.

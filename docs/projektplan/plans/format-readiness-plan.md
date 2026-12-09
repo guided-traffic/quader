@@ -113,7 +113,6 @@ leave room for at least eight average formats before the next cut.
 |---|---|
 | 5.1 | One template for a format's e2e leg: a reusable workflow or composite action for `release.yml` and `performance.yml`, one generic format block in `deploy/dev/e2e.sh`, one shared package for the test upstreams' common parts (`throttle.go`, `inflight.go`) |
 | 5.2 | The hand lists derived from the format registry, or held by a failing test: every **Not held** of [How to add a format](../../developer/formats.md#how-to-add-a-format), which marks each step since 2026-12-09 (held since that day: `e2eFormats` and `FORMATS` of `e2e-legs.sh` by `TestEveryRegisteredFormatHasAnE2ELeg`, the client-image lists read from `client-images.sh`, `coverage-evidence` needing every leg, a format's own files starting only its leg; `vuln-perf`'s needs go with 4.4); and the decision whether the legs' edge ports must differ (a leg's kind runs in its own pod) |
-| 5.5 | The budget of a format written down per tier (unit, kit, integration seconds, e2e leg minutes, render pairs, docs-shot bytes, nightly set minutes), so that each format phase says what it costs (CLAUDE.md, "Say what it costs") |
 
 **Done when** a format added from the checklist misses no step without a test failing, and its leg is one call of the template.
 
