@@ -57,13 +57,16 @@ type Options struct {
 	// Links is the replica's side of the signed links of the object store, which decides a handover per blob to a Bastion
 	// (storage.md R-STOR-095); nil hands nothing over. A file of /files/ never gets a client's link (R-STOR-070).
 	Links *downloadlinks.Links
-	// LinkUses counts a download through a link of a file for its publisher (storage.md R-STOR-113); nil counts none.
+	// LinkUses counts a download through a link of a file for its publisher and marks a link that opened its file (storage.md
+	// R-STOR-113); nil counts and marks none.
 	LinkUses LinkUses
 }
 
-// LinkUses counts the downloads of links; *filelinks.Service implements it.
+// LinkUses counts the downloads of links and marks a link that opened its file; *filelinks.Service implements it.
 type LinkUses interface {
 	NoteUse(id string)
+	// Opened marks the link of the secret as one that opened its file, which then passes a throttled address (R-AUTH-038, Q-STOR-542).
+	Opened(ctx context.Context, secret string)
 }
 
 // Handler serves /files/.

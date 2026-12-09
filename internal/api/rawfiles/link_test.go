@@ -81,10 +81,11 @@ func (gateFormat) RawDeploy(repository.Repository) error                      { 
 func (gateFormat) ChecksumSidecars(repository.Repository) bool                { return true }
 func (gateFormat) CheckRemoval(context.Context, meta.Tx, files.Removal) error { return nil }
 
-// noted counts the downloads the route reports for its links.
-type noted struct{ ids []string }
+// noted counts the downloads the route reports for its links, and the links it marks as having opened their file.
+type noted struct{ ids, opened []string }
 
-func (n *noted) NoteUse(id string) { n.ids = append(n.ids, id) }
+func (n *noted) NoteUse(id string)                       { n.ids = append(n.ids, id) }
+func (n *noted) Opened(_ context.Context, secret string) { n.opened = append(n.opened, secret) }
 
 const (
 	linkSecret = "qdr_lnk_000000000000000000000000000000000000000000005aUGf"
@@ -154,6 +155,9 @@ func TestR_STOR_113_TheLinkRouteServesItsFileAndRefusesEverythingElseAlike(t *te
 			if want := map[string]int{http.MethodGet: 1, http.MethodHead: 0}[m]; len(uses.ids) != want || (want == 1 && uses.ids[0] != linkID) {
 				t.Fatalf("%s: downloads counted %v", m, uses.ids)
 			}
+			if len(uses.opened) != 1 || uses.opened[0] != linkSecret {
+				t.Fatalf("%s: the link opened its file and is marked %v", m, uses.opened)
+			}
 		}
 	})
 
@@ -197,7 +201,13 @@ func TestR_STOR_113_TheLinkRouteServesItsFileAndRefusesEverythingElseAlike(t *te
 				if tc.ceil {
 					ceil = []bool{true}
 				}
-				got := ask(t, tc.p, newTree(), tc.f, nil, m, tc.target, ceil...)
+				uses := &noted{}
+				got := ask(t, tc.p, newTree(), tc.f, uses, m, tc.target, ceil...)
+				// A refused link opened nothing, so it is not marked: a decision that refuses (its creator may no longer deploy there)
+				// leaves it refused before the lookup at a throttled address (Q-STOR-542).
+				if len(uses.opened) != 0 || len(uses.ids) != 0 {
+					t.Fatalf("a refused link was marked %v or counted %v", uses.opened, uses.ids)
+				}
 				want := baseline.answer
 				if m == http.MethodHead {
 					want = ask(t, linkPrincipal("unknown", 0, ""), newTree(), nil, nil, m, good).answer

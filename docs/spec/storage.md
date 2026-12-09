@@ -6542,8 +6542,10 @@ Acceptance criteria:
   `TestR_STOR_113_TheDownloadsOfALinkAreCountedForItsPublisher`, milliseconds).
 - The scrubber redacts a link in a path and keeps its hint (unit, `internal/observability`; `TestR_STOR_113_ALinkInAPathIsRedacted`).
 - A link that opened its file is marked and passes a throttled address with its lookup; an unseen one is refused before it, a marked one
-  revoked since by the lookup (unit, `internal/filelinks`; `TestR_STOR_113_ALinkThatOpenedItsFileRecentlyPassesAThrottledAddress`,
-  milliseconds).
+  revoked since by the lookup; the lookup alone marks nothing (unit, `internal/filelinks`;
+  `TestR_STOR_113_ALinkThatOpenedItsFileRecentlyPassesAThrottledAddress`, milliseconds). The route marks a link once the decision, which
+  checks its creator, allowed its file, and never a refused one (unit, `internal/api/rawfiles`;
+  `TestR_STOR_113_TheLinkRouteServesItsFileAndRefusesEverythingElseAlike`).
 
 ## Cleanup rules
 
@@ -12172,7 +12174,10 @@ A token a replica holds in its cache, or that the marker of R-AUTH-038 names, pa
 is looked up per request (Q-STOR-540), so before this every link from a throttled address answered `429`. Options: a cache of links per
 replica (gives up the revoke at its commit); the tokens' marker in Valkey for `recent_token_window` (10 minutes by default). Chosen: **the
 marker**, written when a link opens its file and read only when the address is throttled; the link is still looked up, so a revoke ends it
-at its commit. A guesser gains nothing: a marker is set only by a link that opened a file. **Applied in the spec:** R-STOR-113.
+at its commit. A guesser gains nothing: a marker is set only by a link that opened a file. The route writes it after the decision allowed
+the link's read and the path held its item (`Opened` of [filelinks.go](../../internal/filelinks/filelinks.go), called from
+[rawfiles/link.go](../../internal/api/rawfiles/link.go)), so a link whose creator may no longer deploy there is never marked; the lookup
+marked it before the decision until 2026-12-09. **Applied in the spec:** R-STOR-113.
 
 ### Q-STOR-543 · A released copy is recorded and its delete sent when its connection answers again
 

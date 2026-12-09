@@ -127,6 +127,9 @@ func (h *Handler) serveLink(w http.ResponseWriter, r *http.Request) {
 	}
 	var served func()
 	if h.uses != nil {
+		// The decision allowed the link's read and the path holds its item: the link opened its file, and only now is it marked
+		// (Q-STOR-542), so a link whose creator may no longer deploy there never passes a throttled address.
+		h.uses.Opened(r.Context(), linkSecretOf(r.URL.EscapedPath()))
 		id := p.Credential.TokenID
 		served = func() { h.uses.NoteUse(id) }
 	}
@@ -141,6 +144,12 @@ func linkRoute(r *http.Request, key qname.Repo) bastionmain.RouteMatch {
 	return bastionmain.RouteMatch{
 		Format: bastionmain.FormatFiles, Repo: key, Method: r.Method, Name: "files.link", Kind: bastionmain.KindDownload, Action: authz.Read,
 	}
+}
+
+// linkSecretOf is the link of an escaped path of the link route: the segment after the prefix, as the authentication stage read it.
+func linkSecretOf(escaped string) string {
+	secret, _, _ := strings.Cut(strings.TrimPrefix(escaped, LinkPrefix), "/")
+	return secret
 }
 
 // namesFile reports whether the escaped path of the link route ends in exactly the name of the file at itemPath: one segment after the

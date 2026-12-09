@@ -8550,7 +8550,9 @@ Acceptance criteria:
   refused; the first read forwarded with its path and no `Authorization`, the second a hit, its event by `linkId`; neither the cache store
   nor the answers name the link; another link and the repository's own address are forwarded; the anonymous caller's shape `none` and
   `anonymousReads: false` refuse no link; a `token` entry drops it, the main installation's refusal is passed and then kept; `PUT` is
-  `405`), `TestR_BAS_139_AKeptLinkIsServedWhileTheMainInstallationIsUnreachable`, `TestR_BAS_139_TheRefusalIsTheMainInstallationsBytes`.
+  `405`), `TestR_BAS_139_AKeptLinkIsServedWhileTheMainInstallationIsUnreachable`, `TestR_BAS_139_TheRefusalIsTheMainInstallationsBytes`,
+  `TestR_BAS_139_APermissionEntryDropsAKeptLinkAnswerAndAPrincipalEntryDoesNot` (a `grants` entry drops the link's kept answer, a
+  `principal` entry of its creator does not, [H-2878](../security/file-links.md#h-2878--a-bastion-serves-a-link-whose-creator-lost-access-until-its-kept-answer-ends)).
 - Unit, the rest of the wire: `TestR_BAS_139_TheSyntaxCheckKnowsALink` ([token_test.go](../../internal/bastion/mainclient/token_test.go));
   `TestR_BAS_139_TheMarkingNamesALinkByItsID` ([link_test.go](../../internal/api/bastionmark/link_test.go));
   `TestR_BAS_139_TheLinkRouteTellsTheMarkingItsFile` ([link_bastion_test.go](../../internal/api/rawfiles/link_bastion_test.go), the

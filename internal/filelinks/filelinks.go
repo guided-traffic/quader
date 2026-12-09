@@ -343,7 +343,9 @@ func (s *Service) event(c Caller, repo qname.Repo, typ, id, path string, d map[s
 // are token.ErrUnknown, token.ErrRevoked and token.ErrUnknown, each counted as a failed credential of the address.
 //
 // A link that opened its file on any replica within the marker's window passes a throttled address as a token the replica holds does
-// (R-AUTH-038): it is still looked up, so a revoke ends it at its commit; only the throttle's refusal before the lookup is lifted.
+// (R-AUTH-038): it is still looked up, so a revoke ends it at its commit; only the throttle's refusal before the lookup is lifted. The
+// lookup writes no mark: a link the decision refuses (its creator may no longer deploy there) opened nothing, so the route marks the link
+// with [Service.Opened] once the decision allowed its file (Q-STOR-542).
 func (s *Service) ResolveLink(ctx context.Context, hash [32]byte, req token.Request) (Found, error) {
 	if req.Throttle != nil && req.Throttle.Exceeded(ctx) && (s.o.Recent == nil || !s.o.Recent.Seen(ctx, hash[:])) {
 		return Found{}, &token.ThrottledError{RetryAfter: req.RetryAfter}
@@ -369,12 +371,20 @@ func (s *Service) ResolveLink(ctx context.Context, hash [32]byte, req token.Requ
 	case f.Path == "":
 		return fail(token.ErrUnknown) // the file is gone by a removal that did not revoke (a generated file)
 	}
-	if s.o.Recent != nil {
-		if err := s.o.Recent.Mark(ctx, hash[:]); err != nil {
-			s.o.Log.Debug("link marker not written", "err", err)
-		}
-	}
 	return f, nil
+}
+
+// Opened marks the link of the secret as one that opened its file (R-AUTH-038, Q-STOR-542): the route calls it after the decision
+// allowed the link's read of its file, never for a link the decision refused (Q-STOR-542). A mark that cannot be written costs the link
+// its pass of a throttled address only.
+func (s *Service) Opened(ctx context.Context, secret string) {
+	if s.o.Recent == nil {
+		return
+	}
+	hash := token.Hash(secret)
+	if err := s.o.Recent.Mark(ctx, hash[:]); err != nil {
+		s.o.Log.Debug("link marker not written", "err", err)
+	}
 }
 
 // Address is the path of a link below the base URL: the route, the secret and the file's own name, escaped as one segment.

@@ -125,7 +125,16 @@ Component: the Bastion's link flow ([linkflow.go](../../internal/bastion/engine/
 served through a Bastion whose creator was removed from the project or a group, lost a policy, or was disabled. Live while the Bastion
 holds the link's answer. The main installation decides the creator at every request; a Bastion serves the link from its cache while the
 link's kept answer allows it and the entry is fresh, and while it cannot reach the main installation within the answer's grace. A change of
-the creator's access is no feed entry that names the link, as its revoke is, so the Bastion learns it when it asks again: at most after the
-kept answer's period, `bastion.answers.grace_period` (15 minutes by default) past it while the main installation is unreachable. What makes
-it real: a publisher removed for cause whose links must stop at once; whoever ends them revokes the links, which reaches the Bastion with
-the feed (H-2502 for a Bastion cut off).
+the creator's access is no feed entry that names the link, as its revoke is. A change that raises a `grants` entry drops every kept
+permission answer, the link's too, so the next request asks again; one that raises a `principal` entry names the creator, which no answer
+of the link carries, so the Bastion learns it only when it asks again: at most after the kept answer's period,
+`bastion.answers.grace_period` (15 minutes by default) past it while the main installation is unreachable
+(`TestR_BAS_139_APermissionEntryDropsAKeptLinkAnswerAndAPrincipalEntryDoesNot`):
+
+| The creator's change | Feed entry | The link's kept answer at the Bastion |
+|---|---|---|
+| A policy changed or deleted, a project member removed or re-roled, a group deleted, the repository disabled or deleted | `grants` | dropped at the next feed poll |
+| The creator disabled or deleted, removed from a group, a role unbound from the creator | `principal`, naming the creator | served on until the answer's period ends |
+
+What makes it real: a publisher removed for cause whose links must stop at once; whoever ends them revokes the links, which reaches the
+Bastion with the feed (H-2502 for a Bastion cut off).

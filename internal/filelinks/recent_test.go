@@ -62,7 +62,8 @@ func TestR_AUTH_029_ALeakedLinkIsRevokedByItsValue(t *testing.T) {
 // TestR_STOR_113_ALinkThatOpenedItsFileRecentlyPassesAThrottledAddress: a link that opened its file is marked as a validated token is,
 // so while its address is throttled for failed credentials (people behind one address, one of whom guesses) it is still looked up and
 // opens its file; a link never seen there is refused before the lookup, and a marked link revoked since is refused by the lookup
-// (H-2490 narrowed).
+// (H-2490 narrowed). The lookup alone marks nothing: the route marks a link once the decision, which checks its creator, allowed its
+// file (Q-STOR-542).
 func TestR_STOR_113_ALinkThatOpenedItsFileRecentlyPassesAThrottledAddress(t *testing.T) {
 	f := newFake()
 	f.live[42] = target.Path
@@ -71,7 +72,10 @@ func TestR_STOR_113_ALinkThatOpenedItsFileRecentlyPassesAThrottledAddress(t *tes
 	ctx := context.Background()
 	known, _ := s.Create(ctx, alice(), target)
 	unseen, _ := s.Create(ctx, alice(), target)
-	if !m.seenBefore(known.Secret, func() { _, _ = s.ResolveLink(ctx, token.Hash(known.Secret), token.Request{}) }) {
+	if m.seenBefore(known.Secret, func() { _, _ = s.ResolveLink(ctx, token.Hash(known.Secret), token.Request{}) }) {
+		t.Fatal("the lookup marked the link before the decision on its creator")
+	}
+	if !m.seenBefore(known.Secret, func() { s.Opened(ctx, known.Secret) }) {
 		t.Fatal("a link that opened its file is not marked")
 	}
 	throttled := token.Request{Throttle: &throttle{exceeded: true}, RetryAfter: time.Minute}

@@ -142,7 +142,7 @@ func (a *App) registerFiles(r *httpserver.Router) {
 		Service: fa.service, Decider: fa.decider, Download: a.cfg.Storage.Download, API: a.cfg.API, Links: part[downloadLinksArea](a.parts).links,
 	}
 	if links := part[identityArea](a.parts).links; links != nil {
-		o.LinkUses = links // the downloads of a link, for its publisher (R-STOR-113)
+		o.LinkUses = links // the downloads of a link, for its publisher, and the mark of a link that opened its file (R-STOR-113)
 	}
 	if fa.standing != nil {
 		o.Credentials = fa.standing // a deploy's credential, authenticated again after its body (Q-AUTH-612)

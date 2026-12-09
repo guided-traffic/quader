@@ -294,3 +294,42 @@ func TestR_BAS_139_TheRefusalIsTheMainInstallationsBytes(t *testing.T) {
 		t.Fatalf("the body: %s", local.Body)
 	}
 }
+
+// TestR_BAS_139_APermissionEntryDropsAKeptLinkAnswerAndAPrincipalEntryDoesNot: what a Bastion learns of a link's creator who lost access
+// (H-2878). A grants entry, which a changed or deleted policy, a removed or re-roled project member, a deleted group, a disabled or
+// deleted repository and a lowered level raise, drops the link's kept answer, so the next request asks the main installation, which
+// decides the creator again. A principal entry, which a disabled or deleted user, a member removed from a group and a role unbound from
+// a user raise, names the creator and not the link: the link's kept answer is served on until its period ends.
+func TestR_BAS_139_APermissionEntryDropsAKeptLinkAnswerAndAPrincipalEntryDoesNot(t *testing.T) {
+	h, site := newLinkHarness(t)
+	secret := site.add(t, "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e41", "d.bin", "kept")
+	path := "/files/-/" + secret + "/d.bin"
+	const creator = "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e99"
+	feed := func(e iface.FeedEntry) {
+		h.main.mu.Lock()
+		e.At = h.clock.now()
+		h.main.feedAns = iface.FeedAnswer{Entries: []iface.FeedEntry{e}, Cursor: iface.Cursor{At: epoch, ID: e.ID}.String()}
+		h.main.mu.Unlock()
+		h.clock.advance(time.Second)
+		h.tick()
+	}
+	forwards := func(what string) int {
+		t.Helper()
+		before := h.main.count()
+		if w := h.get(path); w.Code != http.StatusOK || w.Body.String() != "kept" {
+			t.Fatalf("%s: %d %s", what, w.Code, w.Body)
+		}
+		return h.main.count() - before
+	}
+	if n := forwards("the first read"); n != 1 {
+		t.Fatalf("the first read: %d forwards", n)
+	}
+	feed(iface.FeedEntry{ID: "p-1", Kind: iface.FeedPrincipal, Principals: []string{creator}})
+	if n := forwards("after a principal entry of the creator"); n != 0 {
+		t.Fatalf("a principal entry dropped the link's answer: %d forwards", n)
+	}
+	feed(iface.FeedEntry{ID: "g-1", Kind: iface.FeedGrants})
+	if n := forwards("after a grants entry"); n != 1 {
+		t.Fatalf("a grants entry left the link's answer: %d forwards", n)
+	}
+}
