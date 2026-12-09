@@ -1,9 +1,11 @@
 package engine
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"mime"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,8 +21,9 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/mainclient"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	_ "github.com/guided-traffic/quader/internal/formats/all" // every format, for the route examples of R-BAS-050
+	_ "github.com/guided-traffic/quader/internal/formats/all" // every format, for the route examples of R-BAS-050 and the error shapes of R-BAS-095
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/secrets"
@@ -653,6 +656,42 @@ func TestR_BAS_056_TheFormatsRateLimitStatusAndIfModifiedSince(t *testing.T) {
 			t.Fatal("the warm checks reached the main installation")
 		}
 	})
+}
+
+// TestR_BAS_095_TheBastionRendersEveryFormatsErrorShape: the error shape every registered format declares
+// (catalog.Facts.Bastion.ErrorShape, which the handshake's format table carries) is one of the interface's, and the Bastion's one
+// renderer writes it so that the shape's reader takes the code and the detail from it: the refusal of a write, a rate limit and a busy
+// Bastion. A format whose client brings a shape of its own fails here, with the file to edit, until the interface has the shape's
+// constant (a Bastion refuses a format table with a shape it does not know) and writeShaped its case (which renders a shape it does not
+// know as problem details). Milliseconds, no request.
+func TestR_BAS_095_TheBastionRendersEveryFormatsErrorShape(t *testing.T) {
+	answers := []*errs.Error{
+		errReadOnly(),
+		errs.E(errs.RateLimited, iface.CodeRateLimited, "Too many requests from this address. Try again in 14 minutes.", errs.WithRetryAfter(30*time.Second)),
+		errBusy(),
+	}
+	for _, f := range formats.List() {
+		d := f.Descriptor()
+		shape := iface.ErrorShape(d.Bastion.Shape())
+		if !shape.Valid() {
+			t.Errorf("%s declares the error shape %q, which is none of the interface's: add its constant and its case of ErrorShape.Valid to internal/bastion/iface/wire.go and raise InterfaceVersion", d.ID, shape)
+			continue
+		}
+		for _, e := range answers {
+			r := httptest.NewRequestWithContext(errs.WithBastionAnswer(context.Background()), http.MethodGet, "https://packages.example.com/api/"+string(d.ID)+"/web/r/p", nil)
+			w := httptest.NewRecorder()
+			writeShaped(w, r, shape, e)
+			media, _, _ := mime.ParseMediaType(w.Header().Get("Content-Type"))
+			got, err := errs.ReadShape(shape, w.Header().Get("Content-Type"), w.Body.Bytes())
+			if shape != iface.ErrorShapeProblem && media == errs.ProblemContentType {
+				t.Errorf("%s declares the error shape %s, which the Bastion renders as problem details: add its case to writeShaped in internal/bastion/engine/shape.go", d.ID, shape)
+				break
+			}
+			if err != nil || got.Code != e.Code || got.Detail != e.Detail {
+				t.Errorf("%s: the reader of the shape %s takes %+v (%v) from the Bastion's %s: errs.ReadShape (internal/errs/shape.go) and writeShaped (internal/bastion/engine/shape.go) disagree\n%s", d.ID, shape, got, err, e.Code, w.Body)
+			}
+		}
+	}
 }
 
 // TestR_BAS_057_ABoundHostIsClassifiedAsItsRepository: a Bastion whose host the main installation binds to a repository

@@ -178,7 +178,7 @@ flowchart LR
 GitHub shows the called job as `e2e (<set>) / leg`. The template repeats the callers' workflow `env`, which a call does not pass on
 (`TestTheLegTemplateRunsWithItsCallersEnvironment`); `loadWorkflows` of the [workflow tests](../../internal/tools/ciworkflows/workflows_test.go)
 expands each call into the job GitHub runs, so every rule on a leg's steps holds for the template, and
-`TestEveryFormatsLegCallsTheLegTemplate` holds every format's two jobs to it. A change of the template is shared code: it runs the
+`TestEveryFormatsLegCallsTheLegTemplate` holds every format's two jobs to it and to the name `e2e (${{ matrix.set }})`. A change of the template is shared code: it runs the
 reference leg (npm) and every format's leg in the nightly ([below](#which-e2e-legs-a-change-runs)).
 
 ### Which e2e legs a change runs

@@ -14407,6 +14407,34 @@ sets, and its HEAD exemption the gate's `skip`. **Applied:** [test/stubkit](../.
 `InflightCounter.Enter`; the tests of the modes, schedules, delay, validation and counter are in stubkit once, each stub keeps the tests of
 its classes, its answers and its control API.
 
+### Q-ARCH-1099 · A step of How to add a format is held by a test over the registry; the tables of the documents stay unheld
+
+Status: **Decided by the development agent** (step 5.2 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: the checklist [How to add a format](../developer/formats.md#how-to-add-a-format) marks each step **Held** or **Not held**. A
+step not held fails nothing when a new format misses it: a unit test the format owes (its probes, its `CleanupProtector`), the Bastion's
+constant and case of its error shape, its registration, its paths and its jobs' names in CI, and the tables of the documents.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Derive from the registry where the code can, otherwise a unit test over the registry that names the format and the file to edit; a unit test a format owes is held by its existence; the tables of the documents and the integration areas stay unheld (chosen) | Tests of milliseconds that range over `formats.List()` (or `e2eFormats`, which `TestEveryRegisteredFormatHasAnE2ELeg` holds against it) and read code or files; a format's unit test is found by its name or by the call it makes | A new format meets each missed step as a failure with the file to edit; no list of its own rows to keep; a constant per format | A held unit test is held to exist, not to be right: what it asserts is the format's review |
+| (b) Kit checks for the probes and the protector | The kit serves every declared probe and asks the protector | Holds the behaviour itself | Each format's fixture would carry the upstream's answer to every probe and the rows its protector reads; the format's own tests show both already |
+| (c) Hold the tables of the documents too | A parser per table checks a row per format | A missing row fails | Binds each page's layout to a test; shows that a row exists, not that its words are right; a reshaped page breaks the test |
+
+**Choice:** (a). **Rationale:** the checklist's promise is that a missed step fails a test, at the cheapest tier: a registry read and a
+file read cost milliseconds and grow by a constant per format, and a kit check (b) would repeat with fixture data what the format's
+own test shows. A table of a document is read by a person and checked by the review of the format's phase; a test of its rows (c)
+would hold the page's form. What stays unheld, each with its reason: the tables of the documents; the integration areas, since a
+behaviour is tested once at the cheapest tier and an area holds only what a format's protocol does differently (generic and ClamAV
+have none); the files of shared packages that `format_paths` gives a format by judgement; and a requirement no test names, which the
+coverage report lists as a gap because the specification is written before its test.
+
+**Applied:** `TestR_ARCH_010_EveryFormatPackageIsRegistered`, `TestR_REPO_065_EveryRemoteFormatTestsItsProbes` and
+`TestR_STOR_038_EveryCleanupProtectorHasItsUnitTest` in [checklist_test.go](../../internal/formats/all/checklist_test.go);
+`TestR_BAS_095_TheBastionRendersEveryFormatsErrorShape` in the Bastion's engine; the jobs' name in `TestEveryFormatsLegCallsTheLegTemplate`
+and a format's places by its ID in `TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles` of `internal/tools/ciworkflows`.
+
 ### Q-ARCH-1090 · Check 9 replays a route's removal without a request and reads LocalDocument's revision
 
 Status: **Decided by the development agent** (step 3.9 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it

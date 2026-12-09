@@ -1,7 +1,6 @@
 package ciworkflows
 
 import (
-	"bytes"
 	"errors"
 	"maps"
 	"os"
@@ -520,24 +519,68 @@ func TestTheE2ELegsTakeTheirRunFromTheDecision(t *testing.T) {
 	}
 }
 
-// A format's paths match only its own files: every file of a format's package and data port starts that format's leg alone, or
-// none as a unit test does, and never another format's. A pattern that matched files of every package fails here: the format ID
-// go as a word in a path matches every .go file (step 5.3 of the format readiness plan).
+// A format's paths match only its own files: every file of a format's package and data port starts that format's leg alone, a Go
+// test file none, and never another format's. A pattern that matched files of every package fails here: the format ID go as a word in
+// a path matches every .go file (step 5.3 of the format readiness plan). The places that are a format's by its ID alone start its leg
+// alone too: its counting test upstream (test/<f>stub/) and its manifest (deploy/dev/<f>stub.yaml), its e2e tests (test/e2e/<f>_) and
+// its browser journeys (web/e2e/formats/<f>/); and the directory of every set of client-images.sh starts exactly one format's leg.
+// Those places are prefix patterns of format_paths, so one file of each stands for the place (about 25 files, milliseconds); a place
+// missing from a format's list would start npm as shared code. About 2.5 s, the bash classification of the packages' files.
 func TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles(t *testing.T) {
 	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not on PATH")
 	}
-	ls := exec.Command("git", "ls-files", "internal/formats", "internal/formatdata")
+	ls := exec.Command("git", "ls-files", "internal/formats", "internal/formatdata", "test", "deploy/dev", "web/e2e/formats")
 	ls.Dir = repoRoot
 	raw, err := ls.Output()
 	if err != nil {
 		t.Skipf("the tree is not a git checkout: %v", err)
 	}
+	tracked := strings.Split(strings.TrimSpace(string(raw)), "\n")
+	// owners: a path to classify and the format whose leg it must start alone; "" for a clients directory, any one format's.
+	owners := map[string]string{}
+	var paths []string
+	for _, p := range tracked {
+		if parts := strings.Split(p, "/"); len(parts) > 3 && parts[0] == "internal" && slices.Contains(e2eFormats, parts[2]) {
+			owners[p] = parts[2]
+			paths = append(paths, p)
+		}
+	}
+	packaged := len(paths)
+	// first is the first tracked file directly in the place dir/ (a directory of its own) or with the prefix (a file name), but a Go
+	// test file of a directory.
+	first := func(place string) (string, bool) {
+		for _, p := range tracked {
+			rest, ok := strings.CutPrefix(p, place)
+			if !ok || (strings.HasSuffix(place, "/") && (strings.Contains(rest, "/") || strings.HasSuffix(rest, "_test.go"))) {
+				continue
+			}
+			return p, true
+		}
+		return "", false
+	}
+	for _, f := range e2eFormats {
+		for _, place := range []string{"test/" + f + "stub/", "deploy/dev/" + f + "stub.yaml", "test/e2e/" + f + "_", "web/e2e/formats/" + f + "/"} {
+			if p, ok := first(place); ok {
+				owners[p] = f
+				paths = append(paths, p)
+			}
+		}
+	}
+	for set, dir := range clientImageSets(t) {
+		p, ok := first("test/e2e/" + dir + "/")
+		if !ok {
+			t.Errorf("the set %s of client-images.sh has no file in test/e2e/%s/", set, dir)
+			continue
+		}
+		owners[p] = ""
+		paths = append(paths, p)
+	}
 	classify := exec.Command("bash", filepath.Join(".github", "scripts", "e2e-legs.sh"), "--classify")
 	classify.Dir = repoRoot
 	classify.Env = append(os.Environ(), "GITHUB_OUTPUT="+os.DevNull)
-	classify.Stdin = bytes.NewReader(raw)
+	classify.Stdin = strings.NewReader(strings.Join(paths, "\n") + "\n")
 	out, err := classify.Output()
 	if err != nil {
 		t.Fatalf("e2e-legs.sh --classify: %v", err)
@@ -548,20 +591,24 @@ func TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles(t *testing.T) {
 		if !ok {
 			t.Fatalf("a line of --classify without a tab: %q", l)
 		}
-		owner := strings.Split(path, "/")[2]
-		if !slices.Contains(e2eFormats, owner) {
-			continue
+		owner, known := owners[path]
+		if !known {
+			t.Fatalf("--classify answered a path it was not asked: %q", path)
 		}
 		n++
 		legs, _, _ := strings.Cut(class, " + ")
-		for _, leg := range strings.Fields(legs) {
-			if leg != owner && leg != "none" {
-				t.Errorf("%s, a file of the format %s, starts %s", path, owner, leg)
-			}
+		got := strings.Fields(legs)
+		switch {
+		case owner == "" && (len(got) != 1 || !slices.Contains(e2eFormats, got[0])):
+			t.Errorf("%s, a file of a clients images' directory, starts %s: add the directory to the format_paths of the format whose leg loads the images (.github/scripts/e2e-legs.sh)", path, legs)
+		case owner == "":
+		case strings.HasPrefix(path, "internal/") && strings.HasSuffix(path, "_test.go") && legs == "none":
+		case !slices.Equal(got, []string{owner}):
+			t.Errorf("%s, a file of the format %s, starts %s: its place belongs in format_paths %s of .github/scripts/e2e-legs.sh, and in no other format's list", path, owner, legs, owner)
 		}
 	}
-	if n < 500 {
-		t.Fatalf("only %d files of the formats' packages classified; the output is read wrongly", n)
+	if n != len(paths) || packaged < 500 || n-packaged < 15 {
+		t.Fatalf("%d of %d paths classified, %d of the formats' packages and %d by place; the output or the tree is read wrongly", n, len(paths), packaged, n-packaged)
 	}
 }
 

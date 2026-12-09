@@ -584,7 +584,8 @@ job remote-download (queue downloads, one attempt, exclusive per row)
 - **Metrics.** `quader_remote_downloads_total{repo,origin,outcome}` with the origin `probe` for the decisions (`ProbeCounter`, the queue's
   metrics); `local` is a probe through a virtual repository whose local member holds the version.
 - **Tests.** The format's probes: `TestR_REPO_065_*` in each format's `probe_test.go`, with `formattest.MemRemote.ProbesSeen`; the table of every
-  format in [all_test.go](../../internal/formats/all/all_test.go); the charge in [background_test.go](../../internal/limits/background_test.go);
+  format in [all_test.go](../../internal/formats/all/all_test.go), and that every format with the class `remote` has its probe tests in
+  [checklist_test.go](../../internal/formats/all/checklist_test.go); the charge in [background_test.go](../../internal/limits/background_test.go);
   the whole path against the OCI stub in [probe_test.go](../../test/integration/ociremote/probe_test.go) (a replica of the role `all`, which runs
   the row's job, and the row of origin probe with its counters); the member search in [probe_test.go](../../internal/formathost/probe_test.go); through a virtual repository against the stubs in
   [probe_virtual_test.go](../../test/integration/ociremote/probe_virtual_test.go) and

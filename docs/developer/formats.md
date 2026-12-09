@@ -458,6 +458,7 @@ cannot hold the host when it is created (Q-ARCH-210).
 | [dispatcher_test.go](../../internal/api/dispatch/dispatcher_test.go), [apikey_test.go](../../internal/api/dispatch/apikey_test.go) | Routing, the order of the checks, the class rules, the chain's refusals in the format's shape; `APIKeyRoute` names exactly the routes the dispatcher then serves that declare `APIKey` (fakes, no database) |
 | [formathost_test.go](../../internal/formathost/formathost_test.go) | Data-port bindings (Q-ARCH-193), `Authorize`, the fail-closed `Claim`, links, renditions |
 | [format_enums_test.go](../../internal/api/v1/format_enums_test.go) | `TestR_ARCH_010_PerClassFormatEnums`: the OpenAPI enums equal the registry |
+| [checklist_test.go](../../internal/formats/all/checklist_test.go) | What a format's own package owes of [How to add a format](#how-to-add-a-format), read from its Go files: its registration, the unit tests of its probes and of its `CleanupProtector` (R-ARCH-010, R-REPO-065, R-STOR-038) |
 | [formattest](../../internal/formats/formattest/) (`host_test.go`, `kit_test.go`), [testformat](../../internal/formats/formattest/testformat/format_test.go), [crafted](../../internal/formats/formattest/crafted/crafted_test.go) | The in-memory `Host` against the rules of the production writer, the kit's skip and fixture rules, every check failing on its named defect, the generators producing what they claim. The in-memory `Host` runs its transactions one at a time (`Host.Write`): its undo log writes into shared maps, so overlapping transactions would see each other's uncommitted rows and a rollback would take away rows another had built on, which PostgreSQL's row locks and isolation rule out. A test that needs another client's request to finish between a handler's checks outside the transaction and the transaction registers it with `Host.OnNextWrite` (it cannot run inside a transaction, where a second one on the same rows would wait). Concurrency in a unit test therefore exercises the handler's decisions outside the transaction (the retry of `commitTag`), not the database's locking; the locking is proven by the integration tier (the subtest `R-OCI-013_push_refusals_artifacts_and_concurrent_tags` of `TestProtocol` in [protocol_test.go](../../test/integration/oci/protocol_test.go): six concurrent pushes of one tag from three replicas) |
 | [internal/formats/untrusted](../../internal/formats/untrusted/) (`readers_test.go`, `internal_test.go`) | The bounded readers against the crafted inputs: 2 GiB manifest, 10 GiB zip, JSON 100,000 deep, a document type declaration |
 | [generic/conformance_test.go](../../internal/formats/generic/conformance_test.go) | Generic runs the kit with reasoned skips; checks 2, 3 and 8 run |
@@ -706,13 +707,14 @@ the item store, [oci.md](oci.md#upload-sessions-r-stor-011); the in-memory host 
 The one checklist; [repositories.md](repositories.md#how-to-add-a-format) and [e2e.md](e2e.md#what-a-new-format-adds-to-the-tests) point here.
 Each step ends with what fails when it is missed. **Held** names the test, the kit check, the build or the refusal of `Register` (a refusal panics
 at init, so every test binary that imports `formats/all` fails); a kit check holds a format only through its conformance test of step 6.
-**Not held** fails nothing: a list that ranges over its own rows, a default a new format falls into, a table in a document.
+**Not held** fails nothing, and each mark says why ([Q-ARCH-1099](../spec/architecture.md#q-arch-1099--a-step-of-how-to-add-a-format-is-held-by-a-test-over-the-registry-the-tables-of-the-documents-stay-unheld));
+a table of a document is read by a person and checked by the review of the format's phase, since a test of its rows would hold the page's form.
 A format's phase states what it costs per tier against [the budget of today's formats](test-cost.md#17-what-a-format-costs-per-tier-2026-12-09)
 and writes its row there.
 
 1. Write the spec page `docs/spec/formats/<id>.md` (routes, grammar, error shape, hooks, tables) and its decisions, in the numbers the owning plan assigns,
    and add the page to the table in [spec/README.md](../spec/README.md).
-   **Held:** `coverage -check` once a test names the page's requirement IDs (an unknown ID fails). **Not held:** the row of the spec README's table.
+   **Held:** `coverage -check` once a test names the page's requirement IDs (an unknown ID fails). **Not held:** the row of the spec README's table, a table of a document.
 2. Create `internal/formats/<id>/` with a type that embeds `formats.Base`, implements `Signatures()` (the format's row of
    [signatures.md](../spec/signatures.md) R-SIG-002, a detector and `Gate`, the classification of what the signature gate of a repository
    judges (R-SIG-063: an artifact with what covers it, a carrier of signatures, a signature file, or nothing), and `AttestationSubjects`, the
@@ -726,10 +728,11 @@ and writes its row there.
    A format with the class `remote` declares its probes in `Descriptor.Probes`, calls `rq.Host.Remote().Probed` in each probe's handler once
    it answered (with the files the answer names), implements `RemoteAdapter.ProbeContent` (`formats.ProbeFiles(p)` when a version is one
    file), adds its row to `TestR_REPO_065_EveryFormatDeclaresItsProbes` in [all_test.go](../../internal/formats/all/all_test.go) and a unit
-   test of its probes with `formattest.MemRemote`, whose `ProbesSeen` lists what the handlers told it ([proxy.md](proxy.md#a-probe-starts-the-download)).
+   test of its probes, `TestR_REPO_065_WhatAProbeOf<Format>Is` in its `probe_test.go`, with `formattest.MemRemote`, whose `ProbesSeen`
+   lists what the handlers told it ([proxy.md](proxy.md#a-probe-starts-the-download)).
    With the class `virtual` too, its virtual handlers call `Probed` on the same requests with the virtual request (or a member's, when they
-   answered from a member's own handler); `ProbedOnSeen` says which, and `TestR_REPO_065_AProbeIsAProbeThroughAVirtualRepositoryToo` holds
-   that every probe route serves the class `virtual` (Q-REPO-367).
+   answered from a member's own handler); `ProbedOnSeen` says which, in `TestR_REPO_065_WhatAProbeOf<Format>IsThroughAVirtualRepository`,
+   and `TestR_REPO_065_AProbeIsAProbeThroughAVirtualRepositoryToo` holds that every probe route serves the class `virtual` (Q-REPO-367).
    A format with the class `remote` keeps every version its remote holds in the version lists it serves, also after the upstream dropped it
    (the stored document plus its own rows of the cached version, one statement per request, part of the validator; npm's and NuGet's
    `held.go`), and gives kit check 24 the `Held` case of its `Delivery` fixture: the upstream without `Refused`, a `Hold` that writes its
@@ -800,9 +803,12 @@ and writes its row there.
    `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember`, the runtimes' source in `runtimeSources()` by
    `TestR_VULN_038_EveryFormatThatDeclaresRuntimesHasItsSource`, a `ProbeHinter` code in the API's enum by
    `TestEveryFormatsProbeHintCodeIsInTheAPIEnum` (from the enum on, the TypeScript build fails without its sentence); `LINKED_DEPENDENCIES`
-   by the web's build (step 9); kit checks 11, 18, 22 and 24.
+   by the web's build (step 9); kit checks 11, 18, 22 and 24; the unit tests of its probes by `TestR_REPO_065_EveryRemoteFormatTestsItsProbes`
+   (a test of each name above, for the class `remote` and with `virtual`) and of a `CleanupProtector` by
+   `TestR_STOR_038_EveryCleanupProtectorHasItsUnitTest` (a test that calls `CleanupProtected`), both in
+   [checklist_test.go](../../internal/formats/all/checklist_test.go), which hold that the test exists, not what it asserts.
    **Not held:** the tables of the documents (R-ARCH-003's tree, R-SIG-063's table, R-OPS-049's "The unit per format",
-   [The package view](#the-package-view), the cleanup text of the spec page); the unit tests of the probes and of `CleanupProtector`.
+   [The package view](#the-package-view), the cleanup text of the spec page).
 3. If it has side tables: add the migration ([database.md](database.md)), the port interface in the format package, the implementation in
    `internal/formatdata/<id>` (domain layer, sqlc statements in `queries/`), and its constructor in `formatPorts` in
    [wire_formats.go](../../internal/app/wire_formats.go). With side tables or without, a format with the class `remote` registers a purger in `internal/backup/fixup`
@@ -813,8 +819,9 @@ and writes its row there.
    `TestR_ARCH_009_AMissingDataPortBindingIsAStartupError`; `TestR_BAK_008_TheFormatsRegisterTheirPurgers` fails for a remote format
    without a purger.
 4. Register it in [internal/formats/all/all.go](../../internal/formats/all/all.go).
-   **Held** only through a list that names the ID already: the enums of step 5, `TestR_API_053_EveryFormatNamesItsClients` of step 6,
-   `e2eFormats` of step 7. A package that nothing names fails nothing.
+   **Held:** `TestR_ARCH_010_EveryFormatPackageIsRegistered` ([checklist_test.go](../../internal/formats/all/checklist_test.go)) reads the
+   directories under `internal/formats`: a package with a type that embeds `formats.Base` is a format, and `all.go` registers it under the
+   package's name.
 5. Add the format's enum entries to `api/openapi.yaml` (`FormatName` and the schemas of its classes, the block `# >>> WP2.1 formats`);
    `TestR_ARCH_010_PerClassFormatEnums` fails until they match, then `make generate`.
    **Held:** `TestR_ARCH_010_PerClassFormatEnums`, then `generate-check`.
@@ -831,7 +838,8 @@ and writes its row there.
    **Held:** kit check 8, `TestR_UI_049_EveryGuideHeadingHasAUnitInBothLanguages`, `TestR_API_053_EveryFormatNamesItsClients`,
    `TestAFormatsIntegrationAreasCarryTheSuffixes` (an area named after the format without the suffix),
    `TestR_ARCH_010_EveryFormatRunsTheKitAndItsFuzzTarget` (no test of the package calls `formattest.Run` or `formattest.FuzzMatch`).
-   **Not held:** the integration areas themselves; nothing requires them.
+   **Not held:** the integration areas themselves: a behaviour is tested once, at the cheapest tier that shows it, so an area holds only what
+   the format's protocol does differently and may be absent (generic and ClamAV have none).
 7. Its e2e leg ([e2e.md](e2e.md#what-a-new-format-adds-to-the-tests) says when it runs and what it costs):
 
    | Where | What | Held |
@@ -839,20 +847,23 @@ and writes its row there.
    | [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh) | its set: the run pattern, its clients' variable (`<F>_CLIENTS=1`) and its stub's switch; its stub's block is the switch, `stub_up <f>stub "<title>"` and the hosts it exports; client pods of one image per release are `named_clients_up <client> <Title> <name...>` | **Held:** `TestEveryFormatHasItsSetInE2ESh` (an unknown set would run as a pattern of its own name, without client pods or a stub) |
    | [.github/scripts/client-images.sh](../../.github/scripts/client-images.sh) | its clients images' set and directory (`test/e2e/<set>clients`) | The workflow tests read the sets from this file; they fail where a set of `e2e.sh` loads `<F>_CLIENTS=1` without one ([caches_test.go](../../internal/tools/ciworkflows/caches_test.go)) |
    | [.github/scripts/e2e-legs.sh](../../.github/scripts/e2e-legs.sh) | `<f>` in `FORMATS` | **Held:** the number of legs comes from `e2eFormats` ([e2elegs_test.go](../../internal/tools/ciworkflows/e2elegs_test.go)) |
-   | `e2e-legs.sh` | its list in `format_paths`: its package, its data port, its name as a word in shared packages, its test upstream and client manifests, `test/e2e/<f>_`, its client images' directory, and whatever else is its alone, each with the reason in the comment above the lists; a format ID that is a common word (`go`) gets explicit paths | **Held** for the files of its package and its data port, which must start its leg alone (`TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles`). **Not held:** every other path falls to shared code and starts npm |
+   | `e2e-legs.sh` | its list in `format_paths`: its package, its data port, its name as a word in shared packages, its test upstream and client manifests, `test/e2e/<f>_`, its client images' directory, and whatever else is its alone, each with the reason in the comment above the lists; a format ID that is a common word (`go`) gets explicit paths | **Held** by `TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles`: the files of its package and its data port, its test upstream (`test/<f>stub/`) and its manifest (`deploy/dev/<f>stub.yaml`), `test/e2e/<f>_` and `web/e2e/formats/<f>/` start its leg alone, a directory of `client-images.sh` exactly one format's. **Not held:** a file of a shared package named after it and a path that is its alone otherwise (NuGet's `tools/nugetvectors`): which files those are is judgement (the word rule would take every `.go` file for an ID such as `go`); a forgotten one starts npm's leg as shared code, and the nightly runs its set |
    | `e2e-legs.sh` | its job `e2e-<f>` in `workflow_job_owner`, the prefix of its client pins in `pin_owner` | **Held:** `TestE2ELegsOwnEveryFormatsJobAndClientsPins` (without them an edit of its job would start no leg, a change of its pins npm) |
-   | [e2elegs_test.go](../../internal/tools/ciworkflows/e2elegs_test.go) | `<f>` in `e2eFormats` (which then checks its job in both workflows) with a case of its own | **Held:** `TestEveryRegisteredFormatHasAnE2ELeg` (generic and clamav have none, with the reason). **Not held:** the case |
-   | [release.yml](../../.github/workflows/release.yml) | its job `e2e-<f>` (name `e2e (${{ matrix.set }})`), `needs: [image, client-images, e2e-scope]`, `if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.<f> == 'true' }}`, its matrix of sets and ports, and one call of the [leg template](releasing.md#a-formats-e2e-leg) (`uses: ./.github/workflows/e2e-leg.yml` with `set`, `port`, `format: <f>`, `clients` and, with browser journeys, `journeys: true`); the output `<f>` of `e2e-scope`, and the job in the `needs` of `coverage-evidence`, not in those of `semantic-release` | **Held:** `TestEveryFormatsLegCallsTheLegTemplate`, `TestTheE2ELegsTakeTheirRunFromTheDecision`, and every rule of the workflow tests on the expanded call. **Not held:** the job's name |
-   | [performance.yml](../../.github/workflows/performance.yml) | its row in the nightly: a job `format-<f>` that is the same call with `nightly-job: format-<f>` and `sets: ${{ inputs.sets }}` (the template puts select-leg in front and records the neighbours), appended to the lane that ends first, or outside the lanes on a GitHub-hosted runner where its clients image needs the disk; its minutes in `nightlyMinutes` of [lanes_test.go](../../internal/tools/ciworkflows/lanes_test.go); at the end of a lane, it replaces the lane's old last job in the `needs` of `latency` | **Held:** `TestEveryFormatsLegCallsTheLegTemplate`, a job that runs the set; the lane tests (three lanes, its minutes, no lane with a format's set longer than the longest without, `latency` and `vuln-perf` after every lane job). **Not held:** the job's name |
+   | [e2elegs_test.go](../../internal/tools/ciworkflows/e2elegs_test.go) | `<f>` in `e2eFormats` (which then checks its job in both workflows and its paths) | **Held:** `TestEveryRegisteredFormatHasAnE2ELeg` (generic and clamav have none, with the reason). It needs no case of its own in `TestE2ELegsOfAPush`: the paths' test classifies its files through the function the decision uses |
+   | [release.yml](../../.github/workflows/release.yml) | its job `e2e-<f>` (name `e2e (${{ matrix.set }})`), `needs: [image, client-images, e2e-scope]`, `if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.<f> == 'true' }}`, its matrix of sets and ports, and one call of the [leg template](releasing.md#a-formats-e2e-leg) (`uses: ./.github/workflows/e2e-leg.yml` with `set`, `port`, `format: <f>`, `clients` and, with browser journeys, `journeys: true`); the output `<f>` of `e2e-scope`, and the job in the `needs` of `coverage-evidence`, not in those of `semantic-release` | **Held:** `TestEveryFormatsLegCallsTheLegTemplate` (the call and the job's name), `TestTheE2ELegsTakeTheirRunFromTheDecision`, and every rule of the workflow tests on the expanded call |
+   | [performance.yml](../../.github/workflows/performance.yml) | its row in the nightly: a job `format-<f>` (name `e2e (${{ matrix.set }})`) that is the same call with `nightly-job: format-<f>` and `sets: ${{ inputs.sets }}` (the template puts select-leg in front and records the neighbours), appended to the lane that ends first, or outside the lanes on a GitHub-hosted runner where its clients image needs the disk; its minutes in `nightlyMinutes` of [lanes_test.go](../../internal/tools/ciworkflows/lanes_test.go); at the end of a lane, it replaces the lane's old last job in the `needs` of `latency` | **Held:** `TestEveryFormatsLegCallsTheLegTemplate` (the call and the job's name), a job that runs the set; the lane tests (three lanes, its minutes, no lane with a format's set longer than the longest without, `latency` and `vuln-perf` after every lane job) |
    | `web/e2e/formats/<f>/` (only if it has browser journeys) | its journeys, run by `runFormatJourney(t, "<f>", "<file>")` from a test its set's run pattern matches; its call in both workflows passes `journeys: true`, so the template sets up Node.js and starts `journeys-install.sh` before `make dev-up` and waits for it before `make e2e` ([e2e.md](e2e.md#a-formats-browser-journeys)) | **Held:** `TestAFormatsBrowserJourneysRunInItsOwnLeg` (a journey outside its format's directory, one no test of its set runs, or a leg without the install fails) |
    | [selection.ts](../../web/e2e/renders/selection.ts) and `e2e-legs.sh` | its ID in `FORMATS` and in `SCREEN_FORMATS`, and its `BUDGET` of screens a push renders (at most 12 pairs of screen and kind of user: creation form, setup, settings, package, version); without a leg, its package in `screen_format_paths` ([web-ui.md](web-ui.md#which-screens-a-push-renders)) | **Held:** `TestTheRenderSetKnowsEveryRegisteredFormat`, and the load of the render set, which fails for a format with screens and no budget or a budget over 12 |
 
 8. The Bastion side ([What a Bastion needs of a format](#what-a-bastion-needs-of-a-format)) is facts in `catalog.Facts.Bastion` and,
-   only for a client with an error shape of its own, a constant in `internal/bastion/iface` and its case in
+   only for a client with an error shape of its own, its constant in `catalog.ErrorShapes` and in `internal/bastion/iface` (with
+   `ErrorShape.Valid`, raising `InterfaceVersion`), its reader in `errs.ReadShape` and its case in
    [engine/shape.go](../../internal/bastion/engine/shape.go). Nothing in `internal/bastion/**` or `cmd/quader-bastion` imports a format's
    package: `CheckBastionBinary` of the archtest names the chain if anything does, whatever the format
    ([bastion.md](bastion.md#what-to-have-in-your-head-first)).
-   **Held:** `CheckBastionBinary`, `TestR_BAS_050_EveryFormatsReadRoutesReachTheReadFlow`. **Not held:** the error-shape constant and its case.
+   **Held:** `CheckBastionBinary`, `TestR_BAS_050_EveryFormatsReadRoutesReachTheReadFlow`; the shape by `Register` (a shape outside
+   `catalog.ErrorShapes`), kit check 19 (`WriteError` read by `errs.ReadShape`) and `TestR_BAS_095_TheBastionRendersEveryFormatsErrorShape`
+   (every declared shape is a constant of the interface, and `writeShaped` renders it as `errs.ReadShape` reads it).
 9. The lists of the screens. In [web/src](../../web/src) every table and switch over a format's key is typed by the API's enum of
    step 5 (`FormatName`, or `RemoteFormatName` for an upstream's words) through [per-format.ts](../../web/src/app/shared/per-format.ts),
    so the web's build fails until each names the format: `FORMAT_CLIENTS` of `features/setup/clients.ts`, `shared/format-icon.ts`,
@@ -870,7 +881,7 @@ and writes its row there.
 10. Update this page, [repositories.md](repositories.md) (the format registry section) and the README's pages table; name the requirement
     IDs in the tests, run `make coverage` and `go run ./internal/tools/coverage -links`.
     **Held:** `coverage -check` fails on stale output, `-links` on a broken link. **Not held:** the tables of these pages; a requirement
-    no test names shows as a gap, not as a failure.
+    no test names, which the coverage report lists as a gap, not as a failure: the specification is written before its test.
 
 ## What this page does not cover
 
