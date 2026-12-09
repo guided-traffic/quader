@@ -11,11 +11,11 @@ import (
 	"testing"
 )
 
-// runFetch runs .github/scripts/fetch.sh with the real timeout and no pause between attempts. The command is a bash script
-// that counts its runs in a file and exits with the status of its run (STATUSES, one per run, "hang" sleeps beyond the bound).
-func runFetch(t *testing.T, seconds, attempts, statuses string) (int, string, int) {
+// runFetch runs .github/scripts/fetch.sh with no pause between attempts and the extra environment env. The command is a bash
+// script that counts its runs in a file and exits with the status of its run (STATUSES, one per run, "hang" sleeps beyond the
+// bound).
+func runFetch(t *testing.T, seconds, attempts, statuses string, env ...string) (int, string, int) {
 	t.Helper()
-	needTimeout(t)
 	state := t.TempDir()
 	count := filepath.Join(state, "count")
 	cmdScript := filepath.Join(state, "cmd.sh")
@@ -27,7 +27,7 @@ s=$(echo "$STATUSES" | cut -d' ' -f"$n"); [ "$s" = hang ] && exec sleep 30; exit
 		t.Fatal(err)
 	}
 	cmd := exec.Command("bash", script, "the test fetch", seconds, attempts, "bash", cmdScript)
-	cmd.Env = append(os.Environ(), "QUADER_FETCH_PAUSE=0", "COUNT="+count, "STATUSES="+statuses)
+	cmd.Env = append(append(os.Environ(), "QUADER_FETCH_PAUSE=0", "COUNT="+count, "STATUSES="+statuses), env...)
 	out, err := cmd.CombinedOutput()
 	status := 0
 	var exit *exec.ExitError
@@ -82,9 +82,33 @@ func TestFetchAHangIsEndedAndTheLastFailureIsNamed(t *testing.T) {
 	}
 }
 
+// Where there is no timeout command (macOS), the script's own bound ends a hang with the same message, and a failure and a
+// success pass through it as they are.
+func TestFetchWithoutTimeoutTheScriptBoundsTheAttempt(t *testing.T) {
+	t.Parallel()
+	bin := t.TempDir()
+	for _, tool := range []string{"bash", "cat", "cut", "mktemp", "rm", "sleep"} {
+		p, err := exec.LookPath(tool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(p, filepath.Join(bin, tool)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	status, out, runs := runFetch(t, "1", "3", "hang 7 0", "PATH="+bin)
+	if status != 0 || runs != 3 {
+		t.Fatalf("status %d, %d runs; want 0 and 3:\n%s", status, runs, out)
+	}
+	for _, want := range []string{"attempt 1 of 3: no end within 1 s;", "attempt 2 of 3: exit 7;"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the output lacks %q:\n%s", want, out)
+		}
+	}
+}
+
 func TestFetchWrongArgumentsAreAUsageError(t *testing.T) {
 	t.Parallel()
-	needTimeout(t)
 	script := filepath.Join(repoRoot, ".github", "scripts", "fetch.sh")
 	for _, args := range [][]string{{"x", "10", "3"}, {"x", "ten", "3", "true"}, {"x", "10", "0", "true"}, {"x", "0", "3", "true"}} {
 		err := exec.Command("bash", append([]string{script}, args...)...).Run()

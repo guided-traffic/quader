@@ -35,11 +35,32 @@ case "$seconds$attempts" in *[!0-9]*) echo "fetch.sh: <seconds> and <attempts> a
 [ "$seconds" -gt 0 ] && [ "$attempts" -gt 0 ] || { echo "fetch.sh: <seconds> and <attempts> are at least 1" >&2; exit 2; }
 pause="${QUADER_FETCH_PAUSE:-5}"
 
+# GNU timeout where there is one (Linux, the images). macOS has none, so there a bound in bash with the same ends and exits:
+# TERM at <seconds>, KILL 10 s later, 124 or 137 when the bound ended the command; it signals the command, not its children.
+bounded() {
+  if command -v timeout >/dev/null; then
+    timeout -k 10 "$seconds" "$@"
+    return
+  fi
+  local fired pid watch status=0
+  fired="$(mktemp)"
+  "$@" <&0 &
+  pid=$!
+  (sleep "$seconds"; echo 124 >"$fired"; kill -TERM "$pid" || exit 0; sleep 10; echo 137 >"$fired"; kill -KILL "$pid") >/dev/null 2>&1 &
+  watch=$!
+  disown "$watch"
+  wait "$pid" || status=$?
+  kill "$watch" 2>/dev/null || true
+  if [ -s "$fired" ]; then status="$(cat "$fired")"; fi
+  rm -f "$fired"
+  return "$status"
+}
+
 ends=""
 attempt=1
 while :; do
   status=0
-  timeout -k 10 "$seconds" "$@" || status=$?
+  bounded "$@" || status=$?
   [ "$status" -ne 0 ] || exit 0
   case "$status" in
     124|137) end="no end within $seconds s" ;;

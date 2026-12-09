@@ -292,14 +292,6 @@ func TestClientImagesTheKeyDoesNotDependOnTheCommit(t *testing.T) {
 	}
 }
 
-// needTimeout skips a test that runs fetch.sh when the machine has no timeout command (fetch.sh bounds each attempt with it).
-func needTimeout(t *testing.T) {
-	t.Helper()
-	if _, err := exec.LookPath("timeout"); err != nil {
-		t.Skip("timeout is not on PATH")
-	}
-}
-
 // The scripts a set's Dockerfiles run their fetches through (the build context `ci`) are inputs of its key, and of no other
 // set's: a changed apt-install.sh rebuilds the sets that install OS packages, a changed fetch.sh those whose builds fetch
 // anything else, and the OCI set, whose Dockerfiles fetch nothing, neither (Q-ARCH-639).
@@ -400,7 +392,6 @@ func TestClientImagesALegWithoutLoadableImagesFailsWithASentence(t *testing.T) {
 // loads, and saves them into the tar.
 func TestClientImagesBuildPullsTheBasesBuildsAndSaves(t *testing.T) {
 	t.Parallel()
-	needTimeout(t)
 	root := clientTree(t)
 	tar := filepath.Join(t.TempDir(), "sub", "apt.tar")
 	r := runClientImages(t, root, nil, "build", "apt", tar)
@@ -426,7 +417,6 @@ func TestClientImagesBuildPullsTheBasesBuildsAndSaves(t *testing.T) {
 // named with its attempts. Neither leaves a tar (Q-ARCH-639).
 func TestClientImagesAFailedBuildNamesTheFetch(t *testing.T) {
 	t.Parallel()
-	needTimeout(t)
 	root := clientTree(t)
 	cases := []struct {
 		name string
