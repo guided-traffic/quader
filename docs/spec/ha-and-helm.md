@@ -13689,8 +13689,8 @@ Elsewhere: [local-profile.md](../developer/local-profile.md#one-cluster-port-and
 Status: **Superseded by [Q-ARCH-341](architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)**
 on 2026-12-09: pre-alpha keeps no data migration path ([CLAUDE.md](../../CLAUDE.md)). The background migration
 `data_migration_version_sort_key`, which filled the sort key and the pre-release flag of the version rows written without them, is
-removed with its statements, its declaration in the migration report and its tests; such a row keeps no key, and the reads give it the
-key its format gives it ([api-and-ui.md](api-and-ui.md) Q-API-430). The rule it added to R-HA-022, a completion recorded only after a
+removed with its statements, its declaration in the migration report and its tests; since migration 00225 every version row carries its
+key ([api-and-ui.md](api-and-ui.md) Q-API-430). The rule it added to R-HA-022, a completion recorded only after a
 pass that finds no row of the old shape, stays as R-HA-022's option for a migration whose old rows the data show.
 
 ### Q-HA-493 · The accounts of the upstream registries are one projected volume with optional sources in the pods of api, packages and worker

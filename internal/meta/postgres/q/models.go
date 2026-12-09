@@ -1609,7 +1609,7 @@ type PackageVersion struct {
 	CreatedBy      pgtype.UUID
 	TrashedAt      pgtype.Timestamptz
 	SortKey        []byte
-	Prerelease     pgtype.Bool
+	Prerelease     bool
 	DocumentSha256 []byte
 }
 

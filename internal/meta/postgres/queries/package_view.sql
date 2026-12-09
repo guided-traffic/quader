@@ -112,7 +112,7 @@ WITH walk AS (
     LIMIT sqlc.arg(max_rows)::int)
 ), vis AS (
   SELECT pv.id AS vid, pv.version, pv.created_at, (p.name COLLATE "C")::text AS name, p.display_name, r.format, pv.sort_key,
-         COALESCE(pv.prerelease, false) AS prerelease, COALESCE(p.name_fold, '') AS name_fold, COALESCE(p.display_fold, '') AS display_fold,
+         pv.prerelease, COALESCE(p.name_fold, '') AS name_fold, COALESCE(p.display_fold, '') AS display_fold,
          p.grade_rank, p.grade_version
     FROM package_version_listing pv
     JOIN packages p ON p.id = pv.package_id
@@ -487,9 +487,6 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at
 -- The caller picks the latest of a package among its rows' candidates (latestOf: a release, else a pre-release, else the newest
 -- unranked one), and a package row with a candidate is a repository that holds a visible version. It reads no version past the ones it
 -- returns and those the scope or the withheld list drops on the way.
--- A visible version row without a key (written before migration 00116, or whose key a later step cleared because the format's answer
--- changed) is a candidate as well, every one of them (Q-API-430): the caller's order decides among them and the keyed candidates, so
--- such a row is never passed over; on a database without such a row the branch reads nothing.
 -- The package rows are found by their names, taken out of packages, in the index packages_repo_id_name_key; the comparison of
 -- "<format>\x1f<name>" alone serves no index and read every package of the installation (H-1683).
 SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_id, l.version_id, l.version, l.created_at
@@ -605,16 +602,6 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
                               AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
          ORDER BY e.fetched_at DESC, e.tag DESC
          LIMIT 1)
-       UNION ALL
-       (SELECT pv.id, pv.version::text, pv.created_at
-          FROM package_versions pv
-         WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
-           AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-           AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
-                OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
-                OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
-                    AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb))))
   ) l
  WHERE concat_ws(chr(31), r.format, p.name) = ANY(sqlc.arg(packages)::text[])
    AND p.name = ANY(ARRAY(SELECT substr(k, strpos(k, chr(31)) + 1) FROM unnest(sqlc.arg(packages)::text[]) k))
@@ -627,50 +614,31 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
 -- the keyset on the format's sort key below the cursor's, in the order of the index package_versions_by_key, so the page reads the rows
 -- it returns and those the scope or the withheld list drops on the way, and none past its limit. The first page passes '\x02', above
 -- every key (a key starts with 0x00 or 0x01). It reads the versions the format ranks (a key of the class 0x01), the first part of the
--- order of the versions; the versions it does not rank follow by their time (PackageViewVersionUnranked*, Q-API-431). After them come the package's visible rows without a key, every one (Q-API-430), with a
--- NULL sort_key: rows written before migration 00116, or whose key a later step cleared because the format's answer changed. The caller
--- computes their keys with the format's code and merges them; on a database without such a row the second part reads nothing
--- (package_versions_by_key holds the NULL keys).
-(SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
-   FROM package_versions pv
-  WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL
-    AND pv.sort_key < sqlc.arg(after_key)::bytea AND pv.sort_key >= '\x01'::bytea
-    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
-         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
-             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb)))
-  ORDER BY pv.sort_key DESC
-  LIMIT sqlc.arg(max_rows)::int)
-UNION ALL
-(SELECT pv.version::text, pv.created_at, pv.sort_key, pv.document_sha256
-   FROM package_versions pv
-  WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
-    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
-         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
-             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb))));
+-- order of the versions; the versions it does not rank follow by their time (PackageViewVersionUnranked*, Q-API-431). Every version row
+-- carries its key (Q-API-430).
+SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
+  FROM package_versions pv
+ WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL
+   AND pv.sort_key < sqlc.arg(after_key)::bytea AND pv.sort_key >= '\x01'::bytea
+   AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
+   AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
+        OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+            AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb)))
+ ORDER BY pv.sort_key DESC
+ LIMIT sqlc.arg(max_rows)::int;
 
 -- name: PackageViewVersionKeyAsc :many
--- PackageViewVersionKeyDesc lowest first: the keyset above the cursor's; the first page passes the empty key, below every key. The rows
--- without a key follow as there.
-(SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
-   FROM package_versions pv
-  WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL
-    AND pv.sort_key > sqlc.arg(after_key)::bytea AND pv.sort_key >= '\x01'::bytea
-    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
-         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
-             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb)))
-  ORDER BY pv.sort_key
-  LIMIT sqlc.arg(max_rows)::int)
-UNION ALL
-(SELECT pv.version::text, pv.created_at, pv.sort_key, pv.document_sha256
-   FROM package_versions pv
-  WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
-    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
-         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
-             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb))));
+-- PackageViewVersionKeyDesc lowest first: the keyset above the cursor's; the first page passes the empty key, below every key.
+SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
+  FROM package_versions pv
+ WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL
+   AND pv.sort_key > sqlc.arg(after_key)::bytea AND pv.sort_key >= '\x01'::bytea
+   AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
+   AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
+        OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+            AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb)))
+ ORDER BY pv.sort_key
+ LIMIT sqlc.arg(max_rows)::int;
 
 -- name: PackageViewTagKeyDesc :many
 -- PackageViewVersionKeyDesc for the tags of a name in a remote OCI repository (R-OCI-036): in the order of the index
@@ -722,48 +690,30 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
 -- The second part of the order of the versions, newest first (R-API-029, Q-API-431): one page of the visible versions of one package of one
 -- repository that the format does not rank (a key of the class 0x00, an image tag such as latest or sha-5ccfd1a), by their time and then
 -- their name compared bytewise below the cursor's, in the order of the index package_versions_unranked, so the page reads the rows it
--- returns and those the scope or the withheld list drops on the way. The first page passes the time 'infinity' and an empty version. After
--- them come the package's visible rows without a key, every one, as in PackageViewVersionKeyDesc (Q-API-430): the caller keeps those its
--- format does not rank and that lie after the cursor.
-(SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
-   FROM package_versions pv
-  WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
-    AND (pv.created_at, (pv.version COLLATE "C")) < (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
-    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
-         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
-             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb)))
-  ORDER BY pv.created_at DESC, (pv.version COLLATE "C") DESC
-  LIMIT sqlc.arg(max_rows)::int)
-UNION ALL
-(SELECT pv.version::text, pv.created_at, pv.sort_key, pv.document_sha256
-   FROM package_versions pv
-  WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
-    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
-         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
-             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb))));
+-- returns and those the scope or the withheld list drops on the way. The first page passes the time 'infinity' and an empty version.
+SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
+  FROM package_versions pv
+ WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
+   AND (pv.created_at, (pv.version COLLATE "C")) < (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
+   AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
+   AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
+        OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+            AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb)))
+ ORDER BY pv.created_at DESC, (pv.version COLLATE "C") DESC
+ LIMIT sqlc.arg(max_rows)::int;
 
 -- name: PackageViewVersionUnrankedAsc :many
 -- PackageViewVersionUnrankedDesc oldest first: the keyset above the cursor's; the first page passes '-infinity' and an empty version.
-(SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
-   FROM package_versions pv
-  WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
-    AND (pv.created_at, (pv.version COLLATE "C")) > (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
-    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
-         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
-             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb)))
-  ORDER BY pv.created_at, (pv.version COLLATE "C")
-  LIMIT sqlc.arg(max_rows)::int)
-UNION ALL
-(SELECT pv.version::text, pv.created_at, pv.sort_key, pv.document_sha256
-   FROM package_versions pv
-  WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
-    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-    AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
-         OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
-             AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb))));
+SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
+  FROM package_versions pv
+ WHERE pv.package_id = sqlc.arg(package_id)::bigint AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
+   AND (pv.created_at, (pv.version COLLATE "C")) > (sqlc.arg(after_at)::text::timestamptz, (sqlc.arg(after_version)::text COLLATE "C"))
+   AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
+   AND (sqlc.arg(whole)::boolean OR pv.version = ANY(sqlc.arg(allowed)::text[])
+        OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
+            AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, pv.version, sqlc.arg(readable)::jsonb)))
+ ORDER BY pv.created_at, (pv.version COLLATE "C")
+ LIMIT sqlc.arg(max_rows)::int;
 
 -- name: PackageViewTagUnrankedDesc :many
 -- PackageViewVersionUnrankedDesc for the tags of a name in a remote OCI repository (R-OCI-036): the tags that are no version, by their
@@ -815,22 +765,11 @@ SELECT e.tag::text AS version, e.fetched_at AS created_at, e.tag_sort_key AS sor
 -- The visible versions of the given packages (by id) that their format does not rank, one row per version per repository, with their
 -- time: the second part of the order of the versions of a package that several repositories of the scope hold, which the caller groups
 -- per version (a version by its oldest row) and sorts (R-API-029, Q-API-431, H-1901). Each part reads a partial index of the versions it
--- returns; the rows without a key come as well, every one (Q-API-430), and the caller keeps those its format does not rank.
+-- returns.
 SELECT pv.version::text AS version, pv.created_at, p.repo_id, pv.sort_key, pv.document_sha256 AS digest
   FROM package_versions pv
   JOIN packages p ON p.id = pv.package_id
  WHERE pv.package_id = ANY(sqlc.arg(package_ids)::bigint[]) AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
-   AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-   AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
-        OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
-        OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
-            AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
-UNION ALL
-SELECT pv.version::text, pv.created_at, p.repo_id, pv.sort_key, pv.document_sha256
-  FROM package_versions pv
-  JOIN packages p ON p.id = pv.package_id
- WHERE pv.package_id = ANY(sqlc.arg(package_ids)::bigint[]) AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
    AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
    AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
         OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
@@ -868,8 +807,7 @@ SELECT e.tag::text, e.fetched_at, e.repo_id, e.tag_sort_key, e.blob_sha256
 -- package_versions_document_unranked, remote_cache_entries_tag_digest or remote_cache_entries_tag_digest_unranked; OFFSET 0 keeps each a
 -- check per candidate, which the planner otherwise turns into a semi-join that reads every tag of the name (measured: 1,001 entries for 64
 -- candidates). The candidates come as one row each from the joined ordinalities of the arrays: subscripting the arrays per row cost 55 ms
--- for 64 candidates (measured on 2026-11-25). A sibling without a stored key is not seen here (PackageViewImageUnkeyed, Q-API-430). The
--- answer is the candidates' positions in the arrays, from 1.
+-- for 64 candidates (measured on 2026-11-25). The answer is the candidates' positions in the arrays, from 1.
 WITH c AS MATERIALIZED (
   SELECT v.i, v.version, d.digest, k.key, a.at::timestamptz AS at
     FROM unnest(sqlc.arg(versions)::text[]) WITH ORDINALITY AS v(version, i)
@@ -950,24 +888,11 @@ SELECT c.i::int AS idx
                                          WHERE i.repo_id = e.repo_id AND i.path = e.tag_name || '/_manifests/sha256:' || encode(e.blob_sha256, 'hex')
                                            AND i.trashed_at IS NULL AND st.downloads > 0 OFFSET 0)) OFFSET 0))));
 
--- name: PackageViewImageUnkeyed :many
--- The list by content (Q-API-432, Q-API-430): the visible version rows of one holder without a stored key that name the given contents,
--- which PackageViewImageSeen cannot place; the caller gives each the key its format gives it. Empty on a database without such a row
--- (package_versions_by_document holds the NULL keys).
-SELECT s.version::text AS version, s.created_at, s.document_sha256::bytea AS digest
-  FROM package_versions s
- WHERE s.package_id = sqlc.arg(package_id)::bigint AND s.trashed_at IS NULL AND s.document_sha256 = ANY(sqlc.arg(digests)::bytea[])
-   AND s.sort_key IS NULL
-   AND NOT (s.id = ANY(sqlc.arg(withheld)::bigint[]))
-   AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])
-        OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
-            AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, s.version, sqlc.arg(readable)::jsonb)));
-
 -- name: PackageViewImageTags :many
 -- The list by content (R-API-029, Q-API-432): the visible versions of one holder that name the given contents, the leader and the aliases
--- of a page's images. Per content at most 101 ranked ones by key, highest first, at most 101 unranked ones by time, newest first, and every
--- one without a stored key (Q-API-430); of the version rows and, with remote, of the tag entries under the listing rules. Each part is the
--- first entries of a range of the indexes by document.
+-- of a page's images. Per content at most 101 ranked ones by key, highest first, and at most 101 unranked ones by time, newest first; of
+-- the version rows and, with remote, of the tag entries under the listing rules. Each part is the first entries of a range of the indexes
+-- by document.
 SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::timestamptz AS created_at, t.sort_key::bytea AS sort_key
   FROM unnest(sqlc.arg(digests)::bytea[]) AS d(digest)
   CROSS JOIN LATERAL (
@@ -988,13 +913,6 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
                 OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
                     AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, s.version, sqlc.arg(readable)::jsonb)))
          ORDER BY s.created_at DESC, (s.version COLLATE "C") DESC LIMIT 101)
-       UNION ALL
-       (SELECT s.version::text, s.created_at, s.sort_key FROM package_versions s
-         WHERE s.package_id = sqlc.arg(package_id)::bigint AND s.trashed_at IS NULL AND s.document_sha256 = d.digest AND s.sort_key IS NULL
-           AND NOT (s.id = ANY(sqlc.arg(withheld)::bigint[]))
-           AND (sqlc.arg(whole)::boolean OR s.version = ANY(sqlc.arg(allowed)::text[])
-                OR (sqlc.arg(readable)::jsonb -> sqlc.arg(holder_repo)::bigint::text IS NOT NULL
-                    AND row_readable(sqlc.arg(holder_repo)::bigint, sqlc.arg(holder_name)::text, s.version, sqlc.arg(readable)::jsonb))))
        UNION ALL
        (SELECT e.tag::text, e.fetched_at, e.tag_sort_key FROM remote_cache_entries e
          WHERE sqlc.arg(remote)::boolean AND e.repo_id = sqlc.arg(repo_id)::bigint AND e.tag_name = sqlc.arg(name)::text AND e.blob_sha256 = d.digest
@@ -1153,16 +1071,6 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
                     AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb)))
          ORDER BY pv.created_at DESC, (pv.version COLLATE "C") DESC
          LIMIT 1)
-       UNION ALL
-       (SELECT pv.id, pv.version::text, pv.created_at
-          FROM package_versions pv
-         WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
-           AND NOT (pv.id = ANY(sqlc.arg(withheld)::bigint[]))
-           AND (p.repo_id = ANY(sqlc.arg(whole)::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY(sqlc.arg(rows)::text[])
-                OR p.id IN (SELECT readable_packages(sqlc.arg(readable)::jsonb))
-                OR (sqlc.arg(readable)::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
-                    AND row_readable(p.repo_id, p.name, pv.version, sqlc.arg(readable)::jsonb))))
   ) l
  WHERE p.repo_id = ANY(sqlc.arg(scope)::bigint[])
  ORDER BY p.repo_id, p.name, l.version;
@@ -1196,7 +1104,7 @@ SELECT DISTINCT d.name::text AS name
 -- kind as the format names it, the range as written, and the name matched: the package's or a name it provides), and the version's row
 -- and repository, whose malware state the answer carries (malware-scanning.md R-MAL-039).
 WITH vis AS (
-  SELECT d.version_id, d.name AS via, d.kind, d.range, pv.version, pv.sort_key, pv.created_at, COALESCE(pv.prerelease, false) AS prerelease,
+  SELECT d.version_id, d.name AS via, d.kind, d.range, pv.version, pv.sort_key, pv.created_at, pv.prerelease,
          (p.name COLLATE "C")::text AS name, p.display_name, p.repo_id
     FROM package_dependencies d
     JOIN package_versions pv ON pv.id = d.version_id AND pv.trashed_at IS NULL
@@ -1212,7 +1120,7 @@ WITH vis AS (
 ), newest AS (
   SELECT DISTINCT ON (v.name) v.name, v.display_name, v.version, v.version_id, v.repo_id
     FROM vis v
-   ORDER BY v.name, v.prerelease, v.sort_key DESC NULLS LAST, v.created_at DESC, v.version_id DESC
+   ORDER BY v.name, v.prerelease, v.sort_key DESC, v.created_at DESC, v.version_id DESC
 ), page AS (
   SELECT n.name, n.display_name, n.version, n.version_id, n.repo_id, count(*) OVER ()::bigint AS total
     FROM newest n
@@ -1247,7 +1155,7 @@ SELECT d.name::text AS name, d.range::text AS version
 -- found by the unique index (repo_id, name), its versions by package, their relations by the primary key, so the walk reads the
 -- versions of the ≤ 50 dependents of the page and nothing of a package the page does not show. The visibility is the list's.
 WITH vis AS (
-  SELECT d.version_id, d.name AS via, d.kind, d.range, pv.version, pv.sort_key, pv.created_at, COALESCE(pv.prerelease, false) AS prerelease,
+  SELECT d.version_id, d.name AS via, d.kind, d.range, pv.version, pv.sort_key, pv.created_at, pv.prerelease,
          (p.name COLLATE "C")::text AS name, p.repo_id
     FROM packages p
     JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
@@ -1262,12 +1170,12 @@ WITH vis AS (
 ), carriers AS (
   SELECT DISTINCT ON (v.name, v.kind, v.via, v.range) v.version_id
     FROM vis v
-   ORDER BY v.name, v.kind, v.via, v.range, v.prerelease, v.sort_key DESC NULLS LAST, v.created_at DESC, v.version_id DESC
+   ORDER BY v.name, v.kind, v.via, v.range, v.prerelease, v.sort_key DESC, v.created_at DESC, v.version_id DESC
 )
 SELECT v.name, v.version::text AS version, v.version_id, v.repo_id, v.kind::text AS kind, v.range::text AS range, v.via::text AS via
   FROM vis v
  WHERE v.version_id IN (SELECT c.version_id FROM carriers c)
- ORDER BY v.name, v.prerelease, v.sort_key DESC NULLS LAST, v.created_at DESC, v.version_id DESC, v.kind, v.via, v.range;
+ ORDER BY v.name, v.prerelease, v.sort_key DESC, v.created_at DESC, v.version_id DESC, v.kind, v.via, v.range;
 
 -- name: PackageViewDependentVersions :many
 -- The versions in the repositories repos that depend on one of names, a package's own version excepted: the filter dependsOn of the

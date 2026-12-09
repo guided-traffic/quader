@@ -16,9 +16,8 @@ the client setup page of the admin UI ([web-ui.md](web-ui.md#package-screens-and
   format's `ViewAdapter` over its data port (Q-API-166). The order is also stored: every version row carries the format's sort key
   (`ViewAdapter.SortKey`, bytewise the order of `Compare`) and its pre-release answer (`ViewAdapter.Prerelease`, Q-API-433), which the host's package writer writes, so that
   PostgreSQL orders the versions by an index ([Q-API-429](../spec/api-and-ui.md#q-api-429--the-order-of-a-formats-versions-is-a-sort-key-stored-with-every-version-row)).
-  A row may lack the key (written before migration 00116, or cleared by a step that changed a format's answer): the reads give it the
-  key its format gives it ([Q-API-430](../spec/api-and-ui.md#q-api-430--a-version-row-without-a-stored-sort-key-is-ordered-by-the-key-its-format-gives-it),
-  [below](#versions-without-a-stored-key-q-api-430)).
+  Both columns are `NOT NULL`: the writer refuses a version without its key
+  ([Q-API-430](../spec/api-and-ui.md#q-api-430--every-version-row-carries-its-sort-key)).
 - **The server never builds an address from the `Host` of a request**, and never puts a token into a snippet (Q-API-168).
 - **A hidden thing and a missing thing look the same**: `404`, the same problem body.
 
@@ -74,8 +73,7 @@ the client setup page of the admin UI ([web-ui.md](web-ui.md#package-screens-and
    by the stored sort key, its highest pre-release when it has no visible release, and a remote OCI repository's highest tag that is no pre-release and its
    highest pre-release tag (the generated column `tag_prerelease`, migration 00126, Q-API-435), each the first visible entry of an index
    (`package_versions_latest_release`, `package_versions_latest_prerelease`, `remote_cache_entries_tag_latest_release`,
-   `remote_cache_entries_tag_latest_prerelease`; the package rows themselves by their names in `packages_repo_id_name_key`), and every visible row without a stored
-   key (Q-API-430; none once the fill has run), and the newest visible version the format does not rank, by its time, of the version rows and of a
+   `remote_cache_entries_tag_latest_prerelease`; the package rows themselves by their names in `packages_repo_id_name_key`), and the newest visible version the format does not rank, by its time, of the version rows and of a
    remote's tags (`package_versions_unranked`, `remote_cache_entries_tag_unranked`, Q-API-431). `latestOf` takes the latest among them: a release before a
    pre-release before an unranked version, the adapter's order within the first two, the time within the third; it names the
    repositories whose rows gave a candidate, and asks the adapter for the description and keywords of that version.
@@ -136,10 +134,7 @@ of the merge are complete); the statements read keys of the class `Version` alon
 version, `PackageViewVersionUnrankedDesc`/`Asc` (index `package_versions_unranked`) and `PackageViewTagUnrankedDesc`/`Asc` (index
 `remote_cache_entries_tag_unranked`), merged as `keysetPage` merges (`unrankedRows`); for several holders every unranked visible version of the package
 (`PackageViewUnrankedNames`), each by its oldest row, sorted in the service (`loadUnranked`, H-1901). The cursor of the first part is `[version]`, its key
-`Adapter.SortKey(version)`, the bytes the rows store; that of the second `[publishedAt, version]` (`orderKey`, from `VersionSummary.Unranked`). The
-statements of both parts return
-after their batch every visible row of the package without a stored key; `keyRows` gives each the key `Adapter.SortKey` gives it, keeps it when it lies
-after the cursor's key and in its part, and merges it with the rest, and only the keyed rows count against the batch (Q-API-430). A version's `publishedAt` is its
+`Adapter.SortKey(version)`, the bytes the rows store; that of the second `[publishedAt, version]` (`orderKey`, from `VersionSummary.Unranked`). A version's `publishedAt` is its
 oldest visible row's in every order. Either way `PackageViewVersions` then reads the rows of the
 page's versions alone, by the holders' package ids and the versions, with sizes and downloads. Each row carries the downloads and the `last_download_at` of the items that are a fetch of the version by its format's rule
 (`Descriptor.VersionFetch`: the lead file, any file of the version, or an image's manifest by tag and by digest), read from `item_download_stats` in a
@@ -232,8 +227,7 @@ version (it adds the version's own lookup, `oneVersionHeld`).
    holder, by an unranked sibling of a later time; each a probe of `package_versions_by_document`, `package_versions_document_unranked`,
    `remote_cache_entries_tag_digest` or `…_unranked`, kept a check per candidate by `OFFSET 0`; the candidates come as rows of the joined
    ordinalities of four arrays, a `MATERIALIZED` CTE). The measurement of four shapes of 100,000 tags is in
-   [oci.md](oci.md#the-list-by-content-of-an-image-with-100000-tags-q-api-432-h-1900-measured). Siblings without a stored key
-   (`PackageViewImageUnkeyed`) are placed in Go by the key their format gives them (Q-API-430). For several holders the unranked part is read
+   [oci.md](oci.md#the-list-by-content-of-an-image-with-100000-tags-q-api-432-h-1900-measured). For several holders the unranked part is read
    whole (H-1901), and its candidates are ordered among themselves by their place in it (`walk.firstOf`).
 3. A pair nobody earlier names leads an entry. The walk stops when the page holds `limit + 1` entries (`cutAtVersion` then keeps whole versions
    up to `limit`, at least the first), when the walk ends, or when it read `imageBudget` (1,024) versions: then the page is what it found and
@@ -248,19 +242,6 @@ Tests: `TestR_API_029_TheListByContentGroupsAndCutsAtAVersion` (unit, microsecon
 budget cuts the trailing commit tags into a short page, and the lead check of 64 candidates reads at most three entries each),
 `TestR_API_029_AMovedTagMovesBetweenImagesOfTheListByContent` (area `oci`, about 3 s, three pushes), the `group=content` subtest of
 `TestR_API_029_VersionList` (area `packages`).
-
-## Versions without a stored key (Q-API-430)
-
-Migration 00116 added `package_versions.sort_key` and `prerelease` as nullable columns (a row has both or neither, the check
-`package_versions_sort_key_whole`); the host's package writer writes both with every row it adds, and a migration step that changes a
-format's answer sets that format's stored keys to NULL (00123, 00126). Nothing fills a row without a key: until the first stable release
-no data migration path exists for rows an older release stored ([CLAUDE.md](../../CLAUDE.md)). The reads give such a row the key its
-format gives it, merged into the keyset by `keyRows` ([service.go](../../internal/packages/view/service.go)) from the second part of each
-statement of [package_view.sql](../../internal/meta/postgres/queries/package_view.sql); on a database without such a row that part reads
-nothing. Tests: `TestR_API_029_VersionsWithoutAStoredKeyKeepTheirPlace`
-([versions_unkeyed_test.go](../../test/integration/packages/versions_unkeyed_test.go)) and
-`TestR_HA_020_TheSortKeyStepPassesOnADatabaseOfThePreviousRelease`
-([version_sort_key_test.go](../../test/integration/postgres/version_sort_key_test.go)).
 
 ## The suggestion read (R-API-061, R-API-064)
 

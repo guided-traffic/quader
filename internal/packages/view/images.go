@@ -165,8 +165,7 @@ func candidatesOf(got []pageKey) []imageCandidate {
 }
 
 // imagesSeen reports, per imageCandidate of a batch, whether a visible version earlier in the order names its content in one of the walk's
-// holders: one PackageViewImageSeen and one PackageViewImageUnkeyed per holder, none per imageCandidate. A imageCandidate without a content is never
-// seen. The unranked part of several holders is read whole (H-1901), so its candidates are ordered among themselves here, by their place in
+// holders: one PackageViewImageSeen per holder, none per imageCandidate. A imageCandidate without a content is never seen. The unranked part of several holders is read whole (H-1901), so its candidates are ordered among themselves here, by their place in
 // it, and asked only for a ranked sibling.
 func (s *Service) imagesSeen(ctx context.Context, w *walk, cands []imageCandidate) ([]bool, error) {
 	seen := make([]bool, len(cands))
@@ -204,21 +203,6 @@ func (s *Service) imagesSeen(ctx context.Context, w *walk, cands []imageCandidat
 			}
 			for _, j := range idx {
 				seen[at[j-1]] = true
-			}
-			unkeyed, err := qs.PackageViewImageUnkeyed(ctx, q.PackageViewImageUnkeyedParams{
-				PackageID: k.holder.PackageID, Digests: digests, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name,
-			})
-			if err != nil {
-				return err
-			}
-			for _, u := range unkeyed {
-				sib := pageKey{version: u.Version, published: u.CreatedAt.Time, key: w.a.SortKey(u.Version)}
-				sib.unranked = sib.key[0] != versionkey.Version
-				for _, j := range at {
-					if c := cands[j]; bytes.Equal(c.digest, u.Digest) && c.key.version != u.Version && earlier(sib, c.key) {
-						seen[j] = true
-					}
-				}
 			}
 		}
 		return nil

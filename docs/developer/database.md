@@ -1262,6 +1262,13 @@ the malware job wrote after a run with the replicas its calls reached and the ca
 rows of `scanner_replica` instead ([malware-scanning.md](../spec/malware-scanning.md) Q-MAL-110). Nothing referenced the table; its
 queries, the store's `Scanners` and `RecordScanners` and the member `scanners` of `GET /api/v1/malware/settings` went with it.
 
+## Every version row carries its sort key (00225)
+
+[00225_version_sort_key_required](../../internal/meta/postgres/migrations/00225_version_sort_key_required.sql) deletes the version rows
+without a sort key or a pre-release answer (stored before 00116, or cleared by 00123 and 00126), sets both columns `NOT NULL`, and drops the
+check `package_versions_sort_key_whole` and the partial index `package_versions_unkeyed`, which only such rows filled
+([api-and-ui.md](../spec/api-and-ui.md) Q-API-430). The host's package writer stores both with every row it adds.
+
 ## A format says which version is a pre-release (00126)
 
 [00126_version_prerelease](../../internal/meta/postgres/migrations/00126_version_prerelease.sql) carries the pre-release answer of the
@@ -1272,9 +1279,7 @@ partial indexes `remote_cache_entries_tag_latest_release` and `remote_cache_entr
 tag_sort_key)` that `PackageViewLatest` walks for a remote image's highest release and highest pre-release; the views `oci_remote_tags` and
 `package_version_listing` with the remote tag's flag (a new last column of the former); and it sets `sort_key` and `prerelease` to NULL on
 the version rows whose answer changes (an OCI tag the rule calls a pre-release, an Ansible version with a pre-release part, both stored as
-none); the reads give such a row its format's key (Q-API-430). `TestR_HA_020_ThePrereleaseStepClearsTheRowsWhoseAnswerChanged` (area
-`postgres`) migrates a database of the
-release before it; the SQL-against-Go table of `TestR_API_010_APageOfARemotesTagsReadsNoTagPastItsLimit` (area `ociremote`) holds the
+none), which 00225 then deletes. The SQL-against-Go table of `TestR_API_010_APageOfARemotesTagsReadsNoTagPastItsLimit` (area `ociremote`) holds the
 function equal to the format's answer.
 
 ## A version that names content stores its digest (00124)
@@ -1295,11 +1300,10 @@ the column for local rows.
 (`latest`, `main`, `sha-5ccfd1a`) a string its format does not rank, `versionkey.NotVersion` ([api-and-ui.md](../spec/api-and-ui.md)
 Q-API-431, [formats/oci.md](../spec/formats/oci.md) Q-OCI-269). It replaces `oci_tag_sort_key` (the one of 00116); writes the remote tag
 entries whose generated `tag_sort_key` has the old class (0x01 0x00) again (`UPDATE … SET path = path`: `ALTER COLUMN … SET EXPRESSION` needs
-PostgreSQL 17); sets `sort_key` and `prerelease` of the local OCI version rows of the old class to NULL, which the reads give the
-format's key (Q-API-430); and adds the two partial
+PostgreSQL 17); sets `sort_key` and `prerelease` of the local OCI version rows of the old class to NULL, which 00225 then deletes; and
+adds the two partial
 indexes of the second part of the order of the versions, `package_versions_unranked (package_id, created_at, version COLLATE "C")` and
 `remote_cache_entries_tag_unranked (repo_id, tag_name, fetched_at, tag)`, both `WHERE … sort_key < '\x01'`.
-`TestR_HA_020_TheUnrankedVersionsStepPassesOnADatabaseOfThePreviousRelease` (area `postgres`) migrates a database of the release before it.
 
 ## A remote lists no attachment tag (00122)
 

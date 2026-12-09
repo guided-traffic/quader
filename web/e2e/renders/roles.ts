@@ -76,6 +76,16 @@ const pipReadme = `<h1>Ansible Role: Pip (for Python)</h1>
 <script>alert("the sanitizer removes this")</script>
 `;
 
+/**
+ * The sort key of a release `<major>.<minor>.<patch>` as Ansible Galaxy's view adapter gives it (internal/formats/versionkey), in hex: the
+ * class of a version, each number as its length and its digits, the rank of a release and the version as text.
+ */
+function releaseKey(version: string): string {
+  const hex = (s: string): string => Buffer.from(s, 'utf8').toString('hex');
+  const numbers = version.split('.').map((n) => n.length.toString(16).padStart(2, '0') + hex(n));
+  return `01${numbers.join('')}02${hex(version)}0001`;
+}
+
 /** The roles of the remote `galaxy` and their facts; the rule that blocks acme.rolex, through the API so that every replica reads it. */
 export async function seedRoles(admin: Api): Promise<void> {
   const repo = `(SELECT r.id FROM repositories r JOIN project p ON p.id = r.project_id WHERE p.key = ${lit(otherProject)} AND r.key = 'galaxy')`;
@@ -85,9 +95,10 @@ export async function seedRoles(admin: Api): Promise<void> {
     list
       .map(
         (v, i) =>
-          // Without a sort key: the background step of the keys gives every version its format's (00116), as for a row of before.
-          `INSERT INTO package_versions (package_id, version, display_version, created_at)
-             SELECT id, ${lit(v)}, ${lit(v)}, now() - interval '1 day' * ${list.length - i} FROM packages WHERE repo_id = ${repo} AND name = ${lit(name)}
+          // With the sort key the format's view adapter gives the version, as the host's package writer stores it (Q-API-430).
+          `INSERT INTO package_versions (package_id, version, display_version, created_at, sort_key, prerelease)
+             SELECT id, ${lit(v)}, ${lit(v)}, now() - interval '1 day' * ${list.length - i}, '\\x${releaseKey(v)}'::bytea, false
+               FROM packages WHERE repo_id = ${repo} AND name = ${lit(name)}
              ON CONFLICT DO NOTHING;`,
       )
       .join('\n');

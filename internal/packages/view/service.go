@@ -15,7 +15,6 @@ import (
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/formats/versionkey"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -1305,24 +1304,23 @@ func keyStart(o VersionOrder) []byte {
 // keyBatch reads at most n versions of every holder after the key at, in the order of the keys, merges them and takes each version
 // once. Of the merged list the first n distinct versions are complete: a version among them is preceded in its holder's list only by
 // versions among them. more says that a holder had more than it gave, so the list is cut after n versions; when no holder had more,
-// every version after at is in the list. A holder's rows without a stored key come whole, with the key a's format gives them (keyRows,
-// Q-API-430), so they count against no limit.
-func (s *Service) keyBatch(ctx context.Context, a Adapter, ks []keysetQuery, at []byte, n int) ([]pageKey, bool, error) {
+// every version after at is in the list.
+func (s *Service) keyBatch(ctx context.Context, ks []keysetQuery, at []byte, n int) ([]pageKey, bool, error) {
 	var out []pageKey
 	more := false
 	err := s.read(ctx, func(qs *q.Queries) error {
 		out, more = out[:0], false
 		for _, k := range ks {
+			before := len(out)
 			var err error
-			var keyed int
-			if out, keyed, err = keyRows(ctx, qs, a, k, at, n, out); err != nil {
+			if out, err = keyRows(ctx, qs, k, at, n, out); err != nil {
 				return err
 			}
-			more = more || keyed >= n
+			more = more || len(out)-before >= n
 			if !k.remote {
 				continue
 			}
-			before := len(out)
+			before = len(out)
 			if out, err = keyTags(ctx, qs, k, at, n, out); err != nil {
 				return err
 			}
@@ -1356,25 +1354,13 @@ func (s *Service) keyBatch(ctx context.Context, a Adapter, ks []keysetQuery, at 
 	return distinct, more, nil
 }
 
-// keyRows appends a batch of the package's version rows after the key at, in the order of the keys, to out, and reports how many of
-// them carry a stored key. The statement returns the rows without a stored key after them, every visible one of the package (rows
-// written before migration 00116, or whose key a later step cleared because the format's answer changed, Q-API-430): each gets the key
-// a's format gives it, the one the package writer stores, and is kept when it lies after at. So such a row takes its place in the order
-// of the versions on every page, and none is dropped or listed twice.
-func keyRows(ctx context.Context, qs *q.Queries, a Adapter, k keysetQuery, at []byte, n int, out []pageKey) ([]pageKey, int, error) {
-	keyed := 0
+// keyRows appends a batch of the package's version rows after the key at, in the order of the keys, to out: every row carries the key
+// its format gave it when it was written (Q-API-430).
+func keyRows(ctx context.Context, qs *q.Queries, k keysetQuery, at []byte, n int, out []pageKey) ([]pageKey, error) {
 	add := func(version string, created time.Time, key, digest []byte) {
 		p := pageKey{version: version, published: created, key: key}
 		p.withDigest(digest)
-		if key != nil {
-			keyed++
-			out = append(out, p)
-			return
-		}
-		// The ranked part of the order alone: a row its format does not rank is read by the unranked part (Q-API-431).
-		if p.key = a.SortKey(version); p.key[0] == versionkey.Version && keyAfter(p.key, at, k.desc) {
-			out = append(out, p)
-		}
+		out = append(out, p)
 	}
 	if k.desc {
 		rs, err := qs.PackageViewVersionKeyDesc(ctx, q.PackageViewVersionKeyDescParams{
@@ -1383,7 +1369,7 @@ func keyRows(ctx context.Context, qs *q.Queries, a Adapter, k keysetQuery, at []
 		for _, r := range rs {
 			add(r.Version, r.CreatedAt.Time, r.SortKey, r.Digest)
 		}
-		return out, keyed, err
+		return out, err
 	}
 	rs, err := qs.PackageViewVersionKeyAsc(ctx, q.PackageViewVersionKeyAscParams{
 		PackageID: k.holder.PackageID, AfterKey: at, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
@@ -1391,7 +1377,7 @@ func keyRows(ctx context.Context, qs *q.Queries, a Adapter, k keysetQuery, at []
 	for _, r := range rs {
 		add(r.Version, r.CreatedAt.Time, r.SortKey, r.Digest)
 	}
-	return out, keyed, err
+	return out, err
 }
 
 // keyTags appends a batch of a remote OCI repository's tags of the name after the key at, in the order of the keys, to out.

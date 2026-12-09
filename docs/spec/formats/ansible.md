@@ -3921,9 +3921,9 @@ the exact version.
 
 **Choice:** (a). **Rationale:** the semantic version says it, and the client acts on it. **Applied in the spec:** R-ANS-026,
 [api-and-ui.md](../api-and-ui.md) R-API-029. Code: `Prerelease` in [view.go](../../../internal/formats/ansible/view.go); migration
-[00126](../../../internal/meta/postgres/migrations/00126_version_prerelease.sql) refills the stored rows. Tests:
+[00126](../../../internal/meta/postgres/migrations/00126_version_prerelease.sql). Tests:
 `TestR_API_029_ACollectionVersionIsAPrereleaseByItsSemanticVersion` (unit), kit check 11 (`TestR_ARCH_010_Conformance`, the sample holds
-`2.0.0-beta.1`), `TestR_HA_020_ThePrereleaseStepClearsTheRowsWhoseAnswerChanged` (area `postgres`).
+`2.0.0-beta.1`).
 
 ### Q-ANS-93 · An anchor is parameter- or return- and the path of names, and a generated version_added counts in its own collection
 
@@ -4184,7 +4184,7 @@ Status: **Decided by the development agent** on 2026-11-26 — selected from the
 | (c) Any signature of the latest version | — | Closer to Galaxy | An invalid or untrusted signature passes the filter |
 
 **Choice:** (a). **Rationale:** Quader verifies; a filter that passes what the badge calls untrusted would mislead. **Revisit** if the owner wants
-the untrusted state found too. **Applied in the spec:** R-ANS-057; H-2153.
+the untrusted state found too. **Applied in the spec:** R-ANS-057.
 
 ### Q-ANS-123 · A hit's tags are links that filter by one
 
@@ -4486,12 +4486,6 @@ Stage: the list of packages sorted by name (R-UI-007, [api-and-ui.md](../api-and
 the roles of a remote stand together under `role/…` and not among the collections where their owner and name would put them. Live for every
 remote that cached roles. What makes it real: a list of many collections and roles that a person reads by name; the text filter finds a
 role by its owner and name.
-
-### H-2153 · The filter signed picks the latest version by the stored key
-
-The filter `signed` decides on the latest version in SQL by the stored sort key (release, else pre-release, else the newest unranked
-version), while the badge of a hit reads the view's latest version (R-ANS-057). They differ only for a version written before the background
-migration filled its key (Q-API-430), which the statement orders last. Dormant once the keys are filled.
 
 ### H-2157 · A word that nearly every row holds costs the search in proportion to its matches
 

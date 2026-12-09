@@ -34,7 +34,6 @@ var ConstantTimeAllowed = map[string]string{
 	"internal/cleanup/select.go order":              "the stored sort keys of two versions of a package, ordered for a cleanup rule",
 	"internal/malware/store/store.go verdictEvents": "the name of a malware signature in a verdict, no credential",
 	"internal/packages/view/images.go earlier":      "the sort keys of two rows of a list",
-	"internal/packages/view/order.go keyAfter":      "the sort keys of two rows of a list",
 	"internal/packages/view/service.go keyBatch":    "the sort keys of two rows of a list",
 }
 

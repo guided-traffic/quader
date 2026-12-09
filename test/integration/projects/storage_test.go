@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/test/integration/stack"
+	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // seedBlob inserts a live blob of the size, keyed by the digest of its label; the triggers of migration 00003 count
@@ -213,10 +214,12 @@ func TestR_REPO_012_TheListAndTheOverviewShowTheGrossSize(t *testing.T) {
 	f.seedFile("data", "files", "notes.txt", small, 250)
 	// left-pad holds two live versions in libs and one in the trash: two artifacts, whatever their files.
 	f.e.Exec(`INSERT INTO packages (repo_id, name, display_name) VALUES ($1, 'left-pad', 'left-pad')`, f.repoID("web", "libs"))
-	f.e.Exec(`INSERT INTO package_versions (package_id, version, display_version, trashed_at)
-	          SELECT p.id, v.version, v.version, v.trashed FROM packages p,
-	                 (VALUES ('1.0.0', NULL::timestamptz), ('1.1.0', NULL), ('0.9.0', now())) v(version, trashed)
-	           WHERE p.repo_id = $1`, f.repoID("web", "libs"))
+	versions := []string{"1.0.0", "1.1.0", "0.9.0"}
+	keys, pre := testenv.VersionKeys(f.t, "npm", versions)
+	f.e.Exec(`INSERT INTO package_versions (package_id, version, display_version, sort_key, prerelease, trashed_at)
+	          SELECT p.id, v.version, v.version, v.sort_key, v.prerelease, CASE WHEN v.version = '0.9.0' THEN now() END
+	            FROM packages p, unnest($2::text[], $3::bytea[], $4::boolean[]) v(version, sort_key, prerelease)
+	           WHERE p.repo_id = $1`, f.repoID("web", "libs"), versions, keys, pre)
 	f.fold()
 
 	t.Run("R-REPO-012 each repository carries its gross size: the blob both hold counts in each", func(t *testing.T) {

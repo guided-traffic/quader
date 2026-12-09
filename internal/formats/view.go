@@ -34,15 +34,15 @@ type ViewAdapter interface {
 	// Compare wherever Compare is not zero, and two different strings have two different keys. The host stores it with every
 	// version row, so that the version list in the order of the versions and the latest version of a package are read by an index.
 	// It is built with internal/formats/versionkey: a string that is no version is [versionkey.NotVersion] and its bytes. A stored
-	// key is never recomputed: the reads give a row without one this key (Q-API-430). A change of the encoding is therefore a
-	// migration step that sets the format's stored keys to NULL.
+	// key is never recomputed and every row carries one (Q-API-430): a change of the encoding is a migration step that writes the
+	// format's stored keys anew.
 	SortKey(version string) []byte
 	// Prerelease reports whether a version is a pre-release of the format (R-API-029, Q-API-433): a version the format ranks (SortKey of
 	// the class [versionkey.Version]) that its ecosystem's clients pass over for a release unless asked for it. It is false for a string
 	// that is no version and for every version of a format whose ecosystem has no such notion (Debian, the ClamAV definitions). The host
 	// stores it with every version row beside the sort key, the latest version of a package is its highest release before its highest
 	// pre-release, and an exposure rule without pre-releases hides a version it answers true for. A change of the answer for a stored
-	// version is a migration step that sets the format's stored keys to NULL, as for SortKey.
+	// version is a migration step that writes the format's stored answers anew, as for SortKey.
 	Prerelease(version string) bool
 	// Describe reads, for versions the caller may read, what the screens show of
 	// each. A version the format has no data for is absent from the answer. visible

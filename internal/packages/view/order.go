@@ -1,7 +1,6 @@
 package view
 
 import (
-	"bytes"
 	"context"
 	"slices"
 	"strings"
@@ -110,7 +109,7 @@ func (w *walk) next(ctx context.Context, hs []q.PackageViewHoldersRow, n int) ([
 		if w.unranked {
 			got, more, err = w.unrankedBatch(ctx, hs, n)
 		} else {
-			got, more, err = w.s.keyBatch(ctx, w.a, w.admitted, w.key, n)
+			got, more, err = w.s.keyBatch(ctx, w.admitted, w.key, n)
 			w.read += len(got)
 		}
 		if err != nil {
@@ -161,7 +160,7 @@ func (w *walk) unrankedBatch(ctx context.Context, hs []q.PackageViewHoldersRow, 
 		w.pos = to
 		return w.sorted[from:to], to < len(w.sorted), nil
 	}
-	got, more, err := w.s.unrankedRows(ctx, w.a, w.admitted[0], w.at, w.ver, n)
+	got, more, err := w.s.unrankedRows(ctx, w.admitted[0], w.at, w.ver, n)
 	w.read += len(got)
 	return got, more, err
 }
@@ -185,9 +184,6 @@ func (w *walk) loadUnranked(ctx context.Context, hs []q.PackageViewHoldersRow) e
 	inOnly := map[string]bool{}
 	var all []pageKey
 	for _, r := range rows {
-		if r.SortKey == nil && ranked(w.a, r.Version) {
-			continue
-		}
 		i, ok := idx[r.Version]
 		if !ok {
 			i = len(all)
@@ -241,45 +237,23 @@ func (w *walk) timeOrder(x, y pageKey) int {
 }
 
 // unrankedRows reads at most n unranked versions of one holder after (at, cur), in the order of the query: the package's rows and, for a
-// remote repository, its tags, merged. A row without a stored key comes with every batch (Q-API-430) and is kept when its format does not
-// rank it and it lies after the position.
-func (s *Service) unrankedRows(ctx context.Context, a Adapter, k keysetQuery, at, cur string, n int) ([]pageKey, bool, error) {
+// remote repository, its tags, merged.
+func (s *Service) unrankedRows(ctx context.Context, k keysetQuery, at, cur string, n int) ([]pageKey, bool, error) {
 	var out []pageKey
-	keyed := 0
-	pos := pageKey{version: cur}
-	if t, err := time.Parse(time.RFC3339Nano, at); err == nil {
-		pos.published = t
-	}
-	after := func(x pageKey) bool {
-		if at == "infinity" || at == "-infinity" {
-			return true
-		}
-		c := x.published.Compare(pos.published)
-		if c == 0 {
-			c = strings.Compare(x.version, pos.version)
-		}
-		return (k.desc && c < 0) || (!k.desc && c > 0)
-	}
-	add := func(version string, created time.Time, key, digest []byte) {
-		p := pageKey{version: version, published: created, unranked: true, digests: digestsOf(digest)}
-		if key != nil {
-			keyed++
-			out = append(out, p)
-			return
-		}
-		if !ranked(a, version) && after(p) {
-			out = append(out, p)
-		}
+	more := false
+	add := func(version string, created time.Time, digest []byte) {
+		out = append(out, pageKey{version: version, published: created, unranked: true, digests: digestsOf(digest)})
 	}
 	err := s.read(ctx, func(qs *q.Queries) error {
-		out, keyed = out[:0], 0
+		out, more = out[:0], false
 		if k.desc {
 			rs, err := qs.PackageViewVersionUnrankedDesc(ctx, q.PackageViewVersionUnrankedDescParams{
 				PackageID: k.holder.PackageID, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 			})
 			for _, r := range rs {
-				add(r.Version, r.CreatedAt.Time, r.SortKey, r.Digest)
+				add(r.Version, r.CreatedAt.Time, r.Digest)
 			}
+			more = len(rs) >= n
 			if err != nil || !k.remote {
 				return err
 			}
@@ -287,16 +261,18 @@ func (s *Service) unrankedRows(ctx context.Context, a Adapter, k keysetQuery, at
 				RepoID: k.holder.RepoID, Name: k.name, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 			})
 			for _, r := range ts {
-				add(r.Version, r.CreatedAt.Time, r.SortKey, r.Digest)
+				add(r.Version, r.CreatedAt.Time, r.Digest)
 			}
+			more = more || len(ts) >= n
 			return err
 		}
 		rs, err := qs.PackageViewVersionUnrankedAsc(ctx, q.PackageViewVersionUnrankedAscParams{
 			PackageID: k.holder.PackageID, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 		})
 		for _, r := range rs {
-			add(r.Version, r.CreatedAt.Time, r.SortKey, r.Digest)
+			add(r.Version, r.CreatedAt.Time, r.Digest)
 		}
+		more = len(rs) >= n
 		if err != nil || !k.remote {
 			return err
 		}
@@ -304,8 +280,9 @@ func (s *Service) unrankedRows(ctx context.Context, a Adapter, k keysetQuery, at
 			RepoID: k.holder.RepoID, Name: k.name, AfterAt: at, AfterVersion: cur, Withheld: k.withheld, Whole: k.whole, Allowed: k.allowed, Readable: k.readable, HolderRepo: k.holder.RepoID, HolderName: k.name, MaxRows: rows32(n),
 		})
 		for _, r := range ts {
-			add(r.Version, r.CreatedAt.Time, r.SortKey, r.Digest)
+			add(r.Version, r.CreatedAt.Time, r.Digest)
 		}
+		more = more || len(ts) >= n
 		return err
 	})
 	if err != nil {
@@ -321,7 +298,7 @@ func (s *Service) unrankedRows(ctx context.Context, a Adapter, k keysetQuery, at
 		}
 		return c
 	})
-	more := keyed >= n || len(out) > n
+	more = more || len(out) > n
 	if len(out) > n {
 		out = out[:n]
 	}
@@ -372,10 +349,4 @@ func (s *Service) anyVersion(ctx context.Context, sc Scope, a Adapter, hs []q.Pa
 	}
 	got, err := w.next(ctx, hs, 1)
 	return len(got) > 0, err
-}
-
-// keyAfter reports whether key lies after at in the direction.
-func keyAfter(key, at []byte, desc bool) bool {
-	c := bytes.Compare(key, at)
-	return (desc && c < 0) || (!desc && c > 0)
 }

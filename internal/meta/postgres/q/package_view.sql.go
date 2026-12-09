@@ -71,7 +71,7 @@ func (q *Queries) PackageViewCandidates(ctx context.Context, arg PackageViewCand
 
 const packageViewDependentRanges = `-- name: PackageViewDependentRanges :many
 WITH vis AS (
-  SELECT d.version_id, d.name AS via, d.kind, d.range, pv.version, pv.sort_key, pv.created_at, COALESCE(pv.prerelease, false) AS prerelease,
+  SELECT d.version_id, d.name AS via, d.kind, d.range, pv.version, pv.sort_key, pv.created_at, pv.prerelease,
          (p.name COLLATE "C")::text AS name, p.repo_id
     FROM packages p
     JOIN package_versions pv ON pv.package_id = p.id AND pv.trashed_at IS NULL
@@ -86,12 +86,12 @@ WITH vis AS (
 ), carriers AS (
   SELECT DISTINCT ON (v.name, v.kind, v.via, v.range) v.version_id
     FROM vis v
-   ORDER BY v.name, v.kind, v.via, v.range, v.prerelease, v.sort_key DESC NULLS LAST, v.created_at DESC, v.version_id DESC
+   ORDER BY v.name, v.kind, v.via, v.range, v.prerelease, v.sort_key DESC, v.created_at DESC, v.version_id DESC
 )
 SELECT v.name, v.version::text AS version, v.version_id, v.repo_id, v.kind::text AS kind, v.range::text AS range, v.via::text AS via
   FROM vis v
  WHERE v.version_id IN (SELECT c.version_id FROM carriers c)
- ORDER BY v.name, v.prerelease, v.sort_key DESC NULLS LAST, v.created_at DESC, v.version_id DESC, v.kind, v.via, v.range
+ ORDER BY v.name, v.prerelease, v.sort_key DESC, v.created_at DESC, v.version_id DESC, v.kind, v.via, v.range
 `
 
 type PackageViewDependentRangesParams struct {
@@ -204,7 +204,7 @@ func (q *Queries) PackageViewDependentVersions(ctx context.Context, arg PackageV
 
 const packageViewDependents = `-- name: PackageViewDependents :many
 WITH vis AS (
-  SELECT d.version_id, d.name AS via, d.kind, d.range, pv.version, pv.sort_key, pv.created_at, COALESCE(pv.prerelease, false) AS prerelease,
+  SELECT d.version_id, d.name AS via, d.kind, d.range, pv.version, pv.sort_key, pv.created_at, pv.prerelease,
          (p.name COLLATE "C")::text AS name, p.display_name, p.repo_id
     FROM package_dependencies d
     JOIN package_versions pv ON pv.id = d.version_id AND pv.trashed_at IS NULL
@@ -220,7 +220,7 @@ WITH vis AS (
 ), newest AS (
   SELECT DISTINCT ON (v.name) v.name, v.display_name, v.version, v.version_id, v.repo_id
     FROM vis v
-   ORDER BY v.name, v.prerelease, v.sort_key DESC NULLS LAST, v.created_at DESC, v.version_id DESC
+   ORDER BY v.name, v.prerelease, v.sort_key DESC, v.created_at DESC, v.version_id DESC
 ), page AS (
   SELECT n.name, n.display_name, n.version, n.version_id, n.repo_id, count(*) OVER ()::bigint AS total
     FROM newest n
@@ -573,8 +573,7 @@ type PackageViewImageSeenParams struct {
 // package_versions_document_unranked, remote_cache_entries_tag_digest or remote_cache_entries_tag_digest_unranked; OFFSET 0 keeps each a
 // check per candidate, which the planner otherwise turns into a semi-join that reads every tag of the name (measured: 1,001 entries for 64
 // candidates). The candidates come as one row each from the joined ordinalities of the arrays: subscripting the arrays per row cost 55 ms
-// for 64 candidates (measured on 2026-11-25). A sibling without a stored key is not seen here (PackageViewImageUnkeyed, Q-API-430). The
-// answer is the candidates' positions in the arrays, from 1.
+// for 64 candidates (measured on 2026-11-25). The answer is the candidates' positions in the arrays, from 1.
 func (q *Queries) PackageViewImageSeen(ctx context.Context, arg PackageViewImageSeenParams) ([]int32, error) {
 	rows, err := q.db.Query(ctx, packageViewImageSeen,
 		arg.PackageID,
@@ -632,13 +631,6 @@ SELECT d.digest::bytea AS digest, t.version::text AS version, t.created_at::time
                 OR ($6::jsonb -> $7::bigint::text IS NOT NULL
                     AND row_readable($7::bigint, $8::text, s.version, $6::jsonb)))
          ORDER BY s.created_at DESC, (s.version COLLATE "C") DESC LIMIT 101)
-       UNION ALL
-       (SELECT s.version::text, s.created_at, s.sort_key FROM package_versions s
-         WHERE s.package_id = $2::bigint AND s.trashed_at IS NULL AND s.document_sha256 = d.digest AND s.sort_key IS NULL
-           AND NOT (s.id = ANY($3::bigint[]))
-           AND ($4::boolean OR s.version = ANY($5::text[])
-                OR ($6::jsonb -> $7::bigint::text IS NOT NULL
-                    AND row_readable($7::bigint, $8::text, s.version, $6::jsonb))))
        UNION ALL
        (SELECT e.tag::text, e.fetched_at, e.tag_sort_key FROM remote_cache_entries e
          WHERE $9::boolean AND e.repo_id = $10::bigint AND e.tag_name = $11::text AND e.blob_sha256 = d.digest
@@ -698,9 +690,9 @@ type PackageViewImageTagsRow struct {
 }
 
 // The list by content (R-API-029, Q-API-432): the visible versions of one holder that name the given contents, the leader and the aliases
-// of a page's images. Per content at most 101 ranked ones by key, highest first, at most 101 unranked ones by time, newest first, and every
-// one without a stored key (Q-API-430); of the version rows and, with remote, of the tag entries under the listing rules. Each part is the
-// first entries of a range of the indexes by document.
+// of a page's images. Per content at most 101 ranked ones by key, highest first, and at most 101 unranked ones by time, newest first; of
+// the version rows and, with remote, of the tag entries under the listing rules. Each part is the first entries of a range of the indexes
+// by document.
 func (q *Queries) PackageViewImageTags(ctx context.Context, arg PackageViewImageTagsParams) ([]PackageViewImageTagsRow, error) {
 	rows, err := q.db.Query(ctx, packageViewImageTags,
 		arg.Digests,
@@ -728,66 +720,6 @@ func (q *Queries) PackageViewImageTags(ctx context.Context, arg PackageViewImage
 			&i.CreatedAt,
 			&i.SortKey,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const packageViewImageUnkeyed = `-- name: PackageViewImageUnkeyed :many
-SELECT s.version::text AS version, s.created_at, s.document_sha256::bytea AS digest
-  FROM package_versions s
- WHERE s.package_id = $1::bigint AND s.trashed_at IS NULL AND s.document_sha256 = ANY($2::bytea[])
-   AND s.sort_key IS NULL
-   AND NOT (s.id = ANY($3::bigint[]))
-   AND ($4::boolean OR s.version = ANY($5::text[])
-        OR ($6::jsonb -> $7::bigint::text IS NOT NULL
-            AND row_readable($7::bigint, $8::text, s.version, $6::jsonb)))
-`
-
-type PackageViewImageUnkeyedParams struct {
-	PackageID  int64
-	Digests    [][]byte
-	Withheld   []int64
-	Whole      bool
-	Allowed    []string
-	Readable   json.RawMessage
-	HolderRepo int64
-	HolderName string
-}
-
-type PackageViewImageUnkeyedRow struct {
-	Version   string
-	CreatedAt pgtype.Timestamptz
-	Digest    []byte
-}
-
-// The list by content (Q-API-432, Q-API-430): the visible version rows of one holder without a stored key that name the given contents,
-// which PackageViewImageSeen cannot place; the caller gives each the key its format gives it. Empty on a database without such a row
-// (package_versions_by_document holds the NULL keys).
-func (q *Queries) PackageViewImageUnkeyed(ctx context.Context, arg PackageViewImageUnkeyedParams) ([]PackageViewImageUnkeyedRow, error) {
-	rows, err := q.db.Query(ctx, packageViewImageUnkeyed,
-		arg.PackageID,
-		arg.Digests,
-		arg.Withheld,
-		arg.Whole,
-		arg.Allowed,
-		arg.Readable,
-		arg.HolderRepo,
-		arg.HolderName,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []PackageViewImageUnkeyedRow{}
-	for rows.Next() {
-		var i PackageViewImageUnkeyedRow
-		if err := rows.Scan(&i.Version, &i.CreatedAt, &i.Digest); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -912,16 +844,6 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
                               AND i.trashed_at IS NULL AND s.downloads > 0 OFFSET 0))
          ORDER BY e.fetched_at DESC, e.tag DESC
          LIMIT 1)
-       UNION ALL
-       (SELECT pv.id, pv.version::text, pv.created_at
-          FROM package_versions pv
-         WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
-           AND NOT (pv.id = ANY($1::bigint[]))
-           AND (p.repo_id = ANY($2::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($3::text[])
-                OR p.id IN (SELECT readable_packages($4::jsonb))
-                OR ($4::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
-                    AND row_readable(p.repo_id, p.name, pv.version, $4::jsonb))))
   ) l
  WHERE concat_ws(chr(31), r.format, p.name) = ANY($5::text[])
    AND p.name = ANY(ARRAY(SELECT substr(k, strpos(k, chr(31)) + 1) FROM unnest($5::text[]) k))
@@ -964,9 +886,6 @@ type PackageViewLatestRow struct {
 // The caller picks the latest of a package among its rows' candidates (latestOf: a release, else a pre-release, else the newest
 // unranked one), and a package row with a candidate is a repository that holds a visible version. It reads no version past the ones it
 // returns and those the scope or the withheld list drops on the way.
-// A visible version row without a key (written before migration 00116, or whose key a later step cleared because the format's answer
-// changed) is a candidate as well, every one of them (Q-API-430): the caller's order decides among them and the keyed candidates, so
-// such a row is never passed over; on a database without such a row the branch reads nothing.
 // The package rows are found by their names, taken out of packages, in the index packages_repo_id_name_key; the comparison of
 // "<format>\x1f<name>" alone serves no index and read every package of the installation (H-1683).
 func (q *Queries) PackageViewLatest(ctx context.Context, arg PackageViewLatestParams) ([]PackageViewLatestRow, error) {
@@ -1047,16 +966,6 @@ SELECT p.id AS package_id, r.format, (p.name COLLATE "C")::text AS name, p.repo_
                     AND row_readable(p.repo_id, p.name, pv.version, $6::jsonb)))
          ORDER BY pv.created_at DESC, (pv.version COLLATE "C") DESC
          LIMIT 1)
-       UNION ALL
-       (SELECT pv.id, pv.version::text, pv.created_at
-          FROM package_versions pv
-         WHERE pv.package_id = p.id AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
-           AND NOT (pv.id = ANY($3::bigint[]))
-           AND (p.repo_id = ANY($4::bigint[])
-                OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($5::text[])
-                OR p.id IN (SELECT readable_packages($6::jsonb))
-                OR ($6::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
-                    AND row_readable(p.repo_id, p.name, pv.version, $6::jsonb))))
   ) l
  WHERE p.repo_id = ANY($7::bigint[])
  ORDER BY p.repo_id, p.name, l.version
@@ -1167,7 +1076,7 @@ WITH walk AS (
     LIMIT $11::int)
 ), vis AS (
   SELECT pv.id AS vid, pv.version, pv.created_at, (p.name COLLATE "C")::text AS name, p.display_name, r.format, pv.sort_key,
-         COALESCE(pv.prerelease, false) AS prerelease, COALESCE(p.name_fold, '') AS name_fold, COALESCE(p.display_fold, '') AS display_fold,
+         pv.prerelease, COALESCE(p.name_fold, '') AS name_fold, COALESCE(p.display_fold, '') AS display_fold,
          p.grade_rank, p.grade_version
     FROM package_version_listing pv
     JOIN packages p ON p.id = pv.package_id
@@ -2161,17 +2070,6 @@ SELECT pv.version::text AS version, pv.created_at, p.repo_id, pv.sort_key, pv.do
         OR ($5::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
             AND row_readable(p.repo_id, p.name, pv.version, $5::jsonb)))
 UNION ALL
-SELECT pv.version::text, pv.created_at, p.repo_id, pv.sort_key, pv.document_sha256
-  FROM package_versions pv
-  JOIN packages p ON p.id = pv.package_id
- WHERE pv.package_id = ANY($1::bigint[]) AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
-   AND NOT (pv.id = ANY($2::bigint[]))
-   AND (p.repo_id = ANY($3::bigint[])
-        OR concat_ws(chr(31), p.repo_id::text, p.name, pv.version) = ANY($4::text[])
-        OR p.id IN (SELECT readable_packages($5::jsonb))
-        OR ($5::jsonb -> p.repo_id::text ->> 'v' IS NOT NULL
-            AND row_readable(p.repo_id, p.name, pv.version, $5::jsonb)))
-UNION ALL
 SELECT e.tag::text, e.fetched_at, e.repo_id, e.tag_sort_key, e.blob_sha256
   FROM packages p
   JOIN remote_cache_entries e ON e.repo_id = p.repo_id AND e.tag_name = p.name
@@ -2212,7 +2110,7 @@ type PackageViewUnrankedNamesRow struct {
 // The visible versions of the given packages (by id) that their format does not rank, one row per version per repository, with their
 // time: the second part of the order of the versions of a package that several repositories of the scope hold, which the caller groups
 // per version (a version by its oldest row) and sorts (R-API-029, Q-API-431, H-1901). Each part reads a partial index of the versions it
-// returns; the rows without a key come as well, every one (Q-API-430), and the caller keeps those its format does not rank.
+// returns.
 func (q *Queries) PackageViewUnrankedNames(ctx context.Context, arg PackageViewUnrankedNamesParams) ([]PackageViewUnrankedNamesRow, error) {
 	rows, err := q.db.Query(ctx, packageViewUnrankedNames,
 		arg.PackageIds,
@@ -2296,24 +2194,16 @@ func (q *Queries) PackageViewVerified(ctx context.Context, versionIds []int64) (
 }
 
 const packageViewVersionKeyAsc = `-- name: PackageViewVersionKeyAsc :many
-(SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
-   FROM package_versions pv
-  WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL
-    AND pv.sort_key > $2::bytea AND pv.sort_key >= '\x01'::bytea
-    AND NOT (pv.id = ANY($3::bigint[]))
-    AND ($4::boolean OR pv.version = ANY($5::text[])
-         OR ($6::jsonb -> $7::bigint::text IS NOT NULL
-             AND row_readable($7::bigint, $8::text, pv.version, $6::jsonb)))
-  ORDER BY pv.sort_key
-  LIMIT $9::int)
-UNION ALL
-(SELECT pv.version::text, pv.created_at, pv.sort_key, pv.document_sha256
-   FROM package_versions pv
-  WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
-    AND NOT (pv.id = ANY($3::bigint[]))
-    AND ($4::boolean OR pv.version = ANY($5::text[])
-         OR ($6::jsonb -> $7::bigint::text IS NOT NULL
-             AND row_readable($7::bigint, $8::text, pv.version, $6::jsonb))))
+SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
+  FROM package_versions pv
+ WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL
+   AND pv.sort_key > $2::bytea AND pv.sort_key >= '\x01'::bytea
+   AND NOT (pv.id = ANY($3::bigint[]))
+   AND ($4::boolean OR pv.version = ANY($5::text[])
+        OR ($6::jsonb -> $7::bigint::text IS NOT NULL
+            AND row_readable($7::bigint, $8::text, pv.version, $6::jsonb)))
+ ORDER BY pv.sort_key
+ LIMIT $9::int
 `
 
 type PackageViewVersionKeyAscParams struct {
@@ -2335,8 +2225,7 @@ type PackageViewVersionKeyAscRow struct {
 	Digest    []byte
 }
 
-// PackageViewVersionKeyDesc lowest first: the keyset above the cursor's; the first page passes the empty key, below every key. The rows
-// without a key follow as there.
+// PackageViewVersionKeyDesc lowest first: the keyset above the cursor's; the first page passes the empty key, below every key.
 func (q *Queries) PackageViewVersionKeyAsc(ctx context.Context, arg PackageViewVersionKeyAscParams) ([]PackageViewVersionKeyAscRow, error) {
 	rows, err := q.db.Query(ctx, packageViewVersionKeyAsc,
 		arg.PackageID,
@@ -2373,24 +2262,16 @@ func (q *Queries) PackageViewVersionKeyAsc(ctx context.Context, arg PackageViewV
 }
 
 const packageViewVersionKeyDesc = `-- name: PackageViewVersionKeyDesc :many
-(SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
-   FROM package_versions pv
-  WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL
-    AND pv.sort_key < $2::bytea AND pv.sort_key >= '\x01'::bytea
-    AND NOT (pv.id = ANY($3::bigint[]))
-    AND ($4::boolean OR pv.version = ANY($5::text[])
-         OR ($6::jsonb -> $7::bigint::text IS NOT NULL
-             AND row_readable($7::bigint, $8::text, pv.version, $6::jsonb)))
-  ORDER BY pv.sort_key DESC
-  LIMIT $9::int)
-UNION ALL
-(SELECT pv.version::text, pv.created_at, pv.sort_key, pv.document_sha256
-   FROM package_versions pv
-  WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
-    AND NOT (pv.id = ANY($3::bigint[]))
-    AND ($4::boolean OR pv.version = ANY($5::text[])
-         OR ($6::jsonb -> $7::bigint::text IS NOT NULL
-             AND row_readable($7::bigint, $8::text, pv.version, $6::jsonb))))
+SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
+  FROM package_versions pv
+ WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL
+   AND pv.sort_key < $2::bytea AND pv.sort_key >= '\x01'::bytea
+   AND NOT (pv.id = ANY($3::bigint[]))
+   AND ($4::boolean OR pv.version = ANY($5::text[])
+        OR ($6::jsonb -> $7::bigint::text IS NOT NULL
+            AND row_readable($7::bigint, $8::text, pv.version, $6::jsonb)))
+ ORDER BY pv.sort_key DESC
+ LIMIT $9::int
 `
 
 type PackageViewVersionKeyDescParams struct {
@@ -2416,10 +2297,8 @@ type PackageViewVersionKeyDescRow struct {
 // the keyset on the format's sort key below the cursor's, in the order of the index package_versions_by_key, so the page reads the rows
 // it returns and those the scope or the withheld list drops on the way, and none past its limit. The first page passes '\x02', above
 // every key (a key starts with 0x00 or 0x01). It reads the versions the format ranks (a key of the class 0x01), the first part of the
-// order of the versions; the versions it does not rank follow by their time (PackageViewVersionUnranked*, Q-API-431). After them come the package's visible rows without a key, every one (Q-API-430), with a
-// NULL sort_key: rows written before migration 00116, or whose key a later step cleared because the format's answer changed. The caller
-// computes their keys with the format's code and merges them; on a database without such a row the second part reads nothing
-// (package_versions_by_key holds the NULL keys).
+// order of the versions; the versions it does not rank follow by their time (PackageViewVersionUnranked*, Q-API-431). Every version row
+// carries its key (Q-API-430).
 func (q *Queries) PackageViewVersionKeyDesc(ctx context.Context, arg PackageViewVersionKeyDescParams) ([]PackageViewVersionKeyDescRow, error) {
 	rows, err := q.db.Query(ctx, packageViewVersionKeyDesc,
 		arg.PackageID,
@@ -2661,24 +2540,16 @@ func (q *Queries) PackageViewVersionPageDesc(ctx context.Context, arg PackageVie
 }
 
 const packageViewVersionUnrankedAsc = `-- name: PackageViewVersionUnrankedAsc :many
-(SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
-   FROM package_versions pv
-  WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
-    AND (pv.created_at, (pv.version COLLATE "C")) > ($2::text::timestamptz, ($3::text COLLATE "C"))
-    AND NOT (pv.id = ANY($4::bigint[]))
-    AND ($5::boolean OR pv.version = ANY($6::text[])
-         OR ($7::jsonb -> $8::bigint::text IS NOT NULL
-             AND row_readable($8::bigint, $9::text, pv.version, $7::jsonb)))
-  ORDER BY pv.created_at, (pv.version COLLATE "C")
-  LIMIT $10::int)
-UNION ALL
-(SELECT pv.version::text, pv.created_at, pv.sort_key, pv.document_sha256
-   FROM package_versions pv
-  WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
-    AND NOT (pv.id = ANY($4::bigint[]))
-    AND ($5::boolean OR pv.version = ANY($6::text[])
-         OR ($7::jsonb -> $8::bigint::text IS NOT NULL
-             AND row_readable($8::bigint, $9::text, pv.version, $7::jsonb))))
+SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
+  FROM package_versions pv
+ WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
+   AND (pv.created_at, (pv.version COLLATE "C")) > ($2::text::timestamptz, ($3::text COLLATE "C"))
+   AND NOT (pv.id = ANY($4::bigint[]))
+   AND ($5::boolean OR pv.version = ANY($6::text[])
+        OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+            AND row_readable($8::bigint, $9::text, pv.version, $7::jsonb)))
+ ORDER BY pv.created_at, (pv.version COLLATE "C")
+ LIMIT $10::int
 `
 
 type PackageViewVersionUnrankedAscParams struct {
@@ -2739,24 +2610,16 @@ func (q *Queries) PackageViewVersionUnrankedAsc(ctx context.Context, arg Package
 }
 
 const packageViewVersionUnrankedDesc = `-- name: PackageViewVersionUnrankedDesc :many
-(SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
-   FROM package_versions pv
-  WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
-    AND (pv.created_at, (pv.version COLLATE "C")) < ($2::text::timestamptz, ($3::text COLLATE "C"))
-    AND NOT (pv.id = ANY($4::bigint[]))
-    AND ($5::boolean OR pv.version = ANY($6::text[])
-         OR ($7::jsonb -> $8::bigint::text IS NOT NULL
-             AND row_readable($8::bigint, $9::text, pv.version, $7::jsonb)))
-  ORDER BY pv.created_at DESC, (pv.version COLLATE "C") DESC
-  LIMIT $10::int)
-UNION ALL
-(SELECT pv.version::text, pv.created_at, pv.sort_key, pv.document_sha256
-   FROM package_versions pv
-  WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL AND pv.sort_key IS NULL
-    AND NOT (pv.id = ANY($4::bigint[]))
-    AND ($5::boolean OR pv.version = ANY($6::text[])
-         OR ($7::jsonb -> $8::bigint::text IS NOT NULL
-             AND row_readable($8::bigint, $9::text, pv.version, $7::jsonb))))
+SELECT pv.version::text AS version, pv.created_at, pv.sort_key, pv.document_sha256 AS digest
+  FROM package_versions pv
+ WHERE pv.package_id = $1::bigint AND pv.trashed_at IS NULL AND pv.sort_key < '\x01'::bytea
+   AND (pv.created_at, (pv.version COLLATE "C")) < ($2::text::timestamptz, ($3::text COLLATE "C"))
+   AND NOT (pv.id = ANY($4::bigint[]))
+   AND ($5::boolean OR pv.version = ANY($6::text[])
+        OR ($7::jsonb -> $8::bigint::text IS NOT NULL
+            AND row_readable($8::bigint, $9::text, pv.version, $7::jsonb)))
+ ORDER BY pv.created_at DESC, (pv.version COLLATE "C") DESC
+ LIMIT $10::int
 `
 
 type PackageViewVersionUnrankedDescParams struct {
@@ -2782,9 +2645,7 @@ type PackageViewVersionUnrankedDescRow struct {
 // The second part of the order of the versions, newest first (R-API-029, Q-API-431): one page of the visible versions of one package of one
 // repository that the format does not rank (a key of the class 0x00, an image tag such as latest or sha-5ccfd1a), by their time and then
 // their name compared bytewise below the cursor's, in the order of the index package_versions_unranked, so the page reads the rows it
-// returns and those the scope or the withheld list drops on the way. The first page passes the time 'infinity' and an empty version. After
-// them come the package's visible rows without a key, every one, as in PackageViewVersionKeyDesc (Q-API-430): the caller keeps those its
-// format does not rank and that lie after the cursor.
+// returns and those the scope or the withheld list drops on the way. The first page passes the time 'infinity' and an empty version.
 func (q *Queries) PackageViewVersionUnrankedDesc(ctx context.Context, arg PackageViewVersionUnrankedDescParams) ([]PackageViewVersionUnrankedDescRow, error) {
 	rows, err := q.db.Query(ctx, packageViewVersionUnrankedDesc,
 		arg.PackageID,

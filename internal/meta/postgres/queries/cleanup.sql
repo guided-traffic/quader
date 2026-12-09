@@ -240,8 +240,7 @@ SELECT id, rev_seq FROM packages WHERE id = sqlc.arg(id)::bigint FOR UPDATE;
 -- The live versions of packages with what the conditions read: the stored order, the pre-release flag, the creation, the size of the
 -- version's files, its lead item's path and its last download: the latest of its files', its lead item's and, for a version that names a
 -- document by digest (an image's tag), of every item of the repository that holds that document (the manifest pulled by digest).
-SELECT pv.id, pv.package_id, p.name, pv.version, COALESCE(pv.sort_key, ''::bytea)::bytea AS sort_key,
-       COALESCE(pv.prerelease, false)::bool AS prerelease,
+SELECT pv.id, pv.package_id, p.name, pv.version, pv.sort_key, pv.prerelease,
        (extract(epoch FROM pv.created_at) * 1000000)::bigint AS created_us,
        COALESCE(li.path, '')::text AS lead_path,
        COALESCE((SELECT sum(i.size) FROM items i WHERE i.version_id = pv.id AND i.kind = 'file' AND i.trashed_at IS NULL), 0)::bigint AS size,
