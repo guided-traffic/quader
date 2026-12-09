@@ -405,7 +405,7 @@ type VulnFindingFoldsPendingRow struct {
 // folded by NuGet's rule (ASCII letters only, R-NUGET-003), compared with a NuGet finding's stored ID; package_prefix is the folded
 // prefix, compared with package_fold through its index; q is the folded text, a part of package_fold, and q_pattern its
 // textfold.Pattern, which finds it in the advisory's identifier, summary and aliases in any case.
-// The findings stored without package_fold (before migration 00175, or by a replica of an older release), at most max_rows in id
+// The findings without package_fold (rows a step added the column to or cleared, or a fixture inserted by SQL), at most max_rows in id
 // order: the migration Job's fill (TextFolds, Q-HA-511) folds their package names in Go and writes them with VulnFindingFoldsSet.
 func (q *Queries) VulnFindingFoldsPending(ctx context.Context, maxRows int32) ([]VulnFindingFoldsPendingRow, error) {
 	rows, err := q.db.Query(ctx, vulnFindingFoldsPending, maxRows)

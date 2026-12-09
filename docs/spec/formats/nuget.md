@@ -6421,6 +6421,10 @@ batches with a cursor, below the priority of a push's job, stopping while many o
 | What the gauge counts | (a) Per local NuGet repository the age of the oldest package without `indexed_at`, 0 when none waits; a package with `index_error` does not count (chosen); (b) the failed ones too | (a): a failed package is counted by `quader_nuget_symbol_index_failures_total` and waits for nobody; with the task `describe` no package waits without a job for longer than a day, so the gauge cannot rise for ever. It is a database gauge (Q-OPS-18), read through the partial index `nuget_symbol_package_pending`, so it costs the waiting packages and the local NuGet repositories |
 | An alert | (a) None (chosen); (b) one on the gauge | (a): the chart has no alert per format (`quader_deb_index_delay_seconds` has none), and a waiting indexing job is already covered by `QuaderJobsStuck` (the oldest due job of any kind older than 15 minutes); what the gauge adds, a package without a job, the task `describe` repairs within a day |
 
+**Kept on 2026-12-10** ([Q-ARCH-341](../architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)): the entry of the task `describe` selects a package without `indexed_at` and without a queued or
+running job, which data of the running release has when its job failed after its attempts; it is no path for an earlier release's
+data.
+
 **Applied in the spec:** R-NUGET-020 (the packages without a job), R-NUGET-021 (the reindex), R-NUGET-025 (what is built),
 R-NUGET-028 (the gauge, the audit row of the reindex), [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016 (NuGet
 answers 202). Code: [symbols_reindex.go](../../../internal/formatdata/nuget/symbols_reindex.go),

@@ -39,8 +39,8 @@ func stringOf(raw json.RawMessage) string {
 	return s
 }
 
-// FillCollectionSearch writes the search vector of at most limit collection versions stored without one (before migration 00172) and
-// returns how many it wrote: the migration Job calls it until it returns 0 (Q-HA-511).
+// FillCollectionSearch writes the search vector of at most limit collection versions that hold none (rows a step added the column to
+// or cleared, or a fixture inserted by SQL) and returns how many it wrote: the migration Job calls it until it returns 0 (Q-HA-511).
 func FillCollectionSearch(ctx context.Context, tx meta.Tx, limit int) (int, error) {
 	qs, err := txQueries(tx)
 	if err != nil {
@@ -62,8 +62,8 @@ func FillCollectionSearch(ctx context.Context, tx meta.Tx, limit int) (int, erro
 	return n, qs.AnsibleCollectionSearchSet(ctx, p)
 }
 
-// FillRoleSearch writes the search vector of at most limit roles recorded without one (before migration 00172) and returns how many
-// it wrote: the migration Job calls it until it returns 0 (Q-HA-511).
+// FillRoleSearch writes the search vector of at most limit roles that hold none (rows a step added the column to or cleared, or a
+// fixture inserted by SQL) and returns how many it wrote: the migration Job calls it until it returns 0 (Q-HA-511).
 func FillRoleSearch(ctx context.Context, tx meta.Tx, limit int) (int, error) {
 	qs, err := txQueries(tx)
 	if err != nil {

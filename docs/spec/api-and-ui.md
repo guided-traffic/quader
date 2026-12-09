@@ -2833,10 +2833,13 @@ reads the format's own stored row where that row is written, in the same transac
 | OCI | none: an image's base image is no dependency the format states; a Helm chart's dependencies name a chart and a repository address, which no stored package matches by its name alone ([H-2221](#h-2221--a-helm-charts-dependencies-are-not-matched-to-the-charts-quader-holds)) | — | — | — |
 | generic files, ClamAV definitions | none | — | — | — |
 
-What was stored before, what a restore left without rows (the table is derived and not exported, R-BAK-004) and what an older extractor read
+What a restore left without rows (the table is derived and not exported, R-BAK-004) and what an extractor of an older `Reader` read
 are read by an entry of the task `describe` from the same stored rows, without reading an archive: a worker that starts queues it
-while a version is left, a batch of 100 versions per transaction, the cursor saved after each. Until it has run, a version stored before
-has no dependents and is in no list filtered by `dependsOn`; its own Dependencies block is unchanged (it reads the version's metadata).
+while a version is left, a batch of 100 versions per transaction, the cursor saved after each. Until it has run, such a version has no
+dependents and is in no list filtered by `dependsOn`; its own Dependencies block is unchanged (it reads the version's metadata).
+**Kept on 2026-12-10** ([Q-ARCH-341](architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)):
+both cases arise with data of the running release, a restore of its own backup and a raised `Reader` after an extractor's fix, so the entry
+is no path for an earlier release's data.
 
 **The read** ([Q-API-456](#q-api-456--used-by-lists-each-dependent-once-by-its-newest-version-that-uses-the-version-on-the-page-across-the-projects-the-reader-may-read),
 [Q-API-458](#q-api-458--a-dependent-the-reader-may-not-read-is-not-read), [Q-API-490](#q-api-490--a-dependencys-range-is-read-as-the-formats-client-reads-it-and-what-it-cannot-read-is-unknown)):

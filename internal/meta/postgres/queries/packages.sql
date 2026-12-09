@@ -86,7 +86,7 @@ UPDATE packages SET display_name = sqlc.arg(display_name)::text, display_fold = 
 RETURNING id;
 
 -- name: PackageFoldsPending :many
--- The packages whose folds are not written yet (stored before migration 00172, or by a replica of an older release), at most max_rows
+-- The packages whose folds are not written yet (rows a step added the columns to or cleared, or a fixture inserted by SQL), at most max_rows
 -- in id order: the migration Job's fill (TextFolds, Q-HA-511) folds them in Go and writes them with SetPackageFolds.
 SELECT id, name, display_name FROM packages WHERE name_fold IS NULL ORDER BY id LIMIT sqlc.arg(max_rows)::int;
 

@@ -36,8 +36,8 @@ func textFolds() []textFold {
 }
 
 // TextFolds is MigrateOptions.Folds: every run of `quader migrate` writes the folded text of the rows a step added a folded column
-// to, or that a replica of an older release wrote without it, in batches of textFoldBatch rows, one transaction each, under the
-// migration lock (Q-HA-511). A run with nothing to fill reads one empty batch per column.
+// to or cleared one of (the database cannot fold, so a change of a fold's rule reaches the stored rows only here), in batches of
+// textFoldBatch rows, one transaction each, under the migration lock (Q-HA-511). A run with nothing to fill reads one empty batch per column.
 func TextFolds(log *slog.Logger) func(ctx context.Context, s *postgres.MigrationSession) error {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)

@@ -615,7 +615,7 @@ of the trigram matching of the package searches (R-API-062, Q-API-274 as the own
 | Object | What it holds |
 |---|---|
 | the extension `pg_trgm` | Created in Quader's schema (a `DO` block: refused with a hint when the server lacks it or it lives in another schema) |
-| `items.name_fold` | The folded last segment of a file's path (`items.NameFold`, Q-HA-511), written by `InsertFileItem`; a folder has none. The fill of `quader migrate` writes it for older rows (`items.FillFolds`, entry "file names" of [text_folds.go](../../internal/app/text_folds.go)) through `items_name_fold_pending`, so a run with nothing to fill reads no table |
+| `items.name_fold` | The folded last segment of a file's path (`items.NameFold`, Q-HA-511), written by `InsertFileItem`; a folder has none. The fill of `quader migrate` writes it for a row without it (`items.FillFolds`, entry "file names" of [text_folds.go](../../internal/app/text_folds.go)) through `items_name_fold_pending`, so a run with nothing to fill reads no table |
 | `items_name_fold` | B-tree `(name_fold, id)` of the live files: equal, prefix, the order of the name, a walk that stops at a page |
 | `items_name_trgm` | GIN `gin_trgm_ops` of the live files' `name_fold`: a part, a word's start (`LIKE` narrows, `~` checks), a similar word (`<<%`), a glob's last segment |
 | `items_modified` | B-tree `(modified_at, id)` of the live files: the order of the last change |

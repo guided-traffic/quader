@@ -16,8 +16,8 @@ import (
 )
 
 // TestR_NUGET_025_AReindexAndTheTaskDescribeBringSymbolPackagesToTheirIndexing (Q-NUGET-181): the symbol package of nuget-local
-// ended with index_error, the one of nuget-hard was stored an hour ago without a job (before the job existed). The lag gauge counts
-// the waiting one and not the failed one; the task describe's entry queues the job of the waiting one once, at its priority, and never
+// ended with index_error, the one of nuget-hard was stored an hour ago without a job (as one whose job ended after its attempts). The
+// lag gauge counts the waiting one and not the failed one; the task describe's entry queues the job of the waiting one once, at its priority, and never
 // the failed one; the reindex of nuget-local answers 202 with its job and 409 reindex_running while it waits, and on a worker clears
 // index_error and queues the indexing again, so the key is served and nothing waits any more. One stack, the 8 KB package of the
 // parser's test data.

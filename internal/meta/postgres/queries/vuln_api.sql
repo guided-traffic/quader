@@ -22,7 +22,7 @@
 -- textfold.Pattern, which finds it in the advisory's identifier, summary and aliases in any case.
 
 -- name: VulnFindingFoldsPending :many
--- The findings stored without package_fold (before migration 00175, or by a replica of an older release), at most max_rows in id
+-- The findings without package_fold (rows a step added the column to or cleared, or a fixture inserted by SQL), at most max_rows in id
 -- order: the migration Job's fill (TextFolds, Q-HA-511) folds their package names in Go and writes them with VulnFindingFoldsSet.
 SELECT id::text AS id, package_name FROM vuln_finding WHERE package_fold IS NULL ORDER BY id LIMIT sqlc.arg(max_rows)::int;
 

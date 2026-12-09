@@ -23,8 +23,8 @@ func Folds(name, displayName string) (nameFold, displayFold, words string) {
 	return nameFold, displayFold, words
 }
 
-// FillFolds writes the folds of at most limit packages stored without them (before migration 00172, or by a replica of an older
-// release) and returns how many it wrote: the migration Job calls it until it returns 0 (Q-HA-511).
+// FillFolds writes the folds of at most limit packages that hold none (rows a step added the columns to or cleared, or a fixture
+// inserted by SQL) and returns how many it wrote: the migration Job calls it until it returns 0 (Q-HA-511).
 func FillFolds(ctx context.Context, tx meta.Tx, limit int) (int, error) {
 	ptx, ok := postgres.Unwrap(tx)
 	if !ok {

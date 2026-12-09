@@ -35,8 +35,8 @@ import (
 // R-DEB-037), a Debian repository a package file whose data archive the current reader has not read (R-DEB-039), or an OCI repository a
 // stored manifest with a stored configuration not read (R-OCI-040), or an Ansible Galaxy repository a version whose
 // documentation or changelog an older generator made or never read (R-ANS-044, R-ANS-053; the job is ansible-reindex), or a NuGet
-// symbol package that waits for its indexing without a job (R-NUGET-021, Q-NUGET-181): what was stored before the jobs existed is
-// described after the upgrade without a change at the upstream.
+// symbol package that waits for its indexing without a job (R-NUGET-021, Q-NUGET-181): what a job that ended after its attempts, a
+// restore or a raised reader left undescribed is described without a change at the upstream.
 func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[formats.ID]any) error {
 	npm, ok := ports[npmformat.ID].(*npmdata.Store)
 	if !ok {
@@ -70,7 +70,8 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 		Formats: []remotedescribe.Format{
 			{Kind: npmdata.DescribeJobKind, Port: npm},
 			{Kind: debdata.DescribeJobKind, Port: deb},
-			// The data archives of Debian package files a local or a remote repository stored before the reader existed (R-DEB-039).
+			// The data archives of Debian package files a local or a remote repository holds without a row of the current reader: a job
+			// that ended after its attempts, or a raised ContentsReader (R-DEB-039, Q-DEB-144).
 			{Kind: debdata.ContentsJobKind, Port: debdata.ContentsPort{S: deb}},
 			// The manifests of local and remote OCI repositories whose stored configuration is not read: a job that ended after its
 			// attempts (R-OCI-040, Q-OCI-271).
@@ -78,15 +79,15 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 			// The local and remote Ansible Galaxy repositories whose documentation or changelogs an older generator made, or whose cached
 			// archives' changelogs were never read: the job is the repository's reindex (R-ANS-044, R-ANS-053, Q-ANS-99).
 			{Kind: ansibledata.ReindexJobKind, Port: ansibledata.ReindexPort{S: ansible}},
-			// Who depends on what (R-API-086): the rows of package_dependencies of every version stored before the table existed, after a
-			// restore (the table is derived and not exported) or read by an older extractor, from the formats' stored rows. It queues no
-			// job and has no kind: it writes in the run, a batch per transaction.
+			// Who depends on what (R-API-086): the rows of package_dependencies of every version a restore left without them (the table is
+			// derived and not exported) or an extractor of an older Reader read, from the formats' stored rows. It queues no job and has no
+			// kind: it writes in the run, a batch per transaction.
 			{Port: dependents.Fill{DB: in.db, Sources: dependencySources()}},
-			// The runtimes versions declare (R-VULN-038): the rows of package_runtimes of every version stored before the table existed,
-			// after a restore or read by an older extractor, from the formats' stored rows, as the dependencies above.
+			// The runtimes versions declare (R-VULN-038): the rows of package_runtimes of every version a restore left without them or an
+			// extractor of an older Reader read, from the formats' stored rows, as the dependencies above.
 			{Port: runtimes.Fill{DB: in.db, Sources: runtimeSources()}},
-			// The NuGet symbol packages that wait for their indexing without a job: stored before the job existed, or their job failed
-			// after its attempts (R-NUGET-021, Q-NUGET-181).
+			// The NuGet symbol packages that wait for their indexing without a job: their job failed after its attempts (R-NUGET-021,
+			// Q-NUGET-181).
 			{Kind: nugetdata.IndexJobKind, Port: nugetdata.SymbolIndexPort{S: nuget}},
 		},
 	})

@@ -197,7 +197,7 @@ SELECT pv.id, pv.display_version, (p.name COLLATE "C")::text AS name, p.display_
  WHERE pv.id = ANY(sqlc.arg(ids)::bigint[]);
 
 -- name: ItemNameFoldsPending :many
--- The files whose folded name is not written yet (stored before migration 00214, or by a replica of an older release), at most
+-- The files whose folded name is not written yet (rows a step added the column to or cleared, or a fixture inserted by SQL), at most
 -- max_rows in id order through items_name_fold_pending: the migration Job's fill (TextFolds, Q-HA-511) folds them in Go.
 SELECT id, (path COLLATE "C")::text AS path FROM items WHERE kind = 'file' AND name_fold IS NULL ORDER BY id LIMIT sqlc.arg(max_rows)::int;
 

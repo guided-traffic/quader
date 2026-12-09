@@ -155,7 +155,8 @@ type AnsibleCollectionSearchPendingRow struct {
 	CollectionInfo json.RawMessage
 }
 
-// The collection versions stored without their search vector (before migration 00172), at most max_rows: the migration Job's fill
+// The collection versions without their search vector (rows a step added the column to or cleared, or a fixture inserted by SQL), at
+// most max_rows: the migration Job's fill
 // (TextFolds, Q-HA-511) folds their words in Go and writes them with AnsibleCollectionSearchSet.
 func (q *Queries) AnsibleCollectionSearchPending(ctx context.Context, maxRows int32) ([]AnsibleCollectionSearchPendingRow, error) {
 	rows, err := q.db.Query(ctx, ansibleCollectionSearchPending, maxRows)

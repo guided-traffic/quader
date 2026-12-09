@@ -4052,7 +4052,9 @@ after a publish's or a fill's work. One job costs a read of every stale archive 
 generator once; a cached archive of a remote only for its changelog), so the cost follows the stored versions, not the number of
 collections in a call. A version without any documentation is selected by the reindex again (it has no row of `ansible_version_docs`) but
 does not make its repository stale for the task, so the task does not requeue a store whose archives hold none. **Revisit** if a
-repository with tens of thousands of stale versions keeps one job busy too long (then a job per batch of versions). **Applied in the
+repository with tens of thousands of stale versions keeps one job busy too long (then a job per batch of versions). **Kept on 2026-12-10** ([Q-ARCH-341](../architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)):
+the entry follows `docgen.Version`, which every change of what the generator makes raises: it rebuilds what the running release stored
+with the generator before the fix, and is no path for an earlier release's data. **Applied in the
 spec:** R-ANS-044, R-ANS-053; [operations-and-observability.md](../operations-and-observability.md) R-OPS-019.
 
 ### Q-ANS-110 · Roles are readable through a remote and published inside a collection

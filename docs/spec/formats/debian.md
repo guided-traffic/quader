@@ -4380,7 +4380,9 @@ Status: **Decided by the development agent** — selected from the options below
 | (c) The task `describe` gains a format entry that queues `deb-contents` (chosen) | One more entry of its list | Its batches, its cursor, its bound of waiting jobs, its daily schedule and its start-up rule hold as they are | — |
 
 **Choice:** (c); the task, once named `remote-describe`, is named `describe` since it walks local repositories too. **Rationale:** the
-task already walks stored files without an upstream request; a second walker would duplicate its bounds.
+task already walks stored files without an upstream request; a second walker would duplicate its bounds. **Kept on 2026-12-10** ([Q-ARCH-341](../architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)): the entry
+selects a file without a row of the current reader, which data of the running release has when its job ended after its attempts (a
+blob store that failed five times) and when a fix of the reader raises `ContentsReader`; it is no path for an earlier release's data.
 
 **Applied in the spec:** R-DEB-037, R-DEB-039, [operations-and-observability.md](../operations-and-observability.md) (the task's row).
 Code: [wire_remote_describe.go](../../../internal/app/wire_remote_describe.go), `ContentsPort` in

@@ -14052,12 +14052,16 @@ umlaut the composed one. Cost: `strasse` does not find `Straße`, and `istanbul`
 | A search the browser answers itself (a Bastion's documentation search inside a version, R-BAS-125) | `textFold` of [text-fold.ts](../../web/src/app/shared/text-fold.ts): NFC, then per code point the lower case of its upper case where each is one code point, with the two code points that rule misses (`ı`, `ﬆ`) named; the cases of [fold.cases.json](../../internal/textfold/fold.cases.json) hold it and `Fold` to the same answers. A character newer than the Unicode version of the browser or of Go folds on one side only (measured over every code point on 2026-12-01: Node 26.13 with Unicode 18 against Go 1.27.4 with Unicode 17, 20 code points of Unicode 18) |
 | A protocol's own rule | Stands: NuGet IDs are folded in ASCII only (`id.Lower`, R-NUGET-003), the `package` filter of the vulnerability lists too; npm, OCI and Debian names are lower case by rule |
 
-- **Rows stored before.** Migration 00172 adds the folded columns empty: `quader migrate` fills every row without them after the steps
-  (`MigrateOptions.Folds`, [text_folds.go](../../internal/app/text_folds.go)), in batches of 500, and does so on every run, so a row a
-  replica of an older release writes is filled by the next one. A restore of an older backup leaves the rows to the next run of
-  `quader migrate`. It is no background data migration (R-HA-022): until a row is filled every search misses it, and the fill is
-  short (the whole test `TestR_API_064_ThePackageStatementsUseTheirIndexes`, which folds 6,003 packages, took 0.52 s on the
-  integration stack on 2026-12-01). The documentation's stored `search_text` is folded when a version's documentation is built again.
+- **Rows without their fold.** Every writer stores the fold with its row. `quader migrate` folds every row without it after its steps
+  (`MigrateOptions.Folds`, [text_folds.go](../../internal/app/text_folds.go)), in batches of 500, on every run. **Kept on 2026-12-10**
+  ([Q-ARCH-341](architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)):
+  no entry of the fill exists for rows an earlier release stored alone. The database cannot fold (R-HA-013), so the fill of a column is
+  the one way its fold reaches rows that hold none: a step that adds a folded column, a step that clears one because the rule of
+  `textfold` or of a column's words changed (00176 did so for NuGet's words), and the rows the fixtures of the search, NuGet and
+  query-budget tests insert by SQL (`Stack.FoldText` of [declare.go](../../test/integration/testenv/declare.go)). It is no background data migration (R-HA-022): until a row is filled every search
+  misses it, and the fill is short (the whole test `TestR_API_064_ThePackageStatementsUseTheirIndexes`, which folds 6,003 packages, took
+  0.52 s on the integration stack on 2026-12-01). The documentation's stored `search_text` is folded when a version's documentation is
+  built again.
 - **Uniqueness.** No unique constraint was case-insensitive in the database: usernames, group and service-account names, project and
   repository keys hold no capital letter by their `CHECK`s, so two rows that differ only in the case of a letter cannot exist, and the
   e-mail address carries no unique constraint. The migration has nothing to report.

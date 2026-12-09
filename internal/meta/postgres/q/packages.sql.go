@@ -542,7 +542,7 @@ type PackageFoldsPendingRow struct {
 	DisplayName string
 }
 
-// The packages whose folds are not written yet (stored before migration 00172, or by a replica of an older release), at most max_rows
+// The packages whose folds are not written yet (rows a step added the columns to or cleared, or a fixture inserted by SQL), at most max_rows
 // in id order: the migration Job's fill (TextFolds, Q-HA-511) folds them in Go and writes them with SetPackageFolds.
 func (q *Queries) PackageFoldsPending(ctx context.Context, maxRows int32) ([]PackageFoldsPendingRow, error) {
 	rows, err := q.db.Query(ctx, packageFoldsPending, maxRows)

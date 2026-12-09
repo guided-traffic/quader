@@ -14,9 +14,8 @@ import (
 type Source func(ctx context.Context, qs *q.Queries, versionIDs []int64) (map[int64][]Dependency, error)
 
 // Fill is the task describe's entry for the table (R-API-086): it reads the dependencies of every live version of a format with
-// a [Source] whose dependencies no extractor of the current [Reader] has read, a batch per transaction, from the stored rows: what was
-// stored before the table existed, what a restore left without rows (the table is derived and not exported), and what an older
-// extractor read. It queues no job; it writes in the run, a batch per transaction, and the run saves its cursor after each.
+// a [Source] whose dependencies no extractor of the current [Reader] has read, a batch per transaction, from the stored rows: what a
+// restore left without rows (the table is derived and not exported) and what an extractor of an older Reader read. It queues no job; it writes in the run, a batch per transaction, and the run saves its cursor after each.
 type Fill struct {
 	DB      meta.Runner
 	Sources map[string]Source

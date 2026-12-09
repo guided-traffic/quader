@@ -35,8 +35,8 @@ func (w searchWords) fields() (string, error) {
 	return string(b), err
 }
 
-// FillSearchFields writes search_doc and search_fields of at most limit versions stored without search_fields (before migration
-// 00172, or emptied by 00176), from their ID as published and their metadata, as InsertVersion writes them, and returns how many it
+// FillSearchFields writes search_doc and search_fields of at most limit versions without search_fields (rows a step added the column
+// to or cleared, as 00176 did when the words of an ID changed, or a fixture inserted by SQL), from their ID as published and their metadata, as InsertVersion writes them, and returns how many it
 // wrote: the migration Job calls it until it returns fewer than limit (Q-HA-511).
 func FillSearchFields(ctx context.Context, tx meta.Tx, limit int) (int, error) {
 	qs, err := queries(tx)

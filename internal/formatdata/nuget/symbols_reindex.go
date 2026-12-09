@@ -17,8 +17,8 @@ import (
 //   - the reindex of a local repository (POST …/reindex, R-REPO-016): the job nuget-reindex clears index_error of every symbol
 //     package that ended with one and queues the indexing job of it and of every package that waits; the rebuild of the version rows
 //     from the stored packages, which R-NUGET-025 names too, is not built;
-//   - the task describe (SymbolIndexPort): every symbol package that waits and has no indexing job queued or running, because it was
-//     stored before the job existed or its job failed after its attempts;
+//   - the task describe (SymbolIndexPort): every symbol package that waits and has no indexing job queued or running, because its job
+//     failed after its attempts;
 //   - and what the gauge quader_nuget_symbol_index_lag_seconds reads: per local repository the age of the oldest package that waits.
 
 // ReindexJobKind is the reindex of a NuGet repository (queue index, coalesce, key "index:<repository id>", the key R-REPO-016 uses for a
@@ -187,8 +187,7 @@ func (s *Store) ReindexSymbols(ctx context.Context, repoID, after int64, limit i
 }
 
 // SymbolIndexPort is the NuGet symbol entry of the task describe (remotedescribe.Port, Q-NUGET-181): it queues the indexing job of
-// every symbol package that waits for it and has none queued or running, because it was stored before the job existed (Q-NUGET-60) or
-// its job failed after its attempts. A worker that starts queues the task while such a package exists, and the scheduler runs it once a
+// every symbol package that waits for it and has none queued or running, because its job failed after its attempts. A worker that starts queues the task while such a package exists, and the scheduler runs it once a
 // day, so no package waits forever and quader_nuget_symbol_index_lag_seconds cannot rise without bound. A package that ended with
 // index_error is not selected: only a reindex tries it again.
 type SymbolIndexPort struct{ S *Store }

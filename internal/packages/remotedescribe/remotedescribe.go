@@ -10,7 +10,7 @@
 // An Ansible Galaxy entry queues ansible-reindex (R-ANS-044, R-ANS-053, Q-ANS-99) for every local or remote Ansible Galaxy repository
 // with a version whose documentation or changelog an older generator made or never read: the reindex reads the stored archives.
 // A NuGet entry queues nuget-symbol-index (R-NUGET-021, Q-NUGET-181) for every symbol package that waits for its indexing without a
-// queued or running job: stored before the job existed, or its job failed after its attempts.
+// queued or running job: its job failed after its attempts.
 // An entry of internal/packages/dependents (dependents.Fill, api-and-ui.md R-API-086) writes the rows of who depends on what for every
 // version of npm, NuGet, Debian and Ansible Galaxy whose dependencies the current extractor has not read, from the formats' stored rows;
 // it queues no job and reports none queued, so the run's bounds are its batches.

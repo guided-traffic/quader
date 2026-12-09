@@ -33,7 +33,7 @@ type ItemNameFoldsPendingRow struct {
 	Path string
 }
 
-// The files whose folded name is not written yet (stored before migration 00214, or by a replica of an older release), at most
+// The files whose folded name is not written yet (rows a step added the column to or cleared, or a fixture inserted by SQL), at most
 // max_rows in id order through items_name_fold_pending: the migration Job's fill (TextFolds, Q-HA-511) folds them in Go.
 func (q *Queries) ItemNameFoldsPending(ctx context.Context, maxRows int32) ([]ItemNameFoldsPendingRow, error) {
 	rows, err := q.db.Query(ctx, itemNameFoldsPending, maxRows)

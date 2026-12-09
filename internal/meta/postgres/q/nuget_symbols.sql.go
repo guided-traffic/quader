@@ -384,7 +384,7 @@ type NuGetSymbolPackagesUnreachedRow struct {
 
 // The task describe's selection (R-NUGET-021, Q-NUGET-181): symbol packages after the cursor that wait for their indexing (no
 // indexed_at, so no index_error either) and have no indexing job queued or running, in version order, at most row_limit, with their
-// repository. They were stored before the job existed, or their job failed for good after its attempts; a package whose push queued
+// repository. Their job failed for good after its attempts, or a package was stored by SQL without one; a package whose push queued
 // its job is not selected while that job waits or runs. The pending rows are read through nuget_symbol_package_pending, the job by its
 // dedup key through job_one_active.
 func (q *Queries) NuGetSymbolPackagesUnreached(ctx context.Context, arg NuGetSymbolPackagesUnreachedParams) ([]NuGetSymbolPackagesUnreachedRow, error) {

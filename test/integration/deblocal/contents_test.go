@@ -141,8 +141,9 @@ func TestR_DEB_038_039_AnUploadedPackageShowsWhatItTellsAboutItself(t *testing.T
 		t.Errorf("the refused file is served: %d", a.Status)
 	}
 
-	// A file stored before the reader existed has no row: the task describe reads it without an upload. The run the scheduler queued on
-	// the new database (its latest due slot) ends before the rows go, so it cannot read the files again before the read of "pending".
+	// A file without a row of the current reader (its job ended after its attempts, or a raised reader): the task describe reads it
+	// without an upload. The run the scheduler queued on the new database (its latest due slot) ends before the rows go, so it cannot
+	// read the files again before the read of "pending".
 	eventually(t, 60*time.Second, "the scheduler's run of describe to end", func() bool {
 		return e.st.Number(`SELECT count(*) FROM job WHERE kind = 'describe' AND state IN ('queued', 'running')`) == 0
 	})
