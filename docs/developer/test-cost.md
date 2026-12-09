@@ -1764,3 +1764,52 @@ format's kit, two runs before → after at a load of about 28: npm 0.21, 0.26 �
 answers a refused `deploy` with the decision point's `403`, OCI's finish past its refusal (`201` and the blob written) and OCI's blob
 delete past its refusal each failed check 13; NuGet's refusal that prints the problem's title in place of the gate's text failed check 17,
 and the check 17 of the step before passed it.
+## 21. The mirror area's dispatch queue and its repeated engine tests, npm's virtual freshness (2026-12-09)
+
+Three changes of shard a, measured on the developer workstation (20 CPUs, other work running; the load average is named per run) [V]:
+each side's test binary compiled once and run through `test/integration/locked.sh`, seconds from `go test -json` (the mirror area
+before) and `--- PASS` lines (every other run).
+
+**The dispatch's own queue** ([architecture.md](../spec/architecture.md#q-arch-1106--the-tasks-that-queue-other-queues-work-have-a-queue-of-their-own)
+Q-ARCH-1106). The mirror's rig runs one worker that claimed `mirror` and `maintenance`; a fresh database's first scheduler tick queues
+the orphan sweep there, and every `mirror-dispatch` a test enqueued waited behind it. At a load of about 100 it waited past the passes'
+90 s (section 20); at normal load it cost every test that dispatches a few seconds. Six tests of the area, the base commit's binary and
+this one alternately, the same test source in both, at a load falling from 41 to 24: 28.6 and 30.9 s before, 13.6 and 15.0 after, about
+2.5 s a test (`TestR_REPO_051_NpmPublicRegistryFeed` 5.0 and 6.6 → 2.1 and 2.1, the failing upstream's test 5.1 and 4.6 → 1.8 and 1.8).
+The whole area: 220.1 s summed over its tests before (a load of 13 at the start), 174.7 after at 14 to 16 (60 tests each).
+
+**The engine's repeats** (format-readiness plan 3.13, the mirror's part). Each removed or merged test was read against what holds it now.
+Seconds: the previous change's binary and this one alternately, twice each, the tests of a group in one run, at a load of 19 to 24.
+
+| Test | Decision | What holds it now | Seconds [V] |
+|---|---|---|---:|
+| `TestR_REPO_053_AShutdownReleasesTheJobAndASecondEngineEndsThePass` (`lifecycle_test.go`, the fake upstream) | removed | `TestR_REPO_053_AShutdownReleasesThePassAndASecondProcessFetchesEveryTarballOnce` (`bound_test.go`): the job queued again with its attempt unchanged, the pass kept, no failure counted, a second process ends it, the job succeeded, and the stub's count of every tarball (once, twice only for those in flight), which the fake's "stored once" could not show; it took over the fake's one other assertion, the running job's attempt 1 before the stop. The release itself is also `TestR_REPO_053_AReleasedAttemptLeavesThePassForAnotherProcess` (`internal/mirror`, unit) | 4.97, 4.22 → 0 |
+| `TestR_REPO_053_AShutdownReleasesThePassAndASecondProcessFetchesEveryTarballOnce` | kept; 80 packages, the stop after 20 (200 and 50 before) | its assertions unchanged; R-REPO-053's acceptance criterion names the new sizes | 21.82, 22.38 → 10.52, 11.71 |
+| `TestR_REPO_053_AFailingUpstreamBacksOffAndARecoveryResetsTheCount` (`pass_test.go`, a fake lister) | removed | `TestR_REPO_053_AnUpstreamThatFailsEveryDiscoveryRequestBacksOffAndTheNextPassAfterItsRecoveryCompletes` (`failure_test.go`, the stub down), which took over its assertions: `next_pass_at` 60, 120 and 240 s ±20 % after `last_error_at`, the pass kept, `discovery_failed` recorded without a URL, no pass left running, three `mirror.pass_failed`, the recovery; the back-off's numbers are also `policy_test.go` (unit) | 2.90, 2.80 → 0 |
+| `TestR_REPO_053_AnUpstreamThatFails…` | kept, the fake's assertions added | the audit's count waits for the writer and 1.5 s more, which the removed test paid too | 3.45, 3.51 → 5.91, 4.69 |
+| `TestR_REPO_054_RetryAfterAsAnHTTPDate`, `TestR_REPO_054_AQuotaHeaderNamesTheWait` | merged | the two rows of `TestR_REPO_054_AWaitNamedAsADateOrAQuotaResetPausesThePassForThatLong`, every assertion kept; the date's row also holds the reason `too_many_requests`. The header parsing is also `TestParseRetryAfter` and `TestRateLimitOf` (`internal/proxy/upstream`, unit) | 5.66 + 5.39, 6.17 + 5.22 → 10.97, 10.96 |
+
+The three groups: 44.2 and 44.3 s before, 27.4 and 27.4 after, about −17 s, nearly all of it the shutdown's smaller stub and the fake's
+removed twin. The merge of the named waits saves no time (each row starts a rig of its own, and the waits are what the test costs); it
+removes the repeated steps.
+
+Kept, with the reason: the byte bound's two tests (the fake host announces sizes, the npm stub does not, Q-NPM-74), the throttle forms
+in seconds, SlowDown and the long wait (each asserts its own clock and metric), Ansible's and OCI's rate limits (their listers' class of
+request), the pause, the lost lease and the mode switch (only the fake host stops a fill at one path).
+
+**npm's virtual freshness.** R-NPM-030's 100 runs of a publish read through a virtual repository on another replica, with and without
+Valkey (`TestR_NPM_030_APublishToTheTarget…`, 18.8 s by the first section 18; 30.2 s here at a load of 29 to 38) run in the nightly only
+(`make test-performance`, `QUADER_PERF_GATE=1`). Per change: `TestR_ARCH_015_AnotherReplicaReadsTheRevisionAndTheDocumentOfAPublishAtOnce`
+(npm, store tier: another pool reads the raised `rev_seq` and the document of that revision after each of two publishes; 0.63 s) and
+`TestR_NPM_030_AVirtualDocumentAnotherReplicaHasCachedShowsAPublishAtOnce` (four publishes of a few bytes, Valkey stopped; 1.25 s).
+
+Per shard per push [I]: a about −17 s from npm (18.8 out, 1.9 in), about −17 s from the engine's repeats and about −2.5 s for each test
+of the mirror area that dispatches a pass (the area's sum 220.1 → 174.7 s above); the nightly's `test-performance` gains the npm test's
+19 to 30 s. Nothing here grows with the number of formats: the mirror area is format-independent, and the npm case is one format's.
+
+The grant index's build in four round trips ([authorization.md](../spec/authorization.md) R-AUTHZ-028) shows in no area's time at normal
+load: `ci` 211 → 234 s and `authz` 182 → 217 s whole, on one instance at a load of 26 to 31, per test ±3 to 7 s both ways [V]; what it
+changes shows only with the database throttled. The `ci` area's PostgreSQL and PgBouncer at 0.02 CPU, four changes of a grant mapping,
+the index of epoch 2 awaited on two replicas [V]: before, nineteen round trips of 0.3 to 2.4 s each, the index 15.1 and 16.5 s after the
+change and a replica that failed its start past the build's 10 s deadline; after, at a load of 17 to 24, sixteen builds of 0.5 to 2.9 s
+(median 1.4 s), the index 0.8 to 3.0 s after the change on both replicas, every round settled. A measurement, run once; no test.
