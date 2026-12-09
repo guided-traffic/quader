@@ -135,14 +135,18 @@ func TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]bool{"npm": true, "nuget": true, "oci": true, "deb": false, "generic": false}
+	// Ansible Galaxy has no public advisory source (Q-UI-1244); clamav is the scanner's signature database.
+	want := map[string]bool{"npm": true, "nuget": true, "oci": true, "deb": false, "generic": false, "ansible": false, "clamav": false}
 	seen := 0
 	for _, f := range body.Formats {
-		if w, ok := want[f.Name]; ok {
-			seen++
-			if f.VulnerabilityScanning != w {
-				t.Errorf("%s: vulnerabilityScanning = %v, want %v", f.Name, f.VulnerabilityScanning, w)
-			}
+		w, ok := want[f.Name]
+		if !ok {
+			t.Errorf("%s is not in this list: say whether its versions are matched against advisories (vulnerabilityScanning = %v)", f.Name, f.VulnerabilityScanning)
+			continue
+		}
+		seen++
+		if f.VulnerabilityScanning != w {
+			t.Errorf("%s: vulnerabilityScanning = %v, want %v", f.Name, f.VulnerabilityScanning, w)
 		}
 	}
 	if seen != len(want) {

@@ -39,6 +39,11 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 		},
 	}
 	reg := catalog.Default()
+	for _, e := range reg.List() {
+		if _, ok := cases[string(e.ID)]; e.InPackage != nil && !ok {
+			t.Errorf("%s judges path patterns and has no cases here", e.ID)
+		}
+	}
 	for id, c := range cases {
 		e, ok := reg.Lookup(id)
 		if !ok || e.InPackage == nil {
@@ -66,11 +71,16 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 // (Q-AUTHZ-343); kit check 10 holds each format's PackageDocumentPath to what it says. Today these are Debian and the ClamAV
 // definitions; every other format with package names has a document per package and takes path patterns as before.
 func TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath(t *testing.T) {
-	without := map[string]bool{"deb": true, "clamav": true}
+	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false}
 	reg := catalog.Default()
 	for _, e := range reg.List() {
-		if got := e.NoPackageDocument != ""; got != without[string(e.ID)] {
-			t.Errorf("%s: says its packages have no document: %v, want %v", e.ID, got, without[string(e.ID)])
+		want, ok := without[string(e.ID)]
+		if !ok {
+			t.Errorf("%s is not in this list: say whether its packages have a document", e.ID)
+			continue
+		}
+		if got := e.NoPackageDocument != ""; got != want {
+			t.Errorf("%s: says its packages have no document: %v, want %v", e.ID, got, want)
 		}
 	}
 }

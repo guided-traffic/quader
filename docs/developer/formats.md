@@ -786,10 +786,10 @@ and writes its row there.
    [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), the formats whose Dependencies block links and
    whose version page shows **Used by** ([packages.md](packages.md#who-depends-on-a-package), api-and-ui.md R-API-086, ADR-333).
    Add the package's line to the tree of R-ARCH-003 ([architecture.md](../spec/architecture.md)).
-   **Held:** the refusals of `Register` and the tests named above, each ranging over the registry; kit checks 11, 18, 22 and 24.
+   **Held:** the refusals of `Register` and the tests named above, each ranging over the registry (`TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon`
+   wants the cases of every format with a canon); kit checks 11, 18, 22 and 24.
    **Not held:** the tables of the documents (R-ARCH-003's tree, R-SIG-063's table, R-OPS-049's "The unit per format",
-   [The package view](#the-package-view), the cleanup text of the spec page); the row of `TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon`,
-   which ranges over its own rows (`Register` still refuses a remote format without a canon); the schema `<Format>Settings` in
+   [The package view](#the-package-view), the cleanup text of the spec page); the schema `<Format>Settings` in
    `api/openapi.yaml`, which [format_settings_test.go](../../internal/api/v1/format_settings_test.go) tests per format by name; the
    `runtimes.Fill` entry of `startRemoteDescribe`; the `ProbeHinter` code in the API's enum (from the enum on, the TypeScript build fails
    without its sentence); the unit tests of the probes and of `CleanupProtector`; `LINKED_DEPENDENCIES`.
@@ -844,10 +844,10 @@ and writes its row there.
    `notScannedText` of `views/repositories/content-shape.ts`, `CLIENTS` of `views/packages/used-by.ts`, the dependencies and facts of
    `views/packages/package-version-view.ts`, `views/repositories/leads-with-documentation.ts`, `views/packages/version-metadata.ts`, and
    `BASTION_FORMATS` of `bastion/data/formats.ts`. In the tests: the snippet IDs of `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture`,
-   the cases of `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage` and `TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath`,
-   the rows of `TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned`, the formats of `TestR_BAK_008_TheFormatsRegisterTheirPurgers` and
-   `TestR_NPM_047_TheFormatTablesAreAllData`.
-   **Not held:** each answers a default (no clients, the unknown icon, a neutral colour, npm's example, no case) or skips the format.
+   the formats of `TestR_BAK_008_TheFormatsRegisterTheirPurgers` and `TestR_NPM_047_TheFormatTablesAreAllData`.
+   **Held:** the cases of `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage` and `TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath`
+   and the rows of `TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned`, which fail for a registered format they do not list.
+   **Not held:** the rest answers a default (no clients, the unknown icon, a neutral colour, npm's example, no case) or skips the format.
 10. Update this page, [repositories.md](repositories.md) (the format registry section) and the README's pages table; name the requirement
     IDs in the tests, run `make coverage` and `go run ./internal/tools/coverage -links`.
     **Held:** `coverage -check` fails on stale output, `-links` on a broken link. **Not held:** the tables of these pages; a requirement

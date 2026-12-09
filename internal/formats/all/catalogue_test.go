@@ -71,13 +71,19 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 // the decision folds into (R-CUR-006): npm and Ansible Galaxy the SemVer text as given, NuGet its URL form (Q-CUR-3), Debian the
 // version as the index row has it, OCI the tag as given; a range, a tag where a version is meant, or an empty string is none.
 func TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon(t *testing.T) {
-	for id, cases := range map[formats.ID]map[string]string{ // input -> canonical, "" for refused
+	table := map[formats.ID]map[string]string{ // input -> canonical, "" for refused
 		"npm":     {"4.17.21": "4.17.21", "1.0.0-rc.1+build.5": "1.0.0-rc.1+build.5", "v1.0.0": "", "^1.0.0": "", "latest": "", "": ""},
 		"nuget":   {"1.0": "1.0.0", "1.0.0.0": "1.0.0", "01.2.0.0-RC.1+sha.9f2c": "1.2.0-rc.1", "1.0.0-Beta": "1.0.0-beta", "[1.0,2.0)": "", "": ""},
 		"oci":     {"latest": "latest", "v1.2.3": "v1.2.3", "sha256:" + fmt.Sprintf("%064d", 0): "", "-bad": "", "": ""},
 		"deb":     {"3.5.1-1+deb13u1": "3.5.1-1+deb13u1", "1:2.10-3": "1:2.10-3", "abc": "", "": ""},
 		"ansible": {"9.1.0": "9.1.0", "1.0.0-beta.1": "1.0.0-beta.1", "1.0": "", "": ""},
-	} {
+	}
+	for _, f := range formats.List() {
+		if d := f.Descriptor(); d.VersionCanon != nil && table[d.ID] == nil {
+			t.Errorf("%s declares a version canon and has no cases here", d.ID)
+		}
+	}
+	for id, cases := range table {
 		f, ok := formats.Lookup(string(id))
 		if !ok {
 			t.Fatalf("%s is not registered", id)
