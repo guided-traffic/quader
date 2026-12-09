@@ -229,8 +229,8 @@ export class FakeVulnerabilitiesApi extends VulnerabilitiesApi {
     internal: 1,
     notCovered: 2,
     notCoveredReasons: [
-      { state: 'format_not_scanned', count: 1 },
-      { state: 'unknown_upstream', count: 1 },
+      { state: 'format_not_scanned', count: 1, repositories: [] },
+      { state: 'unknown_upstream', count: 1, repositories: ['web/npm-remote'] },
     ],
   };
   sourceStates: VulnerabilitySourceState[] = [

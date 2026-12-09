@@ -204,7 +204,9 @@ func (s *Server) GetVulnerabilitySummary(w http.ResponseWriter, r *http.Request,
 	out.Coverage.Internal, out.Coverage.NotCovered = int(sum.Coverage.Internal), int(sum.Coverage.NotCovered)
 	out.Coverage.NotCoveredReasons = make([]gen.VulnerabilityCoverageReason, 0, len(sum.Coverage.NotCoveredBy))
 	for _, x := range sum.Coverage.NotCoveredBy {
-		out.Coverage.NotCoveredReasons = append(out.Coverage.NotCoveredReasons, gen.VulnerabilityCoverageReason{State: gen.VulnerabilityCheckState(x.State), Count: x.Count})
+		out.Coverage.NotCoveredReasons = append(out.Coverage.NotCoveredReasons, gen.VulnerabilityCoverageReason{
+			State: gen.VulnerabilityCheckState(x.State), Count: x.Count, Repositories: append([]string{}, x.Repositories...),
+		})
 	}
 	out.Data = make([]struct {
 		Ecosystem string                            `json:"ecosystem"`

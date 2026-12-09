@@ -446,6 +446,8 @@ export const DEB_FORMAT: FormatDescriptor = {
   systemOnly: false,
   signatureKinds: [{ name: 'release signature', role: 'registry' }],
   pathPatterns: false,
+  // Debian's advisories are not matched yet (internal/api/v1/registry_format_test.go).
+  vulnerabilityScanning: false,
 };
 
 /** The settings of the Ansible Galaxy format (internal/formats/ansible/settings.schema.json): two members, both for remote repositories. */
@@ -478,6 +480,8 @@ export const ANSIBLE_FORMAT: FormatDescriptor = {
   namespaces: { kind: 'namespace', separator: '.', marker: '', nested: false },
   displayName: 'Ansible Galaxy',
   clients: [{ id: 'ansible-galaxy', displayName: 'Ansible Galaxy (ansible-galaxy)' }],
+  // No public advisory source (Q-UI-1244).
+  vulnerabilityScanning: false,
   protocolBasePath: '/api/ansible/{project}/{key}/',
   upstreamPresets: [...ANSIBLE_PRESETS],
   settingsSchema: ANSIBLE_SETTINGS_SCHEMA,

@@ -22708,6 +22708,12 @@ export interface components {
             state: components["schemas"]["VulnerabilityCheckState"];
             /** Format: int64 */
             count: number;
+            /**
+             * @description For a reason the repository's own settings decide (`off_repository`, `not_matched`, `unknown_upstream`), the qualified names
+             *     of the first three of its repositories in byte order; `count` minus their number are the others. Empty for a reason of the
+             *     format or the installation (Q-VULN-345).
+             */
+            repositories: string[];
         };
         /** @description The open findings the caller can read (R-VULN-021). */
         VulnerabilitySummary: {

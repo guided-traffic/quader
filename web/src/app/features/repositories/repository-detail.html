@@ -489,6 +489,22 @@
         }
         <!-- <<< malware -->
 
+        <!-- The repository's vulnerability scanning (R-VULN-002, Q-UI-1880): a closed section on a local or remote repository of a format
+             with the vulnerability adapter, never a step of the creation flow; not on a system repository, whose member is fixed. The
+             report's reasons open it with #vulnerabilities (Q-UI-1881). -->
+        @if (vulnSettingsShown()) {
+          <quader-repository-vulnerabilities
+            [stored]="repo.vulnerabilities"
+            [remote]="repo.class === 'remote'"
+            [images]="repo.format === 'oci'"
+            [canChange]="managed() ? canNarrow() : canChange()"
+            [canWeaken]="canWeakenVulnerabilities()"
+            [saving]="vulnSaving()"
+            [failure]="vulnFailure()"
+            (save)="saveVulnerabilities($event)"
+          />
+        }
+
         <!-- The repository's signature gate and, on a remote, the fetch of the upstream's signatures (R-SIG-074, R-SIG-061, R-SIG-026):
              a detail of every repository, never a step of the creation flow; not on a system repository, whose members are the
              product's. -->

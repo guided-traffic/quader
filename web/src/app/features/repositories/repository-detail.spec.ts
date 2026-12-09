@@ -93,6 +93,23 @@ describe('Repository edit form', () => {
     expect(fake.deleteCalls.map((c) => c.key)).toEqual(['web/generic-local']);
   });
 
+  it('R-VULN-002 the section Vulnerability scanning is a closed detail of a scanned format and saves its member alone; a generic repository has none', async () => {
+    const r = await open(withNpmLocal(), 'npm-local');
+    const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
+    const section = r.root.querySelector('quader-repository-vulnerabilities')!;
+    expect(section.querySelector('button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('false');
+    await openSection(r.fixture, r.root, 'Vulnerability scanning');
+    section.querySelectorAll<HTMLInputElement>('.check-row input')[2]!.click();
+    await settle(r.fixture);
+    section.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    await settle(r.fixture);
+    expect(fake.patches.map((p) => p.patch)).toEqual([
+      { vulnerabilities: { enabled: true, matchPublicAdvisories: 'auto', blockMalicious: true, onMissingData: 'block' } },
+    ]);
+    const generic = await open();
+    expect(generic.root.querySelector('quader-repository-vulnerabilities')).toBeNull();
+  });
+
   it('R-UI-021 saving sends a merge patch of the changed members only, with the loaded ETag', async () => {
     const r = await open();
     const fake = r.get(RepositoriesApi) as FakeRepositoriesApi;
@@ -271,7 +288,7 @@ describe('Repository edit form', () => {
 
   it('R-UI-120 the settings have no section about the client: the guide is on Set up client of the repository\'s header', async () => {
     const r = await open(withNpmLocal(), 'npm-local');
-    expect(sectionHeadings(r.root)).toEqual(['npm settings', 'Access details', 'Malware scan', 'Signatures', 'Download links', 'Storage quota', 'Property sets', 'Administrator notes', 'Service accounts', 'Details', 'API', 'Advanced']);
+    expect(sectionHeadings(r.root)).toEqual(['npm settings', 'Access details', 'Malware scan', 'Vulnerability scanning', 'Signatures', 'Download links', 'Storage quota', 'Property sets', 'Administrator notes', 'Service accounts', 'Details', 'API', 'Advanced']);
     const guides = r.get(GuidesApi) as FakeGuidesApi;
     expect(guides.calls).toEqual([]);
     const consumer = await open((fake) => {

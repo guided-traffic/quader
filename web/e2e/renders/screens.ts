@@ -2001,6 +2001,42 @@ async function* malwareSection(page: Page): AsyncGenerator<string> {
   await page.unroute('**/api/v1/malware/switch');
 }
 
+/**
+ * The section **Vulnerability scanning** of a repository's settings (R-VULN-002, Q-UI-1880), opened by the fragment the report's reasons
+ * link with (Q-UI-1881): the defaults in the fields; for the project's Owner the loosening choices read-only with whom to ask. Then, for
+ * the administrator, the server's weakening refusal at the field it names, as it stands when the caller's capabilities changed after the
+ * page loaded; the answer is the walk's, so the seed's repository stays as it is.
+ */
+async function* vulnerabilitySection(page: Page): AsyncGenerator<string> {
+  const section = page.locator('main quader-repository-vulnerabilities');
+  await expect(section.locator('quader-disclosure button.toggle').first()).toHaveAttribute('aria-expanded', 'true');
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  yield '';
+  const never = section.locator('input[type="radio"][value="never"]');
+  if (await never.isDisabled()) return;
+  const stored = `**/api/v1/projects/${mainProject}/repositories/npm-internal`;
+  await page.route(stored, (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({
+          status: 403,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            type: 'about:blank',
+            title: 'Forbidden',
+            status: 403,
+            code: 'vulnerability_weakening_refused',
+            detail: 'Weakening the vulnerability scanning of a repository needs repositories:write-config or vulnerabilities:triage.',
+          }),
+        })
+      : route.fallback(),
+  );
+  await never.check();
+  await section.locator('button[type="submit"]').click();
+  await expect(section.locator('.field-error')).toBeVisible();
+  yield 'refused';
+  await page.unroute(stored);
+}
+
 // >>> download-links
 /** Opens the closed section that the component `host` is, found by its tag and not its heading, and waits for its fold to end. */
 async function openSectionOf(page: Page, host: string): Promise<void> {
@@ -3730,25 +3766,19 @@ async function* disabledVersion(page: Page): AsyncGenerator<string> {
 }
 
 /**
- * A version the vulnerability gate blocks (R-VULN-015, Q-UI-1882): first in one repository that holds it, where the head's Install
- * leaves it out and keeps the others; then in every one, where the head has no button and one sentence under the facts says why while
- * the banner "Blocked in" names them. The render database blocks no version, so the report is answered in the browser.
+ * A version the vulnerability gate blocks (R-VULN-015, Q-UI-1882) in every repository that holds it: the head has no Install and one
+ * sentence under the facts says why while the banner "Blocked in" names them. The seed's version is held by one repository, so the case
+ * of a block in one of several, where the menu keeps the others, is the unit test's (version-command.spec.ts). The render database
+ * blocks no version, so the report is answered in the browser.
  */
 async function* blockedVersion(page: Page): AsyncGenerator<string> {
   const report = `**/api/v1/packages/*/versions/${gradedPackage.version}/vulnerabilities`;
   await answerWith(page, report, (b) => ({
     ...b,
-    repositories: (b['repositories'] as Record<string, unknown>[]).map((r, i) => (i === 0 ? { ...r, blocked: true, blockReason: 'triage' } : r)),
-  }));
-  await expect(page.locator('main .banner-warning').first()).toBeVisible();
-  yield 'one';
-  await page.unroute(report);
-  await answerWith(page, report, (b) => ({
-    ...b,
     repositories: (b['repositories'] as Record<string, unknown>[]).map((r) => ({ ...r, blocked: true, blockReason: 'triage' })),
   }));
   await expect(page.locator('main [data-testid="install-blocked"]')).toBeVisible();
-  yield 'every';
+  yield '';
   await page.unroute(report);
 }
 
@@ -3909,12 +3939,14 @@ async function* staleAdvisories(page: Page): AsyncGenerator<string> {
     coverage: {
       ...(b['coverage'] as Record<string, number>),
       pendingDatabase: 1,
-      // Why the repositories are not covered (Q-UI-1870): three reasons, the plural and the singular.
+      // Why the repositories are not covered (Q-UI-1870): three reasons, the plural and the singular. The repository's own switch names
+      // it, a link to its settings for the administrator and plain text for the plain user; the installation's reason links to the
+      // advisory sources for the administrator only (Q-UI-1881).
       notCovered: 4,
       notCoveredReasons: [
-        { state: 'format_not_scanned', count: 2 },
-        { state: 'ecosystem_not_imported', count: 1 },
-        { state: 'unknown_upstream', count: 1 },
+        { state: 'format_not_scanned', count: 2, repositories: [] },
+        { state: 'ecosystem_not_imported', count: 1, repositories: [] },
+        { state: 'off_repository', count: 1, repositories: [`${mainProject}/npm-internal`] },
       ],
     },
     data: [
@@ -4975,6 +5007,14 @@ export const screens: readonly Screen[] = [
   { id: 'project-usage-caller', path: `${P}/usage/user/${kinds.power}`, kinds: owners, walk: usageDetailWalk },
   { id: 'repository-settings-restricted', path: `${P}/repositories/npm-internal/settings`, kinds: owners, walk: restrictedSettings },
   // The strict repository's section Malware scan (R-MAL-020): its Owner may not switch it off, an administrator may.
+  {
+    id: 'repository-settings-vulnerabilities',
+    path: `${P}/repositories/npm-internal/settings#vulnerabilities`,
+    kinds: owners,
+    walk: vulnerabilitySection,
+    expected: [{ match: /^PATCH \/api\/v1\/projects\/[^/]+\/repositories\/npm-internal answered 403$/, why: 'the weakening refusal the walk answers' }],
+    de: true,
+  },
   { id: 'repository-settings-malware', path: `${P}/repositories/${malwarePackage.repo}/settings`, kinds: owners, walk: malwareSection, de: true },
   // >>> download-links
   // The repository's section Download links (R-UI-201): the installation's switch off and on, and a format not every client of which checks.

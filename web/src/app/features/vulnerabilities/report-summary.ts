@@ -11,6 +11,7 @@ import {
   VulnerabilitySummary,
 } from '../../api/vulnerabilities-api';
 import { SessionStore } from '../../core/session-store';
+import { splitRef } from '../../api/refs';
 import { VULN_CONTEXT } from './vuln-context';
 import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
@@ -30,11 +31,27 @@ export interface SummaryCount {
   readonly query: Readonly<Record<string, string | readonly string[]>>;
 }
 
-/** One reason of the repositories that are not covered, as the coverage line lists it (Q-VULN-343, Q-UI-1870). */
+/** A repository a reason names (Q-VULN-345): its qualified name, and the address of its section Vulnerability scanning where the reader may change it. */
+export interface ReasonRepository {
+  readonly name: string;
+  readonly link: readonly string[] | null;
+}
+
+/**
+ * One reason of the repositories that are not covered, as the coverage line lists it (Q-VULN-343, Q-UI-1881): for a reason the
+ * repository's own settings decide, the repositories the summary names and how many more it holds; for a reason of the installation,
+ * whether the reader may open the advisory sources.
+ */
 export interface CoverageReason {
   readonly state: VulnerabilityCheckState;
   readonly text: string;
+  readonly repositories: readonly ReasonRepository[];
+  readonly more: number;
+  readonly sources: boolean;
 }
+
+/** The reasons of the installation, which the advisory sources' page states (Q-UI-1881): what the configuration imports and switches. */
+const INSTALLATION_REASONS: readonly VulnerabilityCheckState[] = ['off_installation', 'ecosystem_not_imported'];
 
 /** A line of the banner about the advisory data of one ecosystem. */
 export interface DataNotice {
@@ -120,7 +137,26 @@ export interface DataNotice {
         @if (reasons().length > 0) {
           <ul class="vuln-coverage-reasons" aria-label="Why repositories are not covered" i18n-aria-label="@@vuln.coverage.reasons-label">
             @for (r of reasons(); track r.state) {
-              <li>{{ r.text }}</li>
+              <li>
+                {{ r.text }}@if (r.repositories.length > 0) {:
+                  <span class="vuln-reason-repositories" translate="no"
+                    >@for (repo of r.repositories; track repo.name; let last = $last) {
+                      @if (repo.link; as link) {
+                        <a [routerLink]="link" fragment="vulnerabilities">{{ repo.name }}</a>
+                      } @else {
+                        <span>{{ repo.name }}</span>
+                      }
+                      @if (!last) {, }
+                    }</span
+                  >
+                  @if (r.more > 0) {
+                    &ngsp;<span>{{ moreText(r.more) }}</span>
+                  }
+                }
+                @if (r.sources) {.
+                  <a routerLink="/admin/advisory-sources" i18n="@@vuln.banner.sources">Open the advisory sources</a>
+                }
+              </li>
             }
           </ul>
         }
@@ -251,13 +287,35 @@ export class ReportSummary {
   });
 
   /**
-   * Why the repositories of "N not covered" are not covered, in the server's order (the most first, Q-VULN-343): one short line each.
-   * None of the reasons has a page where a reader acts on it, so none is a link (Q-UI-1870): a format without the adapter is no setting,
-   * the installation's switches are configuration keys, and a repository's own switch and matching are set through the API.
+   * Why the repositories of "N not covered" are not covered, in the server's order (the most first, Q-VULN-343): one short line each
+   * (Q-UI-1881). A reason the repository's own settings decide names the repositories the summary names (Q-VULN-345), each a link to its
+   * section **Vulnerability scanning** for a reader who may change it, else its name; a reason of the installation leads a holder of
+   * `settings:read` to the advisory sources, and a plain reader reads the sentence alone, since nothing of the admin area is theirs. A
+   * format without the adapter is no setting and links nowhere.
    */
   protected readonly reasons = computed<readonly CoverageReason[]>(() =>
-    (valueOf(this.summary)?.coverage.notCoveredReasons ?? []).map((r) => ({ state: r.state, text: notCoveredReasonText(r.state, r.count) })),
+    (valueOf(this.summary)?.coverage.notCoveredReasons ?? []).map((r) => {
+      const names = r.repositories ?? [];
+      return {
+        state: r.state,
+        text: notCoveredReasonText(r.state, r.count),
+        repositories: names.map((name) => ({ name, link: this.settingsLink(name) })),
+        more: names.length > 0 ? Math.max(0, r.count - names.length) : 0,
+        sources: INSTALLATION_REASONS.includes(r.state) && this.canSources(),
+      };
+    }),
   );
+
+  /** The settings page of a repository the reader may change, else null (R-AUTHZ-026: the capability or the project's Owner). */
+  private settingsLink(name: string): readonly string[] | null {
+    const { project, key } = splitRef(name);
+    return this.session.canWriteRepositories(project) ? ['/projects', project, 'repositories', key, 'settings'] : null;
+  }
+
+  /** "and 2 more" after the names of a reason. */
+  protected moreText(n: number): string {
+    return $localize`:@@vuln.coverage.reason.more:and ${n}:count:\u00a0more`;
+  }
 }
 
 /**

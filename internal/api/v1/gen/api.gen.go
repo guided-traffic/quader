@@ -27163,6 +27163,11 @@ type VulnerabilityCheckState string
 type VulnerabilityCoverageReason struct {
 	Count int64 `json:"count"`
 
+	// Repositories For a reason the repository's own settings decide (`off_repository`, `not_matched`, `unknown_upstream`), the qualified names
+	// of the first three of its repositories in byte order; `count` minus their number are the others. Empty for a reason of the
+	// format or the installation (Q-VULN-345).
+	Repositories []string `json:"repositories"`
+
 	// State Whether a version is checked for vulnerabilities and, when it is not, why and what comes (R-VULN-039, Q-VULN-274): the one state
 	// every list cell, the version page's card and the security screens say, in the reader's language. `checked`: evaluated, the grade
 	// says the rest. Waits and is checked without anyone's act: `queued` (an image waits for its scan), `scanning` (a call of the scanner

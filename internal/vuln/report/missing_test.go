@@ -108,6 +108,29 @@ func TestR_VULN_021_TheReasonsAddUpToTheRepositoriesNotCovered(t *testing.T) {
 	}
 }
 
+// R-VULN-021, Q-VULN-345: a reason the repository's own settings decide names its first three repositories in byte order, so that the
+// report leads to their settings; a reason of the format or the installation names none. Unit, microseconds; no data.
+func TestR_VULN_021_AReasonOfTheRepositorysSettingsNamesItsRepositories(t *testing.T) {
+	var c Coverage
+	for _, name := range []string{"web/npm-old", "ops/npm-a", "web/npm-b", "ops/npm-c"} {
+		c.addNamed(vuln.EvaluationNotCovered, vuln.CheckOffRepository, "npm", name)
+	}
+	c.addNamed(vuln.EvaluationNotCovered, vuln.CheckUnknownUpstream, "npm", "web/npm-mirror")
+	c.addNamed(vuln.EvaluationNotCovered, vuln.CheckFormatNotScanned, "", "web/files")
+	c.addNamed(vuln.EvaluationNotCovered, vuln.CheckEcosystemNotImported, "NuGet", "web/nuget")
+	c.addNamed(vuln.EvaluationEvaluated, vuln.CheckChecked, "npm", "web/npm")
+	c.sortReasons()
+	want := []CoverageReason{
+		{State: vuln.CheckOffRepository, Count: 4, Repositories: []string{"ops/npm-a", "ops/npm-c", "web/npm-b"}},
+		{State: vuln.CheckFormatNotScanned, Count: 1},
+		{State: vuln.CheckEcosystemNotImported, Count: 1},
+		{State: vuln.CheckUnknownUpstream, Count: 1, Repositories: []string{"web/npm-mirror"}},
+	}
+	if !reflect.DeepEqual(c.NotCoveredBy, want) {
+		t.Errorf("%+v, want %+v", c.NotCoveredBy, want)
+	}
+}
+
 // R-VULN-015, R-VULN-020: the version view holds an image as the gate of its pull does, while a platform image's detection has never
 // finished, and names the cause an operator must act on first. Unit, microseconds.
 func TestR_VULN_020_AnImageVersionNamesWhatItsPullIsMissing(t *testing.T) {

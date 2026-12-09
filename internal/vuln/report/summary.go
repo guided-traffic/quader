@@ -28,10 +28,23 @@ type Coverage struct {
 	NotCoveredBy []CoverageReason
 }
 
-// CoverageReason is one reason of the repositories that are not covered, with how many it holds.
+// CoverageReason is one reason of the repositories that are not covered, with how many it holds and, for a reason the repository's
+// own settings decide, the qualified names of the first reasonNames of them in byte order (Q-VULN-345).
 type CoverageReason struct {
-	State vuln.CheckState
-	Count int64
+	State        vuln.CheckState
+	Count        int64
+	Repositories []string
+}
+
+// reasonNames is how many repositories a reason names: enough to lead a reader to the settings that change it, bounded whatever the
+// installation holds (Q-VULN-345).
+const reasonNames = 3
+
+// settingReason reports whether the repository's own settings decide the reason, so that its settings page changes it: its scanning
+// switched off, matchPublicAdvisories never, or a remote's upstream that is no public registry under auto (Q-VULN-345). A format
+// without the adapter and the installation's switches are no setting of the repository.
+func settingReason(s vuln.CheckState) bool {
+	return s == vuln.CheckOffRepository || s == vuln.CheckNotMatched || s == vuln.CheckUnknownUpstream
 }
 
 // notCoveredRank is the place of a state in the order in which coverOf decides why a repository is not covered (what it is, the
@@ -54,8 +67,9 @@ func notCoveredRank(s vuln.CheckState) int {
 	return 6
 }
 
-// add counts one repository of the ecosystem by its evaluation state and, for one that is not covered, by the state that says why.
-func (c *Coverage) add(e vuln.Evaluation, state vuln.CheckState, ecosystem string) {
+// add counts one repository of the ecosystem by its evaluation state and, for one that is not covered, by the state that says why. It
+// answers the index of that reason in NotCoveredBy, -1 for a repository that is covered.
+func (c *Coverage) add(e vuln.Evaluation, state vuln.CheckState, ecosystem string) int {
 	switch {
 	case e == vuln.EvaluationEvaluated:
 		c.Evaluated++
@@ -70,15 +84,30 @@ func (c *Coverage) add(e vuln.Evaluation, state vuln.CheckState, ecosystem strin
 		for i := range c.NotCoveredBy {
 			if c.NotCoveredBy[i].State == state {
 				c.NotCoveredBy[i].Count++
-				return
+				return i
 			}
 		}
 		c.NotCoveredBy = append(c.NotCoveredBy, CoverageReason{State: state, Count: 1})
+		return len(c.NotCoveredBy) - 1
+	}
+	return -1
+}
+
+// addNamed counts the repository as add does and, for a reason its own settings decide, keeps its qualified name (Q-VULN-345).
+func (c *Coverage) addNamed(e vuln.Evaluation, state vuln.CheckState, ecosystem, name string) {
+	if i := c.add(e, state, ecosystem); i >= 0 && settingReason(state) {
+		c.NotCoveredBy[i].Repositories = append(c.NotCoveredBy[i].Repositories, name)
 	}
 }
 
-// sortReasons orders NotCoveredBy: the most repositories first, a tie by notCoveredRank.
+// sortReasons orders NotCoveredBy: the most repositories first, a tie by notCoveredRank. A reason's names keep the first reasonNames
+// in byte order.
 func (c *Coverage) sortReasons() {
+	for i := range c.NotCoveredBy {
+		names := c.NotCoveredBy[i].Repositories
+		slices.Sort(names)
+		c.NotCoveredBy[i].Repositories = names[:min(len(names), reasonNames)]
+	}
 	slices.SortStableFunc(c.NotCoveredBy, func(a, b CoverageReason) int {
 		if a.Count != b.Count {
 			return cmp.Compare(b.Count, a.Count)
@@ -139,7 +168,7 @@ func (s *Service) Summary(ctx context.Context, sc Scope, f store.Filter) (Summar
 			continue
 		}
 		e, state := s.coverage(ctx, r, "", data)
-		out.Coverage.add(e, state, r.VulnerabilityEcosystem())
+		out.Coverage.addNamed(e, state, r.VulnerabilityEcosystem(), r.Name.String())
 	}
 	out.Coverage.sortReasons()
 	for _, eco := range s.ecosystems(data) {

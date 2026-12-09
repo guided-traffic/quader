@@ -45736,11 +45736,19 @@ components:
     VulnerabilityCoverageReason:
       type: object
       additionalProperties: false
-      required: [state, count]
+      required: [state, count, repositories]
       description: A reason why repositories are not covered, with how many it holds (R-VULN-021, Q-VULN-343).
       properties:
         state: {$ref: "#/components/schemas/VulnerabilityCheckState"}
         count: {type: integer, format: int64}
+        repositories:
+          type: array
+          maxItems: 3
+          description: |
+            For a reason the repository's own settings decide (`off_repository`, `not_matched`, `unknown_upstream`), the qualified names
+            of the first three of its repositories in byte order; `count` minus their number are the others. Empty for a reason of the
+            format or the installation (Q-VULN-345).
+          items: {type: string}
     VulnerabilitySummary:
       type: object
       additionalProperties: false

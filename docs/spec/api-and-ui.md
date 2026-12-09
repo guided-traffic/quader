@@ -7940,7 +7940,11 @@ The settings page follows the style guide's settings pages: one column of at mos
 5. Closed: **Mirror** (status above the settings, R-UI-021, and the format's `mirror` member), **<Display name> settings**, **Access
    details** (include and exclude patterns, Hide existence; of a remote only Hide existence, R-CUR-002, and none on a well-known remote,
    whose Hide existence is the product's), **Names** (a local repository of a format with claims: its manual claims and their
-   reservations, below), **Administrator notes**, **Signatures** (the background fetch of a remote and
+   reservations, below), **Administrator notes**, **Malware scan** (R-MAL-020), **Vulnerability scanning** (a local or remote
+   repository of a format with the vulnerability adapter, not a system repository: the member `vulnerabilities` of
+   [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-002, opened by the fragment `#vulnerabilities`,
+   [Q-UI-1880](#q-ui-1880--a-repositorys-vulnerability-scanning-is-a-closed-section-of-its-settings-its-defaults-in-the-fields)),
+   **Signatures** (the background fetch of a remote and
    the gate **Only artifacts with a verified signature can be downloaded from this repository**, [signatures.md](signatures.md)
    R-SIG-040 and R-SIG-074), **Download links** (every repository but a system repository: the repository's opt-out of
    signed links, disabled with its reason where it cannot act, R-UI-201, Q-UI-956), **Signing keys** and **Indexes** (Debian local and virtual), **Import tasks** and **Tombstones**
@@ -27755,6 +27759,8 @@ summary now answers the reasons (`notCoveredReasons`); the question is their sha
 open in it, one per line. A link is offered only where a page exists on which the reader can change the reason; none does today: a format
 without the adapter is no setting, the installation's switches are keys of the configuration file, and a repository's own switch and its
 `matchPublicAdvisories` are set through the API only, no screen edits them. A reason gets its link in the change that builds that page.
+That change came with the section **Vulnerability scanning** (Q-UI-1880): the reasons link since
+[Q-UI-1881](#q-ui-1881--a-reason-a-repositorys-settings-decide-links-to-them-an-installations-reason-to-the-advisory-sources-for-an-administrator).
 
 **Applied in the spec:** [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-022. Code:
 [report-summary.ts](../../web/src/app/features/vulnerabilities/report-summary.ts) (`reasons`, `notCoveredReasonText`),
@@ -37610,6 +37616,60 @@ projects" it read as a project of the caller's.
 
 **Choice:** (a). **Applied in the spec:** R-UI-190. Code:
 [project-switcher.ts](../../web/src/app/features/projects/project-switcher.ts).
+### Q-UI-1880 · A repository's vulnerability scanning is a closed section of its settings, its defaults in the fields
+
+Status: **Decided by the development agent** on 2026-12-09; it stands until the owner objects.
+
+Context: the member `vulnerabilities` of a repository ([vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-002) was settable
+through the API only, so the reasons of the report's coverage line that a repository's own settings decide (`off_repository`,
+`not_matched`, `unknown_upstream`) had no page to lead to (Q-UI-1870). The member holds four values; an Owner of the project may
+strengthen them and not weaken them (Q-VULN-69).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A closed section **Vulnerability scanning** of the settings page after **Malware scan**, on a local or remote repository of a format with the adapter (`vulnerabilityScanning` of the format list), not on a system repository: a check box for `enabled`, the three values of `matchPublicAdvisories` as choices with a sentence each (what `auto` checks differs for a local repository, a remote and a repository of images), the check boxes **Block malicious packages** and **Block versions that cannot be checked yet** (`onMissingData`); each field holds its stored value or its default; its own **Save changes** sends the member whole (chosen) | `quader-repository-vulnerabilities` | Details on demand (R-UI-067): the plain path is untouched, a default is a value in its field; the form of the section **Malware scan** beside it; the fragment `#vulnerabilities` opens it, so a reason can link to it | One section more on the page |
+| (b) The fields in the creation form | A step of creating | Set once at the start | An expert's setting in the plain path, which the owner's rule forbids |
+| (c) A page of its own under the repository | A route | Room for more | A page for four values; the settings page is where a repository's settings are |
+
+**Choice:** (a). **What a writer who may not weaken sees:** a writer without `repositories:write-config` and `vulnerabilities:triage` (a
+project's Owner) sees each value that stands at its blocking side read-only, with the tooltip "Only an administrator or someone who
+triages vulnerabilities can loosen this.", and the choices of `matchPublicAdvisories` that apply fewer advisories disabled with that
+sentence under them; a change towards blocking stays open. So the `403 vulnerability_weakening_refused` of the API is not met by surprise,
+and when the server answers it anyway (the capabilities changed meanwhile) the sentence stands at each field the edit loosened; a field's
+`422` stands at its field and every other refusal above the fields. **No confirmation dialog** for a loosening: the API asks none, and the
+section **Malware scan** beside it has none; the audit event carries `block: lifted` (R-VULN-002). While `enabled` is off the other fields
+are disabled: they act on nothing.
+
+**Applied in the spec:** R-UI-087, [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-002. Code:
+[repository-vulnerabilities.ts](../../web/src/app/features/repositories/repository-vulnerabilities.ts) (`weakenedMembers`,
+`vulnerabilitySettingsOf`), `vulnSettingsShown` and `saveVulnerabilities` of
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts). Tests: `repository-vulnerabilities.spec.ts` and the
+case of the section in `repository-detail.spec.ts` (Vitest).
+
+### Q-UI-1881 · A reason a repository's settings decide links to them, an installation's reason to the advisory sources for an administrator
+
+Status: **Decided by the development agent** on 2026-12-09, revising the choice of
+[Q-UI-1870](#q-ui-1870--why-repositories-are-not-covered-is-a-short-list-under-the-coverage-line-without-links) ("no reason is a link")
+in the change that builds the page it waited for (Q-UI-1880); it stands until the owner objects.
+
+Context: Q-UI-1870 gave a reason its link once a page exists on which the reader can change it. The repository's settings now have the
+section **Vulnerability scanning**; the installation's reasons (`off_installation`, `ecosystem_not_imported`) are keys of the
+configuration file, which the advisory sources page (`/admin/advisory-sources`, `settings:read`) names; `format_not_scanned` is changed by
+no setting.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A reason of the repository's settings names its repositories, at most three, each a link to its settings' section `#vulnerabilities` for a reader who may change that repository (`canWriteRepositories` of its project) and plain text for any other, then "and N more"; an installation's reason ends in the link **Advisory sources** for a holder of `settings:read` only (chosen) | Needs the names from the summary ([vulnerability-scanning.md](vulnerability-scanning.md) Q-VULN-345) | Leads straight to the setting; a plain reader is never led into the admin area (the owner's rule); bounded whatever the installation holds | Three names of what may be more |
+| (b) The reason links to the report filtered to those repositories | A filter | One link | The list filters findings, and a repository that is not covered has none; it leads nowhere the reason changes |
+| (c) Every name of the reason | All of them | Complete | A line that grows with the installation |
+
+**Choice:** (a). The names are the qualified names (`<project>/<repository>`) in byte order, of repositories the reader can read; a reader
+who reads the line without the right to change a repository reads its name without a link.
+
+**Applied in the spec:** [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-022. Code: `reasons` and `settingsLink` of
+[report-summary.ts](../../web/src/app/features/vulnerabilities/report-summary.ts). Test: the reasons' cases of
+`vulnerability-report.spec.ts` (Vitest).
+
 ### Q-UI-1882 · A repository the vulnerability gate blocks the version in offers no install command for it
 
 Status: **Decided by the development agent** on 2026-12-09, revising the last sentence of

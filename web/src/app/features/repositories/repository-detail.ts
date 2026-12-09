@@ -76,6 +76,7 @@ import { MemberState, stateBadge, systemLevelSentence } from '../upstream/upstre
 import { repositoryWarningText } from './repository-warnings';
 import { MalwareSwitchStore } from '../../core/malware-switch';
 import { RepositoryMalwareSection } from './repository-malware';
+import { RepositoryVulnerabilitiesSection, VulnerabilitySettings } from './repository-vulnerabilities';
 import { RepositorySignaturesSection, SignatureSettingsChange } from './repository-signatures';
 import { RepositoryNamesSection } from './repository-names';
 // >>> download-links
@@ -132,6 +133,7 @@ type LazySection = 'deb-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombs
     RepositoryLimitsSection,
     RepositoryPropertySets,
     RepositoryMalwareSection,
+    RepositoryVulnerabilitiesSection,
     RepositoryNamesSection,
     RepositorySignaturesSection,
     RepositoryVisibilityBlock,
@@ -913,6 +915,46 @@ export class RepositoryDetail implements HasUnsavedChanges {
       this.malwareFailure.set(asApiError(e));
     } finally {
       this.malwareSaving.set(false);
+    }
+  }
+
+  // ---- The vulnerability scanning's settings (R-VULN-002, Q-UI-1880) ----
+
+  /**
+   * The section on a local or remote repository of a format with the vulnerability adapter (the server answers `not_applicable` for a
+   * virtual one and for another format); a system repository's member is the product's.
+   */
+  protected readonly vulnSettingsShown = computed(() => {
+    const repo = this.stored();
+    return !!repo && repo.class !== 'virtual' && this.format()?.vulnerabilityScanning === true && !this.systemRepository();
+  });
+  /** Loosening it is a weakening (R-VULN-002, Q-VULN-69): the capabilities that may, which a project Owner does not hold. */
+  protected readonly canWeakenVulnerabilities = computed(
+    () => this.session.has('repositories:write-config') || this.session.has('vulnerabilities:triage'),
+  );
+  protected readonly vulnSaving = signal(false);
+  protected readonly vulnFailure = signal<ApiError | null>(null);
+
+  /**
+   * Stores the member `vulnerabilities` whole with the loaded `ETag`; the patch carries that member only, so other unsaved edits stay.
+   * A refusal (`403 vulnerability_weakening_refused`, a field's `422`, a 412) stands in the section.
+   */
+  protected async saveVulnerabilities(member: Required<VulnerabilitySettings>): Promise<void> {
+    if (this.vulnSaving() || !this.stored()) return;
+    this.vulnSaving.set(true);
+    this.vulnFailure.set(null);
+    try {
+      const saved = await this.api.patch(this.ref(), { vulnerabilities: { ...member } }, this.etag);
+      this.takeStored(saved.value, saved.etag);
+      this.notifier.status(
+        member.enabled
+          ? $localize`:@@repo.vuln.saved-on:The vulnerability scanning of this repository is saved.`
+          : $localize`:@@repo.vuln.saved-off:This repository's versions are no longer checked for vulnerabilities.`,
+      );
+    } catch (e) {
+      this.vulnFailure.set(asApiError(e));
+    } finally {
+      this.vulnSaving.set(false);
     }
   }
 
