@@ -1,3 +1,4 @@
+import { FormatName, unnamedFormat } from '../../shared/per-format';
 import { leadsWithDocumentation } from './leads-with-documentation';
 
 export { leadsWithDocumentation } from './leads-with-documentation';
@@ -63,16 +64,23 @@ export interface ContentShape {
  * packages and releases, and the matching is not built (Q-DEB-26); a file has no package identity an advisory could name.
  */
 export function notScannedText(format: string | null | undefined): string {
-  switch (format) {
+  const f = format as FormatName;
+  switch (f) {
     case 'ansible':
       return $localize`:@@repo.content.no-scanning.ansible:Collections are not checked for vulnerabilities: no public advisory source lists Ansible collections by version.`;
     case 'deb':
       return $localize`:@@repo.content.no-scanning.deb:Debian packages are not checked for vulnerabilities yet: Debian's advisories name source packages and releases, and matching a package against them is not built yet.`;
     case 'generic':
       return $localize`:@@repo.content.no-scanning.generic:Files are not checked for vulnerabilities: a file has no package name and version that an advisory could name.`;
+    case 'npm':
+    case 'nuget':
+    case 'oci':
+    case 'clamav':
+      break;
     default:
-      return $localize`:@@repo.content.no-scanning:This package type is not scanned for vulnerabilities yet.`;
+      unnamedFormat(f);
   }
+  return $localize`:@@repo.content.no-scanning:This package type is not scanned for vulnerabilities yet.`;
 }
 
 /**

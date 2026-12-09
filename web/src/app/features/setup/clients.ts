@@ -1,3 +1,5 @@
+import { FormatName, perFormat } from '../../shared/per-format';
+
 /** A package-manager client the setup dialog and the install panel offer for a format. */
 export interface ClientChoice {
   /** The value of the `client` parameter of R-API-030. */
@@ -21,7 +23,7 @@ export interface ClientChoice {
  * one source format, so they are one client (R-DEB-029). Ansible Galaxy offers ansible-galaxy (R-ANS-025). A generic repository
  * offers curl, wget and PowerShell's Invoke-WebRequest, the clients a file is downloaded and uploaded with (R-GENERIC-017).
  */
-export const FORMAT_CLIENTS: Readonly<Record<string, readonly ClientChoice[]>> = {
+export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
     { id: 'curl', label: 'curl', tab: 'curl' },
     { id: 'wget', label: 'wget', tab: 'wget' },
@@ -49,7 +51,7 @@ export const FORMAT_CLIENTS: Readonly<Record<string, readonly ClientChoice[]>> =
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {
-  return FORMAT_CLIENTS[format] ?? [];
+  return perFormat(FORMAT_CLIENTS, format, []);
 }
 
 /**

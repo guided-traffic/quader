@@ -3,13 +3,23 @@
  * top bar's search among them) ask it on the first page, the content's words load with the pages that show content.
  */
 
+import { FormatName, perFormat } from '../../shared/per-format';
+
 /**
- * The formats whose packages lead with their documentation (R-UI-218): documentation that belongs to the format and is regularly
- * present is what a package's name opens. One line per format: a format joins by its key here.
+ * Whether a format's packages lead with their documentation (R-UI-218): documentation that belongs to the format and is regularly
+ * present is what a package's name opens.
  */
-const LEADS_WITH_DOCUMENTATION: ReadonlySet<string> = new Set(['ansible', 'npm', 'nuget']);
+const LEADS_WITH_DOCUMENTATION: Readonly<Record<FormatName, boolean>> = {
+  ansible: true,
+  npm: true,
+  nuget: true,
+  deb: false,
+  oci: false,
+  generic: false,
+  clamav: false,
+};
 
 /** Whether the packages of `format` lead with their documentation (R-UI-218): the routes and the links ask it without a shape. */
 export function leadsWithDocumentation(format: string | null | undefined): boolean {
-  return !!format && LEADS_WITH_DOCUMENTATION.has(format);
+  return perFormat(LEADS_WITH_DOCUMENTATION, format, false);
 }

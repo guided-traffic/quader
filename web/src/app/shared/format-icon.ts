@@ -1,4 +1,5 @@
 import { Component, computed, input } from '@angular/core';
+import { FormatName, perFormat } from './per-format';
 import { Tooltip } from './ui/tooltip';
 
 /**
@@ -45,7 +46,7 @@ function custom(letter: string, pending: boolean): FormatIcon {
  * | `clamav` | custom, pending | no permission recorded for ClamAV's logo |
  * | `generic` | custom | plain files have no brand |
  */
-const FORMAT_ICONS: Readonly<Record<string, FormatIcon>> = {
+const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
   deb: logo('formats/deb/openlogo-nd.svg', null, true),
   nuget: logo('formats/nuget/nuget.svg', 'formats/nuget/nuget_96_mono_w.png'),
   oci: logo('formats/oci/oci-icon-color.svg', 'formats/oci/oci-icon-white.svg'),
@@ -55,12 +56,12 @@ const FORMAT_ICONS: Readonly<Record<string, FormatIcon>> = {
   generic: custom('', false),
 };
 
-/** A format the table does not name: the box without a letter; whether it has a logo nobody has looked at. */
+/** A key the format enum does not know: the box without a letter. */
 const UNKNOWN: FormatIcon = custom('', false);
 
-/** The one function that decides a format's icon. The UI knows no list of formats (FMT-001): a format not named here gets the bare box. */
+/** The one function that decides a format's icon. */
 export function formatIcon(name: string): FormatIcon {
-  return Object.hasOwn(FORMAT_ICONS, name) ? FORMAT_ICONS[name]! : UNKNOWN;
+  return perFormat(FORMAT_ICONS, name, UNKNOWN);
 }
 
 /**

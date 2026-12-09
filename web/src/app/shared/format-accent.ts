@@ -1,21 +1,24 @@
+import { FormatName, perFormat } from './per-format';
+
+/** Whether a format has a pair of its own in `_tokens.scss`. */
+const OWN_ACCENT: Readonly<Record<FormatName, boolean>> = {
+  npm: true,
+  oci: true,
+  nuget: true,
+  deb: true,
+  ansible: true,
+  generic: true,
+  clamav: false,
+};
+
 /**
  * A format's accent (Q-UI-803): the one colour a format adds to Quader's pictures, a pair of a light and a dark value in
  * `_tokens.scss` (`--quader-format-accent-<format>`). It is used only inside a picture, the parcels and the glyph of the flow on
- * **Set up client** and the line over a code window's tab; the page's own controls and text keep the app's palette. The UI knows no
- * list of formats (FMT-001): a format not named here takes the neutral pair, so a new format looks right before it has one.
+ * **Set up client** and the line over a code window's tab; the page's own controls and text keep the app's palette. A format without
+ * a pair of its own takes the neutral pair.
  */
 export function formatAccent(format: string | null | undefined): string {
-  switch (format) {
-    case 'npm':
-    case 'oci':
-    case 'nuget':
-    case 'deb':
-    case 'ansible':
-    case 'generic':
-      return `var(--quader-format-accent-${format})`;
-    default:
-      return 'var(--quader-format-accent)';
-  }
+  return perFormat(OWN_ACCENT, format, false) ? `var(--quader-format-accent-${format})` : 'var(--quader-format-accent)';
 }
 
 /**

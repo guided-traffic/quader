@@ -113,6 +113,7 @@ import {
 } from './clamav-definitions';
 import { Loading } from '../../shared/ui/loading';
 import { Help } from '../../shared/ui/help';
+import { FormatName, perFormat, unnamedFormat } from '../../shared/per-format';
 
 /** Two answers name the same version. */
 function sameVersion(a: { id: string; version: string } | undefined, b: { id: string; version: string } | undefined): boolean {
@@ -134,10 +135,18 @@ export type VersionTab =
 /** The content routes of the system repositories, `/api/v1/projects/upstream/repositories/<key>/content/` (R-API-025, Q-UI-898). */
 const SYSTEM_CONTENT = systemRepositoryNames().map((name) => contentPath(name, ''));
 /**
- * The formats whose dependencies name packages of the same format, which the block links where a repository that holds the version
+ * Whether a format's dependencies name packages of the same format, which the block links where a repository that holds the version
  * holds them.
  */
-const LINKED_DEPENDENCIES: ReadonlySet<string> = new Set(['npm', 'nuget', 'ansible', 'deb']);
+const LINKED_DEPENDENCIES: Readonly<Record<FormatName, boolean>> = {
+  npm: true,
+  nuget: true,
+  ansible: true,
+  deb: true,
+  oci: false,
+  generic: false,
+  clamav: false,
+};
 /** How many dependencies of a version the read asks about; a name past the bound stays text. */
 const MAX_DEPENDENCY_LOOKUPS = 60;
 /** How many of the newest versions the switch in the head lists before its link to all of them (Q-UI-1243). */
@@ -504,7 +513,8 @@ export class PackageVersionView {
    */
   protected readonly dependencies = computed<readonly DependencyGroup[]>(() => {
     const m = this.metadata();
-    switch (this.detail()?.format) {
+    const f = this.detail()?.format as FormatName;
+    switch (f) {
       case 'npm':
         return npmDependencies(m);
       case 'nuget':
@@ -521,7 +531,11 @@ export class PackageVersionView {
         }));
         return entries.length > 0 ? [{ label: null, entries, text: null }] : [];
       }
+      case 'generic':
+      case 'clamav':
+        return [];
       default:
+        unnamedFormat(f);
         return [];
     }
   });
@@ -534,7 +548,7 @@ export class PackageVersionView {
   protected readonly usedByName = $localize`:@@pkg.used-by.heading:Used by`;
   protected readonly usedByHelp = $localize`:@@pkg.used-by.help:Each package by its newest version that uses this version. A mark shows where its range asks for another version or cannot be read.`;
   protected readonly usedBy = computed(
-    () => this.dependents() && LINKED_DEPENDENCIES.has(this.detail()?.format ?? '') && this.role() === null,
+    () => this.dependents() && perFormat(LINKED_DEPENDENCIES, this.detail()?.format, false) && this.role() === null,
   );
   /** The package's normalized name, which the filter of the package list takes; the address's name until the package has answered. */
   protected readonly packageKey = computed(() => this.pkg()?.key ?? this.name());
@@ -549,7 +563,9 @@ export class PackageVersionView {
    */
   protected readonly packageFacts = computed<readonly [string, string][]>(() => {
     const d = this.detail();
-    switch (d?.format) {
+    if (!d) return [];
+    const f = d.format as FormatName;
+    switch (f) {
       case 'npm':
         return npmFacts(d.metadata);
       case 'nuget':
@@ -560,7 +576,11 @@ export class PackageVersionView {
         return ansibleFacts(d);
       case 'oci':
         return imageFactList(d.metadata);
+      case 'generic':
+      case 'clamav':
+        return [];
       default:
+        unnamedFormat(f);
         return [];
     }
   });
@@ -840,7 +860,7 @@ export class PackageVersionView {
   private readonly dependencyNames = computed(
     () => {
       const d = this.detail();
-      if (!d || !LINKED_DEPENDENCIES.has(d.format)) return undefined;
+      if (!d || !perFormat(LINKED_DEPENDENCIES, d.format, false)) return undefined;
       const names = dependencyNames(this.dependencies()).slice(0, MAX_DEPENDENCY_LOOKUPS);
       const repositories = d.repositories.map((r) => r.key);
       return names.length > 0 && repositories.length > 0 ? { format: d.format, names, repositories } : undefined;

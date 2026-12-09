@@ -10,6 +10,7 @@ import { versionCommands } from '../../features/packages/package-links';
 import { MalwareMark } from '../../shared/malware/malware-mark';
 import { MalwareSignaturesStore } from '../../core/malware-signatures';
 import { Tooltip } from '../../shared/ui/tooltip';
+import { FormatName, perFormat } from '../../shared/per-format';
 
 /** A part of a relation as the section writes it: the kind in the format's word, the name asked for where it is another, the range. */
 export interface RelationPart {
@@ -28,8 +29,16 @@ export interface RelationLine {
   readonly tip: string;
 }
 
-/** The client whose reading of a range decides (Q-API-490), as the sentence of an unread range names it. */
-const CLIENTS: Readonly<Record<string, string>> = { npm: 'npm', nuget: 'NuGet', deb: 'APT', ansible: 'ansible-galaxy' };
+/** The client whose reading of a range decides (Q-API-490), as the sentence of an unread range names it; null: the format's key. */
+const CLIENTS: Readonly<Record<FormatName, string | null>> = {
+  npm: 'npm',
+  nuget: 'NuGet',
+  deb: 'APT',
+  ansible: 'ansible-galaxy',
+  oci: null,
+  generic: null,
+  clamav: null,
+};
 
 /**
  * The relations of a dependent as the section writes them, each its non-empty parts: the kind (NuGet and Ansible Galaxy have one list
@@ -56,7 +65,7 @@ export function relationsOf(p: PackageDependent, name: string, version: string):
       return { parts, mark: 'other' as const, tip };
     }
     if (r.holds === 'unknown') {
-      const client = CLIENTS[p.format] ?? p.format;
+      const client = perFormat(CLIENTS, p.format, null) ?? p.format;
       return {
         parts,
         mark: 'unread' as const,

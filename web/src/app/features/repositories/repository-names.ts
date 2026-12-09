@@ -12,6 +12,7 @@ import { ErrorSummary, SummaryItem, fieldMessage } from '../../shared/field-erro
 import { asApiError } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { Disclosure } from '../../shared/ui/disclosure';
+import { FormatName, perFormat } from '../../shared/per-format';
 import { Loading } from '../../shared/ui/loading';
 import { PrincipalField, choiceFromRef } from '../../shared/ui/principal-field';
 import { NameRow, RowField, autoCount, holdsGlobal, inputOf, newRow, rowFieldOf, rowsOf, sameClaims } from './names-model';
@@ -19,13 +20,15 @@ import { ownerPicker } from './owner-picker';
 import { repositoryWarningText } from './repository-warnings';
 import { ShadowingConfirm } from './shadowing-dialog';
 
-/** The example of a pattern per format (R-REPO-023): what a team's prefix looks like there. */
-const EXAMPLES: Readonly<Record<string, string>> = {
+/** The example of a pattern per format (R-REPO-023): what a team's prefix looks like there; null where the format has no claims. */
+const EXAMPLES: Readonly<Record<FormatName, string | null>> = {
   npm: '@acme/*',
   nuget: 'Acme.*',
   oci: 'team/**',
   ansible: 'acme.*',
   deb: 'acme-*',
+  generic: null,
+  clamav: null,
 };
 
 /** The sentence of a refused owner or reservation, in the screen's language (R-UI-214); else the field's message. */
@@ -312,7 +315,7 @@ export class RepositoryNamesSection {
   protected readonly editable = computed(() => this.canEdit() && !this.globalLocked());
   protected readonly autoClaimed = computed(() => autoCount(this.claims() ?? []));
   protected readonly patternHint = computed(() => {
-    const example = EXAMPLES[this.format()] ?? EXAMPLES['npm']!;
+    const example = perFormat(EXAMPLES, this.format(), null) ?? EXAMPLES.npm!;
     return $localize`:@@repo.names.pattern-hint:A name, or the start of names followed by * or **, such as ${example}:example:.`;
   });
 

@@ -695,7 +695,7 @@ the item store, [oci.md](oci.md#upload-sessions-r-stor-011); the in-memory host 
 ## How to add a format
 
 The one checklist; [repositories.md](repositories.md#how-to-add-a-format) and [e2e.md](e2e.md#what-a-new-format-adds-to-the-tests) point here.
-Each step ends with what fails when it is missed. **Held** names the test, the kit check or the refusal of `Register` (a refusal panics
+Each step ends with what fails when it is missed. **Held** names the test, the kit check, the build or the refusal of `Register` (a refusal panics
 at init, so every test binary that imports `formats/all` fails); a kit check holds a format only through its conformance test of step 6.
 **Not held** fails nothing: a list that ranges over its own rows, a default a new format falls into, a table in a document.
 A format's phase states what it costs per tier against [the budget of today's formats](test-cost.md#17-what-a-format-costs-per-tier-2026-12-09)
@@ -782,7 +782,7 @@ and writes its row there.
    sample, or names `NoDependencies` in its View fixture (kit check 11 fails otherwise). With dependencies it also adds its extractor and
    `DependencySource` in `internal/formatdata/<id>`, the `Source` in `dependencySources` of
    [wire_remote_describe.go](../../internal/app/wire_remote_describe.go) (`TestR_API_086_EveryFormatWithDependenciesHasItsRangeAndItsSource`
-   fails otherwise), and its ID to `LINKED_DEPENDENCIES` of
+   fails otherwise), and its value `true` in `LINKED_DEPENDENCIES` of
    [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), the formats whose Dependencies block links and
    whose version page shows **Used by** ([packages.md](packages.md#who-depends-on-a-package), api-and-ui.md R-API-086, ADR-333).
    Add the package's line to the tree of R-ARCH-003 ([architecture.md](../spec/architecture.md)).
@@ -790,11 +790,10 @@ and writes its row there.
    wants the cases of every format with a canon); the schema `<Format>Settings` by
    `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember`, the runtimes' source in `runtimeSources()` by
    `TestR_VULN_038_EveryFormatThatDeclaresRuntimesHasItsSource`, a `ProbeHinter` code in the API's enum by
-   `TestEveryFormatsProbeHintCodeIsInTheAPIEnum` (from the enum on, the TypeScript build fails without its sentence); kit checks 11, 18,
-   22 and 24.
+   `TestEveryFormatsProbeHintCodeIsInTheAPIEnum` (from the enum on, the TypeScript build fails without its sentence); `LINKED_DEPENDENCIES`
+   by the web's build (step 9); kit checks 11, 18, 22 and 24.
    **Not held:** the tables of the documents (R-ARCH-003's tree, R-SIG-063's table, R-OPS-049's "The unit per format",
-   [The package view](#the-package-view), the cleanup text of the spec page); the unit tests of the probes and of `CleanupProtector`;
-   `LINKED_DEPENDENCIES`.
+   [The package view](#the-package-view), the cleanup text of the spec page); the unit tests of the probes and of `CleanupProtector`.
 3. If it has side tables: add the migration ([database.md](database.md)), the port interface in the format package, the implementation in
    `internal/formatdata/<id>` (domain layer, sqlc statements in `queries/`), and its constructor in `formatPorts` in
    [wire_formats.go](../../internal/app/wire_formats.go). With side tables or without, a format with the class `remote` registers a purger in `internal/backup/fixup`
@@ -842,17 +841,20 @@ and writes its row there.
    package: `CheckBastionBinary` of the archtest names the chain if anything does, whatever the format
    ([bastion.md](bastion.md#what-to-have-in-your-head-first)).
    **Held:** `CheckBastionBinary`, `TestR_BAS_050_EveryFormatsReadRoutesReachTheReadFlow`. **Not held:** the error-shape constant and its case.
-9. The lists of the screens and of the tests that a new format falls through by a default. In [web/src](../../web/src): `FORMAT_CLIENTS`
-   of `features/setup/clients.ts`, `shared/format-icon.ts`, `formatAccent` of `shared/format-accent.ts`, `EXAMPLES` of
-   `features/repositories/repository-names.ts`, `capsOf` of `features/cleanup/cleanup-model.ts`, `notCoveredText` and `sectionExample`
-   of `features/repositories/upstream/upstream-words.ts`, the README sets of `features/repositories/upstream/upstream-docs.ts`,
-   `notScannedText` of `views/repositories/content-shape.ts`, `CLIENTS` of `views/packages/used-by.ts`, the dependencies and facts of
-   `views/packages/package-version-view.ts`, `views/repositories/leads-with-documentation.ts`, `views/packages/version-metadata.ts`, and
-   `BASTION_FORMATS` of `bastion/data/formats.ts`.
-   **Held:** the snippet IDs of every registered format, which `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture` renders into the UI's
-   fixture (`-update-snippet-ids`); the cases of `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage` and `TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath`
+9. The lists of the screens. In [web/src](../../web/src) every table and switch over a format's key is typed by the API's enum of
+   step 5 (`FormatName`, or `RemoteFormatName` for an upstream's words) through [per-format.ts](../../web/src/app/shared/per-format.ts),
+   so the web's build fails until each names the format: `FORMAT_CLIENTS` of `features/setup/clients.ts`, `shared/format-icon.ts`,
+   `formatAccent` of `shared/format-accent.ts`, `EXAMPLES` of `features/repositories/repository-names.ts`, `capsOf` of
+   `features/cleanup/cleanup-model.ts`, `notCoveredText` and `sectionExample` of `features/repositories/upstream/upstream-words.ts`, the
+   README table and the dependencies' headings of `features/repositories/upstream/upstream-docs.ts`, `notScannedText` of
+   `views/repositories/content-shape.ts`, `CLIENTS` of `views/packages/used-by.ts`, the linked dependencies, the dependencies and the
+   facts of `views/packages/package-version-view.ts`, `views/repositories/leads-with-documentation.ts`, `CASE_FOLDED` of
+   `views/packages/version-metadata.ts`, and the Bastion's `BASTION_FORMATS` of `bastion/data/formats.ts`. A format with nothing of its
+   own writes so: `[]`, `false`, `null`, or a `case` that falls to the general answer.
+   **Held:** these lists by `ng build` of `make web-embed` (job `web (Angular)`; `ng test` does not check types); the snippet IDs of every
+   registered format, which `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture` renders into the UI's fixture (`-update-snippet-ids`);
+   the cases of `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage` and `TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath`
    and the rows of `TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned`, which fail for a registered format they do not list.
-   **Not held:** the rest answers a default (no clients, the unknown icon, a neutral colour, npm's example, no case) or skips the format.
 10. Update this page, [repositories.md](repositories.md) (the format registry section) and the README's pages table; name the requirement
     IDs in the tests, run `make coverage` and `go run ./internal/tools/coverage -links`.
     **Held:** `coverage -check` fails on stale output, `-links` on a broken link. **Not held:** the tables of these pages; a requirement

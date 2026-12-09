@@ -7,6 +7,7 @@ import { ErrorNotice } from '../../../shared/error-notice';
 import { asApiError } from '../../../shared/paged-resource';
 import { Disclosure } from '../../../shared/ui/disclosure';
 import { Loading } from '../../../shared/ui/loading';
+import { RemoteFormatName, perFormat, unnamedFormat } from '../../../shared/per-format';
 import { EXTERNAL_REL, safeHttpUrl } from '../../packages/package-links';
 import { PackageTags } from '../../../views/packages/package-tags';
 import { DependencyList, VersionLinks } from '../../../views/packages/version-facts';
@@ -65,25 +66,36 @@ export function aboutDependencies(about: UpstreamAbout | null | undefined, forma
     list.push({ alternatives: [{ name: d.name, written: d.name, qualifiers: d.range ?? '' }], mark: null });
     groups.set(key, list);
   }
+  const f = format as RemoteFormatName;
   const label = (group: string): string | null => {
-    switch (format) {
+    switch (f) {
       case 'npm':
         return group === 'peer' ? 'peerDependencies' : group === 'optional' ? 'optionalDependencies' : 'dependencies';
       case 'nuget':
         return group !== '' ? group : $localize`:@@pkg.meta.all-frameworks:All frameworks`;
+      case 'ansible':
+      case 'deb':
+      case 'oci':
+        return null;
       default:
+        unnamedFormat(f);
         return null;
     }
   };
   return [...groups.entries()].map(([group, entries]) => ({ label: label(group), entries, text: null }));
 }
 
-/** The formats whose upstream serves a README the tab reads (R-CUR-028): npm, NuGet, Ansible Galaxy. */
-const README_FORMATS: ReadonlySet<string> = new Set(['npm', 'nuget', 'ansible']);
-
-/** The formats whose upstream keeps a README per version, so the tab switches back through them: NuGet, Ansible Galaxy. npm's registry
- * keeps the latest version's only (R-CUR-028, Q-CUR-261). */
-const PER_VERSION_README: ReadonlySet<string> = new Set(['nuget', 'ansible']);
+/**
+ * Whether a format's upstream serves a README the tab reads (R-CUR-028), and whether it keeps one per version, so the tab switches back
+ * through them: npm's registry keeps the latest version's only (Q-CUR-261).
+ */
+const README: Readonly<Record<RemoteFormatName, 'none' | 'latest' | 'per-version'>> = {
+  npm: 'latest',
+  nuget: 'per-version',
+  ansible: 'per-version',
+  deb: 'none',
+  oci: 'none',
+};
 
 /** The height a README shows before **Show the whole README**: the versions stay within reach (R-UI-215, Q-UI-1340). */
 export const README_CLIP_REM = 24;
@@ -136,12 +148,12 @@ export class UpstreamDocs {
 
   protected readonly format = computed(() => this.actions.format());
   /** The format's upstream serves a README, so a package without one, or a reader without the wiki, is told there is none. */
-  protected readonly readmeFormat = computed(() => README_FORMATS.has(this.format()));
+  protected readonly readmeFormat = computed(() => perFormat(README, this.format(), 'none') !== 'none');
   /** The version whose README is read: the picked one, else the newest. */
   protected readonly readmeVersion = computed(() => this.picked() ?? this.about()?.version ?? null);
   /** The versions the README switches through, the newest first: where the upstream keeps a README per version, more than one. */
   protected readonly choices = computed(() => {
-    if (!PER_VERSION_README.has(this.format())) return [];
+    if (perFormat(README, this.format(), 'none') !== 'per-version') return [];
     const newest = this.about()?.version;
     const all = [...new Set([...(newest ? [newest] : []), ...this.versions()])];
     return all.length > 1 ? all : [];

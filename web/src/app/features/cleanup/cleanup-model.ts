@@ -7,6 +7,7 @@ import {
   CleanupScope,
   CleanupSpec,
 } from '../../api/cleanup-api';
+import { FormatName, perFormat } from '../../shared/per-format';
 import { formatTime } from '../../shared/time-format';
 import { formatSize } from '../packages/format-size';
 
@@ -28,26 +29,22 @@ export interface ConditionCaps {
 /**
  * The conditions each format offers, as the server decides them (`checkConditions` of internal/cleanup/validate.go): generic has files,
  * not versions; Debian (the owner's answer "a" to O3 of W-82) and the ClamAV definitions have no release line; Debian has no
- * pre-releases, so the condition would select nothing. A format this table does not know is offered what every versioned format
+ * pre-releases, so the condition would select nothing. A key the format enum does not know is offered what every versioned format
  * answers, without the release lines: the server refuses what it cannot answer, and the editor never offers a condition that selects
  * the wrong versions.
  */
+const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
+  generic: { versioned: false, lines: false, prereleases: false },
+  deb: { versioned: true, lines: false, prereleases: false },
+  clamav: { versioned: true, lines: false, prereleases: false },
+  npm: { versioned: true, lines: true, prereleases: true },
+  nuget: { versioned: true, lines: true, prereleases: true },
+  ansible: { versioned: true, lines: true, prereleases: true },
+  oci: { versioned: true, lines: true, prereleases: true },
+};
+
 export function capsOf(format: string): ConditionCaps {
-  switch (format) {
-    case 'generic':
-      return { versioned: false, lines: false, prereleases: false };
-    case 'deb':
-      return { versioned: true, lines: false, prereleases: false };
-    case 'clamav':
-      return { versioned: true, lines: false, prereleases: false };
-    case 'npm':
-    case 'nuget':
-    case 'ansible':
-    case 'oci':
-      return { versioned: true, lines: true, prereleases: true };
-    default:
-      return { versioned: true, lines: false, prereleases: true };
-  }
+  return perFormat(CAPS, format, { versioned: true, lines: false, prereleases: true });
 }
 
 /** What every one of several formats answers to: an instance-wide rule offers a condition only where each of its formats does. */

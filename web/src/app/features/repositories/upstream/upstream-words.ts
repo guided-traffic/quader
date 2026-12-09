@@ -1,6 +1,7 @@
 import { ApiError } from '../../../api/problem';
 import { notScannedText } from '../../../views/repositories/content-shape';
 import { DeliveryDecision, UpstreamCatalogue, UpstreamVerdict } from '../../../api/upstream-catalogue-api';
+import { RemoteFormatName, perFormat, unnamedFormat } from '../../../shared/per-format';
 import { formatTime } from '../../../shared/time-format';
 
 /** The delivery mode of a remote repository (R-CUR-001). */
@@ -262,32 +263,34 @@ export function verdictText(v: UpstreamVerdict): string | null {
  * in the words of every other screen (Q-UI-1244); an OCI image is analysed only once its platforms are stored.
  */
 export function notCoveredText(format: string): string {
-  switch (format) {
+  const f = format as RemoteFormatName;
+  switch (f) {
     // The format's reason, the sentence of the version's page and the repository's content (Q-UI-1244, R-UI-221).
     case 'deb':
     case 'ansible':
-      return notScannedText(format);
+      return notScannedText(f);
     case 'oci':
       return $localize`:@@upstream.verdict.not-covered.oci:An image is analysed for vulnerabilities once its platforms are stored.`;
+    case 'npm':
+    case 'nuget':
+      break;
     default:
-      return $localize`:@@upstream.verdict.not-covered:This repository's versions are not analysed for vulnerabilities.`;
+      unnamedFormat(f);
   }
+  return $localize`:@@upstream.verdict.not-covered:This repository's versions are not analysed for vulnerabilities.`;
 }
 
 /** An example of a sub-section in the format's names (the rule list's hint, R-CUR-001's terms). */
+const SECTION_EXAMPLES: Readonly<Record<RemoteFormatName, string>> = {
+  npm: '@acme/*',
+  nuget: 'Contoso.*',
+  oci: 'library/*',
+  ansible: 'community.*',
+  deb: 'lib*',
+};
+
 export function sectionExample(format: string): string {
-  switch (format) {
-    case 'nuget':
-      return 'Contoso.*';
-    case 'oci':
-      return 'library/*';
-    case 'ansible':
-      return 'community.*';
-    case 'deb':
-      return 'lib*';
-    default:
-      return '@acme/*';
-  }
+  return perFormat(SECTION_EXAMPLES, format, SECTION_EXAMPLES.npm);
 }
 
 /** The time of day `seconds` from now in the reader's form of a time (R-UI-250): "10:42:07". */

@@ -1,6 +1,7 @@
 import { PackageVersion } from '../../api/packages-api';
 import { formatSize } from '../../features/packages/format-size';
 import { safeHttpUrl } from '../../features/packages/package-links';
+import { FormatName, perFormat } from '../../shared/per-format';
 
 /** The words of a NuGet reason of a deprecation, as Visual Studio says them (R-API-085). */
 export function deprecationReasonText(reason: string): string {
@@ -427,8 +428,16 @@ export function dependencyNames(groups: readonly DependencyGroup[]): string[] {
   return [...new Set(groups.flatMap((g) => g.entries.flatMap((e) => e.alternatives.map((a) => a.name))))];
 }
 
-/** The formats whose package names are the same in any case: NuGet's IDs and Ansible Galaxy's names, which the server folds. */
-const CASE_FOLDED: ReadonlySet<string> = new Set(['nuget', 'ansible']);
+/** Whether a format's package names are the same in any case: NuGet's IDs and Ansible Galaxy's names, which the server folds. */
+const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
+  nuget: true,
+  ansible: true,
+  npm: false,
+  deb: false,
+  oci: false,
+  generic: false,
+  clamav: false,
+};
 
 /**
  * The dependency names, as the version writes them, of the packages a read answered (R-UI-221): a name matches a package by its name or
@@ -440,7 +449,7 @@ export function heldNames(
   answered: readonly { readonly name: string; readonly key?: string }[],
 ): ReadonlySet<string> {
   const known = new Set(answered.flatMap((p) => (p.key === undefined ? [p.name] : [p.name, p.key])));
-  const fold = CASE_FOLDED.has(format);
+  const fold = perFormat(CASE_FOLDED, format, false);
   return new Set(asked.filter((n) => known.has(n) || (fold && known.has(n.toLowerCase()))));
 }
 
