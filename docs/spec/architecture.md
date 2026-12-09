@@ -10791,7 +10791,7 @@ R-ARCH-024 cancels the handlers of the jobs 11 s before the shutdown deadline (Q
 
 **Rationale:** the fence belongs to the job that holds the lease (Q-ARCH-287). The development agent would revisit it if the framework gave handlers a token to write under.
 
-**Applied in the spec:** R-REPO-053 (drain and restart, crash and failover), R-ARCH-024. Code: `pass.go` (`run`), `queries/mirror.sql`. Tests: `TestR_REPO_053_AReleasedAttemptLeavesThePassForAnotherProcess`, integration `TestR_REPO_053_AShutdownReleasesTheJobAndASecondEngineEndsThePass`, `TestR_REPO_053_ALostLeaseIsContinuedByTheNextDispatchAndTheOldFenceWritesNothing`.
+**Applied in the spec:** R-REPO-053 (drain and restart, crash and failover), R-ARCH-024. Code: `pass.go` (`run`), `queries/mirror.sql`. Tests: `TestR_REPO_053_AReleasedAttemptLeavesThePassForAnotherProcess`, integration `TestR_REPO_053_AShutdownReleasesThePassAndASecondProcessFetchesEveryTarballOnce`, `TestR_REPO_053_ALostLeaseIsContinuedByTheNextDispatchAndTheOldFenceWritesNothing`.
 
 ### Q-ARCH-314 · The engine's time and randomness are interfaces of its options, and a test replaces the host through the composition root
 

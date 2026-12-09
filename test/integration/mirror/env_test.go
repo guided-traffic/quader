@@ -90,8 +90,6 @@ type world struct {
 
 	namesCalls atomic.Int64
 	planCalls  atomic.Int64
-	// discoveryErr is the error MirrorNames returns while set.
-	discoveryErr atomic.Pointer[error]
 }
 
 func newWorld(n int) *world {
@@ -122,9 +120,6 @@ func (w *world) MirrorMethods(context.Context, discover.Upstream) ([]discover.Me
 
 func (w *world) MirrorNames(_ context.Context, _ discover.Upstream, _ discover.PageRequest) (discover.Page, error) {
 	w.namesCalls.Add(1)
-	if e := w.discoveryErr.Load(); e != nil {
-		return discover.Page{}, *e
-	}
 	return discover.Page{Names: append([]string(nil), w.names...), Done: true, Cursor: json.RawMessage(`{"seq":1}`)}, nil
 }
 

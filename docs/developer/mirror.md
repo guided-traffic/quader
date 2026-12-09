@@ -263,17 +263,20 @@ database.
 Built by the integration wave against the real formats and the counting stubs; the exit criteria E6b.2 to E6b.5 at the integration level. The
 engine-level tests with the fake host ([pass_test.go](../../test/integration/mirror/pass_test.go), [lifecycle_test.go](../../test/integration/mirror/lifecycle_test.go))
 stay: they prove the fence, the lost lease, the pause and the mode switch at the statements; the files below add what the real stack adds.
+A behaviour is tested once in the area: the shutdown and the back-off of a failing upstream, which the engine-level tests repeated step for
+step, are in `bound_test.go` and `failure_test.go` alone, where the stub counts the upstream's requests, and the forms of a named wait are
+the rows of one test.
 
 | File | Requirement | What it proves |
 |---|---|---|
 | [rig_test.go](../../test/integration/mirror/rig_test.go) | | the rig: the stack, the stub behind a recorder, the replicas, the waits |
 | [npm_test.go](../../test/integration/mirror/npm_test.go) | R-REPO-051, [npm.md](../spec/formats/npm.md#mirror-discovery) | the public registry's `feed` (the requests to the replication host, no credential there, the key range, the incremental pass from the stored sequence, a deleted change and a read that answers 404), `names` on a private registry with a held package, `latest` pinned under `maxVersionsPerPackage`, the version bounds, a pattern change that makes the next pass full, a held package the feed missed |
 | [nuget_test.go](../../test/integration/mirror/nuget_test.go) | R-REPO-051, [nuget.md](../spec/formats/nuget.md#mirror-discovery) | the catalog read in full and after the cursor, a `PackageDelete` refreshing the version list, the truncated search listing and its note, exact IDs, the mirrored version served with the stub stopped |
-| [throttle_test.go](../../test/integration/mirror/throttle_test.go) | R-REPO-054, R-REPO-057 | `Retry-After` in seconds and as a date, `503` SlowDown three times in a row, `403` with `X-RateLimit-Remaining: 0`, `Retry-After: 3600` ending the job deferred and the continuation an hour on; the window, `quader_remote_upstream_up`, a client read during the wait, `flight_role: mirror` in the upstream log |
-| [bound_test.go](../../test/integration/mirror/bound_test.go) | R-REPO-052, R-REPO-053 | the byte bound with a 30 MiB stub (`bound_reached`, one event, a client fetch of an unstored version, the raise to 64 MiB), the release at shutdown after 50 of 200 packages and a second process that ends the pass |
+| [throttle_test.go](../../test/integration/mirror/throttle_test.go) | R-REPO-054, R-REPO-057 | `Retry-After` in seconds; as a date and `403` with `X-RateLimit-Remaining: 0` as the rows of one test; `503` SlowDown three times in a row, `Retry-After: 3600` ending the job deferred and the continuation an hour on; the window, `quader_remote_upstream_up`, a client read during the wait, `flight_role: mirror` in the upstream log |
+| [bound_test.go](../../test/integration/mirror/bound_test.go) | R-REPO-052, R-REPO-053 | the byte bound with a 30 MiB stub (`bound_reached`, one event, a client fetch of an unstored version, the raise to 64 MiB), the release at shutdown after 20 of 80 packages (the running job's attempt, the job queued again with it, the pass kept) and a second process that ends the pass, every tarball fetched once apart from the ones in flight |
 | [preempt_test.go](../../test/integration/mirror/preempt_test.go) | R-REPO-055 | a client-serving replica and a process that claims `mirror`, `maxConcurrentFetches: 8`: the pass's two background fetches, eight client fetches without a wait, the ninth waits and the pass's process pre-empts both |
 | [status_test.go](../../test/integration/mirror/status_test.go) | R-REPO-056, R-REPO-057 | the run (202, then 409 with the same job), the status during the pass and after it from two replicas, the metrics, the populate events, `mirror.pass_completed` |
-| [failure_test.go](../../test/integration/mirror/failure_test.go) | R-REPO-053, R-REPO-056 | the stub that is down: the three back-offs, the `failing` status and its message, the recovery |
+| [failure_test.go](../../test/integration/mirror/failure_test.go) | R-REPO-053, R-REPO-056, R-REPO-057 | the stub that is down: the three back-offs from the failure's time, the pass kept, the recorded code without a URL, three `mirror.pass_failed`, the `failing` status and its message, the recovery |
 
 **The rig** ([rig_test.go](../../test/integration/mirror/rig_test.go)). `newRig` starts the stack, the stub as a TLS server in the test process
 behind a recorder (`traffic`: every request with its time, host, path, query and credential scheme, and the tarball requests in flight), and the

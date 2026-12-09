@@ -5,6 +5,7 @@ package mirror
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -91,8 +92,12 @@ func TestR_REPO_052_TheByteBoundEndsThePassNearTenMiBAndTheClientsAreUnaffected(
 	})
 }
 
+// R-REPO-053: a process that is shut down while it runs a pass releases the job with its attempt unchanged and keeps the pass; a
+// second process takes the pass over and ends it, and the stub saw every tarball once apart from the ones in flight at the stop. It is
+// the one test of the shutdown: the engine's suite with a fake upstream repeated it step for step and could not count the upstream's
+// requests. Data: 80 packages of one tarball each, the stop after 20; about 8 s.
 func TestR_REPO_053_AShutdownReleasesThePassAndASecondProcessFetchesEveryTarballOnce(t *testing.T) {
-	const packages, concurrency = 200, 2
+	const packages, concurrency, atStop = 80, 2, 20
 	r := newRig(t, rigOptions{public: true, include: []string{"@acme/*"}, mirror: settings{"concurrency": concurrency}})
 	r.dumpOnFailure()
 	names := r.publishMany("@acme", packages)
@@ -100,20 +105,24 @@ func TestR_REPO_053_AShutdownReleasesThePassAndASecondProcessFetchesEveryTarball
 	a := r.runner("runner-a", "QUADER_SERVER_SHUTDOWN_TIMEOUT=8s")
 	t0 := r.pass(a)
 	began := time.Now()
-	testenv.WaitFor(t, "50 packages to be done", passWithin, func() bool {
+	testenv.WaitFor(t, fmt.Sprintf("%d packages to be done", atStop), passWithin, func() bool {
 		n, err := r.st.TryNumber(`SELECT pass_packages_done FROM mirror_state WHERE repo_id = $1`, r.repoN)
-		return err == nil && n >= 50
+		return err == nil && n >= atStop
 	})
 	// The job that runs at the stop: after a lease loss there can be an older row of the kind.
-	stopped, err := r.st.TryText(`SELECT id::text FROM job WHERE kind = 'mirror-pass' AND state = 'running'`)
+	stopped, err := r.st.TryText(`SELECT id::text || '|' || attempt::text FROM job WHERE kind = 'mirror-pass' AND state = 'running'`)
 	if err != nil {
-		t.Fatalf("no mirror-pass job runs after 50 packages were done (a lease lost under load between the two reads, or the job failed): %v", err)
+		t.Fatalf("no mirror-pass job runs after %d packages were done (a lease lost under load between the two reads, or the job failed): %v", atStop, err)
+	}
+	stopped, attempt, _ := strings.Cut(stopped, "|")
+	if attempt != "1" {
+		t.Fatalf("the attempt of the running job is %s, want 1", attempt)
 	}
 	stopping := time.Now()
 	if err := a.Stop(); err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("50 packages after %s, runner-a stopped in %s", stopping.Sub(began).Round(time.Millisecond), time.Since(stopping).Round(time.Millisecond))
+	t.Logf("%d packages after %s, runner-a stopped in %s", atStop, stopping.Sub(began).Round(time.Millisecond), time.Since(stopping).Round(time.Millisecond))
 
 	t.Run("R-REPO-053 the job is queued again with its attempt unchanged and the pass is kept", func(t *testing.T) {
 		if got := r.st.Text(`SELECT state::text || '|' || attempt::text FROM job WHERE id = $1::text::uuid`, stopped); got != "queued|0" {
@@ -122,7 +131,7 @@ func TestR_REPO_053_AShutdownReleasesThePassAndASecondProcessFetchesEveryTarball
 		if n := r.number(`SELECT count(*) FROM mirror_state WHERE repo_id = $1 AND pass_started_at IS NOT NULL AND consecutive_failures = 0`, r.repoN); n != 1 {
 			t.Error("the release cleared the pass or counted a failure")
 		}
-		if done := r.number(`SELECT pass_packages_done FROM mirror_state WHERE repo_id = $1`, r.repoN); done < 50 || done >= packages {
+		if done := r.number(`SELECT pass_packages_done FROM mirror_state WHERE repo_id = $1`, r.repoN); done < atStop || done >= packages {
 			t.Errorf("%d packages done at the release", done)
 		}
 	})

@@ -6835,7 +6835,7 @@ Q-OPS-159 fixes the four asynchronous types; what their details and their actor 
 
 **Rationale:** R-REPO-056 says `errors.lastMessage` names hosts, never a URL; the trail follows the same rule. The development agent would revisit it if operators ask for the message in the trail.
 
-**Applied in the spec:** R-REPO-057, R-OPS-016 (the rows). Code: [events_mirror.go](../../internal/audit/events_mirror.go), `end.go`. Tests: `TestR_REPO_056_AMessageKeepsTheHostOfAnURLAndNothingElse`, integration `TestR_REPO_053_AFailingUpstreamBacksOffAndARecoveryResetsTheCount`.
+**Applied in the spec:** R-REPO-057, R-OPS-016 (the rows). Code: [events_mirror.go](../../internal/audit/events_mirror.go), `end.go`. Tests: `TestR_REPO_056_AMessageKeepsTheHostOfAnURLAndNothingElse`, integration `TestR_REPO_053_AnUpstreamThatFailsEveryDiscoveryRequestBacksOffAndTheNextPassAfterItsRecoveryCompletes`.
 
 ### Q-OPS-171 · The alerts read two gauges that every process exports: the failures in a row and when the mirror next acts
 

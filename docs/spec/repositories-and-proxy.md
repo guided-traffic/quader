@@ -5035,14 +5035,14 @@ CREATE TABLE mirror_pending (
 
 Acceptance criteria (integration):
 
-- A pass of a stub with 200 packages is released by a shutdown of the process that runs it after 50 packages: the job is
+- A pass of a stub with 80 packages is released by a shutdown of the process that runs it after 20 packages: the job is
   queued again with its attempt unchanged, a second process ends the pass, and the stub records every tarball once, apart from those of the
   package in progress at the shutdown.
 - The process that runs a pass loses its lease (the test stops its heartbeat): the next dispatch after the lease expiry
   enqueues a new job that ends the pass from the pending names; a pending-row delete sent afterwards under the old fence
   changes no row.
-- The stub answers 500 to every discovery request: the failure count grows to 3 and `next_pass_at` lies 60 s, 120 s and
-  240 s (±20 %) after each failure; after the stub recovers, the next pass completes and the count is 0.
+- The stub answers every discovery request with a server error (503 without `Retry-After`): the failure count grows to 3
+  and `next_pass_at` lies 60 s, 120 s and 240 s (±20 %) after each failure; after the stub recovers, the next pass completes and the count is 0.
 - Pausing the mirror during a pass ends it with `stopped` before its next package; resuming continues it from the pending
   names; switching the mode to `pullThrough` clears it.
 

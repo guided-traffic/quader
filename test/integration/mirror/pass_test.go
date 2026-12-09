@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	dto "github.com/prometheus/client_model/go"
 
 	"github.com/guided-traffic/quader/internal/blob"
@@ -264,51 +263,6 @@ func TestR_REPO_053_AWriteUnderAnOldFenceChangesNoRow(t *testing.T) {
 func (e *env) snapshot() string {
 	return e.st.Text(`SELECT COALESCE((SELECT row_to_json(s)::text FROM (SELECT * FROM mirror_state WHERE repo_id = $1) s), '') || '|' ||
 	        COALESCE((SELECT json_agg(p ORDER BY name)::text FROM mirror_pending p WHERE repo_id = $1), '')`, e.repoN)
-}
-
-// R-REPO-053: the stub fails every discovery request: the failure count grows to three and next_pass_at lies 60 s, 120 s and
-// 240 s (+-20 %) after each failure; after the upstream recovers the next pass completes and the count is 0.
-func TestR_REPO_053_AFailingUpstreamBacksOffAndARecoveryResetsTheCount(t *testing.T) {
-	w := newWorld(3)
-	fail := errors.New("the upstream answered 500 for https://registry.example.org/-/all")
-	w.discoveryErr.Store(&fail)
-	e := newEnv(t, w, "mirror", nil, nil)
-	rep := e.start("rep-a", "all")
-	for i, base := range []float64{60, 120, 240} {
-		if i > 0 {
-			e.makeDue()
-		}
-		e.dispatch(rep)
-		want := int64(i + 1)
-		testenv.WaitFor(t, fmt.Sprintf("failure %d", want), 60*time.Second, func() bool {
-			got, err := e.st.TryNumber(`SELECT consecutive_failures FROM mirror_state WHERE repo_id = $1`, e.repoN)
-			return err == nil && got == want && e.activePasses() == 0
-		})
-		var gap float64
-		e.st.Query(`SELECT extract(epoch FROM next_pass_at - last_error_at)::float8 FROM mirror_state WHERE repo_id = $1`, func(r pgx.Rows) error { return r.Scan(&gap) }, e.repoN)
-		if gap < base*0.8-0.01 || gap > base*1.2+0.01 {
-			t.Errorf("failure %d: next pass %.1f s after the failure, want %.0f s +-20%%", want, gap, base)
-		}
-		if got := e.text(`SELECT COALESCE(last_error_code, '') || '|' || COALESCE(last_error, '') FROM mirror_state WHERE repo_id = $1`); !contains(got, "discovery_failed|") || contains(got, "/-/all") {
-			t.Errorf("the recorded error %q names no code or shows a URL", got)
-		}
-		if n := e.st.Number(`SELECT count(*) FROM mirror_state WHERE repo_id = $1 AND pass_started_at IS NOT NULL`, e.repoN); n != 1 {
-			t.Error("a failure cleared the pass in progress")
-		}
-	}
-	if n := e.waitAudit("mirror.pass_failed", 3); n != 3 {
-		t.Errorf("%d mirror.pass_failed events, want 3", n)
-	}
-	w.discoveryErr.Store(nil)
-	e.makeDue()
-	e.dispatch(rep)
-	e.waitOutcome("complete", 60*time.Second)
-	if n := e.st.Number(`SELECT consecutive_failures FROM mirror_state WHERE repo_id = $1`, e.repoN); n != 0 {
-		t.Errorf("failures after the recovery: %d", n)
-	}
-	if w.storedCount() != 3 {
-		t.Errorf("%d artifacts stored", w.storedCount())
-	}
 }
 
 // R-REPO-052: with a bound of 1,000 bytes and a counter of 900 the pass stores one artifact of 100 bytes and ends bound_reached

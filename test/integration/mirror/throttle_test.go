@@ -240,18 +240,44 @@ func TestR_REPO_054_RetryAfterSecondsPausesThePassAndHalvesItsWindow(t *testing.
 	})
 }
 
-func TestR_REPO_054_RetryAfterAsAnHTTPDate(t *testing.T) {
-	r, run, _ := throttleRig(t, 10, 4, stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequestsDate, Class: npmstub.KindTarball, Nth: 6, RetryAfterSeconds: 5}, nil)
-	t0 := r.pass(run)
-	hit := r.waitTarballs(6)
-	r.waitPass(t0, "full", "complete", passWithin)
-	t.Run("R-REPO-054 a Retry-After date 5 s ahead pauses the pass for 5 s plus or minus 1 s", func(t *testing.T) {
+// R-REPO-054: a wait the upstream names in another form than Retry-After in seconds pauses the pass for that long, and the pass then
+// stores every tarball. Each case is a stub of 10 packages that throttles one tarball request, a mirror of concurrency 4 and one pass;
+// a form is a row. Data: 10 tarballs a case; about 6 and 4 s, most of it the wait.
+func TestR_REPO_054_AWaitNamedAsADateOrAQuotaResetPausesThePassForThatLong(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		throttle stubkit.Throttle
+		lo, hi   time.Duration
+		reason   string
+	}{{
 		// An HTTP date has whole seconds: the stub's date is the second 5 s ahead, cut down, so the wait is 4 to 5 s.
-		within(t, "the pause after Retry-After as a date", r.resumeAfter(hit), 4*time.Second, 6*time.Second)
-		if n := r.storedItems(); n != 10 {
-			t.Errorf("%d tarballs stored", n)
-		}
-	})
+		name:     "R-REPO-054 a Retry-After date 5 s ahead pauses the pass for 5 s plus or minus 1 s",
+		throttle: stubkit.Throttle{Mode: stubkit.ThrottleTooManyRequestsDate, Class: npmstub.KindTarball, Nth: 6, RetryAfterSeconds: 5},
+		lo:       4 * time.Second,
+		hi:       6 * time.Second,
+		reason:   "too_many_requests",
+	}, {
+		// X-RateLimit-Reset is whole seconds since the epoch: the reset is cut down, so the wait is 3 to 4 s.
+		name:     "R-REPO-054 a 403 with X-RateLimit-Remaining 0 and a reset 4 s ahead pauses the pass for about 4 s",
+		throttle: stubkit.Throttle{Mode: stubkit.ThrottleQuota403, Class: npmstub.KindTarball, Nth: 5, RetryAfterSeconds: 4},
+		lo:       2700 * time.Millisecond,
+		hi:       5 * time.Second,
+		reason:   "quota_header",
+	}} {
+		t.Run(c.name, func(t *testing.T) {
+			r, run, _ := throttleRig(t, 10, 4, c.throttle, nil)
+			t0 := r.pass(run)
+			hit := r.waitTarballs(c.throttle.Nth)
+			r.waitPass(t0, "full", "complete", passWithin)
+			within(t, "the pause after the answer", r.resumeAfter(hit), c.lo, c.hi)
+			if got := r.metric(run, "quader_mirror_rate_limited_total", "reason", c.reason); got < 1 {
+				t.Errorf("quader_mirror_rate_limited_total{reason=%s} = %v", c.reason, got)
+			}
+			if n := r.storedItems(); n != 10 {
+				t.Errorf("%d tarballs stored", n)
+			}
+		})
+	}
 }
 
 func TestR_REPO_054_SlowDownWithoutAHintBacksOffExponentially(t *testing.T) {
@@ -309,23 +335,6 @@ func TestR_REPO_054_SlowDownWithoutAHintBacksOffExponentially(t *testing.T) {
 		}
 		if got := r.metric(run, "quader_mirror_items_total", "result", "stored"); got != 8 {
 			t.Errorf("quader_mirror_items_total{result=stored} = %v, want 8", got)
-		}
-	})
-}
-
-func TestR_REPO_054_AQuotaHeaderNamesTheWait(t *testing.T) {
-	r, run, _ := throttleRig(t, 10, 4, stubkit.Throttle{Mode: stubkit.ThrottleQuota403, Class: npmstub.KindTarball, Nth: 5, RetryAfterSeconds: 4}, nil)
-	t0 := r.pass(run)
-	hit := r.waitTarballs(5)
-	r.waitPass(t0, "full", "complete", passWithin)
-	t.Run("R-REPO-054 a 403 with X-RateLimit-Remaining 0 and a reset 4 s ahead pauses the pass for about 4 s", func(t *testing.T) {
-		// X-RateLimit-Reset is whole seconds since the epoch: the reset is cut down, so the wait is 3 to 4 s.
-		within(t, "the pause after the quota answer", r.resumeAfter(hit), 2700*time.Millisecond, 5*time.Second)
-		if got := r.metric(run, "quader_mirror_rate_limited_total", "reason", "quota_header"); got < 1 {
-			t.Errorf("quader_mirror_rate_limited_total{reason=quota_header} = %v", got)
-		}
-		if n := r.storedItems(); n != 10 {
-			t.Errorf("%d tarballs stored", n)
 		}
 	})
 }

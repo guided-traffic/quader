@@ -100,42 +100,6 @@ func TestR_REPO_053_ALostLeaseIsContinuedByTheNextDispatchAndTheOldFenceWritesNo
 	}
 }
 
-// R-REPO-053: a process that is shut down while it runs a pass releases the job with its attempt unchanged; a second process
-// that claims the queue takes the pass over and ends it, and every artifact is stored once apart from the package in progress.
-func TestR_REPO_053_AShutdownReleasesTheJobAndASecondEngineEndsThePass(t *testing.T) {
-	w := newWorld(8)
-	gate, _ := blockAt(pathOf("pkg-003"))
-	w.setGate(gate)
-	e := newEnv(t, w, "mirror", nil, nil)
-	a := e.start("rep-a", "all", "QUADER_SERVER_SHUTDOWN_TIMEOUT=8s")
-	e.dispatch(a)
-	e.waitFills(3, 60*time.Second)
-	if n := e.st.Number(`SELECT attempt FROM job WHERE kind = 'mirror-pass'`); n != 1 {
-		t.Fatalf("attempt of the running job: %d", n)
-	}
-	if err := a.Stop(); err != nil {
-		t.Fatal(err)
-	}
-	if got := e.st.Text(`SELECT state::text || '|' || attempt::text FROM job WHERE kind = 'mirror-pass'`); got != "queued|0" {
-		t.Fatalf("the released job is %q, want queued with its attempt unchanged (queued|0)", got)
-	}
-	if n := e.st.Number(`SELECT count(*) FROM mirror_state WHERE repo_id = $1 AND pass_started_at IS NOT NULL`, e.repoN); n != 1 {
-		t.Fatal("the release cleared the pass")
-	}
-	if n := e.st.Number(`SELECT consecutive_failures FROM mirror_state WHERE repo_id = $1`, e.repoN); n != 0 {
-		t.Fatal("the release counted a failure")
-	}
-	w.setGate(nil)
-	e.start("rep-b", "all")
-	e.waitOutcome("complete", 60*time.Second)
-	waitLatestPassJob(t, e.st, "succeeded", 30*time.Second)
-	for _, n := range w.names {
-		if got := w.times(pathOf(n)); got != 1 {
-			t.Errorf("%s stored %d times", n, got)
-		}
-	}
-}
-
 // R-REPO-053: pausing the mirror during a pass ends it with stopped before its next package and keeps it; resuming continues it
 // from the pending names.
 func TestR_REPO_053_APauseStopsThePassAndAResumeContinuesIt(t *testing.T) {
