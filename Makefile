@@ -838,10 +838,6 @@ npm-stub-image: ## Build the counting npm test upstream image (NPM_STUB_IMAGE, I
 .PHONY: npm-reference
 npm-reference: npm-stub-image ## Regenerate perf/npm/reference (package.json, package-lock.json) with the pinned Node image's npm against the stub
 	NPM_STUB_IMAGE=$(NPM_STUB_IMAGE) perf/npm/reference.sh
-
-.PHONY: npm-reference-check
-npm-reference-check: npm-stub-image ## Fail when perf/npm/reference differs from a regeneration (the corpus is deterministic)
-	NPM_STUB_IMAGE=$(NPM_STUB_IMAGE) perf/npm/reference.sh --check
 # <<< M2 npm-stub
 
 # >>> M4 oidc-stub

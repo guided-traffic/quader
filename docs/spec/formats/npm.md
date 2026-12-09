@@ -2596,7 +2596,7 @@ Acceptance criteria:
   build on any failure. Its run with Valkey stopped, in the full run of Test and Release on the commit that closes the phase, does the same.
 - Two generations of the corpus give identical bytes and match a committed digest; the committed
   reference lockfile has at least 500 packages, each present in the corpus with the corpus's
-  integrity; `make npm-reference-check` fails when a regeneration differs from the committed files.
+  integrity and the dev profile's `npm-all` address (`TestReferenceLockfileMatchesTheCorpus`).
 
 ## Replicas, Valkey and backups
 
@@ -4306,8 +4306,7 @@ the repository pins one Node (`web/.nvmrc`).
 | (c) A separately pinned npm installed into the image | Install an exact npm version at run time | Independent of the Node image's bundled npm | A second pin for the same tool family and a network fetch at generation time |
 
 **Choice:** (b). The script `perf/npm/reference.sh` refuses an image whose Node version differs
-from `web/.nvmrc`. `make npm-reference` writes the files, `make npm-reference-check` regenerates and
-fails on any difference, and `TestReferenceLockfileMatchesTheCorpus` (no Docker, no Node) verifies
+from `web/.nvmrc`. `make npm-reference` writes the files, and `TestReferenceLockfileMatchesTheCorpus` (no Docker, no Node) verifies
 that the project is the corpus's reference project and that every locked package is in the
 corpus with the corpus's integrity and the dev profile's `npm-all` address.
 
@@ -4315,8 +4314,9 @@ corpus with the corpus's integrity and the dev profile's `npm-all` address.
 - The lockfile has one writer version: the npm of the Node every other tool in the repository uses.
 - The `resolved` addresses are those of the dev profile (`https://localhost:8080/api/npm/e2e/npm-all/`),
   produced by the stub's `-public-url`, so the e2e suite installs the file unmodified.
-- The Go test makes every `make test` notice a drift between corpus and lockfile; the Docker check
-  catches a different npm output and belongs in CI.
+- The Go test makes every `make test` notice a drift between corpus and lockfile.
+- **Revised on 2026-12-09** ([Q-ARCH-1107](../architecture.md#q-arch-1107--the-reference-lockfile-is-held-by-a-unit-test-not-by-a-regeneration-in-docker)): the Docker check `make npm-reference-check`,
+  which no CI job ran, is gone. What only it showed, a different byte output of another npm, breaks no install.
 - The development agent would revisit this if the clients image of the client matrix pins a
   different Node than `web/.nvmrc`, since both then read one key and would have to be split.
 

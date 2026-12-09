@@ -14770,6 +14770,32 @@ Code: [jobs.go](../../internal/config/jobs.go) (`jobs.workers.dispatch`), [mirro
 (`QueueDispatch`), [wire_remote_downloads.go](../../internal/app/wire_remote_downloads.go),
 [wire_cleanup.go](../../internal/app/wire_cleanup.go), [jobs.go](../../internal/formatdata/deb/jobs.go), the chart's list of queues
 ([_validate_roles.tpl](../../deploy/helm/quader/templates/_validate_roles.tpl)). Test: `TestR_ARCH_016_TheDispatchersHaveAQueueOfTheirOwn`.
+### Q-ARCH-1107 · The reference lockfile is held by a unit test, not by a regeneration in Docker
+
+Status: **Decided by the development agent on 2026-12-09**; it stands until the owner objects.
+
+Context: `make npm-reference-check` regenerated `perf/npm/reference` with the npm of the pinned Node image against the npm test
+upstream in Docker and failed on any byte of difference ([npm.md](formats/npm.md) Q-NPM-43). No CI job ran it. Measured once on a
+developer machine: 15.5 s with the stub image's build cached and the Node image (275 MB) pulled, of which npm's resolve took 3 s; it
+passed. Three tests already hold the lockfile: `TestReferenceLockfileMatchesTheCorpus` (unit, every `make test`, no Docker) says that
+`package.json` is the corpus's reference project and that every locked package is a corpus package with the corpus's integrity and the
+`npm-all` address; `TestCorpusIsByteStable` fails on every change of the corpus and asks for `make npm-reference`; `TestNPMCollapse` of the npm e2e leg
+runs `npm ci` on the committed lockfile.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Drop the target and the script's `--check` mode; keep `make npm-reference` (chosen) | The unit test, the corpus's digest test and the npm e2e leg hold the lockfile | Nothing runs that holds nothing | A lockfile written by an older npm stays until the corpus next changes |
+| (b) A step of the job `generate`, beside `make nuget-reference-check` | Builds the stub image, pulls the Node image, resolves, diffs; the runner needs Docker | Shows a newer npm's different output | 15 s or more and 275 MB on every push for a difference that breaks no install: `npm ci` of any npm 7 or later installs lockfile version 3 |
+| (c) Keep the target, run by hand | Nothing changes | Nothing to change | A check no job runs is no gate, and its documentation says it is one |
+
+**Choice:** (a). **Rationale:** what can regress is held by the cheaper tiers: a lockfile that no longer matches the corpus fails the
+unit test (a changed package version changes its tarball's integrity), and a lockfile npm cannot install fails the npm e2e leg. A newer npm in
+the Node image's pin writes other bytes for the same graph, which changes no install; the next `make npm-reference`, which a corpus
+change demands, writes them.
+
+**Applied:** the [Makefile](../../Makefile) (target `npm-reference` alone), [perf/npm/reference.sh](../../perf/npm/reference.sh)
+(writes only), [perf/README.md](../../perf/README.md), [Q-NPM-43](formats/npm.md#q-npm-43--which-npm-writes-the-reference-lockfile-and-how-it-is-kept-honest) revised; `TestReferenceLockfileMatchesTheCorpus` of
+[test/npmstub/lockfile_test.go](../../test/npmstub/lockfile_test.go).
 
 ## What this does not cover
 

@@ -12,7 +12,7 @@ perf/
 ├── nuget/
 │   └── reference/               the NuGet reference solution (Reference.sln, Reference/Reference.csproj, nuget.config), see below
 └── npm/
-    ├── reference.sh             writes or checks the reference project below (make npm-reference, make npm-reference-check)
+    ├── reference.sh             writes the reference project below (make npm-reference)
     └── reference/
         ├── package.json         the reference project: root dependencies chosen from the corpus
         └── package-lock.json    its lockfile (lockfileVersion 3), 707 entries today
@@ -123,10 +123,9 @@ cache, against this lockfile through the virtual repository `npm-all`. At least 
 
 ```shell
 make npm-reference          # builds the stub image, resolves, overwrites the two files
-make npm-reference-check    # resolves into .out/npm-reference and diffs; fails on any difference (needs Docker)
 ```
 
-Both need Docker and Go, not a cluster and not the internet: the script starts the stub image on a throwaway Docker
+It needs Docker and Go, not a cluster and not the internet: the script starts the stub image on a throwaway Docker
 network with a throwaway CA and runs `npm` from `E2E_CLIENTS_NODE_IMAGE` ([tools/versions.env](../tools/versions.env),
 the Node of `web/.nvmrc`; the script refuses an image whose version differs) with the stub as its registry.
 The writer is therefore always that image's npm (11.21.3 at Node 26.14.0), never a host npm.
@@ -163,5 +162,6 @@ No lock file is committed: the .NET SDK is not part of this change's tooling.
 ## What is not here yet
 
 The pnpm workspace of R-NPM-040 (3 internal and 300 public packages) is not generated: it belongs to the e2e work package
-that runs pnpm. Yarn and pnpm lockfiles are produced at test time, not committed. The CI job that runs
-`make npm-reference-check` is not added by this change (the workflow job block belongs to the e2e work package).
+that runs pnpm. Yarn and pnpm lockfiles are produced at test time, not committed. No job regenerates the npm lockfile to
+compare it: the test above and the corpus's digest test hold it
+([Q-ARCH-1107](../docs/spec/architecture.md#q-arch-1107--the-reference-lockfile-is-held-by-a-unit-test-not-by-a-regeneration-in-docker)).

@@ -18,9 +18,9 @@ const lockBase = "https://localhost:8080/api/npm/e2e/npm-all/"
 
 func TestReferenceLockfileMatchesTheCorpus(t *testing.T) {
 	// E2.2: the reference lockfile has at least 500 packages, all from the corpus, with the
-	// corpus's integrity values and the dev profile's addresses. Together with
-	// `make npm-reference-check` (which regenerates it with npm) this fails when the committed
-	// lockfile and the corpus drift apart; this part needs neither Docker nor Node.
+	// corpus's integrity values and the dev profile's addresses. With the corpus's digest test,
+	// which asks for `make npm-reference` on every change of the corpus, this fails when the
+	// committed lockfile and the corpus drift apart; it needs neither Docker nor Node (Q-ARCH-1107).
 	wantProject := corpus.Default().Reference(corpus.ReferenceMinNames).PackageJSON()
 	gotProject, err := os.ReadFile(lockfileDir + "package.json")
 	if err != nil {

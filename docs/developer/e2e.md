@@ -2273,7 +2273,9 @@ stub (the cluster was in use by another agent), and the pod itself (only the ima
 ### The reference lockfile
 
 `make npm-reference` writes [perf/npm/reference](../../perf/npm/reference); [perf/README.md](../../perf/README.md) says
-how and why. `make npm-reference-check` regenerates and diffs; it needs Docker, not the cluster.
+how and why; it needs Docker, not the cluster. `TestReferenceLockfileMatchesTheCorpus` holds the committed files against the
+corpus in `make test`; there is no regeneration check
+([Q-ARCH-1107](../spec/architecture.md#q-arch-1107--the-reference-lockfile-is-held-by-a-unit-test-not-by-a-regeneration-in-docker)).
 
 ## The drain under the full load
 

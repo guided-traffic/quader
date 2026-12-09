@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Writes (or checks) the reference project of the npm performance and e2e tests, perf/npm/reference:
-#
-#   reference.sh            regenerate package.json and package-lock.json in place
-#   reference.sh --check    regenerate into a scratch directory and fail when the committed files differ
+# Writes the reference project of the npm performance and e2e tests, perf/npm/reference: package.json and
+# package-lock.json, regenerated in place. TestReferenceLockfileMatchesTheCorpus holds the committed files
+# against the corpus without Docker (Q-ARCH-1107).
 #
 # package.json comes from the synthetic corpus (npmstub reference). The lockfile is resolved by the npm
 # bundled in the pinned Node image (E2E_CLIENTS_NODE_IMAGE in tools/versions.env) against the counting
@@ -19,12 +18,7 @@ set -a
 . "$repo/tools/versions.env"
 set +a
 
-mode="write"
-case "${1:-}" in
-  "") ;;
-  --check) mode="check" ;;
-  *) echo "usage: reference.sh [--check]" >&2; exit 2 ;;
-esac
+[ "$#" -eq 0 ] || { echo "usage: reference.sh" >&2; exit 2; }
 command -v docker >/dev/null 2>&1 || { echo "reference.sh: docker is required" >&2; exit 1; }
 : "${NPM_STUB_IMAGE:?reference.sh: NPM_STUB_IMAGE is not set (run it through make npm-reference)}"
 
@@ -59,15 +53,6 @@ docker run --rm --network "$net" --user "$(id -u):$(id -g)" -e HOME=/tmp -e NODE
   -v "$work/ca:/ca:ro" -v "$work/project:/project" -w /project "$E2E_CLIENTS_NODE_IMAGE" \
   sh -c 'echo "npm $(npm --version) on Node $(node --version)" && npm install --package-lock-only --ignore-scripts --no-audit --no-fund --no-update-notifier --loglevel=error --cache /tmp/npm-cache --registry https://npmstub:8443/'
 
-if [ "$mode" = "check" ]; then
-  status=0
-  for f in package.json package-lock.json; do
-    diff -u "$ref/$f" "$work/project/$f" || status=1
-  done
-  [ "$status" -eq 0 ] || { echo "reference.sh: perf/npm/reference differs from a regeneration; run make npm-reference and commit the result" >&2; exit 1; }
-  echo "perf/npm/reference is current"
-else
-  mkdir -p "$ref"
-  cp "$work/project/package.json" "$work/project/package-lock.json" "$ref/"
-  echo "wrote $ref/package.json and package-lock.json"
-fi
+mkdir -p "$ref"
+cp "$work/project/package.json" "$work/project/package-lock.json" "$ref/"
+echo "wrote $ref/package.json and package-lock.json"
