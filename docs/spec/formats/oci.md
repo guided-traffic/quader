@@ -1900,13 +1900,12 @@ Priority: **P1** · Covers: PKG-DOCKER-041
   ([docs/security/oci-image-facts.md](../../security/oci-image-facts.md)).
 - **On the screen** (details on demand): the layers and the configuration with the history stand on the tab **Details**, per platform,
   each opened from the platform's row; nothing of them scrolls on its own, a long list grows the page.
-- **An image stored before the change** gets its layers and its configuration from what the repository holds: the task
+- **A configuration left unread** (a job `oci-describe` that ended after its attempts) is read from what the repository holds: the task
   `describe` ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019), which a worker queues when it
-  starts while such a manifest exists, queues `oci-describe` for every manifest of a local or a remote repository whose blobs are not
-  recorded or whose stored configuration is not read, within its bounds (batches of 100 by the id of the manifest's item, at most 1,000
-  a run, none while 200 describe jobs wait, the run after it in 5 minutes from its cursor, priority 200 after the jobs a commit queues).
-  The job reads the stored manifest for its blobs, as a push parses it, and then the stored configuration. A run over a described store
-  queues nothing.
+  starts while such a manifest exists, queues `oci-describe` for every manifest of a local or a remote repository whose stored
+  configuration is not read, within its bounds (batches of 100 by the id of the manifest's item, at most 1,000 a run, none while 200
+  describe jobs wait, the run after it in 5 minutes from its cursor, priority 200 after the jobs a commit queues). Every image manifest
+  is written with its layers, so the job reads only the stored configuration. A run over a described store queues nothing.
 
 Acceptance criteria:
 
@@ -1917,14 +1916,13 @@ Acceptance criteria:
   the configuration and the blobs; for a row without a configuration, the commit of its config queues the read, a layer's commit and a
   client's fetch do not.
 - Unit (`internal/formatdata/oci`, milliseconds, `TestR_OCI_040_TheDescriptionReadsOnlyWhatTheRepositoryHolds`): the job reads a stored
-  image manifest without blobs, then a stored configuration not read, and nothing of an index, an artifact's config, a config the
-  repository does not hold or a manifest that is gone.
+  configuration not read, and nothing of an index, an artifact's config, a config read already or one the repository does not hold.
 - Unit (`internal/authz`, milliseconds, `TestR_OCI_040_AFileOfAVersionIsDecidedOnItsPath`): the read of a file by its path follows a
   grant's path pattern while the version stays readable.
 - Integration (area `oci`, about 2 s): the pushed configuration of the Buildx fixture stands on the version's page; a person whose grant
   excludes `**/_blobs/**` reads the version, its layers and its annotations and none of `configs` or `labeled`.
-- Integration (area `oci`, `TestR_OCI_040_AnImageStoredBeforeItsFactsIsDescribedFromWhatTheRepositoryHolds`, about 9 s with a worker's
-  start): a row stored without blobs and configuration gets both from the task a starting worker queues; a second run queues nothing.
+- Integration (area `oci`, `TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds`, about 9 s with a worker's
+  start): a row whose configuration was left unread gets it from the task a starting worker queues; a second run queues nothing.
 - Unit (`internal/signatures/gate`, milliseconds, `TestR_OCI_040_AScreenIsHeldByTheDecisionOfTheDownload`): the hold answers the code a
   download answers for every refusal, and a pending check's code, at once and without recording; (`internal/packages/view`,
   `TestR_OCI_040_ContentGoesOnlyWhereItsDownloadWouldBeServed`) a held config drops `configs` and `labeled` and names the code.
@@ -4526,7 +4524,10 @@ variant `1.0-alpine`), the SQL-against-Go table of `TestR_API_010_APageOfARemote
 ### Q-OCI-271 · An image's configuration is read where the registry holds it: at a push, and by a job queued when the config is stored
 
 Status: **Decided by the development agent** on 2026-11-25, revised on 2026-11-26 at the review of the package (W-30, G7) — selected
-from the options below; it stands until the owner objects.
+from the options below; it stands until the owner objects. **Revised on 2026-12-10**
+([Q-ARCH-341](../architecture.md#q-arch-341--code-shaped-only-by-the-compatibility-rules-is-cleaned-up-the-cluster-minimum-version-stays)):
+until the first stable release the job reads no manifest an earlier release stored without its blobs; every manifest is written with
+them.
 
 Context: the version page is to show an image's configuration, layers and history (R-OCI-040, working paper W-30, G7), and the owner's
 rule is that what is there is shown. The config is a blob; a push uploads it before the manifest, a remote's client fetches the manifest
@@ -4538,20 +4539,21 @@ stream to its client while a fill hook reads it, so a hook on every blob would h
 | (a) The push reads the stored config before it commits; a remote's row waits unread, and a client's fetch of a blob asks one partial index whether it is an unread config and reads it after the answer went out (chosen on 2026-11-25) | Read on the client's read path | No new job | A mirror's download and a download ahead store configs no client fetched: their images show nothing; an image stored before the change shows nothing |
 | (b) Read the config on every view of the version page | Nothing stored | Works for every image already stored | A blob read from the object store per platform and per view; six platforms are six reads for one page |
 | (c) A fill hook on every blob of a remote | The fill reads the config | Complete for a remote | Every layer's stream to its client would wait for the whole layer (`fillHeld`) |
-| (d) The push reads it before it commits; the commit of a blob, the one place every stored blob passes, queues a job for the manifests that wait for it, a manifest stored after its config queues it in its own commit, and the task `describe` queues it for what was stored before (chosen) | A job kind `oci-describe` beside npm's and Debian's | Every way a config is stored is covered, a client's read path reads nothing, and an image stored before the change is described from what the repository holds | A job per image a remote fills; the facts stand a moment after the commit, and the page reads again while one is read |
+| (d) The push reads it before it commits; the commit of a blob, the one place every stored blob passes, queues a job for the manifests that wait for it, a manifest stored after its config queues it in its own commit, and the task `describe` queues it for a configuration a job left unread (chosen) | A job kind `oci-describe` beside npm's and Debian's | Every way a config is stored is covered, a client's read path reads nothing, and a configuration a failed job left is read from what the repository holds | A job per image a remote fills; the facts stand a moment after the commit, and the page reads again while one is read |
 
-**Choice:** (d). A row that is recorded keeps what it holds and takes only what it lacks (`OCIPutManifest`'s `ON CONFLICT … DO UPDATE`
-of the three columns); the job writes the blobs of a row stored before them and then the configuration (`OCIPutBlobs`,
-`OCIPutConfigFacts`). **Rationale:** (a) left the images of a mirror and of a download ahead, and every image stored before the change,
-without what the repository holds; the commit of the blob is where every one of them passes, and a job there holds no client's stream.
+**Choice:** (d). A row that is recorded keeps what it holds and takes only a configuration's facts it lacks (`OCIPutManifest`'s
+`ON CONFLICT … DO UPDATE`); the job writes the configuration (`OCIPutConfigFacts`), and the task `describe` queues it for a
+configuration a job left unread after its attempts. **Rationale:** (a) left the images of a mirror and of a download ahead without what
+the repository holds; the commit of the blob is where every one of them passes, and a job there holds no client's stream.
 The job reads a few KiB of the repository's own items, never an upstream. The development agent would revisit it if the jobs of a large
 mirror's pass crowd the queue `index` (then a batch per pass). **Applied in the spec:** R-OCI-040, R-OCI-042. Code:
 [image_facts.go](../../../internal/formats/oci/image_facts.go) (`readStoredConfig`), `OnCommit` of
 [hooks.go](../../../internal/formats/oci/hooks.go), [describe.go](../../../internal/formatdata/oci/describe.go) (`Describe`,
 `QueueUndescribed`), `QueueConfigRead` and `PutManifest` of [store_manifests.go](../../../internal/formatdata/oci/store_manifests.go), the
-statements `OCIConfigWaiting`, `OCIDescribeTarget`, `OCIPutBlobs`, `OCIPutConfigFacts` and `OCIUndescribedManifests` of
-[oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql), migration
-[00133](../../../internal/meta/postgres/migrations/00133_oci_image_facts.sql).
+statements `OCIConfigWaiting`, `OCIDescribeTarget`, `OCIPutConfigFacts` and `OCIUndescribedManifests` of
+[oci_manifests.sql](../../../internal/meta/postgres/queries/oci_manifests.sql), migrations
+[00133](../../../internal/meta/postgres/migrations/00133_oci_image_facts.sql) and
+[00226](../../../internal/meta/postgres/migrations/00226_oci_blobs_unread_dropped.sql).
 
 ### Q-OCI-272 · An image's configuration is read by the strict reader of the manifests, within bounds of its own
 

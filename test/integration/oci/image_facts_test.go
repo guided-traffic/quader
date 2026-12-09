@@ -136,12 +136,11 @@ func TestR_OCI_040_AnImagesFactsStandOnItsPageForWhoMayReadItsConfig(t *testing.
 	}
 }
 
-// TestR_OCI_040_AnImageStoredBeforeItsFactsIsDescribedFromWhatTheRepositoryHolds: a manifest row stored before its blobs and its
-// configuration were kept (migration 00133) shows neither; the task describe, which a worker queues when it starts, queues the job
-// oci-describe for it, which reads the stored manifest and then the stored configuration and completes the row without a client's
-// request (R-OCI-040, Q-OCI-271); a run over the described store queues nothing. One web replica and one worker, one push of a few
-// bytes; about 3 s.
-func TestR_OCI_040_AnImageStoredBeforeItsFactsIsDescribedFromWhatTheRepositoryHolds(t *testing.T) {
+// TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds: an image whose stored configuration was not read (a
+// job oci-describe that ended after its attempts) shows no configuration; the task describe, which a worker queues when it starts,
+// queues the job oci-describe for it, which reads the stored configuration and completes the row without a client's request (R-OCI-040,
+// Q-OCI-271); a run over the described store queues nothing. One web replica and one worker, one push of a few bytes; about 3 s.
+func TestR_OCI_040_AConfigurationLeftUnreadIsDescribedFromWhatTheRepositoryHolds(t *testing.T) {
 	p := newProto(t, protoOptions{replicas: 1})
 	cfg := []byte(`{"architecture":"amd64","os":"linux","config":{"Env":["MODE=old"],"Labels":{"org.opencontainers.image.title":"old"}}}`)
 	layer := []byte("a layer stored before")
@@ -152,8 +151,8 @@ func TestR_OCI_040_AnImageStoredBeforeItsFactsIsDescribedFromWhatTheRepositoryHo
 	})
 	img := image{config: cfg, layers: [][]byte{layer}, manifest: m}
 	want(t, p.pushImage(p.as("admin"), repoLocal, "facts/old", "1.0", img), http.StatusCreated, "")
-	// The row as a manifest stored before the change has it.
-	p.st.Exec(`UPDATE oci_manifests SET blobs = NULL, config_digest = NULL, config_facts = NULL WHERE name = 'facts/old'`)
+	// The row as a configuration the job did not read leaves it.
+	p.st.Exec(`UPDATE oci_manifests SET config_facts = NULL WHERE name = 'facts/old'`)
 
 	id := view.ID("oci", "facts/old")
 	metadata := func() map[string]any {
@@ -164,22 +163,19 @@ func TestR_OCI_040_AnImageStoredBeforeItsFactsIsDescribedFromWhatTheRepositoryHo
 		}
 		return a.JSON(t)["metadata"].(map[string]any)
 	}
-	if md := metadata(); md["blobs"] != nil || md["configs"] != nil {
-		t.Fatalf("a row stored before shows its facts: %v", md)
+	configs, _ := metadata()["configs"].(map[string]any)
+	if c, _ := configs[img.digest()].(map[string]any); c == nil || c["image"] != nil || c["unreadable"] != "not-read" {
+		t.Fatalf("a configuration not read: %v", configs)
 	}
 
 	p.st.Start(t, testenv.ReplicaOptions{Name: "worker", Role: "worker"})
 	var md map[string]any
-	testenv.WaitFor(t, "the description of the image stored before", 30*time.Second, func() bool {
+	testenv.WaitFor(t, "the description of the configuration left unread", 30*time.Second, func() bool {
 		md = metadata()
 		configs, _ := md["configs"].(map[string]any)
 		c, _ := configs[img.digest()].(map[string]any)
 		return c != nil && c["image"] != nil
 	})
-	blobs, _ := md["blobs"].(map[string]any)
-	if own, _ := blobs[img.digest()].(map[string]any); own == nil || len(own["layers"].([]any)) != 1 {
-		t.Errorf("the layers read from the stored manifest: %v", blobs)
-	}
 	image := md["configs"].(map[string]any)[img.digest()].(map[string]any)["image"].(map[string]any)
 	if env, _ := image["env"].([]any); len(env) != 1 || env[0].(map[string]any)["value"] != "old" {
 		t.Errorf("the configuration read from the stored blob: %v", image)

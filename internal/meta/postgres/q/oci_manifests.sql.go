@@ -111,11 +111,8 @@ func (q *Queries) OCIConfigWaiting(ctx context.Context, arg OCIConfigWaitingPara
 }
 
 const oCIDescribeTarget = `-- name: OCIDescribeTarget :many
-SELECT m.media_type::text AS media_type, (m.blobs IS NULL)::boolean AS blobs_unread, m.config_digest,
-       (m.config_facts IS NULL)::boolean AS facts_unread, COALESCE(m.blobs -> 'config' ->> 'mediaType', '')::text AS config_media_type,
-       COALESCE((SELECT i.size FROM items i
-                  WHERE i.repo_id = m.repo_id AND i.path = m.name || '/_manifests/sha256:' || encode(m.digest, 'hex')
-                    AND i.kind = 'file' AND i.trashed_at IS NULL), -1)::bigint AS manifest_size,
+SELECT m.config_digest, (m.config_facts IS NULL)::boolean AS facts_unread,
+       COALESCE(m.blobs -> 'config' ->> 'mediaType', '')::text AS config_media_type,
        COALESCE((SELECT i.size FROM items i
                   WHERE i.repo_id = m.repo_id AND i.path = m.name || '/_blobs/sha256:' || encode(m.config_digest, 'hex')
                     AND i.kind = 'file' AND i.trashed_at IS NULL), -1)::bigint AS config_size
@@ -130,18 +127,14 @@ type OCIDescribeTargetParams struct {
 }
 
 type OCIDescribeTargetRow struct {
-	MediaType       string
-	BlobsUnread     bool
 	ConfigDigest    []byte
 	FactsUnread     bool
 	ConfigMediaType string
-	ManifestSize    int64
 	ConfigSize      int64
 }
 
-// What the job oci-describe reads of a manifest (R-OCI-040, Q-OCI-271): its media type, whether its blobs are recorded, its
-// configuration's digest and media type and whether it is read, and the stored sizes of the manifest's and the configuration's items
-// under the name (-1 for one the repository does not hold).
+// What the job oci-describe reads of a manifest (R-OCI-040, Q-OCI-271): its configuration's digest and media type and whether it is
+// read, and the stored size of the configuration's item under the name (-1 for one the repository does not hold).
 func (q *Queries) OCIDescribeTarget(ctx context.Context, arg OCIDescribeTargetParams) ([]OCIDescribeTargetRow, error) {
 	rows, err := q.db.Query(ctx, oCIDescribeTarget, arg.RepoID, arg.Name, arg.Digest)
 	if err != nil {
@@ -152,12 +145,9 @@ func (q *Queries) OCIDescribeTarget(ctx context.Context, arg OCIDescribeTargetPa
 	for rows.Next() {
 		var i OCIDescribeTargetRow
 		if err := rows.Scan(
-			&i.MediaType,
-			&i.BlobsUnread,
 			&i.ConfigDigest,
 			&i.FactsUnread,
 			&i.ConfigMediaType,
-			&i.ManifestSize,
 			&i.ConfigSize,
 		); err != nil {
 			return nil, err
@@ -422,38 +412,6 @@ func (q *Queries) OCILockExistingItems(ctx context.Context, arg OCILockExistingI
 	return items, nil
 }
 
-const oCIPutBlobs = `-- name: OCIPutBlobs :exec
-UPDATE oci_manifests m
-   SET blobs = $1::jsonb, config_digest = $2::bytea,
-       config_facts = (SELECT s.config_facts FROM oci_manifests s
-                        WHERE s.repo_id = m.repo_id AND s.name = m.name AND s.config_digest = $2::bytea
-                          AND s.config_facts IS NOT NULL
-                        LIMIT 1)
- WHERE m.repo_id = $3::bigint AND m.name = $4::text AND m.digest = $5::bytea
-   AND m.blobs IS NULL
-`
-
-type OCIPutBlobsParams struct {
-	Blobs        json.RawMessage
-	ConfigDigest []byte
-	RepoID       int64
-	Name         string
-	Digest       []byte
-}
-
-// Records the blobs and the configuration's digest of a manifest stored before they were kept (R-OCI-040, the job oci-describe), and
-// takes over the facts of a configuration another manifest of the name names and that was read already.
-func (q *Queries) OCIPutBlobs(ctx context.Context, arg OCIPutBlobsParams) error {
-	_, err := q.db.Exec(ctx, oCIPutBlobs,
-		arg.Blobs,
-		arg.ConfigDigest,
-		arg.RepoID,
-		arg.Name,
-		arg.Digest,
-	)
-	return err
-}
-
 const oCIPutConfigFacts = `-- name: OCIPutConfigFacts :exec
 UPDATE oci_manifests
    SET config_facts = $1::jsonb
@@ -495,11 +453,8 @@ VALUES (
              LIMIT 1))
 )
 ON CONFLICT (repo_id, name, digest) DO UPDATE
-   SET config_digest = COALESCE(oci_manifests.config_digest, EXCLUDED.config_digest),
-       blobs = COALESCE(oci_manifests.blobs, EXCLUDED.blobs),
-       config_facts = COALESCE(oci_manifests.config_facts, EXCLUDED.config_facts)
- WHERE (oci_manifests.blobs IS NULL AND EXCLUDED.blobs IS NOT NULL)
-    OR (oci_manifests.config_facts IS NULL AND EXCLUDED.config_facts IS NOT NULL)
+   SET config_facts = EXCLUDED.config_facts
+ WHERE oci_manifests.config_facts IS NULL AND EXCLUDED.config_facts IS NOT NULL
 `
 
 type OCIPutManifestParams struct {
@@ -524,9 +479,9 @@ type OCIPutManifestParams struct {
 // the reads of the package view (internal/formatdata/oci/store_manifests.go; R-OCI-007, R-OCI-013, R-OCI-031, R-OCI-033).
 // A digest travels as bytea; the format's paths are built by the format and arrive as text.
 // Records a manifest of an image name; its row is a function of its bytes, so one that is recorded already keeps what it holds. Only
-// the facts of an image (R-OCI-040) that a row lacks are written again: a row recorded before they were kept, or one whose
-// configuration was not read. A configuration that another manifest of the name names was read already when that one's was: its facts
-// are a function of the config's bytes, so they are taken over.
+// the facts of an image's configuration (R-OCI-040) that a row lacks are written again, when the configuration was not read. A
+// configuration that another manifest of the name names was read already when that one's was: its facts are a function of the config's
+// bytes, so they are taken over.
 func (q *Queries) OCIPutManifest(ctx context.Context, arg OCIPutManifestParams) error {
 	_, err := q.db.Exec(ctx, oCIPutManifest,
 		arg.RepoID,
@@ -885,12 +840,10 @@ SELECT i.id, m.repo_id, m.name::text AS name, m.digest
   JOIN items i ON i.repo_id = m.repo_id AND i.path = m.name || '/_manifests/sha256:' || encode(m.digest, 'hex')
               AND i.kind = 'file' AND i.trashed_at IS NULL
  WHERE i.id > $1::bigint
-   AND ((m.blobs IS NULL
-         AND m.media_type IN ('application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.v2+json'))
-     OR (m.config_digest IS NOT NULL AND m.config_facts IS NULL
-         AND EXISTS (SELECT 1 FROM items c
-                      WHERE c.repo_id = m.repo_id AND c.path = m.name || '/_blobs/sha256:' || encode(m.config_digest, 'hex')
-                        AND c.kind = 'file' AND c.trashed_at IS NULL)))
+   AND m.config_digest IS NOT NULL AND m.config_facts IS NULL
+   AND EXISTS (SELECT 1 FROM items c
+                WHERE c.repo_id = m.repo_id AND c.path = m.name || '/_blobs/sha256:' || encode(m.config_digest, 'hex')
+                  AND c.kind = 'file' AND c.trashed_at IS NULL)
  ORDER BY i.id
  LIMIT $2::int
 `
@@ -908,9 +861,9 @@ type OCIUndescribedManifestsRow struct {
 }
 
 // The manifests after the cursor (by the id of the manifest's item) that the job oci-describe has to describe, at most row_limit of them
-// (the task describe, R-OCI-040, Q-OCI-271), in local and remote repositories alike: an image manifest stored before its blobs
-// were kept, and a manifest whose configuration is stored and not read. Each half is answered from a partial index of its own; a
-// configuration the repository does not hold is no candidate, since nothing could read it without a request to an upstream.
+// (the task describe, R-OCI-040, Q-OCI-271), in local and remote repositories alike: a manifest whose configuration is stored and not
+// read, answered from the partial index of such manifests; a configuration the repository does not hold is no candidate, since nothing
+// could read it without a request to an upstream.
 func (q *Queries) OCIUndescribedManifests(ctx context.Context, arg OCIUndescribedManifestsParams) ([]OCIUndescribedManifestsRow, error) {
 	rows, err := q.db.Query(ctx, oCIUndescribedManifests, arg.After, arg.RowLimit)
 	if err != nil {

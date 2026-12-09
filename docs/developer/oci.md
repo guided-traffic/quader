@@ -929,11 +929,10 @@ repository before it commits (`pushed.config`, written by `manifestInput`); a re
 and the commit of the config blob, whatever stores it (a fill, a mirror's download, a download ahead, a mount), queues the data port's
 job `oci-describe` for the manifests that wait for it (`OnCommit` → `QueueConfigRead`, one read of the partial index
 `oci_manifests_config_unread`); `PutManifest` queues it for a manifest whose config is stored already. The job
-([describe.go](../../internal/formatdata/oci/describe.go)) reads the repository's own items: the stored manifest of a row without blobs
-(`manifest.ImageBlobs`, `OCIPutBlobs`), then the stored config (`manifest.ReadStoredConfig`, `OCIPutConfigFacts`); `next` decides what is
-left. The task `describe` queues it for every manifest left (`QueueUndescribed`, `OCIUndescribedManifests`, by the id of the
+([describe.go](../../internal/formatdata/oci/describe.go)) reads the repository's own item of the config (`manifest.ReadStoredConfig`,
+`OCIPutConfigFacts`); `readsConfig` decides whether one is left. The task `describe` queues it for every manifest left (`QueueUndescribed`, `OCIUndescribedManifests`, by the id of the
 manifest's item). `OCIPutManifest` takes a configuration another row of the name read already, and a row recorded again keeps what it holds
-and takes what it lacks. A configuration not read shows `not-read` while its blob is stored and `not-stored` while it is not
+and takes a configuration's facts it lacks. A configuration not read shows `not-read` while its blob is stored and `not-stored` while it is not
 (`ManifestFacts.ConfigStored`).
 
 The view reads the facts with `TagFacts`: the annotations for a list's summary, and with `full` the blobs and the configurations for the

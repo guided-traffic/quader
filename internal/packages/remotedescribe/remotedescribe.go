@@ -5,8 +5,8 @@
 // A further Debian entry queues deb-contents, the reading of a package file's data archive (R-DEB-039, Q-DEB-144), for every package of
 // a local or a remote Debian repository with a file the current reader has not read: the task walks stored files, whatever class holds
 // them.
-// An OCI entry queues oci-describe (R-OCI-040, Q-OCI-271) for every manifest of a local or a remote OCI repository stored before its
-// blobs were kept or whose stored configuration is not read: it reads the stored manifest and configuration, never an upstream.
+// An OCI entry queues oci-describe (R-OCI-040, Q-OCI-271) for every manifest of a local or a remote OCI repository whose stored
+// configuration is not read: it reads the stored configuration, never an upstream.
 // An Ansible Galaxy entry queues ansible-reindex (R-ANS-044, R-ANS-053, Q-ANS-99) for every local or remote Ansible Galaxy repository
 // with a version whose documentation or changelog an older generator made or never read: the reindex reads the stored archives.
 // A NuGet entry queues nuget-symbol-index (R-NUGET-021, Q-NUGET-181) for every symbol package that waits for its indexing without a

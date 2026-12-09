@@ -33,7 +33,7 @@ import (
 // oci-describe over the data
 // ports, and the task describe, which it queues when a remote holds a cached version or file without its row (R-NPM-050,
 // R-DEB-037), a Debian repository a package file whose data archive the current reader has not read (R-DEB-039), or an OCI repository a
-// stored manifest without its blobs or with a stored configuration not read (R-OCI-040), or an Ansible Galaxy repository a version whose
+// stored manifest with a stored configuration not read (R-OCI-040), or an Ansible Galaxy repository a version whose
 // documentation or changelog an older generator made or never read (R-ANS-044, R-ANS-053; the job is ansible-reindex), or a NuGet
 // symbol package that waits for its indexing without a job (R-NUGET-021, Q-NUGET-181): what was stored before the jobs existed is
 // described after the upgrade without a change at the upstream.
@@ -72,8 +72,8 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 			{Kind: debdata.DescribeJobKind, Port: deb},
 			// The data archives of Debian package files a local or a remote repository stored before the reader existed (R-DEB-039).
 			{Kind: debdata.ContentsJobKind, Port: debdata.ContentsPort{S: deb}},
-			// The manifests of local and remote OCI repositories stored before their blobs were kept or whose stored configuration is not
-			// read (R-OCI-040).
+			// The manifests of local and remote OCI repositories whose stored configuration is not read: a job that ended after its
+			// attempts (R-OCI-040, Q-OCI-271).
 			{Kind: ocidata.DescribeJobKind, Port: oci},
 			// The local and remote Ansible Galaxy repositories whose documentation or changelogs an older generator made, or whose cached
 			// archives' changelogs were never read: the job is the repository's reindex (R-ANS-044, R-ANS-053, Q-ANS-99).

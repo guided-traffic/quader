@@ -1203,12 +1203,13 @@ and its rows were files: the step removes them first, so that every row the colu
 [00133_oci_image_facts](../../internal/meta/postgres/migrations/00133_oci_image_facts.sql) adds three columns to `oci_manifests`
 ([formats/oci.md](../spec/formats/oci.md) R-OCI-040, Q-OCI-271): `blobs` (an image manifest's config and layers in its order, jsonb,
 at most 256 KiB), `config_digest` (the digest of an image's configuration) and `config_facts` (what the format's bounded reader read of
-it, jsonb, at most 256 KiB; NULL while unread), and two partial indexes: `oci_manifests_config_unread` of the rows whose
-configuration is still to be read, which the commit of a blob asks, and `oci_manifests_blobs_unread` of the image manifests stored before
-their blobs were kept. The task `describe` walks both, and the job `oci-describe` fills the rows from the repository's own items
-([describe.go](../../internal/formatdata/oci/describe.go)), so the second is empty after one walk. The rows are derived from the manifest's
+it, jsonb, at most 256 KiB; NULL while unread), and the partial index `oci_manifests_config_unread` of the rows whose
+configuration is still to be read, which the commit of a blob asks and the task `describe` walks; the job `oci-describe` fills the rows
+from the repository's own items ([describe.go](../../internal/formatdata/oci/describe.go)). Every image manifest is written with its
+blobs, so [00226](../../internal/meta/postgres/migrations/00226_oci_blobs_unread_dropped.sql) drops the second index 00133 made, of image
+manifests without them. The rows are derived from the manifest's
 and the config's bytes; the table keeps its export class `data` ([tables.go](../../internal/formatdata/oci/tables.go)). Expand phase only.
-The statements are `OCIPutManifest`, `OCIConfigWaiting`, `OCIDescribeTarget`, `OCIPutBlobs`, `OCIPutConfigFacts`,
+The statements are `OCIPutManifest`, `OCIConfigWaiting`, `OCIDescribeTarget`, `OCIPutConfigFacts`,
 `OCIUndescribedManifests`, `OCITagFacts` and `OCIViewDeprecated` (the tags of a Helm chart its `Chart.yaml` marks deprecated, R-API-085) in [oci_manifests.sql](../../internal/meta/postgres/queries/oci_manifests.sql).
 
 ## What the reader of a Debian data archive kept (00132)
