@@ -122,7 +122,7 @@ func basDrainNode(t testing.TB, s *basSite) string {
 }
 
 // TestBastionLong_R_BAS_049_AnonymousMissFlood (R-BAS-035, R-BAS-025): anonymous requests for 10,000 random names within a
-// minute send at most the anonymous miss budget to the main installation, and no more than the anonymous share of
+// minute send at most the anonymous miss budget per fixed clock minute to the main installation, and no more than the anonymous share of
 // max_concurrent at a time.
 func TestBastionLong_R_BAS_049_AnonymousMissFlood(t *testing.T) {
 	env := basFx(t)
@@ -175,12 +175,22 @@ func TestBastionLong_R_BAS_049_AnonymousMissFlood(t *testing.T) {
 	}
 	t.Logf("%d anonymous requests in %s: statuses %v (Bastion's 429 %v, ingress %d); %d reached the main installation; at most %d in flight",
 		res.sent, res.took.Round(time.Second), res.codes, res.bastionCode, res.edge429, len(toMain), atomic.LoadInt64(&inflightMax))
-	budget := 2500 // the anonymous misses a minute of the Internet preset (R-BAS-092), cluster-wide with Valkey
-	minutes := int(res.took/time.Minute) + 1
-	if len(toMain) > budget*minutes+2 {
-		t.Errorf("%d anonymous misses reached the main installation in %s, want at most %d (the budget of %d a minute)", len(toMain), res.took.Round(time.Second), budget*minutes, budget)
+	budget := 2500            // the anonymous misses a minute of the Internet preset (R-BAS-092), cluster-wide with Valkey
+	share := int64(64 * 0.25) // the anonymous share of max_concurrent
+	// The limit holds per fixed clock minute (H-474): a sliding minute across a boundary may hold up to twice the budget, and a
+	// flood of a minute and a half touches three windows. A miss admitted just before a boundary is logged by the main
+	// installation when it ends, after the boundary: at most the misses in flight then, the anonymous share.
+	perWindow := map[int64]int{}
+	for _, r := range toMain {
+		perWindow[r.Time.UnixMilli()/time.Minute.Milliseconds()]++
 	}
-	if share := int64(64 * 0.25); atomic.LoadInt64(&inflightMax) > share {
+	for w, n := range perWindow {
+		if n > budget+int(share) {
+			t.Errorf("%d anonymous misses reached the main installation in the minute from %s, want at most the budget of %d and the %d in flight at its start",
+				n, time.UnixMilli(w*time.Minute.Milliseconds()).UTC().Format(time.TimeOnly), budget, share)
+		}
+	}
+	if atomic.LoadInt64(&inflightMax) > share {
 		t.Errorf("%d anonymous requests were in flight to the main installation at once, want at most the anonymous share %d of max_concurrent", atomic.LoadInt64(&inflightMax), share)
 	}
 	if res.codes[200] != 0 {
