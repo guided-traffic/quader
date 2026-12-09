@@ -7,7 +7,7 @@
 # Seconds (after web-ci). CI: a step of the job ui-layout-fixtures, with the number of legs of the job ui-layout.
 set -euo pipefail
 
-parts="${1:-5}"
+parts="${1:-6}"
 case "$parts" in '' | *[!0-9]* | 0 | 1) echo "renders-parts-check: the number of parts is a number of 2 or more, not '$parts'" >&2; exit 2 ;; esac
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"

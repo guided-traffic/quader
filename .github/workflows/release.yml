@@ -640,7 +640,7 @@ jobs:
       # legs of ui-layout (internal/tools/ciworkflows holds the two equal).
       - name: Check that the legs of the screens hold every screen exactly once
         timeout-minutes: 5
-        run: make ui-renders-parts-check PARTS=5
+        run: make ui-renders-parts-check PARTS=6
 
       # The JUnit reports of the fixtures and the dialog states, the evidence of the R-UI requirements their test names carry
       # (R-UI-170, R-UI-176; docs/developer/coverage.md).
@@ -661,7 +661,7 @@ jobs:
   # screen and kind of user (make ui-renders SHARD=i/n, n the number of legs), so a new screen lands in a leg without a list to edit
   # and the legs differ by one pair at most (Q-ARCH-1071). Five legs take about 14 minutes of rendering and 22 as a job each, derived
   # from the per-screen times of run 45775689673. A leg whose render step passes 30 minutes gets one more number in the matrix; the
-  # timeout is not raised. The matrix holds the part's number alone: strategy.job-total is the number of parts.
+  # timeout is not raised. The sixth since 2026-12-09: part 3 rendered 33.2 minutes in run 48277011919. The matrix holds the part's number alone: strategy.job-total is the number of parts.
   ui-layout:
     name: UI layout checks (screens, part ${{ matrix.shard }} of ${{ strategy.job-total }})
     runs-on: self-hosted
@@ -669,7 +669,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - name: Checkout
         uses: actions/checkout@v7

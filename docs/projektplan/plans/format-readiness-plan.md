@@ -113,7 +113,7 @@ too.
 
 | # | What | Decision to record |
 |---|---|---|
-| 4.2 | UI renders: a fixed budget of screens per format (setup, settings, package, version: about ten pairs) on every push, the rest of a format's screens when its paths or `web/` change, every screen in the nightly; a sixth leg now, as Q-ARCH-1071's 30-min rule already asks | Q-ARCH-1063 row 5 rewritten (its "60 of 75" is stale since Q-ARCH-1071) |
+| 4.2 | UI renders: a fixed budget of screens per format (setup, settings, package, version: about ten pairs) on every push, the rest of a format's screens when its paths or `web/` change, every screen in the nightly (the sixth leg Q-ARCH-1071's 30-min rule asked for is in since 2026-12-09) | Q-ARCH-1063 row 5 rewritten (its "60 of 75" is stale since Q-ARCH-1071) |
 | 4.3 | The per-format journeys of `access-long` (npm, NuGet, Debian, Ansible) into their format's own leg, as `ansible-docs` already is | |
 | 4.4 | Nightly lanes: formats' sets assigned to lanes by a rule with a test, `latency` and `vuln-perf` not waiting for every format's set, and a night budget: the night ends inside the owner's window (rules.md §4) | Q-ARCH-545 revisited |
 

@@ -13779,6 +13779,9 @@ pairs, 693 together and each once, against the 693 of the whole pass's list, wit
 each, the seed included. **Revisit** when a leg's render step passes 30 minutes (one more leg), and when the screens' own time per pair is
 the thing to cut.
 
+**Revisited** on 2026-12-09: part 3's render step took 33.2 minutes in Test and Release 48277011919 and four of five parts 28 to 29
+minutes in 48280380299, so a sixth leg is in the matrix (about 4 runner minutes of a leg's fixed part per push).
+
 **Applied:** [release.yml](../../.github/workflows/release.yml) (`ui-layout-fixtures`, `ui-layout`); [Makefile](../../Makefile)
 (`ui-renders` `SHARD=i/n`); [renders.sh](../../deploy/ui-dev/renders.sh); [render.spec.ts](../../web/e2e/renders/render.spec.ts);
 [releasing.md](../developer/releasing.md#ci), [web-ui.md](../developer/web-ui.md#renders-of-every-screen),

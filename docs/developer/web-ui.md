@@ -425,8 +425,8 @@ make ui-layout-test               # the layout checks and the run's request trac
 make ui-states                    # the dialogs' and the overlays' states, measured by the same checks without a stack (Dialog states, below)
 make ui-renders                   # every screen, into an empty .out/ui-renders
 make ui-renders GREP=repositories # the screens whose test title matches; the other pictures stay
-make ui-renders SHARD=2/5         # the second of five parts, as the second leg of CI renders it; the other pictures stay
-make ui-renders-parts-check       # the five parts against the whole pass, from Playwright's lists: seconds, nothing rendered (PARTS=n)
+make ui-renders SHARD=2/6         # the second of six parts, as the second leg of CI renders it; the other pictures stay
+make ui-renders-parts-check       # the six parts against the whole pass, from Playwright's lists: seconds, nothing rendered (PARTS=n)
 UI_RENDERS_LOCALE=de make ui-renders            # the screens marked `de`, in German, into .out/ui-renders-de
 UI_RENDERS_ENGINE=firefox make ui-renders GREP=vulnerabilities  # in Firefox (or webkit), into .out/ui-renders-firefox
 make ui-dev-down                  # when done (keeps the data)
@@ -448,7 +448,7 @@ A part loads `render.spec.ts` alone (the measurements run with the whole set and
 the other fill one contact sheet. `make ui-renders-parts-check` ([renders-parts-check.sh](../../deploy/ui-dev/renders-parts-check.sh))
 lists the tests with Playwright's `--list`, once for the whole pass and once per part, and fails on a screen in two parts or in none and on
 a spec file of `renders/` that no part loads; it renders nothing, needs no stack and takes about 5 s. The job `ui-layout-fixtures` runs it
-for the number of legs of `ui-layout`. The pipeline renders five parts in five legs ([Q-ARCH-1071](../spec/architecture.md#q-arch-1071--the-layout-checks-render-the-screens-in-parallel-legs-each-every-n-th-pair-of-screen-and-kind-of-user),
+for the number of legs of `ui-layout`. The pipeline renders six parts in six legs ([Q-ARCH-1071](../spec/architecture.md#q-arch-1071--the-layout-checks-render-the-screens-in-parallel-legs-each-every-n-th-pair-of-screen-and-kind-of-user),
 [releasing.md](releasing.md#ci)); the German pass and another engine take the argument too.
 
 `UI_RENDERS_ENGINE=firefox` or `webkit` runs the same walk in that engine, its layout checks first in that engine; it is a look by

@@ -211,7 +211,7 @@ ui-renders: ## Render every screen as every kind of user, light and dark, at 144
 	$(if $(SHARD),UI_RENDERS_SHARD='$(SHARD)') deploy/ui-dev/renders.sh $(if $(GREP),--grep '$(GREP)')
 
 .PHONY: ui-renders-parts-check
-ui-renders-parts-check: ## The parts of ui-renders SHARD=i/n hold every screen of the whole pass exactly once, from Playwright's lists: seconds, nothing rendered, no stack (after web-ci; PARTS=n, default 5; deploy/ui-dev/renders-parts-check.sh)
+ui-renders-parts-check: ## The parts of ui-renders SHARD=i/n hold every screen of the whole pass exactly once, from Playwright's lists: seconds, nothing rendered, no stack (after web-ci; PARTS=n, default 6; deploy/ui-dev/renders-parts-check.sh)
 	deploy/ui-dev/renders-parts-check.sh $(PARTS)
 
 # The documentation's illustrations (R-UI-276, docs/developer/manual.md#illustrations): drawn and taken locally, committed under
