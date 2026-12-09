@@ -257,19 +257,8 @@ its registry and the host. A format imports nothing but `internal/formats`, `int
 
 ### How to add a format
 
-The ordered checklist with the contract's details is in [formats.md](formats.md#how-to-add-a-format); the repository side of it:
-
-1. Write its spec page under `docs/spec/formats/` (prefix, Covers, Decisions, What this does not cover) and add the page
-   to the table in [spec/README.md](../spec/README.md).
-2. Add `internal/formats/<id>` implementing `formats.Format` with a `Descriptor` whose `Classes` list only what is
-   implemented; a format with package names declares `Names` (the one normaliser: grants, token scopes, exposure rules
-   and repository patterns fold names and patterns with it) and, to be exposable on an endpoint, an `Exposure`; add a
-   line to the tree of R-ARCH-003.
-3. Register it in [formats/all/all.go](../../internal/formats/all/all.go).
-4. If it has settings, give the format a JSON Schema (`catalog.Facts.SettingsSchema`) and add them to `repository.Settings` as a member named after the format (a strict
-   document refuses a member the struct does not know) with an entry in `formatMembers`; `validateFormatSettings` runs the schema, so `validate.go` needs no change
-   ([formats.md](formats.md#format-settings), Q-REPO-122). A setting that applies to one class says so in the schema (`x-quader-classes`).
-5. Name the requirement IDs in the tests; run `make coverage` and `go run ./internal/tools/coverage -links`.
+The one ordered checklist, the repository side included (the spec page, `formats.Format`, the registration, the settings, the
+coverage), is [How to add a format](formats.md#how-to-add-a-format).
 
 ## Paths and patterns
 

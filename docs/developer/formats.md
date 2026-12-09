@@ -694,7 +694,14 @@ the item store, [oci.md](oci.md#upload-sessions-r-stor-011); the in-memory host 
 
 ## How to add a format
 
-1. Write the spec page `docs/spec/formats/<id>.md` (routes, grammar, error shape, hooks, tables) and its decisions, in the numbers the owning plan assigns.
+The one checklist; [repositories.md](repositories.md#how-to-add-a-format) and [e2e.md](e2e.md#what-a-new-format-adds-to-the-tests) point here.
+Each step ends with what fails when it is missed. **Held** names the test, the kit check or the refusal of `Register` (a refusal panics
+at init, so every test binary that imports `formats/all` fails); a kit check holds a format only through its conformance test of step 6.
+**Not held** fails nothing: a list that ranges over its own rows, a default a new format falls into, a table in a document.
+
+1. Write the spec page `docs/spec/formats/<id>.md` (routes, grammar, error shape, hooks, tables) and its decisions, in the numbers the owning plan assigns,
+   and add the page to the table in [spec/README.md](../spec/README.md).
+   **Held:** `coverage -check` once a test names the page's requirement IDs (an unknown ID fails). **Not held:** the row of the spec README's table.
 2. Create `internal/formats/<id>/` with a type that embeds `formats.Base`, implements `Signatures()` (the format's row of
    [signatures.md](../spec/signatures.md) R-SIG-002, a detector and `Gate`, the classification of what the signature gate of a repository
    judges (R-SIG-063: an artifact with what covers it, a carrier of signatures, a signature file, or nothing), and `AttestationSubjects`, the
@@ -747,7 +754,8 @@ the item store, [oci.md](oci.md#upload-sessions-r-stor-011); the in-memory host 
    `TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck` ([What a signed link needs of a format](#what-a-signed-link-needs-of-a-format));
    without evidence it declares nothing, and every format has its row either way.
    If it has settings: embed the schema, set `Facts.SettingsSchema`, add the member to `repository.Settings` and to `formatMembers`, the schema to `api/openapi.yaml`
-   (`<Format>Settings`, referenced from `Repository`) and read the member with defaults ([Format settings](#format-settings)); run
+   (`<Format>Settings`, referenced from `Repository`) and read the member with defaults ([Format settings](#format-settings));
+   `validateFormatSettings` runs the schema, so `validate.go` needs no change (Q-REPO-122); run
    `go generate ./internal/formats/all` and write the German of each new `format-setting.*` unit into `messages.de.xlf`
    ([The texts in both languages](#the-texts-in-both-languages)).
    `Names.Normalize` is the widest rule the format accepts anywhere (a remote may serve a name a local repository would refuse): `!ok` means the string is no name of the
@@ -775,25 +783,73 @@ the item store, [oci.md](oci.md#upload-sessions-r-stor-011); the in-memory host 
    fails otherwise), and its ID to `LINKED_DEPENDENCIES` of
    [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts), the formats whose Dependencies block links and
    whose version page shows **Used by** ([packages.md](packages.md#who-depends-on-a-package), api-and-ui.md R-API-086, ADR-333).
+   Add the package's line to the tree of R-ARCH-003 ([architecture.md](../spec/architecture.md)).
+   **Held:** the refusals of `Register` and the tests named above, each ranging over the registry; kit checks 11, 18, 22 and 24.
+   **Not held:** the tables of the documents (R-ARCH-003's tree, R-SIG-063's table, R-OPS-049's "The unit per format",
+   [The package view](#the-package-view), the cleanup text of the spec page); the row of `TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon`,
+   which ranges over its own rows (`Register` still refuses a remote format without a canon); the schema `<Format>Settings` in
+   `api/openapi.yaml`, which [format_settings_test.go](../../internal/api/v1/format_settings_test.go) tests per format by name; the
+   `runtimes.Fill` entry of `startRemoteDescribe`; the `ProbeHinter` code in the API's enum (from the enum on, the TypeScript build fails
+   without its sentence); the unit tests of the probes and of `CleanupProtector`; `LINKED_DEPENDENCIES`.
 3. If it has side tables: add the migration ([database.md](database.md)), the port interface in the format package, the implementation in
    `internal/formatdata/<id>` (domain layer, sqlc statements in `queries/`), and its constructor in `formatPorts` in
    [wire_formats.go](../../internal/app/wire_formats.go).
+   **Held:** sqlc compiles the statements against the migrations (`generate-check`); `quader migrate` and `TestTableRegistry` refuse a
+   table without a backup class; a declared `DataPort` without its constructor fails the start and
+   `TestR_ARCH_009_AMissingDataPortBindingIsAStartupError`.
 4. Register it in [internal/formats/all/all.go](../../internal/formats/all/all.go).
+   **Held** only through a list that names the ID already: the enums of step 5, `TestR_API_053_EveryFormatNamesItsClients` of step 6,
+   `e2eFormats` of step 7. A package that nothing names fails nothing.
 5. Add the format's enum entries to `api/openapi.yaml` (`FormatName` and the schemas of its classes, the block `# >>> WP2.1 formats`);
    `TestR_ARCH_010_PerClassFormatEnums` fails until they match, then `make generate`.
+   **Held:** `TestR_ARCH_010_PerClassFormatEnums`, then `generate-check`.
 6. Write the conformance test with the kit (`formattest.Run`), the fixture of the format and its fuzz targets ([Conformance kit](#conformance-kit)), and the integration tests against the real stack.
    A format with clients writes its setup templates and its guide ([The guide of a format](#the-guide-of-a-format)) in the same change: check 8 fails without them.
    Each section's heading gets its entry in [guide-titles.ts](../../web/src/app/features/guides/guide-titles.ts) and its German unit (`make web-i18n`, then the
    target by hand): `TestR_UI_049_EveryGuideHeadingHasAUnitInBothLanguages` fails without them.
-   Every format, a system-only one too, adds its client IDs to the table of the subtest "the formats list names the clients" of
-   `TestR_API_053_TheGuideThroughTheStack` ([guide_test.go](../../test/integration/packages/guide_test.go)), which fails for a format it does not
-   know, and runs the integration area `packages` once.
-7. The Bastion side ([What a Bastion needs of a format](#what-a-bastion-needs-of-a-format)) is facts in `catalog.Facts.Bastion` and,
+   Every format, a system-only one too, names its client IDs in `TestR_API_053_EveryFormatNamesItsClients`
+   ([clients_test.go](../../internal/formats/all/clients_test.go)), which fails for a registered format it does not list; the subtest
+   "the formats list names the clients" of `TestR_API_053_TheGuideThroughTheStack` ([guide_test.go](../../test/integration/packages/guide_test.go))
+   reads them from the registry, so run the integration area `packages` once.
+   Its integration areas are `test/integration/<id>local`, `<id>remote` and `<id>virtual`: the Makefile's rule puts them in shards a, c and
+   d without a list being edited ([Q-ARCH-565](../spec/architecture.md#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks)).
+   **Held:** kit check 8, `TestR_UI_049_EveryGuideHeadingHasAUnitInBothLanguages`, `TestR_API_053_EveryFormatNamesItsClients`,
+   `TestAFormatsIntegrationAreasCarryTheSuffixes` (an area named after the format without the suffix). **Not held:** the conformance test,
+   its fuzz targets and the integration areas themselves; nothing requires them.
+7. Its e2e leg ([e2e.md](e2e.md#what-a-new-format-adds-to-the-tests) says when it runs and what it costs):
+
+   | Where | What | Held |
+   |---|---|---|
+   | [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh) | its set: the run pattern, its clients' variable (`<F>_CLIENTS=1`) and its stub | **Not held:** an unknown set runs as a pattern of its own name, without client pods or a stub |
+   | [.github/scripts/client-images.sh](../../.github/scripts/client-images.sh) | its clients images' set and directory (`test/e2e/<set>clients`) | The workflow tests read the sets from this file; they fail where a set of `e2e.sh` loads `<F>_CLIENTS=1` without one ([caches_test.go](../../internal/tools/ciworkflows/caches_test.go)) |
+   | [.github/scripts/e2e-legs.sh](../../.github/scripts/e2e-legs.sh) | `<f>` in `FORMATS` | **Held:** the number of legs comes from `e2eFormats` ([e2elegs_test.go](../../internal/tools/ciworkflows/e2elegs_test.go)) |
+   | `e2e-legs.sh` | its list in `format_paths`: its package, its data port, its name as a word in shared packages, its test upstream and client manifests, `test/e2e/<f>_`, its client images' directory, and whatever else is its alone, each with the reason in the comment above the lists; a format ID that is a common word (`go`) gets explicit paths | **Held** for the files of its package and its data port, which must start its leg alone (`TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles`). **Not held:** every other path falls to shared code and starts npm |
+   | `e2e-legs.sh` | its job `e2e-<f>` in `workflow_job_owner`, the prefix of its client pins in `pin_owner` | **Not held:** an edit of its job starts no leg; a change of its pins starts npm |
+   | [e2elegs_test.go](../../internal/tools/ciworkflows/e2elegs_test.go) | `<f>` in `e2eFormats` (which then checks its job in both workflows) with a case of its own | **Held:** `TestEveryRegisteredFormatHasAnE2ELeg` (generic and clamav have none, with the reason). **Not held:** the case |
+   | [release.yml](../../.github/workflows/release.yml) | its job `e2e-<f>` (name `e2e (<f>)`), `needs: [image, client-images, e2e-scope]`, `if: ${{ !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.<f> == 'true' }}`, the output `<f>` of `e2e-scope`, and the job in the `needs` of `coverage-evidence`, not in those of `semantic-release` | **Held:** `TestTheE2ELegsTakeTheirRunFromTheDecision`. **Not held:** the job's name |
+   | [performance.yml](../../.github/workflows/performance.yml) | its row in the nightly: a job `format-<f>` that is the leg of Test and Release with select-leg in front and the same artifact names, in the lane with the most room below lane 1 (lane 3 today), or outside the lanes on a GitHub-hosted runner where its clients image needs the disk; and the job in the `needs` of `latency` and `vuln-perf` | **Held:** a job that runs the set and the `needs` of `latency`. **Not held:** the `needs` of `vuln-perf`, the job's name, its lane |
+
+8. The Bastion side ([What a Bastion needs of a format](#what-a-bastion-needs-of-a-format)) is facts in `catalog.Facts.Bastion` and,
    only for a client with an error shape of its own, a constant in `internal/bastion/iface` and its case in
    [engine/shape.go](../../internal/bastion/engine/shape.go). Nothing in `internal/bastion/**` or `cmd/quader-bastion` imports a format's
    package: `CheckBastionBinary` of the archtest names the chain if anything does, whatever the format
    ([bastion.md](bastion.md#what-to-have-in-your-head-first)).
-8. Update this page, [repositories.md](repositories.md) (the format registry section) and the README's pages table.
+   **Held:** `CheckBastionBinary`, `TestR_BAS_050_EveryFormatsReadRoutesReachTheReadFlow`. **Not held:** the error-shape constant and its case.
+9. The lists of the screens and of the tests that a new format falls through by a default. In [web/src](../../web/src): `FORMAT_CLIENTS`
+   of `features/setup/clients.ts`, `shared/format-icon.ts`, `formatAccent` of `shared/format-accent.ts`, `EXAMPLES` of
+   `features/repositories/repository-names.ts`, `capsOf` of `features/cleanup/cleanup-model.ts`, `notCoveredText` and `sectionExample`
+   of `features/repositories/upstream/upstream-words.ts`, the README sets of `features/repositories/upstream/upstream-docs.ts`,
+   `notScannedText` of `views/repositories/content-shape.ts`, `CLIENTS` of `views/packages/used-by.ts`, the dependencies and facts of
+   `views/packages/package-version-view.ts`, `views/repositories/leads-with-documentation.ts`, `views/packages/version-metadata.ts`, and
+   `BASTION_FORMATS` of `bastion/data/formats.ts`. In the tests: the snippet IDs of `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture`,
+   the cases of `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage` and `TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath`,
+   the rows of `TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned`, the formats of `TestR_BAK_008_TheFormatsRegisterTheirPurgers` and
+   `TestR_NPM_047_TheFormatTablesAreAllData`.
+   **Not held:** each answers a default (no clients, the unknown icon, a neutral colour, npm's example, no case) or skips the format.
+10. Update this page, [repositories.md](repositories.md) (the format registry section) and the README's pages table; name the requirement
+    IDs in the tests, run `make coverage` and `go run ./internal/tools/coverage -links`.
+    **Held:** `coverage -check` fails on stale output, `-links` on a broken link. **Not held:** the tables of these pages; a requirement
+    no test names shows as a gap, not as a failure.
 
 ## What this page does not cover
 

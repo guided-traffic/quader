@@ -17516,8 +17516,8 @@ type FormatList struct {
 }
 
 // FormatName A package format of this build (R-ARCH-010): the names of `GET /api/v1/formats`. The four enums of
-// this block are generated from the format registry and `TestR_ARCH_010_PerClassFormatEnums` fails on
-// any difference; no list of formats per class is kept by hand anywhere.
+// this block are written by hand and held against the format registry: `TestR_ARCH_010_PerClassFormatEnums`
+// fails on any difference.
 type FormatName string
 
 // FormatNamespaces The rule of a format's namespaces (R-UI-220): a namespace is a prefix of a package name that ends before `separator`, starts

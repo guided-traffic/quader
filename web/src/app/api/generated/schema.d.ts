@@ -16927,8 +16927,8 @@ export interface components {
         };
         /**
          * @description A package format of this build (R-ARCH-010): the names of `GET /api/v1/formats`. The four enums of
-         *     this block are generated from the format registry and `TestR_ARCH_010_PerClassFormatEnums` fails on
-         *     any difference; no list of formats per class is kept by hand anywhere.
+         *     this block are written by hand and held against the format registry: `TestR_ARCH_010_PerClassFormatEnums`
+         *     fails on any difference.
          * @enum {string}
          */
         FormatName: "ansible" | "clamav" | "deb" | "generic" | "npm" | "nuget" | "oci";

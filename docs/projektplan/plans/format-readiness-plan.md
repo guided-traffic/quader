@@ -2,8 +2,8 @@
 
 > **State (2026-12-09):** open. Step 0 is done; the fixes of steps 1 and 2 landed, their proof in CI is open; step 3's packages
 > 3.1, 3.2, 3.4, 3.5 and 3.6 landed, 3.3 and 3.7 to 3.13 are open; 6.2 is planned; step 4 is open but 4.1, 4.5, 4.6 and 4.7, step
-> 5 is open; of step 7 the stale spec status lines and the manual's token examples are corrected, the coverage line is open. New
-> formats start only when [the gate](#the-gate) holds, item by item (the owner, 2026-12-08: "Wir verschieben die neuen Formate
+> 5 is open but 5.3 and 5.4; of step 7 the stale spec status lines and the manual's token examples are corrected, the coverage
+> line is open. New formats start only when [the gate](#the-gate) holds, item by item (the owner, 2026-12-08: "Wir verschieben die neuen Formate
 > definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet sind." —
 > [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that lands is deleted here in the same commit, as in
 > [open.md](../open.md).
@@ -112,8 +112,7 @@ leave room for at least eight average formats before the next cut.
 | # | What |
 |---|---|
 | 5.1 | One template for a format's e2e leg: a reusable workflow or composite action for `release.yml` and `performance.yml`, one generic format block in `deploy/dev/e2e.sh`, one shared package for the test upstreams' common parts (`throttle.go`, `inflight.go`) |
-| 5.2 | The hand lists derived from the format registry, or held by a failing test (since 2026-12-09 `e2eFormats` and `FORMATS` of `e2e-legs.sh` are held by `TestEveryRegisteredFormatHasAnE2ELeg`, the client-image lists are read from `client-images.sh`, and `coverage-evidence` must need every leg; `vuln-perf`'s needs go with 4.4): unique edge ports, the snippet-ID format list, the silent row tables (`TestR_CUR_006`, `TestR_AUTHZ_005`, `TestR_UI_052`, backup), `FORMAT_CLIENTS` and the other web lists with silent defaults |
-| 5.4 | One "How to add a format" checklist: [formats.md](../../developer/formats.md#how-to-add-a-format), the second list in `repositories.md:258-276` and `e2e.md:403-411` merged into one, every step marked derived or guarded; the stale lines fixed (`formats.md` step 6, the `api/openapi.yaml` comment that calls the enums generated, `e2e.md`'s `needs`) |
+| 5.2 | The hand lists derived from the format registry, or held by a failing test: every **Not held** of [How to add a format](../../developer/formats.md#how-to-add-a-format), which marks each step since 2026-12-09 (held since that day: `e2eFormats` and `FORMATS` of `e2e-legs.sh` by `TestEveryRegisteredFormatHasAnE2ELeg`, the client-image lists read from `client-images.sh`, `coverage-evidence` needing every leg, a format's own files starting only its leg; `vuln-perf`'s needs go with 4.4); and the decision whether the legs' edge ports must differ (a leg's kind runs in its own pod) |
 | 5.5 | The budget of a format written down per tier (unit, kit, integration seconds, e2e leg minutes, render pairs, docs-shot bytes, nightly set minutes), so that each format phase says what it costs (CLAUDE.md, "Say what it costs") |
 
 **Done when** a format added from the checklist misses no step without a test failing, and its leg is one call of the template.
