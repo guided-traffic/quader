@@ -42,9 +42,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A glossary check**: a unit test that fails when one thing has two words in the translations (seven pairs seen on 2026-11-25;
   `web/scripts/i18n-check.mjs` checks long compounds only).
 - **`/docs` errors**: an error other than 401 still answers as a problem body, not a page.
-- **Manual examples put a token on the command line** (visible in the process list): `docs/manual/formats/apt-packages.md`,
-  `formats/ansible-collections.md`, `security/vulnerability-sources.md`, `formats/nuget.md`, `use/ci-jobs.md`. Use the
-  `curl --config -` form of `formats/files.md`; for NuGet's `--api-key` decide whether `nuget.config` is the better form.
 - **The vulnerability coverage line says "N not covered" without a reason** (usually a format with no adapter:
   [report-summary.ts](../../web/src/app/features/vulnerabilities/report-summary.ts)).
 - **Self-refreshing lists' sort keys**: after the job list's double row, the other sixteen lists that page and refresh themselves

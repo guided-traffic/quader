@@ -69,7 +69,7 @@ registry=https://quader.example.com/api/npm/web/npm-all/
 ```sh
 dotnet restore
 dotnet pack -c Release -o out --no-restore
-dotnet nuget push "out/*.nupkg" --source "$QUADER_URL/api/nuget/web/nuget-internal/v3/index.json" --api-key "$QUADER_TOKEN"
+dotnet nuget push "out/*.nupkg" --source "$QUADER_URL/api/nuget/web/nuget-internal/v3/index.json" --api-key az   # the token comes from nuget.config
 ```
 
 </details>

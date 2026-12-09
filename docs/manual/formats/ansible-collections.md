@@ -73,8 +73,9 @@ A remote lists each role a client installed through it, `geerlingguy.pip`, with 
 ```shell
 tar -xzf acme-tools-1.0.0.tar.gz MANIFEST.json
 gpg --detach-sign --armor --output MANIFEST.json.asc MANIFEST.json
-jq -n --rawfile s MANIFEST.json.asc '{signature: $s}' | curl -fsS -X POST -H "Authorization: Bearer ${QUADER_TOKEN}" \
-  -H 'Content-Type: application/json' --data @- \
+jq -n --rawfile s MANIFEST.json.asc '{signature: $s}' > signature.json
+printf 'Authorization: Bearer %s\n' "$QUADER_TOKEN" | curl -fsS -X POST -H @- \
+  -H 'Content-Type: application/json' --data @signature.json \
   https://quader.example.com/api/v1/projects/web/repositories/ansible-local/ansible/collections/acme.tools/versions/1.0.0/signatures
 ```
 

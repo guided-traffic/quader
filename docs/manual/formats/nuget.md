@@ -38,12 +38,12 @@ The user name is not checked. NuGet cannot encrypt a stored password on Linux an
 dotnet add package <id> --version <version>     # nuget install <id> -Version <version> -Source quader
 dotnet restore                                  # nuget restore; add --no-http-cache after a push
 dotnet restore --locked-mode                    # nuget restore -LockedMode
-dotnet nuget push <file>.nupkg --source <service index> --api-key "${QUADER_TOKEN}"
-dotnet nuget delete <id> <version> --source <service index> --api-key "${QUADER_TOKEN}" --non-interactive   # unlist or delete
+dotnet nuget push <file>.nupkg --source <service index> --api-key az   # the token comes from nuget.config
+dotnet nuget delete <id> <version> --source <service index> --api-key az --non-interactive   # unlist or delete
 nuget push <file>.nupkg -Source <service index> -ApiKey %QUADER_TOKEN%     # nuget.exe; delete alike
 ```
 
-The token is the API key for push, unlist, relist and delete, and the password for everything else; an API key on the command line shows in the process list while the command runs. Visual Studio installs through **Manage NuGet Packages** and does not push. Without a client, **Upload package** in the toolbar of a local or virtual repository's page takes a `.nupkg` and, if you like, its `.snupkg`, and runs every check of a push.
+With the token as the source's password in `nuget.config`, `dotnet` pushes and deletes with the placeholder key `az`: Quader answers `401` and the client repeats the request with the source's credentials, so the token never stands on a command line. Without credentials in `nuget.config` the token itself is the API key (`--api-key "${QUADER_TOKEN}"`), and a key on the command line shows in the process list while the command runs; nuget.exe is tested that way only. Visual Studio installs through **Manage NuGet Packages** and does not push. Without a client, **Upload package** in the toolbar of a local or virtual repository's page takes a `.nupkg` and, if you like, its `.snupkg`, and runs every check of a push.
 
 Restoring needs read, pushing and relisting deploy, unlisting and deleting delete; through a virtual repository you also need read on the members you restore from.
 

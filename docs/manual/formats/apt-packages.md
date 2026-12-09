@@ -11,7 +11,7 @@ A source names the repository's address, `<base URL>/api/deb/<project>/<reposito
 ```shell
 # example: the repository deb-local of the project web, suite stable
 sudo install -d -m 0755 /etc/apt/keyrings
-curl -fsSL -u quader:"${QUADER_TOKEN}" https://quader.example.com/api/deb/web/deb-local/signing-key.asc \
+printf 'Authorization: Bearer %s\n' "$QUADER_TOKEN" | curl -fsSL -H @- https://quader.example.com/api/deb/web/deb-local/signing-key.asc \
   | sudo tee /etc/apt/keyrings/quader-web-deb-local.asc >/dev/null
 sudo tee /etc/apt/sources.list.d/quader-web-deb-local.sources >/dev/null <<'SOURCES'
 Types: deb
@@ -36,7 +36,7 @@ The token never goes into the source line, which logs and world-readable files s
 ## Upload and install
 
 ```shell
-curl -fsS -u quader:"${QUADER_TOKEN}" --upload-file ./hello_2.10-3_amd64.deb \
+printf 'Authorization: Bearer %s\n' "$QUADER_TOKEN" | curl -fsS -H @- --upload-file ./hello_2.10-3_amd64.deb \
   'https://quader.example.com/api/deb/web/deb-local/upload/hello_2.10-3_amd64.deb?distribution=stable&component=main'   # example
 sudo apt-get update && sudo apt-get install hello=2.10-3
 ```
