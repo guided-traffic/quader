@@ -820,8 +820,9 @@ and writes its row there.
    Its integration areas are `test/integration/<id>local`, `<id>remote` and `<id>virtual`: the Makefile's rule puts them in shards a, c and
    d without a list being edited ([Q-ARCH-565](../spec/architecture.md#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks)).
    **Held:** kit check 8, `TestR_UI_049_EveryGuideHeadingHasAUnitInBothLanguages`, `TestR_API_053_EveryFormatNamesItsClients`,
-   `TestAFormatsIntegrationAreasCarryTheSuffixes` (an area named after the format without the suffix). **Not held:** the conformance test,
-   its fuzz targets and the integration areas themselves; nothing requires them.
+   `TestAFormatsIntegrationAreasCarryTheSuffixes` (an area named after the format without the suffix),
+   `TestR_ARCH_010_EveryFormatRunsTheKitAndItsFuzzTarget` (no test of the package calls `formattest.Run` or `formattest.FuzzMatch`).
+   **Not held:** the integration areas themselves; nothing requires them.
 7. Its e2e leg ([e2e.md](e2e.md#what-a-new-format-adds-to-the-tests) says when it runs and what it costs):
 
    | Where | What | Held |
