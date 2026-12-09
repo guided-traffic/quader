@@ -159,6 +159,9 @@ func TestEndpointFailover(t *testing.T) {
 			t.Logf("subscribed %v, numsub new %d, log:\n%s", c.Status().Subscribed, numSub(ctx, t, v, newAddr, ch.String()), c.Log.String())
 		}
 	}()
+	// rebind swaps the new client in and closes the old one before primaryMoved runs, so a write can land before the
+	// change is announced; the hooks run after the Pub/Sub connection is moved.
+	eventually(t, "OnPrimaryChange", 5*time.Second, func() bool { return change.Load() != nil })
 	eventually(t, "the Pub/Sub connection on the new primary", 5*time.Second, func() bool {
 		return numSub(ctx, t, v, newAddr, ch.String()) == 1
 	})
@@ -169,9 +172,6 @@ func TestEndpointFailover(t *testing.T) {
 	// Behind the endpoint the address stays the same: the change is the READONLY, not the address.
 	if st := c.Status(); st.Primary != proxy.addr() {
 		t.Errorf("status primary %q, want the endpoint %q", st.Primary, proxy.addr())
-	}
-	if pc := change.Load(); pc == nil {
-		t.Error("OnPrimaryChange did not run")
 	}
 	if got := metric(t, c.Reg, "quader_valkey_primary_changes_total", ""); got != 1 {
 		t.Errorf("quader_valkey_primary_changes_total = %v, want 1", got)

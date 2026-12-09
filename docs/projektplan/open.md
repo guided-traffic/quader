@@ -75,11 +75,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   the dependency rows; in shard c of 48266648520 `TestIdempotentCreate` (R-API-014: a connection waited 1601 ms on a lock, bound
   1.5 s); in `e2e (push)` of 48277011919 every test passed and `make dev-down` failed: the runner pod's Docker could not kill three
   kind node containers ("did not receive an exit event"; the pod is the job's alone, so nothing leaked).
-- **`TestEndpointFailover` (R-HA-056) red in both attempts of shard c of 48266648520**, green in the two runs before and locally
-  3 of 3 (arm64): "OnPrimaryChange did not run" and `quader_valkey_primary_changes_total` 0. In the first attempt the client's
-  log has "valkey primary changed" about 140 ms after the re-point, in the second the Pub/Sub connection never reached the new
-  primary (numsub 0). `primaryMoved` (`internal/cluster/valkey.go:670`) logs, counts and calls the hooks together, so a log line
-  without the count probably means a second client or a late hook, not timing alone. Chase it on a Linux runner.
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red. The fix is in the owner's runner image (`container-images`, his word per commit).
 
