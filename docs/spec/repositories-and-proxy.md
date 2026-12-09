@@ -9671,7 +9671,7 @@ the scheme `Bearer` only, so a `401` with Basic is still `authenticated: false`.
 format's `Authenticator`).
 
 **Applied in the spec:** R-REPO-024, [formats/oci.md](formats/oci.md) R-OCI-021. Code: `Clients.probe` in [probe.go](../../internal/proxy/upstream/probe.go). Tests:
-`TestR_REPO_024_ABearerChallengeOfAHandshakeFormatIsReachable`, `TestR_REPO_024_TheUpstreamTestReadsABearerChallengeAsReachable`.
+`TestR_REPO_024_ABearerChallengeOfAHandshakeFormatIsReachable`.
 
 **Revisited by [Q-REPO-325](#q-repo-325--the-upstream-test-runs-a-registrys-login-for-a-typed-credential) (2026-11-12):** the owner's demand to check the connection settings before the save is this decision's revisit condition. The test now reads the challenge's realm, refuses a realm the repository may not reach with `foreign_host_denied`, and asks the token service once without a scope for a typed Basic credential (R-REPO-064); `authenticated` stays `null` only where no credential reaches the token service.
 
@@ -9693,7 +9693,7 @@ Context: Q-REPO-280's probe resource for OCI is `/v2/`, and the generic probe ap
 **Rationale:** the development agent would revisit it for a second format whose URL path is not a base of its API.
 
 **Applied in the spec:** R-REPO-024, [formats/oci.md](formats/oci.md) R-OCI-021. Code: `probeURL` in [probe.go](../../internal/proxy/upstream/probe.go). Test:
-`TestR_REPO_024_TheProbeOfTheRegistryRootFormatIsAtTheRootOfTheHost`, `TestR_REPO_024_TheUpstreamTestOfAPrefixedRegistryAsksTheRootOfTheHost`.
+`TestR_REPO_024_TheProbeOfTheRegistryRootFormatIsAtTheRootOfTheHost`.
 
 ### Q-REPO-295 · The version bound counts versions, a format's mirror member is kept from an Owner, and an artifact is filled once per attempt
 

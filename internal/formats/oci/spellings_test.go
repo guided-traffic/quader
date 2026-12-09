@@ -53,8 +53,8 @@ func TestR_OCI_025_AnOfficialImageIsOnePackageWhicheverSpellingIsTyped(t *testin
 }
 
 // TestR_OCI_038_ARuleOfEitherSpellingDecidesAnOfficialImage: a delivery rule written for `busybox` or for `library/busybox`, a package
-// rule or a section, admits or refuses the official image in both spellings (Q-OCI-279, H-752): a block of the short name refuses a pull
-// of the canonical one, and an allow-list that names the short name delivers a pull of either.
+// rule or a section, admits or refuses the official image in both spellings (Q-OCI-279, H-752), its manifest, tags list and layer alike:
+// a block of the short name refuses a pull of the canonical one, and an allow-list that names the short name delivers a pull of either.
 func TestR_OCI_038_ARuleOfEitherSpellingDecidesAnOfficialImage(t *testing.T) {
 	for _, c := range []struct {
 		name   string
@@ -68,10 +68,12 @@ func TestR_OCI_038_ARuleOfEitherSpellingDecidesAnOfficialImage(t *testing.T) {
 		{"an allowing section of the short name", &formattest.DeliveryRules{Mode: rc.OnlyAllowed, Rules: []rules.Rule{{Kind: rc.KindSection, Pattern: "busy*", Effect: rc.Allow}}}, http.StatusOK},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			fx, _, _ := officialImage(t, c.rules)
+			fx, _, layer := officialImage(t, c.rules)
 			for _, typed := range []string{"busybox", "library/busybox"} {
-				if resp := fx.get(typed + "/manifests/1.36"); resp.Code != c.status {
-					t.Errorf("%s: %d %s, want %d", typed, resp.Code, resp.Body, c.status)
+				for _, p := range []string{"/manifests/1.36", "/tags/list", "/blobs/" + layer} {
+					if resp := fx.get(typed + p); resp.Code != c.status {
+						t.Errorf("%s%s: %d %s, want %d", typed, p, resp.Code, resp.Body, c.status)
+					}
 				}
 			}
 		})

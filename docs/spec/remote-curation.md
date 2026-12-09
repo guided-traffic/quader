@@ -2819,7 +2819,7 @@ catalogue's (R-ARCH-010).
 - R-CUR-001: the decision (`internal/remotecuration/rules`, `TestR_CUR_001_TheDecisionTable`, `TestR_CUR_001_ThePackagesDecision`).
 - R-CUR-002: no patterns on a remote (`TestR_CUR_002_ARemoteHasNoIncludeOrExcludePatterns`), a blocked package listed and marked
   (`TestR_CUR_002_ABlockedPackageStaysListedAndIsMarkedNotDelivered`), the search guard (`TestR_CUR_002_TheSearchGuard`, NuGet's forwarded
-  search), both spellings of a Docker Hub name (`TestR_CUR_002_ABlockRuleHoldsForBothSpellingsOfADockerHubName`).
+  search), both spellings of a Docker Hub name (`TestR_OCI_038_ARuleOfEitherSpellingDecidesAnOfficialImage`).
 - R-CUR-003: before a fill, at the serve point and in the documents of the five formats (kit check 23; `TestR_CUR_003_…` in `npm`,
   `nuget`, `ociremote`, `debvirtual` (the Debian remote and its virtual repository), `ansibleremote`).
 - R-CUR-004: the refusal's shapes (kit check 23), the virtual walk and the record (`TestR_CUR_004_AVirtualRepositoryWalksPastARefusingMember`,

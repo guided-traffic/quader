@@ -89,6 +89,7 @@ about one event a minute per caller and name, per replica.
 
 The conformance suite's content-management category is run through the local address and not through a virtual one, because a delete through a virtual repository is refused by design with 405
 `UNSUPPORTED` (R-OCI-028, [Q-OCI-211](../spec/formats/oci.md#q-oci-211--the-conformance-suite-runs-all-four-categories-through-the-local-address-and-pull-push-and-discovery-through-the-virtual-address)).
-What keeps the refusal honest is `TestR_OCI_028_ADeleteThroughAVirtualRepositoryAnswers405AndDeletesNothing` ([test/integration/ocivirtual](../../test/integration/ocivirtual/virtual_test.go)); no test drives the
-suite's delete sequence at a virtual address, so a change that let a delete through (to the target or to a member) would be caught by that one test and by nothing that exercises the other
-specifications of the category. Live today.
+What keeps the refusal honest are two unit tests: `TestWritesAreServedByLocalAndVirtualRepositoriesOnly` ([format_test.go](../../internal/formats/oci/format_test.go)) holds that every write
+route reaches the handler for a virtual repository, and `TestADeleteThroughAVirtualRepositoryAnswers405` ([virtual_test.go](../../internal/formats/oci/virtual_test.go)) that the handler refuses each
+delete with 405. No test drives the suite's delete sequence at a virtual address, so a change that let a delete through (to the target or to a member) would be caught by these two and by nothing that
+exercises the other specifications of the category. Live today.

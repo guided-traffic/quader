@@ -41,13 +41,12 @@ const (
 
 // The repositories of the installation.
 const (
-	rLocal    = "docker-local"    // a local repository
-	rHubA     = "hub-a"           // a remote repository: the first stub
-	rHubB     = "hub-b"           // a remote repository: the second stub, whose tags differ
-	rVirtual  = "docker"          // virtual: docker-local, hub-a; deploy target docker-local
-	rReverse  = "docker-reverse"  // virtual: hub-a, docker-local; deploy target docker-local
-	rTwo      = "docker-remotes"  // virtual: hub-a, hub-b; no deploy target
-	rNoTarget = "docker-readonly" // virtual: docker-local, hub-a; no deploy target
+	rLocal   = "docker-local"   // a local repository
+	rHubA    = "hub-a"          // a remote repository: the first stub
+	rHubB    = "hub-b"          // a remote repository: the second stub, whose tags differ
+	rVirtual = "docker"         // virtual: docker-local, hub-a; deploy target docker-local
+	rReverse = "docker-reverse" // virtual: hub-a, docker-local; deploy target docker-local
+	rTwo     = "docker-remotes" // virtual: hub-a, hub-b; no deploy target
 )
 
 // venv is one installation with the repositories above, two stubs, a reader and a writer.
@@ -122,7 +121,7 @@ func newEnv(t *testing.T, o options) *venv {
 	}
 	e.st.Repository(rLocal, "local", "oci", local)
 	for key, members := range map[string][]string{
-		rVirtual: {rLocal, rHubA}, rReverse: {rHubA, rLocal}, rTwo: {rHubA, rHubB}, rNoTarget: {rLocal, rHubA},
+		rVirtual: {rLocal, rHubA}, rReverse: {rHubA, rLocal}, rTwo: {rHubA, rHubB},
 	} {
 		e.st.Repository(key, "virtual", "oci", "{}")
 		for i, m := range members {
@@ -142,13 +141,13 @@ func newEnv(t *testing.T, o options) *venv {
 	e.st.Bind("admin", rita)
 	e.reader = e.st.Token(reader, scope.Default())
 	e.writer = e.st.Token(writer, scope.Default())
-	all := []string{rLocal, rHubA, rHubB, rVirtual, rReverse, rTwo, rNoTarget}
+	all := []string{rLocal, rHubA, rHubB, rVirtual, rReverse, rTwo}
 	e.st.Policy("oci-readers", []string{"read"}, all, reader)
 	writes := []string{"read", "deploy", "delete"}
 	if !o.plain {
 		writes = append(writes, "manage")
 	}
-	e.st.Policy("oci-writers", writes, []string{rLocal, rVirtual, rReverse, rNoTarget}, writer)
+	e.st.Policy("oci-writers", writes, []string{rLocal, rVirtual, rReverse}, writer)
 	e.st.Policy("oci-writers-read", []string{"read"}, []string{rHubA, rHubB, rTwo}, writer)
 	e.rep = e.st.Start(t, testenv.ReplicaOptions{Name: "web-1", DialOverride: dial})
 	return e

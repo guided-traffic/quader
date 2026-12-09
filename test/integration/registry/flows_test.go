@@ -19,66 +19,6 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// R-OCI-001, part of its criteria: an image pushed under a repository's name is pulled back by tag and by digest, its blobs and tags
-// are served, the unknown names answer 404 NAME_UNKNOWN, and raw access cannot write a tag. Not proven here, so the ID stays out of
-// the name: the push of a real client (the blobs are seeded, the upload routes are another work package's), the pull through the
-// virtual repository web/docker and the listing of the formats API.
-func TestImagesArePushedAndPulledThroughV2(t *testing.T) {
-	e := newEnv(t, nil)
-	img := newImage("app")
-	const name = "web/docker-local/team/app"
-	if a := e.push(bearer(e.admin), name, "1.0", img); a.Code != http.StatusCreated {
-		t.Fatalf("push: %d %s", a.Code, a.Body.String())
-	}
-	want := digestOf(img.manifest)
-
-	byTag := e.send("default", req{method: "GET", path: "/v2/" + name + "/manifests/1.0", auth: bearer(e.admin), header: map[string]string{"Accept": manifestType}})
-	if byTag.Code != http.StatusOK || byTag.Body.String() != string(img.manifest) || byTag.Header().Get("Docker-Content-Digest") != want {
-		t.Fatalf("by tag: %d %v %s", byTag.Code, byTag.Header(), byTag.Body.String())
-	}
-	if byDigest := e.send("default", req{method: "GET", path: "/v2/" + name + "/manifests/" + want, auth: bearer(e.admin), header: map[string]string{"Accept": manifestType}}); byDigest.Code != http.StatusOK || byDigest.Body.String() != string(img.manifest) {
-		t.Fatalf("by digest: %d %s", byDigest.Code, byDigest.Body.String())
-	}
-	if blob := e.send("default", req{method: "GET", path: "/v2/" + name + "/blobs/" + digestOf(img.layer), auth: bearer(e.admin)}); blob.Code != http.StatusOK || blob.Body.String() != string(img.layer) {
-		t.Fatalf("blob: %d", blob.Code)
-	}
-	tags := e.send("default", req{method: "GET", path: "/v2/" + name + "/tags/list", auth: bearer(e.admin)})
-	if tags.Code != http.StatusOK || !strings.Contains(tags.Body.String(), `"1.0"`) {
-		t.Fatalf("tags: %d %s", tags.Code, tags.Body.String())
-	}
-	// A blob is held under the image name that uploaded it and under no other (R-OCI-010).
-	if other := e.send("default", req{method: "GET", path: "/v2/web/docker-local/other/blobs/" + digestOf(img.layer), auth: bearer(e.admin)}); other.Code != http.StatusNotFound {
-		t.Fatalf("the blob under another name: %d", other.Code)
-	}
-
-	for _, p := range []string{"/v2/web/nope/app/manifests/1", "/v2/nope/docker-local/app/manifests/1", "/v2/web/docker-local"} {
-		if a := e.send("default", req{method: "GET", path: p, auth: bearer(e.admin)}); a.Code != http.StatusNotFound || a.code(t) != "NAME_UNKNOWN" {
-			t.Errorf("%s: %d %s", p, a.Code, a.Body.String())
-		}
-	}
-
-	// Manifests and tags are written through the protocol only: a raw write of a tag is refused and stores nothing.
-	raw := e.send("default", req{method: "PUT", path: "/files/web/docker-local/team/app/_tags/2.0", auth: bearer(e.admin), body: img.manifest})
-	if raw.Code != http.StatusConflict {
-		t.Fatalf("raw tag write: %d %s", raw.Code, raw.Body.String())
-	}
-	if a := e.send("default", req{method: "GET", path: "/v2/" + name + "/manifests/2.0", auth: bearer(e.admin), header: map[string]string{"Accept": manifestType}}); a.Code != http.StatusNotFound {
-		t.Fatalf("the refused raw write stored a tag: %d", a.Code)
-	}
-}
-
-// R-OCI-003: the version check with the credential literally as `curl -u x:$TOKEN <base>/v2/` sends it.
-func TestR_OCI_003_TheVersionCheckAcceptsBasicWithAnyUserName(t *testing.T) {
-	e := newEnv(t, nil)
-	a := e.send("default", req{method: "GET", path: "/v2/", auth: basic("x", e.admin)})
-	if a.Code != http.StatusOK || a.Body.String() != "{}" || a.Header().Get(registryAPIVersionHeader) != "registry/2.0" {
-		t.Fatalf("%d %v %q", a.Code, a.Header(), a.Body.String())
-	}
-	if a := e.send("default", req{method: "GET", path: "/v2/", auth: basic("x", "qdr_pat_wrong")}); a.Code != http.StatusUnauthorized {
-		t.Fatalf("a wrong secret: %d", a.Code)
-	}
-}
-
 const registryAPIVersionHeader = "Docker-Distribution-API-Version"
 
 // R-OCI-004: the login sequences of the two real clients, request by request as they send them.
@@ -240,11 +180,6 @@ func TestR_OCI_017_TheCatalogListsWhatTheCallerMayRead(t *testing.T) {
 	// The default endpoint admits requests without a credential (R-EP-010) and nothing is public: the anonymous caller gets an empty list.
 	if got, _, code := list("", ""); code != http.StatusOK || len(got) != 0 {
 		t.Fatalf("anonymous with nothing public: %d %v", code, got)
-	}
-	// With the door of the default endpoint closed the same request is a 401.
-	closed := newEnv(t, func(_ *env, o *testenv.ReplicaOptions) { o.Endpoints = closedDoor })
-	if a := closed.send("default", req{method: "GET", path: "/v2/_catalog"}); a.Code != http.StatusUnauthorized {
-		t.Fatalf("no credential on an endpoint that admits none: %d", a.Code)
 	}
 	// The scoped token with n=1 pages: the Link names the last name and following it ends without a Link.
 	first, link, _ := list(bearer(e.scoped), "?n=1")

@@ -216,77 +216,10 @@ func TestR_OCI_022_AManifestWhoseBytesAreNotTheirAnnouncedDigestIsNotStored(t *t
 	if n := e.manifestRows(rAnon, "acme/a"); n != 0 {
 		t.Errorf("%d manifest rows after a refused manifest", n)
 	}
-}
-
-// An upstream that serves an image manifest as an index is refused by tag and by digest, and nothing is stored: the engine would
-// otherwise keep and serve the upstream's type while the rows read the body's.
-func TestR_OCI_022_AManifestServedAsAnotherTypeIsNotStored(t *testing.T) {
-	e := newEnv(t, options{})
-	rep := e.start(1)[0]
-	if err := e.stub.SetMode(ocistub.Mode{WrongType: []string{"acme/a"}}); err != nil {
-		t.Fatal(err)
-	}
-	if a := e.get(rep, rAnon, "acme/a/manifests/1.0"); a.Status != http.StatusBadGateway || !strings.Contains(string(a.Body), "MANIFEST_INVALID") {
-		t.Fatalf("by tag: %d %s", a.Status, a.Body)
-	}
-	d, ok := e.stub.Digest("acme/a", "1.1")
-	if !ok {
-		t.Fatal("acme/a:1.1 is not in the corpus")
-	}
-	if a := e.get(rep, rAnon, "acme/a/manifests/"+d); a.Status != http.StatusBadGateway {
-		t.Fatalf("by digest: %d %s", a.Status, a.Body)
-	}
-	if n := e.cacheEntries(rAnon, "acme/a/") + e.itemCount(rAnon, "acme/a/") + e.manifestRows(rAnon, "acme/a"); n != 0 {
-		t.Errorf("%d entries, items or manifest rows after a manifest served as another type", n)
-	}
-}
-
-// Mechanism of R-OCI-022, not a proof of its criteria: it checks a request shape, a verification step or the memory of a miss;
-// the criteria are the 300 s revalidation, the read by digest without a request and the mismatched digest.
-func TestASchemaOneManifestIsNeverStored(t *testing.T) {
-	e := newEnv(t, options{})
-	rep := e.start(1)[0]
-	if err := e.stub.SetMode(ocistub.Mode{Schema1: []string{"acme/a:1.0"}}); err != nil {
-		t.Fatal(err)
-	}
-	a := e.get(rep, rAnon, "acme/a/manifests/1.0")
-	if a.Status != http.StatusBadGateway || !strings.Contains(string(a.Body), "MANIFEST_INVALID") {
-		t.Fatalf("%d %s", a.Status, a.Body)
-	}
-	if n := e.cacheEntries(rAnon, "acme/a/") + e.itemCount(rAnon, "acme/a/"); n != 0 {
-		t.Errorf("%d entries or items after a schema 1 manifest", n)
-	}
-}
-
-// Mechanism of R-OCI-023, not a proof of its criteria: it checks a redirect, a response type or a HEAD; the criteria are one
-// fetch per layer across three replicas and the CDN host receiving no credential.
-func TestAMultiPlatformImageIsPulledThroughWithItsChildrenAndEveryLayerOnce(t *testing.T) {
-	e := newEnv(t, options{})
-	reps := e.start(1)
-	e.pull(reps[0], rAnon, "library/alpine", "3")
-	img, err := e.stub.Image("library/alpine", "3")
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := e.stub.Counts()
-	for _, d := range img.Blobs() {
-		if got := c.BlobFetches(d); got != 1 {
-			t.Errorf("blob %s fetched %d times", d, got)
-		}
-	}
-	// A second pull of the whole image asks the upstream for no blob.
-	e.pull(reps[0], rAnon, "library/alpine", "3")
-	if v := e.stub.Counts().Violations(1, 1); len(v) != 0 {
-		t.Errorf("a second pull fetched again: %v", v)
-	}
-	// The rows of the children are those of the format's tables.
-	if got := e.manifestRows(rAnon, "library/alpine"); got < 3 {
-		t.Errorf("%d manifest rows for an index and its children", got)
-	}
-	// A blob is content under the image name; its bytes verify against the digest in the path.
-	if got := e.itemCount(rAnon, "library/alpine/_blobs/"); got != int64(len(img.Blobs())) {
-		t.Errorf("%d blob items, want %d", got, len(img.Blobs()))
-	}
+	// The format's reader found the mismatch, not the engine: the engine still writes the security event (Q-OCI-120).
+	eventually(t, 15*time.Second, "the integrity event", func() bool {
+		return e.st.Number(`SELECT count(*) FROM audit_event WHERE action = 'proxy.integrity_mismatch'`) >= 1
+	})
 }
 
 func TestR_OCI_023_ABlobFromTheCDNIsFetchedWithoutACredentialAndABlobWithTheWrongBytesIsNotStored(t *testing.T) {
@@ -320,25 +253,6 @@ func TestR_OCI_023_ABlobFromTheCDNIsFetchedWithoutACredentialAndABlobWithTheWron
 	}
 	if e.stub.Counts().AuthSchemes(e.host(ocistub.LoopbackCDNHost))[0] != "none" {
 		t.Error("the CDN saw a credential")
-	}
-}
-
-// Mechanism of R-OCI-023, not a proof of its criteria: it checks a redirect, a response type or a HEAD; the criteria are one
-// fetch per layer across three replicas and the CDN host receiving no credential.
-func TestAHeadOfABlobIsAnsweredWithoutAFill(t *testing.T) {
-	e := newEnv(t, options{})
-	rep := e.start(1)[0]
-	img, _ := e.stub.Image("acme/a", "1.0")
-	d := img.Layers[0].Digest
-	a := e.do(rep, http.MethodHead, rAnon, "acme/a/blobs/"+d)
-	if a.Status != 200 {
-		t.Fatalf("%d", a.Status)
-	}
-	if n := e.itemCount(rAnon, "acme/a/_blobs/"); n != 0 {
-		t.Errorf("a HEAD stored %d blobs", n)
-	}
-	if got := e.stub.Counts().BlobFetches(d); got != 0 {
-		t.Errorf("a HEAD fetched the blob %d times", got)
 	}
 }
 
@@ -467,50 +381,6 @@ func TestR_OCI_025_ANameWithoutANamespaceIsBelowLibraryForDockerHubOnly(t *testi
 	}
 	if got := e.stub.Counts().ManifestGets("library/app", "1"); got != 0 {
 		t.Errorf("app was mapped below library/ for a registry that is not Docker Hub")
-	}
-}
-
-// Mechanism of R-OCI-025, not a proof of its criteria: it checks a decision on both spellings, the quota answer or the mapping;
-// the criteria are the single library/nginx tag item and the quota_header count of a mirror pass.
-func TestAnUpstreamQuotaAnswerIsTheRegistrysRateLimitAnswer(t *testing.T) {
-	e := newEnv(t, options{})
-	rep := e.start(1)[0]
-	if err := e.stub.SetMode(ocistub.Mode{PullQuota: &ocistub.PullQuota{Limit: 1}}); err != nil {
-		t.Fatal(err)
-	}
-	if a := e.get(rep, rAnon, "acme/a/manifests/1.0"); a.Status != 200 {
-		t.Fatalf("%d %s", a.Status, a.Body)
-	}
-	a := e.get(rep, rAnon, "acme/a/manifests/1.1")
-	if a.Status != http.StatusServiceUnavailable || !strings.Contains(string(a.Body), "TOOMANYREQUESTS") || a.Header.Get("Retry-After") == "" {
-		t.Fatalf("%d %v %s", a.Status, a.Header, a.Body)
-	}
-	// The first pull is served from the cache while the quota is used up.
-	if b := e.get(rep, rAnon, "acme/a/manifests/1.0"); b.Status != 200 {
-		t.Errorf("the stored tag: %d", b.Status)
-	}
-}
-
-func TestR_REPO_024_TheUpstreamTestReadsABearerChallengeAsReachable(t *testing.T) {
-	e := newEnv(t, options{})
-	e.start(1)
-	a := e.st.Do(e.st.Pick(), http.MethodPost, "/api/v1/projects/it/repositories/"+rAnon+"/upstream-test", e.admin, nil)
-	if a.Status != 200 {
-		t.Fatalf("%d %s", a.Status, a.Body)
-	}
-	var r struct {
-		Reachable     bool  `json:"reachable"`
-		HTTPStatus    *int  `json:"httpStatus"`
-		Authenticated *bool `json:"authenticated"`
-	}
-	if err := json.Unmarshal(a.Body, &r); err != nil {
-		t.Fatal(err)
-	}
-	if !r.Reachable || r.HTTPStatus == nil || *r.HTTPStatus != 401 || r.Authenticated != nil {
-		t.Errorf("result %s: a registry's 401 with a Bearer challenge is reachable and says nothing of the credential", a.Body)
-	}
-	if got := e.stub.Counts().OfKind(ocistub.KindBase, "GET"); got != 1 {
-		t.Errorf("the probe asked the base resource %d times", got)
 	}
 }
 

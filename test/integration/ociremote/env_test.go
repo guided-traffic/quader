@@ -53,9 +53,6 @@ const (
 	rNoHost = "oci-nohost" // the realm is not an extraHosts entry
 	rFast   = "oci-fast"   // a metadata period of 2 s
 	rHub    = "oci-hub"    // the upstream is registry-1.docker.io (the stub answers as Docker Hub)
-	rNoCDN  = "oci-nocdn"  // the CDN host is not an extraHosts entry: a redirect is followed whatever extraHosts says (R-REPO-039)
-	rPrefix = "oci-prefix" // the upstream URL has a namespace prefix
-	rHubX   = "oci-hubx"   // Docker Hub with the delivery rule "package library/nginx block" (R-CUR-002: what an exclude pattern said)
 )
 
 // renv is one installation with the repositories above, two stubs and a reader.
@@ -131,17 +128,12 @@ func newEnv(t *testing.T, o options) *renv {
 	e.repo(rNoHost, e.run.URL, "none", 300, host(ocistub.LoopbackCDNHost, false))
 	e.repo(rFast, e.run.URL, "none", 2, host(ocistub.LoopbackRealmHost, false), host(ocistub.LoopbackCDNHost, false))
 	e.repo(rHub, "https://"+hubRegistry+"/", "none", 300, host(hubRealm, true))
-	e.repo(rNoCDN, e.run.URL, "none", 300, host(ocistub.LoopbackRealmHost, false))
-	e.repo(rHubX, "https://"+hubRegistry+"/", "none", 300, host(hubRealm, true))
-	// The rules name an image by the name the cache knows, library/<n> on Docker Hub (R-OCI-038).
-	e.st.DeliveryRule(rHubX, testenv.PackageRule("library/nginx", "block"))
-	e.repo(rPrefix, strings.TrimSuffix(e.run.URL, "/")+"/acme", "none", 300, host(ocistub.LoopbackRealmHost, false))
 
 	rita, reader := e.st.User("rita"), e.st.User("reader")
 	e.st.Bind("admin", rita)
 	e.admin = e.st.Token(rita, scope.Scope{Inherit: true, Admin: true})
 	e.reader = e.st.Token(reader, scope.Default())
-	e.st.Policy("oci-readers", []string{"read"}, []string{rAnon, rBasic, rNoHost, rFast, rHub, rNoCDN, rPrefix, rHubX}, reader)
+	e.st.Policy("oci-readers", []string{"read"}, []string{rAnon, rBasic, rNoHost, rFast, rHub}, reader)
 	return e
 }
 

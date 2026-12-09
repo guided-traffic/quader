@@ -3818,7 +3818,7 @@ Context: the audit of the first build found that `extraHosts` gates the hosts a 
 | (b) Keep the CDN host with the true rationale | A default that matches what Docker Hub did | Nothing changes for an existing repository | A host listed that gates nothing, and that widens the hosts a realm may name |
 | (c) Make `extraHosts` gate redirects | The list means what the documents said | The operator decides where downloads may come from | A change of R-REPO-039 for every format, and of every registry that redirects to a signed URL on a host nobody lists |
 
-**Choice:** (a). `TestABlobRedirectIsFollowedWhateverExtraHostsSaysAndTheDefaultsListNoCDN` pulls through a repository that lists the realm only.
+**Choice:** (a). `TestHopPolicy` follows a redirect to a host no list names, and `TestR_REPO_062_TheOCIPresetsAreTheFourRegistriesTheOwnerNamed` holds that the defaults list no CDN.
 
 **Rationale:** the development agent would revisit it if R-REPO-039 gates redirects by `extraHosts`; the CDN host then returns to the defaults.
 
@@ -3840,7 +3840,7 @@ The 700-tag page of the test was chunked and hid it.
 | (c) Store the fact elsewhere (a table, the entry) | The document stays the upstream's | | A migration and a row for a fact of a cache entry |
 
 **Choice:** (b). An upstream defect (a list that is no JSON object, above the bound) is a 502 from `PrepareFill`, never a 400.
-`TestACutPageSentWithAContentLengthIsStoredAndFollowedByTheUpstreamsPages` sends a cut page with a length through the whole application.
+`TestTheSpoolStoresACutTagsListThatTheWrapperExtended` and `TestACutTagsListHasNoLengthTheSpoolCouldCheck` hold a cut page sent with a length.
 
 **Rationale:** option (a) is open and would keep the stored bytes the upstream's; the development agent would take it for a second fact of this kind. ADR-176
 records that `AcceptResponse` may wrap the body.
@@ -3881,7 +3881,7 @@ token is refreshed.
 
 **Applied in the spec:** [R-OCI-021](#r-oci-021--remote-repository-upstream-and-its-token-handshake), R-ARCH-008 (the interface). Code: `StoodChallengeReader` in
 [remote.go](../../../internal/formats/remote.go), `fetcher.stoodMissing` in [fetch.go](../../../internal/proxy/fetch.go). Test:
-`TestAnImageTheRegistryDeniesToAValidTokenIsMissingAndTheChallengeIsKept`, `TestAStoodChallengeWithInsufficientScopeIsAMissingImage`.
+`TestR_OCI_021_AQueryThatTheRegistryDeniesToAValidTokenIsMissingAndKeepsTheChallenge`, `TestAStoodChallengeWithInsufficientScopeIsAMissingImage`.
 
 ### Q-OCI-128 · A remote that cannot ask its upstream answers with what it stores
 
@@ -3934,7 +3934,7 @@ an operator who wants one grant to cover both spellings.
 **Applied in the spec:** [R-OCI-025](#r-oci-025--remote-repository-docker-hub), [R-OCI-012](#r-oci-012--cross-repository-blob-mount). Code: `libraryName`, `otherSpelling`, `gateRemote`, `bothAllow`,
 `Format.SourceSpellings` in [remote_handlers.go](../../../internal/formats/oci/remote_handlers.go), `linkSource` in [ingest.go](../../../internal/formathost/ingest.go). Tests:
 `TestTheLibraryMappingNeedsDockerHubWithoutANamespacePrefix`, `TestADecisionOnADockerHubRemoteIsMadeOnBothSpellings`,
-`TestR_CUR_002_ABlockRuleHoldsForBothSpellingsOfADockerHubName` (a remote's delivery rules replaced its exclude patterns, remote-curation.md R-CUR-002), `TestAMountFromADockerHubRemoteIsDecidedOnBothSpellingsOfTheSource`.
+`TestR_OCI_038_ARuleOfEitherSpellingDecidesAnOfficialImage` (a remote's delivery rules replaced its exclude patterns, remote-curation.md R-CUR-002), `TestAMountFromADockerHubRemoteIsDecidedOnBothSpellingsOfTheSource`.
 
 ### Q-OCI-150 · One request of a client costs at most eight pages of the upstream's tags list
 
@@ -4091,8 +4091,7 @@ deployment target when the route does not serve the class virtual; until now the
 
 **Rationale:** the development agent would revisit it when a retention or deletion API for virtual repositories exists.
 
-**Applied in the spec:** [R-OCI-028](#r-oci-028--virtual-repository-pushes-through-a-virtual-repository). Code: `virtualDeleteRefused`. Tests: `TestDeleteRoutesServeLocalAndVirtual`, `TestADeleteThroughAVirtualRepositoryAnswers405`,
-`TestR_OCI_028_ADeleteThroughAVirtualRepositoryAnswers405AndDeletesNothing`.
+**Applied in the spec:** [R-OCI-028](#r-oci-028--virtual-repository-pushes-through-a-virtual-repository). Code: `virtualDeleteRefused`. Tests: `TestDeleteRoutesServeLocalAndVirtual`, `TestADeleteThroughAVirtualRepositoryAnswers405`.
 
 ### Q-OCI-166 · A write through a virtual repository without a deploy target is refused by the decision point before the handler
 
@@ -4111,7 +4110,8 @@ Context: R-OCI-028 and R-REPO-021 say 405 for a write to a virtual repository wi
 **Rationale:** the development agent would revisit it if the 405 is wanted for clients: it is a change of rule 5 of R-AUTHZ-009, not of the format.
 
 **Applied in the spec:** [R-OCI-028](#r-oci-028--virtual-repository-pushes-through-a-virtual-repository). Code: `writeRequest`. Tests:
-`TestAWriteThroughAVirtualRepositoryWithoutADeployTargetAnswers405` (the handler's defence), `TestR_OCI_028_WithoutADeployTargetTheFirstUploadIsRefused`.
+`TestAWriteThroughAVirtualRepositoryWithoutADeployTargetAnswers405` (the handler's defence), `TestE1_3_AuthorizationCases` (the decision point's refusal),
+`TestR_OCI_008_WriteErrorMapsEveryRowOfTheTable` (its `DENIED`).
 
 ### Q-OCI-200 · The Kubernetes pull row reaches the registry through a forwarder on the node and a host configuration of the node's containerd
 
