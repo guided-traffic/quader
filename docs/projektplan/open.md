@@ -22,6 +22,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   stored `.nupkg` is not built, and the reindex has no screen (API only; Debian's index state has the action).
 - **npm deploy without the npm client** ([R-NPM-036](../spec/formats/npm.md#r-npm-036--deploy-a-tarball-without-the-npm-client)):
   `PUT /files/…` with a `.tgz` and the deploy dialog; `/files/` answers 409 for npm today.
+- **Paths for data that older releases stored**: the background fill of `version_sort_key` and NuGet's `nuget-contents` job for
+  versions stored before its reader. Pre-alpha keeps no data migration path (CLAUDE.md); remove each that is Go code, as
+  package 3.2 of the kit move removed NuGet's reclassification of 0.9.0's rows. An applied SQL migration stays.
 - **Permission explainer, the rest** ([R-UI-028](../spec/api-and-ui.md#r-ui-028--effective-permission-explainer)): the entry
   point in a file's Details, the no-access state, the claim tester.
 - **Remote curation, the rest of T-24**: Debian's long descriptions and **Read the index**
@@ -76,7 +79,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   failed, its name not recorded; `npm ci` "Cannot find native binding" in the image job (not in 31 runs since); `e2e (bastion)`
   could not fetch `haproxy-ingress-0.16.3.tgz` from github.com (a second time makes the chart archives a cache entry);
   `TestR_NPM_050` in shard a of 48244136331 (`test/integration/npm/remote_describe_test.go:129`), probably the read mark racing
-  the dependency rows.
+  the dependency rows; in shard c of 48266648520 `TestIdempotentCreate` (R-API-014: a connection waited 1601 ms on a lock, bound
+  1.5 s) and `TestEndpointFailover` (R-HA-056: "OnPrimaryChange did not run", `quader_valkey_primary_changes_total` 0, though the
+  log shows "valkey primary changed" about 140 ms after the re-point; probably the test reads before `primaryMoved` ran,
+  `internal/cluster/valkey.go:670`).
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red. The fix is in the owner's runner image (`container-images`, his word per commit).
 

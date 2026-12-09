@@ -74,7 +74,13 @@ per test). Open:
 
 ### Step 3 · The kit move: what the formats' areas repeat (about 18 builder-days, packages in parallel)
 
-Landed: 3.1 (`fa73bffb5`, 29 npm tests and the Valkey-off run of `TestR_NPM_010`, about 104 s per push [I]).
+Landed, seconds per push derived from the CI times of 48059287629 [I]:
+- 3.1 (`fa73bffb5`): 29 npm tests and the Valkey-off run of `TestR_NPM_010`, about 104 s on shard a.
+- 3.2: 28 NuGet tests, and NuGet's background reclassification of 0.9.0's rows with its two tests
+  (Go code, no applied SQL migration, so the pre-alpha rule removed it), about 110 s on shard a.
+- 3.5: Debian's repeats to unit cases, the e2e set `deb` and the nightly (`TestR_DEB_026` and `DelayBound`'s Valkey-stopped
+  mode under `QUADER_PERF_GATE`), `debvirtual`'s `ready()` through `POST …/reindex`, the imported key bound 55 s before the
+  database time: about 79 s on shard a, 11 on c, 233 on d.
 
 Each package removes integration tests whose behaviour is already shown once, or adds the kit check that shows it once for every
 format and then removes the twins. A package lands alone; its builder reads each test against its cover before it deletes it (the
@@ -82,25 +88,16 @@ researches' tables are in the scratch notes of 2026-12-09 and are redone per pac
 
 | # | Package | Areas | Kit change | s per push [V/I] | s a new format no longer adds |
 |---|---|---|---|---:|---:|
-| 3.2 | NuGet removals (21 tests) | nuget | none | 94 | |
 | 3.3 | npm remote removals (9 tests, 4 subtests of `TestR_REPO_041`) | npm | none | 65 | |
 | 3.4 | OCI removals (20 tests) and five `ocilocal` data-port tests onto the replica-less environment | registry, ocivirtual, ociremote, ocilocal | none | 55 | |
-| 3.5 | Debian: the virtual repeats, a `ready()` that does not wait for the interval, the local repeats, the crafted inputs into `inspectDeb`, `Packages.xz` by hash into e2e `TestDebLocal`, the key test's self-signature nearer the Date rule | debvirtual, deblocal, debremote | `inspectDeb` gets three crafted inputs | about 300 | |
 | 3.6 | Ansible removals (24 tests) | ansible* | none | 65 | |
-| 3.7 | Small moves: six unit cases, three metric assertions into unit tests, npm's `VerifyAnnouncedDigests` pinned; from 3.1: the virtual conflicts metric into `handlers_remote_test.go:299` (then `npm/virtual_test.go:158` goes), unit tests of `checkedPath`/`samePackage` in `api/v1` and of `ExposureService.Check` on a package path (then `npm/path_patterns_test.go:77` and `npm/exposure_paths_test.go:18` go), `GET /api/v1/formats` listing a settings schema, `npm-notice` after a connection reset | npm, nuget | none | 38 + 14 | |
+| 3.7 | Small moves: six unit cases, three metric assertions into unit tests, npm's `VerifyAnnouncedDigests` pinned; from 3.1: the virtual conflicts metric into `handlers_remote_test.go:299` (then `npm/virtual_test.go:158` goes), unit tests of `checkedPath`/`samePackage` in `api/v1` and of `ExposureService.Check` on a package path (then `npm/path_patterns_test.go:77` and `npm/exposure_paths_test.go:18` go), `GET /api/v1/formats` listing a settings schema, `npm-notice` after a connection reset; from 3.2: a proxy-tier case of a document `PrepareFill` refuses (not stored, the next fetch fresh), then `nuget/remote_test.go`'s `AnUpstreamWithoutPackageContentAnswers502OnTheFirstFetch` goes | npm, nuget | none | 38 + 14 | |
 | 3.8 | Check 13 holds the route's action (the protocol rows of five action maps) | npm, nuget, oci, deblocal, ansiblelocal | check 13 + a fixture list of extra actions | 84 | 7 to 10 |
 | 3.9 | Check 9: a removal without a request, and `LocalDocument`'s revision after each change case | npm, nuget, oci, ansible, deb | check 9 extended | 45 | 3 |
 | 3.10 | A "write refusals" check: a refused `Claim`, a refused or unavailable shadow check, in the format's shape | npm, ocivirtual, debvirtual, deblocal, ansible* | new check | 42 | 5 |
 | 3.11 | A "version plan" check: what a download ahead or a mirror pass stores for a version, the probe hand-off | npm, nuget, ociremote, debremote, ansibleremote, mirror | new check + one shared queue case | 25 to 50 | 15 |
-| 3.12 | The rest of the kit gaps: lost content (check 17), `onlyAllowed` without an upstream request (check 23, with 3.1's stub count 0 for a tarball a range rule refuses), a member that cannot be asked (check 5), exposure (with 3.1's virtual/remote document filter on an endpoint with rules; then `npm/exposure_virtual_test.go:19` goes), ownership and auto-claim | npm, nuget, ociremote, ansibleremote | checks 5, 17, 23 extended, one new | 45 | 5 |
+| 3.12 | The rest of the kit gaps: lost content (check 17), `onlyAllowed` without an upstream request (check 23, with 3.1's stub count 0 for a tarball a range rule refuses and 3.2's blocked NuGet ID that asks no upstream, then `nuget/remote_test.go`'s `ABlockingRuleKeeps…` goes), a member that cannot be asked (check 5), exposure (with 3.1's virtual/remote document filter on an endpoint with rules; then `npm/exposure_virtual_test.go:19` goes), ownership and auto-claim | npm, nuget, ociremote, ansibleremote | checks 5, 17, 23 extended, one new | 45 | 5 |
 | 3.13 | Shared areas as tables: one purger and replay table in `backup`, the importer's runner cases, the mirror's engine repeats, Debian's `querybudget` rows in the shared installation, the vulnerability block in check 17 | backup, importer, mirror, querybudget, vulnblock | check 17 extended | 30 | 50 |
-
-Two items decided by the rules, for their packages:
-- `TestR_DEB_026` (49 s, a delay bound over 70,000 paragraphs) and one mode of `TestR_DEB_010_DelayBound` run in the nightly only:
-  size and tail latency are what they test, and tail-latency gates are the nightly's (P-13).
-- NuGet's `semver2_test.go` (22 s) tests a path for rows that release 0.9.0 stored. Pre-alpha keeps no data migration path
-  ([CLAUDE.md](../../../CLAUDE.md)): the read path and its tests go, unless the builder finds it is an applied SQL migration, which stays
-  (rule 9).
 
 Also in step 3: the checks table of [formats.md](../../developer/formats.md#conformance-kit) names checks 11, 16, 22, 23 and 24
 too.
