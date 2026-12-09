@@ -88,7 +88,10 @@ These go into every subagent's brief.
   a change is understood, a builder takes its code, tests, renders and gates. The coordinating thread keeps the diagnosis, the
   answer to the owner, the preview and the landing; a one-line fix may stay inline.
 - **Every subagent runs on the model and effort the owner named**: planners at effort xhigh, builders at high (the owner,
-  2026-11-25). A subagent started on another model by mistake is stopped and restarted, unless nearly done.
+  2026-11-25). A builder whose package is mainly tests (the kit move, removing or moving tests, a new kit check) runs at xhigh
+  (the owner, 2026-12-09: "Insbesonder für gute und umfangreiche Tests sollten wir teilweise auf xhigh gehen. Also nur
+  ausgewählte Subagents, die sich vorrangig um testing kümmern sollen gerne mal mit xhigh starten"); a feature's builder stays at
+  high. A subagent started on another model by mistake is stopped and restarted, unless nearly done.
 - **Open items are started, not listed** (the owner, 2026-12-07: "R-CI-023 und R-CI-024: DANN PRÜFE !!!! WARAUF WARTEST DU
   DENN???"): what the development agent can do itself goes to a builder as soon as a slot is free. Only a real decision or act of
   the owner is listed as waiting on him, and every claimed owner-blocker is checked first (Docker Hub creates a repository on the
@@ -222,6 +225,11 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   installation's directory `apps/quader` of his deployment repository ("Ja, du darfst in apps/quader commiten."); the rest of that
   repository needs his word per commit. The cluster changes through that repository only; the kubeconfig is for reading. A reset
   of the installation's content where an upgrade needs one is not tragic at this stage and is named to him first.
+- **Until the first stable release the development agent may delete his installation's old data** (the owner, 2026-12-09, of the
+  old database and objects: "ist aktuell für dich jederzeit zur Löschung freigegeben. Diese Freigabe erlöscht, mit erscheinen der
+  v1.0.0"; of leftover Secrets: "bitte übernimm du das selbstständig. Quader ist aktuell nicht in Benutzung durch mich. Der
+  Kubernetes-Aufbau ist für Tests und Validierung da, aktuell noch keine Nutzung."): unused databases, objects and leftovers of
+  the installation are removed without asking, through `apps/quader` of his deployment repository like every other change.
 - **Secrets**: never obtain, issue or print a secret value; read only the key names of a Secret manifest (a token was printed on
   2026-12-01). A Secret he fills is a placeholder `s-<name>.unenc.yml` with its `sops` command.
 - **The owner's toolstack first** (2026-10-29: "if we build software for me, then first with my toolstack"): the

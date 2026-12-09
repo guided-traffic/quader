@@ -5,6 +5,29 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
+## 2026-12-09 · The security gaps of 2026-12-01 are to be closed, and the open questions of his installation
+
+The owner: "Die "Sieben Sicherheitslücken vom 2026-12-01" können jetzt bearbeitet und geschlossen werden. Arbeite alles ab (außer
+die ausstehenden Formate) was wir vorher noch erledigen sollten." H-2513 to H-2519 are decided by the development agent and built
+([plans/security-gaps-plan.md](plans/security-gaps-plan.md)); everything open before the new formats is worked off.
+
+His answers to the questions of section 4 of [open.md](open.md), each moving to the spec block it decides once built:
+
+- Is a CI issuer public (H-1052): "kommt auf die CI an. Ein öffentliche CI ja eine private wie ein internes Gitlab natürlich nicht.
+  (was für eine dumme frage)". Does a mapping admit fork pipelines: "Nein, natürlich nicht." A question whose answer follows from
+  the product's purpose is not put to him ([rules.md](rules.md#5--decisions-and-the-owners-answers)).
+- Does his company CA issue ECDSA P-256 code-signing certificates (Q-SIG-53): "Das hier ist OpenSource, Free 4 all, es gibt keine
+  "Firma", aber ich hoffe natürlich dass es andere Firmen nutzen werden. Diese können dann ggf. auch interne Zertifikate
+  ausstellen."
+- Where his Alertmanager sends an alert: to a Telegram channel.
+- His object gateway: "Ceph-Objektgateway machen wir NICHT public!" The Bastion's direct reads from the store stay off on his
+  installation.
+- The old database `quader` and the objects under `quader-blobs/quader/`: "ist aktuell für dich jederzeit zur Löschung freigegeben.
+  Diese Freigabe erlöscht, mit erscheinen der v1.0.0" (the rule: [rules.md](rules.md#6--the-owners-installation-and-repositories)).
+  Dropped on 2026-12-09 through his deployment repository.
+- The three unused certificate Secrets: "bitte übernimm du das selbstständig. Quader ist aktuell nicht in Benutzung durch mich. Der
+  Kubernetes-Aufbau ist für Tests und Validierung da, aktuell noch keine Nutzung."
+
 ## 2026-12-08 · New formats only after the work before them is done
 
 The owner: "Wir verschieben die neuen Formate definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet sind. Deshalb

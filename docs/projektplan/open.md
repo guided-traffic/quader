@@ -10,7 +10,19 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    only after the work before them is done). It holds the green base (the four red legs of the nightly 48069772257 and the flakes),
    the harness regression of 2026-11-29, the kit move, CI that grows by a rule, the format onboarding, W99-S, R-CI-024 and the
    FULL.md statuses, and the gate that ends it.
-2. **New formats once the plan's gate holds** ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). The order is
+2. **The security gaps of 2026-12-01, to close** (the owner, 2026-12-09: "können jetzt bearbeitet und geschlossen werden"),
+   with H-1052 after his answers on CI issuers and forks and Q-SIG-53 after his answer on certificates, in the packages of
+   [plans/security-gaps-plan.md](plans/security-gaps-plan.md) (P-FORK after R-CI-024 P2, P-PUB after its P3 and his answer),
+   taken as slots free:
+   [H-2513](../security/file-links.md#h-2513--a-link-outlives-the-token-and-the-access-of-whoever-created-it) (what ends a file
+   link), [H-2514](../security/visibility.md#h-2514--an-external-project-owner-issues-a-credential-that-reads-every-internal-repository),
+   [H-2515](../security/data-and-secret-flow.md#h-2515--a-stored-upstream-credential-follows-a-change-of-only-the-remotes-url),
+   [H-2516](../security/login-and-sessions.md#h-2516--a-pending-account-is-claimed-by-its-username-alone) (extended to SCIM users
+   linked by name; its proof tests are only in `.dev/branch-archive-2026-12-02.bundle`),
+   [H-2517](../security/oci-registry.md#h-2517--a-registry-token-is-valid-on-a-second-installation-that-holds-the-same-key-ring-and-token-row),
+   [H-2518](../security/vulnerability-scanning.md#h-2518--a-signed-in-caller-learns-which-advisories-a-scan-of-any-image-found),
+   [H-2519](../security/data-and-secret-flow.md#h-2519--a-credential-in-the-query-of-a-remotes-url-is-shown-to-every-reader-of-the-configuration).
+3. **New formats once the plan's gate holds** ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). The order is
    [FULL.md](FULL.md): block L (local LLM models: Hugging Face first, research in [llm-models.md](llm-models.md)) before every other
    block ([decisions.md](decisions.md#2026-11-28--local-llm-models-first-after-the-beta-features)), then block B's order (generic
    remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page from its catalog page, FULL.md 🟡
@@ -54,6 +66,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   where an expired anchor's date is amber; the System repositories' Format and Class columns sit about 120 px right of the list's;
   the project switcher lists Upstream under **Your projects**. Check each on the current screens, rework what holds.
 
+- **Delete a switched-off remote's cache** (R-UI-011, not built): asked on 2026-12-03 and decided by the development agent on
+  2026-12-09 from his rules (simple by default, details on demand): the remote's detail view offers the action with a
+  confirmation, the status sentence links to it; the cleanup rules on remotes stay the automatic path.
+- **The Helm chart repository leaves GitHub Pages** (his rule on GitHub, 2026-11-29; asked as a decision before, now the
+  development agent's under "Arbeite alles ab"): to decide between the chart as an OCI artifact on Docker Hub (a chart named
+  `quader` lands in the image's repository `guidedtraffic/quader` and its version tags collide with the image's) and a static
+  repository in an image of its own, served like the docs site
+  ([Q-ARCH-1076](../spec/architecture.md#q-arch-1076--the-documentation-on-the-internet-is-an-image-of-its-own-per-release-versions-from-the-stable-release));
+  then built, and his installation's source moved inside `apps/quader`.
+
 ## 3 · Findings of tests and CI
 
 - **`TestValkeyClientFollowsASentinelFailover` flakes**: red twice (a landing gate; run 47547099617 on 2026-12-05), each time the
@@ -76,29 +98,17 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   1.5 s); in `e2e (push)` of 48277011919 every test passed and `make dev-down` failed: the runner pod's Docker could not kill three
   kind node containers ("did not receive an exit event"; the pod is the job's alone, so nothing leaked); in layout part 2 of
   48280380299 the render `cli-login` as plain at 1024 px (`/ui/cli-login/expired-or-never-started`): the click on **Approve** timed out,
-  the button "not stable" and then "detached from the DOM", so the form was drawn again under the click.
+  the button "not stable" and then "detached from the DOM", so the form was drawn again under the click; `nuget vectors` of
+  48295575506: the pull of the .NET SDK image from `mcr.microsoft.com` was reset by the peer ("connection reset by peer", a gating
+  job; a second time makes the image a cache entry of the runners).
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red. The fix is in the owner's runner image (`container-images`, his word per commit).
 
 ## 4 · Waiting for the owner
 
 Decisions to present, one at a time ([rules.md](rules.md#5--decisions-and-the-owners-answers)), after deciding by his rules
-whatever they already answer:
+whatever they already answer (his answers of 2026-12-09: [decisions.md](decisions.md#2026-12-09--the-security-gaps-of-2026-12-01-are-to-be-closed-and-the-open-questions-of-his-installation)):
 
-- **The security gaps left to him on 2026-12-01**:
-  [H-2513](../security/file-links.md#h-2513--a-link-outlives-the-token-and-the-access-of-whoever-created-it) (what ends a file
-  link), [H-2514](../security/visibility.md#h-2514--an-external-project-owner-issues-a-credential-that-reads-every-internal-repository),
-  [H-2515](../security/data-and-secret-flow.md#h-2515--a-stored-upstream-credential-follows-a-change-of-only-the-remotes-url),
-  [H-2516](../security/login-and-sessions.md#h-2516--a-pending-account-is-claimed-by-its-username-alone) (extended to SCIM users
-  linked by name; its proof tests are only in `.dev/branch-archive-2026-12-02.bundle`),
-  [H-2517](../security/oci-registry.md#h-2517--a-registry-token-is-valid-on-a-second-installation-that-holds-the-same-key-ring-and-token-row),
-  [H-2518](../security/vulnerability-scanning.md#h-2518--a-signed-in-caller-learns-which-advisories-a-scan-of-any-image-found),
-  [H-2519](../security/data-and-secret-flow.md#h-2519--a-credential-in-the-query-of-a-remotes-url-is-shown-to-every-reader-of-the-configuration).
-- **"Cache leeren" for a switched-off upstream registry**: asked on 2026-12-03, never answered. The status sentence says the cache
-  "could be deleted", no action offers it (R-UI-011 is not built); the cleanup rules on remotes may make the answer simpler.
-- **The Helm chart repository still runs on GitHub Pages** (`helm repo add quader https://guided-traffic.github.io/quader/`),
-  against his rule on GitHub. Options: Quader serving charts over OCI (FULL.md F5) or a container on his cluster, as the docs
-  site does ([Q-ARCH-1076](../spec/architecture.md#q-arch-1076--the-documentation-on-the-internet-is-an-image-of-its-own-per-release-versions-from-the-stable-release)).
 - **A CI job for Windows clients** (the stack under the Windows subsystem for Linux, half a day to a day and a half, hosted
   runners) is not built without his word.
 
@@ -110,15 +120,8 @@ Acts only he can do:
 - **A Red Hat offline token** with Automation Hub access, entered as a remote's credential on his installation
   ([H-842](../spec/formats/ansible.md#h-842--the-hub-token-exchange-is-specified-from-documentation-and-never-run-against-the-service),
   [H-850](../spec/formats/ansible.md#h-850--each-replica-exchanges-the-refresh-token-for-itself)).
-- **Facts of his installation**: is a CI issuer public, does a mapping admit fork pipelines
-  ([H-1052](../security/visibility.md#h-1052--a-technical-token-or-a-ci-token-reads-every-internal-repository-not-only-what-it-was-made-for));
-  does his company CA issue ECDSA P-256 code-signing certificates
-  ([Q-SIG-53](../spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-with-a-code-signing-certificate); nothing is signed there
-  until it has a signing identity); where his Alertmanager sends an alert.
-- **His cluster**: the object gateway (Ceph 19.2.3) must be at 19.2.7 or newer, and reachable from the DMZ, before signed links are
-  switched on there; the old database `quader` and the objects under `quader-blobs/quader/` are deleted only on his word; the three
-  unused certificate Secrets of the old scanner kinds are his to delete; a second store connection and a measurement against his
-  provider's bucket come later ("Machen wir ggf. später.", 2026-11-22: one run of `quader admin storage check`).
+- **His cluster**: a second store connection and a measurement against his provider's bucket come later ("Machen wir ggf.
+  später.", 2026-11-22: one run of `quader admin storage check`).
 - **Later, by his word**: the upload limit figures
   ([Q-LIM-27](../spec/usage-and-limits.md#q-lim-27--uploads-stay-under-package_write-in-enforce-until-the-upload-figures-exist));
   the logo requests to npm, Inc. and Red Hat ([decisions.md](decisions.md#2026-11-20--format-logos)); vulnerability checks for

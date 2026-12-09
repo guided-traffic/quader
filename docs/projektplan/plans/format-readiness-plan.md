@@ -3,7 +3,8 @@
 > **State (2026-12-09):** open. Step 0 is done; step 2 is done (Q-ARCH-1083, Q-ARCH-1084); the fixes of step 1 landed, their proof in
 > CI is open; step 3's packages 3.1, 3.2, 3.4, 3.5 and 3.6 landed, 3.3 and 3.7 to 3.13 are open; 6.2 is planned; step 4 is open but
 > 4.1, 4.4, 4.5, 4.6 and 4.7, step 5 is open but 5.3, 5.4 and 5.5; of step 7 the stale spec status lines and the manual's token
-> examples are corrected, the coverage line is open. New formats start only when [the gate](#the-gate) holds, item by item (the
+> examples are corrected, the coverage line is open. In work since 2026-12-09 13:30, from `aba2cead0`: 3.3 with 3.7, 3.8 with 3.9,
+> 4.3 then 4.2 (the one builder on the workflows), and P1 of 6.2. New formats start only when [the gate](#the-gate) holds, item by item (the
 > owner, 2026-12-08: "Wir verschieben die neuen Formate definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet sind." —
 > [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that lands is deleted here in the same commit, as in
 > [open.md](../open.md).
