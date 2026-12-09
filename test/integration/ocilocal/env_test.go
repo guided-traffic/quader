@@ -1,10 +1,9 @@
 //go:build integration
 
-// Package ocilocal tests the local OCI repository's lists, deletion cascade, sweep of unreferenced blobs, journal replay and
-// reinstate against the integration stack (R-OCI-015 to R-OCI-019, R-OCI-033). The registry routes under /v2/ are mounted by another
-// work package, so the state these tests start from is what a push leaves: items committed through the item store of a running
-// replica, and the rows of the format's tables written by SQL. What they test is the production code on top of that state: the
-// data port, the storage hook behind a raw delete, the sweep job and the replay.
+// Package ocilocal tests what a replica does with a local OCI repository: the deletion cascade of the storage hook behind a raw delete,
+// the sweep of unreferenced blobs, the journal replay and reinstate (R-OCI-018, R-OCI-019, R-OCI-033). The state they start from is
+// what a push leaves: items committed through the replica's item store, and the format's rows written through the data port. The
+// data port's reads, which need no replica, are tested in test/integration/oci.
 package ocilocal
 
 import (
@@ -164,15 +163,10 @@ func (e *env) manifestOf(repo, name, body, mediaType string, subject *[32]byte, 
 	return im
 }
 
-// row writes the rows of a manifest through the data port, in a transaction, as the commit hook of a push does (PutManifest dedupes the
-// references and bounds the annotations).
-func (e *env) row(repo string, im image, mediaType string, subject *[32]byte, artifactType string, size int64, refs ...ref) {
-	e.t.Helper()
-	e.rowOf(repo, im, "", mediaType, subject, artifactType, size, refs...)
-}
-
-// rowOf is row with the manifest's bytes, from which the facts the format recognises at the commit are taken as the hook takes them: an
-// attachment by R-SIG-063 and an image to scan by R-VULN-033. A body that is no manifest (a test's placeholder bytes) records neither.
+// rowOf writes the rows of a manifest through the data port, in a transaction, as the commit hook of a push does (PutManifest dedupes
+// the references and bounds the annotations). The facts the format recognises at the commit are taken from the manifest's bytes as the
+// hook takes them: an attachment by R-SIG-063 and an image to scan by R-VULN-033. A body that is no manifest (a test's placeholder
+// bytes) records neither.
 func (e *env) rowOf(repo string, im image, body, mediaType string, subject *[32]byte, artifactType string, size int64, refs ...ref) {
 	e.t.Helper()
 	in := rows.ManifestInput{Manifest: rows.Manifest{

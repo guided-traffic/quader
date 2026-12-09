@@ -139,59 +139,6 @@ func TestR_OCI_033_ReplayWithholdsADeletedManifestAndDeletesNothing(t *testing.T
 	})
 }
 
-// TestReplayReportsWhatTheRestoredRepositoryDoesNotHold: an entry about a manifest the repository does not hold, in a repository
-// that is not a local OCI repository, or with other bytes is "subject unknown" and changes nothing; an entry that is no entry is skipped.
-//
-// Mechanism of R-OCI-033, not a proof of its criteria: it checks a data-port read; the criteria are the restore drill and the
-// refusals for a withheld image.
-func TestReplayReportsWhatTheRestoredRepositoryDoesNotHold(t *testing.T) {
-	e := newEnv(t)
-	held := e.manifestOf(repoLocal, "app", `{"image":"held"}`, manifest, nil, "")
-	gone := image{name: "app", digest: sha256Of(`{"image":"never stored"}`)}
-	rowOnly := image{name: "app", digest: sha256Of(`{"image":"row without item"}`)}
-	e.row(repoLocal, rowOnly, manifest, nil, "", 1)
-	e.st.Repository("npm-local", "local", "npm", "{}")
-	entry := func(repo int64, name string, im image) map[string]any {
-		return map[string]any{"repository": repo, "name": name, "digest": dg(im.digest), "actorId": actor}
-	}
-	unknown := map[string]map[string]any{
-		"a manifest the repository never held":           entry(e.repoID(repoLocal), "app", gone),
-		"a row whose item is not stored":                 entry(e.repoID(repoLocal), "app", rowOnly),
-		"the digest under another image name":            entry(e.repoID(repoLocal), "other", held),
-		"the digest in another repository":               entry(e.repoID(repoOther), "app", held),
-		"a remote repository":                            entry(e.repoID(repoCache), "app", held),
-		"a repository of another format":                 entry(e.repoID("npm-local"), "app", held),
-		"a repository that does not exist":               entry(987654321, "app", held),
-		"a digest whose item holds other bytes (forged)": entry(e.repoID(repoLocal), "app", image{name: "app", digest: sha256Of("other bytes")}),
-	}
-	for what, en := range unknown {
-		if res := e.replay(en); res.Outcome != journal.SubjectUnknown {
-			t.Errorf("%s: outcome %q", what, res.Outcome)
-		}
-	}
-	skipped := map[string]any{
-		"no repository":    map[string]any{"name": "app", "digest": dg(held.digest)},
-		"no name":          map[string]any{"repository": e.repoID(repoLocal), "digest": dg(held.digest)},
-		"a name too long":  map[string]any{"repository": e.repoID(repoLocal), "name": strings.Repeat("a", 256), "digest": dg(held.digest)},
-		"no digest":        map[string]any{"repository": e.repoID(repoLocal), "name": "app"},
-		"a digest of md5":  map[string]any{"repository": e.repoID(repoLocal), "name": "app", "digest": "md5:abc"},
-		"an upper-case id": map[string]any{"repository": e.repoID(repoLocal), "name": "app", "digest": strings.ToUpper(dg(held.digest))},
-	}
-	for what, en := range skipped {
-		if res := e.replay(en); res.Outcome != journal.Skipped {
-			t.Errorf("%s: outcome %q", what, res.Outcome)
-		}
-	}
-	for _, repo := range []string{repoLocal, repoOther, repoCache} {
-		if e.tombstones(repo) != 0 {
-			t.Errorf("%s holds a mark after entries that name nothing it holds", repo)
-		}
-	}
-	if e.files(held.path()) != 200 {
-		t.Error("the manifest the entries named is not served")
-	}
-}
-
 // TestR_OCI_033_ReinstateLiftsTheMarkOnlyForTheSameBytes: the administrator's command removes the mark while the manifest row and its
 // item are stored with the digest, raises the revision and writes oci.reinstate; it refuses a manifest without a mark and one whose
 // bytes an administrator deleted to confirm the withdrawal (the mark stays) (R-OCI-033).

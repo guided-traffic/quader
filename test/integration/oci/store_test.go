@@ -1,8 +1,9 @@
 //go:build integration
 
-// Package oci tests the OCI format's data port against the integration stack's PostgreSQL: the statements that record a pushed
-// manifest and its references, check what a manifest names under the locks of the commit transaction, and read the rows the package
-// view shows (R-OCI-007, R-OCI-013, R-OCI-031, R-OCI-033). The protocol over HTTP joins when the registry root is mounted.
+// Package oci tests the OCI format against the integration stack: the protocol over HTTP, and the data port against PostgreSQL alone,
+// without a replica: the statements that record a pushed manifest and its references, check what a manifest names under the locks of
+// the commit transaction, read the lists and the rows the package view shows, and check a replayed entry (R-OCI-007, R-OCI-013,
+// R-OCI-015 to R-OCI-017, R-OCI-031, R-OCI-033).
 package oci
 
 import (
@@ -65,6 +66,12 @@ func dg(s string) string {
 // item stores a live file item at the path with the bytes of seed.
 func (e *env) item(path, seed string) int64 {
 	e.t.Helper()
+	return e.itemIn(e.repoID, path, seed)
+}
+
+// itemIn is item in the repository of the ID.
+func (e *env) itemIn(repoID int64, path, seed string) int64 {
+	e.t.Helper()
 	d := sum(seed)
 	e.st.Exec(`INSERT INTO blobs (sha256, sha1, md5, sha512, size) VALUES ($1, decode(repeat('00', 20), 'hex'), decode(repeat('00', 16), 'hex'),
 		decode(repeat('00', 64), 'hex'), $2) ON CONFLICT DO NOTHING`, d[:], int64(len(seed)))
@@ -73,7 +80,7 @@ func (e *env) item(path, seed string) int64 {
 		parent = path[:i]
 	}
 	return e.st.Number(`INSERT INTO items (repo_id, path, parent_path, kind, blob_sha256, size, media_type) VALUES ($1, $2, $3, 'file', $4, $5, 'application/json')
-		RETURNING id`, e.repoID, path, parent, d[:], int64(len(seed)))
+		RETURNING id`, repoID, path, parent, d[:], int64(len(seed)))
 }
 
 // nopRecorder takes the events of the removal side of the data port, which these tests do not read.
@@ -82,9 +89,12 @@ type nopRecorder struct{}
 func (nopRecorder) RecordTx(context.Context, meta.Tx, audit.Event) error { return nil }
 func (nopRecorder) Record(context.Context, audit.Event)                  {}
 
+// put records the manifest's rows, in oci-local unless the input names another repository.
 func (e *env) put(in rows.ManifestInput) {
 	e.t.Helper()
-	in.RepoID = e.repoID
+	if in.RepoID == 0 {
+		in.RepoID = e.repoID
+	}
 	err := e.db.InTx(context.Background(), func(tx meta.Tx) error { return e.store.PutManifest(context.Background(), tx, in) })
 	if err != nil {
 		e.t.Fatalf("PutManifest: %v", err)
