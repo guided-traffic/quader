@@ -1,7 +1,7 @@
 # Format readiness · the work before the next formats, and its gate
 
 > **State (2026-12-09):** open. Step 0 is done; the fixes of steps 1 and 2 landed, their proof in CI is open; step 3's packages
-> 3.1, 3.2, 3.4 and 3.5 and the planner of 6.2 run; steps 4, 5 and 7 are open. New formats start only when [the gate](#the-gate) holds, item by
+> 3.1, 3.2, 3.4, 3.5 and 3.6 landed, 3.3 and 3.7 to 3.13 are open; 6.2 is planned; steps 4, 5 and 7 are open. New formats start only when [the gate](#the-gate) holds, item by
 > item (the owner, 2026-12-08: "Wir verschieben die neuen Formate definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet
 > sind." — [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that lands is deleted here in the same commit, as in
 > [open.md](../open.md).
@@ -63,8 +63,9 @@ red one has a cause outside the repository written down.
 Cause [V]: since `c398d5aae` every harness replica published the documentation's pictures into its new installation's store before
 it turned ready, 120 pictures at the end. `81caddb1d` keeps them out of the harness (Q-ARCH-1083; locally `debkeys` 0.70 → 0.28 s
 per test). Open:
-- the shards' times of the push that carries `81caddb1d`, against the green max of [the table](#why-what-one-more-format-costs-today)
-  (about 400 s less per shard expected [I]);
+- the shards' times of the push that carries `81caddb1d` (Test and Release 48266648520 [V]): a 30.1 min, b 21.6, d 25.9,
+  against 40.3 / 30.3 / 38.7 in 48059287629 and 31.5 / 32.0 / 37.0 in 48101138318; c was red (two flakes, open.md §3) and
+  runs again. One run: the next pushes confirm it;
 - then **the case runner** (one installation per area, its cases as subtests), decided on those numbers and recorded in the spec. It
   is built only for areas whose cases share nothing and only if the new per-test floor makes it worth more than its constraints
   (shared stub modes, warm caches, unscoped counts of `audit_event` or `job`). The local estimate after the fix is about 550
@@ -81,6 +82,10 @@ Landed, seconds per push derived from the CI times of 48059287629 [I]:
 - 3.5: Debian's repeats to unit cases, the e2e set `deb` and the nightly (`TestR_DEB_026` and `DelayBound`'s Valkey-stopped
   mode under `QUADER_PERF_GATE`), `debvirtual`'s `ready()` through `POST …/reindex`, the imported key bound 55 s before the
   database time: about 79 s on shard a, 11 on c, 233 on d.
+- 3.4: 20 OCI tests and the closed-door block of `TestR_OCI_017`; four `ocilocal` data-port tests on the replica-less `oci`
+  environment; the integrity event and both spellings of a blocked Docker Hub name got their cover first: about 10 s on a, 5 on b,
+  33 on c, 6 on d.
+- 3.6: 19 Ansible tests (the import task's failure event moved into the kept list test): about 24 s on a, 5 on c, 20 on d.
 
 Each package removes integration tests whose behaviour is already shown once, or adds the kit check that shows it once for every
 format and then removes the twins. A package lands alone; its builder reads each test against its cover before it deletes it (the
@@ -89,13 +94,11 @@ researches' tables are in the scratch notes of 2026-12-09 and are redone per pac
 | # | Package | Areas | Kit change | s per push [V/I] | s a new format no longer adds |
 |---|---|---|---|---:|---:|
 | 3.3 | npm remote removals (9 tests, 4 subtests of `TestR_REPO_041`) | npm | none | 65 | |
-| 3.4 | OCI removals (20 tests) and five `ocilocal` data-port tests onto the replica-less environment | registry, ocivirtual, ociremote, ocilocal | none | 55 | |
-| 3.6 | Ansible removals (24 tests) | ansible* | none | 65 | |
-| 3.7 | Small moves: six unit cases, three metric assertions into unit tests, npm's `VerifyAnnouncedDigests` pinned; from 3.1: the virtual conflicts metric into `handlers_remote_test.go:299` (then `npm/virtual_test.go:158` goes), unit tests of `checkedPath`/`samePackage` in `api/v1` and of `ExposureService.Check` on a package path (then `npm/path_patterns_test.go:77` and `npm/exposure_paths_test.go:18` go), `GET /api/v1/formats` listing a settings schema, `npm-notice` after a connection reset; from 3.2: a proxy-tier case of a document `PrepareFill` refuses (not stored, the next fetch fresh), then `nuget/remote_test.go`'s `AnUpstreamWithoutPackageContentAnswers502OnTheFirstFetch` goes | npm, nuget | none | 38 + 14 | |
-| 3.8 | Check 13 holds the route's action (the protocol rows of five action maps) | npm, nuget, oci, deblocal, ansiblelocal | check 13 + a fixture list of extra actions | 84 | 7 to 10 |
+| 3.7 | Small moves: six unit cases, three metric assertions into unit tests, npm's `VerifyAnnouncedDigests` pinned; from 3.1: the virtual conflicts metric into `handlers_remote_test.go:299` (then `npm/virtual_test.go:158` goes), unit tests of `checkedPath`/`samePackage` in `api/v1` and of `ExposureService.Check` on a package path (then `npm/path_patterns_test.go:77` and `npm/exposure_paths_test.go:18` go), `GET /api/v1/formats` listing a settings schema, `npm-notice` after a connection reset; from 3.2: a proxy-tier case of a document `PrepareFill` refuses (not stored, the next fetch fresh), then `nuget/remote_test.go`'s `AnUpstreamWithoutPackageContentAnswers502OnTheFirstFetch` goes; from 3.6: unit tests of the upstream README's HTML branch (`upstream_readme_api.go:82`, the sanitizer) and of a virtual repository's upload token (`upload_tokens_api.go:85-110`), then `ansibleremote`'s `TestR_CUR_028_ACollectionsReadme…` and `ansiblevirtual`'s `TestR_ANS_061_TheScreensUploadThroughAVirtualRepository…` go; from 3.4: the `test/ocistub` modes no test uses any more (WrongType, Schema1, PullQuota, KindBase/BulkTags), if the e2e image does not need them | npm, nuget | none | 38 + 14 | |
+| 3.8 | Check 13 holds the route's action (the protocol rows of five action maps); with `ansiblelocal`'s `TestR_AUTHZ_007_AnsibleActionMap` (3.6) | npm, nuget, oci, deblocal, ansiblelocal | check 13 + a fixture list of extra actions | 84 | 7 to 10 |
 | 3.9 | Check 9: a removal without a request, and `LocalDocument`'s revision after each change case | npm, nuget, oci, ansible, deb | check 9 extended | 45 | 3 |
 | 3.10 | A "write refusals" check: a refused `Claim`, a refused or unavailable shadow check, in the format's shape | npm, ocivirtual, debvirtual, deblocal, ansible* | new check | 42 | 5 |
-| 3.11 | A "version plan" check: what a download ahead or a mirror pass stores for a version, the probe hand-off | npm, nuget, ociremote, debremote, ansibleremote, mirror | new check + one shared queue case | 25 to 50 | 15 |
+| 3.11 | A "version plan" check: what a download ahead or a mirror pass stores for a version, the probe hand-off; the shared queue case takes the `"level":"section"` path, then `ansibleremote`'s `TestR_CUR_010_ASubSectionIsPreviewed…` goes (3.6) | npm, nuget, ociremote, debremote, ansibleremote, mirror | new check + one shared queue case | 25 to 50 | 15 |
 | 3.12 | The rest of the kit gaps: lost content (check 17), `onlyAllowed` without an upstream request (check 23, with 3.1's stub count 0 for a tarball a range rule refuses and 3.2's blocked NuGet ID that asks no upstream, then `nuget/remote_test.go`'s `ABlockingRuleKeeps…` goes), a member that cannot be asked (check 5), exposure (with 3.1's virtual/remote document filter on an endpoint with rules; then `npm/exposure_virtual_test.go:19` goes), ownership and auto-claim | npm, nuget, ociremote, ansibleremote | checks 5, 17, 23 extended, one new | 45 | 5 |
 | 3.13 | Shared areas as tables: one purger and replay table in `backup`, the importer's runner cases, the mirror's engine repeats, Debian's `querybudget` rows in the shared installation, the vulnerability block in check 17 | backup, importer, mirror, querybudget, vulnblock | check 17 extended | 30 | 50 |
 
