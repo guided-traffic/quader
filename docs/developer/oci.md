@@ -850,9 +850,9 @@ of `wrong_digest` and `wrong_blob` are `name` (all of the repository), `name:tag
 | `wrong_digest` | manifests whose bytes are not the bytes of their `Docker-Content-Digest` (the stub appends a newline) |
 | `wrong_blob` | blobs whose bytes are not the bytes of their digest, on the registry and the CDN |
 
-The throttle is a switch of its own (`SetThrottle`, `/-/stub/throttle`), with the shape of the other stubs: the modes `429` and `429-date` (with
+The throttle is a switch of its own (`SetThrottle`, `/-/stub/throttle`), the one of the other stubs from [test/stubkit](../../test/stubkit/throttle.go): the modes `429` and `429-date` (with
 `Retry-After`), `503`, `503-slowdown` (the S3 body, no `Retry-After`), `403-quota` and `429-quota` (`X-RateLimit-Remaining: 0`), each for the n-th request
-(`nth`, with `count` in a row) or for a period (`for_ms`) counted from the moment it is set, and a delay. Two additions: `429-hub` answers as Docker Hub
+(`nth`, with `count` in a row or `for_ms` from it) or for a period (`for_ms`) counted from the moment it is set, and a delay. Two additions: `429-hub` answers as Docker Hub
 does (R-OCI-025: `RateLimit-Limit: 100;w=21600`, `RateLimit-Remaining: 0;w=21600`, `TOOMANYREQUESTS`, no `Retry-After`), (it never throttles or counts a `HEAD`, as Docker Hub counts `GET`) and `class` narrows the throttle
 to one class, so that `{"mode": "429-hub", "class": "manifest"}` throttles manifests only and counts only them.
 

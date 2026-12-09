@@ -13493,7 +13493,7 @@ same time tagged over each other and each ran whichever was tagged last.
 
 **Choice:** (a). The tag also names the analyser's and ClamAV's images of the `vuln` profile (`trivy.image`, `clamav.image`) and the
 marked image of the upgrade set (`<tag>-marked`); `e2e.sh` hands `QUADER_IMAGE` and `QUADER_IMAGE_MARKED` to the tests. With the build
-switched off (`QUADER_E2E_<SET>_CLIENTS_IMAGE_BUILD=0`), `e2e.sh` checks that the clients images are in the local Docker and names
+switched off (`QUADER_E2E_CLIENTS_IMAGE_BUILD=0`), `e2e.sh` checks that the clients images are in the local Docker and names
 the missing one and the switch (F-078). What it does not separate: the kind cluster and its edge port (`QUADER_DEV_CLUSTER`,
 `QUADER_DEV_HTTP_PORT`), which a second checkout still sets itself. Verified on the development machine on 2026-11-23: a profile
 started from a worktree (`quader-w7`) without `QUADER_IMAGE` loaded `guidedtraffic/quader:dev-agent-…`, and its migration Job ran

@@ -269,6 +269,7 @@ quader/
 │   ├── ocistub/              # the counting OCI test upstream (TLS only): registry, token realm and blob CDN on three hosts, generated image set, switches, counters, control API, cmd/ocistub, Containerfile
 │   ├── osvstub/              # the test advisory source of the vulnerability tests (TLS only): OSV records, cmd/osvstub, Containerfile
 │   ├── oidcstub/             # the GitLab-shaped OIDC issuer double (TLS only): rotating keys, minted ID tokens, faults, counters, control API, cmd/oidcstub, Containerfile
+│   ├── stubkit/              # what the counting stubs share: the throttle of R-REPO-059 and the counter of open requests (Q-ARCH-1098)
 │   ├── cputime/              # the CPU time of the test's thread, for the unit tests that hold work to a time or a growth (Q-ARCH-702)
 │   └── e2e/                  # build tag `e2e`: M0 scenarios (e03 to e16, e99), the M1 access-core scenarios (e1_01 login,
 │                             # e1_08 rate limits, e1_11 scatter, e1_13 transfer, e1_14 exposure), m1_env_test.go; k6 load script
@@ -276,7 +277,8 @@ quader/
 │                             # nugetclients/: the NuGet clients image (.NET SDK, nuget.exe on Mono; R-NUGET-027), nuget_clients_test.go
 ├── perf/                     # data of the performance tests: npm/reference (package.json, package-lock.json), see perf/README.md
 ├── .github/
-│   ├── workflows/              # release.yml (Test and Release), build.yml (Release Docker & Helm), renovate.yml
+│   ├── workflows/              # release.yml (Test and Release), performance.yml (nightly), build.yml (Release Docker & Helm), renovate.yml,
+│   │                           # e2e-leg.yml (the leg template every format's e2e job calls, Q-ARCH-1097)
 │   ├── actionlint.yaml         # actionlint's configuration (the App token inputs of the pinned version)
 │   ├── scripts/                # s3-conformance.sh, run by make s3-conformance; apt-install.sh, every OS package of a job, bounded in time
 │   ├── actions/load-pins/      # loads tools/versions.env into the job

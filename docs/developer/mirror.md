@@ -83,8 +83,8 @@ The counting stub ([e2e.md](e2e.md#the-counting-npm-test-upstream), [test/npmstu
 `GET /`, `registry/_changes` and `registry/_all_docs` under a second host name (`Config.ReplicationHosts`, flag
 `-replication-hosts`, default `replicate.npmjs.com`; the same listener and certificate, a request is a replication request by its
 `Host` header), logs each request with the scheme of its credential (`Replications`, `GET /-/stub/replication`), and takes
-changes (`Change`, `POST /-/stub/change`, `Publish`); `throttle.go` holds the throttling modes of R-REPO-059 on its own (one
-`Throttle` in `Mode`, one `throttleState` in the `Server`, one gate call), so that `test/nugetstub` can take its shape over.
+changes (`Change`, `POST /-/stub/change`, `Publish`); `throttle.go` sets the throttle of R-REPO-059, which the five counting stubs
+share from [test/stubkit](../../test/stubkit/throttle.go) (one `stubkit.Throttle` in `Mode`, one `stubkit.Throttler` in the `Server`, one gate call).
 
 ## The status and run operations (work package D)
 

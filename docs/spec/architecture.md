@@ -14348,6 +14348,65 @@ Held by `budgetProblems` at every load of the render set, [selection.spec.ts](..
 | shared code or `web/` (`npm`) | 742 | about 120 (a leg about 20) |
 | the nightly, once a day | 969 | about 140, on the standard runners |
 | at 25 formats, no format changed | 561 + at most 25 × 12 = 861 | about 131 (against about 2,000 pairs and 240 minutes under (a)) |
+### Q-ARCH-1097 · A format's e2e leg is one call of a reusable workflow
+
+Status: **Decided by the development agent** (step 5.1 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: each format's leg was a job of about 160 lines in release.yml and again in performance.yml, five formats twice, that differed in
+the set, the port, the clients images, the journeys, the Bastion's image and the runner. A sixth format copied a job twice, and a change of
+a step (a new timeout, an action's bump) was made ten times. The clients image's switch was one per set
+(`QUADER_E2E_<SET>_CLIENTS_IMAGE_BUILD`), so a shared step could not name it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A reusable workflow, `on: workflow_call`, with the steps in its one job; the format's job calls it (chosen) | `uses: ./.github/workflows/e2e-leg.yml` with the set, port, format, clients and journeys | Every step keeps its own `timeout-minutes`, name and log, which the step-bound tests, the neighbours' record (`-step 'make e2e SET='`) and a reader of a red leg use; the caller keeps its key, needs, condition and matrix | GitHub names the check `e2e (<set>) / leg`; a call passes no workflow `env`, so the template repeats it; the job's runner, limit and env become inputs |
+| (b) A composite action with the steps | `uses: ./.github/actions/e2e-leg` as one step | The job stays where it is, with its name alone | A step of a composite action carries no `timeout-minutes` (the runner's schema), so every bound of a step is lost; the steps fold into one in the UI and the API |
+| (c) Keep a job per format, generated from one template by a tool | A generator writes the jobs | The files show every step | A generator and its check to keep, and the jobs still differ by hand-edits |
+
+**Choice:** (a). **Rationale:** it is the only form that keeps every step's bound and name, which the rules of the workflow tests hold;
+the suffix `/ leg` of the check's name is its cost. The single switch `QUADER_E2E_CLIENTS_IMAGE_BUILD=0` replaces the switches per set:
+the template sets one name for every set, and a leg that loads two sets (ci, bastion, vuln) sets it once. The decisions that named the old
+switches ([Q-ARCH-638](#q-arch-638--a-run-builds-each-set-of-clients-images-once-in-a-job-of-its-own-and-the-legs-only-load-it) and the
+records above it) stand with the new name.
+
+**Applied:** [e2e-leg.yml](../../.github/workflows/e2e-leg.yml); the jobs `e2e-npm`, `e2e-nuget`, `e2e-oci`, `e2e-deb`, `e2e-ansible` of
+release.yml and `format-<f>`, `e2e-npm` and `e2e-oci` of performance.yml call it; `loadWorkflows` expands a call into the job GitHub runs;
+[e2e.sh](../../deploy/dev/e2e.sh) reads the one switch and starts a format's test upstream with `stub_up` and the client pods of a format
+with one image per release with `named_clients_up`. Held by `TestEveryFormatsLegCallsTheLegTemplate`,
+`TestTheLegTemplateRunsWithItsCallersEnvironment` and every rule of the workflow tests on the expanded jobs. A script compared the 46 kind legs
+of both workflows before and after, step by step with the truth table of every condition: the same legs, names, needs, conditions,
+runners, limits, actions, commands and artifacts; the differences are the switch's name, the workflow `env` in the template, the Bastion's
+image named in every leg (`e2e.sh`'s default), the npm legs' clients load before the pins' step, and the steps' names
+(`Load the <clients> clients images`, one name for the upload of the artifacts).
+
+| A new format's leg (lines, measured on the five formats) | Before | After |
+|---|---:|---:|
+| release.yml, the job `e2e-<f>` | 161 to 191 | 23 to 27 |
+| performance.yml, the job `format-<f>` | 188 to 216 | 23 |
+| deploy/dev/e2e.sh, the block of its test upstream | 11 | 4 |
+
+### Q-ARCH-1098 · The counting stubs share one throttle and one open-request counter, in test/stubkit
+
+Status: **Decided by the development agent** (step 5.1 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: the throttle of R-REPO-059 and the counter of open requests of R-REPO-055 were copied into each of the five counting stubs
+(npmstub, nugetstub, ocistub, debstub, ansiblestub), about 250 lines each, with their unit tests copied twice. npmstub's throttle had a
+shape of its own (`kind`, `from`, `period_ms` from the first throttled request, `429_date`); the other four shared one.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One package test/stubkit with the throttle in the shape of the four, its period also from the n-th request, and the counter; each stub keeps its classes, its error format and its control API (chosen) | `stubkit.Throttle`, `Throttler.Gate`, `InflightCounter` | One implementation and one set of tests; a new format's stub adds its classes and its write | npm's throttle changes its fields and spellings (pre-alpha); two lines of each stub's tests and of the mirror's tests change |
+| (b) The package with both shapes | npm's beside the four's | No caller changes | Two throttles to keep and test |
+| (c) Leave the copies | – | Nothing moves | Each new format copies 250 lines and their tests |
+
+**Choice:** (a). **Rationale:** npm's period from the first throttled request is the four's period from the n-th request (`nth: 1,
+for_ms`), so one shape covers all five; OCI's Docker Hub mode is a mode of the stub's own (`ThrottleRules.Modes`) whose headers its write
+sets, and its HEAD exemption the gate's `skip`. **Applied:** [test/stubkit](../../test/stubkit); the five stubs call `Throttler.Gate` and
+`InflightCounter.Enter`; the tests of the modes, schedules, delay, validation and counter are in stubkit once, each stub keeps the tests of
+its classes, its answers and its control API.
+
 ### Q-ARCH-1090 · Check 9 replays a route's removal without a request and reads LocalDocument's revision
 
 Status: **Decided by the development agent** (step 3.9 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it

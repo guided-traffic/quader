@@ -302,7 +302,7 @@ out of build.yml, make build, the default of make image and the image Trivy scan
   the leg needs that job, restores the tar through [client-images](../../.github/actions/client-images/action.yml), one step per set of
   images, before the set runs, and builds nothing. Without a tar the leg fails at that step with one sentence that names the images
   and, from the builder's artifact `client-images-<set>-<runner kind>-failure`, the fetch that failed and after how many attempts.
-  The leg sets `QUADER_E2E_<SET>_CLIENTS_IMAGE_BUILD=0`, so `e2e.sh` loads the images into kind and builds nothing.
+  The leg sets `QUADER_E2E_CLIENTS_IMAGE_BUILD=0`, so `e2e.sh` loads the images into kind and builds nothing.
   `TestEveryLegThatUsesAClientsImageGetsItFromTheCache` reads the sets of each leg from `e2e.sh` and fails when a leg lacks a step,
   the switch, the need of `client-images` or a row of that job for its set on its runner kind; a new set with client pods
   therefore needs all of them.
@@ -405,7 +405,7 @@ each is held at its cheapest tier now (the areas `ociremote` and `debremote`).
 reference leg npm and not the other formats' legs, and every format's set runs in the nightly (owner, 2026-11-20,
 [Q-ARCH-540](../spec/architecture.md#q-arch-540--a-formats-e2e-leg-runs-on-a-push-only-when-that-formats-own-code-changed);
 [releasing.md](releasing.md#which-e2e-legs-a-change-runs)). What a new format `<f>` brings for its leg (its set, its paths, its jobs in both
-workflows, and what holds each) is step 7 of [How to add a format](formats.md#how-to-add-a-format).
+workflows, and what holds each) is step 7 of [How to add a format](formats.md#how-to-add-a-format); its job in each workflow is one call of the [leg template](releasing.md#a-formats-e2e-leg).
 
 What it costs: the leg adds its own minutes to a push that changes the format and nothing to any other push; the nightly adds the same
 minutes once a day (about 18 for a format of the mean size today), without lengthening the night while lanes 2 and 3 have room below lane 1.
@@ -2144,7 +2144,7 @@ are the same code. It reaches no network, and it answers TLS only.
 | [counts.go](../../test/npmstub/counts.go) | the counters and their readers: `Documents`, `ConditionalDocuments`, `Tarballs`, `Tarball`, `Requests`, `Violations(maxDocuments, maxTarballs)` |
 | [mode.go](../../test/npmstub/mode.go) | the failure switches |
 | [replication.go](../../test/npmstub/replication.go) | the replication paths of the public registry under a second host name: `GET /`, `registry/_changes`, `registry/_all_docs`; the change feed (`Change`, `UpdateSeq`), a package the listing leaves out although the registry serves it (`Unlist`, a name a feed missed), the log of the replication host's requests (`Replications`) |
-| [throttle.go](../../test/npmstub/throttle.go) | the throttling modes of the mirror's tests (R-REPO-054, R-REPO-059): `Throttle`, set in `Mode`; self-contained |
+| [throttle.go](../../test/npmstub/throttle.go) | the throttle of the mirror's tests (R-REPO-054, R-REPO-059): [test/stubkit](../../test/stubkit/throttle.go)'s `Throttle`, set in `Mode`, with the stub's classes and error body |
 | [inflight.go](../../test/npmstub/inflight.go) | the requests being served at once and their maximum since the last reset (`Inflight`, R-REPO-055): the registry host's requests, the delay included; the control API and the replication host are not counted |
 | [requestlog.go](../../test/npmstub/requestlog.go) | the log of the registry host's requests with arrival and completion times, status and `Retry-After` (`Requests`, `GET /-/stub/requests`, R-REPO-054): the witness of the waits in `mirror-long`; bounded at 50,000 requests, emptied by `reset` |
 | [audit.go](../../test/npmstub/audit.go) | the advisory endpoint: the recorded advisories of [testdata/advisories.json](../../test/npmstub/testdata/advisories.json), the log of the requests (`Audits`, `Asked`) |
@@ -2206,7 +2206,7 @@ than once and every tarball file requested more than once.
 |---|---|
 | `down` | `503`: every request answers 503; `reset`: the connection is cut without an answer; `hang`: the request is held until the client gives up (at most two minutes) |
 | `delay_ms` | `{"document": 200}` delays by class: `document`, `tarball`, `replication`, `audit`, `other` |
-| `throttle` | answers as a registry that rate-limits (R-REPO-054): `{"kind": "429", "class": "tarball", "from": 11, "count": 1, "period_ms": 0, "retry_after_seconds": 7, "delay_ms": 0}`. `kind`: `429` (`Retry-After` in seconds), `429_date` (`Retry-After` as an HTTP date), `503` (`Retry-After`), `503_slowdown` (the S3 `SlowDown` body, no `Retry-After`), `403_quota` and `429_quota` (`X-RateLimit-Remaining: 0` and `X-RateLimit-Reset`, seconds since the epoch, no `Retry-After`); an empty `kind` with `delay_ms` holds every response of the class and refuses none. `class` limits it to one kind of request (`document`, `tarball`, `replication`, ...), empty is every request; throttled from the `from`-th matching request for `count` requests (default 1) or for `period_ms` from the first throttled one. Setting a mode starts the counters afresh; `Server.Throttled()` is the number of throttled answers |
+| `throttle` | answers as a registry that rate-limits (R-REPO-054): `{"mode": "429", "class": "tarball", "nth": 11, "count": 1, "retry_after_seconds": 7}`, the throttle of the NuGet stub ([below](#the-counting-nuget-test-upstream), [test/stubkit](../../test/stubkit/throttle.go)); `class` limits it to one kind of request (`document`, `tarball`, `replication`, `audit`, `ping`, `other`), empty is every request; an empty `mode` with `delay_ms` holds every response of the class and refuses none. Setting a mode starts the counters afresh; `Server.Throttled()` is the number of throttled answers |
 | `not_found`, `gone` | names whose documents and tarballs answer 404 / 410 |
 | `bad_integrity` | names whose documents promise an integrity the tarballs do not have |
 | `wrong_name` | names whose documents carry another `name` than the one requested |
@@ -2370,7 +2370,7 @@ nothing of nuget.org is recorded.
 | [route.go](../../test/nugetstub/route.go) | path to resource kind, package ID and version |
 | [corpus.go](../../test/nugetstub/corpus.go) | the package set (`Default`), version order, the closure of a root set, the roots of the reference solution |
 | [catalog.go](../../test/nugetstub/catalog.go) | the catalog (`Catalog/3.0.0`): the log of commits (the corpus's versions, then every `Publish`, `Drop`, `Restore` and `SetListed`), its index, pages and leaves; `NewCorpus`, `Corpus.Add`, `Package.AddVersion` for a test's own package set |
-| [throttle.go](../../test/nugetstub/throttle.go) | the throttling modes of R-REPO-059, self-contained: `Throttle`, `SetThrottle`, `ThrottleState`, the gate in front of every route |
+| [throttle.go](../../test/nugetstub/throttle.go) | the throttle of R-REPO-059 from [test/stubkit](../../test/stubkit/throttle.go): `SetThrottle`, `ThrottleState`, the gate in front of every route |
 | [inflight.go](../../test/nugetstub/inflight.go) | the requests being served at once and their maximum since the last reset (`Inflight`, R-REPO-055), on both hosts; the control API is not counted |
 | [nupkg.go](../../test/nugetstub/nupkg.go) | `.nuspec` and `.nupkg` generation: the same inputs give the same bytes; `PackageHash` |
 | [counts.go](../../test/nugetstub/counts.go) | the counters and their readers: `Nupkgs`, `Nupkg`, `VersionLists`, `Registrations`, `ConditionalRequests`, `Searches`, `CatalogIndexes`, `CatalogPages`, `CatalogLeaves`, `Requests`, `Hosts`, `Violations(maxDocuments, maxNupkgs)` |
@@ -2449,8 +2449,10 @@ request rate (R-REPO-059, R-REPO-054). Its `mode` is the answer of a throttled r
 | `403-quota`, `429-quota` | 403 / 429 with `X-RateLimit-Remaining: 0` and `X-RateLimit-Reset` (epoch seconds, that far from now; left out for 0) and no `Retry-After` |
 
 Which requests are throttled: `nth` (the n-th request counted from the moment the switch was set; `count` of them in a row, a
-negative `count` from there on) or `for_ms` (every request for a period from that moment), not both; with neither, every request until it is
-cleared. `delay_ms` holds every response, throttled or not, while the switch is set. A throttled request is counted like any other;
+negative `count` from there on, or with `for_ms` every request for that period from the n-th) or `for_ms` alone (every request for a period
+from the moment it was set); with neither, every request until it is cleared. The throttle and its tests are
+[test/stubkit](../../test/stubkit/throttle.go)'s, shared by the five counting stubs
+([Q-ARCH-1098](../spec/architecture.md#q-arch-1098--the-counting-stubs-share-one-throttle-and-one-open-request-counter-in-teststubkit)). `delay_ms` holds every response, throttled or not, while the switch is set. A throttled request is counted like any other;
 `GET /-/stub/throttle` reads the switch with the requests it saw and throttled.
 
 The corpus marks `Newtonsoft.Json` 13.0.1 deprecated (reasons, message, `Newtonsoft.Json` `[13.0.3, )` as the alternate)
@@ -2553,7 +2555,7 @@ test/e2e/nugetclients/
 - **The base URL is the real one**, as for npm: `fwd -listen 127.0.0.1:<edge port> -to <target>` is the only process; the clients
   use `https://localhost:<port>/api/nuget/<projectKey>/<repoKey>/v3/index.json` and verify `localhost` against the dev CA. The pod also maps
   `packages.quader.localhost` to the forwarder (the customers endpoint of the dev profile). `QUADER_E2E_NUGET_CLIENTS_PODS` (default 1;
-  3 for the sets `nuget*`), `QUADER_E2E_NUGET_CLIENTS_TARGET` and `QUADER_E2E_NUGET_CLIENTS_IMAGE_BUILD=0` act as their npm
+  3 for the sets `nuget*`), `QUADER_E2E_NUGET_CLIENTS_TARGET` and `QUADER_E2E_CLIENTS_IMAGE_BUILD=0` act as their npm
   counterparts. The pods are `quader-e2e-nuget-<i>`, the ConfigMap with the CA `quader-e2e-nuget-ca`; the tests read
   `QUADER_E2E_NUGET_CLIENTS_POD_PREFIX` and `QUADER_E2E_NUGET_CLIENTS_PODS`.
 - **Running a client.** `kubectl -n quader exec quader-e2e-nuget-0 -- dotnet --version`, `... -- nuget help`. The Go side is
@@ -2572,7 +2574,7 @@ test/e2e/nugetclients/
   paths and on every dispatch (edge port 8088, cluster `quader-nuget-<run id>`), the set `nuget-closing` on a closing dispatch (port
   8089); in [performance.yml](../../.github/workflows/performance.yml) the job `format-nuget` runs the set `nuget` nightly (port 8099) and
   the job `e2e-nuget` the set `nuget-ha` (port 8090). The job loads the clients image the job `client-images` of its run built
-  or found in the cache ([The images of a CI leg](#the-images-of-a-ci-leg)) and sets `QUADER_E2E_NUGET_CLIENTS_IMAGE_BUILD=0`, so the
+  or found in the cache ([The images of a CI leg](#the-images-of-a-ci-leg)) and sets `QUADER_E2E_CLIENTS_IMAGE_BUILD=0`, so the
   set loads it instead of building it again. The fuzz targets of the closing run
   are in [releasing.md](releasing.md#ci) too.
 - **Sets that name no test yet.** `nuget-closing` is declared `empty_ok` in [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh) and names `TestNuGetClosing` since phase 4; `nuget-ha` was one too until `TestNuGetHA` landed ([Drain and failover under NuGet load](#drain-and-failover-under-nuget-load)).
@@ -3189,7 +3191,7 @@ make e2e SET=oci-clients-down  # remove the pods and their namespace
 make oci-clients-image       # only build the two images into the local Docker
 ```
 
-`QUADER_E2E_OCI_CLIENTS_PODS` (default 3), `QUADER_E2E_OCI_CLIENTS_TARGET` and `QUADER_E2E_OCI_CLIENTS_IMAGE_BUILD=0` act as for the npm clients; `QUADER_E2E_REUSE_CLIENTS=1` keeps pods that already run.
+`QUADER_E2E_OCI_CLIENTS_PODS` (default 3), `QUADER_E2E_OCI_CLIENTS_TARGET` and `QUADER_E2E_CLIENTS_IMAGE_BUILD=0` act as for the npm clients; `QUADER_E2E_REUSE_CLIENTS=1` keeps pods that already run.
 
 ### Measured on the dev cluster
 
@@ -3288,7 +3290,7 @@ make e2e SET=apt-clients-down # remove the pods and their namespace
 make apt-clients-image        # only build the four images into the local Docker
 ```
 
-`QUADER_E2E_APT_CLIENTS_TARGET` and `QUADER_E2E_APT_CLIENTS_IMAGE_BUILD=0` act as for the other client pods; `QUADER_E2E_REUSE_CLIENTS=1` keeps pods that already run.
+`QUADER_E2E_APT_CLIENTS_TARGET` and `QUADER_E2E_CLIENTS_IMAGE_BUILD=0` act as for the other client pods (`named_clients_up apt` of `e2e.sh`); `QUADER_E2E_REUSE_CLIENTS=1` keeps pods that already run.
 
 ### Not covered by the Debian tests
 
@@ -3991,7 +3993,7 @@ also verifies it for each name). The remote's URL is then the real one. `restore
 (`kubectl -n kube-system edit configmap coredns`: delete the lines with the marker, restart `coredns`), and the next run finds them and removes them. Nothing else in these sets
 reaches the real registry. The tests that need no feed (`names`: the Valkey and the two-claimant tests) use the private URL `https://npmstub.<ns>.svc/`.
 
-**The stub's open requests.** [test/npmstub/inflight.go](../../test/npmstub/inflight.go) and [test/nugetstub/inflight.go](../../test/nugetstub/inflight.go) count the requests being served at
+**The stub's open requests.** The counter of [test/stubkit](../../test/stubkit/inflight.go), in every counting stub, counts the requests being served at
 once (from the moment the stub has counted one, its delay included, to the end of its handler; the control API and, for npm, the replication host are not counted) and keep the maximum since
 the last reset: `GET /-/stub/inflight` answers `{"open","max","requests"}`, `POST /-/stub/reset` starts the maximum afresh. They count requests, not TCP connections (Q-REPO-175).
 
@@ -4556,7 +4558,7 @@ make e2e SET=ansible-clients-down  # remove the pods and their namespace
 make ansible-clients-image         # only build the two images into the local Docker
 ```
 
-`QUADER_E2E_ANSIBLE_CLIENTS_TARGET` and `QUADER_E2E_ANSIBLE_CLIENTS_IMAGE_BUILD=0` act as for the other client pods. The set `ansible` (`QUADER_E2E_ANSIBLESTUB=1` deploys the counting Galaxy test upstream of [ansible-remote.md](ansible-remote.md)) and `ansible-closing` are selected in the same marker. CI runs `ansible` as the job `e2e (ansible)` of Test and Release on every change that touches the format; it does not hold Semantic Release back.
+`QUADER_E2E_ANSIBLE_CLIENTS_TARGET` and `QUADER_E2E_CLIENTS_IMAGE_BUILD=0` act as for the other client pods (`named_clients_up ansible` of `e2e.sh`). The set `ansible` (`QUADER_E2E_ANSIBLESTUB=1` deploys the counting Galaxy test upstream of [ansible-remote.md](ansible-remote.md)) and `ansible-closing` are selected in the same marker. CI runs `ansible` as the job `e2e (ansible)` of Test and Release on every change that touches the format; it does not hold Semantic Release back.
 
 ```shell
 make e2e SET=ansible          # every TestAnsible... and TestAnsibleClients
