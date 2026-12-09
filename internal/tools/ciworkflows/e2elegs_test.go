@@ -449,6 +449,24 @@ func TestTheE2ELegsTakeTheirRunFromTheDecision(t *testing.T) {
 	}
 }
 
+// Every registered format has an e2e leg of its own, so a new format that has none fails here instead of running nowhere. generic
+// has none: its /files/ protocol is curl's, which the sets push (e03, e16) and edge drive; clamav is the scanner's signature
+// database, which no client fetches.
+func TestEveryRegisteredFormatHasAnE2ELeg(t *testing.T) {
+	t.Parallel()
+	without := map[string]bool{"generic": true, "clamav": true}
+	for _, id := range registeredFormats(t) {
+		if !without[id] && !slices.Contains(e2eFormats, id) {
+			t.Errorf("the format %s has no e2e leg: add it to FORMATS of .github/scripts/e2e-legs.sh and e2eFormats here (docs/developer/e2e.md, \"What a new format adds to the tests\")", id)
+		}
+	}
+	for _, id := range e2eFormats {
+		if !slices.Contains(registeredFormats(t), id) {
+			t.Errorf("e2eFormats names %s, which internal/formats/all does not register", id)
+		}
+	}
+}
+
 // Every format's set runs in the nightly, in a job that latency waits for (owner, 2026-11-20: what only another format's client
 // shows of a change of shared code is found there).
 func TestEveryFormatSetRunsInTheNightly(t *testing.T) {

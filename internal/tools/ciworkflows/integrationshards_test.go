@@ -162,17 +162,7 @@ func TestEveryIntegrationPackageRunsInExactlyOneShard(t *testing.T) {
 func TestAFormatsIntegrationAreasCarryTheSuffixes(t *testing.T) {
 	t.Parallel()
 	older := map[string]bool{"npm": true, "nuget": true, "oci": true, "debkeys": true}
-	src, err := os.ReadFile(filepath.Join(repoRoot, "internal", "formats", "all", "all.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var ids []string
-	for _, m := range regexp.MustCompile(`"github\.com/guided-traffic/quader/internal/formats/([a-z0-9]+)"`).FindAllStringSubmatch(string(src), -1) {
-		ids = append(ids, m[1])
-	}
-	if len(ids) < 5 {
-		t.Fatalf("only the formats %v in internal/formats/all; the file is read wrongly", ids)
-	}
+	ids := registeredFormats(t)
 	entries, err := os.ReadDir(filepath.Join(repoRoot, "test", "integration"))
 	if err != nil {
 		t.Fatal(err)
@@ -188,4 +178,21 @@ func TestAFormatsIntegrationAreasCarryTheSuffixes(t *testing.T) {
 			}
 		}
 	}
+}
+
+// registeredFormats are the formats internal/formats/all registers, by the names of their packages, which are their IDs.
+func registeredFormats(t *testing.T) []string {
+	t.Helper()
+	src, err := os.ReadFile(filepath.Join(repoRoot, "internal", "formats", "all", "all.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, m := range regexp.MustCompile(`"github\.com/guided-traffic/quader/internal/formats/([a-z0-9]+)"`).FindAllStringSubmatch(string(src), -1) {
+		ids = append(ids, m[1])
+	}
+	if len(ids) < 5 {
+		t.Fatalf("only the formats %v in internal/formats/all; the file is read wrongly", ids)
+	}
+	return ids
 }
