@@ -76,8 +76,10 @@ that failed becomes a `*Refusal` with the task's code.
 2. Add the format to `FormatByID` in [assemble.go](../../internal/importer/assemble.go); if its target needs headers besides
    `Authorization`, add them to `dstHeaders` there.
 3. Test the format against the stub of the source (as [test/npmstub](../../test/npmstub) and [test/nugetstub](../../test/nugetstub)):
-   unit tests in `internal/importer`, and an integration test in [test/integration/importer](../../test/integration/importer) for the
-   full import, the rerun, the cut run, a conflict, a digest the file does not have and a token without the publish right.
+   unit tests in `internal/importer`, and a row of the table in
+   [runner_test.go](../../test/integration/importer/runner_test.go) (`importRow`): the runner's cases (the full import, the rerun, a
+   digest the file does not have, a token without the publish right, a conflict) run for it; only what the format does differently is a
+   case in its own file.
 4. Document it: the format's section in [manual/administer/import.md](../manual/administer/import.md) (what is kept), the spec page, and this
    page's table.
 
@@ -86,7 +88,7 @@ that failed becomes a `*Refusal` with the task's code.
 | Tier | Where | What |
 |---|---|---|
 | Unit | [internal/importer](../../internal/importer/importer_test.go), [cmd/quader/admin_import_test.go](../../cmd/quader/admin_import_test.go) | the limiter and the retry (a fake sleep), the address rule, the egress denial, the credential scope with real servers, the state file, the runner's outcomes over a fake `Format`, the npm plan and the publish body, `Repr-Digest` |
-| Integration | [test/integration/importer](../../test/integration/importer) (`go test -tags integration`, through the slot wrapper) | the importer over TLS to the counting stubs and into a replica started in the test: full imports of both formats, rerun, a run cut after two publishes and resumed, a conflicting version, a bad digest, a reader token, the unlisted state with `deleteMode` `unlist` and `delete`. The audit log and the stored versions are read from PostgreSQL |
+| Integration | [test/integration/importer](../../test/integration/importer) (`go test -tags integration`, through the slot wrapper) | the importer over TLS to the counting stubs and into one replica, a row per format ([runner_test.go](../../test/integration/importer/runner_test.go), [architecture.md](../spec/architecture.md#q-arch-1104--three-tables-of-format-rows-share-one-installation-each-the-importer-the-download-budget-and-the-purgers) Q-ARCH-1104): the full import, the rerun, a bad digest, a reader token and a conflicting version of npm, NuGet and Galaxy; npm's run cut after four publishes and resumed and its search; NuGet's unlisted state with `deleteMode` `unlist` and `delete`; Galaxy's search, dry run and preflight. The audit log and the stored versions are read from PostgreSQL |
 | e2e | none yet | needs the kind cluster; the sets of the two formats gain `npm install` and `dotnet restore` of imported packages |
 
 The integration environment reaches the replica by the name its base URL carries (`quader.test`), using the factory's

@@ -10814,10 +10814,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-316 questions on [spec/architecture.md](spec/architecture.md).
+317 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 316 questions</summary>
+<summary>Q-ARCH: 317 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11136,6 +11136,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1101](spec/architecture.md#q-arch-1101--checks-5-and-17-hold-a-member-that-cannot-be-asked-and-a-lost-object-on-the-in-memory-host) | Checks 5 and 17 hold a member that cannot be asked and a lost object on the in-memory host | Decided by the development agent | (a) Check 5 runs `Merge` without each remote part and serves a merge the resolver marks partial; check 17 serves its content cases with `Serve` answering a missing and a corrupt object, and a remote's kept file with an engine that cannot fill it | — |
 | [Q-ARCH-1102](spec/architecture.md#q-arch-1102--check-27-holds-the-ownership-calls-of-every-case-to-the-hosts-live-versions) | Check 27 holds the ownership calls of every case to the host's live versions | Decided by the development agent | (a) Record `Claim`, `CheckOwnership` and `AutoClaim` with the host's state before the request; `FirstVersion` means no live version (neither trashed nor deleted) of the name then, and a first version of a format that takes claims comes with `AutoClaim`; add the undetermined outcome without a refusal and a failing `AutoClaim` to the refusals | — |
 | [Q-ARCH-1103](spec/architecture.md#q-arch-1103--check-13-reaches-a-query-and-a-stated-refusal-and-asks-a-content-case-again-on-a-fresh-seeded-host) | Check 13 reaches a query and a stated refusal, and asks a content case again on a fresh, seeded host | Decided by the development agent | (a) `Host.NewRequest` splits a case's path at the first `?` and the request carries the query; `RouteAction.Refused` states, with the reason, the status a route answers a refusal of its own decision with, and a stated status that is the decision point's own, no refusal, or met by no case fails; the refused request runs on a fresh host its case's seed prepared, as a change case's refusal does, and the host's state (items, package rows and `rev_seq`, versions, notifications) after it is the state before it | — |
+| [Q-ARCH-1104](spec/architecture.md#q-arch-1104--three-tables-of-format-rows-share-one-installation-each-the-importer-the-download-budget-and-the-purgers) | Three tables of format rows share one installation each: the importer, the download budget and the purgers | Decided by the development agent | (a) One table per area whose rows are the formats, on one installation: every case names its own packages, counts what it changed rather than what the installation holds, and sets a stub's mode for its own name only; the one order a row relies on (a second run after the full import) is written in the table | — |
 | [Q-ARCH-1105](spec/architecture.md#q-arch-1105--check-17-holds-the-vulnerability-blocks-refusals-in-the-declared-error-shape) | Check 17 holds the vulnerability block's refusals in the declared error shape | Decided by the development agent | (a) Check 17's gate answers include `vulnerability_blocked` and `vulnerability_data_missing` as the gate builds them, and every answer is read in the declared error shape with the gate's code and text | — |
 
 </details>

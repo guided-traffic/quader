@@ -86,13 +86,23 @@ func describe(c map[string]int) string {
 	return strings.Join(parts, ", ")
 }
 
+// budgetRoute is a route of the download budget: its path, the statements a download of it may run, and the replica that serves it.
+type budgetRoute struct {
+	name, path string
+	budget     int
+	on         *testenv.Replica
+}
+
 // R-ARCH-027: a download of a stored file costs one PostgreSQL statement on every route and every format that serves one: a local
 // file, a remote hit, and the tiers of a virtual repository over both. The item lookup carries what the serve check decides on
-// (the tombstone of npm and NuGet, the facts of an npm remote version) and, for a remote hit, the cache entry, so that no
-// second statement of the request is left.
+// (the tombstone of npm, NuGet and Debian, the facts of an npm remote version) and, for a remote hit, the cache entry, so that no
+// second statement of the request is left. Every format's rows run in this one installation.
 func TestR_ARCH_027_ADownloadCostsOneStatement(t *testing.T) {
 	e := newEnv(t)
 	r := e.start(t, testenv.ReplicaOptions{Name: "web-1"})
+	// Debian's indexes are built by a job after their delay (at least 1 s): its upload goes first and its rows last, so that the build
+	// runs while the other formats fill and are counted.
+	deb := uploadDeb(t, e)
 
 	const local = "budget-local"
 	e.publish(r, rNPM, local, "1.0.0")
@@ -117,33 +127,33 @@ func TestR_ARCH_027_ADownloadCostsOneStatement(t *testing.T) {
 	// asked first, so a file of the remote member costs the miss at the local one and the hit. The walk is the same for every
 	// format (each tier is its member's one lookup with the facts of the member's format), so npm's two virtual routes hold it;
 	// NuGet keeps its local route and its remote hit, where its own serve facts are read.
-	routes := []struct {
-		name, path string
-		budget     int
-	}{
-		{"an npm tarball of a local repository", npmTarballPath(rNPM, local, "1.0.0"), 1},
-		{"the raw view of an npm tarball", "/files/it/" + rNPM + "/" + e.itemPath(rNPM, "-1.0.0.tgz"), 1},
-		{"an npm tarball of a remote repository (hit)", npmRemote, 1},
-		{"an npm tarball of the local member of a virtual repository", npmTarballPath(rNPMVirt, local, "1.0.0"), 1},
-		{"an npm tarball of the remote member of a virtual repository", npmTarballPath(rNPMVirt, e.pkg, e.ver), 2},
-		{"a .nupkg of a local NuGet repository", nupkgPath(rNuGet, "Budget.Local", "1.0.0"), 1},
-		{"a .nupkg of a remote NuGet repository (hit)", nugetRemote, 1},
+	rows := func(routes []budgetRoute) {
+		for _, rt := range routes {
+			t.Run(rt.name, func(t *testing.T) {
+				got := perDownload(t, e, rt.on, rt.path)
+				total := 0
+				for _, v := range got {
+					total += v
+				}
+				t.Logf("statements per download: %d (%s)", total, describe(got))
+				if total > rt.budget {
+					t.Errorf("a download runs %d statements (%s), the budget of R-ARCH-027 is %d", total, describe(got), rt.budget)
+				}
+			})
+		}
 	}
-	for _, rt := range routes {
-		t.Run(rt.name, func(t *testing.T) {
-			got := perDownload(t, e, r, rt.path)
-			total := 0
-			for _, v := range got {
-				total += v
-			}
-			t.Logf("statements per download: %d (%s)", total, describe(got))
-			if total > rt.budget {
-				t.Errorf("a download runs %d statements (%s), the budget of R-ARCH-027 is %d", total, describe(got), rt.budget)
-			}
-		})
-	}
+	rows([]budgetRoute{
+		{"an npm tarball of a local repository", npmTarballPath(rNPM, local, "1.0.0"), 1, r},
+		{"the raw view of an npm tarball", "/files/it/" + rNPM + "/" + e.itemPath(rNPM, "-1.0.0.tgz"), 1, r},
+		{"an npm tarball of a remote repository (hit)", npmRemote, 1, r},
+		{"an npm tarball of the local member of a virtual repository", npmTarballPath(rNPMVirt, local, "1.0.0"), 1, r},
+		{"an npm tarball of the remote member of a virtual repository", npmTarballPath(rNPMVirt, e.pkg, e.ver), 2, r},
+		{"a .nupkg of a local NuGet repository", nupkgPath(rNuGet, "Budget.Local", "1.0.0"), 1, r},
+		{"a .nupkg of a remote NuGet repository (hit)", nugetRemote, 1, r},
+	})
 	// A download handed to a signed link of the object store costs what a streamed one does (link_test.go).
 	t.Run("an OCI blob of a local repository handed to a signed link", func(t *testing.T) { linkBudget(t, e) })
 	// And a download handed over to a Bastion (handover_test.go).
 	t.Run("an OCI blob of a local repository handed over to a Bastion", func(t *testing.T) { handoverBudget(t, e) })
+	rows(deb.debRoutes(t, e))
 }

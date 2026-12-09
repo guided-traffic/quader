@@ -6206,8 +6206,9 @@ Acceptance criteria:
 - The report of that run shows P-1 to P-17. A miss of a target in that run opens a regression issue.
 - The database budget per request is counted on the PostgreSQL log, per route (`test/integration/querybudget`,
   `TestR_ARCH_027_ADownloadCostsOneStatement`): an npm tarball of a local repository, its raw view, an npm tarball of a
-  remote repository (hit), the same of the local and the remote member of a virtual repository, and a `.nupkg` of a local and of
-  a remote repository (hit), each with the statements it ran and the budget above. The walk of a virtual repository is the same
+  remote repository (hit), the same of the local and the remote member of a virtual repository, a `.nupkg` of a local and of
+  a remote repository (hit), and a package file, `InRelease`, `Packages.gz` at its plain path and by its hash of a local Debian
+  repository, all in one installation, each with the statements it ran and the budget above. The walk of a virtual repository is the same
   for every format (Q-ARCH-290: each tier is its member's one lookup, with the facts of the member's format), so it is counted
   once, with npm.
 
@@ -14302,7 +14303,8 @@ cut of [Q-ARCH-565](#q-arch-565--the-integration-tests-run-in-four-shards-the-fo
 and what it gained is tests, not installations. The development agent revisits this when an installation costs more than 1 s on a runner
 again or a shard's time is mostly installations.
 
-**Applied:** nothing changes in the harness.
+**Applied:** nothing changes in the harness. Three areas run a table of format rows on one installation each, under the rules of
+[Q-ARCH-1104](#q-arch-1104--three-tables-of-format-rows-share-one-installation-each-the-importer-the-download-budget-and-the-purgers).
 
 ### Q-ARCH-1095 · A format's browser journeys run in its own leg, and the harness starts none
 
@@ -14684,6 +14686,29 @@ a refusal is what a grant's patterns exclude.
 upload session's finish" and its `Actions` entry ([conformance_test.go](../../internal/formats/oci/conformance_test.go)), the test
 format's `RemovesDespiteRefusal` (`TestR_AUTHZ_007_Check13HoldsFixtureActionsToTheRoutes`,
 `TestR_AUTHZ_005_Check13AsksAContentCaseAgainOnAFreshHost`).
+
+### Q-ARCH-1104 · Three tables of format rows share one installation each: the importer, the download budget and the purgers
+
+Status: **Decided by the development agent** (step 3.13 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: [Q-ARCH-1084](#q-arch-1084--the-integration-areas-keep-one-installation-per-test-no-case-runner) keeps one installation per test,
+because cases that share one can read what another left. Three areas repeated the same steps once per format, each test on an
+installation of its own: the importer (17 tests, each a run against its own installation), the download budget (Debian's four routes
+on a stack beside the shared one), and the purgers of the backup area (npm's and NuGet's, the same steps twice).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One table per area whose rows are the formats, on one installation: every case names its own packages, counts what it changed rather than what the installation holds, and sets a stub's mode for its own name only; the one order a row relies on (a second run after the full import) is written in the table (chosen) | Each area's table on its installation | A format adds a row, not installations; about 14 installations fewer in the importer, one each in the other two | A new case must keep the three rules, which no harness enforces |
+| (b) One installation per row | A table, an installation per format | No sharing between formats | Three installations where one serves, for cases that share nothing |
+| (c) Keep one test per case | Nothing changes | Q-ARCH-1084 as it is | The repeats stay, and grow with the formats |
+
+**Choice:** (a). **Rationale:** the cases of these tables share nothing they read once each names its packages and counts deltas; the
+rest of the areas keep Q-ARCH-1084.
+
+**Applied:** [runner_test.go](../../test/integration/importer/runner_test.go) (`importRow`, `runnerCases`),
+[download_test.go](../../test/integration/querybudget/download_test.go) and [deb_test.go](../../test/integration/querybudget/deb_test.go)
+(`budgetRoute`, `uploadDeb`), [formats_remote_test.go](../../test/integration/backup/formats_remote_test.go) (`purgerRow`).
 
 ### Q-ARCH-1105 · Check 17 holds the vulnerability block's refusals in the declared error shape
 

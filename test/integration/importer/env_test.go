@@ -30,7 +30,6 @@ import (
 const (
 	targetHost = "quader.test"
 	rNPM       = "npm-imp"
-	rNPM2      = "npm-imp-b"
 	rNuGet     = "nuget-imp"
 	rNuGetHard = "nuget-imp-hard"
 	rAnsible   = "ansible-imp"
@@ -91,11 +90,10 @@ func newEnv(t *testing.T) *env {
 	e.reader = st.Token(reader, scope.Default())
 	e.admin = st.Token(rita, scope.Scope{Inherit: true, Admin: true})
 	st.Repository(rNPM, "local", "npm", `{}`)
-	st.Repository(rNPM2, "local", "npm", `{}`)
 	st.Repository(rNuGet, "local", "nuget", `{}`)
 	st.Repository(rNuGetHard, "local", "nuget", `{"nuget":{"deleteMode":"delete"}}`)
 	st.Repository(rAnsible, "local", "ansible", `{}`)
-	repos := []string{rNPM, rNPM2, rNuGet, rNuGetHard, rAnsible}
+	repos := []string{rNPM, rNuGet, rNuGetHard, rAnsible}
 	st.Policy("import-writers", []string{"read", "deploy"}, repos, writer)
 	st.Policy("import-readers", []string{"read"}, repos, reader)
 	e.rep = st.Start(t, testenv.ReplicaOptions{Name: "imp1"})
@@ -169,9 +167,15 @@ func (e *env) versions(repo, name string) int64 {
 		WHERE r.key = $1 AND lower(p.name) = lower($2) AND pv.trashed_at IS NULL`, repo, name)
 }
 
+// published counts the publish events the target wrote; publishedBy those of one principal.
 func (e *env) published() int64 {
 	e.t.Helper()
 	return e.st.Number(`SELECT count(*) FROM audit_event WHERE action IN ('npm.publish', 'package.published')`)
+}
+
+func (e *env) publishedBy(actorID string) int64 {
+	e.t.Helper()
+	return e.st.Number(`SELECT count(*) FROM audit_event WHERE action IN ('npm.publish', 'package.published') AND actor_id = $1::uuid`, actorID)
 }
 
 func pkgOf(t *testing.T, rep *imp.Report, name string) imp.PackageResult {
@@ -183,18 +187,6 @@ func pkgOf(t *testing.T, rep *imp.Report, name string) imp.PackageResult {
 	}
 	t.Fatalf("the report has no package %s: %+v", name, rep.Packages)
 	return imp.PackageResult{}
-}
-
-// outcome returns the result of one version in a report.
-func outcome(t *testing.T, rep *imp.Report, name, version string) imp.VersionResult {
-	t.Helper()
-	for _, v := range pkgOf(t, rep, name).Versions {
-		if v.Version == version {
-			return v
-		}
-	}
-	t.Fatalf("the report has no %s@%s: %+v", name, version, pkgOf(t, rep, name))
-	return imp.VersionResult{}
 }
 
 // cutAfter wraps the target's transport so that the context is cancelled after n successful publishes: the run is cut short
@@ -216,14 +208,3 @@ func cutAfter(dst *imp.TargetClient, n int64, cancel context.CancelFunc) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
-// sourceDoc reads a package document of the npm stub through the importer's own client.
-func (e *env) sourceDoc(name string) map[string]any {
-	e.t.Helper()
-	_, src, _ := e.build("npm", e.npmURL, npmTarget(rNPM), e.writer)
-	var doc map[string]any
-	if found, err := src.GetJSON(context.Background(), e.npmURL+name, "application/json", 1<<24, &doc); err != nil || !found {
-		e.t.Fatalf("GET %s: %v %v", name, found, err)
-	}
-	return doc
-}

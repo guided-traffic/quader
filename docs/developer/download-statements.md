@@ -19,10 +19,14 @@ request's ID, not assumed. This page is how the one statement is built, what rea
 | `.nupkg`, remote repository, cache hit | 2 (`ProxyEntryGet`, `GetLiveItem`) | 1 | 1 |
 | `.nupkg`, virtual repository, file in the local member | 3 (`GetLiveItem`, `NuGetServeState` x2) | 1 | 1 |
 | `.nupkg`, virtual repository, file in the remote member (local member first) | 3 (`GetLiveItem` x2, `ProxyEntryGet`) | 2 | 2 |
+| Debian package file, `InRelease`, `Packages.gz` at its plain path and by its hash, local repository | — | 1 | 1 |
 
 The two `.nupkg` rows of a virtual repository are the measurement of [Q-ARCH-290](../spec/architecture.md#q-arch-290--what-does-a-download-of-a-file-of-a-virtual-repository-cost-in-statements);
 the test no longer counts them. A virtual repository's tiers are the same for every format (each is its member's one lookup with the facts of the
 member's format), so npm's two virtual rows hold the walk, and NuGet keeps its local and its remote row, where its own facts are read.
+Every format's rows run in the test's one installation: Debian's on a replica of the role `all` beside it, whose job builds the suite's
+indexes while the other formats' rows are filled and counted; Debian's rows come last (`uploadDeb`,
+[deb_test.go](../../test/integration/querybudget/deb_test.go)).
 
 The vulnerability scanning adds none: its block is a lateral join of the same statement ([vulnerabilities.md](vulnerabilities.md#the-download-policy)).
 At the scale of the performance run of R-VULN-028 (100,000 stored versions, 10,000 findings), V-5b counts the same in the replicas by request ID

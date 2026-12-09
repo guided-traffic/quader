@@ -11,15 +11,75 @@ import (
 	"github.com/guided-traffic/quader/test/nugetstub"
 )
 
-func seedNuGet(t *testing.T, s *nugetstub.Server) {
+// nugetRow is NuGet's row of the runner cases: three versions of a package, the second unlisted in the source.
+func (e *env) nugetRow() importRow {
+	return importRow{
+		format: "nuget",
+		opts: func(token string, names ...string) imp.Options {
+			return e.options("nuget", e.nugetURL, nugetTarget(rNuGet), token, names...)
+		},
+		name: func(what string) string { return "Imp." + strings.ToUpper(what[:1]) + what[1:] },
+		seed: func(t *testing.T, name string) int {
+			t.Helper()
+			seedNuGet(t, e.nuget, name)
+			return 3
+		},
+		seedOne: func(t *testing.T, name, version string) {
+			t.Helper()
+			if err := e.nuget.Publish(name, version, nil); err != nil {
+				t.Fatal(err)
+			}
+		},
+		wrongDigest: func(t *testing.T, name string) {
+			t.Helper()
+			if err := e.nuget.SetMode(nugetstub.Mode{BadDigest: []string{name}}); err != nil {
+				t.Fatal(err)
+			}
+		},
+		other: func(t *testing.T, name string) imp.Options {
+			t.Helper()
+			other, err := nugetstub.New(nugetstub.Config{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := other.Publish(name, "1.0.0", map[string]string{"Imp.Dep": "1.0.0"}); err != nil {
+				t.Fatal(err)
+			}
+			return e.options("nuget", e.serveNuGet(other), nugetTarget(rNuGet), e.writer, name)
+		},
+		stored:   func(name string) int64 { return e.versions(rNuGet, name) },
+		imported: e.nugetListing,
+		own: func(t *testing.T) {
+			t.Run("R-IMP-005 an unlisted state is never replayed where a delete would remove the version", func(t *testing.T) {
+				const hard = "Imp.Hard"
+				seedNuGet(t, e.nuget, hard)
+				rep, err := e.run("nuget", e.nugetURL, nugetTarget(rNuGetHard), e.admin, hard)
+				if err != nil || !rep.OK() {
+					t.Fatalf("run: %v %+v", err, rep.Packages)
+				}
+				if got := e.versions(rNuGetHard, hard); got != 3 {
+					t.Errorf("%d versions stored, want 3: the unlisted one must not have been deleted", got)
+				}
+				if !e.held(rNuGetHard, e.admin, hard)["1.1.0"].Listed {
+					t.Error("the version was unlisted in a repository whose delete removes it")
+				}
+			})
+		},
+	}
+}
+
+// seedNuGet puts three versions of each package into a stub and unlists the second.
+func seedNuGet(t *testing.T, s *nugetstub.Server, ids ...string) {
 	t.Helper()
-	for _, p := range [][2]string{{"Imp.Alpha", "1.0.0"}, {"Imp.Alpha", "1.1.0"}, {"Imp.Alpha", "2.0.0-beta.1"}, {"Imp.Beta", "0.1.0"}} {
-		if err := s.Publish(p[0], p[1], nil); err != nil {
+	for _, id := range ids {
+		for _, v := range []string{"1.0.0", "1.1.0", "2.0.0-beta.1"} {
+			if err := s.Publish(id, v, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.SetListed(id, "1.1.0", false); err != nil {
 			t.Fatal(err)
 		}
-	}
-	if err := s.SetListed("Imp.Alpha", "1.1.0", false); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -34,147 +94,30 @@ func (e *env) held(repo, token, name string) map[string]imp.Held {
 	return h
 }
 
-func TestR_IMP_004_FullImportOfANuGetFeedTakesTheRoadOfAPush(t *testing.T) {
-	e := newEnv(t)
-	seedNuGet(t, e.nuget)
-	rep, err := e.run("nuget", e.nugetURL, nugetTarget(rNuGet), e.writer, "Imp.Alpha", "Imp.Beta")
-	if err != nil || !rep.OK() {
-		t.Fatalf("run: %v %+v", err, rep.Packages)
-	}
-	if got := e.versions(rNuGet, "Imp.Alpha"); got != 3 {
-		t.Errorf("Imp.Alpha: %d versions, want 3 (the unlisted one included)", got)
-	}
-	if got := e.versions(rNuGet, "Imp.Beta"); got != 1 {
-		t.Errorf("Imp.Beta: %d versions, want 1", got)
-	}
-	if got := e.published(); got != 4 {
-		t.Errorf("package.published events: %d, want 4", got)
-	}
-	if got := e.st.Number(`SELECT count(*) FROM audit_event WHERE action IN ('npm.publish', 'package.published') AND actor_id = $1::uuid`, e.writerID); got != 4 {
-		t.Errorf("events by the importing user: %d, want 4", got)
-	}
-	// A token that cannot read the configuration cannot know that a delete only unlists: the unlisted state is not kept and
-	// the report says so (R-IMP-005).
-	if !e.held(rNuGet, e.writer, "Imp.Alpha")["1.1.0"].Listed {
+// nugetListing is what NuGet's import carries beside the versions (R-IMP-005): a token that cannot read the configuration cannot know
+// that a delete only unlists, so the unlisted state is not kept and the report says so; the same import with a token that reads it
+// unlists the version, skips every version and writes no publish event.
+func (e *env) nugetListing(t *testing.T, rep *imp.Report, name string) {
+	t.Helper()
+	if !e.held(rNuGet, e.writer, name)["1.1.0"].Listed {
 		t.Error("the unlisted version was unlisted by a token that could not read the repository's deleteMode")
 	}
-	if notes := strings.Join(pkgOf(t, rep, "Imp.Alpha").Notes, "|"); !strings.Contains(notes, "1.1.0") {
+	if notes := strings.Join(pkgOf(t, rep, name).Notes, "|"); !strings.Contains(notes, "1.1.0") {
 		t.Errorf("notes %q do not name the unlisted version that was not kept", notes)
 	}
-	// The same import again, with a token that reads the configuration, unlists it: the versions are skipped, the state is set.
-	rep, err = e.run("nuget", e.nugetURL, nugetTarget(rNuGet), e.admin, "Imp.Alpha")
-	if err != nil || !rep.OK() {
-		t.Fatalf("second run: %v %+v", err, rep.Packages)
-	}
-	if got := pkgOf(t, rep, "Imp.Alpha").Count(imp.OutcomeSkipped); got != 3 {
-		t.Errorf("second run: %d skipped, want 3", got)
-	}
-	held := e.held(rNuGet, e.admin, "Imp.Alpha")
-	if held["1.1.0"].Listed || !held["1.0.0"].Listed {
-		t.Errorf("listing after the second run: %v notes %v", held["1.1.0"].Listed, pkgOf(t, rep, "Imp.Alpha").Notes)
-	}
-	if got := e.published(); got != 4 {
-		t.Errorf("the second run wrote publish events: %d, want 4", got)
-	}
-}
-
-func TestR_IMP_005_AnUnlistedStateIsNeverReplayedWhereADeleteWouldRemoveTheVersion(t *testing.T) {
-	e := newEnv(t)
-	seedNuGet(t, e.nuget)
-	rep, err := e.run("nuget", e.nugetURL, nugetTarget(rNuGetHard), e.admin, "Imp.Alpha")
-	if err != nil || !rep.OK() {
-		t.Fatalf("run: %v %+v", err, rep.Packages)
-	}
-	if got := e.versions(rNuGetHard, "Imp.Alpha"); got != 3 {
-		t.Errorf("%d versions stored, want 3: the unlisted one must not have been deleted", got)
-	}
-	if !e.held(rNuGetHard, e.admin, "Imp.Alpha")["1.1.0"].Listed {
-		t.Error("the version was unlisted in a repository whose delete removes it")
-	}
-}
-
-func TestR_IMP_004_APackageHashThatTheFileDoesNotHaveIsRefusedAndNothingIsSent(t *testing.T) {
-	e := newEnv(t)
-	if err := e.nuget.Publish("Imp.Bad", "1.0.0", nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.nuget.SetMode(nugetstub.Mode{BadDigest: []string{"Imp.Bad"}}); err != nil {
-		t.Fatal(err)
-	}
-	rep, err := e.run("nuget", e.nugetURL, nugetTarget(rNuGet), e.writer, "Imp.Bad")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := outcome(t, rep, "Imp.Bad", "1.0.0"); got.Outcome != imp.OutcomeFailed || got.Code != imp.CodeDigestMismatch {
-		t.Fatalf("outcome %+v, want failed digest_mismatch", got)
-	}
-	if got := e.versions(rNuGet, "Imp.Bad"); got != 0 {
-		t.Errorf("%d versions stored of a file that failed its hash", got)
-	}
-	if got := e.published(); got != 0 {
-		t.Errorf("%d publish events for a refused file", got)
-	}
-}
-
-func TestR_IMP_006_ANuGetVersionWithOtherContentIsAConflict(t *testing.T) {
-	e := newEnv(t)
-	other, err := nugetstub.New(nugetstub.Config{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := other.Publish("Imp.Clash", "1.0.0", map[string]string{"Imp.Dep": "1.0.0"}); err != nil {
-		t.Fatal(err)
-	}
-	if rep, err := e.run("nuget", e.serveNuGet(other), nugetTarget(rNuGet), e.writer, "Imp.Clash"); err != nil || !rep.OK() {
-		t.Fatalf("seeding: %v %+v", err, rep)
-	}
-	if err := e.nuget.Publish("Imp.Clash", "1.0.0", nil); err != nil {
-		t.Fatal(err)
-	}
 	before := e.published()
-	rep, err := e.run("nuget", e.nugetURL, nugetTarget(rNuGet), e.writer, "Imp.Clash")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := outcome(t, rep, "Imp.Clash", "1.0.0"); got.Outcome != imp.OutcomeConflict {
-		t.Fatalf("outcome %+v, want conflict", got)
-	}
-	if e.published() != before {
-		t.Error("a conflict wrote an event")
-	}
-}
-
-func TestR_IMP_004_ANuGetTokenWithoutThePushRightIsRefusedAndNothingIsStored(t *testing.T) {
-	e := newEnv(t)
-	seedNuGet(t, e.nuget)
-	rep, err := e.run("nuget", e.nugetURL, nugetTarget(rNuGet), e.reader, "Imp.Beta")
-	if err != nil {
-		t.Fatalf("a refused package does not stop the run: %v", err)
-	}
-	if got := outcome(t, rep, "Imp.Beta", "0.1.0"); got.Outcome != imp.OutcomeFailed || got.Code != imp.CodeForbidden {
-		t.Fatalf("outcome %+v, want failed forbidden", got)
-	}
-	if got := e.versions(rNuGet, "Imp.Beta"); got != 0 {
-		t.Errorf("%d versions stored by a reader", got)
-	}
-}
-
-func TestR_IMP_007_ANuGetRunThatWasCutShortResumes(t *testing.T) {
-	e := newEnv(t)
-	seedNuGet(t, e.nuget)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	o := e.options("nuget", e.nugetURL, nugetTarget(rNuGet), e.writer, "Imp.Alpha", "Imp.Beta")
-	o.Concurrency = 1
-	cutAfter(o.Target, 2, cancel)
-	if _, err := imp.Run(ctx, o); err == nil {
-		t.Fatal("the run was cut short and returned no error")
-	}
-	rep, err := e.run("nuget", e.nugetURL, nugetTarget(rNuGet), e.writer, "Imp.Alpha", "Imp.Beta")
+	rep, err := e.run("nuget", e.nugetURL, nugetTarget(rNuGet), e.admin, name)
 	if err != nil || !rep.OK() {
-		t.Fatalf("resumed run: %v %+v", err, rep.Packages)
+		t.Fatalf("the run with a token that reads the configuration: %v %+v", err, rep.Packages)
 	}
-	if got := e.published(); got != 4 {
-		t.Errorf("%d versions published in all, want 4: none twice, none missing", got)
+	if got := pkgOf(t, rep, name).Count(imp.OutcomeSkipped); got != 3 {
+		t.Errorf("%d skipped, want 3", got)
+	}
+	held := e.held(rNuGet, e.admin, name)
+	if held["1.1.0"].Listed || !held["1.0.0"].Listed {
+		t.Errorf("listing after the run with a token that reads the configuration: 1.1.0 listed %v, 1.0.0 listed %v", held["1.1.0"].Listed, held["1.0.0"].Listed)
+	}
+	if got := e.published() - before; got != 0 {
+		t.Errorf("it wrote %d publish events", got)
 	}
 }

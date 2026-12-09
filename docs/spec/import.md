@@ -326,11 +326,12 @@ decision point decides every write with the token's permissions.
 Unit tests are in [internal/importer](../../internal/importer/importer_test.go) and [cmd/quader](../../cmd/quader/admin_import_test.go):
 the limiter, the retry, the address rules, the egress denial, the credential scope, the state file, the runner's outcomes with a fake
 format, the npm plan and publish body. The integration suite [test/integration/importer](../../test/integration/importer) runs the
-importer against the counting stubs [test/npmstub](../../test/npmstub) and [test/nugetstub](../../test/nugetstub) and a replica on
-the shared stack: a full import of each format, the rerun, a run cut short and resumed, a conflicting version, a digest the file does
-not have, a token without the publish right, and the unlisted state with a repository whose delete removes the version. The Galaxy
-format is run against [test/ansiblestub](../../test/ansiblestub) the same way (`ansible_test.go` in both places); its unit tests also
-run against a small Galaxy and Quader target written in the test file, which is where the cases the stub cannot produce are.
+importer against the counting stubs [test/npmstub](../../test/npmstub), [test/nugetstub](../../test/nugetstub) and
+[test/ansiblestub](../../test/ansiblestub) and one replica on the shared stack, a row per format: the full import, the rerun, a
+digest the file does not have and a token without the publish right for each format, a conflicting version for npm and NuGet, npm's
+run cut short and resumed, and NuGet's unlisted state with a repository whose delete removes the version. The Galaxy format's unit
+tests also run against a small Galaxy and Quader target written in the test file, which is where the cases the stub cannot produce
+are, its conflict among them.
 No end-to-end test with the real clients is written: it needs the kind cluster, which the tooling run did not use; the e2e wave
 adds `npm install` and `dotnet restore` of imported packages to the sets of the two formats.
 
