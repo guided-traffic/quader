@@ -1389,14 +1389,14 @@ test/e2e/clients/
 - **No second client in the image.** The `npm`, `npx` and `corepack` of the Node image are removed, so a test that
   types `npm` fails instead of running an unpinned npm; Corepack would download clients at run time and is not used.
   Yarn 4 is `@yarnpkg/cli-dist`, the package that carries the Yarn 4 CLI itself, which needs no `yarnPath` and no download.
-- **One Node.js for all rows.** The image runs Node.js 26.13.0. The `engines` ranges (read with `npm view` on
-  2026-10-30) accept it for every row: npm 12.2.1 needs `^22.22.2 || ^24.15.0 || >=26.0.0`, npm 11.21.1
+- **One Node.js for all rows.** The image runs the Node.js of `web/.nvmrc`. The `engines` ranges (read from the
+  clients' lockfile on 2026-12-09) accept it for every row: npm 12.2.1 needs `^22.22.2 || ^24.15.0 || >=26.0.0`, npm 11.21.1
   `^20.17.0 || >=22.9.0`, npm 10.9.9 `^18.17.0 || >=20.5.0`, pnpm 11.28.9 `>=22.13`, pnpm 10.34.9 `>=18.12`, Yarn 4.18.1
   `>=18.12.0`, Yarn 1.22.22 `>=4.0.0`. pnpm 12.16.1 (`>=18`) does not run on Node.js at all: its install script replaces the
   launcher with the native binary of its platform package, so the Dockerfile runs `npm rebuild pnpm12` (all other scripts
   stay off); with the script skipped the launcher falls back to Node.js and may download a binary at first use.
-  Verified: `<row> --version` prints the pinned version for all eight rows in the built image (2026-10-30, Node.js 26.13.0),
-  and `pnpm12` also runs with no `node` on `PATH`. The scenario list of every row runs on Node.js 26.13.0 ([the matrix](#the-matrix-and-what-is-not-applicable)); pnpm 10 runs an
+  Verified: `<row> --version` prints the pinned version for all eight rows in the built image (2026-12-09, Node.js 26.14.0),
+  and `pnpm12` also runs with no `node` on `PATH`. The scenario list of every row runs on it ([the matrix](#the-matrix-and-what-is-not-applicable)); pnpm 10 runs an
   `npm` from its `PATH` for `whoami`, `view` and the upload of `publish`, which the image does not have, so `bin/pnpm10`
   puts `shim/npm` (the npm11 row) in front.
 - **The base URL is the real one.** Each client pod runs `fwd -listen 127.0.0.1:<edge port> -to <target>` as its only
