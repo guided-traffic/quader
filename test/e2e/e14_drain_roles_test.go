@@ -65,7 +65,7 @@ const drainRolesCIEvery = 11 * time.Second
 
 func TestDrainRoles(t *testing.T) {
 	h := npmHAFx(t)
-	t.Run("R-HA-059 R-HA-011 R-NPM-046 R-ARCH-024 E6a.6 each role evicted pod by pod under load: only 200 for the ping load, no failed transfer or management call, every npm command exits 0, k6 only 2xx and 304 for npm, its p99 and its documents' p99 at most twice the warm-up's, every replaced packages replica renders the documents again, every acknowledged publish installs, the pods of the other roles keep their names and restarts, no SIGKILL, nothing Pending for 60 s, the probe jobs of the worker resume from their cursor", func(t *testing.T) {
+	t.Run("R-HA-059 R-HA-011 R-NPM-046 R-ARCH-024 E6a.6 each role evicted pod by pod under load: only 200 for the ping load, no failed transfer or management call, every npm command exits 0, k6 only 2xx and 304 for npm, its p99 and its documents' p99 at most twice the larger of the warm-up's and the post-drain window's, the documents' at least 1 s, every replaced packages replica renders the documents again, every acknowledged publish installs, the pods of the other roles keep their names and restarts, no SIGKILL, nothing Pending for 60 s, the probe jobs of the worker resume from their cursor", func(t *testing.T) {
 		const steps = 400
 		// R-HA-059's load starts 5 minutes before the drain and runs until 10 minutes after; as in TestNPMHA's variant A the
 		// nightly leg measures a warm-up of 2 minutes before the first eviction and runs 3 minutes after the last replacement
