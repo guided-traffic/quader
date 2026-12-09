@@ -71,7 +71,7 @@ export class UserList implements OnInit {
   /** The local administrator's name in the screen's language (R-AUTH-014). */
   protected readonly shownName = shownUserName;
 
-  protected readonly list = new PagedResource<User>();
+  protected readonly list = new PagedResource<User>((u) => u.id);
   protected readonly q = signal('');
   protected readonly status = signal('');
   protected readonly originField = signal('');

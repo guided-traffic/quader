@@ -150,7 +150,7 @@ export class RepositoryList {
   protected formatLabel(name: string): string {
     return (valueOf(this.formats) ?? []).find((f) => f.name === name)?.displayName ?? name;
   }
-  protected readonly list = new PagedResource<RepositorySummary>();
+  protected readonly list = new PagedResource<RepositorySummary>(refOf);
   /**
    * The list's Retry (R-UI-216): the list, and the formats when they failed with it, so the rows that come back name their formats as
    * a fresh load does (Q-UI-1196).

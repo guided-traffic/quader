@@ -1786,7 +1786,7 @@ CSRF is not an interceptor of ours: `withXsrfConfiguration` makes Angular send `
 for endpoints it lacks. `page<T>(url, filters)` returns a `PageFetcher` for `collectAll` (walk to the last page) and `PagedList`
 ("Load more"). A page may be short or empty while its cursor is set (R-API-010; the list by content of an image's versions stops at its
 read budget, Q-API-432): `collectAll` reads while a cursor is set, and `PagedList.loadMore` reads on until its page is whole or the
-list ends, each request asking only for the rows still missing, at most `READ_ON_REQUESTS` (8) requests, and adds the rows once. `post(url, body, { idempotencyKey })` with `newIdempotencyKey()` generated when the form opens. `put` and `patch` take the
+list ends, each request asking only for the rows still missing, at most `READ_ON_REQUESTS` (8) requests, and adds the rows once. `PagedList` and `PagedResource` take the list's key, the one its template tracks: a row whose sort key changed between two pages comes again (R-API-010), and `mergePage` puts it in its first place with its later values rather than a second time; `appendPage` does the same for a list kept in a signal of its own. `post(url, body, { idempotencyKey })` with `newIdempotencyKey()` generated when the form opens. `put` and `patch` take the
 loaded `ETag` as a required argument; there is no wildcard. Answers carry `body`, `etag`, `location`. Reads for lists may also use `httpResource`
 on the same URLs; the interceptors apply to it as well.
 

@@ -371,7 +371,7 @@ export class IssuanceList {
   private readonly notifier = inject(Notifier);
   private readonly session = inject(SessionStore);
 
-  protected readonly list = new PagedResource<CiIssuance>();
+  protected readonly list = new PagedResource<CiIssuance>((i) => i.tokenId);
   protected readonly panelOpen = signal(false);
   protected readonly actionError = signal<ApiError | null>(null);
   protected readonly busy = signal(false);

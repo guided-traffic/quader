@@ -202,7 +202,7 @@ export class RepositoryItems {
   readonly filterChange = output<string>();
   readonly sortParamChange = output<ItemSort>();
 
-  protected readonly list = new PagedResource<PackageSummary>();
+  protected readonly list = new PagedResource<PackageSummary>((p) => p.id);
   /** The filter as typed; the URL follows after a short pause. */
   protected readonly draft = signal('');
   /** The items whose versions are open now. */

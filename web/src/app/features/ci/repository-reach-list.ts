@@ -137,7 +137,7 @@ export class RepositoryReachList {
 
   private readonly api = inject(CiApi);
 
-  protected readonly list = new PagedResource<CiViewRepository>(50);
+  protected readonly list = new PagedResource<CiViewRepository>((r) => r.repository, 50);
   protected readonly panelOpen = signal(false);
   protected readonly issuers = signal<readonly CiIssuer[]>([]);
   protected readonly issuersError = signal<ApiError | null>(null);

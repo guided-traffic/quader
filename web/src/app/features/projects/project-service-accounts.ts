@@ -61,7 +61,7 @@ export class ProjectServiceAccounts {
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
 
-  protected readonly list = new PagedResource<ServiceAccount>();
+  protected readonly list = new PagedResource<ServiceAccount>((a) => a.id);
   /** Whether the caller may create an account here; the page's header offers it (Q-UI-307). */
   readonly state = computed(() => createState(this.session, this.project(), 'identities:write'));
   protected readonly caption = $localize`:@@project-sas.caption:Service accounts of the project`;

@@ -157,8 +157,8 @@ export class BackupsPage {
   ];
   protected readonly selectedId = signal<string | null>(null);
 
-  protected readonly runs = new PagedResource<BackupRun>(RUNS_PAGE_SIZE);
-  protected readonly verifications = new PagedResource<BackupVerification>(VERIFICATIONS_PAGE_SIZE);
+  protected readonly runs = new PagedResource<BackupRun>((r) => r.id, RUNS_PAGE_SIZE);
+  protected readonly verifications = new PagedResource<BackupVerification>((v) => v.id, VERIFICATIONS_PAGE_SIZE);
 
   protected readonly triggerText = triggerText;
   protected readonly findingKindText = findingKindText;

@@ -164,7 +164,7 @@ export class SignatureReleases {
   /** The repositories the filter offers. */
   readonly repositories = input<readonly string[]>([]);
 
-  protected readonly list = new PagedResource<SignatureRelease>();
+  protected readonly list = new PagedResource<SignatureRelease>((r) => r.repository + ' ' + r.sha256);
   protected readonly open = signal(false);
   protected readonly panelOpen = signal(false);
   protected readonly staged = signal<{ repository: string; signer: string }>({ repository: '', signer: '' });

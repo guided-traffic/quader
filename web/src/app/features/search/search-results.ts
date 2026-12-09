@@ -426,10 +426,10 @@ export class SearchResults {
     return RESULT_KINDS.indexOf(chosen);
   });
 
-  protected readonly repositories = new PagedResource<RepositorySummary>(PAGE);
-  protected readonly packages = new PagedResource<PackageSummary>(PAGE);
-  protected readonly projects = new PagedResource<Project>(PAGE);
-  protected readonly documentation = new PagedResource<DocumentationHit>(PAGE);
+  protected readonly repositories = new PagedResource<RepositorySummary>(refOf, PAGE);
+  protected readonly packages = new PagedResource<PackageSummary>((p) => p.id, PAGE);
+  protected readonly projects = new PagedResource<Project>((p) => p.key, PAGE);
+  protected readonly documentation = new PagedResource<DocumentationHit>((d) => d.project + '/' + d.repository + '/' + d.package + '/' + d.type + '/' + d.name, PAGE);
   private readonly formats = resource({ loader: () => this.repositoriesApi.formats() });
   protected readonly formatList = computed(() => valueOf(this.formats) ?? []);
   protected readonly formatLabelOf = (name: string): string => this.formatLabel(name);
@@ -529,7 +529,7 @@ export class SearchResults {
   }
 
   /** The list of the tab shown, null for the tab Files, which reads its own. */
-  private readonly shownList = computed((): PagedResource<unknown> | null => {
+  private readonly shownList = computed((): Pick<PagedResource<unknown>, 'refresh'> | null => {
     const tab = RESULT_KINDS[this.tab()];
     if (tab === 'repository') return this.repositories;
     if (tab === 'package') return this.packages;
@@ -572,7 +572,7 @@ export class SearchResults {
    * A list's Retry (R-UI-216): the list, and the formats whose names the rows show when they failed with it (the rows named a format by
    * its key until a reload).
    */
-  protected retry(list: PagedResource<unknown>): void {
+  protected retry(list: Pick<PagedResource<unknown>, 'reload'>): void {
     void list.reload();
     if (this.formats.error()) this.formats.reload();
   }

@@ -156,7 +156,7 @@ export class AuditLog {
   /** The first event of a row of several events whose events the log lists instead of its rows (R-OPS-055, R-OPS-056). */
   readonly group = input<string | undefined>();
 
-  protected readonly list = new PagedResource<AuditRow>();
+  protected readonly list = new PagedResource<AuditRow>((r) => r.event.id);
   /** The rows of several events opened in place, by their first event's ID: they stay open while the log reads itself again (R-UI-213). */
   protected readonly opened = signal<ReadonlySet<string>>(new Set());
   protected readonly now = signal(Date.now());

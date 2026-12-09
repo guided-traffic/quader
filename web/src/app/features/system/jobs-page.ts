@@ -124,7 +124,7 @@ export class JobsPage {
   readonly kind = input<string | undefined>();
   readonly state = input<string | readonly string[] | undefined>();
 
-  protected readonly list = new PagedResource<Job>();
+  protected readonly list = new PagedResource<Job>((j) => j.id);
   protected readonly panelOpen = signal(false);
   protected readonly states = STATES;
   /** The drawer's values; they reach the address with **Apply filters** and go back to it when the drawer closes without. */

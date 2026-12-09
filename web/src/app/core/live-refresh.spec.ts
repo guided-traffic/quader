@@ -34,7 +34,7 @@ class LiveHost {
   /** While set, a page answers only when it settles: a read that is still under way. */
   gate: Promise<void> | null = null;
   readonly open = signal<ReadonlySet<string>>(new Set());
-  readonly list = new PagedResource<{ id: string; name: string }>(2);
+  readonly list = new PagedResource<{ id: string; name: string }>((r) => r.id, 2);
   readonly fetcher = async (cursor: string | null, limit: number): Promise<Page<{ id: string; name: string }>> => {
     const rows = this.rows;
     if (this.gate) await this.gate;
@@ -244,7 +244,7 @@ describe('A live view', () => {
     const rows = Array.from({ length: 30 }, (_, i) => `r${i}`);
     const sizes: (number | undefined)[] = [];
     const asked: number[] = [];
-    const list = new PagedResource<string>(10);
+    const list = new PagedResource<string>((s) => s, 10);
     await list.start(async (cursor, limit) => {
       asked.push(limit);
       // The cursor is the position and the request, so an empty page's cursor is a new one, as the server's walk is.
@@ -259,6 +259,33 @@ describe('A live view', () => {
     expect(asked).toEqual([10, 7, 7]);
     expect(list.items()).toEqual(rows.slice(0, 10));
     expect(list.hasMore()).toBe(true);
+  });
+
+  it('R-UI-213 R-API-010 a row that moves to a later page while the list is read again is shown once, with the later values', async () => {
+    interface Row { id: string; state: string }
+    // Two pages of two, read again: between the two requests of the read again, b changes and moves to the second page.
+    const answers: { items: Row[]; nextCursor: string | null }[] = [
+      { items: [{ id: 'a', state: 'running' }, { id: 'b', state: 'running' }], nextCursor: '1' },
+      { items: [{ id: 'c', state: 'waiting' }, { id: 'd', state: 'waiting' }], nextCursor: null },
+      { items: [{ id: 'a', state: 'running' }, { id: 'b', state: 'running' }], nextCursor: '1' },
+      { items: [{ id: 'b', state: 'waiting' }, { id: 'c', state: 'waiting' }], nextCursor: '2' },
+      { items: [{ id: 'd', state: 'waiting' }], nextCursor: null },
+    ];
+    const asked: number[] = [];
+    const list = new PagedResource<Row>((r) => r.id, 2);
+    await list.start(async (_cursor, limit) => (asked.push(limit), answers.shift()!));
+    await list.more();
+    asked.length = 0;
+    await list.refresh();
+    expect(list.items()).toEqual([
+      { id: 'a', state: 'running' },
+      { id: 'b', state: 'waiting' },
+      { id: 'c', state: 'waiting' },
+      { id: 'd', state: 'waiting' },
+    ]);
+    // The row that came again holds no place: the read again reads on for the one row its pages still miss.
+    expect(asked).toEqual([2, 2, 1]);
+    expect(list.hasMore()).toBe(false);
   });
 
   it('R-UI-213 a resource read again keeps its value until the answer, keeps it on a failure, and drops a stale answer', async () => {

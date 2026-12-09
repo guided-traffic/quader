@@ -14,7 +14,7 @@ import {
   UsageSubjectKind,
   usageExportUrl,
 } from '../../api/limits-api';
-import { collectAll } from '../../api/pagination';
+import { appendPage, collectAll } from '../../api/pagination';
 import { ApiError } from '../../api/problem';
 import { ProjectsApi } from '../../api/projects-api';
 import { BastionsApi } from '../../api/bastions-api';
@@ -49,6 +49,11 @@ const SORT_COLUMN: Readonly<Record<UsageSort, string>> = {
   refused: 'refused',
   utilisation: 'now',
 };
+
+/** A row's subject, unique among the rows: a subject whose counts grew between two pages comes again on the next and stays one row. */
+function usageRowKey(r: UsageRow): string {
+  return `${r.subject.kind}/${r.subject.id}`;
+}
 
 function parsePeriod(v: string | undefined): UsagePeriod {
   return PERIODS.includes(v as UsagePeriod) ? (v as UsagePeriod) : 'day';
@@ -310,7 +315,7 @@ export class UsageOverview {
     try {
       const page = await this.api.usage(this.usageScope(), this.query(), cursor);
       if (generation !== this.generation) return;
-      this.rows.update((r) => [...r, ...page.items]);
+      this.rows.update((r) => appendPage(r, page.items, usageRowKey));
       this.pages++;
       this.next.set(page.nextCursor);
     } catch (e) {
@@ -394,6 +399,8 @@ export class UsageOverview {
   protected caller(r: UsageRow) {
     return subjectView(r.subject);
   }
+
+  protected readonly rowKey = usageRowKey;
 
   /** The caller's page in the scope of the overview (R-UI-184). */
   protected link(r: UsageRow): readonly unknown[] {

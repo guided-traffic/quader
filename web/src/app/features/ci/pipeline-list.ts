@@ -414,7 +414,7 @@ export class PipelineList {
   private readonly session = inject(SessionStore);
   private readonly router = inject(Router);
 
-  protected readonly list = new PagedResource<CiViewPipeline>(50);
+  protected readonly list = new PagedResource<CiViewPipeline>((p) => p.key, 50);
   protected readonly panelOpen = signal(false);
   protected readonly actionError = signal<ApiError | null>(null);
   protected readonly issuers = signal<readonly CiIssuer[]>([]);

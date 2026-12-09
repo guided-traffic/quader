@@ -678,6 +678,23 @@ describe('The tab Upstream of a remote repository', () => {
     expect(text(root.querySelector('form.search')!)).toContain('Names only');
   });
 
+  it('R-API-010 Load more shows a package or a level the upstream answers again on its next page once', async () => {
+    // The upstream's order is its own: a package that moved in it comes again on the next page.
+    const { root, fixture } = await open({
+      format: 'deb',
+      fake: (c) => {
+        c.capsAnswer = catalogueCaps({ search: 'index', levels: ['suite', 'component', 'architecture'], searchHint: 'aptIndex' });
+        const page = { total: 3, withheld: null, withheldNote: null, unknown: null };
+        c.levels[''] = { ...page, levels: ['trixie'], packages: [upstreamHit({ name: 'a-pkg' }), upstreamHit({ name: 'b-pkg' })], nextCursor: 'c1', done: false };
+        c.levels['#c1'] = { ...page, levels: ['trixie', 'bookworm'], packages: [upstreamHit({ name: 'b-pkg' }), upstreamHit({ name: 'c-pkg' })], nextCursor: null, done: true };
+      },
+    });
+    button(root, 'Load more').click();
+    await waitUntil(fixture, () => text(root).includes('c-pkg'), 'the second page');
+    expect([...root.querySelectorAll('quader-data-table tbody tr:not(.expansion) .hit-name')].map((n) => n.textContent)).toEqual(['a-pkg', 'b-pkg', 'c-pkg']);
+    expect([...root.querySelectorAll('.level-children a')].map((a) => a.textContent)).toEqual(['trixie', 'bookworm']);
+  });
+
   it('R-UI-217 a new search shows its load, never the level\'s total as its hits nor its empty sentence, and its button is busy', async () => {
     // The owner's picture of 2026-11-25 on upstream/galaxy: while a search ran, the level's 38,655 packages stood as the search's hits,
     // and the table said that nothing matched (Q-UI-1234).

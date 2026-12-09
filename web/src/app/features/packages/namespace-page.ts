@@ -79,7 +79,7 @@ export class NamespacePage {
     loader: ({ params }) => this.api.namespace(params.format, params.name, params.project),
   });
   protected readonly factsFailure = failureOf(this.facts);
-  protected readonly list = new PagedResource<PackageSummary>();
+  protected readonly list = new PagedResource<PackageSummary>((p) => p.id);
 
   protected readonly heading = computed(() => namespaceHeading(valueOf(this.facts)?.kind ?? this.rule()?.kind ?? 'namespace', this.name()));
   protected readonly description = computed(() => {

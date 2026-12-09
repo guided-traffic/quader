@@ -3,6 +3,7 @@ import { UpstreamPopularity } from './upstream-popularity';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
+import { appendPage } from '../../../api/pagination';
 import { ApiError } from '../../../api/problem';
 import { UpstreamCatalogue, UpstreamCatalogueApi, UpstreamHit, UpstreamUnknownLevel } from '../../../api/upstream-catalogue-api';
 import { SessionStore } from '../../../core/session-store';
@@ -293,10 +294,16 @@ export class RemoteUpstream {
       const next = await this.readPage(listing, q, level, namesOnly, cursor);
       if (generation !== this.generation) return;
       const before = this.page();
+      // The upstream's order is its own (a search ranks by its score, which moves): a package or a level a page shows again stays one row.
       this.page.set(
         fresh || !before
           ? next
-          : { ...next, hits: [...before.hits, ...next.hits], levels: [...before.levels, ...next.levels], withheld: (before.withheld ?? 0) + (next.withheld ?? 0) },
+          : {
+              ...next,
+              hits: appendPage(before.hits, next.hits, (h) => h.name),
+              levels: appendPage(before.levels, next.levels, (l) => l),
+              withheld: (before.withheld ?? 0) + (next.withheld ?? 0),
+            },
       );
       this.pages = fresh || !before ? 1 : this.pages + 1;
       // A new query closes the rows; a read after a write keeps what is open.

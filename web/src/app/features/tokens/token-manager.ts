@@ -166,7 +166,7 @@ export class TokenManager {
   private readonly drafts = inject(DraftStore);
   private readonly dialog = inject(QuaderDialog);
 
-  protected readonly list = new PagedResource<Token>();
+  protected readonly list = new PagedResource<Token>((t) => t.id);
   protected readonly showAll = signal(false);
   protected readonly formOpen = signal(false);
   protected readonly busy = signal(false);

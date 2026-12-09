@@ -494,7 +494,7 @@
       <notes>
         <note category="location">src/app/app.routes.ts:198</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:66</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:160</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:165</note>
         <note category="location">src/app/features/usage/usage.routes.ts:43</note>
         <note category="location">src/app/features/usage/usage.routes.ts:61</note>
       </notes>
@@ -47826,7 +47826,7 @@
     </unit>
     <unit id="upstream.results.caption">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:208</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:209</note>
       </notes>
       <segment>
         <source>Packages of the upstream that match the search</source>
@@ -47835,7 +47835,7 @@
     </unit>
     <unit id="upstream.level.caption">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:209</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:210</note>
       </notes>
       <segment>
         <source>Packages of the upstream at this level</source>
@@ -47844,7 +47844,7 @@
     </unit>
     <unit id="upstream.col.latest">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:213</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:214</note>
       </notes>
       <segment>
         <source>Latest</source>
@@ -47853,7 +47853,7 @@
     </unit>
     <unit id="upstream.col.state">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:214</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:215</note>
       </notes>
       <segment>
         <source>State</source>
@@ -47862,7 +47862,7 @@
     </unit>
     <unit id="upstream.col.stored">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:215</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:216</note>
       </notes>
       <segment>
         <source>Cache</source>
@@ -47871,7 +47871,7 @@
     </unit>
     <unit id="upstream.preview.title-section">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:411</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:418</note>
       </notes>
       <segment>
         <source>The sub-section <ph id="0" equiv="section" disp="path.join(&apos; / &apos;)"/></source>
@@ -47880,7 +47880,7 @@
     </unit>
     <unit id="upstream.row.open">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:430</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:437</note>
       </notes>
       <segment>
         <source>Versions of <ph id="0" equiv="name" disp="h.name"/></source>
@@ -47889,7 +47889,7 @@
     </unit>
     <unit id="upstream.results.total-window">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:460</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:467</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="total" disp="groupedCount(p.total)"/> hits; the upstream shows at most the first <ph id="1" equiv="window" disp="groupedCount(window)"/></source>
@@ -47898,7 +47898,7 @@
     </unit>
     <unit id="upstream.results.total-one">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:462</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:469</note>
       </notes>
       <segment>
         <source>1 hit</source>
@@ -47907,7 +47907,7 @@
     </unit>
     <unit id="upstream.results.total">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:462</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:469</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="total" disp="groupedCount(p.total)"/> hits</source>
@@ -47916,7 +47916,7 @@
     </unit>
     <unit id="upstream.results.withheld-one">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:470</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:477</note>
       </notes>
       <segment>
         <source>1 hit is not allowed in this repository; look a package up by its exact name to ask for it.</source>
@@ -47925,7 +47925,7 @@
     </unit>
     <unit id="upstream.results.withheld">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:471</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:478</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="count" disp="n"/> hits are not allowed in this repository; look a package up by its exact name to ask for it.</source>
@@ -47934,7 +47934,7 @@
     </unit>
     <unit id="upstream.results.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:476</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:483</note>
       </notes>
       <segment>
         <source>Searching the upstream for “<ph id="0" equiv="query" disp="this.q()"/>”.</source>
@@ -47943,7 +47943,7 @@
     </unit>
     <unit id="upstream.level.loading">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:477</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:484</note>
       </notes>
       <segment>
         <source>Reading the upstream&apos;s packages at this level.</source>
@@ -47952,7 +47952,7 @@
     </unit>
     <unit id="upstream.results.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:481</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:488</note>
       </notes>
       <segment>
         <source>No package of the upstream matches “<ph id="0" equiv="query" disp="this.q()"/>”.</source>
@@ -47961,7 +47961,7 @@
     </unit>
     <unit id="upstream.level.empty">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:489</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:496</note>
       </notes>
       <segment>
         <source>This level lists no package.</source>
@@ -47970,7 +47970,7 @@
     </unit>
     <unit id="upstream.search.label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:504</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:511</note>
       </notes>
       <segment>
         <source>Search the upstream</source>
@@ -47979,7 +47979,7 @@
     </unit>
     <unit id="upstream.search.label-index">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:506</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:513</note>
       </notes>
       <segment>
         <source>Search the index</source>
@@ -47988,7 +47988,7 @@
     </unit>
     <unit id="upstream.lookup.label">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:508</note>
+        <note category="location">src/app/features/repositories/upstream/remote-upstream.ts:515</note>
       </notes>
       <segment>
         <source>Look up by name</source>
@@ -68826,7 +68826,7 @@
       <notes>
         <note category="location">src/app/features/usage/profile-usage.ts:132</note>
         <note category="location">src/app/features/usage/usage-detail.ts:202</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:215</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:220</note>
       </notes>
       <segment>
         <source>No downloads <ph id="0" equiv="period" disp="periodPhrase(this.activePeriod())"/>.</source>
@@ -69048,7 +69048,7 @@
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:373</note>
         <note category="location">src/app/features/usage/usage-history.ts:433</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:197</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:202</note>
         <note category="location">src/app/features/usage/usage-tables.ts:60</note>
         <note category="location">src/app/features/usage/usage-tables.ts:140</note>
       </notes>
@@ -69061,7 +69061,7 @@
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:374</note>
         <note category="location">src/app/features/usage/usage-history.ts:435</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:198</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:203</note>
         <note category="location">src/app/features/usage/usage-tables.ts:61</note>
         <note category="location">src/app/features/usage/usage-tables.ts:141</note>
       </notes>
@@ -69074,7 +69074,7 @@
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:375</note>
         <note category="location">src/app/features/usage/usage-history.ts:437</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:199</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:204</note>
         <note category="location">src/app/features/usage/usage-tables.ts:62</note>
         <note category="location">src/app/features/usage/usage-tables.ts:142</note>
       </notes>
@@ -69086,7 +69086,7 @@
     <unit id="usage.col.upstream">
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:378</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:200</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:205</note>
         <note category="location">src/app/features/usage/usage-tables.ts:63</note>
       </notes>
       <segment>
@@ -69097,7 +69097,7 @@
     <unit id="usage.col.refused">
       <notes>
         <note category="location">src/app/features/usage/usage-history.ts:382</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:201</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:206</note>
         <note category="location">src/app/features/usage/usage-tables.ts:64</note>
       </notes>
       <segment>
@@ -69199,7 +69199,7 @@
     <unit id="usage.col.now">
       <notes>
         <note category="location">src/app/features/usage/usage-meter.ts:103</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:204</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:209</note>
       </notes>
       <segment>
         <source>Now</source>
@@ -69218,7 +69218,7 @@
     <unit id="usage.filter.kind">
       <notes>
         <note category="location">src/app/features/usage/usage-overview.html:30</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:171</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:176</note>
       </notes>
       <segment>
         <source>Kind</source>
@@ -69228,7 +69228,7 @@
     <unit id="usage.filter.state">
       <notes>
         <note category="location">src/app/features/usage/usage-overview.html:34</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:173</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:178</note>
       </notes>
       <segment>
         <source>State</source>
@@ -69238,7 +69238,7 @@
     <unit id="usage.filter.project">
       <notes>
         <note category="location">src/app/features/usage/usage-overview.html:39,40</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:175</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:180</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -69248,7 +69248,7 @@
     <unit id="usage.filter.place">
       <notes>
         <note category="location">src/app/features/usage/usage-overview.html:47,48</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:178</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:183</note>
       </notes>
       <segment>
         <source>Place</source>
@@ -69328,7 +69328,7 @@
     </unit>
     <unit id="usage.search">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:103</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:108</note>
       </notes>
       <segment>
         <source>Filter by name or address</source>
@@ -69337,7 +69337,7 @@
     </unit>
     <unit id="usage.place.all">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:151</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:156</note>
       </notes>
       <segment>
         <source>All</source>
@@ -69346,7 +69346,7 @@
     </unit>
     <unit id="usage.place.installation">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:152</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:157</note>
         <note category="location">src/app/features/usage/usage-words.ts:92</note>
       </notes>
       <segment>
@@ -69356,7 +69356,7 @@
     </unit>
     <unit id="usage.heading-repository">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:162</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:167</note>
       </notes>
       <segment>
         <source>Usage of <ph id="0" equiv="repository" disp="repo"/></source>
@@ -69365,7 +69365,7 @@
     </unit>
     <unit id="usage.heading-project">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:164</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:169</note>
       </notes>
       <segment>
         <source>Usage of <ph id="0" equiv="project" disp="name"/></source>
@@ -69374,8 +69374,8 @@
     </unit>
     <unit id="usage.filter.any">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:184</note>
-        <note category="location">src/app/features/usage/usage-overview.ts:253</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:189</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:258</note>
       </notes>
       <segment>
         <source>Any</source>
@@ -69384,7 +69384,7 @@
     </unit>
     <unit id="usage.col.caller">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:196</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:201</note>
       </notes>
       <segment>
         <source>Caller</source>
@@ -69393,7 +69393,7 @@
     </unit>
     <unit id="usage.empty.filtered">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:210</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:215</note>
       </notes>
       <segment>
         <source>No caller matches.</source>
@@ -69402,7 +69402,7 @@
     </unit>
     <unit id="usage.empty.project">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:213</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:218</note>
       </notes>
       <segment>
         <source>Nobody downloaded from this project in the last 24 hours.</source>
@@ -69411,7 +69411,7 @@
     </unit>
     <unit id="usage.exact-bytes-one">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:414</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:421</note>
       </notes>
       <segment>
         <source>1 byte</source>
@@ -69420,7 +69420,7 @@
     </unit>
     <unit id="usage.exact-bytes">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:414</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:421</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="bytes" disp="formatCount(n, this.locale)"/> bytes</source>
@@ -69429,7 +69429,7 @@
     </unit>
     <unit id="usage.meter-tooltip">
       <notes>
-        <note category="location">src/app/features/usage/usage-overview.ts:422</note>
+        <note category="location">src/app/features/usage/usage-overview.ts:429</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="figure" disp="figureName(u.figure)"/> <ph id="1" equiv="place" disp="placeText(u.place)"/>: <ph id="2" equiv="percent" disp="percent"/> % of the limit</source>

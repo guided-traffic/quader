@@ -184,7 +184,7 @@ export class FolderView {
    */
   readonly searchFiles = input(false);
 
-  protected readonly list = new PagedResource<Child>(FILES_PAGE);
+  protected readonly list = new PagedResource<Child>((c) => c.path, FILES_PAGE);
   protected readonly filter = signal('');
 
   protected readonly shown = computed(() => {

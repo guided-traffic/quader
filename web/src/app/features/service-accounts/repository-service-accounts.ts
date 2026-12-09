@@ -79,7 +79,7 @@ export class RepositoryServiceAccounts {
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
 
-  protected readonly list = new PagedResource<ServiceAccount>();
+  protected readonly list = new PagedResource<ServiceAccount>((a) => a.id);
   protected readonly canCreate = computed(() => this.session.has('identities:write') || this.session.isOwnerOf(this.project()));
   protected readonly caption = $localize`:@@repo-sas.caption:Service accounts of the repository`;
   protected readonly columns: readonly TableColumn[] = [

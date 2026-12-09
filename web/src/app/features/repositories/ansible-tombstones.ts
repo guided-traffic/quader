@@ -85,7 +85,7 @@ export class AnsibleTombstones {
   /** Whether to offer the clearing (the repository's `manage`, which the server enforces). */
   readonly canManage = input(false);
 
-  protected readonly list = new PagedResource<AnsibleTombstone>();
+  protected readonly list = new PagedResource<AnsibleTombstone>((t) => t.name + '/' + t.version);
   protected readonly busy = signal(false);
   protected readonly failure = signal<ApiError | null>(null);
   protected readonly caption = $localize`:@@ansible.tombstones.caption:Tombstones of this repository`;

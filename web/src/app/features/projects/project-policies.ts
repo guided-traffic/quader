@@ -74,7 +74,7 @@ export class ProjectPolicies {
   private readonly api = inject(PolicyApi);
   private readonly session = inject(SessionStore);
 
-  protected readonly list = new PagedResource<PermissionPolicy>();
+  protected readonly list = new PagedResource<PermissionPolicy>((p) => p.name);
   /** Whether the caller may create a policy here; the page's header offers it (Q-UI-307). */
   readonly state = computed(() => createState(this.session, this.project(), 'policies:write'));
   /**

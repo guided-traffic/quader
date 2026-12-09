@@ -164,7 +164,7 @@ export class SignatureRefusals {
   /** The repositories the filters offer: every one the caller reads that a gate can apply to. */
   readonly repositories = input<readonly string[]>([]);
 
-  protected readonly list = new PagedResource<SignatureRefusal>();
+  protected readonly list = new PagedResource<SignatureRefusal>((r) => r.repository + ' ' + r.sha256);
   protected readonly panelOpen = signal(false);
   protected readonly staged = signal<{ repository: string; reason: string }>({ repository: '', reason: '' });
   protected readonly busy = signal(false);

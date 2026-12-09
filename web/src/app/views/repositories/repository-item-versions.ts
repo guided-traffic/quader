@@ -207,7 +207,7 @@ export class RepositoryItemVersions {
   /** The versions carry their malware state (R-MAL-039): the column **Malware scan** (R-UI-255). */
   protected readonly malwareCells = computed(() => malwareShown(this.malwareMarks, this.versions.items()));
 
-  protected readonly versions = new PagedResource<PackageVersionSummary>(OPENED_VERSIONS);
+  protected readonly versions = new PagedResource<PackageVersionSummary>((v) => v.digest ?? v.version, OPENED_VERSIONS);
   private readonly locale = inject(LOCALE_ID);
 
   /** The item's ID alone: the list above reads its rows again (R-UI-213), and a new row object is no new item. */

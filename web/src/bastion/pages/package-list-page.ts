@@ -116,7 +116,7 @@ export class PackageListPage {
   protected readonly searchLabel = $localize`:@@bastion.list.search:Search packages`;
   protected readonly emptyText = $localize`:@@bastion.list.empty:No package is published in this project.`;
   protected readonly emptyFilteredText = $localize`:@@bastion.list.empty-search:No package matches the search.`;
-  protected readonly list = new PagedResource<PackageSummary>();
+  protected readonly list = new PagedResource<PackageSummary>((p) => p.id);
   private readonly head = viewChild(BastionProjectHead);
   private readonly formats = resource({ loader: () => this.catalog.formats() });
   /** The catalogue's repositories with files (`/ui/data/v1/files`), those of this project by their keys. */

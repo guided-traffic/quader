@@ -77,7 +77,7 @@ describe('the failure of a read for its notice', () => {
 
   it('R-UI-216 a list keeps its failure while it starts again and clears it with the first page', async () => {
     const pages = new Read<{ items: string[]; nextCursor: string | null }>();
-    const list = new PagedResource<string>();
+    const list = new PagedResource<string>((s) => s);
     void list.start(pages.load);
     const failed = gateway();
     pages.fail(failed);

@@ -86,7 +86,7 @@
   [hasMore]="next() !== null"
   (more)="more()"
 >
-  @for (r of rows(); track r.subject.kind + r.subject.id) {
+  @for (r of rows(); track rowKey(r)) {
     <tr>
       <th scope="row" class="wrap-name">
         <quader-caller-cell [view]="caller(r)" [link]="link(r)">

@@ -103,7 +103,7 @@ export class GroupDetail {
   protected readonly policies = signal<readonly PermissionPolicy[] | null>(null);
   /** The policies' read failed: said where the list stands, not hidden as if the caller could not read them (R-UI-216). */
   protected readonly policiesError = signal<ApiError | null>(null);
-  protected readonly members = new PagedResource<GroupMember>();
+  protected readonly members = new PagedResource<GroupMember>((m) => m.principal);
 
   protected readonly newName = signal('');
   protected readonly description = signal('');

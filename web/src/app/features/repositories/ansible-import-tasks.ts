@@ -102,7 +102,7 @@ export class AnsibleImportTasks {
   /** The qualified name `<project>/<key>` of the repository. */
   readonly key = input.required<string>();
 
-  protected readonly list = new PagedResource<AnsibleImportTask>();
+  protected readonly list = new PagedResource<AnsibleImportTask>((t) => t.id);
   protected readonly stateText = importStateText;
   protected readonly caption = $localize`:@@ansible.imports.caption:Import tasks of this repository, newest first`;
   /** The toggle of a row's messages names how many there are: "1 message", "3 messages". */

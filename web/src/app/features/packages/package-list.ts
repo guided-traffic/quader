@@ -104,7 +104,7 @@ export class PackageList {
   });
   /** The address of the list; the tabs and saved views link to it. */
   protected readonly listLink = computed(() => ['/projects', this.project(), 'packages']);
-  protected readonly list = new PagedResource<PackageSummary>();
+  protected readonly list = new PagedResource<PackageSummary>((p) => p.id);
 
   protected readonly panelOpen = signal(false);
   protected readonly stagedKeyword = signal('');

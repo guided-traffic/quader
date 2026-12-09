@@ -12,7 +12,7 @@ import { PackageTable } from './package-table';
 // and the Bastion's, list of packages is. Two rows of the fake's packages; well under a second.
 
 async function table(items: PackageSummary[]) {
-  const list = new PagedResource<PackageSummary>();
+  const list = new PagedResource<PackageSummary>((p) => p.id);
   await list.start(async () => ({ items, nextCursor: null }));
   return renderScreen(PackageTable, { inputs: { list, project: 'web', emptyText: 'None', formatLabel: (f: string) => f } });
 }

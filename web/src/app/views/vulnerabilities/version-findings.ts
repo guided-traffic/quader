@@ -127,7 +127,7 @@ export class VersionFindings {
   /** Whether the identifier links to its advisory's page; false where the application has none (the Bastion's, Q-UI-1450). */
   readonly advisoryLinks = input(true);
 
-  protected readonly list = new PagedResource<VulnerabilityFinding>(VERSION_FINDINGS_PAGE);
+  protected readonly list = new PagedResource<VulnerabilityFinding>((f) => f.id, VERSION_FINDINGS_PAGE);
   /** The rows were handed over: a visitor without a session. */
   protected readonly given = computed(() => this.rows() !== null);
   /** The pages of the handed-over rows shown so far. */

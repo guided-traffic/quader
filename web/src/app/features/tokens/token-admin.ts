@@ -51,7 +51,7 @@ export class TokenAdmin {
     () => this.session.has('policies:read') && this.session.has('identities:read') && this.session.has('tokens:read'),
   );
 
-  protected readonly list = new PagedResource<Token>();
+  protected readonly list = new PagedResource<Token>((t) => t.id);
   /** The owner to filter by, chosen from the shared field (R-UI-150): a user's or a service account's reference. */
   protected readonly owner = signal('');
   /** Tokens belong to users and service accounts, of the instance and of every project. */

@@ -43,6 +43,24 @@ describe('The usage overview (R-UI-183)', () => {
     expect(await seriousViolations(root)).toEqual([]);
   });
 
+  it('R-UI-183 R-API-010 Load more shows a caller whose counts grew past the cursor once, with its new figures', async () => {
+    const { fixture, root } = await renderScreen(UsageOverview, {
+      capabilities: ['usage:read'],
+      setup: (get) => {
+        const api = get(LimitsApi) as FakeLimitsApi;
+        const rows = api.usageRows;
+        api.usageRows = rows.slice(0, 2);
+        api.usageCursor = 'c1';
+        // Between the two pages the address downloaded more and moved behind the cursor.
+        api.usageLater['c1'] = { items: [{ ...rows[1]!, requests: 99_999 }, rows[2]!], nextCursor: null };
+      },
+    });
+    buttonByText(root, 'Load more').click();
+    await settle(fixture);
+    expect(root.querySelectorAll('tbody tr')).toHaveLength(3);
+    expect(text(rowOf(root, '2001:db8:1:2::/64'))).toContain('99,999');
+  });
+
   it('R-UI-183 the bar is never green and the state comes with its word', async () => {
     const { root } = await renderScreen(UsageOverview, { capabilities: ['usage:read'] });
     expect(rowOf(root, 'Alice Example').querySelector('.fill.warn')).toBeTruthy();

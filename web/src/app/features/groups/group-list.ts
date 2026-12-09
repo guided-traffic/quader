@@ -99,7 +99,7 @@ export class GroupList implements OnInit {
   private readonly router = inject(Router);
   protected readonly session = inject(SessionStore);
 
-  protected readonly list = new PagedResource<Group>();
+  protected readonly list = new PagedResource<Group>((g) => g.id);
   protected readonly q = signal('');
   protected readonly originField = signal('');
   protected readonly panelOpen = signal(false);

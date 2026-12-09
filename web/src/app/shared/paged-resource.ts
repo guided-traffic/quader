@@ -1,6 +1,6 @@
 import { ResourceRef, Signal, computed, effect, signal, untracked } from '@angular/core';
 import { ApiError } from '../api/problem';
-import { DEFAULT_PAGE_LIMIT, Page, PagedList, PageFetcher, READ_ON_REQUESTS } from '../api/pagination';
+import { DEFAULT_PAGE_LIMIT, ItemKey, Page, PagedList, PageFetcher, READ_ON_REQUESTS, mergePage } from '../api/pagination';
 import { asFailure } from '../core/http/failure';
 import { LIVE_FAST_MS, live } from '../core/live-refresh';
 import { failureMayPass } from './none-on-refusal';
@@ -122,7 +122,9 @@ export function valueOf<T>(r: ResourceRef<T>): Exclude<T, undefined> | undefined
 /**
  * A list with a "Load more" button (R-UI-006, R-API-010) as signals. `start` begins a new
  * traversal, which is how a filter or sort change restarts: a cursor is bound to its filters.
- * An answer of an earlier traversal that arrives late is dropped.
+ * An answer of an earlier traversal that arrives late is dropped. `key` is the item's identifier,
+ * the one its row is tracked by: an item whose sort key changes while the list is shown can come
+ * again on a later page or in a read again, and is shown once (`mergePage`).
  */
 export class PagedResource<T> {
   readonly items = signal<readonly T[]>([]);
@@ -137,8 +139,11 @@ export class PagedResource<T> {
   private limit: number | undefined;
   private generation = 0;
 
-  /** `limit` is the page size of every traversal that does not pass its own. */
-  constructor(private readonly defaultLimit?: number) {}
+  /** `key` identifies an item among the list's items; `defaultLimit` is the page size of every traversal that does not pass its own. */
+  constructor(
+    private readonly key: ItemKey<T>,
+    private readonly defaultLimit?: number,
+  ) {}
 
   /**
    * Starts a new traversal and loads its first page. A failure of the traversal before stays until the first page answers (R-UI-216,
@@ -147,7 +152,7 @@ export class PagedResource<T> {
   start(fetcher: PageFetcher<T>, limit: number | undefined = this.defaultLimit): Promise<void> {
     this.fetcher = fetcher;
     this.limit = limit;
-    this.list = new PagedList(fetcher, limit);
+    this.list = new PagedList(fetcher, this.key, limit);
     this.items.set([]);
     this.loaded.set(false);
     this.hasMore.set(false);
@@ -179,6 +184,7 @@ export class PagedResource<T> {
     const shown = before.length;
     const limit = this.limit ?? DEFAULT_PAGE_LIMIT;
     const items: T[] = [];
+    const at = new Map<string, number>();
     let cursor: string | null = null;
     const seen = new Set<string>();
     // The pages shown are read again whole, so a new row within them appears. A short page with a cursor is read on (R-API-010), each
@@ -191,7 +197,7 @@ export class PagedResource<T> {
       const page: Page<T> = await fetcher(cursor, Math.min(limit, target - items.length));
       requests++;
       if (generation !== this.generation || list !== this.list || this.loading() || this.items() !== before) return;
-      items.push(...page.items);
+      mergePage(items, at, page.items, this.key);
       cursor = page.nextCursor;
       if (cursor !== null) {
         if (seen.has(cursor)) throw new Error('pagination: the server repeated a cursor');
@@ -199,7 +205,7 @@ export class PagedResource<T> {
       }
     } while (cursor !== null && items.length < target && requests < READ_ON_REQUESTS * pagesShown);
     this.fetcher = fetcher;
-    this.list = PagedList.resumed(fetcher, limit, items, cursor);
+    this.list = PagedList.resumed(fetcher, this.key, limit, items, cursor);
     this.items.set(items);
     this.hasMore.set(cursor !== null);
     this.error.set(null);

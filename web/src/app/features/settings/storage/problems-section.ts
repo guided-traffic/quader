@@ -31,7 +31,7 @@ export class ProblemsSection {
   /** The period's cells; null while they are read. */
   readonly history = input<StorageHistory | null>(null);
 
-  protected readonly list = new PagedResource<StorageProblem>(PROBLEMS_PAGE);
+  protected readonly list = new PagedResource<StorageProblem>((p) => p.kind + p.connection + p.startedAt, PROBLEMS_PAGE);
   protected readonly size = formatSize;
   protected readonly duration = durationText;
   protected readonly kindWord = problemKindWord;

@@ -503,6 +503,9 @@ export class FakeLimitsApi extends LimitsApi {
   projectRowsList: ProjectLimitsRow[] | null = null;
   blockList: LimitBlock[] = sampleBlocks();
   usageRows: UsageRow[] = sampleUsageRows();
+  /** The cursor the first page of the overview names, and the later pages by their cursor. */
+  usageCursor: string | null = null;
+  usageLater: Record<string, { items: UsageRow[]; nextCursor: string | null }> = {};
   detailValue: UsageDetail = sampleDetail();
   explanation: LimitExplanation = sampleExplanation();
   suggestions: LimitSubjectSuggestion[] = [
@@ -716,14 +719,16 @@ export class FakeLimitsApi extends LimitsApi {
     );
   }
 
-  override async usage(scope: UsageScope, query: UsageQuery): Promise<UsageList> {
+  override async usage(scope: UsageScope, query: UsageQuery, cursor: string | null = null): Promise<UsageList> {
     this.fail('usage');
     this.usageQueries.push({ scope, query });
+    const period = { from: '2026-11-19T10:00:00Z', to: '2026-11-20T10:00:00Z' };
+    if (cursor !== null) return { period, mode: this.settingsValue.mode, items: [], nextCursor: null, ...this.usageLater[cursor] };
     let items = this.usageRows;
     if (query.kind?.length) items = items.filter((r) => query.kind!.includes(r.subject.kind));
     if (query.state) items = items.filter((r) => r.state === query.state);
     if (query.q) items = items.filter((r) => JSON.stringify(r.subject).toLowerCase().includes(query.q!.toLowerCase()));
-    return { period: { from: '2026-11-19T10:00:00Z', to: '2026-11-20T10:00:00Z' }, mode: this.settingsValue.mode, items, nextCursor: null };
+    return { period, mode: this.settingsValue.mode, items, nextCursor: this.usageCursor };
   }
 
   override async subjectUsage(scope: UsageScope, kind: UsageSubjectKind, id: string, period: UsagePeriod): Promise<UsageDetail> {

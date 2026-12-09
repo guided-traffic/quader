@@ -162,7 +162,7 @@ export class FindingsList {
   /** A recheck or an acknowledgement changed a finding: the page reads its figures again. */
   readonly changed = output<void>();
 
-  protected readonly list = new PagedResource<StorageFinding>(FINDINGS_PAGE);
+  protected readonly list = new PagedResource<StorageFinding>((f) => String(f.id), FINDINGS_PAGE);
   /** The filter the person chose; null while the default applies. */
   private readonly chosen = signal<FindingsShown | null>(null);
   protected readonly shown = computed<FindingsShown>(() => this.chosen() ?? (this.anyOpen() ? 'open' : 'all'));

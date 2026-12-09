@@ -201,7 +201,7 @@ export class ServiceAccountList {
   private readonly router = inject(Router);
   protected readonly session = inject(SessionStore);
 
-  protected readonly list = new PagedResource<ServiceAccount>();
+  protected readonly list = new PagedResource<ServiceAccount>((a) => a.id);
   protected readonly q = signal('');
   protected readonly sort = signal<TableSort>({ column: 'name', direction: 'asc' });
   protected readonly caption = $localize`:@@sas.caption:Service accounts`;

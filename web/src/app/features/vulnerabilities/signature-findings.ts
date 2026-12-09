@@ -200,7 +200,7 @@ export class SignatureFindings {
   readonly signerIssuer = input<string | undefined>();
   readonly anchor = input<string | undefined>();
 
-  protected readonly list = new PagedResource<SignatureFinding>();
+  protected readonly list = new PagedResource<SignatureFinding>((f) => String(f.id));
   protected readonly panelOpen = signal(false);
   protected readonly staged = signal<Staged>({ kind: '', repository: '' });
   protected readonly kinds = SIGNATURE_FINDING_KINDS;

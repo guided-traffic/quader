@@ -58,7 +58,7 @@ export class PolicyList {
   private readonly route = inject(ActivatedRoute);
   protected readonly session = inject(SessionStore);
 
-  protected readonly list = new PagedResource<PermissionPolicy>();
+  protected readonly list = new PagedResource<PermissionPolicy>((p) => p.name);
   protected readonly principalFilter = signal('');
   protected readonly repositoryFilter = signal('');
   protected readonly projectFilter = signal('');

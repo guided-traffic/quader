@@ -591,6 +591,9 @@ the exceptions.
   two items equal in the cursor's terms, and the next page skips the second. The architecture test
   [keyset.go](../../internal/archtest/keyset.go) holds every sqlc statement with a cursor to it; that
   the last term is unique among the rows a statement reads is read in review.
+- An item whose sort key changes during a traversal (a package's last update, a download's state)
+  may move past the cursor and come again on a later page: a screen keys the rows it shows by the
+  item's identifier and shows each once ([R-UI-213](#r-ui-213--no-view-needs-a-reload)).
 - **A page may hold fewer items than `limit`, or none, while `nextCursor` is set**: a list whose request bounds what it reads (the list by
   content of a package's versions reads at most 1,024 versions a request,
   [Q-API-432](#q-api-432--the-list-by-content-one-entry-per-manifest-on-the-walk-of-the-order-of-the-versions-with-a-lead-check-per-batch-and-a-scan-budget))

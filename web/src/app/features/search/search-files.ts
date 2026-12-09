@@ -276,7 +276,7 @@ export class SearchFiles {
   /** A format's name as the catalog says it. */
   readonly formatLabel = input<(name: string) => string>((name) => name);
 
-  protected readonly list = new PagedResource<FileHit>(PAGE);
+  protected readonly list = new PagedResource<FileHit>((h) => h.project + '/' + h.repository + '/' + h.path, PAGE);
   protected readonly panelOpen = signal(false);
   protected readonly staged = signal<FileFilters>(NO_FILE_FILTERS);
   /** The drawer was opened, or a repository filter is set: the repositories are read once, for its choices and nothing else. */

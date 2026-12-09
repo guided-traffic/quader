@@ -83,7 +83,7 @@ export class DocumentationHits {
   readonly project = input.required<string>();
   readonly text = input<string | undefined>();
 
-  protected readonly hits = new PagedResource<DocumentationHit>(PAGE);
+  protected readonly hits = new PagedResource<DocumentationHit>((d) => d.repository + '/' + d.package + '/' + d.type + '/' + d.name, PAGE);
   private readonly term = computed(() => this.text()?.trim() ?? '');
   private readonly docs = computed(() => this.state.state()?.docs === true);
   /** The section stands once the text found an entry, or its read failed and says so (R-UI-216). */

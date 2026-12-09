@@ -57,7 +57,7 @@ export class AnsibleImportLog {
   readonly collection = input.required<string>();
   readonly version = input.required<string>();
 
-  protected readonly list = new PagedResource<AnsibleImportTask>();
+  protected readonly list = new PagedResource<AnsibleImportTask>((t) => t.id);
 
   constructor() {
     effect(() => {
