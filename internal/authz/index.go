@@ -228,9 +228,9 @@ type Index struct {
 	// groups by ID (R-CI-013), and the owners a CI publish claims show a group by name (ownership_ci.go). A
 	// group no entry names holds no grant, so it needs no entry here.
 	groupNames map[string]string
-	// ciTexts maps the ID of a CI mapping principal or of a group to the policy entries naming it, in the text of
-	// the policy: the exchange answers a CI token's policy and group grants as `<action>:<selector>` items with the
-	// selectors as the policy writes them (R-CI-007, ci_scope.go).
+	// ciTexts maps the ID of a CI mapping principal, of a group or of a service account to the policy entries naming it, in
+	// the text of the policy: the exchange answers a CI token's policy and group grants, and those of its service accounts
+	// (R-CI-024), as `<action>:<selector>` items with the selectors as the policy writes them (R-CI-007, ci_scope.go).
 	ciTexts map[string][]textGrant
 	// ciActive maps the IDs of the active CI mappings to their grant versions (Snapshot.CIMappings, Q-CI-47,
 	// R-CI-017).
@@ -656,7 +656,7 @@ func (b *builder) addPolicy(p q.AuthzBuildPoliciesRow) {
 				b.x.grants[r.ID] = m
 			}
 			m[e.PrincipalID] = append(m[e.PrincipalID], grant{policy: p.Name, project: p.ProjectID, actions: acts, res: *byRule[key]})
-			if e.PrincipalKind == dbCIMapping || e.PrincipalKind == dbGroup {
+			if e.PrincipalKind == dbCIMapping || e.PrincipalKind == dbGroup || e.PrincipalKind == dbServiceAcct {
 				effective[e.PrincipalID] |= acts
 			}
 		}
@@ -665,7 +665,7 @@ func (b *builder) addPolicy(p q.AuthzBuildPoliciesRow) {
 	b.x.policies++
 }
 
-// addTexts records the policy entries of CI mapping principals and groups in the policy's text (ciTexts): the
+// addTexts records the policy entries of CI mapping principals, groups and service accounts in the policy's text (ciTexts): the
 // selectors as written, the actions the entry has on at least one covered repository.
 func (b *builder) addTexts(p q.AuthzBuildPoliciesRow, effective map[string]ActionSet) {
 	if len(effective) == 0 {

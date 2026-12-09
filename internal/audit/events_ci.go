@@ -47,11 +47,15 @@ const (
 func init() {
 	// The exchange. Before the signature is verified only the unverified iss and kid are recorded and
 	// no other claim (R-CI-020); after it the allowlisted claim snapshot. count is the aggregated
-	// number of a denial summary (R-CI-021).
-	exchange := `{"type":"object","properties":{"issuer":{"type":"string"},"reason":{"type":"string"},` +
+	// number of a denial summary (R-CI-021). detail names a refusal of R-CI-024 (triggering_user_unknown,
+	// triggering_user_inactive, login_provider_gone); triggeringUserBound, serviceAccounts, claimGroups (IDs) and
+	// claimGroupsIgnored (a count) are what the token's derived grants froze (Q-CI-106, Q-CI-107).
+	exchange := `{"type":"object","properties":{"issuer":{"type":"string"},"reason":{"type":"string"},"detail":{"type":"string"},` +
 		`"iss":{"type":"string"},"kid":{"type":"string"},"tokenId":{"type":"string"},"mappings":{"type":"array","maxItems":1000,"items":{"type":"string"}},` +
 		`"claims":{"type":"object"},"requestedScope":{"type":"string"},"grantedScope":{"type":"string"},"ttlSeconds":{"type":"integer"},` +
-		`"crossProject":{"type":"boolean"},"jti":{"type":"string"},"exchangeCount":{"type":"integer"},"count":{"type":"integer"},"repeatOf":{"type":"string"}}}`
+		`"crossProject":{"type":"boolean"},"jti":{"type":"string"},"exchangeCount":{"type":"integer"},"count":{"type":"integer"},"repeatOf":{"type":"string"},` +
+		`"triggeringUserBound":{"type":"boolean"},"serviceAccounts":{"type":"array","maxItems":1000,"items":{"type":"string"}},` +
+		`"claimGroups":{"type":"array","maxItems":64,"items":{"type":"string"}},"claimGroupsIgnored":{"type":"integer"}}}`
 	Register(EventType{Name: EventCIExchangeSucceeded, Category: CategoryAuth, Mode: Transactional, Schema: exchange})
 	Register(EventType{Name: EventCIExchangeDenied, Category: CategoryAuth, Mode: Async, Schema: exchange})
 	Register(EventType{Name: EventCIExchangeReplayed, Category: CategoryAuth, Mode: Async, Schema: exchange})

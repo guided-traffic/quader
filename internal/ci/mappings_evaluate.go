@@ -131,6 +131,9 @@ func (s *MappingService) evaluate(ctx context.Context, issuerName, project, only
 		res.Selected = []string{}
 		return res, nil
 	}
+	if res.ClaimGroups, err = s.dryRunClaimGroups(ctx, is, sel.Contributions); err != nil {
+		return EvaluateResult{}, err
+	}
 	res.TTLSeconds = int64(ttl / time.Second)
 	return res, nil
 }
@@ -146,8 +149,45 @@ func failed(res EvaluateResult, err error) EvaluateResult {
 	return res
 }
 
+// hasPolicyGrants reports whether a contribution grants through principals whose policies the dry run does not read: its
+// policies, its groups, and its service accounts or claim groups (R-CI-024).
 func hasPolicyGrants(cs []Contribution) bool {
-	return slices.ContainsFunc(cs, func(c Contribution) bool { return len(c.Rendered.Policies) > 0 || len(c.Rendered.Groups) > 0 })
+	return slices.ContainsFunc(cs, func(c Contribution) bool {
+		return len(c.Rendered.Policies) > 0 || len(c.Rendered.Groups) > 0 || c.Mapping.Grants.Derived()
+	})
+}
+
+// dryRunClaimGroups is what the exchange would make of the names the contributions' groups_from_claim rendered (Q-CI-108): the
+// exchange's rules and lookup (resolveClaimGroups), on a read of the dry run's own. Nil when no contribution has the kind. The
+// triggering user and the service accounts are not resolved, as Q-CI-36 resolves no policy.
+func (s *MappingService) dryRunClaimGroups(ctx context.Context, is Issuer, cs []Contribution) ([]ClaimGroupOutcome, error) {
+	if !slices.ContainsFunc(cs, func(c Contribution) bool { return c.Mapping.Grants.GroupsFromClaim != nil }) {
+		return nil, nil
+	}
+	cs = slices.Clone(cs)
+	var ids map[string]string
+	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
+		var err error
+		ids, err = resolveClaimGroups(ctx, q.New(db), is, cs)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	var out []ClaimGroupOutcome
+	for _, c := range cs {
+		if c.Mapping.Grants.GroupsFromClaim == nil {
+			continue
+		}
+		for _, name := range uniqueNames(c.ClaimGroupNames) {
+			o := ClaimGroupOutcome{Name: name, GroupID: ids[name]}
+			if i := slices.IndexFunc(c.Derived.Ignored, func(g IgnoredClaimGroup) bool { return g.Name == name }); i >= 0 {
+				o.GroupID, o.Reason = "", c.Derived.Ignored[i].Reason
+			}
+			out = append(out, o)
+		}
+	}
+	return out, nil
 }
 
 // bundleOf builds the frozen bundle of a selection, the way the exchange does: one entry per contribution.

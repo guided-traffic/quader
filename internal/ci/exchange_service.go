@@ -51,7 +51,10 @@ type ExchangeOptions struct {
 	BaseURL string
 	// AddressLimiter and SubjectLimiter are ci_exchange_address and ci_exchange_subject.
 	AddressLimiter, SubjectLimiter RateLimiter
-	Log                            *slog.Logger
+	// LoginIssuer answers the issuer of a login provider of auth.oidc.providers by its ID, which the exchange reads again
+	// for a mapping's triggering_user (R-CI-024, Q-CI-105); nil knows no provider, so every bound tier fails.
+	LoginIssuer func(provider string) (issuer string, known bool)
+	Log         *slog.Logger
 	// Now overrides the clock, for tests.
 	Now func() time.Time
 }
@@ -398,6 +401,9 @@ func (s *ExchangeService) count(issuer, outcome, r string) {
 // kid, after it the claim snapshot (R-CI-020).
 func (s *ExchangeService) deniedEvent(st *trace, ee *ExchangeError) audit.Event {
 	d := map[string]any{"reason": string(ee.Reason)}
+	if ee.Detail != "" {
+		d["detail"] = ee.Detail
+	}
 	if st.issuer != "" {
 		d["issuer"] = st.issuer
 	}

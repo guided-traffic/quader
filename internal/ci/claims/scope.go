@@ -235,7 +235,9 @@ func scopeItems(items []string, grants []InlineGrant) []string {
 // Freeze builds the contribution of one matched mapping to a token (Q-CI-17): the mapping's identity as m gives it
 // (reference, ID, tier, project, grant version and the IDs of the groups it lists, R-CI-013) and its rendered inline
 // grants bounded by its caps ([ApplyCaps]), so a frozen grant never holds an action its own cap removes; the caps stay
-// recorded for the policy and group grants, which are bounded at use time. A project tier lists no groups (Q-CI-26).
+// recorded for the policy and group grants, which are bounded at use time. A project tier lists no groups (Q-CI-26). The
+// kinds of R-CI-024 that the exchange resolved pass as m carries them: the triggering user, the service accounts, the claim
+// groups and their read cap (Q-CI-106); Frozen.Check holds their tiers.
 func Freeze(m FrozenMapping, r Rendered, caps []Cap) FrozenMapping {
 	project := m.Project
 	capped := ApplyCaps(r, caps)
@@ -251,7 +253,11 @@ func Freeze(m FrozenMapping, r Rendered, caps []Cap) FrozenMapping {
 		}
 		inline = append(inline, c)
 	}
-	out := FrozenMapping{Ref: m.Ref, ID: m.ID, Tier: m.Tier, Project: project, GrantVersion: m.GrantVersion, Inline: inline, Caps: slices.Clone(caps)}
+	out := FrozenMapping{
+		Ref: m.Ref, ID: m.ID, Tier: m.Tier, Project: project, GrantVersion: m.GrantVersion, Inline: inline, Caps: slices.Clone(caps),
+		TriggeringUser: m.TriggeringUser, ServiceAccounts: slices.Clone(m.ServiceAccounts), ClaimGroups: slices.Clone(m.ClaimGroups),
+		DerivedReadOnly: m.DerivedReadOnly,
+	}
 	if project == nil {
 		out.Groups = slices.Clone(m.Groups)
 	}

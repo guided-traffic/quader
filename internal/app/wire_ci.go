@@ -146,9 +146,12 @@ func (a *App) wireCIExchange(ctx context.Context, in infra, cs ciArea, id identi
 	engine := az.engine
 	x, err := ci.NewExchange(ci.ExchangeOptions{
 		DB: in.db, Issuers: cs.issuers, Mappings: cs.mappings, Tokens: id.tokens,
-		Grants:   ci.GrantIndexFunc(func(f *claims.Frozen) ci.GrantIndex { return engine.CIScopeOf(f) }),
+		Grants: ci.GrantIndexFunc(func(f *claims.Frozen, accounts map[string][]string) ci.GrantIndex {
+			return engine.CIScopeOf(f, accounts)
+		}),
 		Recorder: in.rec, Metrics: cs.metrics, Config: a.cfg.CI, BaseURL: a.cfg.Server.BaseURL,
-		AddressLimiter: lim.ciAddress, SubjectLimiter: lim.ciSubject, Log: a.log.With("component", "ci-exchange"),
+		AddressLimiter: lim.ciAddress, SubjectLimiter: lim.ciSubject, LoginIssuer: loginIssuers(a.cfg.Auth.OIDC.Providers),
+		Log: a.log.With("component", "ci-exchange"),
 	})
 	if err != nil {
 		return ciExchangeArea{}, err

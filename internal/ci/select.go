@@ -35,13 +35,37 @@ type Contribution struct {
 	Mapping  Mapping
 	Rendered claims.Rendered
 	Caps     []claims.Cap
+	// ClaimGroupNames are the names groups_from_claim rendered from the claims, one per element (R-CI-014, R-CI-024),
+	// unchecked: which of them count is the exchange's question (resolveDerived) and the dry run's display.
+	ClaimGroupNames []string
+	// Derived is what the exchange resolved of the mapping's grant kinds of R-CI-024 in its transaction; the selection
+	// leaves it empty, and so does the dry run, which resolves neither the user nor the accounts (Q-CI-108).
+	Derived Derived
+}
+
+// Derived is what one contribution's grant kinds of R-CI-024 give its token, as the exchange resolved them (Q-CI-105,
+// Q-CI-106): the principal IDs the bundle freezes and the read cap of Q-CI-100.
+type Derived struct {
+	// TriggeringUser is the user who triggered the job; nil when the mapping sets no triggering_user, or when its
+	// if_unknown is mapping_only and no user was found.
+	TriggeringUser *string
+	// ServiceAccounts are the mapping's service accounts; ClaimGroups the groups groups_from_claim named that exist.
+	ServiceAccounts, ClaimGroups []string
+	// ReadOnly caps the grants of ServiceAccounts and ClaimGroups to read: the mapping fails the write rules as if it wrote.
+	ReadOnly bool
+	// Ignored are the rendered names that gave no group, each with its reason, in the order of the claim.
+	Ignored []IgnoredClaimGroup
 }
 
 // Frozen is the contribution as the token's bundle carries it: the inline grants bounded by the caps,
-// the groups by principal ID, the mapping's grant version, the caps themselves (claims.Freeze) and, for a
-// project tier, the project.
+// the groups by principal ID, the mapping's grant version, the caps themselves (claims.Freeze), for a
+// project tier the project, and what the exchange resolved of the kinds of R-CI-024 (Derived).
 func (c Contribution) Frozen() claims.FrozenMapping {
-	m := claims.FrozenMapping{Ref: c.Mapping.Ref, ID: c.Mapping.ID, Tier: c.Mapping.Tier, GrantVersion: c.Mapping.GrantVersion, Groups: c.Mapping.GroupIDs}
+	m := claims.FrozenMapping{
+		Ref: c.Mapping.Ref, ID: c.Mapping.ID, Tier: c.Mapping.Tier, GrantVersion: c.Mapping.GrantVersion, Groups: c.Mapping.GroupIDs,
+		TriggeringUser: c.Derived.TriggeringUser, ServiceAccounts: c.Derived.ServiceAccounts, ClaimGroups: c.Derived.ClaimGroups,
+		DerivedReadOnly: c.Derived.ReadOnly,
+	}
 	if c.Mapping.Project != "" {
 		m.Project = &claims.FrozenProject{Key: c.Mapping.Project, ID: c.Mapping.ProjectID}
 	}
@@ -155,7 +179,7 @@ func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced bool) 
 			}
 			caps = []claims.Cap{claims.CapRead}
 		}
-		rendered, err := m.Grants.Render(c)
+		rendered, names, err := renderGrants(m, c)
 		if err != nil {
 			entry.Detail = renderDetail(err)
 			trace(entry)
@@ -169,7 +193,7 @@ func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced bool) 
 		}
 		entry.Contributes = true
 		trace(entry)
-		sel.Contributions = append(sel.Contributions, Contribution{Mapping: m, Rendered: rendered, Caps: caps})
+		sel.Contributions = append(sel.Contributions, Contribution{Mapping: m, Rendered: rendered, Caps: caps, ClaimGroupNames: names})
 	}
 	switch {
 	case len(sel.Contributions) > 0:
@@ -182,6 +206,20 @@ func selectOn(set MappingSet, roles claims.Roles, c claims.Claims, traced bool) 
 		sel.Failure, sel.Detail = reason.NoMatchingMapping, "no enabled mapping of the issuer matches the claims"
 	}
 	return sel
+}
+
+// renderGrants renders a matched mapping's grants (R-CI-013, R-CI-014) and the names of its groups_from_claim (R-CI-024):
+// a render failure of either is the mapping's, with no partial outcome (Q-CI-102).
+func renderGrants(m Mapping, c claims.Claims) (claims.Rendered, []string, error) {
+	rendered, err := m.Grants.Render(c)
+	if err != nil || m.Grants.GroupsFromClaim == nil {
+		return rendered, nil, err
+	}
+	names, err := m.Grants.GroupsFromClaim.Render(c)
+	if err != nil {
+		return claims.Rendered{}, nil, err
+	}
+	return rendered, names, nil
 }
 
 // sortMappings orders mappings in evaluation order: the tiers by tierLess, each by ascending priority.

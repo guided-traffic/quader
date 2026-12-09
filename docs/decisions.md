@@ -12006,10 +12006,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-89 questions on [spec/ci-federation.md](spec/ci-federation.md).
+93 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 89 questions</summary>
+<summary>Q-CI: 93 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12102,6 +12102,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-102](spec/ci-federation.md#q-ci-102--groups-from-a-claim-render-each-element-and-need-an-anchored-allow-list) | Groups from a claim render each element and need an anchored allow list | Decided by the development agent | (a) Every glob has a literal character other than `*` and `?`, the template substitutes `value`, at most 256 elements and 256 globs, an element's render error fails the contribution | — |
 | [Q-CI-103](spec/ci-federation.md#q-ci-103--the-triggering-user-is-named-by-a-configured-login-provider-and-refuses-by-default) | The triggering user is named by a configured login provider and refuses by default | Decided by the development agent | (a) The ID of `auth.oidc.providers`, checked at the save, `if_unknown` defaults to `deny` | — |
 | [Q-CI-104](spec/ci-federation.md#q-ci-104--the-comparator-reads-the-derived-grant-kinds-as-sets-and-the-bound-as-unchanged) | The comparator reads the derived grant kinds as sets and the bound as unchanged | Decided by the development agent | (a) Accounts a subset, claim groups unchanged or removed, the bound unchanged both ways | — |
+| [Q-CI-105](spec/ci-federation.md#q-ci-105--the-exchange-resolves-the-triggering-user-in-its-transaction-and-refuses-per-tier) | The exchange resolves the triggering user in its transaction and refuses per tier | Decided by the development agent | (a) In the exchange transaction; the system tier fails the exchange, another tier drops its contribution; an inactive user and a provider gone are always refused | — |
+| [Q-CI-106](spec/ci-federation.md#q-ci-106--the-bundle-freezes-the-derived-ids-and-their-read-cap-their-grants-stay-live) | The bundle freezes the derived IDs and their read cap, their grants stay live | Decided by the development agent | (a) The IDs (the user, the accounts, the claim groups) and `DerivedReadOnly`; status and grants are read live | — |
+| [Q-CI-107](spec/ci-federation.md#q-ci-107--the-issuance-record-lists-at-most-100-ignored-claim-groups-with-a-reason-each) | The issuance record lists at most 100 ignored claim groups with a reason each | Decided by the development agent | (a) A nullable `jsonb` column, at most 100 names each cut to 256 bytes, with a reason each, and the count of all | — |
+| [Q-CI-108](spec/ci-federation.md#q-ci-108--the-exchange-scope-counts-the-derived-principals-the-dry-run-shows-the-claim-groups) | The exchange scope counts the derived principals, the dry run shows the claim groups | Decided by the development agent | (a) The scope counts the claim groups and the active accounts with their groups and their accounts of a repository, under the contribution's caps and `DerivedReadOnly`; the user does not narrow it; the dry run renders the claim groups and shows each outcome | — |
 
 </details>
 

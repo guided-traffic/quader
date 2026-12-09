@@ -16,10 +16,12 @@ func TestR_CI_019_AProjectsRecordShowsItsOwnMappingsOnly(t *testing.T) {
 	var f claims.Frozen
 	f.Version, f.Issuer, f.IssuerID, f.RepositoryID = claims.FrozenVersion, "gitlab-main", "i", "4711"
 	f.Add(claims.FrozenMapping{Ref: "ci:gitlab-main/acme-read", ID: "m1", Tier: "system", GrantVersion: 1})
-	f.Add(claims.FrozenMapping{Ref: "ci:gitlab-main/web-publish", ID: "m2", Tier: "project:web", Project: &claims.FrozenProject{Key: "web", ID: "p"}, GrantVersion: 1})
+	user := "u-7"
+	f.Add(claims.FrozenMapping{Ref: "ci:gitlab-main/web-publish", ID: "m2", Tier: "project:web", Project: &claims.FrozenProject{Key: "web", ID: "p"}, GrantVersion: 1, TriggeringUser: &user})
 	is := onlyProject(Issuance{
 		MappingIDs: f.MappingIDs, MappingNames: []string{"acme-read", "web-publish"}, Grants: f,
-		RequestedScope: "read:npm-internal deploy:npm-web", GrantedScope: "read:npm-internal deploy:npm-web read:npm-acme",
+		ClaimGroupsIgnored: &ClaimGroupsIgnored{Names: []IgnoredClaimGroup{{Name: "admins", Reason: IgnoredNotAllowed}}, Count: 1},
+		RequestedScope:     "read:npm-internal deploy:npm-web", GrantedScope: "read:npm-internal deploy:npm-web read:npm-acme",
 		JTI: "jti-1", ActorID: "7", ActorLogin: "alice", ClientIP: "192.0.2.7", UserAgent: "curl/8",
 		Claims: map[string]any{"project_id": "4711", "job_id": "77", "ref": "main", "user_id": "7", "user_login": "alice", "jti": "jti-1", "runner_id": 3.0},
 	}, ProjectTier("web"))
@@ -34,6 +36,10 @@ func TestR_CI_019_AProjectsRecordShowsItsOwnMappingsOnly(t *testing.T) {
 	}
 	if is.JTI != "" || is.ActorID != "" || is.ActorLogin != "" || is.ClientIP != "" || is.UserAgent != "" {
 		t.Errorf("personal or client fields survive: %+v", is)
+	}
+	// Q-CI-107: the user a contribution is bound to is the person too, and the ignored claim groups are the system tier's.
+	if is.Grants.Contributions[0].TriggeringUser != nil || is.ClaimGroupsIgnored != nil || f.Contributions[1].TriggeringUser == nil {
+		t.Errorf("the triggering user or the ignored names survive: %+v", is)
 	}
 	for _, name := range []string{"user_id", "user_login", "jti", "runner_id"} {
 		if _, ok := is.Claims[name]; ok {

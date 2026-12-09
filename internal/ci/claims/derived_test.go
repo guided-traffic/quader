@@ -347,3 +347,24 @@ func TestR_CI_024_TheBundleCarriesTheDerivedPrincipals(t *testing.T) {
 		t.Fatalf("a triggering user in a delegation's tier: %v", err)
 	}
 }
+
+// R-CI-024 and Q-CI-106: what the exchange resolved passes Freeze and a request's scope (NarrowFrozen) unchanged, so the
+// bundle the token carries holds the user, the accounts, the claim groups and their read cap.
+func TestR_CI_024_FreezeAndTheScopeKeepWhatTheExchangeResolved(t *testing.T) {
+	user := "0b5c6f7e-0000-4000-8000-0000000000u1"
+	m := mapping("ci:gitlab-com/acme", "m-1", "system", nil)
+	m.TriggeringUser, m.ServiceAccounts, m.ClaimGroups, m.DerivedReadOnly = &user, []string{"sa-1"}, []string{"g-1"}, true
+	read := claims.InlineGrant{Repositories: []string{"it/npm"}, Packages: &claims.PatternSet{Include: []string{"*"}}, Actions: []claims.Action{claims.Read}}
+	frozen := claims.Freeze(m, claims.Rendered{Inline: []claims.InlineGrant{read}}, nil)
+	f := frozenOf(t, frozen)
+	narrowed, err := claims.NarrowFrozen(f, []claims.ScopeItem{{Action: claims.Read, Selector: "it/npm"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, got := range []claims.FrozenMapping{frozen, narrowed.Contributions[0]} {
+		if got.TriggeringUser == nil || *got.TriggeringUser != user || !slices.Equal(got.ServiceAccounts, []string{"sa-1"}) ||
+			!slices.Equal(got.ClaimGroups, []string{"g-1"}) || !got.DerivedReadOnly {
+			t.Fatalf("lost what the exchange resolved: %+v", got)
+		}
+	}
+}

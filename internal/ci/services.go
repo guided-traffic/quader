@@ -33,6 +33,18 @@ type EvaluateResult struct {
 	Scope      string
 	TTLSeconds int64
 	Warnings   []claims.Warning
+	// ClaimGroups are the names the contributions' groups_from_claim rendered (R-CI-024, Q-CI-108), each once in the order of
+	// the claim, with the group each names or the reason the exchange would ignore it. The dry run resolves neither the
+	// triggering user nor the service accounts.
+	ClaimGroups []ClaimGroupOutcome
+}
+
+// ClaimGroupOutcome is one rendered name of a dry run's groups_from_claim: GroupID the group it names, or Reason one of the
+// Ignored… reasons.
+type ClaimGroupOutcome struct {
+	Name    string
+	GroupID string
+	Reason  string
 }
 
 // SnippetRequest is the query of GET …/snippets/{kind} (R-API-035, R-UI-035).

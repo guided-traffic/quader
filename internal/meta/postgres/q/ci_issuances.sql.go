@@ -97,6 +97,7 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
        COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
        COALESCE(s.workflow, '')::text AS workflow,
        s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
+       COALESCE(s.claim_groups_ignored, 'null'::jsonb) AS claim_groups_ignored,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
        COALESCE(extract(epoch FROM t.revoked_at) * 1000000, 0)::bigint AS revoked_us, st.state::text AS state
@@ -111,37 +112,38 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
 `
 
 type CiIssuanceGetRow struct {
-	TokenID        string
-	Issuer         string
-	IssuerID       string
-	MappingIds     []string
-	MappingNames   []string
-	Jti            string
-	RepositoryID   string
-	RepositoryPath string
-	TenantID       string
-	RunID          string
-	JobID          string
-	Ref            string
-	RefType        string
-	RefProtected   string
-	Event          string
-	Environment    string
-	Sha            string
-	ActorID        string
-	ActorLogin     string
-	Workflow       string
-	Claims         json.RawMessage
-	Grants         json.RawMessage
-	RequestedScope string
-	GrantedScope   string
-	CrossProject   bool
-	IssuedUs       int64
-	ExpiresUs      int64
-	ClientIp       string
-	UserAgent      string
-	RevokedUs      int64
-	State          string
+	TokenID            string
+	Issuer             string
+	IssuerID           string
+	MappingIds         []string
+	MappingNames       []string
+	Jti                string
+	RepositoryID       string
+	RepositoryPath     string
+	TenantID           string
+	RunID              string
+	JobID              string
+	Ref                string
+	RefType            string
+	RefProtected       string
+	Event              string
+	Environment        string
+	Sha                string
+	ActorID            string
+	ActorLogin         string
+	Workflow           string
+	Claims             json.RawMessage
+	Grants             json.RawMessage
+	RequestedScope     string
+	GrantedScope       string
+	CrossProject       bool
+	ClaimGroupsIgnored json.RawMessage
+	IssuedUs           int64
+	ExpiresUs          int64
+	ClientIp           string
+	UserAgent          string
+	RevokedUs          int64
+	State              string
 }
 
 // One record by its token ID, with the token state joined (GET /api/v1/ci/issuances/{tokenId}).
@@ -180,6 +182,7 @@ func (q *Queries) CiIssuanceGet(ctx context.Context, tokenID string) ([]CiIssuan
 			&i.RequestedScope,
 			&i.GrantedScope,
 			&i.CrossProject,
+			&i.ClaimGroupsIgnored,
 			&i.IssuedUs,
 			&i.ExpiresUs,
 			&i.ClientIp,
@@ -208,6 +211,7 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
        COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
        COALESCE(s.workflow, '')::text AS workflow,
        s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
+       COALESCE(s.claim_groups_ignored, 'null'::jsonb) AS claim_groups_ignored,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
        COALESCE(extract(epoch FROM t.revoked_at) * 1000000, 0)::bigint AS revoked_us, st.state::text AS state
@@ -250,37 +254,38 @@ type CiIssuanceListParams struct {
 }
 
 type CiIssuanceListRow struct {
-	TokenID        string
-	Issuer         string
-	IssuerID       string
-	MappingIds     []string
-	MappingNames   []string
-	Jti            string
-	RepositoryID   string
-	RepositoryPath string
-	TenantID       string
-	RunID          string
-	JobID          string
-	Ref            string
-	RefType        string
-	RefProtected   string
-	Event          string
-	Environment    string
-	Sha            string
-	ActorID        string
-	ActorLogin     string
-	Workflow       string
-	Claims         json.RawMessage
-	Grants         json.RawMessage
-	RequestedScope string
-	GrantedScope   string
-	CrossProject   bool
-	IssuedUs       int64
-	ExpiresUs      int64
-	ClientIp       string
-	UserAgent      string
-	RevokedUs      int64
-	State          string
+	TokenID            string
+	Issuer             string
+	IssuerID           string
+	MappingIds         []string
+	MappingNames       []string
+	Jti                string
+	RepositoryID       string
+	RepositoryPath     string
+	TenantID           string
+	RunID              string
+	JobID              string
+	Ref                string
+	RefType            string
+	RefProtected       string
+	Event              string
+	Environment        string
+	Sha                string
+	ActorID            string
+	ActorLogin         string
+	Workflow           string
+	Claims             json.RawMessage
+	Grants             json.RawMessage
+	RequestedScope     string
+	GrantedScope       string
+	CrossProject       bool
+	ClaimGroupsIgnored json.RawMessage
+	IssuedUs           int64
+	ExpiresUs          int64
+	ClientIp           string
+	UserAgent          string
+	RevokedUs          int64
+	State              string
 }
 
 // Queries of the issuance records, the CI tokens, their revocation, the ownership of CI projects and the two
@@ -345,6 +350,7 @@ func (q *Queries) CiIssuanceList(ctx context.Context, arg CiIssuanceListParams) 
 			&i.RequestedScope,
 			&i.GrantedScope,
 			&i.CrossProject,
+			&i.ClaimGroupsIgnored,
 			&i.IssuedUs,
 			&i.ExpiresUs,
 			&i.ClientIp,
@@ -372,6 +378,7 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
        COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
        COALESCE(s.workflow, '')::text AS workflow,
        s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
+       COALESCE(s.claim_groups_ignored, 'null'::jsonb) AS claim_groups_ignored,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
        COALESCE(extract(epoch FROM t.revoked_at) * 1000000, 0)::bigint AS revoked_us, st.state::text AS state
@@ -404,37 +411,38 @@ type CiIssuanceListForProjectParams struct {
 }
 
 type CiIssuanceListForProjectRow struct {
-	TokenID        string
-	Issuer         string
-	IssuerID       string
-	MappingIds     []string
-	MappingNames   []string
-	Jti            string
-	RepositoryID   string
-	RepositoryPath string
-	TenantID       string
-	RunID          string
-	JobID          string
-	Ref            string
-	RefType        string
-	RefProtected   string
-	Event          string
-	Environment    string
-	Sha            string
-	ActorID        string
-	ActorLogin     string
-	Workflow       string
-	Claims         json.RawMessage
-	Grants         json.RawMessage
-	RequestedScope string
-	GrantedScope   string
-	CrossProject   bool
-	IssuedUs       int64
-	ExpiresUs      int64
-	ClientIp       string
-	UserAgent      string
-	RevokedUs      int64
-	State          string
+	TokenID            string
+	Issuer             string
+	IssuerID           string
+	MappingIds         []string
+	MappingNames       []string
+	Jti                string
+	RepositoryID       string
+	RepositoryPath     string
+	TenantID           string
+	RunID              string
+	JobID              string
+	Ref                string
+	RefType            string
+	RefProtected       string
+	Event              string
+	Environment        string
+	Sha                string
+	ActorID            string
+	ActorLogin         string
+	Workflow           string
+	Claims             json.RawMessage
+	Grants             json.RawMessage
+	RequestedScope     string
+	GrantedScope       string
+	CrossProject       bool
+	ClaimGroupsIgnored json.RawMessage
+	IssuedUs           int64
+	ExpiresUs          int64
+	ClientIp           string
+	UserAgent          string
+	RevokedUs          int64
+	State              string
 }
 
 // The records of tokens one of whose contributing mappings is of the project's tier (Q-CI-26), found through the
@@ -483,6 +491,7 @@ func (q *Queries) CiIssuanceListForProject(ctx context.Context, arg CiIssuanceLi
 			&i.RequestedScope,
 			&i.GrantedScope,
 			&i.CrossProject,
+			&i.ClaimGroupsIgnored,
 			&i.IssuedUs,
 			&i.ExpiresUs,
 			&i.ClientIp,

@@ -37,14 +37,17 @@ type Issuance struct {
 	Grants claims.Frozen
 	// Groups are the groups the bundle lists by ID ([claims.Frozen.Groups]), each with its name now; a group deleted since has
 	// none. The bundle keeps IDs (R-AUTHZ-002), so a reader sees the names only through the read.
-	Groups         []IssuanceGroup
-	RequestedScope string
-	GrantedScope   string
-	CrossProject   bool
-	IssuedAt       time.Time
-	ExpiresAt      time.Time
-	ClientIP       string
-	UserAgent      string
+	Groups []IssuanceGroup
+	// ClaimGroupsIgnored are the names groups_from_claim rendered that gave no group, each with its reason (R-CI-024,
+	// Q-CI-107); nil when none was ignored. The bundle holds the claim groups that count, by ID.
+	ClaimGroupsIgnored *ClaimGroupsIgnored
+	RequestedScope     string
+	GrantedScope       string
+	CrossProject       bool
+	IssuedAt           time.Time
+	ExpiresAt          time.Time
+	ClientIP           string
+	UserAgent          string
 
 	// RevokedAt is read from the token row, which the record joins; a token row that is gone has none.
 	RevokedAt *time.Time

@@ -24,7 +24,7 @@ RETURNING exchange_count;
 INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, jti, repository_id, repository_path,
                                 tenant_id, run_id, job_id, ref, ref_type, ref_protected, event, environment,
                                 sha, actor_id, actor_login, workflow, claims, grants, requested_scope, granted_scope, cross_project,
-                                issued_at, expires_at, client_ip, user_agent)
+                                issued_at, expires_at, client_ip, user_agent, claim_groups_ignored)
 VALUES (sqlc.arg(token_id)::text::uuid, sqlc.arg(issuer_id)::text::uuid, sqlc.arg(mapping_ids)::text[]::uuid[], sqlc.arg(mapping_names)::text[],
         NULLIF(sqlc.arg(jti)::text, ''), NULLIF(sqlc.arg(repository_id)::text, ''), NULLIF(sqlc.arg(repository_path)::text, ''),
         NULLIF(sqlc.arg(tenant_id)::text, ''), NULLIF(sqlc.arg(run_id)::text, ''), NULLIF(sqlc.arg(job_id)::text, ''), NULLIF(sqlc.arg(ref)::text, ''),
@@ -33,7 +33,25 @@ VALUES (sqlc.arg(token_id)::text::uuid, sqlc.arg(issuer_id)::text::uuid, sqlc.ar
         NULLIF(sqlc.arg(actor_login)::text, ''), NULLIF(sqlc.arg(workflow)::text, ''), sqlc.arg(claims)::text::jsonb, sqlc.arg(grants)::text::jsonb,
         NULLIF(sqlc.arg(requested_scope)::text, ''), sqlc.arg(granted_scope)::text, sqlc.arg(cross_project)::boolean, now(),
         to_timestamp(sqlc.arg(expires_us)::bigint / 1000000.0), NULLIF(sqlc.arg(client_ip)::text, '')::inet,
-        NULLIF(sqlc.arg(user_agent)::text, ''));
+        NULLIF(sqlc.arg(user_agent)::text, ''), NULLIF(sqlc.arg(claim_groups_ignored)::text, '')::jsonb);
+
+-- name: CiExchangeTriggeringUser :many
+-- The user who triggered the job (R-CI-024, Q-CI-105): the user whose login identity is (the login provider's issuer, the job's
+-- actor ID), with the status of its principal; no row when no user has that identity. (issuer, subject) is unique, so the
+-- provider's ID is not compared; a pending link has no subject and matches nothing.
+SELECT i.user_id::text AS user_id, p.status
+  FROM user_identity i JOIN principal p ON p.id = i.user_id
+ WHERE i.issuer = sqlc.arg(issuer)::text AND i.subject = sqlc.arg(subject)::text;
+
+-- name: CiExchangeServiceAccounts :many
+-- The active service accounts among a bundle's (R-CI-024, Q-CI-108), each with the groups it is a member of: the exchange's
+-- scope counts what they give now. A disabled or deleted account is not returned and gives nothing.
+SELECT p.id::text AS id,
+       COALESCE(array_agg(DISTINCT g.group_id::text) FILTER (WHERE g.group_id IS NOT NULL), '{}')::text[] AS groups
+  FROM principal p
+  LEFT JOIN group_membership g ON g.member_id = p.id
+ WHERE p.kind = 'service_account' AND p.status = 'active' AND p.id::text = ANY(sqlc.arg(ids)::text[])
+ GROUP BY p.id;
 
 -- name: CiExchangeClock :one
 -- The database clock of the transaction and the authorization epoch (Q-CI-47): now() is the instant the token row's

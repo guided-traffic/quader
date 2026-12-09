@@ -90,6 +90,13 @@ type fakeQueries struct {
 	// nowUs and epoch are the database clock and the authorization epoch the transaction reads.
 	nowUs, epoch int64
 	clockReads   int
+	// users maps "<issuer> <subject>" to the user of that login identity; groups a group's name to its ID; accounts an active
+	// service account's ID to its groups (R-CI-024). issuances are the records written; groupLookups counts CiGroupsByName.
+	users        map[string]q.CiExchangeTriggeringUserRow
+	groups       map[string]string
+	accounts     map[string][]string
+	issuances    []q.CiExchangeInsertIssuanceParams
+	groupLookups int
 }
 
 func (f *fakeQueries) CiExchangeClock(context.Context) (q.CiExchangeClockRow, error) {
@@ -110,8 +117,37 @@ func (f *fakeQueries) CiExchangeUseJTI(_ context.Context, a q.CiExchangeUseJTIPa
 	return f.uses[a.Jti], nil
 }
 
-func (f *fakeQueries) CiExchangeInsertIssuance(context.Context, q.CiExchangeInsertIssuanceParams) error {
+func (f *fakeQueries) CiExchangeInsertIssuance(_ context.Context, a q.CiExchangeInsertIssuanceParams) error {
+	f.issuances = append(f.issuances, a)
 	return nil
+}
+
+func (f *fakeQueries) CiExchangeTriggeringUser(_ context.Context, a q.CiExchangeTriggeringUserParams) ([]q.CiExchangeTriggeringUserRow, error) {
+	if u, ok := f.users[a.Issuer+" "+a.Subject]; ok {
+		return []q.CiExchangeTriggeringUserRow{u}, nil
+	}
+	return nil, nil
+}
+
+func (f *fakeQueries) CiGroupsByName(_ context.Context, names []string) ([]q.CiGroupsByNameRow, error) {
+	f.groupLookups++
+	var out []q.CiGroupsByNameRow
+	for _, n := range names {
+		if id, ok := f.groups[n]; ok {
+			out = append(out, q.CiGroupsByNameRow{ID: id, Name: n})
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeQueries) CiExchangeServiceAccounts(_ context.Context, ids []string) ([]q.CiExchangeServiceAccountsRow, error) {
+	var out []q.CiExchangeServiceAccountsRow
+	for _, id := range ids {
+		if groups, ok := f.accounts[id]; ok {
+			out = append(out, q.CiExchangeServiceAccountsRow{ID: id, Groups: groups})
+		}
+	}
+	return out, nil
 }
 
 type noIndex struct{}
@@ -204,7 +240,7 @@ func newTestExchange(t *testing.T) *testExchange {
 	}
 	s, err := NewExchange(ExchangeOptions{
 		DB: fakeRunner{}, Issuers: x.issuers, Mappings: x.mappings, Tokens: x.tokens,
-		Grants: GrantIndexFunc(func(*claims.Frozen) GrantIndex { return noIndex{} }), Recorder: x.rec, Metrics: metrics,
+		Grants: GrantIndexFunc(func(*claims.Frozen, map[string][]string) GrantIndex { return noIndex{} }), Recorder: x.rec, Metrics: metrics,
 		Config: cfg, BaseURL: "https://quader.test",
 	})
 	if err != nil {

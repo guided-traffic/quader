@@ -14,7 +14,8 @@ P3 ([below](#the-ci-view-package-p3)), the provider connections (R-CI-037) by pa
 (R-CI-039) by package P7 ([below](#p7-every-job-of-an-issuer-reads)). The CI systems beside GitLab
 (R-CI-031 to R-CI-034) are built by package P1 ([below](#p1-ci-systems-beside-gitlab)), which also removed the code of the withdrawn
 R-CI-022. The delegations of mappings (R-CI-023) are built in the server, the API and the screens ([below](#delegations-of-mappings-r-ci-023));
-Of R-CI-024, package P1 built the model and the save rules ([below](#r-ci-024-package-p1-the-model-and-the-save-rules)); the API still refuses its members.
+Of R-CI-024, package P1 built the model and the save rules ([below](#r-ci-024-package-p1-the-model-and-the-save-rules)) and package P2 the
+exchange ([below](#r-ci-024-package-p2-the-exchange)); the evaluator does not read the derived grants yet and the API still refuses their members.
 
 ## What has to be in your head
 
@@ -32,7 +33,8 @@ Of R-CI-024, package P1 built the model and the save rules ([below](#r-ci-024-pa
   (Q-CI-17 as amended 2026-11-02): `Frozen.Contributions` holds one `claims.FrozenMapping` per tier that matched, with its tier, its project
   (key and ID) for a project tier, its groups by principal ID, its inline grants, its caps, its mapping's `GrantVersion` and its own
   `ExpiresAt`; a cap bounds only its own mapping's grants (R-CI-012). Policy and group grants stay live through the principal set
-  (`Subject.Mappings`, each contribution's `Groups`). The JSON is versioned (`claims.FrozenVersion` 5, with `AuthzEpoch`);
+  (`Subject.Mappings`, each contribution's `Groups`); the derived principals of R-CI-024 are frozen by ID beside them (`TriggeringUser`,
+  `ServiceAccounts`, `ClaimGroups`, `DerivedReadOnly`). The JSON is versioned (`claims.FrozenVersion` 5, with `AuthzEpoch`);
   `claims.DecodeFrozen` reads version 5 only ([below](#issued-tokens-follow-a-narrowing)).
 - **Each contribution is its tier's** (Q-CI-47, [below](#fix-wave-a-tier-isolation-and-issuer-hardening)). The token belongs to the system tier's
   contributing mapping, else to the longest-lived project contribution (`tokenOwner`); a project's render failure, `max_ttl_seconds` and disable or
@@ -973,6 +975,57 @@ flowchart LR
 | `TestR_CI_024_TheComparatorOfTheDerivedGrantKinds` of [journal_replay_test.go](../../internal/ci/journal_replay_test.go) | unit | milliseconds; every clause narrows or widens, and a journaled record with the members reads |
 | `TestR_CI_024_TheDerivedGrantKindsAreRefusedUntilBuilt` of [ci_delegations_api_test.go](../../internal/api/v1/ci_delegations_api_test.go) | unit | milliseconds; the guard of each member |
 | `TestR_CI_024_TheMappingServiceStoresServiceAccountsAndChecksLoginProviders` of [derived_model_test.go](../../test/integration/ci/derived_model_test.go) | integration, area `ci`, in process | about 3.3 s; one service account, one project; the name resolution and storage, a deleted account, the project tier's refusal, the configured login provider |
+
+## R-CI-024 package P2: the exchange
+
+Decisions Q-CI-105 to Q-CI-108. The exchange resolves the derived grants of each selected contribution in its transaction, before
+the bundle is built; the scope counts them; the issuance record lists the ignored claim groups. Nothing reads them at use time yet
+(package P3), so the API's guard of P1 stays.
+
+```mermaid
+flowchart TD
+  sel[selectOn: renderGrants renders Grants and GroupsFromClaim] --> tx[inTx]
+  tx --> rd[resolveDerived per contribution]
+  rd --> tu[triggeringUser: LoginIssuer, CiExchangeTriggeringUser]
+  tu -->|refused| tier{system tier?}
+  tier -->|yes| fail[400 no_matching_mapping, detail in ci.exchange.denied]
+  tier -->|no| drop[contribution dropped]
+  rd --> ro[DerivedWriteRule: DerivedReadOnly]
+  rd --> cg[resolveClaimGroups: one CiGroupsByName]
+  tx --> mint[mint: liveAccounts, CIScope with accounts]
+  mint --> rec[record: claim_groups_ignored, derivedDetails]
+```
+
+### Files
+
+| File | Responsibility |
+|---|---|
+| [exchange_derived.go](../../internal/ci/exchange_derived.go) | `resolveDerived` (the tier rule of Q-CI-105), `triggeringUser`, `resolveClaimGroups` and `unchecked` (the reasons of Q-CI-107), `ignoredRecord`, `liveAccounts`, `derivedDetails`; every judgement of a public issuer is marked there |
+| [select.go](../../internal/ci/select.go) | `Contribution.ClaimGroupNames` (rendered at the selection), `Contribution.Derived`, `Contribution.Frozen` with the derived IDs |
+| [exchange_tx.go](../../internal/ci/exchange_tx.go), [exchange_service.go](../../internal/ci/exchange_service.go), [exchange.go](../../internal/ci/exchange.go) | the call in `inTx`, the accounts passed to the scope, the record and the event; `ExchangeOptions.LoginIssuer`; `ExchangeError.Detail` (the audit event only) |
+| [ci_scope.go](../../internal/authz/ci_scope.go), [index.go](../../internal/authz/index.go) | `CIScopeOf(f, accounts)`: claim groups, active accounts, their groups and their accounts of a repository, under the caps and `DerivedReadOnly`; `ciTexts` holds service accounts' policy texts |
+| [mappings_evaluate.go](../../internal/ci/mappings_evaluate.go), [services.go](../../internal/ci/services.go) | `dryRunClaimGroups`: `EvaluateResult.ClaimGroups`, one `ClaimGroupOutcome` per name |
+| [issuances.go](../../internal/ci/issuances.go), [issuance.go](../../internal/ci/issuance.go) | `Issuance.ClaimGroupsIgnored`; `onlyProject` drops it and the triggering user |
+| [ci_exchange.sql](../../internal/meta/postgres/queries/ci_exchange.sql), [00221_ci_claim_groups_ignored.sql](../../internal/meta/postgres/migrations/00221_ci_claim_groups_ignored.sql) | `CiExchangeTriggeringUser`, `CiExchangeServiceAccounts`, the column `claim_groups_ignored` |
+
+### What P3 relies on
+
+- **The bundle carries IDs, not grants.** `FrozenMapping.TriggeringUser` is the user's principal ID, `ServiceAccounts` the IDs the
+  mapping named (their status is not checked at the exchange's freeze), `ClaimGroups` existing groups; the evaluator reads status,
+  memberships and grants live.
+- **`DerivedReadOnly` caps the accounts and claim groups only**, never the mapping's own grants.
+- **A refused bound never reaches the evaluator**: a contribution whose user is unknown under `deny`, inactive or whose provider is
+  gone is not in the bundle.
+
+### Tests
+
+| Test | Tier | Time, data |
+|---|---|---|
+| `TestR_CI_024_*` of [exchange_derived_test.go](../../internal/ci/exchange_derived_test.go) | unit, fakes | about 1 s; the tier rule, `mapping_only`, the inactive user, the provider gone, each ignore reason, the 64 and 100 bounds, the read cap, the accounts passed to the scope |
+| `TestR_CI_024_TheExchangeScopeCountsTheDerivedPrincipals` of [ci_scope_derived_test.go](../../internal/authz/ci_scope_derived_test.go) | unit | milliseconds; claim groups, active accounts, their groups, a repository's account, the read cap, a project tier |
+| `TestR_CI_024_FreezeAndTheScopeKeepWhatTheExchangeResolved` of [claims/derived_test.go](../../internal/ci/claims/derived_test.go) | unit | milliseconds |
+| `TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase` of [derived_exchange_test.go](../../test/integration/ci/derived_exchange_test.go) | integration, area `ci`, in process | about 3.5 s, most of it the replica's start; two users with identity rows, two groups, one account, rows of bytes; the queries, the migration, the denial detail, the dry run |
+| the subtest of R-CI-024 in `TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase` of [journal_ci_replay_test.go](../../test/integration/backup/journal_ci_replay_test.go) | integration, area `backup` | one issuer and one mapping more in the twin; the replay's save rules pass a mapping bound to the triggering user |
 
 ## The CI entries of the revocation journal
 

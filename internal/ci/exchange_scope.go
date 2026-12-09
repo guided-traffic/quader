@@ -17,23 +17,29 @@ import (
 
 // GrantIndex is the grant index of the replica seen from one bundle: internal/authz.CIScope.
 type GrantIndex interface {
-	// Held reports whether the bundle's grants (policies, groups, inline grants, each under its contribution's cap
-	// and project bound) hold the action on a repository the selector covers.
+	// Held reports whether the bundle's grants (policies, groups, inline grants, and the grants of the service accounts and
+	// claim groups of R-CI-024, each under its contribution's cap and project bound) hold the action on a repository the
+	// selector covers.
 	Held(a claims.Action, selector string) bool
-	// PolicyItems lists the `<action>:<selector>` items of the bundle's policy and group grants.
+	// PolicyItems lists the `<action>:<selector>` items of the bundle's policy and group grants, those of its service
+	// accounts and claim groups among them.
 	PolicyItems() []string
 }
 
-// GrantIndexes resolves a bundle against the index.
+// GrantIndexes resolves a bundle against the index. accounts maps each active service account of the bundle to the principal
+// IDs of its groups, which the index does not hold (liveAccounts, Q-CI-108); an account the map lacks gives nothing. The
+// triggering user is no term of the scope: its bound applies at use time, so the scope stays a ceiling.
 type GrantIndexes interface {
-	CIScope(f *claims.Frozen) GrantIndex
+	CIScope(f *claims.Frozen, accounts map[string][]string) GrantIndex
 }
 
 // GrantIndexFunc adapts a function to [GrantIndexes].
-type GrantIndexFunc func(f *claims.Frozen) GrantIndex
+type GrantIndexFunc func(f *claims.Frozen, accounts map[string][]string) GrantIndex
 
 // CIScope implements GrantIndexes.
-func (fn GrantIndexFunc) CIScope(f *claims.Frozen) GrantIndex { return fn(f) }
+func (fn GrantIndexFunc) CIScope(f *claims.Frozen, accounts map[string][]string) GrantIndex {
+	return fn(f, accounts)
+}
 
 // scoped is the outcome of step 8: the narrowed bundle, the token's stored scope and the answer's scope string.
 type scoped struct {

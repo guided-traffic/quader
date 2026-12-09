@@ -16,7 +16,7 @@ func TestR_CI_007_TheScopeQuestionsOfTheExchange(t *testing.T) {
 	e, _ := ciEngine(t)
 	acme := systemTier("gitlab-internal/acme", []string{idWeb},
 		inline([]string{"it/npm-internal"}, []string{"@acme-billing/*"}, "", claims.Read, claims.Deploy))
-	s := e.CIScopeOf(frozenOf("101", acme))
+	s := e.CIScopeOf(frozenOf("101", acme), nil)
 
 	t.Run("R-CI-007 the policy and group items in the request grammar, selectors as written, never manage", func(t *testing.T) {
 		got := s.PolicyItems()
@@ -57,7 +57,7 @@ func TestR_CI_007_TheScopeQuestionsOfTheExchange(t *testing.T) {
 	})
 
 	t.Run("R-CI-012 a capped contribution holds read only, and lists read items only", func(t *testing.T) {
-		capped := e.CIScopeOf(frozenOf("900", capped(acme)))
+		capped := e.CIScopeOf(frozenOf("900", capped(acme)), nil)
 		if capped.Held(claims.Deploy, "it/npm-internal") || capped.Held(claims.Deploy, "web/npm-web") || !capped.Held(claims.Read, "web/npm-web") {
 			t.Error("the cap read does not bound what is held")
 		}
@@ -76,7 +76,7 @@ func TestR_CI_007_TheScopeQuestionsOfTheExchange(t *testing.T) {
 
 	t.Run("R-CI-007 a bundle no policy names holds its inline grants only", func(t *testing.T) {
 		other := e.CIScopeOf(frozenOf("102", systemTier("gitlab-internal/other", nil,
-			inline([]string{"it/npm-internal"}, []string{"*"}, "", claims.Read))))
+			inline([]string{"it/npm-internal"}, []string{"*"}, "", claims.Read))), nil)
 		if len(other.PolicyItems()) != 0 || other.Held(claims.Read, "it/npm-all") || !other.Held(claims.Read, "it/npm-internal") {
 			t.Errorf("items %v", other.PolicyItems())
 		}

@@ -1601,7 +1601,7 @@ the value is inserted into literal text):
 | `repositories` | The value MUST match `^[a-z0-9._-]+$`, otherwise it is a render error. No glob characters and no `/` can be inserted, so a value never adds a part: in a system mapping the `/` between project and key is literal text. |
 | `packages` | Glob metacharacters (`\ * ? [ ] { }`) are backslash-escaped. The value MUST NOT contain `/`, so a claim cannot add a segment to an npm scope. |
 | `paths` | Glob metacharacters are escaped. The value MUST NOT be empty, contain `..` or empty segments, or start with `/`. |
-| `groups` (`groups_from_claim`, R-CI-024) | No escaping: the rendered name is compared literally with the `allowed` globs and the group names and is never read as a pattern. The template MUST substitute `value`, otherwise the save answers 422 `template_invalid`. A claim of more than 256 elements is a render error ([Q-CI-102](#q-ci-102--groups-from-a-claim-render-each-element-and-need-an-anchored-allow-list)). |
+| `groups` (`groups_from_claim`, R-CI-024) | No escaping: the rendered name is compared literally with the `allowed` globs and the group names and is never read as a pattern. The template MUST substitute `value`, otherwise the save answers 422 `template_invalid`. A claim of more than 256 elements is a render error ([Q-CI-102](#q-ci-102--groups-from-a-claim-render-each-element-and-need-an-anchored-allow-list)). The exchange keeps a name that matches a glob, has the group-name pattern of R-AUTH-018 and names an existing group, at most 64 per mapping; every other name is ignored and listed in the issuance record with its reason ([Q-CI-107](#q-ci-107--the-issuance-record-lists-at-most-100-ignored-claim-groups-with-a-reason-each)). |
 | all | The value MUST NOT be empty (Q-CI-29). Control characters (U+0000–U+001F, U+007F) are a render error. The rendered pattern is at most 1024 characters (IAM-021). |
 
 So a claim can never widen a pattern: a value of `*` renders as the literal `\*`, and an empty
@@ -2198,7 +2198,8 @@ CREATE TABLE ci_token_issuances (
   issued_at          timestamptz NOT NULL,
   expires_at         timestamptz NOT NULL,
   client_ip          inet,
-  user_agent         text
+  user_agent         text,
+  claim_groups_ignored jsonb                    -- R-CI-024: {"names": [{"name", "reason"}] (at most 100), "count"}; NULL when none
 );
 CREATE INDEX ci_issuances_repository ON ci_token_issuances (issuer_id, repository_id, issued_at DESC);
 CREATE INDEX ci_issuances_job     ON ci_token_issuances (issuer_id, job_id);
@@ -2236,8 +2237,8 @@ ownership conflict through the buffer (Q-CI-22):
 
 | Event | When | Content beyond actor, time and source |
 |---|---|---|
-| `ci.exchange.succeeded` | Token issued | `token_id`, CI issuer, mappings, claim snapshot, granted scope, TTL |
-| `ci.exchange.denied` | Any 400/429 | `reason`, and the CI issuer if one was resolved. Before the signature is verified, only the unverified `iss` and `kid` are logged and no other claims, so forged tokens cannot inject log content. After verification, the claim snapshot is logged. |
+| `ci.exchange.succeeded` | Token issued | `token_id`, CI issuer, mappings, claim snapshot, granted scope, TTL; for R-CI-024 `triggeringUserBound`, the service-account and claim-group IDs and the count of ignored claim groups |
+| `ci.exchange.denied` | Any 400/429 | `reason`, the `detail` of an R-CI-024 refusal (`triggering_user_unknown`, `triggering_user_inactive`, `login_provider_gone`), and the CI issuer if one was resolved. Before the signature is verified, only the unverified `iss` and `kid` are logged and no other claims, so forged tokens cannot inject log content. After verification, the claim snapshot is logged. |
 | `ci.exchange.replayed`, `ci.exchange.repeated` | R-CI-018 | `jti`, count |
 | `ci.token.revoked` | Any revocation of a CI token, and a mapping's end in tokens that live on with another contribution | the token IDs, at most 1,000 per event (R-OPS-014; a larger revocation writes several events), and the cause (mapping, issuer, availability for an issuer withdrawn from projects (R-CI-035), bulk, single, self through `DELETE /api/v1/tokens/current`; contribution for the tokens a mapping's end did not revoke, R-CI-017); the revocations of the token API (single, self) write `token.revoked` per token as well (Q-CI-38) |
 | `ci.issuer.created`, `ci.issuer.updated`, `ci.issuer.disabled`, `ci.issuer.enabled`, `ci.issuer.deleted` | Create; `PUT` (below); delete | before and after record |
@@ -2615,12 +2616,28 @@ Priority: **P1** · Covers: CIOIDC-012, CIOIDC-010
 
 Not built (checked against the code on 2026-12-09). Package P1 built the model and the save: the three kinds in `claims.Spec`
 and the frozen bundle (`claims.FrozenVersion` 5), the tiers, the save rules and the warning below, the `value` source and the
-`groups` context of R-CI-014, the storage of service accounts by principal ID, and the journal replay's comparator. Neither the
-exchange nor the evaluator reads them yet, so the API still refuses a mapping body that names one with `400` as an unknown member
+`groups` context of R-CI-014, the storage of service accounts by principal ID, and the journal replay's comparator. Package P2
+built the exchange: it resolves the triggering user, the claim groups and `DerivedReadOnly` in its transaction and freezes them
+([Q-CI-105](#q-ci-105--the-exchange-resolves-the-triggering-user-in-its-transaction-and-refuses-per-tier) to
+[Q-CI-108](#q-ci-108--the-exchange-scope-counts-the-derived-principals-the-dry-run-shows-the-claim-groups)), records the ignored
+names in the issuance record, and counts the derived principals in the token's scope; the dry run shows each claim group's outcome.
+The evaluator does not read them yet, so the API still refuses a mapping body that names one with `400` as an unknown member
 (`TestR_CI_024_TheDerivedGrantKindsAreRefusedUntilBuilt`), and no save stores a narrowing that is not in force. Still missing: the
-exchange's resolution (the triggering user by actor ID, the claim groups by name, `DerivedReadOnly`), the use-time subject of
-another principal in the stage and its intersection in every decision of the evaluator, the issuance record's ignored names, the
-API members and the screens.
+use-time subject of another principal in the stage and its intersection in every decision of the evaluator, the API members of
+the mapping, the issuance and the dry run, and the screens.
+
+```mermaid
+flowchart LR
+  subgraph tx["exchange transaction"]
+    A["selected contribution"] --> B{"triggering_user?"}
+    B -- "user found, active" --> F["freeze user ID"]
+    B -- "inactive, provider gone,<br/>unknown with deny" --> R["system tier: refuse<br/>other tier: drop"]
+    B -- "unknown with mapping_only" --> F
+    A --> C["groups_from_claim:<br/>render, allowed, name pattern,<br/>one lookup"] --> G["freeze group IDs (≤ 64)<br/>record ignored (≤ 100 + count)"]
+    A --> D["service_accounts"] --> H["freeze IDs and DerivedReadOnly"]
+  end
+  F & G & H --> S["scope: claim groups, active accounts<br/>and their groups, capped"]
+```
 
 What the save checks ([Q-CI-99](#q-ci-99--each-derived-grant-kind-is-allowed-in-the-tiers-whose-grants-it-matches) to
 [Q-CI-103](#q-ci-103--the-triggering-user-is-named-by-a-configured-login-provider-and-refuses-by-default)), each a 422 with its
@@ -2646,7 +2663,7 @@ which narrows:
 - `groups_from_claim: {"claim": "groups_direct", "template": "gitlab-{{ value | slug }}", "allowed": ["gitlab-*"]}`:
   - each element of an array claim is rendered (R-CI-014, with `value` as the source);
   - names that exist as Quader groups and match an `allowed` glob contribute their grants,
-    while others are ignored and listed in the issuance record;
+    while others are ignored and listed in the issuance record with a reason (Q-CI-107);
   - `allowed` is mandatory, so a claim value cannot name an arbitrary group such as an
     administrators group;
   - on a CI issuer with `public_issuer: true` the grant kind is refused with 422
@@ -6126,6 +6143,96 @@ cannot be ordered suspends the mapping, as R-HA-054 says.
 **Rationale:** only differences whose direction is certain count as narrowing. The development agent would revisit (c) if suspended
 replays turn out frequent.
 **Applied:** R-CI-024; `grantsNarrow` of [journal_replay.go](../../internal/ci/journal_replay.go).
+
+### Q-CI-105 · The exchange resolves the triggering user in its transaction and refuses per tier
+
+Status: **Decided by the development agent** (2026-12-09, when R-CI-024's exchange was built) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-CI-024 fails the exchange when `if_unknown: deny` finds no user. Open were where the lookup runs, what a failure does
+to a contribution of a project or delegation tier, what an existing but disabled user does, and what a login provider that is gone
+from the configuration does.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) In the exchange transaction; the system tier fails the exchange, another tier drops its contribution; an inactive user and a provider gone are always refused (chosen) | `user_identity` by (the provider's issuer, the actor-ID claim) with the principal's status; the answer is `400 no_matching_mapping`, the audit event carries the `detail` | One snapshot with the issuer and mapping rows (R-ARCH-019); a project tier never decides over the system tier (Q-CI-47); `if_unknown` is about an unknown user, never a known one who was disabled | A provider removed from the configuration ends every bound job, also under `mapping_only` |
+| (b) Before the transaction, on the replica's copy | One statement less in the transaction | — | A user disabled between the read and the insert is bound anyway |
+| (c) Every failure fails the exchange | Simpler | — | A project maintainer's mapping could stop the jobs the system tier admits |
+
+**Choice:** (a). The provider's issuer is read again from `auth.oidc.providers` at the exchange: a provider no longer configured, or
+one whose issuer is no longer the CI issuer's, is `login_provider_gone` whatever `if_unknown` says. The three details are
+`triggering_user_unknown`, `triggering_user_inactive` and `login_provider_gone`; the body never carries them (R-CI-008). The denial
+audit writes the first denial of an address and reason in a minute and counts the rest (R-CI-021), so a second detail of the same
+address in that minute is only counted.
+**Rationale:** the bound narrows, so every doubt about the user refuses; the tier rule keeps Q-CI-47's order. The development agent
+would revisit the provider rule if providers become records that can be renamed.
+**Applied:** R-CI-024; `resolveDerived` and `triggeringUser` of [exchange_derived.go](../../internal/ci/exchange_derived.go),
+`CiExchangeTriggeringUser` of [ci_exchange.sql](../../internal/meta/postgres/queries/ci_exchange.sql), `ExchangeOptions.LoginIssuer`.
+
+### Q-CI-106 · The bundle freezes the derived IDs and their read cap, their grants stay live
+
+Status: **Decided by the development agent** (2026-12-09, when R-CI-024's exchange was built) — selected from the options below; it
+stands until the owner objects.
+
+Context: a CI token's bundle is frozen at the exchange (R-CI-017); the claim that names the claim groups and the actor ID are not
+available at use time. Open was what of the derived grants the bundle holds.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The IDs (the user, the accounts, the claim groups) and `DerivedReadOnly`; status and grants are read live (chosen) | `claims.FrozenVersion` 5; a disabled account, user or deleted group gives nothing at once | A removal reaches a live token within the revocation bound; the write rule of Q-CI-100 is decided once, on the mapping as the exchange read it | A CI-side membership change waits for the next exchange |
+| (b) The grants themselves | No lookup at use time | — | A revoked grant would live as long as the token |
+| (c) Nothing; resolve at use time from the mapping | Always current | — | Needs the subject token's claims at every request |
+
+**Choice:** (a). `DerivedReadOnly` is `claims.DerivedWriteRule` of the mapping as stored. H-427's caveat of a rolling update applies:
+replicas of two releases refuse each other's tokens of another bundle version.
+**Rationale:** the IDs are what the exchange alone can know; everything else is better live. The development agent would revisit
+(c) only if the token kept the claims it needs, which it does not.
+**Applied:** R-CI-024, R-CI-017; `FrozenMapping` of [grants.go](../../internal/ci/claims/grants.go), `Contribution.Frozen` of
+[select.go](../../internal/ci/select.go), `resolveDerived` of [exchange_derived.go](../../internal/ci/exchange_derived.go).
+
+### Q-CI-107 · The issuance record lists at most 100 ignored claim groups with a reason each
+
+Status: **Decided by the development agent** (2026-12-09, when R-CI-024's exchange was built) — selected from the options below; it
+stands until the owner objects.
+
+Context: R-CI-024 lists the names of `groups_from_claim` that add no group in the issuance record. A claim holds up to 256 elements of
+any length.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A nullable `jsonb` column, at most 100 names each cut to 256 bytes, with a reason each, and the count of all (chosen) | `claim_groups_ignored`; NULL when none | An administrator sees why a group did not count; one record stays small | Names past the hundredth are only counted |
+| (b) Every name | Complete | — | A claim can make a record of tens of kilobytes |
+| (c) Only a count | Smallest | — | Says nothing an administrator can act on |
+
+**Choice:** (a). The reasons, in the order they are judged: `public_issuer` (the issuer turned public after the save, which the
+save of the issuer does not refuse), `not_allowed` (no `allowed` glob matches), `invalid_name` (not the group-name pattern of
+R-AUTH-018), `no_such_group`, and `over_limit` (past the 64 groups one contribution carries). A project's view of a record omits the
+ignored names and the triggering user, as Q-CI-52 omits what other tiers gave.
+**Rationale:** the record answers why a job got less than expected without holding what the claim controls without bound. The
+development agent would revisit the limit if administrators report it too small.
+**Applied:** R-CI-024, R-CI-020; migration 00221, `ignoredRecord` and `resolveClaimGroups` of
+[exchange_derived.go](../../internal/ci/exchange_derived.go), `onlyProject` of [issuances.go](../../internal/ci/issuances.go).
+
+### Q-CI-108 · The exchange scope counts the derived principals, the dry run shows the claim groups
+
+Status: **Decided by the development agent** (2026-12-09, when R-CI-024's exchange was built) — selected from the options below; it
+stands until the owner objects.
+
+Context: the exchange narrows a requested `scope` against what the token's policies give and lists the granted items (R-CI-007).
+Open were whether the derived principals count there, and what the dry run (R-CI-019) shows of them.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The scope counts the claim groups and the active accounts with their groups and their accounts of a repository, under the contribution's caps and `DerivedReadOnly`; the user does not narrow it; the dry run renders the claim groups and shows each outcome (chosen) | A job can request what an account gives; the dry run says which names count and why | The scope and the use time agree on what is granted; the user's rights are a use-time bound and may change during the token's life | The granted scope may list an item the triggering user lacks at use time |
+| (b) The scope ignores the derived principals | Less code | — | A job could not request what an account gives |
+| (c) The dry run also resolves the user and the accounts | More complete | — | The dry run resolves no policy (Q-CI-36) |
+
+**Choice:** (a). The accounts' groups are read in the exchange transaction, since the grant index holds no membership; a disabled
+or deleted account is not read and gives nothing. Capabilities, roles and `manage` never count.
+**Rationale:** what the scope lists should be what the token can be granted; the bound is enforced where every request is decided.
+The development agent would revisit the user term if a granted scope that the user's rights cut later confuses callers.
+**Applied:** R-CI-024, R-CI-007, R-CI-019; `CIScope` of [ci_scope.go](../../internal/authz/ci_scope.go), `liveAccounts` and
+`CiExchangeServiceAccounts`, `dryRunClaimGroups` of [mappings_evaluate.go](../../internal/ci/mappings_evaluate.go).
 
 ## What this does not cover
 

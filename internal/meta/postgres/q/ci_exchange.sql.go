@@ -35,7 +35,7 @@ const ciExchangeInsertIssuance = `-- name: CiExchangeInsertIssuance :exec
 INSERT INTO ci_token_issuances (token_id, issuer_id, mapping_ids, mapping_names, jti, repository_id, repository_path,
                                 tenant_id, run_id, job_id, ref, ref_type, ref_protected, event, environment,
                                 sha, actor_id, actor_login, workflow, claims, grants, requested_scope, granted_scope, cross_project,
-                                issued_at, expires_at, client_ip, user_agent)
+                                issued_at, expires_at, client_ip, user_agent, claim_groups_ignored)
 VALUES ($1::text::uuid, $2::text::uuid, $3::text[]::uuid[], $4::text[],
         NULLIF($5::text, ''), NULLIF($6::text, ''), NULLIF($7::text, ''),
         NULLIF($8::text, ''), NULLIF($9::text, ''), NULLIF($10::text, ''), NULLIF($11::text, ''),
@@ -44,37 +44,38 @@ VALUES ($1::text::uuid, $2::text::uuid, $3::text[]::uuid[], $4::text[],
         NULLIF($18::text, ''), NULLIF($19::text, ''), $20::text::jsonb, $21::text::jsonb,
         NULLIF($22::text, ''), $23::text, $24::boolean, now(),
         to_timestamp($25::bigint / 1000000.0), NULLIF($26::text, '')::inet,
-        NULLIF($27::text, ''))
+        NULLIF($27::text, ''), NULLIF($28::text, '')::jsonb)
 `
 
 type CiExchangeInsertIssuanceParams struct {
-	TokenID        string
-	IssuerID       string
-	MappingIds     []string
-	MappingNames   []string
-	Jti            string
-	RepositoryID   string
-	RepositoryPath string
-	TenantID       string
-	RunID          string
-	JobID          string
-	Ref            string
-	RefType        string
-	RefProtected   string
-	Event          string
-	Environment    string
-	Sha            string
-	ActorID        string
-	ActorLogin     string
-	Workflow       string
-	Claims         string
-	Grants         string
-	RequestedScope string
-	GrantedScope   string
-	CrossProject   bool
-	ExpiresUs      int64
-	ClientIp       string
-	UserAgent      string
+	TokenID            string
+	IssuerID           string
+	MappingIds         []string
+	MappingNames       []string
+	Jti                string
+	RepositoryID       string
+	RepositoryPath     string
+	TenantID           string
+	RunID              string
+	JobID              string
+	Ref                string
+	RefType            string
+	RefProtected       string
+	Event              string
+	Environment        string
+	Sha                string
+	ActorID            string
+	ActorLogin         string
+	Workflow           string
+	Claims             string
+	Grants             string
+	RequestedScope     string
+	GrantedScope       string
+	CrossProject       bool
+	ExpiresUs          int64
+	ClientIp           string
+	UserAgent          string
+	ClaimGroupsIgnored string
 }
 
 // The issuance record (R-CI-020), in the transaction that inserts the token row. claims and grants
@@ -108,6 +109,7 @@ func (q *Queries) CiExchangeInsertIssuance(ctx context.Context, arg CiExchangeIn
 		arg.ExpiresUs,
 		arg.ClientIp,
 		arg.UserAgent,
+		arg.ClaimGroupsIgnored,
 	)
 	return err
 }
@@ -163,6 +165,81 @@ func (q *Queries) CiExchangeRestoredAt(ctx context.Context) (int64, error) {
 	var restored_us int64
 	err := row.Scan(&restored_us)
 	return restored_us, err
+}
+
+const ciExchangeServiceAccounts = `-- name: CiExchangeServiceAccounts :many
+SELECT p.id::text AS id,
+       COALESCE(array_agg(DISTINCT g.group_id::text) FILTER (WHERE g.group_id IS NOT NULL), '{}')::text[] AS groups
+  FROM principal p
+  LEFT JOIN group_membership g ON g.member_id = p.id
+ WHERE p.kind = 'service_account' AND p.status = 'active' AND p.id::text = ANY($1::text[])
+ GROUP BY p.id
+`
+
+type CiExchangeServiceAccountsRow struct {
+	ID     string
+	Groups []string
+}
+
+// The active service accounts among a bundle's (R-CI-024, Q-CI-108), each with the groups it is a member of: the exchange's
+// scope counts what they give now. A disabled or deleted account is not returned and gives nothing.
+func (q *Queries) CiExchangeServiceAccounts(ctx context.Context, ids []string) ([]CiExchangeServiceAccountsRow, error) {
+	rows, err := q.db.Query(ctx, ciExchangeServiceAccounts, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiExchangeServiceAccountsRow{}
+	for rows.Next() {
+		var i CiExchangeServiceAccountsRow
+		if err := rows.Scan(&i.ID, &i.Groups); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ciExchangeTriggeringUser = `-- name: CiExchangeTriggeringUser :many
+SELECT i.user_id::text AS user_id, p.status
+  FROM user_identity i JOIN principal p ON p.id = i.user_id
+ WHERE i.issuer = $1::text AND i.subject = $2::text
+`
+
+type CiExchangeTriggeringUserParams struct {
+	Issuer  string
+	Subject string
+}
+
+type CiExchangeTriggeringUserRow struct {
+	UserID string
+	Status string
+}
+
+// The user who triggered the job (R-CI-024, Q-CI-105): the user whose login identity is (the login provider's issuer, the job's
+// actor ID), with the status of its principal; no row when no user has that identity. (issuer, subject) is unique, so the
+// provider's ID is not compared; a pending link has no subject and matches nothing.
+func (q *Queries) CiExchangeTriggeringUser(ctx context.Context, arg CiExchangeTriggeringUserParams) ([]CiExchangeTriggeringUserRow, error) {
+	rows, err := q.db.Query(ctx, ciExchangeTriggeringUser, arg.Issuer, arg.Subject)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CiExchangeTriggeringUserRow{}
+	for rows.Next() {
+		var i CiExchangeTriggeringUserRow
+		if err := rows.Scan(&i.UserID, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const ciExchangeUseJTI = `-- name: CiExchangeUseJTI :one

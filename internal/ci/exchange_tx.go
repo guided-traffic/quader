@@ -24,8 +24,8 @@ import (
 // SHARE and the versions compared with what the replica's copies hold, which confirms the selection made on the copy
 // before the transaction; on a mismatch the second validation against the re-read issuer (R-CI-004 steps 5 to 9,
 // with the key set already held) and the evaluation of the mapping set read from PostgreSQL FOR SHARE; the restore
-// cut-off; the jti; the selection's failure, the bundle, the scope, the lifetimes (Q-CI-47), the token row, the
-// issuance record and ci.exchange.succeeded. Everything between the statements is
+// cut-off; the jti; the selection's failure, the derived grants (R-CI-024, exchange_derived.go), the bundle, the scope,
+// the lifetimes (Q-CI-47), the token row, the issuance record and ci.exchange.succeeded. Everything between the statements is
 // computed in memory: no Valkey, issuer or other service is called (R-ARCH-019). Any failure rolls the
 // transaction back, so a refused or failed exchange leaves no trace of its jti.
 
@@ -37,6 +37,10 @@ type exchangeQueries interface {
 	CiExchangeRestoredAt(ctx context.Context) (int64, error)
 	CiExchangeUseJTI(ctx context.Context, arg q.CiExchangeUseJTIParams) (int32, error)
 	CiExchangeInsertIssuance(ctx context.Context, arg q.CiExchangeInsertIssuanceParams) error
+	// The statements of the grants derived from the job's subject (exchange_derived.go, R-CI-024).
+	CiExchangeTriggeringUser(ctx context.Context, arg q.CiExchangeTriggeringUserParams) ([]q.CiExchangeTriggeringUserRow, error)
+	CiGroupsByName(ctx context.Context, names []string) ([]q.CiGroupsByNameRow, error)
+	CiExchangeServiceAccounts(ctx context.Context, ids []string) ([]q.CiExchangeServiceAccountsRow, error)
 }
 
 // pgQueries is the statements of the PostgreSQL store on the exchange's transaction.
@@ -127,7 +131,11 @@ func (s *ExchangeService) inTx(ctx context.Context, tx meta.Tx, req ExchangeRequ
 	if ev.sel.Failure != "" {
 		return issued{}, refuse(ev.sel.Failure, ev.sel.Detail)
 	}
-	return s.mint(ctx, tx, qs, req, p, row, v, ev.sel)
+	sel, err := s.resolveDerived(ctx, qs, row, v.Claims, ev.sel)
+	if err != nil {
+		return issued{}, err
+	}
+	return s.mint(ctx, tx, qs, req, p, row, v, sel)
 }
 
 // evaluateCached confirms the selection made on the replica's copy before the transaction (Q-CI-49) against the
@@ -273,7 +281,11 @@ func (s *ExchangeService) mint(ctx context.Context, tx meta.Tx, qs exchangeQueri
 		names = append(names, c.Mapping.ShortName())
 	}
 	// Step 8, the scope, before step 9, the lifetime (R-CI-007's order).
-	sc, ee := narrow(f, p.items, s.o.Grants.CIScope(&f))
+	accounts, err := liveAccounts(ctx, qs, sel.Contributions)
+	if err != nil {
+		return issued{}, err
+	}
+	sc, ee := narrow(f, p.items, s.o.Grants.CIScope(&f, accounts))
 	if ee != nil {
 		return issued{}, ee
 	}
@@ -308,7 +320,7 @@ func (s *ExchangeService) mint(ctx context.Context, tx meta.Tx, qs exchangeQueri
 	if err != nil {
 		return issued{}, err
 	}
-	if err := s.record(ctx, tx, qs, req, row, v, id, sc, owner, names, snapshot, tok, ttl); err != nil {
+	if err := s.record(ctx, tx, qs, req, row, v, id, sc, owner, names, snapshot, tok, ttl, sel.Contributions); err != nil {
 		return issued{}, err
 	}
 	return issued{res: ExchangeResult{
@@ -330,15 +342,20 @@ func description(issuer, jobID string) string {
 }
 
 // record writes the issuance record (R-CI-020) beside the token row and ci.exchange.succeeded, both in the
-// transaction. The record's expiry is the token row's; its columns are the normalised identity (R-CI-031).
+// transaction. The record's expiry is the token row's; its columns are the normalised identity (R-CI-031) and the claim
+// groups the contributions ignored (R-CI-024, Q-CI-107).
 func (s *ExchangeService) record(ctx context.Context, tx meta.Tx, qs exchangeQueries, req ExchangeRequest, row Issuer, v subject.Verified, id claims.Identity, sc scoped,
-	owner Mapping, names []string, snapshot map[string]any, tok token.CITIssued, ttl time.Duration,
+	owner Mapping, names []string, snapshot map[string]any, tok token.CITIssued, ttl time.Duration, cs []Contribution,
 ) error {
 	claimsJSON, err := json.Marshal(snapshot)
 	if err != nil {
 		return err
 	}
 	grants, err := json.Marshal(sc.bundle)
+	if err != nil {
+		return err
+	}
+	ignored, ignoredCount, err := ignoredRecord(cs)
 	if err != nil {
 		return err
 	}
@@ -349,7 +366,7 @@ func (s *ExchangeService) record(ctx context.Context, tx meta.Tx, qs exchangeQue
 		Event: id.Event, Environment: id.Environment, Sha: id.SHA, ActorID: id.ActorID,
 		ActorLogin: id.ActorLogin, Workflow: id.Workflow, Claims: string(claimsJSON), Grants: string(grants), RequestedScope: req.Scope,
 		GrantedScope: sc.granted, CrossProject: sc.bundle.CrossProject, ExpiresUs: tok.ExpiresAt.UnixMicro(),
-		ClientIp: req.Source.ClientAddr, UserAgent: boundedAgent(req.Source.UserAgent),
+		ClientIp: req.Source.ClientAddr, UserAgent: boundedAgent(req.Source.UserAgent), ClaimGroupsIgnored: ignored,
 	}); err != nil {
 		return err
 	}
@@ -357,6 +374,7 @@ func (s *ExchangeService) record(ctx context.Context, tx meta.Tx, qs exchangeQue
 		"tokenId": tok.ID, "issuer": row.Name, "mappings": sc.bundle.Mappings, "claims": snapshot, "grantedScope": sc.granted,
 		"ttlSeconds": int64(ttl / time.Second), "crossProject": sc.bundle.CrossProject,
 	}
+	derivedDetails(sc.bundle, ignoredCount, d)
 	if req.Scope != "" {
 		d["requestedScope"] = req.Scope
 	}

@@ -170,16 +170,17 @@ func projectHiddenClaims() []string {
 // grants bundle and the cross-project flag follow the kept contributions. The two scope strings are left out: they
 // list the items of every tier and cannot be rebuilt from one tier's contributions (the kept inline grants show what
 // the project's mapping gave). The person, the subject token's ID and the client are left out of the record and of the
-// claim snapshot.
+// claim snapshot; so are the triggering user a kept contribution is bound to and the ignored claim groups (Q-CI-107).
 func onlyProject(is Issuance, tier string) Issuance {
 	var keep claims.Frozen
 	keep.Version, keep.Issuer, keep.IssuerID = is.Grants.Version, is.Grants.Issuer, is.Grants.IssuerID
 	keep.RepositoryID, keep.RepositoryPath, keep.CrossProject = is.Grants.RepositoryID, is.Grants.RepositoryPath, is.Grants.CrossProject
-	is.MappingIDs, is.MappingNames = nil, nil
+	is.MappingIDs, is.MappingNames, is.ClaimGroupsIgnored = nil, nil, nil
 	for _, m := range is.Grants.Contributions {
 		if m.Tier != tier {
 			continue
 		}
+		m.TriggeringUser = nil
 		keep.Add(m)
 		is.MappingIDs = append(is.MappingIDs, m.ID)
 		is.MappingNames = append(is.MappingNames, mappingName(m.Ref))
@@ -346,6 +347,7 @@ func issuanceOf(r q.CiIssuanceListRow) Issuance {
 	// than failing the list (the token's use decodes its own copy and fails closed).
 	_ = json.Unmarshal(r.Claims, &is.Claims)
 	_ = json.Unmarshal(r.Grants, &is.Grants)
+	_ = json.Unmarshal(r.ClaimGroupsIgnored, &is.ClaimGroupsIgnored) // JSON null: none ignored
 	return is
 }
 

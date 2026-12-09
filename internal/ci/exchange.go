@@ -16,6 +16,7 @@ import (
 //	exchange_service.go  the service, its options and the order of R-CI-007
 //	exchange_request.go  step 1: the parameters
 //	exchange_tx.go       the one transaction: the re-read, the restore cut-off, the jti, steps 4 to 10
+//	exchange_derived.go  the grants derived from the job's subject (R-CI-024): the triggering user, the claim groups
 //	exchange_scope.go    the scope narrowing and the answer's `scope`
 //	exchange_denials.go  the per-replica aggregation of the denial events (R-CI-021)
 //	ttl.go               the lifetime formula (R-CI-016), shared with the dry run
@@ -91,8 +92,11 @@ func (r ExchangeResult) String() string {
 type ExchangeError struct {
 	Reason      Reason
 	Description string
-	RetryAfter  time.Duration
-	Err         error
+	// Detail narrows the reason for the audit event ci.exchange.denied, never for the body: the details of a tier that the
+	// triggering user fails (R-CI-024, Q-CI-105). "" for none.
+	Detail     string
+	RetryAfter time.Duration
+	Err        error
 }
 
 // Error implements error.

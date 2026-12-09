@@ -27,10 +27,10 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `auth.logout` | after the request | `rp_initiated`, `session_id` |
 | `auth.registry_token.denied` | after the request | `count`, `credential`, `reason`, `repeat_of` |
 | `auth.session.ended` | with the change | `count`, `provider`, `reason`, `session_ids`, `withdrawn_count`, `withdrawn_ids` |
-| `ci.exchange.denied` | after the request | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |
-| `ci.exchange.repeated` | after the request | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |
-| `ci.exchange.replayed` | after the request | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |
-| `ci.exchange.succeeded` | with the change | `claims`, `count`, `crossProject`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `tokenId`, `ttlSeconds` |
+| `ci.exchange.denied` | after the request | `claimGroups`, `claimGroupsIgnored`, `claims`, `count`, `crossProject`, `detail`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `serviceAccounts`, `tokenId`, `triggeringUserBound`, `ttlSeconds` |
+| `ci.exchange.repeated` | after the request | `claimGroups`, `claimGroupsIgnored`, `claims`, `count`, `crossProject`, `detail`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `serviceAccounts`, `tokenId`, `triggeringUserBound`, `ttlSeconds` |
+| `ci.exchange.replayed` | after the request | `claimGroups`, `claimGroupsIgnored`, `claims`, `count`, `crossProject`, `detail`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `serviceAccounts`, `tokenId`, `triggeringUserBound`, `ttlSeconds` |
+| `ci.exchange.succeeded` | with the change | `claimGroups`, `claimGroupsIgnored`, `claims`, `count`, `crossProject`, `detail`, `exchangeCount`, `grantedScope`, `iss`, `issuer`, `jti`, `kid`, `mappings`, `reason`, `repeatOf`, `requestedScope`, `serviceAccounts`, `tokenId`, `triggeringUserBound`, `ttlSeconds` |
 | `ci.keys.refresh_failed` | with the change | `changed`, `errorClass`, `host`, `httpStatus`, `issuer`, `kids`, `trigger` |
 | `ci.keys.refreshed` | with the change | `changed`, `errorClass`, `host`, `httpStatus`, `issuer`, `kids`, `trigger` |
 | `cli_login.approved` | with the change | `client`, `kind`, `registry`, `requestedAddress`, `scope`, `selfRotatable`, `ttlSeconds` |

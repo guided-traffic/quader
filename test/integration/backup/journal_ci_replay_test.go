@@ -45,7 +45,11 @@ func newCIServices(t *testing.T, s *twinSide) ciServices {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mappings, err := ci.NewMappings(ci.MappingsOptions{DB: s.db, Changes: s.changes, Recorder: s.rec, Revoker: revoker, Config: cfg, BaseURL: "https://quader.example.com"})
+	// The login provider gitlab-sso has gitlab-g's issuer, so a mapping of gitlab-g can bind its jobs to the triggering user.
+	login := func(p string) (string, bool) { return "https://gitlab-g.example.com", p == "gitlab-sso" }
+	mappings, err := ci.NewMappings(ci.MappingsOptions{
+		DB: s.db, Changes: s.changes, Recorder: s.rec, Revoker: revoker, Config: cfg, BaseURL: "https://quader.example.com", LoginIssuer: login,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,6 +196,14 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 	svc.issuer(t, "gitlab-e")
 	svc.mapping(t, "gitlab-e", ci.MappingInput{Name: "e-first", Priority: 10, Grants: readGrant("web/npm-internal"), Match: node(t, `{"all": [{"claim": "namespace_id", "equals": "1"}]}`)})
 	svc.mapping(t, "gitlab-e", ci.MappingInput{Name: "e-second", Priority: 20, Grants: readGrant("web/npm-internal"), Match: node(t, `{"all": [{"claim": "namespace_id", "equals": "2"}]}`)})
+	// Issuer G: a mapping bound to the triggering user (R-CI-024), whose deploy is removed after t.
+	svc.issuer(t, "gitlab-g")
+	bound := publishGrant()
+	bound.Policies, bound.TriggeringUser = nil, &claims.TriggeringUser{LoginProvider: "gitlab-sso"}
+	svc.mapping(t, "gitlab-g", ci.MappingInput{
+		Name: "g-bound", Priority: 10, Grants: bound,
+		Match: node(t, `{"all": [{"claim": "namespace_id", "equals": "4711"}, {"claim": "ref_protected", "equals": true}]}`),
+	})
 	src.close()
 	tw.snapshot() // t
 
@@ -235,6 +247,7 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 	if err := svc.issuers.Delete(ctx, ciAdmin, "gitlab-e", true, errs.AnyRevision); err != nil {
 		t.Fatal(err)
 	}
+	svc.replaceMapping(t, "gitlab-g", "g-bound", func(in *ci.MappingInput) { in.Grants.Inline[0].Actions = []claims.Action{claims.Read} })
 	store := newMemStore()
 	src.ship(store)
 	src.close()
@@ -337,6 +350,18 @@ func TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase(t *testin
 			if exists, on, _ := rst.mappingRow("gitlab-e", name); !exists || on {
 				t.Errorf("%s must exist and be disabled", name)
 			}
+		}
+	})
+	t.Run("R-CI-024 a narrowing of a mapping bound to the triggering user passes the save rules of the replay and is applied", func(t *testing.T) {
+		if o := got["ci.mapping.updated gitlab-g/g-bound"]; !slices.Equal(o, []journal.Outcome{journal.Applied}) {
+			t.Errorf("g-bound: %v, want applied: the replay knows no login provider and must not refuse triggering_user", o)
+		}
+		m, err := rsvc.mappings.Get(ctx, "gitlab-g", "g-bound")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tu := m.Grants.TriggeringUser; !m.Enabled || tu == nil || tu.LoginProvider != "gitlab-sso" || !slices.Equal(m.Grants.Inline[0].Actions, []claims.Action{claims.Read}) {
+			t.Errorf("g-bound = enabled %v, triggering user %+v, actions %v: enabled, still bound, deploy gone", m.Enabled, tu, m.Grants.Inline[0].Actions)
 		}
 	})
 	t.Run("R-CI-035 a withdrawal of an issuer's availability is replayed: the restore does not offer it to projects again", func(t *testing.T) {

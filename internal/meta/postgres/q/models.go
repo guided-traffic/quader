@@ -661,34 +661,35 @@ type CiSubjectTokenUse struct {
 }
 
 type CiTokenIssuance struct {
-	TokenID        pgtype.UUID
-	IssuerID       pgtype.UUID
-	MappingIds     []pgtype.UUID
-	MappingNames   []string
-	Jti            pgtype.Text
-	RepositoryID   pgtype.Text
-	RepositoryPath pgtype.Text
-	TenantID       pgtype.Text
-	RunID          pgtype.Text
-	JobID          pgtype.Text
-	Ref            pgtype.Text
-	RefType        pgtype.Text
-	RefProtected   pgtype.Bool
-	Event          pgtype.Text
-	Environment    pgtype.Text
-	Sha            pgtype.Text
-	ActorID        pgtype.Text
-	ActorLogin     pgtype.Text
-	Claims         json.RawMessage
-	Grants         json.RawMessage
-	RequestedScope pgtype.Text
-	GrantedScope   string
-	CrossProject   bool
-	IssuedAt       pgtype.Timestamptz
-	ExpiresAt      pgtype.Timestamptz
-	ClientIp       *netip.Addr
-	UserAgent      pgtype.Text
-	Workflow       pgtype.Text
+	TokenID            pgtype.UUID
+	IssuerID           pgtype.UUID
+	MappingIds         []pgtype.UUID
+	MappingNames       []string
+	Jti                pgtype.Text
+	RepositoryID       pgtype.Text
+	RepositoryPath     pgtype.Text
+	TenantID           pgtype.Text
+	RunID              pgtype.Text
+	JobID              pgtype.Text
+	Ref                pgtype.Text
+	RefType            pgtype.Text
+	RefProtected       pgtype.Bool
+	Event              pgtype.Text
+	Environment        pgtype.Text
+	Sha                pgtype.Text
+	ActorID            pgtype.Text
+	ActorLogin         pgtype.Text
+	Claims             json.RawMessage
+	Grants             json.RawMessage
+	RequestedScope     pgtype.Text
+	GrantedScope       string
+	CrossProject       bool
+	IssuedAt           pgtype.Timestamptz
+	ExpiresAt          pgtype.Timestamptz
+	ClientIp           *netip.Addr
+	UserAgent          pgtype.Text
+	Workflow           pgtype.Text
+	ClaimGroupsIgnored json.RawMessage
 }
 
 type ClamavVersion struct {

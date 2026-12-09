@@ -23,6 +23,7 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
        COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
        COALESCE(s.workflow, '')::text AS workflow,
        s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
+       COALESCE(s.claim_groups_ignored, 'null'::jsonb) AS claim_groups_ignored,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
        COALESCE(extract(epoch FROM t.revoked_at) * 1000000, 0)::bigint AS revoked_us, st.state::text AS state
@@ -156,6 +157,7 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
        COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
        COALESCE(s.workflow, '')::text AS workflow,
        s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
+       COALESCE(s.claim_groups_ignored, 'null'::jsonb) AS claim_groups_ignored,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
        COALESCE(extract(epoch FROM t.revoked_at) * 1000000, 0)::bigint AS revoked_us, st.state::text AS state
@@ -181,6 +183,7 @@ SELECT s.token_id::text AS token_id, i.name AS issuer, s.issuer_id::text AS issu
        COALESCE(s.sha, '')::text AS sha, COALESCE(s.actor_id, '')::text AS actor_id, COALESCE(s.actor_login, '')::text AS actor_login,
        COALESCE(s.workflow, '')::text AS workflow,
        s.claims, s.grants, COALESCE(s.requested_scope, '')::text AS requested_scope, s.granted_scope, s.cross_project,
+       COALESCE(s.claim_groups_ignored, 'null'::jsonb) AS claim_groups_ignored,
        (extract(epoch FROM s.issued_at) * 1000000)::bigint AS issued_us, (extract(epoch FROM s.expires_at) * 1000000)::bigint AS expires_us,
        COALESCE(host(s.client_ip), '')::text AS client_ip, COALESCE(s.user_agent, '')::text AS user_agent,
        COALESCE(extract(epoch FROM t.revoked_at) * 1000000, 0)::bigint AS revoked_us, st.state::text AS state
