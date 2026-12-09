@@ -2809,6 +2809,61 @@ async function* registrySizeWalk(page: Page): AsyncGenerator<string> {
   await page.unroute('**/api/v1/upstream-repositories/docker-hub');
 }
 
+/**
+ * The cache of a registry that is off on its page (R-UI-188, Q-REPO-505): nuget.org off with 312 files of 1.5 GiB, opened with #cache
+ * as the list's symbol opens it; the question before the cache is deleted; and the job deleting it in the button's place. The item is
+ * answered in the browser from the server's own, the deletion with a job that runs: the server's cache and queue are not touched. The
+ * controls are found by their place, so the German pass walks it too.
+ */
+async function* registryCacheWalk(page: Page): AsyncGenerator<string> {
+  const item = '**/api/v1/upstream-repositories/nuget-org';
+  const cache = '**/api/v1/projects/upstream/repositories/nuget-org/cache';
+  const id = '0193c4a0-7b1e-7c3a-9f00-00000000c0de';
+  const job = `**/api/v1/system/jobs/${id}`;
+  await page.route(item, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const res = await route.fetch();
+    const body = (await res.json()) as Record<string, unknown>;
+    await route.fulfill({ response: res, body: JSON.stringify({ ...body, state: 'switched-off', storedFiles: 312, storedBytes: 1_610_612_736 }) });
+  });
+  await page.route(cache, (route) =>
+    route.request().method() !== 'DELETE'
+      ? route.fallback()
+      : route.fulfill({
+          status: 202,
+          contentType: 'application/json',
+          headers: { Location: `/api/v1/system/jobs/${id}` },
+          body: JSON.stringify({ job: { id, kind: 'remote-cache-delete', href: `/api/v1/system/jobs/${id}` } }),
+        }),
+  );
+  await page.route(job, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id, kind: 'remote-cache-delete', state: 'running', replica: 'quader-0', enqueuedAt: new Date(Date.now() - 20_000).toISOString(),
+        startedAt: new Date(Date.now() - 18_000).toISOString(), finishedAt: null, attempt: 1, maxAttempts: 3,
+        progress: { done: 120, total: null, unit: 'files' }, result: null, error: null, triggeredBy: null, target: null,
+        href: `/api/v1/system/jobs/${id}`,
+      }),
+    }),
+  );
+  await page.reload();
+  const row = page.locator('main #cache');
+  await expect(row.locator('button.btn-danger')).toBeVisible();
+  yield 'held';
+  await row.locator('button.btn-danger').click();
+  const dialog = page.locator('quader-confirm-dialog');
+  await expect(dialog.locator('.dialog-actions .btn-confirm')).toBeVisible();
+  yield 'question';
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(row.locator('quader-job-progress progress')).toBeVisible();
+  yield 'deleting';
+  await page.unroute(item);
+  await page.unroute(cache);
+  await page.unroute(job);
+}
+
 /** The section without a registry of the installation: the list answered empty (R-UI-195). */
 async function* registryPresetsEmpty(page: Page): AsyncGenerator<string> {
   await page.route('**/api/v1/settings/registry-presets', (route) =>
@@ -5103,6 +5158,10 @@ export const screens: readonly Screen[] = [
   { id: 'admin-upstream-busy', path: '/ui/admin/upstream', kinds: ['admin'], walk: upstreamSwitchBusy, only: narrowAndWide, de: true },
   // The size of the cache in Details beside Virtual, on and off (R-UI-188), in German too.
   { id: 'admin-upstream-registry-size', path: '/ui/admin/upstream/docker-hub', kinds: ['admin'], walk: registrySizeWalk, only: narrowAndWide, de: true },
+  // The cache of a registry that is off (R-UI-188, Q-REPO-505): what it holds and Delete cache, reached by #cache as the list's symbol
+  // leads there; the question; the job deleting it in the button's place. In German too.
+  { id: 'admin-upstream-registry-cache', path: '/ui/admin/upstream/nuget-org#cache', kinds: ['admin'], walk: registryCacheWalk, de: true },
+
   // Docker Hub's account (R-REPO-077, R-UI-188, Q-UI-1160 to Q-UI-1162): none, with the sentence that an account allows more; one the Helm
   // values declare, read-only with its files readable; and one whose Secret is missing on the server, answered in the browser
   // (upstream-accounts.ts).

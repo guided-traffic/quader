@@ -16722,6 +16722,60 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/cache:
+    parameters:
+      - $ref: "#/components/parameters/ProjectKey"
+      - $ref: "#/components/parameters/RepoKey"
+    delete:
+      operationId: deleteRepositoryCache
+      tags: [repositories]
+      summary: Delete the cache of a disabled remote repository
+      description: |
+        Queues the job `remote-cache-delete`, which removes every cached file of a disabled remote repository, whatever its last use,
+        in batches of 500 files as `remote-cache-cleanup` removes the unused ones (R-REPO-045, R-STOR-045, Q-REPO-505), and answers
+        `202` with it. A well-known registry of the project `upstream` is disabled while it is switched off. Each batch takes only the
+        files of a repository that is still remote and disabled, with its row locked against a switch-on, and reads the deletion pause
+        (R-HA-025): a repository enabled meanwhile, or a pause, ends the job with the files left in place (its result says which). The
+        files a stored examination names and the layer that is the image scanning's database in use stay. Every removal is audited as
+        `artifact.deleted` with the caller as actor, and the request as `repository.cache_deleted` with what the cache held. A
+        repository that is not remote answers `400 not_applicable`, an enabled one `409 repository_enabled`, and a deletion that waits or
+        runs `409 cache_delete_running` naming its job (extension `job`). Needs `manage` on the repository or the system administrator
+        role.
+      x-quader-permission:
+        action: manage
+        repository: path.repoKey
+        project: path.projectKey
+      x-quader-idempotency-key: optional
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: The deletion is queued.
+          headers:
+            Location:
+              $ref: "#/components/headers/Location"
+            Idempotency-Replayed:
+              $ref: "#/components/headers/IdempotencyReplayed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobReferenceEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"

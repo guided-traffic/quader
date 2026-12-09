@@ -22,9 +22,16 @@ func (a *App) registerRemoteCacheCleanup(r *jobs.Registry) {
 		spec.Schedule, spec.Disabled = t.Schedule, !t.Enabled
 	}
 	r.RegisterTask(remotecache.TaskName, spec)
+	// The deletion of a disabled remote's cache a person asks for (DELETE …/cache, Q-REPO-505): a job of its own per repository, no
+	// task.
+	r.RegisterKind(remotecache.DeleteKind, remotecache.DeleteKindSpec(
+		a.remoteCacheDelete.handler("remote cache deletion", func(ctx context.Context, d *remotecache.Deleter, run *jobs.Run) error {
+			return d.Run(ctx, run)
+		})))
 }
 
-// startRemoteCacheCleanup builds the cleaner on a replica that claims jobs, with its counter. The item store and the repositories are
+// startRemoteCacheCleanup builds the cleaner, with its counter, and the deleter of a disabled remote's cache on a replica that claims
+// jobs. The counter is the cleanup's alone: a deletion a person asks for is audited and its job says what it removed. The item store and the repositories are
 // built later, so it asks for them when a run starts.
 func (a *App) startRemoteCacheCleanup(in infra) error {
 	removed := a.tele.metrics.NewCounterVec("quader_remote_cache_files_removed_total",
@@ -43,6 +50,19 @@ func (a *App) startRemoteCacheCleanup(in infra) error {
 		return err
 	}
 	a.remoteCache.set(c)
+	d, err := remotecache.NewDeleter(remotecache.DeleterOptions{
+		DB: in.db, Repos: lateRepositories{a}, Log: a.log.With("component", remotecache.DeleteKind),
+		Items: func() remotecache.Remover {
+			if s, ok := a.itemStore.get(); ok {
+				return s
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		return err
+	}
+	a.remoteCacheDelete.set(d)
 	return nil
 }
 
@@ -56,4 +76,11 @@ func (l lateRepositories) List(ctx context.Context) ([]repository.Repository, er
 		return r.List(ctx)
 	}
 	return nil, errNoRepositories
+}
+
+func (l lateRepositories) ByID(ctx context.Context, id int64) (repository.Repository, error) {
+	if r := l.a.Repositories(); r != nil {
+		return r.ByID(ctx, id)
+	}
+	return repository.Repository{}, errNoRepositories
 }

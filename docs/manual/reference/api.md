@@ -565,7 +565,7 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 Repository configuration (create, read, update, list, delete) and the format catalog.
 
 <details>
-<summary>25 operations</summary>
+<summary>26 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -585,6 +585,7 @@ Repository configuration (create, read, update, list, delete) and the format cat
 | The guide of a format for one class and client | `GET` `/api/v1/formats/{format}/guide` | Anyone |
 | Invalidate the cached metadata or misses of a remote or virtual repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/invalidate` | `manage` on the repository |
 | List the cache entries of a remote repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/entries` | Signed in |
+| Delete the cache of a disabled remote repository | `DELETE` `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache` | `manage` on the repository |
 | Test the saved upstream of a remote repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test` | `repositories:write-config`, or Owner of the project |
 | Test an upstream configuration that is not saved | `POST` `/api/v1/projects/{projectKey}/upstream-tests` | `repositories:write-config`, or Owner of the project |
 | Read the namespace claims of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/claims` | `read` on the repository |

@@ -29524,6 +29524,12 @@ type GetStatusBadgeParams struct {
 	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
 }
 
+// DeleteRepositoryCacheParams defines parameters for DeleteRepositoryCache.
+type DeleteRepositoryCacheParams struct {
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListCacheEntriesParams defines parameters for ListCacheEntries.
 type ListCacheEntriesParams struct {
 	// PathPrefix Only entries below this path prefix; empty or absent lists all of them.
@@ -33558,6 +33564,9 @@ type ServerInterface interface {
 	// GetStatusBadge A public package's status badge
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge})
 	GetStatusBadge(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, badge string, params GetStatusBadgeParams)
+	// DeleteRepositoryCache Delete the cache of a disabled remote repository
+	// (DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cache)
+	DeleteRepositoryCache(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params DeleteRepositoryCacheParams)
 	// ListCacheEntries List the cache entries of a remote repository
 	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/cache/entries)
 	ListCacheEntries(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string, params ListCacheEntriesParams)
@@ -45517,6 +45526,65 @@ func (siw *ServerInterfaceWrapper) GetStatusBadge(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetStatusBadge(w, r, projectKey, repoKey, badge, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRepositoryCache operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRepositoryCache(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteRepositoryCacheParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRepositoryCache(w, r, projectKey, repoKey, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -61361,6 +61429,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/badges/{badge}", wrapper.GetStatusBadge)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/invalidate", wrapper.InvalidateRepositoryCache)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/entries", wrapper.ListCacheEntries)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/cache", wrapper.DeleteRepositoryCache)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test", wrapper.TestRepositoryUpstream)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/upstream-tests", wrapper.TestUpstream)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings/oci", wrapper.GetOciSettings)

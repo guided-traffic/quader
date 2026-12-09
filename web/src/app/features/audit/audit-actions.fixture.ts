@@ -188,6 +188,7 @@ export const REGISTERED_AUDIT_ACTIONS: readonly string[] = [
   'remote.sync.resumed',
   'repository.bastion.added',
   'repository.bastion.removed',
+  'repository.cache_deleted',
   'repository.cache_invalidated',
   'repository.claims_changed',
   'repository.created',

@@ -3,6 +3,8 @@ package v1
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -11,17 +13,24 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
+	"github.com/guided-traffic/quader/internal/remotecache"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // The cache operations of remote and virtual repositories: the invalidation of
-// cached metadata and misses (R-OPS-021, R-REPO-045, R-API-024) and the list of the
-// stored entries for diagnosis (R-REPO-032). The invalidate operation declares the
+// cached metadata and misses (R-OPS-021, R-REPO-045, R-API-024), the list of the
+// stored entries for diagnosis (R-REPO-032) and the deletion of a disabled remote's
+// cache (Q-REPO-505), which declares manage as the invalidation does. The invalidate operation declares the
 // repository action manage, which the shared step decides before the handler runs.
 // The list is open to a holder of repositories:read-config or of manage, a
 // disjunction the declaration forms cannot express, so it declares only that the
@@ -241,4 +250,93 @@ func cacheEntryFilter(lq ListQuery) (invalidation.EntryFilter, error) {
 		f.After = &invalidation.EntryKey{Path: lq.After[0], Variant: lq.After[1]}
 	}
 	return f, nil
+}
+
+// DeleteRepositoryCache implements DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cache (R-REPO-045, Q-REPO-505): it
+// queues the job remote-cache-delete, which removes every cached file of a disabled remote repository in batches, and answers 202
+// with it. A repository that is not remote answers 400 not_applicable, one that serves 409 repository_enabled, and a deletion that
+// waits or runs 409 cache_delete_running naming its job. manage on the repository, or the administrator role, was decided by the
+// shared step. The request and what the cache held are recorded as repository.cache_deleted in the transaction of the job.
+func (s *Server) DeleteRepositoryCache(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKeyText gen.RepoKey, _ gen.DeleteRepositoryCacheParams) {
+	key := qname.Repo{Project: projectKey, Key: repoKeyText}
+	ctx := r.Context()
+	var repo repository.Repository
+	var err error
+	if s.idem == nil || s.o.Repositories.Reader == nil || s.o.API.Queue == nil {
+		err = unavailable("The cache deletion")
+	} else {
+		repo, err = s.o.Repositories.Reader.ByName(ctx, key)
+	}
+	if err == nil {
+		err = cacheDeleteRefusal(repo)
+	}
+	var body []byte
+	if err == nil {
+		body, err = readOptionalBody(w, r, s.bodyLimit())
+	}
+	if err == nil {
+		err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
+			return s.enqueueCacheDelete(ctx, r, tx, repo)
+		}})
+	}
+	if err != nil {
+		httpserver.Problem(w, r, errs.Wrap(err, "api.deleteRepositoryCache"))
+	}
+}
+
+// cacheDeleteRefusal answers why the cache of repo is not deleted: only a remote repository has a cache, and only one that is disabled
+// loses it, since a remote that serves would fetch the files again for the next client (Q-REPO-505).
+func cacheDeleteRefusal(repo repository.Repository) error {
+	switch {
+	case repo.Class != repository.Remote:
+		return errs.E(errs.Invalid, errs.CodeNotApplicable, "The "+string(repo.Class)+" repository "+repo.Name.String()+
+			" has no cache; only a remote repository caches.")
+	case !repo.Disabled:
+		return errs.E(errs.Conflict, errs.CodeRepositoryEnabled, "The remote repository "+repo.Name.String()+
+			" serves, so its cache is not deleted: a client would fetch the files again. Disable it, or switch the registry off, first.")
+	}
+	return nil
+}
+
+// enqueueCacheDelete enqueues the job first, so that a deletion that waits or runs answers 409 before anything is written, then
+// records the request with what the cache holds.
+func (s *Server) enqueueCacheDelete(ctx context.Context, r *http.Request, tx meta.Tx, repo repository.Repository) (Outcome, error) {
+	ptx, ok := postgres.Unwrap(tx)
+	if !ok {
+		return Outcome{}, errors.New("the cache deletion needs a transaction of internal/meta/postgres")
+	}
+	actor := ActorFrom(httpserver.PrincipalFrom(ctx))
+	res, err := s.o.API.Queue.Enqueue(ctx, tx, jobs.EnqueueSpec{
+		Kind: remotecache.DeleteKind, DedupKey: remotecache.DeleteKey(repo.NumericID()),
+		Args:       remotecache.DeleteArgs{RepoID: repo.NumericID(), Key: repo.Name.String(), Actor: actor},
+		TargetKind: "repository", TargetKey: repo.Name.String(), CreatedBy: callerID(ctx),
+	})
+	if err != nil {
+		return Outcome{}, err
+	}
+	ref := jobReference(res.Job.ID, res.Job.Kind, res.Job.State)
+	if !res.Created {
+		return Outcome{}, errs.E(errs.Conflict, errs.CodeCacheDeleteRunning,
+			"A deletion of the cache of "+strconv.Quote(repo.Name.String())+" is queued or running: job "+res.Job.ID+".", errs.WithExtension("job", ref))
+	}
+	held, err := q.New(ptx).RemoteCacheStored(ctx, repo.NumericID())
+	if err != nil {
+		return Outcome{}, err
+	}
+	details, err := json.Marshal(map[string]any{"files": held.Files, "bytes": held.LogicalBytes, "job": res.Job.ID})
+	if err != nil {
+		return Outcome{}, err
+	}
+	if err := s.recorder().RecordTx(ctx, tx, audit.Event{
+		Type: audit.EventRepositoryCacheDeleted, Actor: actor, Outcome: audit.Success, Source: auditSource(r),
+		Subject:    audit.Subject{Kind: "repository", ID: repo.ID, Name: repo.Name.String()},
+		Repository: repo.Name.String(), Project: repo.Name.Project, Details: details,
+	}); err != nil {
+		return Outcome{}, err
+	}
+	return Outcome{
+		Status: http.StatusAccepted,
+		Header: map[string]string{"Location": jobLocation(r, res.Job.ID)},
+		Body:   gen.JobReferenceEnvelope{Job: ref},
+	}, nil
 }

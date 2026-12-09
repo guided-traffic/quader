@@ -375,6 +375,8 @@ export function auditActionLabel(action: string): string {
       return $localize`:@@audit.action.repository.bastion.removed:Repository no longer distributed through a Bastion`;
     case 'repository.cache_invalidated':
       return $localize`:@@audit.action.repository.cache_invalidated:Repository cache invalidated`;
+    case 'repository.cache_deleted':
+      return $localize`:@@audit.action.repository.cache_deleted:Repository cache deleted`;
     case 'repository.claims_changed':
       return $localize`:@@audit.action.repository.claims_changed:Repository's package claims changed`;
     case 'repository.created':

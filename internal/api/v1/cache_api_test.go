@@ -397,3 +397,29 @@ func TestCacheAPI(t *testing.T) {
 		}
 	})
 }
+
+// TestR_REPO_045_OnlyADisabledRemoteHasItsCacheDeleted: a local or virtual repository has no cache (400 not_applicable), a remote that
+// serves would fetch the files again (409 repository_enabled), and the cache of a disabled remote is deleted.
+func TestR_REPO_045_OnlyADisabledRemoteHasItsCacheDeleted(t *testing.T) {
+	name := qname.Repo{Project: "web", Key: "npm-remote"}
+	for _, c := range []struct {
+		class    repository.Class
+		disabled bool
+		status   int
+		code     string
+	}{
+		{repository.Local, true, 400, errs.CodeNotApplicable},
+		{repository.Virtual, true, 400, errs.CodeNotApplicable},
+		{repository.Remote, false, 409, errs.CodeRepositoryEnabled},
+		{repository.Remote, true, 0, ""},
+	} {
+		err := cacheDeleteRefusal(repository.Repository{Name: name, Class: c.class, Disabled: c.disabled})
+		e, ok := errs.As(err)
+		switch {
+		case c.code == "" && err != nil:
+			t.Errorf("%s, disabled %v: %v, want no refusal", c.class, c.disabled, err)
+		case c.code != "" && (!ok || e.Code != c.code || e.Status() != c.status):
+			t.Errorf("%s, disabled %v: %v, want %d %s", c.class, c.disabled, err, c.status, c.code)
+		}
+	}
+}

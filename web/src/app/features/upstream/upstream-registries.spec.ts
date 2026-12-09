@@ -244,7 +244,7 @@ function statusCases(a: FakeUpstreamApi): void {
 
 describe('Upstream registries: the column Status (R-UI-187)', () => {
   const symbols = (root: HTMLElement, name: string): string[] =>
-    [...row(root, name).querySelectorAll<HTMLElement>('td.status-cell [role="img"]')].map((s) => s.getAttribute('aria-label') ?? '');
+    [...row(root, name).querySelectorAll<HTMLElement>('td.status-cell [role="img"], td.status-cell a[data-testid]')].map((s) => s.getAttribute('aria-label') ?? '');
 
   it('R-UI-187 every column but Registry stands at the end, the switch alone says the state and no pill widens its column', async () => {
     const { root } = await render({ setup: statusCases });
@@ -275,12 +275,12 @@ describe('Upstream registries: the column Status (R-UI-187)', () => {
     ]);
     // Off with a cache: how much it takes.
     expect(symbols(root, 'nuget.org')).toEqual([
-      'Off, and its cache still holds 12\u00a0files of 1.5\u00a0GiB. They take storage and could be deleted; switched on, the registry serves them again.',
+      "Off, and its cache still holds 12\u00a0files of 1.5\u00a0GiB. They take storage and can be deleted on the registry's page; switched on, the registry serves them again.",
     ]);
     // Both, one virtual repository and one file.
     expect(symbols(root, 'Debian')).toEqual([
       'Off: the virtual repository web/apt-all lists it and gets nothing from it until it is on.',
-      'Off, and its cache still holds 1\u00a0file of 2.0\u00a0KiB. It takes storage and could be deleted; switched on, the registry serves it again.',
+      "Off, and its cache still holds 1\u00a0file of 2.0\u00a0KiB. It takes storage and can be deleted on the registry's page; switched on, the registry serves it again.",
     ]);
     // Never switched on and listed: the same hint; on and listed: none.
     expect(symbols(root, 'GitHub (ghcr.io)')).toEqual(['Off: the virtual repository web/oci-all lists it and gets nothing from it until it is on.']);
@@ -306,6 +306,17 @@ describe('Upstream registries: the column Status (R-UI-187)', () => {
     expect(described).toEqual([
       'Symbols that explain themselves on hover: the Bastions that distribute the registry; virtual repositories that get nothing from it while it is off; cached artifacts it still holds while it is off.',
     ]);
+  });
+
+  it("R-UI-187 the cache's symbol leads a writer to the registry's line Cache, and stays a symbol for a reader", async () => {
+    const writer = await render({ setup: statusCases });
+    const link = row(writer.root, 'nuget.org').querySelector<HTMLAnchorElement>('a[data-testid="status-off-stored"]')!;
+    expect(link.getAttribute('href')).toBe('/admin/upstream/nuget-org#cache');
+    expect(link.getAttribute('aria-label')).toContain("can be deleted on the registry's page");
+    await expectAccessible(writer.root);
+    const reader = await render({ capabilities: ['settings:read'], setup: statusCases });
+    expect(row(reader.root, 'nuget.org').querySelector('a[data-testid="status-off-stored"]')).toBeNull();
+    expect(row(reader.root, 'nuget.org').querySelector('[role="img"][data-testid="status-off-stored"]')).not.toBeNull();
   });
 
   it('R-UI-187 R-STOR-049 the column Size shows the gross size each registry\'s cache holds, on or off, the exact bytes its title', async () => {

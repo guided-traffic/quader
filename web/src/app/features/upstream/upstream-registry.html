@@ -185,9 +185,29 @@
               }
               <!-- The switch says on and off; beside it only the hints of the list's column Status that off brings (R-UI-187): the
                    level below carries the Bastion's tower. -->
-              <quader-upstream-status [registry]="r" [bastion]="false" />
+              <quader-upstream-status [registry]="r" [bastion]="false" [link]="false" />
             </div>
           </div>
+          <!-- The cache of a registry that is off (Q-REPO-505, R-UI-188): what it holds and Delete cache, with a question, for a writer;
+               the list's symbol inventory_2 leads here with #cache. While the job runs its progress stands in the button's place. -->
+          @if (cacheShown()) {
+            <div class="field cache-row" id="cache">
+              <span class="field-label" i18n="@@wellknown.cache.label">Cache</span>
+              @if (cacheJob(); as id) {
+                <quader-job-progress [jobId]="id" [label]="cacheProgress" (finished)="cacheEnded()" />
+              } @else {
+                <p class="hint">{{ cacheHeld(r) }}</p>
+                @if (cacheError(); as e) {
+                  <quader-error-notice [error]="e" />
+                }
+                <div>
+                  <button class="btn btn-danger" type="button" [disabled]="busy() !== null" [quaderBusy]="busy() === 'cache'" (click)="deleteCache()" i18n="@@wellknown.cache.delete">
+                    Delete cache
+                  </button>
+                </div>
+              }
+            </div>
+          }
           <div class="field">
             <label class="field-label" for="wk-level" i18n="@@repo.visibility.level">Visibility level</label>
             <div class="level-row">

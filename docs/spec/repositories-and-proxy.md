@@ -2078,8 +2078,9 @@ repository of another project) holds `wellknown.Kind` and `wellknown.State`, der
   is `internal` already (Q-REPO-388), so there it only switches them on; it sets a level only where an administrator changed one
   before.
 - **What off means.** Nothing is fetched, served, probed in the background (R-REPO-065) or mirrored (a well-known repository is never
-  a mirror, R-REPO-069) for it; what it cached stays stored until the cleanup of R-REPO-046 removes it, and its findings stay as they
-  were. Switching on serves the cache again.
+  a mirror, R-REPO-069) for it; what it cached stays stored until the cleanup of R-REPO-046 removes it, or until an administrator
+  deletes the cache on the registry's page (R-REPO-045, [Q-REPO-505](#q-repo-505--the-cache-of-a-disabled-remote-is-deleted-on-request-by-a-job-and-a-remote-that-serves-keeps-it)),
+  and its findings stay as they were. Switching on serves the cache again.
 - **Across a restore.** Switching off is journaled; switching on widens and is not. A restored installation has every well-known
   repository in the state of the snapshot, or off where a later switch-off was journaled; the reconcile after the restore
   (R-REPO-067) changes no state.
@@ -4463,6 +4464,13 @@ because RMT-026 is. This requirement specifies its semantics and mechanism.
 - Invalidation MUST make the covered metadata entries (scope `metadata`), the covered negative entries
   (`negative`) or both (`all`) count as expired, in constant time regardless of cache size. Artifacts
   are never invalidated, and nothing is deleted.
+- **Deleting the cache** of a disabled remote is an operation of its own: `DELETE
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/cache`, permission `manage`, answers `202` with the job
+  `remote-cache-delete`, which removes every cached file in batches through the item store, stops when the repository serves again
+  or deletions are paused, and keeps the files an examination names and the image scanning's database in use; audit
+  `repository.cache_deleted` for the request and `artifact.deleted` per file with the person as actor. A remote that serves answers
+  `409 repository_enabled`, another class `400 not_applicable`, a deletion that waits or runs `409 cache_delete_running`
+  ([Q-REPO-505](#q-repo-505--the-cache-of-a-disabled-remote-is-deleted-on-request-by-a-job-and-a-remote-that-serves-keeps-it)).
 - A prefix covers a canonical path when it is empty, equal to the path, or equal to its leading
   segments: `@acme` covers `@acme/util` but not `@acmecorp/util`. A prefix is empty or a sequence of
   segments without a leading or trailing slash, without an empty segment, without `.` or `..` as a
@@ -11518,6 +11526,46 @@ reaches the upstream (R-ANS-019); the save checks the endpoint's host only.
 
 **Applied in the spec:** R-REPO-033, [formats/ansible.md](formats/ansible.md) R-ANS-019. Code: `ansibleAuthURL` in
 [delegated.go](../../internal/repository/delegated.go).
+
+### Q-REPO-505 · The cache of a disabled remote is deleted on request, by a job, and a remote that serves keeps it
+
+Status: **Decided by the development agent** on 2026-12-09; it stands until the owner objects. Found with R-UI-011 and R-UI-187: a
+registry that is switched off keeps its cache "until the cleanup removes it", the list's symbol `inventory_2` says it takes storage and
+"could be deleted", and nothing deleted it. The content view offers no delete in a disabled repository (R-UI-011), a well-known remote
+has no unused period by default (R-REPO-046), and the cleanup rules (R-STOR-040) select versions by their rules, not a whole cache.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cache` with `manage`, only for a remote that is disabled; `202` with the job `remote-cache-delete`, which removes every cached file in batches of 500 through the item store as `remote-cache-cleanup` does, the person as the actor of each removal, `repository.cache_deleted` for the request (chosen) | A job per repository (`exclusive`, key `remote-cache-delete:<id>`), checkpointed after each batch | The same removal as the automatic path (the format's hooks, the storage counters, `artifact.deleted` per file); bounded transactions whatever the cache holds; who asked is in the audit trail; the repository's own permission, as the invalidation of R-REPO-045 | One endpoint and one job kind more |
+| (b) The same for a remote that serves | No guard | Also frees storage while on | A client fetches the files again at once; a person who wants that has the cleanup rules and the unused period |
+| (c) A temporary unused period of 0 h and a run of `remote-cache-cleanup` | No new endpoint | Reuses the task | Writes a setting the person did not ask for; the task runs over every repository; it leaves the files a delivery rule allowed recently |
+| (d) Delete the folder `/` through the content API (R-UI-011) | Existing | No new endpoint | A disabled repository refuses every operation of the content view, by design |
+
+**Choice:** (a). **The guard:** each batch reads the repository's row `FOR SHARE` in its transaction and takes files only while the
+repository is still remote, active and disabled, so a switch-on waits for the running batch and the next batch finds nothing: a
+repository that serves again loses no further file, and the job ends with `enabled` in its result. Each batch reads the deletion pause
+(R-HA-025) as the cleanup does; a pause ends the job with `paused`, and a new request after the resume deletes the rest. The files an
+examination row names (R-CUR-016) and the layer that is the image scanning's database in use (Q-VULN-190) stay, as the cleanup leaves
+them. A second request while the job waits or runs answers `409 cache_delete_running` naming it; a local or virtual repository `400
+not_applicable`; a remote that serves `409 repository_enabled`. A system repository is not refused: scanner-trivy is a remote whose
+cached items a holder of `delete` removes already (Q-REPO-416), and the database in use is kept.
+
+**The UI** offers it where the symbol `inventory_2` stands, for a writer (`repositories:write-config`): on the registry's page in the
+admin area, the line **Cache** of **State and visibility** with **Delete cache** and a question that names what goes; the list's symbol is
+the link to that line ([api-and-ui.md](api-and-ui.md) R-UI-187, R-UI-188). The page shows it for a preset registry, not for a system
+repository, whose cache the product keeps. A disabled remote of a project has the endpoint and no control yet
+([api-and-ui.md](api-and-ui.md) H-2899).
+
+**Applied in the spec:** R-REPO-045, R-REPO-068, [api-and-ui.md](api-and-ui.md) R-UI-011, R-UI-187, R-UI-188 and the table of
+operations, [operations-and-observability.md](operations-and-observability.md) (the event `repository.cache_deleted`),
+[architecture.md](architecture.md) (the job kind). Code: [delete.go](../../internal/remotecache/delete.go) (`Deleter`),
+`RemoteCacheDeletable` and `RemoteCacheStored` of
+[remote_cache_cleanup.sql](../../internal/meta/postgres/queries/remote_cache_cleanup.sql), `DeleteRepositoryCache` of
+[cache_api.go](../../internal/api/v1/cache_api.go), [wire_remote_cache.go](../../internal/app/wire_remote_cache.go),
+`deleteCache` of [upstream-registry.ts](../../web/src/app/features/upstream/upstream-registry.ts) and `cacheLink` of
+[upstream-status.ts](../../web/src/app/features/upstream/upstream-status.ts). Tests: `TestR_REPO_045_OnlyADisabledRemoteHasItsCacheDeleted`
+(unit, microseconds), `TestR_REPO_045_TheCacheOfADisabledRemoteIsDeletedOnRequest` (integration, `ocilocal`, one replica, bytes of data,
+about 2 s), the cases of `upstream-registry.spec.ts` and `upstream-registries.spec.ts` (Vitest).
 
 ## What this does not cover
 

@@ -158,7 +158,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 ## `repository`
 
 <details>
-<summary>45 events</summary>
+<summary>46 events</summary>
 
 | Event | Recorded | Details |
 |---|---|---|
@@ -195,6 +195,7 @@ The log is under **Admin area › System › Audit log** (the capability `audit:
 | `remote.sync.resumed` | with the change | `bounds`, `level`, `subject`, `sync` |
 | `repository.bastion.added` | with the change | `bastion`, `bastionId`, `cause` |
 | `repository.bastion.removed` | with the change | `bastion`, `bastionId`, `cause` |
+| `repository.cache_deleted` | with the change | `bytes`, `files`, `job` |
 | `repository.cache_invalidated` | with the change | `count`, `path`, `scope` |
 | `repository.claims_changed` | with the change | `added`, `claimsVersion`, `removed`, `reservations`, `source` |
 | `repository.created` | with the change | `account`, `accountRemoved`, `block`, `bulkId`, `changes`, `class`, `format`, `phase`, `project`, `reason`, `weakened` |

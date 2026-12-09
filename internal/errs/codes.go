@@ -536,6 +536,14 @@ const (
 	CodeMirrorRestricted = "mirror_restricted"
 )
 
+// Codes of the deletion of a disabled remote repository's cache (R-REPO-045, Q-REPO-505); each answers 409.
+const (
+	// CodeCacheDeleteRunning: a deletion of the repository's cache is queued or running; the problem names its job in the extension job.
+	CodeCacheDeleteRunning = "cache_delete_running"
+	// CodeRepositoryEnabled: the remote repository serves, so its cache is not deleted: a client would fetch the files again.
+	CodeRepositoryEnabled = "repository_enabled"
+)
+
 // Codes of the run operation of the mirror (R-REPO-056); each answers 409.
 const (
 	// CodeMirrorPassRunning: a pass of the repository is queued or running; the problem names its job in the extension job.
@@ -1234,6 +1242,8 @@ var registry = []CodeInfo{
 	// >>> M6b mirror
 	{CodeMirrorUnbounded, Invalid, "Mirror unbounded", "A mirror of the format's well-known upstream needs a bound: a scope (remote.mirror.include) whose patterns each have a literal prefix, or remote.mirror.maxBytes. Until it has one it is neither saved nor run."},
 	{CodeMirrorRestricted, Invalid, "Mirror restricted", "Only a holder of repositories:write-config sets remote.mode mirror or changes remote.mirror; a project Owner keeps the stored settings, pauses, resumes or turns the mode back to pullThrough."},
+	{CodeCacheDeleteRunning, Conflict, "Cache deletion running", "A deletion of the repository's cache is queued or running; the extension job names it. Wait for it to end, or read its job."},
+	{CodeRepositoryEnabled, Conflict, "Repository enabled", "The cache of a remote repository is deleted only while the repository is disabled, a well-known registry while it is switched off: a repository that serves fetches what a client asks for again. Disable it first."},
 	{CodeMirrorPassRunning, Conflict, "Mirror pass running", "A pass of the repository's mirror is queued or running; the extension job names it. Wait for it to end, or read its job."},
 	{CodeMirrorOff, Conflict, "Mirror off", "The remote repository runs in mode pullThrough, so it has no mirror to run. Set remote.mode to mirror first."},
 	{CodeMirrorPaused, Conflict, "Mirror paused", "The mirror is paused (remote.mirror.paused); resume it with a PATCH of the repository before requesting a pass."},

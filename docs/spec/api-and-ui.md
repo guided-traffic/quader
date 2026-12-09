@@ -1502,6 +1502,7 @@ of their owners:
 
 | Method | Path | Purpose | Permission | Priority | Owner |
 |---|---|---|---|---|---|
+| DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache` | Delete the cache of a disabled remote repository: 202 with the job `remote-cache-delete`; 409 `repository_enabled` for a remote that serves, 409 `cache_delete_running` naming a deletion that waits or runs, 400 `not_applicable` for another class, as [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045 and Q-REPO-505 state | `manage` | P1 | R-REPO-045 |
 | POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | Rebuild the format's index and metadata from stored packages (npm package documents, NuGet indexes; later Maven metadata, PyPI simple index, Helm `index.yaml`); 202 with a job; 409 `reindex_running` naming the job of a reindex that waits or runs; 405 `not_applicable` for a format or a class without a job-built index (a remote repository's index is the upstream's), as [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016 states | `manage` | P1 | R-OPS-022, format pages |
 | POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/invalidate` | Mark cached metadata (`scope` `metadata`), cached misses (`negative`) or both (`all`) of a remote or virtual repository under a path prefix as stale, on every replica within `cluster.epoch_poll_interval` plus 1 s, with or without Valkey; binaries stay cached (INV-11); `400` on a local repository | `manage`, or `admin` | MVP | R-OPS-021, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045 |
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/entries` | Cached metadata entries for diagnosis | `repositories:read-config` or `manage` | MVP | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-032 |
@@ -5050,6 +5051,7 @@ Priority: **MVP** · Covers: UI-012, UI-016
 | Edit properties | File, folder | the file's Details | `annotate` | P1 (not built) |
 | Reindex | Repository | its settings (R-UI-087) | `manage` | P1 (built for Debian, **Rebuild all indexes**; the API also rebuilds Ansible, the other formats answer `405`) |
 | Invalidate cache (scope metadata, negative or all, R-API-024) | Remote or virtual repository | its settings | `manage` | MVP (no control yet) |
+| Delete cache ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045, Q-REPO-505) | A disabled remote repository | a well-known registry's page while it is off (R-UI-188), with a question | `manage` | P1 (built for the well-known registries; a project's remote: H-2899) |
 
 - What the caller may do is one batched check at the page's path (R-UI-005: `deploy`, `overwrite`, `delete`), cached by the session.
   A disabled repository offers no operation. Every action is a button with a visible label; none is reached through right-click alone.
@@ -10339,11 +10341,13 @@ action that switches all on and one that sets the visibility of all
      |---|---|---|
      | `fort` (`<quader-distribution-mark>`, R-UI-271) | a Bastion distributes the registry (`bastions`) | "Also distributed through the Bastion artifacts (pkgs.example.com)", every Bastion named |
      | `link_off`, `warn` | the registry is not `active` and `listedBy` > 0 | "Off: the 5 virtual repositories that list it get nothing from it until it is on: ops/npm-all, web/npm-all, web/npm-build and 2 more." (the first three of `listedByNames`); retired: "No longer offered: … Remove it there." |
-     | `inventory_2` (the cache's symbol of the tab Upstream) | the registry is `switched-off` or `not-switched-on` and `storedFiles` > 0 | "Off, and its cache still holds 12 files of 1.5 GiB. They take storage and could be deleted; switched on, the registry serves them again." |
+     | `inventory_2` (the cache's symbol of the tab Upstream) | the registry is `switched-off` or `not-switched-on` and `storedFiles` > 0 | "Off, and its cache still holds 12 files of 1.5 GiB. They take storage and can be deleted on the registry's page; switched on, the registry serves them again." |
 
-     A registry that is off while nothing lists it and its cache holds nothing shows none: the switch says it is off. The UI offers no
-     action that deletes a switched-off registry's cache (its content view offers no delete in a disabled repository, R-UI-011), so the
-     sentence points to none.
+     A registry that is off while nothing lists it and its cache holds nothing shows none: the switch says it is off. Its content view
+     offers no delete in a disabled repository (R-UI-011); the cache is deleted on the registry's page (R-UI-188), so for a writer the
+     symbol `inventory_2` is the link to its line **Cache** (`/admin/upstream/{key}#cache`), and its sentence ends "… can be deleted on the
+     registry's page; switched on, the registry serves them again." For a reader it stays a symbol
+     ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-505).
   5. **Virtual**: the number of virtual repositories that list it (`num`), or the en dash; its help "The number of virtual
      repositories, in every project, that list the registry as a member." The header is as short as the one to three digits under
      it (the owner, 2026-12-03: ""Aufgenommen von" ist zu lang. Das macht die Spalte zu fett für ein Sting mit am Ende wahrscheinlich
@@ -10411,7 +10415,12 @@ Priority: **MVP** · Covers: quader-only
 - Sections, one column (the style guide's settings pages, Q-UI-351):
   1. **State and visibility**, open: the switch and the level of R-UI-187, with the same dialogs, the switch without a badge and
      followed by the symbols `link_off` and `inventory_2` of R-UI-187's column **Status** where they apply (the level carries the
-     Bastion's tower); for a system repository the use and
+     Bastion's tower). For a writer, while the registry is off and its cache holds files, the line **Cache** (`#cache`) says what it holds
+     ("Holds 12 files of 1.5 GiB that take storage while the registry is off.") and offers **Delete cache** (`btn btn-danger`), which asks
+     "Delete the cache of Docker Hub?" with "Its 12 files of 1.5 GiB are deleted for good. Switched on again, the registry fetches what a
+     client asks for from its upstream anew." and then follows the job `remote-cache-delete` in the button's place (R-UI-042) and reads the
+     registry again when it ends; a deletion that already runs is followed the same way
+     ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-505). For a system repository the use and
      the fixed level as text ("In use by the image scanning. Its visibility is always Private.", for `clamav` the section of
      [Q-UI-903](#q-ui-903--clamav-definition-updates-is-a-switch-in-the-row-and-a-section-of-the-registrys-page), below). A repository whose item names `address` as fixed (`clamav`, a local
      repository) has neither **Address** nor **Account**, its header's badge is **Local repository**, and its **Details** ("Its settings
@@ -37695,6 +37704,13 @@ and keeps its command: a client's install through it gets the refusal with its r
 [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts). Test: `version-command.spec.ts`.
 
 ## What this does not cover
+
+### H-2899 · A disabled remote of a project has no control that deletes its cache
+
+Stage: R-UI-011, the settings page of a remote repository of a project (R-UI-087). `DELETE …/cache` deletes the cache of any disabled
+remote ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-505), and only a well-known registry's page offers it (R-UI-188).
+Live for every disabled remote a project keeps: its cache takes storage until its unused period (R-REPO-046) or a call of the API
+removes it. What would end it: **Delete cache** in the section **Advanced** of a disabled remote, beside **Enable repository**.
 
 ### H-2690 · A file of a disabled repository offers its address in the search
 

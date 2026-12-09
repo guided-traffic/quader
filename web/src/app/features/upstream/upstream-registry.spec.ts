@@ -8,6 +8,9 @@ import { CLAMAV_ENDPOINT, FakeUpstreamApi, configuredAccount, noAccount } from '
 import { FakeVisibilityApi } from '../../api/testing/fakes-projects';
 import { button, buttonByText, expectAccessible, renderScreen, settle, text, type, unavailableReason } from '../../testing/screen';
 import { UpstreamRegistry } from './upstream-registry';
+import { RepositoriesApi } from '../../api/repositories-api';
+import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
+import { ApiError } from '../../api/problem';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
 
@@ -55,6 +58,55 @@ describe("A well-known repository's page (R-UI-188)", () => {
     expect(text(root)).not.toContain('Switched off');
     expect([...state.querySelectorAll('[role="img"]')].map((i) => i.getAttribute('data-testid'))).toEqual(['status-off-listed', 'status-off-stored']);
     await expectAccessible(root);
+  });
+
+  it('R-UI-188 the cache of a registry that is off is deleted after a question, and the page follows the job and reads the registry again', async () => {
+    const { fixture, root, get } = await render('nuget-org', {
+      setup: (a) => a.set('nuget-org', { state: 'switched-off', storedFiles: 12, storedBytes: 1_610_612_736 }),
+    });
+    const line = root.querySelector<HTMLElement>('#cache')!;
+    expect(text(line)).toContain('Holds 12 files of 1.5 GiB that take storage while the registry is off.');
+    buttonByText(line, 'Delete cache').click();
+    await settle(fixture);
+    const asked = overlay().querySelector<HTMLElement>('quader-confirm-dialog')!;
+    expect(text(asked)).toContain('Delete the cache of nuget.org?');
+    expect(text(asked)).toContain('Its 12 files of 1.5 GiB are deleted for good.');
+    buttonByText(asked, 'Delete cache').click();
+    await settle(fixture);
+    const repositories = get(RepositoriesApi) as FakeRepositoriesApi;
+    expect(repositories.cacheDeletes).toEqual(['upstream/nuget-org']);
+    expect(root.querySelector('#cache quader-job-progress')).not.toBeNull();
+    await expectAccessible(root);
+  });
+
+  it('R-UI-188 a reader, a registry that is on and one whose cache is empty show no line Cache', async () => {
+    const off = (a: FakeUpstreamApi) => a.set('nuget-org', { state: 'switched-off', storedFiles: 12, storedBytes: 4096 });
+    expect((await render('nuget-org', { capabilities: ['settings:read'], setup: off })).root.querySelector('#cache')).toBeNull();
+    expect((await render('nuget-org', { setup: (a) => a.set('nuget-org', { state: 'active', storedFiles: 12, storedBytes: 4096 }) })).root.querySelector('#cache')).toBeNull();
+    expect((await render('nuget-org', { setup: (a) => a.set('nuget-org', { state: 'switched-off', storedFiles: 0, storedBytes: 0 }) })).root.querySelector('#cache')).toBeNull();
+  });
+
+  it('R-UI-188 a deletion that already runs is followed, and another refusal stands at the line', async () => {
+    const off = (a: FakeUpstreamApi) => a.set('nuget-org', { state: 'switched-off', storedFiles: 2, storedBytes: 4096 });
+    const { fixture, root, get } = await render('nuget-org', { setup: off });
+    const repositories = get(RepositoriesApi) as FakeRepositoriesApi;
+    repositories.deleteCacheError = new ApiError(409, { code: 'repository_enabled', detail: 'The remote repository upstream/nuget-org serves.' }, 'req-1');
+    buttonByText(root.querySelector<HTMLElement>('#cache')!, 'Delete cache').click();
+    await settle(fixture);
+    buttonByText(overlay().querySelector<HTMLElement>('quader-confirm-dialog')!, 'Delete cache').click();
+    await settle(fixture);
+    expect(root.querySelector('#cache > quader-error-notice')).not.toBeNull();
+    repositories.deleteCacheError = new ApiError(
+      409,
+      { code: 'cache_delete_running', detail: 'A deletion is queued or running.', job: { id: 'job-1', kind: 'remote-cache-delete', state: 'running' } },
+      'req-2',
+    );
+    buttonByText(root.querySelector<HTMLElement>('#cache')!, 'Delete cache').click();
+    await settle(fixture);
+    buttonByText(overlay().querySelector<HTMLElement>('quader-confirm-dialog')!, 'Delete cache').click();
+    await settle(fixture);
+    expect(root.querySelector('#cache quader-job-progress')).not.toBeNull();
+    expect(root.querySelector('#cache > quader-error-notice')).toBeNull();
   });
 
   it("R-UI-188 an overridden address of quay shows Differs from Quader's and a reset that sends DELETE with If-Match", async () => {

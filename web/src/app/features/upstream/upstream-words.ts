@@ -113,8 +113,27 @@ export function offStoredHint(r: Pick<UpstreamRepository, 'state' | 'storedFiles
   const size = formatSize(r.storedBytes, locale);
   const files = r.storedFiles;
   return files === 1
-    ? $localize`:@@wellknown.status.off-stored-one:Off, and its cache still holds 1\u00a0file of ${size}:size:. It takes storage and could be deleted; switched on, the registry serves it again.`
-    : $localize`:@@wellknown.status.off-stored:Off, and its cache still holds ${files}:count:\u00a0files of ${size}:size:. They take storage and could be deleted; switched on, the registry serves them again.`;
+    ? $localize`:@@wellknown.status.off-stored-one:Off, and its cache still holds 1\u00a0file of ${size}:size:. It takes storage and can be deleted on the registry's page; switched on, the registry serves it again.`
+    : $localize`:@@wellknown.status.off-stored:Off, and its cache still holds ${files}:count:\u00a0files of ${size}:size:. They take storage and can be deleted on the registry's page; switched on, the registry serves them again.`;
+}
+
+/**
+ * The line of the cache on the registry's page while it is off (Q-REPO-505): what it holds and what deleting it means. Its figure is
+ * the list's, so the two never differ.
+ */
+export function cacheHeldSentence(r: Pick<UpstreamRepository, 'storedFiles' | 'storedBytes'>, locale?: string): string {
+  const size = formatSize(r.storedBytes, locale);
+  return r.storedFiles === 1
+    ? $localize`:@@wellknown.cache.held-one:Holds 1\u00a0file of ${size}:size: that takes storage while the registry is off.`
+    : $localize`:@@wellknown.cache.held:Holds ${r.storedFiles}:count:\u00a0files of ${size}:size: that take storage while the registry is off.`;
+}
+
+/** The question before the cache is deleted (Q-REPO-505): what goes, and that a client gets it again only from the upstream. */
+export function cacheDeleteSentence(r: Pick<UpstreamRepository, 'storedFiles' | 'storedBytes'>, locale?: string): string {
+  const size = formatSize(r.storedBytes, locale);
+  return r.storedFiles === 1
+    ? $localize`:@@wellknown.cache.question-one:Its 1\u00a0file of ${size}:size: is deleted for good. Switched on again, the registry fetches what a client asks for from its upstream anew.`
+    : $localize`:@@wellknown.cache.question:Its ${r.storedFiles}:count:\u00a0files of ${size}:size: are deleted for good. Switched on again, the registry fetches what a client asks for from its upstream anew.`;
 }
 
 /** The accessible name of a row's switch: "Switch on Docker Hub" (R-UI-187). */

@@ -4,9 +4,11 @@ import { failureMayPass } from '../../shared/none-on-refusal';
 import { Tooltip } from '../../shared/ui/tooltip';
 import { Unavailable } from '../../shared/ui/unavailable';
 import { classHelp, isSystemOnly } from '../repositories/repository-class';
-import { Component, LOCALE_ID, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, ElementRef, LOCALE_ID, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { newIdempotencyKey } from '../../api/client';
 import { ApiError } from '../../api/problem';
 import { RepositoriesApi, Repository, UpstreamTestResult, isConsumerView, repoRef } from '../../api/repositories-api';
 import {
@@ -22,6 +24,7 @@ import { UPSTREAM_PROJECT, systemWork } from '../../core/upstream-project';
 import { SelectField, SelectOption, TextField } from '../../shared/access/fields';
 import { Confirm } from '../../shared/confirm-dialog';
 import { ErrorNotice } from '../../shared/error-notice';
+import { JobProgress } from '../../shared/job-progress';
 import { FormatIconView } from '../../shared/format-icon';
 import { asApiError, failureOf, valueOf, readAgainWhileFailed } from '../../shared/paged-resource';
 import { QuaderDialog } from '../../shared/ui/dialog';
@@ -48,6 +51,8 @@ import {
   accountFilesText,
   accountFilesWarning,
   accountRaisesText,
+  cacheDeleteSentence,
+  cacheHeldSentence,
   clientsLevelNotes,
   clientsLoweredWarning,
   clientsSentence,
@@ -97,6 +102,7 @@ function needsAccount(e: ApiError): boolean {
     Disclosure,
     ErrorNotice,
     FormatIconView,
+    JobProgress,
     NgTemplateOutlet,
     PageHeader,
     RouterLink,
@@ -139,7 +145,7 @@ export class UpstreamRegistry {
   protected readonly stateError = signal<ApiError | null>(null);
   protected readonly addressError = signal<ApiError | null>(null);
   protected readonly accountError = signal<ApiError | null>(null);
-  protected readonly busy = signal<'state' | 'level' | 'address' | 'reset' | 'account' | 'remove' | 'clients' | null>(null);
+  protected readonly busy = signal<'state' | 'level' | 'address' | 'reset' | 'account' | 'remove' | 'clients' | 'cache' | null>(null);
   protected readonly levelError = signal<string | null>(null);
 
   protected readonly canWrite = computed(() => this.session.has('repositories:write-config'));
@@ -373,6 +379,11 @@ export class UpstreamRegistry {
       const key = this.key();
       untracked(() => void this.load(key));
     });
+    // The list's symbol of a cache that is off leads here with #cache: the line comes into view once the registry is read.
+    effect(() => {
+      if (this.fragment() !== 'cache' || !this.cacheShown()) return;
+      untracked(() => queueMicrotask(() => (this.host.nativeElement as HTMLElement).querySelector('#cache')?.scrollIntoView?.({ block: 'center' })));
+    });
   }
 
   /**
@@ -416,6 +427,65 @@ export class UpstreamRegistry {
     if (dirty) {
       this.url.set(keepUrl);
       this.hosts.set(keepHosts);
+    }
+  }
+
+  // ---- The cache of a registry that is off (Q-REPO-505, R-UI-188) ----
+
+  /** The job that deletes the cache, while it runs. */
+  protected readonly cacheJob = signal<string | null>(null);
+  protected readonly cacheError = signal<ApiError | null>(null);
+  protected readonly cacheProgress = $localize`:@@wellknown.cache.progress:Deleting the cache`;
+  protected readonly cacheHeld = cacheHeldSentence;
+  /**
+   * The cache's line for a writer: while the registry is off and its cache holds files, or while its deletion runs. A system
+   * repository's cache is the product's; a retired one's the purge removes (R-REPO-067).
+   */
+  protected readonly cacheShown = computed(() => {
+    const r = this.item();
+    if (!r || this.system() || !this.canWrite()) return false;
+    return this.cacheJob() !== null || ((r.state === 'switched-off' || r.state === 'not-switched-on') && r.storedFiles > 0);
+  });
+  private readonly route = inject(ActivatedRoute);
+  private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly fragment = toSignal(this.route.fragment, { initialValue: null });
+
+  /**
+   * **Delete cache**: asks first, naming what goes and that it does not come back while the registry is off; then queues the job and
+   * follows it. A deletion that already runs is followed as well (`cache_delete_running` names its job).
+   */
+  protected async deleteCache(): Promise<void> {
+    const r = this.item();
+    if (!r || this.busy() || this.cacheJob()) return;
+    const answer = await this.confirm.ask({
+      title: $localize`:@@wellknown.cache.title:Delete the cache of ${r.displayName}:name:?`,
+      lines: [cacheDeleteSentence(r, this.locale)],
+      confirmLabel: $localize`:@@wellknown.cache.confirm:Delete cache`,
+    });
+    if (!answer) return;
+    this.cacheError.set(null);
+    this.busy.set('cache');
+    try {
+      const job = await this.repositories.deleteCache(`${UPSTREAM_PROJECT}/${r.key}`, newIdempotencyKey());
+      this.cacheJob.set(job.id);
+    } catch (e) {
+      const error = asApiError(e);
+      const running = error.code === 'cache_delete_running' ? (error.problem?.['job'] as { id?: string } | undefined)?.id : undefined;
+      if (running) this.cacheJob.set(running);
+      else this.cacheError.set(error);
+    } finally {
+      this.busy.set(null);
+    }
+  }
+
+  /** The job ended: the registry is read again, so its size and the symbol say what is left. */
+  protected async cacheEnded(): Promise<void> {
+    this.cacheJob.set(null);
+    try {
+      await this.refreshAfter(this.item());
+      this.notifier.status($localize`:@@wellknown.cache.done:The cache is deleted.`);
+    } catch (e) {
+      this.cacheError.set(asApiError(e));
     }
   }
 

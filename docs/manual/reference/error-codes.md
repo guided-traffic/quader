@@ -226,7 +226,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>93 codes</summary>
+<summary>95 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -244,6 +244,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `bastion_base_url_unknown` | **Bastion base URL unknown.** No base URL the Bastion's deployments reported within the last 24 hours is an entry of server.additional\_base\_urls, or the address asked for is not one of them; add the Bastion's base URL there, and the snippets are rendered on it. |
 | `block_exists` | **Signer already blocked.** A block of this signer exists. Lift it first to block it with another reason. |
 | `break_glass_immutable` | **The local administrator is immutable.** The local administrator cannot be deleted or renamed through the API; it is set in the Helm configuration. |
+| `cache_delete_running` | **Cache deletion running.** A deletion of the repository's cache is queued or running; the extension job names it. Wait for it to end, or read its job. |
 | `checksum_mismatch` | **Checksum mismatch.** A checksum declared for a file differs from the digest Quader computed of its content; the members path, algorithm, declared and computed name the file and both digests. A checksum file uploaded after its file is not stored; one uploaded before its file refuses that file's upload, and nothing is stored. Correct the checksum or the file and upload again. |
 | `ci_provider_app_only` | **Connect through the app.** The provider connection has an app registration: connect through it instead of pasting a token. |
 | `ci_provider_token_only` | **Connect with a token.** The provider connection has no app registration: paste a token with read access instead. |
@@ -299,6 +300,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `property_set_in_use` | **Property set in use.** The property set is assigned to repositories; the member repositories names them. Remove it from them first. |
 | `public_not_allowed` | **Public level not allowed.** The default endpoint admits no request without a credential (endpoints.default.auth.anonymous is false), so no visibility level can be set to public. |
 | `reindex_running` | **Reindex running.** A rebuild of the repository's derived metadata is queued or running; the detail names the job. |
+| `repository_enabled` | **Repository enabled.** The cache of a remote repository is deleted only while the repository is disabled, a well-known registry while it is switched off: a repository that serves fetches what a client asks for again. Disable it first. |
 | `repository_in_use` | **Repository in use.** An object of the project still references the repository: a virtual repository's members, pin rules or deployment target, a project policy, or a CI mapping. Remove the references, then move it. |
 | `repository_not_distributed` | **Repository not distributed.** The Bastion named for the client setup does not distribute the repository, so it would refuse every read of it; the project's Owner chooses the Bastion in the repository's settings first. |
 | `repository_referenced` | **Repository referenced.** Virtual repositories list this repository as a member or deploy target; delete with detach=true or remove the references first. |

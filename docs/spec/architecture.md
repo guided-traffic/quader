@@ -4107,6 +4107,7 @@ Normative rules:
 | `scrub` | [storage.md](storage.md) R-STOR-027 (P1) | Queue `maintenance`, `exclusive`; scheduled hourly, one reader per connection |
 | `storage-reconcile` | [storage.md](storage.md) R-STOR-056 (P1) | Queue `maintenance`, `exclusive`; scheduled every minute and signalled after a commit that queued a gap; checkpoints the pass and the drain |
 | `remote-cache-cleanup` | [storage.md](storage.md) R-STOR-045 (P1) | Queue `maintenance`, `exclusive`; checkpoints after each batch |
+| `remote-cache-delete` | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045, Q-REPO-505 | Queue `maintenance`. Dedup key `remote-cache-delete:<repository id>`, `exclusive`: one deletion per repository at a time; checkpoints after each batch |
 | `build-retention` | [storage.md](storage.md) R-STOR-043 (P1) | Queue `default`. Dedup key `build-retention:<build name>`, `coalesce`: one run per build name at a time, and a build published during a run is covered by the waiting one |
 | `retention-run` | [storage.md](storage.md) R-STOR-040 (P1) | Queue `default`. Dedup key `retention:<policy key>`, `exclusive`. `MaxAttempts: 1`, so the reaper fails a run whose worker was lost instead of re-queueing it. The kind name is fixed here, because storage.md names none. |
 | `secrets-reencrypt` | R-ARCH-021 | Manual task without a schedule, `exclusive`. It refuses to start while the replicas' key rings are incompatible. |

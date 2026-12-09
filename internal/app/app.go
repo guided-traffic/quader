@@ -208,8 +208,10 @@ type App struct {
 	ociSweep late[*ocidata.Sweeper]
 	// remoteCache is the cleaner of the task remote-cache-cleanup (wire_remote_cache.go).
 	remoteCache late[*remotecache.Cleaner]
-	debRemote   late[*debdata.RemoteJobs]
-	debIndexer  late[*debdata.Indexer]
+	// remoteCacheDelete is the handler of the job remote-cache-delete (wire_remote_cache.go).
+	remoteCacheDelete late[*remotecache.Deleter]
+	debRemote         late[*debdata.RemoteJobs]
+	debIndexer        late[*debdata.Indexer]
 	// ansibleReindex is the handler of the job ansible-reindex (wire_ansible.go).
 	ansibleReindex late[jobs.Handler]
 	// ansibleDescribe is the handler of the job ansible-remote-describe, which records the upstream's deprecation of a collection a remote

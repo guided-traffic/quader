@@ -9,6 +9,77 @@ import (
 	"context"
 )
 
+const remoteCacheDeletable = `-- name: RemoteCacheDeletable :many
+WITH examined AS (
+  SELECT DISTINCT unnest(x.files) AS path
+    FROM remote_examinations x
+   WHERE x.repo_id = $1::bigint
+)
+SELECT i.path::text AS path
+  FROM items i
+  JOIN repositories r ON r.id = i.repo_id
+ WHERE i.repo_id = $1::bigint AND i.kind = 'file' AND i.trashed_at IS NULL
+   AND i.path > $2::text
+   AND r.class = 'remote' AND r.lifecycle = 'active' AND COALESCE((r.config->>'disabled')::boolean, false)
+   AND NOT EXISTS (SELECT 1 FROM examined e WHERE e.path = i.path)
+   AND NOT vuln_image_database_in_use(i.blob_sha256)
+ ORDER BY i.path
+ LIMIT $3::int
+   FOR SHARE OF r
+`
+
+type RemoteCacheDeletableParams struct {
+	RepoID    int64
+	AfterPath string
+	MaxRows   int32
+}
+
+// The job remote-cache-delete (repositories-and-proxy.md Q-REPO-505): the cached file items of a remote repository that is disabled, in
+// path order after a cursor, whatever their last use. The repository's row is read FOR SHARE in the batch's transaction, so a switch-on
+// waits for the batch and the next batch finds none: a repository that serves again loses no file. The files an examination row names
+// and the layer that is the image scanning's database in use are left, as remote-cache-cleanup leaves them.
+func (q *Queries) RemoteCacheDeletable(ctx context.Context, arg RemoteCacheDeletableParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, remoteCacheDeletable, arg.RepoID, arg.AfterPath, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		items = append(items, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const remoteCacheStored = `-- name: RemoteCacheStored :one
+SELECT (COALESCE((SELECT ru.files FROM repository_usage ru WHERE ru.repo_id = $1::bigint), 0)
+        + COALESCE((SELECT sum(d.files) FROM storage_usage_deltas d WHERE d.repo_id = $1::bigint), 0))::bigint AS files,
+       (COALESCE((SELECT ru.logical_bytes FROM repository_usage ru WHERE ru.repo_id = $1::bigint), 0)
+        + COALESCE((SELECT sum(d.logical_bytes) FROM storage_usage_deltas d WHERE d.repo_id = $1::bigint), 0))::bigint AS logical_bytes
+`
+
+type RemoteCacheStoredRow struct {
+	Files        int64
+	LogicalBytes int64
+}
+
+// What a repository holds when its cache's deletion is asked for (Q-REPO-505, the event repository.cache_deleted): its untrashed files
+// and their logical bytes, the folded counter of R-STOR-003 plus the deltas the fold has not taken yet, as UpstreamRepositoryStored
+// reads them for the project upstream.
+func (q *Queries) RemoteCacheStored(ctx context.Context, repoID int64) (RemoteCacheStoredRow, error) {
+	row := q.db.QueryRow(ctx, remoteCacheStored, repoID)
+	var i RemoteCacheStoredRow
+	err := row.Scan(&i.Files, &i.LogicalBytes)
+	return i, err
+}
+
 const remoteCacheUnused = `-- name: RemoteCacheUnused :many
 
 WITH allowed AS (

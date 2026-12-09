@@ -735,6 +735,22 @@ export class FakeRepositoriesApi extends RepositoriesApi {
     return this.runMirrorResult;
   }
 
+  /** The repositories whose cache a test asked to delete; set `deleteCacheError` to make the next one fail. */
+  cacheDeletes: string[] = [];
+  deleteCacheError: ApiError | null = null;
+  deleteCacheResult: JobReference = {
+    id: '0193f2c4-7a7e-7b51-9b1e-2f0d6c9e1a20',
+    kind: 'remote-cache-delete',
+    state: 'queued',
+    href: '/api/v1/system/jobs/0193f2c4-7a7e-7b51-9b1e-2f0d6c9e1a20',
+  };
+
+  override async deleteCache(key: string): Promise<JobReference> {
+    this.cacheDeletes.push(key);
+    if (this.deleteCacheError) throw this.deleteCacheError;
+    return this.deleteCacheResult;
+  }
+
   /** The answers of `GET …/resolution`; `resolutionFor` decides per repository and path, the default lists every member as a hit. */
   resolutionCalls: { ref: string; path: string }[] = [];
   resolutionError: ApiError | null = null;

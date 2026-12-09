@@ -13644,10 +13644,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-REPO
 
-259 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
+260 questions on [spec/repositories-and-proxy.md](spec/repositories-and-proxy.md).
 
 <details>
-<summary>Q-REPO: 259 questions</summary>
+<summary>Q-REPO: 260 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13910,6 +13910,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-502](spec/repositories-and-proxy.md#q-repo-502--a-configuration-change-that-would-shadow-asks-first) | A configuration change that would shadow asks first | Decided by the development agent under Q-REPO-6's line | (a), for every such change: a configuration write, the switch-on of a well-known repository (one, or **Switch all on** once over all), and a write of claims that removes or narrows one. | [ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules) |
 | [Q-REPO-503](spec/repositories-and-proxy.md#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new) | Every writer gives an upstream secret again where it would go somewhere new | Decided by the development agent on 2026-12-09 | (a) Every writer: a kept sealed value with a changed `url`, a new `sendCredentials` host, `forwardAuthOnRedirect` switched on or a changed `ansible.authUrl` answers `422 secret_value_required` | — |
 | [Q-REPO-504](spec/repositories-and-proxy.md#q-repo-504--a-change-of-ansibleauthurl-is-a-change-of-where-the-credential-goes) | A change of `ansible.authUrl` is a change of where the credential goes | Decided by the development agent on 2026-12-09 | (a) Any difference of the member counts: set, moved (host or path) or removed | — |
+| [Q-REPO-505](spec/repositories-and-proxy.md#q-repo-505--the-cache-of-a-disabled-remote-is-deleted-on-request-by-a-job-and-a-remote-that-serves-keeps-it) | The cache of a disabled remote is deleted on request, by a job, and a remote that serves keeps it | Decided by the development agent on 2026-12-09 | (a) `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cache` with `manage`, only for a remote that is disabled; `202` with the job `remote-cache-delete`, which removes every cached file in batches of 500 through the item store as `remote-cache-cleanup` does, the person as the actor of each removal, `repository.cache_deleted` for the request | — |
 
 </details>
 

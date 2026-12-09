@@ -94,6 +94,8 @@ export function describeProblem(error: ApiError): ProblemText {
       return known($localize`:@@problem.repository_not_found:This repository does not exist, or you may not see it.`);
     case 'repository_disabled':
       return known($localize`:@@problem.repository_disabled:This repository is disabled.`);
+    case 'repository_enabled':
+      return known($localize`:@@problem.repository_enabled:This repository serves again, so its cache is kept: a client would fetch the files anew.`);
     case 'repository_referenced':
       return known($localize`:@@problem.repository_referenced:Other repositories still include this one.`);
     case 'invalid_key':

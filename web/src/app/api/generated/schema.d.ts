@@ -6160,6 +6160,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{projectKey}/repositories/{repoKey}/cache": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the cache of a disabled remote repository
+         * @description Queues the job `remote-cache-delete`, which removes every cached file of a disabled remote repository, whatever its last use,
+         *     in batches of 500 files as `remote-cache-cleanup` removes the unused ones (R-REPO-045, R-STOR-045, Q-REPO-505), and answers
+         *     `202` with it. A well-known registry of the project `upstream` is disabled while it is switched off. Each batch takes only the
+         *     files of a repository that is still remote and disabled, with its row locked against a switch-on, and reads the deletion pause
+         *     (R-HA-025): a repository enabled meanwhile, or a pause, ends the job with the files left in place (its result says which). The
+         *     files a stored examination names and the layer that is the image scanning's database in use stay. Every removal is audited as
+         *     `artifact.deleted` with the caller as actor, and the request as `repository.cache_deleted` with what the cache held. A
+         *     repository that is not remote answers `400 not_applicable`, an enabled one `409 repository_enabled`, and a deletion that waits or
+         *     runs `409 cache_delete_running` naming its job (extension `job`). Needs `manage` on the repository or the system administrator
+         *     role.
+         */
+        delete: operations["deleteRepositoryCache"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectKey}/repositories/{repoKey}/upstream-test": {
         parameters: {
             query?: never;
@@ -39380,6 +39414,44 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteRepositoryCache: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 255 printable ASCII characters, preferably a UUID (R-API-014). */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deletion is queued. */
+            202: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    "Idempotency-Replayed": components["headers"]["IdempotencyReplayed"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobReferenceEnvelope"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];

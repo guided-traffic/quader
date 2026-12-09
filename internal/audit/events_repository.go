@@ -165,6 +165,19 @@ func init() {
 	})
 }
 
+// EventRepositoryCacheDeleted is a person's request to delete the cache of a disabled remote repository (R-REPO-045, Q-REPO-505):
+// files is what the cache held when the job was queued, job the job that removes them. Each removal is recorded as artifact.deleted
+// with the person as actor.
+const EventRepositoryCacheDeleted = "repository.cache_deleted"
+
+func init() {
+	Register(EventType{
+		Name: EventRepositoryCacheDeleted, Category: CategoryRepository, Mode: Transactional,
+		Schema: `{"type":"object","properties":{"files":{"type":"integer","minimum":0},"bytes":{"type":"integer","minimum":0},` +
+			`"job":{"type":"string"}},"required":["files","bytes","job"],"additionalProperties":false}`,
+	})
+}
+
 // <<< M2 proxy
 
 // >>> M2 npm

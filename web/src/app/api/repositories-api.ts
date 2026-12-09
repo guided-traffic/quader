@@ -138,6 +138,8 @@ export abstract class RepositoriesApi {
   abstract mirrorStatus(ref: string): Promise<MirrorStatus>;
   /** `POST …/repositories/{key}/mirror/run`: requests a pass now; the job that was queued (R-REPO-056). */
   abstract runMirror(ref: string, full: boolean, idempotencyKey: string): Promise<JobReference>;
+  /** `DELETE …/repositories/{key}/cache`: deletes the cache of a disabled remote repository; the job that was queued (Q-REPO-505). */
+  abstract deleteCache(ref: string, idempotencyKey: string): Promise<JobReference>;
   /** `GET …/repositories/{key}/resolution?path=`: how a virtual repository resolves a client path, member by member (R-REPO-019). */
   abstract resolution(ref: string, path: string): Promise<RepositoryResolution>;
   /** `POST /api/v1/projects/{project}/upstream-tests`: probes an unsaved `remote` section (R-REPO-024, R-REPO-064). */
@@ -229,6 +231,11 @@ export class HttpRepositoriesApi extends RepositoriesApi {
       { full },
       { idempotencyKey },
     );
+    return r.body.job;
+  }
+
+  async deleteCache(ref: string, idempotencyKey: string): Promise<JobReference> {
+    const r = await this.client.delete<{ job: JobReference }>(`${repositoryUrl(ref)}/cache`, { idempotencyKey });
     return r.body.job;
   }
 
