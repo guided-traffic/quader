@@ -34,6 +34,7 @@ func TestR_ANS_019_TheTokenEndpointOfARealmIsHeldToWhatTheEngineEnforcesAgain(t 
 		{"a repository whose credential is not a bearer token", "https://sso.example/token", `{"url":"https://hub.example/api/","authMode":"basic","extraHosts":[{"pattern":"sso.example","sendCredentials":true}]}`, true},
 		{"user information", "https://u:p@sso.example/token", hubRemote, true},
 		{"a query", "https://sso.example/token?x=1", hubRemote, true},
+		{"a lone question mark", "https://sso.example/token?", hubRemote, true},
 		{"no host", "https:///token", hubRemote, true},
 		{"not a URL", "sso", hubRemote, true},
 	} {

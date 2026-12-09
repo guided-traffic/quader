@@ -60,7 +60,6 @@ func (r *remoteResolver) mirror(s *RemoteSettings, in remoteInput) {
 		r.notApplicable("/remote/mode", "the "+string(r.info.ID)+" format cannot discover the packages of its upstream, so a remote repository of it cannot be a mirror")
 		return
 	}
-	r.checkMirrorURL(s)
 	r.checkMirrorBound(s)
 }
 
@@ -113,14 +112,6 @@ func (r *remoteResolver) syncs(s *RemoteSettings, in remoteInput) {
 	r.rng("/remote/syncs/intervalSeconds", s.Syncs.IntervalSeconds, minSyncInterval, maxSyncInterval)
 	if b := s.Syncs.MaxBytes; b != nil && (*b < minMirrorMaxBytes || *b > maxMirrorMaxBytes) {
 		r.v.add("/remote/syncs/maxBytes", codeOutOfRange, "must be at least 1 MiB (1048576), at most 2^62, or null for no bound of their own")
-	}
-}
-
-// checkMirrorURL refuses a query in the url of a mirror (Q-REPO-194): the formats' requests drop it, so a url that
-// differs from the well-known upstream by a query would be that upstream without the bound of R-REPO-052.
-func (r *remoteResolver) checkMirrorURL(s *RemoteSettings) {
-	if u, err := url.Parse(s.URL); err == nil && (u.RawQuery != "" || u.ForceQuery) {
-		r.v.add("/remote/url", codeInvalidValue, "a mirror's url carries no query: the format's requests do not send it")
 	}
 }
 

@@ -49,7 +49,7 @@ func restrictedScopeFields(t *testing.T, stored, next [2]string) map[string]stri
 	if err := v.err(); err != nil {
 		t.Fatalf("next: %v", err)
 	}
-	restrictedRemote(v, Caller{Restricted: true}, &cur, &nd)
+	remoteWriteRules(v, Caller{Restricted: true}, &cur, &nd)
 	return fieldCodes(v)
 }
 
@@ -100,24 +100,23 @@ func TestR_REPO_050_RestrictedWriteKeepsTheScopeOfAMirror(t *testing.T) {
 	}
 }
 
-// R-REPO-052 (Q-REPO-194): a url with a query is not the well-known upstream for the bound rule, and a mirror refuses it,
-// because the formats' requests drop the query; a remote in pullThrough keeps whatever it stored.
-func TestR_REPO_052_AMirrorUrlCarriesNoQuery(t *testing.T) {
-	for _, u := range []string{"https://registry.example.org/?", "https://registry.example.org/?x=1", "https://partner.example.test/?token=1"} {
-		t.Run(u, func(t *testing.T) {
-			_, v := scopeDoc(t, `["@acme/*"]`, `{"url":"`+u+`","mode":"mirror"}`)
-			if got := fieldCodes(v)["/remote/url"]; got != "invalid_value" {
-				t.Fatalf("/remote/url = %q (%v)", got, fieldCodes(v))
-			}
-		})
-		t.Run("pullThrough "+u, func(t *testing.T) {
-			_, v := scopeDoc(t, "", `{"url":"`+u+`"}`)
-			if err := v.err(); err != nil {
-				t.Fatalf("a stored pullThrough url is refused: %v", err)
-			}
-		})
+// R-REPO-024 (Q-REPO-195): no remote's url carries a query, in either mode, because every reader of the configuration sees the
+// url as written; a lone '?' is a query too.
+func TestR_REPO_024_NoRemoteURLCarriesAQuery(t *testing.T) {
+	for _, u := range []string{"https://registry.example.org/?", "https://registry.example.org/?x=1", "https://partner.example.test/npm?token=1"} {
+		for _, mode := range []string{ModePullThrough, ModeMirror} {
+			t.Run(mode+" "+u, func(t *testing.T) {
+				_, v := scopeDoc(t, `["@acme/*"]`, `{"url":"`+u+`","mode":"`+mode+`"}`)
+				if got := fieldCodes(v)["/remote/url"]; got != codeInvalidUpstreamURL {
+					t.Fatalf("/remote/url = %q (%v)", got, fieldCodes(v))
+				}
+			})
+		}
 	}
-	// The well-known upstream written in other spellings is still the well-known upstream and needs its bound.
+}
+
+// R-REPO-052 (Q-REPO-194): the well-known upstream written in other spellings is still the well-known upstream and needs its bound.
+func TestR_REPO_052_TheWellKnownUpstreamInAnotherSpellingNeedsItsBound(t *testing.T) {
 	for _, u := range []string{"HTTPS://Registry.Example.org:443", "https://registry.example.org"} {
 		_, v := scopeDoc(t, "", `{"url":"`+u+`","mode":"mirror"}`)
 		if got := fieldCodes(v)["/remote/mode"]; got != "mirror_unbounded" {

@@ -31,7 +31,7 @@ func TestR_OCI_026_AnOwnersWriteOfAnOciRemoteCannotChangeTheMirrorMember(t *test
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v := &validation{}
-			restrictedRemote(v, tc.caller, tc.cur, tc.nd)
+			remoteWriteRules(v, tc.caller, tc.cur, tc.nd)
 			got := fieldCodes(v)["/oci/mirror"]
 			if (got == "mirror_restricted") != tc.restricted || (got != "" && got != "mirror_restricted") {
 				t.Errorf("violations %v, restricted = %v", fieldCodes(v), tc.restricted)

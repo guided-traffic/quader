@@ -1019,7 +1019,7 @@ func TestR_REPO_024_TheProbeOfTheRegistryRootFormatIsAtTheRootOfTheHost(t *testi
 	f := newFixture(t, fixtureOpts{servers: []*httptest.Server{srv}})
 	r := repo(111, "reg", 1)
 	r.Format = "handshakefmt"
-	res := f.clients.TestSaved(t.Context(), r, settings(srv.URL+"/acme/team/?x=1", repository.AuthNone))
+	res := f.clients.TestSaved(t.Context(), r, settings(srv.URL+"/acme/team/", repository.AuthNone))
 	if !res.Reachable || res.Authenticated != nil || res.HTTPStatus == nil || *res.HTTPStatus != http.StatusUnauthorized {
 		t.Fatalf("result = %+v", res)
 	}
@@ -1068,9 +1068,8 @@ func TestUpstreamTest(t *testing.T) {
 
 	t.Run("R-REPO-024 the probe resource is below the path of the URL", func(t *testing.T) {
 		for in, want := range map[string]string{
-			"https://r.example/":         "https://r.example/-/ping",
-			"https://r.example/npm":      "https://r.example/npm/-/ping",
-			"https://r.example/npm/?x=1": "https://r.example/npm/-/ping?x=1",
+			"https://r.example/":    "https://r.example/-/ping",
+			"https://r.example/npm": "https://r.example/npm/-/ping",
 		} {
 			u, _ := url.Parse(in)
 			if got := probeURL(u, "-/ping", false).String(); got != want {

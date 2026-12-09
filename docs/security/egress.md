@@ -138,9 +138,10 @@ same requests already send the credential on the first hop only. Every outbound 
 The token services of the other formats (a container registry's realm) are asked with a `GET`, the credential in a header, and their
 redirects stay as above. The importer sends its credentials in headers only.
 
-The write of an Owner of a project without `repositories:write-config` cannot move a stored credential to another host: a change of `url`, a new `sendCredentials` host or
-`forwardAuthOnRedirect` turned on needs a new value in the same write
-([Q-REPO-127](../spec/repositories-and-proxy.md#q-repo-127--a-project-administrator-gives-an-upstream-secret-as-a-value-and-a-stored-one-stays-with-its-hosts)).
+No write moves a stored sealed credential to another host: a change of `url`, a new `sendCredentials` host, `forwardAuthOnRedirect`
+turned on or a change of `ansible.authUrl` needs the value again in the same write, whoever writes
+([Q-REPO-503](../spec/repositories-and-proxy.md#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new),
+[data-and-secret-flow.md](data-and-secret-flow.md#upstream-credentials-of-remote-repositories)).
 
 The advisory provider of an npm audit forward is reached through the same client and rows: a provider on the upstream origin, or on a
 `sendCredentials` host, gets the credential, and one on any other host gets none

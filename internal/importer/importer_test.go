@@ -144,6 +144,7 @@ func TestR_IMP_002_AnAddressIsCheckedWithTheRuleOfAnUpstreamURL(t *testing.T) {
 		{"relative", "x.example", "https://t.example/", "source address"},
 		{"target scheme", "https://x.example/", "file:///tmp", "target address"},
 		{"query", "https://x.example/?a=b", "https://t.example/", "query"},
+		{"lone question mark", "https://x.example/", "https://t.example/?", "query"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, _, _, err := Build(factory(), Params{Format: "npm", From: c.from, To: c.to, Token: "t"})

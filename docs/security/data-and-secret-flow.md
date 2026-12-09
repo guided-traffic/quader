@@ -103,12 +103,29 @@ makes that repository's client fail with `502 upstream_secret_unavailable` and l
 and when the client reads it (`SecretRef.Valid`): a domain folder and a file name in it, no other path separator, no `..` and no
 leading dot, so the files of the key ring and Quader's own secrets cannot be routed to an upstream whatever a row says.
 
-An Owner of a project without `repositories:write-config` (R-AUTHZ-026) gives a secret as a value only: its writes and its unsaved
-upstream test refuse a reference other than the one the repository holds (422 `secret_value_required`), and a write of it that changes
-`url`, adds a `sendCredentials` host or turns `forwardAuthOnRedirect` on keeps no stored credential, sealed or referenced: it sends a new
-value or none
+A sealed value goes only where it went when it was given. Whoever writes, `{"set": true}` is refused (422 `secret_value_required`)
+when the update changes where the value goes, so a writer who never reads it cannot carry it to a host of its own choice
+([Q-REPO-503](../spec/repositories-and-proxy.md#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new),
+`remoteWriteRules` in [delegated.go](../../internal/repository/delegated.go)):
+
+| The update | `{"set": true}` |
+|---|---|
+| another `url`: host, path, or `https` to `http` | refused |
+| a new `extraHosts` pattern with `sendCredentials` | refused |
+| `forwardAuthOnRedirect` switched on | refused |
+| `ansible.authUrl` set, moved or removed: the realm the refresh token goes to ([Q-REPO-504](../spec/repositories-and-proxy.md#q-repo-504--a-change-of-ansibleauthurl-is-a-change-of-where-the-credential-goes)) | refused |
+| none of these | kept |
+
+A reference is bound by its folder instead ([below](#a-reference-goes-only-to-its-domain)); an account of a well-known repository by
+the host rule of its address ([below](#an-account-on-a-well-known-repository)). An Owner of a project without
+`repositories:write-config` (R-AUTHZ-026) is held to more: its writes and its unsaved upstream test give a secret as a value, refuse a
+reference other than the one the repository holds, and that reference does not follow the changes of the table either
 ([Q-REPO-127](../spec/repositories-and-proxy.md#q-repo-127--a-project-administrator-gives-an-upstream-secret-as-a-value-and-a-stored-one-stays-with-its-hosts),
 [delegated-administration.md](delegated-administration.md#remote-repositories-of-a-project)).
+
+A remote's `url` carries no query, not even a lone `?` (422 `invalid_upstream_url`,
+[Q-REPO-195](../spec/repositories-and-proxy.md#q-repo-195--no-remotes-url-carries-a-query)): the url is returned as written to every
+reader of the configuration, so a token belongs in the secret field, never in the address.
 
 The plaintext lives in the replica that sends a request: in the client's credential object for as long as the client is cached, and in
 the `Authorization` header of the request in flight. The credential policy of the client removes every `Authorization` header and sets it
@@ -615,34 +632,6 @@ the fill asks it. Subject: a credential in that address's query.
   reader of the database or of a backup sees it. The public registries name their tarballs without a query.
 - What makes it real: a private registry that signs the tarball addresses in its documents. The stored document itself holds the same
   address, as the upstream sent it.
-
-### H-2515 · A stored upstream credential follows a change of only the remote's URL
-
-Stage: `restrictedRemote` in [delegated.go](../../internal/repository/delegated.go), which holds only an Owner's write to the rule that a
-change of where the credential goes needs the value again; for any other writer `{"set": true}` keeps the sealed value
-([validate_remote.go](../../internal/repository/validate_remote.go)), and the next fetch or the saved upstream test sends it to the new
-origin ([Q-REPO-127](../spec/repositories-and-proxy.md#q-repo-127--a-project-administrator-gives-an-upstream-secret-as-a-value-and-a-stored-one-stays-with-its-hosts)
-states this as its choice). Subject: the sealed credential of every remote repository, a partner token an Owner entered for its project
-included. Who can use it: a holder of `repositories:write-config` (the roles `admin` and `repository-admin`, a token whose scope carries the
-capability), who never reads the value itself (`{"set": true}`) and gets it at a host it controls; the same through a new `extraHosts` entry
-with `sendCredentials`, `forwardAuthOnRedirect` switched on, or a move from `https` to `http`. Live in a default installation for every
-remote with a stored password. An account on a well-known repository ([above](#an-account-on-a-well-known-repository)) and a mounted reference
-([Q-REPO-493](../spec/repositories-and-proxy.md#q-repo-493--a-mounted-secret-goes-only-to-the-domain-whose-folder-holds-it)) already hold
-every writer to the rule. An Owner, held to it for `url`, can still change the path of `ansible.authUrl` without giving the stored refresh token
-again: the check of that member compares its host only ([validate_ansible.go](../../internal/repository/validate_ansible.go)), and
-`credentialHostsWiden` does not count it; the realm request follows no redirect, so the token reaches only another path of a host that may
-already receive it. A repair has to decide whether a stored credential survives a change of the URL for every writer, and whether a change
-of `ansible.authUrl` counts as such a change.
-
-### H-2519 · A credential in the query of a remote's URL is shown to every reader of the configuration
-
-Stage: `NormalizeUpstreamURL` in [validate_remote.go](../../internal/repository/validate_remote.go), which refuses user information and a
-fragment and keeps a query. Subject: a credential an administrator puts into that query, which the full document of
-`GET /api/v1/projects/{projectKey}/repositories/{repoKey}` returns as written to every holder of `repositories:read-config` (the roles
-`admin`, `security-admin`, `auditor`, `repository-admin`) and to the Owners of the repository's project (`readsConfig` in
-[repositories_api.go](../../internal/api/v1/repositories_api.go)), while logs and stored addresses drop its value by rule 7. Dormant: no address Quader writes carries a query;
-live where an administrator writes one for an upstream that takes its token there. npm's `providerURL` refuses a query for
-that reason. A repair has to decide whether `remote.url` refuses a query, or keeps it and treats it as a secret.
 
 ### H-325 · A moved action tag runs in a job that holds release secrets
 

@@ -231,7 +231,7 @@ func probeURL(base *url.URL, probePath string, registryRoot bool) *url.URL {
 		return &u
 	}
 	if registryRoot {
-		u.Path, u.RawQuery = "/"+strings.TrimPrefix(probePath, "/"), ""
+		u.Path = "/" + strings.TrimPrefix(probePath, "/")
 	} else {
 		u.Path = strings.TrimSuffix(u.Path, "/") + "/" + strings.TrimPrefix(probePath, "/")
 	}

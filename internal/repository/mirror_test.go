@@ -263,7 +263,7 @@ func TestR_AUTHZ_026_DelegatedMirrorRules(t *testing.T) {
 		if err := v.err(); err != nil {
 			t.Fatalf("next: %v", err)
 		}
-		restrictedRemote(v, Caller{Restricted: true}, cur, &nd)
+		remoteWriteRules(v, Caller{Restricted: true}, cur, &nd)
 		return fieldCodes(v)
 	}
 	for _, tc := range []struct {

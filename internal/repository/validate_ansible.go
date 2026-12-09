@@ -39,7 +39,7 @@ func validateAnsible(v *validation, info catalog.Entry, d *Document) {
 	case err != nil || u.Host == "" || u.Hostname() == "":
 		v.add(ansibleAuthPointer, codeInvalidValue, "must be an absolute URL with a host")
 		return
-	case u.User != nil || u.Fragment != "" || u.RawQuery != "":
+	case u.User != nil || u.Fragment != "" || u.RawQuery != "" || u.ForceQuery:
 		v.add(ansibleAuthPointer, codeInvalidValue, "must carry no user information, query or fragment: the credential belongs in the repository's secret")
 		return
 	case u.Scheme != "https" && (u.Scheme != "http" || !loopbackHost(u.Hostname())):

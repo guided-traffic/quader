@@ -787,7 +787,9 @@ obtains from a single-sign-on realm with a long-lived **offline token** (a refre
 - `ansible.authUrl` must be an `https` URL (`http` only for a loopback address, the test stub's), without user information, query or fragment;
   the repository needs `remote.authMode: bearer` (the stored secret is the refresh token) and the endpoint's host is the upstream's or an
   `extraHosts` entry with `sendCredentials`, because the refresh token is in the body of the request, where the hop policy cannot withhold it.
-  The service checks all four when the document is saved (`validate_ansible.go`) and the engine again at every exchange.
+  The service checks all four when the document is saved (`validate_ansible.go`) and the engine again at every exchange. An update
+  that sets, changes or removes `ansible.authUrl` gives the stored token again, whoever writes
+  ([Q-REPO-504](../repositories-and-proxy.md#q-repo-504--a-change-of-ansibleauthurl-is-a-change-of-where-the-credential-goes)).
 - The `x-quader-classes` of both settings is `remote`.
 
 Acceptance criteria (with the stub's realm; the service itself is not reachable from the tests):

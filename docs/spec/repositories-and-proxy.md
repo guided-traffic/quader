@@ -463,7 +463,7 @@ leaves the operator believing it is in effect.
 | Rule | Code |
 |---|---|
 | Key syntax (R-REPO-002) | `invalid_key` |
-| An Owner's `secretRef` other than the stored one (an Owner without `repositories:write-config`), or a stored credential kept while its hosts change (R-REPO-033, Q-REPO-127) | `secret_value_required`, also the top-level code |
+| An Owner's `secretRef` other than the stored one (an Owner without `repositories:write-config`), or a stored credential kept while where it goes changes, for every writer (R-REPO-033, Q-REPO-127, Q-REPO-503) | `secret_value_required`, also the top-level code |
 | An Owner's `outboundProxy.mode` (an Owner without `repositories:write-config`) other than `default` or `sourceNetwork`, unless stored and kept with the url and the extra hosts (Q-REPO-128) | `outbound_path_restricted`, also the top-level code |
 | Key is a reserved name (R-REPO-002) | `reserved_name` |
 | Key taken in the project, also by a repository being deleted | `already_exists` (409) |
@@ -475,7 +475,7 @@ leaves the operator believing it is in effect.
 | Nesting cycle or depth over the limit (R-REPO-018) | `virtual_cycle`, `virtual_too_deep` |
 | Deploy target not a local repository in the effective member list (R-REPO-021), or written with a `/` | `invalid_deploy_target` |
 | Pin rule member not in the effective member list (R-REPO-023) | `invalid_pin_member` |
-| Upstream URL not absolute `http`/`https`, or carrying user info or a fragment (R-REPO-024) | `invalid_upstream_url` |
+| Upstream URL not absolute `http`/`https`, or carrying user info, a query or a fragment (R-REPO-024, Q-REPO-195) | `invalid_upstream_url` |
 | Numeric setting outside its range (R-REPO-024 and others) | `out_of_range` |
 | `remote.sourceNetwork` not a CIDR prefix (R-REPO-024) | `invalid_source_network` |
 | Referenced client certificate or outbound proxy missing | `unknown_reference` |
@@ -2542,7 +2542,7 @@ R-CUR-017). Clients cannot deploy into it. Every setting below is a member of th
 
 | Member (`remote.…`) | Meaning | Default (proposed) | Range | Catalog | Spec |
 |---|---|---|---|---|---|
-| `url` | Upstream base URL (NuGet: the service index URL) | — (required) | absolute `http`/`https`, no user info, no fragment | RMT-004 | here |
+| `url` | Upstream base URL (NuGet: the service index URL) | — (required) | absolute `http`/`https`, no user info, no query (not even a lone `?`), no fragment ([Q-REPO-195](#q-repo-195--no-remotes-url-carries-a-query)) | RMT-004 | here |
 | `extraHosts` | Further hosts that upstream metadata or redirects may point to: `[{"pattern": "*.nuget.org", "sendCredentials": false}]` | `[]`; a format's presets bring their hosts when `url` equals one and `extraHosts` is omitted (R-REPO-062, Q-REPO-322) | ≤ 20 | — | R-REPO-043 |
 | `authMode` | `none`, `basic`, `bearer` | `none` | | RMT-005, RMT-006 | R-REPO-033 |
 | `username` | Upstream account | `""` | ≤ 256 | RMT-005 | R-REPO-033 |
@@ -3817,15 +3817,24 @@ Priority: **MVP** · Covers: RMT-005, RMT-006, IAM-045
     changed file takes effect on each replica within 10 s of the change, which keeps R-REPO-033's
     bound of 60 s (Q-REPO-89). The file content has its trailing line break removed and holds at most
     8 KiB.
+- **A stored value stays only where it went** ([Q-REPO-503](#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new)).
+  For every writer, a sealed value kept with `{"set": true}` is refused (422 `secret_value_required` at `/remote/password`) when the
+  update changes where it goes:
+
+  | The update | Kept sealed value |
+  |---|---|
+  | changes `url` (a path on the same origin, or `https` to `http`, included) | refused |
+  | adds an `extraHosts` pattern with `sendCredentials: true` | refused |
+  | turns `forwardAuthOnRedirect` on | refused |
+  | sets, changes or removes `ansible.authUrl` ([Q-REPO-504](#q-repo-504--a-change-of-ansibleauthurl-is-a-change-of-where-the-credential-goes)) | refused |
+  | narrows (a host removed, forwarding off) or changes nothing of these | kept |
+
+  The write gives a new value or none. A reference stays bound to its domain instead (Q-REPO-493). The product's writes in the
+  project `upstream` keep the host rule of R-REPO-069.
 - The write and the unsaved upstream test of an Owner without `repositories:write-config` ([authorization.md](authorization.md)
-  R-AUTHZ-026) give a secret as a value:
-  a `secretRef` is refused (422 `secret_value_required`), except the reference the repository holds,
-  sent back unchanged. A stored credential, sealed or referenced, stays only while the hosts it goes
-  to stay: such a write that changes `url`, adds an `extraHosts` entry with
-  `sendCredentials: true` or turns `forwardAuthOnRedirect` on carries a new value or no credential
-  (422 `secret_value_required` otherwise,
-  [Q-REPO-127](#q-repo-127--a-project-administrator-gives-an-upstream-secret-as-a-value-and-a-stored-one-stays-with-its-hosts)).
-  A holder of `repositories:write-config` is not bound by it, only by the reference's domain.
+  R-AUTHZ-026) give a secret as a value: a `secretRef` is refused (422 `secret_value_required`), except the reference the repository
+  holds, sent back unchanged, and that reference does not follow the changes of the table above either
+  ([Q-REPO-127](#q-repo-127--a-project-administrator-gives-an-upstream-secret-as-a-value-and-a-stored-one-stays-with-its-hosts)).
 - **An account the configuration declares** (R-REPO-077, [Q-REPO-484](#q-repo-484--the-replicas-configuration-decides-at-use-the-row-is-the-migrations-bookkeeping)): for a repository of the project `upstream` whose
   key `repositories.upstream_accounts` names, the replica sends the account read from the declaration's files, whatever the document
   stores, with the declaration's `authMode` for every rule above; each file is read again as a reference is (10 s, 1 s after a failure)
@@ -3900,6 +3909,8 @@ Acceptance criteria:
   host receives nothing; the same patch with `{"password": {"value": "own"}}` succeeds and the saved
   upstream test sends `own`. Its unsaved test with `{"secretRef": {"file": "partner.example/token"}}` answers
   422 `secret_value_required` and sends nothing.
+- An administrator patching only the `url` of `partner` (a new path on the same host included) gets 422 `secret_value_required` at
+  `/remote/password`; the same patch with a new value saves.
 - A `secretRef` file that disappears after the client was built fails the repository's next fetches
   with 502 `upstream_secret_unavailable` and sends no request; it works again within the refresh
   interval after the file is back.
@@ -4727,8 +4738,8 @@ Priority: **MVP** · Covers: API-082, API-083
   it answers 422 `mirror_restricted` at `/<format>/mirror` (Q-OCI-22, Q-REPO-295).
 - A path a pass takes from the upstream's index keeps the rules of a client's path ([architecture.md](architecture.md) R-ARCH-005)
   before anything is fetched; one that breaks them is refused as `not_admitted` and stored nowhere.
-- The well-known upstream of a format needs a bound before a mirror of it is accepted (R-REPO-052, 422 `mirror_unbounded`). The
-  url of a mirror carries no query (422 `invalid_value` at `/remote/url`, Q-REPO-195).
+- The well-known upstream of a format needs a bound before a mirror of it is accepted (R-REPO-052, 422 `mirror_unbounded`); its url
+  carries no query, as no remote's url does (R-REPO-024, Q-REPO-195).
 
 Configuration (example):
 
@@ -7113,10 +7124,10 @@ new origin, as an `extraHosts` entry with `sendCredentials` or `forwardAuthOnRed
 **Choice:** (a). The comparison is with the canonical stored section: any change of `url` counts (a path on the same origin
 included, because a reverse proxy can route paths to different operators), a `sendCredentials` pattern counts unless the same
 pattern was stored with `sendCredentials`, and `forwardAuthOnRedirect` counts when it turns on; narrowing never needs a value.
-A kept credential is refused whatever `authMode` says, so a later change of the mode cannot send it either. The rule binds the
-project administrator only (`Write.Delegate`), so a holder of `repositories:write-config` who changes only the url sends the stored
-credential to the new host ([H-2515](../security/data-and-secret-flow.md#h-2515--a-stored-upstream-credential-follows-a-change-of-only-the-remotes-url));
-it keeps references, bound to their domain since
+A kept credential is refused whatever `authMode` says, so a later change of the mode cannot send it either. Since 2026-12-09 the rule
+for a kept sealed value binds every writer, and a change of `ansible.authUrl` counts
+([Q-REPO-503](#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new)); a holder of
+`repositories:write-config` keeps references, bound to their domain since
 [Q-REPO-493](#q-repo-493--a-mounted-secret-goes-only-to-the-domain-whose-folder-holds-it).
 
 **Rationale:** a reference and a stored credential are the installation's, given to one upstream by an administrator; a
@@ -8377,7 +8388,7 @@ warning only and read the replication feed of the public registry unbounded.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `discover.SameUpstream(url, known)`, used by the bound rule and by the lister (chosen) | Scheme, host, effective port and path equal, no user information, query or fragment | One answer in one place; the discovery contract gains one function (an addition) | A url with a query is never "the well-known upstream", which is why a mirror refuses a query (Q-REPO-195) |
+| (a) `discover.SameUpstream(url, known)`, used by the bound rule and by the lister (chosen) | Scheme, host, effective port and path equal, no user information, query or fragment | One answer in one place; the discovery contract gains one function (an addition) | A url with a query is never "the well-known upstream"; no remote's url carries one since Q-REPO-195 |
 | (b) An optional interface of the format's remote adapter, called by the repository model | The format decides | A format may know more | The repository model reads the catalog, not adapters; two implementations to keep equal |
 | (c) Normalize the query away on save | `remote.url` loses it | The two agree | Silently changes a stored upstream address that a partner's registry may need |
 
@@ -8390,22 +8401,25 @@ same predicate covers `https://api.nuget.org/v3/index.json?` there.
 **Applied in the spec:** R-REPO-052. Code: `internal/mirror/discover/discover.go` (`SameUpstream`), `internal/repository/validate_mirror.go`,
 `internal/formats/npm/mirror.go`.
 
-### Q-REPO-195 · A mirror's url carries no query; a pull-through remote keeps what it stored
+### Q-REPO-195 · No remote's url carries a query
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent on 2026-12-09** — option (b), replacing its choice (a).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Refuse a query (and `?` alone) in `remote.url` for mode mirror, 422 `invalid_value` at `/remote/url` (chosen) | Fragments and user information are refused for every remote already (R-REPO-024) | The formats' requests drop the query, so a mirror's url with one is the upstream without it, and no stored document that predates the mode can be broken | A mirror of an upstream that needs a query token on every request is not possible; none of the formats' upstreams does |
-| (b) Refuse it for every remote | One rule | Simple | A stored pull-through remote with a query would no longer be sent back and saved (Q-REPO-130's read-back rule) |
+| (a) Refuse a query (and `?` alone) in `remote.url` for mode mirror only, 422 `invalid_value` at `/remote/url` | Fragments and user information are refused for every remote already (R-REPO-024) | No stored pull-through document breaks | A credential in the query is returned as written to every reader of the configuration (H-2519) |
+| (b) Refuse a query, and `?` alone, in every remote's url, 422 `invalid_upstream_url` at `/remote/url` (chosen) | The rule of user information and fragments, one more part | One rule; no credential in a configuration every reader of it sees | An upstream that takes its token in the query needs a header or a reference |
+| (c) Keep the query and treat it as a secret | A second secret field in a url | Such an upstream works | Redacted wherever a url is shown, in every answer, event and screen |
 
-**Choice:** (a). A mirror saved before this rule with a query in its url is refused on its next write until the query is removed; the
-mode shipped without an engine, so none of them ran a pass.
+**Choice:** (b). `NormalizeUpstreamURL` refuses it, so the save, the unsaved upstream test, the installation's registry presets and
+the importer's addresses (R-IMP-002) apply the same rule. A row stored with a query is refused at its next write; nothing migrates it.
 
-**Rationale:** the refusal costs nothing where the query was harmless and closes the case where it was not. The development agent would
-revisit (b) when the query of a remote's url is dropped by every format.
+**Rationale:** (a)'s only argument against (b) was the stored configurations, which the stage rule (no backward compatibility before
+the first stable release) removes. Its other premise, that the formats' requests drop the query, did not hold for the upstream test,
+which kept it; that handling is gone. Closes H-2519.
 
-**Applied in the spec:** R-REPO-052 (the acceptance criteria). Code: `validate_mirror.go` (`checkMirrorURL`).
+**Applied in the spec:** R-REPO-024 (the table of the section), R-REPO-052, [import.md](import.md) R-IMP-002. Code:
+`validate_remote.go` (`NormalizeUpstreamURL`), `internal/proxy/upstream/probe.go` (`probeURL`).
 
 ### Q-REPO-197 · The install-time bound of clients first is enforced nightly; the open requests and the pre-emptions per change
 
@@ -11451,6 +11465,45 @@ in the spec:** R-REPO-048 "Configuration changes", H-10; the API's `confirmShado
 (`shadowSwitchOn` of [upstream_ops.go](../../internal/repository/upstream_ops.go), `claimsBaseline` of
 [claims.go](../../internal/repository/claims.go)), [virtual/shadow_config.go](../../internal/virtual/shadow_config.go); the dialog
 `shadowing-dialog.ts` of the repository screens and of **Upstream registries**.
+
+### Q-REPO-503 · Every writer gives an upstream secret again where it would go somewhere new
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+Context: Q-REPO-127 held only a project administrator to the rule; a holder of `repositories:write-config` (a token with that
+capability included), who never reads a sealed value, could keep it with `{"set": true}` and move the url to a host of its own, and the
+next fetch or the saved upstream test sent it there (H-2515 of [data-and-secret-flow.md](../security/data-and-secret-flow.md)).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every writer: a kept sealed value with a changed `url`, a new `sendCredentials` host, `forwardAuthOnRedirect` switched on or a changed `ansible.authUrl` answers `422 secret_value_required` (chosen) | | No writer sends a secret it cannot read to a host it chose | An administrator types the secret again |
+| (b) Owners only (Q-REPO-127 until 2026-12-09) | | | H-2515 |
+
+**Choice:** (a). Amends Q-REPO-127; a mounted reference stays bound to its domain (Q-REPO-493). Closes H-2515. The comparison is
+Q-REPO-127's, with the stored section under the row lock. The product's writes in the project `upstream` (the reconcile and the
+address operations of R-REPO-069) keep their own rule, which compares the hosts that receive the account and holds every caller
+already.
+
+**Applied in the spec:** R-REPO-033. Code: `remoteWriteRules` and `checkKeptCredential` in
+[delegated.go](../../internal/repository/delegated.go).
+
+### Q-REPO-504 · A change of `ansible.authUrl` is a change of where the credential goes
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+
+Context: with `ansible.authUrl` set, the stored refresh token goes in the body of a request to that endpoint, and only the access token
+reaches the upstream (R-ANS-019); the save checks the endpoint's host only.
+
+| Option | For | Against |
+|---|---|---|
+| (a) Any difference of the member counts: set, moved (host or path) or removed (chosen) | One comparison, as for `url`; a removal would send the long-lived refresh token itself to the hub, which until then saw only access tokens | Changing the endpoint needs the token again |
+| (b) Only a new or moved endpoint counts | A removal keeps the token | The hub receives a credential it never had |
+| (c) Only a new host counts | Fewer retypings | Another path of the same host may be another realm, as Q-REPO-127 says of `url` |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-REPO-033, [formats/ansible.md](formats/ansible.md) R-ANS-019. Code: `ansibleAuthURL` in
+[delegated.go](../../internal/repository/delegated.go).
 
 ## What this does not cover
 

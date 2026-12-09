@@ -96,7 +96,7 @@ line names the repository and the field, never the value); the text for the clie
 for 5 s. The `Ephemeral` client of the unsaved test takes the inline value or a reference from the request and reads no row. Whether
 the request may name a reference is the repository service's to decide before the probe: the section of a restricted caller
 (`Caller.Restricted`, an Owner of the project without `repositories:write-config`) never reaches `Ephemeral` with one (`UpstreamTestUnsaved`
-through `restrictedRemote`, Q-REPO-127), so the client has no rule of its own about the caller.
+through `remoteWriteRules`, Q-REPO-127), so the client has no rule of its own about the caller.
 
 **The background check** ([secret_check.go](../../internal/proxy/upstream/secret_check.go), R-REPO-033, Q-REPO-497) finds a file
 before a request does. `wireProxy` starts `SecretCheck` on every role; `Start` returns at once and no readiness check reads it.

@@ -36,7 +36,7 @@ The group **Upstream** of the creation form, and the open section of the setting
 |---|---|
 | Well-known registries | One button per public registry of the format; the first is the default. OCI offers **Docker Hub**, **Quay**, **GitHub (ghcr.io)** and **GitLab** |
 | Registries of this installation | The organization's own registries an administrator keeps ([Upstream registries](upstream-registries.md#registries-of-this-installation)); in the creation form only |
-| **Upstream URL** | `http` or `https`, without user information; plain `http` is saved with a warning |
+| **Upstream URL** | `http` or `https`, without user information or a query; plain `http` is saved with a warning |
 | **Authentication** | **None**, **Username and password** or **Bearer token**; the line under the password names every host that receives it |
 | **Upstream details** | **Further hosts**, each with **Receives the credential**; **Metadata cache period in seconds** and **Negative cache period in seconds**; **Start the download when a version is asked for** ([Downloads into a remote's cache](remote-downloads.md#downloads-a-client-only-asked-about)); on the settings page **Offline** |
 | **Offline** | The upstream is not contacted; stored content is served, anything else answers `404 not_cached_offline` |
@@ -45,8 +45,8 @@ A pressed registry brings its further hosts (Docker Hub `auth.docker.io`, GitLab
 cache periods start at the format's values, which the format pages name.
 
 **The password is write-only.** It is sealed when saved and never shown again: leave the field empty to keep it, type one to replace
-it, or tick **Remove the stored password**. A change of the URL, the hosts or the credential discards the cached metadata and the
-remembered misses; stored files stay.
+it, or tick **Remove the stored password**. A save that sends it somewhere new (another URL or receiving host) asks for it again. A
+change of the URL, the hosts or the credential discards the cached metadata and the remembered misses; stored files stay.
 
 **A password from a mounted file.** Through the API, a holder of `repositories:write-config` may name a file the operator mounted,
 `{"secretRef": {"file": "partner.example/token"}}` *(example)*, instead of a value ([Configure](../operate/configuration.md#mounted-secrets-of-remote-repositories)).

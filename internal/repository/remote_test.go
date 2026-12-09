@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"encoding/json"
 	"net/netip"
 	"reflect"
@@ -13,6 +14,19 @@ import (
 )
 
 func intp(n int) *int { return &n }
+
+// countingProber counts the probes it is asked for and sends nothing.
+type countingProber struct{ saved, unsaved int }
+
+func (p *countingProber) TestSaved(context.Context, Repository, RemoteSettings) UpstreamTestResult {
+	p.saved++
+	return UpstreamTestResult{}
+}
+
+func (p *countingProber) TestUnsaved(context.Context, UnsavedProbe) UpstreamTestResult {
+	p.unsaved++
+	return UpstreamTestResult{}
+}
 
 // remoteCatalog is a catalog with a remote-capable format that proposes what the
 // npm format proposes: a default preset with an extra host, and the cache periods.
@@ -152,11 +166,11 @@ func TestRemoteDefaults(t *testing.T) {
 
 func TestRemoteURL(t *testing.T) {
 	good := map[string]string{
-		"HTTPS://Registry.Example.COM:443":          "https://registry.example.com/",
-		"http://registry.example.com:80/npm/":       "http://registry.example.com/npm/",
-		"https://registry.example.com:8443/a/b?c=d": "https://registry.example.com:8443/a/b?c=d",
-		"https://[::1]:443/":                        "https://[::1]/",
-		"https://nuget.example.com/v3/index.json":   "https://nuget.example.com/v3/index.json",
+		"HTTPS://Registry.Example.COM:443":        "https://registry.example.com/",
+		"http://registry.example.com:80/npm/":     "http://registry.example.com/npm/",
+		"https://registry.example.com:8443/a/b":   "https://registry.example.com:8443/a/b",
+		"https://[::1]:443/":                      "https://[::1]/",
+		"https://nuget.example.com/v3/index.json": "https://nuget.example.com/v3/index.json",
 	}
 	for in, want := range good {
 		t.Run("R-REPO-024 normalizes "+in, func(t *testing.T) {
@@ -168,6 +182,7 @@ func TestRemoteURL(t *testing.T) {
 	}
 	for _, in := range []string{
 		"https://user:pw@registry.example.com/", "https://user@registry.example.com/", "https://registry.example.com/#frag",
+		"https://registry.example.com/a/b?c=d", "https://registry.example.com/?",
 		"ftp://registry.example.com/", "registry.example.com", "/relative", "https:///nohost", "", "http://exa mple.com/",
 		"https://registry.example.com/" + strings.Repeat("a", 2100),
 	} {
@@ -177,6 +192,23 @@ func TestRemoteURL(t *testing.T) {
 			}
 		})
 	}
+	t.Run("R-REPO-024 the unsaved upstream test refuses a query and sends nothing", func(t *testing.T) {
+		p := &countingProber{}
+		s := &Service{cat: remoteCatalog()}
+		s.remote.Store(&RemoteDeps{Prober: p})
+		for _, u := range []string{"https://registry.example.com/?", "https://registry.example.com/npm?token=t"} {
+			_, err := s.UpstreamTestUnsaved(t.Context(), Caller{}, []byte(`{"format":"npmlike","remote":{"url":"`+u+`"}}`))
+			if got := fieldsOf(err)["/remote/url"]; got != codeInvalidUpstreamURL {
+				t.Errorf("%s: /remote/url = %q (%v)", u, got, err)
+			}
+		}
+		if _, err := s.UpstreamTestUnsaved(t.Context(), Caller{}, []byte(`{"format":"npmlike","remote":{"url":"https://registry.example.com/npm"}}`)); err != nil {
+			t.Fatal(err)
+		}
+		if p.unsaved != 1 {
+			t.Fatalf("the prober was asked %d times, want once, for the url without a query", p.unsaved)
+		}
+	})
 	t.Run("R-REPO-008 a url with user info answers invalid_upstream_url", func(t *testing.T) {
 		_, v := validateRemoteDoc(t, `{"url":"https://user:pw@registry.example.com/"}`)
 		if got := fieldsOf(v.err())["/remote/url"]; got != "invalid_upstream_url" {

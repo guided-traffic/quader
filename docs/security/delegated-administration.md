@@ -191,7 +191,9 @@ write: the create, the replace and the patch of a repository and the unsaved ups
 to them ([repositories_api.go](../../internal/api/v1/repositories_api.go), `writeCaller`): a caller that does not hold
 `repositories:write-config` and is admitted by the role Owner alone is `Restricted`, and `MayWeakenVulnerabilities` is set for a holder of
 `vulnerabilities:triage` ([Q-VULN-69](../spec/vulnerability-scanning.md#q-vuln-69--weakening-the-vulnerabilities-member-needs-the-triage-capability-or-repositoriesWrite-config)). An administrator of Quader,
-who holds the capability, is bound by none of the rules; the Owner's answers are 422 `secret_value_required`,
+who holds the capability, is bound by none of them but the one every writer has: a kept sealed credential does not follow a change of
+where it goes ([Q-REPO-503](../spec/repositories-and-proxy.md#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new)).
+The Owner's answers are 422 `secret_value_required`,
 `outbound_path_restricted` and `mirror_restricted`, and 403 `vulnerability_weakening_refused`. The integration test
 `TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules` ([owner_repositories_test.go](../../test/integration/projects/owner_repositories_test.go))
 drives every rule over HTTP as an Owner and as an administrator.

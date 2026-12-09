@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 
@@ -8,18 +9,20 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/gateset"
 )
 
-// The upstream rules of an Owner's write (R-AUTHZ-026, Q-REPO-127,
-// Q-REPO-128). An Owner configures the upstream of its project's
-// remote repositories, but three things are not its to send to a host it picks: the
-// secrets of the installation (the files of config_as_code.secrets_dir a secretRef
-// names), a credential an administrator of quader
-// stored for the repository, and the outbound path an administrator chose:
+// The upstream rules of a write of a remote repository (R-REPO-033, R-AUTHZ-026).
 //
-//   - a secret it gives is a value; a secretRef is refused, except the reference the
-//     repository holds, sent back unchanged;
-//   - a stored credential (a sealed value or that reference) stays only while the
-//     hosts it goes to stay: a write that changes the url, adds a host that receives
-//     credentials or turns forwardAuthOnRedirect on gives the value again;
+// Every writer (Q-REPO-503): a stored sealed credential stays only while the places it goes to stay. A write that
+// changes the url, adds a host that receives credentials, turns forwardAuthOnRedirect on or changes ansible.authUrl
+// (Q-REPO-504) gives the value again or removes it; {"set": true} is refused. A mounted reference stays bound to its
+// domain (Q-REPO-493). The writes of the product in the project upstream keep their own rule of the hosts (Q-REPO-377).
+//
+// An Owner (Q-REPO-127, Q-REPO-128) configures the upstream of its project's remote repositories, but three things are
+// not its to send to a host it picks: the secrets of the installation (the files of config_as_code.secrets_dir a
+// secretRef names), a credential an administrator of quader stored for the repository, and the outbound path an
+// administrator chose:
+//
+//   - a secret it gives is a value; a secretRef is refused, except the reference the repository holds, sent back
+//     unchanged, and that reference does not follow a change of where the credential goes either;
 //   - outboundProxy.mode direct and a sourceNetwork are an administrator's: a project
 //     administrator sets the defaults, or keeps the stored values while the url and
 //     the extra hosts stay;
@@ -31,13 +34,12 @@ import (
 //     (Q-REPO-193); the format's own mirror member (oci.mirror) stays as stored in either
 //     mode (Q-OCI-22, Q-REPO-295).
 //
-// The unsaved upstream test of an Owner has the rules of a create.
+// The unsaved upstream test has the rules of a create.
 
-// restrictedRemote applies the rules to the document of an Owner's
-// write. cur is the stored document of an update, nil on a create and for an unsaved
-// test.
-func restrictedRemote(v *validation, c Caller, cur, nd *Document) {
-	if !c.Restricted || nd.Class != Remote {
+// remoteWriteRules applies the rules to the document of a write. cur is the stored document of an update, nil on a
+// create and for an unsaved test.
+func remoteWriteRules(v *validation, c Caller, cur, nd *Document) {
+	if nd.Class != Remote || (!c.Restricted && (cur == nil || c.product.on)) {
 		return
 	}
 	next, err := parseStoredRemote(nd.Remote)
@@ -50,7 +52,12 @@ func restrictedRemote(v *validation, c Caller, cur, nd *Document) {
 		// checked like a create.
 		stored, _ = parseStoredRemote(cur.Remote)
 	}
-	checkDelegatedRemote(v, stored, next, nd.pending)
+	moves := stored != nil && (credentialHostsWiden(*stored, *next) || ansibleAuthURL(cur) != ansibleAuthURL(nd))
+	if !c.Restricted {
+		checkKeptCredential(v, nd.pending, moves)
+		return
+	}
+	checkDelegatedRemote(v, stored, next, nd.pending, moves)
 	checkDelegatedMirror(v, stored, next)
 	checkDelegatedFormatMirror(v, cur, nd)
 	if cur != nil {
@@ -58,19 +65,30 @@ func restrictedRemote(v *validation, c Caller, cur, nd *Document) {
 	}
 }
 
-// checkDelegatedRemote adds the violations of an Owner's remote
-// section to v. stored is the section the repository holds (nil for none), next the
-// validated section and pending its secret fields.
-func checkDelegatedRemote(v *validation, stored, next *RemoteSettings, pending []pendingSecret) {
-	credentialsMove := stored != nil && credentialHostsWiden(*stored, *next)
+// credentialMoves is the refusal of a kept credential whose places changed.
+const credentialMoves = "the write changes where the stored credential goes (url, an extra host with sendCredentials, " +
+	"forwardAuthOnRedirect, ansible.authUrl): give the value again, or remove it"
+
+// checkKeptCredential refuses a kept sealed value ({"set": true}) when the write moves where it goes (Q-REPO-503).
+func checkKeptCredential(v *validation, pending []pendingSecret, moves bool) {
+	for _, p := range pending {
+		if p.op == secretKeep && moves {
+			v.add(p.field, errs.CodeSecretValueRequired, credentialMoves)
+		}
+	}
+}
+
+// checkDelegatedRemote adds the violations of an Owner's remote section to v. stored is the section the repository
+// holds (nil for none), next the validated section, pending its secret fields and moves whether the write changes
+// where the stored credential goes.
+func checkDelegatedRemote(v *validation, stored, next *RemoteSettings, pending []pendingSecret, moves bool) {
 	for _, p := range pending {
 		switch {
 		case p.op == secretReference && !holdsReference(stored, p.ref):
 			v.add(p.field+"/secretRef", errs.CodeSecretValueRequired,
 				"an Owner gives the secret as a value: a secretRef names a secret of the installation, and only the reference the repository holds may be sent back unchanged")
-		case p.op != secretSeal && credentialsMove:
-			v.add(p.field, errs.CodeSecretValueRequired,
-				"the write changes where the stored credential goes (url, an extra host with sendCredentials, forwardAuthOnRedirect): give the value again, or remove it")
+		case p.op != secretSeal && moves:
+			v.add(p.field, errs.CodeSecretValueRequired, credentialMoves)
 		}
 	}
 	pathMoves := stored == nil || pathHostsWiden(*stored, *next)
@@ -87,6 +105,19 @@ func checkDelegatedRemote(v *validation, stored, next *RemoteSettings, pending [
 // holdsReference reports whether the stored section names ref as its password.
 func holdsReference(stored *RemoteSettings, ref SecretRef) bool {
 	return stored != nil && stored.Password != nil && stored.Password.Ref != nil && *stored.Password.Ref == ref
+}
+
+// ansibleAuthURL is the member ansible.authUrl of a document, "" for none (R-ANS-019): the realm the stored refresh token
+// is sent to. Any change of it, a new, a moved or a removed endpoint, changes where the credential goes (Q-REPO-504).
+func ansibleAuthURL(d *Document) string {
+	if d == nil || len(d.Ansible) == 0 {
+		return ""
+	}
+	var m struct {
+		AuthURL string `json:"authUrl"`
+	}
+	_ = json.Unmarshal(d.Ansible, &m) //nolint:errcheck // a member that does not read was refused by its validation
+	return m.AuthURL
 }
 
 // credentialHostsWiden reports whether next sends the credentials to a host stored

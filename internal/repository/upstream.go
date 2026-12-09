@@ -200,7 +200,7 @@ func (s *Service) UpstreamTestUnsaved(ctx context.Context, c Caller, body []byte
 		return UpstreamTestResult{}, err
 	}
 	_, v := validate(s.cat, &d, false)
-	restrictedRemote(v, c, nil, &d)
+	remoteWriteRules(v, c, nil, &d)
 	probe := UnsavedProbe{Format: d.Format}
 	for _, ps := range d.pending {
 		switch ps.op {

@@ -623,7 +623,8 @@ func TestUpstreamChangeHook(t *testing.T) {
 		}
 		return nil
 	}})
-	r.create(t, "npm-hook", fmt.Sprintf(`{"url":%q,"authMode":"bearer","password":{"value":"t1"}}`, stub.srv.URL))
+	// No credential at first: the moves of the url, the hosts and the redirect rule below would need it again (Q-REPO-503).
+	r.create(t, "npm-hook", fmt.Sprintf(`{"url":%q}`, stub.srv.URL))
 	if len(calls) != 0 {
 		t.Fatalf("a create called the hook: %v", calls)
 	}
@@ -670,9 +671,9 @@ func TestUpstreamChangeHook(t *testing.T) {
 		failNext = true
 		defer func() { failNext = false }()
 		before, _ := r.svc.Get(ctx, qr("npm-hook"))
-		_, err := r.svc.Patch(ctx, caller, qr("npm-hook"), repository.MatchAny(), mergePatch(`{"remote":{"url":"https://third.example.com/"}}`))
-		if err == nil {
-			t.Fatal("the update succeeded")
+		_, err := r.svc.Patch(ctx, caller, qr("npm-hook"), repository.MatchAny(), mergePatch(`{"remote":{"url":"https://third.example.com/","password":{"value":"t3"}}}`))
+		if err == nil || !strings.Contains(err.Error(), "invalidation store unavailable") {
+			t.Fatalf("the update answered %v, want the hook's failure", err)
 		}
 		after, _ := r.svc.Get(ctx, qr("npm-hook"))
 		if after.Repository.Version != before.Repository.Version {

@@ -212,7 +212,7 @@ type Caller struct {
 	Endpoint string
 	// Restricted is set by the API layer for a write that is allowed by the role owner of the repository's project and not by
 	// repositories:write-config (R-AUTHZ-026): the upstream rules of Q-REPO-127, Q-REPO-128, Q-REPO-142 and Q-REPO-193 apply
-	// (restrictedRemote), and the member vulnerabilities may not be weakened (Q-VULN-69) unless MayWeakenVulnerabilities.
+	// (remoteWriteRules), and the member vulnerabilities may not be weakened (Q-VULN-69) unless MayWeakenVulnerabilities.
 	Restricted bool
 	// MayWeakenVulnerabilities is set for a caller who holds vulnerabilities:triage (Q-VULN-69).
 	MayWeakenVulnerabilities bool
@@ -334,7 +334,7 @@ func (s *Service) createTx(ctx context.Context, tx meta.Tx, c Caller, project st
 		v.add("/project", codeImmutable, "the project is the one of the address; a repository changes it only by a move")
 	}
 	d.Project = project
-	restrictedRemote(v, c, nil, &d)
+	remoteWriteRules(v, c, nil, &d)
 	// A create is checked against the defaults (Q-VULN-69): otherwise deleting and re-creating a repository would lift
 	// the blocks an Owner may not lift by an update.
 	if err := restrictedVulnerabilities(c, &Document{}, &d); err != nil {
@@ -660,7 +660,7 @@ func (s *Service) updatedDocument(ctx context.Context, qs *q.Queries, c Caller, 
 		return Document{}, nil, nil, err
 	}
 	nd.Visibility = levels
-	restrictedRemote(v, c, cur, &nd)
+	remoteWriteRules(v, c, cur, &nd)
 	if err := restrictedVulnerabilities(c, cur, &nd); err != nil {
 		return Document{}, nil, nil, err
 	}

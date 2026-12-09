@@ -21918,7 +21918,9 @@ type RemoteSettings struct {
 		Name *string                          `json:"name,omitempty"`
 	} `json:"outboundProxy,omitempty"`
 
-	// Password The password, or the token with `bearer`. Needed with `bearer`; `basic` needs a username or a password.
+	// Password The password, or the token with `bearer`. Needed with `bearer`; `basic` needs a username or a password. `{"set": true}`
+	// keeps a stored value only while the update leaves `url`, the `sendCredentials` hosts, `forwardAuthOnRedirect` and
+	// `ansible.authUrl` as they were: otherwise 422 `secret_value_required` at `/remote/password`, for every writer (Q-REPO-503).
 	Password      *SecretField `json:"password,omitempty"`
 	ReadTimeoutMs *int         `json:"readTimeoutMs,omitempty"`
 
@@ -21934,8 +21936,9 @@ type RemoteSettings struct {
 	Syncs *SyncSettings `json:"syncs,omitempty"`
 
 	// Url The upstream base URL (NuGet: the service index URL): absolute `http` or `https`, without user
-	// information and without a fragment. Stored normalized: scheme and host in lower case, the
-	// default port removed, an empty path as `/`. Required unless the format proposes an upstream.
+	// information, a query (a lone `?` included) or a fragment (422 `invalid_upstream_url`, Q-REPO-195). Stored normalized:
+	// scheme and host in lower case, the default port removed, an empty path as `/`. Required unless the format proposes an
+	// upstream.
 	// A plain `http` URL is saved with the warning `plain_http_upstream`.
 	Url *string `json:"url,omitempty"`
 

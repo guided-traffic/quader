@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -23,7 +24,7 @@ func restrictedFields(t *testing.T, stored, next string) map[string]string {
 	if err := v.err(); err != nil {
 		t.Fatalf("next: %v", err)
 	}
-	restrictedRemote(v, Caller{Restricted: true}, cur, &nd)
+	remoteWriteRules(v, Caller{Restricted: true}, cur, &nd)
 	out := map[string]string{}
 	for _, f := range v.fields {
 		out[f.Pointer] = f.Code
@@ -104,17 +105,98 @@ func TestR_AUTHZ_026_RestrictedRemoteRules(t *testing.T) {
 	}
 	t.Run("R-REPO-033 a holder of repositories:write-config is not bound by the rules", func(t *testing.T) {
 		nd, v := validateRemoteDoc(t, ref)
-		restrictedRemote(v, Caller{}, nil, &nd)
+		remoteWriteRules(v, Caller{}, nil, &nd)
 		if err := v.err(); err != nil {
 			t.Fatal(err)
 		}
 	})
 	t.Run("R-REPO-033 the rule's code answers at the top", func(t *testing.T) {
 		nd, v := validateRemoteDoc(t, ref)
-		restrictedRemote(v, Caller{Restricted: true}, nil, &nd)
+		remoteWriteRules(v, Caller{Restricted: true}, nil, &nd)
 		e, ok := errs.As(v.err())
 		if !ok || e.Code != errs.CodeSecretValueRequired || e.Status() != 422 {
 			t.Fatalf("%v", v.err())
 		}
 	})
+}
+
+// writeFields validates two remote sections of the npmlike format, the stored one and the next, gives each the member
+// ansible.authUrl named ("" for none), and returns the field codes the rules of a write by c add to next.
+func writeFields(t *testing.T, c Caller, stored, next, storedAuthURL, nextAuthURL string) map[string]string {
+	t.Helper()
+	cur, v := validateRemoteDoc(t, stored)
+	if err := v.err(); err != nil {
+		t.Fatalf("stored: %v", err)
+	}
+	nd, v := validateRemoteDoc(t, next)
+	if err := v.err(); err != nil {
+		t.Fatalf("next: %v", err)
+	}
+	for d, u := range map[*Document]string{&cur: storedAuthURL, &nd: nextAuthURL} {
+		if u != "" {
+			d.Ansible = json.RawMessage(`{"authUrl":"` + u + `"}`)
+		}
+	}
+	remoteWriteRules(v, c, &cur, &nd)
+	out := map[string]string{}
+	for _, f := range v.fields {
+		out[f.Pointer] = f.Code
+	}
+	return out
+}
+
+// R-REPO-033 (Q-REPO-503, Q-REPO-504): whoever writes, a kept sealed credential does not follow a change of where it goes.
+func TestR_REPO_033_EveryWriterGivesTheSecretAgainWhereItWouldGoSomewhereNew(t *testing.T) {
+	const (
+		kept   = `"authMode":"bearer","password":{"set":true}`
+		stored = `{"url":"https://partner.example.test/npm/",` + kept + `}`
+		realm  = "https://partner.example.test/realm/token"
+	)
+	refused := map[string]string{"/remote/password": "secret_value_required"}
+	admin, owner := Caller{}, Caller{Restricted: true}
+	cases := []struct {
+		name                 string
+		c                    Caller
+		next, storedA, nextA string
+		want                 map[string]string
+	}{
+		{"an unchanged url keeps the value", admin, stored, "", "", nil},
+		{"another path on the same origin", admin, `{"url":"https://partner.example.test/other/",` + kept + `}`, "", "", refused},
+		{"another host", admin, `{"url":"https://evil.example.test/npm/",` + kept + `}`, "", "", refused},
+		{"plain http on the same host", admin, `{"url":"http://partner.example.test/npm/",` + kept + `}`, "", "", refused},
+		{
+			"a new host that receives credentials", admin,
+			`{"url":"https://partner.example.test/npm/",` + kept + `,"extraHosts":[{"pattern":"*.example.test","sendCredentials":true}]}`, "", "", refused,
+		},
+		{"forwarding on redirects", admin, `{"url":"https://partner.example.test/npm/",` + kept + `,"forwardAuthOnRedirect":true}`, "", "", refused},
+		{"a new realm", admin, stored, "", realm, refused},
+		{"another path of the realm", admin, stored, realm, "https://partner.example.test/realm/other", refused},
+		{"no realm any more", admin, stored, realm, "", refused},
+		{"the same realm", admin, stored, realm, realm, nil},
+		{"a new value with another url", admin, `{"url":"https://evil.example.test/","authMode":"bearer","password":{"value":"new"}}`, "", "", nil},
+		{"no credential with another url", admin, `{"url":"https://evil.example.test/"}`, "", "", nil},
+		{
+			"a mounted reference stays bound to its domain", admin,
+			`{"url":"https://other.example.test/","authMode":"bearer","password":{"secretRef":{"file":"example.test/partner"}}}`, "", "", nil,
+		},
+		{"an Owner's new realm", owner, stored, realm, "https://evil.example.test/token", refused},
+		{
+			"the product's write in the project upstream keeps its own rule of the hosts",
+			Caller{product: productWrite{on: true}},
+			`{"url":"https://partner.example.test/other/",` + kept + `}`, "", "", nil,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := writeFields(t, c.c, stored, c.next, c.storedA, c.nextA)
+			if len(got) != len(c.want) {
+				t.Fatalf("fields = %v, want %v", got, c.want)
+			}
+			for p, code := range c.want {
+				if got[p] != code {
+					t.Errorf("%s = %q, want %q (all: %v)", p, got[p], code, got)
+				}
+			}
+		})
+	}
 }

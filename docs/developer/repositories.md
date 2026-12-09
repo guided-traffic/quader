@@ -205,9 +205,12 @@ The `remote` section of a remote repository (R-REPO-024) is validated in the sam
 - **Upstream test.** `UpstreamTest(ctx, name)` reads the saved repository from PostgreSQL and hands it to the prober;
   `UpstreamTestUnsaved(ctx, body)` runs the whole validation for `{format, remote}` and hands the result, with the inline password
   apart, to the prober. The prober is `upstream.Clients` ([proxy.md](proxy.md)).
-- **An Owner's section.** The rules for a caller without `repositories:write-config` (R-REPO-033, Q-REPO-127, Q-REPO-128) are the API
-  layer's decision; the codes `secret_value_required` and `outbound_path_restricted` are field errors and also the top-level code
-  (`isTopLevelCode` in validate.go).
+- **The upstream rules of a write** (`remoteWriteRules` in [delegated.go](../../internal/repository/delegated.go)). Every writer's
+  `{"set": true}` is refused when the update changes where the credential goes: `url`, a new `sendCredentials` host,
+  `forwardAuthOnRedirect` switched on, `ansible.authUrl` (Q-REPO-503, Q-REPO-504); the product's writes in the project `upstream` keep
+  their own host rule. A caller without `repositories:write-config` (R-REPO-033, Q-REPO-127, Q-REPO-128) is held to more, and whether
+  it is one is the API layer's decision (`Caller.Restricted`). The codes `secret_value_required` and `outbound_path_restricted` are field
+  errors and also the top-level code (`isTopLevelCode` in validate.go).
 
 How to add a setting to the section: add the member to `RemoteSettings` and to `remoteInput`, give it its default and its range in
 `validateRemote`, add it to the OpenAPI schema `RemoteSettings` (inside the `M2 proxy` markers), and a row to the table of R-REPO-024. A

@@ -69,9 +69,6 @@ func Build(f *outbound.Factory, p Params) (Format, *SourceClient, *TargetClient,
 	}
 	fromURL, _ := url.Parse(from)
 	toURL, _ := url.Parse(to)
-	if toURL.RawQuery != "" || fromURL.RawQuery != "" {
-		return nil, nil, nil, fmt.Errorf("an address must not carry a query")
-	}
 	if p.Token == "" {
 		return nil, nil, nil, fmt.Errorf("no token for the target: give --token-file or set QUADER_IMPORT_TOKEN")
 	}

@@ -239,7 +239,8 @@ func checkHostPattern(p string) string {
 }
 
 // NormalizeUpstreamURL checks the upstream URL and returns it normalized: scheme
-// and host in lower case, the default port removed, an empty path "/" (R-REPO-024).
+// and host in lower case, the default port removed, an empty path "/" (R-REPO-024);
+// user information, a query and a fragment are refused.
 // The reason is empty when the URL is valid. The import tooling applies the same
 // rule to the source it copies from (R-IMP-002).
 func NormalizeUpstreamURL(raw string) (norm, why string) {
@@ -259,6 +260,9 @@ func NormalizeUpstreamURL(raw string) (norm, why string) {
 		return "", "must be an absolute http or https URL with a host"
 	case u.User != nil:
 		return "", "must not carry user information: credentials belong in authMode, username and password"
+	case u.RawQuery != "" || u.ForceQuery:
+		// Every reader of the configuration sees the url as written (Q-REPO-195).
+		return "", "must not carry a query, not even a lone '?': a credential belongs in authMode, username and password, which are never shown"
 	case u.Fragment != "" || strings.Contains(raw, "#"):
 		return "", "must not carry a fragment"
 	}

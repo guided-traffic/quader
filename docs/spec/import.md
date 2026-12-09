@@ -95,8 +95,8 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 - **Address rule.** `--from` and `--to` obey the upstream URL rule of a remote repository (R-REPO-024): an absolute `http` or `https`
-  URL with a host, without user information, without a fragment (`repository.NormalizeUpstreamURL`), and in addition without a
-  query. A refused address stops the command before any request.
+  URL with a host, without user information, a query or a fragment (`repository.NormalizeUpstreamURL`). A refused address stops the
+  command before any request.
 - **One client factory.** Every request of the importer, to the source and to the target, is made by a client of `internal/outbound`
   built from `proxy.outbound`: the trust store (system roots and `ca_files`, TLS 1.2 minimum, no switch to turn verification off),
   the egress address policy of R-REPO-038 in the dialer (an address the policy denies is not connected to and not retried), the
