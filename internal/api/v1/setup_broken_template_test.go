@@ -9,7 +9,7 @@ import (
 )
 
 // R-UI-047 asks that a deliberately broken snippet template fails the client-setup test. The client-setup journey
-// (web/e2e/tests/08-packages.spec.ts, Q-UI-82) holds the page against the configure snippets of the npm matrix written out as text,
+// (web/e2e/formats/npm/packages.spec.ts, Q-UI-82) holds the page against the configure snippets of the npm matrix written out as text,
 // character for character; this test runs the same comparison on the renderer the API answers with, once for the shipped templates
 // and once for every template broken in each of the ways a template can break, so the proof that a broken template fails does not
 // wait for a browser run on a cluster. The expected texts below are the journey's `matrixSnippet`, spelled out a second time on

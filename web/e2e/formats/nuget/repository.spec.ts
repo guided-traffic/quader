@@ -1,4 +1,4 @@
-import { e2eProject, expect, expectAccessible, qualified, repositories, repositoryApi, signInLocal, signOut, test, unique } from '../support';
+import { e2eProject, expect, expectAccessible, qualified, repositories, repositoryApi, signInLocal, signOut, test, unique } from '../../support';
 
 // R-UI-047 journey "nuget" (WP3.7; R-UI-007, R-UI-018, R-UI-019, R-UI-021): the creation form creates a local NuGet
 // repository and writes the one setting that differs from the default; the edit form reads it back; the repository's page

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { e2eProject, expect, expectAccessible, applyFilters, openFilters, qualified, repositories, repositoryApi, signInLocal, signOut, test, unique } from '../support';
+import { e2eProject, expect, expectAccessible, applyFilters, openFilters, qualified, repositories, repositoryApi, signInLocal, signOut, test, unique } from '../../support';
 
 // R-UI-047 journey "packages" (E2.8; R-UI-006 to R-UI-009, R-UI-016, R-UI-017): a version published to an npm local
 // repository through the npm protocol appears in the packages list, its README renders sanitized, and the client setup

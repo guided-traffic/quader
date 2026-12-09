@@ -1,5 +1,5 @@
 import { Page } from '@playwright/test';
-import { e2eProject, expect, expectAccessible, signInLocal, signOut, test } from '../support';
+import { e2eProject, expect, expectAccessible, signInLocal, signOut, test } from '../../support';
 
 // R-UI-047 journey "ansible remote documentation" (R-UI-060, R-UI-061, R-UI-064, R-ANS-046): the Documentation tab of a collection that a
 // remote repository took from the counting Galaxy test upstream, whose README holds script. Run by TestAnsibleDocsRemoteScreens.

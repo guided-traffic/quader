@@ -1090,7 +1090,7 @@ offers controls ([Q-UI-78](../spec/api-and-ui.md#q-ui-78--the-repository-setting
   [format-settings.spec.ts](../../web/src/app/features/repositories/format-settings.spec.ts) run against `RICH_SETTINGS_SCHEMA` of
   [fakes-catalog.ts](../../web/src/app/api/testing/fakes-catalog.ts) (npm's members plus a nested object of the remote class with an enum of one labelled and one bare value, a nullable URL,
   durations, an integer and an array); the creation form's and the settings page's specs against `NPM_SETTINGS_SCHEMA`, a copy of npm's schema. The browser journey
-  `08-packages.spec.ts` creates and edits an npm repository with it ([e2e.md](e2e.md#browser-journeys)).
+  `formats/npm/packages.spec.ts` creates and edits an npm repository with it ([e2e.md](e2e.md#a-formats-browser-journeys)).
 
 ### The Debian screens
 
@@ -1110,7 +1110,7 @@ Shared code that names the format: `FORMAT_CLIENTS.deb` (the client `apt`) and t
 `upstreamKeyFingerprints` rides in the form's format member but is equal on both sides of the merge patch, so a save never writes it.
 
 *Tests.* [deb-signing-keys.spec.ts](../../web/src/app/features/repositories/deb-signing-keys.spec.ts), [deb-index-state.spec.ts](../../web/src/app/features/repositories/deb-index-state.spec.ts), the Debian blocks of `format-settings.spec.ts`, `settings-schema.spec.ts`, `repository-detail.spec.ts`, `package-detail.spec.ts` and `package-version.spec.ts` (`debFixture`, `DEB_SETTINGS_SCHEMA`).
-The browser journey [17-deb.spec.ts](../../web/e2e/tests/17-deb.spec.ts) walks the key rotation, the section Indexes, the creation form and the setup page; it was written against the generated client and the documented shape of the index state and has not been run (the index endpoint was being built in parallel and the cluster was in use).
+The browser journey [formats/deb/repository.spec.ts](../../web/e2e/formats/deb/repository.spec.ts) (the leg `deb`) walks the key rotation, the section Indexes, the creation form and the setup page; it was written against the generated client and the documented shape of the index state and has not been run (the index endpoint was being built in parallel and the cluster was in use).
 
 ### The Mirror section of a remote repository
 
@@ -2697,7 +2697,7 @@ R-UI-007, R-UI-018 and R-UI-019 need no NuGet screen (Q-UI-93 to Q-UI-95). What 
 | [version-metadata.ts](../../web/src/app/views/packages/version-metadata.ts) | The Details tab of the version page reads the NuGet members of `metadata`: `dependencyGroups` (`nugetDependencies`, a group per target framework), `authors` (string or list), `homepage`, `licenseUrl` (the licence's link on the facts line), `repositoryUrl`, `listed`, and the facts of `nugetFacts`. `listed: false` shows the banner |
 | [fakes-packages.ts](../../web/src/app/api/testing/fakes-packages.ts) | `NUGET_REPOSITORIES`, the `Contoso.Logging` versions (one listed with a README and three frameworks, one unlisted) and `nugetSetup`, modelled on R-NUGET-026; it is not the output of the Go templates, so a change to the templates' ids or text is a change here and in `clients.ts` |
 | [fakes-catalog.ts](../../web/src/app/api/testing/fakes-catalog.ts) | `NUGET_SETTINGS_SCHEMA`, a copy of [settings.schema.json](../../internal/formats/nuget/settings.schema.json), and `NUGET_FORMAT` |
-| [11-nuget.spec.ts](../../web/e2e/tests/11-nuget.spec.ts) | The browser journey ([e2e.md](e2e.md#browser-journeys)) |
+| [formats/nuget/repository.spec.ts](../../web/e2e/formats/nuget/repository.spec.ts) | The browser journey, in the leg `nuget` ([e2e.md](e2e.md#a-formats-browser-journeys)) |
 
 The settings form of the creation form and of the settings page render the NuGet schema without NuGet code (`format-settings.spec.ts` shows `deleteMode` on a local repository and `forwardSearch` on a remote one).
 
@@ -2754,7 +2754,7 @@ Rules the screens follow:
 - *No request for a tab that is not there.* Without `metadata.docs` (the caller may not read the wiki, R-ANS-037) the page shows neither tab and calls none of the operations; the README operation is not used for the format.
 - *Whitespace between inline elements.* Angular drops a text node that holds only whitespace; two inline elements that must be one word apart need `{{ ' ' }}` between them (the entry template does).
 - The tree is a `role="tree"` of links; the library prints a console notice per tab of the tab group that has no panel, which is not this tree's.
-- The panes narrow by the container query `content` of `_browse.scss`, as the file browser did before ADR-203. Beside the install panel (from 60 rem of content) the tab would be too narrow for the parameter table, so the package page is one column (`.pkg-layout.stacked`, the panel above the tabs) while Documentation or Contents is open (Q-UI-257). jsdom has no layout: the widths of 390 and 1440 px are checked by the browser journey [01-ansible-docs.spec.ts](../../web/e2e/ansible-docs/01-ansible-docs.spec.ts), run by `TestAnsibleDocsJourney`.
+- The panes narrow by the container query `content` of `_browse.scss`, as the file browser did before ADR-203. Beside the install panel (from 60 rem of content) the tab would be too narrow for the parameter table, so the package page is one column (`.pkg-layout.stacked`, the panel above the tabs) while Documentation or Contents is open (Q-UI-257). jsdom has no layout: the widths of 390 and 1440 px are checked by the browser journey [ansible/docs.spec.ts](../../web/e2e/formats/ansible/docs.spec.ts), run by `TestAnsibleDocsJourney`.
 
 ## The search
 

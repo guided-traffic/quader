@@ -1,5 +1,5 @@
 import { Page } from '@playwright/test';
-import { e2eProject, expect, expectAccessible, signInLocal, signOut, test } from '../support';
+import { e2eProject, expect, expectAccessible, signInLocal, signOut, test } from '../../support';
 
 // R-UI-047 journey "ansible documentation" (R-UI-060 to R-UI-064, R-ANS-046): the Documentation, Contents and Import log tabs of a
 // collection that ansible-galaxy published into a local repository, and the layout at 1440 and 390 px. Run by TestAnsibleDocsJourney, which publishes the collection and passes its name. The documentation of a

@@ -1,4 +1,4 @@
-import { e2eProject, expect, expectAccessible, qualified, repositories, repositoryApi, signInLocal, signOut, test, unique } from '../support';
+import { e2eProject, expect, expectAccessible, qualified, repositories, repositoryApi, signInLocal, signOut, test, unique } from '../../support';
 
 // R-UI-047 journey "deb" (T-17 WP11; R-DEB-014, R-DEB-015, R-DEB-017, R-DEB-029, R-DEB-030, R-UI-021): the repository
 // creation form offers Debian (APT) and the settings page shows its settings; the signing key panel lists the generated primary key,

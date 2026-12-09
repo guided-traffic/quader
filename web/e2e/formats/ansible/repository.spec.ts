@@ -1,4 +1,4 @@
-import { e2eProject, expect, expectAccessible, qualified, repositories, repositoryApi, signInLocal, signOut, test, unique } from '../support';
+import { e2eProject, expect, expectAccessible, qualified, repositories, repositoryApi, signInLocal, signOut, test, unique } from '../../support';
 
 // R-UI-047 journey "ansible" (R-ANS-025, R-ANS-026, R-ANS-012, R-UI-049, R-UI-120): the repository's page Set up client renders
 // the ansible.cfg with the address of the repository and no token, the netrc line the roles need behind its fold, and below them

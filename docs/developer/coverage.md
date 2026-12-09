@@ -160,7 +160,7 @@ What CI produces, by tier:
 | Kind legs (Go e2e sets, with the Playwright journeys as subtests named by their titles) | `go test -json`, `.out/test-e2e.json` | `make e2e SET=…` ([e2e.sh](../../deploy/dev/e2e.sh)) | `e2e-report-<set>`, `e2e-<group>-report-<set>`, `e2e-backup-report` |
 | Nightly latency gates | `go test -json` | `make test-performance` | `test-performance` |
 
-The Playwright journeys are run by a Go test (`TestE1_11Journeys` and the bastion, vulnerability, mirror and upgrade counterparts), which
+The Playwright journeys are run by a Go test (`TestE1_11Journeys`, a format's journeys through `runFormatJourney`, and the bastion, vulnerability, mirror and upgrade counterparts), which
 reads Playwright's JSON report and turns every spec into a subtest named by the spec's title. The Playwright configurations therefore need no
 reporter of their own, and a journey that names a requirement in its title is evidence once the Go test that ran it is in a report. The
 kind-leg reports are kept 30 days.

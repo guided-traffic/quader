@@ -11433,8 +11433,8 @@ Acceptance criteria:
   `/projects/web/packages/ansible/acme.tools?tab=documentation&doc=module%2Fcheck_host_reachable#parameter-host` shows that page of
   1.2.0 with the address, query and fragment unchanged, and the switch's 1.0.0 is the same address with `@1.0.0`; `acme.tools@1.0.0` with
   the same query and fragment opens 1.0.0.
-- Journeys: `08-packages` (the name opens the newest version on its README, the switch leads to the table), `21-visibility` (a visitor
-  without the wiki lands on **Files**), `ansible-docs` (a collection opens on **Documentation**).
+- Journeys: `formats/npm/packages` (the name opens the newest version on its README, the switch leads to the table), `21-visibility` (a visitor
+  without the wiki lands on **Files**), `formats/ansible/docs` (a collection opens on **Documentation**).
 - Rendered (rule 11): the npm, NuGet and Ansible Galaxy packages as their names open them, with the switch open and the command panel
   open, a package of thirty versions, one of pre-releases only, a version in three repositories, a long README, the tables at
   `…/-/versions`, in English and German, light and dark, at 390, 1,024 and 1,440 px.
@@ -15447,7 +15447,7 @@ Context: E2.8 asks that E2.1's configure step use the snippets of the client set
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The journey compares the page with the snippet written out for the matrix's data | `matrixSnippet` in `web/e2e/tests/08-packages.spec.ts` spells out what the templates render for the journey's repository; the snippet on the page must equal it character for character, for each of the four clients, with the file it names | A broken template fails the journey (R-UI-047); page, API and matrix are held against one independent statement | The rendering is written down a second time: a deliberate template change edits the journey too |
+| (a) The journey compares the page with the snippet written out for the matrix's data | `matrixSnippet` in `web/e2e/formats/npm/packages.spec.ts` spells out what the templates render for the journey's repository; the snippet on the page must equal it character for character, for each of the four clients, with the file it names | A broken template fails the journey (R-UI-047); page, API and matrix are held against one independent statement | The rendering is written down a second time: a deliberate template change edits the journey too |
 | (b) The journey compares the page with the setup API's answer | `GET /api/v1/repositories/{repoKey}/client-setup` with the administrator token | Nothing written twice | Proves only that the page shows what the API says; a broken template passes |
 | (c) The matrix opens the dialog | The Go test drives a browser | The literal criterion | A browser in the npm suite for text the API already returns |
 
@@ -15740,7 +15740,7 @@ R-UI-047 gives each format a browser journey. The npm journey publishes a packag
 | (b) Build a nupkg in the test and push it | Zip writing in the journey | The package page is seen too | A zip writer and a nuspec fixture in TypeScript, a second copy of the fixtures of the Go tests |
 | (c) Push with the .NET SDK in a container | Real client | Highest fidelity | Needs a container in the browser tier; the matrix does this already |
 
-**Choice:** (a). `web/e2e/tests/11-nuget.spec.ts` is written and runs with the other journeys on the kind stack.
+**Choice:** (a). `web/e2e/formats/nuget/repository.spec.ts` is written and runs on the kind stack, in the leg `nuget` since Q-ARCH-1095.
 
 **Rationale:** The part of the screen that depends on the server's rendering (the snippets, the settings schema, the guide) is what a browser journey adds; the package page depends on metadata the component tier fixes. The development agent revisits this when the NuGet matrix publishes a package that a journey can open by name.
 
@@ -28603,7 +28603,7 @@ uses too since Q-UI-1241), `commandVerb` of [content-shape.ts](../../web/src/app
 [client-command-menu.spec.ts](../../web/src/app/views/packages/client-command-menu.spec.ts) (open, the sections, the copy, Escape,
 the button and a click outside with the focus back),
 [repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts) (a tag's and an image row's
-**Pull**, an npm version's **Install**, none in a system repository), the journey `08-packages`. Rendered: `repository-oci-cache-menu`,
+**Pull**, an npm version's **Install**, none in a system repository), the journey `formats/npm/packages`. Rendered: `repository-oci-cache-menu`,
 `repository-npm-vendor-menu`, `repository-deb-menu`, in English and German. Docs: [repositories.md](../manual/use/repositories.md#the-content-of-a-repository),
 [web-ui.md](../developer/web-ui.md), the glossary.
 
@@ -31418,7 +31418,7 @@ its width at every tab. The product's tabs (`<quader-tab-group>`, `@angular/aria
 `compact` of `_controls.scss`, `tab` of [clients.ts](../../web/src/app/features/setup/clients.ts). Tests:
 [client-command-menu.spec.ts](../../web/src/app/views/packages/client-command-menu.spec.ts) (the tabs, the setup per tab, the tab
 kept, one client), [repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts) (OCI's two
-tabs, npm's four), the journey `08-packages`; rendered `repository-*-menu` with the last tab chosen, every format, English and German.
+tabs, npm's four), the journey `formats/npm/packages`; rendered `repository-*-menu` with the last tab chosen, every format, English and German.
 
 ### Q-UI-1241 · A version's page has its command behind the verb's button in its head; the box is gone
 

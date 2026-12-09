@@ -58,11 +58,9 @@ UNDECIDED="$REFERENCE $NON_FORMAT_LEGS"
 # set serve its set only; its e2e tests are named <format>_ and its client images live in their own directory. Per format besides:
 # npm's client matrix image is test/e2e/clients; NuGet's golden vectors (tools/nugetvectors) and its reference solution (perf/nuget)
 # are NuGet's; OCI's API is the registry root (internal/api/registry) with its token service (internal/auth/registrytoken), their
-# wiring and audit event; Debian alone signs with OpenPGP (internal/openpgp: every importer is Debian code); Ansible's leg is the
-# one format leg that runs a browser journey (web/e2e/ansible-docs, TestAnsibleDocsJourney), so what that journey runs on is
-# Ansible's among the format legs (the base Playwright config, its global setup and support, the tsconfig of web/e2e, the web
-# workspace's package files and Node.js pin, which the leg installs) and so are the screens it opens, the files of web/src named
-# ansible-* (spec files are unit tests and do not match).
+# wiring and audit event; Debian alone signs with OpenPGP (internal/openpgp: every importer is Debian code). A format's browser
+# journeys (web/e2e/formats/<format>, Q-ARCH-1095) are its leg's own tests, as its e2e tests are; the harness they run on and the
+# screens they open are under web/ and start no format leg (web_no_format_leg).
 format_paths() {
   case $1 in
     npm)
@@ -74,6 +72,7 @@ format_paths() {
 ^deploy/dev/npmstub\.yaml$
 ^test/e2e/npm_
 ^test/e2e/clients/
+^web/e2e/formats/npm/
 EOF
       ;;
     nuget)
@@ -87,6 +86,7 @@ EOF
 ^test/e2e/nugetclients/
 ^tools/nugetvectors/
 ^perf/nuget/
+^web/e2e/formats/nuget/
 EOF
       ;;
     oci)
@@ -114,6 +114,7 @@ EOF
 ^deploy/dev/(debstub|apt-clients)\.yaml$
 ^test/e2e/deb_
 ^test/e2e/aptclients/
+^web/e2e/formats/deb/
 EOF
       ;;
     ansible)
@@ -125,13 +126,7 @@ EOF
 ^deploy/dev/(ansiblestub|ansible-clients)\.yaml$
 ^test/e2e/ansible_
 ^test/e2e/ansibleclients/
-^web/e2e/ansible-docs/
-^web/e2e/playwright\.ansible-docs\.
-^web/e2e/(playwright\.config|global-setup|support)\.ts$
-^web/e2e/tsconfig\.json$
-^web/(package|package-lock)\.json$
-^web/\.nvmrc$
-^web/src/app/(.*/)?ansible-[a-z-]+\.(ts|html|scss)$
+^web/e2e/formats/ansible/
 EOF
       ;;
   esac
@@ -186,9 +181,10 @@ no_format_leg_except() {
 EOF
 }
 
-# The UI starts no format leg, but where a format's list names a path under web/ (Q-ARCH-542): the format legs drive the clients,
-# not the UI. The UI is what access-long (every change), the UI layout checks and the web unit tests see; the built UI embedded in
-# the image is no reason, as no other format leg opens it. Revisit when a format's leg starts to exercise the UI beyond its list.
+# The UI starts no format leg (owner, 2026-11-20; Q-ARCH-542, Q-ARCH-1095), but a format's own browser journeys, which its list names
+# (web/e2e/formats/<format>/). The screens, the journeys' harness (the Playwright configs, the global setup, support.ts, the tsconfig)
+# and the web workspace's package files are what access-long runs on every change, beside the UI layout checks and the web unit tests;
+# what only a format's journey shows of a change of them is found in the nightly, where every format's set runs.
 web_no_format_leg() {
   cat <<'EOF'
 ^web/

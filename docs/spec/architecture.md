@@ -12943,7 +12943,7 @@ that no list names must not start nothing.
 **Choice:** (a), in [e2e-legs.sh](../../.github/scripts/e2e-legs.sh): a format's own paths are its package and data port, the files of
 shared packages under `internal/` and `cmd/` whose name carries the format's name as a word, its test upstream, its client manifests,
 images and e2e tests, and the few paths that are its alone (OCI's registry root and token service, Debian's OpenPGP, NuGet's vectors,
-Ansible's browser journey). Two shared files are judged per changed line: a line of release.yml belongs to its job (a leg's job starts
+a format's browser journeys under `web/e2e/formats/<f>/`). Two shared files are judged per changed line: a line of release.yml belongs to its job (a leg's job starts
 the leg; the header, `image` and `e2e-scope` are shared; every other job starts no leg), a line of `tools/versions.env` to the pin it
 sets (a format's client pins are that format's; the analyser's and ClamAV's images, `TRIVY_IMAGE` and `CLAMAV_IMAGE`, are the leg
 `vuln`'s, whose set loads both into kind, since 2026-11-23 and G3-16 of that day's triage: before, they were shared and started npm and not
@@ -12956,11 +12956,9 @@ script against a repository of its own and checks that every pattern matches a f
 **`web/` starts no format leg** (decided by the development agent with this block). The first cut made a change under `web/` shared code,
 so a change of the UI alone ran npm's leg (about 24 minutes of a large runner), which cannot see the UI: the format legs drive the clients.
 The UI is what `access-long` (every change), the UI layout checks and the web unit tests see, and the built UI embedded in the image is no
-reason, as no other format leg opens it. The one format leg that runs a browser journey is Ansible's (`TestAnsibleDocsJourney`), so what
-that journey runs on (its specs and config, the base Playwright config, its global setup and support, `web/e2e/tsconfig.json`, the web
-workspace's `package.json`, `package-lock.json` and `.nvmrc`, which the leg installs) and the screens it opens (the files of `web/src` named
-`ansible-*`, not their unit tests) are on Ansible's list; every other path under `web/` starts no format leg. The bastion and vuln legs keep
-their own `web/` paths. **Revisit** when a format's leg starts to exercise the UI beyond what its list names.
+reason, as no other format leg opens it. A format's own browser journeys (`web/e2e/formats/<f>/`) are on its list; the harness they run
+on and the screens they open start no leg ([Q-ARCH-1095](#q-arch-1095--a-formats-browser-journeys-run-in-its-own-leg-and-the-harness-starts-none)).
+The bastion and vuln legs keep their own `web/` paths.
 
 **Applied:** [e2e-legs.sh](../../.github/scripts/e2e-legs.sh), [e2elegs_test.go](../../internal/tools/ciworkflows/e2elegs_test.go);
 [releasing.md](../developer/releasing.md#which-e2e-legs-a-change-runs).
@@ -14217,6 +14215,53 @@ and what it gained is tests, not installations. The development agent revisits t
 again or a shard's time is mostly installations.
 
 **Applied:** nothing changes in the harness.
+
+### Q-ARCH-1095 · A format's browser journeys run in its own leg, and the harness starts none
+
+Status: **Decided by the development agent** (step 4.3 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: `access-long` ran four format journeys on every change (npm's packages, NuGet's, Debian's and Ansible's screens, 60.5 s of its
+326.5 s of journeys, [test-cost.md](../developer/test-cost.md#34-browser-journeys-inside-teste1_11journeys-playwright-resultsjson-of-e2e-playwright-access-long-run-2-artifact-14611581683)), so its time grew with every format that got
+one. Ansible's documentation journeys already ran in Ansible's leg, which installed the web workspace and the browser (76 to 121 s
+measured) before `make dev-up`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A format's journeys in its leg, the harness and the screens on no format's list (chosen) | `web/e2e/formats/<f>/` is on `<f>`'s list; the Playwright config, global setup, support, workspace files and `web/src` start no leg | `access-long` stays constant with the formats; a UI change starts no format leg (the owner's rule of 2026-11-20) | A change of the harness or of a format's screen is seen by that format's journeys only in the nightly |
+| (b) As (a), and the harness and the screens on each journey format's list | What Ansible's list held before, for four formats | A harness change runs every journey on the push | A harness change starts four legs (about 60 runner minutes), one more with every format that gets a journey: grows with the formats |
+| (c) The journeys stay in `access-long` | Nothing moves | No Node.js in the format legs | `access-long` grows with every format's journeys |
+
+**Choice:** (a). **Rationale:** it is the only option whose cost per push does not grow with the number of formats, and it keeps the
+owner's rule that a change under `web/` alone starts no format leg. The harness stays covered on every push by `access-long`, whose
+journeys use the same config, setup and support. Each leg that runs journeys installs them in the background while `make dev-up` runs
+(`journeys-install.sh start`, `wait` before `make e2e`), so the install costs its leg the Node.js setup and not the 76 to 121 s; the same
+holds for `access-long`.
+
+**Applied:**
+
+```mermaid
+flowchart LR
+  D["web/e2e/formats/f/"] -->|on the list of f| L["leg e2e (f)"]
+  L --> T["a test of set f"] --> R["runFormatJourney"]
+  H["harness, screens, workspace"] -->|starts no leg| A["access-long, every push"]
+  H -.-> N["nightly, every leg"]
+```
+
+The specs live in `web/e2e/formats/<f>/` and run with `playwright.formats.config.ts`; `TestAFormatsBrowserJourneysRunInItsOwnLeg`
+([formatjourneys_test.go](../../internal/tools/ciworkflows/formatjourneys_test.go)) fails for a journey outside its format's directory,
+one no test of its set runs, a spec in `tests/` that opens another format's repository, and a leg that does not install before `make e2e`.
+
+| Leg | Journeys moved in | Seconds (derived) |
+|---|---|---|
+| `access-long` | none; four leave | −60.5 of journeys; its install of 76 to 121 s moves behind `make dev-up` |
+| npm | `npm/packages.spec.ts` | +23.5 of journeys, +13 to 34 of Node.js setup, plus a Playwright start |
+| NuGet | `nuget/repository.spec.ts` | +10.4, +13 to 34 |
+| Debian | `deb/repository.spec.ts` | +16.0, +13 to 34 |
+| Ansible | `ansible/repository.spec.ts` (and its two documentation journeys, moved from `web/e2e/ansible-docs/`) | +10.6; its install of 76 to 121 s moves behind `make dev-up` |
+
+At 25 formats: `access-long` stays as it is; a format that gets journeys adds its own journeys and about 15 to 35 s of Node.js setup to
+its own leg, nothing to another's.
 
 ## What this does not cover
 

@@ -10803,10 +10803,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-302 questions on [spec/architecture.md](spec/architecture.md).
+303 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 302 questions</summary>
+<summary>Q-ARCH: 303 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11054,7 +11054,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-531](spec/architecture.md#q-arch-531--in-the-role-all-the-worker-calls-the-scanner-of-its-own-process-over-loopback) | In the role `all` the worker calls the scanner of its own process over loopback | Decided by the development agent | (a) `all` opens the scanner's listener and the scan listener, and the worker calls itself over loopback through the same client | [ADR-212](#adr-212--the-image-analysis-runs-in-a-role-scanner-that-holds-no-secret) |
 | [Q-ARCH-540](spec/architecture.md#q-arch-540--a-formats-e2e-leg-runs-on-a-push-only-when-that-formats-own-code-changed) | A format's e2e leg runs on a push only when that format's own code changed | Decided by the owner | (b) A format's leg only for its own code; shared code runs the tiers below and the reference leg npm; every format's client in the nightly | — |
 | [Q-ARCH-541](spec/architecture.md#q-arch-541--npm-is-the-reference-leg-of-shared-code) | npm is the reference leg of shared code | Decided by the development agent | (a) npm | — |
-| [Q-ARCH-542](spec/architecture.md#q-arch-542--shared-code-is-every-path-that-is-no-formats-alone-a-path-on-no-list-is-shared) | Shared code is every path that is no format's alone; a path on no list is shared | Decided by the development agent | (a), in [e2e-legs.sh](../.github/scripts/e2e-legs.sh): a format's own paths are its package and data port, the files of shared packages under `internal/` and `cmd/` whose name carries the format's name as a word, its test upstream, its client manifests, images and e2e tests, and the few paths that are its alone (OCI's registry root and token service, Debian's OpenPGP, NuGet's vectors, Ansible's browser journey). | — |
+| [Q-ARCH-542](spec/architecture.md#q-arch-542--shared-code-is-every-path-that-is-no-formats-alone-a-path-on-no-list-is-shared) | Shared code is every path that is no format's alone; a path on no list is shared | Decided by the development agent | (a), in [e2e-legs.sh](../.github/scripts/e2e-legs.sh): a format's own paths are its package and data port, the files of shared packages under `internal/` and `cmd/` whose name carries the format's name as a word, its test upstream, its client manifests, images and e2e tests, and the few paths that are its alone (OCI's registry root and token service, Debian's OpenPGP, NuGet's vectors, a format's browser journeys under `web/e2e/formats/<f>/`). | — |
 | [Q-ARCH-543](spec/architecture.md#q-arch-543--one-job-on-the-standard-runners-decides-which-e2e-legs-run) | One job on the standard runners decides which e2e legs run | Decided by the development agent | (a) A job `e2e-scope` on `self-hosted` reads the changed paths once and outputs `true` or `false` per leg; each leg `needs: [image, e2e-scope]` and runs `if: !cancelled() && needs.image.result == 'success' && needs.e2e-scope.outputs.<leg> != 'false'` | — |
 | [Q-ARCH-544](spec/architecture.md#q-arch-544--the-integration-shards-are-cut-by-a-rule-that-spreads-a-formats-areas-over-all-three) | The integration shards are cut by a rule that spreads a format's areas over all three | Decided by the development agent | (c) a: `ci`, `coordination`, `mirror`, `npm`, `nuget`, `proxy` and every `<format>local`; c: `api`, `backup`, `valkey`, `vuln*`, `bastion*` and every `<format>remote`; b: the rest, every `<format>virtual` and every new platform area | — |
 | [Q-ARCH-545](spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes) | The formats' sets run in lane 3 of the nightly, and NuGet outside the lanes | Decided by the development agent | (a) Jobs `format-oci`, `format-deb`, `format-ansible`, `format-npm` in lane 3 after `oci-long`, `format-nuget` on a GitHub-hosted runner outside the lanes | — |
@@ -11112,6 +11112,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1082](spec/architecture.md#q-arch-1082--a-read-past-its-statement-bound-asks-the-database-whether-it-answers-before-it-ends) | A read past its statement bound asks the database whether it answers before it ends | Decided by the development agent | (a) The read that passed its bound sends `SELECT 1` on another connection of the pool, waiting at most 1 s or the bound when shorter; no answer is an outage and the read runs again within the retry budget, an answer keeps `503` `database_timeout` | — |
 | [Q-ARCH-1083](spec/architecture.md#q-arch-1083--a-replica-of-the-in-process-harness-publishes-no-documentation-files-unless-its-test-names-them) | A replica of the in-process harness publishes no documentation files unless its test names them | Decided by the development agent | (a) `app.Options.DocsAssets` replaces the site's files below `/docs/_/` (tests only); the harness passes an empty tree unless `ReplicaOptions.Docs` names one | — |
 | [Q-ARCH-1084](spec/architecture.md#q-arch-1084--the-integration-areas-keep-one-installation-per-test-no-case-runner) | The integration areas keep one installation per test: no case runner | Decided by the development agent | (a) One installation per test, as now | — |
+| [Q-ARCH-1095](spec/architecture.md#q-arch-1095--a-formats-browser-journeys-run-in-its-own-leg-and-the-harness-starts-none) | A format's browser journeys run in its own leg, and the harness starts none | Decided by the development agent | (a) A format's journeys in its leg, the harness and the screens on no format's list | — |
 
 </details>
 

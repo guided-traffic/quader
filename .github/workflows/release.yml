@@ -1690,18 +1690,11 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Install the Playwright journeys and their browser
-        timeout-minutes: 25
+      # npm ci and the browser (playwright-install.sh: the browser alone where the runner has its libraries) install in the background of
+      # the cluster's start and are waited for before the tests (.github/scripts/journeys-install.sh, Q-ARCH-1095).
+      - name: Start the install of the browser journeys in the background
         if: matrix.browser
-        working-directory: web
-        run: |
-          set -euo pipefail
-          npm ci
-          # The browser build is the one the locked @playwright/test version names: one version per tool.
-          # A runner that lacks the browser's system libraries installs them through Playwright's own apt call, not through
-          # .github/scripts/apt-install.sh; the step's timeout bounds it instead (npm ci and the browser took 101 s in a
-          # green run). A runner that has them fetches the browser only.
-          ../.github/scripts/playwright-install.sh chromium
+        run: .github/scripts/journeys-install.sh start
 
       - name: Install the pinned Docker Buildx
         timeout-minutes: 16
@@ -1760,6 +1753,11 @@ jobs:
       - name: make dev-up
         timeout-minutes: 25
         run: make dev-up
+
+      - name: Wait for the install of the browser journeys
+        if: matrix.browser
+        timeout-minutes: 25
+        run: .github/scripts/journeys-install.sh wait
 
       - name: make e2e SET=${{ matrix.set }}
         timeout-minutes: 60
@@ -1880,8 +1878,8 @@ jobs:
           version: ${{ env.KIND_VERSION }}
           bin: 'true'
 
-      # The clients run inside the clients image (its own Node.js, test/e2e/clients/Dockerfile), so this job needs no
-      # Node.js on the runner and none of the libraries the pinned Node.js loads (Q-ARCH-218).
+      # The clients run inside the clients image (its own Node.js, test/e2e/clients/Dockerfile); the Node.js below is the browser
+      # journeys' alone (the runner image ships the libraries it loads, Q-ARCH-218).
 
       - name: Install the pinned Docker Buildx
         timeout-minutes: 16
@@ -1899,6 +1897,20 @@ jobs:
         with:
           username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
+
+      # The set runs its browser journeys (web/e2e/formats/npm, Q-ARCH-1095): npm ci and the browser install in the background of the
+      # cluster's start (.github/scripts/journeys-install.sh) and are waited for before the tests.
+      - name: Set up Node.js for the browser journeys
+        if: matrix.set == 'npm'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Start the install of the browser journeys in the background
+        if: matrix.set == 'npm'
+        run: .github/scripts/journeys-install.sh start
 
       - name: The dev profile's dependency pins and the runner architecture
         run: |
@@ -1933,6 +1945,11 @@ jobs:
         timeout-minutes: 25
         run: make dev-up
 
+      - name: Wait for the install of the browser journeys
+        if: matrix.set == 'npm'
+        timeout-minutes: 25
+        run: .github/scripts/journeys-install.sh wait
+
       - name: make e2e SET=${{ matrix.set }}
         timeout-minutes: ${{ startsWith(matrix.set, 'npm-ha') && 80 || 60 }}
         run: make e2e SET=${{ matrix.set }}
@@ -1945,6 +1962,15 @@ jobs:
           path: .out/test-e2e.json
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Upload the Playwright report, traces and screenshots
+        if: always() && matrix.set == 'npm'
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-npm-playwright-${{ matrix.set }}
+          path: .out/playwright/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload the matrix report, the client logs, the test upstream's counters, the load records and k6 logs
         if: always()
@@ -2062,6 +2088,20 @@ jobs:
           username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
+      # The set runs its browser journeys (web/e2e/formats/nuget, Q-ARCH-1095): npm ci and the browser install in the background of the
+      # cluster's start (.github/scripts/journeys-install.sh) and are waited for before the tests.
+      - name: Set up Node.js for the browser journeys
+        if: matrix.set == 'nuget'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Start the install of the browser journeys in the background
+        if: matrix.set == 'nuget'
+        run: .github/scripts/journeys-install.sh start
+
       - name: Load the NuGet clients image
         timeout-minutes: 10
         uses: ./.github/actions/client-images
@@ -2095,6 +2135,11 @@ jobs:
         timeout-minutes: 25
         run: make dev-up
 
+      - name: Wait for the install of the browser journeys
+        if: matrix.set == 'nuget'
+        timeout-minutes: 25
+        run: .github/scripts/journeys-install.sh wait
+
       - name: make e2e SET=${{ matrix.set }}
         timeout-minutes: 60
         run: make e2e SET=${{ matrix.set }}
@@ -2107,6 +2152,15 @@ jobs:
           path: .out/test-e2e.json
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Upload the Playwright report, traces and screenshots
+        if: always() && matrix.set == 'nuget'
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-nuget-playwright-${{ matrix.set }}
+          path: .out/playwright/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload the matrix report, the clients image log, the test upstream's counters, the client logs and the k6 logs
         if: always()
@@ -2379,6 +2433,20 @@ jobs:
           username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
+      # The set runs its browser journeys (web/e2e/formats/deb, Q-ARCH-1095): npm ci and the browser install in the background of the
+      # cluster's start (.github/scripts/journeys-install.sh) and are waited for before the tests.
+      - name: Set up Node.js for the browser journeys
+        if: matrix.set == 'deb'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Start the install of the browser journeys in the background
+        if: matrix.set == 'deb'
+        run: .github/scripts/journeys-install.sh start
+
       - name: Load the APT clients images
         timeout-minutes: 10
         uses: ./.github/actions/client-images
@@ -2412,6 +2480,11 @@ jobs:
         timeout-minutes: 25
         run: make dev-up
 
+      - name: Wait for the install of the browser journeys
+        if: matrix.set == 'deb'
+        timeout-minutes: 25
+        run: .github/scripts/journeys-install.sh wait
+
       - name: make e2e SET=${{ matrix.set }}
         timeout-minutes: 60
         run: make e2e SET=${{ matrix.set }}
@@ -2424,6 +2497,15 @@ jobs:
           path: .out/test-e2e.json
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Upload the Playwright report, traces and screenshots
+        if: always() && matrix.set == 'deb'
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-deb-playwright-${{ matrix.set }}
+          path: .out/playwright/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload the report, the clients image log and the artifacts
         if: always()
@@ -2537,21 +2619,19 @@ jobs:
           username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
-      # The set runs the browser journey of the documentation of collections (TestAnsibleDocsJourney, web/e2e/ansible-docs).
+      # The set runs its browser journeys (web/e2e/formats/ansible, Q-ARCH-1095): npm ci and the browser install in the background of the
+      # cluster's start (.github/scripts/journeys-install.sh) and are waited for before the tests.
       - name: Set up Node.js for the browser journeys
+        if: matrix.set == 'ansible'
         uses: actions/setup-node@v7
         with:
           node-version-file: web/.nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
 
-      - name: Install the Playwright journeys and their browser
-        timeout-minutes: 25
-        working-directory: web
-        run: |
-          set -euo pipefail
-          npm ci
-          ../.github/scripts/playwright-install.sh chromium
+      - name: Start the install of the browser journeys in the background
+        if: matrix.set == 'ansible'
+        run: .github/scripts/journeys-install.sh start
 
       - name: Load the Ansible clients images
         timeout-minutes: 10
@@ -2586,6 +2666,11 @@ jobs:
         timeout-minutes: 25
         run: make dev-up
 
+      - name: Wait for the install of the browser journeys
+        if: matrix.set == 'ansible'
+        timeout-minutes: 25
+        run: .github/scripts/journeys-install.sh wait
+
       - name: make e2e SET=${{ matrix.set }}
         timeout-minutes: 60
         run: make e2e SET=${{ matrix.set }}
@@ -2598,6 +2683,15 @@ jobs:
           path: .out/test-e2e.json
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Upload the Playwright report, traces and screenshots
+        if: always() && matrix.set == 'ansible'
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-ansible-playwright-${{ matrix.set }}
+          path: .out/playwright/
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload the report, the clients image log and the artifacts
         if: always()

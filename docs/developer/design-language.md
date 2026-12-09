@@ -487,7 +487,7 @@ Both tiers run in CI on the current palette (Q-UI-128):
 | Tier | What it checks | Where |
 |---|---|---|
 | Unit | every pair above, both schemes, from the tokens | `palette.spec.ts`, job `web`, which gates the release |
-| Browser | axe-core with every rule, `color-contrast` among them, failing on a serious or critical violation (`expectAccessible` of [support.ts](../../web/e2e/support.ts)) | the journeys of `TestE1_11Journeys`, leg `e2e (access-long)`, every push that is not documentation only; the vulnerability and Bastion journeys in their legs |
+| Browser | axe-core with every rule, `color-contrast` among them, failing on a serious or critical violation (`expectAccessible` of [support.ts](../../web/e2e/support.ts)) | the journeys of `TestE1_11Journeys`, leg `e2e (access-long)`, every push that is not documentation only; a format's journeys (`web/e2e/formats/<format>/`), the vulnerability and Bastion journeys in their legs |
 
 Not checked: the screens and states only the render set reaches (most dialogs, error states, menus, hover), since the render set
 checks layout only; most journey screens in the dark scheme (`07-german-dark` and the light and dark loops of some journeys run it);

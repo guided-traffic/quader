@@ -550,6 +550,11 @@ journeys in runs 46105020416 and 46163949176 (`results.json` of `e2e-playwright-
 
 The access-long leg's Playwright part is per journey [V]; the four format specs are 60.5 s of 326.5 s. The vuln leg's six journeys are 50.2 s [V, `e2e-vuln-playwright-vuln`]. Journeys of the ansible leg (`web/e2e/ansible-docs`, `TestAnsibleDocsJourney` 27.3 s in run 1) have no Playwright report in the artifacts [V: not uploaded in the list], so only the Go test time is known.
 
+*Since the journeys moved to their formats' legs ([Q-ARCH-1095](../spec/architecture.md#q-arch-1095--a-formats-browser-journeys-run-in-its-own-leg-and-the-harness-starts-none)):*
+`08-packages`, `11-nuget`, `17-deb` and `20-ansible` run as `web/e2e/formats/<f>/` in the legs npm, nuget, deb and ansible, and every leg
+with journeys uploads its Playwright report (`e2e-<f>-playwright-<set>`). The 60.5 s leave `access-long` [I, from this table]; a leg's own
+time is not yet measured after the move.
+
 ### 3.5 UI layout checks (378 screens, 4,590 shots; run 2 job 136144955185; `ui-layout-report` 14611337061)
 
 The step "Render every screen and check its layout" is 1,733 s in run 2 and 1,868 s in run 1 [V]. The report holds 378 screens (9 anonymous, 90 plain, 115 power, 164 admin) with 6 to 48 shots each (light and dark at three widths, 12 shots for most), 4,590 shots in all, and has **no timings** [V]. A per-screen time is therefore [I]: step time / shots = 0.378 s per shot in run 2 (0.407 in run 1). Screens whose name carries one format: npm 68 screens / 804 shots, oci 53 / 696, ansible 30 / 384, deb 21 / 294, nuget 19 / 252, generic 9 / 72; 178 screens / 2,088 shots name no format (shared screens and admin). Format-named screens are 200 of 378 screens and 2,502 of 4,590 shots (54.5 %), 945 s of the 1,733 s if every shot costs the same [I]. I class a rendered screen of a format as repeated (the same journey walked per format) [J]; the per-shot assumption is not verified (admin screens may cost more than a list).
