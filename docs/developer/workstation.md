@@ -29,11 +29,11 @@ flowchart LR
 | Tool | Where the pin is | How it gets on the machine |
 |---|---|---|
 | Go | the `go` line of [go.mod](../../go.mod) | `brew install go`; must print the pinned version |
-| Node.js and npm | [web/.nvmrc](../../web/.nvmrc) | `brew install node` when Homebrew's version is the pin, otherwise the pinned release; `web/` uses `npm ci`, no pnpm (pnpm appears only as a client in the npm e2e image) |
+| Node.js and npm | [web/.nvmrc](../../web/.nvmrc) | `brew install node` when Homebrew's version is the pin, otherwise the pinned release; a linked `node@<n>` hides it (`brew unlink node@<n> && brew link --overwrite node`); `web/` uses `npm ci`, no pnpm (pnpm appears only as a client in the npm e2e image) |
 | kind, kubectl, Helm | `KIND_VERSION`, `KUBECTL_VERSION`, `HELM_VERSION` in [tools/versions.env](../../tools/versions.env) | `brew install kind kubernetes-cli helm` |
 | trivy | the tag of `TRIVY_IMAGE` in [tools/versions.env](../../tools/versions.env) | `brew install trivy` from Homebrew core, not a vendor's tap; optional, but `versions-check` compares it when it is on `PATH` |
 | k6 | `K6_VERSION` | only for the load of the kind profile's e2e sets; compared when on `PATH` |
-| Docker Desktop with Buildx | `BUILDX_VERSION` | Docker Desktop ships an older Buildx: put the release binary `buildx-<version>.darwin-arm64` of `docker/buildx` at `~/.docker/cli-plugins/docker-buildx` (`chmod +x`) after comparing its SHA-256 with the release's `checksums.txt` |
+| Docker Desktop with Buildx | `BUILDX_VERSION` | Docker Desktop ships an older Buildx: put the release binary `buildx-<version>.darwin-arm64` of `docker/buildx` at `~/.docker/cli-plugins/docker-buildx` (`chmod +x`) after comparing its SHA-256 with the asset's digest (`gh api repos/docker/buildx/releases/tags/<version> -q '.assets[] \| select(.name=="buildx-<version>.darwin-arm64") \| .digest'`); the release's `checksums.txt` lists no darwin binary |
 | gh, jq, yq, shellcheck, python3 | none | `brew install gh jq yq shellcheck`; python3 (the Xcode command line tools' or Homebrew's) runs the lander's scripts; `gh auth login` for [watch.sh](../../hack/lander/watch.sh) |
 | golangci-lint, gocyclo, govulncheck, oasdiff, osv-scanner, promtool, oxipng | [tools/versions.env](../../tools/versions.env) | nothing to install: the make targets build or fetch them into `.bin/`, named by version |
 | sqlc, oapi-codegen | the `tool` directives of [go.mod](../../go.mod) | `go tool …`, nothing to install |

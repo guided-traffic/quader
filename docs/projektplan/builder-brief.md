@@ -6,7 +6,7 @@ Every brief the development agent gives a builder ends with the block below, unc
 ## Rules of this repository (binding, read them before anything else)
 
 - You work in your own git worktree of the repository's main checkout. First: `git fetch origin && git merge --ff-only BASE` (BASE is named above). If that fails, stop and report. Never touch the main checkout, never push, never switch another worktree's branch. Commit in your worktree; the orchestrator lands your commits.
-- Read `CLAUDE.md` at the root and the rules at the top of `docs/projektplan/promt.md` (do not edit `promt.md`; the orchestrator keeps it).
+- Read `CLAUDE.md` at the root and [rules.md](rules.md) (do not edit `docs/projektplan/`; the orchestrator keeps it).
 - Quader is pre-alpha: no backward compatibility, no aliases, no fallbacks, no "keep the old field". Change what is technically best and update spec, documentation and tests in the same change.
 - Nowhere in the repository, a commit message or a comment: any attribution, any mention of an AI, an assistant, a language model or its vendor. No co-author lines.
 - White label: never name another repository manager product. The formats' own registries (Docker Hub, npmjs.com, nuget.org, Galaxy) are named freely.
