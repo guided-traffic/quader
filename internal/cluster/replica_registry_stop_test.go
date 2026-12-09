@@ -17,22 +17,52 @@ import (
 )
 
 // stuckDB is a control pool whose every call waits for a connection that never frees up, as a saturated pool does under host
-// load: it returns only when the context of the call ends, with that context's error.
-type stuckDB struct{}
+// load: it returns only when the context of the call ends, with that context's error. A set log records every call's context.
+type stuckDB struct{ log *callLog }
 
-func (stuckDB) Exec(ctx context.Context, _ string, _ ...any) (pgconn.CommandTag, error) {
+func (s stuckDB) Exec(ctx context.Context, _ string, _ ...any) (pgconn.CommandTag, error) {
+	s.log.add(ctx)
 	<-ctx.Done()
 	return pgconn.CommandTag{}, ctx.Err()
 }
 
-func (stuckDB) Query(ctx context.Context, _ string, _ ...any) (pgx.Rows, error) {
+func (s stuckDB) Query(ctx context.Context, _ string, _ ...any) (pgx.Rows, error) {
+	s.log.add(ctx)
 	<-ctx.Done()
 	return nil, ctx.Err()
 }
 
-func (stuckDB) QueryRow(ctx context.Context, _ string, _ ...any) pgx.Row {
+func (s stuckDB) QueryRow(ctx context.Context, _ string, _ ...any) pgx.Row {
+	s.log.add(ctx)
 	<-ctx.Done()
 	return nil
+}
+
+// callLog is the contexts of the calls a stuckDB received; called is closed at the first.
+type callLog struct {
+	mu     sync.Mutex
+	ctxs   []context.Context
+	called chan struct{}
+}
+
+func newCallLog() *callLog { return &callLog{called: make(chan struct{})} }
+
+func (l *callLog) add(ctx context.Context) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.ctxs) == 0 {
+		close(l.called)
+	}
+	l.ctxs = append(l.ctxs, ctx)
+}
+
+func (l *callLog) contexts() []context.Context {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([]context.Context(nil), l.ctxs...)
 }
 
 // okDB is a pool that deletes at once.
@@ -46,31 +76,53 @@ func (okDB) Query(context.Context, string, ...any) (pgx.Rows, error) { return ni
 
 func (okDB) QueryRow(context.Context, string, ...any) pgx.Row { return nil }
 
-func stopAfter(t *testing.T, r *Registry, deadline time.Duration) error {
+// stopAfter runs Stop in a close phase of the given length and returns what it returned.
+func stopAfter(t *testing.T, r *Registry, phase time.Duration) error {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), deadline)
+	ctx, cancel := context.WithTimeout(context.Background(), phase)
 	defer cancel()
+	return stopIn(t, r, ctx)
+}
+
+// stopIn runs Stop in the close phase ctx. waitGuard is no bound of the case: whether Stop ends with the phase is what the
+// calls it made show (TestR_HA_011_RegistryStopEndsWithTheClosePhase).
+func stopIn(t *testing.T, r *Registry, ctx context.Context) error {
+	t.Helper()
 	done := make(chan error, 1)
 	go func() { done <- r.Stop(ctx) }()
 	select {
 	case err := <-done:
 		return err
-	case <-time.After(deadline + 500*time.Millisecond):
-		t.Fatal("Stop outlived the deadline of the close phase")
+	case <-time.After(waitGuard):
+		t.Fatalf("Stop did not return within the guard of %s", waitGuard)
 		return nil
 	}
 }
 
 // R-HA-011: the deletion of the replica's own row is a close step, so it ends with the close phase and the process exits
 // inside the pod's grace period. Behind a pool that cannot hand out a connection it used to wait its own five seconds, past
-// the close deadline, and the phase was abandoned (F-94).
+// the close deadline, and the phase was abandoned (F-94). Every call it makes ends by the phase's deadline: a wall-clock
+// bound on Stop's return measured the load of the host.
 func TestR_HA_011_RegistryStopEndsWithTheClosePhase(t *testing.T) {
-	r, err := NewRegistry(RegistryOptions{DB: stuckDB{}, Identity: ReplicaIdentity{UID: "uid", Name: "a", Role: "web"}})
+	log := newCallLog()
+	r, err := NewRegistry(RegistryOptions{DB: stuckDB{log}, Identity: ReplicaIdentity{UID: "uid", Name: "a", Role: "web"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := stopAfter(t, r, 200*time.Millisecond); !errors.Is(err, context.DeadlineExceeded) {
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	deadline, _ := ctx.Deadline()
+	if err := stopIn(t, r, ctx); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("Stop = %v, want the deadline of the close phase", err)
+	}
+	calls := log.contexts()
+	if len(calls) == 0 {
+		t.Fatal("Stop made no call to delete the row")
+	}
+	for i, c := range calls {
+		if d, ok := c.Deadline(); !ok || d.After(deadline) {
+			t.Fatalf("call %d of Stop ends at %v (has a deadline: %v), after the close phase's %v", i+1, d, ok, deadline)
+		}
 	}
 }
 
@@ -91,7 +143,8 @@ func TestR_HA_011_RegistryStopDoesNotWaitForTheControlConnection(t *testing.T) {
 // the request pool like the deletion. On the control connection it queued behind the poll and the readiness checks for the
 // whole call timeout (10 s) when the database stalled, and that time came out of the budget of every later phase.
 func TestR_ARCH_024_RegistryDrainDoesNotWaitForTheControlConnection(t *testing.T) {
-	r, err := NewRegistry(RegistryOptions{DB: stuckDB{}, ShutdownDB: okDB{}, Identity: ReplicaIdentity{UID: "uid", Name: "a", Role: "web"}})
+	log := newCallLog()
+	r, err := NewRegistry(RegistryOptions{DB: stuckDB{log}, ShutdownDB: okDB{}, Identity: ReplicaIdentity{UID: "uid", Name: "a", Role: "web"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,22 +152,26 @@ func TestR_ARCH_024_RegistryDrainDoesNotWaitForTheControlConnection(t *testing.T
 	go func() { r.Drain(context.Background()); close(done) }()
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("Drain waited for the control connection")
+	case <-log.called:
+		t.Fatal("Drain waits for the control connection")
+	case <-time.After(waitGuard):
+		t.Fatalf("Drain did not return within the guard of %s", waitGuard)
 	}
 }
 
 // flakyDB fails the first `fail` statements as a server that ended its connections does (a switchover of the primary), then
 // executes every statement; it records the statements it executed.
 type flakyDB struct {
-	mu   sync.Mutex
-	fail int
-	ran  []string
+	mu    sync.Mutex
+	fail  int
+	tried int
+	ran   []string
 }
 
 func (f *flakyDB) Exec(_ context.Context, sql string, _ ...any) (pgconn.CommandTag, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.tried++
 	if f.fail > 0 {
 		f.fail--
 		return pgconn.CommandTag{}, &pgconn.PgError{Code: "57P01", Message: "terminating connection due to administrator command"}
@@ -125,6 +182,12 @@ func (f *flakyDB) Exec(_ context.Context, sql string, _ ...any) (pgconn.CommandT
 
 func (f *flakyDB) Query(context.Context, string, ...any) (pgx.Rows, error) { return nil, nil }
 func (f *flakyDB) QueryRow(context.Context, string, ...any) pgx.Row        { return nil }
+
+func (f *flakyDB) attempts() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.tried
+}
 
 func (f *flakyDB) executed() []string {
 	f.mu.Lock()
@@ -152,9 +215,8 @@ func TestR_ARCH_024_RegistryDrainRetriesTheMarkWithinTheDrainStep(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	r.Drain(ctx)
+	// A step without an end, so that the host's load cannot end it before the third attempt.
+	r.Drain(context.Background())
 	if n := len(db.executed()); n != 1 {
 		t.Fatalf("the mark draining reached the row %d times after two failed attempts, want once", n)
 	}
@@ -166,17 +228,28 @@ func TestR_ARCH_024_RegistryDrainRetriesTheMarkWithinTheDrainStep(t *testing.T) 
 // R-ARCH-024 step 1, R-HA-011 (Q-ARCH-460): the retries end with the drain step, whatever the database does.
 func TestR_ARCH_024_RegistryDrainRetriesEndWithTheDrainStep(t *testing.T) {
 	var logs syncBuf
-	r, err := NewRegistry(RegistryOptions{DB: stuckDB{}, ShutdownDB: &flakyDB{fail: 1 << 30}, Identity: ReplicaIdentity{UID: "uid", Name: "a", Role: "worker"}, Log: logTo(&logs)})
+	db := &flakyDB{fail: 1 << 30}
+	r, err := NewRegistry(RegistryOptions{DB: stuckDB{}, ShutdownDB: db, Identity: ReplicaIdentity{UID: "uid", Name: "a", Role: "worker"}, Log: logTo(&logs)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 600*time.Millisecond)
+	// The step ends when the case ends it, after a retry: a loop that ignored the step would run on for good, which the guard
+	// (no bound of the case) catches, and a loop that gave up early would return before the step ended.
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	begin := time.Now()
-	r.Drain(ctx)
-	// The step is 600 ms; the 2 s leave room for a loaded machine, and a loop that ignored the step would run on for good.
-	if took := time.Since(begin); took > 2*time.Second {
-		t.Errorf("Drain took %s, past the end of its step", took)
+	done := make(chan struct{})
+	go func() { r.Drain(ctx); close(done) }()
+	eventually(t, "a retry of the mark", waitGuard, func() bool { return db.attempts() >= 2 })
+	select {
+	case <-done:
+		t.Fatal("Drain gave up before the end of its step")
+	default:
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(waitGuard):
+		t.Fatalf("Drain did not return within the guard of %s after its step ended", waitGuard)
 	}
 	if !strings.Contains(logs.String(), "replica row not marked draining in the drain step") {
 		t.Errorf("the failed mark is not logged:\n%s", logs.String())
@@ -192,7 +265,8 @@ func TestR_HA_011_RegistryStopRetriesTheDeletion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := stopAfter(t, r, 5*time.Second); err != nil {
+	// A close phase without an end but Stop's own deletion window: three failures take 1.75 s of pauses.
+	if err := stopIn(t, r, context.Background()); err != nil {
 		t.Fatalf("Stop = %v, want the row deleted on a later attempt", err)
 	}
 	if ran := db.executed(); len(ran) != 1 || !strings.Contains(ran[0], "DELETE FROM replica") {

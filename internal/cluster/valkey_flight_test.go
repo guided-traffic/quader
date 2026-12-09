@@ -61,8 +61,8 @@ func newFlightFixtureOn(t *testing.T, ttl, poll time.Duration, clk *manualClock)
 	cfg := standaloneCfg(srv.addr())
 	cfg.CommandTimeout = fixtureCommandTimeout
 	v, _ := newTestValkey(t, cfg)
-	eventually(t, "availability", 5*time.Second, v.Available)
-	eventually(t, "the Pub/Sub connection", 5*time.Second, func() bool { return v.Status().Subscribed })
+	eventually(t, "availability", waitGuard, v.Available)
+	eventually(t, "the Pub/Sub connection", waitGuard, func() bool { return v.Status().Subscribed })
 	reg := prometheus.NewRegistry()
 	lock := newFlightLock(v, FlightLockOptions{TTL: ttl, PollInterval: poll, Registerer: reg}, clock)
 	return &flightFixture{srv: srv, v: v, reg: reg, lock: lock, clk: clk}
@@ -384,9 +384,9 @@ func TestFlightLockWait(t *testing.T) {
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
 		h, _, _ := fx.lock.Acquire(t.Context(), testFlight)
 		res := startWait(t.Context(), fx.lock, testFlight)
-		eventually(t, "the subscription", 5*time.Second, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 1 })
+		eventually(t, "the subscription", waitGuard, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 1 })
 		// A Release before the waiter's first GET would show it a missing key: gone, not stored.
-		eventually(t, "the first look at the key", 5*time.Second, func() bool { return fx.srv.count("GET") == 1 })
+		eventually(t, "the first look at the key", waitGuard, func() bool { return fx.srv.count("GET") == 1 })
 		select {
 		case r := <-res:
 			t.Fatalf("Wait returned %+v while the lock is held", r)
@@ -401,10 +401,10 @@ func TestFlightLockWait(t *testing.T) {
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
 		h, _, _ := fx.lock.Acquire(t.Context(), testFlight)
 		res := startWait(t.Context(), fx.lock, testFlight)
-		eventually(t, "the subscription", 5*time.Second, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 1 })
+		eventually(t, "the subscription", waitGuard, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 1 })
 		// The waiter has seen the key held. A Release before its first GET would
 		// show it a missing key and no outcome, which Wait answers with gone.
-		eventually(t, "the first look at the key", 5*time.Second, func() bool { return fx.srv.count("GET") == 1 })
+		eventually(t, "the first look at the key", waitGuard, func() bool { return fx.srv.count("GET") == 1 })
 		_ = h.Release(t.Context(), OutcomeFailed, "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
 		if r := expect(t, res, "after Release"); r.err != nil || r.o != OutcomeFailed {
 			t.Fatalf("Wait = %+v, want failed", r)
@@ -532,13 +532,13 @@ func TestFlightLockSubscriptions(t *testing.T) {
 		for i := range results {
 			results[i] = startWait(t.Context(), fx.lock, testFlight)
 		}
-		eventually(t, "the subscription", 5*time.Second, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 1 })
+		eventually(t, "the subscription", waitGuard, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 1 })
 		// Every waiter has seen the key held: a waiter whose first GET came after
 		// the release's DELIFEQ would see a missing key and no outcome and get gone,
 		// which Wait documents (OutcomeGone). A goroutine that a loaded runner has not
 		// scheduled for 100 ms is such a waiter, so the count of first looks replaces
 		// a fixed sleep. A counted GET has taken effect (memServer.handle).
-		eventually(t, "the first look of every waiter at the key", 10*time.Second, func() bool { return fx.srv.count("GET") == n })
+		eventually(t, "the first look of every waiter at the key", waitGuard, func() bool { return fx.srv.count("GET") == n })
 		var subscribes int
 		for _, c := range fx.srv.commands("SUBSCRIBE") {
 			if c[1] == fillChannel(testFlight) {
@@ -554,7 +554,7 @@ func TestFlightLockSubscriptions(t *testing.T) {
 				t.Fatalf("waiter %d: %+v", i, r)
 			}
 		}
-		eventually(t, "the last waiter to unsubscribe", 5*time.Second, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 0 })
+		eventually(t, "the last waiter to unsubscribe", waitGuard, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 0 })
 	})
 	t.Run("R-ARCH-033 two flights have two channels", func(t *testing.T) {
 		fx := newFlightFixture(t, fixtureTTL, fixturePoll)
@@ -563,11 +563,11 @@ func TestFlightLockSubscriptions(t *testing.T) {
 		hb, _, _ := fx.lock.Acquire(t.Context(), other)
 		ra := startWait(t.Context(), fx.lock, testFlight)
 		rb := startWait(t.Context(), fx.lock, other)
-		eventually(t, "both subscriptions", 5*time.Second, func() bool {
+		eventually(t, "both subscriptions", waitGuard, func() bool {
 			return fx.srv.subscribers(fillChannel(testFlight)) == 1 && fx.srv.subscribers(fillChannel(other)) == 1
 		})
 		// Both waiters have seen their key held; a Release before a first GET shows a missing key (gone).
-		eventually(t, "the first look of both waiters", 5*time.Second, func() bool { return fx.srv.count("GET") == 2 })
+		eventually(t, "the first look of both waiters", waitGuard, func() bool { return fx.srv.count("GET") == 2 })
 		_ = ha.Release(t.Context(), OutcomeStored, "")
 		if r := expect(t, ra, "flight a"); r.o != OutcomeStored {
 			t.Fatalf("a: %+v", r)
@@ -587,7 +587,7 @@ func TestFlightLockSubscriptions(t *testing.T) {
 		h, _, _ := fx.lock.Acquire(t.Context(), testFlight)
 		defer func() { _ = h.Release(t.Context(), OutcomeFailed, "") }()
 		res := startWait(t.Context(), fx.lock, testFlight)
-		eventually(t, "the subscription", 5*time.Second, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 1 })
+		eventually(t, "the subscription", waitGuard, func() bool { return fx.srv.subscribers(fillChannel(testFlight)) == 1 })
 		// The waiter has seen the key held: a loss before its first GET would show it gone at once, not at the reconnect.
 		eventually(t, "the first look at the key", waitGuard, func() bool { return fx.srv.count("GET") == 1 })
 		fx.srv.lose(lockKeyName(testFlight)) // gone without a message
@@ -633,7 +633,6 @@ func TestFlightLockUnavailable(t *testing.T) {
 			return n
 		}
 		before := touching()
-		start := time.Now()
 		_, ok, err := fx.lock.Acquire(t.Context(), testFlight)
 		if ok || !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("Acquire = %v, %v", ok, err)
@@ -641,11 +640,8 @@ func TestFlightLockUnavailable(t *testing.T) {
 		if _, err := fx.lock.Wait(t.Context(), testFlight); !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("Wait = %v", err)
 		}
-		// "At once" means no call waits for the server: a call would take up to the command timeout (1 s here). The
-		// bound is well below that and above the stalls of a CPU-limited runner; touching() proves that no call was made.
-		if took := time.Since(start); took > fixtureCommandTimeout/4 {
-			t.Fatalf("the calls took %s with the breaker open (a call waits up to %s)", took, fixtureCommandTimeout)
-		}
+		// "At once" means no call waits for the server. The server answers every call, so a call that waited for it
+		// reached it: touching() proves that none did, where a wall-clock bound failed on a stalled runner.
 		if after := touching(); after != before {
 			t.Fatal("a call reached the server while the breaker was open")
 		}
@@ -670,7 +666,7 @@ func TestFlightLockUnavailable(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(v.Close)
-		eventually(t, "connection", 5*time.Second, func() bool { return v.Status().Version != "" })
+		eventually(t, "connection", waitGuard, func() bool { return v.Status().Version != "" })
 		l := NewFlightLock(v, FlightLockOptions{})
 		if _, ok, err := l.Acquire(t.Context(), testFlight); ok || !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("Acquire = %v, %v, want ErrUnavailable", ok, err)

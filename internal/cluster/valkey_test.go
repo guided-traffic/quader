@@ -71,6 +71,8 @@ func TestValkeyClient(t *testing.T) {
 	t.Run("R-HA-056 every Sentinel unreachable at first start gives a degraded client and no error", func(t *testing.T) {
 		start := time.Now()
 		v, _ := newTestValkey(t, sentinelCfg("127.0.0.1:1", "127.0.0.1:2"))
+		// The bound is the requirement (R-ARCH-024 step 7: no wait beyond the first attempt), and that attempt's own bound is
+		// the connect timeout of 1 s per Sentinel; refused ports end it at once.
 		if took := time.Since(start); took > 5*time.Second {
 			t.Fatalf("NewValkey waited %s for an unreachable Valkey", took)
 		}

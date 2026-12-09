@@ -229,20 +229,16 @@ func TestNegativeStoreUnavailable(t *testing.T) {
 			fx.v.br.allow()
 			fx.v.br.done(outcomeFailure)
 		}
-		// "At once" means without a round trip: no command for the key reaches the server while the breaker is open, and the
-		// calls return well inside one command timeout (a minute). A wall-clock bound of a few milliseconds measured the runner
-		// (72 ms under -race and coverage in Test and Release run 42250707219), and half of a timeout of 1 s the load of the host.
+		// "At once" means without a round trip: no command for the key reaches the server, which answers every command, so a call
+		// that waited for it would have reached it. Wall-clock bounds measured the runner (72 ms under -race and coverage in Test
+		// and Release run 42250707219) and the load of the host.
 		key := negKeyName(7, testNegFlight)
 		before := fx.srv.keyCommands(key)
-		start := time.Now()
 		if _, _, err := fx.store.Lookup(t.Context(), 7, testNegFlight); !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("Lookup = %v", err)
 		}
 		if err := fx.store.Record(t.Context(), 7, testNegFlight, NegativeEntry{Status: 404, SentAt: time.Now()}, time.Minute); !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("Record = %v", err)
-		}
-		if took := time.Since(start); took >= 10*time.Second {
-			t.Fatalf("the calls took %s, more than a sixth of the command timeout of a minute: they waited for the server", took)
 		}
 		if n := fx.srv.keyCommands(key) - before; n != 0 {
 			t.Fatalf("%d commands for %s reached the server with the breaker open", n, key)
