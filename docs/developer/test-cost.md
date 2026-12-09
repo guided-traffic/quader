@@ -1479,3 +1479,21 @@ every replica's first readiness and stays.
 pictures today), about 400 s each. A runner paid about three times the local seconds at `fe490c883` (`debkeys`: median 1.05 against
 0.33 s, least test 0.86 against 0.25), so an installation is about 0.6 s there; the load column shows how the pictures' cost grew with a
 busy host, as on a runner with neighbours.
+
+## 16. Cases removed after the measurement: the OCI areas (2026-12-09)
+
+The OCI areas' integration tests whose behaviour a unit test, the format contract's kit or the shared `oci` area already shows once are
+gone, each read against its cover; the data port's list and replay tests moved from `ocilocal` to `oci`, which opens the data port without
+a replica. CI seconds [V] are the removed tests' own in Test and Release 48059287629; local seconds [V] are `test/integration/run.sh -json`
+of the five areas on the commit before and after, back to back on the developer workstation at a load of 11 to 16.
+
+| Area (shard) | Removed or moved | Tests | CI seconds of them [V] | Area locally, before → after [V] |
+|---|---|---:|---:|---:|
+| `registry` (b) | the push and pull (`oci`'s `TestProtocol`), the version check with Basic (`TestProtocol`, `registry_test.go`), the closed door of `/v2/_catalog` (`internal/app` unit) | 2 and a block | 4.1 and ≈ 2 [I] | 11.4 → 8.0 |
+| `ocivirtual` (d) | the delete and the write without a deploy target (`internal/formats/oci` and `internal/authz` units) | 2 | 5.5 | 10.2 → 8.9 |
+| `ociremote` (c) | adapter and engine behaviour shown by units of `internal/formats/oci`, `internal/proxy` and `internal/proxy/upstream`; the integrity event moved into the kept wrong-digest test (+0.7 s locally) | 16 | 35.5 | 112.0 → 102.8 |
+| `ocilocal` (a) → `oci` (b) | the tags list pages, the referrers, the catalog page, the journal replay's report | 4 | 10.0 in a | 21.0 → 18.4; `oci` 15.7 → 16.1 (the four 0.4 s) |
+
+Per shard per push [I]: a −10.0 s, b about −5.5, c about −33, d −5.5; about 54 s in all. Added: two cases of the unit test
+`TestR_OCI_038_ARuleOfEitherSpellingDecidesAnOfficialImage` (the tags list and the layer of both spellings; milliseconds, no data). Not
+measured: the four moved tests and the longer wrong-digest test on a runner.
