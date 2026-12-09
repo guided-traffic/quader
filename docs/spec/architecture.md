@@ -14127,6 +14127,37 @@ slow statement; no data). `TestR_ARCH_019_AStatementWhoseCancelIsDroppedEndsWhen
 second connection idle in the pool before its proxy sends every new connection to "the other instance", so the probe meets the instance
 that holds the clients, as behind a real Service; only the cancel request stands for the one that goes astray.
 
+### Q-ARCH-1083 · A replica of the in-process harness publishes no documentation files unless its test names them
+
+Status: **Decided by the development agent** (the harness regression of 2026-11-29); it stands until the owner objects.
+
+Context: since `c398d5aae` (2026-11-29) a replica publishes the documentation site's hashed files, the screenshots' pictures of
+`docs/manual/shots` among them, into the installation's shared asset store before it turns ready (R-API-054, R-UI-276, Q-HA-123).
+The binary embeds them, so no placeholder kept them out of the harness as [Q-ARCH-582](#q-arch-582--a-replica-of-the-in-process-harness-drains-for-no-time-and-serves-the-placeholder-ui-unless-its-test-says-otherwise)
+keeps the UI's build out. Every stack of the harness is a new installation, so its first replica uploaded every picture and the
+stack's cleanup removed them again: 18 pictures at `fe490c883`, 90 at `7df934834`, 120 (4.6 MB) at this change. In the pipeline each
+test that starts a replica took 0.5 to 1.5 s more between those two commits (`ansiblelocal` median 1.26 → 2.73 s, the four shards
++1,637 s); locally the median of `debkeys` went from 0.33 to 0.58 s and was 0.70 s at this change
+([test-cost.md](../developer/test-cost.md#15-the-harness-regression-of-2026-11-29-2026-12-09)). No integration test reads a picture or
+the docs build from the store or below `/docs/_/`; `uiassets` reads the site's search index, which a replica publishes when its site is
+first rendered, whatever its files.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `app.Options.DocsAssets` replaces the site's files below `/docs/_/` (tests only); the harness passes an empty tree unless `ReplicaOptions.Docs` names one (chosen) | The harness's replica serves and publishes no documentation file, as with the UI's placeholder | The whole regression; a test of the documentation's files names them; the cost no longer grows with the manual | A harness page renders without its stylesheet, script and pictures |
+| (b) Publish the pictures into the template's store once and copy them with each clone | Every replica keeps the product's files | | A stack's objects lie below a prefix of its own; a copy per stack is the same upload |
+| (c) Publish the documentation's files after readiness, in the background | Product change: the start no longer waits | Faster starts everywhere | A rolling upgrade's page of the other release may ask for a file before it is there (Q-HA-123 waits for it on purpose); in the harness the upload and the cleanup still run in every test |
+| (d) Leave it | | | About 0.4 s locally and 1 to 1.5 s on a runner per installation, growing with every screenshot |
+
+**Choice:** (a). The product is unchanged: `DocsAssets` is nil there and the replica publishes the binary's files as before.
+**Rationale:** the files were work every test paid for a feature only the tests of the shared store and the documentation exercise;
+like the UI's placeholder it makes the harness's start independent of what a checkout or the manual holds.
+
+**Applied:** [app.go](../../internal/app/app.go) (`Options.DocsAssets`), [wire_docs.go](../../internal/app/wire_docs.go)
+(`docsAssets`), [replica.go](../../test/integration/testenv/replica.go) (`ReplicaOptions.Docs`, `noDocs`). Test: `TestReplicaOfTheHarness`
+(integration, `testenv`, about 2 s with its drain cases, one picture of 7 bytes): a replica without `Docs` publishes no file at all, one
+with a named picture serves it and publishes it once; [build-and-test.md](../developer/build-and-test.md#the-in-process-harness).
+
 ## What this does not cover
 
 

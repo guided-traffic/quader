@@ -36,7 +36,7 @@ func (a *App) wireUIAssets(ctx context.Context, in infra) (uiAssetsArea, error) 
 	}
 	// The documentation site's hashed files, its screenshots' pictures among them, go to the store beside the UI's, under
 	// docserver.StoreDir (R-API-054, R-UI-276).
-	docs, err := docsAssets()
+	docs, err := a.docsAssets()
 	if err != nil {
 		return uiAssetsArea{}, fmt.Errorf("%s: the documentation's files: %w", AreaUIAssets, err)
 	}

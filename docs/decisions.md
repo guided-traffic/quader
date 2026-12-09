@@ -10803,10 +10803,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-300 questions on [spec/architecture.md](spec/architecture.md).
+301 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 300 questions</summary>
+<summary>Q-ARCH: 301 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11110,6 +11110,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1080](spec/architecture.md#q-arch-1080--the-work-memory-of-a-request-is-charged-to-the-guard-before-the-work-starts) | The work memory of a request is charged to the guard before the work starts | Decided by the development agent under the owner's rule of 2026-12-02 | (a), no new setting. | — |
 | [Q-ARCH-1081](spec/architecture.md#q-arch-1081--a-client-listener-holds-at-most-four-connections-per-request-of-its-in-flight-limit-and-the-oldest-idle-one-makes-room) | A client listener holds at most four connections per request of its in-flight limit, and the oldest idle one makes room | Decided by the development agent under the owner's rule of 2026-12-02 | (a), no new setting; (a) replaced (a′) the same day under the same rule: availability for every principal, and an internal process must not wait for an idle neighbour, while an idle kept-alive connection reconnects for the price of a handshake. | — |
 | [Q-ARCH-1082](spec/architecture.md#q-arch-1082--a-read-past-its-statement-bound-asks-the-database-whether-it-answers-before-it-ends) | A read past its statement bound asks the database whether it answers before it ends | Decided by the development agent | (a) The read that passed its bound sends `SELECT 1` on another connection of the pool, waiting at most 1 s or the bound when shorter; no answer is an outage and the read runs again within the retry budget, an answer keeps `503` `database_timeout` | — |
+| [Q-ARCH-1083](spec/architecture.md#q-arch-1083--a-replica-of-the-in-process-harness-publishes-no-documentation-files-unless-its-test-names-them) | A replica of the in-process harness publishes no documentation files unless its test names them | Decided by the development agent | (a) `app.Options.DocsAssets` replaces the site's files below `/docs/_/` (tests only); the harness passes an empty tree unless `ReplicaOptions.Docs` names one | — |
 
 </details>
 

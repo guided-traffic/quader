@@ -28,7 +28,7 @@ const docsThemeTimeout = 2 * time.Second
 // largest single cost of a start-up otherwise (Q-OPS-157).
 func (a *App) docsHandler() (*docserver.Handler, error) {
 	log := a.log.With("component", "docs")
-	assets, err := docsAssets()
+	assets, err := a.docsAssets()
 	if err != nil {
 		return nil, err
 	}
@@ -74,8 +74,11 @@ func (a *App) docsHandler() (*docserver.Handler, error) {
 }
 
 // docsAssets is what the site serves below /docs/_/: the build of its styles and script and its screenshots' pictures under
-// their hashed names (R-UI-276), which the replicas also publish to the UI's shared asset store.
-func docsAssets() (fs.FS, error) {
+// their hashed names (R-UI-276), which the replicas also publish to the UI's shared asset store; Options.DocsAssets when set.
+func (a *App) docsAssets() (fs.FS, error) {
+	if a.o.DocsAssets != nil {
+		return a.o.DocsAssets, nil
+	}
 	return manual.SiteAssets(dist.FS(), docsmanual.Files)
 }
 

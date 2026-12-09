@@ -1436,3 +1436,44 @@ its 23 `large` legs had kind legs of Test and Release beside them, among them th
 inside its 28), `backup` 4 (89 inside 31), `nuget-ha` 5 (45 inside 28) [V: the job times of both workflows; computed as the record of
 [Q-ARCH-1062](../spec/architecture.md#q-arch-1062--a-nightly-leg-records-the-jobs-of-test-and-release-that-ran-beside-it-and-nothing-holds-a-push)
 computes it]. Each leg now writes this itself.
+
+## 15. The harness regression of 2026-11-29 (2026-12-09)
+
+Since 2026-11-29 every integration test that starts a replica took 0.5 to 1.5 s more in the pipeline; tests without one did not move.
+Measured once to find the cause and to show the fix, [Q-ARCH-1083](../spec/architecture.md#q-arch-1083--a-replica-of-the-in-process-harness-publishes-no-documentation-files-unless-its-test-names-them).
+
+**The pipeline** [V], Test and Release 46220007751 (`fe490c883`) beside 46233367081 (`7df934834`), the four shards' `go test -json`
+records: package seconds a 1,472 → 1,950, b 1,105 → 1,427, c 1,557 → 1,936, d 1,252 → 1,686. Medians `ansiblelocal` 1.26 → 2.73 s, `debkeys`
+1.05 → 1.85, `npm` 1.74 → 3.13, `repository` 0.87 → 2.21. Unchanged: the areas that build no replica through `app.New` (`authz`, `files`,
+`identity`, `oci`'s data port, `valkey`) and the tests of those that do without one. In the tests with subtests the time before the
+first subtest grew from 0.90–1.02 s to 1.27–1.66 (median per shard) and the time after the last from 0.04–0.25 to 0.07–0.59: the start
+and the end of an installation. The runner, its image, the stack's images (pinned by digest) and the Go toolchain were the same in both.
+
+**Locally** [V], `test/integration/run.sh -json` per area on a stack instance of its own (instance 7), the commits exported with
+`git archive`; MacBook (Apple M5 Pro, 18 CPUs) while another builder ran, at the one-minute load given; `-covermode=atomic
+-coverpkg=./...` changed nothing (`debkeys` 0.59 s at `7df934834`). Median per test, package seconds in brackets:
+
+| Tree | Screenshots | `debkeys`, load 1.5 to 4.3 | `debkeys`, load 10 to 12 | `ansiblelocal`, load 2 to 4 | `ansiblelocal`, load 10 to 15 |
+|---|---:|---|---|---|---|
+| `51e0607a5` | 0 | 0.27 / 0.32 s (5.0 / 6.8) | | | |
+| `fe490c883` | 18 | 0.33 / 0.33 / 0.34 s (6.7 / 6.4 / 6.6) | | | 0.61 / 0.62 s (29.3 / 26.9) |
+| `7df934834` | 90 | 0.57 / 0.58 / 0.59 s (9.9 / 10.1 / 10.7) | | 0.69 s (28.6, with coverage) | 1.42 / 0.98 s (46.4 / 36.7) |
+| `e457d5959`, before this change | 120 | 0.70 / 0.71 s (12.8 / 13.8) | 0.93 s (16.7) | 0.87 s (32.7) | 1.15 s (44.0) |
+| this change | 120, not published | 0.28 / 0.29 s (6.8 / 6.8) | 0.36 s (8.3) | 0.54 s (21.5) | 0.67 s (26.3) |
+
+**The mechanism** [V]: a CPU profile of `debkeys` at both commits put the new work under `App.wireUIAssets` → `Keeper.PublishAtStart` →
+`Store.Publish` → `blob.Store.CommitAll`. The documentation's screenshots (`docs/manual/shots`, embedded) are hashed files of the site
+since `c398d5aae`, and every stack's first replica uploaded all of them before it turned ready; the stack's cleanup deleted them
+again. The docs pages of `f28cbc493` to `f0ef56ada` took them from 18 to 90.
+
+**What an installation costs now** [V], a probe of 12 stacks with one replica each (not committed), medians: `NewStack` 0.030 s, the
+start 0.119 s (role `web`) or 0.138 s (role `all`), the first request 0.001 s, stop and cleanup 0.027 s, so about 0.2 s. Of one start
+of the role `all`, the steps of 2 ms or more: the object store's start check (R-STOR-035, 35 requests) 40 ms, PostgreSQL 16, the
+format ports 14, the key ring 11, authorization 10, sign-in 4.6, signing 3.8, download limits 3.8, the UI's store 2.8, audit 2.5. The
+replica's CPU per start is about 15 ms. Nothing of it is a timer or a wait for a background job; the start check is a requirement of
+every replica's first readiness and stays.
+
+**Computed for the pipeline** [I]: the shards should fall back by at least the 1,614 package seconds of `7df934834` (120 instead of 90
+pictures today), about 400 s each. A runner paid about three times the local seconds at `fe490c883` (`debkeys`: median 1.05 against
+0.33 s, least test 0.86 against 0.25), so an installation is about 0.6 s there; the load column shows how the pictures' cost grew with a
+busy host, as on a runner with neighbours.

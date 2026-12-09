@@ -75,6 +75,9 @@ type ReplicaOptions struct {
 	// releases with different bundles (R-HA-020). Nil serves the committed placeholder page alone (placeholderUI), as the
 	// pipeline's binaries do, also in a checkout that built the UI.
 	UI fs.FS
+	// Docs replaces the documentation site's files below /docs/_/ (app.Options.DocsAssets). Nil serves and publishes none of them
+	// (Q-ARCH-1083): the pages render, without their stylesheet, script and screenshots' pictures.
+	Docs fs.FS
 	// BastionSwitches answers a Bastion registration's switches gui and docs by its name (app.Options.BastionSwitches), until a
 	// registration stores a configuration of its own.
 	BastionSwitches func(name string) iface.Switches
@@ -91,6 +94,10 @@ var placeholderUI = sync.OnceValues(func() (fs.FS, error) {
 	}
 	return fstest.MapFS{"index.html": &fstest.MapFile{Data: index}}, nil
 })
+
+// noDocs is the documentation's files of a replica whose options name none (Q-ARCH-1083): publishing the embedded screenshots cost
+// every installation 0.4 s locally and 1 to 1.5 s on a runner, for files no test but its own reads.
+var noDocs fs.FS = fstest.MapFS{}
 
 // Replica is one in-process replica started through app.New.
 type Replica struct {
@@ -144,12 +151,15 @@ func (s *Stack) Start(tb testing.TB, o ReplicaOptions) *Replica {
 		}
 		o.UI = ui
 	}
+	if o.Docs == nil {
+		o.Docs = noDocs
+	}
 	loaded, err := config.Load(config.Options{Environ: environ, Flags: map[string]string{"process.role": o.Role}, Command: config.CommandServe})
 	if err != nil {
 		tb.Fatalf("config: %v", err)
 	}
 	logs := &SyncBuffer{}
-	a, err := app.New(app.Options{Loaded: loaded, Role: o.Role, Environ: environ, LogWriter: logs, Extra: o.Extra, Vuln: o.Vuln, Malware: o.Malware, Mirror: o.Mirror, DialOverride: o.DialOverride, Database: o.Database, UIAssets: o.UI, BastionSwitches: o.BastionSwitches})
+	a, err := app.New(app.Options{Loaded: loaded, Role: o.Role, Environ: environ, LogWriter: logs, Extra: o.Extra, Vuln: o.Vuln, Malware: o.Malware, Mirror: o.Mirror, DialOverride: o.DialOverride, Database: o.Database, UIAssets: o.UI, DocsAssets: o.Docs, BastionSwitches: o.BastionSwitches})
 	if err != nil {
 		tb.Fatalf("new %s: %v", o.Name, err)
 	}

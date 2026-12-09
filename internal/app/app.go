@@ -97,6 +97,10 @@ type Options struct {
 	// replica serves and publishes to the shared asset store. Tests only: two replicas of one test
 	// process stand for two releases with different builds (R-HA-020). Production passes nil.
 	UIAssets fs.FS
+	// DocsAssets replaces the documentation site's files below /docs/_/ (manual.SiteAssets: the docs build and the screenshots'
+	// pictures): what the replica serves there and publishes to the shared asset store. Tests only (Q-ARCH-1083). Production
+	// passes nil.
+	DocsAssets fs.FS
 }
 
 // App is one running replica.
