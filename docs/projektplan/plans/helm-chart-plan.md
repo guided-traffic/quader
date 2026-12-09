@@ -348,8 +348,7 @@ of a 420 KB index.
 deploy/helm/*`; actionlint through the repository's lint target; the local digest check of releasing.md (`helm package` after the same
 `sed`, then `chart-digests.sh` with three made-up digests). Once, not committed: a push of the three packages to a throwaway local
 registry (`helm push … oci://localhost:<port>/guidedtraffic --plain-http`, then `helm show chart oci://localhost:<port>/guidedtraffic/quader-chart
---version 0.0.0-dev --plain-http`) proves the push command and the names in seconds. The local `helm` is v4.3.2, the pin v4.3.3 (`make
-versions-check` reports it [V]): bring the local one to the pin first.
+--version 0.0.0-dev --plain-http`) proves the push command and the names in seconds. The local `helm` is at the pin v4.3.3 since 2026-12-09.
 
 ## 5 · The order of the switch, so that no release is lost
 
@@ -475,7 +474,7 @@ old HelmRepository wait for his word or his commit; Pages can go when he likes.
 - **Whether the documentation's shot of the Helm values page** (the `ui-layout` freshness snapshot of `docs-reference`, if it covers the
   headings) changes with the renamed headings: if it fails, `make docs-shots` refreshes it.
 
-Side findings for the orchestrator, outside this plan's scope: the local `helm` is v4.3.2 against the pin v4.3.3 [V]; the security
+Side findings for the orchestrator, outside this plan's scope: the security
 page's `DOCKERHUB_PAT` row and H-325 describe jobs of release.yml and performance.yml and a dispatch of build.yml as holding the writing
 token, which the workflows and `TestOnlyThePublishingWorkflowHoldsTheWritingRegistryToken` contradict [V] (corrected in step 5 because
 the rows are edited anyway).

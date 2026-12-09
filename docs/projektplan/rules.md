@@ -254,6 +254,14 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   the agent decides alone for the product, and by morning everything is landed (code, docs, plan). What only he can close is named.
   A timer checks every 30 minutes that the work goes on, by looking itself, not through a watcher (2026-11-19: "Ich möchte auf
   keinen Fall morgen aufwachen und du hast vergessen nach dem subagent weiter zu machen."); it ends when nothing is open.
+- **The plan is current at every step** (the owner, 2026-12-09: "Bitte halte stehts die Dateien unter docs/projektplan auf dem
+  aktuellen Stand. Insbesondere nach dem abarbeiten einer Aufgabe sind die Referenzen auf diese Aufgabe auch im Projektplan und ggf.
+  der Doku nachzuziehen"): the landing that finishes a task carries, in the same push, every reference to it brought up to date: its
+  item in [open.md](open.md) deleted, its step, section or package row in [plans/](plans/README.md) deleted, the state lines and
+  [plans/README.md](plans/README.md) current, links to closed `H-` anchors gone, and the documentation that names it corrected.
+  Before the push, a grep of `docs/` for the task's identifiers (package, step, `H-`, `Q-`) finds no stale mention. A builder's
+  start and end move the state lines the same day. After every push the main checkout is fast-forwarded, so the owner reads the
+  current plan there.
 - **New formats start when the format gate is met, not on a date** (the owner, 2026-12-06: "Wir wollen am Donnerstag anfangen die
   fehlenden Registries zu implementieren und dazu wollen wir jetzt alle globalen Features fertig stellen."; 2026-12-08: "Wir
   verschieben die neuen Formate definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet sind."): the steps of

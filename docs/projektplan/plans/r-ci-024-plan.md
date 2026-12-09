@@ -1,7 +1,14 @@
 # R-CI-024 · Grants derived from the job's subject
 
-> **State (2026-12-09):** planned, not started. Item 6.2 of the [format readiness plan](format-readiness-plan.md#step-6--the-global-work-still-open-planned-beside-steps-2-to-5);
-> gate G6 closes with P3. Packages P1 → P2 → P3 in order, P4 beside P3. No question for the owner: every candidate is answered by
+> **State (2026-12-09, 17:00):** P1 landed (`1db301b3e`) and P2 (the exchange resolves and freezes the derived grants, bundle v5,
+> migration 00221); their package rows are gone. P-FORK of the [security gaps plan](security-gaps-plan.md) comes next on the CI
+> files and writes bundle version 6. P3 takes P2's open points: a bound on a mapping's `service_accounts` (OpenAPI `maxItems` and a save
+> rule, 64), the issuance record's derived principals and ignored names and the dry run's claim groups in the API, a plain "bound" flag
+> in the project's view of a record in place of the triggering user, an issuer update refusing the switch to public while a mapping
+> holds `groups_from_claim` (the exchange fails closed on it since P2), the claim groups in the issuance's `groups` marked as from the
+> claim; and it extends `test/integration/ci/derived_exchange_test.go` instead of adding a parallel test. P3 builds on P-LNK's small edits
+> of `app/m1_convert.go`, `api/edge/subject.go` and `authz/authz.go` (a link carries its creator). Item 6.2 of the [format readiness plan](format-readiness-plan.md#step-6--the-global-work-still-open-planned-beside-steps-2-to-5);
+> gate G6 closes with P3. P3 next, P4 beside it. No question for the owner: every candidate is answered by
 > the spec or [rules.md](../rules.md#5--decisions-and-the-owners-answers) (table at the end).
 
 Written by the development agent's planner on 2026-12-09 against `main` at `7820ebd0f`. Marks: **[V]** read in the spec or the code;
@@ -169,8 +176,6 @@ Identifier blocks are reserved here; a package uses only its own.
 
 | # | Package | Days | Files | Marks "Built" | Identifiers | Gate, integration areas |
 |---|---|---|---|---|---|---|
-| P1 | model, save rules, comparator; the API refusal stays as a guard in `decodeMapping` until P3 | 2 | `claims/grants.go`, `check.go`, `template.go`, `delegation.go`, `own_rights.go`; `ci/mappings_bind.go`, `mappings_store.go`, `types.go`, `journal_replay.go` (+test), `reason/reason.go`; `errs/codes.go` | — | Q-CI-99 to Q-CI-104 | unit, lint; `ci` |
-| P2 | exchange, bundle v5, migration, issuance, audit, dry run, scope | 2 | `ci/exchange_tx.go`, `select.go`, new `exchange_derived.go`, `mappings_evaluate.go`, `exchange_scope.go`; `claims/grants.go`; the migration; queries and sqlc; `authz/ci_scope.go` | R-CI-014's `value` (`1566`, `1581`, `1616-1619`, `1646-1647`) | Q-CI-105 to Q-CI-108 | `ci`, `postgres`, `upstream`, `conventions` |
 | P3 | stage, evaluator, the refusal lifted, OpenAPI, integration tests, docs | 3 | `auth/stage.go`, `standing.go`; `app/m1_convert.go`; `api/edge/subject.go`; `authz/authz.go`, `ci.go`, `decide.go`, `visibility.go`, `ownership.go`, `explain_service.go`, `errors.go`, `jobsubject.go`; `api/v1/ci_mappings_api.go`, `openapi.yaml`; `test/integration/ci/derived_test.go`, `testenv/signin.go`; spec, security and developer pages | R-CI-024 (`2607-2666`), `767`, `1534`, `2331-2338`; `authorization.md` `100-107`, `175`, `520-526`, `1562-1601`, `1684-1709`, `1797`, `3385` | Q-AUTHZ-421 to Q-AUTHZ-424, Q-AUTH-666, H-2858 to H-2860 | `ci`, `authz`, `login`, `apikey`, `conventions` |
 | P4 | screens and manual, built beside P3 against its OpenAPI, landed after it | 2 | `web/src/app/features/ci/mapping-editor.{html,ts}`, `claim-tester.ts`, `issuance-list.ts`, the issuance detail, `ci-view.ts`, `ci-model.ts`; `web/src/app/api/ci-api.ts`; i18n; `docs/manual/use/ci-pipelines.md` | — | Q-UI-1862 to Q-UI-1864 | `make web-test`, `make web-i18n`, renders en/de of the CI screens |
 

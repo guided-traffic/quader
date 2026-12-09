@@ -12,16 +12,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    FULL.md statuses, and the gate that ends it.
 2. **The security gaps of 2026-12-01, to close** (the owner, 2026-12-09: "können jetzt bearbeitet und geschlossen werden"),
    with H-1052 after his answers on CI issuers and forks and Q-SIG-53 after his answer on certificates, in the packages of
-   [plans/security-gaps-plan.md](plans/security-gaps-plan.md) (P-FORK after R-CI-024 P2, P-PUB after its P3 and his answer),
-   taken as slots free:
-   [H-2513](../security/file-links.md#h-2513--a-link-outlives-the-token-and-the-access-of-whoever-created-it) (what ends a file
-   link), [H-2514](../security/visibility.md#h-2514--an-external-project-owner-issues-a-credential-that-reads-every-internal-repository),
-   [H-2515](../security/data-and-secret-flow.md#h-2515--a-stored-upstream-credential-follows-a-change-of-only-the-remotes-url),
-   [H-2516](../security/login-and-sessions.md#h-2516--a-pending-account-is-claimed-by-its-username-alone) (extended to SCIM users
-   linked by name; its proof tests are only in `.dev/branch-archive-2026-12-02.bundle`),
-   [H-2517](../security/oci-registry.md#h-2517--a-registry-token-is-valid-on-a-second-installation-that-holds-the-same-key-ring-and-token-row),
-   [H-2518](../security/vulnerability-scanning.md#h-2518--a-signed-in-caller-learns-which-advisories-a-scan-of-any-image-found),
-   [H-2519](../security/data-and-secret-flow.md#h-2519--a-credential-in-the-query-of-a-remotes-url-is-shown-to-every-reader-of-the-configuration).
+   [plans/security-gaps-plan.md](plans/security-gaps-plan.md) (P-FORK next on the CI files, P-PUB after R-CI-024's P3 and his answer),
+   taken as slots free. H-2513, H-2515, H-2516 and H-2519 closed on 2026-12-09 (P-LNK, P-REM, P-PEND); in work: P-RGT for
+   [H-2517](../security/oci-registry.md#h-2517--a-registry-token-is-valid-on-a-second-installation-that-holds-the-same-key-ring-and-token-row);
+   open: [H-2514](../security/visibility.md#h-2514--an-external-project-owner-issues-a-credential-that-reads-every-internal-repository),
+   [H-2518](../security/vulnerability-scanning.md#h-2518--a-signed-in-caller-learns-which-advisories-a-scan-of-any-image-found).
 3. **New formats once the plan's gate holds** ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). The order is
    [FULL.md](FULL.md): block L (local LLM models: Hugging Face first, research in [llm-models.md](llm-models.md)) before every other
    block ([decisions.md](decisions.md#2026-11-28--local-llm-models-first-after-the-beta-features)), then block B's order (generic
@@ -69,12 +64,16 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **Delete a switched-off remote's cache** (R-UI-011, not built): asked on 2026-12-03 and decided by the development agent on
   2026-12-09 from his rules (simple by default, details on demand): the remote's detail view offers the action with a
   confirmation, the status sentence links to it; the cleanup rules on remotes stay the automatic path.
-- **The Helm chart repository leaves GitHub Pages** (his rule on GitHub, 2026-11-29; asked as a decision before, now the
-  development agent's under "Arbeite alles ab"): to decide between the chart as an OCI artifact on Docker Hub (a chart named
-  `quader` lands in the image's repository `guidedtraffic/quader` and its version tags collide with the image's) and a static
-  repository in an image of its own, served like the docs site
-  ([Q-ARCH-1076](../spec/architecture.md#q-arch-1076--the-documentation-on-the-internet-is-an-image-of-its-own-per-release-versions-from-the-stable-release));
-  then built, and his installation's source moved inside `apps/quader`.
+- **A pending link's sign-in, the rest** (P-PEND's builder, decided by the development agent on 2026-12-09): a sign-in at a public
+  issuer that may not claim a pending link answers `username_taken`, which misleads the real person; it gets a failure reason of its
+  own (`pending_link_unverified`) with its sentence on the login page. And a user's PATCH takes a `subject` for a pending identity,
+  so an administrator links an existing pending user without creating the user again.
+- **A file link, the rest** (P-LNK's builder, 2026-12-09): a test in the Bastion area whether a permission entry of the feed drops a
+  kept link answer sooner, then H-2878's bound worded from it; `ResolveLink` marks a link used before its creator is checked, so a
+  refused link still moves the mark: the mark moves after `decideLink`.
+- **A remote's password hint while its address changes** (P-REM's builder, decided on 2026-12-09): editing a remote with a stored
+  password and a new URL still says "Leave the field empty to keep it", though the save then asks for the password again; the hint
+  changes while the address differs from the stored one (i18n and renders).
 
 ## 3 · Findings of tests and CI
 
@@ -101,6 +100,10 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   the button "not stable" and then "detached from the DOM", so the form was drawn again under the click; `nuget vectors` of
   48295575506: the pull of the .NET SDK image from `mcr.microsoft.com` was reset by the peer ("connection reset by peer", a gating
   job; a second time makes the image a cache entry of the runners).
+- **Tests the kit move found** (2026-12-09): `AlwaysVerify` of a virtual's remote members (`formathost/virtual_remotes.go:110`)
+  fails no test when turned off: one formathost unit case. `TestR_NPM_030_APublishToTheTarget…` is a measurement (100 runs of two
+  publishes, 18.8 s in CI): the store's `rev_seq` freshness becomes a SQL store test, a small virtual case stays on a push, the 100
+  runs go to the nightly behind `QUADER_PERF_GATE` as `TestR_DEB_026` did.
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red. The fix is in the owner's runner image (`container-images`, his word per commit).
 
@@ -109,6 +112,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 Decisions to present, one at a time ([rules.md](rules.md#5--decisions-and-the-owners-answers)), after deciding by his rules
 whatever they already answer (his answers of 2026-12-09: [decisions.md](decisions.md#2026-12-09--the-security-gaps-of-2026-12-01-are-to-be-closed-and-the-open-questions-of-his-installation)):
 
+- **Where the Helm charts live** (presented on 2026-12-09, waiting for his answer; [plans/helm-chart-plan.md](plans/helm-chart-plan.md)):
+  (a) OCI on Docker Hub with the charts renamed `quader-chart`, `quader-bastion-chart`, `quader-docs-chart` (recommended: one host
+  for image and chart, nothing on GitHub; a chart named `quader` would overwrite the image's tags, since Docker Hub has no nested
+  paths), (b) stay on GitHub Pages, (c) a static chart repository in an image of its own. His installation moves inside
+  `apps/quader` with `chartNameChangeStrategy: InPlaceUpdate`; `apps/quader-docs` needs his word.
+- **Next, after the Helm answer: H-1052 (a)**, whether a public CI's job token stops reading `internal`
+  ([plans/security-gaps-plan.md](plans/security-gaps-plan.md#8--what-goes-to-the-owner)).
 - **A CI job for Windows clients** (the stack under the Windows subsystem for Linux, half a day to a day and a half, hosted
   runners) is not built without his word.
 

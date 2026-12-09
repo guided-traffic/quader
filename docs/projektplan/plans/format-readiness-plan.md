@@ -1,10 +1,11 @@
 # Format readiness · the work before the next formats, and its gate
 
-> **State (2026-12-09):** open. Step 0 is done; step 2 is done (Q-ARCH-1083, Q-ARCH-1084); the fixes of step 1 landed, their proof in
-> CI is open; step 3's packages 3.1, 3.2, 3.4, 3.5 and 3.6 landed, 3.3 and 3.7 to 3.13 are open; 6.2 is planned; step 4 is open but
-> 4.1, 4.4, 4.5, 4.6 and 4.7, step 5 is open but 5.3, 5.4 and 5.5; of step 7 the stale spec status lines and the manual's token
-> examples are corrected, the coverage line is open. In work since 2026-12-09 13:30, from `aba2cead0`: 3.3 with 3.7, 3.8 with 3.9,
-> 4.3 then 4.2 (the one builder on the workflows), and P1 of 6.2. New formats start only when [the gate](#the-gate) holds, item by item (the
+> **State (2026-12-09, 16:00):** open. Step 0 is done (this machine reached the pins only at 15:15, below); step 2 is done
+> (Q-ARCH-1083, Q-ARCH-1084); the fixes of step 1 landed, their proof in CI waits for the coverage job: it ran into its timeout on a
+> 403 MB unit profile until the profiles were merged where they are written (2026-12-09, `internal/tools/covermerge`); step 3's packages 3.1 to 3.9 landed, 3.10 is in work from
+> `5df1cd1ed`, 3.11 to 3.13 are open; step 4's rows landed, their proof is the format legs' first run of their journeys
+> (48324172976); step 5 is open but 5.3, 5.4 and 5.5; 6.2's P1 and P2 landed; of step 7 the stale spec status lines and the
+> manual's token examples are corrected, the coverage line is open. New formats start only when [the gate](#the-gate) holds, item by item (the
 > owner, 2026-12-08: "Wir verschieben die neuen Formate definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet sind." —
 > [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that lands is deleted here in the same commit, as in
 > [open.md](../open.md).
@@ -48,7 +49,10 @@ builder owns the workflows at a time). At most four builders ([rules.md](../rule
 
 The owner's MacBook took Docker, Buildx 0.38.1, Node.js 26.14.0, kubectl 1.37.3, Helm 4.3.3, the amd64 emulation, `web/` and the
 browsers, bash 5, trivy, k6, yq, shellcheck ([workstation.md](../../developer/workstation.md)); the pins followed (`85c91df31`,
-`e457d5959`, `23727fa38`).
+`e457d5959`, `23727fa38`). This machine still ran Node.js 26.13.0, kubectl 1.37.2, Helm 4.3.2 and Docker Desktop's Buildx 0.28
+until a landing gate's `make versions-check` named them on 2026-12-09 at 15:15; Homebrew's packages were upgraded then, and
+Buildx comes from Homebrew's `docker-buildx` through `cliPluginsExtraDirs`, because Docker Desktop puts its own back into
+`~/.docker/cli-plugins` when it updates.
 
 ### Step 1 · A green base — fixes landed 2026-12-09, the proof open
 
@@ -74,6 +78,13 @@ Landed, seconds per push derived from the CI times of 48059287629 [I]:
   environment; the integrity event and both spellings of a blocked Docker Hub name got their cover first: about 10 s on a, 5 on b,
   33 on c, 6 on d.
 - 3.6: 19 Ansible tests (the import task's failure event moved into the kept list test): about 24 s on a, 5 on c, 20 on d.
+- 3.3 and 3.7 (`7d2692cfe` to `5df1cd1ed`): 14 npm remote tests and four subtests of `TestR_REPO_041`, NuGet's 502 case (now one
+  `PrepareFill` refusal in `proxy`), the README and upload-token tests of `ansibleremote` and `ansiblevirtual` (now unit tests),
+  three `test/ocistub` modes and its quota endpoint; three 2.2 s sleeps gone: about 55 s on a, 1 on c, 1 on d (from 48287923701).
+- 3.8 and 3.9 (`331de3970`): check 13 holds every route to its action and to the refusal of a refused decision; check 9 replays a
+  removal without a request and reads `LocalDocument`'s revision. The action maps of npm and NuGet went whole, those of OCI, Debian
+  and Ansible down to the rows no kit case reaches: about 15 s on a, 0.5 on b. Check 9 replaced no twin: the removal tests read
+  `items.version_id` links and audit rows the kit's store does not have.
 
 Each package removes integration tests whose behaviour is already shown once, or adds the kit check that shows it once for every
 format and then removes the twins. A package lands alone; its builder reads each test against its cover before it deletes it (the
@@ -81,13 +92,9 @@ researches' tables are in the scratch notes of 2026-12-09 and are redone per pac
 
 | # | Package | Areas | Kit change | s per push [V/I] | s a new format no longer adds |
 |---|---|---|---|---:|---:|
-| 3.3 | npm remote removals (9 tests, 4 subtests of `TestR_REPO_041`) | npm | none | 65 | |
-| 3.7 | Small moves: six unit cases, three metric assertions into unit tests, npm's `VerifyAnnouncedDigests` pinned; from 3.1: the virtual conflicts metric into `handlers_remote_test.go:299` (then `npm/virtual_test.go:158` goes), unit tests of `checkedPath`/`samePackage` in `api/v1` and of `ExposureService.Check` on a package path (then `npm/path_patterns_test.go:77` and `npm/exposure_paths_test.go:18` go), `GET /api/v1/formats` listing a settings schema, `npm-notice` after a connection reset; from 3.2: a proxy-tier case of a document `PrepareFill` refuses (not stored, the next fetch fresh), then `nuget/remote_test.go`'s `AnUpstreamWithoutPackageContentAnswers502OnTheFirstFetch` goes; from 3.6: unit tests of the upstream README's HTML branch (`upstream_readme_api.go:82`, the sanitizer) and of a virtual repository's upload token (`upload_tokens_api.go:85-110`), then `ansibleremote`'s `TestR_CUR_028_ACollectionsReadme…` and `ansiblevirtual`'s `TestR_ANS_061_TheScreensUploadThroughAVirtualRepository…` go; from 3.4: the `test/ocistub` modes no test uses any more (WrongType, Schema1, PullQuota, KindBase/BulkTags), if the e2e image does not need them | npm, nuget | none | 38 + 14 | |
-| 3.8 | Check 13 holds the route's action (the protocol rows of five action maps); with `ansiblelocal`'s `TestR_AUTHZ_007_AnsibleActionMap` (3.6) | npm, nuget, oci, deblocal, ansiblelocal | check 13 + a fixture list of extra actions | 84 | 7 to 10 |
-| 3.9 | Check 9: a removal without a request, and `LocalDocument`'s revision after each change case | npm, nuget, oci, ansible, deb | check 9 extended | 45 | 3 |
 | 3.10 | A "write refusals" check: a refused `Claim`, a refused or unavailable shadow check, in the format's shape | npm, ocivirtual, debvirtual, deblocal, ansible* | new check | 42 | 5 |
 | 3.11 | A "version plan" check: what a download ahead or a mirror pass stores for a version, the probe hand-off; the shared queue case takes the `"level":"section"` path, then `ansibleremote`'s `TestR_CUR_010_ASubSectionIsPreviewed…` goes (3.6) | npm, nuget, ociremote, debremote, ansibleremote, mirror | new check + one shared queue case | 25 to 50 | 15 |
-| 3.12 | The rest of the kit gaps: lost content (check 17), `onlyAllowed` without an upstream request (check 23, with 3.1's stub count 0 for a tarball a range rule refuses and 3.2's blocked NuGet ID that asks no upstream, then `nuget/remote_test.go`'s `ABlockingRuleKeeps…` goes), a member that cannot be asked (check 5), exposure (with 3.1's virtual/remote document filter on an endpoint with rules; then `npm/exposure_virtual_test.go:19` goes), ownership and auto-claim | npm, nuget, ociremote, ansibleremote | checks 5, 17, 23 extended, one new | 45 | 5 |
+| 3.12 | The rest of the kit gaps: lost content (check 17), `onlyAllowed` without an upstream request (check 23, with 3.1's stub count 0 for a tarball a range rule refuses and 3.2's blocked NuGet ID that asks no upstream, then `nuget/remote_test.go`'s `ABlockingRuleKeeps…` goes), a member that cannot be asked (check 5), exposure (with 3.1's virtual/remote document filter on an endpoint with rules; then `npm/exposure_virtual_test.go:19` goes), ownership and auto-claim; from 3.8: kit cases for OCI's upload session and blob delete, Ansible's import task and npm's `unpublish.tarball` (check 13 then reaches them and the OCI action map shrinks), the route-action pins of NuGet's and Ansible's `routes_test` (check 13 holds them), NuGet's `path_patterns_test.go` read against check 13; from 3.7: `test/nugetstub`'s `OmitResources`, which no test sets | npm, nuget, ociremote, ansibleremote | checks 5, 17, 23 extended, one new | 45 | 5 |
 | 3.13 | Shared areas as tables: one purger and replay table in `backup`, the importer's runner cases, the mirror's engine repeats, Debian's `querybudget` rows in the shared installation, the vulnerability block in check 17 | backup, importer, mirror, querybudget, vulnblock | check 17 extended | 30 | 50 |
 
 Also in step 3: the checks table of [formats.md](../../developer/formats.md#conformance-kit) names checks 11, 16, 22, 23 and 24
@@ -97,10 +104,9 @@ too.
 
 ### Step 4 · CI that grows by a rule (about 5 builder-days, one builder on the workflows)
 
-| # | What | Decision to record |
-|---|---|---|
-| 4.2 | UI renders: a fixed budget of screens per format (setup, settings, package, version: about ten pairs) on every push, the rest of a format's screens when its paths or `web/` change, every screen in the nightly (the sixth leg Q-ARCH-1071's 30-min rule asked for is in since 2026-12-09) | Q-ARCH-1063 row 5 rewritten (its "60 of 75" is stale since Q-ARCH-1071) |
-| 4.3 | The per-format journeys of `access-long` (npm, NuGet, Debian, Ansible) into their format's own leg, as `ansible-docs` already is | |
+Every row landed: 4.1 and 4.4 to 4.7 before, and on 2026-12-09 4.3 (`d94668e2b`, `8c74c7e54`: the per-format journeys of
+`access-long` run in their format's own leg, Q-ARCH-1095) and 4.2 (`9332b8c05`: a push renders each format's budget of screens and
+the whole of the formats it changed, every screen in the nightly, Q-ARCH-1096).
 
 Named to the owner, not built here: the self-hosted pool is full with one push; its size is his runners' configuration.
 
@@ -121,7 +127,7 @@ leave room for at least eight average formats before the next cut.
 | # | What | Plan |
 |---|---|---|
 | 6.1 | W99-S, the package split of the Bastion binary (closes H-473): `hack/w99-movedecl` first, then the four moves, the archtest entries, the doc links | [w99-plan.md](w99-plan.md), M to L; it rewrites imports across the tree, so it lands at a quiet point, alone |
-| 6.2 | R-CI-024, grants derived from the job's subject (`triggering_user`, `service_accounts`, `groups_from_claim`) | [r-ci-024-plan.md](r-ci-024-plan.md): P1 to P4, about 9 builder-days, no question for the owner |
+| 6.2 | R-CI-024, grants derived from the job's subject (`triggering_user`, `service_accounts`, `groups_from_claim`) | [r-ci-024-plan.md](r-ci-024-plan.md): P1 and P2 landed, P3 and P4 open |
 
 ### Step 7 · Plan and the open items that a new format would copy (1 builder-day)
 
