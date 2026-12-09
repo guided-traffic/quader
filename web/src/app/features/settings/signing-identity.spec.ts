@@ -147,7 +147,7 @@ describe('Signing identity (R-SIG-056)', () => {
     });
     // The source in its words, no paragraph of where it is changed: the acts' tooltip says it.
     expect(text(root.querySelector('[data-testid="signing-source"]')!)).toBe('From the Helm configuration');
-    expect(labels(root)).toEqual(['Download chain', 'Download trusted root', 'Replace', 'Remove']);
+    expect(labels(root)).toEqual(['Technical details', 'Download chain', 'Download trusted root', 'Replace', 'Remove']);
     const fixed = 'Set in signing.identity of the Helm configuration: change or remove it there.';
     expect(unavailableReason(buttonByText(root, 'Replace'))).toBe(fixed);
     expect(unavailableReason(buttonByText(root, 'Remove'))).toBe(fixed);
@@ -160,8 +160,12 @@ describe('Signing identity (R-SIG-056)', () => {
     expect(labels(auditor.root)).toEqual(['Download chain', 'Download trusted root']);
     const refused = text(root.querySelector('[data-testid="signing-refused"]')!);
     expect(refused).toContain('The certificate is not for code signing: ask the CA for the extended key usage codeSigning.');
-    expect(refused).toContain('(code_signing).');
+    expect(refused).not.toContain('(code_signing)');
     expect(refused).toContain('The identity in use keeps signing.');
+    // The server's own sentence stays one click away, marked as English (R-UI-214).
+    const raw = root.querySelector('quader-technical-details [data-testid="technical-details"]')!;
+    expect(text(raw)).toBe("The leaf's extended key usage lacks codeSigning, which every verifier of an attestation requires (code_signing).");
+    expect(raw.getAttribute('lang')).toBe('en');
   });
 
   it('R-SIG-046 R-UI-270 named by the Helm configuration before a pair passes: Create signing key unavailable, nothing behind More options', async () => {

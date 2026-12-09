@@ -40,6 +40,7 @@ import {
 import { Busy } from '../../shared/ui/busy';
 import { Loading } from '../../shared/ui/loading';
 import { Unavailable } from '../../shared/ui/unavailable';
+import { TechnicalDetails } from '../../shared/technical-details';
 
 /**
  * The section **Signing identity** of **Admin area › Settings › Signatures** (R-SIG-056, Q-SIG-70), first on the page and open, in
@@ -58,7 +59,7 @@ import { Unavailable } from '../../shared/ui/unavailable';
  */
 @Component({
   selector: 'quader-signing-identity',
-  imports: [Loading, Busy, CodeWindow, CopyButton, DataTable, TimePipe, DecimalPipe, Disclosure, ErrorNotice, NgTemplateOutlet, TimeAgo, Unavailable],
+  imports: [Loading, Busy, CodeWindow, CopyButton, DataTable, TimePipe, DecimalPipe, Disclosure, ErrorNotice, NgTemplateOutlet, TechnicalDetails, TimeAgo, Unavailable],
   templateUrl: './signing-identity.html',
   styleUrl: '../../shared/access/access.scss',
   styles: `
@@ -100,6 +101,10 @@ import { Unavailable } from '../../shared/ui/unavailable';
     }
     .refused .material-icons {
       flex: none;
+    }
+    /* The server's own words of the refusal, under the line and in line with its text (R-UI-214). */
+    .refused-details {
+      margin-inline-start: calc(1.125rem + var(--quader-space-1));
     }
     dd.digest {
       display: flex;

@@ -81,23 +81,21 @@
     </p>
   }
   @if (ov.refused; as r) {
+    @let parts = refusalParts(r.reason);
     <p class="refused" data-testid="signing-refused">
       <span class="material-icons inline" aria-hidden="true">error</span>
       <span>
-        <strong i18n="@@signing.refused">The files of the Helm configuration were refused</strong>&ngsp;(<quader-time-ago [at]="r.at" absolute="title" />).&ngsp;<span class="reason"
-          >@if (refusalParts(r.reason); as parts) {
-            @if (parts.plain) {
-              {{ parts.plain }}&ngsp;
-            }
-            <span lang="en">{{ parts.detail }}</span>
-          }</span
-        >&ngsp;@if (ov.current) {
+        <strong i18n="@@signing.refused">The files of the Helm configuration were refused</strong>&ngsp;(<quader-time-ago [at]="r.at" absolute="title" />).&ngsp;@if (parts.plain) {
+          <span class="reason">{{ parts.plain }}</span>&ngsp;
+        }
+        @if (ov.current) {
           <ng-container i18n="@@signing.refused-keeps">The identity in use keeps signing.</ng-container>
         } @else {
           <ng-container i18n="@@signing.refused-nothing">Quader signs nothing until a pair passes.</ng-container>
         }
       </span>
     </p>
+    <quader-technical-details class="refused-details" [text]="parts.detail" />
   }
   @if (actionError(); as e) {
     <quader-error-notice [error]="e" />

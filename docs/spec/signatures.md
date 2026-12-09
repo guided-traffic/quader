@@ -2611,7 +2611,7 @@ Simple by default ([CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details
   - **From the Helm configuration:** "From the Helm configuration" and the facts; for the holder of the right **Replace** and **Remove**
     unavailable, before a pair passed **Create signing key**, each with "Set in signing.identity of the Helm configuration: change or
     remove it there." as its tooltip ([api-and-ui.md](api-and-ui.md) R-UI-270); a refused pair of the files as a line in red with its
-    reason.
+    check in plain words, the server's own sentence under **Technical details** (R-UI-214).
   - **Uploaded:** the facts, **Replace** (a new key request; the current identity signs until the new one is current) and **Remove**.
   - **The facts:** subject, issuer, alternative names, valid from and until ("expires in 12 days" amber from 14 days, "expired" red), the
     certificate's fingerprint, the key's type, the npm key ID or, for a key that is not P-256, "npm packages are not signed with this key
