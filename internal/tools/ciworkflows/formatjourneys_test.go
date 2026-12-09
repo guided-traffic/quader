@@ -172,7 +172,7 @@ func installsJourneysBeforeTheTests(j job) string {
 		return "no step runs .github/scripts/journeys-install.sh start and wait"
 	case tests < 0:
 		return "no step runs make e2e"
-	case !(start < wait && wait < tests):
+	case start >= wait || wait >= tests:
 		return "the install is not started, then waited for, before make e2e"
 	case !slices.ContainsFunc(j.Steps[:start], func(s step) bool { return strings.HasPrefix(s.Uses, "actions/setup-node@") }):
 		return "the install starts before actions/setup-node"
