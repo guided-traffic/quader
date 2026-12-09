@@ -214,6 +214,8 @@ func TestR_HA_056_EndpointModeFollowsTheNodeBehindTheAddress(t *testing.T) {
 		t.Fatal("no write reached B")
 	}
 	eventually(t, "the subscription on B", 3*time.Second, func() bool { _, s := b.counts(); return s >= 1 })
+	// The Pub/Sub connection may subscribe on B before the hooks have run (primaryMoved pokes it first).
+	eventually(t, "the hook of the primary change", 3*time.Second, func() bool { return len(ch.list()) > 0 })
 	got := ch.list()
 	if len(got) != 1 || got[0].Old != a.addr() || got[0].New != b.addr() {
 		t.Fatalf("primary changes %v, want one from %s to %s", got, a.addr(), b.addr())
@@ -278,12 +280,17 @@ func TestR_HA_056_EndpointModeCountsAReconnectToAnotherAddress(t *testing.T) {
 	name.point(b)
 	_ = a.ln.Close()
 	a.drop()
+	// The status names B before the hooks run (primaryMoved checks the new node's version first), so the test waits for the
+	// hook, not for the status.
 	eventually(t, "the primary change to B", 5*time.Second, func() bool {
 		_ = v.set(t.Context(), mustKey(t, v), "1")
-		return v.Status().Primary == b.addr()
+		return len(ch.list()) > 0
 	})
-	if got := ch.list(); len(got) != 1 || got[0].New != b.addr() {
-		t.Fatalf("primary changes %v", got)
+	if got := ch.list(); len(got) != 1 || got[0].Old != a.addr() || got[0].New != b.addr() {
+		t.Fatalf("primary changes %v, want one from %s to %s", got, a.addr(), b.addr())
+	}
+	if p := v.Status().Primary; p != b.addr() {
+		t.Fatalf("status primary %q, want %q", p, b.addr())
 	}
 }
 
