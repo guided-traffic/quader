@@ -2,7 +2,7 @@ import { Component, ElementRef, computed, inject, input, signal, viewChild } fro
 import { RouterLink } from '@angular/router';
 import { Project } from '../../api/projects-api';
 import { ProjectContext } from '../../core/project-context';
-import { isUpstreamProject, upstreamFirst } from '../../core/upstream-project';
+import { isUpstreamProject } from '../../core/upstream-project';
 import { ProjectMark } from '../../shared/ui/project-mark';
 import { VisibilityIcon } from '../../shared/ui/visibility-icon';
 
@@ -76,10 +76,22 @@ const SHOWN = 20;
             }
           </ul>
         }
-        <p class="switcher-heading" i18n="@@switcher.all">Your projects</p>
-        @if (matches().length === 0) {
-          <p class="switcher-empty" role="status" i18n="@@switcher.none">No project matches.</p>
-        } @else {
+        <!-- The built-in project in a group of its own above the caller's projects (Q-UI-1877): no team owns it, so it is not one of
+             "Your projects"; it keeps its place first among the matches (Q-UI-837). -->
+        @if (builtInMatch(); as b) {
+          <p class="switcher-heading" i18n="@@projects.built-in">Built-in</p>
+          <ul class="switcher-list">
+            <li>
+              <a class="switcher-item" [routerLink]="['/projects', b.key]" [attr.aria-current]="b.key === current() ? 'true' : null" (click)="close(false)">
+                <quader-project-mark size="medium" [key]="b.key" [name]="b.displayName" />
+                <span class="switcher-name" translate="no">{{ b.displayName }}</span>
+                <span class="switcher-key" translate="no">{{ b.key }}</span>
+              </a>
+            </li>
+          </ul>
+        }
+        @if (matches().length > 0) {
+          <p class="switcher-heading" i18n="@@switcher.all">Your projects</p>
           <ul class="switcher-list">
             @for (p of matches(); track p.key) {
               <li>
@@ -96,6 +108,9 @@ const SHOWN = 20;
               </li>
             }
           </ul>
+        } @else if (!builtInMatch()) {
+          <p class="switcher-heading" i18n="@@switcher.all">Your projects</p>
+          <p class="switcher-empty" role="status" i18n="@@switcher.none">No project matches.</p>
         }
         <a class="switcher-all" routerLink="/projects" (click)="close(false)" i18n="@@switcher.overview">All projects</a>
       </div>
@@ -126,14 +141,19 @@ export class ProjectSwitcher {
         return p ? [p] : [];
       });
   });
-  /** The matches, the built-in project `upstream` first while it matches (Q-UI-837); the recent ones keep their own order. */
-  protected readonly matches = computed<readonly Project[]>(() => {
+  /** The projects whose key or display name holds the search's text, in the answer's order. */
+  private readonly matching = computed<readonly Project[]>(() => {
     const q = this.query().trim().toLowerCase();
-    return upstreamFirst(
-      this.context.projects().filter((p) => !q || p.key.includes(q) || p.displayName.toLowerCase().includes(q)),
-      (p) => p.key,
-    ).slice(0, SHOWN);
+    return this.context.projects().filter((p) => !q || p.key.includes(q) || p.displayName.toLowerCase().includes(q));
   });
+  /** The built-in project `upstream` while it matches, in its own group above the caller's projects (Q-UI-1877, Q-UI-837). */
+  protected readonly builtInMatch = computed<Project | null>(() => this.matching().find((p) => isUpstreamProject(p.key)) ?? null);
+  /** The caller's projects that match, without the built-in one; the recent ones keep their own order. */
+  protected readonly matches = computed<readonly Project[]>(() =>
+    this.matching()
+      .filter((p) => !isUpstreamProject(p.key))
+      .slice(0, SHOWN),
+  );
 
   protected toggle(): void {
     if (this.open()) this.close(false);

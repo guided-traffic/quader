@@ -10515,8 +10515,10 @@ Priority: **MVP** · Covers: quader-only
   [Q-UI-895](#q-ui-895--the-built-in-projects-description-is-a-localized-text-of-the-ui)), the number of repositories the caller reads and no role or members
   ([Q-UI-835](#q-ui-835--the-project-upstream-is-a-project-with-the-badge-built-in-and-no-administration)); with the columns of
   an administrator (R-UI-041) it has no Owners. It stands first in every list of projects it is in, above the other
-  projects whatever the list is sorted by (a filter that does not match it takes it out), and its mark carries an arrow pointing
-  up where every other project's carries its initial
+  projects whatever the list is sorted by (a filter that does not match it takes it out; the project switcher lists it under a
+  heading **Built-in** of its own above **Your projects**,
+  [Q-UI-1877](#q-ui-1877--the-project-switcher-lists-the-project-upstream-under-built-in-not-under-your-projects)), and its mark
+  carries an arrow pointing up where every other project's carries its initial
   ([Q-UI-837](#q-ui-837--the-project-upstream-stands-first-in-a-list-of-projects-and-its-mark-is-an-arrow-pointing-up)). It shows no
   level of its own: its Visibility cell is the en dash, heard as "Each registry has its own visibility.", and no level icon stands
   beside its name in the lists, the switcher or a header ([Q-UI-844](#q-ui-844--the-project-upstream-shows-no-level-of-its-own-each-registry-has-one)).

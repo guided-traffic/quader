@@ -66,7 +66,7 @@ describe('The project upstream in the main area (R-UI-190)', () => {
     expect(row.querySelectorAll('button')).toHaveLength(0);
   });
 
-  it('R-UI-190 a filter that does not match takes it out, and the project switcher lists it first among its matches', async () => {
+  it('R-UI-190 a filter that does not match takes it out, and the project switcher lists it first, as Built-in above Your projects', async () => {
     const home = await renderScreen(ProjectsHome, { setup: projects });
     const search = home.root.querySelector<HTMLInputElement>('.list-search input')!;
     search.value = 'web';
@@ -78,10 +78,20 @@ describe('The project upstream in the main area (R-UI-190)', () => {
     const switcher = await renderScreen(ProjectSwitcher, { inputs: { label: 'Web platform' }, setup: projects });
     switcher.root.querySelector<HTMLButtonElement>('.switcher-button')!.click();
     await settle(switcher.fixture);
-    // The matches, after the recently opened ones, which keep their own order.
-    const lists = switcher.root.querySelectorAll('.switcher-list');
-    const listed = [...lists[lists.length - 1]!.querySelectorAll('.switcher-key')].map((k) => text(k));
-    expect(listed).toEqual(['upstream', 'alpha', 'web']);
+    // The matches, after the recently opened ones, which keep their own order: the built-in project in a group of its own, then the
+    // caller's projects (Q-UI-1877).
+    const lists = [...switcher.root.querySelectorAll('.switcher-list')];
+    const keys = (list: Element): string[] => [...list.querySelectorAll('.switcher-key')].map((k) => text(k));
+    expect(lists.slice(-2).map(keys)).toEqual([['upstream'], ['alpha', 'web']]);
+    const headings = [...switcher.root.querySelectorAll('.switcher-heading')].map((h) => text(h));
+    expect(headings.slice(-2)).toEqual(['Built-in', 'Your projects']);
+    // A search that matches the built-in project alone shows its group, not an empty "Your projects".
+    const field = switcher.root.querySelector<HTMLInputElement>('.switcher-search')!;
+    field.value = 'upst';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle(switcher.fixture);
+    expect([...switcher.root.querySelectorAll('.switcher-heading')].map((h) => text(h))).toEqual(['Built-in']);
+    expect(switcher.root.querySelector('.switcher-empty')).toBeNull();
   });
 
   it('R-UI-190 its level is the en dash, heard as each registry having its own, with no level icon in the lists or the switcher', async () => {

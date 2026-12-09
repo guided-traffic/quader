@@ -34127,9 +34127,21 @@
         <target>Zuletzt geöffnet</target>
       </segment>
     </unit>
+    <unit id="projects.built-in">
+      <notes>
+        <note category="location">src/app/features/projects/project-switcher.ts:82,83</note>
+        <note category="location">src/app/features/projects/projects-home.ts:85,87</note>
+        <note category="location">src/app/features/search/search-results.ts:279,281</note>
+      </notes>
+      <segment>
+        <source>Built-in</source>
+        <target>Integriert</target>
+      </segment>
+    </unit>
     <unit id="switcher.all">
       <notes>
-        <note category="location">src/app/features/projects/project-switcher.ts:79,80</note>
+        <note category="location">src/app/features/projects/project-switcher.ts:94,95</note>
+        <note category="location">src/app/features/projects/project-switcher.ts:112,113</note>
       </notes>
       <segment>
         <source>Your projects</source>
@@ -34138,7 +34150,7 @@
     </unit>
     <unit id="switcher.none">
       <notes>
-        <note category="location">src/app/features/projects/project-switcher.ts:81,83</note>
+        <note category="location">src/app/features/projects/project-switcher.ts:113,115</note>
       </notes>
       <segment>
         <source>No project matches.</source>
@@ -34147,7 +34159,7 @@
     </unit>
     <unit id="switcher.overview">
       <notes>
-        <note category="location">src/app/features/projects/project-switcher.ts:100,105</note>
+        <note category="location">src/app/features/projects/project-switcher.ts:115,120</note>
       </notes>
       <segment>
         <source>All projects</source>
@@ -34179,16 +34191,6 @@
       <segment>
         <source>Show Owners</source>
         <target>Eigentümer anzeigen</target>
-      </segment>
-    </unit>
-    <unit id="projects.built-in">
-      <notes>
-        <note category="location">src/app/features/projects/projects-home.ts:85,87</note>
-        <note category="location">src/app/features/search/search-results.ts:279,281</note>
-      </notes>
-      <segment>
-        <source>Built-in</source>
-        <target>Integriert</target>
       </segment>
     </unit>
     <unit id="projects-home.heading">
