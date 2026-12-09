@@ -1859,7 +1859,13 @@ Acceptance criteria:
 - A version present in both members with different bytes installs the local bytes, and the
   conflict counter increments.
 - Publishing to `npm-local` and immediately reading through `npm-all` on the other replica shows
-  the new version in 100 of 100 runs, with Valkey running and with Valkey stopped.
+  the new version in 100 of 100 runs, with Valkey running and with Valkey stopped. Test note: the
+  100 runs are a measurement of the tail and run in the nightly (`make test-performance`,
+  `TestR_NPM_030_APublishToTheTargetIsVisibleThroughTheVirtualRepositoryOnAnotherReplica`); per change,
+  a document the other replica has cached shows four publishes at once with Valkey stopped
+  (`TestR_NPM_030_AVirtualDocumentAnotherReplicaHasCachedShowsAPublishAtOnce`), and another replica's
+  pool reads the raised `rev_seq` and the document of the same revision right after each publish
+  (`TestR_ARCH_015_AnotherReplicaReadsTheRevisionAndTheDocumentOfAPublishAtOnce`).
 
 ### R-NPM-031 · Dist-tag merge
 Priority: **MVP** · Covers: PKG-NPM-043, PKG-NPM-031

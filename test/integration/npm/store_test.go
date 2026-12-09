@@ -4,6 +4,7 @@ package npm
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/npm/rows"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -134,4 +136,64 @@ func TestR_ARCH_009_TheDataPortWritesTagsAndTombstones(t *testing.T) {
 			t.Fatalf("%+v %v", facts, err)
 		}
 	})
+}
+
+// TestR_ARCH_015_AnotherReplicaReadsTheRevisionAndTheDocumentOfAPublishAtOnce: the reads a virtual repository's cached merge rests on,
+// from a pool of their own that stands for another replica, opened before the publishes. Right after each publish's answer
+// packages.rev_seq of the package is higher (Store.RevSeqs, which every hit of a cached merge compares, R-ARCH-015), npm's document
+// lists the version, and the revision the document carries is the one RevSeqs reads, so a merge recorded with it is checked
+// against the same number; a repository without the package reads 0. No cache and no message in between: what the virtual
+// document of another replica shows at once is TestR_NPM_030_AVirtualDocumentAnotherReplicaHasCachedShowsAPublishAtOnce's, its
+// 100 runs the nightly's. One replica, two publishes of a few hundred bytes.
+func TestR_ARCH_015_AnotherReplicaReadsTheRevisionAndTheDocumentOfAPublishAtOnce(t *testing.T) {
+	e := newEnv(t)
+	a := e.replica("web-a")
+	db, err := postgres.Open(context.Background(), e.st.DatabaseConfig(), "replica-b", "web", testenv.Quiet())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(db.Close)
+	pkgs, err := packages.NewStore(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	docs, err := npmdata.New(npmdata.Options{DB: db, Recorder: audit.Nop{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := e.st.Number(`SELECT id FROM repositories WHERE key = 'npm-local'`)
+	other := e.st.Number(`SELECT id FROM repositories WHERE key = 'npm-claims'`)
+	read := func() (map[int64]int64, rows.LocalPackage, bool) {
+		t.Helper()
+		revs, err := pkgs.RevSeqs(context.Background(), []int64{local, other}, "fresh")
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, found, err := docs.LocalDocument(context.Background(), local, "fresh")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return revs, doc, found
+	}
+	if revs, _, found := read(); revs[local] != 0 || revs[other] != 0 || found {
+		t.Fatalf("before the first publish: revisions %v, document found %v", revs, found)
+	}
+	var prev int64
+	for _, v := range []string{"1.0.0", "1.1.0"} {
+		e.mustPublish(a, "npm-local", e.tokA, pkg{Name: "fresh", Version: v})
+		revs, doc, found := read()
+		if revs[local] <= prev {
+			t.Fatalf("after the publish of %s the revision is %d, it was %d", v, revs[local], prev)
+		}
+		if revs[other] != 0 {
+			t.Errorf("a repository without the package reads revision %d", revs[other])
+		}
+		if !found || doc.RevSeq != revs[local] {
+			t.Fatalf("after the publish of %s the document (found %v) carries revision %d, RevSeqs reads %d", v, found, doc.RevSeq, revs[local])
+		}
+		if !slices.ContainsFunc(doc.Versions, func(lv rows.LocalVersion) bool { return lv.Version == v }) {
+			t.Fatalf("the document of revision %d does not list %s", doc.RevSeq, v)
+		}
+		prev = revs[local]
+	}
 }

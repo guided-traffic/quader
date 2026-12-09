@@ -309,7 +309,10 @@ Tests: `remote/remote_test.go` and `merge/merge_test.go` (with `FuzzRewrite`, `F
 document equal the local renderings), conformance checks 4 and 5, and in [test/integration/npm](../../test/integration/npm/) what needs PostgreSQL or a
 second replica: `remote_marks_test.go` (two fills of one document at once, the removal marks, a withdrawn package), `remote_digest_test.go`,
 `virtual_test.go`, `exposure_virtual_test.go`, against [test/npmstub](../../test/npmstub/) in the test process (`remote_env_test.go` builds the
-repositories; `MetadataTTL: everyRequest` is a period of 0, so a test revalidates without waiting for a clock). What the engine does for every
+repositories; `MetadataTTL: everyRequest` is a period of 0, so a test revalidates without waiting for a clock). A publish read through a
+virtual repository on another replica is tested where it can fail: `store_test.go` reads the raised `rev_seq` and the document of the same
+revision from another pool right after each publish, `virtual_test.go` has a document the other replica cached show four publishes at once
+with Valkey stopped; R-NPM-030's 100 runs with and without Valkey run in the nightly only (`QUADER_PERF_GATE=1`). What the engine does for every
 format (one upstream request for concurrent misses, the conditional revalidation, a stale copy while the upstream is down, a refused fill) is
 tested once in [test/integration/proxy](../../test/integration/proxy/).
 

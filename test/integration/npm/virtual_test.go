@@ -5,6 +5,7 @@ package npm
 import (
 	"fmt"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -152,8 +153,40 @@ func TestR_REPO_048_TheShadowingCheckWhileTheUpstreamCannotBeAsked(t *testing.T)
 	}
 }
 
+// TestR_NPM_030_AVirtualDocumentAnotherReplicaHasCachedShowsAPublishAtOnce: replica B answers the merged document of a virtual
+// repository from its cache (its second answer is a hit), and a publish to the deployment target on replica A is in B's next answer
+// at once, three times, with Valkey stopped: no message between the replicas, only the member's rev_seq that B checks its cached
+// entry against (R-ARCH-015). What B reads is TestR_ARCH_015_AnotherReplicaReadsTheRevisionAndTheDocumentOfAPublishAtOnce's, the
+// engine's check with three replicas and fifty publishes the virtual area's TestR_ARCH_015_LocalPublishIsVisibleThroughVirtualOnEveryReplica,
+// and the acceptance's 100 runs with Valkey running and stopped the nightly's. Two replicas, four publishes of a few hundred bytes.
+func TestR_NPM_030_AVirtualDocumentAnotherReplicaHasCachedShowsAPublishAtOnce(t *testing.T) {
+	r := newRemoteEnv(t, remoteOptions{})
+	reps := r.start(2)
+	a, b := reps[0], reps[1]
+	cached := func() {
+		t.Helper()
+		if h := r.view(b, rAll, "cached", r.tokA); h.Status != 200 || !strings.Contains(h.Header.Get("Cache-Status"), "hit") {
+			t.Fatalf("B's second answer is not from its cache: %d Cache-Status %q", h.Status, h.Header.Get("Cache-Status"))
+		}
+	}
+	for i := range 4 {
+		v := fmt.Sprintf("1.0.%d", i)
+		r.publishTo(a, rAll, r.tokA, pkg{Name: "cached", Version: v})
+		got := r.view(b, rAll, "cached", r.tokA)
+		if got.Status != 200 || !slices.Contains(versionsOf(t, got), v) {
+			t.Fatalf("publish %d: %s is not in B's answer: %d %.200s", i, v, got.Status, got.Body)
+		}
+		cached()
+	}
+}
+
+// TestR_NPM_030_APublishToTheTargetIsVisibleThroughTheVirtualRepositoryOnAnotherReplica is the acceptance of R-NPM-030 as written:
+// 100 of 100 runs on three replicas, with Valkey running and with Valkey stopped. A hundred runs of a behaviour the push tests show
+// once are a measurement of its tail, so only the nightly runs it (make test-performance).
 func TestR_NPM_030_APublishToTheTargetIsVisibleThroughTheVirtualRepositoryOnAnotherReplica(t *testing.T) {
-	// 100 of 100 runs, with Valkey running and with Valkey stopped: no message between replicas.
+	if os.Getenv("QUADER_PERF_GATE") != "1" {
+		t.Skip("200 publishes on three replicas: runs with QUADER_PERF_GATE=1 (make test-performance, the nightly) only")
+	}
 	for _, valkey := range []bool{true, false} {
 		name := "Valkey stopped"
 		if valkey {
