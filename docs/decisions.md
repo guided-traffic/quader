@@ -14480,10 +14480,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-955 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+958 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 955 questions</summary>
+<summary>Q-UI: 958 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15441,6 +15441,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1868](spec/api-and-ui.md#q-ui-1868--the-identitys-facts-name-its-key-and-say-when-npm-packages-are-not-signed-with-it) | The identity's facts name its key, and say when npm packages are not signed with it | Decided by the development agent | (a) A fact **Key** with the type ("RSA 3072"), and for a key that is not P-256 under it "npm packages are not signed with this key type: npm's client takes an ECDSA P-256 key alone."; the fact **npm key ID** only where there is one | — |
 | [Q-UI-1869](spec/api-and-ui.md#q-ui-1869--the-key-types-field-says-that-npm-signs-with-p-256-alone) | The key type's field says that npm signs with P-256 alone | Decided by the development agent | (a) A hint under the field, always shown: "npm's client takes an ECDSA P-256 key alone: with another type, packages of local npm repositories carry no registry signature." | — |
 | [Q-UI-1870](spec/api-and-ui.md#q-ui-1870--why-repositories-are-not-covered-is-a-short-list-under-the-coverage-line-without-links) | Why repositories are not covered is a short list under the coverage line, without links | Decided by the development agent on 2026-12-09, with [Q-VULN-343](spec/vulnerability-scanning.md#q-vuln-343--the-summary-counts-the-repositories-that-are-not-covered-by-the-state-that-says-why) | (a), and no reason is a link. | — |
+| [Q-UI-1875](spec/api-and-ui.md#q-ui-1875--a-repository-whose-gate-refuses-the-versions-download-offers-no-install-command-for-it) | A repository whose gate refuses the version's download offers no install command for it | Decided by the development agent on 2026-12-09, revising the last sentences of [Q-UI-882](spec/api-and-ui.md#q-ui-882--a-file-the-gate-refuses-offers-no-download-and-its-fact-says-why) | (a) The menu leaves out each repository in which a file of the version is refused (`malware.refused`, `signatures.refused`), as it leaves out a disabled one; where none is left the head has no button and a sentence under the facts says why: "Every repository that holds this version refuses its download: the notes below say why." | — |
+| [Q-UI-1876](spec/api-and-ui.md#q-ui-1876--an-expiry-that-has-passed-is-amber-with-expired-under-it-for-a-trust-anchor-and-a-signing-identity-alike) | An expiry that has passed is amber with "expired" under it, for a trust anchor and a signing identity alike | Decided by the development agent on 2026-12-09 | (a) Amber, the status class `warn`, with "expired" in grey under it, in both lists | — |
+| [Q-UI-1877](spec/api-and-ui.md#q-ui-1877--the-project-switcher-lists-the-project-upstream-under-built-in-not-under-your-projects) | The project switcher lists the project upstream under Built-in, not under Your projects | Decided by the development agent on 2026-12-09 | (a) A heading **Built-in** of its own with the project, above **Your projects**, while it matches the search; **Your projects** only while one of the caller's projects matches, and "No project matches." under it when none does at all | — |
 | [Q-UI-1878](spec/api-and-ui.md#q-ui-1878--another-error-under-docs-is-a-page-for-a-browser-and-a-problem-body-for-every-other-client) | Another error under /docs is a page for a browser, and a problem body for every other client | Decided by the development agent on 2026-12-09 | (a). | — |
 
 </details>

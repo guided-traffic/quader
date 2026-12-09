@@ -68,6 +68,34 @@ describe('What the head of a version page offers a client', () => {
     expect(clientRepositories(beside, false)).toEqual(['web/npm-local']);
   });
 
+  it('R-UI-009 a repository whose gate refuses the version offers no command: none left, the sentence why; one beside it serves', async () => {
+    const v = await version();
+    const file = v.files[0]!;
+    const malware = { refused: true } as PackageVersion['files'][number]['malware'];
+    const signatures = { refused: true } as PackageVersion['files'][number]['signatures'];
+    // Refused in the only repository that holds it: neither it nor the virtual one over it is offered.
+    const infected = { ...v, files: [{ ...file, malware }] };
+    expect(clientRepositories(infected, false)).toEqual([]);
+    expect(said(versionCommand('npm', infected, false))).toEqual({
+      kind: 'note',
+      cause: 'refused',
+      note: 'Every repository that holds this version refuses its download: the notes below say why.',
+    });
+    // The signature gate decides the same way.
+    expect(versionCommand('npm', { ...v, files: [{ ...file, signatures }] }, false)).toMatchObject({ kind: 'note', cause: 'refused' });
+    // Refused in one of two repositories that hold it: the other and the virtual one serve it.
+    const remoteUrl = '/api/v1/projects/web/repositories/npm-remote/content/' + file.path;
+    const one = {
+      ...v,
+      repositories: [...v.repositories, { key: 'web/npm-remote', class: 'remote' as const, publishedAt: at, available: true, badge: false }],
+      files: [{ ...file, signatures }, { ...file, contentUrl: remoteUrl }],
+    };
+    expect(clientRepositories(one, false)).toEqual(['web/npm-all', 'web/npm-remote']);
+    // A file that waits for its scan keeps the command: only a refusal decides.
+    const waiting = { ...v, files: [{ ...file, malware: { refused: false } as PackageVersion['files'][number]['malware'] }] };
+    expect(clientRepositories(waiting, false)).toEqual(['web/npm-all', 'web/npm-local']);
+  });
+
   it('R-UI-194 a version of the ClamAV definitions while the switch is on leads to the setup with freshclam; off, it says why', async () => {
     const held = await version([{ key: 'upstream/clamav', class: 'remote', publishedAt: at, available: true, badge: false }]);
     expect(versionCommand('clamav', held, false)).toEqual({ kind: 'clamav', setup: ['/projects', 'upstream', 'repositories', 'clamav', 'setup'] });

@@ -4815,6 +4815,9 @@ repository's list and in the head of the version's page; no box of a command sta
   members) is never offered; a version that only disabled repositories hold gets one muted sentence instead of the command, naming
   them: "The repository web/npm-local is disabled: nobody can install this version until it is enabled again."
   ([Q-UI-965](#q-ui-965--a-disabled-repository-offers-no-download-address-or-command-and-says-why-once)).
+- A repository whose gate refuses a file of the version (the malware scan's or its signature gate, `refused`) is not offered either;
+  a version every holder refuses gets the sentence "Every repository that holds this version refuses its download: the notes below say
+  why." ([Q-UI-1875](#q-ui-1875--a-repository-whose-gate-refuses-the-versions-download-offers-no-install-command-for-it)).
 - The command comes from the install snippet of R-API-030 with package and version, requested with
   `credentials=none` (the install command carries no credentials). A command of one line is an address field of R-UI-065
   with its joined copy button; a command of several lines is a code block with its copy button (Q-UI-320); either way a
@@ -27171,7 +27174,7 @@ says why ([repository-content.html](../../web/src/app/features/repositories/cont
 **Choice:** (a). Only `refused` decides: a file that waits for its scan while nothing refuses it, an unscannable one in a repository that
 is not strict, and a released one keep **Download**. The **Download address** stays a fact of the file's page, because a client that
 asks gets the refusal with its reason, and so does the copy of a row's address in the file list, which has no download action and whose
-rows carry no verdict (`Child`). The install command of a version stays, as it does for a version a finding blocks.
+rows carry no verdict (`Child`). The install command of a version through a repository that refuses it is gone too ([Q-UI-1875](#q-ui-1875--a-repository-whose-gate-refuses-the-versions-download-offers-no-install-command-for-it), 2026-12-09).
 **Applied in the spec:** [malware-scanning.md](malware-scanning.md) R-MAL-024. Code:
 [repository-content.html](../../web/src/app/features/repositories/content/repository-content.html),
 [package-version-view.html](../../web/src/app/views/packages/package-version-view.html).
@@ -37532,6 +37535,64 @@ owner objects.
 **Choice:** (a). The form's lead no longer names the key's type. **Applied:**
 [signing-dialogs.ts](../../web/src/app/features/settings/signing-dialogs.ts), the select's `hint` of
 [fields.ts](../../web/src/app/shared/access/fields.ts); R-SIG-056.
+
+### Q-UI-1875 · A repository whose gate refuses the version's download offers no install command for it
+
+Status: **Decided by the development agent** on 2026-12-09, revising the last sentences of
+[Q-UI-882](#q-ui-882--a-file-the-gate-refuses-offers-no-download-and-its-fact-says-why); it stands until the owner objects.
+
+Context: builders reported that a version the malware scan's gate or a repository's signature gate refuses kept **Install** in its head
+beside the banner "Downloads are refused". A client's install fetches the same file, so the command fails. Q-UI-882 had kept the command;
+the rule the screens follow since is that nothing offers what a repository refuses (Q-UI-898, Q-UI-965, Q-UI-1260).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The menu leaves out each repository in which a file of the version is refused (`malware.refused`, `signatures.refused`), as it leaves out a disabled one; where none is left the head has no button and a sentence under the facts says why: "Every repository that holds this version refuses its download: the notes below say why." (chosen) | The form of Q-UI-965 and Q-UI-1260 | Nothing is offered that fails; the reason stands in the banners already there | — |
+| (b) The button stays, disabled, with the reason | A control in its place | Shows that a command exists | A disabled button the app has nowhere else; the banner says the reason a second time |
+| (c) The command stays (Q-UI-882) | No change | — | The page offers a command it knows fails |
+
+**Choice:** (a). A version refused in one repository and served by another keeps the menu with the other. The details name the
+repositories that hold the files, not a virtual repository's members, so a virtual repository is offered while one repository that holds
+the version serves it, and left out once none does. Only `refused` decides, as for **Download**: a file that waits for its scan keeps the
+command. A version a vulnerability policy blocks (**Blocked in**) is not part of this decision. The menu of a row in a list reads the
+version's details when it opens (R-UI-269) and decides the same way. **Applied in the spec:** R-UI-009. Code: `versionCommand` of
+[version-command.ts](../../web/src/app/views/packages/version-command.ts).
+
+### Q-UI-1876 · An expiry that has passed is amber with "expired" under it, for a trust anchor and a signing identity alike
+
+Status: **Decided by the development agent** on 2026-12-09; it stands until the owner objects.
+
+Context: on **Admin area › Settings › Signatures** an expired trust anchor's **Expires** stood in amber with "expired" under it, while
+the **Valid until** of a previous signing identity that had expired stood in the text's grey with the same word under it. One page, two
+colours for the same fact.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Amber, the status class `warn`, with "expired" in grey under it, in both lists (chosen) | The anchor's form for the identity's date; the anchor table drops its own colour class for the shared one | An end of validity that has passed is something to look at: an anchor no longer verifies new signatures, an identity's npm key still announces a date in the past | A previous identity is expected to expire, so its amber shows in every installation that rotated once |
+| (b) Grey in both, the word alone says it | | Calm | An expired anchor, which stops verifying, loses the colour that made it stand out |
+| (c) Red | The current identity's "expired" badge | Strong | Red stands for what refuses or fails; nothing here is refused |
+
+**Choice:** (a). The current identity keeps its badge (amber "expires in 12 days", red "expired", R-SIG-056): it signs, so its expiry
+stops Quader's signing. **Applied in the spec:** [signatures.md](signatures.md) R-SIG-056 and the lists' form of R-SIG-036. Code:
+[signing-identity.html](../../web/src/app/features/settings/signing-identity.html),
+[anchor-table.ts](../../web/src/app/shared/signatures/anchor-table.ts).
+
+### Q-UI-1877 · The project switcher lists the project upstream under Built-in, not under Your projects
+
+Status: **Decided by the development agent** on 2026-12-09; it stands until the owner objects.
+
+Context: the project switcher listed **Upstream** first under the heading **Your projects**. It is the built-in project of the
+well-known public registries (R-UI-190): no team owns it, it has no members and no Owners, and every caller sees it. Under "Your
+projects" it read as a project of the caller's.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A heading **Built-in** of its own with the project, above **Your projects**, while it matches the search; **Your projects** only while one of the caller's projects matches, and "No project matches." under it when none does at all (chosen) | The word of its badge in the lists (Q-UI-835) | Each heading says what is under it; it stays first among the matches (Q-UI-837); one more heading of the panel's form | A heading over one row |
+| (b) Rename the heading to **Projects** | | One heading | Hides the difference the badge makes elsewhere |
+| (c) Leave it out of the switcher | | Only the caller's projects | Its registries are opened through it; the side bar's Recently opened and the switcher are the ways back to it |
+
+**Choice:** (a). **Applied in the spec:** R-UI-190. Code:
+[project-switcher.ts](../../web/src/app/features/projects/project-switcher.ts).
 
 ## What this does not cover
 

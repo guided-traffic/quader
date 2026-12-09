@@ -85842,9 +85842,18 @@
         <target>und <ph id="0" equiv="count" disp="count"/> weitere.</target>
       </segment>
     </unit>
+    <unit id="pkg.install.refused">
+      <notes>
+        <note category="location">src/app/views/packages/version-command.ts:94</note>
+      </notes>
+      <segment>
+        <source>Every repository that holds this version refuses its download: the notes below say why.</source>
+        <target>Jedes Repository, das diese Version enthält, lehnt ihren Download ab: Die Hinweise darunter sagen, warum.</target>
+      </segment>
+    </unit>
     <unit id="pkg.install.undelivered">
       <notes>
-        <note category="location">src/app/views/packages/version-command.ts:64</note>
+        <note category="location">src/app/views/packages/version-command.ts:103</note>
       </notes>
       <segment>
         <source>No repository delivers this version: the note below says why.</source>
@@ -85853,7 +85862,7 @@
     </unit>
     <unit id="pkg.install.disabled-note">
       <notes>
-        <note category="location">src/app/views/packages/version-command.ts:74</note>
+        <note category="location">src/app/views/packages/version-command.ts:113</note>
       </notes>
       <segment>
         <source>The repository <ph id="0" equiv="repository" disp="key"/> is disabled: nobody can install this version until it is enabled again.</source>
@@ -85862,7 +85871,7 @@
     </unit>
     <unit id="pkg.install.disabled-note-many">
       <notes>
-        <note category="location">src/app/views/packages/version-command.ts:83</note>
+        <note category="location">src/app/views/packages/version-command.ts:122</note>
       </notes>
       <segment>
         <source>The repositories <ph id="0" equiv="repositories" disp="list"/> are disabled: nobody can install this version until one of them is enabled again.</source>
@@ -85871,7 +85880,7 @@
     </unit>
     <unit id="clamav.install.note">
       <notes>
-        <note category="location">src/app/views/packages/version-command.ts:149</note>
+        <note category="location">src/app/views/packages/version-command.ts:188</note>
       </notes>
       <segment>
         <source>A ClamAV installation always takes the version in use: point freshclam at Quader once, and it updates by itself.</source>

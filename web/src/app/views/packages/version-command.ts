@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { PackageReads } from '../../api/package-reads';
 import { PackageVersion } from '../../api/packages-api';
+import { repositoryOfContent } from '../../api/refs';
 import { setupCommands } from '../../core/project-links';
 import { SystemClients } from '../../core/system-clients';
 import { CLAMAV_KEY, isSystemRepositoryName, systemClientSentence, upstreamKeyOf, upstreamName } from '../../core/upstream-project';
@@ -20,8 +21,8 @@ const CLAMAV_REF = upstreamName(CLAMAV_KEY);
  * - `clamav`: a version of the ClamAV definitions while ClamAV definition updates is on (R-UI-194): no command per version, since a
  *   ClamAV installation always takes the version in use; **Set up client** of `upstream/clamav` with freshclam, and the note why;
  * - `note`: no button, one sentence why no client can install the version: it is held only by remotes whose rules do not deliver it
- *   (R-CUR-014, Q-UI-1260), only by disabled repositories (Q-UI-965) or only by system repositories of the project `upstream`, which
- *   answer every client 404 (R-UI-193, Q-UI-898, Q-UI-899);
+ *   (R-CUR-014, Q-UI-1260), only by repositories whose gate refuses its download (Q-UI-1875), only by disabled repositories
+ *   (Q-UI-965) or only by system repositories of the project `upstream`, which answer every client 404 (R-UI-193, Q-UI-898, Q-UI-899);
  * - `none`: a format without clients: nothing.
  *
  * No command that would fail is offered.
@@ -29,18 +30,48 @@ const CLAMAV_REF = upstreamName(CLAMAV_KEY);
 export type VersionCommand =
   | { readonly kind: 'menu'; readonly repository: string; readonly repositories: readonly string[] }
   | { readonly kind: 'clamav'; readonly setup: readonly string[] }
-  | { readonly kind: 'note'; readonly note: ValueText; readonly cause: 'undelivered' | 'disabled' | 'system' }
+  | { readonly kind: 'note'; readonly note: ValueText; readonly cause: 'undelivered' | 'disabled' | 'system' | 'refused' }
   | { readonly kind: 'none' };
+
+/**
+ * The repositories whose gate refuses the download of a file of the version (the malware scan's, R-MAL-024, or the signature gate,
+ * R-SIG-074), named by the files' content routes, the one place a file names the repository that holds it.
+ */
+function refusingRepositories(version: PackageVersion): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const f of version.files) {
+    if (f.malware?.refused !== true && f.signatures?.refused !== true) continue;
+    const r = repositoryOfContent(f.contentUrl);
+    if (r) out.add(r);
+  }
+  return out;
+}
+
+/**
+ * Whether a client's install through `key` would be refused (Q-UI-1875): a repository that holds the version and refuses a file of
+ * it; a virtual one once every repository that holds the version refuses it, since its members resolve to those.
+ */
+function refusedThrough(version: PackageVersion, refusing: ReadonlySet<string>, key: string, cls: string): boolean {
+  if (refusing.size === 0) return false;
+  if (cls !== 'virtual') return refusing.has(key);
+  const holders = new Set(version.files.map((f) => repositoryOfContent(f.contentUrl)).filter((r): r is string => r !== null));
+  return [...holders].every((r) => refusing.has(r));
+}
 
 /**
  * The repositories a client can install the version through: every one the version is available through (not disabled, nor a
  * virtual one that reaches it only through disabled members, Q-UI-965) but a system repository of the project `upstream`, which
- * answers every client 404 (R-UI-193, Q-UI-898); `upstream/clamav` only while its switch is on (`clamavClosed` false, Q-UI-908).
- * A virtual repository that contains the version comes first, then the first local one, then the others in the answer's order.
+ * answers every client 404 (R-UI-193, Q-UI-898), and one whose gate refuses the version's download (Q-UI-1875); `upstream/clamav`
+ * only while its switch is on (`clamavClosed` false, Q-UI-908). A virtual repository that contains the version comes first, then the
+ * first local one, then the others in the answer's order.
  */
 export function clientRepositories(version: PackageVersion, clamavClosed: boolean): readonly string[] {
+  const refusing = refusingRepositories(version);
   const usable = version.repositories.filter(
-    (r) => r.available && (!isSystemRepositoryName(r.key) || (r.key === CLAMAV_REF && !clamavClosed)),
+    (r) =>
+      r.available &&
+      (!isSystemRepositoryName(r.key) || (r.key === CLAMAV_REF && !clamavClosed)) &&
+      !refusedThrough(version, refusing, r.key, r.class),
   );
   const first = usable.find((r) => r.class === 'virtual') ?? usable.find((r) => r.class === 'local') ?? usable[0];
   return first ? [first.key, ...usable.filter((r) => r !== first).map((r) => r.key)] : [];
@@ -55,6 +86,14 @@ export function versionCommand(format: string, version: PackageVersion, clamavCl
     return setup ? { kind: 'clamav', setup } : { kind: 'none' };
   }
   if (repositories.length > 0) return { kind: 'menu', repository: repositories[0]!, repositories };
+  // Refused by a gate in every repository that serves it: the banners below say why for each (Q-UI-1875).
+  if (refusingRepositories(version).size > 0) {
+    return {
+      kind: 'note',
+      cause: 'refused',
+      note: valueText(() => $localize`:@@pkg.install.refused:Every repository that holds this version refuses its download: the notes below say why.`),
+    };
+  }
   // Held by remotes whose rules do not deliver it: no command that would be refused; the delivery note below says why for each
   // (R-CUR-014, Q-UI-1260). Such a remote is not disabled.
   if (version.repositories.some((r) => r.unavailableReason !== undefined)) {
