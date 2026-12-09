@@ -1699,7 +1699,7 @@ func (q *Queries) SignatureTrustRoots(ctx context.Context) ([]SignatureTrustRoot
 const signatureTrustUpsert = `-- name: SignatureTrustUpsert :exec
 INSERT INTO signature_trust (signature_id, project_id, state, anchor_ids, block_id, anchor_epoch, computed_at)
 SELECT t.signature_id, NULLIF(t.project_id, '')::uuid, t.state, t.anchor_ids::bigint[],
-       (SELECT b.id FROM signature_blocks b WHERE b.id = t.block_id), $1::bigint, now()
+       (SELECT b.id FROM signature_blocks b WHERE b.id = t.block_id FOR KEY SHARE), $1::bigint, now()
   FROM (SELECT unnest($2::bigint[]) AS signature_id, unnest($3::text[]) AS project_id,
                unnest($4::text[]) AS state, unnest($5::text[]) AS anchor_ids,
                unnest($6::bigint[]) AS block_id) AS t
@@ -1720,7 +1720,9 @@ type SignatureTrustUpsertParams struct {
 }
 
 // The trust rows of a batch under one epoch. A row of a signature, a project or a block that went meanwhile is not written (the
-// block's reference is then empty).
+// block's reference is then empty). The block is read under FOR KEY SHARE (R-SIG-012): a removal of the block that has deleted it and
+// not committed yet is waited for, and the reference read again is empty, where the foreign key's own check would fail the batch; the
+// removal raised the epoch, so the batch's hold of the epoch then rolls it back and the run continues in a new one.
 func (q *Queries) SignatureTrustUpsert(ctx context.Context, arg SignatureTrustUpsertParams) error {
 	_, err := q.db.Exec(ctx, signatureTrustUpsert,
 		arg.Epoch,

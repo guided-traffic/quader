@@ -605,6 +605,12 @@ artifact is read again.
   of anchors waits for) and is rolled back when the epoch moved since the run built its scopes; the row stays due and the run continues in
   a new one that reads the anchors again. Otherwise a check in flight while an anchor went wrote its verdict after the removal's recheck
   (R-SIG-016) had passed the row, still due, and a verdict of the removed material stood.
+- **The lock order.** A write of an anchor, a block, the switch or the public root touches a row a job's transaction may hold only before
+  it takes the settings row; the job's transaction takes the settings row only with its hold, its last statement. So no cycle of waits
+  closes ([signatures.md of the developer pages](../developer/signatures.md#the-flow)). A trust row's block is read `FOR KEY SHARE`: a
+  removal of the block that has deleted it and not committed yet is waited for, the row then names no block, and the hold rolls the
+  transaction back because the removal raised the epoch; until 2026-12-10 the foreign key's own check failed the transaction instead, and
+  the job ran again.
 - **Until a run reaches a row** the screens show the row computed under the older epoch, and an answer of the API says
   `"stale": true` for it ([H-1175](../security/artifact-signatures.md#h-1175--the-shown-trust-lags-a-change-of-anchors-by-the-recomputation)).
 - **Cost:** measured once on the development machine, a CA anchor's judgement with a chain of three certificates takes about 0.19 ms, an
@@ -619,6 +625,12 @@ Acceptance criteria:
 - Unit (`internal/signatures/job`, `TestR_SIG_012_AVerdictDecidedUnderOlderAnchorsIsNotWritten`, milliseconds): a check whose epoch moved
   while it ran is rolled back and stays due, the next run writes it; a trust batch decided under an older epoch is rolled back and continued.
 - Integration (area `signatures`, `TestR_SIG_012_…`, about 3 s): with ten signatures stored, adding a CA anchor makes the private CA's
+- Integration in process (area `signatures`, `TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock`, about 2 s, five rows of bytes):
+  in six rounds a block's removal, an installation anchor created, switched off and removed, the switch turned on and off and a refresh of
+  the public root start inside a transaction of the verify job or the trust job that wrote rows naming the round's block; no statement
+  fails with a deadlock, a serialization failure or on a foreign key, and one run of each job afterwards leaves every row untrusted at the
+  current epoch.
+- Integration (area `signatures`, `TestR_SIG_012_…`, about 3 s): with ten signatures stored, adding a CA anchor makes the company CA's
   signatures `internal` within one run while the object store is stopped (no read happens); removing it makes them `untrusted`; a block
   of the release key's fingerprint makes its signatures `blocked` within one run.
 
@@ -924,7 +936,10 @@ identity), which acts at once on all its signatures.
 - A block holds in every scope: no project anchor lifts it. Lifting a block recomputes.
 - Blocked signatures stand on the page Signatures under Security audit (R-SIG-038).
 
-Acceptance criteria: those of R-SIG-012; and integration (area `signatures`, about 1 s): an Owner's block answers 403.
+Acceptance criteria: those of R-SIG-012; and integration (area `signatures`, about 1 s): an Owner's block answers 403; and integration in
+process (`TestR_SIG_020_LiftingABlockWhileTheTrustJobWritesItFailsNoRun`, under a second, one row): a batch of the trust job that writes
+a row naming a block while the block's removal has deleted it and not committed waits, is rolled back and continued; neither fails, and
+the next run reads the signature untrusted.
 
 ### R-SIG-021 · Permissions
 Priority: **P1** · Covers: quader-only

@@ -5,40 +5,128 @@ package signatures
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
 	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
 	"fmt"
 	"strconv"
+	"sync"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/signatures"
+	"github.com/guided-traffic/quader/internal/signatures/anchors"
+	"github.com/guided-traffic/quader/internal/signatures/job"
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 	sigstore "github.com/guided-traffic/quader/internal/signatures/store"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// The anchor epoch's writers against PostgreSQL, in this process (R-SIG-016, R-SIG-017): no replica runs; each test opens the stack's
-// database itself and drives the store directly.
+// The anchor epoch's writers against PostgreSQL, in this process (R-SIG-012, R-SIG-016, R-SIG-017, R-SIG-020): the writes of anchors,
+// blocks and the public root, and the two jobs whose transactions end by holding the epoch. No replica runs: each test opens the
+// stack's database itself and drives the store and the jobs directly, so that it can hold a lock between two of their statements.
 
-// epochEnv is a stack's database with the store of signatures on it.
+// epochEnv is a stack's database with the store and the jobs of signatures on it, and the codes of every statement that failed with
+// a deadlock (40P01), a serialization failure (40001) or a foreign key (23503), before the retry of meta.InTx hid one.
 type epochEnv struct {
-	t  *testing.T
-	st *testenv.Stack
-	s  *sigstore.Store
+	t   *testing.T
+	st  *testenv.Stack
+	db  *postgres.DB
+	s   *sigstore.Store
+	j   *job.Job
+	bad *failedStatements
+	// conts counts the trust job's continuations (a batch rolled back because the epoch moved, R-SIG-012).
+	conts int
+	mu    sync.Mutex
+	// held is told when a job's transaction wrote its verdicts and is about to hold the epoch.
+	held chan struct{}
 }
 
-// newEpochEnv opens the database of a new stack.
-func newEpochEnv(t *testing.T) *epochEnv {
+// newEpochEnv opens the database of a new stack; holdAfter delays the last statement of every job transaction that writes verdicts, the
+// hold of the epoch, so that the transaction keeps its row locks for that long before it asks for the epoch (a slow network or a pause of
+// the worker does the same), and e.held is told when a transaction reached it.
+func newEpochEnv(t *testing.T, holdAfter time.Duration) *epochEnv {
 	t.Helper()
+	ctx := context.Background()
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "sigepoch"})
-	db, err := postgres.Open(context.Background(), st.DatabaseConfig(), "sigepoch", meta.RoleWorker, testenv.Quiet())
+	bad := &failedStatements{}
+	db, err := postgres.Open(ctx, st.DatabaseConfig(), "sigepoch", meta.RoleWorker, testenv.Quiet(), postgres.WithQueryTracer(bad))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	return &epochEnv{t: t, st: st, s: sigstore.New(sigstore.Options{Runner: db})}
+	e := &epochEnv{t: t, st: st, db: db, bad: bad, s: sigstore.New(sigstore.Options{Runner: db}), held: make(chan struct{}, 1)}
+	e.j, err = job.New(job.Options{DB: db, Store: lateHold{Store: e.s, after: holdAfter, reached: e.held}, Concurrency: 2, EnqueueTrust: func(context.Context, meta.Tx) error {
+		e.mu.Lock()
+		e.conts++
+		e.mu.Unlock()
+		return nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
 }
+
+// lateHold is the store whose hold of the epoch says that a transaction reached it and then waits.
+type lateHold struct {
+	*sigstore.Store
+	after   time.Duration
+	reached chan<- struct{}
+}
+
+func (l lateHold) HoldEpoch(ctx context.Context, tx meta.Tx) (int64, error) {
+	select {
+	case l.reached <- struct{}{}:
+	default:
+	}
+	time.Sleep(l.after)
+	return l.Store.HoldEpoch(ctx, tx)
+}
+
+// failedStatements is a query tracer that keeps the SQLSTATE of every statement that failed with one of the codes a lock order or a
+// reference decides.
+type failedStatements struct {
+	mu    sync.Mutex
+	codes []string
+}
+
+func (f *failedStatements) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
+	return ctx
+}
+
+func (f *failedStatements) TraceQueryEnd(_ context.Context, _ *pgx.Conn, d pgx.TraceQueryEndData) {
+	var pe *pgconn.PgError
+	if errors.As(d.Err, &pe) && (pe.Code == "40P01" || pe.Code == "40001" || pe.Code == "23503") {
+		f.mu.Lock()
+		f.codes = append(f.codes, pe.Code+" "+pe.Message)
+		f.mu.Unlock()
+	}
+}
+
+func (f *failedStatements) list() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.codes...)
+}
+
+// result is a job's run handle in this process.
+type result struct{ v any }
+
+func (r *result) SetResult(v any) error { r.v = v; return nil }
+
+var admin = audit.Actor{Kind: "system", Name: "test"}
 
 // npmSignature stores an npm registry signature of a version by keyid, attached in web/files: its message's digest is kept, so the check
 // needs no subject, and no anchor knows the keyid, so it reads no_key (R-SIG-006, Q-SIG-50). A few hundred bytes.
@@ -54,13 +142,26 @@ func (e *epochEnv) npmSignature(n int, keyid, state, reason string, due bool) in
 	return id
 }
 
+// waitLocked waits until n backends of the test's database wait for a lock, at most 10 s.
+func (e *epochEnv) waitLocked(n int64) {
+	e.t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		if got := e.st.Number(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`); got >= n {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	e.t.Fatalf("not %d backends waiting for a lock within 10 s", n)
+}
+
 // TestR_SIG_017_ARefreshedRootChecksTheVerdictsItMayHaveDecidedAgain: a stored refresh of the public Sigstore root and npm's keys
 // changes the material of the shipped anchors sigstore-public and npmjs, so the invalid verdicts such material can decide
 // (log_entry_invalid, timestamp_invalid, signature_mismatch) are due for their check again in its transaction; one of the bytes alone
 // (digest_mismatch) stays as it is, and a refresh that is not newer makes nothing due (R-SIG-016, R-SIG-017, Q-SIG-430). Integration in
 // process, under a second, three rows of bytes.
 func TestR_SIG_017_ARefreshedRootChecksTheVerdictsItMayHaveDecidedAgain(t *testing.T) {
-	e := newEpochEnv(t)
+	e := newEpochEnv(t, 0)
 	e.st.Repository("web/files", "local", "generic", `{}`)
 	ctx := context.Background()
 	logEntry := e.npmSignature(1, "SHA256:a", "invalid", signatures.ReasonLogEntryInvalid, false)
@@ -84,4 +185,195 @@ func TestR_SIG_017_ARefreshedRootChecksTheVerdictsItMayHaveDecidedAgain(t *testi
 	if got := due(); got != "" {
 		t.Fatalf("a refresh that stored nothing made %q due", got)
 	}
+}
+
+// TestR_SIG_020_LiftingABlockWhileTheTrustJobWritesItFailsNoRun: a batch of the trust step that judged a signature blocked writes its row
+// while the block's removal has deleted the block and not committed (a lock on the settings row holds the removal before it raises the
+// epoch). The batch waits for the removal, writes no reference to the block that went, is rolled back because the epoch moved and
+// continues in a new run, which reads the signature untrusted; neither the removal nor the run fails, and no statement fails on the
+// foreign key (R-SIG-012, R-SIG-020). Integration in process, under a second, one row of bytes.
+func TestR_SIG_020_LiftingABlockWhileTheTrustJobWritesItFailsNoRun(t *testing.T) {
+	e := newEpochEnv(t, 0)
+	e.st.Repository("web/files", "local", "generic", `{}`)
+	ctx := context.Background()
+	sig := e.npmSignature(1, "SHA256:blocked", "no_key", "", false)
+	b, err := e.s.CreateBlock(ctx, admin, signatures.BlockInput{Kind: signatures.BlockKeyID, Value: "SHA256:blocked", Reason: "stolen"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	hold, err := pgx.Connect(ctx, testenv.PgDSN(t, e.st.Database()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer hold.Close(ctx)
+	tx, err := hold.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM quader.signature_settings FOR UPDATE`); err != nil {
+		t.Fatal(err)
+	}
+	removed := make(chan error, 1)
+	go func() { removed <- e.s.DeleteBlock(ctx, admin, b.ID) }()
+	e.waitLocked(1) // the removal deleted the block and waits to raise the epoch
+	ran := make(chan error, 1)
+	go func() { ran <- e.j.RunTrust(ctx, &result{}) }()
+	e.waitLocked(2) // the batch's write waits for the block
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-removed; err != nil {
+		t.Fatalf("the removal: %v", err)
+	}
+	if err := <-ran; err != nil {
+		t.Fatalf("the trust job's run under the removal: %v", err)
+	}
+	if e.conts != 1 {
+		t.Fatalf("%d continuations, want 1 (the batch decided under the block is rolled back and continued)", e.conts)
+	}
+	if err := e.j.RunTrust(ctx, &result{}); err != nil {
+		t.Fatalf("the continuation: %v", err)
+	}
+	if got := e.st.Text(`SELECT t.state || ' ' || COALESCE(t.block_id::text, '-') || ' ' || (t.anchor_epoch = s.anchor_epoch)::text
+		FROM signature_trust t, signature_settings s WHERE t.signature_id = $1 AND t.project_id IS NULL`, sig); got != "untrusted - true" {
+		t.Fatalf("the row = %q, want untrusted without a block at the current epoch", got)
+	}
+	if bad := e.bad.list(); len(bad) > 0 {
+		t.Fatalf("statements failed: %v", bad)
+	}
+}
+
+// TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock: the writes that raise the anchor epoch run concurrently with the two jobs
+// whose transactions end by holding the epoch, round by round. Each round creates a block of the signatures' key, so that the jobs judge
+// them blocked and write rows that name it, and starts the verify job (its due checks) and the trust job (its batches); when the first
+// of their transactions has written and is about to hold the epoch, which it does five milliseconds later, the block's removal, an
+// installation anchor created, switched off and removed, the switch turned on and off, and a refresh of the public root stored start
+// inside it. No statement fails with a deadlock, a serialization failure or on a foreign key (each counted before the retry of meta.InTx
+// would hide it), nothing returns an error, and once the rounds ended one run of each job leaves every signature no_key and its
+// installation row untrusted without a block at the current epoch (R-SIG-012, R-SIG-016, R-SIG-020). Integration in process, about two
+// seconds, five rows of bytes, six rounds.
+func TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock(t *testing.T) {
+	const rounds = 6
+	e := newEpochEnv(t, 5*time.Millisecond)
+	e.st.Repository("web/files", "local", "generic", `{}`)
+	ctx := context.Background()
+	const keyid = "SHA256:release"
+	for n := 1; n <= 4; n++ {
+		e.npmSignature(n, keyid, "pending", "", true)
+	}
+	e.npmSignature(5, keyid, "invalid", signatures.ReasonSignatureMismatch, false) // made due again by every removal of material
+	material := publicKeyMaterial(t)
+	rel := shipped.Release()
+
+	for r := range rounds {
+		b, err := e.s.CreateBlock(ctx, admin, signatures.BlockInput{Kind: signatures.BlockKeyID, Value: keyid, Reason: "stolen"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.st.Exec(`UPDATE signatures SET due = true WHERE state IN ('pending', 'no_key')`) // what a commit that names them again does
+		select {
+		case <-e.held:
+		default:
+		}
+		inside := make(chan struct{})
+		go func() {
+			select { // a round in which no transaction writes still runs its writers
+			case <-e.held:
+			case <-time.After(5 * time.Second):
+			}
+			close(inside)
+		}()
+		var wg sync.WaitGroup
+		errs := make(chan error, 6)
+		run := func(name string, wait chan struct{}, f func() error) {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if wait != nil {
+					<-wait
+				}
+				if err := f(); err != nil {
+					errs <- fmt.Errorf("round %d, %s: %w", r, name, err)
+				}
+			}()
+		}
+		run("the verify job", nil, func() error { return e.j.RunVerify(ctx, &result{}) })
+		run("the trust job", nil, func() error { return e.j.RunTrust(ctx, &result{}) })
+		run("the block's removal", inside, func() error { return e.s.DeleteBlock(ctx, admin, b.ID) })
+		run("an anchor", inside, func() error {
+			a, err := e.s.CreateAnchor(ctx, admin, signatures.AnchorInput{
+				Scope: anchors.ScopeInstallation, Key: "release-" + strconv.Itoa(r), Title: "Release", Kind: anchors.KindPublicKey, Material: material,
+			})
+			if err != nil {
+				return err
+			}
+			off := false
+			if _, err := e.s.UpdateAnchor(ctx, admin, a.ID, signatures.AnchorPatch{Enabled: &off}, 0); err != nil {
+				return err
+			}
+			return e.s.DeleteAnchor(ctx, admin, a.ID)
+		})
+		run("the switch", inside, func() error {
+			for _, on := range []bool{true, false} {
+				cur, err := e.s.Settings(ctx)
+				if err != nil {
+					return err
+				}
+				if _, err := e.s.UpdateSettings(ctx, admin, on, cur.Version); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		run("the public root", inside, func() error {
+			_, err := e.s.StoreTrustRoot(ctx, shipped.Refreshed{TrustedRoot: rel.TrustedRoot, NPMKeys: rel.NPMKeys, TUFVersion: rel.TUFVersion + 1 + int64(r)})
+			return err
+		})
+		wg.Wait()
+		close(errs)
+		for err := range errs {
+			t.Error(err)
+		}
+	}
+	if bad := e.bad.list(); len(bad) > 0 {
+		t.Fatalf("statements failed: %v", bad)
+	}
+
+	if err := e.j.RunVerify(ctx, &result{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.j.RunTrust(ctx, &result{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.st.Text(`SELECT count(*)::text || ' ' || string_agg(DISTINCT s.state || ':' || COALESCE(t.state, '-') || ':' || COALESCE(t.block_id::text, '-')
+			|| ':' || COALESCE((t.anchor_epoch = x.anchor_epoch)::text, '-'), ',')
+		FROM signatures s LEFT JOIN signature_trust t ON t.signature_id = s.id AND t.project_id IS NULL, signature_settings x`); got != "5 no_key:untrusted:-:true" {
+		t.Fatalf("the end state = %q, want five no_key signatures, each untrusted without a block at the current epoch", got)
+	}
+	if n := e.st.Number(`SELECT count(*) FROM signature_blocks`) + e.st.Number(`SELECT count(*) FROM signature_anchors WHERE scope = 'installation'`); n != 0 {
+		t.Fatalf("%d blocks and anchors left", n)
+	}
+}
+
+// publicKeyMaterial is a public-key anchor's material of a key made by the test (ECDSA P-256, milliseconds) under a keyid no signature
+// names.
+func publicKeyMaterial(t *testing.T) json.RawMessage {
+	t.Helper()
+	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKIXPublicKey(&k.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := json.Marshal(anchors.Material{PublicKey: &anchors.PublicKeyMaterial{Keys: []anchors.PublicKeyEntry{{
+		PEM:   string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})),
+		KeyID: "SHA256:" + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32)),
+	}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
 }

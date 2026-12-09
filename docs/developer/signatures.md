@@ -141,11 +141,27 @@ Verification, trust, anchors, the jobs, the API, events and metrics (R-SIG-005 t
    material changed; through the API or `quader migrate`) also makes the `invalid` verdicts such material can decide due again and wakes
    `signature-verify` (`recheckInvalid`, R-SIG-016). Both jobs end a transaction that wrote verdicts by holding the epoch (`holdEpoch`,
    `SignatureHoldEpoch ... FOR SHARE`) and roll it back when a write raised it since the run built its scopes; the run then continues
-   in a new one.
+   in a new one. The lock order this keeps is in the table below.
 4. The task `signature-trust-root` (daily) refreshes the public Sigstore root and npm's keys through TUF; a snapshot whose version is above
    the stored `signature_trust_roots.tuf_version_number` and the release's is stored, raises the epoch and, as a change of the material of
    `sigstore-public` and `npmjs`, runs `recheckInvalid` too (Q-SIG-430).
 5. `quader migrate` applies the release's shipped anchors (an administrator's `enabled` kept) and the anchors of `signatures.anchors`.
+
+The lock order between a write that raises the epoch and a job's transaction (R-SIG-012): a writer touches a row a job may hold only
+before it takes the settings row, and a job takes the settings row only as its last statement.
+
+| Transaction | Before the settings row | The settings row | After it |
+|---|---|---|---|
+| A write of an anchor or a block | the anchor (`FOR UPDATE`, a new one inserted) or the block (inserted; or deleted, which sets `block_id` to NULL in the trust rows that name it) | raised (`SignatureRaiseEpoch`) | only rows no job holds: `recheckInvalid` (`invalid` rows that are not due), `narrowed_epoch`, the new block's `anchor_epoch` |
+| The switch, a project anchor's creation, a refresh of the public root | nothing | locked first (`SignatureLockSettings`, `SignatureTrustRootSucceeded`), then raised | the switch, the new anchor, the stored documents and `recheckInvalid` |
+| A batch of `signature-trust`, a check's write of `signature-verify` | the signature, its trust rows, a block a row names (`FOR KEY SHARE`, `SignatureTrustUpsert`) | held `FOR SHARE`, the last statement | — |
+
+So a job may wait for a writer, a writer waits for a job only before it holds the settings row, and no cycle closes. Raising first and
+deleting the block after would close one with a batch that holds the block. A block whose removal has deleted it and not committed is
+waited for by the batch's read of it, which then finds none and writes no reference; the removal raised the epoch, so the batch is rolled
+back and continued (until 2026-12-10 the foreign key's own check failed the batch, and the job ran again).
+[epoch_test.go](../../test/integration/signatures/epoch_test.go) holds both, `TestR_SIG_012_TheWritersOfTheEpochAndTheJobsDoNotDeadlock`
+and `TestR_SIG_020_LiftingABlockWhileTheTrustJobWritesItFailsNoRun`.
 
 Neither the anchor epoch, nor its copy in a trust row, nor the TUF version number is a revision column (R-ARCH-009): a restore raises none
 of them, and their names stay out of the ones the schema test of the area `postgres` claims (`rev_seq`, `revision`, `epoch`, `*_version`).
@@ -173,7 +189,7 @@ than every snapshot to come ([00100_signature_trust_names](../../internal/meta/p
 | Unit | every scheme's read and check with signatures made in the test (the private Sigstore as a Fulcio, log and timestamp authority of the test, the public one as a second; the private CA made with `crypto/x509`; the release key made by go-crypto), the bounds, the trust step and its precedence, the anchors' checks, the shipped documents and the TUF refresh against a test repository, the badge rule, the job's order and decisions, the store's checks, the configuration, the events, the API's operations and permissions | about 1 s a package, about 10 s for the signatures' packages together; the API's new tests about 5 s | bytes to kilobytes; the bound tests up to 1 MiB in memory |
 | Chart | the three alerts with promtool, a declared anchor's mount | about 1 s | rendered YAML |
 | Integration | area `signatures`, [trust_test.go](../../test/integration/signatures/trust_test.go): the job, the trust following anchors, blocks and discovery, an invalid signature in the findings; project anchors and the switch with their permissions; the anchors of the configuration through `quader migrate` | about 13 s for the three tests (the area about 15 s with package 1's) | files of a kilobyte |
-| Integration | area `signatures`, [epoch_test.go](../../test/integration/signatures/epoch_test.go), in process without a replica: a stored refresh makes the root-decidable `invalid` verdicts due | 1.6 s, most of it the stack | three signature rows of bytes |
+| Integration | area `signatures`, [epoch_test.go](../../test/integration/signatures/epoch_test.go), in process without a replica: a stored refresh makes the root-decidable `invalid` verdicts due; a block lifted under a trust batch's write fails no run; the writers of the epoch and both jobs over six rounds without a deadlock | 1.6 s, 0.4 s and 2.1 s (the six rounds about 1.2 s), most of the rest the stack | five signature rows of bytes |
 | Integration | area `backup`: the journal's replay of what narrowed trust into a restored database; area `npm`: a remote's registry signature matched by its upstream's keys; area `ansiblelocal`: a posted signature wakes the job | about 2 s, 4 s and nothing measurable (an assertion more) | rows, a recorded document |
 
 No end-to-end leg and no client image. The integration shards gain about 13 s (`signatures`), 2 s (`backup`) and 4 s (`npm`); the unit leg
