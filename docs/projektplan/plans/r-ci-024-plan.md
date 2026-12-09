@@ -1,6 +1,6 @@
 # R-CI-024 · Grants derived from the job's subject
 
-> **State (2026-12-09, 19:00):** P1 landed (`1db301b3e`) and P2 (the exchange resolves and freezes the derived grants, bundle v5,
+> **State (2026-12-09, 20:30):** P3 in work on top of this landing (P-EXT's caller check and F-LOAD's claim of a `jti` below it). P1 landed (`1db301b3e`) and P2 (the exchange resolves and freezes the derived grants, bundle v5,
 > migration 00221); their package rows are gone. P-FORK of the [security gaps plan](security-gaps-plan.md) landed after P2 (bundle
 > version 6, migration 00222): no fork pipeline gets a token, and the read caps went with the fork opt-in, their only source;
 > `DerivedReadOnly` (Q-CI-100) is checked on its own in `authz/ci_scope.go` and stays. P3 takes P2's open points: a bound on a mapping's `service_accounts` (OpenAPI `maxItems` and a save

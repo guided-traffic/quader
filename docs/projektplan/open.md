@@ -13,10 +13,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 2. **The security gaps of 2026-12-01, to close** (the owner, 2026-12-09: "können jetzt bearbeitet und geschlossen werden"),
    with H-1052 (a) after his answer below, in the packages of
    [plans/security-gaps-plan.md](plans/security-gaps-plan.md) (P-PUB after R-CI-024's P3 and his answer), taken as slots free.
-   H-2513, H-2515, H-2516, H-2519, H-2517, H-2463 and H-1052 (b) closed on 2026-12-09 (P-LNK, P-REM, P-PEND, P-RGT, P-FORK); P-EXT
-   for [H-2514](../security/visibility.md#h-2514--an-external-project-owner-issues-a-credential-that-reads-every-internal-repository)
-   built, landing next; in work: P-ADV for
-   [H-2518](../security/vulnerability-scanning.md#h-2518--a-signed-in-caller-learns-which-advisories-a-scan-of-any-image-found).
+   H-2513, H-2515, H-2516, H-2519, H-2517, H-2463, H-1052 (b), H-2514 and H-2518 closed on 2026-12-09 (P-LNK, P-REM, P-PEND,
+   P-RGT, P-FORK, P-EXT, P-ADV); in work: P-SIG (Q-SIG-53, option (b) after his answer on certificates).
 3. **New formats once the plan's gate holds** ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). The order is
    [FULL.md](FULL.md): block L (local LLM models: Hugging Face first, research in [llm-models.md](llm-models.md)) before every other
    block ([decisions.md](decisions.md#2026-11-28--local-llm-models-first-after-the-beta-features)), then block B's order (generic
@@ -49,9 +47,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A glossary check**: a unit test that fails when one thing has two words in the translations (seven pairs seen on 2026-11-25;
   `web/scripts/i18n-check.mjs` checks long compounds only).
 - **`/docs` errors**: an error other than 401 still answers as a problem body, not a page.
-- **The vulnerability coverage line says "N not covered" without a reason** (in work, step 7 of the format readiness plan; usually a
-  format with no adapter:
-  [report-summary.ts](../../web/src/app/features/vulnerabilities/report-summary.ts)).
+- **The coverage line's reasons link nowhere**: a repository's own scanning switch and `matchPublicAdvisories` have no screen (API
+  only), so the lines `off_repository`, `not_matched` and `unknown_upstream` of the report (Q-UI-1870) link once repository settings
+  have that section.
 - **Self-refreshing lists' sort keys**: after the job list's double row, the other sixteen lists that page and refresh themselves
   were never checked for a stable keyset order.
 - **Signature repairs' leftovers**: a refreshed public Sigstore root raises the anchor epoch but computes no `log_entry_invalid`
@@ -75,6 +73,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A remote's password hint while its address changes** (P-REM's builder, decided on 2026-12-09): editing a remote with a stored
   password and a new URL still says "Leave the field empty to keep it", though the save then asks for the password again; the hint
   changes while the address differs from the stored one (i18n and renders).
+- **A user marked external keeps what was issued before** (P-EXT's builder, 2026-12-09;
+  [H-2879](../security/visibility.md)): a technical token, a secret or a CI mapping an Owner issued before being marked external
+  keeps reading as internal, and so does an account enabled again; revoke or mark them when the flag is set, as a package of its own.
 
 ## 3 · Findings of tests and CI
 
@@ -108,11 +109,14 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red (again in 48324172976: `libcups2t64` answered 404 from security.ubuntu.com, green on a rerun). The fix
   is in the owner's runner image (`container-images`, his word per commit).
-- **Two tests fail under load** (in work, 2026-12-09): `TestR_CI_018_OneThousandSingleUseTokensOnTwoReplicasWithValkeyStopped` got
-  `[500 200]` for one token where the criterion asks one 200, one 400 and no 5xx, twice on 2026-12-09 (the landing gate, 46 s instead of
-  12, and P-FORK's run), passing when run again; its output shows the last 40 lines of each replica's log, not the failing request, so
-  the cause is not known. `TestR_HA_056_EndpointModeCountsAReconnectToAnotherAddress` (`internal/cluster`, "primary changes []") failed in
-  three full unit runs of P-RGT and P-FORK beside `make lint` and passes alone.
+- **A replica's grant index waits past its bound under overload** (F-LOAD's runs, 2026-12-09, load 78 to 135): "grant index at
+  epoch 2 did not happen within 10s" and "building the grant index: timeout" in the CI area's setup. Not measured whether the index
+  build or the change poll stalls; that measurement comes first.
+- **The mirror's tests starve at a load of about 100** (3.11's run, 2026-12-09): `TestR_CUR_017_AMirrorStores…` and
+  `TestR_REPO_051_NpmAHeldPackage…` found a `mirror-dispatch` job still queued after 90 s and the area ran into its 30 min; alone it
+  passed in 427 s. The `maintenance` queue has one worker (`internal/config/jobs.go`) and an `orphan-sweep` ran in both failures;
+  that the sweep held the slot is not checked. If it does, `mirror-dispatch` leaves that queue or the sweep leaves the mirror's
+  test environment.
 
 ## 4 · Waiting for the owner
 
@@ -125,7 +129,7 @@ whatever they already answer (his answers of 2026-12-09: [decisions.md](decision
   paths), (b) stay on GitHub Pages, (c) a static chart repository in an image of its own. His installation moves inside
   `apps/quader` with `chartNameChangeStrategy: InPlaceUpdate`; `apps/quader-docs` needs his word.
 - **Next, after the Helm answer: H-1052 (a)**, whether a public CI's job token stops reading `internal`
-  ([plans/security-gaps-plan.md](plans/security-gaps-plan.md#7--what-goes-to-the-owner)).
+  ([plans/security-gaps-plan.md](plans/security-gaps-plan.md#5--what-goes-to-the-owner)).
 - **A CI job for Windows clients** (the stack under the Windows subsystem for Linux, half a day to a day and a half, hosted
   runners) is not built without his word.
 

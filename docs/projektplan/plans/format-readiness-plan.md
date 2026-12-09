@@ -1,14 +1,16 @@
 # Format readiness · the work before the next formats, and its gate
 
-> **State (2026-12-09, 19:30):** open. Step 0 is done (this machine reached the pins only at 15:15, below); step 2 is done
-> (Q-ARCH-1083, Q-ARCH-1084); of step 1's proof the pushes hold (48284849502 to 48339223206 green; 48298165128's coverage job ran
-> into its timeout on a 403 MB profile, fixed by merging the profiles where they are written, `internal/tools/covermerge`, 4 min in
-> 48339223206; 48324172976's apt 404 lay outside the repository), two green nightlies in a row are open (48331244665 queued); step
-> 3's packages 3.1 to 3.10 landed, 3.11 is in work from `cd345fc40`, 3.12 and 3.13 are open; step 4 is done (48324172976 ran the
-> journeys in the format legs, green); step 5's 5.1 (`c1395eaff`) and 5.2 (`4279e0f17`) are built and land next; 6.2's P1 and P2
-> landed; of step 7 the stale spec status lines and the manual's token examples are corrected, the coverage line is in work from
-> `3a7e1c747`. New formats start
-> only when [the gate](#the-gate) holds, item by item (the
+> **State (2026-12-09, 20:00):** open. Step 0 is done (this machine reached the pins only at 15:15, below); step 2 is done
+> (Q-ARCH-1083, Q-ARCH-1084); step 1's count of pushes starts again: 48360285610 failed `unit tests` on
+> `TestR_HA_056_EndpointModeCountsAReconnectToAnotherAddress`, a test that read the status before the hooks had run, fixed by F-LOAD
+> on 2026-12-09, so three green pushes count from the push that carries that fix (before it, 48284849502 to 48339223206 were
+> green; 48298165128's coverage timeout is fixed by `internal/tools/covermerge`, 48324172976's apt 404 lay outside the repository);
+> two green nightlies in a row are open (48331244665 queued); step 3's
+> packages 3.1 to 3.11 landed, 3.12 is in work, 3.13 is open; step 4 is done (48324172976 ran the journeys in the format legs, green);
+> step 5 is done (5.1: every format's leg calls one workflow `e2e-leg.yml` and the test upstreams share `test/stubkit`, Q-ARCH-1097,
+> Q-ARCH-1098; 5.2: every step of the format checklist is derived, held by a test that names the file, or unheld with its reason,
+> Q-ARCH-1099); 6.2's P1 and P2 landed, P3 is in work; of step 7 the stale spec status lines, the manual's token examples and the coverage line
+> (Q-VULN-343, Q-UI-1870) are done, H-2892 is open. New formats start only when [the gate](#the-gate) holds, item by item (the
 > owner, 2026-12-08: "Wir verschieben die neuen Formate definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet sind." —
 > [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that lands is deleted here in the same commit, as in
 > [open.md](../open.md).
@@ -44,9 +46,8 @@ Where the minutes are:
 
 ## The steps
 
-Order: step 1 first (a red base hides every other result); steps 2, 3 and 6 run beside each other; step 4 after step 2 has landed
-(its measurements decide the numbers); step 5 after step 4's workflow changes (both edit `release.yml` and `performance.yml`, so one
-builder owns the workflows at a time). At most four builders ([rules.md](../rules.md#2--hard-rules), rule 10).
+Order: what is left of steps 3, 6 and 7 runs side by side; 3.13 after 3.12, since both edit the kit. At most four
+builders ([rules.md](../rules.md#2--hard-rules), rule 10).
 
 ### Step 0 · The development machine on the pins — done 2026-12-09
 
@@ -93,6 +94,11 @@ Landed, seconds per push derived from the CI times of 48059287629 [I]:
   plan's 42 s were not there: the other ownership and shadowing tests show two replicas, the audit events, a push through a virtual
   repository or PostgreSQL's index rows, which the kit's host does not hold (test-cost.md section 19). Its worth is the check a new
   format gets.
+- 3.11 (`2b7d285f7`, `93b5e8a09`): check 28 plans a version by the download ahead and the mirror pass, stores the plan through the
+  format's fill path, downloads it again with the upstream gone and holds each probe's hand-over (Q-ARCH-1092, Q-ARCH-1093); the
+  shared queue case takes the `"level":"section"` path on npm. Four download-ahead tests of nuget, ociremote and ansibleremote went:
+  about 1 s on a and 6 on c, against the plan's 25 to 50 (Debian's plan reads PostgreSQL's index rows, the mirror's tests its passes);
+  a new format no longer adds its download-ahead case (about 1.3 s, 3.4 more with catalogue levels; test-cost.md section 20).
 
 Each package removes integration tests whose behaviour is already shown once, or adds the kit check that shows it once for every
 format and then removes the twins. A package lands alone; its builder reads each test against its cover before it deletes it (the
@@ -100,23 +106,13 @@ researches' tables are in the scratch notes of 2026-12-09 and are redone per pac
 
 | # | Package | Areas | Kit change | s per push [V/I] | s a new format no longer adds |
 |---|---|---|---|---:|---:|
-| 3.11 | A "version plan" check: what a download ahead or a mirror pass stores for a version, the probe hand-off; the shared queue case takes the `"level":"section"` path, then `ansibleremote`'s `TestR_CUR_010_ASubSectionIsPreviewed…` goes (3.6) | npm, nuget, ociremote, debremote, ansibleremote, mirror | new check + one shared queue case | 25 to 50 | 15 |
-| 3.12 | The rest of the kit gaps: lost content (check 17), `onlyAllowed` without an upstream request (check 23, with 3.1's stub count 0 for a tarball a range rule refuses and 3.2's blocked NuGet ID that asks no upstream, then `nuget/remote_test.go`'s `ABlockingRuleKeeps…` goes), a member that cannot be asked (check 5), exposure (with 3.1's virtual/remote document filter on an endpoint with rules; then `npm/exposure_virtual_test.go:19` goes), ownership and auto-claim; from 3.8: kit cases for OCI's upload session and blob delete, Ansible's import task and npm's `unpublish.tarball` (check 13 then reaches them and the OCI action map shrinks), the route-action pins of NuGet's and Ansible's `routes_test` (check 13 holds them), NuGet's `path_patterns_test.go` read against check 13; from 3.10: a case of check 27 with a nil `Refusal`, so the kit holds each format's fallback; from 3.7: `test/nugetstub`'s `OmitResources`, which no test sets | npm, nuget, ociremote, ansibleremote | checks 5, 17, 23 extended, one new | 45 | 5 |
+| 3.12 | The rest of the kit gaps: lost content (check 17), `onlyAllowed` without an upstream request (check 23, with 3.1's stub count 0 for a tarball a range rule refuses and 3.2's blocked NuGet ID that asks no upstream, then `nuget/remote_test.go`'s `ABlockingRuleKeeps…` goes), a member that cannot be asked (check 5), exposure (with 3.1's virtual/remote document filter on an endpoint with rules; then `npm/exposure_virtual_test.go:19` goes), ownership and auto-claim; from 3.8: kit cases for OCI's upload session and blob delete, Ansible's import task and npm's `unpublish.tarball` (check 13 then reaches them and the OCI action map shrinks), the route-action pins of NuGet's and Ansible's `routes_test` (check 13 holds them), NuGet's `path_patterns_test.go` read against check 13; from 3.10: a case of check 27 with a nil `Refusal`, so the kit holds each format's fallback; from 3.11: Debian's `VersionProbe` drops the version filter `ProbeFromPlan` already applies (check 28 holds it), and test-cost.md's two sections 18 are numbered apart with the anchor of architecture.md that names one; from 3.7: `test/nugetstub`'s `OmitResources`, which no test sets | npm, nuget, ociremote, ansibleremote | checks 5, 17, 23 extended, one new | 45 | 5 |
 | 3.13 | Shared areas as tables: one purger and replay table in `backup`, the importer's runner cases, the mirror's engine repeats, Debian's `querybudget` rows in the shared installation, the vulnerability block in check 17 | backup, importer, mirror, querybudget, vulnblock | check 17 extended | 30 | 50 |
 
 Also in step 3: the checks table of [formats.md](../../developer/formats.md#conformance-kit) names checks 11, 16, 22, 23 and 24
 too.
 
 **Done when** the packages have landed and a new format's integration areas hold only what its protocol does differently.
-
-### Step 5 · A new format is a repeatable phase (about 7 builder-days)
-
-| # | What |
-|---|---|
-| 5.1 | One template for a format's e2e leg: a reusable workflow or composite action for `release.yml` and `performance.yml`, one generic format block in `deploy/dev/e2e.sh`, one shared package for the test upstreams' common parts (`throttle.go`, `inflight.go`) |
-| 5.2 | The hand lists derived from the format registry, or held by a failing test: every **Not held** of [How to add a format](../../developer/formats.md#how-to-add-a-format), which marks each step since 2026-12-09. Held since that day: `e2eFormats` and `FORMATS` of `e2e-legs.sh` by `TestEveryRegisteredFormatHasAnE2ELeg`, the client-image lists read from `client-images.sh`, `coverage-evidence` needing every leg, a format's own files starting only its leg, the nightly's lanes, the web's per-format lists, typed by the generated format enum so that `ng build` fails for a format they do not name (step 9), and the conformance kit and its fuzz target of Match in every format's tests (step 6). Open: the unit tests of the probes and of `CleanupProtector` (step 2), the error-shape constant (step 8). The integration areas stay unheld (a format is tested at the cheapest tier that shows a behaviour; generic and clamav have no area of their own), and so do the tables of the documents. The edge ports need not differ (Q-ARCH-277) |
-
-**Done when** a format added from the checklist misses no step without a test failing, and its leg is one call of the template.
 
 ### Step 6 · The global work still open (planned beside steps 2 to 5)
 
@@ -127,8 +123,9 @@ too.
 
 ### Step 7 · Plan and the open items that a new format would copy (1 builder-day)
 
-- Before formats, because each new format's screen would copy the gap: the vulnerability coverage line that says "N not covered"
-  without the reason ([open.md](../open.md#2--open-work-not-started)).
+- Before formats, because each new format brings an ecosystem: [H-2892](../../spec/vulnerability-scanning.md#h-2892--an-ecosystem-whose-advisory-data-the-installation-does-not-import-waits-for-it-forever),
+  an ecosystem whose advisory data the installation does not import waits for it forever, counted as "waiting for advisory data",
+  and the gate refuses its downloads under `onMissingData: block`. A reason of its own, decided by the report and the gate together.
 - Everything else of [open.md](../open.md) sections 2 to 4 is not a precondition of a new format and keeps its place there.
 
 ## The gate
