@@ -1,8 +1,9 @@
 # R-CI-024 · Grants derived from the job's subject
 
-> **State (2026-12-09, 17:00):** P1 landed (`1db301b3e`) and P2 (the exchange resolves and freezes the derived grants, bundle v5,
-> migration 00221); their package rows are gone. P-FORK of the [security gaps plan](security-gaps-plan.md) comes next on the CI
-> files and writes bundle version 6. P3 takes P2's open points: a bound on a mapping's `service_accounts` (OpenAPI `maxItems` and a save
+> **State (2026-12-09, 19:00):** P1 landed (`1db301b3e`) and P2 (the exchange resolves and freezes the derived grants, bundle v5,
+> migration 00221); their package rows are gone. P-FORK of the [security gaps plan](security-gaps-plan.md) landed after P2 (bundle
+> version 6, migration 00222): no fork pipeline gets a token, and the read caps went with the fork opt-in, their only source;
+> `DerivedReadOnly` (Q-CI-100) is checked on its own in `authz/ci_scope.go` and stays. P3 takes P2's open points: a bound on a mapping's `service_accounts` (OpenAPI `maxItems` and a save
 > rule, 64), the issuance record's derived principals and ignored names and the dry run's claim groups in the API, a plain "bound" flag
 > in the project's view of a record in place of the triggering user, an issuer update refusing the switch to public while a mapping
 > holds `groups_from_claim` (the exchange fails closed on it since P2), the claim groups in the issuance's `groups` marked as from the

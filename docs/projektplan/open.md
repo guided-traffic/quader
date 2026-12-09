@@ -11,11 +11,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    the harness regression of 2026-11-29, the kit move, CI that grows by a rule, the format onboarding, W99-S, R-CI-024 and the
    FULL.md statuses, and the gate that ends it.
 2. **The security gaps of 2026-12-01, to close** (the owner, 2026-12-09: "können jetzt bearbeitet und geschlossen werden"),
-   with H-1052 after his answers on CI issuers and forks and Q-SIG-53 after his answer on certificates, in the packages of
-   [plans/security-gaps-plan.md](plans/security-gaps-plan.md) (P-FORK next on the CI files, P-PUB after R-CI-024's P3 and his answer),
-   taken as slots free. H-2513, H-2515, H-2516 and H-2519 closed on 2026-12-09 (P-LNK, P-REM, P-PEND); in work: P-RGT for
-   [H-2517](../security/oci-registry.md#h-2517--a-registry-token-is-valid-on-a-second-installation-that-holds-the-same-key-ring-and-token-row);
-   open: [H-2514](../security/visibility.md#h-2514--an-external-project-owner-issues-a-credential-that-reads-every-internal-repository),
+   with H-1052 (a) after his answer below, in the packages of
+   [plans/security-gaps-plan.md](plans/security-gaps-plan.md) (P-PUB after R-CI-024's P3 and his answer), taken as slots free.
+   H-2513, H-2515, H-2516, H-2519, H-2517, H-2463 and H-1052 (b) closed on 2026-12-09 (P-LNK, P-REM, P-PEND, P-RGT, P-FORK); P-EXT
+   for [H-2514](../security/visibility.md#h-2514--an-external-project-owner-issues-a-credential-that-reads-every-internal-repository)
+   built, landing next; in work: P-ADV for
    [H-2518](../security/vulnerability-scanning.md#h-2518--a-signed-in-caller-learns-which-advisories-a-scan-of-any-image-found).
 3. **New formats once the plan's gate holds** ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). The order is
    [FULL.md](FULL.md): block L (local LLM models: Hugging Face first, research in [llm-models.md](llm-models.md)) before every other
@@ -49,7 +49,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 - **A glossary check**: a unit test that fails when one thing has two words in the translations (seven pairs seen on 2026-11-25;
   `web/scripts/i18n-check.mjs` checks long compounds only).
 - **`/docs` errors**: an error other than 401 still answers as a problem body, not a page.
-- **The vulnerability coverage line says "N not covered" without a reason** (usually a format with no adapter:
+- **The vulnerability coverage line says "N not covered" without a reason** (in work, step 7 of the format readiness plan; usually a
+  format with no adapter:
   [report-summary.ts](../../web/src/app/features/vulnerabilities/report-summary.ts)).
 - **Self-refreshing lists' sort keys**: after the job list's double row, the other sixteen lists that page and refresh themselves
   were never checked for a stable keyset order.
@@ -105,7 +106,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   publishes, 18.8 s in CI): the store's `rev_seq` freshness becomes a SQL store test, a small virtual case stays on a push, the 100
   runs go to the nightly behind `QUADER_PERF_GATE` as `TestR_DEB_026` did.
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
-  an apt outage turns it red. The fix is in the owner's runner image (`container-images`, his word per commit).
+  an apt outage turns it red (again in 48324172976: `libcups2t64` answered 404 from security.ubuntu.com, green on a rerun). The fix
+  is in the owner's runner image (`container-images`, his word per commit).
+- **Two tests fail under load** (in work, 2026-12-09): `TestR_CI_018_OneThousandSingleUseTokensOnTwoReplicasWithValkeyStopped` got
+  `[500 200]` for one token where the criterion asks one 200, one 400 and no 5xx, twice on 2026-12-09 (the landing gate, 46 s instead of
+  12, and P-FORK's run), passing when run again; its output shows the last 40 lines of each replica's log, not the failing request, so
+  the cause is not known. `TestR_HA_056_EndpointModeCountsAReconnectToAnotherAddress` (`internal/cluster`, "primary changes []") failed in
+  three full unit runs of P-RGT and P-FORK beside `make lint` and passes alone.
 
 ## 4 · Waiting for the owner
 
@@ -118,7 +125,7 @@ whatever they already answer (his answers of 2026-12-09: [decisions.md](decision
   paths), (b) stay on GitHub Pages, (c) a static chart repository in an image of its own. His installation moves inside
   `apps/quader` with `chartNameChangeStrategy: InPlaceUpdate`; `apps/quader-docs` needs his word.
 - **Next, after the Helm answer: H-1052 (a)**, whether a public CI's job token stops reading `internal`
-  ([plans/security-gaps-plan.md](plans/security-gaps-plan.md#8--what-goes-to-the-owner)).
+  ([plans/security-gaps-plan.md](plans/security-gaps-plan.md#7--what-goes-to-the-owner)).
 - **A CI job for Windows clients** (the stack under the Windows subsystem for Linux, half a day to a day and a half, hosted
   runners) is not built without his word.
 
@@ -140,6 +147,9 @@ Acts only he can do:
   Entra ("Entra kann ich im Moment nicht bieten", 2026-12-05: no real Entra issuer for the CI provider connections).
 - **Runner evidence** from his runners' cluster: the last readings of a runner evicted for its storage limit, and the listener that
   loses its job assignment (P-13). Only its logs and pod events show them, so no job-side disk watcher is built.
+- **The size of his runner pool**: one push fills the 24 self-hosted pods in 5 of 8 green runs, two pushes queue 47 min
+  ([the format readiness plan's table](plans/format-readiness-plan.md#why-what-one-more-format-costs-today)); its size is his runners'
+  configuration, named to him, not built here.
 
 ## Global features kept for later
 

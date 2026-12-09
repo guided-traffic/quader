@@ -1,11 +1,14 @@
 # Format readiness · the work before the next formats, and its gate
 
-> **State (2026-12-09, 16:00):** open. Step 0 is done (this machine reached the pins only at 15:15, below); step 2 is done
-> (Q-ARCH-1083, Q-ARCH-1084); the fixes of step 1 landed, their proof in CI waits for the coverage job: it ran into its timeout on a
-> 403 MB unit profile until the profiles were merged where they are written (2026-12-09, `internal/tools/covermerge`); step 3's packages 3.1 to 3.9 landed, 3.10 is in work from
-> `5df1cd1ed`, 3.11 to 3.13 are open; step 4's rows landed, their proof is the format legs' first run of their journeys
-> (48324172976); step 5 is open but 5.3, 5.4 and 5.5; 6.2's P1 and P2 landed; of step 7 the stale spec status lines and the
-> manual's token examples are corrected, the coverage line is open. New formats start only when [the gate](#the-gate) holds, item by item (the
+> **State (2026-12-09, 19:30):** open. Step 0 is done (this machine reached the pins only at 15:15, below); step 2 is done
+> (Q-ARCH-1083, Q-ARCH-1084); of step 1's proof the pushes hold (48284849502 to 48339223206 green; 48298165128's coverage job ran
+> into its timeout on a 403 MB profile, fixed by merging the profiles where they are written, `internal/tools/covermerge`, 4 min in
+> 48339223206; 48324172976's apt 404 lay outside the repository), two green nightlies in a row are open (48331244665 queued); step
+> 3's packages 3.1 to 3.10 landed, 3.11 is in work from `cd345fc40`, 3.12 and 3.13 are open; step 4 is done (48324172976 ran the
+> journeys in the format legs, green); step 5's 5.1 (`c1395eaff`) and 5.2 (`4279e0f17`) are built and land next; 6.2's P1 and P2
+> landed; of step 7 the stale spec status lines and the manual's token examples are corrected, the coverage line is in work from
+> `3a7e1c747`. New formats start
+> only when [the gate](#the-gate) holds, item by item (the
 > owner, 2026-12-08: "Wir verschieben die neuen Formate definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet sind." —
 > [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that lands is deleted here in the same commit, as in
 > [open.md](../open.md).
@@ -85,6 +88,11 @@ Landed, seconds per push derived from the CI times of 48059287629 [I]:
   removal without a request and reads `LocalDocument`'s revision. The action maps of npm and NuGet went whole, those of OCI, Debian
   and Ansible down to the rows no kit case reaches: about 15 s on a, 0.5 on b. Check 9 replaced no twin: the removal tests read
   `items.version_id` links and audit rows the kit's store does not have.
+- 3.10 (`76c37c984`, `cd345fc40`): check 27 refuses a change case's claim, early check and shadowing check and holds the answer to the
+  format's error shape and to storing nothing (Q-ARCH-1091). Two rows of `TestR_NPM_016_DistTagWrites` went, about 0.01 s on a; the
+  plan's 42 s were not there: the other ownership and shadowing tests show two replicas, the audit events, a push through a virtual
+  repository or PostgreSQL's index rows, which the kit's host does not hold (test-cost.md section 19). Its worth is the check a new
+  format gets.
 
 Each package removes integration tests whose behaviour is already shown once, or adds the kit check that shows it once for every
 format and then removes the twins. A package lands alone; its builder reads each test against its cover before it deletes it (the
@@ -92,26 +100,14 @@ researches' tables are in the scratch notes of 2026-12-09 and are redone per pac
 
 | # | Package | Areas | Kit change | s per push [V/I] | s a new format no longer adds |
 |---|---|---|---|---:|---:|
-| 3.10 | A "write refusals" check: a refused `Claim`, a refused or unavailable shadow check, in the format's shape | npm, ocivirtual, debvirtual, deblocal, ansible* | new check | 42 | 5 |
 | 3.11 | A "version plan" check: what a download ahead or a mirror pass stores for a version, the probe hand-off; the shared queue case takes the `"level":"section"` path, then `ansibleremote`'s `TestR_CUR_010_ASubSectionIsPreviewed…` goes (3.6) | npm, nuget, ociremote, debremote, ansibleremote, mirror | new check + one shared queue case | 25 to 50 | 15 |
-| 3.12 | The rest of the kit gaps: lost content (check 17), `onlyAllowed` without an upstream request (check 23, with 3.1's stub count 0 for a tarball a range rule refuses and 3.2's blocked NuGet ID that asks no upstream, then `nuget/remote_test.go`'s `ABlockingRuleKeeps…` goes), a member that cannot be asked (check 5), exposure (with 3.1's virtual/remote document filter on an endpoint with rules; then `npm/exposure_virtual_test.go:19` goes), ownership and auto-claim; from 3.8: kit cases for OCI's upload session and blob delete, Ansible's import task and npm's `unpublish.tarball` (check 13 then reaches them and the OCI action map shrinks), the route-action pins of NuGet's and Ansible's `routes_test` (check 13 holds them), NuGet's `path_patterns_test.go` read against check 13; from 3.7: `test/nugetstub`'s `OmitResources`, which no test sets | npm, nuget, ociremote, ansibleremote | checks 5, 17, 23 extended, one new | 45 | 5 |
+| 3.12 | The rest of the kit gaps: lost content (check 17), `onlyAllowed` without an upstream request (check 23, with 3.1's stub count 0 for a tarball a range rule refuses and 3.2's blocked NuGet ID that asks no upstream, then `nuget/remote_test.go`'s `ABlockingRuleKeeps…` goes), a member that cannot be asked (check 5), exposure (with 3.1's virtual/remote document filter on an endpoint with rules; then `npm/exposure_virtual_test.go:19` goes), ownership and auto-claim; from 3.8: kit cases for OCI's upload session and blob delete, Ansible's import task and npm's `unpublish.tarball` (check 13 then reaches them and the OCI action map shrinks), the route-action pins of NuGet's and Ansible's `routes_test` (check 13 holds them), NuGet's `path_patterns_test.go` read against check 13; from 3.10: a case of check 27 with a nil `Refusal`, so the kit holds each format's fallback; from 3.7: `test/nugetstub`'s `OmitResources`, which no test sets | npm, nuget, ociremote, ansibleremote | checks 5, 17, 23 extended, one new | 45 | 5 |
 | 3.13 | Shared areas as tables: one purger and replay table in `backup`, the importer's runner cases, the mirror's engine repeats, Debian's `querybudget` rows in the shared installation, the vulnerability block in check 17 | backup, importer, mirror, querybudget, vulnblock | check 17 extended | 30 | 50 |
 
 Also in step 3: the checks table of [formats.md](../../developer/formats.md#conformance-kit) names checks 11, 16, 22, 23 and 24
 too.
 
 **Done when** the packages have landed and a new format's integration areas hold only what its protocol does differently.
-
-### Step 4 · CI that grows by a rule (about 5 builder-days, one builder on the workflows)
-
-Every row landed: 4.1 and 4.4 to 4.7 before, and on 2026-12-09 4.3 (`d94668e2b`, `8c74c7e54`: the per-format journeys of
-`access-long` run in their format's own leg, Q-ARCH-1095) and 4.2 (`9332b8c05`: a push renders each format's budget of screens and
-the whole of the formats it changed, every screen in the nightly, Q-ARCH-1096).
-
-Named to the owner, not built here: the self-hosted pool is full with one push; its size is his runners' configuration.
-
-**Done when** every limit of the table above has a rule that grows it with the formats, a test holds the rule, and today's numbers
-leave room for at least eight average formats before the next cut.
 
 ### Step 5 · A new format is a repeatable phase (about 7 builder-days)
 
