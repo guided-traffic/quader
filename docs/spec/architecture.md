@@ -13267,6 +13267,14 @@ is empty, or the coverage evidence does not require a shard's report (about 3 s 
 checks, the growth of a day like 2026-11-21 spreads over b and d instead of filling b. The development agent would cut a fifth shard by
 the same rule when one of the four is stopped by its limit or passes 43.5 minutes, unless option (e) has been taken by then.
 
+**Revised** on 2026-12-09 (step 4.1 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)): the suffix rule
+cannot cut a, c or d further, since every format adds to all three. The second cut: when a, c or d passes 43.5 minutes green, the
+areas of its suffix split by the first letter of the format's ID, `a` to `m` staying and `n` to `z` going to a new shard (e from a, f
+from c, g from d), in the Makefile a `foreach` over the letters; the platform areas stay where they are, and b is cut by option (a)'s
+names. `TestAFormatsIntegrationAreasCarryTheSuffixes` holds that an area named after a format carries a suffix (npm's, NuGet's and
+OCI's single areas and `debkeys` are older than the rule). In Test and Release 48280380299 (2026-12-09, after the kit move's first
+packages and the harness fix of step 2) a took 25.1, b 28.4 and d 23.2 minutes of their 45.
+
 **Applied:** [Makefile](../../Makefile) (`INTEGRATION_SHARD_A` to `INTEGRATION_SHARD_D`); [release.yml](../../.github/workflows/release.yml)
 (the matrix of the job `integration`, the reports the coverage evidence requires);
 [integrationshards_test.go](../../internal/tools/ciworkflows/integrationshards_test.go); [releasing.md](../developer/releasing.md#ci),

@@ -1,11 +1,12 @@
 # Format readiness · the work before the next formats, and its gate
 
 > **State (2026-12-09):** open. Step 0 is done; the fixes of steps 1 and 2 landed, their proof in CI is open; step 3's packages
-> 3.1, 3.2, 3.4, 3.5 and 3.6 landed, 3.3 and 3.7 to 3.13 are open; 6.2 is planned; step 4 is open but 4.5, 4.6 and 4.7, step 5 is open; of step
-> 7 the stale spec status lines and the manual's token examples are corrected, the coverage line is open. New formats start only
-> when [the gate](#the-gate) holds, item by item (the owner, 2026-12-08: "Wir verschieben die neuen Formate definitiv wenn die
-> vorgelagerten Arbeite nicht korrekt aufgearbeitet sind." — [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that
-> lands is deleted here in the same commit, as in [open.md](../open.md).
+> 3.1, 3.2, 3.4, 3.5 and 3.6 landed, 3.3 and 3.7 to 3.13 are open; 6.2 is planned; step 4 is open but 4.1, 4.5, 4.6 and 4.7, step
+> 5 is open; of step 7 the stale spec status lines and the manual's token examples are corrected, the coverage line is open. New
+> formats start only when [the gate](#the-gate) holds, item by item (the owner, 2026-12-08: "Wir verschieben die neuen Formate
+> definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet sind." —
+> [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that lands is deleted here in the same commit, as in
+> [open.md](../open.md).
 
 Written by the development agent on 2026-12-09 from four researches against `main` at `71c45286c` and the CI runs up to Test and
 Release 48101138318 and the nightly 48069772257. Marks: **[V]** read in the code or a CI record; **[I]** computed or inferred. Seconds
@@ -112,7 +113,6 @@ too.
 
 | # | What | Decision to record |
 |---|---|---|
-| 4.1 | Integration shards: a second cut rule beyond the area-name suffixes (the suffix rule puts a format's areas in a, c and d and cannot cut further), and a test that a format's areas carry the suffixes | Q-ARCH-565 revised |
 | 4.2 | UI renders: a fixed budget of screens per format (setup, settings, package, version: about ten pairs) on every push, the rest of a format's screens when its paths or `web/` change, every screen in the nightly; a sixth leg now, as Q-ARCH-1071's 30-min rule already asks | Q-ARCH-1063 row 5 rewritten (its "60 of 75" is stale since Q-ARCH-1071) |
 | 4.3 | The per-format journeys of `access-long` (npm, NuGet, Debian, Ansible) into their format's own leg, as `ansible-docs` already is | |
 | 4.4 | Nightly lanes: formats' sets assigned to lanes by a rule with a test, `latency` and `vuln-perf` not waiting for every format's set, and a night budget: the night ends inside the owner's window (rules.md §4) | Q-ARCH-545 revisited |
