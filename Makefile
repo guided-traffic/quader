@@ -94,6 +94,9 @@ E2E_IMAGE_BUILD_LABEL := quader.build=e2e-image
 INSTANCE ?= $(or $(QUADER_TEST_INSTANCE),1)
 INTEGRATION_ENV := $(abspath $(dir $(abspath $(shell git rev-parse --git-common-dir 2>/dev/null || echo .git))))/.dev/integration$(if $(filter-out 1,$(INSTANCE)),-$(INSTANCE))/env
 COVERAGE_DIR := .out/coverage
+# With -coverpkg=./... go test writes every block once per test binary; covermerge leaves one line per block (the unit profile:
+# 4.6 GB to 16 MB in 5 s, docs/developer/releasing.md#coverage). It runs where the profile is made, also after a failed run.
+COVERMERGE  := go run ./internal/tools/covermerge
 
 # Cyclomatic complexity: no function of the module's own code above CYCLO_THRESHOLD. Tests and
 # the generated code (sqlc in internal/meta/postgres/q, oapi-codegen in internal/api/v1/gen) are
@@ -506,7 +509,7 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 
 # The unit tests run under the race detector and write two things for the run's reports:
 # .out/test-unit.json (go test -json, the requirement IDs of the test names) and the coverage
-# profile of the unit tier (merged by `make coverage-report`).
+# profile of the unit tier, one line per block (merged with the integration profiles by `make coverage-report`).
 # The unit tier runs without the host's AWS configuration, as on the CI runner: a region or a credential from
 # ~/.aws or the shell made TestBackupCommands pass locally and fail in Test and Release run 42387599073.
 UNIT_ENV := env -u AWS_REGION -u AWS_DEFAULT_REGION -u AWS_PROFILE -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY \
@@ -524,7 +527,9 @@ UNIT_TIMEOUT ?= 20m
 test: ## Unit tests with the race detector, without the host's AWS configuration; .out/test-unit.json for the coverage generator, .out/coverage/unit.out for the report
 	@mkdir -p .out $(COVERAGE_DIR)
 	@set -o pipefail; $(UNIT_ENV) go test -race -count=1 -timeout $(UNIT_TIMEOUT) -covermode=atomic -coverpkg=./... \
-	  -coverprofile=$(COVERAGE_DIR)/unit.out -json $(PKGS) | tee .out/test-unit.json | $(TESTLOG)
+	  -coverprofile=$(COVERAGE_DIR)/unit.out -json $(PKGS) | tee .out/test-unit.json | $(TESTLOG); status=$$?; \
+	  if [ -s $(COVERAGE_DIR)/unit.out ]; then $(COVERMERGE) -o $(COVERAGE_DIR)/unit.out $(COVERAGE_DIR)/unit.out || exit 1; fi; \
+	  exit $$status
 	@# The time bounds of the conformance kit (R-ARCH-028: a crafted input is rejected within 5 s) hold for the code as it
 	@# ships: the race run above stretches them, this plain run of the kit holds them as specified.
 	$(UNIT_ENV) go test -count=1 -run 'TestR_ARCH_010' ./internal/formats/...
@@ -603,17 +608,18 @@ $(error SHARD must be a, b, c, d, a part i/n of make ui-renders, or unset, not $
 endif
 
 # The coverage profile of the line is named by the Valkey line it ran against (and the shard), so the
-# profiles of the matrix merge into one report. -p 1 serialises the build too, so the test binaries are
-# compiled in parallel first and the run takes them from the build cache.
+# profiles of the matrix merge into one report; covermerge leaves one line per block in it. -p 1 serialises the
+# build too, so the test binaries are compiled in parallel first and the run takes them from the build cache.
 .PHONY: test-integration
 test-integration: ## Integration tests against the running stack (make integration-up; INSTANCE=<n> another instance, without its lock: locked.sh make test-integration takes a free one), SHARD=a|b|c|d for one quarter; .out/test-integration[-<shard>].json and .out/coverage/integration-<line>[-<shard>].out
 	@test -f $(INTEGRATION_ENV) || { echo "$(INTEGRATION_ENV) is missing: run 'make integration-up INSTANCE=$(INSTANCE)' first"; exit 1; }
 	@mkdir -p .out $(COVERAGE_DIR)
 	go test -c -o .out/integration-bin/ -tags integration -covermode=atomic -coverpkg=./... $(INTEGRATION_PKGS) >/dev/null
 	@set -o pipefail; set -a; . $(INTEGRATION_ENV); set +a; \
+	  profile=$(COVERAGE_DIR)/integration-$${QUADER_TEST_VALKEY_LINE:-9.1}$(if $(SHARD),-$(SHARD)).out; \
 	  go test -count=1 -p 1 -timeout $(INTEGRATION_TIMEOUT) -tags integration -covermode=atomic -coverpkg=./... \
-	    -coverprofile=$(COVERAGE_DIR)/integration-$${QUADER_TEST_VALKEY_LINE:-9.1}$(if $(SHARD),-$(SHARD)).out \
-	    -json $(INTEGRATION_PKGS) | tee .out/test-integration$(if $(SHARD),-$(SHARD)).json | $(TESTLOG)
+	    -coverprofile=$$profile -json $(INTEGRATION_PKGS) | tee .out/test-integration$(if $(SHARD),-$(SHARD)).json | $(TESTLOG); \
+	  status=$$?; if [ -s $$profile ]; then $(COVERMERGE) -o $$profile $$profile || exit 1; fi; exit $$status
 
 # The latency bounds of P-13 and P-14 with Valkey, tail included (Q-ARCH-220), and the p99 of one decision with 1,000
 # exposure rules (R-EP-013, Q-ARCH-250): the per-change tier asserts delivery, the p50 and the allocations; the p99

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Merges the coverage profiles of one run into the coverage of the repository. Reads <dir>/unit.out
 # and <dir>/integration-*.out (the profiles `make test` and `make test-integration` write) and writes
-# into <dir>:
+# into <dir>; it runs from the module's root:
 #
 #   combined.out   the merged profile: a block counts once, covered when any profile covered it
 #   coverage.txt   go tool cover -func of the merged profile, the total on its last line
@@ -20,22 +20,10 @@ for p in "$dir/unit.out" "$dir"/integration-*.out; do
 done
 [ "${#profiles[@]}" -gt 0 ] || { echo "report.sh: no coverage profile in $dir" >&2; exit 1; }
 
-mode="$(head -n 1 "${profiles[0]}")"
-for p in "${profiles[@]}"; do
-  head -n 1 "$p" | grep -qE '^mode: (set|count|atomic)$' || { echo "report.sh: $p is not a coverage profile" >&2; exit 1; }
-  [ "$(head -n 1 "$p")" = "$mode" ] || { echo "report.sh: $p has another mode than ${profiles[0]}" >&2; exit 1; }
-done
-
+# A block counts once, with the largest count any profile recorded; the profiles must share one mode
+# (internal/tools/covermerge, which make test and make test-integration ran on each profile already).
 merged="$dir/combined.out"
-{
-  echo "$mode"
-  # Every block appears once per profile that ran it: the statement count is the same in each, and
-  # the count is the largest one any profile recorded.
-  tail -q -n +2 "${profiles[@]}" \
-    | awk 'NF == 3 { if (!($1 in n)) n[$1] = $2; if (!($1 in c) || $3 + 0 > c[$1] + 0) c[$1] = $3 }
-           END { for (b in c) print b, n[b], c[b] }' \
-    | sort
-} > "$merged"
+go run ./internal/tools/covermerge -o "$merged" "${profiles[@]}"
 
 go tool cover -func="$merged" > "$dir/coverage.txt"
 total="$(awk '$1 == "total:" { sub("%", "", $3); print $3 }' "$dir/coverage.txt")"
