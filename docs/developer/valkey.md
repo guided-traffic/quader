@@ -1,16 +1,16 @@
 # Valkey client
 
-The Valkey client lives in [`internal/cluster`](../../internal/cluster) (files `valkey*.go`) and is the only code that imports valkey-go ([R-ARCH-002](../spec/architecture.md), enforced by `internal/archtest`). Specs: R-ARCH-030 (usage map), R-ARCH-031 (client), R-HA-056 (connection), R-HA-057 (degraded mode), R-HA-008 with Q-HA-13 and Q-HA-293 (readiness and the wait for the first answer).
+The Valkey client lives in [`internal/cluster/kv`](../../internal/cluster/kv) (files `valkey*.go` and `limiter*.go`) and is the only code that imports valkey-go ([R-ARCH-002](../spec/architecture.md), enforced by `internal/archtest`). Specs: R-ARCH-030 (usage map), R-ARCH-031 (client), R-HA-056 (connection), R-HA-057 (degraded mode), R-HA-008 with Q-HA-13 and Q-HA-293 (readiness and the wait for the first answer).
 
 Valkey is never the only copy of anything. A caller treats every error of the client, `ErrUnavailable` or not, as "run the fallback".
 
-Nothing outside `internal/cluster` reads or writes a Valkey key (Q-ARCH-16: nothing served and no positive authorization decision comes from Valkey). The raw commands, the key-family registration and key forming are unexported; other packages get typed mechanisms whose code lives in this package (in M0: the signals and the change messages of `signal_*.go` and `changelog*.go`). The `Bus` interface of [`signal_bus.go`](../../internal/cluster/signal_bus.go) that the change log and the signals use has only unexported methods (`publish`, `subscribe`, `channel`), so no other package can implement or call it; `RegisterChannelFamily` is likewise unexported. `TestValkeySurface` pins the exported method set of `*Valkey` and bans the exported family registrations from the untagged build. `/readyz?verbose=1` shows `string(ValkeyStatus.ReasonCode)` (`valkeyCheck` in [`wire_valkey.go`](../../internal/app/wire_valkey.go)); a start-up error keeps the code of the failed connection, so a rejected credential reads `auth_failed` while the first readiness stays held back.
+Nothing outside `internal/cluster/kv` reads or writes a Valkey key (Q-ARCH-16: nothing served and no positive authorization decision comes from Valkey). The raw commands, the key-family registration and key forming are unexported; other packages get typed mechanisms whose code lives in this package. The change log and the signals of its parent `internal/cluster` (`changelog*.go`, `signal_*.go`, the coordination that needs PostgreSQL) reach their two channel families through the `Bus` interface of [`signal_bus.go`](../../internal/cluster/signal_bus.go), whose methods name the family: `PublishChange`/`SubscribeChanges` and `PublishSignal`/`SubscribeSignals` of [`valkey_bus.go`](../../internal/cluster/kv/valkey_bus.go) form the channel inside `kv` and hand none out, so an implementation of `Bus` reaches no key and no other channel; `registerChannelFamily` stays unexported. `TestValkeySurface` pins the exported method set of `*Valkey` and bans the exported family registrations from the untagged build. The package is its own so that the Bastion links the client without the coordination of the main installation (R-BAS-001). `/readyz?verbose=1` shows `string(ValkeyStatus.ReasonCode)` (`valkeyCheck` in [`wire_valkey.go`](../../internal/app/wire_valkey.go)); a start-up error keeps the code of the failed connection, so a rejected credential reads `auth_failed` while the first readiness stays held back.
 
 ## Files
 
 | File | Responsibility |
 |---|---|
-| [`doc.go`](../../internal/cluster/doc.go) | Package documentation |
+| [`doc.go`](../../internal/cluster/kv/doc.go) | Package documentation |
 | [`valkey.go`](../../internal/cluster/kv/valkey.go) | `NewValkey`, lifecycle, `Available`/`Status`/`StartupError`, connect loop, monitor (primary changes, health probe), version check, start-up trust warnings |
 | [`valkey_answer.go`](../../internal/cluster/kv/valkey_answer.go) | `Answered` (closed at the first answer, accepted or refused), `WithScriptCheck`, the access check of the first connection (`checkAccess`: the probe write, the mark's write and the take script) |
 | [`valkey_ops.go`](../../internal/cluster/kv/valkey_ops.go) | The commands Quader needs (`get`, `set`, `setNX`, `setIfEq`, `delIfEq`, `incr`, `publish`, `ping`), unexported, behind breaker and command timeout |
@@ -23,6 +23,7 @@ Nothing outside `internal/cluster` reads or writes a Valkey key (Q-ARCH-16: noth
 | [`valkey_bastion.go`](../../internal/cluster/kv/valkey_bastion.go), [`limiter_estimate.go`](../../internal/cluster/kv/limiter_estimate.go) | The Bastion's state: `BastionStore` (marks, answer records, sweep and catalogue leases), `FlightKeyFromHash`, `Limiter.Estimate`, see [The Bastion's keys](#the-bastions-keys) |
 | [`valkey_mark.go`](../../internal/cluster/kv/valkey_mark.go) | The installation mark (R-BAS-136): `WithInstallationMark` (the main installation writes it), `WithMarkRefusal` (a Bastion reads it and refuses), `Refused`, see [The installation mark](#the-installation-mark) |
 | [`valkey_pubsub.go`](../../internal/cluster/kv/valkey_pubsub.go) | `subscribe`, the one Pub/Sub connection and its resubscription |
+| [`valkey_bus.go`](../../internal/cluster/kv/valkey_bus.go) | The channel families `inv` and `sig` of the change log and the signals (R-ARCH-018) and their four typed methods, which `cluster.Bus` names |
 | [`valkey_reason.go`](../../internal/cluster/kv/valkey_reason.go) | `ReasonCode`, the fixed vocabulary of `ValkeyStatus.ReasonCode` |
 | [`valkey_integration.go`](../../internal/cluster/kv/valkey_integration.go) | Compiled only with the `integration` build tag: `kv.Raw(v)` and `RegisterTestKeyFamily`/`RegisterTestChannelFamily` for `test/integration/valkey`; no build of the binary has it |
 | [`valkey_endpoint.go`](../../internal/cluster/kv/valkey_endpoint.go) | Endpoint and standalone mode: `HELLO`'s `mode` and `role` at every attempt, the rebind after `READONLY` or a redial to another address, the peer record behind `Status().Primary`, the Pub/Sub connection's `ROLE` check, see [Endpoint mode](#endpoint-mode) |
@@ -98,7 +99,7 @@ Every key is `<key_prefix><keyspace>:<mechanism>:v<version>[:<part>...]`; channe
 
 ### Add a key family
 
-1. The mechanism lives in `internal/cluster` (a `valkey_<mechanism>.go` file) and exports a typed API (`FlightLock.Acquire`, `NegativeStore.Lookup`, …), never a key or a raw command. Register its family at package level there: `var fam = registerKeyFamily("lock:fetch", 1, MaxFlightLockTTL)` (mechanism lower-case words separated by `:`; version is the encoding version; the duration is the maximum TTL). For a channel, `registerChannelFamily`.
+1. The mechanism lives in `internal/cluster/kv` (a `valkey_<mechanism>.go` file) and exports a typed API (`FlightLock.Acquire`, `NegativeStore.Lookup`, …), never a key or a raw command. Register its family at package level there: `var fam = registerKeyFamily("lock:fetch", 1, MaxFlightLockTTL)` (mechanism lower-case words separated by `:`; version is the encoding version; the duration is the maximum TTL). For a channel, `registerChannelFamily`.
 2. Form keys with `v.formKey(fam, parts...)`; pass a shorter TTL with `formKeyTTL` where the TTL is configured.
 3. Use only the methods of `valkey_ops.go`. If a new command is needed, it must be on the R-ARCH-031 list and in the ACL rule of `test/integration/conf/users.acl` (a command of the Bastion's: `conf/users-bastion.acl`); add the unexported method to `valkey_ops.go` and its wrapper to `valkey_integration.go`, its label to the command list of R-OPS-007.
 4. Add the row to the usage table of R-ARCH-030 and a test with the R- ID in the subtest name.
@@ -217,7 +218,7 @@ e, found, err := store.Lookup(ctx, repoID, f)  // found == false: none, or a mal
 
 The Bastion (the binary `quader-bastion`, [bastion.md](bastion.md)) has an optional Valkey of its own (R-BAS-034). Its configuration
 section `valkey` is the main installation's, and `BastionValkey.Valkey()` turns it into the client's configuration with the key prefix
-`quader-bastion:<valkey.key_prefix>:` (the host of `server.base_url` when empty). Only `internal/bastion/shared` imports `internal/cluster` for
+`quader-bastion:<valkey.key_prefix>:` (the host of `server.base_url` when empty). Only `internal/bastion/shared` imports `internal/cluster/kv` for
 it, and what it calls are typed methods; nothing outside this package forms a key (Q-ARCH-16).
 
 | Family (version 1) | Key below the prefix | Value | Longest expiry | Mechanism |
@@ -290,7 +291,7 @@ After `circuit_breaker.failure_threshold` consecutive failures the breaker refus
 
 ## Pub/Sub
 
-`subscribe` (unexported, reached through the sealed `Bus` interface of signal_bus.go) registers locally and never fails because Valkey is down. One goroutine owns the connection: it subscribes every wanted channel, and reconnects when the connection breaks or the primary the client is bound to changes (checked every 250 ms, so a demoted primary that keeps its connection cannot hold the subscription). `OnSubscribed(fn)` and `OnPrimaryChange(fn)` are the hooks for the change-log poll and flight-lock waiters. Handlers run on the reader goroutine and must not block.
+`subscribe` (unexported, reached through `SubscribeChanges` and `SubscribeSignals` of valkey_bus.go, which `cluster.Bus` names, and the flight lock) registers locally and never fails because Valkey is down. One goroutine owns the connection: it subscribes every wanted channel, and reconnects when the connection breaks or the primary the client is bound to changes (checked every 250 ms, so a demoted primary that keeps its connection cannot hold the subscription). `OnSubscribed(fn)` and `OnPrimaryChange(fn)` are the hooks for the change-log poll and flight-lock waiters. Handlers run on the reader goroutine and must not block.
 
 ## Metrics
 

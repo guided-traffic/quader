@@ -1715,7 +1715,7 @@ Acceptance criteria:
 Priority: **P1** · Covers: STOR-032
 
 - **Signed** with the query parameters of AWS Signature Version 4 for `GET` of the object's key on the connection R-STOR-074 chose, by
-  that connection's runtime credential (R-STOR-031), against its public address. `ObjectStore.Presign` takes what it signs as options
+  that connection's runtime credential (R-STOR-031), against its public address. `object.Store.Presign` takes what it signs as options
   (the life, the three overrides below, the address) and answers the link with its expiry
   ([Q-STOR-293](#q-stor-293--a-link-is-signed-by-the-connections-runtime-credential)). As built: `object.PresignOptions` and `object.Link`
   ([objects.go](../../internal/blob/object/objects.go)); the S3 adapter retrieves the credential once and signs with it, so the expiry and the

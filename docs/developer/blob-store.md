@@ -16,7 +16,7 @@ the verifying reader or a range.
 | File | Responsibility |
 |---|---|
 | [key.go](../../internal/blob/key.go) | `Digest`, `Key(prefix, digest)`, `ParseKey`, `Digests` (the four digests and the size) |
-| [objects.go](../../internal/blob/object/objects.go) | `ObjectStore` interface (with `Metadata` on `Put`, `CreateMultipart`, `Copy`, `Head`, `Get`; `Presign` with `PresignOptions`, answering a `Link` with its expiry), `LinkLife` (a link's life bounded by its credential, R-STOR-072), `BucketCopier` (a copy from another bucket of one endpoint), `StoreError` and its kinds, `ErrNotFound`, `ErrCircuitOpen`, `ErrCredentialExpiring` |
+| [objects.go](../../internal/blob/object/objects.go) | `object.Store` interface (with `Metadata` on `Put`, `CreateMultipart`, `Copy`, `Head`, `Get`; `Presign` with `PresignOptions`, answering a `Link` with its expiry), `LinkLife` (a link's life bounded by its credential, R-STOR-072), `BucketCopier` (a copy from another bucket of one endpoint), `StoreError` and its kinds, `ErrNotFound`, `ErrCircuitOpen`, `ErrCredentialExpiring` |
 | [connections.go](../../internal/blob/connections.go) | `Connection` (one element: its client, prefix, naming function `ObjectKey` and `Name` (a keyed name on an encrypted connection with keyed names), `Drain`, `Encrypted`, `KeyedNames`, `Capabilities`, `Verifies`, guarded `Presign`, `HTTPClient`, `LinkCheck` with its two parts), `Connections` (the ordered set: `List`, `Get`, `First`, `Targets`, `Writable`, `Without`, the read order); the reader `Read` and `ReadBlob` is in [sealedread.go](../../internal/blob/sealedread.go), the encrypted connection's writer and client in [sealedwrite.go](../../internal/blob/sealedwrite.go) and [sealedonly.go](../../internal/blob/sealedonly.go) ([stored-content-encryption.md](stored-content-encryption.md#package-3-encrypted-connections-as-built)) |
 | [copies.go](../../internal/blob/copies.go) | `Copy`, the copy and content states, `DeriveContentStatus`, `Store.Copies`, `ParseCopies` (the copies of an item lookup), `Store.Servable` and `Connections.ServableOf` (the same over copies read already, which the signed links choose from without a statement), the marks of a copy (`markCopy` with its `Damage{Source, Reason}`, `copyBack`), `DamageReason`, the daily stamp, the copy and queue rows of a commit (`recordWrites`) |
 | [failurecode.go](../../internal/blob/failurecode.go) | `FailureCode`: the short code of a store's failure (`timeout`, `http_5xx`, `throttled`, `credential_rejected`, …) that the history stores instead of the store's text (Q-STOR-517) |
@@ -30,7 +30,7 @@ the verifying reader or a range.
 | [gc_uploads.go](../../internal/blob/gc_uploads.go) | the session step of a collection run: expiry, `RemoveSession`, the cleaning of each session on its own connection (R-STOR-054) |
 | [sweep.go](../../internal/blob/sweep.go) | the orphan sweep (R-STOR-026): `Collector.Sweep`, `SweepOptions`, `SweepResult`, `SweepCursor`, `SweepJobArgs` and its `Validate`, the walk, the adoption, the mark, the claim of an orphan, the staging step |
 | [download.go](../../internal/blob/download.go) | `Store.Open` over the copies and the verifying reader (hold-back, the copy's stored size), the mark of a copy a connection does not have (`copyGone`) and the recheck of a missing blob (`RecheckMissing`) |
-| [guard.go](../../internal/blob/guard.go) | `Guard`: circuit breaker and request metrics with the label `connection` around any `ObjectStore`, one per connection; `Circuit`, the guarded `Presign` and `CopyFrom` |
+| [guard.go](../../internal/blob/guard.go) | `Guard`: circuit breaker and request metrics with the label `connection` around any `object.Store`, one per connection; `Circuit`, the guarded `Presign` and `CopyFrom` |
 | [gc.go](../../internal/blob/gc.go), [gcjob.go](../../internal/blob/gcjob.go) | `Collector` (per-blob protocol, step (4) per copy with the release, hand-over, pause, hold, fault hook) and the job adapters `RunJob` and `RunSweepJob` |
 | [usagefold.go](../../internal/blob/usagefold.go) | `UsageFolder`: the fold loop of the usage counters (R-STOR-003) and its `Fold` iteration |
 | [conformance.go](../../internal/blob/conformance.go) | startup check, conformance checks (with the capability checks), `AwaitStartupCheck` |
@@ -40,7 +40,7 @@ the verifying reader or a range.
 | [verify/verify.go](../../internal/blob/verify/verify.go), [verify/pg.go](../../internal/blob/verify/pg.go) | `quader admin storage verify` ([below](#storage-verify-r-stor-058-q-stor-200)): `Run` over a `Source` (the pages of live blobs with their copy rows, and the items) and the connections (`Conn`: an id and an `Objects` with `Head`), `PGSource` (`VerifyCopyPage`) |
 | [scrub/scrub.go](../../internal/blob/scrub/scrub.go), [scrub/read.go](../../internal/blob/scrub/read.go), [scrub/repair.go](../../internal/blob/scrub/repair.go), [scrub/recheck.go](../../internal/blob/scrub/recheck.go) | The scrub ([below](#the-scrub-r-stor-027)): `Scrubber.Run` (one reader per connection), `readWhole` and the throttle, the repair from another connection, the recheck of one blob |
 | [scrub/ledger.go](../../internal/blob/scrub/ledger.go), [scrub/damaged.go](../../internal/blob/scrub/damaged.go), [scrub/metrics.go](../../internal/blob/scrub/metrics.go), [scrub/job.go](../../internal/blob/scrub/job.go) | The scrub's `Ledger` and `PGLedger` (the due copies, the copies marked missing whose look is due, the stamps, the marks through `Store.MarkCopyDamaged`, the record of a whole copy), `ListDamaged` (the API's list), the counters and `OverdueGauge`, `Args` and `RunJob` |
-| [s3/client.go](../../internal/blob/s3/client.go), [s3/copy.go](../../internal/blob/s3/copy.go) | `s3.Client` (the `ObjectStore` and the `BucketCopier`: `Location`, `CopyFrom`), `NewFromFactory` |
+| [s3/client.go](../../internal/blob/s3/client.go), [s3/copy.go](../../internal/blob/s3/copy.go) | `s3.Client` (the `object.Store` and the `BucketCopier`: `Location`, `CopyFrom`), `NewFromFactory` |
 | [reconcile/](../../internal/blob/reconcile/), [reconcile_seams.go](../../internal/blob/reconcile_seams.go) | the reconciliation between the connections ([below](#the-reconciliation-r-stor-056)); the seams it needs of the store: `Store.MarkCopyDamaged` and `Store.SetGapSignal` |
 | [summary/summary.go](../../internal/blob/summary/summary.go), [summary/job.go](../../internal/blob/summary/job.go), [summary/gauges.go](../../internal/blob/summary/gauges.go) | The storage summary ([below](#the-storage-summary-and-the-connections-list-r-stor-028-r-stor-061)): `Compute` (the statements in one read-only transaction), `Assemble` (the figures from the rows), `Save`, `Latest`, `RunJob`, the gauges of the snapshot |
 | [summary/connections.go](../../internal/blob/summary/connections.go) | The connections' list of the API: `Rows` (the rows, the registry's live replicas, the queue, the storage keys), `Row.State` (R-STOR-051), `Views` (joined with the answering replica's connections and the latest summary), `LocalOf` |
@@ -170,7 +170,7 @@ classified before the 403 and 5xx rules: the guard does not count it, names its 
 `quader_storage_upload_rejections_total{reason="store_full"}` and logs one `WARN` per minute; `fallsOver` does not move the write, and
 `mapStoreErr` answers it with `storeFull`, `507 quota_exceeded` with `scope`, `connection` and `storeCode` (R-STOR-036, Q-STOR-562).
 
-`blob.NewGuard(store, cfg.ObjectStore.CircuitBreaker, blob.WithGuardConnection(id), …)` wraps any `ObjectStore`, one per connection:
+`blob.NewGuard(store, cfg.ObjectStore.CircuitBreaker, blob.WithGuardConnection(id), …)` wraps any `object.Store`, one per connection:
 `failure_threshold` consecutive transient failures open the circuit for `open_duration`, then one probe request goes through. Config
 errors, 404 and other 4xx are answers, not failures; a cancelled caller is no evidence. One connection's open circuit changes nothing on
 another's. Metrics, each with the label `connection`: `quader_storage_s3_requests_total{connection,operation,outcome}`,
@@ -201,7 +201,7 @@ Gaps against the specification, all visible at construction (nothing is silently
 - `http.max_connections`, `tls_handshake_timeout`, `idle_conn_timeout`: the outbound factory has
   no options for them, so its defaults apply (`proxy_url` and `no_proxy` as host patterns are passed through; CIDR
   patterns in `no_proxy` are not).
-- `quader_storage_s3_requests_total` counts calls of the `ObjectStore` interface, not the SDK's retry attempts.
+- `quader_storage_s3_requests_total` counts calls of the `object.Store` interface, not the SDK's retry attempts.
 
 ## Download verification (R-STOR-013, Q-STOR-6)
 
@@ -265,7 +265,7 @@ What a download holds ([Q-ARCH-241](../spec/architecture.md#q-arch-241--a-downlo
 ## Staged blobs and the upload sessions (R-STOR-011)
 
 The service that holds the sessions is [internal/uploads](../../internal/uploads/) (see [oci.md](oci.md#upload-sessions-r-stor-011)); this package
-gives it three things. `ObjectStore.Copy(src, dst, size, md)` is a server-side copy (`CopyObject` up to 5 GiB, `UploadPartCopy` parts of
+gives it three things. `object.Store.Copy(src, dst, size, md)` is a server-side copy (`CopyObject` up to 5 GiB, `UploadPartCopy` parts of
 1 GiB above, the encryption of every write; `md` nil keeps the source's metadata, carried over by hand on the multipart copy;
 [s3/copy.go](../../internal/blob/s3/copy.go)). `blob.Staged(conn, digests, key)` returns a `*Spooled` whose content is the object at `key`
 on the connection `conn`: `Commit` and `CommitAll` take it like any spooled body, and the only difference is the protocol's object write
@@ -879,7 +879,7 @@ behavior is what the integration tier checks, with the collector's reference che
 `QUADER_TEST_PG_POOLED=1` runs the blob and the coordination integration suites with the main pool through PgBouncer in transaction mode
 (`testenv.PgPooled`; the role defaults of R-HA-014 are set by `testenv.ThroughPgBouncer`). CI should run the suite once each way.
 
-An object-store response without `Content-Length` has `ObjectInfo.Size == -1` (unknown), never 0: the early size check
+An object-store response without `Content-Length` has `object.Info.Size == -1` (unknown), never 0: the early size check
 of a download is skipped and the digest at the end of the body decides. A caller's own deadline ending a store call
 (`context.DeadlineExceeded` that is not a transient `StoreError`) is no answer for the circuit breaker.
 

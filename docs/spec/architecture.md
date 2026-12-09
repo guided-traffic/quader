@@ -426,7 +426,7 @@ flowchart LR
 | formatdata | `internal/formatdata/<id>` | Implementations of the store ports that formats declare for their own tables (Q-ARCH-193) | [formats/npm.md](formats/npm.md) |
 | blob | `internal/blob`, `internal/blob/s3` | Spool, digests, content-addressed objects | [storage.md](storage.md) |
 | meta | `internal/meta`, `internal/meta/postgres` | Transactions, generated queries, embedded migrations | [storage.md](storage.md) (schema of items and packages), R-ARCH-016, R-ARCH-019, R-ARCH-026 |
-| cluster | `internal/cluster` | Valkey client and key registry, change log and signals, `FlightLock`, shared counters, leases, advisory-lock categories | R-ARCH-017, R-ARCH-018, R-ARCH-030, R-ARCH-031, R-ARCH-033, R-ARCH-034 |
+| cluster | `internal/cluster`, `internal/cluster/kv` | change log and signals, leases, advisory-lock categories; in `kv` the Valkey client and key registry, `FlightLock`, shared counters | R-ARCH-017, R-ARCH-018, R-ARCH-030, R-ARCH-031, R-ARCH-033, R-ARCH-034 |
 | cache | `internal/cache` | Bounded in-process caches and their invalidation hooks | R-ARCH-018 |
 | jobs | `internal/jobs` | Queue, workers, scheduler | R-ARCH-016 |
 | audit | `internal/audit` | Audit events | [operations-and-observability.md](operations-and-observability.md) |
@@ -698,7 +698,7 @@ Acceptance criteria:
 
 `internal/tlsfiles` is a leaf layer, like the table registry of `internal/backup/tables`: every layer may
 use it, it imports only the standard library and the Prometheus client, and it never dials. The packages that present
-or trust TLS material import it: `httpserver` (listeners), `meta/postgres`, `cluster` (Valkey), `outbound` (the trust
+or trust TLS material import it: `httpserver` (listeners), `meta/postgres`, `cluster/kv` (Valkey), `outbound` (the trust
 stores, which the object-store client uses), and `app` for its metric families, and `observability` for the OTLP trace exporter's CA file, verified at each handshake against the
 pool it holds then. The rules of
 [R-ARCH-035](#r-arch-035--tls-on-quaders-listeners-and-reloadable-tls-material) apply to every importer.
@@ -725,6 +725,7 @@ quader/
 │   ├── buildinfo/               # version, commit, build date (-ldflags)
 │   ├── config/                  # schema, YAML + env loading, validation
 │   ├── httpserver/              # listeners, ServeMux, middleware, client address
+│   │   ├── caller/              # the request's principal, its context and the authentication stage (stage 6 of R-ARCH-005)
 │   │   └── content/             # the content-header wrapper of R-ARCH-007, shared with the format contract and the kit
 │   ├── api/v1/                  # management API handlers
 │   │   └── gen/                 # oapi-codegen output: models, std-http-server interface (generated, committed)
@@ -786,7 +787,8 @@ quader/
 │   ├── formatdata/              # store ports of the formats, implemented over the generated queries (Q-ARCH-193)
 │   │   └── npm/
 │   ├── blob/                    # BlobStore interface, spool, digests
-│   │   ├── s3/
+│   │   ├── object/              # the object-store port (Store, its values and error kinds)
+│   │   ├── s3/                  # the S3 client; s3target/ the backup target and the restore's blob sink over it
 │   │   └── blobtest/            # conformance kit and in-memory store for tests
 │   ├── meta/                    # Tx helper, shared types
 │   │   └── postgres/            # pgx pools, transactions, migration runner (R-ARCH-026)
@@ -794,8 +796,8 @@ quader/
 │   │       ├── queries/         # *.sql inputs for sqlc
 │   │       ├── q/               # sqlc output (generated, committed)
 │   │       └── listq/           # dynamic list/search queries: bound values, allowlisted identifiers (R-ARCH-019)
-│   ├── cluster/                 # Valkey client and key registry, change log and signal areas, FlightLock,
-│   │                            # shared counters, leases, lock categories (R-ARCH-017, R-ARCH-018, R-ARCH-030 to R-ARCH-034)
+│   ├── cluster/                 # change log and signal areas, leases, lock categories (R-ARCH-017, R-ARCH-018)
+│   │   └── kv/                  # Valkey client and key registry, FlightLock, shared counters (R-ARCH-030 to R-ARCH-034)
 │   ├── cache/
 │   ├── jobs/
 │   ├── audit/
@@ -4446,7 +4448,8 @@ Rules:
 - A payload is versioned JSON under 1 KiB. A change that would need more becomes a coarse flush of
   the affected cache. A payload never carries a secret, or a value from which a live credential can
   be derived: it carries IDs, and hashes of credentials that have just ended.
-- Only `internal/cluster` writes `cluster_epoch` and `cluster_change` and publishes to Valkey. No code
+- Only `internal/cluster` writes `cluster_epoch` and `cluster_change` and publishes to Valkey (through the typed channel methods of
+  its Valkey client, `internal/cluster/kv`). No code
   issues `LISTEN`, `NOTIFY` or `pg_notify`.
 - The `invalidation` readiness check passes while the last successful change-log poll is younger
   than `cluster.epoch_max_staleness`. It depends on PostgreSQL only; Valkey never gates readiness
@@ -4822,7 +4825,7 @@ Normative rules:
   - A rate-limit counter cannot block a bucket for longer than its window, because each window has
     its own key.
 - **Small values.** No value or payload exceeds 1 KiB.
-- **One gateway.** Only `internal/cluster` talks to Valkey. Key families and channel families are registered in
+- **One gateway.** Only `internal/cluster/kv` talks to Valkey. Key families and channel families are registered in
   `internal/cluster/kv/valkey_keys.go`, and a key is formed only by `(*Valkey).Key(family, parts...)`.
   A part matches `^[A-Za-z0-9_-]{1,128}$`, so a dotted name such as `auth.credential_failures` is
   written with underscores. Other packages use `FlightLock`, the negative-cache store, the limiter
@@ -4857,7 +4860,7 @@ inside the process.
 
 - **Library.** valkey-go (Q-ARCH-13), pinned once in `go.mod`. Server-assisted client-side caching
   is switched off (`DisableCache`), because Quader's caches are its own (R-ARCH-018). Quader uses no
-  blocking command, so the client opens no blocking-pool connection. Only `internal/cluster` imports
+  blocking command, so the client opens no blocking-pool connection. Only `internal/cluster/kv` imports
   it (R-ARCH-002).
 - **Servers.** Valkey 9.0 and every later minor line (Q-ARCH-13). While Quader is in development,
   the integration tier tests the newest patch of the newest line only (9.1 today) and no older

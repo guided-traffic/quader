@@ -298,12 +298,12 @@ synthetic violation and asserts that the offending edge is named.
 | Rule | Requirement | Function |
 |---|---|---|
 | A lower layer never imports a higher one; every package under `internal/` has a layer | R-ARCH-002 | `CheckLayers` ([layers.go](../../internal/archtest/layers.go) holds the table) |
-| pgx only in `meta/postgres` and `cluster`; valkey-go only in `cluster`; the AWS SDK only in `blob/s3` | R-ARCH-002 | `CheckImportBans` |
+| pgx only in `meta/postgres` and `cluster`; valkey-go only in `cluster/kv`; the AWS SDK only in `blob/s3` (and its backup half `blob/s3/s3target`) | R-ARCH-002 | `CheckImportBans` |
 | `database/sql` and the pgx stdlib adapter nowhere | R-ARCH-026 | `CheckImportBans` |
 | Formats import no infrastructure package | R-ARCH-008 | `CheckModuleImportBans` |
 | `internal/api/login` never imports `internal/api/v1` (edges inside one layer: the list `moduleBans` in [imports.go](../../internal/archtest/imports.go)) | R-ARCH-002 | `CheckModuleBans` |
 | `http.Client{` and `net.Dial` only in `internal/outbound` and `_test.go` files | R-ARCH-002, R-ARCH-022 | `CheckOutbound` |
-| No package-level variable of map, slice, pointer or `sync.Map` type outside `cache`, `cluster`, `observability` and the start-up registries | R-ARCH-032 | `CheckPackageState` |
+| No package-level variable of map, slice, pointer or `sync.Map` type outside `cache`, `cluster`, `cluster/kv`, `observability` and the start-up registries | R-ARCH-032 | `CheckPackageState` |
 | Nothing below `internal/blob` imports the Valkey client or uses a session-level advisory lock | R-STOR-046 | `CheckStorageValkey`, `CheckSourceBans` |
 | `internal/proxy` and `internal/virtual` use no `pg_advisory*` call | R-ARCH-033 | `CheckSourceBans` |
 | No bare `go` statement in the trees that serve requests or run a format's code (`GoroutineTrees`): a goroutine starts through `panics.Go`; a loop of the replica's life or a pure wait stays bare only with its reason in `GoroutineAllowed`, and an allowance that names nothing fails | R-ARCH-028 | `CheckBareGoroutines` ([goroutines.go](../../internal/archtest/goroutines.go)) |
@@ -312,8 +312,8 @@ synthetic violation and asserts that the offending edge is named.
 | A download gate (`GatePackages`: malware, signatures, vulnerability block, delivery rules) imports neither `net/http` nor the server's request helpers | R-MAL-013 | `CheckGateImports` ([gates.go](../../internal/archtest/gates.go)) |
 | Only `internal/vuln/imagescan` starts a process | R-VULN-036 | `CheckProcesses` ([processes.go](../../internal/archtest/processes.go)) |
 | A template is parsed from a constant, an embedded file or a template field of the format contract, which only a format writes | R-API-030 | `CheckTemplates` ([templates.go](../../internal/archtest/templates.go)) |
-| The Bastion's binary `cmd/quader-bastion` and `internal/bastion/**` link of this module only the platform packages of `bastionAllowed` and the scoped allowances, transitively, with the exceptions of `bastionTransitive` named by importer and reason; a package written later, a format's among them, is refused until it is listed | R-BAS-001 | `CheckBastionBinary` ([bastion.go](../../internal/archtest/bastion.go)) |
-| The Bastion's binary contains none of the third-party libraries of `bastionModuleBans` (PostgreSQL's driver, the backups' encryption, the signing libraries, the management API's, `bbolt`), followed through third-party code; `bastionModuleHeld` names the two the platform packages still bring in, until their split | R-BAS-001 | `CheckBastionModules` (reads the whole graph of the same `go list`, `ListGraph`) |
+| The Bastion's binary `cmd/quader-bastion` and `internal/bastion/**` link of this module only the platform packages of `bastionAllowed` and the scoped allowances, transitively and with no exception: what an allowed package imports must be allowed too; a package written later, a format's among them, is refused until it is listed | R-BAS-001 | `CheckBastionBinary` ([bastion.go](../../internal/archtest/bastion.go)) |
+| The Bastion's binary contains none of the third-party libraries of `bastionModuleBans` (PostgreSQL's driver, the backups' encryption, the signing libraries, the management API's, `bbolt`), followed through third-party code, with no exception | R-BAS-001 | `CheckBastionModules` (reads the whole graph of the same `go list`, `ListGraph`) |
 | `cmd/quader` links of `internal/bastion/**` only `iface` and `cataloguebounds`, with no exception (the Bastion runs only from its own image); nothing else imports `internal/bastion/server` | R-BAS-001 | `CheckProductHoldsNoBastion` |
 | The Bastion's web interface reaches neither the main installation's client, nor the handover, nor the engine | R-BAS-116 | `CheckBastionGUIImports` |
 | The documentation site's binary `cmd/quader-docs` links only `docsSiteAllowed`, and no product package imports it | R-ARCH-039 | `CheckDocsSiteImports` ([docsite.go](../../internal/archtest/docsite.go)) |

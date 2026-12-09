@@ -10,7 +10,7 @@ Everything the replicas share goes through four mechanisms, each in a package of
 | Replica registry | [internal/cluster](../../internal/cluster/) | R-OPS-003, R-HA-003 |
 
 PostgreSQL carries correctness, Valkey carries speed (INV-3). Every Valkey path has a PostgreSQL or polling fallback
-with a bound (P-13, P-14, below). The Valkey client itself is described in the `valkey_*.go` files of `internal/cluster`;
+with a bound (P-13, P-14, below). The Valkey client itself is the package `internal/cluster/kv` ([valkey.md](valkey.md));
 this page covers what is built on it.
 
 ## Layout
@@ -35,7 +35,7 @@ this page covers what is built on it.
 | `internal/cluster/changelog_notify.go` | `Changes.Notify`: the two statements of R-ARCH-018 step 1, the post-commit publish |
 | `internal/cluster/changelog_poll.go` | The poll and the epoch reconciliation (step 5) |
 | `internal/cluster/changelog_prune.go` | `PruneChanges` |
-| `internal/cluster/signal_bus.go`, `signal_coalescer.go` | `Bus` (what Valkey must offer), `Signals` (post-commit coalescer, subscriptions) |
+| `internal/cluster/signal_bus.go`, `signal_coalescer.go` | `Bus` (what Valkey must offer: the Pub/Sub of the change and the signal channels, which `kv.Valkey` implements in `valkey_bus.go`), `Signals` (post-commit coalescer, subscriptions) |
 | `internal/cluster/replica_registry.go`, `replica_list.go` | `Registry` (register, heartbeat, drain, delete), `ListReplicas`, `PruneReplicas` |
 | `internal/cluster/scanner_replicas.go`, `scanner_tables.go` | `ScannerReplicas` (`Record`, `Remove`), `ListScannerReplicas`, `PruneScannerReplicas`: the rows of the scanner replicas (R-OPS-048) |
 | `internal/cluster/replica_roles.go` | the role constants, `ValidRole`, `FillsClientMisses`, `FillCount` |

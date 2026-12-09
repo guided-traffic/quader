@@ -14,7 +14,7 @@ the tests and what they cost.
   a gate's refusal and `Admit`'s `429` answer by themselves, as they do now.
 - **The format says whether its clients check**, per route (`Route.ClientDigest`); the zero value streams, so nothing changes for a format
   that says nothing.
-- **Signing is local.** `ObjectStore.Presign` makes no request; the guard lets it bypass the breaker
+- **Signing is local.** `object.Store.Presign` makes no request; the guard lets it bypass the breaker
   ([guard.go](../../internal/blob/guard.go)), so the decision asks the breaker itself.
 - **Several connections are built** ([blob-store.md](blob-store.md)): a blob has copies on one to eight connections, and the item lookup
   reads them (`items.Item.Copies`, Q-STOR-275). The connection choice of R-STOR-074 filters those copies (`blob.Connections.ServableOf`), so
@@ -46,7 +46,7 @@ Built on 2026-11-22. What each file does:
 
 | File | Responsibility |
 |---|---|
-| [blob/object/objects.go](../../internal/blob/object/objects.go) | `ObjectStore.Presign(ctx, key, PresignOptions) (Link, error)`: the life, the three overrides, the address; `LinkLife` (the credential's bound, `MinCredentialLife` 5 s, `ErrCredentialExpiring`) |
+| [blob/object/objects.go](../../internal/blob/object/objects.go) | `object.Store.Presign(ctx, key, PresignOptions) (Link, error)`: the life, the three overrides, the address; `LinkLife` (the credential's bound, `MinCredentialLife` 5 s, `ErrCredentialExpiring`) |
 | [blob/linkcheck.go](../../internal/blob/linkcheck.go) | `CheckLink` and `LinkCheck` with its two parts (`Works`, `Overrides`); the conformance check `checkPresign` runs the same body |
 | [blob/connections.go](../../internal/blob/connections.go), [copies.go](../../internal/blob/copies.go), [guard.go](../../internal/blob/guard.go) | a connection's `LinkCheck`, guarded `Presign` and `HTTPClient`; `Connections.ServableOf` over copies read already; the guard forwards `HTTPClient` |
 | [blob/s3/client.go](../../internal/blob/s3/client.go) | `Presign`: the credential retrieved once and signed with, the overrides in the signed query, `BaseEndpoint` the public address |

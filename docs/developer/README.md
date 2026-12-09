@@ -214,17 +214,19 @@ quader/
 │   ├── bastionmain/          # the main installation's side of the Bastion: the seams of the work packages (recognition, token authenticator, read-shape resolver, route observer, chain stages); servedknown/ (whether a Bastion's downloads are known to a sweep)
 │   ├── backup/               # quader backup: contracts, run record, lease; format/ target/ fixup/ tables/ (backup.md)
 │   ├── journal/              # the revocation journal: object, ports, replay handlers (backup.md)
-│   ├── blob/                 # store, spool, digests, commit, download, GC; s3/ is the S3 client; blobtest/ fixtures
+│   ├── blob/                 # store, spool, digests, commit, download, GC; object/ the object-store port; s3/ is the S3 client,
+│   │                         # s3/s3target/ the backup target and the restore's blob sink over it; blobtest/ fixtures
 │   ├── buildinfo/            # version, commit and build date from -ldflags
 │   ├── cache/                # bounded in-process caches with change-area invalidation
 │   ├── ci/                   # CI OIDC federation (contracts laid, ci-federation.md): types, service interfaces, stubs, metrics; reason/, claims/ (claim engine, built) and subject/ (subject-token validation, built) are pure leaves
-│   ├── cluster/              # the only Valkey client and key registry (valkey_keys.go), change log, signals,
-│   │                         # FlightLock, leases, lock categories, replica registry, watchdog loops, the cluster limiter
+│   ├── cluster/              # change log, signals, leases, lock categories, replica registry, watchdog loops; kv/ the only
+│   │                         # Valkey client: key registry (valkey_keys.go), FlightLock, the cluster limiter, the Bastion's state
 │   ├── config/               # struct tree with defaults, loader, validation, schema.json (generated)
 │   ├── downloadlinks/        # the delivery by signed links of the object store: the switch's store and snapshot, the host rule, each
 │   │                         # connection's state and link check, the signing of one link (download-links.md)
 │   ├── errs/                 # error kinds, the code registry (codes.go), problem rendering
-│   ├── httpserver/           # listeners, routes, middleware chain, client address, ops endpoints; content/ the content-header wrapper
+│   ├── httpserver/           # listeners, routes, middleware chain, client address, ops endpoints; content/ the content-header wrapper;
+│   │                         # caller/ the request's principal, its context and the authentication stage (stage 6)
 │   ├── formathost/           # the Host of the format contract, the hook and seam adapters, the data-port bindings
 │   ├── packages/             # the generic package rows: store and writer (rev_seq raised once per package per transaction); view/ the read model
 │   ├── jobs/                 # job kinds, tasks, the queue, workers, scheduler, reaper
@@ -286,6 +288,7 @@ quader/
 │   ├── actions/install-buildx/ # the pinned Docker Buildx, verified and cached under .bin (Q-ARCH-355)
 │   └── actions/select-leg/     # decides whether a leg of the nightly runs: the sets of a dispatch, a recent full run on the schedule
 ├── hack/                     # verify-release-tooling.mjs: the release notes of .releaserc.json rendered
+│                             # w99-movedecl/: moves Go declarations between packages and rewrites every use (bastion.md)
 ├── test/coverage/            # report.sh: merges the unit and integration profiles into the badge
 └── docs/                     # README.md, decisions.md, developer/, spec/, security/, coverage/, features/, manual/, images/ (the README's banner, make readme-banner)
 ```

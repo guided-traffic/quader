@@ -88,7 +88,7 @@ Rules that follow:
 ### Request flow, principal to decision
 
 ```text
-request ─► chain stage 6 (httpserver.Chain.Authenticate)
+request ─► chain stage 6 (httpserver.Chain.Authenticate = caller.Stage(app.authenticate(rt)))
             app.authenticate(rt)  ── endpointRules(rt) ──► auth.Authenticator.Authenticate(r, rules)
               1. NuGet API key (on a route that declares it, rules.APIKeyRoute)   2. Authorization: Bearer|Basic -> token.Validator
               3. session cookie -> session.Validator (+ CSRF)   4. none -> anonymous if allowed

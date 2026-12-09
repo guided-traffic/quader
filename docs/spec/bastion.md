@@ -181,13 +181,14 @@ Priority: **MVP** · Covers: DIST-024
   and, when configured, the Valkey client. It links no other subsystem: no PostgreSQL pool, no object-store client for the main
   installation's blobs (a link handed for one blob is read by a plain `https` client that holds no credential of the store,
   R-BAS-074), no job runner, no format plug-in route table, no management API, no UI, no login, no session, no remote repository,
-  no command of the product (`migrate`, `backup`, `admin`). The platform packages the Bastion shares (the Valkey client in
-  `internal/cluster`, the listeners in `internal/httpserver`, the S3 client in `internal/blob/s3`) still import packages of the
-  main installation (the PostgreSQL store, the audit types, the scope and CI claim types, the blob store interface, the format
-  areas), which are in the binary and never started; the configuration package `internal/config` is shared whole
-  ([H-473](#h-473--the-bastions-binary-links-packages-of-the-main-installation-it-never-starts),
-  [H-2585](#h-2585--the-bastions-binary-carries-the-main-installations-configuration-types-and-their-validation)). The import
-  rule is rooted at the binary, transitive, and lists those packages with their reason
+  no command of the product (`migrate`, `backup`, `admin`). The platform packages it shares are split so that it links their
+  narrow halves only (W99-S, 2026-12-09): the Valkey client is `internal/cluster/kv`, without the change log, the leases and the
+  replica registry of its parent; the listeners of `internal/httpserver` know no caller, whose principal, context and
+  authentication stage are `internal/httpserver/caller`; the S3 client of `internal/blob/s3` implements the object-store port of
+  `internal/blob/object` and leaves the backup target and the restore's blob sink to `internal/blob/s3/s3target`. Of the main
+  installation the binary carries only the configuration package `internal/config`, shared whole
+  ([H-2585](#h-2585--the-bastions-binary-carries-the-main-installations-configuration-types-and-their-validation)). The import
+  rule is rooted at the binary and transitive with no exception: what an allowed package imports must be allowed too
   ([Q-BAS-129](#q-bas-129--the-import-rule-follows-the-dependency-closure-of-the-bastions-binary-and-lists-what-it-cannot-narrow));
   a ban names the third-party libraries the binary never contains; a reverse rule keeps the product's binary free of the Bastion's
   tree but its wire contract (`internal/bastion/iface`, `internal/bastion/cataloguebounds`); a test of the Bastion proves that it
@@ -9247,7 +9248,8 @@ archtest's guards (rooted at the binary, the ban of third-party libraries, the r
 image, the chart's default image and the deletion of `quader serve --role bastion`; W99-S the split of `internal/cluster`,
 `internal/httpserver`, `internal/blob` and `internal/blob/s3`, which empties the guard's lists of exceptions (H-473). *Built:* W99-A
 (2026-12-06) and W99-B (2026-12-07): the image `guidedtraffic/quader-bastion` of the Containerfile's target `bastion` is released with
-the product's, the chart `quader-bastion` runs it by its digest, and `quader serve` has no role `bastion` any more.
+the product's, the chart `quader-bastion` runs it by its digest, and `quader serve` has no role `bastion` any more. W99-S
+(2026-12-09) split the four packages and deleted the guard's lists of exceptions; H-473 is closed ([Q-BAS-129](#q-bas-129--the-import-rule-follows-the-dependency-closure-of-the-bastions-binary-and-lists-what-it-cannot-narrow)).
 
 **Rationale:** the owner's Bastion principle of 2026-11-26, "Je kleiner der Footprint, desto besser!": one binary with roles
 cannot be without the main installation's code. The Go linker drops most of the main-only packages from a Bastion-only binary
@@ -11649,7 +11651,21 @@ a local database file), naming the chain, with the two that the platform package
 since W99-B deleted `quader serve --role bastion` (2026-12-07). A format adds no Bastion code (R-BAS-057), and the exact allowlist
 refuses a format's package in the binary whatever the format.
 
-**Applied in the spec:** R-BAS-001, H-473, H-2585; code: [archtest/bastion.go](../../internal/archtest/bastion.go), `TestR_BAS_001_TheRoleOpensNoConnectionToPostgreSQL`, [developer page](../developer/bastion.md).
+*Revised on 2026-12-09 with the split of the platform packages (W99-S):* the revisit condition of (a) is met. The Valkey client
+moved into `internal/cluster/kv`, the caller of a request and the authentication stage into `internal/httpserver/caller` (the core
+chain runs a stage `caller.Stage` builds and knows no principal), the object-store port into `internal/blob/object`, and the backup
+target and the restore's blob sink into `internal/blob/s3/s3target`; the Bastion imports the narrow halves. The lists of exceptions
+are deleted (`bastionTransitive` with its entry type, and `bastionModuleHeld`): the rule is transitive with no exception, so what an
+allowed package imports must be allowed itself (`internal/hopmark`, `internal/workmem` and `internal/blob/object` are, each a leaf of
+the standard library or of `errs`), and the module ban holds every library it names, none held. The binary's closure holds of this
+module the Bastion's tree and the platform packages only, and of the main installation only `internal/config` (H-2585). **H-473 is
+closed by this revision.** Measured on the result against `19120a9f4` (linux/amd64, `-s -w`, no UI bundles): 40.2 MB instead of
+41.5 MB, 615 packages instead of 687 (45 of this module instead of 56), 55 modules instead of 65; `pgx` and its three helpers,
+`age`, `hpke`, `klauspost/compress`, `jsonschema`, `x/crypto` and `x/sync` are gone
+([developer page](../developer/bastion.md#the-split-of-the-platform-packages-measured-2026-12-10)). The split is the output of a tool,
+`hack/w99-movedecl`, so it is re-run on a newer tree rather than merged.
+
+**Applied in the spec:** R-BAS-001, H-2585 (and H-473, closed on 2026-12-09); code: [archtest/bastion.go](../../internal/archtest/bastion.go), `TestR_BAS_001_TheRoleOpensNoConnectionToPostgreSQL`, [developer page](../developer/bastion.md).
 
 ### Q-BAS-130 · Behind the Ingress the chart requires the trusted proxies
 
@@ -18430,31 +18446,12 @@ which is what makes the next request a hit. An attacker who sends cold requests 
 fill holds a slot until its body ends), `bastion.cache.max_object_bytes` and a main installation that sends no byte for 60 s is abandoned. What makes it real: an attacker below the limits who names objects
 that exist, from many addresses.
 
-### H-473 · The Bastion's binary links packages of the main installation it never starts
-
-Stage: R-BAS-001 (the dependency closure of `cmd/quader-bastion`, [Q-BAS-129](#q-bas-129--the-import-rule-follows-the-dependency-closure-of-the-bastions-binary-and-lists-what-it-cannot-narrow)). Subject: the code in the Bastion's binary.
-
-Live on every Bastion, narrowed on 2026-12-06 (W99-A): the Bastion has its own binary, which holds no command, subsystem or bundle of
-the main installation (44 MB instead of 117 MB, 687 packages instead of 1,179, 65 modules instead of 124, measured for linux/amd64 with
-a release's UI bundles), and since 2026-12-07 (W99-B) the chart runs that binary from an image of its own, `guidedtraffic/quader-bastion`
-(Q-BAS-22). What is left: through `internal/cluster` (the Valkey client shares a package with the change log, the leases and the
-replica registry), `internal/httpserver` (the request context carries the audit source and the principal's scope and CI claims) and
-`internal/blob/s3` (the S3 client implements the blob store interface and the backup target) the binary's closure holds the PostgreSQL
-store (`internal/meta`, `meta/postgres`, `meta/postgres/q`, `backup/tables`) with PostgreSQL's driver (`github.com/jackc/pgx`),
-`internal/formats/catalog`, `internal/audit`, `internal/auth/scope`, `internal/ci/claims`, `internal/ci/reason`, `internal/blob`,
-`internal/backup/target` and `internal/backup/format` with `filippo.io/age`. The linker keeps little of them (registries and type
-descriptors that their `init`s fill, no store or query function); the Bastion opens no pool, no object store of the main installation
-and builds no authorization engine, and a test starts it with a trap where PostgreSQL would be. The archtest's rule lists these
-packages and the two libraries with their importer and fails on any other. What makes it real: a change that calls into one of them
-from a path the Bastion runs (the rule would not see a call inside an allowed package), and the modules they put into the binary's
-build information, which a scanner of the image reports. The fix is the split of the platform packages (W99-S): the Bastion imports
-their narrow halves, and the lists of exceptions are deleted.
-
 ### H-2585 · The Bastion's binary carries the main installation's configuration types and their validation
 
 Stage: R-BAS-001 and R-BAS-046 (the configuration the binary loads, `internal/config`). Subject: the code in the Bastion's binary.
 
-Live on every Bastion, by the development agent's decision D1 of #99 (2026-12-06): `internal/config` stays one package. It holds the
+Live on every Bastion, by the development agent's decision D1 of #99 (2026-12-06): `internal/config` stays one package, and since the
+split of the other platform packages (W99-S, 2026-12-09, Q-BAS-129) it is the only code of the main installation in the binary. It holds the
 Bastion's tree (`config.BastionConfig`, `LoadBastion`) and every section of the main installation (database, storage, authentication,
 OIDC providers, CI, backup, audit, endpoints) with their validation; the linker keeps about 137 KB of it in the Bastion's binary, about
 40 KB of which is main-only validation reachable through the shared `Server` type (`validateEndpoints`, `validateEndpointPolicy`,

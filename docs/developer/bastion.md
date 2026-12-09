@@ -24,23 +24,22 @@ parallel: it says which package owns which file, which seams join them, how a re
   ([the guard](#the-interface-guard)).
 - **The Bastion's binary links no subsystem of the main installation.** An allow-list rule of the archtest
   ([bastion.go](../../internal/archtest/bastion.go), R-BAS-001, `CheckBastionBinary`) holds `cmd/quader-bastion` and `internal/bastion/**` to
-  the platform packages; `internal/cluster` (the Valkey client) is allowed for `shared` only and `internal/blob/s3` for `cache` only. The rule
-  is transitive and rooted at the binary
-  ([Q-BAS-129](../spec/bastion.md#q-bas-129--the-import-rule-follows-the-dependency-closure-of-the-bastions-binary-and-lists-what-it-cannot-narrow)),
-  and what is true of the closure is: `go list -deps ./cmd/quader-bastion` also holds `internal/meta`, `meta/postgres`, `meta/postgres/q`,
-  `backup/tables`, `formats/catalog` (through `internal/cluster`, whose change log and locks share its package with the Valkey client),
-  `internal/audit`, `auth/scope`, `ci/claims`, `ci/reason` (through `internal/httpserver`'s request context) and `internal/blob` (through
-  `blob/s3`; it brings `blob/blobcrypt` again, which the cache imports itself, for `blob.Store.CopyDataKey`). They are compiled in and never started; `bastionTransitive()` lists each with its importer and reason, any other package that
-  enters the closure fails the rule with the chain, and `TestR_BAS_001_TheRoleOpensNoConnectionToPostgreSQL`
-  ([server](../../internal/bastion/server/nopostgres_test.go)) starts the role with a trap where PostgreSQL would be. Narrowing them means
-  splitting those three platform packages ([H-473](../spec/bastion.md#h-473--the-bastions-binary-links-packages-of-the-main-installation-it-never-starts),
-  W99-S); when you do, delete the entries it makes unnecessary. `internal/config` is shared whole
-  ([H-2585](../spec/bastion.md#h-2585--the-bastions-binary-carries-the-main-installations-configuration-types-and-their-validation)).
-  Two more rules hold the binary: `CheckBastionModules` follows its closure into third-party code and refuses the libraries of
-  `bastionModuleBans()` (PostgreSQL's driver, `filippo.io/age`, the signing libraries, the management API's, `bbolt`), naming the chain,
-  with `github.com/jackc` and `filippo.io/age` held by name through `bastionModuleHeld()` until W99-S; `CheckProductHoldsNoBastion`
-  keeps every package of `internal/bastion/**` but `iface` and `cataloguebounds` out of `cmd/quader`, with no exception: the Bastion runs
-  only from its own image, `guidedtraffic/quader-bastion`, and `quader serve` has no role `bastion` (W99-B).
+  the platform packages of `bastionAllowed()`; `internal/cluster/kv` (the Valkey client) is allowed for `shared` only and `internal/blob/s3`
+  for `cache` only (`bastionScoped()`). The rule is transitive, rooted at the binary and has no exception
+  ([Q-BAS-129](../spec/bastion.md#q-bas-129--the-import-rule-follows-the-dependency-closure-of-the-bastions-binary-and-lists-what-it-cannot-narrow)):
+  what an allowed package imports must be allowed too, and anything else fails the rule with the chain from the binary. That holds
+  because the platform packages are split ([below](#the-split-of-the-platform-packages-measured-2026-12-10)): the Bastion links
+  `cluster/kv` and not the change log of `internal/cluster`, the core of `internal/httpserver` and not the caller of
+  `httpserver/caller`, the S3 client of `blob/s3` with the port `blob/object` and not the backup half `blob/s3/s3target`. A change that
+  makes a shared package import a subsystem fails here; split the package rather than allow the subsystem.
+  `internal/config` is shared whole
+  ([H-2585](../spec/bastion.md#h-2585--the-bastions-binary-carries-the-main-installations-configuration-types-and-their-validation)), and
+  `TestR_BAS_001_TheRoleOpensNoConnectionToPostgreSQL` ([server](../../internal/bastion/server/nopostgres_test.go)) starts the role with a
+  trap where PostgreSQL would be. Two more rules hold the binary: `CheckBastionModules` follows its closure into third-party code and
+  refuses the libraries of `bastionModuleBans()` (PostgreSQL's driver, `filippo.io/age`, the signing libraries, the management API's,
+  `bbolt`), naming the chain, with none held; `CheckProductHoldsNoBastion` keeps every package of `internal/bastion/**` but `iface` and
+  `cataloguebounds` out of `cmd/quader`, with no exception: the Bastion runs only from its own image, `guidedtraffic/quader-bastion`, and
+  `quader serve` has no role `bastion` (W99-B).
   A main-side decision that reads the wire contract lives under `internal/bastionmain` (`servedknown` moved there for this rule).
 - **The role builds real components only.** There is no placeholder client, cache, download buffer, guard or engine, and `engine.Deps` has no
   `Stubbed`: `server.New` fails when a component cannot be built, and `engine.New` refuses a missing dependency except `Deps.Shared`: a nil one is replaced by the local form (`shared.NewLocal`, one replica's worth), which is what the engine tests rely on; `server.New` always passes the real one. The operations of the
@@ -359,7 +358,7 @@ figures are no keys of the configuration file but the configuration the main ins
 | `shared.FlightLock` | on an error `held` is **true**: the replica fetches itself | the lock is an optimization (R-BAS-034) |
 | `shared.SweepLease` | with Valkey unavailable the lease is held and `err` is nil | a sweep only deletes (R-BAS-031) |
 | `shared.AnswerStore` | the Valkey form signs on `Put` and verifies on `Get`; the engine hands over the record and **does not sign** | Q-BAS-93; a record above 1 KiB (signature included) is refused with an error and kept in memory by the engine only |
-| `kv.WithoutKeyspace`, `kv.BastionStore`, `kv.FlightKeyFromHash`, `kv.Limiter.Estimate` | new in `internal/cluster` | the typed mechanisms behind the Valkey form ([valkey.md](valkey.md#the-bastions-keys)) |
+| `kv.WithoutKeyspace`, `kv.BastionStore`, `kv.FlightKeyFromHash`, `kv.Limiter.Estimate` | new in `internal/cluster/kv` | the typed mechanisms behind the Valkey form ([valkey.md](valkey.md#the-bastions-keys)) |
 
 **Where the engine calls the guard** (R-BAS-018). Every method takes the address as `guard.AddressKey` returns it.
 
@@ -1299,8 +1298,41 @@ The product's modules stay 124: the Bastion's tree brings no third-party module 
 configuration of the volume backend and an unreachable main installation: `--version` printed the version line, `/healthz` and `/readyz`
 answered 200, the client listener answered, and `quader_bastion_main_reachable` was 0.
 
-The split of the platform packages (W99-S) takes the Bastion's remaining main-only packages and the modules `pgx`, `puddle`,
-`pgpassfile`, `pgservicefile`, `age`, `hpke`, `klauspost/compress` and `jsonschema` out of it (H-473).
+## The split of the platform packages (measured 2026-12-10)
+
+W99-S split the four platform packages the Bastion shares, each in the direction with fewer callers, so that it links their narrow
+halves only:
+
+| From | Moved to | What moved | What the Bastion no longer links |
+|---|---|---|---|
+| `internal/cluster` | [internal/cluster/kv](../../internal/cluster/kv) | the Valkey client, `valkey*.go` and `limiter*.go`; the change log and the signals reach their channels through the typed methods of [valkey_bus.go](../../internal/cluster/kv/valkey_bus.go) | the change log, the leases, the replica registry, the PostgreSQL store (`internal/meta`, `meta/postgres`, `meta/postgres/q`, `backup/tables`), `formats/catalog` |
+| `internal/httpserver` | [internal/httpserver/caller](../../internal/httpserver/caller) | `Principal` and its context (`PrincipalFrom`, `WithPrincipal`, `WithPrincipalNote`, `WithBastion`, `BastionFrom`), `SourceFrom`, `SessionAuthenticated`, `ContentWriterFor`; stage 6 is `caller.Stage(authenticate)`, which the chain runs as `Chain.Authenticate` and which answers through `httpserver.RefuseCredential` and `MarkAuthenticated` | `internal/audit`, `auth/scope`, `ci/claims`, `ci/reason` |
+| `internal/blob` | [internal/blob/object](../../internal/blob/object) | the object-store port, `objects.go`, whose types `ObjectStore` and `ObjectInfo` are `object.Store` and `object.Info` there (its values and error kinds keep their names) | `internal/blob` (the blob store) |
+| `internal/blob/s3` | [internal/blob/s3/s3target](../../internal/blob/s3/s3target) | the backup target and the restore's blob sink (`target*.go`, `blobsink*.go`), over exported fields and helpers of `s3.Client` | `backup/target`, `backup/format` with `filippo.io/age` |
+
+The split is the output of a tool, [hack/w99-movedecl](../../hack/w99-movedecl/main.go) (`go/packages` and `astutil`, under the
+repository's `go.mod`, checked by `make lint`, tested on fixtures in `testdata/`). It moves the files and declarations, qualifies every
+use under every build configuration the repository uses (a moved name that would stutter in its new package takes a shorter one), fixes the imports, rewrites the mentions of moved names in comments, and
+prints what it cannot rewrite as "needs a hand edit"; a second run changes nothing. `-paths` rewrites the Markdown pages' links to
+the moved files and their mentions of moved names (not under `docs/projektplan`). On a branch that predates the split, run
+`go run ./hack/w99-movedecl -all` after rebasing onto it: it qualifies the uses the branch added, gives the old names of those two types the new ones, and names what it cannot (an embedded field the branch added keeps the old name, which the compiler finds). What the tool
+did not write are the hand edits it named: the stage-6 change, the exports of the backup half, the typed Pub/Sub of the change log
+and the signals, the test helpers copied to both sides, and the archtest's lists.
+
+A measurement, taken once and not a test, against `19120a9f4`, its parent (linux/amd64, `CGO_ENABLED=0 -trimpath -ldflags
+'-s -w'`, no UI bundles, Go 1.27.4, `go list -deps` and `go version -m`):
+
+| | before (`19120a9f4`) | after W99-S |
+|---|---|---|
+| `quader-bastion` | 41.5 MB (41,480,352 B) | 40.2 MB (40,226,976 B) |
+| its packages (this module / third-party / standard library) | 687 (56 / 392 / 239) | 615 (45 / 333 / 237) |
+| its modules in the build information | 65 | 55 |
+| `quader` (the product) | 105.8 MB, 1,168 packages (253 of this module), 124 modules | 105.8 MB, 1,172 packages (257 of this module), 124 modules |
+
+The modules the Bastion lost: `jackc/pgx/v5`, `jackc/puddle/v2`, `jackc/pgpassfile`, `jackc/pgservicefile` (PostgreSQL's driver),
+`filippo.io/age` and `filippo.io/hpke` (the backups' encryption), `klauspost/compress`, `santhosh-tekuri/jsonschema/v6`,
+`golang.org/x/crypto` and `golang.org/x/sync`. The plan's estimate with a release's UI bundles (about 43.3 MB, 57 modules) was not
+measured again: the bundles add the same bytes before and after, and the module count is the one above.
 
 ## How the role is wired (package 4c)
 
@@ -2279,7 +2311,7 @@ narrows the same tree in the browser. A change of the search's rule on either si
 | `make chart-test` (`test/chart`, the cache key) | `TestR_BAS_061_TheCacheKeyIsMountedAndNamedOnlyWithItsSecret`: no mount and no key without `secrets.cacheKey`; with it the directory mount and `bastion.cache.encryption_key_file` with both backends; the volume backend's `tmp` of 2304Mi and its refusal of 1Gi; the managed key refused under `config` (eight renders) |
 | `make test-integration` (`test/integration/postgres`) | `TestBastionMigration`: the three migrations, the constraints, the guards and every query of the Bastion files |
 | `make test-integration` ([test/integration/bastionshared](../../test/integration/bastionshared)) | two replicas against the stack's Valkey of the Bastion's own (`bastion-valkey`, standalone, TLS), each test on a key prefix of its own and an injected clock: an answer stored by replica A is found by B and a forged or altered record is ignored (`TestR_BAS_034_…`); the anonymous limit in total over two replicas without Valkey, 1,000 requests in 10 s admitted at most 140 times, 100 misses a minute at most 30 (`TestR_BAS_035_…`); 21 tokens (`TestR_BAS_036_…`); a flood blocked on both replicas for 15 and then 30 minutes (`TestR_BAS_037_…`); the fetch lock and the sweep lease. Valkey unavailable is an address nothing listens on: the tests never stop Valkey or trigger a failover |
-| `go test ./internal/cluster` | `valkey_bastion_test.go`: the Bastion's keys against the in-memory server, the address mapping, `Limiter.Estimate` |
+| `go test ./internal/cluster/kv` | `valkey_bastion_test.go`: the Bastion's keys against the in-memory server, the address mapping, `Limiter.Estimate` |
 
 ## The integration suite (R-BAS-048)
 

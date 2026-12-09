@@ -833,12 +833,10 @@ marked [derived] are calculated from the defaults, not measured.
 - [H-471](../spec/bastion.md#h-471--a-pass-through-body-at-the-floor-rate-holds-its-budget-slot-for-the-length-of-the-transfer): a pass-through body at
   the floor rate holds its budget slot for the length of the transfer;
 - [H-472](../spec/bastion.md#h-472--a-fill-goes-on-after-its-client-has-left): a fill goes on after its client has left;
-- [H-473](../spec/bastion.md#h-473--the-bastions-binary-links-packages-of-the-main-installation-it-never-starts): the Bastion's own binary
-  still links packages of the main installation it never starts, through the platform packages it shares (live until their split; the
-  chart runs the binary from its own image, `guidedtraffic/quader-bastion`, since 2026-12-07);
 - [H-2585](../spec/bastion.md#h-2585--the-bastions-binary-carries-the-main-installations-configuration-types-and-their-validation): the
   Bastion's binary carries the main installation's configuration types and their validation (live; read once at start from the chart's
-  file, reached by no request);
+  file, reached by no request; since the split of the other platform packages on 2026-12-09 the only code of the main installation in
+  the binary);
 - [H-474](../spec/bastion.md#h-474--the-sliding-estimate-of-a-limit-admits-more-than-the-limit-in-a-minute-that-spans-a-boundary): the sliding
   estimate of a limit admits more than the limit in a minute that spans a boundary;
 - [H-1242](../spec/bastion.md#h-1242--every-pull-with-a-registry-token-costs-the-main-installation-its-token-request-and-one-check):
