@@ -3,6 +3,7 @@ package formattest
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -16,9 +17,13 @@ import (
 // CheckDelivery is check 23 (remote-curation.md R-CUR-003, R-CUR-004, R-CUR-022), for a format with the class remote: against a remote
 // repository whose rules refuse one version of the fixture's package, no document of the format lists that version and the version's
 // file answers 403 with Cache-Control: no-store in the format's shape; against one whose rules refuse the package whole, every document
-// of the package answers that refusal; against one whose package's allow carries a range of versions that holds Kept and not Refused
-// (R-CUR-026), no document lists Refused and its file answers the refusal with the reason outsideRange. Checks 21 and 22 of R-ARCH-010 were taken (the package shapes, the upstream catalogue), so the
-// delivery rules are the next free number (R-ARCH-010).
+// of the package and its file answer that refusal; in mode onlyAllowed with an allow of Kept alone, the documents list Kept and not
+// Refused, Kept's file is served and Refused's refused, and with no rule every document answers the refusal (R-CUR-001); against one
+// whose package's allow carries a range of versions that holds Kept and not Refused (R-CUR-026), no document lists Refused and its file
+// answers the refusal with the reason outsideRange. No request the rules refuse asks the fake upstream anything (MemRemote.Asked): the
+// in-memory remote refuses a document or a file of the package before the upstream as formathost's step 5a does, so what the check
+// finds is a format that asks past it (an exchange, a query, a path of no package) before the rules decide. Checks 21 and 22 of
+// R-ARCH-010 were taken (the package shapes, the upstream catalogue), so the delivery rules are the next free number (R-ARCH-010).
 const CheckDelivery Check = 23
 
 // DeliveryFixture is the fixture of check 23: a remote repository's upstream as an in-memory fake, a package with at least two
@@ -40,8 +45,9 @@ type DeliveryFixture struct {
 	// remote's InRelease and Packages, Q-CUR-9): each answers 200 with exactly the fake upstream's bytes under both rules, and the
 	// filtered view of such a format is a virtual repository over the remote. A fixture names Documents, Passthrough or both.
 	Passthrough []string
-	// Artifact is the escaped request path of a file of the refused version.
-	Artifact string
+	// Artifact is the escaped request path of a file of the refused version; KeptArtifact the escaped request path of a file of the kept
+	// one, which mode onlyAllowed with an allow of Kept delivers.
+	Artifact, KeptArtifact string
 	// Seed stores what the format reads besides the fake upstream (a remote's parsed rows), in a Host built for the request; nil
 	// stores nothing.
 	Seed func(h *Host) error
@@ -181,17 +187,22 @@ func (r *run) delivery() {
 		r.failf("the format has the class remote and no Delivery fixture: check 23 cannot hold its documents to the delivery rules")
 		return
 	}
-	if fx.Remote == nil || fx.Package == "" || fx.Refused == "" || fx.Kept == "" || len(fx.Documents)+len(fx.Passthrough) == 0 || fx.Artifact == "" {
-		r.failf("the Delivery fixture needs Remote, Package, Refused, Kept, Documents or Passthrough, and Artifact")
+	if fx.Remote == nil || fx.Package == "" || fx.Refused == "" || fx.Kept == "" || len(fx.Documents)+len(fx.Passthrough) == 0 || fx.Artifact == "" ||
+		fx.KeptArtifact == "" {
+		r.failf("the Delivery fixture needs Remote, Package, Refused, Kept, Documents or Passthrough, Artifact and KeptArtifact")
 		return
 	}
 	version := &DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindVersion, Name: fx.Package, Version: r.canonical(fx.Refused), Effect: rc.Block}}}
 	whole := &DeliveryRules{Mode: rc.AllExceptBlocked, Rules: []rules.Rule{{Kind: rc.KindPackage, Name: fx.Package, Effect: rc.Block}}}
+	// In mode onlyAllowed a version's allow delivers the package with that version alone, and a package no rule names is refused whole
+	// (R-CUR-001, R-CUR-003).
+	onlyKept := &DeliveryRules{Mode: rc.OnlyAllowed, Rules: []rules.Rule{{Kind: rc.KindVersion, Name: fx.Package, Version: r.canonical(fx.Kept), Effect: rc.Allow}}}
+	onlyNone := &DeliveryRules{Mode: rc.OnlyAllowed}
 	for _, p := range fx.Documents {
 		r.listsKeptOnly(fx, version, p, "a rule that refuses "+fx.Refused+" alone")
-		if resp, ok := r.deliveryRequest(fx, whole, p); ok {
-			r.refused(resp, "document "+p+" of a package the rules refuse whole")
-		}
+		r.listsKeptOnly(fx, onlyKept, p, "mode onlyAllowed with an allow of "+fx.Kept+" alone")
+		r.refusedUnasked(fx, whole, p, "document "+p+" of a package the rules refuse whole")
+		r.refusedUnasked(fx, onlyNone, p, "document "+p+" of a package no rule allows in mode onlyAllowed")
 	}
 	for _, p := range fx.Passthrough {
 		var o HostOptions
@@ -205,8 +216,8 @@ func (r *run) delivery() {
 			continue
 		}
 		want, stored := fx.Remote().Docs[rq.Path.Path]
-		for _, d := range []*DeliveryRules{version, whole} {
-			resp, ok := r.deliveryRequest(fx, d, p)
+		for _, d := range []*DeliveryRules{version, whole, onlyKept, onlyNone} {
+			resp, _, ok := r.deliveryRequest(fx, d, p)
 			switch {
 			case !ok:
 			case !stored:
@@ -216,8 +227,16 @@ func (r *run) delivery() {
 			}
 		}
 	}
-	if resp, ok := r.deliveryRequest(fx, version, fx.Artifact); ok {
-		r.refused(resp, "the file "+fx.Artifact+" of the refused version")
+	r.refusedUnasked(fx, version, fx.Artifact, "the file "+fx.Artifact+" of the refused version")
+	r.refusedUnasked(fx, whole, fx.Artifact, "the file "+fx.Artifact+" of a package the rules refuse whole")
+	r.refusedUnasked(fx, onlyKept, fx.Artifact, "the file "+fx.Artifact+" of a version no rule allows in mode onlyAllowed")
+	if resp, asked, ok := r.deliveryRequest(fx, onlyKept, fx.KeptArtifact); ok {
+		switch {
+		case resp.Code != http.StatusOK:
+			r.failf("the file %s of the version mode onlyAllowed's allow delivers answered %d, want 200: %s", fx.KeptArtifact, resp.Code, snippet(resp.Body.String()))
+		case len(slices.Compact(slices.Sorted(slices.Values(asked)))) < len(asked):
+			r.failf("the file %s asked the upstream more than once for one thing (%s)", fx.KeptArtifact, strings.Join(asked, ", "))
+		}
 	}
 	r.deliveryRange(fx)
 }
@@ -245,13 +264,12 @@ func (r *run) deliveryRange(fx *DeliveryFixture) {
 		r.listsKeptOnly(fx, ranged, p, "a range of the package's allow that holds "+fx.Kept+" and not "+fx.Refused)
 	}
 	for _, p := range fx.Passthrough {
-		resp, ok := r.deliveryRequest(fx, ranged, p)
+		resp, _, ok := r.deliveryRequest(fx, ranged, p)
 		if ok && resp.Code != http.StatusOK {
 			r.failf("passthrough document %s answered %d under a range of the package's allow: a signed document passes unchanged", p, resp.Code)
 		}
 	}
-	if resp, ok := r.deliveryRequest(fx, ranged, fx.Artifact); ok {
-		r.refused(resp, "the file "+fx.Artifact+" of a version outside the range")
+	if resp, ok := r.refusedUnasked(fx, ranged, fx.Artifact, "the file "+fx.Artifact+" of a version outside the range"); ok {
 		if body := resp.Body.String(); resp.Code == http.StatusForbidden && !strings.Contains(body, "outside the versions a rule of the repository allows") {
 			r.failf("the file %s of a version outside the range answered 403 without the reason outsideRange: %s", fx.Artifact, snippet(body))
 		}
@@ -260,7 +278,7 @@ func (r *run) deliveryRange(fx *DeliveryFixture) {
 
 // listsKeptOnly holds a document under the rules d to 200, listing Kept and not Refused.
 func (r *run) listsKeptOnly(fx *DeliveryFixture, d *DeliveryRules, p, under string) {
-	resp, ok := r.deliveryRequest(fx, d, p)
+	resp, _, ok := r.deliveryRequest(fx, d, p)
 	if !ok {
 		return
 	}
@@ -303,26 +321,44 @@ func (r *run) canonical(v string) string {
 	return v
 }
 
-// deliveryRequest sends a GET of the path to a remote repository with the rules.
-func (r *run) deliveryRequest(fx *DeliveryFixture, d *DeliveryRules, path string) (*Response, bool) {
+// deliveryRequest sends a GET of the path to a remote repository with the rules, and returns the answer and the requests the fake
+// upstream answered for it.
+func (r *run) deliveryRequest(fx *DeliveryFixture, d *DeliveryRules, path string) (*Response, []string, bool) {
 	var o HostOptions
 	if r.fx.Host != nil {
 		o = r.fx.Host()
 	}
-	o.Class, o.Remote, o.Delivery = formats.Remote, fx.Remote(), d
+	up := fx.Remote()
+	o.Class, o.Remote, o.Delivery = formats.Remote, up, d
 	h := NewHost(r.f, o)
 	if fx.Seed != nil {
 		if err := fx.Seed(h); err != nil {
 			r.failf("the Delivery fixture's seed fails: %v", err)
-			return nil, false
+			return nil, nil, false
 		}
 	}
 	rq, err := h.NewRequest(context.Background(), http.MethodGet, path, nil)
 	if err != nil {
 		r.failf("the Delivery fixture's path %s matches no route: %v", path, err)
+		return nil, nil, false
+	}
+	resp := h.ServeRequest(rq, false)
+	return resp, up.Asked(), true
+}
+
+// refusedUnasked sends a GET of the path under the rules d and holds the answer to the refusal of R-CUR-004, which reaches no upstream:
+// the fake upstream answered no request for it (a document, a file, an exchange or a query), as the rules decide before the upstream is
+// asked (R-CUR-003).
+func (r *run) refusedUnasked(fx *DeliveryFixture, d *DeliveryRules, path, what string) (*Response, bool) {
+	resp, asked, ok := r.deliveryRequest(fx, d, path)
+	if !ok {
 		return nil, false
 	}
-	return h.ServeRequest(rq, false), true
+	r.refused(resp, what)
+	if len(asked) > 0 {
+		r.failf("%s asked the upstream before it was refused (%s): a request the rules refuse reaches no upstream", what, strings.Join(asked, ", "))
+	}
+	return resp, true
 }
 
 // refused holds an answer to the refusal of R-CUR-004: 403, Cache-Control: no-store, and the code or the refusal's text in the body.

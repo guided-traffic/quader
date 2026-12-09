@@ -14,10 +14,12 @@ import (
 // TestR_AUTHZ_007_OCIActionMap proves the rows of the OCI table of R-AUTHZ-007 that need the token service, an upload session or a
 // second repository against two replicas: for each client operation the caller who holds the row's action is served, the caller who
 // lacks it is refused by the decision point, the token service grants the row's token scope action to the first and withholds it
-// from the second, and a name owned by another owner is refused for the rows that mark ownership. The pull, the manifest push and
-// the delete of a tag and of a manifest are check 13 of the kit (the action each route is decided with, and the refusal of it) and
-// the grantor's test (TestGrantIsTheCoarseCheck); the blob's delete, which no kit case reaches, stays. People and their grants
-// (global policies on the local and the other repository):
+// from the second, and a name owned by another owner is refused for the rows that mark ownership. The pull, the manifest push, the
+// delete of a tag, of a manifest and of a blob and the start of an upload are check 13 of the kit (the action each route is decided
+// with, and the refusal of it) and the grantor's test (TestGrantIsTheCoarseCheck); the refusal of a session's state, chunk, finish
+// and cancel to a caller without deploy is the route's action, which check 13 holds in the route table and the enforcement point's
+// walk (TestTheEnforcementPointThroughTheWholeHandler) refuses for every route without it. People and their grants (global policies
+// on the local and the other repository):
 //
 //	reader  read              deployonly  deploy                 pusher  read, deploy
 //	mover   read, deploy, overwrite       deleter     read, delete   nobody  nothing
@@ -86,17 +88,9 @@ func TestR_AUTHZ_007_OCIActionMap(t *testing.T) {
 		start := func(who string) testenv.Answer {
 			return p.as1(who, "POST", repo(repoLocal, "map/app")+"/blobs/uploads/", nil)
 		}
-		refused(t, start("reader"), "start with read only")
-		refused(t, start("nobody"), "start without a grant")
 		a := start("deployonly")
 		want(t, a, 202, "")
 		loc := hdr(a, "Location")[len("http://"+testenv.DefaultHost):]
-		for _, who := range []string{"reader", "nobody"} {
-			refused(t, p.as1(who, "GET", loc, nil), "query by "+who)
-			refused(t, p.as1(who, "PATCH", loc, chunk, "Content-Type", octet), "continue by "+who)
-			refused(t, p.as1(who, "PUT", withDigest(loc, digestOf(chunk)), nil), "finish by "+who)
-			refused(t, p.as1(who, "DELETE", loc, nil), "cancel by "+who)
-		}
 		// The session belongs to its starter: the pusher, who holds deploy as well, cannot continue it (another principal is a 404).
 		if b := p.as1("pusher", "PATCH", loc, chunk, "Content-Type", octet); b.Status != 404 {
 			t.Fatalf("another principal's session: %d %s", b.Status, b.Body)
@@ -149,15 +143,6 @@ func TestR_AUTHZ_007_OCIActionMap(t *testing.T) {
 		if !granted("mover", pushScope, push) {
 			t.Fatal("push is not granted to a caller with deploy and overwrite")
 		}
-	})
-	t.Run("delete: a blob", func(t *testing.T) {
-		// The blob's delete is no change of a package row, so the kit has no case of it (check 13 holds the manifest's and the tag's).
-		loose := []byte("a blob no manifest references")
-		want(t, p.uploadBlob(p.next(), p.as("pusher"), repoLocal, "map/app", loose), 201, "")
-		path := repo(repoLocal, "map/app") + "/blobs/" + digestOf(loose)
-		want(t, p.as1("pusher", "DELETE", path, nil), 403, "DENIED")
-		refused(t, p.as1("reader", "DELETE", path, nil), "delete by read only")
-		want(t, p.as1("deleter", "DELETE", path, nil), 202, "")
 	})
 	t.Run("ownership: a name owned by another owner is refused for the rows that mark it", func(t *testing.T) {
 		// In oci-owned (packageOwnership enforce) map/owned belongs to pusher by its first push; mover holds deploy and overwrite on the

@@ -20,30 +20,30 @@ func TestR_ANS_003_TheRouteTable(t *testing.T) {
 	want := []struct {
 		name, method string
 		kind         formats.RouteKind
-		action       formats.Action
 		classes      []formats.Class
 	}{
-		{routeRoot, "GET", formats.Computed, formats.ActionRead, nil},
-		{routeCollection, "GET", formats.Metadata, formats.ActionRead, nil},
-		{routeVersions, "GET", formats.Metadata, formats.ActionRead, nil},
-		{routeVersion, "GET", formats.Metadata, formats.ActionRead, nil},
-		{routeDocs, "GET", formats.Metadata, formats.ActionRead, nil},
-		{routeArtifact, "GET", formats.Download, formats.ActionRead, nil},
-		{routePublish, "POST", formats.Upload, formats.ActionDeploy, []formats.Class{local, virtual}},
-		{routeImport, "GET", formats.Metadata, formats.ActionRead, []formats.Class{local, virtual}},
-		{routeRolesFind, "GET", formats.Volatile, formats.ActionRead, []formats.Class{remote, virtual}},
-		{routeRoleVersions, "GET", formats.Metadata, formats.ActionRead, []formats.Class{remote, virtual}},
-		{routeRoleArchive, "GET", formats.Download, formats.ActionRead, []formats.Class{remote, virtual}},
-		{routeRoleSearch, "GET", formats.Volatile, formats.ActionRead, []formats.Class{remote, virtual}},
+		{routeRoot, "GET", formats.Computed, nil},
+		{routeCollection, "GET", formats.Metadata, nil},
+		{routeVersions, "GET", formats.Metadata, nil},
+		{routeVersion, "GET", formats.Metadata, nil},
+		{routeDocs, "GET", formats.Metadata, nil},
+		{routeArtifact, "GET", formats.Download, nil},
+		{routePublish, "POST", formats.Upload, []formats.Class{local, virtual}},
+		{routeImport, "GET", formats.Metadata, []formats.Class{local, virtual}},
+		{routeRolesFind, "GET", formats.Volatile, []formats.Class{remote, virtual}},
+		{routeRoleVersions, "GET", formats.Metadata, []formats.Class{remote, virtual}},
+		{routeRoleArchive, "GET", formats.Download, []formats.Class{remote, virtual}},
+		{routeRoleSearch, "GET", formats.Volatile, []formats.Class{remote, virtual}},
 	}
+	// The action each route is decided with is check 13 of the kit (TestR_ARCH_010_Conformance).
 	got := allClasses().Routes()
 	if len(got) != len(want) {
 		t.Fatalf("%d routes, want %d", len(got), len(want))
 	}
 	for i, w := range want {
 		r := got[i]
-		if r.Name != w.name || r.Method != w.method || r.Kind != w.kind || r.Action != w.action || !reflect.DeepEqual(r.Classes, w.classes) {
-			t.Errorf("route %d = %s %s %v %v %v, want %+v", i, r.Name, r.Method, r.Kind, r.Action, r.Classes, w)
+		if r.Name != w.name || r.Method != w.method || r.Kind != w.kind || !reflect.DeepEqual(r.Classes, w.classes) {
+			t.Errorf("route %d = %s %s %v %v, want %+v", i, r.Name, r.Method, r.Kind, r.Classes, w)
 		}
 		if !r.TokenScheme {
 			t.Errorf("route %s does not declare the Token scheme", r.Name)

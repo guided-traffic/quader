@@ -110,7 +110,7 @@ func deliveryFixture() *formattest.DeliveryFixture {
 		},
 		Package: "acme.tools", Refused: "2.0.0", Kept: "1.0.0",
 		Documents: []string{"v3/collections/acme/tools/", "v3/collections/acme/tools/versions/"},
-		Artifact:  "v3/artifacts/collections/acme-tools-2.0.0.tar.gz",
+		Artifact:  "v3/artifacts/collections/acme-tools-2.0.0.tar.gz", KeptArtifact: "v3/artifacts/collections/acme-tools-1.0.0.tar.gz",
 		// The digests the version documents announced, which a cached archive's gate reads (R-ANS-018): recorded when the remote
 		// stored the version documents, before it fetched the archives.
 		Seed: func(h *formattest.Host) error {

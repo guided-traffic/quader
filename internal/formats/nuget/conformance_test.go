@@ -326,7 +326,8 @@ func deliveryFixture() *formattest.DeliveryFixture {
 			"v3/flatcontainer/acme.widgets/index.json", "v3/registration/acme.widgets/index.json",
 			"v3/registration-gz/acme.widgets/index.json", "v3/registration-semver2/acme.widgets/index.json",
 		},
-		Artifact: "v3/flatcontainer/acme.widgets/2.0.0/acme.widgets.2.0.0.nupkg",
+		Artifact:     "v3/flatcontainer/acme.widgets/2.0.0/acme.widgets.2.0.0.nupkg",
+		KeptArtifact: "v3/flatcontainer/acme.widgets/1.0.0/acme.widgets.1.0.0.nupkg",
 		// Check 24 (R-NUGET-015, Q-REPO-494): the upstream dropped 2.0.0, whose package the remote cached; the version list and the
 		// registration of every hive list it still.
 		Held: &formattest.HeldFixture{

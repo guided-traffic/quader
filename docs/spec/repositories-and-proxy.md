@@ -1373,6 +1373,10 @@ Acceptance criteria:
   (R-REPO-048); the next `npm view lodash versions` through `npm-all` on B lists `99.0.0`.
 - User A (read on both members) and user B (read on `npm-local` only) request the same document in
   turn; B's response contains no version that exists only upstream.
+- Every format's `Merge` of the members without each remote member keeps the versions and sources of the others, and its answer to a
+  merge the core marked partial carries `Cache-Status: quader; detail=partial`: kit check 5 of [architecture.md](architecture.md)
+  R-ARCH-010 ([Q-ARCH-1101](architecture.md#q-arch-1101--checks-5-and-17-hold-a-member-that-cannot-be-asked-and-a-lost-object-on-the-in-memory-host)),
+  in process, milliseconds per format.
 
 ### R-REPO-021 · Default deployment target
 Priority: **MVP** · Covers: REPO-038
@@ -3214,6 +3218,10 @@ Acceptance criteria:
   is written.
 - A unit test of the upstream URL builder turns the canonical segment `%2e%2e` into `%252e%252e`
   and `a b` into `a%20b`; no input produces an upstream path that decodes to a `..` segment.
+- Every remote format answers a cached file whose stored copy is lost and that the engine cannot refill `503 content_unavailable` with
+  `Retry-After` in its own error shape, never the `404` of a file that does not exist: kit check 17 of [architecture.md](architecture.md)
+  R-ARCH-010 ([Q-ARCH-1101](architecture.md#q-arch-1101--checks-5-and-17-hold-a-member-that-cannot-be-asked-and-a-lost-object-on-the-in-memory-host)),
+  in process, milliseconds per format.
 
 ### R-REPO-026 · Collapsing concurrent misses (single-flight and Valkey flight lock)
 Priority: **MVP** · Covers: quader-only

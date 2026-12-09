@@ -150,6 +150,17 @@ func conformance(t *testing.T) formattest.Fixture {
 				}
 				return unpublish(http.MethodPut, "lodash/-rev/{rev}", `{"versions":{"4.17.21":{}}}`)(h)
 			}},
+			{
+				// npm unpublish: the client's DELETE of a tarball after the PUT that dropped its version, which check 13 holds to delete on
+				// the file (the rev in the path is not read).
+				Name: "the unpublish of a tarball whose version is gone", Method: http.MethodDelete, Path: "lodash/-/lodash-4.17.20.tgz/-rev/3-abc",
+				Status: 200, Seed: func(h *formattest.Host) error {
+					if err := publishAll("lodash", "4.17.20", "4.17.21")(h); err != nil {
+						return err
+					}
+					return unpublish(http.MethodPut, "lodash/-rev/{rev}", `{"versions":{"4.17.21":{}}}`)(h)
+				},
+			},
 			{Name: "the dist-tags", Path: "-/package/lodash/dist-tags", Status: 200, Seed: publish("lodash", "4.17.21")},
 			{Name: "ping", Path: "-/ping", Status: 200},
 			{Name: "whoami", Path: "-/whoami", Status: 200},
@@ -309,7 +320,7 @@ func conformance(t *testing.T) formattest.Fixture {
 			},
 			Package: "left-pad", Refused: "2.0.0", Kept: "1.0.0",
 			Documents: []string{"left-pad", "-/package/left-pad/dist-tags", "left-pad/latest"},
-			Artifact:  "left-pad/-/left-pad-2.0.0.tgz",
+			Artifact:  "left-pad/-/left-pad-2.0.0.tgz", KeptArtifact: "left-pad/-/left-pad-1.0.0.tgz",
 			// Check 24 (R-NPM-026, Q-REPO-494): the upstream dropped 2.0.0, whose tarball the remote cached and described.
 			Held: &formattest.HeldFixture{
 				Dropped: func() *formattest.MemRemote {

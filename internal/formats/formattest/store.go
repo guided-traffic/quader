@@ -434,7 +434,13 @@ func (w *writer) Claim(_ context.Context, t formats.Target, ow formats.Ownership
 	return nil
 }
 
-func (w *writer) AutoClaim(context.Context, string) (formats.AutoClaimResult, error) {
+func (w *writer) AutoClaim(_ context.Context, name string) (formats.AutoClaimResult, error) {
+	if w.rq == nil {
+		return formats.AutoClaimResult{}, errs.E(errs.Internal, errs.CodeInternal, "A writer bound to no request makes no auto claim.")
+	}
+	if w.h.opts.AutoClaim != nil {
+		return w.h.opts.AutoClaim(name)
+	}
 	return formats.AutoClaimResult{Reason: "disabled"}, nil
 }
 
@@ -985,8 +991,25 @@ type MemRemote struct {
 	Probes   []formats.Probe
 	ProbedOn []formats.RepoRef
 
-	note func([]byte)
-	mu   sync.Mutex
+	note  func([]byte)
+	asked []string
+	mu    sync.Mutex
+}
+
+// ask records an upstream request the fake answers (a document, a file, an exchange or a query), for check 23: a refused request asks
+// none (R-CUR-004).
+func (m *MemRemote) ask(what string) {
+	m.mu.Lock()
+	m.asked = append(m.asked, what)
+	m.mu.Unlock()
+}
+
+// Asked returns a copy of the upstream requests the fake answered so far, as "metadata <path>", "artifact <path>", "exchange <method>
+// <path>" or "query <path>".
+func (m *MemRemote) Asked() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]string(nil), m.asked...)
 }
 
 // Probed records the probe (R-REPO-065): the fake starts no background download.
@@ -1034,10 +1057,12 @@ func (m *MemRemote) doc(p formats.Path) (*formats.RemoteDocument, error) {
 }
 
 func (m *MemRemote) Metadata(_ context.Context, _ *formats.Request, p formats.Path, _ string) (*formats.RemoteDocument, error) {
+	m.ask("metadata " + p.Path)
 	return m.doc(p)
 }
 
 func (m *MemRemote) Artifact(_ context.Context, _ *formats.Request, p formats.Path, _ formats.Digests, w http.ResponseWriter) error {
+	m.ask("artifact " + p.Path)
 	b, ok := m.Artifacts[p.Path]
 	if !ok {
 		return errs.E(errs.NotFound, errs.CodeNotFound, "The upstream has no such artifact.", errs.WithAbsent())
@@ -1054,6 +1079,7 @@ func (m *MemRemote) Cached(context.Context, *formats.Request, formats.Path) (for
 }
 
 func (m *MemRemote) EnsureCurrent(_ context.Context, _ *formats.Request, p formats.Path, _ string) (*formats.RemoteDocument, formats.Currency, error) {
+	m.ask("metadata " + p.Path)
 	d, err := m.doc(p)
 	return d, formats.Current, err
 }
@@ -1065,6 +1091,7 @@ func (m *MemRemote) EntryState(_ context.Context, _ *formats.Request, p formats.
 
 // Query answers with Queries, or with [formats.ErrOffline].
 func (m *MemRemote) Query(ctx context.Context, rq *formats.Request, q formats.Query) (*formats.QueryResult, error) {
+	m.ask("query " + q.Path.Path)
 	if m.Queries == nil {
 		return nil, formats.ErrOffline
 	}
@@ -1080,6 +1107,7 @@ func (m *MemRemote) GateWith(_ context.Context, _ *formats.Request, _ formats.Pa
 }
 
 func (m *MemRemote) Exchange(ctx context.Context, rq *formats.Request, x formats.Exchange) (*http.Response, error) {
+	m.ask("exchange " + x.Method + " " + x.Path)
 	if m.Exchanges == nil {
 		return nil, formats.ErrOffline
 	}

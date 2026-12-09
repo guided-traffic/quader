@@ -48,7 +48,6 @@ type env struct {
 }
 
 type envOpts struct {
-	cfg      string
 	replicas int
 	valkey   bool
 	// seed adds principals, policies and rows before the replicas start, because their grant index is built from what exists then.
@@ -64,16 +63,13 @@ func newEnv(t *testing.T) *env { return newEnvOpts(t, envOpts{}) }
 
 func newEnvOpts(t *testing.T, o envOpts) *env {
 	t.Helper()
-	if o.cfg == "" {
-		o.cfg = `{"local":{"packageOwnership":"off"}}`
-	}
 	if o.replicas == 0 {
 		o.replicas = 1
 	}
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "ansiblelocal", Valkey: o.valkey, SignIn: o.signIn, Env: []string{"QUADER_VULNERABILITIES_SOURCES_OSV_MODE=off"}})
 	e := &env{t: t, st: st}
 	e.alice, e.bob, e.carol = st.User("alice"), st.User("bob"), st.User("carol")
-	st.Repository(repo, "local", "ansible", o.cfg)
+	st.Repository(repo, "local", "ansible", `{"local":{"packageOwnership":"off"}}`)
 	st.Policy("ansible-writers", []string{"read", "deploy", "delete"}, []string{repo}, e.alice)
 	st.Policy("ansible-deployers", []string{"read", "deploy"}, []string{repo}, e.bob)
 	st.Policy("ansible-readers", []string{"read"}, []string{repo}, e.carol)

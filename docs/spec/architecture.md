@@ -3224,7 +3224,10 @@ own tests:
    rewritten document.
 5. `Merge` is deterministic and follows the per-version source rule of
    [repositories-and-proxy.md](repositories-and-proxy.md): the version entry comes from the member
-   that tier resolution would choose for that version's file.
+   that tier resolution would choose for that version's file. A member that cannot be asked
+   ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-020): `Merge` of the parts without each remote member in turn
+   succeeds and keeps the source of every version the remaining parts hold, and the format answers a merge the core marked partial
+   with the core's `Cache-Status: quader; detail=partial` ([Q-ARCH-1101](#q-arch-1101--checks-5-and-17-hold-a-member-that-cannot-be-asked-and-a-lost-object-on-the-in-memory-host)).
 6. `Inspect` enforces the limits of R-ARCH-028 against crafted inputs that the kit ships
    (`formattest/crafted`): it answers `413` or `422` within 5 s, and the heap, sampled with
    `runtime/metrics`, stays within 512 MiB of its baseline. A format whose remote adapter inspects fills
@@ -3319,8 +3322,12 @@ own tests:
 16. Download admission: [usage-and-limits.md](usage-and-limits.md) R-LIM-036.
 17. For a format with a `Download` route: every content case of a `Download` route that the fixture serves with `GET` is served
     again on a host whose `Serve` answers each of the malware gate's three answers ([malware-scanning.md](malware-scanning.md)
-    R-MAL-016, R-MAL-029); the format's `WriteError` must answer `403`, `403` and `503`, each with `Cache-Control: no-store`, the
-    `503` with `Retry-After`, and no byte of the item.
+   R-MAL-016, R-MAL-029); the format's `WriteError` must answer `403`, `403` and `503`, each with `Cache-Control: no-store`, the
+    `503` with `Retry-After`, and no byte of the item. The same cases on a host whose `Serve` finds the stored object missing or
+    failing its verification ([storage.md](storage.md) R-STOR-012), and for a format with the class remote check 23's kept file on a
+    remote whose engine cannot fill its lost copy ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-025), answer `503
+    content_unavailable` with `Retry-After`, or `500` for the failed verification, never the `404` of a file that does not exist, and
+    no byte of the item ([Q-ARCH-1101](#q-arch-1101--checks-5-and-17-hold-a-member-that-cannot-be-asked-and-a-lost-object-on-the-in-memory-host)).
 18. Signatures ([signatures.md](signatures.md) R-SIG-022): every kind the format declares has a case in `Fixture.Signatures` (a signed
     sample committed through the in-memory host, or a remote's stored document), for which `Detect` names the expected candidate with its
     subject and locator; committing a sample raises no version row whose lead item carries the signature; a format that declares none
@@ -3349,8 +3356,12 @@ pages. Two more are specified on 2026-11-23
 23. The delivery rules (R-CUR-003, R-CUR-004), for a format with the class remote: against a host whose rule set refuses one version of
     the fixture's package, no document of the format lists that version, its file answers `403` with `Cache-Control: no-store` and the
     code (or the refusal's text) in the format's shape, and a package whose every version is refused answers that refusal at its
-    document. A document the remote passes unchanged because its upstream signs it (Debian's `InRelease`, Q-CUR-9) is a `Passthrough`
-    document of the fixture: it answers the upstream's bytes under both rules. A format without the class remote skips it with the reason.
+   document. A document the remote passes unchanged because its upstream signs it (Debian's `InRelease`, Q-CUR-9) is a `Passthrough`
+    document of the fixture: it answers the upstream's bytes under both rules. In mode `onlyAllowed` with an allow of the kept version
+    alone the documents list it and not the refused one, and the kept file (`KeptArtifact`) is served; with no rule every document
+    answers the refusal. No request the rules refuse asks the fixture's upstream anything, a query or an exchange included
+    ([Q-ARCH-1100](#q-arch-1100--check-23-holds-mode-onlyallowed-and-asks-the-upstream-nothing-for-what-the-rules-refuse)). A format
+    without the class remote skips it with the reason.
 24. The upstream deleted the package ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-029, Q-REPO-494), for a format with
     the class remote, over check 23's fixture: every document of the package, handed over as the engine hands the stored copy of a
     document the upstream deleted (`GoneAt` set, `detail=upstream-gone`), answers `200` with the body it has when nothing was deleted; the
@@ -3380,8 +3391,14 @@ Check 27 is specified with the ownership rule and the shadowing check ([authoriz
     shadow_check_unavailable` with `Retry-After`) or failing with an error. The request that met the refusal answers its status in
     the declared error shape (`catalog.Facts.Bastion.ErrorShape`) with its code where the shape carries one, its detail and the
     capped `Retry-After` of a wait; the items, the package rows and their `rev_seq`, the versions and the notifications are after
-    that request as they were before it. A format with package names and a route that writes asks `Claim` in a case, one that takes
-    claims asks `ShadowCheck` in a case. In process, bytes, milliseconds.
+   that request as they were before it. A format with package names and a route that writes asks `Claim` in a case, one that takes
+    claims asks `ShadowCheck` in a case. The shadowing check undetermined without a refusal of its own answers `503
+    shadow_check_unavailable` with the capped `Retry-After`, and `PackageWriter.AutoClaim` failing is answered as a refusal. Every
+    case's ownership calls: a `Claim` or `CheckOwnership` with `FirstVersion` names a name that held no live version (neither trashed
+    nor deleted) before the request, a publish of a name without one asks with `FirstVersion`, and in a format that takes claims a
+    first version's claim comes with `AutoClaim` in the same request and no `AutoClaim` is asked for a name with a live version
+    ([Q-ARCH-1102](#q-arch-1102--check-27-holds-the-ownership-calls-of-every-case-to-the-hosts-live-versions)). In process, bytes,
+    milliseconds.
 
 Check 28 is specified with the download ahead, the mirror pass and the probes ([remote-curation.md](remote-curation.md) R-CUR-011,
 [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-051, R-REPO-065, built in `checks_plan.go`,
@@ -14557,6 +14574,79 @@ format must declare and the code cannot tell; with it the mutation fails check 2
 **Applied:** `Fixture.Download` ([kit.go](../../internal/formats/formattest/kit.go)), OCI's fixture
 ([conformance_test.go](../../internal/formats/oci/conformance_test.go)), the case "a download request the plans did not store" of
 `TestR_CUR_011_KitCheck28`.
+
+### Q-ARCH-1100 · Check 23 holds mode onlyAllowed and asks the upstream nothing for what the rules refuse
+
+Status: **Decided by the development agent** (step 3.12 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: check 23 held a remote's documents and its refused file in mode `allExceptBlocked`. That mode `onlyAllowed` delivers the
+allowed version and nothing else ([remote-curation.md](remote-curation.md) R-CUR-001), and that a request the rules refuse reaches no
+upstream (R-CUR-003), were integration cases per format: NuGet's blocked ID and the stub's request count, the Galaxy and OCI remotes in
+mode `onlyAllowed`. The in-memory remote refuses a document or a file of the package before the upstream as `formathost`'s step 5a does,
+but a format can still ask its upstream before the rules decide, through a query, an exchange or a path of no package.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The fake upstream records what it is asked (`MemRemote.Asked`); check 23 adds mode `onlyAllowed` with an allow of the kept version and with no rule, serves the kept file (`DeliveryFixture.KeptArtifact`) and fails a refused request that asked anything (chosen) | One fixture field | Every remote format, and every later one, at milliseconds; the question that reached the upstream is named in the failure | The engine's own step 5a and its stub counters are not shown (npm's integration case keeps them) |
+| (b) Keep the request count at each format's stub | Nothing changes | The running stack | A stack and a stub per format: grows with the formats |
+| (c) Refuse a query and an exchange in `formathost` before step 5a | A product change | One place | A query without a package (a search) has no rule to decide; the change is not this step's |
+
+**Choice:** (a). **Rationale:** what a format asks its upstream is its own code's, so the kit sees it where it is asked; the shared step
+5a of a running installation stays one npm case (`TestR_CUR_003_…` in the area `npm`).
+
+**Applied:** [checks_delivery.go](../../internal/formats/formattest/checks_delivery.go), [store.go](../../internal/formats/formattest/store.go)
+(`MemRemote.Asked`), the test format's `AsksUpstreamBeforeRules` and `IgnoresOnlyAllowed` (`TestR_CUR_003_KitCheck23`), the five remote
+formats' `KeptArtifact`; the integration twins removed are listed in
+[test-cost.md](../developer/test-cost.md#22-the-rest-of-the-kit-gaps-and-the-integration-twins-they-cover-2026-12-09).
+
+### Q-ARCH-1101 · Checks 5 and 17 hold a member that cannot be asked and a lost object on the in-memory host
+
+Status: **Decided by the development agent** (step 3.12 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: when the core drops a virtual repository's member it could not ask, it merges the rest and marks the answer partial
+([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-020); when a stored object is lost, the serve answers `503` with
+`Retry-After` and a remote refills it ([storage.md](storage.md) R-STOR-012, R-REPO-025). Both were shown only through running stacks; a
+format whose `Merge` needs every member, that drops the core's `Cache-Status`, or that renders a lost object as a `404` failed no check.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Check 5 runs `Merge` without each remote part and serves a merge the resolver marks partial; check 17 serves its content cases with `Serve` answering a missing and a corrupt object, and a remote's kept file with an engine that cannot fill it (chosen) | No fixture data beyond `KeptArtifact` | Every format at milliseconds, over the cases it already has | The marks and refills in PostgreSQL are not shown |
+| (b) A fixture case per format for each | Each format writes the partial and lost cases | The exact documents | Data per format the existing cases already carry |
+| (c) Keep them in the integration areas | Nothing changes | The database | Grows with the formats |
+
+**Choice:** (a). **Rationale:** the format's part is `Merge` and `WriteError`, both reachable on the in-memory host; what only the
+database shows stays in the areas: the lost marks and refills (`npm` and `nuget`'s `remote_lost` tests) and one partial merge through
+a running stack (`ansiblevirtual`'s `TestR_ANS_023_…`).
+
+**Applied:** [checks.go](../../internal/formats/formattest/checks.go) (`unasked`, `partialMark`),
+[checks_malware.go](../../internal/formats/formattest/checks_malware.go) (`lostContent`), the test format's `MergeNeedsEveryMember`,
+`DropsPartialMark` and `LostAsNotFound` (`TestR_REPO_020_KitCheck5AMemberThatCannotBeAsked`, `TestR_STOR_012_KitCheck17LostContent`).
+
+### Q-ARCH-1102 · Check 27 holds the ownership calls of every case to the host's live versions
+
+Status: **Decided by the development agent** (step 3.12 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: the ownership rule lets any holder of the action pass a first version of an unclaimed name
+([authorization.md](authorization.md) R-AUTHZ-018), and a format that takes claims claims a name at its first version
+([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048). A format that calls every publish a first version, or claims
+without the auto-claim, failed no check; Ansible's integration area held the one case with ownership enforced. Check 27 also refused
+an undetermined shadowing check only with a refusal of its own, so a format's fallback for a `nil` `Refusal` was not held.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Record `Claim`, `CheckOwnership` and `AutoClaim` with the host's state before the request; `FirstVersion` means no live version (neither trashed nor deleted) of the name then, and a first version of a format that takes claims comes with `AutoClaim`; add the undetermined outcome without a refusal and a failing `AutoClaim` to the refusals (chosen) | `HostOptions.AutoClaim` | Every change case of every format, no fixture data; a case the format adds is held without a word | The claims' rows and the auto-claim's routing in PostgreSQL are not shown |
+| (b) A fixture flag per change case that says whether it is a first version | Each format states it | Explicit | Data per case that the host's state already says, and a flag can be wrong |
+| (c) Keep it per format in the integration areas | Nothing changes | The database | Grows with the formats |
+
+**Choice:** (a). **Rationale:** "first" is a fact of the host's state before the request, which the kit holds; the database's half stays
+in npm's `TestR_AUTHZ_018_OwnershipAtPublish` and the rule's own tests.
+
+**Applied:** [checks_refusals.go](../../internal/formats/formattest/checks_refusals.go) (`judgeOwnershipCalls`), `HostOptions.AutoClaim`
+([host.go](../../internal/formats/formattest/host.go)), the test format's `ProceedsWithoutRefusal`, `TellsEveryVersionFirst`,
+`ClaimsWithoutAutoClaim` and `IgnoresAutoClaimError` (`TestR_AUTHZ_018_KitCheck27`).
 
 ## What this does not cover
 

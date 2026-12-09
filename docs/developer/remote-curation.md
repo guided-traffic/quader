@@ -109,8 +109,10 @@ lists what of R2 is not built):
 | [version_range.go](../../internal/remotecuration/version_range.go) | the one comparison of a range (`Range`, `Order`, `Rank`, `Contains`, `Empty`, `Intersect`): a bulk's, a sync's (R-CUR-010, R-CUR-027) and a package's allow's (R-CUR-026, Q-CUR-221); the order comes from the catalog's `VersionOrder` (the view adapter's, ADR-283) |
 | [delivery_rules_api.go](../../internal/api/v1/delivery_rules_api.go), [wire_delivery_rules.go](../../internal/app/wire_delivery_rules.go) | the API and the area `delivery rules` |
 
-Tests (R-CUR-022): unit, the decision table and the comparator (about 1 s); kit check 23 for five formats (milliseconds each); integration,
-one case per format in its area (`TestR_CUR_003_…`, about 2 s each, 10 s in all), plus `TestR_CUR_002_…`, `TestR_CUR_004_…`,
+Tests (R-CUR-022): unit, the decision table and the comparator (about 1 s); kit check 23 for five formats (milliseconds each), in both
+modes and with no upstream request for what the rules refuse; integration, step 5a of a running installation once on npm
+(`TestR_CUR_003_…` in the area `npm`), the Debian remote under its virtual repository (`debvirtual`) and OCI's manifest by digest and
+referrers tag (`ociremote`, `TestR_OCI_038_…`), plus `TestR_CUR_002_…`, `TestR_CUR_004_…`,
 `TestR_CUR_005_…`, `TestR_CUR_006_…` and the mirror's `TestR_CUR_017_…` (about 10 s); the existing tests that set patterns on a remote
 are rewritten to rules in the same change (their count is listed in the commit). Data: the stubs' existing corpora. What a leg gains: the
 unit job about 1 s, the integration shards about 20 s.
@@ -376,7 +378,7 @@ What the cases found and what holds each now, at its cheapest tier:
 
 | Defect | Fixed in | Held by |
 |---|---|---|
-| A manifest by digest of an image with version rules answered 500: the decision read the stored tags with no transaction | `TagTargets` in [store_signatures.go](../../internal/formatdata/oci/store_signatures.go) | `TestR_CUR_003_AnOCIRemoteInModeOnlyAllowedDeliversTheAllowedTagOnly` (area `ociremote`) |
+| A manifest by digest of an image with version rules answered 500: the decision read the stored tags with no transaction | `TagTargets` in [store_signatures.go](../../internal/formatdata/oci/store_signatures.go) | `TestR_OCI_038_AnAllowedTagsManifestIsServedByItsDigestAndAReferrersTagFollowsItsSubject` (area `ociremote`) |
 | Docker's referrers tag (`sha256-<hex>`) was refused as a version, and the pull of an allowed tag failed (Q-CUR-160) | `Classify` in [paths.go](../../internal/formats/oci/paths.go), `remoteManifestGet` in [remote_handlers.go](../../internal/formats/oci/remote_handlers.go) | the same case |
 | A Debian remote APT read by hash parsed no index: no rows for the catalogue, a download ahead or the pool digests (Q-CUR-162) | `byHashFilled` in [hooks.go](../../internal/formats/deb/hooks.go) | `TestR_DEB_023_AnIndexFetchedByItsHashIsParsed` (area `debremote`) |
 | Every catalogue call of the role `api` panicked: its background engine registered the caches of the read-only view a second time (Q-CUR-163) | `proxy.Options.View`, [wire_virtual_engine.go](../../internal/app/wire_virtual_engine.go), [wire_mirror_host.go](../../internal/app/wire_mirror_host.go) | `TestR_CUR_009_TheCatalogueAnswersOnAReplicaOfTheRoleAPI` (area `npm`) |

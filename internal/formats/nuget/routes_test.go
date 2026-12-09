@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -206,11 +207,10 @@ func TestR_NUGET_001_TraversalNeverMatches(t *testing.T) {
 // TestR_NUGET_001_EveryWriteIsAnAPIKeyRouteOfTheLocalClass: the authentication stage examines
 // X-NuGet-ApiKey on the routes that declare it and on no other (R-NUGET-012), and the writes
 // are served by the local class alone, so a remote answers 405 and a virtual repository's
-// write goes to its deployment target (R-NUGET-019).
+// write goes to its deployment target (R-NUGET-019). The action each route is decided with is check 13 of the kit
+// (TestR_ARCH_010_Conformance).
 func TestR_NUGET_001_EveryWriteIsAnAPIKeyRouteOfTheLocalClass(t *testing.T) {
-	wantAction := map[string]formats.Action{
-		routePush: formats.ActionDeploy, routeDelete: formats.ActionDelete, routeRelist: formats.ActionDeploy, routeSymbolPush: formats.ActionDeploy,
-	}
+	wantWrites := []string{routePush, routeDelete, routeRelist, routeSymbolPush}
 	writes := 0
 	for _, r := range New().Routes() {
 		write := r.Action != formats.ActionRead
@@ -222,15 +222,15 @@ func TestR_NUGET_001_EveryWriteIsAnAPIKeyRouteOfTheLocalClass(t *testing.T) {
 			if !reflect.DeepEqual(r.Classes, []formats.Class{formats.Local}) {
 				t.Errorf("route %s: classes = %v, want [local]", r.Name, r.Classes)
 			}
-			if want, ok := wantAction[r.Name]; !ok || r.Action != want {
-				t.Errorf("route %s: action %s, want %s", r.Name, r.Action, want)
+			if !slices.Contains(wantWrites, r.Name) {
+				t.Errorf("route %s writes (%s) and is none of %v", r.Name, r.Action, wantWrites)
 			}
 		} else if len(r.Classes) != 0 {
 			t.Errorf("route %s is a read and is restricted to %v", r.Name, r.Classes)
 		}
 	}
-	if writes != len(wantAction) {
-		t.Errorf("%d write routes, want %d", writes, len(wantAction))
+	if writes != len(wantWrites) {
+		t.Errorf("%d write routes, want %d", writes, len(wantWrites))
 	}
 }
 

@@ -28,9 +28,8 @@ import (
 
 // The repositories of the installation.
 const (
-	rRemote  = "nuget-org"
-	rExclude = "nuget-excl"
-	rLocal   = "nuget-local"
+	rRemote = "nuget-org"
+	rLocal  = "nuget-local"
 )
 
 // renv is one installation with the repositories above, the upstream and three people.
@@ -96,11 +95,8 @@ func newRemoteEnv(t *testing.T, o remoteOptions) *renv {
 
 	content := []any{map[string]any{"pattern": "localhost", "sendCredentials": false}}
 	st.Repository(rRemote, "remote", "nuget", e.remoteConfig(300, content))
-	st.Repository(rExclude, "remote", "nuget", e.remoteConfig(300, content))
-	// What an exclude pattern of the remote said is a section rule that blocks (R-CUR-002), in the folded form of NuGet's names.
-	st.DeliveryRule(rExclude, testenv.SectionRule("contoso.core.*", "block"))
 	st.Repository(rLocal, "local", "nuget", "{}")
-	st.Policy("nuget-readers", []string{"read"}, []string{rRemote, rExclude, rLocal}, reader)
+	st.Policy("nuget-readers", []string{"read"}, []string{rRemote, rLocal}, reader)
 	return e
 }
 

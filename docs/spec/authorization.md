@@ -1024,10 +1024,11 @@ request is decided again (R-OCI-005, Q-OCI-6):
 | Push a manifest under a tag that points at another digest | name, tag | `deploy` and `overwrite` | yes | `push` |
 | `DELETE` a tag, a manifest or a blob | name | `delete` | yes | `delete` |
 
-The rows of the OCI table that a kit case reaches (the pull, the manifest push, the delete of a tag and of a manifest) are check 13
-of the kit, as for every format (below); `TestR_AUTHZ_007_OCIActionMap` holds the rest against two replicas: the version check, the
-catalog, the upload session, the mount, the moved tag's `overwrite`, the blob's delete, the token service's scope action of each row
-and ownership. A row the format does not serve yet answers its `501` until the handler of the row is built.
+The rows of the OCI table that a kit case reaches (the pull, the manifest push, the delete of a tag, of a manifest and of a blob, and
+the start, state, chunk and cancel of an upload session) are check 13 of the kit, as for every format (below); the state, a chunk, the
+finish and the cancel of a session are decided by the route's action before the handler, which check 13 holds in the route table.
+`TestR_AUTHZ_007_OCIActionMap` holds the rest against two replicas: the version check, the catalog, a session that belongs to its
+starter and its finish, the mount, the moved tag's `overwrite`, the token service's scope action of each row and ownership. A row the format does not serve yet answers its `501` until the handler of the row is built.
 
 The path in the coordinate column is what a grant's, a token scope's and an exposure rule's path patterns are matched
 against (R-AUTHZ-005): the canonical path of the document or file the operation serves or writes, as the format's
@@ -1090,8 +1091,9 @@ Acceptance criteria:
 version list, version, download and import task are `read` (the package and the archive path); `POST v3/artifacts/collections/` and an
 upload through `/files/` are `deploy` on `<ns>.<name>` and the archive path with ownership and the shadowing check of a first publish;
 the role routes are `read` on the repository, because a role document has no package name a grant can name; the removal of a version is
-`delete` and the clearing of a tombstone `manage`. The protocol rows are check 13 of the kit; `TestR_AUTHZ_007_AnsibleActionMap` holds
-the import task, the removal through `/files/` and the management API's rows.
+`delete` and the clearing of a tombstone `manage`. The protocol rows are check 13 of the kit, the import task among them (a content case
+of Ansible's fixture); `TestR_AUTHZ_007_AnsibleActionMap` holds the import task list, the removal through `/files/` and the management
+API's rows.
 
 ### R-AUTHZ-008 · Remote repositories: who may populate the cache
 Priority: **MVP** · Covers: IAM-023, PKG-NPM-038, PKG-NUGET-019
@@ -2172,6 +2174,10 @@ Acceptance criteria:
 - Every format with package names answers a write whose claim the rule refuses, at the commit or in the early check, with that
   `403 package_owned_by_other_owner` in the format's own error shape, and stores nothing: kit check 27
   ([architecture.md](architecture.md) R-ARCH-010), in process, milliseconds per format.
+- Every format with package names asks the rule with `FirstVersion` exactly when the name held no live version (neither trashed nor
+  deleted) before the request, and a format whose local repositories take claims asks `AutoClaim` with a first version's claim and for
+  no other: kit check 27 over every change case
+  ([Q-ARCH-1102](architecture.md#q-arch-1102--check-27-holds-the-ownership-calls-of-every-case-to-the-hosts-live-versions)).
 
 ### R-AUTHZ-019 · Package ownership API
 Priority: **MVP** · Covers: quader-only

@@ -10814,10 +10814,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-311 questions on [spec/architecture.md](spec/architecture.md).
+314 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 311 questions</summary>
+<summary>Q-ARCH: 314 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11132,6 +11132,9 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1097](spec/architecture.md#q-arch-1097--a-formats-e2e-leg-is-one-call-of-a-reusable-workflow) | A format's e2e leg is one call of a reusable workflow | Decided by the development agent | (a) A reusable workflow, `on: workflow_call`, with the steps in its one job; the format's job calls it | — |
 | [Q-ARCH-1098](spec/architecture.md#q-arch-1098--the-counting-stubs-share-one-throttle-and-one-open-request-counter-in-teststubkit) | The counting stubs share one throttle and one open-request counter, in test/stubkit | Decided by the development agent | (a) One package test/stubkit with the throttle in the shape of the four, its period also from the n-th request, and the counter; each stub keeps its classes, its error format and its control API | — |
 | [Q-ARCH-1099](spec/architecture.md#q-arch-1099--a-step-of-how-to-add-a-format-is-held-by-a-test-over-the-registry-the-tables-of-the-documents-stay-unheld) | A step of How to add a format is held by a test over the registry; the tables of the documents stay unheld | Decided by the development agent | (a) Derive from the registry where the code can, otherwise a unit test over the registry that names the format and the file to edit; a unit test a format owes is held by its existence; the tables of the documents and the integration areas stay unheld | — |
+| [Q-ARCH-1100](spec/architecture.md#q-arch-1100--check-23-holds-mode-onlyallowed-and-asks-the-upstream-nothing-for-what-the-rules-refuse) | Check 23 holds mode onlyAllowed and asks the upstream nothing for what the rules refuse | Decided by the development agent | (a) The fake upstream records what it is asked (`MemRemote.Asked`); check 23 adds mode `onlyAllowed` with an allow of the kept version and with no rule, serves the kept file (`DeliveryFixture.KeptArtifact`) and fails a refused request that asked anything | — |
+| [Q-ARCH-1101](spec/architecture.md#q-arch-1101--checks-5-and-17-hold-a-member-that-cannot-be-asked-and-a-lost-object-on-the-in-memory-host) | Checks 5 and 17 hold a member that cannot be asked and a lost object on the in-memory host | Decided by the development agent | (a) Check 5 runs `Merge` without each remote part and serves a merge the resolver marks partial; check 17 serves its content cases with `Serve` answering a missing and a corrupt object, and a remote's kept file with an engine that cannot fill it | — |
+| [Q-ARCH-1102](spec/architecture.md#q-arch-1102--check-27-holds-the-ownership-calls-of-every-case-to-the-hosts-live-versions) | Check 27 holds the ownership calls of every case to the host's live versions | Decided by the development agent | (a) Record `Claim`, `CheckOwnership` and `AutoClaim` with the host's state before the request; `FirstVersion` means no live version (neither trashed nor deleted) of the name then, and a first version of a format that takes claims comes with `AutoClaim`; add the undetermined outcome without a refusal and a failing `AutoClaim` to the refusals | — |
 
 </details>
 

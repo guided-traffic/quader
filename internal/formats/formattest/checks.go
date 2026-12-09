@@ -320,7 +320,9 @@ func sameHost(link string, up *url.URL) bool {
 // merge is check 5: Merge is deterministic and a version entry comes from the
 // lowest (tier, position) member that holds it; a remote member the caller may not fill
 // supplies only what it has cached (restricted); a remote member whose document the
-// format cannot read is left out, and the others are merged (leftOut) with what it holds (heldStays).
+// format cannot read is left out, and the others are merged (leftOut) with what it holds (heldStays);
+// a remote member the core could not ask brings no part, and the merge of the others, one part
+// or more, is served with the core's partial mark (unasked, partialMark).
 func (r *run) merge() {
 	va := r.f.Virtual()
 	fx := r.fx.Merge
@@ -362,11 +364,76 @@ func (r *run) merge() {
 		}
 		r.sources(fx, c, out1.Doc, held, "")
 		restricted = r.restrictedMerge(va, rq, clean, fx, c, held) || restricted
+		r.unasked(va, rq, clean, fx, c)
 	}
 	if !restricted {
 		r.failf("no merge case has a remote member that supplies a version, which the case of a member the caller may not fill needs (R-AUTHZ-008)")
 	}
 	r.leftOut(va, h, fx)
+	r.partialMark(va, fx)
+}
+
+// without is the case without its part i: what the core hands Merge when it could not ask that member.
+func (c MergeCase) without(i int) MergeCase {
+	out := c
+	out.Name = c.Name + ", without " + c.Sources[i]
+	out.Parts = slices.Delete(slices.Clone(c.Parts), i, i+1)
+	out.Sources = slices.Delete(slices.Clone(c.Sources), i, i+1)
+	return out
+}
+
+// unasked is check 5's case of a remote member the core could not ask (repositories-and-proxy.md R-REPO-020): the engine drops its
+// part and marks the result partial, so Merge gets the other parts, one or more. It merges them without an error and without leaving
+// one out, and every version comes from the part the source rule picks among them.
+func (r *run) unasked(va formats.VirtualAdapter, rq *formats.Request, clean formats.Path, fx *MergeFixture, c MergeCase) {
+	for i, p := range c.Parts {
+		if p.Tier == formats.TierLocal {
+			continue
+		}
+		rc := c.without(i)
+		out, err := va.Merge(rq.Context(), rq, clean, rc.Parts)
+		switch {
+		case err != nil:
+			r.failf("merge case %q: Merge fails (%v); the members the core could ask are merged without the one it could not (R-REPO-020)", rc.Name, err)
+			continue
+		case len(out.LeftOut) > 0:
+			r.failf("merge case %q: Merge left out %v, whose documents the fixture gives", rc.Name, out.LeftOut)
+		}
+		r.mergeSources(fx, rc, rc.Name, rc.Parts, out.Doc, heldBy(fx, rc.Parts, -1))
+	}
+}
+
+// partialStatus is the Cache-Status of a merge the core marked partial (R-REPO-020).
+const partialStatus = "quader; detail=partial"
+
+// partialMark serves each merge case's document on a virtual Host whose resolver answers the merge without the case's last remote member,
+// marked partial as the core marks it (R-REPO-020): the answer carries the core's Cache-Status, so that a client and a cache see that a
+// member is missing. A virtual read that plans its members itself (Resolver.Plan: OCI's manifests and tag lists, Debian's indexes) is not
+// served whole by this resolver, as in check 21: such a case is not asked.
+func (r *run) partialMark(va formats.VirtualAdapter, fx *MergeFixture) {
+	for _, c := range fx.Cases {
+		last := -1
+		for i, p := range c.Parts {
+			if p.Tier != formats.TierLocal {
+				last = i
+			}
+		}
+		if last < 0 || len(c.Sources) != len(c.Parts) {
+			continue
+		}
+		rc := c.without(last)
+		h := r.classHost(formats.Virtual, func(o *HostOptions) {
+			o.Resolver = mergeResolver{va: va, parts: rc.Parts, status: partialStatus}
+		})
+		resp, err := h.Serve(context.Background(), http.MethodGet, orPath(c.Request, c.Path), nil, false)
+		if err != nil || resp.Code != http.StatusOK {
+			continue
+		}
+		if got := resp.Header().Get("Cache-Status"); !strings.Contains(got, "detail=partial") {
+			r.failf("merge case %q: the partial merge is answered with Cache-Status %q, want the core's %q: a client is not told that a member is missing (R-REPO-020)",
+				rc.Name, got, partialStatus)
+		}
+	}
 }
 
 // restrictedMerge is check 5's case of a remote member the caller may not fill (R-AUTHZ-008, endpoints.md Q-EP-97), derived from the

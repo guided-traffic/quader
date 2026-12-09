@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/oci/rows"
@@ -27,7 +29,28 @@ var (
 	deliveredLayer    = []byte("old layer")
 	deliveredManifest = imageManifestBytes(sha(seedConfig), sha(deliveredLayer))
 	seedDigest        = sha(seedManifest)
+	// looseBlob is a blob no manifest references, which the content case of a blob's delete removes.
+	looseBlob = []byte("a blob no manifest references")
+	// kitSession is the upload session the content cases of a session's state, chunk and cancel address.
+	kitSession = uuid.MustParse("0e4b8d38-39a4-4d3e-9c1e-5a0d0f6c2a11")
 )
+
+// sessions binds the host's upload-session port to the host and, when open is set, opens kitSession under the image name "app",
+// so that a content case can address a session the seed started.
+func sessions(open bool) func(h *formattest.Host) error {
+	return func(h *formattest.Host) error {
+		bind(h)
+		up, ok := h.Uploads().(*memSessions)
+		if !ok {
+			return fmt.Errorf("the host's upload-session port is %T, not the fixture's", h.Uploads())
+		}
+		up.h = h
+		if open {
+			up.sessions[kitSession] = &memSession{binding: "app"}
+		}
+		return nil
+	}
+}
 
 // bind gives the twin of the data port the Host it reads items and package rows through.
 func bind(h *formattest.Host) *twin {
@@ -72,7 +95,10 @@ func conformance() formattest.Fixture {
 			{Path: "team/app/_taglist", Want: formats.PathInfo{Kind: formats.PathMetadata, Package: "team/app"}},
 		},
 		Host: func() formattest.HostOptions {
-			return formattest.HostOptions{Data: newTwin(), Resolver: proceedResolver{}}
+			return formattest.HostOptions{
+				Data: newTwin(), Resolver: proceedResolver{},
+				Uploads: &memSessions{sessions: map[uuid.UUID]*memSession{}, partSize: 5 << 20},
+			}
 		},
 		Signatures: signatureCases(),
 		GateCases:  gateCases(),
@@ -108,6 +134,21 @@ func conformance() formattest.Fixture {
 			}},
 			{Name: "tags list of an unknown name", Path: "nothing/tags/list", Status: http.StatusNotFound, Seed: func(h *formattest.Host) error { bind(h); return nil }},
 			{Name: "referrers", Path: "app/referrers/" + digestZero, Seed: func(h *formattest.Host) error { bind(h); return nil }},
+			// The upload session's routes and a blob's delete write no package row, so they are content cases: check 13 holds the
+			// start's and the delete's decision on a path of the image name and their stop at its refusal; the state, a chunk and the
+			// cancel are decided by the route's action alone, before the handler, and the session is the host's (R-OCI-011).
+			{Name: "an upload session's start", Method: http.MethodPost, Path: "app/blobs/uploads/", Status: http.StatusAccepted, Seed: sessions(false)},
+			{Name: "an upload session's state", Path: "app/blobs/uploads/" + kitSession.String(), Status: http.StatusNoContent, Seed: sessions(true)},
+			{
+				Name: "an upload session's chunk", Method: http.MethodPatch, Path: "app/blobs/uploads/" + kitSession.String(),
+				Body: []byte("chunk"), Status: http.StatusAccepted, Seed: sessions(true),
+			},
+			{Name: "an upload session's cancel", Method: http.MethodDelete, Path: "app/blobs/uploads/" + kitSession.String(), Status: http.StatusNoContent, Seed: sessions(true)},
+			{Name: "a blob's delete", Method: http.MethodDelete, Path: "app/blobs/" + sha(looseBlob), Status: http.StatusAccepted, Seed: func(h *formattest.Host) error {
+				bind(h)
+				h.PutItem(BlobPath("app", sha(looseBlob)), "application/octet-stream", looseBlob)
+				return nil
+			}},
 		},
 		OptionNames: optionNames(),
 		Changes: append(changes(), []formattest.ChangeCase{
@@ -209,7 +250,7 @@ func conformance() formattest.Fixture {
 			},
 			Package: "app", Refused: "2.0.0", Kept: "1.0.0",
 			Documents: []string{"app/tags/list"},
-			Artifact:  "app/manifests/2.0.0",
+			Artifact:  "app/manifests/2.0.0", KeptArtifact: "app/manifests/1.0.0",
 			// Check 24 (R-OCI-024, Q-REPO-494): the upstream dropped the tag 2.0.0, whose document the remote holds; the tags list
 			// names it still.
 			Held: &formattest.HeldFixture{

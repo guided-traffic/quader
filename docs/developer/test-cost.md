@@ -1607,7 +1607,7 @@ and d); local seconds [V] are `test/integration/run.sh -json` on the developer w
 | `ocivirtual` (d) | `TestAFirstPushOfANameARemoteMemberServesNeedsTheShadowingDecision` | kept | a push through the virtual repository decides on its deployment target's request (R-OCI-028); the kit's change cases push to a local one | 0.82 |
 | `debvirtual` (d) | `TestR_DEB_029_ALocalMemberCannotShadowTheNamesOfItsRemoteMember` | kept | Debian's answer from the remote member's index rows in PostgreSQL (`ServesName`, Q-REPO-270) and the wait until they exist | 5.45 |
 | `deblocal` (a) | `TestR_AUTHZ_018_OwnershipHoldsForUploadAndCoordinates` | kept | the coordinates of the management API, which no route of the format writes | 1.34 |
-| `ansiblelocal` (a) | `TestR_ANS_007_OwnershipOfAName` | kept | the area's one test with ownership enforced: the first publish's `FirstVersion` lets a deployer claim, which no unit test of Galaxy holds | 1.54 |
+| `ansiblelocal` (a) | `TestR_ANS_007_OwnershipOfAName` | kept, removed in section 22 | the area's one test with ownership enforced: the first publish's `FirstVersion` lets a deployer claim, which no unit test of Galaxy held until check 27 held every format's ownership calls | 1.54 |
 | `ansiblevirtual` (d) | `TestR_ANS_024_AFirstPublishOfANameARemoteMemberServesIsRefusedWithoutManage` | kept | a publish through the virtual repository, a holder of manage passes, a name no remote member serves passes | 0.92 |
 | `ansibleremote` (c) | none | | no write of a remote asks a claim or the shadowing check | |
 
@@ -1666,3 +1666,50 @@ the race detector; `TestR_CUR_010_TheSectionPreviewCountsWhatTheUpstreamTells`: 
 mutation proof, run once and not a test: npm's `ProbeContent` naming no file, NuGet's `.nuspec` handed over as a probe's content, OCI's plan
 without the image's config, Debian's GET of a pool file handed over as a probe, Ansible's `VersionProbe` that reads no version document each
 failed check 28 and no other check; OCI's failed it only once `Fixture.Download` named the config (Q-ARCH-1093).
+
+## 22. The rest of the kit gaps, and the integration twins they cover (2026-12-09)
+
+Checks 5, 17, 23 and 27 of the kit grew by what the areas showed one format at a time: a virtual repository's member that cannot be asked
+(check 5), a lost stored object (check 17), mode `onlyAllowed` and no upstream request for what the rules refuse (check 23), and every
+case's ownership calls, the auto-claim and an undetermined shadowing check without a refusal of its own (check 27)
+([architecture.md](../spec/architecture.md#q-arch-1100--check-23-holds-mode-onlyallowed-and-asks-the-upstream-nothing-for-what-the-rules-refuse)
+Q-ARCH-1100 to Q-ARCH-1102). Content cases of OCI's upload session and blob delete, npm's unpublish of a tarball and Ansible's import
+task let check 13 reach those routes. The tests the step named were read against the checks one by one. CI seconds [V] are the tests' own
+in Test and Release 48339223206 attempt 1; local seconds [V] are `test/integration/run.sh -json` of the seven areas on the developer
+workstation, before and after.
+
+| Area (shard) | Test | Decision | Cover, or what only the area shows | CI seconds [V] |
+|---|---|---|---|---:|
+| `nuget` (a) | `TestR_NUGET_015_ABlockingRuleKeepsAnIDAwayFromTheUpstreamAndLeavesTheServiceIndex` | removed | check 23 of NuGet with no rule and with the package refused, no upstream request ([conformance_test.go](../../internal/formats/nuget/conformance_test.go)); a section's block and the search guard, `TestR_CUR_001_ThePackagesDecision` and `TestR_CUR_002_TheSearchGuard` ([rules_test.go](../../internal/remotecuration/rules/rules_test.go)); the service index the name promised was never asserted | 0.77 |
+| `nuget` (a) | `TestR_CUR_003_ANuGetRemoteInModeOnlyAllowedDeliversTheAllowedVersionOnly` | removed | check 23 of NuGet in mode `onlyAllowed` (the version list, the kept `.nupkg`, the refused one unasked, an ID without a rule); the warning header, `TestR_NUGET_035_AnIDWithoutADeliveredVersionAnswersTheRefusal` ([delivery_test.go](../../internal/formats/nuget/delivery_test.go)) | 1.16 |
+| `ansibleremote` (c) | `TestR_CUR_003_AnAnsibleRemoteInModeOnlyAllowedDeliversTheAllowedVersionOnly` | removed | check 23 of Ansible Galaxy in mode `onlyAllowed`; Galaxy's refusal, `TestR_ANS_047_ACollectionWithoutADeliveredVersionIsRefused` ([delivery_test.go](../../internal/formats/ansible/delivery_test.go)) | 6.24 |
+| `ociremote` (c) | `TestR_CUR_003_AnOCIRemoteInModeOnlyAllowedDeliversTheAllowedTagOnly`, the tags list, the allowed tag's manifest, the refused tag and the image without a rule | removed; the test is `TestR_OCI_038_AnAllowedTagsManifestIsServedByItsDigestAndAReferrersTagFollowsItsSubject` | check 23 of OCI in mode `onlyAllowed`; `DENIED`, `TestR_OCI_038_AManifestByDigestFollowsTheTagsThatNameIt` ([delivery_test.go](../../internal/formats/oci/delivery_test.go)); the manifest by digest and the referrers tag read the stored tags in PostgreSQL and stay | about 0.2 of 1.0 |
+| `npm` (a) | `TestR_CUR_003_…` | kept | step 5a of a running installation, once for every format | |
+| `ansiblelocal` (a) | `TestR_ANS_007_OwnershipOfAName` | removed | check 27's ownership calls over Ansible's "a first publish" and "a later version" ([conformance_test.go](../../internal/formats/ansible/conformance_test.go)); the claim in PostgreSQL and its enforcement, `TestR_AUTHZ_018_OwnershipAtPublish` (area `npm`) | 1.10 |
+| `ansiblelocal` (a) | `TestR_AUTHZ_007_AnsibleActionMap`, "the import task: read" | removed | check 13 over Ansible's content case "an import task" | 0.08 |
+| `oci` (b) | `TestR_AUTHZ_007_OCIActionMap`, "delete: a blob" and the refusals of the upload session to a caller without `deploy` | removed | check 13 over OCI's content cases of the session's start, state, chunk and cancel and of a blob's delete; the route's action before the handler, the enforcement point's walk (`TestTheEnforcementPointThroughTheWholeHandler`) and the dispatcher's coarse check ([dispatcher_test.go](../../internal/api/dispatch/dispatcher_test.go)) | 0.07 and about 0.1 of 0.19 |
+| `oci` (b) | the rest of `TestR_AUTHZ_007_OCIActionMap`'s upload subtest | kept | a session belongs to its starter (the host's session port), its finish, the token service's `push` | |
+| `nuget` (a) | `TestR_AUTHZ_005_PathPatternsDecideTheNuGetProtocolOnCanonicalPaths` | kept | check 13 holds the handler's half (each read and the push named at its canonical path); a pattern stored in PostgreSQL reaching the protocol, the search's count and the token API's refusal are the area's; the subtests with a unit twin weigh about 0.1 of the test's 1.6 | 1.60 |
+| `ansiblevirtual` (d) | `TestR_ANS_023_…` | kept | the one partial merge through a running stack; check 5 holds `Merge` and the `Cache-Status` | |
+| `npm`, `nuget` (a) | the `remote_lost` tests | kept | the lost marks and refills in PostgreSQL; check 17 holds the answer | |
+| `npm` (a) | `TestR_EP_018_ACustomersEndpointOnAVirtualRepositoryWithARemoteMember` ([exposure_virtual_test.go](../../test/integration/npm/exposure_virtual_test.go)) | kept | no exposure check was built: only npm and NuGet narrow a document's versions, and the test also shows the endpoint's refused cache fill and its URLs | 1.17 |
+
+Locally [V], the seven areas whole, all passing, package seconds before → after: npm 186.2 → 190.6, NuGet 89.4 → 81.0, ociremote
+124.8 → 133.5, ansibleremote 39.9 → 27.7, ansiblevirtual 10.5 → 8.1, ansiblelocal 38.4 → 32.6, oci 31.0 → 28.4; the after-run at a
+load average of about 14 to 23, the before-run's load not recorded; npm and ansiblevirtual changed nothing, so their difference is the
+load's. The removed tests' own seconds
+locally: NuGet 0.87 and 0.81, ansibleremote 1.87, ansiblelocal 0.90 and 0.06, oci 0.06 and the upload subtest 0.20 → 0.14, ociremote's
+kept test 0.73 → 0.66.
+
+Per shard per push [I]: a about −3.1 s, b about −0.2, c about −6.4; about 9.7 s in all, against the 45 s the plan estimated from the
+names. A new remote format adds no `onlyAllowed` case to its area (about 1.2 to 6.2 s). Added at the unit tier [V]: the extended checks
+in every format's kit, no measurable time (five runs each, the whole kit before → after: npm 0.17 → 0.18 s, NuGet 0.14 → 0.14, OCI
+0.05 → 0.05, Debian 0.60 → 0.58, Ansible 0.31 → 0.31; Go's 10 ms resolution), with bytes of data; the test format's
+`TestR_CUR_003_KitCheck23` 0.05 to 0.06 s, `TestR_STOR_012_KitCheck17LostContent` 0.03 to 0.10 s,
+`TestR_REPO_020_KitCheck5AMemberThatCannotBeAsked` 0.05 to 0.06 s, and `TestR_AUTHZ_018_KitCheck27` 0.15 to 0.23 → 0.28 to 0.31 s
+(four defects more); under the race detector 0.4, 1.1, 0.4 and 2.2 s. With 25 formats [I]: a few milliseconds a kit. The mutation proof, run once and not a test: npm's version view that
+delivers a refused version, OCI's tags query before its rules, NuGet's lost copy answered `404` (check 23 as well), Ansible's lost object answered `404`, the
+nil `Refusal`'s fallback removed from Ansible, npm's later version claimed as a first, NuGet's first push without its auto-claim, Ansible's
+merge without its `Cache-Status`, NuGet's `Merge` that needs every member, npm's unpublish of a tarball decided with `deploy`, Ansible's
+import task with `deploy`, OCI's upload start decided with `read` and OCI's blob delete past its refusal each failed the extended check; Debian's
+download ahead without the version filter its `VersionProbe` dropped failed check 28.

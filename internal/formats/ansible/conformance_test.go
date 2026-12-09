@@ -6,9 +6,12 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/ansible/ansibletest"
 	"github.com/guided-traffic/quader/internal/formats/ansible/collection/collectiontest"
+	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 )
 
@@ -16,7 +19,6 @@ import (
 // driven through the route, and the checks of the remote and the virtual class and of the client surface are skipped with the reason
 // until their classes join (the kit refuses a skip the format contradicts).
 func conformance(t testing.TB) formattest.Fixture {
-	const noTask = "a task id is random: the import task is read by the ansiblelocal integration test after a publish returned it"
 	versions := []string{"1.0.0", "1.1.0", "2.0.0-beta.1", "2.0.0"}
 	seed := func(vs ...string) func(h *formattest.Host) error {
 		return func(h *formattest.Host) error {
@@ -84,6 +86,8 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Name: "documentation of a version", Path: "v3/collections/acme/tools/versions/1.0.0/docs-blob/", Seed: seed("1.0.0")},
 			{Name: "an unknown collection", Path: "v3/collections/acme/nope/", Status: http.StatusNotFound},
 			{Name: "an unknown task", Path: "v3/imports/collections/6f1c0000-0000-4000-8000-000000000002/", Status: http.StatusNotFound},
+			// A publish's task id is random: the case stores a task of its own, as a publish's commit does (R-ANS-009).
+			{Name: "an import task", Path: "v3/imports/collections/" + kitTask + "/", Status: http.StatusOK, Seed: storeTask},
 			// The kit's host is a local repository, which has no role API: the remote and virtual classes serve the four role
 			// routes, and the remote handlers are proven over HTTP in test/integration/ansibleremote.
 			{Name: "role lookup", Path: "v1/roles/", Status: http.StatusNotImplemented},
@@ -91,7 +95,7 @@ func conformance(t testing.TB) formattest.Fixture {
 			{Name: "role archive", Path: "v1/roles/archives/16/v1.0.0.tar.gz", Status: http.StatusNotImplemented},
 			{Name: "role search", Path: "v1/search/roles/", Status: http.StatusNotImplemented},
 		},
-		NoContent: map[string]string{routeImport: noTask, routeRolesFind: notLocal, routeRoleVersions: notLocal, routeRoleArchive: notLocal, routeRoleSearch: notLocal},
+		NoContent: map[string]string{routeRolesFind: notLocal, routeRoleVersions: notLocal, routeRoleArchive: notLocal, routeRoleSearch: notLocal},
 		Changes: []formattest.ChangeCase{
 			{Name: "a first publish (OnCommit)", Package: "acme.tools", Do: do(publishVersion("1.0.0"))},
 			{Name: "a later version (OnCommit)", Package: "acme.tools", Seed: seed("1.0.0"), Do: do(publishVersion("1.1.0"))},
@@ -169,3 +173,18 @@ func TestR_ARCH_010_Conformance(t *testing.T) {
 
 // FuzzR_ARCH_028_Match: Match never resolves a path that is not clean and never panics.
 func FuzzR_ARCH_028_Match(f *testing.F) { formattest.FuzzMatch(f, New()) }
+
+// kitTask is the id of the import task storeTask stores.
+const kitTask = "6f1c0000-0000-4000-8000-000000000001"
+
+// storeTask stores a completed import task with the id kitTask in the host's twin, as a publish's commit stores one (R-ANS-009).
+func storeTask(h *formattest.Host) error {
+	st, ok := h.FormatData(ID).(*ansibletest.Store)
+	if !ok {
+		return fmt.Errorf("the host's Ansible data port is %T, no twin", h.FormatData(ID))
+	}
+	at := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	return st.CreateTask(context.Background(), nil, rows.Task{
+		ID: kitTask, State: rows.TaskCompleted, RepoID: h.Ref().ID, CreatedAt: at, StartedAt: at, UpdatedAt: at, FinishedAt: at,
+	}, rows.Audit{})
+}

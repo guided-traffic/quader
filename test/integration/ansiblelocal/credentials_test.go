@@ -59,19 +59,3 @@ func TestR_ANS_006_TheCredentialsTheGalaxyClientsSend(t *testing.T) {
 		t.Errorf("the discovery document without a credential: %d", a.Status)
 	}
 }
-
-// TestR_ANS_007_OwnershipOfAName: the first publish of a name claims it, and another principal who holds deploy only is refused
-// (R-ANS-008 step 3, R-AUTHZ-018).
-func TestR_ANS_007_OwnershipOfAName(t *testing.T) {
-	e := newEnvOpts(t, envOpts{cfg: `{"local":{"packageOwnership":"enforce"}}`})
-	e.mustPublish("1.0.0")
-	if a := e.publish(e.tokB, collectiontest.Build(spec("1.1.0")), true); a.Status != 403 {
-		t.Errorf("a second principal publishes a name that is owned: %d %s", a.Status, a.Body)
-	}
-	if a := e.publish(e.tokA, collectiontest.Build(spec("1.1.0")), true); a.Status != 202 {
-		t.Errorf("the owner publishes: %d %s", a.Status, a.Body)
-	}
-	if e.versionRows() != 2 {
-		t.Errorf("rows = %d", e.versionRows())
-	}
-}

@@ -34,6 +34,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
+	rc "github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -277,6 +278,38 @@ const (
 	// GetIsAProbe lets a GET of a remote's tarball hand the host a probe: a client's fetch of a file starts a second download of it.
 	// Check 28 (R-REPO-065).
 	GetIsAProbe Defect = "get-is-a-probe"
+	// MergeNeedsEveryMember lets Merge read a part's position as its index among the parts, as if every member brought one: a merge
+	// whose remote member the core could not ask fails instead of serving the other members' versions. Check 5
+	// (repositories-and-proxy.md R-REPO-020).
+	MergeNeedsEveryMember Defect = "merge-needs-every-member"
+	// DropsPartialMark answers a virtual repository's merged document without the Cache-Status the core's partial merge carries: a
+	// client is not told that a member is missing. Check 5 (R-REPO-020).
+	DropsPartialMark Defect = "drops-partial-mark"
+	// AsksUpstreamBeforeRules lets a GET of a remote's tarball ask the upstream about the file (a HEAD through Remote().Exchange)
+	// before the delivery rules decide it: a file the rules refuse is still asked for. Check 23 (remote-curation.md R-CUR-003,
+	// R-CUR-004).
+	AsksUpstreamBeforeRules Defect = "asks-upstream-before-rules"
+	// IgnoresOnlyAllowed lets the package document apply a remote's rules in mode allExceptBlocked alone, as a format that filters what
+	// a rule blocks: in mode onlyAllowed it lists every version and answers a package no rule allows. Check 23 (remote-curation.md
+	// R-CUR-001, R-CUR-003).
+	IgnoresOnlyAllowed Defect = "ignores-only-allowed"
+	// LostAsNotFound answers a tarball whose stored object Serve finds lost (content_unavailable) 404, as a file that does not exist: a
+	// client stops asking for a file a restore or a fill brings back. Check 17 (storage.md R-STOR-012, repositories-and-proxy.md
+	// R-REPO-025).
+	LostAsNotFound Defect = "lost-as-not-found"
+	// ProceedsWithoutRefusal returns the shadowing check's Refusal as the publish's error, so an outcome that refuses without a refusal
+	// of its own (Proceed false, Refusal nil) stores the first version. Check 27 (repositories-and-proxy.md R-REPO-048). It implies
+	// ChecksShadowing.
+	ProceedsWithoutRefusal Defect = "proceeds-without-refusal"
+	// TellsEveryVersionFirst claims every published version with FirstVersion, also one of a package that holds versions: an unclaimed
+	// name's later version passes any holder of the action. Check 27 (authorization.md R-AUTHZ-018 rules 1 and 3).
+	TellsEveryVersionFirst Defect = "tells-every-version-first"
+	// ClaimsWithoutAutoClaim claims a first version without the namespace auto claim. Check 27 (repositories-and-proxy.md R-REPO-023). It
+	// implies ChecksShadowing, whose repositories take claims.
+	ClaimsWithoutAutoClaim Defect = "claims-without-auto-claim"
+	// IgnoresAutoClaimError stores a first version when the namespace auto claim fails. Check 27 (R-REPO-023). It implies
+	// ChecksShadowing.
+	IgnoresAutoClaimError Defect = "ignores-auto-claim-error"
 )
 
 // UndeclaredHeader is the protocol header the defect UndeclaredReplayHeader puts on the package document.
@@ -905,6 +938,9 @@ func (f Format) OnCommit(ctx context.Context, _ formats.Tx, c formats.CommitEven
 	if err != nil {
 		return err
 	}
+	if err := f.claimPublish(ctx, c, pkg); err != nil {
+		return err
+	}
 	if _, err := c.Packages.InsertVersion(ctx, pkg, formats.NewVersion{Version: c.Inspection.Version, LeadItem: &c.Item}); err != nil {
 		return err
 	}
@@ -913,6 +949,28 @@ func (f Format) OnCommit(ctx context.Context, _ formats.Tx, c formats.CommitEven
 	}
 	if created {
 		c.Data.(Store).SetTag(pkg.Name, "latest", c.Inspection.Version)
+	}
+	return nil
+}
+
+// claimPublish decides the ownership of a published version in the commit (authorization.md R-AUTHZ-018): a publish, the first
+// version when the package held no live version; a repository that takes claims claims the first version's namespace as well
+// (repositories-and-proxy.md R-REPO-023).
+func (f Format) claimPublish(ctx context.Context, c formats.CommitEvent, pkg formats.PackageRef) error {
+	live, err := c.Packages.Versions(ctx, pkg)
+	if err != nil {
+		return err
+	}
+	first := len(live) == 0
+	target := formats.Target{Package: pkg.Name, Version: c.Inspection.Version, Path: c.Path.Path, Actions: []formats.Action{formats.ActionDeploy}}
+	if err := c.Packages.Claim(ctx, target, formats.OwnershipWrite{Publish: true, FirstVersion: first || f.has(string(TellsEveryVersionFirst))}); err != nil {
+		return err
+	}
+	if !first || !f.checksShadowing() || f.has(string(ClaimsWithoutAutoClaim)) {
+		return nil
+	}
+	if _, err := c.Packages.AutoClaim(ctx, pkg.Name); err != nil && !f.has(string(IgnoresAutoClaimError)) {
+		return err
 	}
 	return nil
 }
@@ -998,7 +1056,7 @@ func (f Format) document(ctx context.Context, rq *formats.Request, name string) 
 	}
 	// A remote repository's rules (remote-curation.md R-CUR-003): a package they refuse whole answers their refusal, and the
 	// versions they refuse are not listed (kit check 23).
-	if dv := formats.DeliveryView(rq); dv != nil {
+	if dv := formats.DeliveryView(rq); dv != nil && (!f.has(string(IgnoresOnlyAllowed)) || formats.Delivery(rq).Mode() != rc.OnlyAllowed) {
 		if err := formats.Undelivered(rq, name, "", rules.KindDocument); err != nil {
 			return nil, false, err
 		}
@@ -1118,7 +1176,7 @@ func (f Format) docGet(ctx context.Context, rq *formats.Request, w http.Response
 	fetched := false
 	if !found && rq.Repo.Class != formats.Local {
 		// A remote repository without rows of the package answers its upstream's document, a virtual repository the document it merges.
-		if doc, err = f.offLocalDocument(ctx, rq); err != nil {
+		if doc, err = f.offLocalDocument(ctx, rq, w); err != nil {
 			return err
 		}
 		found, fetched = true, true
@@ -1150,11 +1208,14 @@ func (f Format) docGet(ctx context.Context, rq *formats.Request, w http.Response
 
 // offLocalDocument is the package document of a remote repository from its upstream, rewritten, or of a virtual repository as the
 // resolver merged it.
-func (f Format) offLocalDocument(ctx context.Context, rq *formats.Request) ([]byte, error) {
+func (f Format) offLocalDocument(ctx context.Context, rq *formats.Request, w http.ResponseWriter) ([]byte, error) {
 	if rq.Repo.Class == formats.Virtual {
 		m, err := rq.Host.Resolver().Metadata(ctx, rq, rq.Path, f.Classify(rq.Path), "")
 		if err != nil {
 			return nil, err
+		}
+		if m.CacheStatus != "" && !f.has(string(DropsPartialMark)) {
+			w.Header().Set("Cache-Status", m.CacheStatus) // a partial merge says so (R-REPO-020)
 		}
 		return m.Bytes, nil
 	}
@@ -1212,6 +1273,11 @@ func (f Format) tarballGet(ctx context.Context, rq *formats.Request, w http.Resp
 	if err := rq.Host.Authorize(ctx, rq, t); err != nil && !f.has(string(ServesAfterRefusal)) {
 		return err
 	}
+	if f.has(string(AsksUpstreamBeforeRules)) && rq.Repo.Class == formats.Remote {
+		if resp, err := rq.Host.Remote().Exchange(ctx, rq, formats.Exchange{Method: http.MethodHead, Path: rq.Path.Path}); err == nil {
+			_ = resp.Body.Close()
+		}
+	}
 	// The serve point of a remote repository decides its rules (R-CUR-003 point 2); the test format, which serves its remote's files
 	// from rows, asks them here.
 	if info := f.Classify(rq.Path); info.Package != "" {
@@ -1242,6 +1308,9 @@ func (f Format) tarballGet(ctx context.Context, rq *formats.Request, w http.Resp
 	}
 	err = rq.Host.Items().Serve(ctx, rq, w, it, formats.ServeStored)
 	f.strip(w)
+	if e, ok := errs.As(err); ok && e.Code == errs.CodeContentUnavailable && f.has(string(LostAsNotFound)) {
+		return errs.E(errs.NotFound, errs.CodeNotFound, "The file does not exist.")
+	}
 	if err == nil && f.has(string(GetIsAProbe)) && rq.Repo.Class == formats.Remote {
 		info := f.Classify(rq.Path)
 		rq.Host.Remote().Probed(ctx, rq, formats.Probe{Name: info.Package, Version: info.Version, Files: []formats.Path{rq.Path}})
@@ -1280,7 +1349,8 @@ func (f Format) tarballPut(ctx context.Context, rq *formats.Request, w http.Resp
 // checksShadowing says whether the tarball route asks the shadowing check: ChecksShadowing, or a defect of how it handles the answer.
 func (f Format) checksShadowing() bool {
 	return f.has(string(ChecksShadowing)) || f.has(string(IgnoresShadowRefusal)) || f.has(string(IgnoresShadowCheckError)) ||
-		f.has(string(ShadowWithoutRetryAfter))
+		f.has(string(ShadowWithoutRetryAfter)) || f.has(string(ProceedsWithoutRefusal)) || f.has(string(ClaimsWithoutAutoClaim)) ||
+		f.has(string(IgnoresAutoClaimError))
 }
 
 // shadowCheck is the shadowing check of a first version with ChecksShadowing (R-REPO-048): a name the repository holds no live version
@@ -1301,6 +1371,12 @@ func (f Format) shadowCheck(ctx context.Context, rq *formats.Request, name strin
 		return err
 	case out.Proceed || f.has(string(IgnoresShadowRefusal)):
 		return nil
+	case out.Refusal == nil && f.has(string(ProceedsWithoutRefusal)):
+		return nil
+	case out.Refusal == nil:
+		// An outcome that refuses without a refusal of its own is the wait of an undetermined check (R-REPO-048).
+		return errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable, "Whether a remote repository serves "+name+" is not known yet; retry later.",
+			errs.WithRetryAfter(out.RetryAfter))
 	}
 	if e, ok := errs.As(out.Refusal); ok && e.Kind == errs.Unavailable && f.has(string(ShadowWithoutRetryAfter)) {
 		return errs.E(e.Kind, e.Code, e.Detail)
@@ -1528,6 +1604,11 @@ func (virtualAdapter) Strategy(formats.Path) formats.Strategy { return formats.M
 // document it cannot read; the versions that member holds stay listed (Q-REPO-500).
 func (a virtualAdapter) Merge(ctx context.Context, rq *formats.Request, p formats.Path, parts []formats.MemberDocument) (formats.MergeResult, error) {
 	var res formats.MergeResult
+	for _, d := range parts {
+		if d.Position >= len(parts) && a.f.has(string(MergeNeedsEveryMember)) {
+			return res, errs.E(errs.Internal, errs.CodeInternal, "A member's position names no part of the merge.")
+		}
+	}
 	sorted := append([]formats.MemberDocument(nil), parts...)
 	sort.SliceStable(sorted, func(i, j int) bool {
 		if sorted[i].Tier != sorted[j].Tier {

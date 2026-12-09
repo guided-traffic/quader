@@ -1,0 +1,42 @@
+package testformat_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/guided-traffic/quader/internal/formats/formattest"
+	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
+)
+
+// TestR_STOR_012_KitCheck17LostContent: a download whose stored object is lost answers 503 with Retry-After while the object is missing
+// and 500 when it failed verification, on a local repository and on a remote whose engine cannot fill its lost copy, never the 404 of a
+// file that does not exist and never a byte of the item (storage.md R-STOR-012, repositories-and-proxy.md R-REPO-025, Q-REPO-202). The
+// test format passes check 17, and a tarball route that answers a lost object 404 fails it and no other check. That npm, NuGet, OCI,
+// Debian, Ansible Galaxy, generic and the ClamAV definitions pass it is each format's TestR_ARCH_010_Conformance.
+func TestR_STOR_012_KitCheck17LostContent(t *testing.T) {
+	notInspect := slices.DeleteFunc(formattest.Checks(), func(c formattest.Check) bool { return c == formattest.CheckInspect })
+	base := sharedFixture()
+	t.Run("R-STOR-012 the test format passes check 17", func(t *testing.T) {
+		rep := formattest.EvaluateChecks(testformat.New(), base, formattest.CheckMalware)
+		if got := strings.Join(rep.Result(formattest.CheckMalware).Failures, "\n"); got != "" {
+			t.Fatalf("check 17 fails:\n%s", got)
+		}
+	})
+	t.Run("R-REPO-025 a tarball route that answers a lost object 404 fails check 17 and no other check", func(t *testing.T) {
+		rep := formattest.EvaluateChecks(testformat.With(testformat.LostAsNotFound), base, notInspect...)
+		if failed := rep.Failed(); !slices.Equal(failed, []formattest.Check{formattest.CheckMalware}) {
+			t.Fatalf("failed checks = %v, want [17]:\n%v", failed, rep)
+		}
+		got := strings.Join(rep.Result(formattest.CheckMalware).Failures, "\n")
+		for _, want := range []string{
+			`route tf.tarball.get answered 404 to a missing object, want 503`,
+			`route tf.tarball.get answered 404 to an object that failed verification, want 500`,
+			`the remote's file left-pad/-/left-pad-1.0.0.tgz: route tf.tarball.get answered 404 to a lost copy the engine cannot fill, want 503`,
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("failures do not say %q:\n%s", want, got)
+			}
+		}
+	})
+}

@@ -198,10 +198,16 @@ func TestR_ARCH_009_InMemoryHost(t *testing.T) {
 		}
 		deny := errors.New("owned by another")
 		h = formattest.NewHost(testformat.New(), formattest.HostOptions{
-			Data:  &testformat.MemStore{},
-			Claim: func(formats.Target, formats.OwnershipWrite) error { return deny },
+			Data: &testformat.MemStore{},
+			// The publish's claim passes; the route's tag change, which is no publish, is refused.
+			Claim: func(_ formats.Target, w formats.OwnershipWrite) error {
+				if w.Publish {
+					return nil
+				}
+				return deny
+			},
 		})
-		err = testformat.Publish(ctx, h, "left-pad", "1.0.0") // the route's tag change claims
+		err = testformat.Publish(ctx, h, "left-pad", "1.0.0")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -209,7 +215,7 @@ func TestR_ARCH_009_InMemoryHost(t *testing.T) {
 		if err != nil || resp.Code != http.StatusInternalServerError {
 			t.Fatalf("a refused claim answered %v %v", resp, err)
 		}
-		if cs := h.Claims(); len(cs) != 1 || cs[0].Target.Package != "left-pad" {
+		if cs := h.Claims(); len(cs) != 2 || !cs[0].Write.Publish || cs[1].Write.Publish || cs[1].Target.Package != "left-pad" {
 			t.Fatalf("claims = %v", cs)
 		}
 	})

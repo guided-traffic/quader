@@ -206,6 +206,8 @@ type mergeResolver struct {
 	Resolver
 	va    formats.VirtualAdapter
 	parts []formats.MemberDocument
+	// status is the Cache-Status of the merge; a status marks it partial (check 5's partialMark).
+	status string
 }
 
 // Metadata implements formats.Resolver.
@@ -214,7 +216,7 @@ func (m mergeResolver) Metadata(ctx context.Context, rq *formats.Request, p form
 	if err != nil {
 		return nil, err
 	}
-	return &formats.Merged{Bytes: out.Doc, MergeFingerprint: sha256.Sum256(out.Doc)}, nil
+	return &formats.Merged{Bytes: out.Doc, MergeFingerprint: sha256.Sum256(out.Doc), Partial: m.status != "", CacheStatus: m.status}, nil
 }
 
 // seedOther stores the other package beside a case's seed and holds it to a package row, once per check.

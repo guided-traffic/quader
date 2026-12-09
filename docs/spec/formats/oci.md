@@ -1814,7 +1814,7 @@ Acceptance criteria:
 - Unit (kit checks 22 and 23, milliseconds): each preset's capabilities from its declaration; the tags list without a refused tag; a
   manifest by the digest of a refused tag answers the refusal while a delivered tag's digest is served.
 - Unit (`internal/formats/oci`, milliseconds): the Hub search's fallback when the canned answer is a `404` or does not parse.
-- Integration (area `ociremote`, `TestR_CUR_003_AnOCIRemoteInModeOnlyAllowedDeliversTheAllowedTagOnly`, about 2 s): the allowed tag's
+- Integration (area `ociremote`, `TestR_OCI_038_AnAllowedTagsManifestIsServedByItsDigestAndAReferrersTagFollowsItsSubject`, about 1 s): the allowed tag's
   manifest by its digest is served, and the referrers tag of that manifest is asked upstream while that of a manifest no allowed tag names
   is refused.
 - End-to-end (the leg `oci`, `TestOCICuration_R_CUR_004_…`): `docker pull` of a refused tag through the remote prints the text; the

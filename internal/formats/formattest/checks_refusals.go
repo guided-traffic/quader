@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -15,9 +16,10 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 )
 
-// CheckWriteRefusals is check 27 (authorization.md R-AUTHZ-018, repositories-and-proxy.md R-REPO-048): a write the ownership rule
-// refuses, or the shadowing check refuses or cannot decide, is answered with that refusal in the format's error shape and stores
-// nothing.
+// CheckWriteRefusals is check 27 (authorization.md R-AUTHZ-018, repositories-and-proxy.md R-REPO-023, R-REPO-048): a write the ownership
+// rule refuses, the shadowing check refuses or cannot decide, or the namespace auto claim fails, is answered with that refusal in the
+// format's error shape and stores nothing; and what a write tells the ownership rule (a publish, a first version) and the auto claim is
+// what the name held before it.
 const CheckWriteRefusals Check = 27
 
 // The rules of check 27. Each change case runs once as the fixture states it, and the kit notes whether its requests asked
@@ -26,18 +28,30 @@ const CheckWriteRefusals Check = 27
 //   - a case that asked Claim runs with the claim refused at the commit (403 package_owned_by_other_owner while the early check
 //     allows: another principal's first publish took the name in between), and a case that asked CheckOwnership with both refused;
 //   - a case that asked ShadowCheck runs with the check refusing (403 shadows_remote_package), undetermined (503
-//     shadow_check_unavailable with Retry-After) and failing (an error, no outcome);
+//     shadow_check_unavailable with Retry-After), undetermined without a refusal of its own (an outcome whose Refusal is nil: the format
+//     answers 503 shadow_check_unavailable with the outcome's Retry-After and a detail of its own) and failing (an error, no outcome);
+//   - a case that asked PackageWriter.AutoClaim runs with the auto claim failing (503 database_unavailable);
 //   - the request that met the refusal answers its status in the error shape the format declares (catalog.Facts.Bastion.ErrorShape),
 //     with its code where the shape carries one, its detail, and the Retry-After of a 503; the items, the package rows and their
 //     revisions, the versions and the notifications are after that request as they were before it;
 //   - a format with package names and a route that writes asks Claim in a case, and one whose local repositories take claims
 //     (pinsAndClaims) asks ShadowCheck in a case: a write that never asks has nothing a refusal could stop.
+//
+// And in the run as the fixture states it (authorization.md R-AUTHZ-018 rules 1 and 3, repositories-and-proxy.md R-REPO-023):
+//
+//   - a Claim or a CheckOwnership with FirstVersion names a package that held no live version before the request: any holder of the
+//     action passes an unclaimed name's first version, so a later version told as a first one would pass without manage;
+//   - a Claim of a publish (Publish) of a package that held no live version before the request says FirstVersion: else a holder of
+//     the action who may claim the name is refused its first publish;
+//   - in a format whose local repositories take claims (pinsAndClaims), a first version's publish asks PackageWriter.AutoClaim for its
+//     name in the same request, and no request asks it for a name that held a live version.
 
 // writeRefusal is one way check 27 refuses a write once the case's seed is stored.
 type writeRefusal struct {
 	name string
-	// claim and precheck refuse PackageWriter.Claim and Host.CheckOwnership with ownedByAnother.
-	claim, precheck bool
+	// claim and precheck refuse PackageWriter.Claim and Host.CheckOwnership with ownedByAnother; autoClaim fails
+	// PackageWriter.AutoClaim with autoClaimFailed.
+	claim, precheck, autoClaim bool
 	// shadow answers Resolver.ShadowCheck for the name the format asks about; nil leaves it to the fixture's resolver.
 	shadow func(name string) (formats.ShadowOutcome, error)
 	// applies says whether the case's run as the fixture states it asked what the refusal refuses.
@@ -45,10 +59,25 @@ type writeRefusal struct {
 }
 
 // asked counts what a change case asked once its seed was stored.
-type asked struct{ claims, prechecks, shadows int }
+type asked struct{ claims, prechecks, shadows, autoClaims int }
+
+// ownershipCall is a Claim ("claim"), a CheckOwnership ("precheck") or an AutoClaim ("autoclaim", with the name in t.Package) a run's
+// requests asked, with the request it ran in (0: outside a request).
+type ownershipCall struct {
+	seq  int
+	kind string
+	t    formats.Target
+	w    formats.OwnershipWrite
+}
 
 // shadowWait is the Retry-After of an undetermined shadowing check: R-REPO-048's default when no circuit says how long it stays open.
 const shadowWait = 30 * time.Second
+
+// autoClaimFailed is the error of an auto claim whose transaction could not read the claims (R-REPO-023).
+func autoClaimFailed() *errs.Error {
+	return errs.E(errs.Unavailable, errs.CodeDatabaseUnavailable, "The namespace claims could not be read; retry later.",
+		errs.WithRetryAfter(5*time.Second))
+}
 
 // ownedByAnother is the ownership rule's refusal of a caller who is none of a name's owners (R-AUTHZ-018 rule 1).
 func ownedByAnother() *errs.Error {
@@ -86,6 +115,17 @@ var writeRefusalCases = [...]writeRefusal{
 		applies: func(a asked) bool { return a.shadows > 0 },
 	},
 	{
+		name: "the shadowing check undetermined without a refusal of its own",
+		shadow: func(string) (formats.ShadowOutcome, error) {
+			return formats.ShadowOutcome{Code: errs.CodeShadowCheckUnavailable, RetryAfter: shadowWait, Undetermined: true}, nil
+		},
+		applies: func(a asked) bool { return a.shadows > 0 },
+	},
+	{
+		name: "the auto claim failing", autoClaim: true,
+		applies: func(a asked) bool { return a.autoClaims > 0 },
+	},
+	{
 		name: "the shadowing check failing",
 		shadow: func(string) (formats.ShadowOutcome, error) {
 			return formats.ShadowOutcome{}, errs.E(errs.Unavailable, errs.CodeDatabaseUnavailable,
@@ -104,6 +144,7 @@ type refusalRun struct {
 	armed bool
 	asked asked
 	met   []metRefusal
+	calls []ownershipCall
 }
 
 // metRefusal is a refusal a run handed the format: the request it ran in and the error the answer must carry.
@@ -112,21 +153,32 @@ type metRefusal struct {
 	want *errs.Error
 }
 
-// ask notes a call of kind ("claim", "precheck" or "shadow") and, armed with a refusal of it, records where it was met.
+// ask notes a call of kind ("claim", "precheck", "autoclaim" or "shadow") and, armed with a refusal of it, records where it was met.
 func (rr *refusalRun) ask(kind string, refuse bool, want *errs.Error) bool {
+	return rr.call(ownershipCall{kind: kind}, refuse, want)
+}
+
+// call is ask with what the call named, which an ownership call keeps for the rules of the run as the fixture states it.
+func (rr *refusalRun) call(c ownershipCall, refuse bool, want *errs.Error) bool {
 	seq := rr.h.runningRequest()
 	rr.mu.Lock()
 	defer rr.mu.Unlock()
 	if !rr.armed {
 		return false
 	}
-	switch kind {
+	switch c.kind {
 	case "claim":
 		rr.asked.claims++
 	case "precheck":
 		rr.asked.prechecks++
+	case "autoclaim":
+		rr.asked.autoClaims++
 	case "shadow":
 		rr.asked.shadows++
+	}
+	if c.kind != "shadow" {
+		c.seq = seq
+		rr.calls = append(rr.calls, c)
 	}
 	if refuse {
 		rr.met = append(rr.met, metRefusal{seq: seq, want: want})
@@ -150,6 +202,10 @@ func (s refusingResolver) ShadowCheck(ctx context.Context, rq *formats.Request, 
 	if err == nil {
 		want, _ = errs.As(out.Refusal)
 	}
+	if err == nil && out.Refusal == nil && !out.Proceed {
+		// No refusal of its own: the format answers the wait in its own words (an empty detail is not compared).
+		want = errs.E(errs.Unavailable, errs.CodeShadowCheckUnavailable, "", errs.WithRetryAfter(out.RetryAfter))
+	}
 	if s.rr.ask("shadow", true, want) {
 		return out, err
 	}
@@ -163,9 +219,9 @@ func (r *run) refusalHost(rr *refusalRun) *Host {
 	if r.fx.Host != nil {
 		o = r.fx.Host()
 	}
-	claim, precheck := o.Claim, o.Precheck
+	claim, precheck, autoClaim := o.Claim, o.Precheck, o.AutoClaim
 	o.Claim = func(t formats.Target, w formats.OwnershipWrite) error {
-		if e := ownedByAnother(); rr.ask("claim", rr.r.claim, e) {
+		if e := ownedByAnother(); rr.call(ownershipCall{kind: "claim", t: t, w: w}, rr.r.claim, e) {
 			return e
 		}
 		if claim != nil {
@@ -174,13 +230,22 @@ func (r *run) refusalHost(rr *refusalRun) *Host {
 		return nil
 	}
 	o.Precheck = func(t formats.Target, w formats.OwnershipWrite) error {
-		if e := ownedByAnother(); rr.ask("precheck", rr.r.precheck, e) {
+		if e := ownedByAnother(); rr.call(ownershipCall{kind: "precheck", t: t, w: w}, rr.r.precheck, e) {
 			return e
 		}
 		if precheck != nil {
 			return precheck(t, w)
 		}
 		return nil
+	}
+	o.AutoClaim = func(name string) (formats.AutoClaimResult, error) {
+		if e := autoClaimFailed(); rr.call(ownershipCall{kind: "autoclaim", t: formats.Target{Package: name}}, rr.r.autoClaim, e) {
+			return formats.AutoClaimResult{}, e
+		}
+		if autoClaim != nil {
+			return autoClaim(name)
+		}
+		return formats.AutoClaimResult{Reason: "disabled"}, nil
 	}
 	res := o.Resolver
 	if res == nil {
@@ -201,12 +266,15 @@ func (r *run) writeRefusals() {
 			continue // check 9 reports a case without a Do
 		}
 		base := &refusalRun{}
-		if _, _, err := r.refusalCase(c, base); err != nil {
+		h, before, err := r.refusalCase(c, base)
+		if err != nil {
 			continue // check 9 reports a case that fails as the fixture states it
 		}
+		r.judgeOwnershipCalls(c, h, before, base.calls)
 		total.claims += base.asked.claims
 		total.prechecks += base.asked.prechecks
 		total.shadows += base.asked.shadows
+		total.autoClaims += base.asked.autoClaims
 		for _, v := range &writeRefusalCases {
 			if v.applies(base.asked) {
 				r.refusedCase(c, v)
@@ -302,7 +370,7 @@ func (r *run) judgeRefusalAnswer(what string, a answer, want *errs.Error) {
 	case err != nil:
 		r.failf("%s: route %q answers %q, which is not the declared error shape %s: %v; the client prints the reason of a refusal from that shape (catalog.Facts.Bastion.ErrorShape, R-BAS-095)",
 			what, a.route, a.rec.Body.String(), shape, err)
-	case got.Code != "" && got.Code != want.Code, got.Detail != want.Detail:
+	case got.Code != "" && got.Code != want.Code, want.Detail != "" && got.Detail != want.Detail:
 		r.failf("%s: route %q answers the code %q and the detail %q in the shape %s, want %q and %q: the client is told why the write was refused",
 			what, a.route, got.Code, got.Detail, shape, want.Code, want.Detail)
 	}
@@ -406,4 +474,60 @@ func (s heldState) changes(after heldState) []string {
 		out = append(out, fmt.Sprintf("%d notifications of a committed transaction", n))
 	}
 	return out
+}
+
+// judgeOwnershipCalls holds what the requests of a change case, run as the fixture states it, told the ownership rule and the auto claim
+// to what each named package held before the request (R-AUTHZ-018 rules 1 and 3, R-REPO-023).
+func (r *run) judgeOwnershipCalls(c ChangeCase, h *Host, before heldState, calls []ownershipCall) {
+	held := func(seq int) heldState {
+		if a, ok := h.answerOf(seq); ok && seq != 0 {
+			return a.before
+		}
+		return before
+	}
+	where := func(seq int) string {
+		if a, ok := h.answerOf(seq); ok && seq != 0 {
+			return fmt.Sprintf("route %q", a.route)
+		}
+		return "the change"
+	}
+	autoClaimed := map[int]map[string]bool{}
+	for _, call := range calls {
+		if call.kind == "autoclaim" {
+			if autoClaimed[call.seq] == nil {
+				autoClaimed[call.seq] = map[string]bool{}
+			}
+			autoClaimed[call.seq][call.t.Package] = true
+		}
+	}
+	what := fmt.Sprintf("change %q", c.Name)
+	for _, call := range calls {
+		name, live := call.t.Package, held(call.seq).live(call.t.Package)
+		asked := map[string]string{"claim": "PackageWriter.Claim", "precheck": "Host.CheckOwnership", "autoclaim": "PackageWriter.AutoClaim"}[call.kind]
+		switch {
+		case call.kind == "autoclaim" && live:
+			r.failf("%s: %s asked %s for %q, which held a live version before the request: the namespace auto claim belongs to a name's first version (R-REPO-023)",
+				what, where(call.seq), asked, name)
+		case call.kind == "autoclaim":
+		case call.w.FirstVersion && live:
+			r.failf("%s: %s asked %s with FirstVersion for %q, which held a live version before the request: any holder of the action passes an unclaimed name's first version, and a name with versions needs manage (R-AUTHZ-018 rules 1 and 3)",
+				what, where(call.seq), asked, name)
+		case call.kind == "claim" && call.w.Publish && !call.w.FirstVersion && !live:
+			r.failf("%s: %s asked %s for a publish of %q without FirstVersion, which held no live version before the request: a holder of the action who may claim the name is refused its first version (R-AUTHZ-018 rule 1)",
+				what, where(call.seq), asked, name)
+		case call.kind == "claim" && call.w.Publish && call.w.FirstVersion && r.d.PinsAndClaims && !autoClaimed[call.seq][name]:
+			r.failf("%s: %s claimed the first version of %q without PackageWriter.AutoClaim in the same request: a repository that takes claims claims the name's namespace with its first version (R-REPO-023)",
+				what, where(call.seq), name)
+		}
+	}
+}
+
+// live says whether the package held a live version (neither trashed nor deleted) in the state.
+func (s heldState) live(name string) bool {
+	for v, state := range s.versions {
+		if strings.HasPrefix(v, name+"@") && state == "trashed false deleted false" {
+			return true
+		}
+	}
+	return false
 }

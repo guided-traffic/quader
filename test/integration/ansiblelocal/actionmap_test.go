@@ -12,9 +12,8 @@ import (
 // The action map of R-AUTHZ-007 for the Ansible table of R-ANS-007 (local class), one case per row: a principal who holds exactly the
 // action of the row succeeds, and one who lacks it fails. Ownership is off in the repository, so what is shown is the action and
 // nothing else. The grants are seeded before the replica starts, because its grant index is built from what exists then. The rows of
-// the discovery, the collection, the versions, the download and the publish are check 13 of the kit: the action each route is decided
-// with, and the refusal of it; what stays is the import task, whose kit case finds no task, and the rows of the files API and the
-// management API.
+// the discovery, the collection, the versions, the download, the publish and the import task are check 13 of the kit: the action each
+// route is decided with, and the refusal of it; what stays are the rows of the files API and the management API.
 
 type actors struct{ readOnly, readDeploy, readDelete, readManage, noRead string }
 
@@ -43,17 +42,6 @@ func TestR_AUTHZ_007_AnsibleActionMap(t *testing.T) {
 	e.mustPublish("1.0.0")
 	e.mustPublish("1.1.0")
 
-	t.Run("R-AUTHZ-007 the import task: read", func(t *testing.T) {
-		pub := e.publish(e.tokA, specBytes(spec("1.2.0")), true)
-		u, _ := pub.JSON(t)["task"].(string)
-		path := u[len(u)-len("v3/imports/collections/6f1c0000-0000-4000-8000-000000000002/"):]
-		if r := e.get(a.readOnly, path); r.Status != 200 {
-			t.Errorf("task with read: %d", r.Status)
-		}
-		if r := e.get(a.noRead, path); !refused(r) {
-			t.Errorf("task without read: %d", r.Status)
-		}
-	})
 	t.Run("R-AUTHZ-007 the removal of a version: delete", func(t *testing.T) {
 		file := "/files/" + project + "/" + repo + "/" + archivePath("1.1.0")
 		if r := e.st.Do(e.r, "DELETE", file, a.readDeploy, nil); !refused(r) {

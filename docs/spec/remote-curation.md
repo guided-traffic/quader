@@ -217,17 +217,23 @@ asked at three places, always with the decision of R-CUR-001 on the repository's
   (`repositories.delivery_rules_revision`, R-CUR-006), so a change of the rules is never answered with a document rendered under the old ones.
 - The kit of the format contract holds every format with a remote class to it (check 23, R-CUR-022): with a rule that refuses one version
   of a fixture package, no document of the format lists that version, the version's file answers the refusal with `Cache-Control:
-  no-store`, and a package whose every version is refused answers the refusal at its document.
+  no-store`, and a package whose every version is refused answers the refusal at its document and its file; in mode `onlyAllowed` with
+  one version allowed the documents list that version alone and its file is served, while the other version's file and every document of
+  a package without a rule answer the refusal; and no request the rules refuse asks the upstream anything (a document, a file, an
+  exchange or a query).
 
 Acceptance criteria:
 
-- Unit (kit check 23, `internal/formats/formattest`, milliseconds per format): the three statements above for every format with the class
-  remote, against a host whose rule set refuses `2.0.0` of the fixture's package.
-- Integration, one case per format (areas `npm`, `nuget`, `ociremote`, `deb`, `ansible`, `TestR_CUR_003_…`, about 2 s each, the counting
-  stub upstreams and their corpora): mode `onlyAllowed` with one version allowed; the package document lists that version only; the
-  allowed version's file is fetched and served; the other version's file answers `403 not_allowed_in_repository` and the stub records no
-  request for it; a package without a rule answers the refusal at its document and the stub records no request. For Debian the remote's
-  `InRelease` is the stub's byte for byte, the refused `.deb` answers 403, and the virtual repository's `Packages` lacks its row.
+- Unit (kit check 23, `internal/formats/formattest`, milliseconds per format): the statements above for every format with the class
+  remote, against a host whose rule set refuses `2.0.0` of the fixture's package, refuses the package whole, allows `1.0.0` alone in mode
+  `onlyAllowed`, or names no rule in that mode; the in-memory upstream records every request it answers, and a refused request finds it
+  empty.
+- Integration, step 5a of a running installation (area `npm`, `TestR_CUR_003_…`, about 1 s, the counting stub upstream and its corpus):
+  mode `onlyAllowed` with one version allowed; the package document lists that version only; the allowed version's file is fetched and
+  served; the other version's file answers `403 not_allowed_in_repository` and the stub records no request for it; a package without a
+  rule answers the refusal at its document and the stub records no request. What another format adds is held by kit check 23 and the
+  format's own unit tests; the Debian remote under its virtual repository keeps its case (area `debvirtual`): the remote's `InRelease`
+  is the stub's byte for byte, the refused `.deb` answers 403, and the virtual repository's `Packages` lacks its row.
 - Unit (`internal/signatures/gate`, milliseconds, fakes of the four checks): an infected item that the rules refuse answers
   `malware_found`; an item that the rules refuse with a pending malware scan answers `not_allowed_in_repository` at once.
 
@@ -2833,8 +2839,9 @@ catalogue's (R-ARCH-010).
 - R-CUR-002: no patterns on a remote (`TestR_CUR_002_ARemoteHasNoIncludeOrExcludePatterns`), a blocked package listed and marked
   (`TestR_CUR_002_ABlockedPackageStaysListedAndIsMarkedNotDelivered`), the search guard (`TestR_CUR_002_TheSearchGuard`, NuGet's forwarded
   search), both spellings of a Docker Hub name (`TestR_OCI_038_ARuleOfEitherSpellingDecidesAnOfficialImage`).
-- R-CUR-003: before a fill, at the serve point and in the documents of the five formats (kit check 23; `TestR_CUR_003_…` in `npm`,
-  `nuget`, `ociremote`, `debvirtual` (the Debian remote and its virtual repository), `ansibleremote`).
+- R-CUR-003: before a fill, at the serve point and in the documents of the five formats (kit check 23, in both modes and with no upstream
+  request for a refused one; `TestR_CUR_003_…` in `npm` and `debvirtual` (the Debian remote and its virtual repository), OCI's manifest by
+  digest in `ociremote` (`TestR_OCI_038_AnAllowedTagsManifestIsServedByItsDigestAndAReferrersTagFollowsItsSubject`)).
 - R-CUR-004: the refusal's shapes (kit check 23), the virtual walk and the record (`TestR_CUR_004_AVirtualRepositoryWalksPastARefusingMember`,
   `TestR_CUR_004_TheRefusalsText`).
 - R-CUR-005: the rules' operations (`TestR_CUR_005_WhoReadsWritesAndChecksTheRules`).
@@ -3258,7 +3265,7 @@ rules: those stay versions here, since no client of the legs asks for them on a 
 [paths.go](../../internal/formats/oci/paths.go), `remoteManifestGet` in
 [remote_handlers.go](../../internal/formats/oci/remote_handlers.go), `TagTargets` in
 [store_signatures.go](../../internal/formatdata/oci/store_signatures.go); held by the area `ociremote`
-(`TestR_CUR_003_AnOCIRemoteInModeOnlyAllowedDeliversTheAllowedTagOnly`) and the leg `oci` (`TestOCICuration_R_CUR_004_…`).
+(`TestR_OCI_038_AnAllowedTagsManifestIsServedByItsDigestAndAReferrersTagFollowsItsSubject`) and the leg `oci` (`TestOCICuration_R_CUR_004_…`).
 
 ### Q-CUR-161 · Each format's end-to-end case is the remote's own refusal, an allow and a download ahead; what the clients print is measured
 

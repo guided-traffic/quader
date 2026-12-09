@@ -14,8 +14,9 @@ import (
 
 // TestR_AUTHZ_018_KitCheck27: a write the ownership rule refuses, or the shadowing check refuses or cannot decide, is answered with that
 // refusal in the format's error shape and stores nothing (authorization.md R-AUTHZ-018, repositories-and-proxy.md R-REPO-048). The test
-// format passes check 27 with and without the shadowing check, each of the six defects fails it and no other check, and a fixture whose
-// change cases ask nothing a refusal could stop fails it. That npm, NuGet, OCI, Debian and Ansible Galaxy pass it, and that generic and
+// format passes check 27 with and without the shadowing check, each of the ten defects fails it and no other check, and a fixture whose
+// change cases ask nothing a refusal could stop fails it. The run as the fixture states it holds what a write tells the ownership rule
+// (a publish, a first version) and the namespace auto claim to what the name held before it (R-AUTHZ-018 rules 1 and 3, R-REPO-023). That npm, NuGet, OCI, Debian and Ansible Galaxy pass it, and that generic and
 // the ClamAV definitions skip it, is each format's TestR_ARCH_010_Conformance.
 //
 // As for checks 19 and 20, a variant runs every check but check 6 (Inspect against crafted inputs of gigabytes, which none of the
@@ -57,6 +58,22 @@ func TestR_AUTHZ_018_KitCheck27(t *testing.T) {
 			"R-REPO-048 a route that answers an undetermined shadowing check without the wait", testformat.ShadowWithoutRetryAfter,
 			`with the shadowing check undetermined: route "tf.tarball.put" answers Retry-After "1", want "30"`,
 		},
+		{
+			"R-REPO-048 a route that stores a first version when the shadowing check refuses without a refusal of its own", testformat.ProceedsWithoutRefusal,
+			`with the shadowing check undetermined without a refusal of its own: route "tf.tarball.put" answers 201: the client is told the write succeeded, and the refusal is 503 shadow_check_unavailable`,
+		},
+		{
+			"R-AUTHZ-018 a publish that tells every version the ownership rule as a first one", testformat.TellsEveryVersionFirst,
+			`change "second version of a package (OnCommit)": route "tf.tarball.put" asked PackageWriter.Claim with FirstVersion for "left-pad", which held a live version before the request`,
+		},
+		{
+			"R-REPO-023 a first version claimed without the namespace auto claim", testformat.ClaimsWithoutAutoClaim,
+			`change "publish through the route (OnCommit)": route "tf.tarball.put" claimed the first version of "left-pad" without PackageWriter.AutoClaim in the same request`,
+		},
+		{
+			"R-REPO-023 a first version stored when the namespace auto claim fails", testformat.IgnoresAutoClaimError,
+			`change "publish through the route (OnCommit)" with the auto claim failing: route "tf.tarball.put" answers 201: the client is told the write succeeded, and the refusal is 503 database_unavailable`,
+		},
 	} {
 		t.Run(c.name+" fails check 27 and no other check", func(t *testing.T) {
 			rep := formattest.EvaluateChecks(testformat.With(c.defect), base, notInspect...)
@@ -79,7 +96,8 @@ func TestR_AUTHZ_018_KitCheck27(t *testing.T) {
 		}
 	}
 	t.Run("R-AUTHZ-018 a fixture whose change cases never claim fails check 27", func(t *testing.T) {
-		if got := check27(testformat.New(), without("tag change (Admin route)")); !strings.Contains(got, "no change case asked PackageWriter.Claim") {
+		got := check27(testformat.New(), without("tag change (Admin route)", "publish through the route (OnCommit)", "second version of a package (OnCommit)"))
+		if !strings.Contains(got, "no change case asked PackageWriter.Claim") {
 			t.Fatalf("check 27 does not say so:\n%s", got)
 		}
 	})

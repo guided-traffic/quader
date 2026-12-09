@@ -71,6 +71,9 @@ type HostOptions struct {
 	Claim func(formats.Target, formats.OwnershipWrite) error
 	// Precheck decides Host.CheckOwnership, the read-only early form of Claim; nil allows.
 	Precheck func(formats.Target, formats.OwnershipWrite) error
+	// AutoClaim decides PackageWriter.AutoClaim, the namespace auto claim of R-REPO-023; nil answers that nothing was created
+	// ("disabled").
+	AutoClaim func(name string) (formats.AutoClaimResult, error)
 	// Remote and Resolver are the engines; nil answers "not supported", as the
 	// production Host does until an engine is bound.
 	Remote   formats.RemoteFetcher
