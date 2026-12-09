@@ -172,7 +172,7 @@ Principal kinds and their reference syntax in this page's API:
 | UI session of user `u` | `user:u` plus every group of `u`; carries the project roles of `u`; internal unless `u` is external (R-AUTHZ-030, R-AUTH-044) |
 | Personal access token (`qdr_pat_`) of `u` | the same, resolved when the token is used; carries the project roles of `u` within its scope |
 | Service-account token (`qdr_sat_`) of `s` | `sa:s` plus every group of `s` (a project's account has none). Internal (R-AUTHZ-030); never a project role. |
-| CI token (`qdr_cit_`) | `ci:<issuer>/<m>` for every mapping `m` recorded as the token's mapping at exchange, plus the groups those mappings list, by principal ID (R-CI-013); the token additionally carries its frozen inline grants and, from P1, the service accounts of R-CI-024. A fork's pipeline gets no CI token at all ([ci-federation.md](ci-federation.md) R-CI-012). Internal (R-AUTHZ-030). |
+| CI token (`qdr_cit_`) | `ci:<issuer>/<m>` for every mapping `m` recorded as the token's mapping at exchange, plus the groups those mappings list, by principal ID (R-CI-013); the token additionally carries its frozen inline grants and the claim groups and live service accounts of R-CI-024, each contribution bounded by its triggering user where its mapping names one ([Q-AUTHZ-421](#q-authz-421--the-triggering-user-bounds-each-contribution-it-is-frozen-for)). Internal by [Q-AUTHZ-423](#q-authz-423--a-bound-ci-token-is-internal-only-through-an-internal-user-and-never-narrows-a-public-read). A fork's pipeline gets no CI token at all ([ci-federation.md](ci-federation.md) R-CI-012). |
 | Client certificate on an endpoint with `auth.client_certificates` ([endpoints.md](endpoints.md) R-EP-010) | none: the certificate subject below, which reads by its fixed rule only |
 | A link (`qdr_lnk_`) in the path of `/files/-/<link>/<name>` ([storage.md](storage.md) R-STOR-113) | none: the link subject, which reads its one file by its fixed rule only (R-AUTHZ-044) |
 | No credential | none: the subject `anonymous`, which reads only what a `public` level admits, on an endpoint that admits requests without a credential (R-AUTHZ-003) |
@@ -1571,8 +1571,11 @@ R-CI-020). This requirement fixes how the evaluator treats a CI token:
 - **Rights.** The union of: policies whose entries name one of the token's mappings
   (`ci:<issuer>/<mapping>` or, for a project's tier, `ci:<issuer>/<projectKey>/<mapping>`; the mappings recorded at
   exchange, R-AUTHZ-002); policies naming the groups those mappings list; the frozen inline
-  grants of the issuance record; and from P1 the service accounts of R-CI-024. This union is
-  narrowed, where configured, by the triggering user's own rights at use time (R-CI-024, P1).
+  grants of the issuance record; and, of a system-tier contribution, its claim groups, its service accounts that are active now
+  with their groups and their grants on their own repository, read only under `DerivedReadOnly` (R-CI-024, Q-CI-100). The union
+  is formed per contribution, and a contribution whose mapping names a triggering user allows an action only where that user's
+  own decision allows it at use time ([Q-AUTHZ-421](#q-authz-421--the-triggering-user-bounds-each-contribution-it-is-frozen-for),
+  [Q-AUTHZ-422](#q-authz-422--the-bound-is-the-users-whole-decision-on-the-same-coordinate)).
 - **Inline grants are resource sets.** Each rendered inline grant MUST have the shape of
   R-AUTHZ-004 and R-AUTHZ-005 (selectors, `packages` or `paths`, `actions`) plus its `ownership`
   value, so the same matcher evaluates policies, scopes and CI grants. The selectors of a system-tier grant are those
@@ -1700,13 +1703,15 @@ func Allowed(sub Subject, idx *Index, a Action, c Coordinate) bool {
     if !sub.Scope.Admits(a, c) {                                    // ceiling, R-AUTHZ-013
         return false
     }
-    if !granted(sub, idx, a, c) {
+    if sub.CI != nil {                                              // R-CI-024, Q-AUTHZ-421: per contribution
+        for _, k := range sub.CI.Contributions {
+            if grantedBy(k, idx, a, c) && (k.User == "" || Allowed(sub.UserOf(k), idx, a, c)) {
+                return true                                         // the user's whole decision, Q-AUTHZ-422
+            }
+        }
         return false
     }
-    if sub.TriggeringUser != nil {                                  // P1, R-CI-024: narrows only
-        return granted(sub.TriggeringUser, idx, a, c)
-    }
-    return true
+    return granted(sub, idx, a, c)
 }
 
 func granted(sub Subject, idx *Index, a Action, c Coordinate) bool {
@@ -1722,7 +1727,27 @@ func granted(sub Subject, idx *Index, a Action, c Coordinate) bool {
             }
         }
     }
-    for _, g := range sub.CIInlineGrants {                          // frozen at exchange, R-CI-013
+    return false
+}
+
+// grantedBy is what one contribution of a CI token gives (R-AUTHZ-014, R-CI-013, R-CI-024).
+func grantedBy(k Contribution, idx *Index, a Action, c Coordinate) bool {
+    ids := append([]ID{k.Mapping}, k.Groups...)                     // the mapping and the groups it lists
+    if k.Tier == System && (!k.DerivedReadOnly || a == Read) {      // Q-CI-100
+        ids = append(ids, k.ClaimGroups...)                         // frozen at exchange
+        for _, sa := range idx.ActiveNow(k.ServiceAccounts) {       // read by the stage, Q-AUTH-666
+            ids = append(ids, sa.ID)
+            ids = append(ids, sa.Groups...)
+        }
+    }
+    for _, p := range ids {
+        for _, g := range idx.Grants(c.Repo.ID, p) {
+            if g.Actions.Has(a) && g.Resources.Matches(c) {
+                return true
+            }
+        }
+    }
+    for _, g := range k.InlineGrants {                              // frozen at exchange, R-CI-013
         if g.Actions.Has(a) && g.Resources.Covers(c.Repo) && g.Resources.Matches(c) {
             return true
         }
@@ -3387,7 +3412,7 @@ Fields of `authz.decision`:
 | `deny.unauthenticated` | No credential, and no `public` level admits the request |
 | `deny.no-grant` | No grant for the action |
 | `deny.scope` | A grant exists, but the token scope excludes it |
-| `deny.triggering-user` | P1: the triggering user lacks the action (R-CI-024) |
+| `deny.triggering-user` | A contribution gives the action, but every one that does is bound to a triggering user who lacks it (R-CI-024, Q-AUTHZ-424) |
 | `deny.virtual-gate` | No `read` on the virtual repository |
 | `deny.anonymous-partial-virtual` | Anonymous caller; a member's artifacts are not `public` |
 | `deny.unlisted` | A level reads the repository, which is unlisted, and not this listing; answered `404` (R-AUTHZ-035 rule 10) |
@@ -8257,6 +8282,85 @@ revisits it when the owner asks a manager to grant more than it holds.
 `GetAuthzMe` and `ValidatePermissionPolicy` in [authz_api.go](../../internal/api/v1/authz_api.go); the screens
 [policy-editor.ts](../../web/src/app/features/permissions/policy-editor.ts),
 [project-policies.ts](../../web/src/app/features/projects/project-policies.ts), [navigation.ts](../../web/src/app/core/navigation.ts).
+
+### Q-AUTHZ-421 · The triggering user bounds each contribution it is frozen for
+
+Status: **Decided by the development agent on 2026-12-09**, when R-CI-024's evaluator was built; it stands until the owner objects.
+
+Context: R-CI-024 intersects "the mapping's grant" with the triggering user's own permissions. A CI token unites the contributions of
+several mappings (one per tier, R-CI-007), and only some of them may name a triggering user; R-AUTHZ-014's pseudocode had one bound for
+the whole token.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Per contribution (chosen) | A contribution allows an action when it gives it and, if bound, its user allows it; the token allows when any contribution allows | The bound narrows exactly the mapping that asked for it; a system mapping without one is not cut by a project mapping that has one | One more question per bound contribution |
+| (b) The whole token | One bound for the union | Simple | A project Owner's mapping would narrow what the system administrators' mapping gives the same job |
+| (c) Only the derived grants | The bound applies to the service accounts and claim groups | — | The mapping's own grants, the case R-CI-024's criterion names, would stay unbounded |
+
+**Choice:** (a). The bound applies to everything the contribution gives: its policies, listed groups, inline grants, claim groups and
+service accounts. A disabled, deleted or unknown user allows nothing, so a bound contribution of such a user gives nothing at use time.
+**Rationale:** the tiers stay independent (R-CI-007); the bound only narrows. The development agent would revisit it if an
+administrator asks one mapping's bound to cover the whole token.
+**Applied:** R-AUTHZ-014, R-CI-024; `ciGrantedBy`, `userAllows` and `ciGrantsAt` of [ci.go](../../internal/authz/ci.go), `allowedAction`
+of [decide.go](../../internal/authz/decide.go); `TestR_CI_024_TheTriggeringUserBoundsEachContributionItIsFrozenFor`.
+
+### Q-AUTHZ-422 · The bound is the user's whole decision on the same coordinate
+
+Status: **Decided by the development agent on 2026-12-09**, when R-CI-024's evaluator was built; it stands until the owner objects.
+
+Context: "the user's own permissions" can be read as the user's grants alone or as everything that decides for the user.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The user's whole decision (chosen) | The evaluator decides the same action on the same coordinate for the user: grants, groups, project roles, capabilities, levels, the external flag, under the request's endpoint and Bastion, without a scope and without a CI part | A job can do what its person could do there, no more; one decision procedure, no second rule set | A user's capability (`content:bypass`) lets the bound pass; it never adds to what the contribution gives |
+| (b) The user's grants only | Policies of the user and its groups | Narrower | A project Developer, who deploys through a role and holds no grant, could never deploy through a job |
+| (c) Grants and roles, no capabilities | — | — | A second evaluator that drifts from the first |
+
+**Choice:** (a). The answers are kept per token's grant set and coordinate (without the version, which only the endpoint's exposure
+reads and the request's own decision applied), so a listing asks each user once per row. The user is the stage's read of the request
+(Q-AUTH-666), never the token's cache.
+**Rationale:** the bound is "what the person could do here", which only the evaluator answers. An administrator as the triggering user
+gives a job exactly the mapping's grant and no capability of the administrator. The development agent would revisit the capability
+pass if an owner wants an administrator's job narrowed beyond the mapping.
+**Applied:** R-CI-024; `boundUser`, `userAnswers` and `userAllows` of [ci.go](../../internal/authz/ci.go).
+
+### Q-AUTHZ-423 · A bound CI token is internal only through an internal user and never narrows a public read
+
+Status: **Decided by the development agent on 2026-12-09**, when R-CI-024's evaluator was built; it stands until the owner objects.
+
+Context: a CI token is internal (R-AUTHZ-030), so it reads `internal` repositories. A bound token whose user is external, or gone, would
+read through the level what its person cannot.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Internal when a contribution is unbound or bound to an active internal user; a `public` read is never bound (chosen) | The bound turns the status off and never on; R-AUTHZ-035's public read needs no credential, so no bound narrows it | A job reads no more by a level than its person; public stays public | A bound token of an external user loses `internal` reads its mapping's grants would not give |
+| (b) Always internal | As before | Simple | An external person's job reads every internal repository |
+| (c) Bound reads by level too | — | — | Narrows a public read, which needs no credential (R-AUTHZ-035) |
+
+**Choice:** (a).
+**Rationale:** the level is a grant of its own; the bound has to reach it, and only where a credential matters.
+**Applied:** R-AUTHZ-030, R-AUTHZ-035, R-CI-024; `Internal` and `ciInternal` of [visibility.go](../../internal/authz/visibility.go).
+
+### Q-AUTHZ-424 · A bound contribution takes no fast path, is never the user's ownership and names no user
+
+Status: **Decided by the development agent on 2026-12-09**, when R-CI-024's evaluator was built; it stands until the owner objects.
+
+Context: the evaluator answers listings and the read of a whole repository by shortcuts over a token's contributions, package
+ownership counts the identities a token writes with (R-AUTHZ-018), and an explanation names the sources of a decision (R-AUTHZ-029).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Shortcuts only for unbound contributions, the user never an owner identity, the refusal `deny.triggering-user` without the user (chosen) | A bound contribution is decided per coordinate; the job writes as its mapping and repository, not as its person; an explanation says the bound refused | The shortcuts cannot skip the bound; a person who leaves keeps no names; an explanation does not reveal who triggered a job | A listing of a bound token decides each row |
+| (b) The user as an owner identity | Names follow the person | — | A job would claim names for a person who never published |
+| (c) Name the user in the explanation | More detail | — | The issuance record is where an administrator reads the person (Q-CI-107) |
+
+**Choice:** (a). `deny.triggering-user` is the reason when a contribution gives the action and every one that does is bound to a
+user who lacks it.
+**Rationale:** each shortcut is a decision; the bound must hold in all of them. The development agent would revisit the per-row cost if
+a measurement shows bound tokens' listings slow.
+**Applied:** R-AUTHZ-018, R-AUTHZ-029, R-CI-024; `ciReadShape`, `ciActsEverywhere`, `ciReadsByPath`, `ciWriteOf` and `ciIdentities` of
+[ci.go](../../internal/authz/ci.go), `ReasonTriggeringUser` of [errors.go](../../internal/authz/errors.go), the grant step of
+[explain.go](../../internal/authz/explain.go).
 
 ### Q-AUTHZ-425 · The kit holds every protocol route to the action of its row
 

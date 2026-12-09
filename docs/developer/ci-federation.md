@@ -923,7 +923,7 @@ project or groups).
 | Test | Tier | Time, data |
 |---|---|---|
 | `TestR_CI_023_*` of [claims/delegation_test.go](../../internal/ci/claims/delegation_test.go) | unit | milliseconds; the pin, the selectors, the actions, policies and groups, the lifetime, `BoundsWiden`, the bundle |
-| `TestR_CI_023_TheTierParameter`, `TestR_CI_024_TheDerivedGrantKindsAreRefusedUntilBuilt` of [ci_delegations_api_test.go](../../internal/api/v1/ci_delegations_api_test.go); the `ciDelegation` cases of `TestR_API_008_ParseRequirementForms` | unit | milliseconds |
+| `TestR_CI_023_TheTierParameter` of [ci_delegations_api_test.go](../../internal/api/v1/ci_delegations_api_test.go); the `ciDelegation` cases of `TestR_API_008_ParseRequirementForms` | unit | milliseconds |
 | `TestR_AUTHZ_025_AMappingOfTheManagersCIDelegationIsItsOwn` of [delegate_test.go](../../internal/authz/delegate_test.go) | unit | milliseconds |
 | `TestR_CI_023_ADelegateManagesTheMappingsOfItsDelegation` of [delegations_test.go](../../test/integration/ci/delegations_test.go) | integration, one web replica | about 6 s on an idle host; three npm repositories, two packages of a few hundred bytes, one exchange: both acceptance criteria, the admission, the delegate's read of its delegation with the issuer's profile, the 403s, the policy entry, the narrowing, the delete and a deleted delegate |
 | the screens: [ci-delegation-screens.spec.ts](../../web/src/app/features/ci/ci-delegation-screens.spec.ts), the delegate's routes of [ci-routes.spec.ts](../../web/src/app/features/ci/ci-routes.spec.ts) | web unit, against the fakes | about a second; the tab, the delete's question, the form with its 409 and 422, the side bar's entry, the delegate's page, editor (its 403 at every member) and claim tester, a delegated row of the issuer's list |
@@ -931,13 +931,11 @@ project or groups).
 ## R-CI-024 package P1: the model and the save rules
 
 [R-CI-024](../spec/ci-federation.md#r-ci-024--grants-derived-from-the-jobs-subject), decisions Q-CI-99 to Q-CI-104. P1 adds
-`triggering_user`, `service_accounts` and `groups_from_claim` to `claims.Spec`, checks them at the save and stores them; nothing
-reads them at the exchange or the evaluator yet, so `decodeMapping` of [ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go)
-refuses the three members with `400` until the API package lifts the guard.
+`triggering_user`, `service_accounts` and `groups_from_claim` to `claims.Spec`, checks them at the save and stores them.
 
 ```mermaid
 flowchart LR
-  body[mapping body] -->|guard: 400| api[decodeMapping]
+  body[mapping body] --> api[decodeMapping] --> svc
   svc[MappingService.check] --> rules[claims.Check: checkDerived]
   rules -->|tier, provider, claim, allowed| r422[422 at the member]
   rules -->|DerivedWriteRule fails| warn[warning derived_grants_read_only]
@@ -960,7 +958,7 @@ flowchart LR
 
 ### What the other packages rely on
 
-- **The bundle is version 5.** A contribution may carry `triggeringUser` (a user ID), `serviceAccounts` and `claimGroups` (principal
+- **The bundle is version 6.** A contribution may carry `triggeringUser` (a user ID), `serviceAccounts` and `claimGroups` (principal
   IDs, at most 64 claim groups) and `derivedReadOnly`; `Frozen.Check` holds the tier table of Q-CI-99 for them.
 - **The write rule is one call.** The exchange computes `DerivedReadOnly` as `claims.DerivedWriteRule(facts, input) != nil` from the
   mapping and issuer it reads; the save's warning uses the same call.
@@ -974,14 +972,12 @@ flowchart LR
 |---|---|---|
 | `TestR_CI_024_*`, `TestR_CI_014_ValueRendersEachElementOfAGroupsClaim` of [claims/derived_test.go](../../internal/ci/claims/derived_test.go) | unit | milliseconds; the decode, the tier table, the provider rules, the claim-group rules, the write rule and its warning, the unguarded claim, `value`, the bundle |
 | `TestR_CI_024_TheComparatorOfTheDerivedGrantKinds` of [journal_replay_test.go](../../internal/ci/journal_replay_test.go) | unit | milliseconds; every clause narrows or widens, and a journaled record with the members reads |
-| `TestR_CI_024_TheDerivedGrantKindsAreRefusedUntilBuilt` of [ci_delegations_api_test.go](../../internal/api/v1/ci_delegations_api_test.go) | unit | milliseconds; the guard of each member |
 | `TestR_CI_024_TheMappingServiceStoresServiceAccountsAndChecksLoginProviders` of [derived_model_test.go](../../test/integration/ci/derived_model_test.go) | integration, area `ci`, in process | about 3.3 s; one service account, one project; the name resolution and storage, a deleted account, the project tier's refusal, the configured login provider |
 
 ## R-CI-024 package P2: the exchange
 
 Decisions Q-CI-105 to Q-CI-108. The exchange resolves the derived grants of each selected contribution in its transaction, before
-the bundle is built; the scope counts them; the issuance record lists the ignored claim groups. Nothing reads them at use time yet
-(package P3), so the API's guard of P1 stays.
+the bundle is built; the scope counts them; the issuance record lists the ignored claim groups.
 
 ```mermaid
 flowchart TD
@@ -1009,7 +1005,7 @@ flowchart TD
 | [issuances.go](../../internal/ci/issuances.go), [issuance.go](../../internal/ci/issuance.go) | `Issuance.ClaimGroupsIgnored`; `onlyProject` drops it and the triggering user |
 | [ci_exchange.sql](../../internal/meta/postgres/queries/ci_exchange.sql), [00221_ci_claim_groups_ignored.sql](../../internal/meta/postgres/migrations/00221_ci_claim_groups_ignored.sql) | `CiExchangeTriggeringUser`, `CiExchangeServiceAccounts`, the column `claim_groups_ignored` |
 
-### What P3 relies on
+### What use time relies on
 
 - **The bundle carries IDs, not grants.** `FrozenMapping.TriggeringUser` is the user's principal ID, `ServiceAccounts` the IDs the
   mapping named (their status is not checked at the exchange's freeze), `ClaimGroups` existing groups; the evaluator reads status,
@@ -1027,6 +1023,48 @@ flowchart TD
 | `TestR_CI_024_FreezeAndTheScopeKeepWhatTheExchangeResolved` of [claims/derived_test.go](../../internal/ci/claims/derived_test.go) | unit | milliseconds |
 | `TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase` of [derived_exchange_test.go](../../test/integration/ci/derived_exchange_test.go) | integration, area `ci`, in process | about 3.5 s, most of it the replica's start; two users with identity rows, two groups, one account, rows of bytes; the queries, the migration, the denial detail, the dry run |
 | the subtest of R-CI-024 in `TestR_CI_020_IssuerAndMappingEntriesReplayIntoTheRestoredDatabase` of [journal_ci_replay_test.go](../../test/integration/backup/journal_ci_replay_test.go) | integration, area `backup` | one issuer and one mapping more in the twin; the replay's save rules pass a mapping bound to the triggering user |
+
+## R-CI-024 package P3: use time and the API
+
+Decisions Q-AUTHZ-421 to Q-AUTHZ-424 and Q-AUTH-666. Every request reads the bundle's triggering users and service accounts as they
+are now; the evaluator unites each contribution's grants with its claim groups and live accounts and bounds a contribution by its user's
+own decision. The mapping API takes and shows the three kinds; the issuance record and the dry run show what was derived.
+
+```mermaid
+flowchart LR
+  tok[qdr_cit_ token] --> stage[auth stage: ciPrincipals]
+  stage -->|users, accounts: status, groups, external| sub[Subject.CIPrincipals]
+  sub --> grants[ciGrantsAt: derive, boundUser]
+  grants --> by[ciGrantedBy per contribution]
+  by -->|gives a| bound{bound?}
+  bound -->|no| allow[allow]
+  bound -->|yes| ua[userAllows: the user's evaluate, memoised]
+  ua -->|allow| allow
+  ua -->|deny| refuse[deny.triggering-user]
+```
+
+### Files
+
+| File | Responsibility |
+|---|---|
+| [auth/ci_principals.go](../../internal/auth/ci_principals.go) | `ciPrincipals`: each frozen user and account once through the principal store, its groups when active; not found is left out, a store failure is 503 |
+| [auth/stage.go](../../internal/auth/stage.go), [auth/standing.go](../../internal/auth/standing.go), [auth/explain_subject.go](../../internal/auth/explain_subject.go) | the stage sets `Result.CIPrincipals`; `Standing` and `Reauthenticate` read them again (the latter through `Subject.WithCIPrincipals`); the explanation of a token reads them |
+| [httpserver/principal.go](../../internal/httpserver/principal.go), [app/m1_convert.go](../../internal/app/m1_convert.go), [api/edge/subject.go](../../internal/api/edge/subject.go) | the hand-over of `CIPrincipals` into `authz.Subject` |
+| [authz/ci.go](../../internal/authz/ci.go) | `derive` (claim groups, active accounts and their groups), `boundUser`, `userAllows` with `userAnswers`, `principalsFor`, `accountGrant`, `ciGrantedBy`; the shortcuts skip a bound contribution |
+| [authz/visibility.go](../../internal/authz/visibility.go), [authz/decide.go](../../internal/authz/decide.go), [authz/explain.go](../../internal/authz/explain.go), [authz/ownership_ci.go](../../internal/authz/ownership_ci.go) | `ciInternal`; `deny.triggering-user`; the explanation's step and the names of claim groups and accounts; the IDs an ownership claim names |
+| [ci/claims/derived.go](../../internal/ci/claims/derived.go), [ci/issuers_trust.go](../../internal/ci/issuers_trust.go) | `MaxServiceAccounts` (64); `checkClaimGroupsTx`: an issuer whose mapping takes groups from a claim does not become public |
+| [ci/issuance.go](../../internal/ci/issuance.go), [ci/issuances.go](../../internal/ci/issuances.go), [ci_issuances.sql](../../internal/meta/postgres/queries/ci_issuances.sql) | `IssuanceDerived` (`derivedOf`), `IssuanceGroup.FromClaim`, `setGroups` and one `CiIssuancePrincipalNames` read per page; `onlyProject` keeps only `TriggeringUserBound` |
+| [api/v1/ci_mappings_api.go](../../internal/api/v1/ci_mappings_api.go), [api/v1/ci_issuances_api.go](../../internal/api/v1/ci_issuances_api.go) | `grantsOut` with the three kinds, `evaluateOut` with `claimGroups`, `derivedBody` |
+
+### Tests
+
+| Test | Tier | Time, data |
+|---|---|---|
+| `TestR_CI_024_TheTriggeringUserBoundsEachContributionItIsFrozenFor`, `TestR_CI_024_ServiceAccountsAndClaimGroupsAddTheirLiveGrants` of [ci_derived_test.go](../../internal/authz/ci_derived_test.go) | unit | milliseconds; the bound per contribution, an administrator's bound, a disabled and an unknown user, the levels, the shortcuts and ownership, accounts, a repository's account, claim groups, the read cap |
+| `TestR_CI_024_TheStageReadsTheBundlesUsersAndAccountsNow` of [ci_principals_test.go](../../internal/auth/ci_principals_test.go) | unit, a fake store | milliseconds; one read per principal, not found left out, groups of an active one only |
+| `TestR_CI_024_ARecordNamesItsClaimGroupsUserAndAccounts` of [issuances_test.go](../../internal/ci/issuances_test.go) | unit | milliseconds; `fromClaim`, the names, the project's view |
+| `TestR_CI_024_AMappingBodyCarriesTheDerivedGrantKinds`, `TestR_CI_024_TheDryRunAndTheRecordShowWhatWasDerived` of [ci_mappings_api_test.go](../../internal/api/v1/ci_mappings_api_test.go) | unit | milliseconds; the decode and the read of the three kinds, `claimGroups`, `derived` |
+| the use-time subtests of `TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase` of [derived_exchange_test.go](../../test/integration/ci/derived_exchange_test.go) | integration, area `ci`, in process | part of its run; four npm tarballs of a few hundred bytes: the bound with and without the user's deploy, the read cap, the record's API shape, the refused switch to public, a user disabled while the token lives |
 
 ## The CI entries of the revocation journal
 

@@ -11130,10 +11130,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTH
 
-132 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
+133 questions on [spec/identity-and-authentication.md](spec/identity-and-authentication.md).
 
 <details>
-<summary>Q-AUTH: 132 questions</summary>
+<summary>Q-AUTH: 133 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11266,6 +11266,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTH-663](spec/identity-and-authentication.md#q-auth-663--an-administrator-disables-and-deletes-a-scim-user-and-enables-only-what-an-administrator-disabled) | An administrator disables and deletes a SCIM user, and enables only what an administrator disabled | Decided by the development agent | (a), Q-AUTHZ-69's own rationale: ending sessions and revoking tokens only take access away. | — |
 | [Q-AUTH-664](spec/identity-and-authentication.md#q-auth-664--the-link-rule-defaults-to-the-username) | The link rule defaults to the username | Decided by the development agent | (a) `link_by: username` by default, `external_id_claim` for providers whose tokens carry the directory ID | — |
 | [Q-AUTH-665](spec/identity-and-authentication.md#q-auth-665--the-scim-routes-are-listed-in-the-openapi-document-with-scims-own-bodies-and-errors) | The SCIM routes are listed in the OpenAPI document with SCIM's own bodies and errors | Decided by the development agent | (a) The fifteen SCIM operations in the document with free-form `application/scim+json` bodies, the SCIM error response and `authenticated: true`; the handler admits the connector alone | — |
+| [Q-AUTH-666](spec/identity-and-authentication.md#q-auth-666--a-ci-tokens-triggering-users-and-service-accounts-are-read-with-every-request) | A CI token's triggering users and service accounts are read with every request | Decided by the development agent on 2026-12-09 | (a) The stage reads them with every request, through the principal cache | — |
 | [Q-AUTH-667](spec/identity-and-authentication.md#q-auth-667--at-a-public-login-issuer-a-pending-link-needs-more-than-the-name) | At a public login issuer a pending link needs more than the name | Decided by the development agent on 2026-12-09 | (a) Public issuer: the subject, or a verified address equal to the stored one; private issuer: the name | — |
 | [Q-AUTH-668](spec/identity-and-authentication.md#q-auth-668--scim-links-by-name-only-behind-a-private-login-provider) | SCIM links by name only behind a private login provider | Decided by the development agent on 2026-12-09 | (a) The start-up refuses `auth.scim.link_by: username` when `auth.scim.login_provider` is public; `external_id_claim` stays | — |
 | [Q-AUTH-669](spec/identity-and-authentication.md#q-auth-669--public_issuer-is-true-wherever-users-choose-their-own-names) | `public_issuer` is true wherever users choose their own names | Decided by the development agent on 2026-12-09 | (a) `public_issuer: true` wherever users choose or change their own usernames, a connector of a public service behind a private issuer included | — |
@@ -11274,10 +11275,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-170 questions on [spec/authorization.md](spec/authorization.md).
+174 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 170 questions</summary>
+<summary>Q-AUTHZ: 174 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11448,6 +11449,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-400](spec/authorization.md#q-authz-400--the-shape-of-the-decision-explanation) | The shape of the decision explanation | Decided by the development agent for the permission explainer (2026-12-06, the plan of the explainer and delegated policy management, X1) | — | — |
 | [Q-AUTHZ-401](spec/authorization.md#q-authz-401--who-may-ask-an-explanation-about-whom) | Who may ask an explanation about whom | Decided by the development agent for the permission explainer (2026-12-06, X1) | — | — |
 | [Q-AUTHZ-420](spec/authorization.md#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies) | Delegated policy management is one fixed rule for a project's policies | Decided by the development agent on 2026-12-06 | (b), as the planning round wrote it ([the plan's decisions](projektplan/decisions.md#2026-12-06--the-planning-round-of-the-global-features)): "delegated policy management (R-AUTHZ-025) as project policies with one fixed rule (a manager the project's Owner named may add and remove entries of that policy with at most the actions it holds there, never `manage`, never its own entry; no mode setting; instance-wide policies stay with administrators)". | — |
+| [Q-AUTHZ-421](spec/authorization.md#q-authz-421--the-triggering-user-bounds-each-contribution-it-is-frozen-for) | The triggering user bounds each contribution it is frozen for | Decided by the development agent on 2026-12-09 | (a) Per contribution | — |
+| [Q-AUTHZ-422](spec/authorization.md#q-authz-422--the-bound-is-the-users-whole-decision-on-the-same-coordinate) | The bound is the user's whole decision on the same coordinate | Decided by the development agent on 2026-12-09 | (a) The user's whole decision | — |
+| [Q-AUTHZ-423](spec/authorization.md#q-authz-423--a-bound-ci-token-is-internal-only-through-an-internal-user-and-never-narrows-a-public-read) | A bound CI token is internal only through an internal user and never narrows a public read | Decided by the development agent on 2026-12-09 | (a) Internal when a contribution is unbound or bound to an active internal user; a `public` read is never bound | — |
+| [Q-AUTHZ-424](spec/authorization.md#q-authz-424--a-bound-contribution-takes-no-fast-path-is-never-the-users-ownership-and-names-no-user) | A bound contribution takes no fast path, is never the user's ownership and names no user | Decided by the development agent on 2026-12-09 | (a) Shortcuts only for unbound contributions, the user never an owner identity, the refusal `deny.triggering-user` without the user | — |
 | [Q-AUTHZ-425](spec/authorization.md#q-authz-425--the-kit-holds-every-protocol-route-to-the-action-of-its-row) | The kit holds every protocol route to the action of its row | Decided by the development agent | (a) Check 13 of the kit holds the action | — |
 | [Q-AUTHZ-428](spec/authorization.md#q-authz-428--an-external-caller-issues-no-credential-that-reads-as-internal) | An external caller issues no credential that reads as internal | Decided by the development agent on 2026-12-09 | (a) Refused | — |
 | [Q-AUTHZ-429](spec/authorization.md#q-authz-429--what-an-external-caller-is-told-where-it-cannot-issue) | What an external caller is told where it cannot issue | Decided by the development agent on 2026-12-09 | (a) One code, the reason and whom to ask | — |

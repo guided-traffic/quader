@@ -4,7 +4,7 @@ Status: built in beta phase 5 (2026-11-03) for GitLab: R-CI-001 to R-CI-021 and 
 [ci-federation.md](../developer/ci-federation.md); GitHub, Bitbucket and every other CI system (R-CI-025, R-CI-026, R-CI-031 to
 R-CI-034) by package P1, the issuers available to projects (R-CI-035) by package P2, the CI view (R-CI-036) by package P3, the
 provider connections (R-CI-037) by package P4, the pipeline picker (R-CI-038) by package P5 and the read of every job of an issuer
-(R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07 and its screens on 2026-12-08. R-CI-024 stays P1, and of R-CI-027 the snippet for the delegate who owns a mapping; its snippets of GitLab, GitHub and Bitbucket are built (P1). R-CI-022
+(R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07 and its screens on 2026-12-08. R-CI-024 is built in its server and API on 2026-12-09, its screens stay P1; of R-CI-027 the snippet for the delegate who owns a mapping; its snippets of GitLab, GitHub and Bitbucket are built (P1). R-CI-022
 is withdrawn by the owner
 ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)).
 
@@ -2615,17 +2615,17 @@ of the delegation's tier.
 ### R-CI-024 · Grants derived from the job's subject
 Priority: **P1** · Covers: CIOIDC-012, CIOIDC-010
 
-Not built (checked against the code on 2026-12-09). Package P1 built the model and the save: the three kinds in `claims.Spec`
-and the frozen bundle (`claims.FrozenVersion` 5), the tiers, the save rules and the warning below, the `value` source and the
-`groups` context of R-CI-014, the storage of service accounts by principal ID, and the journal replay's comparator. Package P2
-built the exchange: it resolves the triggering user, the claim groups and `DerivedReadOnly` in its transaction and freezes them
-([Q-CI-105](#q-ci-105--the-exchange-resolves-the-triggering-user-in-its-transaction-and-refuses-per-tier) to
-[Q-CI-108](#q-ci-108--the-exchange-scope-counts-the-derived-principals-the-dry-run-shows-the-claim-groups)), records the ignored
-names in the issuance record, and counts the derived principals in the token's scope; the dry run shows each claim group's outcome.
-The evaluator does not read them yet, so the API still refuses a mapping body that names one with `400` as an unknown member
-(`TestR_CI_024_TheDerivedGrantKindsAreRefusedUntilBuilt`), and no save stores a narrowing that is not in force. Still missing: the
-use-time subject of another principal in the stage and its intersection in every decision of the evaluator, the API members of
-the mapping, the issuance and the dry run, and the screens.
+Built in its server and API on 2026-12-09; the screens are not built. The save checks the three kinds (below), the exchange resolves
+the triggering user, the claim groups and `DerivedReadOnly` in its transaction and freezes their IDs in the bundle
+(`claims.FrozenVersion` 6, [Q-CI-105](#q-ci-105--the-exchange-resolves-the-triggering-user-in-its-transaction-and-refuses-per-tier)
+to [Q-CI-108](#q-ci-108--the-exchange-scope-counts-the-derived-principals-the-dry-run-shows-the-claim-groups)), and every request
+reads the frozen users and accounts as they are now and decides with them
+([authorization.md](authorization.md) Q-AUTHZ-421 to Q-AUTHZ-424, [identity-and-authentication.md](identity-and-authentication.md)
+Q-AUTH-666). The mapping API takes and shows the three kinds, the issuance record shows `derived` and marks a claim group
+`fromClaim`, and the dry run lists `claimGroups`. Tested by `TestR_CI_024_TheTriggeringUserBoundsEachContributionItIsFrozenFor`,
+`TestR_CI_024_ServiceAccountsAndClaimGroupsAddTheirLiveGrants` (unit, [ci_derived_test.go](../../internal/authz/ci_derived_test.go)),
+`TestR_CI_024_TheStageReadsTheBundlesUsersAndAccountsNow` and
+`TestR_CI_024_TheExchangeResolvesTheDerivedGrantsAgainstTheDatabase` (integration).
 
 ```mermaid
 flowchart LR
@@ -2640,13 +2640,28 @@ flowchart LR
   F & G & H --> S["scope: claim groups, active accounts<br/>and their groups,<br/>read only under DerivedReadOnly"]
 ```
 
+At use, each contribution of the bundle decides on its own:
+
+```mermaid
+flowchart LR
+  Q["request: action a<br/>on a repository"] --> C["contribution c"]
+  C --> G{"c gives a?<br/>policies, groups, inline,<br/>claim groups, live accounts"}
+  G -- no --> N["c adds nothing"]
+  G -- yes --> B{"bound to a user?"}
+  B -- no --> Y["c allows a"]
+  B -- yes --> U{"user active and<br/>allowed a here now?"}
+  U -- yes --> Y
+  U -- no --> N
+  Y & N --> O["allowed if any<br/>contribution allows"]
+```
+
 What the save checks ([Q-CI-99](#q-ci-99--each-derived-grant-kind-is-allowed-in-the-tiers-whose-grants-it-matches) to
 [Q-CI-103](#q-ci-103--the-triggering-user-is-named-by-a-configured-login-provider-and-refuses-by-default)), each a 422 with its
 `reason` at the member:
 
 | Kind | system | every-job | project | delegation | Further rules |
 |---|---|---|---|---|---|
-| `service_accounts` | yes | no | no | no | each name exists as a service account, without the `sa:` prefix (`unknown_service_account`) |
+| `service_accounts` | yes | no | no | no | each name exists as a service account, without the `sa:` prefix (`unknown_service_account`); at most 64 (`invalid_value`) |
 | `groups_from_claim` | yes | no | no | no | not on a public issuer (`claim_groups_on_public_issuer`); `claim` a top-level claim name; `template` substitutes `value`; 1 to 256 `allowed` globs, each valid and with a literal character other than `*` and `?` (`claim_groups_allowed_unanchored`) |
 | `triggering_user` | yes | no | yes | yes | `login_provider` names a configured login provider (`unknown_login_provider`) whose issuer equals the CI issuer's (`login_provider_issuer_mismatch`); `if_unknown` is `deny` (the default) or `mapping_only` |
 
@@ -2670,7 +2685,9 @@ which narrows:
   - on a CI issuer with `public_issuer: true` the grant kind is refused with 422
     `claim_groups_on_public_issuer`. On a public instance anyone can create a group under any
     free path and join it, and `slug` maps `a/b` and `a-b` to the same name, so the claim proves
-    nothing about membership in the organization.
+    nothing about membership in the organization. For the same reason an issuer whose mapping holds
+    `groups_from_claim` does not become public: the issuer write answers 422
+    `claim_groups_on_public_issuer` at `/publicIssuer` and lists the mappings.
 
   GitLab includes `groups_direct` only behind the feature flag `ci_jwt_groups_direct` (off by
   default, GitLab 17.3+) and omits it for users in more than 200 groups
@@ -6087,11 +6104,13 @@ service accounts only. A name can be freed and taken again after a delete.
 | (c) The name in the row | No lookup | Simple | A later account of the same name inherits the grant |
 
 **Choice:** (a). The name is the account's principal name: `deploy-bot`, a project's `web/publisher` or a repository's
-`web/npm-internal/publisher` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-020, R-AUTH-046).
+`web/npm-internal/publisher` ([identity-and-authentication.md](identity-and-authentication.md) R-AUTH-020, R-AUTH-046). A mapping
+names at most 64 (`invalid_value` at `/grants/serviceAccounts`, the OpenAPI's `maxItems`; added 2026-12-09 with the evaluator):
+every request of a token reads each account once.
 **Rationale:** the stored ID is what makes the grant follow the account and not its name. The development agent would revisit (b)
 if the API learns to take every principal reference in one form.
 **Applied:** R-CI-024; `resolveServiceAccounts` of [mappings_bind.go](../../internal/ci/mappings_bind.go), `storedGrants`,
-`fillServiceAccountNames`.
+`fillServiceAccountNames`, `MaxServiceAccounts` of [derived.go](../../internal/ci/claims/derived.go).
 
 ### Q-CI-102 · Groups from a claim render each element and need an anchored allow list
 
@@ -6108,11 +6127,15 @@ were what makes `allowed` a real bound, what a template must contain, and how mu
 | (c) Skip elements that fail to render | Tolerant | More groups | A partial outcome, which R-CI-014 rules out |
 
 **Choice:** (a). The rendered name is not escaped: it is compared literally with the globs and the group names and is never a
-pattern. A claim that is neither required nor guarded warns `unguarded_template_claim`.
+pattern. A claim that is neither required nor guarded warns `unguarded_template_claim`. The rule that keeps the kind off a public
+issuer holds for the saved mappings too (added 2026-12-09 with the evaluator): switching `publicIssuer` on answers 422
+`claim_groups_on_public_issuer` at `/publicIssuer` with the names in `mappings` while a mapping of the issuer holds the kind, before
+the pin check of Q-CI-50.
 **Rationale:** each rule closes a way a claim value could reach further than the globs say. The development agent would revisit the
 element limit if a CI system sends larger lists.
 **Applied:** R-CI-014, R-CI-024; `checkClaimGroups` of [derived.go](../../internal/ci/claims/derived.go), `ClaimGroups.Render`,
-`Template.RenderValue` and `UsesValue` of [template.go](../../internal/ci/claims/template.go).
+`Template.RenderValue` and `UsesValue` of [template.go](../../internal/ci/claims/template.go), `checkClaimGroupsTx` of
+[issuers_trust.go](../../internal/ci/issuers_trust.go).
 
 ### Q-CI-103 · The triggering user is named by a configured login provider and refuses by default
 
@@ -6215,14 +6238,17 @@ any length.
 | (b) Every name | Complete | — | A claim can make a record of tens of kilobytes |
 | (c) Only a count | Smallest | — | Says nothing an administrator can act on |
 
-**Choice:** (a). The reasons, in the order they are judged: `public_issuer` (the issuer turned public after the save, which the
-save of the issuer does not refuse), `not_allowed` (no `allowed` glob matches), `invalid_name` (not the group-name pattern of
-R-AUTH-018), `no_such_group`, and `over_limit` (past the 64 groups one contribution carries). A project's view of a record omits the
-ignored names and the triggering user, as Q-CI-52 omits what other tiers gave.
+**Choice:** (a). The reasons, in the order they are judged: `public_issuer` (the issuer is public; the save and the issuer
+write refuse this, so it is the exchange's own check of the same rule), `not_allowed` (no `allowed` glob matches), `invalid_name` (not the group-name pattern of
+R-AUTH-018), `no_such_group`, and `over_limit` (past the 64 groups one contribution carries). The API shows them in the record's
+`derived.claimGroupsIgnored`, beside the triggering user and the service accounts with the names they have now, and marks a group
+only a claim named `fromClaim`. A project's view of a record omits the ignored names, the user and the accounts, as Q-CI-52 omits
+what other tiers gave, and says only whether a kept contribution is bound (`derived.triggeringUserBound`).
 **Rationale:** the record answers why a job got less than expected without holding what the claim controls without bound. The
 development agent would revisit the limit if administrators report it too small.
 **Applied:** R-CI-024, R-CI-020; migration 00221, `ignoredRecord` and `resolveClaimGroups` of
-[exchange_derived.go](../../internal/ci/exchange_derived.go), `onlyProject` of [issuances.go](../../internal/ci/issuances.go).
+[exchange_derived.go](../../internal/ci/exchange_derived.go), `onlyProject` and `setGroups` of [issuances.go](../../internal/ci/issuances.go),
+`derivedBody` of [ci_issuances_api.go](../../internal/api/v1/ci_issuances_api.go).
 
 ### Q-CI-108 · The exchange scope counts the derived principals, the dry run shows the claim groups
 
@@ -6242,7 +6268,7 @@ Open were whether the derived principals count there, and what the dry run (R-CI
 or deleted account is not read and gives nothing. Capabilities, roles and `manage` never count.
 **Rationale:** what the scope lists should be what the token can be granted; the bound is enforced where every request is decided.
 The development agent would revisit the user term if a granted scope that the user's rights cut later confuses callers.
-**Applied:** R-CI-024, R-CI-007, R-CI-019; `CIScope` of [ci_scope.go](../../internal/authz/ci_scope.go), `liveAccounts` and
+**Applied:** R-CI-024, R-CI-007, R-CI-019; `CIScope` of [ci_scope.go](../../internal/authz/ci_scope.go), `liveAccounts` of [exchange_derived.go](../../internal/ci/exchange_derived.go) and
 `CiExchangeServiceAccounts`, `dryRunClaimGroups` of [mappings_evaluate.go](../../internal/ci/mappings_evaluate.go).
 
 ### Q-CI-109 · A GitLab token without `job_project_id` is refused

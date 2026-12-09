@@ -113,7 +113,10 @@ Subject (who, groups, credential scope, MinEpoch)  +  Coordinate (repository, pa
   `DenyVisible` (403), `DenyStale` (503 `authz_stale`), `DenyEpochUnknown` (412 `authz_epoch_unknown`). `Decision.Err()`
   returns the `*errs.Error`; `Decision.Reason` carries the code of R-AUTHZ-029 (`deny.no-grant`, `deny.scope`,
   `deny.virtual-gate`, `deny.anonymous-partial-virtual`, `deny.unlisted`, `deny.exposure`, `deny.endpoint_read_only`, `deny.stale`,
-  `deny.capability`, `deny.unauthenticated`, `deny.populate`, `deny.ownership`, `allow.grant`, `allow.role`).
+  `deny.capability`, `deny.unauthenticated`, `deny.populate`, `deny.ownership`, `deny.triggering-user`, `allow.grant`, `allow.role`).
+  `deny.triggering-user` is a CI token's: a contribution gives the action, and every one that does is bound to a triggering user
+  whose own decision refuses it (`ciGrantedBy` in [ci.go](../../internal/authz/ci.go), R-CI-024; the CI federation page's
+  [use time](ci-federation.md#r-ci-024-package-p3-use-time-and-the-api)).
   `Decision.Err()` answers `deny.populate` with 403 `populate_not_permitted` and `deny.ownership` with 403
   `package_owned_by_other_owner`, which names only the coordinate the caller sent.
 - **Which refusal is which** (`Engine.refusal`): endpoint-read-only is 403; exposure is 404 for every subject; `deny.unlisted`

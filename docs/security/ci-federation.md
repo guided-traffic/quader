@@ -3,8 +3,8 @@
 Status: the issuer record, its read-only configuration form and the signing-key store (work package W1 of
 [ci-federation.md](../developer/ci-federation.md)), the identity mappings with their save-time rules (work package W3), the token exchange (work
 package W4) and the use time of a CI token (work package W5) are built; the other CI systems and the rule for writes where a CI system
-asserts no protection (R-CI-031 to R-CI-034) are built by package P1, the read of every job of an issuer (R-CI-039) by package P7. Their
-gaps are H-2572 to H-2574 below. This page answers three questions: what does Quader trust when it
+asserts no protection (R-CI-031 to R-CI-034) are built by package P1, the read of every job of an issuer (R-CI-039) by package P7, the
+grants derived from the job's subject (R-CI-024) on 2026-12-09. Their gaps are H-2572 to H-2574 and H-2858 to H-2860 below. This page answers three questions: what does Quader trust when it
 trusts a CI issuer, and what can reach or change that trust; what an anonymous caller of the exchange can cause; and what decides what a
 verified job receives.
 
@@ -343,6 +343,9 @@ that contribution only:
 | policies naming the mapping (`ci:<issuer>/<mapping>` of the system tier, `ci:<issuer>/<projectKey>/<mapping>` of a project's tier) | their grants, live: removing the mapping from a policy ends the right on every replica within the bound of R-AUTHZ-028 | a project tier is granted by its project's own policies only |
 | groups the mapping lists | the grants of those groups, by principal ID, live: a group deleted since gives nothing, one created again under the name is not listed | the system tier only; a project tier lists none, and a bundle that names some is refused ([Q-CI-26](../spec/ci-federation.md)) |
 | inline grants | the grants rendered at the exchange, matched like a token scope's elements, until an edit of the mapping that is not a pure widening ends them (above) | a project tier's grants cover its project's repositories only, so `@any` is the project and a repository that leaves it is inert |
+| claim groups ([R-CI-024](../spec/ci-federation.md#r-ci-024--grants-derived-from-the-jobs-subject)) | the grants of the groups the job's claim named, frozen by ID at the exchange, live | the system tier only; read only under `DerivedReadOnly`; [H-2858](#h-2858--whoever-sets-a-jobs-group-claim-at-the-ci-system-chooses-its-claim-groups) |
+| service accounts (R-CI-024) | the grants of each account, of its groups and on its own repository, live: the stage reads the account with every request, so a disabled one gives nothing at once | the system tier only; read only under `DerivedReadOnly`; no capability or role of the account |
+| the triggering user (R-CI-024) | nothing: it narrows | everything the contribution gives counts only where the user's own decision allows it at use time; a disabled or deleted user allows nothing ([Q-AUTHZ-421](../spec/authorization.md#q-authz-421--the-triggering-user-bounds-each-contribution-it-is-frozen-for), [H-2859](#h-2859--a-triggering-users-bound-is-the-rights-of-whoever-the-ci-system-names), [H-2860](#h-2860--if_unknown-mapping_only-gives-the-whole-mapping-to-a-job-whose-user-quader-does-not-know)) |
 
 The token's scope is the ceiling of the union, as for every token. A CI token never holds `manage` (not even through a policy or a
 group that grants it), never a system role, no capability, no project role, no user identity, no `authenticated` and no
@@ -564,3 +567,40 @@ real: a Maintainer who leaves the project and whose pipelines keep publishing, o
 reviewed. What bounds it: the mapping grants only on the project's repositories and only what its creator held; the project's list
 shows its creator under its name ("Created by …") to the Owners, who see, change and delete it; every save, change and delete is an audit event with
 its actor; R-CI-010 and R-CI-011 still require the protection claim for a write.
+
+### H-2858 · Whoever sets a job's group claim at the CI system chooses its claim groups
+
+Component: `groups_from_claim` of [R-CI-024](../spec/ci-federation.md#r-ci-024--grants-derived-from-the-jobs-subject)
+([Q-CI-102](../spec/ci-federation.md#q-ci-102--groups-from-a-claim-render-each-element-and-need-an-anchored-allow-list)). Subject: a
+system mapping that names the kind on a private issuer. The claim lists the CI-side groups of the person who triggered the job, so
+whoever can join or create a CI-side group whose rendered name is an existing Quader group that `allowed` matches gives that person's
+jobs the group's grants: a guest membership, a group created under a free path where users may create top-level groups, or two paths
+that `slug` renders alike (`a/b` and `a-b`). Live once such a mapping is saved. What makes it real: a CI instance where people other
+than trusted ones create groups or are invited into them, and a broad `allowed` (`gitlab-*`) over valuable groups. What bounds it: the
+kind is refused on a public issuer and an issuer with it does not become public; only an existing Quader group counts, compared
+literally; `allowed` needs a literal character; a mapping that fails a write rule gives read only (`DerivedReadOnly`); the issuance
+record lists each group taken from the claim (`fromClaim`) and each name ignored with its reason.
+
+### H-2859 · A triggering user's bound is the rights of whoever the CI system names
+
+Component: `triggering_user` of [R-CI-024](../spec/ci-federation.md#r-ci-024--grants-derived-from-the-jobs-subject) and its bound
+([Q-AUTHZ-421](../spec/authorization.md#q-authz-421--the-triggering-user-bounds-each-contribution-it-is-frozen-for)). Subject: a mapping
+that names a triggering user. The bound uses the user the job's actor-ID claim names, and a CI system names its own choice: a schedule's
+owner, a trigger token's owner, the person who plays a manual job or retries one, a Maintainer who runs a fork's merge-request pipeline.
+That person's rights, not those of whoever caused the change, bound the job. Live for every mapping with the kind. What makes it real: a
+mapping that relies on the bound as its only protection of a write, for example with `allowUnprotectedRefs`, where a person with few
+rights gets a pipeline run as one with many. What bounds it: the bound only narrows, so the job never exceeds the mapping's grant; a
+write still needs the protection claim of R-CI-011 unless the mapping opts out; a fork's pipeline gets no token (R-CI-012); the
+issuance record names the user.
+
+### H-2860 · `if_unknown: mapping_only` gives the whole mapping to a job whose user Quader does not know
+
+Component: `if_unknown` of `triggering_user`
+([Q-CI-103](../spec/ci-federation.md#q-ci-103--the-triggering-user-is-named-by-a-configured-login-provider-and-refuses-by-default),
+[Q-CI-105](../spec/ci-federation.md#q-ci-105--the-exchange-resolves-the-triggering-user-in-its-transaction-and-refuses-per-tier)).
+Subject: a mapping saved with `mapping_only`. A job whose actor ID links to no Quader user gets the mapping's grant without a bound: a
+person who never signed in, one whose account was deleted, or one who unlinked the login identity. Deleting a person's account
+therefore widens what that person's next jobs get. Dormant under the default `deny`; live once an administrator chooses
+`mapping_only`. What makes it real: a mapping whose grant is wider than what most people who trigger it hold. What bounds it: a
+disabled user is refused under either value; a user deleted while a token lives bounds that token to nothing (Q-AUTH-666); the
+exchange's audit event and the issuance record say whether a contribution is bound (`triggeringUserBound`).

@@ -7606,6 +7606,29 @@ below `/api/v1/scim/v2/` are answered in SCIM's error shape.
 
 **Applied in the spec:** R-AUTH-039; [api-and-ui.md](api-and-ui.md) R-API-007 (the issue of the token needs a recent sign-in).
 
+### Q-AUTH-666 · A CI token's triggering users and service accounts are read with every request
+
+Status: **Decided by the development agent on 2026-12-09**, when R-CI-024's evaluator was built; it stands until the owner objects.
+
+Context: a CI token's bundle names, per contribution, the user who triggered the job and the service accounts whose grants it carries,
+by principal ID ([ci-federation.md](ci-federation.md) Q-CI-106). R-CI-024 bounds the token by the user's rights "at use time", and an
+account disabled after the exchange gives nothing.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The stage reads them with every request, through the principal cache (chosen) | Status, kind, name, external flag and groups of each, once per request; the commit-time re-check of a write and the explanation of a token read them again | A user disabled or an account removed while the token lives counts at the next request, as for every other credential; the cache answers the steady state | One cache read per named principal per request, at most 64 accounts and one user per contribution |
+| (b) Freeze them at the exchange | No read at use | Cheapest | A disabled user's job keeps the person's rights for the token's life, which R-CI-024 rules out |
+| (c) The evaluator reads them | — | — | The evaluator reads no store (R-AUTHZ-015) |
+
+**Choice:** (a). A principal that is not found is left out and allows nothing; a store that does not answer fails the request as for
+the token's own principal (503). The subject carries them as `CIPrincipals`, which only the stage, the re-check and the explanation set.
+**Rationale:** the same rule as the token's own principal (R-AUTH-016), so "at use time" holds without a second cache. The development
+agent would revisit the per-request read if a measurement shows it in a hot path.
+**Applied in the spec:** R-AUTH-016, [ci-federation.md](ci-federation.md) R-CI-024, [authorization.md](authorization.md) Q-AUTHZ-422.
+Code: `ciPrincipals` of [ci_principals.go](../../internal/auth/ci_principals.go), `accept` of [stage.go](../../internal/auth/stage.go),
+`Standing` and `Reauthenticate` of [standing.go](../../internal/auth/standing.go), `Token` of
+[explain_subject.go](../../internal/auth/explain_subject.go); `TestR_CI_024_TheStageReadsTheBundlesUsersAndAccountsNow`.
+
 ### Q-AUTH-667 · At a public login issuer a pending link needs more than the name
 
 Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
