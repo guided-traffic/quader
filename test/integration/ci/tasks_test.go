@@ -52,11 +52,13 @@ func TestR_CI_030_AFailureDoesNotStopTheRunForTheOthers(t *testing.T) {
 	e := newEnv(t, options{valkey: true})
 	a := e.web("web-a")
 	e.worker("worker-1")
-	wantStatus(t, e.do(a, "POST", issuersPath, bad.body("gitlab-bad", map[string]any{"validate": false})), 201, "")
-	wantStatus(t, e.do(a, "POST", issuersPath, good.body("gitlab-good", map[string]any{"validate": false})), 201, "")
+	// The fault is set before the issuer exists: a scheduled run of the task that starts between the create and the
+	// test's own run must meet the failing issuer too, never fetch its keys while it is still healthy.
 	if err := bad.stub.SetFault(oidcstub.Fault{Status: 503}); err != nil {
 		t.Fatal(err)
 	}
+	wantStatus(t, e.do(a, "POST", issuersPath, bad.body("gitlab-bad", map[string]any{"validate": false})), 201, "")
+	wantStatus(t, e.do(a, "POST", issuersPath, good.body("gitlab-good", map[string]any{"validate": false})), 201, "")
 	e.waitIdle("ci-keys-refresh")
 	e.runTask(t, a, "ci-keys-refresh")
 	if n := e.number("SELECT jsonb_array_length(jwks -> 'keys') FROM ci_issuer_keys k JOIN ci_issuers i ON i.id = k.issuer_id WHERE i.name = 'gitlab-good'"); n != gitlabKeys {
