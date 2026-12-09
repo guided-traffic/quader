@@ -2143,6 +2143,9 @@ Acceptance criteria:
   `group:team-web` with the reason `reserved`; Alice of `team-web` publishes the next version.
   After the reservation's last owner is deleted, `team-web`'s members get `name_reserved` and
   `lead-web` still publishes.
+- Every format with package names answers a write whose claim the rule refuses, at the commit or in the early check, with that
+  `403 package_owned_by_other_owner` in the format's own error shape, and stores nothing: kit check 27
+  ([architecture.md](architecture.md) R-ARCH-010), in process, milliseconds per format.
 
 ### R-AUTHZ-019 · Package ownership API
 Priority: **MVP** · Covers: quader-only

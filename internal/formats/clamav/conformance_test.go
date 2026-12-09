@@ -84,6 +84,7 @@ func conformance() formattest.Fixture {
 			formattest.CheckWiki:            "no wiki content: a definition file has no documentation (R-CLAMAV-008)",
 			formattest.CheckAdmission:       "no Download route: both routes are of the kind Metadata (Q-CLAMAV-2, R-CLAMAV-008)",
 			formattest.CheckMalware:         "no Download route, and the gate never asks about an item of a system repository (R-MAL-013, R-CLAMAV-008)",
+			formattest.CheckWriteRefusals:   "no route that writes: the database task commits in process, for no caller whose ownership or shadowing a refusal could decide (R-CLAMAV-008)",
 		},
 	}
 }
@@ -94,14 +95,14 @@ func TestR_ARCH_010_Conformance(t *testing.T) {
 	formattest.Run(t, Format{}, conformance())
 }
 
-// TestR_CLAMAV_008_TheKitSkipsExactlyWhatTheFormatLeavesOut: the nine skipped checks are the ones the format has nothing to run over, and
+// TestR_CLAMAV_008_TheKitSkipsExactlyWhatTheFormatLeavesOut: the ten skipped checks are the ones the format has nothing to run over, and
 // every other check runs and passes.
 func TestR_CLAMAV_008_TheKitSkipsExactlyWhatTheFormatLeavesOut(t *testing.T) {
 	rep := formattest.Evaluate(Format{}, conformance())
 	skipped := map[formattest.Check]bool{
 		formattest.CheckRewrite: true, formattest.CheckMerge: true, formattest.CheckInspect: true, formattest.CheckWiki: true,
 		formattest.CheckAdmission: true, formattest.CheckMalware: true, formattest.CheckDelivery: true, formattest.CheckCatalogue: true,
-		formattest.CheckUpstreamDeleted: true,
+		formattest.CheckUpstreamDeleted: true, formattest.CheckWriteRefusals: true,
 	}
 	for _, res := range rep {
 		switch {

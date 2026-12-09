@@ -1846,6 +1846,10 @@ plays no part):
   of it answers 503 `shadow_check_unavailable` with `Retry-After`; `lead`'s succeeds.
 - `dotnet nuget push Newtonsoft.Json.99.0.0.nupkg --source …/api/nuget/web/nuget-all/v3/index.json
   --api-key "$CI_BOT_TOKEN"` fails with 403 while the stub serves `newtonsoft.json`.
+- Every format whose local repositories take claims (`pinsAndClaims`) answers a first publish of a name the check refuses or cannot
+  decide with the refusal as the check built it, in the format's own error shape and with the `Retry-After` of the 503, fails closed
+  when the check ends in an error, and stores nothing: kit check 27 ([architecture.md](architecture.md) R-ARCH-010), in process,
+  milliseconds per format.
 - P1, with copy: `ci-bot` publishes `lodash@4.17.22` to `npm-sandbox` (succeeds, nothing exposed)
   and then copies it to `npm-local` with `POST /api/v1/content/copy`: the item is reported with
   `shadows_remote_package`, and `npm-local` holds no `lodash`.

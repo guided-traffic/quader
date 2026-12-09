@@ -10803,10 +10803,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-305 questions on [spec/architecture.md](spec/architecture.md).
+306 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 305 questions</summary>
+<summary>Q-ARCH: 306 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11113,6 +11113,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1083](spec/architecture.md#q-arch-1083--a-replica-of-the-in-process-harness-publishes-no-documentation-files-unless-its-test-names-them) | A replica of the in-process harness publishes no documentation files unless its test names them | Decided by the development agent | (a) `app.Options.DocsAssets` replaces the site's files below `/docs/_/` (tests only); the harness passes an empty tree unless `ReplicaOptions.Docs` names one | — |
 | [Q-ARCH-1084](spec/architecture.md#q-arch-1084--the-integration-areas-keep-one-installation-per-test-no-case-runner) | The integration areas keep one installation per test: no case runner | Decided by the development agent | (a) One installation per test, as now | — |
 | [Q-ARCH-1090](spec/architecture.md#q-arch-1090--check-9-replays-a-routes-removal-without-a-request-and-reads-localdocuments-revision) | Check 9 replays a route's removal without a request and reads LocalDocument's revision | Decided by the development agent | (a) Replay every removal a change case's route began, without a request, and read `LocalDocument` after every change | — |
+| [Q-ARCH-1091](spec/architecture.md#q-arch-1091--check-27-refuses-what-a-change-case-asked-and-holds-the-answer-to-the-declared-shape-and-the-hosts-state) | Check 27 refuses what a change case asked and holds the answer to the declared shape and the host's state | Decided by the development agent | (a) On the in-memory host, refuse what each change case asked (the claim at the commit, the claim and the early check, the shadowing check refusing, undetermined and failing) and judge the request that met it by the declared error shape (`catalog.Facts.Bastion.ErrorShape`) and the host's state before and after it | — |
 | [Q-ARCH-1095](spec/architecture.md#q-arch-1095--a-formats-browser-journeys-run-in-its-own-leg-and-the-harness-starts-none) | A format's browser journeys run in its own leg, and the harness starts none | Decided by the development agent | (a) A format's journeys in its leg, the harness and the screens on no format's list | — |
 | [Q-ARCH-1096](spec/architecture.md#q-arch-1096--a-push-renders-each-formats-screens-up-to-a-budget-and-the-whole-of-the-formats-it-changed) | A push renders each format's screens up to a budget, and the whole of the formats it changed | Decided by the development agent | (c) A budget per format on every push; the whole of a format when its own code changes, npm's (the reference) for shared code and `web/`; every screen nightly | — |
 

@@ -156,6 +156,11 @@ type Host struct {
 	refuse func(route string, t formats.Target) bool
 	// removals are the removals Remove and a route's DeleteItems began, without the cascades their hooks ran (check 9).
 	removals []removal
+	// keep makes ServeRequest keep every answer with the state around its request in answered, and the number of the request it
+	// runs in running (check 27).
+	keep     bool
+	running  int
+	answered []answer
 }
 
 // removal is one removal of items the Host began: the files its first event named, its reason, and whether a request made it.
@@ -962,6 +967,10 @@ func (h *Host) ServeRequest(rq *formats.Request, sameOrigin bool) *Response {
 	h.reads, h.served, h.servedPaths = nil, false, nil
 	h.decisions, h.statusOut = nil, false
 	h.missed, h.unknown = nil, false
+	kept := answer{seq: len(h.routes), route: rq.Route.Name}
+	if h.keep {
+		kept.before, h.running = h.stateLocked(), kept.seq
+	}
 	h.mu.Unlock()
 
 	rec := httptest.NewRecorder()
@@ -969,6 +978,10 @@ func (h *Host) ServeRequest(rq *formats.Request, sameOrigin bool) *Response {
 
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.keep {
+		kept.rec, kept.after, h.running = rec, h.stateLocked(), 0
+		h.answered = append(h.answered, kept)
+	}
 	h.statusOut = false // a decision after the request returned is none of its own
 	if h.answers == nil {
 		h.answers = map[string][]int{}

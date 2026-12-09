@@ -145,10 +145,10 @@ func TestR_ARCH_010_Defects(t *testing.T) {
 		},
 		{
 			// Check 7 fails with it: the bare error loses the challenge of a 401 as well; check 19: it loses the Retry-After of a rate
-			// limit, so its clients are told no wait.
+			// limit, so its clients are told no wait; check 27: a refused write is answered outside the declared error shape.
 			"R-MAL-016 R-MAL-029 a format whose errors lose the headers of the core error fails check 17", testformat.RendersBareErrors,
 			formattest.CheckMalware, "without Cache-Control: no-store",
-			[]formattest.Check{formattest.CheckAdmission, formattest.CheckHeaders, formattest.CheckDelivery, formattest.CheckBastion},
+			[]formattest.Check{formattest.CheckAdmission, formattest.CheckHeaders, formattest.CheckDelivery, formattest.CheckBastion, formattest.CheckWriteRefusals},
 		},
 		{
 			"R-AUTH-002 a format whose 401 drops the challenge the error carries fails check 7", testformat.DropsChallenge, formattest.CheckHeaders,
@@ -211,22 +211,27 @@ func TestR_BAS_058_KitCheck19(t *testing.T) {
 		name   string
 		defect testformat.Defect
 		match  string
+		also   []formattest.Check
 	}{
-		{"a download whose ETag is no content address", testformat.DownloadWithoutContentAddress, `the ETag "\"1\"", which is no content address`},
-		{"a document with a protocol header it does not declare", testformat.UndeclaredReplayHeader, "carries " + testformat.UndeclaredHeader},
-		{"a document that answers its own validator 200", testformat.DocumentIgnoresConditional, "answered 200 to If-None-Match"},
-		{"a format whose rate limit is not the status it declares", testformat.RateLimitedStatusDiffers, "WriteError answers a rate limit 429 and catalog.Facts.Bastion says 503"},
-		{"a format whose WriteError caps the wait it does not declare (R-BAS-091)", testformat.CapsRetryAfterUndeclared, `wait Retry-After "30" and catalog.Facts.Bastion says 86400`},
-		{"a format that declares a cap its WriteError does not apply (R-BAS-091)", testformat.DeclaresRetryAfterCap, `wait Retry-After "86400" and catalog.Facts.Bastion says 30`},
-		{"a format whose WriteError renders without the request (R-BAS-099)", testformat.IgnoresTheForward, "names the member repository of a remote's failure in the answer to a forward of a Bastion"},
-		{"a format that declares another error shape than WriteError renders (R-BAS-095)", testformat.DeclaresAnotherErrorShape, "which is not the declared error shape npm"},
-		{"a refusal of a download's checks with a header the format does not declare", testformat.UndeclaredRefusalHeader, "with the header " + testformat.UndeclaredHeader + ", which a Bastion does not pass on"},
-		{"a declared read route with a body no route serves (R-BAS-095)", testformat.StaleReadWithBody, `lists POST "/-/search", which matches the example of no route`},
+		{"a download whose ETag is no content address", testformat.DownloadWithoutContentAddress, `the ETag "\"1\"", which is no content address`, nil},
+		{"a document with a protocol header it does not declare", testformat.UndeclaredReplayHeader, "carries " + testformat.UndeclaredHeader, nil},
+		{"a document that answers its own validator 200", testformat.DocumentIgnoresConditional, "answered 200 to If-None-Match", nil},
+		{"a format whose rate limit is not the status it declares", testformat.RateLimitedStatusDiffers, "WriteError answers a rate limit 429 and catalog.Facts.Bastion says 503", nil},
+		{"a format whose WriteError caps the wait it does not declare (R-BAS-091)", testformat.CapsRetryAfterUndeclared, `wait Retry-After "30" and catalog.Facts.Bastion says 86400`, nil},
+		{"a format that declares a cap its WriteError does not apply (R-BAS-091)", testformat.DeclaresRetryAfterCap, `wait Retry-After "86400" and catalog.Facts.Bastion says 30`, nil},
+		{"a format whose WriteError renders without the request (R-BAS-099)", testformat.IgnoresTheForward, "names the member repository of a remote's failure in the answer to a forward of a Bastion", nil},
+		{"a format that declares another error shape than WriteError renders (R-BAS-095), which check 27 reads a refused write in too", testformat.DeclaresAnotherErrorShape, "which is not the declared error shape npm", []formattest.Check{formattest.CheckWriteRefusals}},
+		{"a refusal of a download's checks with a header the format does not declare", testformat.UndeclaredRefusalHeader, "with the header " + testformat.UndeclaredHeader + ", which a Bastion does not pass on", nil},
+		{"a declared read route with a body no route serves (R-BAS-095)", testformat.StaleReadWithBody, `lists POST "/-/search", which matches the example of no route`, nil},
 	} {
-		t.Run("R-BAS-058 "+c.name+" fails check 19 and no other check", func(t *testing.T) {
+		name := "R-BAS-058 " + c.name + " fails check 19 and no other check"
+		if c.also != nil {
+			name = "R-BAS-058 " + c.name + ", fails check 19 and the check named"
+		}
+		t.Run(name, func(t *testing.T) {
 			rep := formattest.EvaluateChecks(testformat.With(c.defect), base, notInspect...)
-			if failed := rep.Failed(); !slices.Equal(failed, []formattest.Check{formattest.CheckBastion}) {
-				t.Fatalf("failed checks = %v, want check 19 alone:\n%v", failed, rep)
+			if failed, want := rep.Failed(), append([]formattest.Check{formattest.CheckBastion}, c.also...); !slices.Equal(failed, want) {
+				t.Fatalf("failed checks = %v, want %v:\n%v", failed, want, rep)
 			}
 			if got := strings.Join(rep.Result(formattest.CheckBastion).Failures, "\n"); !strings.Contains(got, c.match) {
 				t.Fatalf("failures do not say %q:\n%s", c.match, got)

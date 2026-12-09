@@ -246,6 +246,24 @@ const (
 	// CatalogueRawVersions answers the catalogue's versions as the document spells them, with a "v" before each, instead of in the version
 	// canon: a rule written on a version would never meet the catalogue's row. Check 22 (remote-curation.md R-CUR-006, R-CUR-007).
 	CatalogueRawVersions Defect = "catalogue-raw-versions"
+	// StoresDespiteRefusedClaim lets the tag route set the tag when PackageWriter.Claim refuses it: the write commits what the
+	// ownership rule refused. Check 27 (authorization.md R-AUTHZ-018).
+	StoresDespiteRefusedClaim Defect = "stores-despite-refused-claim"
+	// AnswersRefusedClaimOK lets the tag route answer 200 when PackageWriter.Claim refuses it, and store nothing: the client is told
+	// the tag was set. Check 27 (R-AUTHZ-018).
+	AnswersRefusedClaimOK Defect = "answers-refused-claim-ok"
+	// RendersClaimRefusalBare lets the tag route write a refused claim as bare text instead of the error shape the format declares:
+	// the client cannot read why. Check 27 (R-AUTHZ-018, bastion.md R-BAS-095).
+	RendersClaimRefusalBare Defect = "renders-claim-refusal-bare"
+	// IgnoresShadowRefusal lets the tarball route store a first version the shadowing check refuses or cannot decide. Check 27
+	// (repositories-and-proxy.md R-REPO-048). It implies ChecksShadowing.
+	IgnoresShadowRefusal Defect = "ignores-shadow-refusal"
+	// IgnoresShadowCheckError lets the tarball route store a first version when the shadowing check fails with an error: the check
+	// fails open. Check 27 (R-REPO-048: a read of the state that fails fails the publish). It implies ChecksShadowing.
+	IgnoresShadowCheckError Defect = "ignores-shadow-check-error"
+	// ShadowWithoutRetryAfter lets the tarball route answer an undetermined shadowing check 503 without the wait: the client is not
+	// told when to retry. Check 27 (R-REPO-048). It implies ChecksShadowing.
+	ShadowWithoutRetryAfter Defect = "shadow-without-retry-after"
 )
 
 // UndeclaredHeader is the protocol header the defect UndeclaredReplayHeader puts on the package document.
@@ -285,6 +303,11 @@ var ClientDigest = formats.ClientDigest{
 // TagReadsToo makes the tag route ask Authorize for read of the package document before it asks deploy, as a handler that reads
 // what it changes does. Check 13 fails it unless the fixture states read as an extra action of the route (Fixture.Actions).
 const TagReadsToo Option = "tag-reads-too"
+
+// ChecksShadowing makes the local repositories of the test format take claims (catalog.Facts.PinsAndClaims) and its tarball route
+// ask Resolver.ShadowCheck before it stores the first version of a name, returning a refusal as it is (repositories-and-proxy.md
+// R-REPO-048), so the variant passes check 27. Its fixture's resolver lets every write proceed.
+const ChecksShadowing Option = "checks-shadowing"
 
 // ReadmeSample is the README text the format of WithWiki puts into the package document; its fixture lists it as a wiki sample.
 const ReadmeSample = "tf wiki sample: the README of this package"
@@ -474,7 +497,7 @@ func (f Format) Descriptor() formats.Descriptor {
 			ID: ID, DisplayName: "Test format", Classes: []formats.Class{formats.Local, formats.Remote, formats.Virtual},
 			Layout: "testfmt", ProtocolBasePath: "/api/testfmt/{project}/{key}/", PatternSubject: formats.SubjectName, PackageNames: true,
 			DefaultMetadataTTLSeconds: &ttl, OwnershipDefault: catalog.OwnershipEnforce, Wiki: f.has(string(WithWiki)),
-			Bastion: bastion, NoPackageDocument: noDocument,
+			Bastion: bastion, NoPackageDocument: noDocument, PinsAndClaims: f.checksShadowing(),
 		},
 		ContractVersion: formats.ContractVersion,
 		NoProbe:         "the kit's test format answers no request of its remote class without fetching it; the formats hold their probes in their own tests",
@@ -1210,12 +1233,46 @@ func (f Format) tarballPut(ctx context.Context, rq *formats.Request, w http.Resp
 	if err := host.Authorize(ctx, rq, t); err != nil {
 		return err
 	}
+	if err := f.shadowCheck(ctx, rq, ins.Package); err != nil {
+		return err
+	}
 	if _, err := host.Ingest().Commit(ctx, rq, sp, formats.Commit{Path: rq.Path, MediaType: "application/gzip", CreateOnly: true, Inspection: ins}); err != nil {
 		return err
 	}
 	w.WriteHeader(http.StatusCreated)
 	_, err = w.Write([]byte(`{"ok":true}`))
 	return err
+}
+
+// checksShadowing says whether the tarball route asks the shadowing check: ChecksShadowing, or a defect of how it handles the answer.
+func (f Format) checksShadowing() bool {
+	return f.has(string(ChecksShadowing)) || f.has(string(IgnoresShadowRefusal)) || f.has(string(IgnoresShadowCheckError)) ||
+		f.has(string(ShadowWithoutRetryAfter))
+}
+
+// shadowCheck is the shadowing check of a first version with ChecksShadowing (R-REPO-048): a name the repository holds no live version
+// of is asked about before it is stored, and a refusal is returned as it is.
+func (f Format) shadowCheck(ctx context.Context, rq *formats.Request, name string) error {
+	if !f.checksShadowing() {
+		return nil
+	}
+	live, _, err := rq.Host.Packages().Versions(ctx, rq.RepoRef(), name)
+	if err != nil || len(live) > 0 {
+		return err
+	}
+	out, err := rq.Host.Resolver().ShadowCheck(ctx, rq, name)
+	switch {
+	case err != nil && f.has(string(IgnoresShadowCheckError)):
+		return nil
+	case err != nil:
+		return err
+	case out.Proceed || f.has(string(IgnoresShadowRefusal)):
+		return nil
+	}
+	if e, ok := errs.As(out.Refusal); ok && e.Kind == errs.Unavailable && f.has(string(ShadowWithoutRetryAfter)) {
+		return errs.E(e.Kind, e.Code, e.Detail)
+	}
+	return out.Refusal
 }
 
 func (f Format) tarballDelete(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
@@ -1268,7 +1325,7 @@ func (f Format) tagPut(ctx context.Context, rq *formats.Request, w http.Response
 		if err != nil {
 			return err
 		}
-		if err := wr.Claim(ctx, f.documentTarget(name), formats.OwnershipWrite{}); err != nil {
+		if err := wr.Claim(ctx, f.documentTarget(name), formats.OwnershipWrite{}); err != nil && !f.has(string(StoresDespiteRefusedClaim)) {
 			return err
 		}
 		st.SetTag(name, tag, version)
@@ -1278,6 +1335,15 @@ func (f Format) tagPut(ctx context.Context, rq *formats.Request, w http.Response
 		_, _, err = wr.BumpRevision(ctx, pkg)
 		return err
 	})
+	if e, ok := errs.As(err); ok && e.Code == errs.CodePackageOwnedByOtherOwner {
+		switch {
+		case f.has(string(AnswersRefusedClaimOK)):
+			err = nil // the refused write stored nothing, and the client is told it succeeded
+		case f.has(string(RendersClaimRefusalBare)):
+			http.Error(w, e.Detail, e.Status())
+			return nil
+		}
+	}
 	if err != nil {
 		return err
 	}

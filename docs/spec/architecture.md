@@ -3370,6 +3370,19 @@ Check 26 is specified with the checksum files ([storage.md](storage.md) R-STOR-0
     algorithms and answered `200` `text/plain` with the stored file's digest. A format that does not declare the fact gives no such
     case. A declaring format cannot skip it; in process, bytes, milliseconds.
 
+Check 27 is specified with the ownership rule and the shadowing check ([authorization.md](authorization.md) R-AUTHZ-018,
+[repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048, built in `checks_refusals.go`, [Q-ARCH-1091](#q-arch-1091--check-27-refuses-what-a-change-case-asked-and-holds-the-answer-to-the-declared-shape-and-the-hosts-state)):
+
+27. Write refusals, for a format with package names and a route that writes or local repositories that take claims
+    (`PinsAndClaims`): every change case runs once as the fixture states it, and again on a fresh Host after its seed, once per
+    refusal of what it asked: `PackageWriter.Claim` refused at the commit (`403 package_owned_by_other_owner`), the claim and
+    `Host.CheckOwnership` refused, and `Resolver.ShadowCheck` refusing (`403 shadows_remote_package`), undetermined (`503
+    shadow_check_unavailable` with `Retry-After`) or failing with an error. The request that met the refusal answers its status in
+    the declared error shape (`catalog.Facts.Bastion.ErrorShape`) with its code where the shape carries one, its detail and the
+    capped `Retry-After` of a wait; the items, the package rows and their `rev_seq`, the versions and the notifications are after
+    that request as they were before it. A format with package names and a route that writes asks `Claim` in a case, one that takes
+    claims asks `ShadowCheck` in a case. In process, bytes, milliseconds.
+
 A check that cannot apply to a format is skipped in the format's test with a stated reason (generic
 has no routes, no clients and no package names); a skip without a reason fails the check, so a
 later class cannot pass a check vacuously. The kit also refuses a skip that the format contradicts:
@@ -3377,7 +3390,8 @@ checks 1, 3, 7, 12 and 13 on a format that has routes, check 4 on one with a rem
 virtual adapter, check 6 with an `Upload` route, check 8 with clients, setup templates or a guide, check 9 with
 package names or a route that writes, check 10 with package names, check 11 with a view adapter, check 14 with a
 vulnerability adapter, check 15 with wiki content, checks 16 and 17 with a `Download` route, check 26 on a format that declares
-`ChecksumSidecars`. Checks 2 and 18 are never skipped. A check with nothing to run over (an empty fixture) fails unless it
+`ChecksumSidecars`, check 27 on one with package names and a route that writes or `PinsAndClaims`. Checks 2 and 18 are never
+skipped. A check with nothing to run over (an empty fixture) fails unless it
 is skipped. npm and NuGet skip no check (`TestR_ARCH_010_NoCheckIsSkipped`); what a check of theirs does not look at
 is an entry of `NoRevision` or `NoContent`, each with its reason, in the format's `conformance_test.go`.
 
@@ -3434,6 +3448,11 @@ Acceptance criteria:
   reason, for a route the format does not have, that states the action the route's kind implies, that the route is not
   decided with, or whose extra action no case asks fails it, and a second action the entry states passes
   (`TestR_AUTHZ_007_Check13HoldsFixtureActionsToTheRoutes`).
+- A test format whose tag route stores what a refused claim refused, answers a refused claim `200` or outside its declared error
+  shape, or whose tarball route stores a first version the shadowing check refuses or fails on, or answers an undetermined check
+  without its wait, fails kit check 27 and no other check; a fixture whose change cases never claim, or, for a format that takes
+  claims, never publish a new name, fails it, and so does a change that commits past a refusal it met outside a request
+  (`TestR_AUTHZ_018_KitCheck27`).
 
 ## Request paths
 
@@ -14350,6 +14369,33 @@ integration tests that read the database.
 
 **Applied:** check 9 of R-ARCH-010 ([checks_removal.go](../../internal/formats/formattest/checks_removal.go)), `Fixture.NoLocalDocument`
 for OCI, the test format's `LocalDocument` answers its row's revision.
+
+### Q-ARCH-1091 · Check 27 refuses what a change case asked and holds the answer to the declared shape and the host's state
+
+Status: **Decided by the development agent** (step 3.10 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: every format with package names asks the ownership rule in its commit ([authorization.md](authorization.md) R-AUTHZ-018) and,
+where its local repositories take claims, the shadowing check before a first version
+([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048), and answers a refusal in its protocol's shape. The integration areas
+showed it per format against the database, one refusal at a time; a format that swallows the refusal, answers `2xx`, writes its own text
+or lets a failing check through failed no check of the kit.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) On the in-memory host, refuse what each change case asked (the claim at the commit, the claim and the early check, the shadowing check refusing, undetermined and failing) and judge the request that met it by the declared error shape (`catalog.Facts.Bastion.ErrorShape`) and the host's state before and after it (chosen) | No fixture data: the change cases and the shape the formats already declare | Every format, and every later one, at milliseconds; a fixture whose cases ask nothing a refusal could stop fails | The twin's own rows, the audit events and the rule's own decisions are not shown |
+| (b) A fixture field with each format's expected answer per refusal | Each format writes status, code and body | The exact bytes | Data per format that repeats the declared shape |
+| (c) Keep it per format in the integration areas | Nothing changes | The database and the audit events | A database per format and per refusal: grows with the formats |
+
+**Choice:** (a). **Rationale:** the declared shape is the contract a Bastion and the main installation's backstop already read
+([bastion.md](bastion.md) R-BAS-095), so the kit needs no copy of it; the refusal is met in the case's own request, so its answer and
+the state around it are that request's, and a refusal a hook meets outside a request is judged by the error the case ends with. What
+only the database shows stays where it is read: the rule's owners and decisions (`authz`), the exposure set and the probes (`virtual`),
+and a format's own write path (a push through a virtual repository, Debian's names from the remote member's indexes).
+
+**Applied:** check 27 ([checks_refusals.go](../../internal/formats/formattest/checks_refusals.go)), the host's kept answers
+([host.go](../../internal/formats/formattest/host.go)), the test format's option `ChecksShadowing` and six defects
+(`TestR_AUTHZ_018_KitCheck27`).
 
 ## What this does not cover
 

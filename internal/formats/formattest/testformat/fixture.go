@@ -49,7 +49,9 @@ func Fixture() formattest.Fixture {
 	remoteDoc := []byte(`{"name":"left-pad","versions":{"1.0.0":{"dist":{"tarball":"https://registry.upstream.test/left-pad/-/left-pad-1.0.0.tgz"}},` +
 		`"2.0.0-legacy":{"dist":{"tarball":"https://registry.upstream.test/left-pad/-/left-pad-2.0.0.tgz"}}}}`)
 	return formattest.Fixture{
-		Host: func() formattest.HostOptions { return formattest.HostOptions{Data: &MemStore{}} },
+		Host: func() formattest.HostOptions {
+			return formattest.HostOptions{Data: &MemStore{}, Resolver: proceeding{}}
+		},
 		Rejects: []string{
 			"left-pad/-/../x", "@scope/%2e%2e/name",
 		},
@@ -227,6 +229,14 @@ func Fixture() formattest.Fixture {
 			formattest.CheckView: "the test format has no package screens; the kit's own tests give it a view adapter (kit_view_test.go)",
 		},
 	}
+}
+
+// proceeding is the kit's resolver with a shadowing check that lets every write proceed: the fixture's local repository is in no
+// virtual repository (repositories-and-proxy.md R-REPO-048). Check 27 refuses in its place.
+type proceeding struct{ formattest.Resolver }
+
+func (proceeding) ShadowCheck(context.Context, *formats.Request, string) (formats.ShadowOutcome, error) {
+	return formats.ShadowOutcome{Proceed: true}, nil
 }
 
 func publish(name, version string) func(*formattest.Host) error {

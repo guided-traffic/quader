@@ -51,6 +51,7 @@ var kitChecks = [...]Check{
 	CheckAmbiguity, CheckTraversal, CheckClassify, CheckRewrite, CheckMerge, CheckInspect, CheckHeaders, CheckSetup,
 	CheckRevision, CheckNames, CheckView, CheckShared, CheckAuthzPaths, CheckWiki, CheckAdmission, CheckMalware, CheckSignatures,
 	CheckBastion, CheckLinks, CheckPackageShape, CheckCatalogue, CheckDelivery, CheckUpstreamDeleted, CheckAbsent, CheckSidecars,
+	CheckWriteRefusals,
 }
 
 // name is the short name of the check.
@@ -106,6 +107,8 @@ func (c Check) name() string {
 		return "absent answers"
 	case CheckSidecars:
 		return "checksum sidecars"
+	case CheckWriteRefusals:
+		return "write refusals"
 	}
 	return "unknown"
 }
@@ -560,6 +563,8 @@ func runCheck(c Check, f formats.Format, fx Fixture) (res Result) {
 		r.absentAnswers()
 	case CheckSidecars:
 		r.sidecars()
+	case CheckWriteRefusals:
+		r.writeRefusals()
 	}
 	return res
 }
@@ -626,9 +631,12 @@ func (r *run) skipProblem(c Check, reason string) string {
 }
 
 // declarationContradicts says why a skip contradicts what the format declares of itself: a route whose clients check a digest
-// (check 20), checksum files beside a file (check 26). "" when nothing it declares contradicts the skip.
+// (check 20), checksum files beside a file (check 26), package names with a route that writes or repositories that take claims
+// (check 27). "" when nothing it declares contradicts the skip.
 func (r *run) declarationContradicts(c Check, reason string) string {
 	switch {
+	case c == CheckWriteRefusals && r.refusalsApply():
+		return fmt.Sprintf("%s is skipped (%s) and the format has package names and a route that writes or repositories that take claims", c, reason)
 	case c == CheckLinks && r.declaresClientDigest() != "":
 		return fmt.Sprintf("%s is skipped (%s) and route %q declares ClientDigest.Checks", c, reason, r.declaresClientDigest())
 	case c == CheckSidecars && r.d.ChecksumSidecars:
