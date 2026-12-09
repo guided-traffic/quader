@@ -10,7 +10,7 @@ export type SigningIdentity = Schema<'SigningIdentity'>;
 export type SigningRefusal = Schema<'SigningRefusal'>;
 /** A key request (R-SIG-047): the subject and the alternative names. */
 export type SigningKeyRequest = Schema<'SigningKeyRequest'>;
-/** The certificate the company's CA issued for the pending key, with its chain (R-SIG-047). */
+/** The certificate the CA issued for the pending key, with its chain (R-SIG-047). */
 export type SigningCertificateUpload = Schema<'SigningCertificateUpload'>;
 /** A key and its chain handed out together (R-SIG-047). The key is never answered. */
 export type SigningIdentityImport = Schema<'SigningIdentityImport'>;

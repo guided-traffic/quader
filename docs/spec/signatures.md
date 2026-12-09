@@ -2605,7 +2605,7 @@ Simple by default ([CLAUDE.md](../../CLAUDE.md#product-simple-by-default-details
     gets a receipt attestation." For the holder of `security-settings:write`: **Create signing key**, a form whose fields hold the defaults
     (common name `Quader signing`, organization, country, the URI of the base URL; organizational unit, locality, state, an e-mail
     address and **Key type** behind **More options**, ECDSA P-256 its value, with the sentence that npm's client takes ECDSA P-256 alone,
-    [api-and-ui.md](api-and-ui.md) Q-UI-1867, Q-UI-1869); then the request with **Copy** and **Download**, the sentence "Have your company's CA issue a
+    [api-and-ui.md](api-and-ui.md) Q-UI-1867, Q-UI-1869); then the request with **Copy** and **Download**, the sentence "Have your CA issue a
     code-signing certificate for this request, then upload it with its chain.", and **Upload certificate**. **Import key and certificate**
     behind the section's **More options**.
   - **From the Helm configuration:** "From the Helm configuration" and the facts; for the holder of the right **Replace** and **Remove**

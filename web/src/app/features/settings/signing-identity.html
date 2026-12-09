@@ -193,7 +193,7 @@
         <quader-code-window [content]="csr" fileName="quader-signing.csr" [copyLabel]="copyRequest" />
       </div>
     }
-    <p i18n="@@signing.request-hint">Have your company's CA issue a code-signing certificate for this request, then upload it with its chain.</p>
+    <p i18n="@@signing.request-hint">Have your CA issue a code-signing certificate for this request, then upload it with its chain.</p>
     @if (canChange()) {
       <div class="row-actions">
         <button class="btn btn-confirm" type="button" [disabled]="busy()" [quaderBusy]="busy()" (click)="uploadCertificate()" i18n="@@signing.cert.heading">Upload certificate</button>

@@ -64,7 +64,7 @@ export const DEFAULT_SIGNING_CN = 'Quader signing';
     <form (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         <p class="lead" i18n="@@signing.key.lead">
-          Quader makes the key and keeps it sealed; it never leaves Quader. You get a certificate request for your company's CA.
+          Quader makes the key and keeps it sealed; it never leaves Quader. You get a certificate request for your CA.
         </p>
         @if (data.replace) {
           <p class="lead" i18n="@@signing.key.replace-lead">The current identity signs until the new one is current.</p>
@@ -229,7 +229,7 @@ export interface SigningCertificateDialogData {
 }
 
 /**
- * **Upload certificate** (R-SIG-047): what the company's CA issued for the pending key, with its chain (PEM, the certificate first,
+ * **Upload certificate** (R-SIG-047): what the CA issued for the pending key, with its chain (PEM, the certificate first,
  * then its intermediates, the root last); the root alone behind **More options** for a CA that sends it apart. A refusal of R-SIG-045
  * stands under the field with the check it names in plain words (`signingFieldError`); a certificate for another key is the notice at
  * the top (`422 signing_key_mismatch`).
@@ -242,7 +242,7 @@ export interface SigningCertificateDialogData {
     <form (submit)="submit($event)" novalidate>
       <div class="dialog-body">
         <p class="lead" i18n="@@signing.cert.lead">
-          The certificate your company's CA issued for the request, with its chain: the certificate first, then its intermediates, the root last.
+          The certificate your CA issued for the request, with its chain: the certificate first, then its intermediates, the root last.
         </p>
         @if (otherError(); as e) {
           <quader-error-notice [error]="e" />

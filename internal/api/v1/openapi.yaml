@@ -21803,7 +21803,7 @@ paths:
         Quader makes an ECDSA P-256 key, seals it with the key ring and answers the pending identity with a PKCS#10 request (PEM) for
         the subject and the alternative names, asking for the key usage `digitalSignature` and the extended key usage `codeSigning`
         (R-SIG-047). The key never leaves Quader. Without `subject.CN` the common name is `Quader signing`; without a URI and an e-mail
-        address the URI is `server.base_url`. Have the company's CA issue a code-signing certificate for the request, then upload it.
+        address the URI is `server.base_url`. Have your CA issue a code-signing certificate for the request, then upload it.
         `409 signing_identity_managed` while the Helm values name the identity, `409 signing_identity_pending` while a key is pending.
         A session must have signed in recently. Records `signing.identity.key_created`.
       x-quader-permission:

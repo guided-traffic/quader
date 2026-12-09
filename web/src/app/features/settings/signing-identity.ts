@@ -46,7 +46,7 @@ import { TechnicalDetails } from '../../shared/technical-details';
  * The section **Signing identity** of **Admin area › Settings › Signatures** (R-SIG-056, Q-SIG-70), first on the page and open, in
  * every state of R-SIG-045: none (the sentence; for the holder of `security-settings:write` **Create signing key**, and **Import key and
  * certificate** behind the section's **More options**), a pending key request (its request with **Copy** and **Download**, the sentence
- * about the company's CA, **Upload certificate** and **Discard**; shown again after a reload), from the Helm configuration (the facts,
+ * about the CA, **Upload certificate** and **Discard**; shown again after a reload), from the Helm configuration (the facts,
  * **Replace** and **Remove** unavailable with the key as their tooltip, R-UI-270; a refused pair of the files as a red line with its
  * reason), uploaded (the facts, **Replace**, **Remove**). The facts are the
  * subject, the issuer, the alternative names, the validity with "expires in 12 days" amber from 14 days and "expired" red, the
@@ -268,7 +268,7 @@ export class SigningIdentitySection {
     });
     const made = await firstValueFrom(ref.closed);
     if (!made) return;
-    this.notifier.status($localize`:@@signing.key.done:The signing key is made. Have your company's CA issue a certificate for its request.`);
+    this.notifier.status($localize`:@@signing.key.done:The signing key is made. Have your CA issue a certificate for its request.`);
     await this.load();
   }
 

@@ -49415,7 +49415,7 @@
         <note category="location">src/app/features/settings/signing-dialogs.ts:67,69</note>
       </notes>
       <segment>
-        <source> Quader makes the key and keeps it sealed; it never leaves Quader. You get a certificate request for your company&apos;s CA. </source>
+        <source> Quader makes the key and keeps it sealed; it never leaves Quader. You get a certificate request for your CA. </source>
       </segment>
     </unit>
     <unit id="signing.key.replace-lead">
@@ -49582,7 +49582,7 @@
         <note category="location">src/app/features/settings/signing-dialogs.ts:245,247</note>
       </notes>
       <segment>
-        <source> The certificate your company&apos;s CA issued for the request, with its chain: the certificate first, then its intermediates, the root last. </source>
+        <source> The certificate your CA issued for the request, with its chain: the certificate first, then its intermediates, the root last. </source>
       </segment>
     </unit>
     <unit id="signing.cert.chain">
@@ -49978,7 +49978,7 @@
         <note category="location">src/app/features/settings/signing-identity.html:196,198</note>
       </notes>
       <segment>
-        <source>Have your company&apos;s CA issue a code-signing certificate for this request, then upload it with its chain.</source>
+        <source>Have your CA issue a code-signing certificate for this request, then upload it with its chain.</source>
       </segment>
     </unit>
     <unit id="signing.discard">
@@ -50131,7 +50131,7 @@
         <note category="location">src/app/features/settings/signing-identity.ts:271</note>
       </notes>
       <segment>
-        <source>The signing key is made. Have your company&apos;s CA issue a certificate for its request.</source>
+        <source>The signing key is made. Have your CA issue a certificate for its request.</source>
       </segment>
     </unit>
     <unit id="signing.installed-announced">

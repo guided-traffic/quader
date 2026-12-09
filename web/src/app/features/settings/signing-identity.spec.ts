@@ -63,7 +63,7 @@ describe('Signing identity (R-SIG-056)', () => {
     const window = root.querySelector('quader-code-window')!;
     expect(window.querySelector('[aria-label="Download quader-signing.csr"]')).not.toBeNull();
     expect(window.querySelector('quader-copy-button')).not.toBeNull();
-    expect(text(root)).toContain("Have your company's CA issue a code-signing certificate for this request, then upload it with its chain.");
+    expect(text(root)).toContain("Have your CA issue a code-signing certificate for this request, then upload it with its chain.");
     expect(labels(root)).toContain('Upload certificate');
     buttonByText(root, 'Discard').click();
     await settle(fixture);
