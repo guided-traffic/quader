@@ -86,6 +86,9 @@ type Site struct {
 	etag     string
 	// indexGzip is the search index compressed, for a browser that takes gzip.
 	indexGzip []byte
+	// tmpl and errorView render the page of an error per answer (Error).
+	tmpl      *template.Template
+	errorView view
 }
 
 // Document returns the document at a path below the base: "" the home page, "<section>/" a section's index, "<section>/<page>" a
@@ -104,6 +107,20 @@ func (s *Site) SignIn() *Document { return s.signIn }
 // SessionEnded is the sign-in page of a caller whose session has ended (401): it says so, whether or not the installation shows
 // the documentation to anonymous readers (R-UI-004); nil on the public site.
 func (s *Site) SessionEnded() *Document { return s.ended }
+
+// Error is the page of an error the server answers a browser's request for a document with, in place of a problem body (R-API-054,
+// Q-UI-1878): the problem's title, its sentence and the request ID, under the problem's status. It has neither the navigation nor
+// the search, like the sign-in page, because the request may have been refused before the gate of the pages. It is rendered per
+// answer and is not part of the site's entity tag.
+func (s *Site) Error(status int, title, detail, requestID string) (*Document, error) {
+	v := s.errorView
+	v.Title, v.Summary, v.RequestID = title, detail, requestID
+	var b bytes.Buffer
+	if err := s.tmpl.Execute(&b, v); err != nil {
+		return nil, fmt.Errorf("manual: the error page: %w", err)
+	}
+	return &Document{Status: status, Body: b.Bytes()}, nil
+}
 
 // ETag is a strong entity tag of the site: it changes with any document.
 func (s *Site) ETag() string { return s.etag }
@@ -152,15 +169,17 @@ type view struct {
 	VersionSlot, ThemeSlot template.HTML
 	NonceSlot              string
 	Title, Summary         string
-	// Kind is home, section, page, legal, not-found or sign-in.
-	Kind     string
-	Nav      []navEntry
-	Crumbs   []crumb
-	Headings []Heading
-	Body     template.HTML
-	Page     *Page
-	Section  *Section
-	Sections []*Section
+	// Kind is home, section, page, legal, not-found, sign-in or error.
+	Kind string
+	// RequestID is the request ID an error page names (Kind error).
+	RequestID string
+	Nav       []navEntry
+	Crumbs    []crumb
+	Headings  []Heading
+	Body      template.HTML
+	Page      *Page
+	Section   *Section
+	Sections  []*Section
 }
 
 // NewSite lays out every page of m, the home page, the index of every section and the two error pages, as an installation serves
@@ -204,6 +223,7 @@ func newSite(m *Manual, a Assets, public bool, legal []LegalPage) (*Site, error)
 		VersionSlot: template.HTML(VersionSlot), ThemeSlot: template.HTML(ThemeSlot), NonceSlot: NonceSlot, Sections: m.sections,
 	}
 	s := &Site{m: m, docs: map[string]*Document{}}
+	s.tmpl = tmpl
 	var gz bytes.Buffer
 	zw := gzip.NewWriter(&gz)
 	if _, err := zw.Write(m.index); err != nil {
@@ -269,6 +289,12 @@ func newSite(m *Manual, a Assets, public bool, legal []LegalPage) (*Site, error)
 	nf.Kind, nf.Title, nf.Summary = "not-found", "Page not found", "The documentation has no page at this address."
 	nf.Nav = navFor(m, nil, nil)
 	if s.notFound, err = render(nf, http.StatusNotFound); err != nil {
+		return nil, err
+	}
+	// The page of an error: no navigation and no search, the caller may not have passed the pages' gate.
+	s.errorView = base
+	s.errorView.SearchIndex, s.errorView.Kind = "", "error"
+	if _, err := s.Error(http.StatusInternalServerError, "Internal error", "", "-"); err != nil {
 		return nil, err
 	}
 	if public {

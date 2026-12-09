@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
@@ -148,6 +149,81 @@ func TestR_API_054_AnEndedSessionGetsAPageNeverAProblem(t *testing.T) {
 	if w := get(serve(t, Options{}, refuse(busy)), "/docs/use/start"); w.Code != http.StatusServiceUnavailable || w.Header().Get("Content-Type") != "application/problem+json" {
 		t.Errorf("an error that is no refusal: %d %q", w.Code, w.Header().Get("Content-Type"))
 	}
+}
+
+// TestR_API_054_AnotherErrorIsAPageForABrowser: an error of the chain other than a refused credential answers a browser's request for
+// a document (GET or HEAD, Accept preferring HTML) with the site's error page under the problem's status and headers: the problem's
+// title, its sentence and the request ID, without the navigation and the search, not stored, with the site's CSP (Q-UI-1878). A
+// client that does not prefer HTML, another method, a file below /docs/_/ and the search index get the problem body every UI route
+// answers. Unit, milliseconds, a site of one page.
+func TestR_API_054_AnotherErrorIsAPageForABrowser(t *testing.T) {
+	refuse := func(err error) func(*http.Request) (httpserver.Principal, error) {
+		return func(*http.Request) (httpserver.Principal, error) { return httpserver.Principal{}, err }
+	}
+	const browser = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+	limited := errs.E(errs.RateLimited, errs.CodeRateLimited, "Slow down: <b>3</b> requests a second.", errs.WithRetryAfter(3*time.Second))
+	h := serve(t, Options{Version: "0.239.0"}, refuse(limited))
+
+	t.Run("a browser's page", func(t *testing.T) {
+		w := get(h, "/docs/use/start", "Accept", browser)
+		body, hd := w.Body.String(), w.Header()
+		rid := hd.Get(httpserver.HeaderRequestID)
+		if w.Code != http.StatusTooManyRequests || hd.Get("Content-Type") != "text/html; charset=utf-8" || hd.Get("Retry-After") != "3" ||
+			hd.Get("Cache-Control") != "no-store" || hd.Get("ETag") != "" || !strings.Contains(hd.Get("Content-Security-Policy"), "'nonce-") {
+			t.Fatalf("%d %v", w.Code, hd)
+		}
+		for _, want := range []string{
+			"<h1>Too many requests</h1>", "Slow down: &lt;b&gt;3&lt;/b&gt; requests a second.", `href="/docs/"`,
+			"<code>" + rid + "</code>", `class="docs-error"`,
+		} {
+			if rid == "" || !strings.Contains(body, want) {
+				t.Errorf("the page lacks %q: %s", want, body)
+			}
+		}
+		for _, leak := range []string{`class="docs-nav"`, "docs-search", "<h1>Start</h1>", "0.239.0", manual.NonceSlot, manual.ThemeSlot} {
+			if strings.Contains(body, leak) {
+				t.Errorf("the page holds %q", leak)
+			}
+		}
+		head := httptest.NewRequest(http.MethodHead, "/docs/use/start", nil)
+		head.Header.Set("Accept", browser)
+		hw := httptest.NewRecorder()
+		h.ServeHTTP(hw, head)
+		if hw.Code != http.StatusTooManyRequests || hw.Header().Get("Content-Type") != "text/html; charset=utf-8" || hw.Body.Len() != 0 {
+			t.Errorf("HEAD: %d %q %d bytes", hw.Code, hw.Header().Get("Content-Type"), hw.Body.Len())
+		}
+	})
+
+	t.Run("an internal error says only the generic sentence", func(t *testing.T) {
+		w := get(serve(t, Options{}, refuse(errors.New("pool exhausted at 10.0.0.7"))), "/docs/", "Accept", browser)
+		if body := w.Body.String(); w.Code != http.StatusInternalServerError || !strings.Contains(body, errs.DetailInternal) || strings.Contains(body, "10.0.0.7") {
+			t.Errorf("%d %s", w.Code, body)
+		}
+	})
+
+	t.Run("the problem body for everything else", func(t *testing.T) {
+		s, _ := site(t)()
+		index, _, _ := s.SearchIndex()
+		for name, tc := range map[string]struct{ method, path, accept string }{
+			"no Accept":                    {"GET", "/docs/use/start", ""},
+			"curl":                         {"GET", "/docs/use/start", "*/*"},
+			"JSON first":                   {"GET", "/docs/use/start", "application/json, text/html;q=0.5"},
+			"another method":               {"POST", "/docs/use/start", browser},
+			"a file below /docs/_/":        {"GET", "/docs/_/docs-ABCDEFGH.css", browser},
+			"the search index":             {"GET", "/docs/_/" + index, browser},
+			"the asset directory's prefix": {"GET", "/docs/_/", browser},
+		} {
+			r := httptest.NewRequest(tc.method, tc.path, nil)
+			if tc.accept != "" {
+				r.Header.Set("Accept", tc.accept)
+			}
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			if w.Code != http.StatusTooManyRequests || w.Header().Get("Content-Type") != "application/problem+json" || w.Header().Get("Retry-After") != "3" {
+				t.Errorf("%s: %d %q", name, w.Code, w.Header().Get("Content-Type"))
+			}
+		}
+	})
 }
 
 // TestR_API_054_ETagAndCSP: a document carries an entity tag of the site and the caller's variant, answers 304 to it, is

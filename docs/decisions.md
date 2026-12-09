@@ -14479,10 +14479,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-954 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+955 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 954 questions</summary>
+<summary>Q-UI: 955 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15440,6 +15440,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1868](spec/api-and-ui.md#q-ui-1868--the-identitys-facts-name-its-key-and-say-when-npm-packages-are-not-signed-with-it) | The identity's facts name its key, and say when npm packages are not signed with it | Decided by the development agent | (a) A fact **Key** with the type ("RSA 3072"), and for a key that is not P-256 under it "npm packages are not signed with this key type: npm's client takes an ECDSA P-256 key alone."; the fact **npm key ID** only where there is one | — |
 | [Q-UI-1869](spec/api-and-ui.md#q-ui-1869--the-key-types-field-says-that-npm-signs-with-p-256-alone) | The key type's field says that npm signs with P-256 alone | Decided by the development agent | (a) A hint under the field, always shown: "npm's client takes an ECDSA P-256 key alone: with another type, packages of local npm repositories carry no registry signature." | — |
 | [Q-UI-1870](spec/api-and-ui.md#q-ui-1870--why-repositories-are-not-covered-is-a-short-list-under-the-coverage-line-without-links) | Why repositories are not covered is a short list under the coverage line, without links | Decided by the development agent on 2026-12-09, with [Q-VULN-343](spec/vulnerability-scanning.md#q-vuln-343--the-summary-counts-the-repositories-that-are-not-covered-by-the-state-that-says-why) | (a), and no reason is a link. | — |
+| [Q-UI-1878](spec/api-and-ui.md#q-ui-1878--another-error-under-docs-is-a-page-for-a-browser-and-a-problem-body-for-every-other-client) | Another error under /docs is a page for a browser, and a problem body for every other client | Decided by the development agent on 2026-12-09 | (a). | — |
 
 </details>
 

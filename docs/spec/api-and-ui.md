@@ -2248,6 +2248,13 @@ with the tree in `nav.yaml`, embedded into the binary, so an installation serves
   session the page "Your session has ended", also while `publicContent` is true: the person is told, as the application tells them
   (R-UI-004), and its link into the application clears the cookie there. The site's files are served to such a request too, the
   search index answers `401` without a body.
+- **Another error is a page for a browser** ([Q-UI-1878](#q-ui-1878--another-error-under-docs-is-a-page-for-a-browser-and-a-problem-body-for-every-other-client)).
+  Any other error of a `GET` or `HEAD` of a document whose `Accept` prefers `text/html` (a rate limit, an overloaded replica) gets the
+  site's error page: the problem's title and sentence (only the generic one for an internal error), the request ID and a link to the
+  start of the documentation, without the navigation, the search and the version, under the problem's status and headers
+  (`Retry-After`), with `Cache-Control: no-store` and no entity tag. Every other request (another client, another method, a file below
+  `/docs/_/`, the search index) gets the problem body (R-API-009), as every route of the application's UI does, and so does a browser
+  while the site cannot be rendered.
 - **Version and theme.** The header shows the binary's version where `GET /api/v1/system/version` answers the caller (a credential,
   or `system.public_version`); the root element carries the theme stored in the caller's preferences (R-API-021), which the reader's
   own choice in the site overrides in the browser.
@@ -2274,8 +2281,10 @@ Acceptance criteria:
   (`TestR_API_054_LinksAndAnchorsResolve`); every defect above stops the render (`TestR_API_054_DefectsAreRefused`).
 - A signed-in caller reads a page; an anonymous one with public content too; without it the sign-in page answers `401`
   (`TestR_API_054_DocsGate`); an ended session's cookie gets the page that says so, its stylesheet loads, the index is `401` without
-  a body, a refused token gets the sign-in page and an error that is no refusal stays a problem
-  (`TestR_API_054_AnEndedSessionGetsAPageNeverAProblem`), and on a replica of the role `api` too, while the role `packages`, which
+  a body, a refused token gets the sign-in page and an error that is no refusal stays a problem for a client that is no browser
+  (`TestR_API_054_AnEndedSessionGetsAPageNeverAProblem`); another error is the error page for a browser, without the navigation, the
+  search, the version and an entity tag, an internal error with the generic sentence alone, and the problem body for every other
+  request (`TestR_API_054_AnotherErrorIsAPageForABrowser`); and on a replica of the role `api` too, while the role `packages`, which
   serves no documentation, answers `/docs/` as an unknown path (`TestR_ARCH_001_AFamilyOfTheOtherRoleIsAnUnknownPath`); the entity tag, `304`, the CSP and its nonce, the files' caching (`TestR_API_054_ETagAndCSP`); the
   version follows its gate (`TestR_API_054_VersionFollowsItsGate`); an unknown address is the 404 page, a section without its slash
   redirects, a broken site answers `503` (`TestR_API_054_UnknownPageIsTheLayout404`); building the handler renders nothing, the first
@@ -36356,6 +36365,28 @@ R-UI-050.
 `quader-bastion` are on the same pages; the audit page lists the event types the log stores (`internal/audit` holds them in one
 registry, `audit.Types()`), not the ones registered only for other uses. The duration and size bounds, which no JSON Schema keyword
 holds, are written into the schema as `x-quader-minimum`/`x-quader-maximum`.
+
+### Q-UI-1878 · Another error under /docs is a page for a browser, and a problem body for every other client
+
+Status: **Decided by the development agent on 2026-12-09** — selected from the options below; it stands until the owner objects.
+R-API-054, R-API-009.
+
+An error under `/docs/` that is no refused credential (a rate limit, `503` of an overloaded replica) answered with a problem body,
+which a reader's browser tab shows as raw JSON.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) A browser gets the site's error page: a `GET` or `HEAD` of a document whose `Accept` prefers `text/html`; every other request the problem body** | The reader is told in the site's look; a client, a script and a file's request keep the machine-readable body every UI route of the application answers | Two shapes of one error, chosen by `Accept` |
+| (b) The error page for every request below `/docs/` | One shape | A client of the site's files or of the search index parses HTML; it differs from every other UI route |
+| (c) The problem body, as before | Nothing to build | A reader sees JSON in a browser tab |
+
+**Choice:** (a). The page is the site's layout without the navigation, the search and the version: it holds the problem's title, its
+sentence (for an internal error only the generic one), the request ID and a link to the start of the documentation. It keeps the
+problem's status and headers (`Retry-After`), carries the site's CSP with a fresh nonce and `Cache-Control: no-store`,
+and no entity tag, since it holds the request ID. A site that cannot be rendered answers with the problem body. The site is English,
+so is the page (Q-UI-1680). `httpserver.PrefersHTML` is the one reading of `Accept` that the raw files' index uses too. **Applied:**
+[docserver.go](../../internal/docserver/docserver.go) `WriteError`, `Site.Error` of [site.go](../../internal/manual/site.go),
+[accept.go](../../internal/httpserver/accept.go).
 
 
 ### Q-UI-1683 · Share by link is a dialog of the file's acts, not a section of its page

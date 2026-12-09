@@ -261,9 +261,25 @@ func retryAfterSeconds(d time.Duration) string {
 // Retry-After where the kind requires them, and logs a 5xx at error level with
 // the cause and a 4xx at debug level (R-ARCH-023). instance is the request path.
 func Write(w http.ResponseWriter, r *http.Request, err error, requestID string, log *slog.Logger) {
+	p, e := PrepareAnswer(w, r, err, requestID)
+	w.Header().Set("Content-Type", ProblemContentType)
+	body, mErr := json.Marshal(p)
+	if mErr != nil { // cannot happen: Problem holds only strings and ints
+		body = []byte(`{"type":"` + ProblemTypePrefix + CodeInternal + `","title":"Internal error","status":500,"code":"internal"}`)
+		p.Status = http.StatusInternalServerError
+	}
+	w.WriteHeader(p.Status)
+	_, _ = w.Write(body)
+	LogAnswer(log, requestID, p, e)
+}
+
+// PrepareAnswer is the part of [Write] that every answer to an error has, whatever its body: it converts err ([ProblemFor]) and
+// sets nosniff, WWW-Authenticate, Allow and Retry-After where the kind requires them, the error's own headers and its cookies. It
+// writes neither the status nor a body: an error shape that answers with a page of its own (the documentation's, R-API-054) writes
+// them, and then logs with [LogAnswer].
+func PrepareAnswer(w http.ResponseWriter, r *http.Request, err error, requestID string) (Problem, *Error) {
 	p, e := ProblemFor(r, err, requestID)
 	h := w.Header()
-	h.Set("Content-Type", ProblemContentType)
 	// A problem body echoes request data (the path in instance, field names);
 	// nosniff keeps a browser from reading it as anything but JSON. The chain
 	// sets it for every answer; a problem written outside the chain has it too.
@@ -296,14 +312,11 @@ func Write(w http.ResponseWriter, r *http.Request, err error, requestID string, 
 	for _, c := range e.Cookies {
 		http.SetCookie(w, c)
 	}
-	body, mErr := json.Marshal(p)
-	if mErr != nil { // cannot happen: Problem holds only strings and ints
-		body = []byte(`{"type":"` + ProblemTypePrefix + CodeInternal + `","title":"Internal error","status":500,"code":"internal"}`)
-		p.Status = http.StatusInternalServerError
-	}
-	w.WriteHeader(p.Status)
-	_, _ = w.Write(body)
+	return p, e
+}
 
+// LogAnswer logs an answered error: a 5xx at error level with the cause, a 4xx at debug level (R-ARCH-023). A nil log logs nothing.
+func LogAnswer(log *slog.Logger, requestID string, p Problem, e *Error) {
 	if log == nil {
 		return
 	}

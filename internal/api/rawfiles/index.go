@@ -48,7 +48,7 @@ func (h *Handler) index(w http.ResponseWriter, r *http.Request, caller files.Cal
 	}
 	cw := httpserver.ContentWriterFor(w, r, httpserver.ContentIndex, "")
 	cw.Header().Set("Cache-Control", edge.CacheControl(r))
-	if wantsHTML(r.Header.Get("Accept")) {
+	if httpserver.PrefersHTML(r.Header.Get("Accept")) {
 		cw.Header().Set("Content-Type", "text/html; charset=utf-8")
 		cw.WriteHeader(http.StatusOK)
 		if r.Method != http.MethodHead {
@@ -66,51 +66,6 @@ func (h *Handler) index(w http.ResponseWriter, r *http.Request, caller files.Cal
 		body.NextCursor = &next
 	}
 	edge.WriteJSON(cw, r, http.StatusOK, body)
-}
-
-// wantsHTML reports whether text/html is the preferred type of an Accept header:
-// listed with a quality above that of every other type, or first at equal quality.
-// An absent header or a wildcard prefers JSON.
-func wantsHTML(accept string) bool {
-	best, bestQ := "", -1.0
-	for _, part := range strings.Split(accept, ",") {
-		mt, params, _ := strings.Cut(strings.TrimSpace(part), ";")
-		mt = strings.ToLower(strings.TrimSpace(mt))
-		q := 1.0
-		for _, prm := range strings.Split(params, ";") {
-			if k, v, ok := strings.Cut(strings.TrimSpace(prm), "="); ok && strings.EqualFold(k, "q") {
-				if f, ok := parseQ(v); ok {
-					q = f
-				}
-			}
-		}
-		if q > 0 && q > bestQ && (mt == "text/html" || mt == "application/json") {
-			best, bestQ = mt, q
-		}
-	}
-	return best == "text/html"
-}
-
-func parseQ(v string) (float64, bool) {
-	var whole, frac float64
-	div := 1.0
-	seenDot := false
-	for _, c := range strings.TrimSpace(v) {
-		switch {
-		case c == '.' && !seenDot:
-			seenDot = true
-		case c >= '0' && c <= '9':
-			if seenDot {
-				div *= 10
-				frac += float64(c-'0') / div
-			} else {
-				whole = whole*10 + float64(c-'0')
-			}
-		default:
-			return 0, false
-		}
-	}
-	return whole + frac, true
 }
 
 // encodeSegment percent-encodes a name for a relative link: the unreserved

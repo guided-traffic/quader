@@ -7,7 +7,9 @@
 //     /docs/<section>/, and any other address is the site's 404 page in the layout.
 //   - A page is read under the gate of the management API's public reads (Q-UI-1676): a signed-in caller, or an anonymous one
 //     while the installation has public content (R-AUTH-037); any other caller gets the sign-in page (401), and so does a request the
-//     authentication stage refused, through the site's error shape (WriteError): the page of an ended session for its cookie. The header shows the
+//     authentication stage refused, through the site's error shape (WriteError): the page of an ended session for its cookie. Any other
+//     error of the chain answers a browser's request for a document with the site's error page, everything else with the problem
+//     body every UI route answers (Q-UI-1878). The header shows the
 //     binary's version only where GET /api/v1/system/version would answer the caller, and the root element carries the theme
 //     stored in the caller's account, which a choice made in the site's own toggle overrides in the browser.
 //   - Every document is rendered once, on the first request that needs it (Q-OPS-157), carries an entity tag of the site and the
@@ -149,14 +151,19 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // the site. A browser tab gets a page, never a problem body: a request the authentication stage refused gets the sign-in page,
 // 401 with the stage's challenge, and the page that says the session has ended for the cookie of an ended session (R-API-054,
 // R-UI-004); the files below /docs/_/ are served to every caller, so the stylesheet of that page is too, and the search index
-// answers 401 without a body. Every other error is the problem the chain renders elsewhere.
+// answers 401 without a body. Any other error answers a GET or HEAD of a document whose Accept header prefers HTML (a browser's
+// navigation) with the site's error page under the problem's status and headers (Q-UI-1878); every other request, a file below
+// /docs/_/ and the search index included, gets the problem body every UI route answers.
 func (h *Handler) WriteError(w http.ResponseWriter, r *http.Request, err error) {
 	e, ok := errs.As(err)
-	if !ok || e.Kind != errs.Unauthenticated || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
-		errs.Write(w, r, err, httpserver.RequestID(r.Context()), httpserver.Logger(r.Context()))
+	document := r.Method == http.MethodGet || r.Method == http.MethodHead
+	rest, _ := strings.CutPrefix(r.URL.Path, MountPath)
+	if !ok || e.Kind != errs.Unauthenticated || !document {
+		if !document || strings.HasPrefix(rest, manual.AssetDir) || !httpserver.PrefersHTML(r.Header.Get("Accept")) || !h.errorPage(w, r, err) {
+			errs.Write(w, r, err, httpserver.RequestID(r.Context()), httpserver.Logger(r.Context()))
+		}
 		return
 	}
-	rest, _ := strings.CutPrefix(r.URL.Path, MountPath)
 	if name, isAsset := strings.CutPrefix(rest, manual.AssetDir); isAsset && !isIndex(name) {
 		h.serveAsset(w, r, name)
 		return
@@ -179,6 +186,46 @@ func (h *Handler) WriteError(w http.ResponseWriter, r *http.Request, err error) 
 		return
 	}
 	h.write(w, r, site, doc, false, "")
+}
+
+// errorPage answers with the site's error page for err (Q-UI-1878): the problem's title, sentence and request ID, its status and the
+// headers its kind requires, no-store, and the log line of any answered error. It reports false, having written nothing, when the
+// site or the page cannot be rendered, and the caller answers the problem body.
+func (h *Handler) errorPage(w http.ResponseWriter, r *http.Request, err error) bool {
+	site, lerr := h.o.Load()
+	if lerr != nil || site == nil {
+		return false
+	}
+	rid := httpserver.RequestID(r.Context())
+	p, _ := errs.ProblemFor(r, err, rid)
+	doc, derr := site.Error(p.Status, p.Title, p.Detail, p.RequestID)
+	if derr != nil {
+		return false
+	}
+	p, e := errs.PrepareAnswer(w, r, err, rid)
+	nonce := rand.Text()
+	body := fillSlots(doc.Body, "", "", nonce)
+	hd := w.Header()
+	hd.Set("Content-Security-Policy", manual.ContentSecurityPolicy(nonce))
+	hd.Set("Content-Type", "text/html; charset=utf-8")
+	hd.Set("Content-Length", strconv.Itoa(len(body)))
+	hd.Set("Cache-Control", "no-store")
+	hd.Set("Referrer-Policy", "same-origin")
+	hd.Set("Cross-Origin-Opener-Policy", "same-origin")
+	w.WriteHeader(doc.Status)
+	if r.Method != http.MethodHead {
+		// #nosec G705 -- the binary's own document; the problem's title, sentence and request ID are escaped by the layout's template
+		_, _ = w.Write(body)
+	}
+	errs.LogAnswer(httpserver.Logger(r.Context()), rid, p, e)
+	return true
+}
+
+// fillSlots fills the slots of a document: the version label (HTML), the theme and the nonce of the answer's CSP.
+func fillSlots(body []byte, version, theme, nonce string) []byte {
+	body = bytes.Replace(body, []byte(manual.VersionSlot), []byte(version), 1)
+	body = bytes.Replace(body, []byte(manual.ThemeSlot), []byte(theme), 1)
+	return bytes.ReplaceAll(body, []byte(manual.NonceSlot), []byte(nonce))
 }
 
 // site is the rendered site, or false after it answered 503.
@@ -267,9 +314,7 @@ func (h *Handler) write(w http.ResponseWriter, r *http.Request, site *manual.Sit
 	if showVersion {
 		version = `<span class="docs-version" title="The version of this installation">` + html.EscapeString(h.o.Version) + "</span>"
 	}
-	body := bytes.Replace(doc.Body, []byte(manual.VersionSlot), []byte(version), 1)
-	body = bytes.Replace(body, []byte(manual.ThemeSlot), []byte(theme), 1)
-	body = bytes.ReplaceAll(body, []byte(manual.NonceSlot), []byte(nonce))
+	body := fillSlots(doc.Body, version, theme, nonce)
 	hd.Set("Content-Type", "text/html; charset=utf-8")
 	hd.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(doc.Status)

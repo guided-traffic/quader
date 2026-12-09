@@ -141,6 +141,11 @@
         <p><a href="{{.Base}}">Go to the start of the documentation</a></p>
         {{- else if eq .Kind "sign-in"}}
         <p><a class="sign-in" href="/ui/">Sign in to Quader</a>, then open the documentation again.</p>
+        {{- else if eq .Kind "error"}}
+        <p><a href="{{.Base}}">Go to the start of the documentation</a></p>
+        {{- if .RequestID}}
+        <p class="request-id">Request ID <code>{{.RequestID}}</code></p>
+        {{- end}}
         {{- end}}
       </article>
       {{- with .Legal}}

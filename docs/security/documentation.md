@@ -29,7 +29,8 @@ leaves `ui` out answers it like any unknown path (R-EP-005).
 browser ──GET /docs/…──► stage ── session cookie (GET, HEAD), token, or anonymous ──► docserver
            │                                                                            │ anonymous and no public content → 401 sign-in page
            │                                                                            │ otherwise → the page, version and theme filled in
-           └── refused (an ended session, a rejected token) ──► docserver.WriteError → 401 sign-in page, the files below /docs/_/ served
+           ├── refused (an ended session, a rejected token) ──► docserver.WriteError → 401 sign-in page, the files below /docs/_/ served
+           └── another error (rate limit, overload) ──► docserver.WriteError → error page for a browser, problem body otherwise
 ```
 
 ## The session cookie on `/docs`
@@ -40,6 +41,11 @@ session is refused with the stage's `401 session_expired`, as on every route but
 session has ended" (`WriteError`, the error shape of `/docs/`), never as a problem body, and serves the files that page loads. It does
 not turn the refused request into an anonymous one: the refusal stands, only its form is the site's. On another method the cookie is
 ignored and the handler answers `405`.
+
+Another error is a page for a browser whose `Accept` prefers HTML (Q-UI-1878): it shows what the problem body would have said, the
+title, the sentence (for an internal error only the generic one, never the cause) and the request ID, and no navigation, search or
+version, so it tells a refused or throttled caller nothing the gate hides. It carries the site's CSP with a fresh nonce and
+`Cache-Control: no-store`, so no cache keeps a page with one request's ID.
 
 ## The version and the theme
 

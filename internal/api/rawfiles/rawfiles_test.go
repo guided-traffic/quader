@@ -43,19 +43,6 @@ func TestDirectoryIndex(t *testing.T) {
 			t.Errorf("%s", got)
 		}
 	})
-	t.Run("R-STOR-017 text/html is chosen by the Accept header, JSON otherwise", func(t *testing.T) {
-		for accept, want := range map[string]bool{
-			"": false, "*/*": false, "application/json": false, "text/html": true,
-			"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8": true,
-			"application/json, text/html;q=0.5":                               false,
-			"text/html;q=0.5, application/json":                               false,
-			"text/html;q=0":                                                   false,
-		} {
-			if got := wantsHTML(accept); got != want {
-				t.Errorf("wantsHTML(%q) = %v, want %v", accept, got, want)
-			}
-		}
-	})
 }
 
 func TestSplitPath(t *testing.T) {
