@@ -108,11 +108,22 @@ func TestR_ARCH_010_Defects(t *testing.T) {
 		{"R-ARCH-010 R-UI-049 a class without guide sections fails check 8", testformat.NoGuide, formattest.CheckSetup, `class remote, client "tf": no guide section of topic "what"`, nil},
 		{"R-ARCH-010 R-UI-049 a guide with a credential in a code block fails check 8", testformat.GuideCredential, formattest.CheckSetup, "spells a credential in a code block", nil},
 		{"R-ARCH-009 a tag-changing Admin route that raises no revision fails check 9", testformat.TagWithoutRevision, formattest.CheckRevision, "must raise it", nil},
+		{"R-ARCH-015 a LocalDocument that answers a revision its document was not rendered at fails check 9", testformat.StaleLocalRevision, formattest.CheckRevision, `LocalDocument of "left-pad" answers the revision 0 and rev_seq is 1`, nil},
+		{
+			// Check 13 fails with it: the seed of the restore case trashes the tarball without a request.
+			"R-STOR-018 a removal hook that needs the request fails check 9", testformat.RemovalNeedsARequest, formattest.CheckRevision,
+			`change "delete of a tarball (OnItemsRemoved)" replayed as a removal without a request: the removal of [left-pad/-/left-pad-1.0.0.tgz] fails`,
+			[]formattest.Check{formattest.CheckAuthzPaths},
+		},
 		{
 			"R-ARCH-010 a name rule that keeps the case of a spelling fails check 10", testformat.NamesCaseSensitive, formattest.CheckNames, "normalize to",
 			[]formattest.Check{formattest.CheckClassify},
 		},
-		{"R-ARCH-010 a document path no GET route resolves fails check 10", testformat.WrongDocumentPath, formattest.CheckNames, "does not match a route", nil},
+		{
+			// Check 9 fails with it: LocalDocument is asked at the document path, which names no package of the change.
+			"R-ARCH-010 a document path no GET route resolves fails check 10", testformat.WrongDocumentPath, formattest.CheckNames, "does not match a route",
+			[]formattest.Check{formattest.CheckRevision},
+		},
 		{"R-AUTHZ-005 a format that says its packages have no document and answers one fails check 10", testformat.ClaimsNoDocument, formattest.CheckNames, "says its packages have no document", nil},
 		{"R-BAS-013 a package document that names the caller fails check 12", testformat.VariesByCaller, formattest.CheckShared, "the document differs between", nil},
 		{"R-BAS-013 a package document that varies by a request header it does not name in Vary fails check 12", testformat.VariesByHeader, formattest.CheckShared, "the document differs between", nil},
@@ -121,6 +132,11 @@ func TestR_ARCH_010_Defects(t *testing.T) {
 		{"R-AUTHZ-005 a handler that authorizes the package document's path for a file it serves fails check 13", testformat.AuthorizesDocumentForFile, formattest.CheckAuthzPaths, "authorized no read of that path", nil},
 		{"R-AUTHZ-005 a handler that forgets the path in a remote and a virtual repository only fails check 13", testformat.AuthorizesWithoutPathOffLocal, formattest.CheckAuthzPaths, "remote document", nil},
 		{"R-AUTHZ-005 a handler that authorizes the repository in a remote and a virtual repository only fails check 13", testformat.AuthorizesRepositoryLevelOffLocal, formattest.CheckAuthzPaths, "authorized no target that names the package at a path", nil},
+		{"R-AUTHZ-007 an Admin route registered with read fails check 13", testformat.DecidesTagWithRead, formattest.CheckAuthzPaths, `route "tf.tag.put" (admin) is decided with read and its kind with deploy`, nil},
+		{"R-AUTHZ-007 a delete route that decides the file with deploy fails check 13", testformat.DeletesWithDeploy, formattest.CheckAuthzPaths, `asked Authorize for deploy on the path "left-pad/-/left-pad-1.0.0.tgz", which is neither its action delete`, nil},
+		{"R-AUTHZ-005 a download route that serves after a refused decision fails check 13", testformat.ServesAfterRefusal, formattest.CheckAuthzPaths, `route "tf.tarball.get" answers 200 with its decision of read refused`, nil},
+		{"R-AUTHZ-005 an Admin route that writes after a refused decision fails check 13", testformat.WritesAfterRefusal, formattest.CheckAuthzPaths, `route "tf.tag.put" raised rev_seq of "left-pad"`, nil},
+		{"R-AUTHZ-016 a delete route that answers a refused delete 404 fails check 13", testformat.HidesRefusedDelete, formattest.CheckAuthzPaths, `route "tf.tarball.delete" answers 404 with its decision of delete refused, and the decision point refuses it 403`, nil},
 		{
 			// Check 19 fails with it: a body the format writes itself carries neither Content-Length nor the content address.
 			"R-LIM-036 a format that writes a download's body itself instead of through Host.Serve fails check 16", testformat.WritesOwnDownload,

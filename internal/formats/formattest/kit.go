@@ -81,7 +81,7 @@ func (c Check) name() string {
 	case CheckShared:
 		return "shared documents"
 	case CheckAuthzPaths:
-		return "authorization paths"
+		return "authorization"
 	case CheckWiki:
 		return "wiki content"
 	case CheckAdmission:
@@ -195,6 +195,14 @@ type Fixture struct {
 	// "OnItemsRestored") that no change case drives, with the reason; check 9 asks no
 	// change case of them.
 	NoRevision map[string]string
+	// NoLocalDocument is the reason the merged-metadata cache of a virtual repository never asks the format's
+	// VirtualAdapter.LocalDocument: its virtual handlers do not ask Resolver.Metadata. Empty: check 9 holds the revision LocalDocument
+	// answers after every change case to the package's rev_seq; with a reason, LocalDocument renders no document.
+	NoLocalDocument string
+	// Actions state what check 13 cannot derive of a route's action (authorization.md R-AUTHZ-007), by route name: an action of
+	// its own that its kind does not imply, and the actions its handler asks Host.Authorize for besides its own, each entry with
+	// the reason.
+	Actions map[string]RouteAction
 	// Names are the sample package names of check 10.
 	Names []NameCase
 	// View is the fixture of check 11: sample versions and a package to seed.
@@ -328,6 +336,15 @@ type ContentCase struct {
 	Status int
 	// Seed stores the rows, items and remote documents the request reads.
 	Seed func(h *Host) error
+}
+
+// RouteAction is an entry of Fixture.Actions (check 13). A route is decided with the action its kind implies (read for the kinds
+// that serve, deploy for Upload and Admin, delete for Delete) unless Own names another; its handler asks Host.Authorize for that
+// action and for the Extra ones alone. Why is required.
+type RouteAction struct {
+	Own   formats.Action
+	Extra []formats.Action
+	Why   string
 }
 
 // ChangeCase is one change of check 9: after Do, the revision of Package is higher

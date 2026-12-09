@@ -8,14 +8,16 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
-	"github.com/guided-traffic/quader/test/debstub/debgen"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // The action map of R-AUTHZ-007 for the Debian table of R-DEB-004 (local class), one case per row: a principal who holds exactly the
 // action of the row (plus read where the client needs to see the repository at all) succeeds, and one who lacks it fails. Ownership is
 // off in the repository, so what is shown is the action and nothing else. The grants are seeded before the replica starts, because its
-// grant index is built from what exists then.
+// grant index is built from what exists then. The rows of the protocol routes (the release documents, the indexes, the signing key, a
+// package file's download, upload and deletion) are check 13 of the kit: the action each route is decided with, and the refusal of it;
+// what stays is the management API's rows and the read narrowed to a package pattern. The format's 409 for other bytes of a stored
+// version is local_test.go's.
 
 // actors are the principals of the action map.
 type actors struct {
@@ -89,7 +91,7 @@ func refused(a testenv.Answer, want ...int) bool {
 
 func TestR_AUTHZ_007_DebActionMap(t *testing.T) {
 	e, a := newActEnv(t)
-	ids := e.stored(a, "idx") // the first package of stable: its index is published for the read rows
+	e.stored(a, "idx") // the first package of stable: its index is published for the narrowed read
 	e.waitIndex("stable", 1)
 	acme := e.stored(a, "acme-tool")
 	other := e.stored(a, "other-tool")
@@ -97,24 +99,6 @@ func TestR_AUTHZ_007_DebActionMap(t *testing.T) {
 	keys := "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/signing-keys"
 	state := "/api/v1/projects/" + project + "/repositories/" + repo + "/deb/index"
 
-	t.Run("R-AUTHZ-007 apt-get update (release documents, indexes, by-hash, signing-key.asc): read", func(t *testing.T) {
-		for _, p := range []string{"dists/stable/InRelease", "dists/stable/Release.gpg", "dists/stable/main/binary-amd64/Packages.gz", "signing-key.asc"} {
-			if r := e.get(p, a.readOnly); r.Status != 200 {
-				t.Errorf("%s with read: %d", p, r.Status)
-			}
-			if r := e.get(p, a.noRead); !refused(r, 403, 404) {
-				t.Errorf("%s without read: %d", p, r.Status)
-			}
-		}
-	})
-	t.Run("R-AUTHZ-007 package file download: read", func(t *testing.T) {
-		if r := e.get(ids.pool, a.readOnly); r.Status != 200 {
-			t.Errorf("with read: %d", r.Status)
-		}
-		if r := e.get(ids.pool, a.noRead); !refused(r, 403, 404) {
-			t.Errorf("without read: %d", r.Status)
-		}
-	})
 	t.Run("R-AUTHZ-007 a read narrowed to packages.include reads the files it names and no index", func(t *testing.T) {
 		if r := e.get("dists/stable/InRelease", a.acmeReader); r.Status != 404 {
 			t.Errorf("InRelease: %d, want 404", r.Status)
@@ -127,31 +111,6 @@ func TestR_AUTHZ_007_DebActionMap(t *testing.T) {
 		}
 		if r := e.get(other.pool, a.acmeReader); r.Status != 404 {
 			t.Errorf("%s: %d, want 404", other.pool, r.Status)
-		}
-	})
-	t.Run("R-AUTHZ-007 upload of a new package file: deploy", func(t *testing.T) {
-		p := fresh(t, "up")
-		if r := e.upload(a.readDelete, p.file, p.body, []string{"stable"}); !refused(r, 403) {
-			t.Fatalf("without deploy: %d %s", r.Status, r.Body)
-		}
-		if r := e.upload(a.readDeploy, p.file, p.body, []string{"stable"}); r.Status != 201 {
-			t.Fatalf("with deploy: %d %s", r.Status, r.Body)
-		}
-	})
-	t.Run("R-AUTHZ-007 upload of the same bytes again (adds coordinates): deploy", func(t *testing.T) {
-		p := e.stored(a, "again")
-		if r := e.upload(a.readDelete, p.file, p.body, []string{"testing"}); !refused(r, 403) {
-			t.Fatalf("without deploy: %d %s", r.Status, r.Body)
-		}
-		if r := e.upload(a.readDeploy, p.file, p.body, []string{"testing"}); r.Status != 200 {
-			t.Fatalf("with deploy: %d %s", r.Status, r.Body)
-		}
-	})
-	t.Run("R-AUTHZ-007 upload of other bytes for a stored version: refused by the format with 409", func(t *testing.T) {
-		p := e.stored(a, "bytes")
-		other := build(t, p.name, "1.0", func(s *debgen.Spec) { s.Line = "other bytes" })
-		if r := e.upload(a.readDeploy, p.file, other, []string{"stable"}); r.Status != 409 || codeOf(t, r.Body) != "deb_version_exists" {
-			t.Fatalf("= %d %s", r.Status, r.Body)
 		}
 	})
 	t.Run("R-AUTHZ-007 coordinates, adding: deploy", func(t *testing.T) {
@@ -170,16 +129,6 @@ func TestR_AUTHZ_007_DebActionMap(t *testing.T) {
 			t.Fatalf("without delete: %d %s", r.Status, r.Body)
 		}
 		if r := e.setCoordinates(a.readDelete, p.pool, [2]string{"stable", "main"}); !ok(r) {
-			t.Fatalf("with delete: %d %s", r.Status, r.Body)
-		}
-	})
-	t.Run("R-AUTHZ-007 delete a package file: delete", func(t *testing.T) {
-		p := e.stored(a, "del")
-		path := e.base() + p.pool
-		if r := e.st.Do(e.r, "DELETE", path, a.readDeploy, nil); !refused(r, 403) {
-			t.Fatalf("without delete: %d %s", r.Status, r.Body)
-		}
-		if r := e.st.Do(e.r, "DELETE", path, a.readDelete, nil); r.Status != 204 {
 			t.Fatalf("with delete: %d %s", r.Status, r.Body)
 		}
 	})

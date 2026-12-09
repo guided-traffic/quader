@@ -102,6 +102,7 @@ func conformance(t *testing.T) formattest.Fixture {
 		}
 	}
 	otherDoc := publishDoc(t, "underscore", "1.13.6", "latest")
+	const deferredRead = "an endpoint npm defines and quader does not implement answers every reader 404 or 501 (R-NPM-043)"
 	return formattest.Fixture{
 		WikiSamples: []string{"readme of lodash 4.17.20", "readme of lodash 4.17.21"},
 		Signatures:  signatureCases(t, bind),
@@ -184,6 +185,13 @@ func conformance(t *testing.T) formattest.Fixture {
 				},
 			},
 			{
+				// npm deprecate: the PUT of the document without an attachment, which check 13 holds to deploy as a publish.
+				Name: "a deprecation (PUT without an attachment)", Package: "lodash", Seed: publish("lodash", "4.17.21"),
+				Do: func(_ context.Context, h *formattest.Host) error {
+					return serveOK(h, http.MethodPut, "lodash", []byte(`{"name":"lodash","versions":{"4.17.21":{"name":"lodash","version":"4.17.21","deprecated":"use 5"}}}`), 200)
+				},
+			},
+			{
 				Name: "a dist-tag removed", Package: "lodash", Seed: func(h *formattest.Host) error {
 					if err := publishAll("lodash", "4.17.20", "4.17.21")(h); err != nil {
 						return err
@@ -240,6 +248,13 @@ func conformance(t *testing.T) formattest.Fixture {
 			"npm.deferred.put":      "an endpoint npm defines and quader does not implement: it answers 404 and changes nothing",
 			"npm.deferred.delete":   "an endpoint npm defines and quader does not implement: it answers 404 and changes nothing",
 			"npm.deferred.post":     "an endpoint npm defines and quader does not implement: it answers 501 and changes nothing",
+		},
+		// The write methods of what npm defines and quader does not implement are decided with read: every reader gets the 404 or
+		// the 501 of R-NPM-043, which tells npm the registry has no such endpoint, and none gets a 403 that reads as a missing right.
+		Actions: map[string]formattest.RouteAction{
+			"npm.deferred.put":    {Own: formats.ActionRead, Why: deferredRead},
+			"npm.deferred.delete": {Own: formats.ActionRead, Why: deferredRead},
+			"npm.deferred.post":   {Own: formats.ActionRead, Why: deferredRead},
 		},
 		// The package beside every content case's own, for check 21 (R-BAS-086): no case reads it. Its publish is built once.
 		OtherPackage: &formattest.OtherPackage{Name: "underscore", Seed: func(h *formattest.Host) error {

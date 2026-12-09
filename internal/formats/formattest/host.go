@@ -132,9 +132,11 @@ type Host struct {
 	prechecks []ClaimCall
 	notified  []Notification
 	routes    []string // names of the routes served
-	hooks     []string // names of the storage hooks run, in order
-	reads     [][]byte // package bytes handed to a handler
-	served    bool     // an item was served to a response
+	// answers are the statuses ServeRequest answered since forgetTargets, by route name, in order (check 13).
+	answers map[string][]int
+	hooks   []string // names of the storage hooks run, in order
+	reads   [][]byte // package bytes handed to a handler
+	served  bool     // an item was served to a response
 	// servedPaths are the paths of the items the last request served, for check 13.
 	servedPaths []string
 	// recorded are the paths of the items whose download a format recorded itself (ItemStore.RecordDownload), in order.
@@ -150,6 +152,17 @@ type Host struct {
 	// refusal, a NotFound of the remote engine that is no upstream 404). A refused decision is noted in decisions.
 	missed  []string
 	unknown bool
+	// refuse, when set, refuses an Authorize call before Allow is asked: check 13 refuses a route its own action this way.
+	refuse func(route string, t formats.Target) bool
+	// removals are the removals Remove and a route's DeleteItems began, without the cascades their hooks ran (check 9).
+	removals []removal
+}
+
+// removal is one removal of items the Host began: the files its first event named, its reason, and whether a request made it.
+type removal struct {
+	paths   []string
+	reason  string
+	request bool
 }
 
 // noteMissing records that an authoritative lookup of the running request found what names missing for every subject.
@@ -371,7 +384,15 @@ func (h *Host) forgetRenditions() {
 func (h *Host) forgetTargets() {
 	h.mu.Lock()
 	h.authz, h.claims, h.prechecks = nil, nil, nil
+	h.answers = nil
 	h.mu.Unlock()
+}
+
+// answersOf returns the statuses the route answered since forgetTargets, in order.
+func (h *Host) answersOf(route string) []int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return append([]int(nil), h.answers[route]...)
 }
 
 // Claims returns the calls of Claim so far.
@@ -436,10 +457,27 @@ func (h *Host) Begin(*formats.Request) func() { return func() {} }
 func (h *Host) Authorize(_ context.Context, rq *formats.Request, t formats.Target) error {
 	h.mu.Lock()
 	h.authz = append(h.authz, AuthorizeCall{Route: rq.Route.Name, Target: t, Repo: rq.Repo.Name.String(), Addressed: rq.Addressed().String()})
+	refuse := h.refuse
 	h.mu.Unlock()
-	err := h.authorize(t)
+	var err error
+	if refuse != nil && refuse(rq.Route.Name, t) {
+		err = refusal(t)
+	} else {
+		err = h.authorize(t)
+	}
 	h.noteDecision(Decision{Via: "Authorize", Package: t.Package, Version: t.Version, Path: t.Path, Allowed: err == nil})
 	return err
+}
+
+// refusal is the decision point's answer to a target it refuses: a read is a missing resource (R-AUTHZ-016), any other action
+// a 403.
+func refusal(t formats.Target) error {
+	for _, a := range t.Actions {
+		if a != formats.ActionRead {
+			return errs.E(errs.Forbidden, errs.CodeForbidden, "The caller may not "+string(a)+" here.")
+		}
+	}
+	return authz.NotFound()
 }
 
 func (h *Host) authorize(t formats.Target) error {
@@ -932,6 +970,10 @@ func (h *Host) ServeRequest(rq *formats.Request, sameOrigin bool) *Response {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.statusOut = false // a decision after the request returned is none of its own
+	if h.answers == nil {
+		h.answers = map[string][]int{}
+	}
+	h.answers[rq.Route.Name] = append(h.answers[rq.Route.Name], rec.Code)
 	if !rq.Route.Kind.ServesContent() {
 		if h.served {
 			h.violation = append(h.violation, fmt.Sprintf("route %q of kind %s served a stored item", rq.Route.Name, rq.Route.Kind))

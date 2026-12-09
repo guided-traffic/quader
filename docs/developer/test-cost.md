@@ -1539,3 +1539,27 @@ seconds are about 20 s of its wall time; 200 seconds to the shards its areas go 
 its leg's 18 minutes only to a push that changes it; about 13 runner minutes of renders, spread over the six screen parts; 18 minutes to
 the nightly, in a lane that ends before lane 1. Not measured: the share of a format in the render time of screens that every format
 shows.
+
+## 18. Cases removed after the measurement: the action maps, and check 9's removal without a request (2026-12-09)
+
+Check 13 of the kit holds every protocol route to the action of its row of R-AUTHZ-007 and to the refusal of it
+([authorization.md](../spec/authorization.md) Q-AUTHZ-425); check 9 replays a route's removal without a request and reads
+`LocalDocument`'s revision ([architecture.md](../spec/architecture.md) Q-ARCH-1090). The action maps' rows of the protocol routes are
+gone, each read against the kit's check and the unit tests named in R-AUTHZ-007; npm's and NuGet's tests went whole. CI seconds [V] are
+the removed tests' and subtests' own in Test and Release 48287923701; local seconds [V] are `test/integration/run.sh -json -run` of the
+five tests on the commit before and after, back to back on the developer workstation.
+
+| Area (shard) | Removed | CI seconds of them [V] | The test locally, before → after [V] |
+|---|---|---:|---:|
+| `npm` (a) | `TestR_AUTHZ_007_NPMActionMap` | 5.84 | 6.70 → 0 |
+| `nuget` (a) | `TestR_AUTHZ_007_NuGetActionMap` | 8.87 | 6.83 → 0 |
+| `deblocal` (a) | five rows: the release documents and the signing key, a download, two uploads, a deletion; the 409 that `local_test.go` holds | 0.46 | 7.39 → 6.97 |
+| `ansiblelocal` (a) | two rows: the reads, the publish | 0.17 | 2.24 → 2.22 |
+| `oci` (b) | the pull, the manifest push, the tag's and the manifest's delete (the blob's stays) | 0.49 | subtests 1.03 → 0.74; the test 3.67 → 10.01, its two replicas' start |
+
+Per shard per push [I]: a about −15.3 s, b about −0.5. Added at the unit tier [V]: seven defects of the test format (1.6 s, each runs the
+whole kit) and two fixture tests (0.1 s), a deprecation case in npm's kit and a second-suite upload in Debian's; checks 9 and 13 took
+no measurable time more on any format's kit (five runs each, below 0.03 s). Kept, with the reason: the removals without a request of
+npm, NuGet, OCI, `ocilocal`, Ansible and Debian and the virtual freshness tests `TestR_NPM_030_…` (18.8 s) and `TestR_NUGET_017_…`
+read the database's links of files to versions, the audit events of a system actor and the store's `rev_seq`, which the kit's twin
+does not.

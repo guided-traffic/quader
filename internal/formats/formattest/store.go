@@ -451,6 +451,15 @@ func (w *writer) DeleteItems(ctx context.Context, repo formats.RepoRef, paths ..
 	if err := w.h.lockRemovalIn(ctx, w.tx, w, paths); err != nil {
 		return err
 	}
+	w.h.mu.Lock()
+	var files []string
+	for _, rec := range w.h.sortedItems() {
+		if !rec.removed && coveredBy(rec.ref.Path, paths) {
+			files = append(files, rec.ref.Path)
+		}
+	}
+	w.h.removals = append(w.h.removals, removal{paths: files, reason: "delete", request: true})
+	w.h.mu.Unlock()
 	return w.removeCovered(ctx, paths, "delete", w.rq.Subject.ID, true)
 }
 
@@ -590,6 +599,24 @@ func (h *Host) RevSeq(name string) formats.RevSeq {
 		return p.rev
 	}
 	return 0
+}
+
+// liveVersions returns the versions of the package that are neither trashed nor deleted, sorted.
+func (h *Host) liveVersions(name string) []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	p, ok := h.pkgs[name]
+	if !ok {
+		return nil
+	}
+	var out []string
+	for _, v := range h.vers {
+		if v.pkg == p.id && !v.trashed && !v.deleted {
+			out = append(out, v.version)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // PutItem stores an item without running any hook: the state a case starts from.
@@ -885,8 +912,13 @@ func (h *Host) Remove(ctx context.Context, rq *formats.Request, reason string, p
 		mt := tx.(*memTx)
 		wr := &writer{h: h, tx: mt, prefix: h.f.Descriptor().PropertyPrefix}
 		// Only the listed files go (a path is a file here, as the items API removes them), and the writer of the event is the transaction's.
+		// The actor is the request's subject, and none for a removal without a request, as the item store names a system actor.
 		ev := formats.ItemsEvent{Repo: h.ref, Reason: reason, Packages: w, Data: h.opts.Data}
+		if rq != nil {
+			ev.Actor = rq.Subject.ID
+		}
 		h.mu.Lock()
+		var files []string
 		for _, p := range paths {
 			rec, ok := h.items[p]
 			if !ok || rec.removed {
@@ -895,7 +927,9 @@ func (h *Host) Remove(ctx context.Context, rq *formats.Request, reason string, p
 			rec.removed = true
 			mt.undo = append(mt.undo, func() { rec.removed = false })
 			ev.Items = append(ev.Items, formats.RemovedItem{Item: rec.ref, Version: rec.version, SHA256: rec.digests.SHA256})
+			files = append(files, p)
 		}
+		h.removals = append(h.removals, removal{paths: files, reason: reason, request: rq != nil})
 		h.mu.Unlock()
 		ev.Cascade = func(ctx context.Context, cascaded ...string) error {
 			return wr.removeCovered(ctx, cascaded, reason, "", false)

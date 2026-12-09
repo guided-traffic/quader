@@ -137,6 +137,9 @@ func conformance() formattest.Fixture {
 			routeUploadStart: uploadNoRow, routeUploadStatus: uploadNoRow, routeUploadPatch: uploadNoRow,
 			routeUploadPut: uploadNoRow, routeUploadCancel: uploadNoRow,
 		},
+		// The virtual handlers decide a tags list for the caller in every member and answer a manifest from the first member that
+		// holds it; none asks the core's merged document (Q-OCI-160).
+		NoLocalDocument: "the virtual handlers never ask Resolver.Metadata, so the merged-metadata cache keeps no OCI document (Q-OCI-160)",
 		View: &formattest.ViewFixture{
 			// A variant (1.0-alpine) is no pre-release, a tag whose suffix is a pre-release marker is (Q-OCI-270).
 			Versions: []string{"1.0", "1.0-alpine", "2.0-rc.1", "2.0", "3.0"}, Package: "app", Prereleases: []string{"2.0-rc.1"},

@@ -676,7 +676,7 @@ configuration file, the volume or the bucket backend, with or without Valkey); [
 shard `c` of `make test-integration` (about 90 s).
 
 The OCI registry's suites use the harness as well: [oci](../../test/integration/oci) (the data port against PostgreSQL, the protocol
-criteria over `/v2/` on three replicas, the action map of R-AUTHZ-007, the registry with Valkey stopped, and the conformance runner behind
+criteria over `/v2/` on three replicas, the rows of the action map of R-AUTHZ-007 the kit's check 13 does not reach, the registry with Valkey stopped, and the conformance runner behind
 the build tag `ociconformance`), [ocilocal](../../test/integration/ocilocal) (tags in pages, referrers, a raw delete with its cascade, the
 sweep, the replay and the reinstate), [ociremote](../../test/integration/ociremote) and [ocivirtual](../../test/integration/ocivirtual)
 (against the counting stub registry [test/ocistub](../../test/ocistub) in the test process), [registry](../../test/integration/registry)
@@ -687,7 +687,7 @@ and [identity](../../test/integration/identity) (`registrytoken_test.go`). `ocil
 ([oci.md](oci.md#the-protocol-tests-and-the-conformance-suite)).
 
 The Debian format's suites use the harness too: [deblocal](../../test/integration/deblocal) (upload, coordinates, deletion and replay, the index
-builder on the real publication port, three replicas, the time rules, the action map of R-AUTHZ-007, the crafted inputs over HTTP, real `apt-get`
+builder on the real publication port, three replicas, the time rules, the management API's rows of the action map of R-AUTHZ-007, the crafted inputs over HTTP, real `apt-get`
 clients in docker, and the delay bound that `make test-performance` enforces), [debkeys](../../test/integration/debkeys) (the signing keys and the
 reindex), [debremote](../../test/integration/debremote) (the remote class against the counting stub archive [test/debstub](../../test/debstub) in the test
 process) and [itempublish](../../test/integration/itempublish) (the publication port), in shards `a` (`deblocal`), `b` (`debkeys`,

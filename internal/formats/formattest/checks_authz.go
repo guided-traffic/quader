@@ -24,7 +24,9 @@ import (
 //   - every file a route served was authorized for read at its own path, so a pattern that excludes the file refuses
 //     it and not only a pattern that excludes its package document;
 //   - a request whose canonical path Classify places in a package authorized that package at a path: a route that
-//     authorizes the repository instead matches every grant on it, whatever its patterns say.
+//     authorizes the repository instead matches every grant on it, whatever its patterns say;
+//   - every route is decided with the action of its row in the format's action map, and its handler stops at a refusal of
+//     that action (checks_actions.go, R-AUTHZ-007).
 //
 // A fixture without content and change cases fails, and so does one whose cases serve or change something while no
 // target with a path was handed over; a format whose every case refuses by design (its routes listed in NoContent and
@@ -38,6 +40,8 @@ func (r *run) authzPaths() {
 		r.failf("%s: the fixture has no content case and no change case, and the check is not skipped", CheckAuthzPaths)
 		return
 	}
+	r.routeActions()
+	asked := map[string]map[formats.Action]bool{}
 	judged, acted := 0, 0
 	for _, c := range r.fx.Content {
 		h := r.host("")
@@ -52,7 +56,7 @@ func (r *run) authzPaths() {
 			method = http.MethodGet
 		}
 		// A case no route takes has no handler to judge: checks 1 and 7 report it.
-		j, served, _ := r.judgeRequest(fmt.Sprintf("content case %q", c.Name), h, method, c.Path, c.Body)
+		j, served, _ := r.judgeRequest(fmt.Sprintf("content case %q", c.Name), h, method, c.Path, c.Body, asked)
 		judged += j
 		if served {
 			acted++
@@ -66,7 +70,7 @@ func (r *run) authzPaths() {
 	if r.fx.Remote != nil && r.f.Remote() != nil {
 		for _, d := range r.fx.Remote.Docs {
 			what := fmt.Sprintf("remote document %q", d.Name)
-			j, _, routed := r.judgeRequest(what, r.host(formats.Remote), http.MethodGet, orPath(d.Request, d.Path), nil)
+			j, _, routed := r.judgeRequest(what, r.host(formats.Remote), http.MethodGet, orPath(d.Request, d.Path), nil, asked)
 			judged += j
 			if !routed {
 				r.failf("%s: %q matches no route of the format, so check 13 judges nothing of a remote repository: give the document the protocol path it is requested at (RemoteDoc.Request)", what, orPath(d.Request, d.Path))
@@ -76,7 +80,7 @@ func (r *run) authzPaths() {
 	if r.fx.Merge != nil && r.f.Virtual() != nil {
 		for _, c := range r.fx.Merge.Cases {
 			what := fmt.Sprintf("merge case %q", c.Name)
-			j, _, routed := r.judgeRequest(what, r.host(formats.Virtual), http.MethodGet, orPath(c.Request, c.Path), nil)
+			j, _, routed := r.judgeRequest(what, r.host(formats.Virtual), http.MethodGet, orPath(c.Request, c.Path), nil, asked)
 			judged += j
 			if !routed {
 				r.failf("%s: %q matches no route of the format, so check 13 judges nothing of a virtual repository: give the case the protocol path it is requested at (MergeCase.Request)", what, orPath(c.Request, c.Path))
@@ -99,11 +103,16 @@ func (r *run) authzPaths() {
 			continue // check 9 reports a change that fails
 		}
 		acted++
-		judged += r.judgeTargets(fmt.Sprintf("change %q", c.Name), h)
+		what := fmt.Sprintf("change %q", c.Name)
+		judged += r.judgeTargets(what, h)
+		for _, route := range r.judgeActions(what, h.Authorizations(), asked) {
+			r.refusedChange(c, route)
+		}
 	}
 	if judged == 0 && acted > 0 {
 		r.failf("%s: content cases served or change cases ran, and none handed the decision point a target with a path, so the check judged nothing", CheckAuthzPaths)
 	}
+	r.staleActions(asked)
 }
 
 // judgeRequest serves one request on h with the targets of its seed forgotten and judges what the format handed the
@@ -111,7 +120,7 @@ func (r *run) authzPaths() {
 // served file and of the package apply to a served answer and to every answer that asked the decision point anything:
 // a route whose cases all refuse after a decision (listed in NoContent) is held to them as well, so a refusal by design
 // is no way around the check.
-func (r *run) judgeRequest(what string, h *Host, method, path string, body []byte) (judged int, served, routed bool) {
+func (r *run) judgeRequest(what string, h *Host, method, path string, body []byte, asked map[string]map[formats.Action]bool) (judged int, served, routed bool) {
 	h.forgetTargets()
 	rq, err := h.NewRequest(context.Background(), method, path, bytes.NewReader(body))
 	if err != nil {
@@ -124,6 +133,10 @@ func (r *run) judgeRequest(what string, h *Host, method, path string, body []byt
 	if served || len(h.Authorizations()) > 0 {
 		r.servedAuthorized(what, h)
 		r.packageAuthorized(what, rq, h)
+	}
+	own := r.judgeActions(what, h.Authorizations(), asked)
+	if served && slices.Contains(own, rq.Route.Name) {
+		r.refusedRequest(what, h, rq.Route.Name, method, path, body)
 	}
 	return judged, served, true
 }

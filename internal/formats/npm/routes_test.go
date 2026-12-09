@@ -132,19 +132,6 @@ func TestR_NPM_001_RouteTable(t *testing.T) {
 			seen[r.Name] = true
 		}
 	})
-	t.Run("R-NPM-001 the actions of the coarse check follow R-AUTHZ-007", func(t *testing.T) {
-		want := map[string]formats.Action{
-			"npm.document.get": formats.ActionRead, "npm.version.get": formats.ActionRead, "npm.tarball.get": formats.ActionRead,
-			"npm.disttags.get": formats.ActionRead, "npm.ping": formats.ActionRead, "npm.whoami": formats.ActionRead,
-			"npm.publish": formats.ActionDeploy, "npm.disttag.put": formats.ActionDeploy, "npm.disttag.delete": formats.ActionDeploy,
-			"npm.unpublish.put": formats.ActionDelete, "npm.unpublish.delete": formats.ActionDelete, "npm.unpublish.tarball": formats.ActionDelete,
-		}
-		for _, r := range f.Routes() {
-			if a, ok := want[r.Name]; ok && r.Action != a {
-				t.Errorf("%s: action %s, want %s", r.Name, r.Action, a)
-			}
-		}
-	})
 }
 
 func TestR_NPM_001_RootAnswersAnEmptyObject(t *testing.T) {

@@ -3266,7 +3266,13 @@ own tests:
    rows, leaves the affected package's `rev_seq` higher than before (R-ARCH-009), measured on the
    in-memory `Host`. Every hook the format has runs in at least one change case: `OnCommit` and `OnItemsRemoved` for a
    format with package names, `OnItemsRestored` for one with `ItemsRestorer`; a hook no change can drive is listed in
-   `NoRevision` with the reason, as a write route that changes no package row is (Q-ARCH-281).
+   `NoRevision` with the reason, as a write route that changes no package row is (Q-ARCH-281). After every change case
+   the revision `VirtualAdapter.LocalDocument` answers for the package is its `rev_seq`, the revision the merged-metadata
+   cache keeps the document by (R-ARCH-015); a format whose virtual handlers never ask `Resolver.Metadata` says so in
+   `NoLocalDocument` with the reason, and its `LocalDocument` renders no document. Every removal of items a change
+   case's route began is replayed on a fresh Host after the seed without a request, as a cleanup rule or a retention run
+   removes: it runs `OnItemsRemoved`, raises `rev_seq`, takes the versions away the route's removal took and leaves
+   `LocalDocument` at the new revision (R-STOR-018, Q-ARCH-1090).
 10. For every sample package name the kit ships, `PackageDocumentPath` returns a path that `Match`
     resolves to a `GET` route, and two spellings of the same normalized name yield the same path. A format that says its packages
     have no document (`Facts.NoPackageDocument`, with the reason) returns no path for any of them instead, and the writers of grants
@@ -3295,7 +3301,13 @@ own tests:
     (`RemoteDoc.Request`, `MergeCase.Request`, for a format whose protocol paths are not its canonical paths), and one that
     matches no route fails. A fixture without content and change cases fails, and so does one whose cases serve or change
     something while no target with a path was handed over; a format whose every route decides nothing yet (its routes in
-    `NoContent` and `NoRevision`, answering before any decision, as a skeleton does) has nothing to judge.
+    `NoContent` and `NoRevision`, answering before any decision, as a skeleton does) has nothing to judge. Every route
+    is decided with the action its row of the format's action map names: `read` for the kinds that serve, `deploy` for
+    `Upload` and `Admin`, `delete` for `Delete`, unless the fixture's `Actions` names another with the reason; every target
+    a route hands `Host.Authorize` asks that action or an extra one `Actions` states for the route, and a request that
+    decided a package or a path asked the route's own action there. The same request with that decision refused answers
+    the decision point's refusal (404 for `read`, 403 for any other action), and a change case with it refused raises no
+    revision ([authorization.md](authorization.md) R-AUTHZ-007, Q-AUTHZ-425).
 14. From M4b, for a format that implements `VulnerabilityAdapter`: the matching corpus of
     [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-009 (the event table test and the
     frozen real-record corpus) gives the expected results (Q-VULN-15).
@@ -3399,7 +3411,9 @@ Acceptance criteria:
   (`testformat.DropsChallenge`). An `Admin` route that answers with the bytes of a stored package fails the check that drives it (check 9, its
   change case), a `Volatile` search that answers with them passes (Q-ARCH-258).
 - A test format whose tag-changing `Admin` route updates package rows without incrementing
-  `rev_seq` fails kit check 9.
+  `rev_seq` fails kit check 9; so does one whose `LocalDocument` answers the revision 0, and one whose `OnItemsRemoved`
+  claims the package, which a removal without a request cannot (`TestR_ARCH_010_Defects`). A fixture that exempts a
+  `LocalDocument` that renders a document fails it (`TestR_ARCH_015_Check9HoldsTheExemptionFromLocalDocument`).
 - A unit test compares each per-class format enum in `api/openapi.yaml` with the registry and fails
   on any difference.
 - A test format whose guide has no section for one of its classes, or whose guide has a credential
@@ -3414,6 +3428,12 @@ Acceptance criteria:
 - A test format with a leaking document route and a fixture whose cases all refuse, every route listed in `NoContent` and
   `NoRevision`, fails kit check 13 (`TestR_ARCH_010_Check13HoldsARefusingFixtureToItsDecisions`); a `Remote` document or a
   `Merge` case that matches no route fails it as well.
+- A test format whose `Admin` route is registered with `read`, whose delete route decides the file with `deploy`, whose
+  download route serves after a refused decision, whose `Admin` route writes after one, or whose delete route answers a
+  refused delete 404 fails kit check 13 and no other check (`TestR_ARCH_010_Defects`). An `Actions` entry without a
+  reason, for a route the format does not have, that states the action the route's kind implies, that the route is not
+  decided with, or whose extra action no case asks fails it, and a second action the entry states passes
+  (`TestR_AUTHZ_007_Check13HoldsFixtureActionsToTheRoutes`).
 
 ## Request paths
 
@@ -14309,6 +14329,27 @@ Held by `budgetProblems` at every load of the render set, [selection.spec.ts](..
 | shared code or `web/` (`npm`) | 742 | about 120 (a leg about 20) |
 | the nightly, once a day | 969 | about 140, on the standard runners |
 | at 25 formats, no format changed | 561 + at most 25 × 12 = 861 | about 131 (against about 2,000 pairs and 240 minutes under (a)) |
+### Q-ARCH-1090 · Check 9 replays a route's removal without a request and reads LocalDocument's revision
+
+Status: **Decided by the development agent** (step 3.9 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: a cleanup rule, the files API's job and a retention run remove items with no request; the merged-metadata cache keeps a
+local member's document by the revision `LocalDocument` answers (R-ARCH-015). Each format's integration area showed one of them for
+its own hook. A hook that needs the request (a claim, a removal of its own) and a `LocalDocument` whose revision lags fail no check
+of the kit; the test format's `LocalDocument` answered 0.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Replay every removal a change case's route began, without a request, and read `LocalDocument` after every change (chosen) | No new fixture data: the removals the cases already make | Every format with a removal case gets it; the writer bound to no request refuses what production refuses | The kit's store is a twin: the database's links of files to versions are not shown |
+| (b) A fixture list of removals without a request | Each format names a version's files | The case is the cleanup's exact shape | Fixture data per format that repeats what the change cases remove |
+
+**Choice:** (a). **Rationale:** the replay costs no fixture and holds the hook, not the route, to the versions a removal takes
+away (R-STOR-018). What the twin cannot show (the links of `items.version_id`, the audit events of a system actor) stays with the
+integration tests that read the database.
+
+**Applied:** check 9 of R-ARCH-010 ([checks_removal.go](../../internal/formats/formattest/checks_removal.go)), `Fixture.NoLocalDocument`
+for OCI, the test format's `LocalDocument` answers its row's revision.
 
 ## What this does not cover
 

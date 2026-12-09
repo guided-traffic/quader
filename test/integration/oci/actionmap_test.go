@@ -11,10 +11,13 @@ import (
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-// TestR_AUTHZ_007_OCIActionMap proves the OCI table of R-AUTHZ-007 row by row against two replicas: for each client operation the
-// caller who holds the row's action is served, the caller who lacks it is refused by the decision point, the token service grants
-// the row's token scope action to the first and withholds it from the second, and a name owned by another owner is refused for
-// the rows that mark ownership. People and their grants (global policies on the local and the other repository):
+// TestR_AUTHZ_007_OCIActionMap proves the rows of the OCI table of R-AUTHZ-007 that need the token service, an upload session or a
+// second repository against two replicas: for each client operation the caller who holds the row's action is served, the caller who
+// lacks it is refused by the decision point, the token service grants the row's token scope action to the first and withholds it
+// from the second, and a name owned by another owner is refused for the rows that mark ownership. The pull, the manifest push and
+// the delete of a tag and of a manifest are check 13 of the kit (the action each route is decided with, and the refusal of it) and
+// the grantor's test (TestGrantIsTheCoarseCheck); the blob's delete, which no kit case reaches, stays. People and their grants
+// (global policies on the local and the other repository):
 //
 //	reader  read              deployonly  deploy                 pusher  read, deploy
 //	mover   read, deploy, overwrite       deleter     read, delete   nobody  nothing
@@ -41,7 +44,7 @@ func TestR_AUTHZ_007_OCIActionMap(t *testing.T) {
 		return false
 	}
 	name := project + "/" + repoLocal + "/map/app"
-	pullScope, pushScope, delScope := scopeOf(repoLocal, "map/app", "pull"), scopeOf(repoLocal, "map/app", "push"), scopeOf(repoLocal, "map/app", "delete")
+	pullScope, pushScope := scopeOf(repoLocal, "map/app", "pull"), scopeOf(repoLocal, "map/app", "push")
 	refused := func(t *testing.T, a testenv.Answer, what string) {
 		t.Helper()
 		if a.Status != http.StatusForbidden && a.Status != http.StatusNotFound {
@@ -76,24 +79,6 @@ func TestR_AUTHZ_007_OCIActionMap(t *testing.T) {
 		noCatalog := p.registryToken(0, "reader", pullScope)
 		if a := p.do(call{rep: 1, method: "GET", path: "/v2/_catalog", cred: bearer(noCatalog)}); a.Status != 401 {
 			t.Fatalf("a registry token without the catalog scope: %d", a.Status)
-		}
-	})
-	t.Run("pull: manifest and blob GET and HEAD, tags list, referrers", func(t *testing.T) {
-		reads := map[string][2]string{
-			"manifest GET":  {"GET", "/manifests/1"},
-			"manifest HEAD": {"HEAD", "/manifests/1"},
-			"blob GET":      {"GET", "/blobs/" + digestOf(img.config)},
-			"blob HEAD":     {"HEAD", "/blobs/" + digestOf(img.config)},
-			"tags list":     {"GET", "/tags/list"},
-			"referrers":     {"GET", "/referrers/" + img.digest()},
-		}
-		for what, r := range reads {
-			want(t, p.as1("reader", r[0], repo(repoLocal, "map/app")+r[1], nil), 200, "")
-			refused(t, p.as1("nobody", r[0], repo(repoLocal, "map/app")+r[1], nil), what+" without read")
-			refused(t, p.as1("deployonly", r[0], repo(repoLocal, "map/app")+r[1], nil), what+" with deploy only")
-		}
-		if !granted("reader", pullScope, pull) || granted("nobody", pullScope, pull) || granted("deployonly", pullScope, pull) {
-			t.Fatal("the token service does not grant pull exactly to the caller with read")
 		}
 	})
 	t.Run("upload: start, continue, finish, query, cancel", func(t *testing.T) {
@@ -151,17 +136,6 @@ func TestR_AUTHZ_007_OCIActionMap(t *testing.T) {
 			t.Fatalf("the source's pull is granted to a caller without read: %v", g)
 		}
 	})
-	t.Run("manifest push: a new tag, a digest, the same digest", func(t *testing.T) {
-		fresh := newImage("map-fresh")
-		for _, b := range append([][]byte{fresh.config}, fresh.layers...) {
-			want(t, p.uploadBlob(p.next(), p.as("deployonly"), repoLocal, "map/new", b), 201, "")
-		}
-		want(t, p.putManifest(p.next(), p.as("deployonly"), repoLocal, "map/new", "1", manifestType, fresh.manifest), 201, "")
-		want(t, p.putManifest(p.next(), p.as("deployonly"), repoLocal, "map/new", "1", manifestType, fresh.manifest), 201, "")
-		want(t, p.putManifest(p.next(), p.as("deployonly"), repoLocal, "map/new", fresh.digest(), manifestType, fresh.manifest), 201, "")
-		refused(t, p.putManifest(p.next(), p.as("reader"), repoLocal, "map/new", "2", manifestType, fresh.manifest), "a push with read only")
-		refused(t, p.putManifest(p.next(), p.as("nobody"), repoLocal, "map/new", "2", manifestType, fresh.manifest), "a push without a grant")
-	})
 	t.Run("manifest push under a tag that points at another digest: deploy and overwrite", func(t *testing.T) {
 		want(t, p.putManifest(p.next(), p.as("deployonly"), repoLocal, "map/app", "1", manifestType, moved.manifest), 403, "DENIED")
 		if got := p.as1("reader", "GET", repo(repoLocal, "map/app")+"/manifests/1", nil); hdr(got, "Docker-Content-Digest") != img.digest() {
@@ -176,22 +150,14 @@ func TestR_AUTHZ_007_OCIActionMap(t *testing.T) {
 			t.Fatal("push is not granted to a caller with deploy and overwrite")
 		}
 	})
-	t.Run("delete: a tag, a manifest, a blob", func(t *testing.T) {
-		del := func(who, path string) testenv.Answer {
-			return p.as1(who, "DELETE", repo(repoLocal, "map/app")+path, nil)
-		}
-		for _, path := range []string{"/manifests/1", "/manifests/" + moved.digest(), "/blobs/" + digestOf(moved.config)} {
-			want(t, del("pusher", path), 403, "DENIED")
-			refused(t, del("reader", path), "delete by read only")
-			refused(t, del("nobody", path), "delete without a grant")
-		}
-		want(t, del("deleter", "/manifests/1"), 202, "")
-		want(t, p.as1("reader", "GET", repo(repoLocal, "map/app")+"/manifests/1", nil), 404, "MANIFEST_UNKNOWN")
-		want(t, del("deleter", "/manifests/"+moved.digest()), 202, "")
-		want(t, del("deleter", "/blobs/"+digestOf(moved.config)), 202, "")
-		if !granted("deleter", delScope, drop) || granted("pusher", delScope, drop) || granted("reader", delScope, drop) {
-			t.Fatal("the token service does not grant delete exactly to the caller with delete")
-		}
+	t.Run("delete: a blob", func(t *testing.T) {
+		// The blob's delete is no change of a package row, so the kit has no case of it (check 13 holds the manifest's and the tag's).
+		loose := []byte("a blob no manifest references")
+		want(t, p.uploadBlob(p.next(), p.as("pusher"), repoLocal, "map/app", loose), 201, "")
+		path := repo(repoLocal, "map/app") + "/blobs/" + digestOf(loose)
+		want(t, p.as1("pusher", "DELETE", path, nil), 403, "DENIED")
+		refused(t, p.as1("reader", "DELETE", path, nil), "delete by read only")
+		want(t, p.as1("deleter", "DELETE", path, nil), 202, "")
 	})
 	t.Run("ownership: a name owned by another owner is refused for the rows that mark it", func(t *testing.T) {
 		// In oci-owned (packageOwnership enforce) map/owned belongs to pusher by its first push; mover holds deploy and overwrite on the

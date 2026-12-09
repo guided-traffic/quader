@@ -96,6 +96,7 @@ func conformanceChanges() []formattest.ChangeCase {
 	return []formattest.ChangeCase{
 		{Name: "a first upload (OnCommit)", Package: name, Do: do(upload("1.0-1", "stable"))},
 		{Name: "a later version (OnCommit)", Package: name, Seed: upload("1.0-1", "stable"), Do: do(upload("1.1-1", "stable"))},
+		{Name: "the same bytes in a second suite (OnCommit)", Package: name, Seed: upload("1.0-1", "stable"), Do: do(upload("1.0-1", "testing"))},
 		{
 			Name: "the removal of a package file through the items (OnItemsRemoved)", Package: name,
 			Seed: seed(upload("1.0-1", "stable"), upload("1.1-1", "stable")), Do: remove("delete", "1.0-1"),

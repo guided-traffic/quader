@@ -11,9 +11,12 @@ import (
 
 // The action map of R-AUTHZ-007 for the Ansible table of R-ANS-007 (local class), one case per row: a principal who holds exactly the
 // action of the row succeeds, and one who lacks it fails. Ownership is off in the repository, so what is shown is the action and
-// nothing else. The grants are seeded before the replica starts, because its grant index is built from what exists then.
+// nothing else. The grants are seeded before the replica starts, because its grant index is built from what exists then. The rows of
+// the discovery, the collection, the versions, the download and the publish are check 13 of the kit: the action each route is decided
+// with, and the refusal of it; what stays is the import task, whose kit case finds no task, and the rows of the files API and the
+// management API.
 
-type actors struct{ readOnly, deployOnly, readDeploy, readDelete, readManage, noRead string }
+type actors struct{ readOnly, readDeploy, readDelete, readManage, noRead string }
 
 func newActionEnv(t *testing.T) (*env, *actors) {
 	t.Helper()
@@ -25,7 +28,6 @@ func newActionEnv(t *testing.T) (*env, *actors) {
 			return e.st.Token(p, scope.Default())
 		}
 		a.readOnly = grant("reader", "read")
-		a.deployOnly = grant("deploy-only", "deploy")
 		a.readDeploy = grant("deployer", "read", "deploy")
 		a.readDelete = grant("deleter", "read", "delete")
 		a.readManage = grant("manager", "read", "manage")
@@ -40,21 +42,7 @@ func TestR_AUTHZ_007_AnsibleActionMap(t *testing.T) {
 	e, a := newActionEnv(t)
 	e.mustPublish("1.0.0")
 	e.mustPublish("1.1.0")
-	reads := []string{"", "v3/collections/acme/tools/", "v3/collections/acme/tools/versions/", "v3/collections/acme/tools/versions/1.0.0/", "v3/artifacts/collections/acme-tools-1.0.0.tar.gz"}
 
-	t.Run("R-AUTHZ-007 discovery, collection, version list, version and download: read", func(t *testing.T) {
-		for _, p := range reads {
-			if r := e.get(a.readOnly, p); r.Status != 200 {
-				t.Errorf("%q with read: %d", p, r.Status)
-			}
-			if r := e.get(a.noRead, p); !refused(r) {
-				t.Errorf("%q without read: %d", p, r.Status)
-			}
-			if r := e.get(a.deployOnly, p); !refused(r) {
-				t.Errorf("%q with deploy alone: %d", p, r.Status)
-			}
-		}
-	})
 	t.Run("R-AUTHZ-007 the import task: read", func(t *testing.T) {
 		pub := e.publish(e.tokA, specBytes(spec("1.2.0")), true)
 		u, _ := pub.JSON(t)["task"].(string)
@@ -64,17 +52,6 @@ func TestR_AUTHZ_007_AnsibleActionMap(t *testing.T) {
 		}
 		if r := e.get(a.noRead, path); !refused(r) {
 			t.Errorf("task without read: %d", r.Status)
-		}
-	})
-	t.Run("R-AUTHZ-007 the publish: deploy", func(t *testing.T) {
-		if r := e.publish(a.deployOnly, specBytes(spec("1.3.0")), true); r.Status != 202 {
-			t.Errorf("with deploy: %d %s", r.Status, r.Body)
-		}
-		if r := e.publish(a.readOnly, specBytes(spec("1.4.0")), true); !refused(r) {
-			t.Errorf("with read: %d", r.Status)
-		}
-		if r := e.publish(a.readDelete, specBytes(spec("1.4.0")), true); !refused(r) {
-			t.Errorf("with delete: %d", r.Status)
 		}
 	})
 	t.Run("R-AUTHZ-007 the removal of a version: delete", func(t *testing.T) {

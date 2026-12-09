@@ -93,6 +93,12 @@ const (
 	// TagWithoutRevision lets the tag route write the tag to the format's own table
 	// and not raise the package's revision: check 9.
 	TagWithoutRevision Defect = "tag-without-revision"
+	// StaleLocalRevision lets VirtualAdapter.LocalDocument answer the revision 0 for every document it renders, so the merged-metadata
+	// cache of a virtual repository never serves a hit for it: check 9 (R-ARCH-015).
+	StaleLocalRevision Defect = "stale-local-revision"
+	// RemovalNeedsARequest lets OnItemsRemoved claim the package for the removal, which a removal without a request (a cleanup rule,
+	// the files API's job, a retention run) cannot: check 9 (R-STOR-018).
+	RemovalNeedsARequest Defect = "removal-needs-a-request"
 	// NamesCaseSensitive lets the name rule keep the case of a spelling: check 10.
 	NamesCaseSensitive Defect = "names-case-sensitive"
 	// WrongDocumentPath lets PackageDocumentPath answer a path no GET route
@@ -137,6 +143,21 @@ const (
 	// remote and a virtual repository only: the leaking form, since every grant on the repository matches it whatever its
 	// patterns say. Check 13, through the documents of the Remote fixture and the cases of the Merge fixture.
 	AuthorizesRepositoryLevelOffLocal Defect = "authorizes-repository-level-off-local"
+	// DecidesTagWithRead registers the tag route, an Admin route that writes, with the action read: the dispatcher's coarse check
+	// lets every reader of the repository reach its handler, check 13 (R-AUTHZ-007).
+	DecidesTagWithRead Defect = "decides-tag-with-read"
+	// DeletesWithDeploy lets the tarball delete route decide the file with deploy instead of delete, so a caller who may deploy and
+	// not delete removes it: check 13 (R-AUTHZ-007).
+	DeletesWithDeploy Defect = "deletes-with-deploy"
+	// ServesAfterRefusal lets the tarball route go on when Authorize refuses the file, so a path pattern that excludes it does not
+	// keep it from a reader of the package: check 13 (R-AUTHZ-005).
+	ServesAfterRefusal Defect = "serves-after-refusal"
+	// WritesAfterRefusal lets the tag route go on when Authorize refuses the package document, so a caller whose deploy a path
+	// pattern excludes moves the tag: check 13 (R-AUTHZ-005).
+	WritesAfterRefusal Defect = "writes-after-refusal"
+	// HidesRefusedDelete answers a refused delete of a tarball 404 instead of the decision point's 403, so a reader who may not
+	// delete is told the file is missing while it is served to them: check 13 (R-AUTHZ-016).
+	HidesRefusedDelete Defect = "hides-refused-delete"
 	// LeaksWiki lets the package document of a format with wiki content (WithWiki) hold the README for every caller, without asking
 	// Host.WikiReadable, so a caller who reads the artifacts and not the wiki gets the wiki: check 15 (R-AUTHZ-034).
 	LeaksWiki Defect = "leaks-wiki"
@@ -260,6 +281,10 @@ var ClientDigest = formats.ClientDigest{
 	Checks: true, Against: "the integrity of the version in the package document",
 	Evidence: "the kit's test format: its client tf is a model, and the kit's own tests are its evidence",
 }
+
+// TagReadsToo makes the tag route ask Authorize for read of the package document before it asks deploy, as a handler that reads
+// what it changes does. Check 13 fails it unless the fixture states read as an extra action of the route (Fixture.Actions).
+const TagReadsToo Option = "tag-reads-too"
 
 // ReadmeSample is the README text the format of WithWiki puts into the package document; its fixture lists it as a wiki sample.
 const ReadmeSample = "tf wiki sample: the README of this package"
@@ -573,7 +598,7 @@ func (f Format) Routes() []formats.Route {
 		},
 		{
 			Name: "tf.tag.put", Method: http.MethodPut, Template: "/{package}/tags/{tag}", Examples: []string{"left-pad/tags/latest"},
-			Action: formats.ActionDeploy, Kind: formats.Admin, Match: matcher([]string{"tags"}, "tag"), Handler: f.tagPut,
+			Action: f.tagAction(), Kind: formats.Admin, Match: matcher([]string{"tags"}, "tag"), Handler: f.tagPut,
 		},
 		{
 			Name: "tf.search.get", Method: http.MethodGet, Template: "/-/search", Examples: []string{"-/search"},
@@ -597,6 +622,14 @@ func (f Format) Routes() []formats.Route {
 		})
 	}
 	return rs
+}
+
+// tagAction is the action of the tag route: deploy, or read with DecidesTagWithRead.
+func (f Format) tagAction() formats.Action {
+	if f.has(string(DecidesTagWithRead)) {
+		return formats.ActionRead
+	}
+	return formats.ActionDeploy
 }
 
 // tarballDigest is the tarball route's declaration that the client checks a digest: ClientDigest with DeclaresClientDigest or one of
@@ -851,6 +884,11 @@ func (f Format) OnCommit(ctx context.Context, _ formats.Tx, c formats.CommitEven
 // it.
 func (f Format) OnItemsRemoved(ctx context.Context, _ formats.Tx, e formats.ItemsEvent) error {
 	for _, it := range e.Items {
+		if pkg, _, ok := splitName(it.Item.Path); ok && f.has(string(RemovalNeedsARequest)) {
+			if err := e.Packages.Claim(ctx, f.documentTarget(f.norm(pkg)), formats.OwnershipWrite{}); err != nil {
+				return err
+			}
+		}
 		if it.Version != 0 {
 			if err := e.Packages.TrashOrDeleteVersion(ctx, it.Version, false); err != nil {
 				return err
@@ -1119,7 +1157,7 @@ func (f Format) tarballGet(ctx context.Context, rq *formats.Request, w http.Resp
 	if f.has(string(AuthorizesDocumentForFile)) {
 		t = f.documentTarget(name, formats.ActionRead)
 	}
-	if err := rq.Host.Authorize(ctx, rq, t); err != nil {
+	if err := rq.Host.Authorize(ctx, rq, t); err != nil && !f.has(string(ServesAfterRefusal)) {
 		return err
 	}
 	// The serve point of a remote repository decides its rules (R-CUR-003 point 2); the test format, which serves its remote's files
@@ -1182,7 +1220,14 @@ func (f Format) tarballPut(ctx context.Context, rq *formats.Request, w http.Resp
 
 func (f Format) tarballDelete(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name := f.norm(rq.Params.Get("package"))
-	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: rq.Path.Path, Actions: []formats.Action{formats.ActionDelete}}); err != nil {
+	action := formats.ActionDelete
+	if f.has(string(DeletesWithDeploy)) {
+		action = formats.ActionDeploy
+	}
+	if err := rq.Host.Authorize(ctx, rq, formats.Target{Package: name, Path: rq.Path.Path, Actions: []formats.Action{action}}); err != nil {
+		if f.has(string(HidesRefusedDelete)) {
+			return errs.E(errs.NotFound, errs.CodeNotFound, "The file does not exist.")
+		}
 		return err
 	}
 	h, ok := rq.Host.(interface {
@@ -1200,7 +1245,12 @@ func (f Format) tarballDelete(ctx context.Context, rq *formats.Request, w http.R
 
 func (f Format) tagPut(ctx context.Context, rq *formats.Request, w http.ResponseWriter) error {
 	name, tag := f.norm(rq.Params.Get("package")), rq.Params.Get("tag")
-	if err := rq.Host.Authorize(ctx, rq, f.documentTarget(name, formats.ActionDeploy)); err != nil {
+	if f.has(string(TagReadsToo)) {
+		if err := rq.Host.Authorize(ctx, rq, f.documentTarget(name, formats.ActionRead)); err != nil {
+			return err
+		}
+	}
+	if err := rq.Host.Authorize(ctx, rq, f.documentTarget(name, formats.ActionDeploy)); err != nil && !f.has(string(WritesAfterRefusal)) {
 		return err
 	}
 	var version string
@@ -1424,7 +1474,17 @@ func (a virtualAdapter) held(rq *formats.Request, member formats.RepoRef, pkg st
 // ArtifactPrefix: the artifacts of a package are below the path of its document.
 func (a virtualAdapter) ArtifactPrefix(name string) string { return name + "/" }
 
-func (a virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, _ formats.RepoRef, p formats.Path, _ string) ([]byte, formats.RevSeq, bool, error) {
-	doc, found, err := a.f.document(ctx, rq, a.f.norm(p.Path))
-	return doc, 0, found, err
+// LocalDocument renders the document of a local member and returns the revision of its package row, the revision it was rendered at;
+// with StaleLocalRevision it returns 0.
+func (a virtualAdapter) LocalDocument(ctx context.Context, rq *formats.Request, member formats.RepoRef, p formats.Path, _ string) ([]byte, formats.RevSeq, bool, error) {
+	name := a.f.norm(p.Path)
+	revs, err := rq.Host.Packages().RevSeqs(ctx, []formats.RepoRef{member}, name)
+	if err != nil {
+		return nil, 0, false, err
+	}
+	doc, found, err := a.f.document(ctx, rq, name)
+	if a.f.has(string(StaleLocalRevision)) {
+		return doc, 0, found, err
+	}
+	return doc, revs[member.ID], found, err
 }

@@ -1001,7 +1001,8 @@ func (r *run) versionSpec(t formats.SetupTemplate) {
 	}
 }
 
-// revision is check 9: a change leaves the affected package's rev_seq higher.
+// revision is check 9: a change leaves the affected package's rev_seq higher, and so does its removal of items without a
+// request (checks_removal.go).
 func (r *run) revision() {
 	if len(r.fx.Changes) == 0 && !r.hasWriteRoutes() {
 		r.failf("the fixture has no Change and the check is not skipped")
@@ -1020,14 +1021,16 @@ func (r *run) revision() {
 				continue
 			}
 		}
-		before := h.RevSeq(c.Package)
+		before, seeded := h.RevSeq(c.Package), h.liveVersions(c.Package)
 		h.mu.Lock()
-		h.routes, h.hooks = nil, nil
+		h.routes, h.hooks, h.removals = nil, nil, nil
 		h.mu.Unlock()
 		if err := c.Do(context.Background(), h); err != nil {
 			r.failf("change %q fails: %v", c.Name, err)
 			continue
 		}
+		r.localRevision(fmt.Sprintf("change %q", c.Name), h, c.Package)
+		r.replayRemovals(c, h, seeded)
 		for _, n := range h.RoutesServed() {
 			covered[n] = true
 		}

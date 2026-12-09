@@ -10803,10 +10803,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-304 questions on [spec/architecture.md](spec/architecture.md).
+305 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 304 questions</summary>
+<summary>Q-ARCH: 305 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11112,6 +11112,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1082](spec/architecture.md#q-arch-1082--a-read-past-its-statement-bound-asks-the-database-whether-it-answers-before-it-ends) | A read past its statement bound asks the database whether it answers before it ends | Decided by the development agent | (a) The read that passed its bound sends `SELECT 1` on another connection of the pool, waiting at most 1 s or the bound when shorter; no answer is an outage and the read runs again within the retry budget, an answer keeps `503` `database_timeout` | — |
 | [Q-ARCH-1083](spec/architecture.md#q-arch-1083--a-replica-of-the-in-process-harness-publishes-no-documentation-files-unless-its-test-names-them) | A replica of the in-process harness publishes no documentation files unless its test names them | Decided by the development agent | (a) `app.Options.DocsAssets` replaces the site's files below `/docs/_/` (tests only); the harness passes an empty tree unless `ReplicaOptions.Docs` names one | — |
 | [Q-ARCH-1084](spec/architecture.md#q-arch-1084--the-integration-areas-keep-one-installation-per-test-no-case-runner) | The integration areas keep one installation per test: no case runner | Decided by the development agent | (a) One installation per test, as now | — |
+| [Q-ARCH-1090](spec/architecture.md#q-arch-1090--check-9-replays-a-routes-removal-without-a-request-and-reads-localdocuments-revision) | Check 9 replays a route's removal without a request and reads LocalDocument's revision | Decided by the development agent | (a) Replay every removal a change case's route began, without a request, and read `LocalDocument` after every change | — |
 | [Q-ARCH-1095](spec/architecture.md#q-arch-1095--a-formats-browser-journeys-run-in-its-own-leg-and-the-harness-starts-none) | A format's browser journeys run in its own leg, and the harness starts none | Decided by the development agent | (a) A format's journeys in its leg, the harness and the screens on no format's list | — |
 | [Q-ARCH-1096](spec/architecture.md#q-arch-1096--a-push-renders-each-formats-screens-up-to-a-budget-and-the-whole-of-the-formats-it-changed) | A push renders each format's screens up to a budget, and the whole of the formats it changed | Decided by the development agent | (c) A budget per format on every push; the whole of a format when its own code changes, npm's (the reference) for shared code and `web/`; every screen nightly | — |
 
@@ -11260,10 +11261,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-AUTHZ
 
-167 questions on [spec/authorization.md](spec/authorization.md).
+168 questions on [spec/authorization.md](spec/authorization.md).
 
 <details>
-<summary>Q-AUTHZ: 167 questions</summary>
+<summary>Q-AUTHZ: 168 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11434,6 +11435,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-AUTHZ-400](spec/authorization.md#q-authz-400--the-shape-of-the-decision-explanation) | The shape of the decision explanation | Decided by the development agent for the permission explainer (2026-12-06, the plan of the explainer and delegated policy management, X1) | — | — |
 | [Q-AUTHZ-401](spec/authorization.md#q-authz-401--who-may-ask-an-explanation-about-whom) | Who may ask an explanation about whom | Decided by the development agent for the permission explainer (2026-12-06, X1) | — | — |
 | [Q-AUTHZ-420](spec/authorization.md#q-authz-420--delegated-policy-management-is-one-fixed-rule-for-a-projects-policies) | Delegated policy management is one fixed rule for a project's policies | Decided by the development agent on 2026-12-06 | (b), as the planning round wrote it ([the plan's decisions](projektplan/decisions.md#2026-12-06--the-planning-round-of-the-global-features)): "delegated policy management (R-AUTHZ-025) as project policies with one fixed rule (a manager the project's Owner named may add and remove entries of that policy with at most the actions it holds there, never `manage`, never its own entry; no mode setting; instance-wide policies stay with administrators)". | — |
+| [Q-AUTHZ-425](spec/authorization.md#q-authz-425--the-kit-holds-every-protocol-route-to-the-action-of-its-row) | The kit holds every protocol route to the action of its row | Decided by the development agent | (a) Check 13 of the kit holds the action | — |
 
 </details>
 

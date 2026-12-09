@@ -807,11 +807,12 @@ and then freezes it.
 - **E3.4** Every row of R-AUTHZ-007's action map has one test per format. The test shows the
   operation succeeds with the action and fails without it.
 
-  *Evidence (2026-11-02):* `TestR_AUTHZ_007_NPMActionMap` ([test/integration/npm/actions_test.go](../../test/integration/npm/actions_test.go))
-  and `TestR_AUTHZ_007_NuGetActionMap` ([test/integration/nuget/actions_test.go](../../test/integration/nuget/actions_test.go)) run each
-  built row with and without its action, on repositories with `packageOwnership: off` so that only the action decides; npm
-  deprecate is built and has its row. The rows that are not built yet (npm search, metadata recalculation, NuGet autocomplete)
-  pin their current answer and fail once the feature lands. R-AUTHZ-007 now states what the code does for an npm document `PUT` and for `whoami` and `ping`
+  *Evidence (2026-11-02, since 2026-12-09 the kit's):* check 13 of the conformance kit holds every protocol route of every format to
+  the action of its row and to the decision point's refusal of it ([checks_actions.go](../../internal/formats/formattest/checks_actions.go),
+  [Q-AUTHZ-425](../spec/authorization.md#q-authz-425--the-kit-holds-every-protocol-route-to-the-action-of-its-row)); npm deprecate is
+  a case of npm's kit. The integration tests `TestR_AUTHZ_007_NPMActionMap` and `TestR_AUTHZ_007_NuGetActionMap`, which ran each built
+  row with and without its action, were removed with it; the rows no kit case reaches stay in the OCI, Debian and Ansible action maps.
+  R-AUTHZ-007 now states what the code does for an npm document `PUT` and for `whoami` and `ping`
   ([Q-AUTHZ-166](../spec/authorization.md#q-authz-166--the-path-classifies-a-write-to-an-npm-package-document),
   [Q-AUTHZ-167](../spec/authorization.md#q-authz-167--npm-whoami-and-ping-need-a-subject-that-can-read-the-repository)).
 - **E3.5** A push with a personal access token as `X-NuGet-ApiKey` succeeds, and so does a restore

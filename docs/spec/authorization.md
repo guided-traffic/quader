@@ -1021,8 +1021,10 @@ request is decided again (R-OCI-005, Q-OCI-6):
 | Push a manifest under a tag that points at another digest | name, tag | `deploy` and `overwrite` | yes | `push` |
 | `DELETE` a tag, a manifest or a blob | name | `delete` | yes | `delete` |
 
-The per-row test of the OCI table is `TestR_AUTHZ_007_OCIActionMap`, with the integration tests of the format; a row the format does not
-serve yet answers its `501` until the handler of the row is built.
+The rows of the OCI table that a kit case reaches (the pull, the manifest push, the delete of a tag and of a manifest) are check 13
+of the kit, as for every format (below); `TestR_AUTHZ_007_OCIActionMap` holds the rest against two replicas: the version check, the
+catalog, the upload session, the mount, the moved tag's `overwrite`, the blob's delete, the token service's scope action of each row
+and ownership. A row the format does not serve yet answers its `501` until the handler of the row is built.
 
 The path in the coordinate column is what a grant's, a token scope's and an exposure rule's path patterns are matched
 against (R-AUTHZ-005): the canonical path of the document or file the operation serves or writes, as the format's
@@ -1031,26 +1033,24 @@ file on the path `/files/` decides it on. An operation on the package as a whole
 path. A new format's table names the path of every row ([architecture.md](architecture.md) R-ARCH-010 check 13 fails a
 handler that authorizes a package without one, Q-AUTHZ-250).
 
-**Per-format notes and tests (E3.4).** Every row of the two tables has one test per format, or a note below, each
-holding a principal with exactly the action of the row (plus `read`, which a client needs to see
-the repository) against one who lacks it: `TestR_AUTHZ_007_NPMActionMap`
-([test/integration/npm/actions_test.go](../../test/integration/npm/actions_test.go)) and
-`TestR_AUTHZ_007_NuGetActionMap`
-([test/integration/nuget/actions_test.go](../../test/integration/nuget/actions_test.go)). The
-repositories of these tests have `packageOwnership: off`, so that only the action is shown;
-ownership and the shadowing check have their own tests (R-AUTHZ-018, R-REPO-048). A row that does
-not apply to a format, or that the format does not serve yet, is recorded here and not tested for
-the action:
+**Per-format notes and tests (E3.4).** The row of a protocol route is check 13 of the conformance kit for every format
+([architecture.md](architecture.md) R-ARCH-010, Q-AUTHZ-425): the route is decided with the action of its row (its kind's
+action, or the one the fixture's `Actions` names with the reason), every target its handler hands the decision point asks that
+action or an extra one the fixture states, and the same request with that decision refused answers the decision point's
+refusal (404 for `read`, 403 for any other), a change raising no revision. The dispatcher's coarse check, which decides the
+route's action on the repository before the handler runs, is `TestR_ARCH_005_TheRequestPathOfTheDispatcher`; what a grant
+lets a principal do is the decision point's own tests. Ownership and the shadowing check have their own tests (R-AUTHZ-018,
+R-REPO-048). A row that does not apply to a format, or that the format does not serve yet, is recorded here:
 
 | Row | npm | NuGet |
 |---|---|---|
 | Dist-tag add and remove, deprecate | applies | not applicable: NuGet has neither dist-tags nor deprecation |
-| Search | not built: `-/v1/search` answers 404 with every action (R-NPM-043), and the test pins that answer so that it fails the day search is built | applies |
-| Autocomplete | not applicable | not built (P1, R-NUGET-011): answers 501 `nuget_not_implemented` with every action; pinned the same way |
+| Search | not built: `-/v1/search` answers 404 for every reader (R-NPM-043, `TestR_NPM_043_UnimplementedEndpointsAnswerPredictably`); the routes of what npm defines and Quader does not implement are decided with `read` (the fixture's `Actions`) | applies |
+| Autocomplete | not applicable | applies: `read`, filtered as the search (R-NUGET-011, `TestR_NUGET_011_AutocompleteCompletesIDsAndListsVersions`) |
 | Metadata recalculation | not built: the endpoint (R-REPO-016, R-API-024) answers `405 not_applicable` for npm, whose rebuild of the derived rows is not built | no row in the NuGet table; the NuGet reindex (R-NUGET-025) is covered by R-REPO-016 |
-| `npm whoami` (and `npm ping`) | applies: an authenticated subject who may read the repository (Q-AUTHZ-167) | not applicable |
+| `npm whoami` (and `npm ping`) | applies: an authenticated subject who may read the repository (Q-AUTHZ-167, `TestR_NPM_019_WhoamiAndPing`) | not applicable |
 | Unlist, relist, symbol package push | not applicable | applies; the delete row is tested in a repository of each `deleteMode` |
-| Push of an existing, deleted or moved-away version | applies: 409 `npm_version_exists` | applies: 409 `nuget_version_exists`, `nuget_version_deleted`; the `reserved` tombstone of a restore answers 409 `nuget_version_reserved` and has no test here; a moved-away version arrives with P1 operations |
+| Push of an existing, deleted or moved-away version | applies: 409 `npm_version_exists` (`TestR_NPM_007_OnCommitRefusals`) | applies: 409 `nuget_version_exists`, `nuget_version_deleted` (`TestR_NUGET_006_*`); the `reserved` tombstone of a restore answers 409 `nuget_version_reserved`; a moved-away version arrives with P1 operations |
 
 **First version of a name.** A write that gives a local repository the first version of a name
 passes the shadowing check of [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-048 in
@@ -1087,7 +1087,8 @@ Acceptance criteria:
 version list, version, download and import task are `read` (the package and the archive path); `POST v3/artifacts/collections/` and an
 upload through `/files/` are `deploy` on `<ns>.<name>` and the archive path with ownership and the shadowing check of a first publish;
 the role routes are `read` on the repository, because a role document has no package name a grant can name; the removal of a version is
-`delete` and the clearing of a tombstone `manage`. `TestR_AUTHZ_007_AnsibleActionMap` has a subtest per row.
+`delete` and the clearing of a tombstone `manage`. The protocol rows are check 13 of the kit; `TestR_AUTHZ_007_AnsibleActionMap` holds
+the import task, the removal through `/files/` and the management API's rows.
 
 ### R-AUTHZ-008 · Remote repositories: who may populate the cache
 Priority: **MVP** · Covers: IAM-023, PKG-NPM-038, PKG-NUGET-019
@@ -8241,6 +8242,29 @@ revisits it when the owner asks a manager to grant more than it holds.
 `GetAuthzMe` and `ValidatePermissionPolicy` in [authz_api.go](../../internal/api/v1/authz_api.go); the screens
 [policy-editor.ts](../../web/src/app/features/permissions/policy-editor.ts),
 [project-policies.ts](../../web/src/app/features/projects/project-policies.ts), [navigation.ts](../../web/src/app/core/navigation.ts).
+
+### Q-AUTHZ-425 · The kit holds every protocol route to the action of its row
+
+Status: **Decided by the development agent** (step 3.8 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: R-AUTHZ-007's rows were shown per format by an integration test that starts an installation, seeds principals with one
+action each and sends every row's request twice (npm, NuGet, OCI, Debian, Ansible: 35 s per push, most of it the installations).
+What a row shows of the format is the action its route and its handler ask; that a grant of the action lets a principal through
+is the decision point's, the same for every format.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Check 13 of the kit holds the action (chosen) | The route table to the kind's action, every `Authorize` target to the route's action or a stated extra, the refused decision to the decision point's refusal | Every format, at the unit tier, in milliseconds; a new format adds no test | Only the routes a kit case reaches are held at the handler; a row outside them stays an integration case |
+| (b) Keep a test per format and row | As before | Real principals and grants | About 7 s per format per push for what is the same for every format |
+
+**Choice:** (a). **Rationale:** a row's statement about the format is the action, and the kit derives it from the route's kind
+with an exception list that needs a reason; the refusal half shows that a handler stops at a refused decision and passes it on
+unchanged. A row no kit case reaches (OCI's upload session and blob delete, Ansible's import task) and what is no protocol route
+(the management API, the token service) stay in the integration areas.
+
+**Applied:** [checks_actions.go](../../internal/formats/formattest/checks_actions.go), `Fixture.Actions` (npm's routes of what it
+does not implement are decided with `read`); the protocol rows of the five action-map tests are removed, npm's and NuGet's tests whole.
 
 ## What this does not cover
 

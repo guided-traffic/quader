@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/formattest"
 	"github.com/guided-traffic/quader/internal/formats/formattest/testformat"
 )
@@ -57,6 +58,68 @@ func TestR_ARCH_010_Check13HoldsARefusingFixtureToItsDecisions(t *testing.T) {
 	t.Run("R-ARCH-010 the same fixture over the sound format passes check 13", func(t *testing.T) {
 		f := testformat.New()
 		if res := formattest.Evaluate(f, refusing(f)).Result(formattest.CheckAuthzPaths); !res.Passed() {
+			t.Fatalf("%+v", res)
+		}
+	})
+}
+
+// TestR_AUTHZ_007_Check13HoldsFixtureActionsToTheRoutes: what Fixture.Actions states of a route's action is held to the route
+// table and to what the cases ask, so an entry can neither widen a route's actions without a reason nor outlive the handler
+// that needed it. A route that asks a second action passes with the entry that states it and fails without.
+func TestR_AUTHZ_007_Check13HoldsFixtureActionsToTheRoutes(t *testing.T) {
+	check13 := func(f testformat.Format, actions map[string]formattest.RouteAction) formattest.Result {
+		fx := sharedFixture() // a copy; Actions is replaced, never written through
+		fx.Actions = actions
+		return formattest.EvaluateChecks(f, fx, formattest.CheckAuthzPaths).Result(formattest.CheckAuthzPaths)
+	}
+	const why = "the kit's test"
+	read, deploy, overwrite := formats.ActionRead, formats.ActionDeploy, formats.ActionOverwrite
+	for _, c := range []struct {
+		name    string
+		f       testformat.Format
+		actions map[string]formattest.RouteAction
+		match   string
+	}{
+		{
+			"an entry for a route the format does not have", testformat.New(),
+			map[string]formattest.RouteAction{"tf.nope": {Own: deploy, Why: why}},
+			`names the route "tf.nope", which the format does not have`,
+		},
+		{
+			"an entry without a reason", testformat.New(),
+			map[string]formattest.RouteAction{"tf.doc.get": {Own: deploy}},
+			`states the actions of route "tf.doc.get" without a reason`,
+		},
+		{
+			"an entry that states the action the route's kind implies", testformat.New(),
+			map[string]formattest.RouteAction{"tf.doc.get": {Own: read, Why: why}},
+			`Fixture.Actions["tf.doc.get"] states read, the action its kind implies`,
+		},
+		{
+			"an entry whose action the route is not decided with", testformat.New(),
+			map[string]formattest.RouteAction{"tf.search.get": {Own: deploy, Why: why}},
+			`route "tf.search.get" (volatile) is decided with read and Fixture.Actions states deploy for it`,
+		},
+		{
+			"an extra action no case asks", testformat.New(),
+			map[string]formattest.RouteAction{"tf.tag.put": {Extra: []formats.Action{overwrite}, Why: why}},
+			`states the extra action overwrite, which no case of the route asked`,
+		},
+		{
+			"a second action the fixture does not state", testformat.With(testformat.TagReadsToo), nil,
+			`route "tf.tag.put" asked Authorize for read on the path "left-pad", which is neither its action deploy nor an extra action`,
+		},
+	} {
+		t.Run("R-AUTHZ-007 "+c.name+" fails check 13", func(t *testing.T) {
+			res := check13(c.f, c.actions)
+			if got := strings.Join(res.Failures, "\n"); res.Passed() || !strings.Contains(got, c.match) {
+				t.Fatalf("check 13 failures do not say %q:\n%s", c.match, got)
+			}
+		})
+	}
+	t.Run("R-AUTHZ-007 a second action the fixture states with its reason passes check 13", func(t *testing.T) {
+		actions := map[string]formattest.RouteAction{"tf.tag.put": {Extra: []formats.Action{read}, Why: why}}
+		if res := check13(testformat.With(testformat.TagReadsToo), actions); !res.Passed() {
 			t.Fatalf("%+v", res)
 		}
 	})
