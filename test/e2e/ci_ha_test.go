@@ -174,6 +174,7 @@ func TestCIHASingleUse(t *testing.T) {
 		"match":  map[string]any{"all": []any{map[string]any{"claim": "namespace_id", "equals": "4711"}}},
 		"grants": map[string]any{"policies": []string{ciPolicyName}},
 	}).want(t, "create the mapping of the single-use issuer", 201)
+	awaitMappingOnEveryPackagesReplica(t, fx, single)
 
 	// R-CI-029: 500 exchanges (250 ID tokens, each exchanged twice at once) and 500 package requests (two with each issued token). The
 	// address budget of the exchange (ci.exchange.rate_limit.per_client_ip_per_minute, 600) is the test's pace: a gate lets one ID token
@@ -293,6 +294,40 @@ func TestCIHASingleUse(t *testing.T) {
 			t.Errorf("R-CI-029: Valkey key %q is not a counter of ci_exchange_address or ci_exchange_subject", k)
 		}
 	}
+}
+
+// awaitMappingOnEveryPackagesReplica waits until a token issued by the mapping just created is accepted by every packages replica.
+// The mapping reaches a replica through the change log: the first token of the loop, issued 100 ms after the mapping, was answered
+// 404 by a packages replica that did not know it yet and 200 by the same replica a second later (2026-12-09).
+func awaitMappingOnEveryPackagesReplica(t *testing.T, fx *ciFixture, issuer *oidcDouble) {
+	t.Helper()
+	addrs, stop := packagesForwardsEvery(t)
+	defer stop()
+	var token string
+	probe := 0
+	waitFor(t, "a token of the new mapping to be accepted by every packages replica", 2*time.Minute, 500*time.Millisecond, func() bool {
+		if token == "" {
+			probe++
+			idToken, err := issuer.tryMint(map[string]any{"aud": fx.base, "project_id": "5000", "job_project_id": "5000", "job_id": fmt.Sprint(fx.jobBase*1000 + 900 + int64(probe%100))})
+			if err != nil {
+				return false
+			}
+			r, err := newAPI(t).send(http.MethodPost, "/api/v1/auth/oidc/token", formExchange(idToken), "Content-Type", "application/x-www-form-urlencoded")
+			var out struct {
+				AccessToken string `json:"access_token"`
+			}
+			if err != nil || r.Status != 200 || json.Unmarshal(r.Body, &out) != nil {
+				return false
+			}
+			token = out.AccessToken
+		}
+		for _, a := range addrs {
+			if r, err := apiAtPod(t, a, token).send(http.MethodGet, npmAddr(ciNpmAll)+"/-/ping", nil); err != nil || r.Status != 200 {
+				return false
+			}
+		}
+		return true
+	})
 }
 
 // TestCIHAPodDelete is R-CI-029: an api pod is deleted gracefully while 50 jobs exchange in a loop; every exchange answers 200 and no
