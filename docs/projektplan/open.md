@@ -74,7 +74,9 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   `TestR_NPM_050` in shard a of 48244136331 (`test/integration/npm/remote_describe_test.go:129`), probably the read mark racing
   the dependency rows; in shard c of 48266648520 `TestIdempotentCreate` (R-API-014: a connection waited 1601 ms on a lock, bound
   1.5 s); in `e2e (push)` of 48277011919 every test passed and `make dev-down` failed: the runner pod's Docker could not kill three
-  kind node containers ("did not receive an exit event"; the pod is the job's alone, so nothing leaked).
+  kind node containers ("did not receive an exit event"; the pod is the job's alone, so nothing leaked); in layout part 2 of
+  48280380299 the render `cli-login` as plain at 1024 px (`/ui/cli-login/expired-or-never-started`): the click on **Approve** timed out,
+  the button "not stable" and then "detached from the DOM", so the form was drawn again under the click.
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red. The fix is in the owner's runner image (`container-images`, his word per commit).
 
