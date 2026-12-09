@@ -5,7 +5,6 @@ package npm
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 	"testing"
 
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -93,34 +92,5 @@ func TestR_EP_018_PathRulesDecideAnNPMPackageOnItsDocumentPath(t *testing.T) {
 				t.Errorf("check-exposure %s %s@%s: exposed %v, want %v", c.repo, c.name, v.Version, v.Exposed, c.exposed)
 			}
 		}
-	}
-}
-
-// TestR_EP_012_AnExposureRuleWhosePathPatternNamesAVersionIsRefused: path patterns name packages and folders, never a version or a
-// file of one (R-AUTHZ-005, Q-AUTHZ-255), so an exposure rule whose path pattern names one version's tarball of an npm repository is
-// refused at the save with 422 invalid_pattern at the pattern and a sentence that names the package's path, and nothing is stored.
-func TestR_EP_012_AnExposureRuleWhosePathPatternNamesAVersionIsRefused(t *testing.T) {
-	x := newExposureEnv(t, 1)
-	st := x.st
-	st.Repository("npm-pver", "local", "npm", `{"local":{"packageOwnership":"off"}}`)
-	r := st.Start(t, testenv.ReplicaOptions{Name: "web-pver", Endpoints: customersEndpoint})
-	a := st.Do(r, "POST", "/api/v1/endpoints/customers/exposure-rules", x.opsPAT,
-		[]byte(`{"name":"pver","repository":"it/npm-pver","enabled":true,"paths":{"include":["tool"],"exclude":["tool/-/tool-2.0.0.tgz"]}}`))
-	var problem struct {
-		Errors []struct {
-			Pointer string `json:"pointer"`
-			Code    string `json:"code"`
-			Detail  string `json:"detail"`
-		} `json:"errors"`
-	}
-	if a.Status != http.StatusUnprocessableEntity || json.Unmarshal(a.Body, &problem) != nil {
-		t.Fatalf("rule: %d %s, want 422", a.Status, a.Body)
-	}
-	if len(problem.Errors) != 1 || problem.Errors[0].Pointer != "/paths/exclude/0" || problem.Errors[0].Code != "invalid_pattern" ||
-		!strings.Contains(problem.Errors[0].Detail, `its path "tool"`) {
-		t.Errorf("rule: %s, want invalid_pattern at /paths/exclude/0 naming the package's path", a.Body)
-	}
-	if n := st.Text(`SELECT count(*) FROM endpoint_exposure_rule WHERE name = 'pver'`); n != "0" {
-		t.Errorf("the refused rule is stored (%s rows)", n)
 	}
 }

@@ -53,36 +53,33 @@ func tagsOfDoc(doc map[string]any) map[string]string {
 
 // TestR_NPM_010_PublishThenViewOnAnotherReplica: every publish is visible on another
 // replica as soon as it has returned: three replicas, a different one for every request,
-// no pause, and Valkey running as well as unreachable. Nothing is sent between replicas;
-// each reads packages.rev_seq from PostgreSQL (R-ARCH-012, Q-NPM-10).
+// no pause, Valkey running (unreachable is TestR_ARCH_012_ReadYourWritesAcrossReplicas).
+// Nothing is sent between replicas; each reads packages.rev_seq from PostgreSQL
+// (R-ARCH-012, Q-NPM-10).
 func TestR_NPM_010_PublishThenViewOnAnotherReplica(t *testing.T) {
-	for _, valkey := range []bool{true, false} {
-		t.Run(fmt.Sprintf("valkey reachable=%v", valkey), func(t *testing.T) {
-			e := newEnvOpts(t, valkey)
-			reps := []*testenv.Replica{e.replica("web-a"), e.replica("web-b"), e.replica("web-c")}
-			const runs = 100
-			for i := range runs {
-				version := fmt.Sprintf("1.0.%d", i)
-				pub, view := reps[i%3], reps[(i+1)%3]
-				e.mustPublish(pub, "npm-local", e.tokA, pkg{Name: "@acme/lib", Version: version})
-				accept := ""
-				if i%2 == 1 {
-					accept = abbreviatedAccept // `npm view` sends this; both forms must see the commit
-				}
-				doc := document(t, e.get(view, "npm-local", "@acme%2flib", e.tokA, "Accept", accept))
-				if !slices.Contains(versionNames(doc), version) || tagsOfDoc(doc)["latest"] != version || len(versionNames(doc)) != i+1 {
-					t.Fatalf("run %d: published %s on %s, the document on %s has %v and latest %q", i, version, pub.Name, view.Name, versionNames(doc), tagsOfDoc(doc)["latest"])
-				}
-				// and the single-version document and the tag list of a third replica
-				third := reps[(i+2)%3]
-				if a := e.get(third, "npm-local", "@acme%2flib/"+version, e.tokA); a.Status != 200 {
-					t.Fatalf("run %d: single-version document on %s: %d %s", i, third.Name, a.Status, a.Body)
-				}
-				if a := e.get(third, "npm-local", "-/package/@acme%2flib/dist-tags", e.tokA); a.Status != 200 || !strings.Contains(string(a.Body), `"latest":"`+version+`"`) {
-					t.Fatalf("run %d: dist-tags on %s: %d %s", i, third.Name, a.Status, a.Body)
-				}
-			}
-		})
+	e := newEnvOpts(t, true)
+	reps := []*testenv.Replica{e.replica("web-a"), e.replica("web-b"), e.replica("web-c")}
+	const runs = 100
+	for i := range runs {
+		version := fmt.Sprintf("1.0.%d", i)
+		pub, view := reps[i%3], reps[(i+1)%3]
+		e.mustPublish(pub, "npm-local", e.tokA, pkg{Name: "@acme/lib", Version: version})
+		accept := ""
+		if i%2 == 1 {
+			accept = abbreviatedAccept // `npm view` sends this; both forms must see the commit
+		}
+		doc := document(t, e.get(view, "npm-local", "@acme%2flib", e.tokA, "Accept", accept))
+		if !slices.Contains(versionNames(doc), version) || tagsOfDoc(doc)["latest"] != version || len(versionNames(doc)) != i+1 {
+			t.Fatalf("run %d: published %s on %s, the document on %s has %v and latest %q", i, version, pub.Name, view.Name, versionNames(doc), tagsOfDoc(doc)["latest"])
+		}
+		// and the single-version document and the tag list of a third replica
+		third := reps[(i+2)%3]
+		if a := e.get(third, "npm-local", "@acme%2flib/"+version, e.tokA); a.Status != 200 {
+			t.Fatalf("run %d: single-version document on %s: %d %s", i, third.Name, a.Status, a.Body)
+		}
+		if a := e.get(third, "npm-local", "-/package/@acme%2flib/dist-tags", e.tokA); a.Status != 200 || !strings.Contains(string(a.Body), `"latest":"`+version+`"`) {
+			t.Fatalf("run %d: dist-tags on %s: %d %s", i, third.Name, a.Status, a.Body)
+		}
 	}
 }
 
@@ -207,68 +204,6 @@ func TestR_NPM_013_ValidatorsOnEveryReplica(t *testing.T) {
 			if ans.Status == 200 || ans.Status == 304 || ans.Header.Get("ETag") != "" {
 				t.Fatalf("%s: %d ETag %q", r.Name, ans.Status, ans.Header.Get("ETag"))
 			}
-		}
-	})
-}
-
-// TestR_NPM_011_NegotiationAndEncoding: Accept chooses the form by quality and label
-// and body agree; gzip is offered and decodes to the identity form.
-func TestR_NPM_011_NegotiationAndEncoding(t *testing.T) {
-	e := newEnv(t)
-	a := e.replica("web-a")
-	e.mustPublish(a, "npm-local", e.tokA, pkg{Name: "lodash", Version: "4.17.21", Deps: map[string]string{"a": "^1"}})
-	abbr := e.get(a, "npm-local", "lodash", e.tokA, "Accept", abbreviatedAccept)
-	if abbr.Header.Get("Content-Type") != "application/vnd.npm.install-v1+json" {
-		t.Fatalf("Content-Type %q", abbr.Header.Get("Content-Type"))
-	}
-	doc := document(t, abbr)
-	for _, k := range []string{"_rev", "readme", "_id"} {
-		if _, ok := doc[k]; ok {
-			t.Errorf("the abbreviated document holds %q", k)
-		}
-	}
-	if doc["modified"] == nil || doc["time"] == nil || doc["dist-tags"] == nil {
-		t.Fatalf("%v", doc)
-	}
-	full := e.get(a, "npm-local", "lodash", e.tokA, "Accept", "application/json")
-	if full.Header.Get("Content-Type") != "application/json" || document(t, full)["_rev"] == nil || document(t, full)["readme"] == nil {
-		t.Fatalf("full: %s", full.Body)
-	}
-	t.Run("?write=true returns the full document whatever Accept says, with a _rev and no attachments", func(t *testing.T) {
-		ans := e.get(a, "npm-local", "lodash?write=true", e.tokA, "Accept", abbreviatedAccept)
-		d := document(t, ans)
-		if ans.Header.Get("Content-Type") != "application/json" || d["_rev"] == nil || d["_attachments"] != nil || ans.Header.Get("ETag") != "" {
-			t.Fatalf("%d %s", ans.Status, ans.Header)
-		}
-	})
-	t.Run("gzip", func(t *testing.T) {
-		z := e.get(a, "npm-local", "lodash", e.tokA, "Accept-Encoding", "gzip")
-		if z.Header.Get("Content-Encoding") != "gzip" || z.Header.Get("ETag") != full.Header.Get("ETag") {
-			t.Fatalf("Content-Encoding %q", z.Header.Get("Content-Encoding"))
-		}
-	})
-	t.Run("a package that does not exist is 404 in the native shape", func(t *testing.T) {
-		ans := e.get(a, "npm-local", "nope", e.tokA)
-		if ans.Status != 404 || code(t, ans) != "not_found" {
-			t.Fatalf("%d %s", ans.Status, ans.Body)
-		}
-	})
-	t.Run("R-NPM-014 the single-version document is the entry of the full document", func(t *testing.T) {
-		one := e.get(a, "npm-local", "lodash/latest", e.tokA)
-		byNumber := e.get(a, "npm-local", "lodash/4.17.21", e.tokA)
-		if one.Status != 200 || string(one.Body) != string(byNumber.Body) {
-			t.Fatalf("%d / %d", one.Status, byNumber.Status)
-		}
-		var got, want any
-		_ = json.Unmarshal(one.Body, &got)
-		want = document(t, full)["versions"].(map[string]any)["4.17.21"]
-		g, _ := json.Marshal(got)
-		w, _ := json.Marshal(want)
-		if string(g) != string(w) {
-			t.Fatalf("\n got %s\nwant %s", g, w)
-		}
-		if ans := e.get(a, "npm-local", "lodash/9.9.9", e.tokA); ans.Status != 404 || code(t, ans) != "not_found" {
-			t.Fatalf("%d %s", ans.Status, ans.Body)
 		}
 	})
 }

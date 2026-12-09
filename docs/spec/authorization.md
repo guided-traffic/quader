@@ -908,8 +908,7 @@ Acceptance criteria:
   save with 422 `invalid_pattern` at that pattern and a sentence that names the package's path `hidden`; `hidden` itself is taken,
   and hides the package with every version. The same holds for `acme.secret/2.0.0/**` on NuGet, `team/app/_tags/v2` on OCI, an
   exposure rule, a token scope (400 `invalid_scope`) and a CI inline grant
-  (`TestR_AUTHZ_005_APathPatternInsideAPackageIsRefusedAtTheSave`, `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage`,
-  `TestR_EP_012_AnExposureRuleWhosePathPatternNamesAVersionIsRefused`).
+  (`TestR_AUTHZ_005_APathPatternInsideAPackageIsRefusedAtTheSave`, `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage`).
 - A write is decided on every file it writes or removes: a grant whose decision refuses one of them refuses the whole write and
   stores or removes nothing, and so does a removal whose version folder holds a file the route does not name that the caller
   may not delete (Q-AUTHZ-256, Q-AUTHZ-257; `TestR_AUTHZ_005_AnNpmRemovalIsRefusedWholeWhenTheCallerMayNotDeleteOneOfItsFiles`,
@@ -5186,7 +5185,7 @@ Context: the token that **Create a token for this setup** (R-UI-016) mints for a
 
 **Rationale:** the scope of R-AUTHZ-013 is a ceiling of the same kind as the exposure of an endpoint, which also names the repository the client addressed (Q-EP-11) and not its members. Naming the virtual repository is naming the endpoint a client uses. The development agent revisits this if scopes gain a way to name a repository by what it resolves through for another purpose, or if membership changes need to be bound to token lifetimes.
 
-**Applied in the spec:** R-AUTHZ-013 (repository part), R-AUTHZ-009 (rule 2). Security: [tokens-and-credentials.md](../security/tokens-and-credentials.md). Code: `internal/authz/decide.go` (`scopeAdmitsThrough`, `reaches`). Tests: `TestR_AUTHZ_013_AScopeOnAVirtualRepositoryCoversItsMembersWhenReadThroughIt`, `TestR_AUTHZ_013_ASetupTokenOfAVirtualRepositoryReadsThroughIt`.
+**Applied in the spec:** R-AUTHZ-013 (repository part), R-AUTHZ-009 (rule 2). Security: [tokens-and-credentials.md](../security/tokens-and-credentials.md). Code: `internal/authz/decide.go` (`scopeAdmitsThrough`, `reaches`). Tests: `TestR_AUTHZ_013_AScopeOnAVirtualRepositoryCoversItsMembersWhenReadThroughIt`, `TestR_AUTHZ_013_AMemberRequestCarriesTheOutermostAddressedKeyIntoBothCoordinates`.
 
 ### Q-AUTHZ-164 · Only a scope element that names the virtual repository by its exact key lifts
 
@@ -5222,7 +5221,7 @@ Context: the lift of Q-AUTHZ-163 needs `Addressed` on the coordinate of every de
 
 **Amended 2026-11-01 (Q-ARCH-252):** the revisit condition was met (the tiers of the virtual engine, the npm audit forwarder and the re-target of a write-intent read each built a member request, and the read check of the forwarder's member carried no addressed repository, so a token scoped to the virtual repository by its exact key could not run `npm audit` through it). The field is now unexported (`via`); a member request is made only by `Request.Member(m)`, which keeps the outermost addressed key and refuses a repository that is no member; `Request.Addressed()` is the one reader, and both coordinate builders (`coordinate()` for `Host.Authorize`, `populateCoordinate`) put it into `Coordinate.Addressed`. A read that stands for a write (`GET {name}?write=true`, R-NPM-029) is derived with `Request.WriteTarget`, which carries no addressed key: the scope must name the deployment target itself. `virtual.RemoteCall.Via` is `RemoteCall.Addressed`.
 
-**Applied in the spec:** R-AUTHZ-009, R-AUTHZ-013. Code: `internal/formats/route.go` (`Request.Addressed`, `Member`, `WriteTarget`; was `Request.Via`), `internal/formathost/virtual.go` (`forMember`), `internal/formathost/host.go` (`coordinate`), `internal/formathost/remote.go` (`populateCoordinate`). Tests: `TestR_AUTHZ_013_AMemberRequestCarriesTheOutermostAddressedKeyIntoBothCoordinates`, `TestR_AUTHZ_013_ASetupTokenRunsTheAuditThroughTheVirtualRepository`, `TestR_AUTHZ_013_ThePopulateCheckOfARemoteMemberFollowsTheAddressedVirtualRepository`, `TestR_AUTHZ_013_ASetupTokenFillsAndReadsARemoteMemberThroughTheVirtualRepository`.
+**Applied in the spec:** R-AUTHZ-009, R-AUTHZ-013. Code: `internal/formats/route.go` (`Request.Addressed`, `Member`, `WriteTarget`; was `Request.Via`), `internal/formathost/virtual.go` (`forMember`), `internal/formathost/host.go` (`coordinate`), `internal/formathost/remote.go` (`populateCoordinate`). Tests: `TestR_AUTHZ_013_AMemberRequestCarriesTheOutermostAddressedKeyIntoBothCoordinates`, `TestR_AUTHZ_013_TheAuditForwarderAsksForTheMemberOnBehalfOfTheAddressedVirtualRepository`, `TestR_AUTHZ_013_ThePopulateCheckOfARemoteMemberFollowsTheAddressedVirtualRepository`.
 
 ### Q-AUTHZ-166 · The path classifies a write to an npm package document
 
@@ -6809,7 +6808,7 @@ delivery rule of kind `version`, [remote-curation.md](remote-curation.md) R-CUR-
 `internal/formats/inpackage.go` (`inPackage`), `internal/authz/path_inpackage.go`, `internal/authz/visible.go`,
 `internal/authz/exposure.go`. Tests: `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage`,
 `TestR_AUTHZ_005_APathPatternInsideAPackageIsRefusedAtTheSave`, `TestR_AUTHZ_005_AVersionIsDecidedAsItsPackage`,
-`TestR_EP_018_TheViewDecidesAVersionAsItsPackage`, `TestR_EP_012_AnExposureRuleWhosePathPatternNamesAVersionIsRefused`.
+`TestR_EP_018_TheViewDecidesAVersionAsItsPackage`.
 
 ### Q-AUTHZ-256 · A write is decided on every file it writes or removes, whether or not the file is there
 

@@ -260,8 +260,8 @@ through it. A member addressed directly (`/api/npm/<projectKey>/<member>/…`), 
 repositories (decided on the repository itself), writes (decided on the deploy target, which a scope names itself) and every other action
 are decided by the scope as before. Tests: `TestR_AUTHZ_013_AScopeOnAVirtualRepositoryCoversItsMembersWhenReadThroughIt` (the
 cases above one by one, a token of a user without the right included) and
-`TestR_AUTHZ_013_ASetupTokenOfAVirtualRepositoryReadsThroughIt` (over HTTP through a virtual npm repository, with the direct read of the
-member refused).
+`TestR_AUTHZ_013_AMemberRequestCarriesTheOutermostAddressedKeyIntoBothCoordinates` (the member's read and populate check carry the
+addressed virtual repository).
 
 ## A well-known member read through a team's virtual repository
 

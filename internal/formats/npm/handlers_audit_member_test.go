@@ -10,7 +10,7 @@ import (
 // TestR_AUTHZ_013_TheAuditForwarderAsksForTheMemberOnBehalfOfTheAddressedVirtualRepository: the
 // read of the forwarding member is decided with the virtual repository the client addressed, so a
 // token scoped to that repository by its exact key runs the audit through it (Q-AUTHZ-163,
-// Q-ARCH-252). The integration case is TestR_AUTHZ_013_ASetupTokenRunsTheAuditThroughTheVirtualRepository.
+// Q-ARCH-252).
 func TestR_AUTHZ_013_TheAuditForwarderAsksForTheMemberOnBehalfOfTheAddressedVirtualRepository(t *testing.T) {
 	h, _, _ := auditHost(t, formats.Virtual, `{}`)
 	member := repository.Repository{ID: "2", Name: qr("up"), Class: formats.Remote, Format: "npm", Lifecycle: repository.Active, Config: []byte(`{}`)}

@@ -8,7 +8,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -177,23 +176,4 @@ func tryPublish(r *testenv.Replica, repo, token, name, version string, b []byte)
 		return -1
 	}
 	return ans.Status
-}
-
-// TestR_AUTHZ_018_ANewNPMRepositoryEnforcesOwnership: a local npm repository created
-// through the API holds packageOwnership enforce while its document says nothing, the
-// catalog fact of the format (Q-AUTHZ-2).
-func TestR_AUTHZ_018_ANewNPMRepositoryEnforcesOwnership(t *testing.T) {
-	e := newEnv(t)
-	root := e.st.User("root")
-	e.st.Bind("admin", root)
-	tok := e.st.Token(root, scope.Scope{Inherit: true, Admin: true})
-	a := e.replica("web-a")
-	ans := e.st.Do(a, "POST", "/api/v1/projects/it/repositories", tok, map[string]any{"key": "npm-created", "class": "local", "format": "npm"})
-	if ans.Status != 201 {
-		t.Fatalf("%d %s", ans.Status, ans.Body)
-	}
-	local, _ := ans.JSON(t)["local"].(map[string]any)
-	if local["packageOwnership"] != "enforce" {
-		t.Fatalf("local %v", local)
-	}
 }

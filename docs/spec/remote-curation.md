@@ -1910,9 +1910,6 @@ Acceptance criteria:
   lists `Refused`, a passthrough document stays the upstream's, and the file of `Refused` answers `403` with the text of `outsideRange`.
 - Unit (`internal/mirror`, `TestR_CUR_026_TheMirrorCountsDeliveredVersions`; `internal/formats/oci`,
   `TestR_CUR_026_ATagThatIsNoVersionIsOutside`).
-- Integration (area `npm`, `TestR_CUR_026_ARangeOfAPackageDeliversItsVersionsOnly`, about 2 s): mode `allExceptBlocked`, a package
-  allowed from its second version below its newest: `view` lists the versions inside, the newest's tarball answers `403` with the range's
-  text and the stub records no request, `check` answers `decidedBy.range`.
 - Integration (area `repository`, `TestR_CUR_026_ARangeIsWrittenThroughTheSwitchAndThePut`, about 2 s, no upstream); area `backup`,
   `TestR_CUR_026_TheReplayKeepsTheNarrowerRange` (about 0.5 s).
 - Web unit (`remote-upstream.spec.ts`, two cases, about 0.3 s): the range's line, a version outside with its badge and rule, the

@@ -4667,7 +4667,7 @@ The format reads its member from the stored document of the request's repository
 
 **Rationale:** the format reads one stored document and the service validates it, so the two cannot disagree about a value. The development agent would revisit it when a setting must be validated against another repository (the `remotes` of `externalDependencies` must exist): the schema would then be followed by a hook of the format (roadmap M3, validation of remote configuration).
 
-**Applied in the spec:** R-NPM-016, R-NPM-026 and R-NPM-031 (the `Configuration` blocks); Q-NPM-23 and Q-NPM-35 (the revisit condition they name is met). Code: `internal/formats/npm/{settings.go,settings.schema.json}`; tests: `test/integration/npm/settings_test.go`.
+**Applied in the spec:** R-NPM-016, R-NPM-026 and R-NPM-031 (the `Configuration` blocks); Q-NPM-23 and Q-NPM-35 (the revisit condition they name is met). Code: `internal/formats/npm/{settings.go,settings.schema.json}`; tests: `TestR_ARCH_008_NpmSettingsSchemaEqualsTheOpenAPIMember`, `TestR_NPM_016_LatestGuardSetting`, `TestR_NPM_030_TheMergeAppliesTheStrategiesOfTheVirtualRepositoryAndCountsConflicts`.
 
 ### Q-NPM-60 · The latest guard is applied by a publish, and only by a publish
 
