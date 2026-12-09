@@ -6,7 +6,7 @@
 // replica reads the public parts from (snapshot.go).
 //
 // One identity per installation (Q-SIG-13): an ECDSA P-256 or P-384 key or an RSA key of 2048, 3072 or 4096 bits with a code-signing
-// certificate of the company's CA (Q-SIG-53); npm signs with P-256 alone. It comes from the Helm values (a Secret mounted into the worker
+// certificate of your CA (Q-SIG-53); npm signs with P-256 alone. It comes from the Helm values (a Secret mounted into the worker
 // pods alone; the private key is never stored, R-SIG-046) or from the admin area (a key Quader makes and seals with the key ring,
 // R-SIG-047). The private key is opened by internal/signing/key and held by the worker's job
 // (internal/signing/job) alone (R-SIG-049); this package never opens one.

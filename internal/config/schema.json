@@ -4620,7 +4620,7 @@
       "properties": {
         "anchors": {
           "default": {},
-          "description": "Trust anchors declared here, keyed by the anchor's key (R-SIG-018): quader migrate applies them with the scope configuration in one transaction, creates what is declared, removes what is no longer declared, and stops with the key and the reason when the material fails the checks of R-SIG-015. The API and the UI show them read-only. Each entry names title, kind and exactly the block of its kind (ca, openpgp, public_key, sigstore); material is given inline or as a file (certificates_file, keys_file, pem_file, trusted_root_file), never both. The material is public: no private key is accepted. In the chart, signatures.anchors renders this map. As an environment variable the map is JSON, for example QUADER_SIGNATURES_ANCHORS='{\"company-ca\":{\"title\":\"Company CA\",\"kind\":\"ca\",\"ca\":{\"certificates_file\":\"/etc/quader/signature-anchors/company-ca/certificates.pem\"}}}'.",
+          "description": "Trust anchors declared here, keyed by the anchor's key (R-SIG-018): quader migrate applies them with the scope configuration in one transaction, creates what is declared, removes what is no longer declared, and stops with the key and the reason when the material fails the checks of R-SIG-015. The API and the UI show them read-only. Each entry names title, kind and exactly the block of its kind (ca, openpgp, public_key, sigstore); material is given inline or as a file (certificates_file, keys_file, pem_file, trusted_root_file), never both. The material is public: no private key is accepted. In the chart, signatures.anchors renders this map. As an environment variable the map is JSON, for example QUADER_SIGNATURES_ANCHORS='{\"ci-signing-ca\":{\"title\":\"CI signing CA\",\"kind\":\"ca\",\"ca\":{\"certificates_file\":\"/etc/quader/signature-anchors/ci-signing-ca/certificates.pem\"}}}'.",
           "type": "object",
           "x-quader-env": "QUADER_SIGNATURES_ANCHORS"
         },
@@ -4790,7 +4790,7 @@
             },
             "url": {
               "default": "https://tuf-repo-cdn.sigstore.dev",
-              "description": "The TUF repository the task reads, through the outbound client and its egress rules: the public one, or a TUF mirror of the company for an installation without internet. https only: the chain is verified from the embedded TUF root either way, and TLS keeps the request and its answer private.",
+              "description": "The TUF repository the task reads, through the outbound client and its egress rules: the public one, or a TUF mirror of your own for an installation without internet. https only: the chain is verified from the embedded TUF root either way, and TLS keeps the request and its answer private.",
               "type": "string",
               "x-quader-env": "QUADER_SIGNATURES_TRUST_ROOT_URL"
             }

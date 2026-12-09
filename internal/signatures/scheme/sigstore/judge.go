@@ -109,7 +109,7 @@ type Judgement struct {
 // Judge verifies the bundle of ev against r (its certificate chain at the time a log entry or a timestamp of r proves, its log entries and
 // timestamps) with the artifact digest of ev, and matches the leaf's issuer and identity with id. It reads no content. An error is a
 // bundle that cannot be judged at all (it does not parse); a bundle r does not verify is a Judgement with Known false. A bundle signed
-// with a key, and one whose leaf no certificate authority of r issued (cosign with the company's own PKI, judged by CA anchors through
+// with a key, and one whose leaf no certificate authority of r issued (cosign with a private PKI, judged by CA anchors through
 // the evidence's chain), is not known.
 func Judge(ev *scheme.SigstoreEvidence, r *Root, id Identity) (Judgement, error) {
 	if ev == nil || r == nil || r.tr == nil {

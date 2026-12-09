@@ -43,7 +43,7 @@ func TestR_SIG_040_TheKeysHaveTheirDefaults(t *testing.T) {
 }
 
 // TestR_SIG_040_TheThreeRefusalsNameTheKey: a max_object_size above 1 MiB, a concurrency of 0 and a trust_root.url without https:// are
-// refused with the key named; 1 MiB itself and a company's TUF mirror are accepted.
+// refused with the key named; 1 MiB itself and a TUF mirror of one's own are accepted.
 func TestR_SIG_040_TheThreeRefusalsNameTheKey(t *testing.T) {
 	for file, key := range map[string]string{
 		"signatures:\n  max_object_size: 1025KiB\n":                      "signatures.max_object_size",
@@ -103,7 +103,7 @@ func TestR_SIG_018_DeclaredAnchorsAreDecodedWithTheirBlocks(t *testing.T) {
             keyid: SHA256:abc
             expires: 2027-01-01T00:00:00Z
     company-sigstore:
-      title: Company Sigstore
+      title: Own Sigstore
       kind: sigstore
       sigstore:
         issuer: https://gitlab.example.com

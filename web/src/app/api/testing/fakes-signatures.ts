@@ -47,7 +47,7 @@ export function signatureSettings(over: Partial<SignatureSettings> = {}): Signat
   };
 }
 
-/** A publisher's keyless Sigstore signature of the company's Sigstore for a GitLab job, trusted internally. */
+/** A publisher's keyless Sigstore signature of a private Sigstore for a GitLab job, trusted internally. */
 export function sigstoreEntry(over: Partial<SignatureEntry> = {}): SignatureEntry {
   return {
     id: 11,

@@ -1,5 +1,5 @@
-// Package signingtest makes the company CA of the tests of Quader's signing identity in process (signatures.md R-SIG-060): a root, an
-// intermediate and code-signing leaves for the identity's keys with crypto/x509, as R-SIG-042 makes the company CA of stage 1, and the
+// Package signingtest makes the private CA of the tests of Quader's signing identity in process (signatures.md R-SIG-060): a root, an
+// intermediate and code-signing leaves for the identity's keys with crypto/x509, as R-SIG-042 makes the private CA of stage 1, and the
 // failing samples of R-SIG-045's table. One of the CAs a test makes stands for a signing service's own CA (the owner's three ways).
 package signingtest
 
@@ -153,7 +153,7 @@ func (ca *CA) Issue(t testing.TB, l Leaf) (*x509.Certificate, *ecdsa.PrivateKey)
 	return issue(t, tmpl, ca.Intermediate, pub, ca.intermediateKey), key
 }
 
-// IssueRequest issues a leaf for a PKCS#10 request (PEM), as the company's CA does for Quader's key request: the request's subject,
+// IssueRequest issues a leaf for a PKCS#10 request (PEM), as your CA does for Quader's key request: the request's subject,
 // alternative names and key, codeSigning and digitalSignature, 90 days.
 func (ca *CA) IssueRequest(t testing.TB, csrPEM string) *x509.Certificate {
 	t.Helper()

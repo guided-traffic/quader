@@ -1154,7 +1154,7 @@ signatures:
   #   kind: ca                          # ca | openpgp | public-key | sigstore; the schema requires exactly the kind's block
   #   ca:
   #     certificatesFrom:               # or certificates: inline PEM; exactly one of the two
-  #       configMapKeyRef: {name: company-ca, key: ca.crt}
+  #       configMapKeyRef: {name: ci-signing-ca, key: ca.crt}
   #     use: codeSigning                # or timestamping
   #     subject: {O: Example GmbH}      # keys O, OU, CN, C
   #     subjectAltNames: []
@@ -1220,7 +1220,7 @@ signing:
     certManager:                        # the Certificate <fullname>-signing, rendered while issuerRef.name is set
       issuerRef:
         kind: ClusterIssuer             # default; ClusterIssuer | Issuer (of the release namespace)
-        name: ""                        # default: no Certificate; example: company-code-signing (it must issue the usage code signing)
+        name: ""                        # default: no Certificate; example: code-signing (it must issue the usage code signing)
         group: cert-manager.io          # default
       commonName: Quader signing        # default
       subject: {}                       # default; example: {organizations: [Example GmbH], countries: [DE]}

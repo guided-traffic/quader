@@ -1,5 +1,5 @@
 // Package pkitest makes what the tests of the verifiers and of the trust step sign with, in process (signatures.md R-SIG-042, Q-SIG-46):
-// the company CA (a root, an intermediate and leaves made with crypto/x509), a timestamp authority of the test's own (digitorus/timestamp),
+// the private CA (a root, an intermediate and leaves made with crypto/x509), a timestamp authority of the test's own (digitorus/timestamp),
 // the release key (an OpenPGP key of go-crypto) and an object store in memory. Only tests import it.
 package pkitest
 
@@ -110,7 +110,7 @@ func caTemplate(cn, org string) *x509.Certificate {
 	}
 }
 
-// CA is the company CA: a root and an intermediate of an organisation.
+// CA is the private CA: a root and an intermediate of an organisation.
 type CA struct {
 	Root, Inter       *x509.Certificate
 	RootKey, InterKey *ecdsa.PrivateKey

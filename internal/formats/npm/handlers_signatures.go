@@ -307,7 +307,7 @@ func (f *Format) handleAttestations(ctx context.Context, rq *formats.Request, w 
 }
 
 // localAttestations is the attestations document of a local version: its provenance bundle, when the trust step vouches that it
-// verified against the public Sigstore (Q-SIG-35). npm checks provenance against that root alone, so a bundle of a company's own
+// verified against the public Sigstore (Q-SIG-35). npm checks provenance against that root alone, so a bundle of a private
 // Sigstore is stored, checked and shown by Quader and not offered to npm.
 func localAttestations(ctx context.Context, h formats.Host, repo formats.RepoRef, n name.Name, version string) ([]byte, bool, error) {
 	path := SigstorePath(n, version)

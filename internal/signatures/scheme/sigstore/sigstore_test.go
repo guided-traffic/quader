@@ -24,9 +24,9 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 )
 
-// fixture is what most tests share: the company's Sigstore, the public stand-in, and their roots as a check hands them.
+// fixture is what most tests share: the private Sigstore, the public stand-in, and their roots as a check hands them.
 type fixture struct {
-	co     *company
+	co     *privateSigstore
 	pub    *ca.VirtualSigstore
 	roots  []scheme.SigstoreRoot
 	public []scheme.SigstoreRoot
@@ -34,7 +34,7 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	co := newCompany(t)
+	co := newPrivateSigstore(t)
 	pub, err := ca.NewVirtualSigstore()
 	if err != nil {
 		t.Fatal(err)
@@ -203,7 +203,7 @@ func TestR_SIG_005_TheFulcioExtensionsOfAGitLabJobAreRead(t *testing.T) {
 
 func TestR_SIG_023_CosignSignatureManifestOfTwoLayers(t *testing.T) {
 	f := newFixture(t)
-	pki := newCompanyCA(t)
+	pki := newPrivateCA(t)
 	subject := image("app")
 	blobs := newBlobs()
 	var payloads [][]byte

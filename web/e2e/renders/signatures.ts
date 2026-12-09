@@ -50,7 +50,7 @@ const anchors: readonly { readonly body: Record<string, unknown>; readonly proje
       title: 'Example Code Signing CA',
       kind: 'ca',
       ca: { certificates: anchorMaterial.caChain, use: 'codeSigning', subject: { O: 'Example GmbH' } },
-      note: 'The company CA that issues the code-signing certificates of the release pipelines.',
+      note: 'The private CA that issues the code-signing certificates of the release pipelines.',
     },
   },
   {
@@ -81,7 +81,7 @@ const anchors: readonly { readonly body: Record<string, unknown>; readonly proje
   { project: mainProject, body: { key: 'web-team-release-key', title: 'Web team release key', kind: 'openpgp', openpgp: { keys: anchorMaterial.web } } },
 ];
 
-/** The blocked identity: a branch whose pipeline signed with the company's Sigstore before it was retired. */
+/** The blocked identity: a branch whose pipeline signed with the private Sigstore before it was retired. */
 const blockedIdentity = '^https://gitlab\\.example\\.com/web/chart-render-kit//\\.gitlab-ci\\.yml@refs/heads/legacy-build$';
 
 /**
@@ -200,7 +200,7 @@ const gitlabJob = (project: string, ref: string, job: string, hours: number, ext
     extra,
   );
 
-/** A Notation signature of the company CA's leaf, with a timestamp. */
+/** A Notation signature of the private CA's leaf, with a timestamp. */
 const notationLeaf = (cn: string, hours: number) => ({
   subject: `CN=${cn}, OU=Web team, O=Example GmbH, C=DE`,
   issuer: 'CN=Example Code Signing CA, O=Example GmbH, C=DE',
@@ -258,7 +258,7 @@ const signatures: readonly Seeded[] = [
     location: `${manyVersionsPackage.name}#/versions/${signedVersions.public}/dist/signatures/0`,
     trust: { state: 'public', anchors: ['npmjs'] },
   },
-  // npm: a pre-release with a provenance of the company's Sigstore for a GitLab job (Verified · internal).
+  // npm: a pre-release with a provenance of the private Sigstore for a GitLab job (Verified · internal).
   {
     name: 'npm-provenance-internal',
     ...npmVendor,
@@ -324,7 +324,7 @@ const signatures: readonly Seeded[] = [
     source: 'upload',
     location: `chart-render-kit/-/chart-render-kit-${signedVersions.pending}.sigstore`,
   },
-  // OCI: the image with a Notation signature of the company CA, a keyless signature, a provenance attestation and an SBOM.
+  // OCI: the image with a Notation signature of the private CA, a keyless signature, a provenance attestation and an SBOM.
   {
     name: 'oci-notation',
     ...images,
@@ -420,7 +420,7 @@ const signatures: readonly Seeded[] = [
     location: `${signedImage.untrusted}/_tags/sha256-0000000000000000000000000000000000000000000000000000000000000000.sig`,
     trust: { state: 'untrusted' },
   },
-  // NuGet: an author signature of the company CA (Verified · internal), and a package changed after it was signed (Invalid).
+  // NuGet: an author signature of the private CA (Verified · internal), and a package changed after it was signed (Invalid).
   {
     name: 'nuget-author',
     ...nuget,

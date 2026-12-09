@@ -3,7 +3,7 @@
 // Package signing is the integration area of Quader's signing identity (signatures.md R-SIG-046, R-SIG-047, R-SIG-048, R-SIG-055,
 // R-SIG-059) against the stack: the identity of the files of the Helm values, loaded, rotated and refused by the worker without a
 // restart; the uploaded identity as a key request, the CA's certificate and an import; the switch after the announce period; removal and
-// retirement; the permissions and the public material. The material is made by a company CA of the test in process
+// retirement; the permissions and the public material. The material is made by a private CA of the test in process
 // (internal/signing/signingtest); a second CA of the test stands for a signing service's own CA. The replay of a withdrawal into a
 // restored database is the area backup's (TestR_SIG_059_AWithdrawnIdentityDoesNotComeBackWithARestore).
 package signing

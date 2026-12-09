@@ -20888,8 +20888,8 @@ paths:
             schema:
               $ref: "#/components/schemas/NewSignatureAnchor"
             example:
-              key: company-ca
-              title: Company code signing CA
+              key: ci-signing-ca
+              title: CI code signing CA
               kind: ca
               ca: {certificates: "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n", subject: {O: Example GmbH}}
       responses:
@@ -44552,7 +44552,7 @@ components:
         trustedRoot:
           type: object
           additionalProperties: true
-          description: The company's `trusted_root.json` when `trustRoot` is `own`, at most 1 MiB.
+          description: A private Sigstore's `trusted_root.json` when `trustRoot` is `own`, at most 1 MiB.
     SignatureFingerprint:
       type: object
       additionalProperties: false

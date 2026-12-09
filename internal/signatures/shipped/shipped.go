@@ -59,7 +59,7 @@ func NPMKeys(doc []byte) (*anchors.PublicKeyMaterial, error) { return npmKeys(do
 
 // RefreshOptions configure [Refresh].
 type RefreshOptions struct {
-	// URL is signatures.trust_root.url: the TUF repository (default https://tuf-repo-cdn.sigstore.dev), or a mirror of the company.
+	// URL is signatures.trust_root.url: the TUF repository (default https://tuf-repo-cdn.sigstore.dev), or a mirror of your own.
 	URL string
 	// Client fetches through the outbound client and its egress rules.
 	Client *http.Client

@@ -28,7 +28,7 @@ lets anyone who reaches it do. What the scanners do with a set once it is in use
       │
       ├──▶ scan listener of packages ──▶ malware scanners (by digest, R-MAL-006)
       ├──▶ endpoint /api/clamav/upstream/clamav, while "ClamAV definition updates" is on, at its level ──▶ every ClamAV of the company
-      └──▶ the same routes on an endpoint whose TLS ends at Quader and requires a certificate of the company's CAs
+      └──▶ the same routes on an endpoint whose TLS ends at Quader and requires a certificate of your CAs
            (TLS passthrough at the ingress, or a Service of its own) ──▶ a ClamAV with a client certificate, at internal or public
 ```
 
@@ -181,7 +181,7 @@ repository's page marks a database older than 7 days as outdated, and the client
 Component: the endpoint that takes client certificates ([formats/clamav.md](../spec/formats/clamav.md) R-CLAMAV-010,
 [endpoints.md](../spec/endpoints.md) R-EP-010). Subject: `upstream/clamav` at `internal`. Dormant until an operator configures an endpoint
 with `auth.client_certificates`. The listener admits any certificate that chains to a CA of `tls.client_ca_file` and is in its validity
-period; nothing narrows it by subject, by extended key usage or by issuing policy. A company CA that also issues laptops, users' e-mail
+period; nothing narrows it by subject, by extended key usage or by issuing policy. A private CA that also issues laptops, users' e-mail
 certificates or other services' certificates admits all of their holders as ClamAV installations: each can download the definitions and
 spend its subject's budget. Certificates of the same subject from two CAs of the bundle share one subject in the usage store. What makes it
 real: a broad CA in the bundle instead of one that issues only to the hosts that run ClamAV.

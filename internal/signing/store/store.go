@@ -309,7 +309,7 @@ func (s *Store) CreateKey(ctx context.Context, actor audit.Actor, req signing.Ke
 	return s.identity(ctx, id)
 }
 
-// UploadCertificate takes the certificate the company's CA issued for the pending key, with its chain (R-SIG-047): checked by R-SIG-045
+// UploadCertificate takes the certificate your CA issued for the pending key, with its chain (R-SIG-047): checked by R-SIG-045
 // and against the pending key's stored public key (422 signing_key_mismatch); the identity is announced, or current when none is.
 func (s *Store) UploadCertificate(ctx context.Context, actor audit.Actor, chainPEM, caPEM []byte, managed bool) (signing.Identity, error) {
 	chain, err := signing.ParseChain(chainPEM, caPEM)

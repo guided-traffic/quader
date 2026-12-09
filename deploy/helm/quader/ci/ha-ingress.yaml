@@ -61,16 +61,16 @@ signatures:
       kind: ca
       ca:
         certificatesFrom:                          # mounted into the migration Job only
-          configMapKeyRef: {name: company-ca, key: ca.crt}
+          configMapKeyRef: {name: ci-signing-ca, key: ca.crt}
         subject: {O: Example GmbH}                 # only certificates of this organisation are trusted
-    - key: company-sigstore
-      title: Company Sigstore
+    - key: own-sigstore
+      title: Own Sigstore
       kind: sigstore
       sigstore:
         issuer: https://gitlab.example.com
         identityPattern: "^https://gitlab\\.example\\.com/platform/.+$"
-        trustedRootFrom:                           # the company's own Sigstore, not the public one
-          configMapKeyRef: {name: company-sigstore-root, key: trusted_root.json}
+        trustedRootFrom:                           # a private Sigstore, not the public one
+          configMapKeyRef: {name: own-sigstore-root, key: trusted_root.json}
 secrets:
   database:
     existingSecret: quader-db-app

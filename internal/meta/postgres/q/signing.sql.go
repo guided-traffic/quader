@@ -464,7 +464,7 @@ type SigningInstallCertificateParams struct {
 	ID          int64
 }
 
-// The certificate the company's CA issued for the pending key (R-SIG-047): the identity is announced or current.
+// The certificate your CA issued for the pending key (R-SIG-047): the identity is announced or current.
 func (q *Queries) SigningInstallCertificate(ctx context.Context, arg SigningInstallCertificateParams) (int64, error) {
 	result, err := q.db.Exec(ctx, signingInstallCertificate,
 		arg.State,

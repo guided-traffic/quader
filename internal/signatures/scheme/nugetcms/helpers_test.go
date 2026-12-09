@@ -21,7 +21,7 @@ import (
 )
 
 // The NuGet packages of the tests (R-SIG-042): an unsigned package built with archive/zip, signed by the test with digitorus/pkcs7 (an
-// author signature of the company CA with a timestamp of the test's authority, and a repository countersignature of a second CA), the
+// author signature of the private CA with a timestamp of the test's authority, and a repository countersignature of a second CA), the
 // signature entry inserted first, in the middle or last. digitorus/pkcs7 writes a signer by issuer and serial number only; with keyIDs
 // every SignerInfo is re-encoded to name its signer by subject key identifier, as dotnet and nuget.org write it (Q-SIG-216). The real
 // tools' own signatures are the fixtures of realtool_test.go.

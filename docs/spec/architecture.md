@@ -777,7 +777,7 @@ quader/
 │   │   ├── key/                 # the identity's private key: the sealed column, its seal and opening, the key file (R-SIG-047, R-SIG-049)
 │   │   ├── store/               # the store of signing_identities, signing_work and signing_settings, the replay, the snapshot
 │   │   ├── job/                 # the job signing, the watcher of the files, the key holder; worker and all only (R-SIG-046, R-SIG-049)
-│   │   └── signingtest/         # the company CA of the tests
+│   │   └── signingtest/         # the private CA of the tests
 │   ├── fills/                   # the downloads from upstreams: tracker, speed window, publisher, store (R-OPS-049 to R-OPS-052)
 │   ├── mirror/                  # the mirror mode of remote repositories: dispatch, passes, throttling, status (R-REPO-050 to R-REPO-059)
 │   │   └── discover/            # the discovery contract a format's remote adapter implements, the catalogue's browsing calls among it (leaf layer, ADR-152, Q-CUR-109)

@@ -23299,7 +23299,7 @@ type SignatureAnchorSigstore struct {
 	Issuer    string                           `json:"issuer"`
 	TrustRoot SignatureAnchorSigstoreTrustRoot `json:"trustRoot"`
 
-	// TrustedRoot The company's `trusted_root.json` when `trustRoot` is `own`, at most 1 MiB.
+	// TrustedRoot A private Sigstore's `trusted_root.json` when `trustRoot` is `own`, at most 1 MiB.
 	TrustedRoot *map[string]interface{} `json:"trustedRoot,omitempty"`
 }
 

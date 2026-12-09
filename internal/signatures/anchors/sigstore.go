@@ -98,7 +98,7 @@ func sigstoreTrustRoot(m *SigstoreMaterial) error {
 		return refuse("/sigstore/trustRoot", "the trust root is public or own")
 	}
 	if len(m.TrustedRoot) == 0 {
-		return refuse(ptr, "the trust root own needs the company's trusted_root.json")
+		return refuse(ptr, "the trust root own needs a private Sigstore's trusted_root.json")
 	}
 	if len(m.TrustedRoot) > maxTrustedRootBytes {
 		return refuse(ptr, fmt.Sprintf("the trusted root is at most %d MiB", maxTrustedRootBytes>>20))

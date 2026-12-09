@@ -498,7 +498,7 @@ signatures:
   max_object_size: 256KiB           # largest signature object read, at most 1MiB
   trust_root:
     refresh: true                   # false: the release's snapshot of the public Sigstore root (no internet)
-    url: https://tuf-repo-cdn.sigstore.dev   # or a TUF mirror of the company, https only
+    url: https://tuf-repo-cdn.sigstore.dev   # or a TUF mirror of your own, https only
 ```
 
 Quader's signing identity. Every key has a default and is rendered only when set here; the chart reads enabled, which renders the four QuaderSigning\* alerts. The identity's files are the chart's (signing.identity below).
@@ -680,12 +680,12 @@ An example of `signatures`:
 ```yaml
 signatures:
   anchors:
-    - key: gitlab-ci-signing          # the company CA that signs the CI's images and packages
+    - key: gitlab-ci-signing          # the private CA that signs the CI's images and packages
       title: GitLab CI signing CA
       kind: ca
       ca:
         certificatesFrom:             # or certificates: inline PEM, 1 to 16 certificates
-          configMapKeyRef: {name: company-ca, key: ca.crt}
+          configMapKeyRef: {name: ci-signing-ca, key: ca.crt}
         use: codeSigning              # codeSigning (when left out) | timestamping (a timestamp authority's root, never a signer)
         subject: {O: Example GmbH}    # optional: attributes O, OU, CN, C the signer's certificate must carry exactly
         subjectAltNames: []           # optional: RE2 patterns, one of which an alternative name of the signer must match
@@ -706,15 +706,15 @@ signatures:
               -----END PUBLIC KEY-----
             keyid: "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA"   # optional: npm's keyid
             expires: "2027-01-01T00:00:00Z"   # optional: when the key stops signing, RFC 3339
-    - key: company-sigstore           # a Sigstore identity: who signed keyless, under which issuer
-      title: Company Sigstore
+    - key: own-sigstore               # a Sigstore identity: who signed keyless, under which issuer
+      title: Own Sigstore
       kind: sigstore
       sigstore:
         issuer: https://gitlab.example.com
         identityPattern: "^https://gitlab.example.com/platform/.+//\\.gitlab-ci\\.yml@refs/heads/main$"   # or identity: an exact value
-        trustRoot: own                # public: the shipped public Sigstore root (when no trusted root is given) | own: the company's
+        trustRoot: own                # public: the shipped public Sigstore root (when no trusted root is given) | own: a private Sigstore's
         trustedRootFrom:              # or trustedRoot: inline trusted_root.json, at most 1 MiB
-          configMapKeyRef: {name: company-sigstore-root, key: trusted_root.json}
+          configMapKeyRef: {name: own-sigstore-root, key: trusted_root.json}
 ```
 
 </details>
@@ -756,14 +756,14 @@ The identity provider (Entra ID, Okta) creates, disables and deletes users and f
 <details>
 <summary>Quader's signing identity · 13 values</summary>
 
-One identity per installation: a key with a code-signing certificate of the company's CA, with which Quader signs as a registry and issues its attestations. At most one source. The Secret (tls.crt: the leaf and its intermediates, tls.key: the key, ca.crt: the root) reaches the worker pods only, mounted at /var/run/secrets/quader/signing/; config.signing.identity.cert\_file, key\_file and ca\_file are set by the chart. A renewal reaches the workers without a restart and is announced before it signs (config.signing.identity.announce\_period). Without either source an administrator creates the identity in the admin area (Admin area › Settings › Signatures). The tuning keys are under config.signing.
+One identity per installation: a key with a code-signing certificate of your CA, with which Quader signs as a registry and issues its attestations. At most one source. The Secret (tls.crt: the leaf and its intermediates, tls.key: the key, ca.crt: the root) reaches the worker pods only, mounted at /var/run/secrets/quader/signing/; config.signing.identity.cert\_file, key\_file and ca\_file are set by the chart. A renewal reaches the workers without a restart and is announced before it signs (config.signing.identity.announce\_period). Without either source an administrator creates the identity in the admin area (Admin area › Settings › Signatures). The tuning keys are under config.signing.
 
 | Value | Default and description |
 |---|---|
 | `signing.identity.existingSecret` | `""`; example: quader-signing (tls.crt: leaf and intermediates, tls.key: ECDSA P-256 or P-384, or RSA 2048, 3072 or 4096, ca.crt: the root; code signing, a URI as alternative name) |
 | `signing.identity.certManager` | the Certificate \<fullname\>-signing the chart renders while issuerRef.name is set |
 | `signing.identity.certManager.issuerRef.kind` | `ClusterIssuer`; ClusterIssuer \| Issuer (an Issuer of the release namespace) |
-| `signing.identity.certManager.issuerRef.name` | `""`; empty = no Certificate; example: company-code-signing |
+| `signing.identity.certManager.issuerRef.name` | `""`; empty = no Certificate; example: code-signing |
 | `signing.identity.certManager.issuerRef.group` | `cert-manager.io` |
 | `signing.identity.certManager.commonName` | `Quader signing` |
 | `signing.identity.certManager.subject` | `{}`; example: {organizations: \[Example GmbH\], countries: \[DE\]} |

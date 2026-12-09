@@ -3671,11 +3671,11 @@
                   "trustedRoot": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "A trusted_root.json of the company's Sigstore, at most 1 MiB"
+                    "description": "A trusted_root.json of the private Sigstore, at most 1 MiB"
                   },
                   "trustedRootFrom": {
                     "type": "object",
-                    "description": "The trusted_root.json of the company's Sigstore from a key of a ConfigMap of the release namespace, mounted read-only into the migration Job; public material only, a Secret is not accepted",
+                    "description": "The trusted_root.json of the private Sigstore from a key of a ConfigMap of the release namespace, mounted read-only into the migration Job; public material only, a Secret is not accepted",
                     "required": [
                       "configMapKeyRef"
                     ],

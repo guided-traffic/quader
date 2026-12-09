@@ -95,12 +95,12 @@ Conventions on this page:
   `docker-hub` (remote of Docker Hub), `docker-all` (virtual: `docker-local`, then `docker-hub`), `npm-local`, `npm-remote` (upstream
   `https://registry.npmjs.org/`), `npm-all` (virtual: `npm-local`, then `npm-remote`), `nuget-remote` (upstream nuget.org), `debian`
   (remote of `https://deb.debian.org/debian/`), `ansible-local`, `galaxy` (remote), `files-internal` (generic, local).
-- The *company CA*, the *company's Sigstore* and the *release key* are the three ways of the owner's CI to a signature
-  ([Q-SIG-15](#q-sig-15--which-way-to-a-signature-the-ci-has)): a certificate chain of a company CA (Notation, NuGet, cosign with its own
-  PKI), a Sigstore installation of the company whose certificate authority issues a certificate per CI job, and an OpenPGP key.
+- A *private CA*, a *private Sigstore* and the *release key* are the three ways of the owner's CI to a signature
+  ([Q-SIG-15](#q-sig-15--which-way-to-a-signature-the-ci-has)): a certificate chain of a private CA (Notation, NuGet, cosign with its own
+  PKI), a private Sigstore installation whose certificate authority issues a certificate per CI job, and an OpenPGP key.
 - *The signing identity* (stage 2) is the installation's own key and certificate *(example)*: an ECDSA P-256 key, a leaf with the subject
   `CN=Quader signing, O=Example GmbH, C=DE` and the alternative name `https://quader.example.com`, issued by `Example Code Signing CA`
-  under `Example Root CA`, the company CA's chain.
+  under `Example Root CA`, the private CA's chain.
 
 ## Model
 
@@ -457,7 +457,7 @@ CREATE TABLE signature_trust (
   | `untrusted` | no anchor of the scope knows it, or the signature is `no_key` | **Signed · signer not trusted** |
   | `blocked` | a block of R-SIG-020 matches one of its `key_ids` or its identity, whatever anchors know it | **Signed · signer not trusted**, the details say "blocked by an administrator" (Q-SIG-24) |
 
-  When shipped and own anchors both know a signer, `internal` wins: the company's own statement is the more specific one (Q-SIG-25).
+  When shipped and own anchors both know a signer, `internal` wins: the installation's own statement is the more specific one (Q-SIG-25).
 - **A CA anchor's leaf carries `codeSigning` explicitly** ([Q-SIG-117](#q-sig-117--a-ca-anchors-leaf-carries-codesigning-explicitly)): Go's
   `crypto/x509` alone would accept a leaf without extended key use. A subject attribute of the restriction matches when it equals any one
   of the leaf's values.
@@ -471,9 +471,9 @@ CREATE TABLE signature_trust (
 
 Acceptance criteria:
 
-- Unit (`internal/signatures/trust`, milliseconds, the three ways of R-SIG-042): a Notation signature of the company CA is `internal`
+- Unit (`internal/signatures/trust`, milliseconds, the three ways of R-SIG-042): a Notation signature of the private CA is `internal`
   under a CA anchor of its root and `untrusted` without it; with a subject restriction `O=Example GmbH` a leaf of another organisation of
-  the same CA is `untrusted`; a certificate without `codeSigning` under the anchor is `untrusted`; a bundle of the company's Sigstore is
+  the same CA is `untrusted`; a certificate without `codeSigning` under the anchor is `untrusted`; a bundle of the private Sigstore is
   `internal` under an identity anchor of its issuer and pattern, `untrusted` for another pattern and for the public trust root; an
   OpenPGP signature of the release key is `internal` under an OpenPGP anchor of the key; a bundle of the public Sigstore is `public`
   under the shipped anchor.
@@ -618,7 +618,7 @@ Acceptance criteria:
 
 - Unit (`internal/signatures/job`, `TestR_SIG_012_AVerdictDecidedUnderOlderAnchorsIsNotWritten`, milliseconds): a check whose epoch moved
   while it ran is rolled back and stays due, the next run writes it; a trust batch decided under an older epoch is rolled back and continued.
-- Integration (area `signatures`, `TestR_SIG_012_…`, about 3 s): with ten signatures stored, adding a CA anchor makes the company CA's
+- Integration (area `signatures`, `TestR_SIG_012_…`, about 3 s): with ten signatures stored, adding a CA anchor makes the private CA's
   signatures `internal` within one run while the object store is stopped (no read happens); removing it makes them `untrusted`; a block
   of the release key's fingerprint makes its signatures `blocked` within one run.
 
@@ -726,7 +726,7 @@ CREATE TABLE signature_anchors (
 | **CA certificate** (`ca`) | 1 to 16 PEM certificates; a detail `use`: `codeSigning` (default) or `timestamping`; an optional subject restriction: attributes of the leaf's subject that must match exactly (`O`, `OU`, `CN`, `C`) and patterns of its alternative names | each parses, is a CA certificate or a pinned end-entity certificate (a certificate that is the signer itself), uses RSA of 2048 bits or more, ECDSA P-256 to P-521 or Ed25519, and is not expired at save; a `timestamping` anchor's leaf or CA allows `timeStamping`; at most 64 KiB |
 | **OpenPGP key** (`openpgp`) | 1 to 32 armored public certificates | each parses, holds no secret key material, has a signing key or subkey, uses RSA of 2048 bits or more, ECDSA, EdDSA or X25519/Ed25519, and is neither revoked nor expired at save (the rules of `deb.upstreamKeys`, [formats/debian.md](formats/debian.md) R-DEB-020); at most 256 KiB |
 | **Public key** (`public-key`) | 1 to 16 PEM public keys, each with an optional `keyid` (npm's `SHA256:<base64>`) and `expires` | each parses as ECDSA P-256 to P-521, RSA of 2048 bits or more, or Ed25519 |
-| **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the company's Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), and is at most 1 MiB |
+| **Sigstore identity** (`sigstore`) | the OIDC issuer (exact, `https://…`), the identity as an exact value or a pattern (RE2, anchored, at most 512 characters), and the trust root: `public` (the shipped public root, R-SIG-017) or a `trusted_root.json` of the private Sigstore ([Q-SIG-27](#q-sig-27--a-sigstore-identity-carries-its-trust-root)) | the issuer is an HTTPS URL; the pattern compiles; an own trust root parses as Sigstore's trusted root (sigstore-go `root.NewTrustedRootFromJSON`), holds at least one certificate authority and one log or timestamp authority, whose every log's ID is the one its key makes (the SHA-256 of the key's SubjectPublicKeyInfo, RFC 6962; for an Ed25519 log of signed notes the C2SP note key ID over its host), and is at most 1 MiB |
 
 - **What every anchor shows:** its title, its kind, its scope, the fingerprints of its material, the expiry of its certificates and keys,
   whether it is switched on, and the number of signatures it knows in the installation's scope (read from `signature_trust.anchor_ids`).
@@ -815,7 +815,7 @@ together with their preset; no general list of public code-signing CAs; every sh
   `signature.trust_root.failed` (at most once a day).
 - **Without internet** (`signatures.trust_root.refresh: false`): the release's snapshot holds, and it ages with the release
   ([H-1170](../security/artifact-signatures.md#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)); an operator
-  may set `signatures.trust_root.url` to a TUF mirror of the company.
+  may set `signatures.trust_root.url` to a TUF mirror of your own.
 - **Switching off.** An administrator switches a shipped anchor off (`PATCH …/anchors/{id}` with `{"enabled": false}`, R-SIG-034); the
   anchor stays listed, read-only and greyed, and the trust job recomputes.
 
@@ -848,18 +848,18 @@ values beside them, read-only; the pattern of the system role bindings ([authori
         title: GitLab CI signing CA      # example
         kind: ca
         ca:
-          certificates: |                # example: the company CA's root
+          certificates: |                # example: the private CA's root
             -----BEGIN CERTIFICATE-----
             …
           use: codeSigning
           subject: { O: "Example GmbH" } # example
-      - key: company-sigstore            # example
-        title: Company Sigstore
+      - key: own-sigstore                # example
+        title: Own Sigstore
         kind: sigstore
         sigstore:
           issuer: https://gitlab.example.com
           identity: "^https://gitlab.example.com/platform/.+//\\.gitlab-ci\\.yml@refs/heads/main$"
-          trustedRootFrom: { configMapKeyRef: { name: company-sigstore-root, key: trusted_root.json } }
+          trustedRootFrom: { configMapKeyRef: { name: own-sigstore-root, key: trusted_root.json } }
   ```
 
 - In the configuration file `signatures.anchors` is a map keyed by the anchor's key (the configuration's lists hold no nested lists,
@@ -1257,7 +1257,7 @@ carry the tarball's SHA-512.
     fetch) and kept;
   - a **local** repository answers `{"attestations": [{"predicateType": <the statement's>, "bundle": <the stored bundle>}]}` for a version
     whose provenance bundle verified against the public Sigstore (`valid` under `sigstore-public`), and 404 otherwise: npm verifies
-    provenance only against the public Sigstore, so a bundle of the company's Sigstore is stored, checked and shown by Quader and not offered
+    provenance only against the public Sigstore, so a bundle of the private Sigstore is stored, checked and shown by Quader and not offered
     to npm, which would report it invalid;
   - a **virtual** repository answers those of the member whose version entry wins (R-NPM-030).
 - **`dist.attestations.url`** of every document Quader serves (remote, virtual, and a local version with a servable bundle) is
@@ -1298,7 +1298,7 @@ Priority: **P1** · Covers: quader-only
 - **Read and checked** by R-SIG-005 and R-SIG-006: the unsigned-package hash reads the package once.
 - **Trust:** nuget.org's countersignature under the shipped `nuget-org` anchor at the time its timestamp proves under
   `nuget-org-timestamping` (R-SIG-017); an author's signature under a public code-signing CA is **Signed · signer not trusted** until an
-  administrator adds the CA (d4); one of the company CA under its anchor.
+  administrator adds the CA (d4); one of the private CA under its anchor.
 - **No `RepositorySignatures` resource** (verified: the service index lists none, `TestR_SIG_029_…` of `internal/formats/nuget`;
   [Q-SIG-36](#q-sig-36--nuget-lists-no-repository-signatures-resource)): the resource announces the
   certificates a source signs with itself ([NuGet's API reference](https://learn.microsoft.com/en-us/nuget/api/repository-signatures-resource));
@@ -1330,8 +1330,8 @@ Acceptance criteria:
   it: Microsoft's author signature and nuget.org's repository countersignature each find their certificate by its key, build and check their
   chain (nuget.org's ends at a root signed with SHA-1), verify, and carry one verified timestamp of DigiCert, and the whole check of each part
   reaches the package's hash. Built.
-- Integration (area `signatures`, `TestR_SIG_029_…`, about 2 s): a package signed by the company CA pushed to a local NuGet repository reads
-  `internal` under the company CA's anchor and its bytes are served unchanged.
+- Integration (area `signatures`, `TestR_SIG_029_…`, about 2 s): a package signed by the private CA pushed to a local NuGet repository reads
+  `internal` under the private CA's anchor and its bytes are served unchanged.
 
 ### R-SIG-030 · Debian: the index is signed, the package is not
 Priority: **P1** · Covers: quader-only
@@ -1431,7 +1431,7 @@ The owner's decision ([Q-SIG-8](#q-sig-8--generic-files)): a sibling file is a s
 Acceptance criteria:
 
 - Integration (area `signatures`, `TestR_SIG_032_…`, about 3 s, files of a kilobyte): `tool.tar.gz` with `.asc` (release key), `.sigstore.json`
-  (company Sigstore) and `.jws.sig` (company CA) beside it shows three signatures; `.sig` holding minisign's text reads "Scheme not supported";
+  (private Sigstore) and `.jws.sig` (private CA) beside it shows three signatures; `.sig` holding minisign's text reads "Scheme not supported";
   replacing `tool.tar.gz` makes all three `invalid`.
 
 ### R-SIG-033 · The Bastion
@@ -1715,7 +1715,7 @@ signatures:
     requests_per_hour: 600          # default; per remote and replica
   trust_root:
     refresh: true                   # default; false: the release's snapshot of the public Sigstore root and npm's keys
-    url: https://tuf-repo-cdn.sigstore.dev   # default; or a TUF mirror of the company
+    url: https://tuf-repo-cdn.sigstore.dev   # default; or a TUF mirror of your own
   anchors: {}                       # default; anchors declared by the Helm values, keyed by the anchor's key (R-SIG-018)
 jobs:
   workers:
@@ -1766,10 +1766,10 @@ Each behaviour is tested once, at the cheapest tier that shows it ("Tests stay r
 bytes to kilobytes. Every one of the owner's three ways is exercised by a real signature made in the test, in process
 ([Q-SIG-46](#q-sig-46--the-three-ways-are-tested-with-real-signatures-made-in-process)):
 
-- **The company's Sigstore:** sigstore-go's virtual Sigstore (`pkg/testing/ca`: a certificate authority, a log and a timestamp authority of
+- **The private Sigstore:** sigstore-go's virtual Sigstore (`pkg/testing/ca`: a certificate authority, a log and a timestamp authority of
   the test's own, verified in v1.3.0's source) issues a certificate for an identity and an issuer of a GitLab job and signs; its trusted root
   is the anchor's own trust root. The public trust root's case uses a second virtual Sigstore standing for the public one.
-- **The company CA:** a root, an intermediate and a code-signing leaf made by the test with `crypto/x509`; Notation envelopes signed with
+- **The private CA:** a root, an intermediate and a code-signing leaf made by the test with `crypto/x509`; Notation envelopes signed with
   notation-core-go, NuGet packages with digitorus/pkcs7 and a timestamp token of a test authority (re-encoded to name each signer by its
   key as well, which digitorus/pkcs7 does not write), cosign's older layout with the leaf. NuGet's case also keeps two signatures of the
   real tools as fixtures (R-SIG-029): a signature made in process by a library shares that library's blind spots, which is how every NuGet
@@ -1798,7 +1798,7 @@ whole backup and restore of the signature tables is not, nor R-SIG-012's variant
 What only a real client shows and is not tested: cosign, Notation, `dotnet nuget verify` and `ansible-galaxy --keyring` against Quader.
 **Measured once on 2026-11-21** with the real tools ([developer/signatures.md](../developer/signatures.md#measured-with-real-clients)):
 cosign 3.1.4 with a key pair (its default, a DSSE envelope of the predicate type `https://sigstore.dev/cosign/sign/v1` as a referrer, and
-the older `.sig` tag through three deprecated flags), cosign's attestation, Notation 1.3.2 with the company CA, a generic file's `.asc` of
+the older `.sig` tag through three deprecated flags), cosign's attestation, Notation 1.3.2 with the private CA, a generic file's `.asc` of
 GnuPG and `.sigstore.json` of `cosign sign-blob`, and npm's registry signatures and provenance of the public registry are read and verified,
 and turn **Verified · internal** or **· public** when the anchor is added; `cosign verify`, `notation verify`, `npm audit signatures`,
 `dotnet nuget verify` and `ansible-galaxy … --keyring` pass through Quader, also through an OCI remote. Falsified: **no real NuGet
@@ -1809,7 +1809,7 @@ repaired: the measurement's two NuGet signatures are fixtures of the unit tests 
 batch replaces only its own sources' attachments (Q-SIG-217), tested with the worker's discovery run in process in `ansiblelocal`; a
 remote's version reads its tag's document (Q-SIG-219), tested at the unit tier and in `ociremote`. None was measured again with the real
 clients. cosign 3.1.4
-with `--certificate-chain` writes a bundle that neither cosign nor Quader reads (bundle v0.3 with a certificate chain); the company CA's
+with `--certificate-chain` writes a bundle that neither cosign nor Quader reads (bundle v0.3 with a certificate chain); the private CA's
 way through cosign works with `--new-bundle-format=false`. Keyless signing was not measured: it needs an interactive sign-in or a signing
 service of its own.
 
@@ -1854,7 +1854,7 @@ Ziele unterhalten, ich erwarte, dass du mich hier proaktiv berätst.") and decid
 where a client checks it with one command, which is Debian (built) and npm ([Q-SIG-10](#q-sig-10--quader-signs-as-a-registry)); it issues
 signed attestations of what it received and checked, for an image as a referrer ([Q-SIG-11](#q-sig-11--quader-issues-attestations)); it
 never signs in a publisher's name ([Q-SIG-12](#q-sig-12--quader-signs-in-a-publishers-name)); it holds one signing identity per
-installation from the company's CA, and OpenPGP keys per repository where a format needs them
+installation from your CA, and OpenPGP keys per repository where a format needs them
 ([Q-SIG-13](#q-sig-13--the-signing-identity)); the certificate comes through Helm (a Secret that cert-manager may issue) or an upload
 sealed by the key ring, and Helm wins (the reading r8 of [Q-SIG-16](#q-sig-16--the-eight-readings-of-the-request)). Before he left on
 2026-11-21 he was told that the second stage is specified and built after the first without asking him, its open points decided by the
@@ -1933,13 +1933,13 @@ Acceptance criteria:
 ### R-SIG-045 · The signing identity: what it must be and its states
 Priority: **P1** · Covers: quader-only
 
-One per installation (Q-SIG-13): a private key and an X.509 certificate of the company's CA with its chain. The material is checked
+One per installation (Q-SIG-13): a private key and an X.509 certificate of your CA with its chain. The material is checked
 whenever it is loaded from the Helm values or uploaded ([Q-SIG-53](#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only)):
 
 | Part | Requirement | Why |
 |---|---|---|
 | Key | ECDSA on P-256 or P-384, or RSA of 2048, 3072 or 4096 bits ([Q-SIG-426](#q-sig-426--rsa-of-2048-3072-or-4096-bits-and-no-other-size)); anything else is refused with the list of these ([Q-SIG-427](#q-sig-427--a-key-of-another-type-is-refused-with-the-list-of-the-accepted-ones)) | the types sigstore's verifier takes, each with its hash: P-256 with SHA-256, P-384 with SHA-384, RSA PKCS#1 v1.5 with SHA-256 (`GetDefaultPublicKeyDetails` of sigstore v1.11.1, read 2026-12-09); npm's client accepts only `ecdsa-sha2-nistp256` registry keys (npm's documentation, read 2026-11-21), so only a P-256 key signs npm packages |
-| Leaf | not a CA certificate; key usage `digitalSignature`; extended key usage `codeSigning` | sigstore-go's check of a certificate authority requires `codeSigning` on the leaf (`pkg/root/certificate_authority.go`, read 2026-11-21); a CA anchor of stage 1 requires it too (Q-SIG-30), so an installation whose company CA is an anchor knows Quader's own attestations |
+| Leaf | not a CA certificate; key usage `digitalSignature`; extended key usage `codeSigning` | sigstore-go's check of a certificate authority requires `codeSigning` on the leaf (`pkg/root/certificate_authority.go`, read 2026-11-21); a CA anchor of stage 1 requires it too (Q-SIG-30), so an installation whose own CA is an anchor knows Quader's own attestations |
 | Alternative name | at least one URI or e-mail address; the first URI is what the client setup names as the identity | cosign matches `--certificate-identity` against the alternative names, not the subject (cosign's source, read 2026-11-21) |
 | Validity | valid at the check, with at least 24 hours left; shown amber from 14 days before its end (R-SIG-057) | an attestation verifies only while its certificate is valid (R-SIG-052) |
 | Chain | the leaf, its intermediates and a self-signed root (the last certificate, or the separate `ca.crt` or `ca` field); the chain builds with Go's `crypto/x509` for `codeSigning`; at most 8 certificates of 16 KiB each (R-SIG-013's bound) | Quader serves the chain and a trusted root made of it (R-SIG-052) |
@@ -1993,7 +1993,7 @@ CREATE UNIQUE INDEX signing_identities_current   ON signing_identities ((true)) 
   `npm_keyid`, the keys endpoint never lists it, and while it is current the previous P-256 identities' signatures are not served either, so
   that a version published meanwhile does not read as missing beside them (npm 11.21.3 `lib/utils/verify-signatures.js`, read
   2026-12-09). Its attestations are made and verify like a P-256 key's (R-SIG-052). The identity page says so (R-SIG-056).
-- **A renewal with the same key** (cert-manager's `rotationPolicy: Never`, or a company CA that reissues for the key) is a new row with
+- **A renewal with the same key** (cert-manager's `rotationPolicy: Never`, or a private CA that reissues for the key) is a new row with
   the same `npm_keyid`; the keys endpoint lists a key once, with the expiry of its newest row.
 - **What the database never holds:** the private key of the Helm values. Its row holds the public key, the chain and the state.
 - An identity whose certificate has expired signs nothing, also while `current`; it stays listed (R-SIG-057 alerts before).
@@ -2056,7 +2056,7 @@ The plain path is a certificate request: Quader makes the key, and it never leav
    [architecture.md](architecture.md) R-ARCH-021) in the transaction that writes the row `pending`, forgets it, and answers a PKCS#10
    request (PEM) for the subject and alternative names the form names, asking for `digitalSignature` and `codeSigning`. The form's fields
    hold the defaults: common name `Quader signing`, the URI `server.base_url`.
-2. **Upload certificate** (`PUT /api/v1/signing/identity/certificate`): the certificate the company's CA issued, with its chain (PEM, the
+2. **Upload certificate** (`PUT /api/v1/signing/identity/certificate`): the certificate your CA issued, with its chain (PEM, the
    leaf first; the root last or in `ca`). It is checked by R-SIG-045 and against the pending key (`422 signing_key_mismatch`), and the
    identity is announced, or current when none is (R-SIG-048).
 
@@ -2388,7 +2388,7 @@ Priority: **P1** · Covers: quader-only
     quader.example.com/web/docker-local/app@sha256:<digest>
   ```
 
-  `--certificate-oidc-issuer-regexp '.*'` because a certificate of the company's CA carries no issuer extension of Sigstore's and cosign
+  `--certificate-oidc-issuer-regexp '.*'` because a certificate of your CA carries no issuer extension of Sigstore's and cosign
   then reads its issuer as empty; the two `--insecure-ignore-…` flags because the bundle has no log entry and no certificate-transparency
   timestamp. A file's attestation: `cosign verify-blob-attestation --bundle <file>.quader.sigstore.json` with the same trust and identity
   flags and `--type`, and the file (or `--digest` with `--digestAlg`), offline. What the predicate must say (`malware.state` `clean`, an
@@ -2405,7 +2405,7 @@ Priority: **P1** · Covers: quader-only
 
 - **Built** ([internal/signing/bundle](../../internal/signing/bundle/bundle.go)). Verified in the unit test: sigstore-go v1.4.0 takes the
   trusted root Quader builds (no logs, no CT logs, no timestamp authorities) through `root.NewTrustedRootFromJSON`, its verifier with
-  `verify.WithCurrentTime()` alone, and verifies a bundle of a company CA's leaf for the identity's URI with an issuer regexp of `.*`; the
+  `verify.WithCurrentTime()` alone, and verifies a bundle of a private CA's leaf for the identity's URI with an issuer regexp of `.*`; the
   integration test verifies the bundle the API serves against the trusted root the API serves.
 
 Acceptance criteria:
@@ -2786,7 +2786,7 @@ Priority: **P1** · Covers: quader-only
 
 Each behaviour once, at the cheapest tier that shows it ("Tests stay runnable" in [CLAUDE.md](../../CLAUDE.md)). The tests make the
 installation's identity in process: a root, an intermediate and a code-signing leaf for a P-256 key with `crypto/x509`, as R-SIG-042 makes
-the company CA. The keys of the other types (P-384, RSA of 3072 bits, and RSA of 1024 bits and Ed25519 for the refusals) are PEM files of
+the private CA. The keys of the other types (P-384, RSA of 3072 bits, and RSA of 1024 bits and Ed25519 for the refusals) are PEM files of
 `signingtest`'s testdata, 3.8 KiB together, read rather than generated, so that no test waits for an RSA key.
 
 | Tier | What | Run time | Data | Where |
@@ -2982,8 +2982,8 @@ Priority: **P1** · Covers: BEYOND-019
 - **Nothing passes and something is pending:** the request waits (R-SIG-067). **Nothing passes and nothing is pending:** the artifact is
   refused with the first reason in this order that one of its counting signatures gives, else `missing`: `blocked`, `invalid`, `not_chosen`,
   `untrusted`, `not_checked`.
-- The gate does not tell public from internal by itself; chosen anchors do: a repository that accepts only the company's own signers chooses
-  the company's anchors.
+- The gate does not tell public from internal by itself; chosen anchors do: a repository that accepts only the installation's own signers chooses
+  the installation's anchors.
 
 Built (package 1): `gate.Judge` and `judgeRow` ([decide.go](../../internal/signatures/gate/decide.go)) over the rows the store reads
 (`SignatureGateRows`, the roles `publisher` and `provenance` only, so a registry's signature and an attestation are never read). Package 2
@@ -3215,13 +3215,13 @@ Priority: **P1** · Covers: BEYOND-019
 Built (package 1): `gate.Download.Members` is, for a virtual addressed repository whose gate is on, its members the caller may read
 (`Host.readableMembers`, `MemberUsableOn` on the request's index); the addressed gate reads in its project's scope, the holder's in its own;
 both walks end on the two answers (`errs.IsMemberMiss` and `errs.IsMemberFailure`, which the virtual engine and OCI's walk call, name neither: an answer no rule names ends the walk, Q-OCI-245). The test is the unit tier's
-(`TestR_SIG_065_EachGateJudgesInItsViewAndScope`): the integration test of npm with the company's Sigstore is not written
+(`TestR_SIG_065_EachGateJudgesInItsViewAndScope`): the integration test of npm with the private Sigstore is not written
 ([Q-SIG-141](#q-sig-141--the-integration-area-tests-the-gate-through-files-the-rest-at-the-unit-tier)).
 
 Acceptance criteria:
 
-- Integration (area `signatures`, `TestR_SIG_065_…`, about 3 s, the company's Sigstore of R-SIG-042 as an identity anchor): with the gate on
-  `npm-all`, a tarball of `npm-local` with a provenance bundle of the company's Sigstore is served through `npm-all`; one without is refused
+- Integration (area `signatures`, `TestR_SIG_065_…`, about 3 s, the private Sigstore of R-SIG-042 as an identity anchor): with the gate on
+  `npm-all`, a tarball of `npm-local` with a provenance bundle of the private Sigstore is served through `npm-all`; one without is refused
   with a text that names `npm-all`, and `npm-remote` is not asked for the same version; with the gate on `npm-local` alone, its unsigned
   tarball is refused through `npm-all` and through `npm-local`, and a tarball of `npm-remote` is served through `npm-all`.
 
@@ -3346,7 +3346,7 @@ Acceptance criteria:
   signal arrives, and by reading once a second without it; the wait ends at `download_wait` from the arrival, so no test sleeps 25 s; the
   waits beyond `max_waiting` and every wait at a drain are answered at once.
 - Integration (area `signatures`, `TestR_SIG_067_…`, about 4 s, `download_wait: 2s`, the OCI stub of R-OCI-035 with a referrers API serving
-  an image signed with the company CA's Notation key, the CA as an anchor): with the gate on `docker-hub` the first `GET` of `app:1.0` waits,
+  an image signed with the private CA's Notation key, the CA as an anchor): with the gate on `docker-hub` the first `GET` of `app:1.0` waits,
   the fetch is asked and the manifest is served within the wait; with the job held, the same request answers `503 signature_check_pending`
   with `Retry-After: 30` after about 2 s, and the next request after the job ran is served; an unsigned image of the stub is refused 403
   once its fetch found nothing.
@@ -3562,7 +3562,7 @@ Acceptance criteria:
 - Unit (`internal/signatures/gate`, milliseconds): removal, block, narrowing (an upper bound), project anchors off and the limit; a released
   artifact listed apart, one released while its signer was unknown too (`TestR_SIG_071_TheImpactCountsWhatStopsPassing`).
 - Integration (area `signatures`, in `TestR_SIG_070_…`, about 1 s): with the gate on `files-internal` and on a second generic repository, the
-  impact of removing the release key's anchor counts its two signed files; a file also signed by a second key (the company CA in the first
+  impact of removing the release key's anchor counts its two signed files; a file also signed by a second key (the private CA in the first
   plan) and a released file are not counted; a block of the key's fingerprint counts the same two. About 2 s more: a block lists the
   released files of its signer with their release; without the choice the release holds; with `withdrawReleases` the block withdraws it,
   journaled with the block as its cause; the installation's list of releases by reader, repository, signer and anchor.
@@ -4152,7 +4152,7 @@ Status: **Decided by the owner on 2026-11-21** — option (a), as recommended; s
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) One per installation (certificate and key of the company's CA) for attestations, OCI and the npm registry key; OpenPGP stays per repository where the format needs it; the key only in worker pods (chosen) | | Consumers check against a CA they trust; cert-manager can issue it | Debian needs OpenPGP; re-signing on a certificate change is not designed |
+| (a) One per installation (certificate and key of your CA) for attestations, OCI and the npm registry key; OpenPGP stays per repository where the format needs it; the key only in worker pods (chosen) | | Consumers check against a CA they trust; cert-manager can issue it | Debian needs OpenPGP; re-signing on a certificate change is not designed |
 | (b) Also per project | | A statement names the project | Private keys with project Owners |
 | (c) In a KMS or HSM | | The key never leaves hardware | One integration per product |
 
@@ -4179,8 +4179,8 @@ Its entry in the decision log: [ADR-226](../decisions.md#adr-226--quader-detects
 
 | Option | What it means |
 |---|---|
-| (a) The company's own Sigstore: its certificate authority issues a certificate per job (chosen) | the Sigstore identity anchor against an own trust root |
-| (b) A code-signing certificate of the company's PKI in CI | the CA anchor |
+| (a) A private Sigstore: its certificate authority issues a certificate per job (chosen) | the Sigstore identity anchor against an own trust root |
+| (b) A code-signing certificate of a private PKI in CI | the CA anchor |
 | (c) An OpenPGP key in CI | the OpenPGP anchor |
 | (d) Nothing yet | — |
 
@@ -4292,7 +4292,7 @@ Status: **Decided by the development agent** — selected from the options below
 | (c) The newest decides | | Simple | Order of arrival is no evidence |
 
 **Choice:** (a). **Rationale:** signatures cover digests: content changed under a signature makes that signature invalid and no other valid.
-`internal` wins because the company's own statement is the more specific. **Applied in the spec:** R-SIG-008, R-SIG-009.
+`internal` wins because the installation's own statement is the more specific. **Applied in the spec:** R-SIG-008, R-SIG-009.
 
 ### Q-SIG-26 · The scope is the project of the addressed repository
 
@@ -4365,7 +4365,7 @@ Its entry in the decision log: [ADR-227](../decisions.md#adr-227--trust-anchors-
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A chain to the anchor at the signature's time with `codeSigning`; the subject restriction as a detail (chosen) | | A TLS certificate of the same CA signs nothing; Notation, NuGet and Fulcio certificates carry `codeSigning` | A company CA that issues signing certificates without the use needs it added |
+| (a) A chain to the anchor at the signature's time with `codeSigning`; the subject restriction as a detail (chosen) | | A TLS certificate of the same CA signs nothing; Notation, NuGet and Fulcio certificates carry `codeSigning` | A private CA that issues signing certificates without the use needs it added |
 | (b) Any certificate of the CA | | Fewer surprises | A web server's certificate becomes a signer |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-008, R-SIG-015.
@@ -4427,8 +4427,8 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) `dist.attestations.url` rewritten to the serving registry URL; a local bundle served only when it verifies against the public Sigstore (chosen) | | npm resolves the URL's path against the registry URL (pacote, verified); npm checks provenance against the public root only, so a company bundle would fail the client | A company bundle is shown in Quader and not to npm |
-| (b) Serve every local bundle | | Complete | `npm audit signatures` reports the company's own provenance invalid |
+| (a) `dist.attestations.url` rewritten to the serving registry URL; a local bundle served only when it verifies against the public Sigstore (chosen) | | npm resolves the URL's path against the registry URL (pacote, verified); npm checks provenance against the public root only, so a private Sigstore's bundle would fail the client | A private Sigstore's bundle is shown in Quader and not to npm |
+| (b) Serve every local bundle | | Complete | `npm audit signatures` reports the installation's own provenance invalid |
 | (c) A host-root route | | The upstream URL unchanged | Cannot know the repository (Q-NPM-1) |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-028; [formats/npm.md](formats/npm.md) R-NPM-027.
@@ -4504,7 +4504,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) A log entry against a log key of the trust root; a timestamp of an authority of the trust root or under a `timestamping` anchor (chosen) | | A forged timestamp moves no expiry | An administrator adds timestamping roots for company authorities |
+| (a) A log entry against a log key of the trust root; a timestamp of an authority of the trust root or under a `timestamping` anchor (chosen) | | A forged timestamp moves no expiry | An administrator adds timestamping roots for private authorities |
 | (b) Any timestamp that parses | | Simpler | Backdating by a timestamp of one's own authority |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-007.
@@ -4561,7 +4561,7 @@ Status: **Decided by the development agent** — selected from the options below
 |---|---|---|---|
 | (a) The tests make each signature with the ecosystems' libraries and a virtual Sigstore of their own (chosen) | | Real signatures at the unit tier, milliseconds, no service | The real clients are not run |
 | (b) A Sigstore stack and a CA in the test cluster | | Real services | Minutes per leg; against "Tests stay runnable" |
-| (c) Recorded fixtures | | Fast | Certificates expire; nothing tests the company's ways |
+| (c) Recorded fixtures | | Fast | Certificates expire; nothing tests the ways of a private CA and Sigstore |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-042.
 
@@ -4805,8 +4805,8 @@ question, because his own Sigstore (Q-SIG-15) could provide both.
 | Option | What it means | For | Against |
 |---|---|---|---|
 | (a) Neither; attestations are made again when the identity changes (chosen) | | No outbound request per attestation; works without internet and without a further service | The time is Quader's claim ([H-1189](../security/artifact-signatures.md#h-1189--the-time-and-the-facts-of-an-attestation-are-quaders-own-claim)); Sigstore's policy-controller in bundle mode cannot verify ([H-1186](#h-1186--a-policy-engine-that-demands-a-log-or-a-timestamp-cannot-verify-quaders-attestations)) |
-| (b) An optional RFC 3161 timestamp authority of the company | | A proven time; policy-controller verifies; no rewrite on a renewal | A request per attestation to the authority, a million at the first identity |
-| (c) A log entry in the company's own Sigstore | | Evidence of the log | Needs the company's Sigstore in operation, which is asked back to the owner |
+| (b) An optional RFC 3161 private timestamp authority | | A proven time; policy-controller verifies; no rewrite on a renewal | A request per attestation to the authority, a million at the first identity |
+| (c) A log entry in a private Sigstore | | Evidence of the log | Needs a private Sigstore in operation, which is asked back to the owner |
 
 **Choice:** (a). The development agent would revisit it when the owner's own Sigstore runs. **Applied in the spec:** R-SIG-048, R-SIG-052.
 
@@ -4898,7 +4898,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The first section of Admin area › Settings › Signatures (chosen) | | One page for an administrator's trust work: the company CA as an anchor and Quader's certificate of the same CA side by side | A longer page |
+| (a) The first section of Admin area › Settings › Signatures (chosen) | | One page for an administrator's trust work: the private CA as an anchor and Quader's certificate of the same CA side by side | A longer page |
 | (b) A page of its own, **Signing** | | Shorter pages | One more entry for one card |
 | (c) Under System, beside the key ring | | Near the keys | Trust is a setting (Q-SIG-39) |
 
@@ -4922,7 +4922,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Anonymous (chosen) | | Admission controllers and pipelines fetch it without a credential; it is public material, like a CA certificate | It names the company CA's subject to whoever reaches the API |
+| (a) Anonymous (chosen) | | Admission controllers and pipelines fetch it without a credential; it is public material, like a CA certificate | It names the private CA's subject to whoever reaches the API |
 | (b) For readers of some repository | | Hidden | A cluster needs a token for a public certificate |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-052, R-SIG-055.
@@ -5015,7 +5015,7 @@ Its entry in the decision log: [ADR-231](../decisions.md#adr-231--a-repository-c
 | (b) Also a registry's signature | | More passes | A gate on a remote of npmjs would only say "came from npmjs", which the remote's own TLS fetch says already |
 | (c) Per repository, which roles count | | Flexible | A detail of a detail; nobody but an expert could set it |
 
-**Choice:** (a). Quader's own npm signature and receipt attestation never pass, also when the company's CA that certified Quader's identity is an
+**Choice:** (a). Quader's own npm signature and receipt attestation never pass, also when your CA that certified Quader's identity is an
 anchor: Quader signs everything it receives (R-SIG-044), so its statement would pass everything; the gate leaves out every signature with
 `identity_id` set. **Applied in the spec:** R-SIG-062.
 
@@ -5542,7 +5542,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The leaf names `codeSigning` in its extended key use (chosen) | | A web server's certificate without the use signs nothing (Q-SIG-30) | A company CA that leaves the use out must add it |
+| (a) The leaf names `codeSigning` in its extended key use (chosen) | | A web server's certificate without the use signs nothing (Q-SIG-30) | A private CA that leaves the use out must add it |
 | (b) `crypto/x509`'s rule: a leaf without any extended key use passes | | Fewer refusals | Every certificate of the CA without the extension becomes a signer |
 
 **Choice:** (a). **Applied in the spec:** R-SIG-008.
@@ -5837,7 +5837,7 @@ digest's row.
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
 
-Context: R-SIG-065 and R-SIG-067 named npm with the company's Sigstore and an OCI stub with a Notation key for their integration tests;
+Context: R-SIG-065 and R-SIG-067 named npm with the private Sigstore and an OCI stub with a Notation key for their integration tests;
 both need a signing service or a CA chain of the test in the stack.
 
 | Option | What it means | For | Against |
@@ -6140,7 +6140,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) One field **URI**, holding the base URL, and one **E-mail address** behind **More options**; more through the API, which takes 8 of each (chosen) | | The first URI is the identity a verifier names (R-SIG-045), and a company names one; the form stays a form of single fields | A second URI needs the API |
+| (a) One field **URI**, holding the base URL, and one **E-mail address** behind **More options**; more through the API, which takes 8 of each (chosen) | | The first URI is the identity a verifier names (R-SIG-045), and an installation names one; the form stays a form of single fields | A second URI needs the API |
 | (b) A list editor for each | | Everything the API takes | A list control for what nearly nobody fills twice |
 
 **Choice:** (a). The country is a field of two letters, upper-cased before it is sent. **Applied in the spec:** R-SIG-056.
@@ -6188,7 +6188,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The profile's real answer without an identity, and each other state as that answer changed in the browser by the walk (`renders/signing.ts`), as the scanner replicas' databases are (chosen) | | No company CA and no sealed key in the profile; nothing of the seed's SQL has to follow the schema | The renders do not show the store's own answer for an upload |
+| (a) The profile's real answer without an identity, and each other state as that answer changed in the browser by the walk (`renders/signing.ts`), as the scanner replicas' databases are (chosen) | | No private CA and no sealed key in the profile; nothing of the seed's SQL has to follow the schema | The renders do not show the store's own answer for an upload |
 | (b) Rows of `signing_identities` written by SQL | | The real answer | An upload's row needs a key sealed by the profile's key ring, and the worker would try to open a fake one |
 | (c) The real flow through the API with a CA of the seed | | Everything real | Two rotations wait for the announce period, and the seed needs a CA tool on every runner |
 

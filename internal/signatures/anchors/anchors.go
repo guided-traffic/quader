@@ -103,9 +103,9 @@ type SigstoreMaterial struct {
 	// Identity is the identity as an exact value; IdentityPattern as an RE2 pattern, anchored, at most 512 characters. One of the two.
 	Identity        string `json:"identity,omitempty"`
 	IdentityPattern string `json:"identityPattern,omitempty"`
-	// TrustRoot is TrustRootPublic (the public root in use, R-SIG-017) or TrustRootOwn (TrustedRoot holds the company's root).
+	// TrustRoot is TrustRootPublic (the public root in use, R-SIG-017) or TrustRootOwn (TrustedRoot holds a private Sigstore's root).
 	TrustRoot string `json:"trustRoot"`
-	// TrustedRoot is a trusted_root.json of the company's Sigstore, at most 1 MiB, when TrustRoot is TrustRootOwn.
+	// TrustedRoot is a trusted_root.json of the private Sigstore, at most 1 MiB, when TrustRoot is TrustRootOwn.
 	TrustedRoot json.RawMessage `json:"trustedRoot,omitempty"`
 }
 

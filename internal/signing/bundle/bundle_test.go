@@ -121,7 +121,7 @@ func TestR_SIG_052_ABundleOfEveryKeyTypeVerifiesWithSigstoresVerifier(t *testing
 	}
 }
 
-// TestR_SIG_052_ABundleOfTheSignerVerifiesAgainstTheTrustedRootQuaderBuilds: a bundle Sign made with a leaf of the company's CA verifies
+// TestR_SIG_052_ABundleOfTheSignerVerifiesAgainstTheTrustedRootQuaderBuilds: a bundle Sign made with a leaf of your CA verifies
 // with sigstore-go's verifier against the trusted root signing.TrustedRoot builds (no log, no timestamp, the current time, the identity
 // by its URI), and does not with a flipped byte of the statement, under a trusted root of another CA, for another identity, or with a
 // leaf whose validity has ended. The bundle carries the leaf alone and the statement's payload type. Unit, about 50 ms, a CA of the test.

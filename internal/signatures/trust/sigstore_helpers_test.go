@@ -29,7 +29,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey/pki/pkitest"
 )
 
-// The company's Sigstore of the trust tests (R-SIG-042, Q-SIG-46), the minimal part of internal/signatures/scheme/sigstore's helpers: a
+// The private Sigstore of the trust tests (R-SIG-042, Q-SIG-46), the minimal part of internal/signatures/scheme/sigstore's helpers: a
 // Fulcio of the test's own that issues a GitLab job's certificate, and the log of sigstore-go's VirtualSigstore.
 
 const (
@@ -38,8 +38,8 @@ const (
 	mediaBundleV01 = "application/vnd.dev.sigstore.bundle+json;version=0.1"
 )
 
-// company is the company's Sigstore.
-type company struct {
+// privateSigstore is the private Sigstore of the tests.
+type privateSigstore struct {
 	vs        *ca.VirtualSigstore
 	inter     *x509.Certificate
 	interKey  *ecdsa.PrivateKey
@@ -55,14 +55,14 @@ func sigstoreCATemplate(cn string) *x509.Certificate {
 	}
 }
 
-func newCompany(t *testing.T) *company {
+func newPrivateSigstore(t *testing.T) *privateSigstore {
 	t.Helper()
 	vs, err := ca.NewVirtualSigstore()
 	if err != nil {
 		t.Fatal(err)
 	}
 	rootKey, interKey := pkitest.Key(t), pkitest.Key(t)
-	c := &company{vs: vs, interKey: interKey}
+	c := &privateSigstore{vs: vs, interKey: interKey}
 	rootCert := pkitest.Cert(t, sigstoreCATemplate("Example Fulcio Root"), nil, rootKey.Public(), rootKey)
 	c.inter = pkitest.Cert(t, sigstoreCATemplate("Example Fulcio Intermediate"), rootCert, interKey.Public(), rootKey)
 	logIDHex, err := vs.RekorLogID()
@@ -93,7 +93,7 @@ func newCompany(t *testing.T) *company {
 }
 
 // leaf issues a ten-minute certificate of the GitLab job from notBefore, with Fulcio's issuer extension.
-func (c *company) leaf(t *testing.T, notBefore time.Time) (*x509.Certificate, *ecdsa.PrivateKey) {
+func (c *privateSigstore) leaf(t *testing.T, notBefore time.Time) (*x509.Certificate, *ecdsa.PrivateKey) {
 	t.Helper()
 	k := pkitest.Key(t)
 	u, _ := url.Parse(gitlabIdentity)
@@ -113,8 +113,8 @@ func (c *company) leaf(t *testing.T, notBefore time.Time) (*x509.Certificate, *e
 }
 
 // messageBundle is a bundle of version 0.1 with a message signature over artifact by a GitLab job's certificate issued at, logged a minute
-// later by the company's log.
-func (c *company) messageBundle(t *testing.T, artifact []byte, at time.Time) []byte {
+// later by the private Sigstore's log.
+func (c *privateSigstore) messageBundle(t *testing.T, artifact []byte, at time.Time) []byte {
 	t.Helper()
 	leaf, k := c.leaf(t, at)
 	digest := sha256.Sum256(artifact)

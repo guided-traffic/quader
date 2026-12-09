@@ -23,7 +23,7 @@ const ADMIN = ['repositories:read-config', 'repositories:write-config', 'setting
 /** A project Owner holds no capability: the Owner role of `authz/me` alone, which the section receives as canChange without canWeaken. */
 const OWNER: readonly string[] = [];
 
-/** The anchors of the project `web`'s scope: the company CA and the release key of the installation, the team's own key. */
+/** The anchors of the project `web`'s scope: the private CA and the release key of the installation, the team's own key. */
 function scope(api: FakeSignaturesApi): void {
   api.current = { ...api.current, projectAnchors: true };
   api.anchorList = [

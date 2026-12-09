@@ -21869,7 +21869,7 @@ export interface components {
             identityPattern?: string;
             /** @enum {string} */
             trustRoot: "public" | "own";
-            /** @description The company's `trusted_root.json` when `trustRoot` is `own`, at most 1 MiB. */
+            /** @description A private Sigstore's `trusted_root.json` when `trustRoot` is `own`, at most 1 MiB. */
             trustedRoot?: {
                 [key: string]: unknown;
             };
@@ -42942,8 +42942,8 @@ export interface operations {
             content: {
                 /**
                  * @example {
-                 *       "key": "company-ca",
-                 *       "title": "Company code signing CA",
+                 *       "key": "ci-signing-ca",
+                 *       "title": "CI code signing CA",
                  *       "kind": "ca",
                  *       "ca": {
                  *         "certificates": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----\n",

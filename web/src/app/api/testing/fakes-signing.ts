@@ -13,7 +13,7 @@ const DAY = 86_400_000;
 /** A moment `days` from now, as the API writes it. */
 export const daysFromNow = (days: number): string => new Date(Date.now() + days * DAY).toISOString();
 
-/** A certificate request of a P-256 key for the company's subject, as `openssl req` writes it. */
+/** A certificate request of a P-256 key for the installation's subject, as `openssl req` writes it. */
 export const SIGNING_CSR = `-----BEGIN CERTIFICATE REQUEST-----
 MIIBhzCCAS4CAQAwZjEXMBUGA1UEAwwOUXVhZGVyIHNpZ25pbmcxHzAdBgNVBAoM
 Fk5vcmR3aW5kIExvZ2lzdGlrIEdtYkgxHTAbBgNVBAsMFFBsYXRmb3JtIEVuZ2lu
@@ -27,7 +27,7 @@ wrEbyRdAYBN1QNo=
 -----END CERTIFICATE REQUEST-----
 `;
 
-/** The current identity of an upload: a code-signing certificate of the company's intermediate CA, valid for a year from now. */
+/** The current identity of an upload: a code-signing certificate of a private intermediate CA, valid for a year from now. */
 export function signingIdentity(over: Partial<SigningIdentity> = {}): SigningIdentity {
   return {
     id: 3,

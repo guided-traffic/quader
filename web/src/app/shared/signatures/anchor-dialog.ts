@@ -31,7 +31,7 @@ export function keyOf(title: string): string {
  * **Add trust anchor** (R-SIG-015, R-SIG-036, R-SIG-037): the first field is the kind, and the fields follow it. A CA certificate takes
  * its PEM certificates, and behind **More options** its use (code signing, the default, or timestamping) and a restriction of the leaf's
  * subject; an OpenPGP key its armored public keys; a public key its PEM key with npm's key ID and an expiry; a Sigstore identity the
- * OIDC issuer, the identity as an exact value or a pattern, and the trust root (the public one, or the company's `trusted_root.json`).
+ * OIDC issuer, the identity as an exact value or a pattern, and the trust root (the public one, or a private Sigstore's `trusted_root.json`).
  * The server checks the material on save (422 at the member, a private key refused as `secret_material`), and its answer stands under
  * the field. The key follows the title until it is edited.
  */
@@ -188,7 +188,7 @@ export class AnchorDialog {
     this.keyEdited.set(true);
   }
 
-  /** The anchor the form describes, or null when the company's trusted root is no JSON. */
+  /** The anchor the form describes, or null when a private trusted root is no JSON. */
   protected anchor(): NewSignatureAnchor | null {
     const base = { key: this.key().trim(), title: this.title().trim(), kind: this.kind(), enabled: true, ...(this.note().trim() ? { note: this.note().trim() } : {}) };
     const lines = (text: string): string[] => text.split('\n').map((l) => l.trim()).filter((l) => l !== '');

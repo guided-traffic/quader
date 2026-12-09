@@ -60,12 +60,12 @@ func TestR_SIG_018_DeclaredAnchorsReachTheMigrationJob(t *testing.T) {
 					"subject":           map[string]any{"O": "Example GmbH"},
 				},
 			},
-			"company-sigstore": map[string]any{
-				"title": "Company Sigstore", "kind": "sigstore",
+			"own-sigstore": map[string]any{
+				"title": "Own Sigstore", "kind": "sigstore",
 				"sigstore": map[string]any{
 					"issuer":            "https://gitlab.example.com",
 					"identity_pattern":  `^https://gitlab\.example\.com/platform/.+$`,
-					"trusted_root_file": "/etc/quader/signature-anchors/company-sigstore/trusted_root.json",
+					"trusted_root_file": "/etc/quader/signature-anchors/own-sigstore/trusted_root.json",
 				},
 			},
 		}
@@ -96,7 +96,7 @@ func TestR_SIG_018_DeclaredAnchorsReachTheMigrationJob(t *testing.T) {
 				t.Errorf("a Secret is projected: %v", src)
 			}
 		}
-		want := []string{"company-ca:ca.crt>gitlab-ci-signing/certificates.pem", "company-sigstore-root:trusted_root.json>company-sigstore/trusted_root.json"}
+		want := []string{"ci-signing-ca:ca.crt>gitlab-ci-signing/certificates.pem", "own-sigstore-root:trusted_root.json>own-sigstore/trusted_root.json"}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("sources = %v, want %v", got, want)
 		}

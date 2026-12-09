@@ -53,7 +53,7 @@ VALUES (sqlc.arg(id)::bigint, sqlc.arg(source)::text, sqlc.arg(state)::text, sql
         NULLIF(sqlc.arg(created_by)::text, '')::uuid);
 
 -- name: SigningInstallCertificate :execrows
--- The certificate the company's CA issued for the pending key (R-SIG-047): the identity is announced or current.
+-- The certificate your CA issued for the pending key (R-SIG-047): the identity is announced or current.
 UPDATE signing_identities
    SET state = sqlc.arg(state)::text, csr = NULL, certificate = sqlc.arg(certificate)::bytea, cert_sha256 = sqlc.arg(cert_sha256)::bytea,
        chain = sqlc.arg(chain)::bytea[], subject = NULLIF(sqlc.arg(subject)::text, ''), issuer = NULLIF(sqlc.arg(issuer)::text, ''),

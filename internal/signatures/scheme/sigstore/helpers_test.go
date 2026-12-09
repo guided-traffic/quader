@@ -37,9 +37,9 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 )
 
-// The three ways of the owner's CI (R-SIG-042, Q-SIG-46), made in process: the company's Sigstore (a Fulcio of the test's own that issues
+// The three ways of the owner's CI (R-SIG-042, Q-SIG-46), made in process: the private Sigstore (a Fulcio of the test's own that issues
 // a GitLab job's certificate, and the log and the timestamp authority of sigstore-go's VirtualSigstore), a second VirtualSigstore standing
-// for the public one, the company CA (a root, an intermediate and a code-signing leaf of crypto/x509) for cosign's older layout, and an
+// for the public one, the private CA (a root, an intermediate and a code-signing leaf of crypto/x509) for cosign's older layout, and an
 // ECDSA key for a bundle signed with a key.
 
 const (
@@ -108,8 +108,8 @@ func caTemplate(cn string, serial int64) *x509.Certificate {
 	}
 }
 
-// company is the company's Sigstore.
-type company struct {
+// privateSigstore is the private Sigstore of the tests.
+type privateSigstore struct {
 	vs        *ca.VirtualSigstore
 	root      *x509.Certificate
 	inter     *x509.Certificate
@@ -119,14 +119,14 @@ type company struct {
 	trustRoot []byte
 }
 
-func newCompany(t *testing.T) *company {
+func newPrivateSigstore(t *testing.T) *privateSigstore {
 	t.Helper()
 	vs, err := ca.NewVirtualSigstore()
 	if err != nil {
 		t.Fatal(err)
 	}
 	rootKey, interKey := newKey(t), newKey(t)
-	c := &company{vs: vs, interKey: interKey}
+	c := &privateSigstore{vs: vs, interKey: interKey}
 	c.root = makeCert(t, caTemplate("Example Fulcio Root", 1), nil, rootKey.Public(), rootKey)
 	c.inter = makeCert(t, caTemplate("Example Fulcio Intermediate", 2), c.root, interKey.Public(), rootKey)
 	c.logIDHex, err = vs.RekorLogID()
@@ -174,7 +174,7 @@ func publicRoot(t *testing.T, vs *ca.VirtualSigstore) []byte {
 }
 
 // leaf issues a ten-minute certificate of the GitLab job from notBefore.
-func (c *company) leaf(t *testing.T, notBefore time.Time) (*x509.Certificate, *ecdsa.PrivateKey) {
+func (c *privateSigstore) leaf(t *testing.T, notBefore time.Time) (*x509.Certificate, *ecdsa.PrivateKey) {
 	t.Helper()
 	k := newKey(t)
 	u, _ := url.Parse(gitlabIdentity)
@@ -186,8 +186,8 @@ func (c *company) leaf(t *testing.T, notBefore time.Time) (*x509.Certificate, *e
 	return makeCert(t, tmpl, c.inter, k.Public(), c.interKey), k
 }
 
-// signedEntry makes a log entry of the company's log with its signed entry timestamp.
-func (c *company) signedEntry(t *testing.T, body []byte, at time.Time, index int64) *protorekor.TransparencyLogEntry {
+// signedEntry makes a log entry of the private Sigstore's log with its signed entry timestamp.
+func (c *privateSigstore) signedEntry(t *testing.T, body []byte, at time.Time, index int64) *protorekor.TransparencyLogEntry {
 	t.Helper()
 	return logEntry(t, c.vs, c.logID, body, at, index)
 }
@@ -244,8 +244,8 @@ func sign(t *testing.T, k *ecdsa.PrivateKey, digest []byte) []byte {
 }
 
 // messageBundle is a bundle of version 0.1 (an inclusion promise without a proof) with a message signature over artifact by a GitLab job's
-// certificate issued at, logged a minute later, with a timestamp of the company's authority when stamp is set.
-func (c *company) messageBundle(t *testing.T, artifact []byte, at time.Time, stamp bool) *protobundle.Bundle {
+// certificate issued at, logged a minute later, with a timestamp of the private Sigstore's authority when stamp is set.
+func (c *privateSigstore) messageBundle(t *testing.T, artifact []byte, at time.Time, stamp bool) *protobundle.Bundle {
 	t.Helper()
 	leaf, k := c.leaf(t, at)
 	digest := sha256Of(artifact)
@@ -277,8 +277,8 @@ func statementOf(predicateType, name, alg string, digest []byte) []byte {
 }
 
 // dsseBundle is a bundle of version 0.3 with a DSSE envelope of stmt signed by a GitLab job's certificate, logged with an inclusion
-// promise and proof by the company's log.
-func (c *company) dsseBundle(t *testing.T, stmt []byte, at time.Time) *protobundle.Bundle {
+// promise and proof by the private Sigstore's log.
+func (c *privateSigstore) dsseBundle(t *testing.T, stmt []byte, at time.Time) *protobundle.Bundle {
 	t.Helper()
 	leaf, k := c.leaf(t, at)
 	sig, tle := dsseSigned(t, c.vs, c.logID, leaf, k, stmt, at.Add(time.Minute))
@@ -322,16 +322,16 @@ func bundleJSON(t *testing.T, b *protobundle.Bundle) []byte {
 	return out
 }
 
-// companyCA is the company's own PKI: a root, an intermediate and a code-signing leaf (cosign with its own PKI).
-type companyCA struct {
+// privateCA is a private PKI: a root, an intermediate and a code-signing leaf (cosign with its own PKI).
+type privateCA struct {
 	root, inter, leaf *x509.Certificate
 	leafKey           *ecdsa.PrivateKey
 }
 
-func newCompanyCA(t *testing.T) *companyCA {
+func newPrivateCA(t *testing.T) *privateCA {
 	t.Helper()
 	rootKey, interKey, leafKey := newKey(t), newKey(t), newKey(t)
-	c := &companyCA{leafKey: leafKey}
+	c := &privateCA{leafKey: leafKey}
 	c.root = makeCert(t, caTemplate("Example Root CA", 10), nil, rootKey.Public(), rootKey)
 	c.inter = makeCert(t, caTemplate("Example Signing CA", 11), c.root, interKey.Public(), rootKey)
 	c.leaf = makeCert(t, &x509.Certificate{

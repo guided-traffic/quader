@@ -1,6 +1,6 @@
 // Package sigstore verifies the Sigstore family of signatures (signatures.md R-SIG-005 to R-SIG-007, R-SIG-013, R-SIG-023, R-SIG-028,
 // R-SIG-032): a Sigstore bundle
-// (sigstore-bundle: a message signature or a DSSE envelope, keyless, with a key, or with the company's own PKI) and cosign's older layout
+// (sigstore-bundle: a message signature or a DSSE envelope, keyless, with a key, or with a private PKI) and cosign's older layout
 // (cosign-legacy: the simple-signing layers of a sha256-<hex>.sig manifest and the DSSE layers of an .att manifest, converted to a bundle),
 // with sigstore-go v1.4.0. It also judges a bundle against a Sigstore identity anchor for the trust step (R-SIG-008): [LoadRoot] and
 // [Judge].

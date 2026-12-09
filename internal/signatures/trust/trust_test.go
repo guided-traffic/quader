@@ -33,8 +33,8 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/scheme/sigstore"
 )
 
-// The trust tests judge what the verifiers stored for real signatures made in process (R-SIG-042): Notation envelopes of the company CA,
-// OpenPGP signatures of the release key, npm registry signatures, and bundles of the company's Sigstore.
+// The trust tests judge what the verifiers stored for real signatures made in process (R-SIG-042): Notation envelopes of the private CA,
+// OpenPGP signatures of the release key, npm registry signatures, and bundles of the private Sigstore.
 
 // signature turns a verifier's Output into the stored fields the trust step judges, received at receivedAt.
 func signature(t *testing.T, out scheme.Output, receivedAt time.Time) Signature {
@@ -197,8 +197,8 @@ func TestR_SIG_029_TheSignaturesDotnetNugetSignWritesAreInternalUnderTheirCA(t *
 				t.Fatal(err)
 			}
 			sig := signature(t, out, leaf.NotBefore.Add(time.Hour))
-			company := caAnchor(1, anchors.ScopeInstallation, anchors.UseCodeSigning, map[string]string{"O": "Example GmbH"}, root)
-			wantVerdict(t, Judge(sig, &Scope{Anchors: []anchors.Anchor{company}}, nil), StateInternal, 1)
+			ownCA := caAnchor(1, anchors.ScopeInstallation, anchors.UseCodeSigning, map[string]string{"O": "Example GmbH"}, root)
+			wantVerdict(t, Judge(sig, &Scope{Anchors: []anchors.Anchor{ownCA}}, nil), StateInternal, 1)
 			wantVerdict(t, Judge(sig, &Scope{}, nil), StateUntrusted)
 			other := caAnchor(2, anchors.ScopeInstallation, anchors.UseCodeSigning, nil, pkitest.NewCA(t, "Example GmbH").Root)
 			wantVerdict(t, Judge(sig, &Scope{Anchors: []anchors.Anchor{other}}, nil), StateUntrusted)
@@ -321,8 +321,8 @@ func TestR_SIG_008_AnNPMRegistrySignatureIsKnownByAPublicKeyAnchorUntilTheKeyExp
 	wantVerdict(t, Judge(stored, anchor(expired), nil), StateUntrusted)
 }
 
-func TestR_SIG_008_ABundleOfTheCompanysSigstoreIsKnownByItsIdentity(t *testing.T) {
-	co := newCompany(t)
+func TestR_SIG_008_ABundleOfAPrivateSigstoreIsKnownByItsIdentity(t *testing.T) {
+	co := newPrivateSigstore(t)
 	file := []byte("tool.tar.gz, a kilobyte of it")
 	sum := sha256.Sum256(file)
 	sig := Signature{
@@ -335,7 +335,7 @@ func TestR_SIG_008_ABundleOfTheCompanysSigstoreIsKnownByItsIdentity(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	stand, err := sigstore.LoadRoot(newCompany(t).trustRoot)
+	stand, err := sigstore.LoadRoot(newPrivateSigstore(t).trustRoot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,16 +344,16 @@ func TestR_SIG_008_ABundleOfTheCompanysSigstoreIsKnownByItsIdentity(t *testing.T
 			Issuer: issuer, Pattern: regexp.MustCompile(`^(?:` + pattern + `)$`), TrustedRoot: trustedRoot,
 		}}}
 	}
-	company := `https://gitlab\.example\.com/platform/.+//\.gitlab-ci\.yml@refs/heads/main`
+	pattern := `https://gitlab\.example\.com/platform/.+//\.gitlab-ci\.yml@refs/heads/main`
 	for _, tc := range []struct {
 		name   string
 		anchor anchors.Anchor
 		public *sigstore.Root
 		state  string
 	}{
-		{"its issuer and pattern under its own root", identity(1, anchors.ScopeConfiguration, gitlabIssuer, company, co.trustRoot), nil, StateInternal},
+		{"its issuer and pattern under its own root", identity(1, anchors.ScopeConfiguration, gitlabIssuer, pattern, co.trustRoot), nil, StateInternal},
 		{"another pattern", identity(1, anchors.ScopeConfiguration, gitlabIssuer, `https://gitlab\.example\.com/other/.+`, co.trustRoot), nil, StateUntrusted},
-		{"the public trust root", identity(1, anchors.ScopeConfiguration, gitlabIssuer, company, nil), stand, StateUntrusted},
+		{"the public trust root", identity(1, anchors.ScopeConfiguration, gitlabIssuer, pattern, nil), stand, StateUntrusted},
 		{"the shipped anchor of the public root that stands for it", identity(1, anchors.ScopeShipped, "", `.*`, nil), own, StatePublic},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

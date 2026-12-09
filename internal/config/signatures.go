@@ -31,7 +31,7 @@ type Signatures struct {
 
 	// Anchors is keyed by the anchor's key, which is unique in the scope configuration (R-SIG-015), the way auth.oidc.providers is keyed
 	// by the provider ID (Q-AUTH-30): a map of structs may nest, a list element may not (R-ARCH-020).
-	Anchors map[string]SignatureAnchor `yaml:"anchors" default:"{}" doc:"Trust anchors declared here, keyed by the anchor's key (R-SIG-018): quader migrate applies them with the scope configuration in one transaction, creates what is declared, removes what is no longer declared, and stops with the key and the reason when the material fails the checks of R-SIG-015. The API and the UI show them read-only. Each entry names title, kind and exactly the block of its kind (ca, openpgp, public_key, sigstore); material is given inline or as a file (certificates_file, keys_file, pem_file, trusted_root_file), never both. The material is public: no private key is accepted. In the chart, signatures.anchors renders this map. As an environment variable the map is JSON, for example QUADER_SIGNATURES_ANCHORS='{\"company-ca\":{\"title\":\"Company CA\",\"kind\":\"ca\",\"ca\":{\"certificates_file\":\"/etc/quader/signature-anchors/company-ca/certificates.pem\"}}}'."`
+	Anchors map[string]SignatureAnchor `yaml:"anchors" default:"{}" doc:"Trust anchors declared here, keyed by the anchor's key (R-SIG-018): quader migrate applies them with the scope configuration in one transaction, creates what is declared, removes what is no longer declared, and stops with the key and the reason when the material fails the checks of R-SIG-015. The API and the UI show them read-only. Each entry names title, kind and exactly the block of its kind (ca, openpgp, public_key, sigstore); material is given inline or as a file (certificates_file, keys_file, pem_file, trusted_root_file), never both. The material is public: no private key is accepted. In the chart, signatures.anchors renders this map. As an environment variable the map is JSON, for example QUADER_SIGNATURES_ANCHORS='{\"ci-signing-ca\":{\"title\":\"CI signing CA\",\"kind\":\"ca\",\"ca\":{\"certificates_file\":\"/etc/quader/signature-anchors/ci-signing-ca/certificates.pem\"}}}'."`
 }
 
 // SignaturesRemote is the background fetch of signatures through remote repositories (R-SIG-026, Q-SIG-33).
@@ -54,7 +54,7 @@ type SignaturesGate struct {
 // SignaturesTrustRoot is the refresh of the public Sigstore root and npm's registry keys (R-SIG-017).
 type SignaturesTrustRoot struct {
 	Refresh bool   `yaml:"refresh" default:"true" doc:"true: the task signature-trust-root fetches the public Sigstore trusted root and npm's registry keys from url once a day, verified from the TUF root embedded in the release. false: the release's snapshot holds and ages with the release (H-1170); QuaderSignatureTrustRootStale fires 14 days after the release was built."`
-	URL     string `yaml:"url" default:"https://tuf-repo-cdn.sigstore.dev" doc:"The TUF repository the task reads, through the outbound client and its egress rules: the public one, or a TUF mirror of the company for an installation without internet. https only: the chain is verified from the embedded TUF root either way, and TLS keeps the request and its answer private."`
+	URL     string `yaml:"url" default:"https://tuf-repo-cdn.sigstore.dev" doc:"The TUF repository the task reads, through the outbound client and its egress rules: the public one, or a TUF mirror of your own for an installation without internet. https only: the chain is verified from the embedded TUF root either way, and TLS keeps the request and its answer private."`
 }
 
 // SignatureAnchor is one entry of signatures.anchors (R-SIG-015, R-SIG-018). An element of a map is decoded as it is written, so a key
@@ -100,7 +100,7 @@ type SignatureAnchorKey struct {
 }
 
 // SignatureAnchorSigstore is the block of a Sigstore identity anchor: the OIDC issuer, the identity as an exact value or a pattern, and
-// the trust root (Q-SIG-27): public, the shipped public root, or own, a trusted_root.json of the company's Sigstore inline or in a file.
+// the trust root (Q-SIG-27): public, the shipped public root, or own, a trusted_root.json of the private Sigstore inline or in a file.
 type SignatureAnchorSigstore struct {
 	Issuer          string `yaml:"issuer" json:"issuer"`
 	Identity        string `yaml:"identity" json:"identity,omitempty"`
@@ -159,7 +159,7 @@ func checkTrustRootURL(r *Report, key, raw string) {
 	u, err := url.Parse(raw)
 	switch {
 	case err != nil || !strings.HasPrefix(raw, "https://") || u.Host == "":
-		r.Add(key, "%q must be an https URL with a host, such as https://tuf-repo-cdn.sigstore.dev or a TUF mirror of the company (R-SIG-017)", redactUserinfo(raw))
+		r.Add(key, "%q must be an https URL with a host, such as https://tuf-repo-cdn.sigstore.dev or a TUF mirror of your own (R-SIG-017)", redactUserinfo(raw))
 	case u.User != nil:
 		r.Add(key, "%q must not carry a user or a password", redactUserinfo(raw))
 	}
@@ -262,7 +262,7 @@ func (s SignatureAnchorSigstore) validate(r *Report, at string) {
 		oneSource(r, at, "trusted_root", s.TrustedRoot, s.TrustedRootFile)
 	case SignatureTrustRootPublic:
 		if s.TrustedRoot != "" || s.TrustedRootFile != "" {
-			r.Add(at+".trust_root", "is public, but a trusted root is given: leave trust_root out or set it to own for the company's root")
+			r.Add(at+".trust_root", "is public, but a trusted root is given: leave trust_root out or set it to own for a private Sigstore's root")
 		}
 	default:
 		r.Add(at+".trust_root", "%q is neither public nor own (Q-SIG-27)", s.TrustRoot)

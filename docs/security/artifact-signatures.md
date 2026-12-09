@@ -86,7 +86,7 @@ that holds it, exactly as the committed digest of a keyless scheme is.
 
 ## Quader's own signature (stage 2)
 
-Quader signs with one identity per installation: a key and a code-signing certificate of the company's CA (R-SIG-045). The key is ECDSA
+Quader signs with one identity per installation: a key and a code-signing certificate of your CA (R-SIG-045). The key is ECDSA
 P-256 or P-384, or RSA of 2048, 3072 or 4096 bits, the types sigstore's verifier takes; any other is refused with that list
 ([Q-SIG-53](../spec/signatures.md#q-sig-53--the-signing-key-is-ecdsa-p-256-or-p-384-or-rsa-npm-signs-with-p-256-only)). With a P-256 key it
 makes npm's registry signature of every version of a local npm repository (R-SIG-050; with another type none,
@@ -139,8 +139,8 @@ account was not taken over, or that the content is safe today: the uploader's pi
 | A worker process | it loads the key from the files or opens the sealed key (R-SIG-049) | everything below, and it also writes the facts an attestation states ([H-1187](#h-1187--a-holder-of-the-signing-key-can-make-clients-believe-anything-was-received-here)) |
 | A reader of the Secret of the Helm values | the Kubernetes API or the node | as a worker, outside Quader, without an audit event of Quader's |
 | A role that holds the key ring and the database (`api`, `packages`, `worker`, the restore Job) | it opens an uploaded key ([H-1188](#h-1188--an-uploaded-identity-can-be-opened-by-every-role-that-holds-the-key-ring-and-the-database)) | as a worker; the Secret way keeps the key out of `api` and `packages` |
-| An administrator (`security-settings:write`) | makes, uploads, imports, removes and retires the identity (R-SIG-055) | that a key the company's CA certified is Quader's; never reads the private key back |
-| The company's CA | issues the certificate | that any key it certifies with that name is Quader's: the CA is the root of every attestation's trust |
+| An administrator (`security-settings:write`) | makes, uploads, imports, removes and retires the identity (R-SIG-055) | that a key your CA certified is Quader's; never reads the private key back |
+| Your CA | issues the certificate | that any key it certifies with that name is Quader's: the CA is the root of every attestation's trust |
 | Whoever restores a backup with the key ring | the sealed key travels with the database | that its copy is the installation ([H-1191](#h-1191--a-restore-carries-the-uploaded-identity-into-whichever-installation-restores-it)) |
 
 **What a taken-over worker can make clients believe:** that any npm package of any name and integrity was served by a local repository of the
@@ -257,7 +257,7 @@ repositories, also of content of `upstream` read through its virtual repositorie
 on. An Owner, or whoever takes over an Owner's account, adds a CA, a key or a Sigstore identity of its choice, and every signature that anchor
 knows reads **Verified · internal** in that project, public images through its virtual repository included. The details name the anchor, its
 scope "project" and who added it; no other project and no direct read of `upstream` is affected. What makes it real: a compromised Owner
-account or a careless Owner, and readers who take the badge for the company's statement.
+account or a careless Owner, and readers who take the badge for the installation's statement.
 
 ### H-2476 · A project's anchors are not counted, and each costs the installation's one trust job
 
@@ -382,7 +382,7 @@ Secret only the worker pods mount, avoids it.
 Component: the receipt attestation without a log and without a timestamp (R-SIG-051, R-SIG-052, Q-SIG-63). Subject: auditors and consumers who
 read `receivedAt` and `issuedAt`. Live from stage 2. Nothing outside Quader witnesses when an attestation was made: a holder of the key can make
 one today that claims a receipt of last year, and no log shows which attestations exist. What makes it real: an audit that relies on the
-attestation's dates alone; a company timestamp authority or a log of the company's own Sigstore would give the time a witness.
+attestation's dates alone; a private timestamp authority or a log of a private Sigstore would give the time a witness.
 
 ### H-1190 · A copied attestation outlives what it says
 
@@ -403,7 +403,7 @@ restore into a test cluster that reuses production's key ring.
 
 Component: the signing identity (R-SIG-045, Q-SIG-73). Subject: the key. Live from stage 2. The key lives in the worker's memory and either in
 a Kubernetes Secret or sealed in PostgreSQL; a copy can be taken by whoever reads one of them, and nothing shows that it was. No PKCS#11 device
-and no cloud key store is supported. What makes it real: a company policy that requires signing keys in hardware, as the CA/Browser Forum does
+and no cloud key store is supported. What makes it real: an operator's policy that requires signing keys in hardware, as the CA/Browser Forum does
 for publicly trusted code-signing certificates.
 
 ### H-1193 · `cosign verify` with Quader's identity accepts Quader's receipt as a signature of the image
@@ -422,7 +422,7 @@ the administrator switched `sigstore-public` off or the repository chose anchors
 e-mail account or a CI job of a public forge, and an npm package published from such a job carries a provenance that verifies against it, so
 a writer of a gated local repository, or an upstream of a gated remote, passes the gate with a signature of an identity of its own. The
 setting says so beside the choice, and the details name the identity. What makes it real: a gate switched on with the default choice in the
-belief that it accepts only the company's signers.
+belief that it accepts only the installation's own signers.
 
 ### H-1195 · Under any anchor, a project Owner's own anchor passes the gate of its project's repositories
 
@@ -527,7 +527,7 @@ Component: the retirement of an identity (R-SIG-048, Q-SIG-191). Subject: verifi
 retired the identity that made it, for a key believed taken. Live since package 3 of stage 2. The route stops serving the retired identity's
 attestations at once and the retirement writes each of them as work at priority 2, but the referrer of an image stays in the registry until
 the job replaces it, minutes for a backlog of thousands; a verifier that still trusts the retired identity's chain (an old trusted root, a CA
-anchor of the company) verifies it meanwhile. The certificate's chain is the trust a verifier holds, not Quader's list. What makes it real: a
+anchor of your own) verifies it meanwhile. The certificate's chain is the trust a verifier holds, not Quader's list. What makes it real: a
 retirement of a key that was taken, a large backlog, and verifiers that do not refresh the trusted root.
 
 *Kept on 2026-12-02 by the development agent (decision #46):* the referrer stays until the job replaces it. Whoever holds the retired key

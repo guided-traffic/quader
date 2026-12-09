@@ -21,7 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/scheme/rawkey/pki/pkitest"
 )
 
-// The company CA of the tests (R-SIG-042): a root, an intermediate and a code-signing leaf made with crypto/x509; Notation envelopes
+// The private CA of the tests (R-SIG-042): a root, an intermediate and a code-signing leaf made with crypto/x509; Notation envelopes
 // signed with notation-core-go; a timestamp authority of the test's own.
 
 func run(t *testing.T, in scheme.Input) scheme.Output {
@@ -107,7 +107,7 @@ func referrer(env []byte, mediaType, schemeName string) scheme.Input {
 	}
 }
 
-func TestR_SIG_006_NotationEnvelopesOfTheCompanyCAAreValid(t *testing.T) {
+func TestR_SIG_006_NotationEnvelopesOfAPrivateCAAreValid(t *testing.T) {
 	ca := pkitest.NewCA(t, "Example GmbH")
 	leaf, key := ca.Issue(t, pkitest.Leaf{})
 	tsa := pkitest.NewTSA(t)

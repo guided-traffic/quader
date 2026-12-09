@@ -5100,7 +5100,7 @@ config:
   #   max_object_size: 256KiB           # largest signature object read, at most 1MiB
   #   trust_root:
   #     refresh: true                   # false: the release's snapshot of the public Sigstore root (no internet)
-  #     url: https://tuf-repo-cdn.sigstore.dev   # or a TUF mirror of the company, https only
+  #     url: https://tuf-repo-cdn.sigstore.dev   # or a TUF mirror of your own, https only
   # Quader's signing identity (docs/spec/signatures.md R-SIG-058). Every key has a default and is rendered only when set here; the
   # chart reads enabled, which renders the four QuaderSigning* alerts. The identity's files are the chart's (signing.identity below).
   # signing:
@@ -5262,12 +5262,12 @@ trustedCA:
 # the signatures are under config.signatures.
 # signatures:
 #   anchors:
-#     - key: gitlab-ci-signing          # the company CA that signs the CI's images and packages
+#     - key: gitlab-ci-signing          # the private CA that signs the CI's images and packages
 #       title: GitLab CI signing CA
 #       kind: ca
 #       ca:
 #         certificatesFrom:             # or certificates: inline PEM, 1 to 16 certificates
-#           configMapKeyRef: {name: company-ca, key: ca.crt}
+#           configMapKeyRef: {name: ci-signing-ca, key: ca.crt}
 #         use: codeSigning              # codeSigning (when left out) | timestamping (a timestamp authority's root, never a signer)
 #         subject: {O: Example GmbH}    # optional: attributes O, OU, CN, C the signer's certificate must carry exactly
 #         subjectAltNames: []           # optional: RE2 patterns, one of which an alternative name of the signer must match
@@ -5288,15 +5288,15 @@ trustedCA:
 #               -----END PUBLIC KEY-----
 #             keyid: "SHA256:jl3bwswu80PjjokCgh0o2w5c2U4LhQAE57gj9cz1kzA"   # optional: npm's keyid
 #             expires: "2027-01-01T00:00:00Z"   # optional: when the key stops signing, RFC 3339
-#     - key: company-sigstore           # a Sigstore identity: who signed keyless, under which issuer
-#       title: Company Sigstore
+#     - key: own-sigstore               # a Sigstore identity: who signed keyless, under which issuer
+#       title: Own Sigstore
 #       kind: sigstore
 #       sigstore:
 #         issuer: https://gitlab.example.com
 #         identityPattern: "^https://gitlab.example.com/platform/.+//\\.gitlab-ci\\.yml@refs/heads/main$"   # or identity: an exact value
-#         trustRoot: own                # public: the shipped public Sigstore root (when no trusted root is given) | own: the company's
+#         trustRoot: own                # public: the shipped public Sigstore root (when no trusted root is given) | own: a private Sigstore's
 #         trustedRootFrom:              # or trustedRoot: inline trusted_root.json, at most 1 MiB
-#           configMapKeyRef: {name: company-sigstore-root, key: trusted_root.json}
+#           configMapKeyRef: {name: own-sigstore-root, key: trusted_root.json}
 
 # ── Bastions declared in the values (docs/spec/bastion.md R-BAS-127) ────────────────────
 # A Bastion registration that exists because the values say so, also after a fresh database. The chart renders the list into
@@ -5336,7 +5336,7 @@ scim:
     key: token                          # default token
 
 # ── Quader's signing identity (R-HA-071, docs/spec/signatures.md R-SIG-046) ──────────────
-# One identity per installation: a key with a code-signing certificate of the company's CA, with which Quader signs as a
+# One identity per installation: a key with a code-signing certificate of your CA, with which Quader signs as a
 # registry and issues its attestations. At most one source. The Secret (tls.crt: the leaf and its intermediates, tls.key: the key,
 # ca.crt: the root) reaches the worker pods only, mounted at /var/run/secrets/quader/signing/; config.signing.identity.cert_file,
 # key_file and ca_file are set by the chart. A renewal reaches the workers without a restart and is announced before it signs
@@ -5348,7 +5348,7 @@ signing:
     certManager:                        # the Certificate <fullname>-signing the chart renders while issuerRef.name is set
       issuerRef:
         kind: ClusterIssuer             # ClusterIssuer | Issuer (an Issuer of the release namespace)
-        name: ""                        # empty = no Certificate; example: company-code-signing
+        name: ""                        # empty = no Certificate; example: code-signing
         group: cert-manager.io
       commonName: Quader signing
       subject: {}                       # example: {organizations: [Example GmbH], countries: [DE]}
@@ -13115,7 +13115,7 @@ Status: **Decided by the development agent** — selected from the options below
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) An existing Secret or a cert-manager `Certificate` the chart renders, at most one; mounted into the worker pods only; the key fixed to ECDSA P-256 with `rotationPolicy: Always` (chosen) | The pattern of the TLS pairs (R-HA-063) | The key reaches the one kind of pod that signs ([signatures.md](signatures.md) Q-SIG-56); cert-manager renews it, with a new key, without a restart; P-256 is what npm needs (Q-SIG-53) | A key that a company CA can issue only as RSA cannot come this way |
+| (a) An existing Secret or a cert-manager `Certificate` the chart renders, at most one; mounted into the worker pods only; the key fixed to ECDSA P-256 with `rotationPolicy: Always` (chosen) | The pattern of the TLS pairs (R-HA-063) | The key reaches the one kind of pod that signs ([signatures.md](signatures.md) Q-SIG-56); cert-manager renews it, with a new key, without a restart; P-256 is what npm needs (Q-SIG-53) | A key that a private CA can issue only as RSA cannot come this way |
 | (b) Mounted into every replica, as the key ring is | | One mount rule | The key in `api` and `packages`, which never sign |
 | (c) The existing Secret only; cert-manager left to the operator | | Less to render | Every operator writes the same `Certificate`, and the usages and the key type are easy to get wrong |
 
