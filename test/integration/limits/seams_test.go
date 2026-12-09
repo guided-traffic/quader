@@ -121,11 +121,26 @@ func TestR_LIM_028_ADeletedTechnicalTokensRuleGoesAndItsUsageStays(t *testing.T)
 			SELECT '1h', `+oldHour+` + make_interval(hours => $2::int), 'user', $1, 'instance', id, 3 + $2::int, 100 FROM repositories WHERE key = $3`,
 			who, i, rFiles)
 	}
-	// The worker queues the daily task's next scheduled run when it starts (`25 3 * * *`), and a run is refused while one waits:
-	// the scheduled one is taken out, so the test's own run is the one that cleans up.
-	e.st.Exec(`DELETE FROM job WHERE kind = 'limits-cleanup' AND state = 'queued'`)
+	// The worker queues the daily task's next scheduled run when it starts (`25 3 * * *`) and may be running one, and a run is
+	// refused with 409 naming that job while one is queued or running: a queued one is taken out, a running one is waited for, so
+	// the test's own run is the one that cleans up.
 	deadline := time.Now().Add(30 * time.Second)
-	run := e.st.Do(e.r, "POST", "/api/v1/system/tasks/limits-cleanup/run", e.admin, nil)
+	var run testenv.Answer
+	for {
+		e.st.Exec(`DELETE FROM job WHERE kind = 'limits-cleanup' AND state = 'queued'`)
+		run = e.st.Do(e.r, "POST", "/api/v1/system/tasks/limits-cleanup/run", e.admin, nil)
+		if run.Status != 409 {
+			break
+		}
+		active, _ := run.JSON(t)["job"].(map[string]any)
+		id, _ := active["id"].(string)
+		if id == "" {
+			t.Fatalf("limits-cleanup: 409 names no job: %s", run.Body)
+		}
+		testenv.WaitFor(t, "the end of the limits-cleanup run "+id, time.Until(deadline), func() bool {
+			return e.st.Number(`SELECT count(*) FROM job WHERE id::text = $1 AND state IN ('running', 'cancelling')`, id) == 0
+		})
+	}
 	if run.Status != 202 {
 		t.Fatalf("limits-cleanup: %d %s", run.Status, run.Body)
 	}
