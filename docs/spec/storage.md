@@ -1,8 +1,8 @@
 # Storage
 
-Status: built, except R-STOR-019 (copy and move), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-029's
-capacity thresholds (and with them the member `quota` of the storage summary, Q-STOR-370; its repository and project quotas are built),
-R-STOR-043 (build cleanup) and R-STOR-034's `proxy_credentials_file`, which a replica refuses at start. The cleanup rules (R-STOR-037
+Status: built, except R-STOR-019 (copy and move), R-STOR-022 and R-STOR-023 (the trash can), R-STOR-043 (build cleanup) and
+R-STOR-034's `proxy_credentials_file`, which a replica refuses at start. R-STOR-029's quotas and capacity guard are built, and with
+them the member `quota` of the storage summary (Q-STOR-370). The cleanup rules (R-STOR-037
 to R-STOR-042) and the unused remote-cache expiry (R-STOR-045, its cached files; the metadata entries are H-2583) are built; there are no
 repository caps beside them, a rule's `keepNewest` bounds what a repository keeps
 ([Q-STOR-643](#q-stor-643--no-repository-caps-a-cleanup-rules-keepnewest-is-the-one-way-to-bound-versions), the owner's O1 of

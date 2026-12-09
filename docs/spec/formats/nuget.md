@@ -4897,7 +4897,8 @@ Context: E3.7 names `Acme.Sdk` in `nuget-customers`, a hidden version that `dotn
 
 ### Q-NUGET-72 · The Windows row of E3.1 and the Visual Studio checklist run in the owner walkthrough, not on a CI runner
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent**; overtaken on 2026-11-30, when the walkthrough was cancelled: the Windows row and the
+Visual Studio checks are not verified (see **Revisited** below).
 
 Context: E3.1 asks for nuget.exe and the .NET 10 SDK on a Windows runner and for the manual Visual Studio 2022 checklist once against the M3 build. Every job of the project runs on the owner's self-hosted Linux runners (ARC); the e2e suite needs Quader deployed in kind with its PostgreSQL, Valkey and S3, which a Windows runner cannot host. nuget.exe's protocol already runs on every change on Mono in the clients image (Q-NUGET-33), and the .NET 10 SDK on Linux runs the same NuGet client libraries the Windows SDK runs.
 

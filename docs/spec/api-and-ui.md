@@ -1,11 +1,11 @@
 # API and UI
 
 Status: built, except R-API-017 (response compression, the 30 s bound of a synchronous handler), R-API-023 (batch operations and
-quick setup; their keys are reserved), R-API-024 (the reindex of npm and NuGet), R-API-026 (deploy by checksum, item properties),
+quick setup; their keys are reserved), R-API-024 (the reindex of npm and NuGet), R-API-026 (deploy by checksum; the item properties are built),
 R-API-027 (copy, move, trash can), R-API-028 (`property`; the search itself is built), R-API-029 (the README cache table), R-API-036
-(format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records and one
-stop of every open run; the cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (diagnostics), R-API-046
-(SCIM), R-API-048 (the owners on the package page; the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images
+(format helper operations), R-API-041 (webhooks), R-API-042 (build information), R-API-043 (the cleanup rules of build records; the
+cleanup rules' operations are built), R-API-044 (configuration as code), R-API-045 (diagnostics),
+R-API-048 (the owners on the package page; the operations are built), R-UI-002 (the session expiry warning), R-UI-008 (images
 embedded in a README), R-UI-011 (the control that invalidates a cache), R-UI-013 (copy and move dialog), R-UI-014 (trash can), R-UI-023
 (quick setup), R-UI-028 (the explainer's entry points in a file's Details, the no-access state and the claim tester), R-UI-032 (the page
 `/admin/settings/sign-in`), R-UI-034 (trash can and offline mode in the storage settings), R-UI-039 (webhooks) and R-UI-040 (builds); the

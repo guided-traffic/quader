@@ -12102,7 +12102,7 @@ sign.
 ### Q-BAS-167 · A registry token is checked by the main installation, and its read shape is at most partial
 
 Status: **Decided by the development agent on 2026-11-22**, after the owner's word that its favourite is built and not what was built
-first: option (b); built as (a) until R-BAS-080 to R-BAS-088 are. *Superseded in place on 2026-11-22: decided by the planner in the
+first: option (b), built on 2026-11-23 with R-BAS-080 to R-BAS-088; (a) held until then. *Superseded in place on 2026-11-22: decided by the planner in the
 owner's absence, put to the owner as a question the same day, with (a) recommended and built meanwhile.*
 
 Context: almost every image client reads with registry tokens of five minutes (R-OCI-005). A grant names image names and is checked by the
@@ -12112,12 +12112,12 @@ the repository.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) An opaque credential checked by forwards and the check, its shape capped at `partial` (built) | Every cached artifact is served after a conditional request with the token (`304`, no transfer) | Exact; no change of the decision point or the interface beyond the cap; every byte of a warm pull comes from the Bastion | A warm pull costs the main installation one request per manifest and blob, and counts against the address's miss limit ([H-1242](#h-1242--every-pull-with-a-registry-token-costs-the-main-installation-its-token-request-and-one-check)) |
+| (a) An opaque credential checked by forwards and the check, its shape capped at `partial` (built first) | Every cached artifact is served after a conditional request with the token (`304`, no transfer) | Exact; no change of the decision point or the interface beyond the cap; every byte of a warm pull comes from the Bastion | A warm pull costs the main installation one request per manifest and blob, and counts against the address's miss limit ([H-1242](#h-1242--every-pull-with-a-registry-token-costs-the-main-installation-its-token-request-and-one-check)) |
 | (b) Read shapes per package: the marking names the package of a response and the caller's shape on it, the check answers per package (chosen) | A token granted `library/nginx` is `full` on that image, served from the cache without a request | Takes the requests off the main installation for images, and for every reader narrowed by package patterns (npm's `$PART`) | A new shape in the decision point, a new member of the interface, entries keyed by package; the larger change |
 | (c) Asymmetric registry tokens the Bastion verifies | The Bastion reads the grant and keys answers by the Quader token behind it | No request for a token's warm reads | A change of the token's signature; the Bastion would need the registry's path grammar to read the grant, format knowledge it must not hold |
 
 **Choice:** (b), specified in [Read shapes per package](#read-shapes-per-package) and decided in detail in Q-BAS-240 to Q-BAS-254; (a)
-stays built until R-BAS-080 to R-BAS-088 are. **Rationale:** the first use of a public Bastion is a cluster pulling images behind one
+held until R-BAS-080 to R-BAS-088 were built on 2026-11-23. **Rationale:** the first use of a public Bastion is a cluster pulling images behind one
 address, and under (a) each warm pull of an image of ten layers costs the main installation twelve requests against that address's miss
 limit of 300 a minute, so a rollout of about twenty pulls a minute reaches it; (b) brings a warm pull to its token request and one check
 (about 100 pulls a minute behind one address) and keeps correctness, because a package answer is the main installation's statement about

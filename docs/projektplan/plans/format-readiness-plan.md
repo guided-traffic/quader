@@ -1,7 +1,9 @@
 # Format readiness · the work before the next formats, and its gate
 
 > **State (2026-12-09):** open. Step 0 is done; the fixes of steps 1 and 2 landed, their proof in CI is open; step 3's packages
-> 3.1, 3.2, 3.4, 3.5 and 3.6 landed, 3.3 and 3.7 to 3.13 are open; 6.2 is planned; steps 4, 5 and 7 are open. New formats start only when [the gate](#the-gate) holds, item by
+> 3.1, 3.2, 3.4, 3.5 and 3.6 landed, 3.3 and 3.7 to 3.13 are open; 6.2 is planned; steps 4 and 5 are open; of step 7 the stale
+> spec status lines are corrected, the manual's token examples and the coverage line are open. New formats start only when
+> [the gate](#the-gate) holds, item by
 > item (the owner, 2026-12-08: "Wir verschieben die neuen Formate definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet
 > sind." — [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that lands is deleted here in the same commit, as in
 > [open.md](../open.md).
@@ -145,9 +147,6 @@ leave room for at least eight average formats before the next cut.
 
 ### Step 7 · Plan and the open items that a new format would copy (1 builder-day)
 
-- The spec pages' status lines that still call built requirements open: `storage.md` l.3-4 (R-STOR-029's thresholds),
-  `api-and-ui.md` l.3-7 (R-API-026's properties, R-API-046), `ci-federation.md` l.6 (R-CI-027 for GitHub),
-  `developer/built-features.md` l.115-117 (found 2026-12-09 when [FULL.md](../FULL.md) block C was brought up to date).
 - Before formats, because each new format's page or screen would copy the gap: the manual's examples that put a token on the command
   line ([open.md](../open.md#2--open-work-not-started)), and the vulnerability coverage line that says "N not covered" without the reason.
 - Everything else of [open.md](../open.md) sections 2 to 4 is not a precondition of a new format and keeps its place there.

@@ -4,7 +4,7 @@ Status: built in beta phase 5 (2026-11-03) for GitLab: R-CI-001 to R-CI-021 and 
 [ci-federation.md](../developer/ci-federation.md); GitHub, Bitbucket and every other CI system (R-CI-025, R-CI-026, R-CI-031 to
 R-CI-034) by package P1, the issuers available to projects (R-CI-035) by package P2, the CI view (R-CI-036) by package P3, the
 provider connections (R-CI-037) by package P4, the pipeline picker (R-CI-038) by package P5 and the read of every job of an issuer
-(R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07 and its screens on 2026-12-08. R-CI-024 and R-CI-027 beyond GitLab stay P1. R-CI-022
+(R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07 and its screens on 2026-12-08. R-CI-024 stays P1, and of R-CI-027 the snippet for the delegate who owns a mapping; its snippets of GitLab, GitHub and Bitbucket are built (P1). R-CI-022
 is withdrawn by the owner
 ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)).
 
@@ -2794,8 +2794,9 @@ owns the mapping.
 
 The operation itself is MVP for `gitlab-ci` and the formats npm and NuGet: R-API-035 declares it and R-UI-035 shows it (an
 Owner of a project reads the snippet of a mapping of its project through
-`GET /api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}`, Q-CI-37). This requirement stays P1 for what goes beyond
-it: `github-actions` snippets and the delegate who owns the mapping. The `.npmrc` or
+`GET /api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}`, Q-CI-37). The `github-actions` and `bitbucket-pipelines` snippets
+are built with package P1 ([mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go)). Not built: the delegate who owns
+the mapping reads its snippet (the instance route takes no tier, the project route serves the project's tier only). The `.npmrc` or
 `nuget.config` lines name the repositories the mapping's inline grants name by key and whose format is the client's, at
 their addresses `/api/<format>/<projectKey>/<repoKey>/`; a
 mapping that names none (patterns, classes, templates, policies) gets a placeholder the administrator replaces. The UI shows it on the CI identity screen

@@ -56,10 +56,6 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   (malware or signature refusal); dashboard rows show the storage path under the name; a previous signing identity's expiry is grey
   where an expired anchor's date is amber; the System repositories' Format and Class columns sit about 120 px right of the list's;
   the project switcher lists Upstream under **Your projects**. Check each on the current screens, rework what holds.
-- **Stale spec lines**: [Q-NUGET-72](../spec/formats/nuget.md#q-nuget-72--the-windows-row-of-e31-and-the-visual-studio-checklist-run-in-the-owner-walkthrough-not-on-a-ci-runner)
-  still sends the Windows row to the walkthrough that does not take place; Q-BAS-167 still says "built as (a) until R-BAS-080 to
-  R-BAS-088 are", which are built; the status line of [api-and-ui.md](../spec/api-and-ui.md) still lists R-API-043's stop of every
-  open run and R-API-046 (SCIM) as not built.
 
 ## 3 · Findings of tests and CI
 
@@ -80,7 +76,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   could not fetch `haproxy-ingress-0.16.3.tgz` from github.com (a second time makes the chart archives a cache entry);
   `TestR_NPM_050` in shard a of 48244136331 (`test/integration/npm/remote_describe_test.go:129`), probably the read mark racing
   the dependency rows; in shard c of 48266648520 `TestIdempotentCreate` (R-API-014: a connection waited 1601 ms on a lock, bound
-  1.5 s).
+  1.5 s); in `e2e (push)` of 48277011919 every test passed and `make dev-down` failed: the runner pod's Docker could not kill three
+  kind node containers ("did not receive an exit event"; the pod is the job's alone, so nothing leaked).
 - **`TestEndpointFailover` (R-HA-056) red in both attempts of shard c of 48266648520**, green in the two runs before and locally
   3 of 3 (arm64): "OnPrimaryChange did not run" and `quader_valkey_primary_changes_total` 0. In the first attempt the client's
   log has "valkey primary changed" about 140 ms after the re-point, in the second the Pub/Sub connection never reached the new

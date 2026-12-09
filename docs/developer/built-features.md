@@ -112,13 +112,10 @@ Built since (the Bastion, Ansible Galaxy, malware scanning, signatures, download
 - 🔐 **Encrypted object-store connections.** `encrypted: true` on an element of `storage.connections` keeps that connection's blobs in Quader's own format, AES-256-GCM in 64 KiB segments under a data key per object, wrapped by a storage key of the connection that the stored-secret key ring seals, so the provider sees ciphertext only; the scrub, the reconciliation, the backup, the restore and the Bastion's cache handle it, and `quader admin storage offline` reads such a bucket without Quader. See [stored-content encryption](stored-content-encryption.md) and [stored-content keys](../security/stored-content-keys.md).
 - 🔗 **Delivery by signed links.** With the installation's switch on (off by default), a download a client checks by its digest (OCI blobs, npm tarballs, Ansible collection archives) is answered `307` to a short-lived signed link of the object store instead of passing through a replica; a repository can opt out. See [download links](download-links.md) and [security](../security/download-links.md).
 
-Not built yet (see the [roadmap](../coverage/roadmap.md)): the symbol server of NuGet; the P1 parts of vulnerability scanning
-(exploit-probability enrichment, time-limited dismissals, vulnerabilities in NuGet registrations: R-VULN-030 to R-VULN-032) and the
-pass-through of an upstream's NuGet vulnerability information (`vulnerabilityInfo: upstream`, R-NUGET-023); the P1 parts of the
-backup (client-side encryption of the database files, R-BAK-027); what the
-status of [ha-and-helm.md](../spec/ha-and-helm.md) names; remote and virtual repositories for the generic format; a search over
-files, and the UI screens of trash, builds and webhooks; the exposure adapter of OCI, Debian and Ansible Galaxy (an endpoint with
-exposure rules serves none of their repositories); the curation of remote repositories (the upstream catalogue, the delivery rules,
-downloads ahead of a client: [remote curation](../spec/remote-curation.md), of which the tables are laid); for OCI retention of
-untagged manifests and mirroring of referrers other than an image's signatures and attestations; for Debian uploads of source
+Not built yet (see the [roadmap](../coverage/roadmap.md)): of vulnerability scanning's P1 parts the exploit-probability enrichment
+(R-VULN-030) and vulnerabilities from Quader's data in NuGet registrations (R-VULN-032), and the pass-through of an upstream's NuGet
+vulnerability information (`vulnerabilityInfo: upstream`, R-NUGET-023); what the statuses of [ha-and-helm.md](../spec/ha-and-helm.md)
+and [remote-curation.md](../spec/remote-curation.md) name; remote and virtual repositories for the generic format; the UI screens of
+trash, builds and webhooks; the exposure adapter of OCI, Debian and Ansible Galaxy (an endpoint with exposure rules serves none of their
+repositories); for OCI mirroring of referrers other than an image's signatures and attestations; for Debian uploads of source
 packages, snapshots of a suite, and a trigger of a virtual repository's build on a change of claims (H-725).
