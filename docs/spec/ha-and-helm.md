@@ -573,7 +573,8 @@ Priority: **P1** · Covers: quader-only
   in `vulnimage`); the integration stack's loader replica too (`flow.startLoader`). The profiles' part below (the image scanning off in
   `values-dev.yaml` and `values-restore.yaml`, the analyser's image loaded in `vuln`) is built with R-HA-070 (Q-HA-386, Q-HA-387). The local profile on kind runs the
   image scanning only in the profile `vuln` (and the profiles layered on it) and in the platform matrix, and loads the analyser's image into
-  the kind cluster in `vuln` as it loads ClamAV's; the matrix starts no pod and loads none (Q-HA-386) ([Q-HA-382](#q-ha-382--the-image-scanning-is-on-in-the-charts-defaults-and-off-in-every-test-profile-but-vuln-and-the-platform-matrix)).
+  the kind cluster in `vuln` as it loads ClamAV's; the matrix's release with the image scanning on starts no pod, and the matrix loads no
+  analyser image (Q-HA-386) ([Q-HA-382](#q-ha-382--the-image-scanning-is-on-in-the-charts-defaults-and-off-in-every-test-profile-but-vuln-and-the-platform-matrix)).
   The integration stack starts the loader of the kind `trivy-db` in process beside the scanner replica, with a directory of the test as its
   volume, and the fake analyser runs both steps in the scanner replica.
 
@@ -6697,12 +6698,12 @@ Acceptance criteria:
 ### R-HA-049 · Platform prerequisites and network locality
 Priority: **MVP** · Covers: HA-068, HA-008
 
-**Status.** Partly built: the install half of the acceptance. The job `k8s-matrix` of the nightly
+**Status.** Built. The job `k8s-matrix` of the nightly
 ([performance.yml](../../.github/workflows/performance.yml), [deploy/dev/k8s-matrix.sh](../../deploy/dev/k8s-matrix.sh),
-[Q-HA-274](#q-ha-274--the-platform-matrix-is-a-light-kind-leg-per-kubernetes-version-and-helm-major-that-installs-the-chart-without-starting-its-pods))
-installs the chart on kind with Kubernetes 1.34 and 1.37, each with Helm 4 and Helm 3, without starting its pods. Missing: R-HA-052's smoke
-subset on those legs ([H-805](#h-805--the-platform-matrix-installs-the-chart-and-starts-no-pod)); and the legs are a script that writes no
-test report, so no test of the evidence record names this requirement.
+[Q-HA-274](#q-ha-274--the-platform-matrix-is-a-kind-leg-per-kubernetes-version-and-helm-major-the-install-on-the-api-server-then-the-smoke-subset-on-the-dev-profiles-dependencies))
+installs the chart on kind with Kubernetes 1.34 and 1.37, each with Helm 4 and Helm 3: first the objects each API server admits and
+stores, then Quader on the dev profile's dependencies with R-HA-052's smoke subset. Missing: the legs are a script that writes no test
+report, so no test of the evidence record names this requirement.
 
 | Requirement | Value |
 |---|---|
@@ -6710,7 +6711,7 @@ test report, so no test of the evidence record names this requirement.
 | Helm | 4.x. Helm 3 (latest 3.x) is supported until its security support ends on 2027-02-10 ([Helm 3 end of life](https://helm.sh/blog/helm-v3-end-of-life)) |
 | Gateway API (optional) | CRDs v1.2 or later, Standard channel |
 | Prometheus Operator CRDs (optional) | `monitoring.coreos.com/v1` for ServiceMonitor and PrometheusRule |
-| cert-manager | `cert-manager.io/v1` with an issuer for the standard TLS path, a `Certificate` per kind of pod (R-HA-063); the platform matrix applies the CRDs of `DEV_CERT_MANAGER_CHART_VERSION`. Not needed with `tls.existingSecrets` or `tls.enabled: false` |
+| cert-manager | `cert-manager.io/v1` with an issuer for the standard TLS path, a `Certificate` per kind of pod (R-HA-063); the platform matrix installs cert-manager `DEV_CERT_MANAGER_CHART_VERSION` with the dev profile's dependencies. Not needed with `tls.existingSecrets` or `tls.enabled: false` |
 | PostgreSQL | 16+ (R-HA-013), highly available (CloudNativePG, Patroni, a managed service) |
 | Connection pooler (optional) | PgBouncer 1.23 or later in transaction mode for the main pool: a request pooler and a control pooler, at least two instances each (R-HA-058, Q-HA-20) |
 | Valkey | 9.0 or later, highly available with Sentinel: a primary, at least one replica, at least three Sentinels on different nodes (R-HA-056) |
@@ -6726,7 +6727,7 @@ test report, so no test of the evidence record names this requirement.
   Separate sites use R-HA-026.
 
 Acceptance criteria: the CI matrix installs the chart on kind with Kubernetes 1.34 and 1.37 using
-Helm 4 and the latest Helm 3, and runs R-HA-052's smoke subset.
+Helm 4 and the latest Helm 3, and runs R-HA-052's smoke subset on each of the four pairs.
 
 ### R-HA-050 · Sizing guidance and profiles
 Priority: **MVP** · Covers: HA-067, HA-052
@@ -6977,6 +6978,15 @@ against the local profile (R-HA-051) in CI. Load comes from real clients in para
   does not hold a release. The full suite, the pooler profile and
   the quader-backup restore drill run in a green full run of Test and Release on the commit that closes
   the phase. The point-in-time restore drill has no run in the pipeline.
+- The smoke subset is what R-HA-049's platform matrix runs on each pair of Kubernetes version and Helm major, nightly
+  ([k8s-matrix.sh](../../deploy/dev/k8s-matrix.sh),
+  [Q-HA-274](#q-ha-274--the-platform-matrix-is-a-kind-leg-per-kubernetes-version-and-helm-major-the-install-on-the-api-server-then-the-smoke-subset-on-the-dev-profiles-dependencies)):
+  the release on the dev profile's dependencies, installed by the Helm of the pair, with every Deployment rolled out and the
+  Certificate of every kind issued; through the edge a ping and a file written to a generic repository and read back with a service
+  account's token; a `helm upgrade` that runs the migration Job, rolls every pod and places four `packages` replicas on the three
+  workers (the host spread honours node taints, so the tainted control-plane is no domain); the file read again, a second one written
+  and read; the uninstall. It shows that the pods start, become ready, serve and survive an upgrade on that pair; no scenario of the
+  table and no client load runs in it.
 
 Acceptance criteria: the suite exists, runs as described, and is green before any release.
 
@@ -11112,22 +11122,70 @@ Context: R-HA-050 gives a table and says the profile files exist and render; the
 **Rationale:** the table is the contract, and a test that reads it cannot drift from it. **Revisit:** when the reference load test replaces the numbers (H-803).
 **Applied:** `deploy/helm/quader/profiles/`, `test/chart/profiles_test.go`, `test/chart/testdata/operator-minimum.yaml`, README, `docs/developer/helm-chart.md`.
 
-### Q-HA-274 · The platform matrix is a light kind leg per Kubernetes version and Helm major that installs the chart without starting its pods
+### Q-HA-274 · The platform matrix is a kind leg per Kubernetes version and Helm major: the install on the API server, then the smoke subset on the dev profile's dependencies
 
-Status: Decided by the development agent — selected from the options below; it stands until the owner objects.
+Status: Decided by the development agent — selected from the options below; it stands until the owner objects. Decided on 2026-11-01
+as option (c), replaced by (d) on 2026-12-09.
 
-Context: R-HA-049's acceptance wants the chart installed on kind with Kubernetes 1.34 and 1.37, with Helm 4 and the latest Helm 3, "and runs R-HA-052's smoke subset". The smoke subset needs a database, Valkey, an object store and the image: the dev profile, a `large` runner and about 40 minutes a leg. The dev profile exists once, on 1.37 with Helm 4.
+Context: R-HA-049's acceptance wants the chart installed on kind with Kubernetes 1.34 and 1.37, with Helm 4 and the latest Helm 3, "and
+runs R-HA-052's smoke subset". The smoke subset needs a database, Valkey, an object store, cert-manager and the Quader image: the dev
+profile's dependencies. The answer of 2026-11-01 took that for a `large` runner and about 40 minutes a leg, the length of a whole
+e2e leg, and chose (c), which starts no pod. The dependencies alone cost far less: `make dev-up`, which creates the cluster, installs
+them, loads the image and starts the release, took 167 to 188 s in each of the seven GitHub-hosted legs of the nightly run 48331244665
+(2026-12-09) that ran it, and the Quader image is built once per run by the job `image`
+([Q-ARCH-522](architecture.md#q-arch-522--the-kind-legs-load-the-quader-image-the-job-image-of-their-run-built-and-need-that-job)). The
+failure suite of R-HA-052 runs on 1.37 with Helm 4 only, so under (c) no other pair ran a pod.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) Four full dev-profile legs | 2 Kubernetes × 2 Helm, each with the smoke subset | The whole acceptance | Four more `large` kind legs a night for a property the API server decides, not the pods |
+| (a) The failure suite on every pair | 2 Kubernetes × 2 Helm, each a full HA leg | Every scenario on every pair | The suite's legs (`ha-suite`, `ha-faults`, `failover`, `drain-roles`, `ha-pooler`: 15 to 34 minutes each, about two runner hours in run 48331244665) three more times a night, on `large` inside the lanes of [Q-ARCH-431](architecture.md#q-arch-431--how-many-large-legs-of-the-nightly-run-start-at-once-and-in-what-order), for scenarios whose outcome the version does not change |
 | (b) A render and lint matrix with kubeconform schemas | No cluster | Cheapest | A schema is not the API server: defaulting, admission and the fields the version does not know are what 1.31 is about |
-| (c) A light kind leg per pair, install without pods (chosen) | A one-node cluster of the pinned node image, the pinned Helm of the major, a server-side dry run of six sets, a real install, the fields read back, an upgrade, an uninstall | The API server of each version decides; about 5 minutes on a GitHub-hosted runner; the three pairs besides 1.37 with Helm 4 get a real check | No pod starts: the smoke subset does not run (H-805) |
+| (c) A one-node kind leg per pair that installs without pods (chosen on 2026-11-01, replaced) | A server-side dry run of six sets, a real install without waiting, the fields read back, an upgrade, an uninstall | The API server of each version decides; about 72 s a leg on a GitHub-hosted runner | No pod starts: the smoke subset does not run, and three pairs have no running pod in any test |
+| (d) A kind leg per pair of the dev profile's shape: (c)'s checks, then the smoke subset on the dev profile's dependencies (chosen) | The dependencies installed by `up.sh`, the image of the run loaded, the release installed, upgraded and removed by the Helm of the pair, with requests through the edge | The whole acceptance on all four pairs; reuses `up.sh`, `kind.yaml` and the job `image`; GitHub-hosted, outside the lanes; constant in the number of formats | About 5 minutes more a leg; the legs wait for the job `image` |
+| (e) (d) on the pair 1.34 with Helm 3 only, (c) on the other two | The minimum version and the other Helm major run pods once | About 11 runner minutes a night less than (d) | 1.34 with Helm 4 and 1.37 with Helm 3 still start no pod, while Helm 4 applies on the server and waits by the objects' status and Helm 3 does neither |
 
-**Choice:** (c). Pins, once, in `tools/versions.env`: `K8S_MIN_KIND_NODE_IMAGE` (Kubernetes 1.34, by digest), `DEV_KIND_NODE_IMAGE` (the newest, 1.37, the dev profile's), `HELM_VERSION` (Helm 4) and `HELM3_VERSION` (the latest Helm 3); Renovate keeps the minimum on 1.34 and Helm 3 on 3.x. The job is `k8s-matrix` of the nightly, four legs on `ubuntu-24.04`, and the script is `deploy/dev/k8s-matrix.sh`, which fails when the API server or the helm is not the version the leg names. The sets are the roles and pools, the three profiles and the backup; none needs a CRD. After the install it reads PDB `unhealthyPodEvictionPolicy`, `nodeTaintsPolicy`, CronJob `timeZone` and the HPA back from the server: the fields the table of R-HA-049 names as the reason for 1.31. It does not run in Test and Release: a kind cluster per push for a chart that changes rarely is the cost the nightly exists to avoid (owner, 2026-11-01).
-**Rationale:** the requirement's reason for the matrix is that the chart must work on the API of each supported version and with both Helm majors; that is decided by the install, not by the pods. **Revisit:** when the dev profile can start on a second Kubernetes version at an acceptable cost, the smoke subset runs there (then H-805 is closed), or when a Helm 3 release changes how `--dry-run=server` behaves.
-**Applied:** `tools/versions.env`, `renovate.json`, `deploy/dev/k8s-matrix.sh`, `.github/workflows/performance.yml` (job `k8s-matrix`), `docs/developer/releasing.md#the-platform-matrix`.
-**Amended** on 2026-11-20: since [Q-HA-347](#q-ha-347--tlscertmanager-issues-a-certificate-per-kind-tlsexistingsecrets-names-a-secret-per-kind-instead) the chart's standard TLS path renders a cert-manager `Certificate` per kind, so "none needs a CRD" no longer holds, and the four legs of nightly run 44828435420 failed at the first set ("no matches for kind Certificate"). The matrix tries what an operator installs: each leg first has the bare cluster admit the path without cert-manager (`tls.existingSecrets`, `ci/ha-ingress.yaml`, one more dry run), which shows that path needs no CRD, then applies the CRDs of the pinned cert-manager chart (`DEV_CERT_MANAGER_CHART_VERSION`, the dev profile's; no controller, no webhook) and runs the six sets on the standard path, reading the issuer of every kind's `Certificate` back after the install. Rejected: moving the six sets to `tls.existingSecrets`, which would test on every leg the path the chart calls the exception and never the one the owner's decision makes the plain path. Cost: about 2 s a leg.
+**Choice:** (d). Pins, once, in `tools/versions.env`: `K8S_MIN_KIND_NODE_IMAGE` (Kubernetes 1.34, by digest), `DEV_KIND_NODE_IMAGE`
+(the newest, 1.37, the dev profile's), `HELM_VERSION` (Helm 4) and `HELM3_VERSION` (the latest Helm 3); Renovate keeps the minimum on
+1.34 and Helm 3 on 3.x. The job is `k8s-matrix` of the nightly, four legs on `ubuntu-24.04` that need the job `image`; the script is
+[k8s-matrix.sh](../../deploy/dev/k8s-matrix.sh). A leg:
+
+- creates a kind cluster of the dev profile's shape (one control-plane, three workers in three zones; `create_dev_cluster` of
+  [lib.sh](../../deploy/dev/lib.sh)) from the node image of the pair, and fails when the API server or the chart's helm is not the
+  version the leg names;
+- lints, and has the bare cluster admit the TLS path without cert-manager (`tls.existingSecrets`, `ci/ha-ingress.yaml`);
+- installs the dev profile's dependencies with `up.sh` (`QUADER_SKIP_RELEASE=1`) and the pinned Helm 4, cert-manager among them;
+- in the namespace `quader-objects`: has the API server admit six sets on the standard path (the roles and pools, the three profiles,
+  the backup), installs the medium profile with the backup without waiting (its pods do not start there), reads back PDB
+  `unhealthyPodEvictionPolicy`, `nodeTaintsPolicy`, CronJob `timeZone`, the HPA, the analyser's init container and the issuer of
+  every kind's `Certificate`, upgrades to the small profile and uninstalls;
+- runs R-HA-052's smoke subset in the namespace `quader`: the image of the run loaded into the nodes, the release on the dev
+  profile's values installed by the pair's Helm with `--wait`, every Deployment rolled out and every kind's Certificate issued by
+  the dev CA; through the edge a ping and a file written to a generic repository and read back with the token of a service account
+  that `quader admin` made in a worker pod; an upgrade that changes the pod template of every role and sets `packages` to four
+  replicas, so the migration Job runs again and every pod is replaced; the four `packages` pods on the three workers and none on the
+  control-plane; the ping, the file read again, a second file written and read; the uninstall and none of the release's objects left.
+
+A Helm 3 leg has two Helms: `up.sh` uses Helm 4's flags and checks the pin, so the dependencies stay on Helm 4 and the chart is
+installed by the Helm 3 the job names in `QUADER_MATRIX_HELM`. On failure the script writes the cluster state
+([cluster-state.sh](../../deploy/dev/cluster-state.sh)) to `.out/k8s-matrix/` before it removes the cluster, and the job uploads it.
+Cost, measured on 2026-12-09 on a laptop: 4 min 38 s for 1.34 with Helm 3 (the cluster 50 s, the dependencies 1 min 58 s, the checks
+of the API server 8 s, the image load 14 s, the release ready 25 s, the smoke 4 s, the upgrade rolled out 57 s) and 7 min 59 s for 1.37
+with Helm 4 on the same laptop under other load (the dependencies 3 min 31 s, the upgrade 1 min 41 s). On a GitHub-hosted runner,
+estimated from the other hosted legs of run 48331244665 and not yet measured: about 6 to 7 minutes a leg instead of 72 s, about 22
+runner minutes more a night. Data a leg: the node image (0.9 GB in Docker), the images of the dependencies that the four nodes pull
+(1.3 GB as the nodes store them, measured on the 1.37 leg) and the image artifact of the run. Nothing in it grows with the number of formats: no
+format's set, no client image. It does not run in Test and Release (owner, 2026-11-01).
+**Rationale:** the pods show what the API server cannot: the scheduler applying `nodeTaintsPolicy` to the host spread (the fourth
+`packages` pod fits on three workers only when the tainted control-plane is no domain), the kubelet's probes and the restricted Pod
+Security admission of real pods, and the rollout of an upgrade. Each of the four pairs is a combination that no other test starts a
+pod on, and Helm 3 and Helm 4 differ in how they apply an upgrade and wait for it, so (e) would leave two of them where (c) left three.
+On a GitHub-hosted runner the legs hold no `large` lane and nothing of the release back. **Revisit:** when a leg passes 15 minutes on
+a GitHub-hosted runner; when the minimum version moves (`K8S_MIN_KIND_NODE_IMAGE`); when Helm 3's security support ends on
+2027-02-10 and its legs go; or when a Helm 3 release changes how `--dry-run=server` behaves.
+**Applied:** `tools/versions.env`, `renovate.json`, `deploy/dev/k8s-matrix.sh`, `deploy/dev/lib.sh` (`create_dev_cluster`, which
+`up.sh` uses too), `.github/workflows/performance.yml` (job `k8s-matrix`), `docs/developer/releasing.md#the-platform-matrix`. H-805
+(the matrix starts no pod) is closed by (d).
+**Amended** on 2026-11-20: since [Q-HA-347](#q-ha-347--tlscertmanager-issues-a-certificate-per-kind-tlsexistingsecrets-names-a-secret-per-kind-instead) the chart's standard TLS path renders a cert-manager `Certificate` per kind, so "none needs a CRD" no longer holds, and the four legs of nightly run 44828435420 failed at the first set ("no matches for kind Certificate"). The matrix tries what an operator installs: each leg first has the bare cluster admit the path without cert-manager (`tls.existingSecrets`, `ci/ha-ingress.yaml`, one more dry run), which shows that path needs no CRD, then runs the six sets on the standard path, reading the issuer of every kind's `Certificate` back after the install. Rejected: moving the six sets to `tls.existingSecrets`, which would test on every leg the path the chart calls the exception and never the one the owner's decision makes the plain path. Since (d) the CRDs come with the cert-manager the dev profile installs; from 2026-11-20 to 2026-12-09 the leg applied the CRDs of `DEV_CERT_MANAGER_CHART_VERSION` alone, about 2 s.
 
 ### Q-HA-283 · The registry row is marked draining on the request pool
 
@@ -13138,14 +13196,14 @@ Status: **Decided by the development agent** — selected from the options below
 [signatures.md](signatures.md#q-sig-428--the-charts-certificate-asks-for-the-key-type-of-its-values-ecdsa-256-by-default) Q-SIG-428 after Q-SIG-53 (b): the key of the rendered `Certificate` is
 `signing.identity.certManager.privateKey`, ECDSA 256 by default, so that a CA that issues RSA only comes this way too.
 
-### Q-HA-386 · The platform matrix loads no analyser image: it starts no pod, so it reads the init container back from the API server
+### Q-HA-386 · The platform matrix loads no analyser image: its release with the image scanning on starts no pod, so it reads the init container back from the API server
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. It settles how
 Q-HA-382's "the platform matrix switches it on and loads `TRIVY_IMAGE`" is built (2026-11-21).
 
 Context: the matrix of R-HA-049 ([k8s-matrix.sh](../../deploy/dev/k8s-matrix.sh)) installs the chart with its own value sets, in which the
-image scanning is on by the chart's defaults, and starts no pod: there is no database, Valkey, cert-manager controller or Quader image on its
-clusters.
+image scanning is on by the chart's defaults, and that release starts no pod: there is no database, Valkey, cert-manager controller or Quader
+image on its clusters (as of 2026-11-21).
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -13155,6 +13213,11 @@ clusters.
 
 **Choice:** (a). **Rationale:** the owner's rule that a test moves no more than its assertion needs; the copy itself runs in `vuln`
 (R-VULN-046). The development agent would revisit this if the matrix starts pods.
+**Revisited** on 2026-12-09, when the matrix began to start pods ([Q-HA-274](#q-ha-274--the-platform-matrix-is-a-kind-leg-per-kubernetes-version-and-helm-major-the-install-on-the-api-server-then-the-smoke-subset-on-the-dev-profiles-dependencies)):
+(a) stands. The release that renders the scanner is still the one in the namespace `quader-objects`, whose pods do not start; the smoke
+subset runs the dev profile's values, which switch the image scanning off as every profile but `vuln` does, so it starts no scanner pod and
+loads no analyser image. Running (c) there would add the analyser's image and two pods to every leg for a copy that uses no feature that
+differs between the versions.
 
 **Applied in the spec:** R-HA-070, Q-HA-382; [k8s-matrix.sh](../../deploy/dev/k8s-matrix.sh).
 
@@ -14171,10 +14234,6 @@ Component: the sizing profiles of R-HA-050 ([profiles/](../../deploy/helm/quader
 ### H-804 · A change of the CA source reaches the pods at the kubelet's pace
 
 Component: the trusted CA bundle of R-HA-043. Subject: the operator who rotates a CA in the Secret or ConfigMap named by `trustedCA`. R-REPO-035 promises that a CA file added to the mounted source is trusted within 60 s without a restart; the binary reads the file again at most every 10 s on use, but the mounted file changes when the kubelet syncs the volume, which takes up to the kubelet's sync period plus its cache delay (about a minute with the defaults, more on a loaded node). The chart tests render the mount and the paths; the reload from the file is the unit tests' of R-REPO-035; no end-to-end test changes a ConfigMap and times the first request that trusts the new CA. Live today: every rotation. What makes it real: an upstream whose CA was rotated fails with `tls_untrusted` for the kubelet's delay on every pod after the source changed.
-
-### H-805 · The platform matrix installs the chart and starts no pod
-
-Component: the platform matrix of R-HA-049 (job `k8s-matrix`, [k8s-matrix.sh](../../deploy/dev/k8s-matrix.sh)). Subject: the claim that the chart works on Kubernetes 1.34 and 1.37 with Helm 4 and Helm 3. The acceptance says the matrix "runs R-HA-052's smoke subset"; the legs install the chart with its pods unable to start (no database, Valkey, object store or image there), so they prove that each API server admits and stores the objects and that both Helm majors install, upgrade and remove the release, not that Quader runs on those versions. The failure suite runs on Kubernetes 1.37 with Helm 4 only. Live today: Kubernetes 1.34 with either Helm, and 1.37 with Helm 3, have no running pod in any test. What makes it real: a behaviour of the kubelet or the scheduler of 1.34 that the API server does not show (the spread of `nodeTaintsPolicy`, the eviction of an unhealthy pod).
 
 ### H-1050 · Only the probe write and the take script are checked at start; another missing command shows at its first use
 

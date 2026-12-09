@@ -101,7 +101,7 @@ jobs:
   # The Quader image of the commit, built once for every kind leg of the run (Q-ARCH-522): each leg loads it from the artifact
   # quader-image instead of building the Containerfile itself, which fetched the Node.js, Go and Alpine images, the npm packages of
   # web/, the Go modules and the analyser from outside in every leg. select-leg gets no sets: a dispatch of any part builds it (a
-  # leg it names may need it; a dispatch of latency, vuln-perf or the platform matrix alone builds it for nothing, about four
+  # leg it names may need it; a dispatch of latency or vuln-perf alone builds it for nothing, about four
   # minutes of a standard runner), and a scheduled run that defers to a recent full run skips it with its legs.
   image:
     name: Quader image for the kind legs
@@ -281,18 +281,24 @@ jobs:
           set: ${{ matrix.images }}
           build: 'true'
 
-  # The platform matrix of R-HA-049 (Q-HA-274, docs/developer/releasing.md#the-platform-matrix): the chart against the API server of the
-  # oldest and the newest Kubernetes it is tested on (K8S_MIN_KIND_NODE_IMAGE 1.34, DEV_KIND_NODE_IMAGE 1.37), installed by Helm 4 and by
-  # the latest Helm 3. Each leg is a one-node kind cluster of its own on a GitHub-hosted runner (deploy/dev/k8s-matrix.sh): lint, a server-side
-  # dry run of the TLS path without cert-manager on the bare cluster, cert-manager's CRDs (DEV_CERT_MANAGER_CHART_VERSION, no controller), a
-  # server-side dry run of six sets of values on the standard path, a real install without waiting for pods, the fields named in R-HA-049
-  # and the Certificate of every kind, an upgrade and an uninstall. No pod starts, so it is no part of the lanes of Q-ARCH-431 and the perf
-  # jobs do not wait for it. It does not run the failure suite (H-805).
+  # The platform matrix of R-HA-049 (Q-HA-274, docs/developer/releasing.md#the-platform-matrix): the oldest and the newest Kubernetes the
+  # chart is tested on (K8S_MIN_KIND_NODE_IMAGE 1.34, DEV_KIND_NODE_IMAGE 1.37), each with Helm 4 and with the latest Helm 3. Each leg is a
+  # kind cluster of the dev profile's shape on a GitHub-hosted runner (deploy/dev/k8s-matrix.sh). The API server's half: lint, a server-side
+  # dry run of the TLS path without cert-manager on the bare cluster, then, with the dev profile's dependencies installed (cert-manager among
+  # them), a server-side dry run of six sets of values and the medium profile stored without pods, its fields read back, upgraded and
+  # removed. The smoke subset of R-HA-052: the Quader image of this run on the dev profile's values installed by the leg's Helm, every pod
+  # ready, a file written and read through the edge, an upgrade that rolls every pod and runs the migration Job (packages on four
+  # replicas over three workers), the file read again and the uninstall. Outside the lanes of Q-ARCH-431 (GitHub-hosted), so the perf jobs
+  # do not wait for it; it waits for the job image.
   k8s-matrix:
     name: Platform matrix (${{ matrix.leg }})
-    if: ${{ !inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',k8s-matrix,') || contains(format(',{0},', inputs.sets), ',k8s-min-helm4,') || contains(format(',{0},', inputs.sets), ',k8s-min-helm3,') || contains(format(',{0},', inputs.sets), ',k8s-max-helm4,') || contains(format(',{0},', inputs.sets), ',k8s-max-helm3,') }}
+    needs: image
+    if: ${{ !cancelled() && needs.image.result == 'success' && (!inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',k8s-matrix,') || contains(format(',{0},', inputs.sets), ',k8s-min-helm4,') || contains(format(',{0},', inputs.sets), ',k8s-min-helm3,') || contains(format(',{0},', inputs.sets), ',k8s-max-helm4,') || contains(format(',{0},', inputs.sets), ',k8s-max-helm3,')) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      QUADER_IMAGE: guidedtraffic/quader:dev
+      QUADER_K8S_MATRIX_CLUSTER: quader-${{ matrix.leg }}
     strategy:
       fail-fast: false
       matrix:
@@ -327,11 +333,27 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      - name: Install the helm of this leg (HELM3_VERSION for Helm 3, HELM_VERSION for Helm 4)
+      # A Helm 3 leg installs the chart with Helm 3 (HELM3_VERSION), kept aside under a path of its own, and the dev profile's
+      # dependencies with the pinned Helm 4 on PATH, which the step after it puts first.
+      - name: Install Helm 3 for the chart of this leg
+        if: steps.leg.outputs.run == 'true' && matrix.helm == '3'
+        uses: azure/setup-helm@v5
+        with:
+          version: ${{ env.HELM3_VERSION }}
+
+      - name: Keep Helm 3 aside for the chart
+        if: steps.leg.outputs.run == 'true' && matrix.helm == '3'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/helm3"
+          cp "$(command -v helm)" "$RUNNER_TEMP/helm3/helm"
+          echo "QUADER_MATRIX_HELM=$RUNNER_TEMP/helm3/helm" >> "$GITHUB_ENV"
+
+      - name: Install the pinned helm (the dependencies, and the chart of a Helm 4 leg)
         if: steps.leg.outputs.run == 'true'
         uses: azure/setup-helm@v5
         with:
-          version: ${{ matrix.helm == '3' && env.HELM3_VERSION || env.HELM_VERSION }}
+          version: ${{ env.HELM_VERSION }}
 
       - name: Install the pinned kubectl
         if: steps.leg.outputs.run == 'true'
@@ -349,29 +371,49 @@ jobs:
           version: ${{ env.KIND_VERSION }}
           bin: 'true'
 
-      - name: Log in to Docker Hub (the node image pull)
+      # The login also gives the kind nodes the Docker Hub account they pull the dev profile's images with (up.sh, Q-ARCH-1068).
+      - name: Log in to Docker Hub (the node image and the dev profile's images)
         if: steps.leg.outputs.run == 'true'
         uses: docker/login-action@v4
         with:
           username: guidedtraffic
           password: ${{ secrets.DOCKERHUB_READ_TOKEN }}
 
-      - name: The tools of this leg
+      - name: The tools of this leg and the runner's disk
         if: steps.leg.outputs.run == 'true'
         run: |
           set -euo pipefail
+          [ "$(uname -m)" = "x86_64" ] || { echo "::error::the dev profile needs an amd64 runner, got $(uname -m)"; exit 1; }
           kind version
           kubectl version --client
           helm version --short
+          "${QUADER_MATRIX_HELM:-helm}" version --short
+          df -h /
+
+      - name: Load the Quader image of this run
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 10
+        uses: ./.github/actions/quader-image
+
+      - name: Fetch the dev charts that are GitHub release assets
+        timeout-minutes: 16
+        if: steps.leg.outputs.run == 'true'
+        env:
+          # Read by tools/github-download.sh: sent to github.com only (Q-ARCH-356).
+          GITHUB_TOKEN: ${{ github.token }}
+        run: make dev-charts
 
       - name: Run the leg (deploy/dev/k8s-matrix.sh)
         if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 35
         env:
           NODE_IMAGE: ${{ matrix.kubernetes == 'min' && env.K8S_MIN_KIND_NODE_IMAGE || env.DEV_KIND_NODE_IMAGE }}
           HELM_MAJOR: ${{ matrix.helm }}
         run: deploy/dev/k8s-matrix.sh "$NODE_IMAGE" "$HELM_MAJOR"
 
-      - name: Upload the dry-run manifests (failure only)
+      # The dry-run manifests, the smoke's files and the cluster state, which the script collects with deploy/dev/cluster-state.sh
+      # before it removes the cluster.
+      - name: Upload the manifests and the cluster state (failure only)
         if: failure() && steps.leg.outputs.run == 'true'
         uses: actions/upload-artifact@v7
         with:

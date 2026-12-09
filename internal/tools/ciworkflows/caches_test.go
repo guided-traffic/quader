@@ -23,7 +23,7 @@ var goModulesExempt = map[string]string{
 	"release.yml/workflows":         "builds actionlint, a tool outside go.sum, through go-tool",
 	"release.yml/malware-scan":      "ClamAV over the tree; the job's Go runs only `go env` for the Makefile",
 	"release.yml/release-tooling":   "npm and Node.js; the job's Go runs only `go env` for the Makefile",
-	"performance.yml/k8s-matrix":    "builds kind only, a tool outside go.sum, through go-tool",
+	"performance.yml/k8s-matrix":    "builds kind only, a tool outside go.sum, through go-tool; make dev-charts runs only `go env` for the Makefile",
 	"performance.yml/image":         "make image builds in Docker; the job's Go runs only `go env` for the Makefile",
 	"release.yml/client-images":     "builds the forwarder for the key, which imports the standard library alone; the images build in Docker",
 	"performance.yml/client-images": "builds the forwarder for the key, which imports the standard library alone; the images build in Docker",

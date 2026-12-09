@@ -87,13 +87,7 @@ if kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
   log "kind cluster '$CLUSTER' exists, reusing it"
 else
   # Port 0 (a worktree's default, lib.sh) lets kind pick a free port; the port it took is read back below.
-  if [ "$DEV_HTTP_PORT" != 0 ] && (exec 3<>"/dev/tcp/127.0.0.1/$DEV_HTTP_PORT") 2>/dev/null; then
-    die "port $DEV_HTTP_PORT on localhost is in use; free it or set QUADER_DEV_HTTP_PORT=<other port> (base_url follows)"
-  fi
-  log "creating the kind cluster '$CLUSTER' (1 control-plane, 3 workers in 3 zones, edge on localhost:$([ "$DEV_HTTP_PORT" = 0 ] && echo "a free port" || echo "$DEV_HTTP_PORT"), kubeconfig ${KUBECONFIG:-the default})"
-  sed "s|\${DEV_HTTP_PORT}|$DEV_HTTP_PORT|g" "$DEV_DIR/kind.yaml" \
-    | kind create cluster --name "$CLUSTER" --config - --image "$DEV_KIND_NODE_IMAGE" --wait 180s \
-    > "$LOGS/kind.log" 2>&1 || { tail -30 "$LOGS/kind.log" >&2; die "kind create cluster failed (log: $LOGS/kind.log)"; }
+  create_dev_cluster "$DEV_KIND_NODE_IMAGE" "$LOGS/kind.log"
 fi
 # The host port the cluster was created with (kind.yaml), read back from the control-plane node.
 EDGE_PORT="$(docker port "${CLUSTER}-control-plane" 30443/tcp 2>/dev/null | head -1 | sed 's/.*://' || true)"

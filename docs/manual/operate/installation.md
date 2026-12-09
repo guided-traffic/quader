@@ -13,7 +13,7 @@ The chart deploys none of these; Quader's pods need no persistent volume.
 
 | Need | Requirement |
 |---|---|
-| Kubernetes, Helm | Kubernetes 1.31 or later (tested: 1.34, 1.37); Helm 4 or 3. The pods meet the restricted Pod Security Standard. |
+| Kubernetes, Helm | Kubernetes 1.31 or later, tested on 1.34 and 1.37; Helm 4, or Helm 3 until its security support ends (2027-02-10). The pods meet the restricted Pod Security Standard. |
 | PostgreSQL | 16 or later, a `UTF8` database that orders text like C ([below](#the-database)) and a login that is not a superuser. A [CloudNativePG](https://cloudnative-pg.io/documentation/) cluster gives what the chart reads: the read-write Service, the application Secret and the CA Secret. |
 | Valkey | 9.0 or later over TLS: three or more [Sentinels](https://valkey.io/topics/sentinel/), or a managed primary endpoint without cluster mode (`config.valkey.mode: endpoint`); standalone is refused under `highAvailability.enforce`. Its network policy admits only the release's `api`, `packages` and `worker` pods; a Bastion has a Valkey of its own ([Bastion](../bastion/set-up-a-bastion.md#a-valkey-of-the-bastions-own)). |
 | Object storage | An S3-compatible bucket and its credentials; SeaweedFS, MinIO and Ceph RGW need `force_path_style: true`. |
@@ -32,8 +32,8 @@ The default pods, with no CPU limit:
 | `malware-scanner-clamav`, the malware scanning | 2 | 0.75, 1,536 MiB | 2,560 MiB |
 | `malware-updater-freshclam`, ClamAV's signatures | 1 | 0.1, 192 MiB | 768 MiB |
 
-The last three run while their scanning is on and the signatures come from the updater, the defaults; their figures add up
-their two containers. The chart refuses a serving pod's memory limit that its cache budgets would fill past the
+The last three run while their scanning is on and the updater fetches the signatures (the defaults); each figure sums
+two containers. The chart refuses a serving pod's memory limit that its cache budgets would fill past the
 low-water mark of its memory guard: such a replica would answer `503` for good once the guard closed.
 
 ### The database
@@ -46,7 +46,7 @@ an update of the server's C library or ICU and silently corrupt the indexes buil
 | CloudNativePG | `bootstrap.initdb` with `encoding: UTF8`, `localeCollate: C`, `localeCType: C` (the operator's defaults) |
 | A managed service, or by hand | `CREATE DATABASE quader TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc LC_COLLATE 'C' LC_CTYPE 'C'` |
 
-The migration installs `pg_trgm`, which the search needs.
+The migration installs `pg_trgm` for the search.
 
 ## Get the chart
 
@@ -174,7 +174,7 @@ The Job `quader-migrate` creates the schema before any Deployment exists; if it 
 ## First sign-in
 
 1. Read the password: `kubectl -n quader get secret quader-break-glass -o jsonpath='{.data.password}' | base64 -d`.
-2. Open `https://quader.example.com/ui/login?auto_sign_in=false`, which shows the password form instead of redirecting to your provider.
+2. Open `https://quader.example.com/ui/login?auto_sign_in=false`: the password form instead of your provider.
 3. Sign in as `admin` (`auth.break_glass.username`).
 4. **Admin area › Access › System roles**, **Bind**: give the administrator role to your user or a group of your provider, or declare it
    in `config.authz.role_bindings` ([Sign-in and identities](../administer/sign-in-and-identity.md#administrators-from-the-helm-values)).
@@ -185,7 +185,7 @@ pods within `auth.break_glass.check_interval` and ends its sessions. Without `se
 
 ## Bootstrap and recovery commands
 
-`quader admin` works on the database with the pod's configuration, without Valkey, so it works while nobody can sign in:
+`quader admin` works on the database with the pod's configuration, without Valkey, also while nobody can sign in:
 
 ```shell
 kubectl -n quader exec deploy/quader-api -- /usr/local/bin/quader admin break-glass status

@@ -408,6 +408,20 @@ release_values() {
   return 0
 }
 
+# create_dev_cluster <node image> <log file> creates the kind cluster $CLUSTER in the profile's shape (kind.yaml: one control-plane and
+# three workers in three zones, the edge on DEV_HTTP_PORT, 0 for a free port kind picks) from the node image, its output in the log file.
+# up.sh creates it from DEV_KIND_NODE_IMAGE, k8s-matrix.sh from the node image of its leg (R-HA-049).
+create_dev_cluster() {
+  local image="$1" logfile="$2"
+  if [ "$DEV_HTTP_PORT" != 0 ] && (exec 3<>"/dev/tcp/127.0.0.1/$DEV_HTTP_PORT") 2>/dev/null; then
+    die "port $DEV_HTTP_PORT on localhost is in use; free it or set QUADER_DEV_HTTP_PORT=<other port> (base_url follows)"
+  fi
+  log "creating the kind cluster '$CLUSTER' from ${image%@*} (1 control-plane, 3 workers in 3 zones, edge on localhost:$([ "$DEV_HTTP_PORT" = 0 ] && echo "a free port" || echo "$DEV_HTTP_PORT"), kubeconfig ${KUBECONFIG:-the default})"
+  sed "s|\${DEV_HTTP_PORT}|$DEV_HTTP_PORT|g" "$DEV_DIR/kind.yaml" \
+    | kind create cluster --name "$CLUSTER" --config - --image "$image" --wait 180s > "$logfile" 2>&1 \
+    || { tail -30 "$logfile" >&2; die "kind create cluster failed (log: $logfile)"; }
+}
+
 # require_cluster fails with a hint when the kind cluster is not there.
 require_cluster() {
   kind get clusters 2>/dev/null | grep -qx "$CLUSTER" \
