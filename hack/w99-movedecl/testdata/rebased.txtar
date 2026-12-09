@@ -1,0 +1,72 @@
+A branch that predates the split, rebased onto it: the moved files are in the to-package already, and the branch added uses
+of their names through the from-package and unqualified inside it, which no longer compile. A run qualifies them.
+
+-- args --
+-from a -to a/sub -files moved*.go
+-- in/go.mod --
+module example.com/m
+
+go 1.27
+-- in/a/a.go --
+// Package a stays.
+package a
+
+// Helper stays.
+func Helper() string { return "h" }
+-- in/a/added.go --
+package a
+
+// Added came with the branch and uses a moved name as it did before the split.
+func Added() string { return NewMoved().Name + Helper() }
+-- in/a/sub/moved.go --
+package sub
+
+// Moved moved.
+type Moved struct{ Name string }
+
+// NewMoved makes one.
+func NewMoved() *Moved { return &Moved{Name: "m"} }
+-- in/b/b.go --
+// Package b came with the branch.
+package b
+
+import "example.com/m/a"
+
+// B uses a moved name through the from-package.
+var B = a.NewMoved().Name + a.Helper()
+-- out/go.mod --
+module example.com/m
+
+go 1.27
+-- out/a/a.go --
+// Package a stays.
+package a
+
+// Helper stays.
+func Helper() string { return "h" }
+-- out/a/added.go --
+package a
+
+import "example.com/m/a/sub"
+
+// Added came with the branch and uses a moved name as it did before the split.
+func Added() string { return sub.NewMoved().Name + Helper() }
+-- out/a/sub/moved.go --
+package sub
+
+// Moved moved.
+type Moved struct{ Name string }
+
+// NewMoved makes one.
+func NewMoved() *Moved { return &Moved{Name: "m"} }
+-- out/b/b.go --
+// Package b came with the branch.
+package b
+
+import (
+	"example.com/m/a"
+	"example.com/m/a/sub"
+)
+
+// B uses a moved name through the from-package.
+var B = sub.NewMoved().Name + a.Helper()

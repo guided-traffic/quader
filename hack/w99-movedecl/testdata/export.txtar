@@ -1,0 +1,65 @@
+The moved code uses unexported declarations of what stays: -export renames them (a function, a type's field and method, with
+the doc comment's first word), and -keep leaves a declaration of a moved file behind, appended to a file that stays.
+
+-- args --
+-from p -to p/q -files moved.go -export helper=Helper,Counter.n=N,Counter.bump=Bump -keep shared=p.go
+-- in/go.mod --
+module example.com/m
+
+go 1.27
+-- in/p/p.go --
+// Package p stays.
+package p
+
+// helper stays and is used by the moved code.
+func helper() int { return 1 }
+
+// Counter stays.
+type Counter struct{ n int }
+
+// bump counts.
+func (c *Counter) bump() { c.n++ }
+
+// Use uses what is kept.
+func Use() string { return shared() }
+-- in/p/moved.go --
+package p
+
+import "strconv"
+
+// Count bumps a counter and reads it.
+func Count(c *Counter) int { c.bump(); return c.n + helper() }
+
+// shared is used by what stays, so it stays.
+func shared() string { return strconv.Itoa(2) }
+-- out/go.mod --
+module example.com/m
+
+go 1.27
+-- out/p/p.go --
+// Package p stays.
+package p
+
+import "strconv"
+
+// Helper stays and is used by the moved code.
+func Helper() int { return 1 }
+
+// Counter stays.
+type Counter struct{ N int }
+
+// Bump counts.
+func (c *Counter) Bump() { c.N++ }
+
+// Use uses what is kept.
+func Use() string { return shared() }
+
+// shared is used by what stays, so it stays.
+func shared() string { return strconv.Itoa(2) }
+-- out/p/q/moved.go --
+package q
+
+import "example.com/m/p"
+
+// Count bumps a counter and reads it.
+func Count(c *p.Counter) int { c.Bump(); return c.N + p.Helper() }

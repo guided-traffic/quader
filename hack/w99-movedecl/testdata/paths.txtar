@@ -1,0 +1,50 @@
+The mentions of the files that moved whole are rewritten in the Markdown pages, in links and in text, and a link's text that
+names the old path or the package; a file that stays, a longer path that only ends alike, and the project plan are left. So
+are the mentions of a moved name, a.Name or a/path.Name, but not of a name that stays or one that only starts alike.
+
+-- args --
+-from a -to a/sub -files moved*.go -paths
+-- in/go.mod --
+module example.com/m
+
+go 1.27
+-- in/a/a.go --
+package a
+
+// Stays stays.
+func Stays() {}
+-- in/a/sub/moved.go --
+package sub
+
+// Moved moved.
+func Moved() {}
+-- in/a/sub/moved_test.go --
+package sub
+-- in/docs/page.md --
+See [moved.go](../a/moved.go) and `a/moved.go`,a/moved_test.go; a/a.go stays, xa/moved.go is another, a/moved.gone too.
+`a.Moved` and a/a.Moved,a.Moved (example.com/m/a.Moved) moved; a.Stays, a.MovedOn and xa.Moved did not.
+Texts: [a/moved.go](../a/moved.go), [`a/moved.go`](../a/moved.go#L3), [a](../a/moved.go); [xa/moved.go](../a/moved.go) and [a](../a/a.go) stay.
+-- in/docs/projektplan/plan.md --
+Planned against [moved.go](../../a/moved.go) and a.Moved.
+-- out/go.mod --
+module example.com/m
+
+go 1.27
+-- out/a/a.go --
+package a
+
+// Stays stays.
+func Stays() {}
+-- out/a/sub/moved.go --
+package sub
+
+// Moved moved.
+func Moved() {}
+-- out/a/sub/moved_test.go --
+package sub
+-- out/docs/page.md --
+See [moved.go](../a/sub/moved.go) and `a/sub/moved.go`,a/sub/moved_test.go; a/a.go stays, xa/moved.go is another, a/moved.gone too.
+`sub.Moved` and a/a.Moved,sub.Moved (example.com/m/a/sub.Moved) moved; a.Stays, a.MovedOn and xa.Moved did not.
+Texts: [a/sub/moved.go](../a/sub/moved.go), [`a/sub/moved.go`](../a/sub/moved.go#L3), [a/sub](../a/sub/moved.go); [xa/moved.go](../a/sub/moved.go) and [a](../a/a.go) stay.
+-- out/docs/projektplan/plan.md --
+Planned against [moved.go](../../a/moved.go) and a.Moved.

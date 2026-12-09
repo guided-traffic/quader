@@ -1,0 +1,83 @@
+Named declarations move out of a file that stays, a type with its methods, into a file of the same name; the imports only they
+used go with them.
+
+-- args --
+-from p -to p/q -decls Pair,Format
+-- in/go.mod --
+module example.com/m
+
+go 1.27
+-- in/p/util.go --
+// Package p stays.
+package p
+
+import (
+	"strconv"
+	"strings"
+)
+
+// Keep stays.
+func Keep() string { return strings.TrimSpace(Format(2)) }
+
+// Pair moves with its method.
+type Pair struct{ A, B int }
+
+// Double stays.
+func Double(x int) int { return x * 2 }
+
+// Format moves.
+func Format(x int) string { return strconv.Itoa(x * 2) }
+
+// Sum moves with Pair.
+func (p Pair) Sum() int { return p.A + p.B }
+-- in/r/r.go --
+// Package r uses p.
+package r
+
+import "example.com/m/p"
+
+// S is one.
+var S = p.Pair{A: 1, B: 2}.Sum() + len(p.Keep())
+-- out/go.mod --
+module example.com/m
+
+go 1.27
+-- out/p/util.go --
+// Package p stays.
+package p
+
+import (
+	"strings"
+
+	"example.com/m/p/q"
+)
+
+// Keep stays.
+func Keep() string { return strings.TrimSpace(q.Format(2)) }
+
+// Double stays.
+func Double(x int) int { return x * 2 }
+-- out/p/q/util.go --
+package q
+
+import "strconv"
+
+// Pair moves with its method.
+type Pair struct{ A, B int }
+
+// Format moves.
+func Format(x int) string { return strconv.Itoa(x * 2) }
+
+// Sum moves with Pair.
+func (p Pair) Sum() int { return p.A + p.B }
+-- out/r/r.go --
+// Package r uses p.
+package r
+
+import (
+	"example.com/m/p"
+	"example.com/m/p/q"
+)
+
+// S is one.
+var S = q.Pair{A: 1, B: 2}.Sum() + len(p.Keep())

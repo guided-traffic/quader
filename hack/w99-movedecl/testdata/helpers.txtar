@@ -1,0 +1,52 @@
+A test helper declared in a test file on the other side of the split cannot be qualified: no package imports a test file's
+declaration. It is reported, exported or not, in the package's own tests and in its external test package.
+
+-- args --
+-from p -to p/q -files moved*.go
+-- problems --
+p/moved_ext_test.go:9: fakeStore is declared in a test file on the other side of the split; copy it or move that file too
+p/moved_test.go:7: Guard is declared in a test file on the other side of the split; copy it or move that file too
+p/p_test.go:8: wait is declared in a test file on the other side of the split; copy it or move that file too
+-- in/go.mod --
+module example.com/m
+
+go 1.27
+-- in/p/p.go --
+// Package p stays.
+package p
+-- in/p/moved.go --
+package p
+
+// M moves.
+func M() int { return 1 }
+-- in/p/p_test.go --
+package p
+
+import "testing"
+
+// Guard is a helper of the tests that stay.
+const Guard = 3
+
+func TestStay(t *testing.T) { wait(t) }
+-- in/p/moved_test.go --
+package p
+
+import "testing"
+
+func wait(t *testing.T) { t.Helper() }
+
+func TestMoved(t *testing.T) { _ = M() + Guard }
+-- in/p/p_ext_test.go --
+package p_test
+
+type fakeStore struct{}
+-- in/p/moved_ext_test.go --
+package p_test
+
+import (
+	"testing"
+
+	"example.com/m/p"
+)
+
+func TestMovedExt(t *testing.T) { _, _ = fakeStore{}, p.M() }

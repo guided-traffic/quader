@@ -1,0 +1,199 @@
+Whole files move: their tests along, every use qualified, a name the target's package name would clash with gets a longer
+local name, a file no build configuration includes is rewritten from its syntax, and an import only the moved code used leaves.
+
+-- args --
+-from a -to a/sub -files moved*.go
+-- in/go.mod --
+module example.com/m
+
+go 1.27
+-- in/a/a.go --
+// Package a stays.
+package a
+
+import "strings"
+
+// Helper stays.
+func Helper() string { return strings.ToUpper("h") }
+
+// Stay uses what moves.
+func Stay() string {
+	m := NewMoved()
+	return m.Name + string(MovedKind) + Helper()
+}
+-- in/a/moved.go --
+package a
+
+import "strconv"
+
+// Kind is a kind.
+type Kind string
+
+// MovedKind is the one kind.
+const MovedKind Kind = "x"
+
+// Moved moves.
+type Moved struct{ Name string }
+
+// NewMoved makes one.
+func NewMoved() *Moved { return &Moved{Name: strconv.Itoa(1)} }
+
+// Label names it.
+func (m *Moved) Label() string { return m.Name + string(MovedKind) }
+-- in/a/moved_test.go --
+package a
+
+import "testing"
+
+func TestMoved(t *testing.T) {
+	if NewMoved().Label() != "1x" {
+		t.Fatal("label")
+	}
+}
+-- in/a/a_test.go --
+package a_test
+
+import (
+	"testing"
+
+	"example.com/m/a"
+)
+
+func TestStay(t *testing.T) {
+	if a.Stay() != "1xH" || a.NewMoved() == nil {
+		t.Fatal("stay")
+	}
+}
+-- in/b/b.go --
+// Package b uses both halves.
+package b
+
+import (
+	"fmt"
+
+	"example.com/m/a"
+)
+
+// Use names a local sub, which the target's name would clash with.
+func Use() string {
+	sub := a.NewMoved()
+	var k a.Kind = a.MovedKind
+	return fmt.Sprint(sub.Label(), k, a.Helper())
+}
+-- in/c/c.go --
+// Package c uses the moved half only.
+package c
+
+import "example.com/m/a"
+
+// M is one.
+var M = a.NewMoved()
+-- in/c/c_plan9.go --
+//go:build plan9
+
+package c
+
+import "example.com/m/a"
+
+// P is one, on an operating system no configuration loads.
+var P = a.NewMoved()
+-- out/a/a.go --
+// Package a stays.
+package a
+
+import (
+	"strings"
+
+	"example.com/m/a/sub"
+)
+
+// Helper stays.
+func Helper() string { return strings.ToUpper("h") }
+
+// Stay uses what moves.
+func Stay() string {
+	m := sub.NewMoved()
+	return m.Name + string(sub.MovedKind) + Helper()
+}
+-- out/a/sub/moved.go --
+package sub
+
+import "strconv"
+
+// Kind is a kind.
+type Kind string
+
+// MovedKind is the one kind.
+const MovedKind Kind = "x"
+
+// Moved moves.
+type Moved struct{ Name string }
+
+// NewMoved makes one.
+func NewMoved() *Moved { return &Moved{Name: strconv.Itoa(1)} }
+
+// Label names it.
+func (m *Moved) Label() string { return m.Name + string(MovedKind) }
+-- out/a/sub/moved_test.go --
+package sub
+
+import "testing"
+
+func TestMoved(t *testing.T) {
+	if NewMoved().Label() != "1x" {
+		t.Fatal("label")
+	}
+}
+-- out/a/a_test.go --
+package a_test
+
+import (
+	"testing"
+
+	"example.com/m/a"
+	"example.com/m/a/sub"
+)
+
+func TestStay(t *testing.T) {
+	if a.Stay() != "1xH" || sub.NewMoved() == nil {
+		t.Fatal("stay")
+	}
+}
+-- out/b/b.go --
+// Package b uses both halves.
+package b
+
+import (
+	"fmt"
+
+	"example.com/m/a"
+	asub "example.com/m/a/sub"
+)
+
+// Use names a local sub, which the target's name would clash with.
+func Use() string {
+	sub := asub.NewMoved()
+	var k asub.Kind = asub.MovedKind
+	return fmt.Sprint(sub.Label(), k, a.Helper())
+}
+-- out/c/c.go --
+// Package c uses the moved half only.
+package c
+
+import "example.com/m/a/sub"
+
+// M is one.
+var M = sub.NewMoved()
+-- out/c/c_plan9.go --
+//go:build plan9
+
+package c
+
+import "example.com/m/a/sub"
+
+// P is one, on an operating system no configuration loads.
+var P = sub.NewMoved()
+-- out/go.mod --
+module example.com/m
+
+go 1.27

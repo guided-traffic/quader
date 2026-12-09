@@ -1,0 +1,71 @@
+After the split each side may declare a test helper of its own under one name (the hand edit copied it): the
+from-package's uses of its own are left, and the run changes nothing and reports nothing.
+
+-- args --
+-from p -to p/q -files moved*.go
+-- in/go.mod --
+module example.com/m
+
+go 1.27
+-- in/p/p.go --
+// Package p stays.
+package p
+-- in/p/p_test.go --
+package p
+
+import "testing"
+
+const guard = 3
+
+func wait(t *testing.T) { t.Helper() }
+
+func TestStay(t *testing.T) { wait(t); _ = guard }
+-- in/p/q/moved.go --
+// Package q moved.
+package q
+
+// M moves.
+func M() int { return 1 }
+-- in/p/q/moved_test.go --
+package q
+
+import "testing"
+
+const guard = 3
+
+func wait(t *testing.T) { t.Helper() }
+
+func TestMoved(t *testing.T) { wait(t); _ = M() + guard }
+-- out/go.mod --
+module example.com/m
+
+go 1.27
+-- out/p/p.go --
+// Package p stays.
+package p
+-- out/p/p_test.go --
+package p
+
+import "testing"
+
+const guard = 3
+
+func wait(t *testing.T) { t.Helper() }
+
+func TestStay(t *testing.T) { wait(t); _ = guard }
+-- out/p/q/moved.go --
+// Package q moved.
+package q
+
+// M moves.
+func M() int { return 1 }
+-- out/p/q/moved_test.go --
+package q
+
+import "testing"
+
+const guard = 3
+
+func wait(t *testing.T) { t.Helper() }
+
+func TestMoved(t *testing.T) { wait(t); _ = M() + guard }

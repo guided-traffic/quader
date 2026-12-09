@@ -1,0 +1,49 @@
+What the tool cannot rewrite it reports and leaves: an unexported name, field or method used across the split, and a
+declaration group of which only some names move. The result does not build; the hand edit does.
+
+-- args --
+-from p -to p/q -files moved.go -decls One
+-- problems --
+p/moved.go:6: helper is unexported and used across the split
+p/moved.go:9: bump is unexported and used across the split
+p/moved.go:9: n is unexported and used across the split
+p/p.go:16: secret is unexported and used across the split
+p/p.go:19: a declaration group holds [One Two], of which only some move; split the group
+-- in/go.mod --
+module example.com/m
+
+go 1.27
+-- in/p/p.go --
+// Package p stays.
+package p
+
+func helper() int { return 1 }
+
+// Counter stays.
+type Counter struct{ n int }
+
+func (c *Counter) bump() { c.n++ }
+
+// Use uses the moved half.
+func Use() int {
+	var c Counter
+	c.bump()
+	m := Moved{}
+	return m.secret + c.n
+}
+
+const (
+	// One is asked to move, Two is not.
+	One = 1
+	Two = 2
+)
+-- in/p/moved.go --
+package p
+
+// Moved moves.
+type Moved struct{ secret int }
+
+func newMoved() Moved { return Moved{secret: helper()} }
+
+// Count uses the counter's internals.
+func Count(c *Counter) int { c.bump(); return c.n }

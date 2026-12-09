@@ -1,0 +1,77 @@
+-wrap wraps the value of a field in every composite literal of a type in a call of the to-package's function, once: a value
+wrapped already, or one whose type is the function's result (a variable that holds a built stage), is left, and a literal in
+a file of the from-package that stays is left to the hand edit.
+
+-- args --
+-from p -to p/q -files stage.go -wrap p.Chain.Auth=Stage
+-- in/go.mod --
+module example.com/m
+
+go 1.27
+-- in/p/p.go --
+// Package p stays.
+package p
+
+// Chain runs a stage.
+type Chain struct{ Auth any }
+
+// Default is the chain of the package itself.
+var Default = Chain{Auth: func() int { return 0 }}
+-- in/p/stage.go --
+package p
+
+// Stage builds the stage.
+func Stage(f func() int) func() string { return func() string { return string(rune('0' + f())) } }
+-- in/r/r.go --
+// Package r builds chains.
+package r
+
+import "example.com/m/p"
+
+func one() int { return 1 }
+
+var built = p.Stage(one)
+
+// A, B and C are chains; the stages of B and C are built already.
+var (
+	A = p.Chain{Auth: one}
+	B = &p.Chain{Auth: p.Stage(one)}
+	C = p.Chain{Auth: built}
+)
+-- out/go.mod --
+module example.com/m
+
+go 1.27
+-- out/p/p.go --
+// Package p stays.
+package p
+
+// Chain runs a stage.
+type Chain struct{ Auth any }
+
+// Default is the chain of the package itself.
+var Default = Chain{Auth: func() int { return 0 }}
+-- out/p/q/stage.go --
+package q
+
+// Stage builds the stage.
+func Stage(f func() int) func() string { return func() string { return string(rune('0' + f())) } }
+-- out/r/r.go --
+// Package r builds chains.
+package r
+
+import (
+	"example.com/m/p"
+	"example.com/m/p/q"
+)
+
+func one() int { return 1 }
+
+var built = q.Stage(one)
+
+// A, B and C are chains; the stages of B and C are built already.
+var (
+	A = p.Chain{Auth: q.Stage(one)}
+	B = &p.Chain{Auth: q.Stage(one)}
+	C = p.Chain{Auth: built}
+)

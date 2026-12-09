@@ -1,0 +1,55 @@
+The moved code uses what stays: its uses are qualified with the from-package, under a longer local name where a receiver
+shadows the package's own.
+
+-- args --
+-from p -to p/q -files moved.go
+-- in/go.mod --
+module example.com/m
+
+go 1.27
+-- in/p/p.go --
+// Package p stays.
+package p
+
+// Double stays.
+func Double(x int) int { return x * 2 }
+
+// Unit stays.
+type Unit int
+-- in/p/moved.go --
+package p
+
+// Pair moves.
+type Pair struct{ A, B Unit }
+
+// Twice doubles a.
+func Twice(a int) int { return Double(a) }
+
+// Sum doubles, under a receiver named as the package.
+func (p Pair) Sum() int { return Double(int(p.A + p.B)) }
+-- out/go.mod --
+module example.com/m
+
+go 1.27
+-- out/p/p.go --
+// Package p stays.
+package p
+
+// Double stays.
+func Double(x int) int { return x * 2 }
+
+// Unit stays.
+type Unit int
+-- out/p/q/moved.go --
+package q
+
+import ppkg "example.com/m/p"
+
+// Pair moves.
+type Pair struct{ A, B ppkg.Unit }
+
+// Twice doubles a.
+func Twice(a int) int { return ppkg.Double(a) }
+
+// Sum doubles, under a receiver named as the package.
+func (p Pair) Sum() int { return ppkg.Double(int(p.A + p.B)) }

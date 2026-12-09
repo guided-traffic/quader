@@ -1,0 +1,82 @@
+A moved type whose name would stutter in the to-package takes a shorter one by -export: the declaration, its doc comment's
+first word, every use (an embedded field's name, in a selector and a literal's key, included) and the mentions in comments,
+qualified or as a doc link of the to-package.
+
+-- args --
+-from p -to p/object -files objects.go -export ObjectInfo=Info,ObjectStore=Store
+-- in/go.mod --
+module example.com/m
+
+go 1.27
+-- in/p/p.go --
+// Package p stays.
+package p
+
+// Size reads the size of what s holds.
+func Size(s ObjectStore) int { return s.Head().Size }
+
+type wrapped struct{ ObjectStore }
+
+// Wrap wraps s.
+func Wrap(s ObjectStore) int { w := wrapped{ObjectStore: s}; return w.ObjectStore.Head().Size }
+-- in/p/objects.go --
+package p
+
+// ObjectInfo describes an object.
+type ObjectInfo struct{ Size int }
+
+// ObjectStore stores. It returns an [ObjectInfo].
+type ObjectStore interface{ Head() ObjectInfo }
+-- in/b/b.go --
+// Package b uses the port.
+package b
+
+import "example.com/m/p"
+
+// B holds a [p.ObjectStore].
+var B p.ObjectStore
+
+// C embeds the port.
+type C struct{ *p.ObjectInfo }
+
+// Size reads the embedded field.
+func (c C) Size() int { return c.ObjectInfo.Size }
+-- out/go.mod --
+module example.com/m
+
+go 1.27
+-- out/p/p.go --
+// Package p stays.
+package p
+
+import "example.com/m/p/object"
+
+// Size reads the size of what s holds.
+func Size(s object.Store) int { return s.Head().Size }
+
+type wrapped struct{ object.Store }
+
+// Wrap wraps s.
+func Wrap(s object.Store) int { w := wrapped{Store: s}; return w.Store.Head().Size }
+-- out/p/object/objects.go --
+package object
+
+// Info describes an object.
+type Info struct{ Size int }
+
+// Store stores. It returns an [Info].
+type Store interface{ Head() Info }
+-- out/b/b.go --
+// Package b uses the port.
+package b
+
+import "example.com/m/p/object"
+
+// B holds a [object.Store].
+var B object.Store
+
+// C embeds the port.
+type C struct{ *object.Info }
+
+// Size reads the embedded field.
+func (c C) Size() int { return c.Info.Size }

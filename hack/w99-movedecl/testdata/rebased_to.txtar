@@ -1,0 +1,43 @@
+A branch that predates the split, rebased onto it, added to a moved file a use of a name that stays, unqualified as it was
+before the split. A run qualifies it with the from-package.
+
+-- args --
+-from a -to a/sub -files moved*.go
+-- in/go.mod --
+module example.com/m
+
+go 1.27
+-- in/a/a.go --
+// Package a stays.
+package a
+
+// Helper stays.
+func Helper() string { return "h" }
+-- in/a/sub/moved.go --
+package sub
+
+// Moved moved.
+type Moved struct{ Name string }
+
+// Twice came with the branch and uses a name that stays as it did before the split.
+func Twice() string { return Moved{}.Name + Helper() }
+-- out/go.mod --
+module example.com/m
+
+go 1.27
+-- out/a/a.go --
+// Package a stays.
+package a
+
+// Helper stays.
+func Helper() string { return "h" }
+-- out/a/sub/moved.go --
+package sub
+
+import "example.com/m/a"
+
+// Moved moved.
+type Moved struct{ Name string }
+
+// Twice came with the branch and uses a name that stays as it did before the split.
+func Twice() string { return Moved{}.Name + a.Helper() }

@@ -1,0 +1,47 @@
+A comment that names a moved name through the from-package is rewritten in every Go file of the module, also in one that
+imports neither package; a name that stays, a string and the code are left.
+
+-- args --
+-from a -to a/sub -files moved*.go
+-- in/go.mod --
+module example.com/m
+
+go 1.27
+-- in/a/a.go --
+// Package a stays.
+package a
+
+// Stays stays.
+func Stays() {}
+-- in/a/moved.go --
+package a
+
+// Moved moves.
+func Moved() {}
+-- in/b/b.go --
+// Package b names a.Moved and example.com/m/a.Moved in its comments; a.Stays stays.
+package b
+
+// Doc is "a.Moved" in a string, which is code.
+const Doc = "a.Moved" // *a.Moved, once more
+-- out/go.mod --
+module example.com/m
+
+go 1.27
+-- out/a/a.go --
+// Package a stays.
+package a
+
+// Stays stays.
+func Stays() {}
+-- out/a/sub/moved.go --
+package sub
+
+// Moved moves.
+func Moved() {}
+-- out/b/b.go --
+// Package b names sub.Moved and example.com/m/a/sub.Moved in its comments; a.Stays stays.
+package b
+
+// Doc is "sub.Moved" in a string, which is code.
+const Doc = "a.Moved" // *sub.Moved, once more

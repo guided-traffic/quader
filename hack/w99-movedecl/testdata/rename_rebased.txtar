@@ -1,0 +1,73 @@
+A branch rebased onto a split that renamed a moved type: its uses of the old name, through the from-package, unqualified in
+it and in the to-package, and in comments, take the to-package's new name.
+
+-- args --
+-from p -to p/object -files objects.go -export ObjectInfo=Info,ObjectStore=Store
+-- in/go.mod --
+module example.com/m
+
+go 1.27
+-- in/p/p.go --
+// Package p stays.
+package p
+-- in/p/added.go --
+package p
+
+// Size came with the branch and reads the size of what s holds.
+func Size(s ObjectStore) int { return s.Head().Size }
+-- in/p/object/objects.go --
+package object
+
+// Info describes an object.
+type Info struct{ Size int }
+
+// Store stores. It returns an [Info].
+type Store interface{ Head() Info }
+-- in/p/object/zero.go --
+package object
+
+// Zero came with the branch: an [ObjectInfo] of nothing.
+var Zero = ObjectInfo{}
+-- in/b/b.go --
+// Package b came with the branch.
+package b
+
+import "example.com/m/p"
+
+// B holds a [p.ObjectStore].
+var B p.ObjectStore
+-- out/go.mod --
+module example.com/m
+
+go 1.27
+-- out/p/p.go --
+// Package p stays.
+package p
+-- out/p/added.go --
+package p
+
+import "example.com/m/p/object"
+
+// Size came with the branch and reads the size of what s holds.
+func Size(s object.Store) int { return s.Head().Size }
+-- out/p/object/objects.go --
+package object
+
+// Info describes an object.
+type Info struct{ Size int }
+
+// Store stores. It returns an [Info].
+type Store interface{ Head() Info }
+-- out/p/object/zero.go --
+package object
+
+// Zero came with the branch: an [Info] of nothing.
+var Zero = Info{}
+-- out/b/b.go --
+// Package b came with the branch.
+package b
+
+import "example.com/m/p/object"
+
+// B holds a [object.Store].
+var B object.Store
