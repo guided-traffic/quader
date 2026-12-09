@@ -14175,6 +14175,29 @@ like the UI's placeholder it makes the harness's start independent of what a che
 (integration, `testenv`, about 2 s with its drain cases, one picture of 7 bytes): a replica without `Docs` publishes no file at all, one
 with a named picture serves it and publishes it once; [build-and-test.md](../developer/build-and-test.md#the-in-process-harness).
 
+### Q-ARCH-1084 · The integration areas keep one installation per test: no case runner
+
+Status: **Decided by the development agent** (step 2 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+stands until the owner objects.
+
+Context: since [Q-ARCH-1083](#q-arch-1083--a-replica-of-the-in-process-harness-publishes-no-documentation-files-unless-its-test-names-them)
+an installation of the harness costs about 0.2 s locally and about 0.6 s on a runner. A case runner would start one installation per
+area and run its cases as subtests of it. The shards after the fix took 25.1 / 28.4 / 34.6 / 23.2 and 25.2 / 22.4 / 34.9 / 19.1 minutes
+(a / b / c / d), against a peak of 40.4 and 31.2 at the longest before the regression; shard c's growth since then is areas that start
+no replica ([test-cost.md](../developer/test-cost.md#15-the-harness-regression-of-2026-11-29-2026-12-09)).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) One installation per test, as now (chosen) | Nothing changes | Every test starts from a clean installation; the order of cases means nothing | About 550 runner seconds per push stay spent (computed from the per-installation cost and the number of tests that start one) |
+| (b) A case runner for the areas whose cases share nothing | One installation per area, its cases as subtests | About 550 runner seconds per push, at most about 2.5 minutes of a shard | Cases share stub modes, warm caches and unscoped counts of `audit_event` or `job`: each area needs proof that none of its cases reads what another left, and a later case can break that proof by its order |
+
+**Choice:** (a). **Rationale:** the shards' sum is back at its level before the regression, the longest shard is 8.6 minutes below the
+cut of [Q-ARCH-565](#q-arch-565--the-integration-tests-run-in-four-shards-the-fourth-takes-the-virtual-areas-and-the-security-checks),
+and what it gained is tests, not installations. The development agent revisits this when an installation costs more than 1 s on a runner
+again or a shard's time is mostly installations.
+
+**Applied:** nothing changes in the harness.
+
 ## What this does not cover
 
 

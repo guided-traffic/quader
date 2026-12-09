@@ -1480,6 +1480,14 @@ pictures today), about 400 s each. A runner paid about three times the local sec
 0.33 s, least test 0.86 against 0.25), so an installation is about 0.6 s there; the load column shows how the pictures' cost grew with a
 busy host, as on a runner with neighbours.
 
+**After the fix** [V], the shards' wall minutes a / b / c / d: before the regression 29.8 / 24.6 / 31.2 / 26.7 (46220007751, c and d
+red); with it 40.3 / 30.3 / 34.2 / 38.7 (48059287629) and 31.5 / 32.0 / 40.4 / 37.0 (48101138318); after it 25.1 / 28.4 / 34.6 / 23.2
+(48280380299) and 25.2 / 22.4 / 34.9 / 19.1 (48284849502). Shard c's package seconds went from 1,557 at `fe490c883` to 1,750: the
+areas that start replicas fell (`ociremote` −15 s, `api` −12, `bastion` −12, `debremote` −8, `ansibleremote` −7) and the ones the
+regression did not touch grew with their tests (`postgres` +89 s, `blob` +40, `backup` +36, `bastionreg` +21, `oci` +20 since it moved
+into the shard). The case runner this section's numbers would have paid for is not built,
+[Q-ARCH-1084](../spec/architecture.md#q-arch-1084--the-integration-areas-keep-one-installation-per-test-no-case-runner).
+
 ## 16. Cases removed after the measurement: the OCI areas (2026-12-09)
 
 The OCI areas' integration tests whose behaviour a unit test, the format contract's kit or the shared `oci` area already shows once are

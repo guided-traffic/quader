@@ -26,7 +26,7 @@ are those of Test and Release 48059287629 (green, 2026-12-08) unless a run is na
 Where the minutes are:
 - **A regression of the test harness**: since 2026-11-29 every integration test that starts a replica costs about 2 s more than
   before (median of `ansiblelocal` 0.80 → 2.73 s between `51e0607a5` and `7df934834`; the four shards +1,637 s in one step; tests
-  without a replica stayed at 0.10 s). Cause and fix: step 2.
+  without a replica stayed at 0.10 s). Cause and fix: Q-ARCH-1083, done (the shards' times in test-cost.md section 15).
 - **Repeats in the formats' integration areas**: of 521 tests (2,236 s) in the 14 areas of npm, NuGet, OCI, Debian and Ansible, about
   514 s are removable today because a kit check, a shared area or a unit test already shows them; about 190 s more move with new kit
   checks [V per test, read against its cover].
@@ -59,21 +59,6 @@ states (`87291e6d9`, `be0bcaa58`); `fetch.sh` without GNU `timeout` (`22140f970`
 
 **Done when** three pushes in a row and two nightlies in a row are green, counted from the push that carries these commits, or a
 red one has a cause outside the repository written down.
-
-### Step 2 · The harness regression of 2026-11-29 — fixed 2026-12-09, the CI numbers and the case runner open
-
-Cause [V]: since `c398d5aae` every harness replica published the documentation's pictures into its new installation's store before
-it turned ready, 120 pictures at the end. `81caddb1d` keeps them out of the harness (Q-ARCH-1083; locally `debkeys` 0.70 → 0.28 s
-per test). Open:
-- the shards' times of the push that carries `81caddb1d` (Test and Release 48266648520 [V]): a 30.1 min, b 21.6, d 25.9,
-  against 40.3 / 30.3 / 38.7 in 48059287629 and 31.5 / 32.0 / 37.0 in 48101138318; c was red (two flakes, open.md §3) and
-  runs again. One run: the next pushes confirm it;
-- then **the case runner** (one installation per area, its cases as subtests), decided on those numbers and recorded in the spec. It
-  is built only for areas whose cases share nothing and only if the new per-test floor makes it worth more than its constraints
-  (shared stub modes, warm caches, unscoped counts of `audit_event` or `job`). The local estimate after the fix is about 550
-  runner-s per push in all [I]; the recommendation is not to build it now.
-
-**Done when** the shards' green max falls back by the regression's size and the case runner is decided.
 
 ### Step 3 · The kit move: what the formats' areas repeat (about 18 builder-days, packages in parallel)
 
