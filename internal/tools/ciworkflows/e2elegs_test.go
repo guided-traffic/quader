@@ -3,6 +3,7 @@ package ciworkflows
 import (
 	"bytes"
 	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -519,28 +520,14 @@ func TestEveryRegisteredFormatHasAnE2ELeg(t *testing.T) {
 	}
 }
 
-// Every format's set runs in the nightly, in a job that latency waits for (owner, 2026-11-20: what only another format's client
-// shows of a change of shared code is found there).
+// Every format's set runs in the nightly (owner, 2026-11-20: what only another format's client shows of a change of shared code is
+// found there); TestThePerfJobsStartAfterEveryLane holds that latency waits for it on the large class.
 func TestEveryFormatSetRunsInTheNightly(t *testing.T) {
 	t.Parallel()
 	w := loadWorkflows(t)["performance.yml"]
-	latency := w.Jobs["latency"]
-	var waits []string
-	if err := latency.Needs.Decode(&waits); err != nil {
-		t.Fatalf("the needs of latency: %v", err)
-	}
 	for _, set := range e2eFormats {
-		found := ""
-		for name, j := range w.Jobs {
-			if slices.Contains(setsOfJob(j), set) {
-				found = name
-			}
-		}
-		switch {
-		case found == "":
+		if !slices.ContainsFunc(slices.Collect(maps.Values(w.Jobs)), func(j job) bool { return slices.Contains(setsOfJob(j), set) }) {
 			t.Errorf("no job of performance.yml runs the set %s", set)
-		case !slices.Contains(waits, found):
-			t.Errorf("latency does not wait for %s, which runs the set %s", found, set)
 		}
 	}
 }

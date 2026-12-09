@@ -839,22 +839,25 @@ The large legs run in three lanes, so at most three of them are active at once, 
 ([Q-ARCH-431](../spec/architecture.md#q-arch-431--how-many-large-legs-of-the-nightly-run-start-at-once-and-in-what-order)):
 lane 1 is `npm-ha`, `ha-suite`, `ha-faults` then `ha-pooler` (job `e2e-npm`, one leg at a time, [Q-HA-250](../spec/ha-and-helm.md#q-ha-250--where-the-scenarios-of-e510-run-and-in-which-lane)) then `nuget-ha`, `drain-load-b`, `-c`, `-e` and `cold-crash` (job `e2e-nuget`, one leg at a time); lane 2 is `drain-roles` then
 `failover` (job `e2e`) then `npm-ha-soak`, then `e2e-edge`, then `drain-load-pooler` (job `e2e-drain-pooler`); lane 3 is the job `e2e-vuln` (its `vuln-pooler` leg; its GitHub-hosted legs run beside the lanes), then
-`backup`, then `oci-long`, then the formats' sets `oci`, `deb`, `ansible` and `npm` (jobs `format-oci` to `format-npm`, Q-ARCH-545). From the job
-times of the nightly 44625277245 and of Test and Release 44693590111 the lanes hold about 244, 133 and 52 minutes of legs before the formats'
-sets and 244, 133 and 121 after them: the 68 minutes the four sets add (oci 16, deb 12, ansible 16, npm 24) end lane 3 before lane 1, so the
-night is not longer; with `format-nuget` (22, GitHub-hosted) the night costs about 91 runner minutes more. About 230 minutes of lanes 2 and 3
-stay free below lane 1: the sets of about 13 more formats of the mean size (18 minutes) fit before a night grows. Not measured yet: a night
-with the formats' sets. Each lane job waits for its predecessor with `!cancelled()`,
+`backup`, then `oci-long`, then the formats' sets `oci`, `deb`, `ansible` and `npm` (jobs `format-oci` to `format-npm`, Q-ARCH-545). In the nightlies
+47638922542 and 48069772257 the lanes held 260, 130 and 151 minutes (lane 3 with the four sets' 70), and a night took 284 and 287
+minutes. A new format's set is one job appended to the lane that ends first; a lane with a format's set ends no later than the longest
+lane without one, so a format adds runner minutes and no wall time to a night. The minutes of every lane job are written in
+`nightlyMinutes` of [lanes_test.go](../../internal/tools/ciworkflows/lanes_test.go), whose tests fail for a fourth lane, a lane job
+without its minutes, and a lane that a format's set makes the longest: room for the sets of about 14 formats of the mean size
+([Q-ARCH-545](../spec/architecture.md#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)).
+Each lane job waits for its predecessor with `!cancelled()`,
 so an unselected or failed leg does not stop its lane. Every leg that loads a clients image also waits for the job `client-images`
 (seven rows: npm and NuGet on both runner kinds, OCI, APT and Ansible on `self-hosted`), which runs beside the job `image` at the
 start: a lookup of about a minute per row on a hit, one build per set and kind on a miss (Q-ARCH-638), so no two legs of a night build
 the same image. The estimate, from the durations of run 42571414393 (measured under six-way contention): the lanes took
 about 87, 82 and 86 minutes, against 58 minutes for the kind legs before the change; `drain-load-b`, `-c` and `-e` (variants B, C and E of R-HA-059 under the full load, about 35 minutes each) and `drain-load-pooler` (variant D, about 25) add to lanes 1 and 2 ([Q-HA-242](../spec/ha-and-helm.md#q-ha-242--the-variants-under-the-full-load-run-in-the-nightly-in-five-legs); both estimated, not measured). Not measured yet: the wall time in this order.
-The perf jobs start after all of the kind legs have finished: `latency` (P-13 and P-14) after every kind job (`e2e-oci` and the five
-`format-*` jobs among them since 2026-11-20; `e2e-oci` was missing from the list before, so `latency` could start beside `oci-long`), and `vuln-perf` after
-`latency` ([Q-ARCH-325](../spec/architecture.md#q-arch-325--where-do-the-perf-jobs-run-relative-to-the-kind-legs)). So neither perf job shares the large VM with a kind cluster of this
+The perf jobs start after all of the large legs have finished: `latency` (P-13 and P-14) after the last job of each lane, which
+waits for the rest of its lane, and `vuln-perf` after `latency`
+([Q-ARCH-325](../spec/architecture.md#q-arch-325--where-do-the-perf-jobs-run-relative-to-the-kind-legs)). So neither perf job shares the large VM with a kind cluster of this
 workflow or with the other perf job (a Test and Release run that starts meanwhile can still share it). The cost is wall time: in run 42126196109 the two jobs took 5 min 17 s and 7 min 22 s, so a nightly ends about 13 minutes after its longest kind
-leg. Not measured yet: the wall time of a whole nightly in this order, and the V-4 and V-7b results under it.
+leg; in the nightlies 47638922542 and 48069772257 they took 10 and 8 minutes, and the night ended 20 and 22 minutes after lane 1. Not read
+yet: the V-4 and V-7b results under this order.
 
 The longest kind leg is `e2e-bastion (bastion-long)`: the Bastion's drain, its floods and its failure suite (a replica lost on either backend, the main installation failing over, a rolling upgrade of either side; [Q-BAS-142](../spec/bastion.md#q-bas-142--the-failure-suite-runs-one-load-with-a-miss-loop-and-one-fault-after-the-other)) take about 80 minutes of tests, so its `make e2e` step has 120 minutes and `QUADER_E2E_TIMEOUT=110m`, and the job 180 minutes; the other legs keep 80 and 90.
 

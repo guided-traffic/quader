@@ -10967,6 +10967,7 @@ Context: The jobs `latency` (P-13 and P-14) and `vuln-perf` (R-VULN-028, V-1 to 
 **Rationale:** The one load that is ours and under our control is the neighbour of the perf job, and (a) removes it. It does not claim to remove the variance of the VM. In 42126196109 `vuln-perf` ran beside the other large legs and missed V-4 (9.7 ms) and V-7b (340 ms). In the two hosted runs it ran beside no job of ours and still missed V-4 in one of two runs, so the data does not show that our neighbours are the whole cause. Verified: actionlint passes; the `needs` lists of both perf jobs name all nine kind jobs, the new `e2e-upgrade` among them. Not verified: the wall time of the new order and the V-4 result under it (no nightly run has them yet), and whether a Test and Release run or another repository of the organisation shares the large VM at the same time; the order removes this workflow's clusters from the perf jobs' neighbours and nothing else. Revisit after five nightly runs in the new order: if V-4 or V-7b still misses in each of them on large, the bound is read against the reference environment ([H-491](../security/vulnerability-scanning.md#h-491--the-performance-run-is-not-the-reference-environment)) or option (e) is asked of the owner; if the perf jobs pass in all of them, (a) stays.
 
 **Applied in the spec:** none (CI wiring). Code: [performance.yml](../../.github/workflows/performance.yml) (jobs `latency` and `vuln-perf`). Elsewhere: [releasing.md](../developer/releasing.md#ha-and-performance-nightly), [Q-VULN-57](vulnerability-scanning.md#q-vuln-57--the-performance-run-is-a-test-package-on-the-integration-stack-gated-and-reported-by-the-nightly-workflow).
+Since 2026-12-09 they wait for the large legs alone, through the last job of each lane ([Q-ARCH-545](#q-arch-545--the-formats-sets-run-in-lane-3-of-the-nightly-and-nuget-outside-the-lanes)).
 
 ### Q-ARCH-326 · Which runner class runs which leg? The runner review of the nightly run
 
@@ -13031,6 +13032,19 @@ for them (and for `e2e-oci`, which was missing from their needs). About 230 minu
 more formats of the mean size before a night grows.
 
 **Applied:** [performance.yml](../../.github/workflows/performance.yml); [releasing.md](../developer/releasing.md#order-and-wall-time).
+
+**Revisited** on 2026-12-09 (step 4.4 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)), so that the lanes
+grow by a rule. **Measured** [the nightlies 47638922542 and 48069772257, a lane job from its first leg's start to its last leg's end, the
+longer of the two, minutes]: lane 1 holds 260 (`e2e-npm` 150, `e2e-nuget` 110), lane 2 130, lane 3 151, of which the four formats' sets
+70 (oci 20, deb 11, ansible 15, npm 24); a night took 284 and 287 minutes. **Rule:** a format's set is one job appended to the lane
+that ends first by these minutes; a lane that runs a format's set ends no later than the longest lane without one, so a format adds
+runner minutes to a night and no wall time, and that is the night's budget. `latency` needs the last job of each lane and `vuln-perf`
+needs `latency`, so a new format's job enters no list of theirs; the GitHub-hosted legs (`format-nuget` among them) share no node with
+a perf job, which was Q-ARCH-325's reason, and are no longer waited for. Held by `TestTheNightlyRunsItsLargeLegsInThreeLanes` (three
+chains, every lane job with its minutes in `nightlyMinutes`), `TestAFormatsSetLengthensNoNight` and `TestThePerfJobsStartAfterEveryLane`
+([lanes_test.go](../../internal/tools/ciworkflows/lanes_test.go)). Room at these numbers: 130 minutes in lane 2 and 109 in lane 3, the
+sets of about 14 formats of the mean size (17 minutes); the test fails for the next one after that, and a fourth lane is the size of
+the owner's pool of large runners.
 
 ### Q-ARCH-550 · The scanner starts without the infrastructure at the unit tier
 

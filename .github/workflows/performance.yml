@@ -53,8 +53,9 @@
 # (one per worker node of the class: three nodes of 16 CPUs, a kind leg about 12 cores). Lane 1: e2e-npm (npm-ha, then ha-suite, ha-faults and ha-pooler; Q-HA-250),
 # then e2e-nuget (nuget-ha, drain-load-b, -c, -e, cold-crash). Lane 2: e2e (drain-roles, then failover), then npm-ha-soak, then e2e-edge, then e2e-drain-pooler. Lane 3: e2e-vuln (its large leg vuln-pooler, the
 # GitHub-hosted legs are not in the lanes), then e2e-backup, e2e-oci, then the formats' sets format-oci, format-deb, format-ansible and
-# format-npm (Q-ARCH-545: about 68 minutes of legs that end lane 3 at about 121 minutes, below lane 1's 244, so the night is not longer;
-# format-nuget is GitHub-hosted and outside the lanes). Each lane job
+# format-npm (Q-ARCH-545: a format's set is appended to the lane that ends first and makes no lane longer than lane 1; the minutes of
+# every lane job are in nightlyMinutes of internal/tools/ciworkflows/lanes_test.go; format-nuget is GitHub-hosted and outside the
+# lanes). Each lane job
 # needs its predecessor with `!cancelled()`, so a leg the dispatch does not select, or a failed one, does not stop the lane.
 # Every kind leg also needs the job image, whose Quader image it loads instead of building one (Q-ARCH-522).
 name: HA and Performance (nightly)
@@ -432,11 +433,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Q-ARCH-325: the perf jobs start after every kind leg has finished (!cancelled() lets them run when a leg failed), and vuln-perf
-  # after latency, so that no perf job shares the large VM with another job of this workflow or with the other perf job.
+  # Q-ARCH-325: the perf jobs start after every large leg has finished (!cancelled() lets them run when a leg failed), and vuln-perf
+  # after latency, so that no perf job shares the large class with another job of this workflow or with the other perf job. latency
+  # needs the last job of each lane, which needs the rest of its lane (Q-ARCH-545); the GitHub-hosted legs share no node with it.
   latency:
     name: Latency
-    needs: [e2e, e2e-npm, npm-ha-soak, e2e-nuget, e2e-drain-pooler, e2e-ci, e2e-bastion, e2e-vuln, e2e-backup, e2e-oci, e2e-edge, e2e-alerts, e2e-upgrade, format-oci, format-deb, format-ansible, format-npm, format-nuget]
+    needs: [e2e-nuget, e2e-drain-pooler, format-npm]
     if: ${{ !cancelled() && (!inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',latency,')) }}
     runs-on: large
     timeout-minutes: 45
@@ -536,7 +538,7 @@ jobs:
   # QUADER_PERF_GATE=1 makes a value above its target fail the job; a failed job opens an issue that lists the misses.
   vuln-perf:
     name: Vulnerability scanning performance
-    needs: [e2e, e2e-npm, npm-ha-soak, e2e-nuget, e2e-drain-pooler, e2e-ci, e2e-bastion, e2e-vuln, e2e-backup, e2e-oci, e2e-edge, e2e-alerts, e2e-upgrade, format-oci, format-deb, format-ansible, format-npm, format-nuget, latency]
+    needs: [latency]
     if: ${{ !cancelled() && (!inputs.sets || contains(inputs.sets, ' ') || contains(format(',{0},', inputs.sets), ',vuln-perf,')) }}
     runs-on: large
     timeout-minutes: 150
@@ -1926,9 +1928,9 @@ jobs:
   # another format's client shows of a change of shared code is found here. Each job is the leg of Test and Release (job e2e-<format>
   # there) with select-leg in front, under the same set, budgets and artifact names, so that the coverage evidence of a push that
   # skipped a format's leg carries the newest report of that set from either workflow (tools/fetch-e2e-reports.sh). The four legs
-  # on the large class run in lane 3 (Q-ARCH-431) after oci-long, one after the other, about 68 minutes of legs (oci 16, deb 12,
-  # ansible 16, npm 24 in Test and Release 44693590111), which ends lane 3 at about 121 minutes, still below lane 1's 244: they
-  # add no wall time to the night. The NuGet set runs on a GitHub-hosted runner, as in Test and Release (the 2.3 GB clients image),
+  # on the large class run in lane 3 (Q-ARCH-431) after oci-long, one after the other, 70 minutes of legs (oci 20, deb 11, ansible
+  # 15, npm 24 in the nightlies of 2026-12-06 and 2026-12-08), which end lane 3 at 151 minutes, below lane 1's 260: they add no
+  # wall time to the night (TestAFormatsSetLengthensNoNight). The NuGet set runs on a GitHub-hosted runner, as in Test and Release (the 2.3 GB clients image),
   # outside the lanes. A dispatch names them by set (-f sets=npm,oci) or by job key (format-npm).
   # Lane 3 (Q-ARCH-431): after e2e-oci, whatever its result.
   format-oci:
