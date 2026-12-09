@@ -211,7 +211,7 @@ flowchart LR
 | [00209_runtime_end_of_life.sql](../../internal/meta/postgres/migrations/00209_runtime_end_of_life.sql), [00218_runtime_eol_codename.sql](../../internal/meta/postgres/migrations/00218_runtime_eol_codename.sql) | `runtime_eol_line` (with its `codename` since 00218), `vuln_source_state.ended_digest`, `package_runtimes`, `package_runtime_reads`, the statement trigger that makes a package due when its versions' runtimes change |
 
 A format added later whose versions declare a runtime: an extractor and its `RuntimeSource` in `internal/formatdata/<id>` with one unit
-case, `Put` beside `dependents.Put`, its entry in the `runtimes.Fill` of `startRemoteDescribe`, its row in `runtimes.declarations` and in
+case, `Put` beside `dependents.Put`, its entry in `runtimeSources()` of `startRemoteDescribe`'s file (held by `TestR_VULN_038_EveryFormatThatDeclaresRuntimesHasItsSource`), its row in `runtimes.declarations` and in
 `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` ([formats/all](../../internal/formats/all/runtimes_test.go)); a runtime
 the table does not know adds its row to `runtimeeol.products` and one case of `TestR_VULN_038_TheVerdictOnARuntime`.
 

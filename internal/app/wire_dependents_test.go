@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats"
 	_ "github.com/guided-traffic/quader/internal/formats/all" // the formats the replica registers
+	"github.com/guided-traffic/quader/internal/packages/runtimes"
 )
 
 // TestR_API_086_EveryFormatWithDependenciesHasItsRangeAndItsSource: a format declares that its versions name dependencies once, by
@@ -27,5 +28,13 @@ func TestR_API_086_EveryFormatWithDependenciesHasItsRangeAndItsSource(t *testing
 	}
 	if len(declared) == 0 {
 		t.Fatal("no format declares DependencyRanges")
+	}
+}
+
+// TestR_VULN_038_EveryFormatThatDeclaresRuntimesHasItsSource: the task describe fills the runtimes of exactly the formats whose versions
+// declare one in the table of internal/packages/runtimes, so a new format's declarations reach the versions stored before them.
+func TestR_VULN_038_EveryFormatThatDeclaresRuntimesHasItsSource(t *testing.T) {
+	if wired := slices.Sorted(maps.Keys(runtimeSources())); !slices.Equal(wired, runtimes.Formats()) {
+		t.Fatalf("formats that declare runtimes %v, formats with a runtimes.Source %v: the two are one list", runtimes.Formats(), wired)
 	}
 }

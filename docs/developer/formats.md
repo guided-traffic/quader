@@ -765,7 +765,7 @@ and writes its row there.
    A route of kind `Upload` must not accept a write to a path that `Classify` marks computed (`Register` refuses it, R-ARCH-012); a change of rows that no client uploaded, such as a dist-tag, is an `Admin` route.
    A format whose versions declare a runtime (a range of a language runtime, a target framework, a required tool version) writes it where
    the version's facts are written: an extractor `Runtimes` and its `RuntimeSource` in `internal/formatdata/<id>` with one unit case,
-   `runtimes.Put` beside `dependents.Put`, its entry in the `runtimes.Fill` of `startRemoteDescribe`, and its row in
+   `runtimes.Put` beside `dependents.Put`, its entry in `runtimeSources()` of [wire_remote_describe.go](../../internal/app/wire_remote_describe.go), and its row in
    `runtimes.declarations` and in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`
    ([runtimes_test.go](../../internal/formats/all/runtimes_test.go)), which fails for a format it does not list, with the products or
    with none and the reason. A runtime the end-of-life table does not know yet adds its row to `products()` of
@@ -787,12 +787,14 @@ and writes its row there.
    whose version page shows **Used by** ([packages.md](packages.md#who-depends-on-a-package), api-and-ui.md R-API-086, ADR-333).
    Add the package's line to the tree of R-ARCH-003 ([architecture.md](../spec/architecture.md)).
    **Held:** the refusals of `Register` and the tests named above, each ranging over the registry (`TestR_CUR_006_EveryRemoteFormatHasItsVersionCanon`
-   wants the cases of every format with a canon); kit checks 11, 18, 22 and 24.
+   wants the cases of every format with a canon); the schema `<Format>Settings` by
+   `TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember`, the runtimes' source in `runtimeSources()` by
+   `TestR_VULN_038_EveryFormatThatDeclaresRuntimesHasItsSource`, a `ProbeHinter` code in the API's enum by
+   `TestEveryFormatsProbeHintCodeIsInTheAPIEnum` (from the enum on, the TypeScript build fails without its sentence); kit checks 11, 18,
+   22 and 24.
    **Not held:** the tables of the documents (R-ARCH-003's tree, R-SIG-063's table, R-OPS-049's "The unit per format",
-   [The package view](#the-package-view), the cleanup text of the spec page); the schema `<Format>Settings` in
-   `api/openapi.yaml`, which [format_settings_test.go](../../internal/api/v1/format_settings_test.go) tests per format by name; the
-   `runtimes.Fill` entry of `startRemoteDescribe`; the `ProbeHinter` code in the API's enum (from the enum on, the TypeScript build fails
-   without its sentence); the unit tests of the probes and of `CleanupProtector`; `LINKED_DEPENDENCIES`.
+   [The package view](#the-package-view), the cleanup text of the spec page); the unit tests of the probes and of `CleanupProtector`;
+   `LINKED_DEPENDENCIES`.
 3. If it has side tables: add the migration ([database.md](database.md)), the port interface in the format package, the implementation in
    `internal/formatdata/<id>` (domain layer, sqlc statements in `queries/`), and its constructor in `formatPorts` in
    [wire_formats.go](../../internal/app/wire_formats.go). With side tables or without, a format with the class `remote` registers a purger in `internal/backup/fixup`
@@ -846,8 +848,9 @@ and writes its row there.
    of `features/repositories/upstream/upstream-words.ts`, the README sets of `features/repositories/upstream/upstream-docs.ts`,
    `notScannedText` of `views/repositories/content-shape.ts`, `CLIENTS` of `views/packages/used-by.ts`, the dependencies and facts of
    `views/packages/package-version-view.ts`, `views/repositories/leads-with-documentation.ts`, `views/packages/version-metadata.ts`, and
-   `BASTION_FORMATS` of `bastion/data/formats.ts`. In the tests: the snippet IDs of `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture`.
-   **Held:** the cases of `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage` and `TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath`
+   `BASTION_FORMATS` of `bastion/data/formats.ts`.
+   **Held:** the snippet IDs of every registered format, which `TestR_API_030_RenderedSnippetIdsMatchTheUIFixture` renders into the UI's
+   fixture (`-update-snippet-ids`); the cases of `TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage` and `TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath`
    and the rows of `TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned`, which fail for a registered format they do not list.
    **Not held:** the rest answers a default (no clients, the unknown icon, a neutral colour, npm's example, no case) or skips the format.
 10. Update this page, [repositories.md](repositories.md) (the format registry section) and the README's pages table; name the requirement

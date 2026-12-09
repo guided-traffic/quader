@@ -85,10 +85,7 @@ func (a *App) startRemoteDescribe(ctx context.Context, in infra, ports map[forma
 			{Port: dependents.Fill{DB: in.db, Sources: dependencySources()}},
 			// The runtimes versions declare (R-VULN-038): the rows of package_runtimes of every version stored before the table existed,
 			// after a restore or read by an older extractor, from the formats' stored rows, as the dependencies above.
-			{Port: runtimes.Fill{DB: in.db, Sources: map[string]runtimes.Source{
-				string(npmformat.ID): npmdata.RuntimeSource, string(nugetformat.ID): nugetdata.RuntimeSource,
-				string(ansibleformat.ID): ansibledata.RuntimeSource,
-			}}},
+			{Port: runtimes.Fill{DB: in.db, Sources: runtimeSources()}},
 			// The file lists of NuGet packages a local or a remote repository stored before the ingestion read them: the frameworks of
 			// their folders and the files that run code when a project uses them (R-NUGET-038, R-NUGET-039).
 			{Kind: nugetdata.ContentsJobKind, Port: nugetdata.ContentsPort{S: nuget}},
@@ -164,6 +161,14 @@ func (b npmBlobReader) Open(ctx context.Context, sha256 [32]byte, size int64) (i
 // dependencySources are the readers of the task describe's entry for the table package_dependencies (R-API-086), one per format whose
 // versions name dependencies: exactly the formats that declare formats.DependencyRanges, which
 // TestR_API_086_EveryFormatWithDependenciesHasItsRangeAndItsSource holds.
+// runtimeSources are the extractors of the runtimes a format's versions declare in the table of internal/packages/runtimes, by format.
+func runtimeSources() map[string]runtimes.Source {
+	return map[string]runtimes.Source{
+		string(npmformat.ID): npmdata.RuntimeSource, string(nugetformat.ID): nugetdata.RuntimeSource,
+		string(ansibleformat.ID): ansibledata.RuntimeSource,
+	}
+}
+
 func dependencySources() map[string]dependents.Source {
 	return map[string]dependents.Source{
 		string(npmformat.ID): npmdata.DependencySource, string(nugetformat.ID): nugetdata.DependencySource,

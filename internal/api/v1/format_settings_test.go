@@ -3,6 +3,7 @@ package v1
 import (
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
@@ -42,6 +43,18 @@ func TestR_ARCH_008_DebSettingsSchemaEqualsTheOpenAPIMember(t *testing.T) {
 // TestR_ARCH_008_AnsibleSettingsSchemaEqualsTheOpenAPIMember is the same comparison for the ansible member (R-ANS-019).
 func TestR_ARCH_008_AnsibleSettingsSchemaEqualsTheOpenAPIMember(t *testing.T) {
 	settingsSchemaEqualsOpenAPI(t, "ansible", "AnsibleSettings")
+}
+
+// TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember: every registered format with settings has its member <Format>Settings
+// in api/openapi.yaml, the same as its schema, so a new format's settings fail here before a test of its own names them.
+func TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember(t *testing.T) {
+	for _, e := range catalog.Default().List() {
+		if len(e.SettingsSchema) == 0 {
+			continue
+		}
+		id := string(e.ID)
+		t.Run(id, func(t *testing.T) { settingsSchemaEqualsOpenAPI(t, id, strings.ToUpper(id[:1])+id[1:]+"Settings") })
+	}
 }
 
 func settingsSchemaEqualsOpenAPI(t *testing.T, format, schema string) {

@@ -9,13 +9,6 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/formats/ansible"
-	"github.com/guided-traffic/quader/internal/formats/clamav"
-	"github.com/guided-traffic/quader/internal/formats/deb"
-	"github.com/guided-traffic/quader/internal/formats/generic"
-	"github.com/guided-traffic/quader/internal/formats/npm"
-	"github.com/guided-traffic/quader/internal/formats/nuget"
-	"github.com/guided-traffic/quader/internal/formats/oci"
 )
 
 var updateSnippetIDs = flag.Bool("update-snippet-ids", false, "rewrite web/src/app/features/setup/snippet-ids.fixture.ts")
@@ -75,20 +68,16 @@ func renderIDsFixture(t *testing.T) string {
 	b.WriteString("// regenerate with: go test ./internal/api/v1 -run RenderedSnippetIds -update-snippet-ids\n")
 	b.WriteString("// The ids the API sends for every client of a format (<client>.<section>[.<name>], Q-API-160); a UI spec checks that each has an explanation.\n")
 	b.WriteString("export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> = {\n")
-	for _, fm := range []struct {
-		name, scope string
-		f           interface {
-			SetupTemplates() []formats.SetupTemplate
-		}
-	}{{"ansible", "acme", ansible.New()}, {"clamav", "", clamav.Format{}}, {"deb", "acme", deb.New()}, {"generic", "acme", generic.Format{}}, {"npm", "acme", &npm.Format{}}, {"nuget", "acme", &nuget.Format{}}, {"oci", "acme", &oci.Format{}}} {
-		ids := renderedSnippetIDs(t, fm.scope, fm.f)
+	for _, f := range formats.List() { // every registered format, sorted by ID
+		name := string(f.Descriptor().ID)
+		ids := renderedSnippetIDs(t, "acme", f)
 		clients := make([]string, 0, len(ids))
 		for c := range ids {
 			clients = append(clients, c)
 		}
 		slices.Sort(clients)
 		for _, c := range clients {
-			b.WriteString("  '" + fm.name + ":" + c + "': [\n")
+			b.WriteString("  '" + name + ":" + c + "': [\n")
 			for _, id := range ids[c] {
 				b.WriteString("    '" + id + "',\n")
 			}
