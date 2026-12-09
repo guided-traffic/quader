@@ -49,9 +49,6 @@ type Mode struct {
 	// WrongContent lists package IDs whose .nupkg URLs serve the package of OtherID instead: the
 	// content of another identity at the URL of this one (upstream_package_mismatch).
 	WrongContent []string `json:"wrong_content,omitempty"`
-	// OmitResources removes resources from the service index: every entry whose @type starts with
-	// one of these values (for example "PackageBaseAddress").
-	OmitResources []string `json:"omit_resources,omitempty"`
 	// ReadmeHost names the host the service index's ReadmeUriTemplate/6.13.0 points at in place of the content host: a README on a
 	// host the remote may not reach (remote-curation.md R-CUR-028).
 	ReadmeHost string `json:"readme_host,omitempty"`

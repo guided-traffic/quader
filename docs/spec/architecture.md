@@ -14507,7 +14507,7 @@ and a format's own write path (a push through a virtual repository, Debian's nam
 **Applied:** check 27 ([checks_refusals.go](../../internal/formats/formattest/checks_refusals.go)), the host's kept answers
 ([host.go](../../internal/formats/formattest/host.go)), the test format's option `ChecksShadowing` and six defects
 (`TestR_AUTHZ_018_KitCheck27`), the two ownership rows of npm's dist-tag refusals
-([test-cost.md](../developer/test-cost.md#19-the-write-refusals-in-the-kit-and-what-of-the-areas-it-covers-2026-12-09)).
+([test-cost.md](../developer/test-cost.md#20-the-write-refusals-in-the-kit-and-what-of-the-areas-it-covers-2026-12-09)).
 
 ### Q-ARCH-1092 · Check 28 stores a version's plan on the in-memory host as the engine stores it
 
@@ -14534,7 +14534,7 @@ holds (Debian's parsed indexes, R-DEB-036).
 **Applied:** check 28 ([checks_plan.go](../../internal/formats/formattest/checks_plan.go)), `Host.Fill`
 ([host.go](../../internal/formats/formattest/host.go)), `Fixture.Probes` and `Fixture.UnsentProbes`, four defects of the test format
 (`TestR_CUR_011_KitCheck28`), the download-ahead tests of `nuget`, `ociremote` and `ansibleremote`
-([test-cost.md](../developer/test-cost.md#20-the-version-plan-in-the-kit-and-the-download-ahead-tests-of-the-areas-2026-12-09)).
+([test-cost.md](../developer/test-cost.md#21-the-version-plan-in-the-kit-and-the-download-ahead-tests-of-the-areas-2026-12-09)).
 
 ### Q-ARCH-1093 · A later download is the Delivery fixture's file and the requests the fixture names
 

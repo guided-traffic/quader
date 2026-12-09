@@ -1563,7 +1563,7 @@ no measurable time more on any format's kit (five runs each, below 0.03 s). Kept
 npm, NuGet, OCI, `ocilocal`, Ansible and Debian and the virtual freshness tests `TestR_NPM_030_…` (18.8 s) and `TestR_NUGET_017_…`
 read the database's links of files to versions, the audit events of a system actor and the store's `rev_seq`, which the kit's twin
 does not.
-## 18. Cases removed after the measurement: npm's remote and the small moves (2026-12-09)
+## 19. Cases removed after the measurement: npm's remote and the small moves (2026-12-09)
 
 The npm area's remote tests whose behaviour a unit test, the format contract's kit or the engine's own area (`proxy`) already shows once are
 gone, each read against its cover, and with them one NuGet, one `ansibleremote` and one `ansiblevirtual` test whose cover is a new unit
@@ -1589,7 +1589,7 @@ path and `check-exposure` on a package path (`api/v1`, `internal/authz`), NuGet'
 README of either markup and a virtual repository's upload token (`api/v1`). `test/ocistub` lost the modes `schema1`, `wrong_type` and
 `pull_quota`, which no test set since section 16. Not measured: the same on a runner, and the areas locally before the change.
 
-## 19. The write refusals in the kit, and what of the areas it covers (2026-12-09)
+## 20. The write refusals in the kit, and what of the areas it covers (2026-12-09)
 
 Check 27 of the kit refuses, on the in-memory host, the claim, the early check and the shadowing check each change case asked, and holds
 the request that met the refusal to the declared error shape and to storing nothing
@@ -1623,7 +1623,7 @@ plain, 1.0 s under the race detector. With 25 formats [I]: about 10 ms a kit, a 
 and not a test: npm's dist-tag set without its claim, NuGet's first push past a refusing check, OCI's push past a failing check, Debian's
 refused claim answered `409`, Ansible's publish without its claim each failed check 27 and no other check.
 
-## 20. The version plan in the kit, and the download-ahead tests of the areas (2026-12-09)
+## 21. The version plan in the kit, and the download-ahead tests of the areas (2026-12-09)
 
 Check 28 of the kit runs each format's download ahead and, where it mirrors, its mirror pass for one version of the Delivery fixture on the
 in-memory host, stores the plan through the format's own fill path, downloads the version again with the upstream's files out of reach and

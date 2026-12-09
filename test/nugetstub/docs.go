@@ -98,15 +98,7 @@ func (s *Server) indexDoc(b bases, m Mode) []byte {
 	var res []resource
 	add := func(base, path, comment string, types []string) {
 		for _, t := range types {
-			omitted := false
-			for _, o := range m.OmitResources {
-				if strings.HasPrefix(t, o) {
-					omitted = true
-				}
-			}
-			if !omitted {
-				res = append(res, resource{ID: base + path, Type: t, Comment: comment})
-			}
+			res = append(res, resource{ID: base + path, Type: t, Comment: comment})
 		}
 	}
 	add(b.api, registrationGz, "registrations, gzip", registrationGzTypes)

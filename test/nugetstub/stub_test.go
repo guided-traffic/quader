@@ -830,20 +830,8 @@ func TestR_NUGET_027_ModeWrongContent(t *testing.T) {
 	}
 }
 
-func TestR_NUGET_027_ModeOmitResourcesAndAuthorization(t *testing.T) {
+func TestR_NUGET_027_ModeAuthorization(t *testing.T) {
 	f := newFixture(t, Config{})
-	f.setMode(Mode{OmitResources: []string{"PackageBaseAddress"}})
-	var idx serviceIndex
-	f.getJSON(f.api+"/v3/index.json", &idx)
-	for _, r := range idx.Resources {
-		if strings.HasPrefix(r.Type, "PackageBaseAddress") {
-			t.Fatalf("still listed: %+v", r)
-		}
-	}
-	if len(idx.Resources) == 0 {
-		t.Fatal("everything was omitted")
-	}
-
 	f.setMode(Mode{RequireAuthorization: "Basic dTpw"})
 	if r := f.get(f.api + "/v3/index.json"); r.status != http.StatusUnauthorized || r.header.Get("WWW-Authenticate") == "" {
 		t.Fatalf("without credentials: %d", r.status)

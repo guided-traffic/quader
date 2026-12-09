@@ -26,11 +26,11 @@ func (a remoteAdapter) VersionProbe(ctx context.Context, u discover.Upstream, na
 	plan := discover.Plan{Name: name}
 	seen := map[string]bool{}
 	for _, e := range entries {
-		if e.Version == version && !seen[e.Path] {
+		if !seen[e.Path] {
 			seen[e.Path] = true
 			plan.Items = append(plan.Items, discover.Item{Version: e.Version, Path: e.Path, Size: e.Size})
 		}
 	}
-	p, ok := formats.ProbeFromPlan(plan, version)
+	p, ok := formats.ProbeFromPlan(plan, version) // the plan names every version's rows; the probe keeps the version's
 	return p, ok, nil
 }

@@ -74,17 +74,6 @@ func TestR_REPO_059_TheServiceIndexListsTheCatalogOnlyWhileItIsSwitchedOn(t *tes
 	if r := f.get(f.catalogURL()); r.status != http.StatusOK {
 		t.Errorf("catalog index: %d", r.status)
 	}
-	f.setMode(Mode{Catalog: true, OmitResources: []string{"Catalog"}})
-	f.getJSON(f.api+"/v3/index.json", &idx)
-	if slices.ContainsFunc(idx.Resources, func(r struct {
-		ID   string `json:"@id"`
-		Type string `json:"@type"`
-	},
-	) bool {
-		return strings.HasPrefix(r.Type, "Catalog")
-	}) {
-		t.Error("an omitted catalog resource is listed")
-	}
 }
 
 func TestR_REPO_059_TheCatalogListsPagesCommitsAndLeavesInOrder(t *testing.T) {
