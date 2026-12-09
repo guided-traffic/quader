@@ -1713,3 +1713,54 @@ nil `Refusal`'s fallback removed from Ansible, npm's later version claimed as a 
 merge without its `Cache-Status`, NuGet's `Merge` that needs every member, npm's unpublish of a tarball decided with `deploy`, Ansible's
 import task with `deploy`, OCI's upload start decided with `read` and OCI's blob delete past its refusal each failed the extended check; Debian's
 download ahead without the version filter its `VersionProbe` dropped failed check 28.
+
+## 23. Shared areas as tables, and the refusals checks 13 and 17 hold (2026-12-09)
+
+The importer, the download budget and the backup area's purgers run their formats as rows of one installation each
+([architecture.md](../spec/architecture.md#q-arch-1104--three-tables-of-format-rows-share-one-installation-each-the-importer-the-download-budget-and-the-purgers)
+Q-ARCH-1104). Check 13 reaches a case path's query and a route's stated refusal status, and asks a content case again on a fresh, seeded
+host (Q-ARCH-1103); check 17 reads the vulnerability block's two refusals in the declared error shape (Q-ARCH-1105). The mirror's engine
+repeats are not part of this step. CI seconds [V] are the tests' own in Test and Release 48339223206 attempt 1; local seconds [V] are
+`test/integration/run.sh -json` on the developer workstation, before and after.
+
+| Area (shard) | Test | Decision | Cover, or what only the area shows | CI seconds [V] |
+|---|---|---|---|---:|
+| `importer` (b) | the 17 tests of npm, NuGet and Galaxy (`TestR_IMP_003_…` to `TestR_IMP_007_…`, `TestR_ANS_027_…`) | merged into `TestR_IMP_004_EveryFormatIsImportedThroughItsPublishRoad`, a row per format ([runner_test.go](../../test/integration/importer/runner_test.go)) | every row runs the runner's cases: the full import with the source's digests, the rerun, a digest the file does not have, a token without the publish right, a conflict where the source can hold one; npm's unknown token, resume and search, NuGet's listing and `deleteMode`, Galaxy's search, dry run and preflight are cases of their row | 19.55 |
+| `importer` (b) | `TestR_IMP_007_ANuGetRunThatWasCutShortResumes` | removed | the state file is the runner's, not the format's: npm's resume case and `TestR_IMP_007_TheStateFileKeepsWhatIsDoneSurvivesACutLineAndBelongsToOneImport` ([importer_test.go](../../internal/importer/importer_test.go)); NuGet's rerun skip | 1.15 of the 19.55 |
+| `querybudget` (b) | `TestR_ARCH_027_ADebianDownloadCostsOneStatement` | its four routes are rows of `TestR_ARCH_027_ADownloadCostsOneStatement`, on a replica of the role `all` in the same installation, counted last so that the index build runs while the other rows are counted ([deb_test.go](../../test/integration/querybudget/deb_test.go)) | the same four routes and budgets | 4.83 |
+| `vulnblock` (d) | `TestR_VULN_016_ANuGetPackageIsRefusedWithOnePlainLine` | removed, with the area's NuGet repository | check 17 of NuGet: both refusals' code and text in the shape `text`; the finding in PostgreSQL, the audit event and the metric stay once on npm | 0.96 |
+| `oci` (b) | `TestR_AUTHZ_007_OCIActionMap`, the finish of an upload session | removed | OCI's content case "an upload session's finish" in check 13, refusal stated as `404 BLOB_UPLOAD_UNKNOWN`; the host's `deploy` on the path it commits, `TestR_STOR_011_FinalizeDecidesDeployOnThePathItCommits` ([uploads_test.go](../../internal/formathost/uploads_test.go)) | about 0.03 of 0.19 |
+| `backup` (c) | `TestR_BAK_008_TheNPMPurgerEmpties…`, `TestR_BAK_008_TheNuGetPurgerEmpties…` | merged into `TestR_BAK_008_EveryPurgerEmptiesTheRemoteCachesAndLeavesLocalRepositoriesAlone`, a row per format ([formats_remote_test.go](../../test/integration/backup/formats_remote_test.go)) | the same assertions per row; NuGet's row gains the second purge npm's test had | 1.21, 1.06 |
+| `ociremote`, `ansibleremote`, `debremote` (c) | their purger tests | kept | each needs its area's upstream (the token service and realm hosts, Galaxy's TLS dial, the keyring and the parse on a replica of the role `all`); a row in `backup` would copy that fixture to save one installation | 2.68, 1.74, 1.45 |
+| `backup` (c) | a replay table | not built | each format's replay test is a table of its own outcomes already, and the steps differ per format (npm's integrity and tags, NuGet's push and delete, OCI's layers, Debian's coordinates) | |
+
+Locally [V], package seconds before → after, all passing. The workstation's load moved between 16 and 68 during the runs, so each area's
+unchanged neighbour is given as the measure of it:
+
+| Area | Before | After | Load average | Nearly unchanged neighbour in the same runs |
+|---|---:|---:|---|---|
+| `importer` | 34.7, 34.7 | 12.4, 6.1 | 30 to 68 before, 21 to 28 after | `vulnblock` 56.2, 64.7 → 35.3, 35.2 (one test fewer); `oci` 53.1, 119.2 → 37.4, 35.5 (one row fewer) |
+| `querybudget`, back to back | 27.7 | 24.5 | about 22 | the Debian test and the download budget together 10.7, 13.8 → 7.5, 7.3 (two more pairs); the other tests 18.0 → 16.4 |
+| `backup` | 482.1 | 624.5 | 16 to 34 before, 25 to 30 after | the purger tests 2.25 → 1.9; the area's long tests follow the load |
+
+The first before-run of `querybudget` failed under a load average of 18 to 68 with `503 database_unavailable` in tests this step does not
+touch; run again it passed. Debian's rows come last in the download budget: counted first, they waited for the index build, and the shared
+test took as long as the two tests before it (10.3 and 11.8 against 9.9 and 10.4 s), since the build's delay of at least 1 s stood alone
+on the path.
+
+Per shard per push [I], from the CI seconds by the rule "an installation costs about 0.6 s on a runner"
+([architecture.md](../spec/architecture.md#q-arch-1084--the-integration-areas-keep-one-installation-per-test-no-case-runner) Q-ARCH-1084):
+b about −13 s (`importer` about −10 of 19.6: 16 installations, and NuGet's resume case; `querybudget` −3 of 11.0: the Debian test's 4.8
+less its rows' 1.7 and the upload; `oci` 0), c about −0.6, d about −1.0; about 15 s in all, against the plan's 30 with the mirror. With 25
+formats [I]: a new format adds a row to the importer (0.3 to 0.9 s locally for Galaxy's and NuGet's in the faster run, against four to
+seven tests of about 1 s on a runner each), four budget routes of about 0.3 s each without an installation (about 5 s as a test of its
+own), a purger row of about 0.6 s, and nothing to `vulnblock` (about 1 s before).
+
+Added at the unit tier [V]: check 13's fresh, seeded host for every refused request of a content case costs 0.1 to 0.2 s a format (each
+format's kit, two runs before → after at a load of about 28: npm 0.21, 0.26 → 0.44, 0.40 s; NuGet 0.17, 0.20 → 0.31, 0.33; OCI 0.06, 0.07
+→ 0.17, 0.11; Debian 0.60, 0.69 → 0.75, 0.77; Ansible 0.39, 0.45 → 0.58, 0.56), with bytes of data; the test format's
+`TestR_AUTHZ_005_Check13AsksAContentCaseAgainOnAFreshHost` 0.01 s, `TestR_VULN_016_KitCheck17RefusalsOfTheVulnerabilityBlock` 0.03 s and
+`TestR_AUTHZ_007_Check13HoldsFixtureActionsToTheRoutes` 0.08 → 0.10 s. The mutation proof, run once and not a test: OCI's finish that
+answers a refused `deploy` with the decision point's `403`, OCI's finish past its refusal (`201` and the blob written) and OCI's blob
+delete past its refusal each failed check 13; NuGet's refusal that prints the problem's title in place of the gate's text failed check 17,
+and the check 17 of the step before passed it.
