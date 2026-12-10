@@ -55,6 +55,13 @@ export async function settle(fixture: ComponentFixture<unknown>, rounds = 6): Pr
 }
 
 /**
+ * The timers of the test's clock. Not `setInterval`: jsdom runs the animation frames of the window on a Node interval, which a frame
+ * asked for on the test's clock would start on it and lose with it, and the spec files of a worker share one window: every later
+ * spec would wait for a frame for good (seen as eight tests of four other spec files that timed out after 30 s).
+ */
+const TESTS_CLOCK: ('setTimeout' | 'clearTimeout')[] = ['setTimeout', 'clearTimeout'];
+
+/**
  * Does `act` on the test's clock and waits for its answer: while the act runs the timers are the test's, and only what is due at
  * once runs, round after round, until no render is pending: the render the act scheduled, and one a later step of the answer
  * schedules after a promise (a dialog that closes once its question is answered). The fakes answer without a timer, so the answer
@@ -64,7 +71,7 @@ export async function settle(fixture: ComponentFixture<unknown>, rounds = 6): Pr
  */
 export async function answerOf(fixture: ComponentFixture<unknown>, act: () => void, after = 0): Promise<void> {
   if (vi.isFakeTimers()) throw new Error('answerOf runs the act on a clock of its own; this test already runs on a fake one');
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  vi.useFakeTimers({ toFake: TESTS_CLOCK });
   try {
     act();
     await vi.advanceTimersByTimeAsync(after);
@@ -81,7 +88,7 @@ export async function answerOf(fixture: ComponentFixture<unknown>, act: () => vo
  * Call it after the screen has rendered; `answerOf` and `waitUntil` do not run on it.
  */
 export function steppedClock(fixture: ComponentFixture<unknown>): (ms: number) => Promise<void> {
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  vi.useFakeTimers({ toFake: TESTS_CLOCK });
   onTestFinished(() => void vi.useRealTimers());
   return async (ms) => {
     await vi.advanceTimersByTimeAsync(ms);
@@ -91,11 +98,13 @@ export function steppedClock(fixture: ComponentFixture<unknown>): (ms: number) =
 
 /**
  * `settle` on the test's clock: what is due at once runs, round after round, until no render is pending. Not `whenStable`: a render
- * scheduled after the clock's last step would keep it waiting for good.
+ * scheduled after the clock's last step would keep it waiting for good. The bound is the host's time, not a count of rounds: work
+ * that is no timer (a module a screen loads the first time) takes what it takes, and the first test of a file met it.
  */
 async function settleOnTheTestsClock(fixture: ComponentFixture<unknown>): Promise<void> {
+  const end = Date.now() + 10_000;
   for (let round = 0; round < 6 || !fixture.isStable(); round++) {
-    if (round === 200) throw new Error('the screen stays pending: it waits for a timer that is not due at once');
+    if (Date.now() > end) throw new Error('the screen stayed pending for 10 s: it waits for a timer that is not due at once');
     await vi.advanceTimersByTimeAsync(0);
     await turn();
     fixture.detectChanges();
