@@ -17,6 +17,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 2 · Open work
 
+In work since 2026-12-10 09:55, from `9cfae96bd` (one builder): both items of this section.
+
 - **32 fixed pauses left in the web specs** (`setTimeout` outside the 227 `sleep(` calls replaced on 2026-12-10; most are 0 ms
   yields): `policy-editor.spec.ts` waits 7 × 580 ms (`afterDebounce`), `repositories.states.spec.ts` 350 ms,
   `disclosure.states.spec.ts` the motion's duration and 100 ms, `deb-index-state.spec.ts` 40 and 60 ms. Each waits on the test's clock
@@ -27,6 +29,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
   nothing fails today. Limit them to the timers they need, or restore jsdom's frame timer in `src/test-setup.ts`.
 
 ## 3 · Findings of tests and CI
+
+In work since 2026-12-10 09:55, from `9cfae96bd` (one builder): `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` under load.
 
 - **Every render pays at least five settles per state**: cutting one needs a full render pass first, compared with the dark picture
   taken at the light picture's height (the test builder, 2026-12-10).
