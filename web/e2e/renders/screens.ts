@@ -576,7 +576,13 @@ async function* npmUpload(page: Page): AsyncGenerator<string> {
   yield 'upload';
   const deploy = `**/files/${mainProject}/npm-internal/**`;
   await page.route(deploy, (r) =>
-    r.request().method() === 'PUT' ? r.fulfill({ status: 201, json: { path: `${seeded.name}/-/${file}` } }) : r.fallback(),
+    r.request().method() === 'PUT'
+      ? answer<'Item'>(
+          r,
+          uploadedItem(new URL(`/api/v1/projects/${mainProject}/repositories/npm-internal/content/${seeded.name}/-/${file}`, r.request().url())),
+          { status: 201 },
+        )
+      : r.fallback(),
   );
   await dialog.locator('.dialog-actions .btn-confirm').click();
   await expect(dialog.locator('[data-testid="npm-upload-outcome"]')).toBeVisible();
@@ -1479,13 +1485,14 @@ async function* remoteSections(page: Page): AsyncGenerator<string> {
 async function* storedPasswordAddress(page: Page): AsyncGenerator<string> {
   for await (const step of remoteSections(page)) yield step;
   const item = (url: URL): boolean => /^\/api\/v1\/projects\/[^/]+\/repositories\/nuget-org$/.test(url.pathname);
-  await page.route(item, async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    const repo = (await res.json()) as { remote?: Record<string, unknown> };
-    const remote = { ...repo.remote, authMode: 'basic', username: 'ci-robot', password: { set: true } };
-    await route.fulfill({ response: res, body: JSON.stringify({ ...repo, remote }) });
-  });
+  await page.route(item, (route) =>
+    route.request().method() !== 'GET'
+      ? route.fallback()
+      : amend<'Repository'>(route, (repo) => ({
+          ...repo,
+          remote: { ...repo.remote!, authMode: 'basic', username: 'ci-robot', password: { set: true } },
+        })),
+  );
   await page.reload();
   const hint = page.locator('main #d-remote-password');
   await expect(hint).toBeVisible();
@@ -2072,16 +2079,12 @@ async function* vulnerabilitySection(page: Page): AsyncGenerator<string> {
   const stored = `**/api/v1/projects/${mainProject}/repositories/npm-internal`;
   await page.route(stored, (route) =>
     route.request().method() === 'PATCH'
-      ? route.fulfill({
+      ? problem(route, {
+          type: 'about:blank',
+          title: 'Forbidden',
           status: 403,
-          contentType: 'application/problem+json',
-          body: JSON.stringify({
-            type: 'about:blank',
-            title: 'Forbidden',
-            status: 403,
-            code: 'vulnerability_weakening_refused',
-            detail: 'Weakening the vulnerability scanning of a repository needs repositories:write-config or vulnerabilities:triage.',
-          }),
+          code: 'vulnerability_weakening_refused',
+          detail: 'Weakening the vulnerability scanning of a repository needs repositories:write-config or vulnerabilities:triage.',
         })
       : route.fallback(),
   );
@@ -2682,7 +2685,7 @@ function upstreamWalk(preset: string | null, full: boolean): Screen['walk'] {
     if (full && preset) {
       // Both further hosts receive the credential: the line under the password names every host, the long one last, and its full
       // stop stays with it where the line wraps (R-UI-171, `with-stop`).
-      const receives = upstream.getByRole('checkbox', { name: 'Receives the credential' });
+      const receives = upstream.getByRole('checkbox', { name: ui('upstream.hosts.send', locale) });
       await receives.nth((await receives.count()) - 2).check();
       await receives.last().check();
       await expect(page.locator('#d-remote-credential-hosts code')).toHaveCount(3);
@@ -2863,32 +2866,26 @@ async function* registryCacheWalk(page: Page): AsyncGenerator<string> {
   const cache = '**/api/v1/projects/upstream/repositories/nuget-org/cache';
   const id = '0193c4a0-7b1e-7c3a-9f00-00000000c0de';
   const job = `**/api/v1/system/jobs/${id}`;
-  await page.route(item, async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    const body = (await res.json()) as Record<string, unknown>;
-    await route.fulfill({ response: res, body: JSON.stringify({ ...body, state: 'switched-off', storedFiles: 312, storedBytes: 1_610_612_736 }) });
-  });
+  await page.route(item, (route) =>
+    route.request().method() !== 'GET'
+      ? route.fallback()
+      : amend<'UpstreamRepository'>(route, { state: 'switched-off', storedFiles: 312, storedBytes: 1_610_612_736 }),
+  );
   await page.route(cache, (route) =>
     route.request().method() !== 'DELETE'
       ? route.fallback()
-      : route.fulfill({
-          status: 202,
-          contentType: 'application/json',
-          headers: { Location: `/api/v1/system/jobs/${id}` },
-          body: JSON.stringify({ job: { id, kind: 'remote-cache-delete', href: `/api/v1/system/jobs/${id}` } }),
-        }),
+      : answer<'JobReferenceEnvelope'>(
+          route,
+          { job: { id, kind: 'remote-cache-delete', state: 'queued', href: `/api/v1/system/jobs/${id}` } },
+          { status: 202, headers: { Location: `/api/v1/system/jobs/${id}` } },
+        ),
   );
   await page.route(job, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        id, kind: 'remote-cache-delete', state: 'running', replica: 'quader-0', enqueuedAt: new Date(Date.now() - 20_000).toISOString(),
-        startedAt: new Date(Date.now() - 18_000).toISOString(), finishedAt: null, attempt: 1, maxAttempts: 3,
-        progress: { done: 120, total: null, unit: 'files' }, result: null, error: null, triggeredBy: null, target: null,
-        href: `/api/v1/system/jobs/${id}`,
-      }),
+    answer<'Job'>(route, {
+      id, kind: 'remote-cache-delete', state: 'running', replica: 'quader-0', enqueuedAt: new Date(Date.now() - 20_000).toISOString(),
+      startedAt: new Date(Date.now() - 18_000).toISOString(), finishedAt: null, attempt: 1, maxAttempts: 3,
+      progress: { done: 120, total: null, unit: 'files' }, result: null, error: null, triggeredBy: null, target: null,
+      href: `/api/v1/system/jobs/${id}`,
     }),
   );
   await page.reload();

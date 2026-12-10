@@ -1,5 +1,5 @@
 import { Browser, Page, expect } from '@playwright/test';
-import { Schema, answer } from './answer';
+import { Schema, answer, problem } from './answer';
 import { ownersOne } from './owners';
 import { authFile, edge } from './paths';
 import { namesReserved } from './names';
@@ -255,12 +255,7 @@ export async function* noAccessStates(page: Page): AsyncGenerator<string> {
   yield '';
   await page.route(
     (url) => url.pathname === `/api/v1/projects/${mainProject}/repositories/${noAccessKey}`,
-    (route) =>
-      route.fulfill({
-        status: 403,
-        contentType: 'application/problem+json',
-        body: JSON.stringify({ type: 'about:blank', title: 'Forbidden', status: 403, code: 'forbidden', requestId: '01JEC4M2Q8ZK7T5W3N6R1V9B0D' }),
-      }),
+    (route) => problem(route, { type: 'about:blank', title: 'Forbidden', status: 403, code: 'forbidden', requestId: '01JEC4M2Q8ZK7T5W3N6R1V9B0D' }),
   );
   await page.reload();
   await expect(page.locator('main [data-testid="no-access"] .mark')).toHaveText('lock');
@@ -285,10 +280,7 @@ export async function* fileAccess(page: Page): AsyncGenerator<string> {
 export async function* testerExplain(page: Page): AsyncGenerator<string> {
   const evaluate = `**/api/v1/ci/issuers/${ciIssuer}/evaluate*`;
   await page.route(evaluate, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
+    answer<'CiEvaluateResult'>(route, {
         trace: [
           {
             tier: `project:${mainProject}`,
@@ -307,7 +299,6 @@ export async function* testerExplain(page: Page): AsyncGenerator<string> {
         ttlSeconds: 900,
         warnings: [],
         claimGroups: [],
-      }),
     }),
   );
   await page.locator('main .row-actions button.btn-default').click();

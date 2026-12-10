@@ -1,5 +1,6 @@
 import { Page, Route, expect } from '@playwright/test';
 import { ui } from '../texts';
+import { Schema, answer } from './answer';
 import { locale } from './paths';
 import { otherProject } from './seed';
 
@@ -7,9 +8,9 @@ import { otherProject } from './seed';
 const JOB_ID = '01933b2a-7c41-7d1e-9a52-3f0e4b8c2d40';
 /** The reindex another administrator starts while the page is open. */
 const OTHER_JOB_ID = '01933b2a-7c41-7d1e-9a52-3f0e4b8c2d41';
-const REF = { id: JOB_ID, kind: 'nuget-reindex', state: 'queued', href: `/api/v1/system/jobs/${JOB_ID}` };
+const REF: Schema<'JobReference'> = { id: JOB_ID, kind: 'nuget-reindex', state: 'queued', href: `/api/v1/system/jobs/${JOB_ID}` };
 
-function job(id: string, state: 'running' | 'succeeded', done: number, result: Record<string, number> | null) {
+function job(id: string, state: 'running' | 'succeeded', done: number, result: Record<string, number> | null): Schema<'Job'> {
   return {
     id,
     kind: 'nuget-reindex',
@@ -41,9 +42,9 @@ export async function* nugetReindex(page: Page): AsyncGenerator<string> {
   await page.route(reindex, (route: Route) => {
     if (route.request().method() === 'POST') {
       latest = job(JOB_ID, 'running', 37, null);
-      return route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ job: REF }) });
+      return answer<'JobReferenceEnvelope'>(route, { job: REF }, { status: 202 });
     }
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ job: latest }) });
+    return answer<'RepositoryReindex'>(route, { job: latest });
   });
   yield '';
 
