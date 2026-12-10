@@ -507,6 +507,33 @@ func TestAutoClaim(t *testing.T) {
 			t.Fatalf("a pin rule naming both repositories: exposure set = %+v, %v", set, err)
 		}
 	})
+
+	// No worker runs here: the deletion job stays queued, and the row with its claim stays while the first publish runs.
+	t.Run("R-REPO-023 R-REPO-048 the global claim of a repository being deleted does not keep a first publish from its auto claim", func(t *testing.T) {
+		a.mustCreate("leaving", "local", "pkgfmt", "")
+		if _, err := a.svc.PutClaims(ctx, caller, qr("leaving"), repository.MatchAny(),
+			repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: "@leaving/*", Scope: "global"}}}, allowGlobal); err != nil {
+			t.Fatal(err)
+		}
+		if res, err := a.autoClaim("team-b", "@leaving/kept"); err != nil || res.Created || res.Reason != repository.AutoClaimSkipped {
+			t.Fatalf("before the delete: result = %+v, %v; want skipped under the global claim", res, err)
+		}
+		if _, err := a.svc.Delete(ctx, caller, qr("leaving"), false); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "A to see the repository being deleted", 3*poll, func() bool {
+			r, err := a.reader.ByName(ctx, qr("leaving"))
+			return err == nil && r.Lifecycle == repository.Deleting
+		})
+		res, err := a.autoClaim("team-b", "@leaving/tool")
+		if err != nil || !res.Created || res.Pattern != "@leaving/tool" {
+			t.Fatalf("result = %+v, %v; want the exact claim: the claim of a repository being deleted decides no new claim", res, err)
+		}
+		if n := e.scalar(`SELECT count(*) FROM namespace_claims c JOIN repositories r ON r.id = c.repo_id
+		                   WHERE r.key = 'leaving' AND r.lifecycle = 'deleting'`); n != 1 {
+			t.Fatalf("%d claims of the repository being deleted, want its one until the job removes the row", n)
+		}
+	})
 }
 
 func TestClaimsGoWithTheRepository(t *testing.T) {

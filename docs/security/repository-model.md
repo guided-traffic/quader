@@ -90,7 +90,8 @@ therefore which source a client's `npm install` trusts. It has four properties t
   name by omission (Q-REPO-105). The check runs inside the write transaction, after the revision compare, and a refusal changes
   nothing ([claims.go](../../internal/repository/claims.go) `PutClaims`, [claims_api.go](../../internal/api/v1/claims_api.go)).
 - **An automatic claim cannot take a name.** The exact claim of a first publish is skipped when another repository's claim is in
-  effect in a virtual repository that contains the publisher, and the deploy records `autoClaim: skipped`; taking a name over is
+  effect in a virtual repository that contains the publisher, and the deploy records `autoClaim: skipped`; the claim of a repository
+  being deleted keeps no name, as its delete asked for the names it leaves (Q-REPO-530); taking a name over is
   a manual claim and needs `manage`. The decision reads committed claims in the publish transaction and is checked again under
   the claim's locks in its pre-commit step; a claim or a membership committed in between runs the publish again, so a concurrent
   first publish inserts one claim and an auto claim never lands beside a sibling's claim it did not see, also in a virtual

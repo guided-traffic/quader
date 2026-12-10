@@ -1481,7 +1481,9 @@ patterns.
   audit event records `autoClaim: skipped`. In those virtual repositories the name keeps resolving
   from the claiming repository. Otherwise the exact auto claim, being the most specific match,
   would let any `deploy` holder of one team's repository take over a name that another team
-  claims in a shared virtual repository. Taking a name over on purpose is a manual claim, which
+  claims in a shared virtual repository. The claim of a repository being deleted takes part in no such decision: its delete asked
+  for the names it leaves ([Q-REPO-530](#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)), and a first
+  publish during the deletion job claims the name as if the row were gone. Taking a name over on purpose is a manual claim, which
   needs `manage` and is reported as `claim_overlaps`. A manual claim of a pattern that an automatic claim of the same
   repository holds turns that claim into a manual one.
 - The decision of an auto claim is made on the committed claims, with no lock, and checked again when the publish commits.
@@ -1841,7 +1843,8 @@ sequenceDiagram
 - The claims of a repository being deleted stay in routing until the deletion job removes its row (Q-REPO-106), so its `global`
   claims keep protecting their names meanwhile. The shadowing checks count them as gone: the delete's own check, the check of every
   configuration change and the exposure set of a first publish decide on what serves the names once the row is gone, so a name the
-  deletion leaves to another member is asked at the delete or checked at its publish, never left to the job's end.
+  deletion leaves to another member is asked at the delete or checked at its publish, never left to the job's end. The auto claim of
+  such a publish counts them as gone too (R-REPO-023), so the name stays claimed when the row goes.
 - Whether a remote member serves a name follows "Whether R serves n", outside every transaction, with two bounds per change: the
   stored state of at most 10,000 (remote member, name) pairs, then at most 50 probes, 8 at once. A name beyond a bound, an
   undetermined probe and a replica without the remote engine (role `api`) are **unchecked**. Each question is asked once per change;
@@ -11780,10 +11783,12 @@ stored.
 **Choice:** (a). The delete's check compares the routing before the delete with the routing once the repository's claims are gone, in
 its transaction; the routing of the job window stays as Q-REPO-106 decided. The pre-commit step of a first publish holds the
 repositories whose claims its check read FOR KEY SHARE, together with the remote members in one statement in id order, and a claim
-of a repository being deleted is no longer held; a delete that comes after waits for the publish's commit and asks. **Applied in the
-spec:** R-REPO-013 "The names its claims kept", R-REPO-048 "Configuration changes" and its step; `confirmShadowing` on
-`deleteRepository`. Code: `deleteBaseline` of [repository/delete.go](../../internal/repository/delete.go), `claimIndex.without` of
-[repository/claims.go](../../internal/repository/claims.go), `committedExposure.claimsHeld` of
+of a repository being deleted is no longer held; a delete that comes after waits for the publish's commit and asks. The auto claim
+of a first publish during the job does not count such a claim either, so the name it publishes stays claimed when the row goes.
+**Applied in the spec:** R-REPO-013 "The names its claims kept", R-REPO-023 (the auto claim), R-REPO-048 "Configuration changes" and
+its step; `confirmShadowing` on `deleteRepository`. Code: `deleteBaseline` of [repository/delete.go](../../internal/repository/delete.go),
+`claimIndex.without` of [repository/claims.go](../../internal/repository/claims.go), the query `ListOtherClaims`,
+`committedExposure.claimsHeld` of
 [repository/routing.go](../../internal/repository/routing.go); the dialog `shadowing-dialog.ts` with the action `delete`.
 
 ## What this does not cover

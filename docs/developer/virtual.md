@@ -444,7 +444,8 @@ claim every virtual repository of the format); `deleteBaseline` of [delete.go](.
 delete of a local repository with claims (Q-REPO-530): all its claims as lost, and the virtual repositories its detach takes it out of
 in `shadowScope.listed`. The checks read the claim index `without` the claims of repositories being deleted (`deletingIn`), which
 routing keeps until the deletion job removes the row: the delete, a configuration change during the job and `ExposureSet` decide on
-what serves the names once they are gone. The engine is wired after the repository area,
+what serves the names once they are gone, and `ListOtherClaims` leaves such a repository out, so its claims keep no first publish from
+its auto claim. The engine is wired after the repository area,
 so `wireVirtualEngine` binds it (`BindShadowGuard`); `Options.Documents` names a format's package document (`formathost.ShadowDocuments`).
 
 ### The explanation API

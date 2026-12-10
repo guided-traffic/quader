@@ -35,7 +35,10 @@ SELECT count(*)::bigint FROM namespace_claims WHERE repo_id = sqlc.arg(repo_id):
 -- whether one is in effect together with a repository: whether the two share a
 -- virtual repository, and whether the repository is a member of any (a global
 -- claim is in effect in every virtual repository, so it matters only to a
--- repository some virtual repository contains). R-REPO-023, R-REPO-048.
+-- repository some virtual repository contains). A repository being deleted is left
+-- out: its claims keep routing until the deletion job removes the row (Q-REPO-106),
+-- but they decide no new claim, as they decide no shadowing check (Q-REPO-530).
+-- R-REPO-023, R-REPO-048.
 SELECT c.repo_id, r.key AS repo_key, c.pattern, c.scope,
        EXISTS (SELECT 1
                  FROM virtual_members a
@@ -44,7 +47,7 @@ SELECT c.repo_id, r.key AS repo_key, c.pattern, c.scope,
        EXISTS (SELECT 1 FROM virtual_members WHERE member_id = sqlc.arg(repo_id)::bigint) AS in_virtual
   FROM namespace_claims c
   JOIN repositories r ON r.id = c.repo_id
- WHERE r.format = sqlc.arg(format)::text AND c.repo_id <> sqlc.arg(repo_id)::bigint
+ WHERE r.format = sqlc.arg(format)::text AND c.repo_id <> sqlc.arg(repo_id)::bigint AND r.lifecycle = 'active'
  ORDER BY r.key, c.pattern COLLATE "C";
 
 -- name: DeleteClaim :exec
