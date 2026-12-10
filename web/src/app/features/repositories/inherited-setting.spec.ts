@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_UPSTREAM, upstreamOf } from './upstream-model';
 import { InheritedSetting } from './inherited-setting';
-import { renderScreen, sleep, text } from '../../testing/screen';
+import { answerOf, renderScreen, text } from '../../testing/screen';
 
 describe('A setting that follows the installation, and the cache\'s expiry of a remote (R-UI-084)', () => {
   it('R-UI-084 names the installation\'s figure as the value of the choice, and starts a value of its own at it', async () => {
@@ -13,8 +13,7 @@ describe('A setting that follows the installation, and the cache\'s expiry of a 
     const emit = vi.spyOn(fixture.componentInstance.valueChange, 'emit');
     const select = root.querySelector('select')!;
     select.value = 'own';
-    select.dispatchEvent(new Event('change'));
-    await sleep(fixture);
+    await answerOf(fixture, () => select.dispatchEvent(new Event('change')));
     expect(emit).toHaveBeenCalledWith(90);
   });
 

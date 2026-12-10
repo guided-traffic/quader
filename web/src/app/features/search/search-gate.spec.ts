@@ -7,7 +7,7 @@ import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeSearchApi, fileHit } from '../../api/testing/fakes-search';
 import { BrowserStorage } from '../../core/storage';
-import { renderScreen, settle, sleep } from '../../testing/screen';
+import { answerOf, renderScreen, settle } from '../../testing/screen';
 import { SearchField } from './search-field';
 import { SearchLayout } from './search-layout';
 import { gate } from './search-model';
@@ -66,12 +66,16 @@ async function walk(persona: Persona): Promise<Opened[]> {
   const start = async (q: string): Promise<void> => {
     input(root).dispatchEvent(new Event('focus'));
     const i = input(root);
-    i.value = q;
-    i.dispatchEvent(new Event('input', { bubbles: true }));
+    const type = (): void => {
+      i.value = q;
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+    };
     if (q.length >= 2 && !answered.has(q)) {
       answered.add(q);
-      await sleep(fixture, 300);
+      // The field asks 250 ms after the last key (R-UI-097): the test's clock steps past the pause to the answer.
+      await answerOf(fixture, type, 250);
     } else {
+      type();
       await settle(fixture);
     }
   };

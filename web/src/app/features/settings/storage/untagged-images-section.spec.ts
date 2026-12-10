@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { OciSettingsApi } from '../../../api/oci-settings-api';
 import { FakeOciSettingsApi } from '../../../api/testing/fakes-storage';
-import { button, renderScreen, sleep, unavailableReason } from '../../../testing/screen';
+import { answerOf, button, renderScreen, unavailableReason } from '../../../testing/screen';
 import { UntaggedImagesSection } from './untagged-images-section';
 
 type Get = <A>(token: abstract new (...args: never[]) => A) => A;
@@ -13,10 +13,8 @@ describe('The storage settings\' untagged images (R-OCI-018)', () => {
     const field = root.querySelector<HTMLInputElement>('input[name="untagged-days"]')!;
     expect(field.value).toBe('90');
     field.value = '30';
-    field.dispatchEvent(new Event('input'));
-    await sleep(fixture);
-    button(root, /Save changes/).click();
-    await sleep(fixture);
+    await answerOf(fixture, () => field.dispatchEvent(new Event('input')));
+    await answerOf(fixture, () => button(root, /Save changes/).click());
     expect(fake(get).puts).toEqual([30]);
   });
 

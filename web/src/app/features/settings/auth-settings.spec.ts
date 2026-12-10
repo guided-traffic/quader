@@ -1,6 +1,6 @@
 import { AuthSettingsApi } from '../../api/auth-settings-api';
 import { FakeAuthSettingsApi, problem, sampleAuthSettings } from '../../api/testing/access-fakes';
-import { browserStorage, button, buttonByText, helpSigns, renderScreen, settle, text, typeInto, sleep } from '../../testing/screen';
+import { answerOf, browserStorage, button, buttonByText, helpSigns, renderScreen, settle, text, typeInto } from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { AuthSettings } from './auth-settings';
 
@@ -190,8 +190,7 @@ describe('Authentication settings (R-UI-031)', () => {
     await settle(fixture);
     const dialog = overlay().querySelector('quader-conflict-dialog') as HTMLElement;
     expect(dialog).toBeTruthy();
-    buttonByText(dialog, 'Overwrite').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(dialog, 'Overwrite').click());
     expect(api.stored.settings.tokens.pat.defaultTTLSeconds).toBe(2_592_000);
     expect(api.stored.etag).toBe('"102"');
   });

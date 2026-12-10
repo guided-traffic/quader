@@ -8,7 +8,7 @@ import { FakeFilesApi, FakeNode, FakeRepositoriesApi, GENERIC_FORMAT, PACKAGE_FO
 import { PermissionCheck } from '../../../api/session-api';
 import { malwareStatus } from '../../../api/testing/fakes-malware';
 import { spokenText } from '../../../testing/axe';
-import { button, expectAccessible, renderScreen, settle, sleep, text, type } from '../../../testing/screen';
+import { answerOf, button, expectAccessible, renderScreen, settle, text, type } from '../../../testing/screen';
 import { RepositoryContent } from './repository-content';
 
 /**
@@ -194,9 +194,7 @@ describe('The files of a repository', () => {
     await settle(fixture);
     expect(text(body)).toContain('Larger than 100 MiB');
     await expectAccessible(body.querySelector('[role="dialog"]')!);
-    button(body, 'Upload').click();
-    await sleep(fixture);
-    await sleep(fixture);
+    await answerOf(fixture, () => button(body, 'Upload').click());
     expect(files.uploads).toHaveLength(1);
     expect(files.uploads[0]).toMatchObject({ repository: 'web/generic-local', path: 'releases/hello.txt', overwrite: false });
     expect(files.uploads[0]?.reprDigest).toMatch(/^sha-256=:[A-Za-z0-9+/=]+:$/);
@@ -216,9 +214,7 @@ describe('The files of a repository', () => {
     Object.defineProperty(drop, 'dataTransfer', { value: { files: [new File(['a'], 'a.bin')] } });
     body.querySelector('.drop')!.dispatchEvent(drop);
     await settle(fixture);
-    button(body, 'Upload').click();
-    await sleep(fixture);
-    await sleep(fixture);
+    await answerOf(fixture, () => button(body, 'Upload').click());
     expect(text(body)).toContain('do not admit this path');
   });
 
@@ -229,8 +225,7 @@ describe('The files of a repository', () => {
     const body = root.ownerDocument.body;
     type(body.querySelector<HTMLInputElement>('#folder-name')!, '2.0');
     await settle(fixture);
-    button(body, 'Create folder').click();
-    await sleep(fixture);
+    await answerOf(fixture, () => button(body, 'Create folder').click());
     expect(files.folders).toEqual(['web/generic-local/releases/2.0']);
     expect(names(root)).toContain('2.0');
   });

@@ -13,7 +13,7 @@ import {
   PACKAGE_FORMAT,
   sampleRepositoryDefaults,
 } from '../../api/testing/fakes-catalog';
-import { button, expectAccessible, renderScreen, settle, sleep, storedText, text, type } from '../../testing/screen';
+import { button, expectAccessible, renderScreen, settle, steppedClock, storedText, text, type } from '../../testing/screen';
 import { DraftStore } from '../../shared/drafts';
 import { RepositoryCreate, newRepositoryTitle } from './repository-create';
 import { ActivatedRouteSnapshot, convertToParamMap } from '@angular/router';
@@ -21,6 +21,9 @@ import { ActivatedRouteSnapshot, convertToParamMap } from '@angular/router';
 const NO_VIRTUAL: FormatDescriptor = { ...NUGET_FORMAT, classes: ['local', 'remote'] };
 /** A format with a remote class and no presets: its URL is typed. */
 const NO_PRESETS: FormatDescriptor = { ...NUGET_FORMAT, upstreamPresets: [] };
+
+/** The pause after the last key before a typed key's availability is asked (`scheduleKeyCheck` of repository-create.ts). */
+const KEY_PAUSE_MS = 400;
 
 type Form = Awaited<ReturnType<typeof renderScreen<RepositoryCreate>>>;
 
@@ -179,7 +182,7 @@ describe('The creation form of a repository', () => {
     expect(r.fake.createKeys).toEqual([]);
     const summary = $(r, '[role="alert"]');
     expect(text(summary)).toContain('Key');
-    await sleep(r.fixture, 30);
+    await settle(r.fixture);
     expect(document.activeElement).toBe(summary);
     await expectAccessible(r.root);
   });
@@ -188,10 +191,12 @@ describe('The creation form of a repository', () => {
     const r = await openForm('generic', {
       setup: (fake) => fake.repositories.push({ key: 'taken', project: 'web', class: 'local', format: 'generic' }),
     });
+    // The pause is what is tested, on the test's clock: within it nothing is asked, at its end the key is.
+    const step = steppedClock(r.fixture);
     type($(r, '#f-key'), 'taken');
-    await settle(r.fixture);
+    await step(KEY_PAUSE_MS - 1);
     expect(r.root.querySelector('#e-key')).toBeNull();
-    await sleep(r.fixture, 500);
+    await step(1);
     expect(text($(r, '#e-key'))).toBe('A repository with this key already exists in the project.');
   });
 
@@ -200,17 +205,18 @@ describe('The creation form of a repository', () => {
     const asked = vi.spyOn(r.fake, 'get');
     let release!: () => void;
     r.fake.defaultsHold = new Promise((go) => (release = go));
-    // Not chooseClass nor sleep: their settle waits for the held answer.
+    const step = steppedClock(r.fixture);
+    // Not chooseClass nor a step: their settle waits for the held answer. The key's pause passes on the test's clock while it is held.
     $(r, 'input[name="class"][value="remote"]').click();
     r.fixture.detectChanges();
-    await new Promise((go) => setTimeout(go, 500));
+    await vi.advanceTimersByTimeAsync(KEY_PAUSE_MS);
     r.fixture.detectChanges();
     expect(asked).not.toHaveBeenCalled();
     r.fake.defaultsHold = null;
     release();
-    await sleep(r.fixture, 20);
+    await step(0);
     expect($(r, '#f-key').value).toBe('npm-remote');
-    await sleep(r.fixture, 500);
+    await step(KEY_PAUSE_MS);
     expect(asked).not.toHaveBeenCalled();
   });
 

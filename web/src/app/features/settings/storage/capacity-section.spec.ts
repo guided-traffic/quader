@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { StorageSettings, StorageSettingsApi } from '../../../api/storage-settings-api';
 import { FakeStorageSettingsApi } from '../../../api/testing/fakes-storage';
-import { button, renderScreen, sleep, text, unavailableReason } from '../../../testing/screen';
+import { answerOf, button, renderScreen, text, unavailableReason } from '../../../testing/screen';
 import { CapacityNotice } from '../../../shared/capacity-notice';
 import { CapacitySection } from './capacity-section';
 
@@ -31,10 +31,8 @@ describe('The storage settings\' capacity (R-STOR-029)', () => {
     expect(warn.value).toBe('80');
     expect(root.querySelector<HTMLInputElement>('input[name="capacity-limit"]')!.value).toBe('95');
     warn.value = '70';
-    warn.dispatchEvent(new Event('input'));
-    await sleep(fixture);
-    button(root, /Save changes/).click();
-    await sleep(fixture);
+    await answerOf(fixture, () => warn.dispatchEvent(new Event('input')));
+    await answerOf(fixture, () => button(root, /Save changes/).click());
     expect(fake(get).puts).toEqual([[70, 95]]);
   });
 
@@ -43,10 +41,8 @@ describe('The storage settings\' capacity (R-STOR-029)', () => {
     expect(text(root.querySelector('[data-testid="capacity-none"]')!)).toContain('nothing is guarded');
     const warn = root.querySelector<HTMLInputElement>('input[name="capacity-warn"]')!;
     warn.value = '95';
-    warn.dispatchEvent(new Event('input'));
-    await sleep(fixture);
-    button(root, /Save changes/).click();
-    await sleep(fixture);
+    await answerOf(fixture, () => warn.dispatchEvent(new Event('input')));
+    await answerOf(fixture, () => button(root, /Save changes/).click());
     expect(fake(get).puts).toEqual([]);
     expect(text(root)).toContain('Warn below the share at which uploads are refused.');
   });

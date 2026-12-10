@@ -1,4 +1,4 @@
-import { expect, vi } from 'vitest';
+import { expect, onTestFinished, vi } from 'vitest';
 import { Provider, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -74,17 +74,38 @@ export async function answerOf(fixture: ComponentFixture<unknown>, act: () => vo
   try {
     act();
     await vi.advanceTimersByTimeAsync(after);
-    // Not `whenStable` on this clock: a render scheduled after the last step of the clock would keep it waiting for good.
-    for (let round = 0; round < 6 || !fixture.isStable(); round++) {
-      if (round === 200) throw new Error('the answer stays pending: it waits for a timer that is not due at once');
-      await vi.advanceTimersByTimeAsync(0);
-      await turn();
-      fixture.detectChanges();
-    }
+    await settleOnTheTestsClock(fixture);
   } finally {
     vi.useRealTimers();
   }
   await settle(fixture);
+}
+
+/**
+ * Puts the rest of the test on the test's clock and returns its step: `ms` of the clock pass at once and the screen settles. For a
+ * pause tested from both sides (nothing within it, the answer after it), whose timer would not outlive the clock of `answerOf`.
+ * Call it after the screen has rendered; `answerOf` and `waitUntil` do not run on it.
+ */
+export function steppedClock(fixture: ComponentFixture<unknown>): (ms: number) => Promise<void> {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  onTestFinished(() => void vi.useRealTimers());
+  return async (ms) => {
+    await vi.advanceTimersByTimeAsync(ms);
+    await settleOnTheTestsClock(fixture);
+  };
+}
+
+/**
+ * `settle` on the test's clock: what is due at once runs, round after round, until no render is pending. Not `whenStable`: a render
+ * scheduled after the clock's last step would keep it waiting for good.
+ */
+async function settleOnTheTestsClock(fixture: ComponentFixture<unknown>): Promise<void> {
+  for (let round = 0; round < 6 || !fixture.isStable(); round++) {
+    if (round === 200) throw new Error('the screen stays pending: it waits for a timer that is not due at once');
+    await vi.advanceTimersByTimeAsync(0);
+    await turn();
+    fixture.detectChanges();
+  }
 }
 
 /**
