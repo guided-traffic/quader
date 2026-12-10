@@ -77,7 +77,7 @@ func TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph(t *testing
 		t.Errorf("coordinates %v, want [stable/main]: the index that listed the file", md["coordinates"])
 	}
 
-	// A file cached before the job existed has no row: the task describe, which an operator runs (and a worker queues when it
+	// A file whose job failed after its attempts has no row: the task describe, which an operator runs (and a worker queues when it
 	// starts), describes it from the stored file without a request to the upstream; a second run finds nothing left of the package and
 	// queues nothing for it. The task walks every repository of the database, so the test counts the jobs of this package by their
 	// keys, not the run's total.
@@ -93,7 +93,7 @@ func TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph(t *testing
 	if jobsOf(describeKey) == described {
 		t.Error("the first run queued no description of the package whose row was deleted")
 	}
-	eventually(t, 30*time.Second, "the row of the file cached before", func() bool { return e.rows("deb_binaries", repo) == 1 })
+	eventually(t, 30*time.Second, "the row of the file described again", func() bool { return e.rows("deb_binaries", repo) == 1 })
 	// The description queues the reading of the data archive after it wrote the row, in a transaction of its own; until that job has
 	// read the file the package is still left to read, and a run meanwhile queues the read again (one job may wait while another runs).
 	eventually(t, 30*time.Second, "the read of the data archive", func() bool {

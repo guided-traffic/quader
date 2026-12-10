@@ -1589,8 +1589,8 @@ regularly carries is shown wherever it is present
   description), so no file is tried again for ever; only a blob store that fails makes the job try again. The row of another file of the
   same package, version and architecture that the repository no longer holds (one fetched again is a new item) is replaced.
 - **When it runs.** The commit of a cached package file queues it in the fill's transaction (R-DEB-022); the row exists seconds later, and
-  a package page that is open reads it again by itself (R-UI-213). What a remote cached before the job existed, and a file whose job
-  failed, is described by the task `describe`, which a starting worker queues while such a file exists, the scheduler runs daily and
+  a package page that is open reads it again by itself (R-UI-213). A file whose job failed after its attempts is described by the task
+  `describe`, which a starting worker queues while such a file exists, the scheduler runs daily and
   an operator runs at any time, with the bounds of [formats/npm.md](npm.md) R-NPM-050 and Q-NPM-92; it requests nothing of the upstream.
 - **The removal.** The removal of a cached file deletes its row in the removal's transaction (R-API-081), and a restore without remote
   caches erases the cached files through the same path (R-DEB-032).
@@ -1598,8 +1598,8 @@ regularly carries is shown wherever it is present
 Acceptance criteria:
 
 - The package file of `quader-hello` fetched through a remote answers, in the package API, the paragraph's first line as the package's
-  description, `Depends`, `Maintainer`, the architecture `amd64` and the coordinate `stable/main`; with its row removed, as for a file
-  cached before the job existed, a run of `describe` writes it again without a request to the upstream, and the run after it
+  description, `Depends`, `Maintainer`, the architecture `amd64` and the coordinate `stable/main`; with its row removed, as a job that
+  failed after its attempts leaves it, a run of `describe` writes it again without a request to the upstream, and the run after it
   queues nothing; its removal deletes the row (`TestR_DEB_037_ACachedPackageFileIsDescribedByItsControlParagraph`, integration area
   `debremote`).
 - The paragraph of a refused file, of one without an index row and the error that is tried again
@@ -4282,7 +4282,7 @@ commit write the row from the parsed index row; that row holds the package, the 
 | (c) A fill hook reads the `.deb` before it is stored | The pattern of NuGet's `.nupkg` | The row exists with the commit | The engine holds every byte of a package file with a hook until the whole of it is fetched; apt waits for a large file with no byte arriving |
 | (d) A job queued by the fill reads the stored file's ar headers and control archive with ranged reads and writes the row (chosen) | `deb-remote-describe` (R-DEB-037) | The paragraph of the file itself, read as an upload's is (R-DEB-007) and never the data archive; no blob read in a transaction; the fill path unchanged | The row exists seconds after the fill; one more job kind |
 
-**Choice:** (d); what was cached before the job existed is described by the task `describe`
+**Choice:** (d); a file whose job failed after its attempts is described by the task `describe`
 ([formats/npm.md](npm.md) Q-NPM-92). **Rationale:** the file's own control archive is the paragraph a local version shows, the read costs a few ranged
 requests at the head of the file, and the fill keeps streaming. The ranged reads are not verified against the file's digest: the
 paragraph is display text, and the file was checked against its index's digest when it was stored (R-DEB-022). Revisit if the parse of
@@ -4604,7 +4604,7 @@ rows no longer render.
 Component: the job `deb-remote-describe` (R-DEB-037). Subject: a cached package file whose control archive Quader refuses (one an upload
 would be refused for) or whose stored object is lost. It is described once by the paragraph its parsed index row gives: the package, the
 version, the architecture and the short description, without Maintainer, Depends or Homepage, which the index row does not keep. Live for
-such a file; the store of many files cached before the job existed is H-2090 of [formats/npm.md](npm.md).
+such a file.
 
 ### H-2094 · The row of a cached package file is written seconds after its fill
 

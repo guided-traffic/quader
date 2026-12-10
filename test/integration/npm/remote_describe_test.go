@@ -128,7 +128,7 @@ func TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument(t *tes
 		JOIN packages pk ON pk.id = pv.package_id WHERE pk.repo_id = $1`, repoID), int64(len(v.Dependencies)); got != want {
 		t.Errorf("%d rows of the cached version's dependencies, the version answers %d", got, want)
 	}
-	// A version cached before the job existed has no row: the task describe, which an operator runs (and a worker queues when it
+	// A version whose job failed after its attempts has no row: the task describe, which an operator runs (and a worker queues when it
 	// starts), describes it without a request to the upstream; a second run finds nothing left and queues nothing.
 	r.st.Exec(`DELETE FROM npm_versions WHERE version_id IN (SELECT pv.id FROM package_versions pv JOIN packages pk ON pk.id = pv.package_id
 		WHERE pk.repo_id = $1)`, repoID)
@@ -137,7 +137,7 @@ func TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument(t *tes
 	if res := runTask(t, r.st, rep, r.opsPAT, "describe"); !strings.Contains(res, `"queued": 1`) && !strings.Contains(res, `"queued": 0`) {
 		t.Errorf("the first run's result %s, want one package queued or none", res)
 	}
-	testenv.WaitFor(t, "the row of the version cached before", 30*time.Second, func() bool {
+	testenv.WaitFor(t, "the row of the version described again", 30*time.Second, func() bool {
 		return r.st.Number(`SELECT count(*) FROM npm_versions nv JOIN package_versions pv ON pv.id = nv.version_id
 			JOIN packages pk ON pk.id = pv.package_id WHERE pk.repo_id = $1`, repoID) == 1
 	})

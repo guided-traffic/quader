@@ -1661,10 +1661,10 @@ description, the keywords, the licences, the dependencies, the runtimes, the aut
   that is open reads it again by itself (R-UI-213). The fill that replaces a package's stored document (R-NPM-024) queues it while the
   repository holds a live version of the package, so a deprecation the upstream adds later reaches the screens with the next document.
   A revalidation the upstream answers `304` stores no document and queues nothing.
-- **What was cached before.** The task `describe` ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019)
-  queues the job for every package of an npm (and Debian, R-DEB-037) remote that holds a version without its row, so what a remote cached
-  before the job existed, and a version whose job failed, is described without a change at the upstream and without a request to it
-  ([Q-NPM-92](#q-npm-92--what-a-remote-cached-before-its-description-existed-is-described-by-a-maintenance-task-a-starting-worker-queues)). A
+- **A job that failed.** The task `describe` ([operations-and-observability.md](../operations-and-observability.md) R-OPS-019)
+  queues the job for every package of an npm (and Debian, R-DEB-037) remote that holds a version without its row: a version whose job
+  failed after its 5 attempts (a blob store away for that whole time) is described without a change at the upstream and without a request
+  to it ([Q-NPM-92](#q-npm-92--a-version-whose-description-job-failed-is-described-by-a-maintenance-task)). A
   worker that starts queues a run while such a package exists; the scheduler runs it once a day (`23 4 * * *`,
   `maintenance.tasks.describe`); an operator runs it with `POST /api/v1/system/tasks/describe/run`. A run selects 100
   packages a batch by id, queues their jobs at priority 200, after the jobs a fill queues (100), and stops after 1,000 jobs, or at once
@@ -1679,7 +1679,7 @@ Acceptance criteria:
 
 - A version of a corpus package installed through `npm-remote` answers, in the package API, the description, the licence, the
   dependencies, the deprecation and the dist-tags of its entry and `hasReadme: true`, and its README renders; with its row removed, as
-  for a version cached before the job existed, a run of `describe` writes it again without a request to the upstream, and the
+  a job that failed after its attempts leaves it, a run of `describe` writes it again without a request to the upstream, and the
   run after it queues nothing (`TestR_NPM_050_ACachedVersionIsDescribedByItsEntryInTheStoredDocument`, integration area `npm`).
 - The fallbacks of a version (`TestR_NPM_050_AVersionIsDescribedOnceWhateverIsReadable`), the dist-tags of the stored document
   (`TestR_NPM_050_ARemotesVersionShowsTheTagsOfItsStoredDocument`) and the bounds of the task
@@ -5417,7 +5417,7 @@ day: the documentation a format regularly carries is shown wherever it is presen
 |---|---|---|---|
 | (a) The commit of the tarball's fill reads the version's entry out of the stored document | The row exists with the commit | One place; no job | A blob of up to 128 MiB read and parsed inside the fill's transaction and under the lock of the package, on the request path of every tarball |
 | (b) A fill hook (`InspectFill`) reads the tarball's `package.json` and README, as NuGet and Ansible Galaxy read their archives | The pattern of the other formats | No second read; the row exists with the commit | The engine holds every byte of a tarball with a hook until the whole of it is fetched and inflated (`fillHeld`); `package.json` is not the registry's entry: no deprecation, no links the publishing client derived |
-| (c) A job queued by the tarball's commit and by a fill that replaces the stored document reads the entry and, once, the tarball (chosen) | `npm-remote-describe` (R-NPM-050) | No blob is read in a transaction and no tarball is held; the entry is what `npm view` answers; a deprecation the upstream adds later, and a version cached before the job existed, are described with the next changed document | The row exists seconds after the fill; one more job kind |
+| (c) A job queued by the tarball's commit and by a fill that replaces the stored document reads the entry and, once, the tarball (chosen) | `npm-remote-describe` (R-NPM-050) | No blob is read in a transaction and no tarball is held; the entry is what `npm view` answers; a deprecation the upstream adds later is described with the next changed document | The row exists seconds after the fill; one more job kind |
 
 **Choice:** (c). **Rationale:** the fill path keeps its streaming and its transactions short, and the screens read the upstream's own
 description of the version, which a later deprecation updates. The README stays in the tarball and is read when a screen asks
@@ -5429,12 +5429,15 @@ Code: [describe.go](../../../internal/formatdata/npm/describe.go), `commitFill` 
 `OnFill` in [remote.go](../../../internal/formats/npm/remote.go). Tests: `TestR_NPM_050_…` (unit, in `internal/formats/npm` and
 `internal/formatdata/npm`, and integration, area `npm`), `TestR_NPM_051_…` (unit).
 
-### Q-NPM-92 · What a remote cached before its description existed is described by a maintenance task a starting worker queues
+### Q-NPM-92 · A version whose description job failed is described by a maintenance task
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Asked by the
 development agent's coordinator on 2026-11-25: the owner's profile and installation hold npm and Debian packages cached before
 R-NPM-050 and R-DEB-037, and a package whose upstream never changes would stay without its description ("metadata that is there is used
-and shown").
+and shown"). Revised by the development agent on 2026-12-10: under the pre-alpha rule nothing is kept that only older data needs, so
+what was cached before the jobs existed is no reason any more; the task stays for the other: a fill queues the job in its transaction,
+and only a job that failed after its attempts leaves a version without its row, which nothing else describes while its upstream does not
+change.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
@@ -5443,8 +5446,8 @@ and shown").
 | (c) A maintenance task (R-OPS-019) that a starting worker queues while something is left, daily by the scheduler and by an operator through the tasks API (chosen) | `describe`: batches, a cap and a pause, the jobs below a fill's priority | Runs by itself after the upgrade and every day after; an operator starts it; bounded on a store of tens of thousands of packages; idempotent | One more task |
 
 **Choice:** (c). **Rationale:** the work is a repair of derived rows that a store may need again (a job that failed for a blob store
-that was away), not a one-time step; the task runs after the upgrade by itself (the start-up rule of R-HA-022), daily after that and
-when an operator asks, and its bounds keep the queue of `index` free for the fills. The jobs it queues describe a version once whatever
+that was away), not a one-time step; the task runs by itself when a worker starts and something is left (the start-up rule of
+R-HA-022), daily, and when an operator asks, and its bounds keep the queue of `index` free for the fills. The jobs it queues describe a version once whatever
 its store holds (R-NPM-050), so a run never loops on a version no job can describe. Revisit if the reindex of R-REPO-016 gains remote
 repositories.
 
@@ -5552,15 +5555,6 @@ upstream is unreachable. Mitigation: withdraw a harmful version by unpublishing 
 restore, repeat the `npm.dist_tag.set`, `npm.dist_tag.delete` and `npm.deprecate` events of the
 audit log stream between the snapshot and the restore, and delete or reinstate every version the
 replay output lists as withheld.
-
-### H-2090 · A store with many packages cached before R-NPM-050 is described over hours, not at once
-
-Component: the task `describe` (R-NPM-050, Q-NPM-92). Subject: an installation whose npm or Debian remotes cached tens of
-thousands of packages before the jobs existed. The first run after the upgrade queues at most 1,000 packages and none while 200 describe
-jobs wait, and continues every 5 minutes; until a package's job ran, its versions show no description, licence or README. The jobs run
-after a fill's, so the time is that of the `index` queue's spare capacity: a package costs one read of its stored document and one read
-of each tarball without a row (npm), a few ranged reads of a package file's head (Debian). Live once after the upgrade of such an
-installation; a version whose job failed for a blob store that stayed away is described at the next daily run.
 
 ### H-2091 · The row of a cached version is written seconds after its fill
 

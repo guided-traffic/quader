@@ -24,8 +24,8 @@ import (
 // every live version a remote holds of a package from the version's entry in the stored package document, and reads the cached tarball
 // once for what only the tarball says (the file count, the unpacked size, the install script, the shrinkwrap and the README's file name).
 // The fill of a tarball queues it in the fill's transaction, and so does a fill that replaced the stored document while the remote holds
-// a version of the package, so that a deprecation the upstream adds later reaches the screens and a version cached before the job
-// existed is described at the next change of its document. The job holds no transaction while it reads a blob.
+// a version of the package, so that a deprecation the upstream adds later reaches the screens. The job holds no transaction while it
+// reads a blob.
 
 // DescribeJobKind is the job that describes the cached versions of one package of a remote repository (queue index, coalesce, key
 // "npm-describe:<repository id>:<name>", see [DescribeKey]).
