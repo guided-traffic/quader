@@ -8,8 +8,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 1. **The [format readiness plan](plans/format-readiness-plan.md), step by step in its order** (the owner, 2026-12-08: new formats
    only after the work before them is done). It holds the green base (the four red legs of the nightly 48069772257 and the flakes),
-   the harness regression of 2026-11-29, the kit move, CI that grows by a rule, the format onboarding, W99-S and the
-   FULL.md statuses, and the gate that ends it.
+   the harness regression of 2026-11-29, the kit move, CI that grows by a rule, the format onboarding and the FULL.md statuses,
+   and the gate that ends it.
 2. **The security gaps of 2026-12-01, to close** (the owner, 2026-12-09: "können jetzt bearbeitet und geschlossen werden"),
    with H-1052 (a) after his answer below, in the packages of
    [plans/security-gaps-plan.md](plans/security-gaps-plan.md): P-PUB after his answer. H-2513, H-2515, H-2516, H-2519, H-2517,

@@ -1,8 +1,8 @@
 # Decisions #54 onward, screened · base `main` at `25c0b73ec`
 
-> **State (2026-12-08):** every position decided here is built, and of the parked ones #68, #79, #82, #111, #113 and #99's A and B
-> are built since. **Open, parked:** #76 (H-746), #101 (H-821, H-803), #110 (H-2081), #118 (H-2183), #120 (H-891), #125
-> (H-2120, H-2141), #126 (H-2170), #127 (H-2200), and #99's W99-S ([w99-plan.md](w99-plan.md)). Paths under `.dev/` name working
+> **State (2026-12-10):** every position decided here is built, and of the parked ones #68, #79, #82, #111, #113 and #99's A and B
+> are built since, W99-S on 2026-12-10. **Open, parked:** #76 (H-746), #101 (H-821, H-803), #110 (H-2081), #118 (H-2183), #120 (H-891), #125
+> (H-2120, H-2141), #126 (H-2170), and #127 (H-2200). Paths under `.dev/` name working
 > files that are not in the repository.
 
 For the orchestrator. This covers every position from #54 to #131 of `docs/projektplan/plans/decisions-queue.md`, section 3: theme 3 (availability), theme 4 (data loss and wrong answers), theme 5 (operator burden) and theme 6 (polish). Each one went through the screen in `.dev/briefs/decisions-54-plus-planner.md`, with its "Override for this run". For each position I re-read the gap's section on its page at `25c0b73ec` and checked the code it names where the entry says so. I then tested it against the owner's rules:

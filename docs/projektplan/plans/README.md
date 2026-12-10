@@ -7,11 +7,10 @@ record of what was built is in the git history of the former `promt.md` and in t
 | File | What is open |
 |---|---|
 | [format-readiness-plan.md](format-readiness-plan.md) | The work before the next formats, step by step, and the gate that ends it |
-| [w99-plan.md](w99-plan.md) | #99's W99-S, the package split that closes H-473 and H-2585 |
 | [security-gaps-plan.md](security-gaps-plan.md) | The security gaps of 2026-12-01, H-1052 and Q-SIG-53: the packages not yet landed, and the one item for the owner |
 | [helm-chart-plan.md](helm-chart-plan.md) | The Helm chart's new home outside GitHub Pages, waiting for the owner's choice |
 | [w42-plan.md](w42-plan.md) | Microsoft updates for isolated Windows Servers, parked until the owner's go |
 | [decisions-queue.md](decisions-queue.md) | The decision queue of the class B gaps; its decided positions are built |
 | [decisions-13-plus.md](decisions-13-plus.md) | The screen of positions #13 to #53: ten parked features |
-| [decisions-54-plus.md](decisions-54-plus.md) | The screen of positions #54 to #131: eight parked features and W99-S |
+| [decisions-54-plus.md](decisions-54-plus.md) | The screen of positions #54 to #131: eight parked features |
 | [full-c-audit.md](full-c-audit.md) | FULL.md block C against `main` of 2026-12-06: the global features kept for later |

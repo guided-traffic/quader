@@ -1,24 +1,24 @@
 # Format readiness · the work before the next formats, and its gate
 
-> **State (2026-12-10, 03:00):** open. Done: step 0 (this machine reached the pins only at 15:15, below), step 2 (Q-ARCH-1083,
+> **State (2026-12-10, 07:00):** open. Done: step 0 (this machine reached the pins only at 15:15, below), step 2 (Q-ARCH-1083,
 > Q-ARCH-1084), step 3 (the kit move, packages 3.1 to 3.13: the seconds each saved are in [test-cost.md](../../developer/test-cost.md)
 > sections 8 to 22, a new format no longer adds its download-ahead, ownership, rule and refusal cases), step 4 (48324172976 ran the
 > journeys in the format legs, green), step 5 (5.1: every format's leg calls one workflow `e2e-leg.yml` and the test upstreams share
 > `test/stubkit`, Q-ARCH-1097, Q-ARCH-1098; 5.2: every step of the format checklist is derived, held by a test that names the file, or
-> unheld with its reason, Q-ARCH-1099), 6.2 (R-CI-024 landed whole) and step 7 (the last of it H-2892: an ecosystem the installation
+> unheld with its reason, Q-ARCH-1099), step 6 (6.2: R-CI-024 landed whole; 6.1: W99-S landed alone on 2026-12-10, applied anew by its tool on that day's main,
+> H-473 closed, H-2585, the Bastion's `internal/config`, open on [bastion.md](../../spec/bastion.md#h-2585--the-bastions-binary-carries-the-main-installations-configuration-types-and-their-validation)) and step 7 (the last of it H-2892: an ecosystem the installation
 > does not import, and image scanning that is off, are not covered in the report and at the gate alike, Q-VULN-344). Open: step 1's
 > proof, three green pushes in a row and two green nightlies in a row. The count started again with the push that carries the claim
 > tester's render mock (48408451589, v0.240.0, was red in UI layout part 3: the mock lacked `claimGroups`, which R-CI-024 made part of
 > every answer, a cause in the repository); 48421914305 (v0.241.0) is its first green push, 48451818771 (`de8625c42`, v0.242.0) was red
 > in UI layout parts 1 to 3 (three docs shots stale after text changes, a cause in the repository), so the count starts again with
-> the push that brings the fresh shots. The nightly 48331244665 (`5df1cd1ed`) was
+> the push that brings the fresh shots (48480220496, `e585e83d2`). The nightly 48331244665 (`5df1cd1ed`) was
 > red in two legs: `e2e (drain-load-e)` (R-HA-059: p99 7.0 s from the first eviction, more than twice the warm-up's 556 ms) ran
 > beside four kind legs of Test and Release, the host's CPU pressure at 86.9 % at 19:32:30 inside the drain window, a cause outside
 > the repository ([e2e.md](../../developer/e2e.md#reading-a-stall)); `e2e (npm-ha)` (R-HA-057: degraded cleared 16.1 s after Valkey
 > returned, bound 15 s) had no kind leg beside it in the fault window, a cause in the repository: the readiness check now runs when
 > the Valkey client recovers, and the test reads both ends from the processes' own lines (R-HA-057, landed 2026-12-10); the next
-> nightly shows it. 6.1 (W99-S) is built and in work again: its rewrite tool meets code landed since (36 hand edits, an import
-> cycle through `httpserver/caller`), so it is applied anew on the current base and then lands alone. New formats start only
+> nightly shows it. New formats start only
 > when [the gate](#the-gate) holds, item by item (the owner, 2026-12-08: "Wir verschieben die neuen Formate definitiv wenn die
 > vorgelagerten Arbeite nicht korrekt aufgearbeitet sind." — [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that
 > lands is deleted here in the same commit, as in [open.md](../open.md).
@@ -54,7 +54,7 @@ Where the minutes are:
 
 ## The steps
 
-Order: W99-S, the last item of step 6, lands alone at a quiet moment, re-applied by its tool on the main of that moment. At most four
+At most four
 builders ([rules.md](../rules.md#2--hard-rules), rule 10).
 
 ### Step 0 · The development machine on the pins — done 2026-12-09
@@ -77,12 +77,6 @@ states (`87291e6d9`, `be0bcaa58`); `fetch.sh` without GNU `timeout` (`22140f970`
 **Done when** three pushes in a row and two nightlies in a row are green, counted from the push that carries these commits, or a
 red one has a cause outside the repository written down.
 
-### Step 6 · The global work still open (planned beside steps 2 to 5)
-
-| # | What | Plan |
-|---|---|---|
-| 6.1 | W99-S, the package split of the Bastion binary (closes H-473): `hack/w99-movedecl` first, then the four moves, the archtest entries, the doc links | [w99-plan.md](w99-plan.md), M to L; it rewrites imports across the tree, so it lands at a quiet point, alone |
-
 ## The gate
 
 New formats start when every line holds; the development agent checks it line by line and reports it to the owner.
@@ -94,7 +88,7 @@ New formats start when every line holds; the development agent checks it line by
 | G3 | Packages 3.1 to 3.13 landed | the commits |
 | G4 | Every limit of [the table](#why-what-one-more-format-costs-today) has a rule held by a test and room for eight formats | step 4's decisions and a Test and Release run |
 | G5 | The onboarding checklist complete, every step derived or guarded, the leg template in use by at least one existing format | step 5's tests |
-| G6 | W99-S landed (R-CI-024 landed on 2026-12-09) | the commits |
+| G6 | W99-S and R-CI-024 landed (2026-12-10, 2026-12-09) | the commits |
 | G7 | FULL.md and open.md current | the files |
 
 ## After the gate: what block L brings first

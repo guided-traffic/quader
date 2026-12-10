@@ -1,9 +1,9 @@
 # Decision queue · the class B gaps, worked against main
 
-> **State (2026-12-08):** D1 to D12 and every position that was decided are built (the record is in the spec and the git history of the former `promt.md`).
+> **State (2026-12-10):** D1 to D12 and every position that was decided are built (the record is in the spec and the git history of the former `promt.md`).
 > **Open:** the positions parked as features, screened in [decisions-13-plus.md](decisions-13-plus.md) and
 > [decisions-54-plus.md](decisions-54-plus.md): #29, #31, #33, #34, #37, the Java database of #41, #47 to #50, #76, #101, #110, #118,
-> #120, #125, #126, #127, and W99-S of #99 ([w99-plan.md](w99-plan.md)). Every one of their gaps still has its heading on its
+> #120, #125, #126 and #127 (W99-S of #99 landed on 2026-12-10). Every one of their gaps still has its heading on its
 > `docs/spec` or `docs/security` page (checked 2026-12-08); a position is re-checked on `main` before it is presented. The sources
 > named below under `.dev/` (the researches of 2026-11-28, `.dev/research/lhf/`) are not in the repository; the gaps they listed
 > live on their pages.
