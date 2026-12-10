@@ -1,6 +1,6 @@
 # Plan: Quader's Terraform provider and module
 
-> **State (2026-12-10):** in work: TFP-1 is building; nothing has landed. Specified on [terraform-provider.md](../../spec/terraform-provider.md)
+> **State (2026-12-10):** TFP-3 landed (the provider core, projects and members); TFP-1 is reworked before its landing; TFP-4 is building. Specified on [terraform-provider.md](../../spec/terraform-provider.md)
 > (R-TFP-001 to R-TFP-012) and, for the pipeline chosen in the admin panel, on [ci-federation.md](../../spec/ci-federation.md)
 > (R-CI-040, R-CI-041) and [authorization.md](../../spec/authorization.md) (Q-AUTHZ-445 to Q-AUTHZ-447). The owner answered both
 > questions on 2026-12-10 ([below](#the-owners-answers)). The registry that serves the provider and the module to `terraform init` is
@@ -34,7 +34,7 @@ Written on 2026-12-10 against `main` at `4c8c1271d`. Marks: **[V]** read in the 
 |---|---|---|---|---|
 | TFP-1 | The server side of a provisioning pipeline: tier, routes, scope item, bundle, gate, guard, audit actor; the six missing idempotency keys | R-CI-040, R-CI-007, R-CI-013, R-API-002, R-API-014, Q-AUTHZ-445 to Q-AUTHZ-447 | 3 | none |
 | TFP-2 | The screen **Provisioning pipelines** | R-CI-040, R-UI-035 | 2 | TFP-1 |
-| TFP-3 | Provider core: binary, configuration, token, generated client, version warning, the rules every resource shares; `quader_project`, `quader_project_member`, data `quader_project`; the acceptance harness | R-TFP-001, R-TFP-003 to R-TFP-006, R-TFP-010 | 3 | none; its provisioning case needs TFP-1 |
+| TFP-3 | The rest: `TestR_TFP_003_AProvisioningTokenCreatesAProject`, once TFP-1 has landed | R-TFP-003 | 0.1 | TFP-1 |
 | TFP-4 | `quader_repository` and the generator of its format blocks; write-only password; data `quader_repository`, `quader_repository_defaults` | R-TFP-007, R-TFP-008, R-TFP-010 | 3 | TFP-3 |
 | TFP-5 | `quader_project_policy`, `quader_project_ci_mapping`, `quader_ci_mapping`; data `quader_ci_issuer` | R-TFP-009, R-TFP-010 | 2.5 | TFP-3 |
 | TFP-6 | Release: zips, sums, signature, manifest from the tag in `build.yml`; publish to Quader's Terraform repository; `tfplugindocs` docs and their check; the manual page and the developer page | R-TFP-002 | 1.5 | TFP-3 to TFP-5; the registry's provider protocol and upload (S1), who signs (S3) |
@@ -70,20 +70,9 @@ about 0.5 each); L3 ephemeral technical tokens (1); L4 validate-only writes for 
 - Tests: a component spec (about 2 s); the renders of both schemes, wide and narrow, before it lands (hard rule 11), one screen more in
   the render legs (about 10 to 20 s per leg).
 
-### TFP-3 · The provider core
-
-- Files: `cmd/terraform-provider-quader/main.go`, `internal/tfprovider/` (provider, client wrapper, shared resource rules, project,
-  member, data source), `internal/tfprovider/client/cfg.yaml` (oapi-codegen, `client: true`), `go.mod` (terraform-plugin-framework,
-  terraform-plugin-go, terraform-plugin-testing; `tfplugindocs` as a `tool`), an architecture test in `internal/archtest`,
-  `tools/versions.env` (`TERRAFORM_VERSION`, `TOFU_VERSION` and their SHA-256 per platform) with a Make rule as promtool's,
-  `test/integration/tfprovider/` (new area, shard b by the Makefile's rule).
-- Tests: unit `TestR_TFP_004_…` (the shared rules against `httptest`: idempotency, `412`, retries, the epoch; about 1 s),
-  `TestR_TFP_001_TheServerDoesNotLinkTheProvider` (archtest); integration `TestR_TFP_005_AProjectsLifeCycle`,
-  `TestR_TFP_006_AMemberChangedOutsideShowsAsDrift`, `TestR_TFP_003_AProvisioningTokenCreatesAProject` (needs TFP-1); about 25 s.
-
 ### TFP-4 · Repositories
 
-- Files: `internal/tfprovider/repository*.go`, the generator `internal/tfprovider/gen/` reading `Repository`'s members from
+- Files: `internal/tfprovider/repository*.go`, a generator (beside the generated client of `internal/tfprovider/gen/`) reading `Repository`'s members from
   `api/openapi.yaml`, its `go generate` check.
 - Tests: unit `TestR_TFP_007_EveryFormatBlockMapsBothWays` (one row per format, milliseconds),
   `TestR_TFP_008_TheWriteOnlyPasswordIsSentOnlyWhenItMust`; integration `TestR_TFP_007_LocalRemoteAndVirtual` (a stub upstream,

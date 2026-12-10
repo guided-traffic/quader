@@ -10,10 +10,11 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
    the registry format ([plan](plans/terraform-registry-plan.md): phase A, TF-1 to TF-5, then phase B, TF-6 to TF-9) and Quader's
    provider and module ([plan](plans/terraform-provider-plan.md): TFP-1 to TFP-8), at most four builders between them; TFP-6 and TFP-7
    wait for TF-4 and TF-3. The owner's answers of 2026-12-10 are on the spec pages (Q-TF-19, Q-TFP-10 to Q-TFP-12).
-   - **Landed:** TF-1 (bound-host paths), TF-2 (download grant).
-   - **In work:** TF-3 (the format and local modules), TF-4 (local providers and the signing key; its routes after TF-3), TFP-1 (the
-     server side of a provisioning pipeline), TFP-3 (the provider core; its provisioning case after TFP-1).
-   - **Next, as a slot frees:** TF-5, then TFP-2, TFP-4, TFP-5, TFP-8; TFP-6 and TFP-7 after TF-4; phase B after TF-5.
+   - **Landed:** TF-1 (bound-host paths), TF-2 (download grant), TF-3 (the format and local modules), TFP-3 (the provider core,
+     projects and members; its provisioning case after TFP-1).
+   - **In work:** TF-4 (local providers and the signing key), TF-5 (client surface and the e2e leg), TFP-1 (the server side of a
+     provisioning pipeline, reworked for H-3011 before it lands), TFP-4 (repositories in the provider).
+   - **Next, as a slot frees:** TFP-2, TFP-5, TFP-8; TFP-6 and TFP-7 after TF-4; phase B after TF-5.
 2. **Then block L**, Hugging Face first ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and
    Q-HF-16), then block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.

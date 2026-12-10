@@ -593,8 +593,8 @@ whatever was published. Live for every pipeline that takes the provider from Qua
 
 Component: the marker of R-TFP-013 and the pipeline's apply. Subject: an object the pipeline's code declares (a member, a role, the
 visibility, a policy, a CI mapping) whose access an Owner removed or lowered in the screen. The next apply writes the code's value
-again; nothing refuses it, and the pipeline's log shows it as an ordinary change. Dormant until the provider is built; what makes it
-real is a restriction in the screen without the matching change of the code, for example after a member's account was compromised.
+again; nothing refuses it, and the pipeline's log shows it as an ordinary change. Live for members and a project's visibility since the
+provider's first resources (R-TFP-005, R-TFP-006); the notice of Q-TFP-12 is not built yet (R-TFP-013). What makes it real is a restriction in the screen without the matching change of the code, for example after a member's account was compromised.
 What protects: the restricting act's notice (Q-TFP-12), the drift in the plan of the pipeline's log, and the audit event of the
 re-grant, whose actor is the job (Q-AUTHZ-447).
 

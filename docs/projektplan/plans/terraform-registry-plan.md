@@ -1,6 +1,6 @@
 # Terraform registry · phase plan · base `main` at `4c8c1271d`
 
-> **State (2026-12-10):** TF-1 and TF-2 landed (the bound-host paths and the download grant, [endpoints.md](../../spec/endpoints.md) R-EP-006 and R-EP-021); TF-3 and TF-4 are building. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
+> **State (2026-12-10):** TF-1, TF-2 and TF-3 landed (the bound-host paths, the download grant, the format with local modules); TF-4 and TF-5 are building. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
 > TF-9) completes the format; both go before Hugging Face (the owner, 2026-12-10). The pipeline's state lives in an `s3` bucket beside
 > Quader ([below](#8--the-owners-answers)). The specification is [formats/terraform.md](../../spec/formats/terraform.md); its platform parts are
 > [endpoints.md](../../spec/endpoints.md) R-EP-021, Q-EP-100 and Q-EP-101.
@@ -42,7 +42,6 @@ may provision, and its other rights, is the provider plan's design.
 
 | ID | Content | Requirements | Builder-days [I] | Depends on | Needed by the provider's first pipeline |
 |---|---|---|---:|---|---|
-| TF-3 | The format `terraform`: skeleton, local modules (publish, protocol, archive), discovery, names, actions, delete and reindex, kit, data port, migration | R-TF-001 to R-TF-005, R-TF-010, R-TF-011 | 3.5 | TF-1, TF-2 land first | yes |
 | TF-4 | Local providers: multipart publish, zip validation, `h1:`, the RSA generator, `tf_signing_keys`, signing at publish, provider protocol, the signature layer's row | R-TF-006 to R-TF-008 | 4 | TF-3 | yes |
 | TF-5 | Client surface: setup templates and guide, the bound host in the setup data, the CI snippet `format=terraform`, screens, the e2e set and leg with three client images | R-TF-009 (snippets), R-TF-012 to R-TF-014 | 3 | TF-3; its provider cases TF-4 | the e2e proof and the snippets yes; the screens no |
 | TF-6 | Remote providers: network mirror, fill and verification, presets, catalogue, probes, held versions, purger, `test/terraformstub` | R-TF-015, R-TF-016, R-TF-018, R-TF-019 (providers) | 5 | TF-4 | no |
@@ -54,19 +53,6 @@ Phase A: TF-1 to TF-5, about 14 builder-days. Phase B: TF-6 to TF-9, about 12. I
 registries and Quader merely caches it, TF-6 replaces TF-4 among the "needed" packages; the provider plan decides where it publishes.
 
 ## 3 · Each package
-
-### TF-3 · The format and local modules
-
-- Files: `internal/formats/terraform/` (descriptor, facts with the bound path `/.well-known/terraform.json`, routes, `Match`,
-  `Classify`, publish of modules, the documents, `Signatures()` returning the format's declaration for modules, `WriteError`),
-  `internal/formatdata/terraform/` and a migration with the next free number (`tf_*` tables: versions, files, tombstones), `formatPorts` in
-  `internal/app/wire_formats.go`, `internal/formats/all/all.go`, `api/openapi.yaml` (`FormatName`), the rows of
-  `TestR_API_053_EveryFormatNamesItsClients`, `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed` (none, Q-TF-16),
-  `TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck` (none), `TestR_SIG_002_EveryFormatDeclaresItsRowOfTheSpecification`,
-  `TestR_AUTHZ_005_…`, `TestR_UI_052_…`; authorization.md R-AUTHZ-007 (Q-AUTHZ-440 reserved).
-- Tests: unit (grammars, routes, documents, crafted archives, the kit with its fixture, the fuzz target of `Match`), about 40 package
-  seconds; integration area `terraformlocal` (shard a): publish, idempotence, `409`, `422`, discovery on a bound host, the grant with a
-  PAT and with a CI token, delete, restore, reindex; about 40 s; data under 10 KB.
 
 ### TF-4 · Local providers and the signing key
 
@@ -114,7 +100,7 @@ registries and Quader merely caches it, TF-6 replaces TF-4 among the "needed" pa
 
 | Days [I] | Builder 1 | Builder 2 | Builder 3 |
 |---|---|---|---|
-| 0 to 2 | TF-1 (landed) | TF-2 (landed) | TF-3 (format code) |
+| 0 to 2 | TF-1 (landed) | TF-2 (landed) | TF-3 (landed) |
 | 2 to 4 | TF-4 (key and generator first; lands after TF-3) | TF-5 (client images, e2e set, snippets) | TF-3 to its landing |
 | 4 to 8 | TF-4 | TF-5 (provider cases once TF-4 lands) | — |
 | 8 to 13 | TF-6 | TF-9 | TF-7 (after TF-6's stub) |
@@ -162,8 +148,8 @@ or OpenTofu release binary on a small base image each; their size is not measure
 
 ## 7 · Not verified, and the gaps it leaves
 
-- Terraform 1.5.7 reading a SHA-512 signature of an RSA key made by ProtonMail go-crypto: only the e2e set can show it (x/crypto v0.59.0
-  no longer holds `openpgp`).
+- Terraform 1.5.7 reading a SHA-512 signature of an RSA key made by ProtonMail go-crypto: x/crypto's `openpgp` (v0.23.0, the library of
+  Terraform up to 1.5) verified one once (the builder of TF-4, 2026-12-10); the binary itself only the e2e set can show.
 - That `terraform init` never runs the provider's executable (the e2e set's tiny provider shows it).
 - The current text of registry.terraform.io's terms (Q-TF-13 rests on quotes of 2023).
 - Whether the owner's Ceph object gateway supports the conditional writes of the `s3` backend's `use_lockfile` (question 1).
