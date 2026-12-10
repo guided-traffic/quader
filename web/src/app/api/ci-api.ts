@@ -128,6 +128,12 @@ export abstract class CiApi {
   /** Creates it without an `ETag` (none exists) and replaces it with the loaded one (Q-API-354). */
   abstract putEveryJob(issuer: string, input: CiMappingInput, etag: string | null): Promise<Versioned<CiMapping>>;
   abstract deleteEveryJob(issuer: string, etag: string): Promise<void>;
+  /** The pipelines that provision the installation (R-CI-040): every choice of every issuer, each with `lastExchangeAt`. */
+  abstract listProvisioning(): Promise<readonly CiMapping[]>;
+  /** Creates the choice without an `ETag` (none exists) and replaces it with the loaded one, as `putEveryJob` (Q-CI-89). */
+  abstract putProvisioning(issuer: string, name: string, input: CiMappingInput, etag: string | null): Promise<Versioned<CiMapping>>;
+  /** Deletes the choice, which ends its tokens (Q-CI-128); the `ETag` is optional. */
+  abstract deleteProvisioning(issuer: string, name: string, etag: string | null): Promise<void>;
   abstract evaluate(issuer: string, request: CiEvaluateRequest, project: string | null, delegation?: string | null): Promise<CiEvaluateResult>;
   /** The condition of a pick at the provider and its labels (R-CI-038); stores nothing. */
   abstract fromPick(issuer: string, pick: CiPick, project: string | null): Promise<CiPickCondition>;
@@ -270,6 +276,19 @@ export class HttpCiApi extends CiApi {
     await this.client.delete(everyJobUrl(issuer), { etag });
   }
 
+  override async listProvisioning(): Promise<readonly CiMapping[]> {
+    return (await this.client.getJson<{ items: CiMapping[] }>('/api/v1/ci/provisioning')).body.items;
+  }
+
+  override async putProvisioning(issuer: string, name: string, input: CiMappingInput, etag: string | null): Promise<Versioned<CiMapping>> {
+    const url = provisioningUrl(issuer, name);
+    return versioned(etag ? await this.client.put<CiMapping>(url, input, etag) : await this.client.putJson<CiMapping>(url, input));
+  }
+
+  override async deleteProvisioning(issuer: string, name: string, etag: string | null): Promise<void> {
+    await this.client.delete(provisioningUrl(issuer, name), etag ? { etag } : {});
+  }
+
   override async evaluate(issuer: string, request: CiEvaluateRequest, project: string | null, delegation: string | null = null): Promise<CiEvaluateResult> {
     const url = project
       ? `/api/v1/projects/${seg(project)}/ci/issuers/${seg(issuer)}/evaluate`
@@ -346,6 +365,10 @@ function tierParams(delegation: string | null): Record<string, string> {
 
 function everyJobUrl(issuer: string): string {
   return `/api/v1/ci/issuers/${seg(issuer)}/every-job`;
+}
+
+function provisioningUrl(issuer: string, name: string): string {
+  return `/api/v1/ci/issuers/${seg(issuer)}/provisioning/${seg(name)}`;
 }
 
 function mappingUrl(issuer: string, name: string, project: string | null): string {

@@ -42,6 +42,8 @@ export interface ProfileFacts {
   readonly writePins: readonly ClaimPath[];
   /** The claim of the deployment environment, null where the CI system's tokens carry none (the picker's last step, R-UI-281). */
   readonly environment: ClaimPath | null;
+  /** The claim of the ref a pick pins its branch with, null where the CI system's tokens carry none. */
+  readonly ref: ClaimPath | null;
   /** The claims whose value is a boolean (the protection claim; GitLab writes it as a string, the comparison normalizes). */
   readonly booleanClaims: ReadonlySet<string>;
 }
@@ -96,6 +98,7 @@ export function factsOf(profiles: readonly CiProfile[], issuer: IssuerProfileInp
     unconfirmed,
     writePins,
     environment: present(environment) ? environment : null,
+    ref: present(ref) ? ref : null,
     booleanClaims: new Set<string>(present(protection) && protection.length === 1 && protection[0] ? [protection[0], 'environment_protected'] : []),
   };
 }

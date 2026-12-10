@@ -36,6 +36,12 @@ export interface PickerData {
   readonly reconnect: () => void;
 }
 
+/** Bitbucket's issuer is one workspace's: the picker lists that workspace alone (R-UI-281); null for every other issuer. */
+export function bitbucketWorkspace(issuer: string | undefined): string | null {
+  const m = /^https:\/\/api\.bitbucket\.org\/2\.0\/workspaces\/([^/]+)\/pipelines-config\/identity\/oidc$/.exec(issuer ?? '');
+  return m ? decodeURIComponent(m[1]!) : null;
+}
+
 const icons: Record<string, string> = { organization: 'corporate_fare', group: 'groups', user: 'person', workspace: 'workspaces' };
 
 /**

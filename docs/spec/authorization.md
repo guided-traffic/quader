@@ -8579,6 +8579,10 @@ mapping. Recommended over (c) because the plain path takes one decision, the pip
 
 **Applied in the spec:** [ci-federation.md](ci-federation.md) R-CI-040, R-AUTHZ-010, R-AUTHZ-014.
 
+**Amended 2026-12-10** ([ci-federation.md](ci-federation.md#q-ci-136--what-a-choice-administers-is-chosen-in-the-plain-path)
+Q-CI-136): the projects stand in the screen's plain path beside "All configuration", which stays the value of the field; the bundle is
+unchanged.
+
 ### Q-AUTHZ-446 · Whatever its rights, a CI token never issues a credential, binds a role or widens its own choice
 
 Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects. Built

@@ -17,7 +17,8 @@ R-CI-022. The delegations of mappings (R-CI-023) are built in the server, the AP
 Of R-CI-024, package P1 built the model and the save rules ([below](#r-ci-024-package-p1-the-model-and-the-save-rules)) and package P2 the
 exchange ([below](#r-ci-024-package-p2-the-exchange)), package P3 use time and the API ([below](#r-ci-024-package-p3-use-time-and-the-api)) and
 package P4 the screens ([web-ui.md](web-ui.md#ci-identity)). The provisioning pipeline (R-CI-040) is built in its server and API by
-package TFP-1 ([below](#tfp-1-the-provisioning-pipeline-r-ci-040)); its screen is not.
+package TFP-1 ([below](#tfp-1-the-provisioning-pipeline-r-ci-040)), its screen by package TFP-2
+([below](#tfp-2-the-screen-provisioning-pipelines)).
 
 ## What has to be in your head
 
@@ -1151,7 +1152,7 @@ provisioning choice is an ordinary mapping of the tier `provisioning` (principal
 the pins, freezing, the journal and the issuance record treat it as any mapping. What is its own: the routes, what it administers
 (`options.provisioning`), the save rules, that it contributes only to an exchange that asks for `admin`, the bundle of capabilities, the
 gate's declaration `x-quader-ci: provisioning`, the guard, and the job on every audit event of a CI token. The server and the API are
-built; the screen is TFP-2's.
+built, and the screen by TFP-2 ([below](#tfp-2-the-screen-provisioning-pipelines)).
 
 ```mermaid
 flowchart LR
@@ -1209,3 +1210,26 @@ flowchart LR
 | `TestR_CI_040_TheBundleHoldsWithinItsProjects` ([provisioning_test.go](../../internal/authz/provisioning_test.go)) | unit, under 10 ms; the CI fixture's index |
 | `TestR_CI_040_TheGateAdmitsAProvisioningTokenOnDeclaredOperationsOnly`, `TestR_CI_040_NoGuardedOperationDeclaresProvisioning`, `TestR_API_014_EveryCreateTakesAnIdempotencyKey` ([ci_provisioning_test.go](../../internal/api/v1/ci_provisioning_test.go)) | unit, under 1 s; the embedded API document |
 | `TestR_CI_040_AChosenPipelineProvisionsAndMeetsTheGuard`, `TestR_CI_040_DeletingTheChoiceEndsItsTokens`, `TestR_CI_040_TheAuditNamesTheJob` ([provisioning_test.go](../../test/integration/ci/provisioning_test.go)) | integration, area `ci`, about 7 s together; a web replica for the exchange and an api replica for every management call; ID tokens of `test/oidcstub`, no artifact |
+
+## TFP-2: the screen Provisioning pipelines
+
+R-CI-040's screen and R-UI-035: Admin area › Identity › **Provisioning pipelines** (`/admin/ci/provisioning`, Q-UI-1911). The list reads
+`listProvisioning` and the issuers and profiles once, again by itself every 30 seconds (`live()`); **Choose a pipeline** opens the
+dialog, whose pipeline comes from the picker of R-CI-038 (`write: true`, so the pick pins the protected branch) and whose save is a
+`putProvisioning` without `If-Match`. What a choice administers is in the dialog's plain path (Q-CI-136); the name, the reads, the
+lifetime and the description are filled in behind **More settings** (Q-CI-137). A connect at the provider leaves the page and comes back
+with `?choose=<issuer>&connect=…`, which reopens the dialog and picks. The manual's page is
+[administer/provisioning-pipelines.md](../manual/administer/provisioning-pipelines.md).
+
+| File | Responsibility |
+|---|---|
+| [provisioning-list.ts](../../web/src/app/features/ci/provisioning-list.ts) | the page: rows, the sentence of what a choice may do, **Remove** (asked first, the row's ETag), the return from a connect |
+| [provisioning-dialog.ts](../../web/src/app/features/ci/provisioning-dialog.ts) | **Choose a provisioning pipeline**: issuer, pick, what it administers, **More settings**, the save and its warning (Q-UI-1913) |
+| [provisioning-words.ts](../../web/src/app/features/ci/provisioning-words.ts) | pure: `choiceWords` (a choice in words by the profile's roles, Q-UI-1912), `provisioningInput` (the body), `suggestedName` |
+| [ci-api.ts](../../web/src/app/api/ci-api.ts), [fakes-ci.ts](../../web/src/app/api/testing/fakes-ci.ts) | `listProvisioning`, `putProvisioning`, `deleteProvisioning`, and the fake's rules of the server (428, 412, `pin_required`, the environment warning) |
+| [mapping-list.ts](../../web/src/app/features/ci/mapping-list.ts), [pipeline-list.ts](../../web/src/app/features/ci/pipeline-list.ts), [ci-view-dialogs.ts](../../web/src/app/features/ci/ci-view-dialogs.ts) | a choice is not an issuer's mapping: the Mappings tab leaves it out, the CI view edits it on this page and writes it through its own route (Q-UI-1914) |
+
+| Test | Tier, time, data |
+|---|---|
+| `R-CI-040 …` of [provisioning.spec.ts](../../web/src/app/features/ci/provisioning.spec.ts): the rows and the empty page, the dialog's save through the picker with the warning, **Remove**, a reader without `roles:write`, the body and the words, the CI view's replace | component, about 0.4 s together; the fakes, two choices |
+| the renders `admin-ci-provisioning` (the auditor, read-only) and `admin-ci-provisioning-rows` (the empty page, four choices, the dialog, the pick, **More settings**, the saved warning) of [ci-provisioning.ts](../../web/e2e/renders/ci-provisioning.ts) | ui-layout, answered in the browser; no choice enters the render database |

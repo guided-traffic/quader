@@ -125,6 +125,8 @@ export const docsShots: readonly DocsShot[] = [
   { id: 'ci-issuers', screen: 'admin-ci-issuers', kind: 'admin', state: '', region: 'main quader-ci-issuer-list', height: 420 },
   // The CI view (docs/manual/administer/ci-systems.md): the pipelines with the first row opened.
   { id: 'ci-view', screen: 'admin-ci-states', kind: 'admin', state: 'expanded', region: 'main quader-ci-pipeline-list', height: 560 },
+  // The provisioning pipelines (docs/manual/administer/provisioning-pipelines.md): the choices with what each administers.
+  { id: 'ci-provisioning', screen: 'admin-ci-provisioning-rows', kind: 'admin', state: 'rows', region: 'main quader-ci-provisioning-list', height: 520 },
   { id: 'ci-issuer-new', screen: 'admin-ci-new-systems', kind: 'admin', state: 'github', region: 'main quader-ci-issuer-form', height: 520 },
   { id: 'ci-issuer-recipe', screen: 'admin-ci-new-systems', kind: 'admin', state: 'generic', region: 'main quader-ci-issuer-form', height: 520 },
   { id: 'ci-mapping-unconfirmed', screen: 'admin-ci-issuer-unconfirmed', kind: 'admin', state: '', region: 'main quader-ci-mapping-list', height: 420 },

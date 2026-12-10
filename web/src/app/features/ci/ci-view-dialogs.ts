@@ -21,7 +21,10 @@ import { MappingEditor } from './mapping-editor';
  * its `every-job` route, every other one through its tier's.
  */
 export function saveMapping(api: CiApi, m: CiMapping, input: CiMappingInput, etag: string): Promise<unknown> {
-  return m.tier === 'every-job' ? api.putEveryJob(m.issuer, input, etag) : api.replaceMapping(m.issuer, m.name, input, etag, m.project ?? null);
+  if (m.tier === 'every-job') return api.putEveryJob(m.issuer, input, etag);
+  // A provisioning choice has its own route (R-CI-040, Q-UI-1914); the issuer's mapping route would address a system mapping.
+  if (m.tier === 'provisioning') return api.putProvisioning(m.issuer, m.name, input, etag);
+  return api.replaceMapping(m.issuer, m.name, input, etag, m.project ?? null);
 }
 
 /** What the editor dialog of the CI view opens: one stored mapping by its issuer, name and project. */

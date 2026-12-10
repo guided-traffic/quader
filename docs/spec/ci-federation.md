@@ -7,7 +7,7 @@ provider connections (R-CI-037) by package P4, the pipeline picker (R-CI-038) by
 (R-CI-039) by package P7. R-CI-023 (delegated mapping management) is built in its server and API on 2026-12-07 and its screens on 2026-12-08. R-CI-024 is built in its server, API and screens on 2026-12-09; of R-CI-027 the snippet for the delegate who owns a mapping; its snippets of GitLab, GitHub and Bitbucket are built (P1). R-CI-022
 is withdrawn by the owner
 ([Q-CI-71](#q-ci-71--a-pipeline-signs-in-with-its-jobs-oidc-id-token-only)). R-CI-040, the pipeline that provisions the installation,
-is built in its server and API on 2026-12-10 (package TFP-1), its screen not; R-CI-041, the pipeline that provisions a project, is
+is built in its server and API on 2026-12-10 (package TFP-1) and its screen the same day (package TFP-2); R-CI-041, the pipeline that provisions a project, is
 specified, not built.
 
 This page specifies how a CI job gets Quader permissions without a stored secret. The job asks its CI system for an OIDC ID
@@ -3364,7 +3364,7 @@ instance reads a set of repositories named once, without a grant per repository.
 ### R-CI-040 · A pipeline an administrator chooses provisions the installation
 Priority: **P1** · Covers: quader-only
 
-Built in its server and API on 2026-12-10 (package TFP-1); the screen is not built. Specified 2026-12-10 for the Terraform provider
+Built in its server and API on 2026-12-10 (package TFP-1), its screen the same day (package TFP-2). Specified 2026-12-10 for the Terraform provider
 ([terraform-provider.md](terraform-provider.md)). The owner, 2026-12-10: "… es soll auch wieder möglich sein, die Provisionierung
 Ci-Token based vorzunehmen. Hierfür kann im Admin Panel eine Pipeline gewählt werden." Without it a CI token is refused on every
 management operation but its own token's read and revocation (R-CI-013, Q-CI-18), so a pipeline provisions only with a stored token
@@ -3411,13 +3411,17 @@ of a person or a service account.
 - **Audit:** every event a provisioning token causes names the job, not only the mapping
   ([authorization.md](authorization.md) Q-AUTHZ-447, its members [Q-AUTHZ-449](authorization.md#q-authz-449--the-job-on-an-event-is-what-the-tokens-bundle-recorded-without-a-run-url));
   so does every other CI token's event.
-- **The screen:** Admin area › CI › **Provisioning pipelines** (R-UI-035). The list shows per choice the issuer, the repository, the
-  branch, the environment, what it administers ("All configuration" or the projects) and the last exchange; empty, it says
-  "No pipeline provisions this installation." **Choose a pipeline** opens the picker of R-CI-038 at the issuer's provider and saves
-  with "All configuration". A choice without an environment shows "Every job of this branch provisions. Pin an environment to let
-  only the deployment job do it." Behind **More settings**: only these projects, what it also reads (the Terraform repositories
-  preselected), the token's lifetime, a description. Removing a choice says that its tokens end. Each row offers its snippet
-  ([terraform-provider.md](terraform-provider.md) R-TFP-012).
+- **The screen:** Admin area › **Provisioning pipelines** (R-UI-035), beside CI identity. The list shows per choice the repository,
+  the issuer, the branch, the environment, what it administers ("All configuration" or the projects) and the last exchange, and
+  above it what such a pipeline may do and never does, with the manual's page; empty, it says "No pipeline provisions this
+  installation." **Choose a pipeline** opens **Choose a provisioning pipeline**: the issuer, the pipeline picked with the picker of
+  R-CI-038 at the issuer's provider, never typed, and what it administers, "All configuration" in the field or only these projects
+  ([Q-CI-136](#q-ci-136--what-a-choice-administers-is-chosen-in-the-plain-path)). A choice without an environment shows "Every job
+  of this branch provisions. Pin an environment to let only the deployment job do it." Behind **More settings**: its name, what it
+  also reads (the installation's Terraform repositories filled in), the token's maximum lifetime, a description
+  ([Q-CI-137](#q-ci-137--the-screen-fills-in-a-choices-name-priority-and-reads)). A choice is not edited: it is removed and chosen
+  again. Removing a choice says that its tokens end. The snippet per row
+  ([terraform-provider.md](terraform-provider.md) R-TFP-012) is not built.
 
 Built: the tier and its routes ([mappings_provisioning.go](../../internal/ci/mappings_provisioning.go),
 [ci_provisioning_api.go](../../internal/api/v1/ci_provisioning_api.go)), the save rules
@@ -3426,7 +3430,10 @@ Built: the tier and its routes ([mappings_provisioning.go](../../internal/ci/map
 ([authz/provisioning.go](../../internal/authz/provisioning.go)), the declaration, its test and the guard (`ciGate` in
 [authorize.go](../../internal/api/v1/authorize.go), [ci_provisioning_test.go](../../internal/api/v1/ci_provisioning_test.go)), the job on
 audit events (`actor.ci`, [event.go](../../internal/audit/event.go)), the end of a choice's tokens
-([revoke.go](../../internal/ci/revoke.go)). Missing: the screen (R-UI-035).
+([revoke.go](../../internal/ci/revoke.go)), the screen ([provisioning-list.ts](../../web/src/app/features/ci/provisioning-list.ts),
+[provisioning-dialog.ts](../../web/src/app/features/ci/provisioning-dialog.ts),
+[provisioning-words.ts](../../web/src/app/features/ci/provisioning-words.ts),
+[provisioning.spec.ts](../../web/src/app/features/ci/provisioning.spec.ts)). Missing: the snippet per row (R-TFP-012).
 
 **Acceptance criteria**
 
@@ -6614,6 +6621,43 @@ token also carries the contributions of the other tiers the job matched.
 **Choice:** (a). **Rationale:** the choice is why the token exists; a token that outlives it is a token the administrator did not mean.
 
 **Applied in the spec:** R-CI-016, R-CI-017, R-CI-040.
+
+### Q-CI-136 · What a choice administers is chosen in the plain path
+
+Status: **Decided by the development agent on 2026-12-10** in building the screen of R-CI-040 — selected from the options below; it
+stands until the owner objects.
+
+Context: R-CI-040 and [authorization.md](authorization.md) Q-AUTHZ-445 put "only these projects" behind **More settings**; the
+package that built the screen named the pipeline and the projects it covers the standard flow, and the product rule keeps the plain
+path to what the thing needs to work. A provisioning choice needs two answers: which pipeline, and what it may administer.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The pipeline and what it administers in the form, "All configuration" the value of the field; name, reads, lifetime and description behind **More settings** (chosen) | two radio buttons, a text area that opens under the second | the narrowing that decides what the token may touch is seen before the save, not found later | one decision more in the plain path |
+| (b) Only the pipeline in the form, the projects behind **More settings** | as R-CI-040 said | the shortest form | an administrator who means one team's projects saves the whole installation without seeing the choice |
+
+**Choice:** (a). **Rationale:** what a provisioning token may change is the risk of the choice, so it stands where the choice is
+made; the default is still one click.
+
+**Applied in the spec:** R-CI-040; [authorization.md](authorization.md) Q-AUTHZ-445 (amended).
+
+### Q-CI-137 · The screen fills in a choice's name, priority and reads
+
+Status: **Decided by the development agent on 2026-12-10** in building the screen of R-CI-040 — selected from the options below; it
+stands until the owner objects.
+
+Context: a choice is a mapping (Q-CI-120), with a name, a priority unique in its issuer's tier and grants; the plain path asks only for
+the pipeline and what it administers (Q-CI-136).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The screen fills them in, editable behind **More settings** (chosen) | name: the picked repository's last part and its environment (`infra-terraform-production`), made unique with `-2`; priority: the next free one of the issuer's choices; reads: `read` on every Terraform repository of the installation, as `project/key`; lifetime 900 seconds | nothing to type; each a value in a field | a name the administrator did not pick is in the audit log, until changed before the save |
+| (b) Ask for the name in the form | | the administrator's own name | a field nobody needs to fill for the choice to work |
+
+**Choice:** (a). Every issuer is offered, a disabled one marked: a choice made before the issuer is enabled works once it is.
+**Rationale:** a default is a value in the field; the name is shown with the reference the audit log uses.
+
+**Applied in the spec:** R-CI-040.
 
 ## What this does not cover
 

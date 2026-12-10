@@ -1,0 +1,178 @@
+import { Page, expect } from '@playwright/test';
+import { Schema, amend, answer } from './answer';
+import { answerPicker, githubProvider, openStep, takeOption } from './ci-picker';
+import { ciIssuer, githubIssuer, kinds, privateIssuer } from './seed';
+
+/*
+ * The provisioning pipelines (R-CI-040): the pipelines whose CI token administers the installation. The seed holds no choice (a choice
+ * needs a pinned condition of a picked repository, which only a provider's answers give), so the walk answers the list in the browser
+ * with what an installation of a mid-sized company holds: its infrastructure repository's deployment job at GitHub, of all
+ * configuration; a long-named one of a list of projects, disabled; a GitLab project's branch without an environment, of two projects;
+ * and the company's own GitLab of one. The dialog picks at GitHub through the picker's answers of ci-picker.ts, and its save is
+ * answered in the browser with the server's warning, so that the render database keeps no choice another screen would show.
+ */
+
+const HOUR = 3_600_000;
+const iso = (msFromNow: number): string => new Date(Date.now() + msFromNow).toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+/** A provisioning choice as the server answers it: the parts that differ per row, the rest a choice the dialog wrote. */
+function choice(c: Pick<Schema<'CiMapping'>, 'name' | 'issuer' | 'match' | 'labels' | 'provisioning'> & Partial<Schema<'CiMapping'>>): Schema<'CiMapping'> {
+  return {
+    description: '',
+    priority: 10,
+    enabled: true,
+    grants: {},
+    maxTtlSeconds: 900,
+    options: { allowUnprotectedRefs: false },
+    tier: 'provisioning',
+    version: 2,
+    unconfirmedProtection: null,
+    createdBy: `user:${kinds.admin}`,
+    createdAt: iso(-30 * 24 * HOUR),
+    updatedAt: iso(-3 * 24 * HOUR),
+    lastExchangeAt: null,
+    ...c,
+  };
+}
+
+const choices: Schema<'CiMapping'>[] = [
+  choice({
+    name: 'infra-terraform-production',
+    issuer: githubIssuer,
+    match: {
+      all: [
+        { claim: 'repository_id', equals: '659921004' },
+        { claim: 'ref', equals: 'refs/heads/main' },
+        { claim: 'ref_protected', equals: true },
+        { claim: 'environment', equals: 'production' },
+      ],
+    },
+    labels: { '659921004': 'acme-corp/infra-terraform' },
+    provisioning: { projects: 'all' },
+    grants: { inline: [{ repositories: ['platform/terraform-providers'], packages: { include: ['**'] }, actions: ['read'] }] },
+    lastExchangeAt: iso(-2 * HOUR),
+  }),
+  choice({
+    name: 'platform-landing-zones-eu',
+    issuer: githubIssuer,
+    priority: 20,
+    enabled: false,
+    match: {
+      all: [
+        { claim: 'repository_id', equals: '702119977' },
+        { claim: 'ref', equals: 'refs/heads/release/2026.12-landing-zones' },
+        { claim: 'ref_protected', equals: true },
+        { claim: 'environment', equals: 'production-eu-central-1-approval-required' },
+      ],
+    },
+    labels: { '702119977': 'acme-corp/platform-infrastructure-landing-zones-eu-central' },
+    provisioning: { projects: ['platform-shared-services', 'landing-zone-*', 'team-payments-*', 'team-checkout-*', 'observability-stack'] },
+    lastExchangeAt: iso(-26 * 24 * HOUR),
+  }),
+  choice({
+    name: 'customer-portal-main',
+    issuer: ciIssuer,
+    match: {
+      all: [
+        { claim: 'project_id', equals: '4711' },
+        { claim: 'ref', equals: 'main' },
+        { claim: 'ref_protected', equals: true },
+      ],
+    },
+    labels: { '4711': 'acme/customer-portal/web-frontend' },
+    provisioning: { projects: ['customer-portal', 'team-*'] },
+  }),
+  choice({
+    name: 'quader-config',
+    issuer: privateIssuer,
+    match: {
+      all: [
+        { claim: 'project_id', equals: '318' },
+        { claim: 'ref', equals: 'main' },
+        { claim: 'ref_protected', equals: true },
+        { claim: 'environment', equals: 'quader' },
+      ],
+    },
+    labels: { '318': 'platform/quader-config' },
+    provisioning: { projects: ['build-*'] },
+    lastExchangeAt: iso(-20 * 60_000),
+  }),
+];
+
+const dialog = (page: Page) => page.locator('quader-ci-provisioning-dialog');
+const picker = (page: Page) => page.locator('quader-ci-pipeline-picker');
+
+/** Waits for the dialogs' opening animations, so that a picture shows the dialog where it stands. */
+async function settled(page: Page): Promise<void> {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+}
+
+/**
+ * The page as the seed opens it, without a choice; the list with its four choices; the dialog as it opens, of several issuers; the GitHub issuer's pick of a branch without an
+ * environment, with the warning before the save and the suggested name; More settings opened with a choice of projects; and the save's
+ * answer with the server's warning.
+ */
+export async function* provisioningRows(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main quader-ci-provisioning-list [data-testid="provisioning-choose"]')).toBeEnabled();
+  yield '';
+
+  await page.route('**/api/v1/ci/provisioning', (route) => answer<'CiProvisioningList'>(route, { items: choices }));
+  // The render database holds no provider connection; the GitHub issuer's picker browses with the one ci-picker.ts answers.
+  await page.route('**/api/v1/ci/issuers', (route) =>
+    route.request().method() !== 'GET'
+      ? route.fallback()
+      : amend<'CiIssuerList'>(route, (b) => ({ items: b.items.map((i) => (i.name === githubIssuer ? { ...i, browseProvider: githubProvider.name } : i)) })),
+  );
+  await answerPicker(page, { provider: githubProvider });
+  await page.reload();
+  await expect(page.locator('main quader-ci-provisioning-list tbody tr')).toHaveCount(choices.length);
+  yield 'rows';
+
+  await page.locator('main [data-testid="provisioning-choose"]').click();
+  await expect(dialog(page)).toBeVisible();
+  await settled(page);
+  yield 'dialog';
+
+  await dialog(page).locator('select[name="issuer"]').selectOption(githubIssuer);
+  await dialog(page).locator('[data-testid="provisioning-pick"]').click();
+  await expect(picker(page)).toBeVisible();
+  await settled(page);
+  await openStep(page, 0);
+  await takeOption(page, 'acme-corp');
+  await openStep(page, 1, 'infra');
+  await takeOption(page, 'acme-corp/infra-terraform');
+  await openStep(page, 2);
+  await takeOption(page, 'main'); // walk-words: the branch's name, not a word of the pages
+  await picker(page).locator('button.btn-confirm').click();
+  await expect(picker(page)).toHaveCount(0);
+  await expect(dialog(page).locator('[data-testid="provisioning-picked"]')).toBeVisible();
+  yield 'picked';
+
+  await dialog(page).locator('input[name="provisioning-scope"][value="projects"]').check();
+  await dialog(page).locator('textarea[name="provisioning-projects"]').fill('platform-*\nteam-payments'); // walk-words: project keys, not words of the pages
+  await dialog(page).locator('quader-disclosure button[aria-expanded]').click();
+  await expect(dialog(page).locator('input[name="provisioning-name"]')).toBeVisible();
+  yield 'more';
+
+  await page.route(`**/api/v1/ci/issuers/${githubIssuer}/provisioning/*`, async (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    const input = route.request().postDataJSON() as Schema<'CiMappingInput'>;
+    await answer<'CiMapping'>(
+      route,
+      {
+        ...choice({ name: input.name, issuer: githubIssuer, match: input.match, labels: input.labels ?? {}, provisioning: input.provisioning ?? { projects: 'all' } }),
+        warnings: [
+          {
+            code: 'provisioning_without_environment',
+            names: ['environment'],
+            detail: 'the choice pins no environment: every job of the branch provisions when it asks for admin',
+          },
+        ],
+      },
+      { status: 201, headers: { ETag: '"1"' } },
+    );
+  });
+  await dialog(page).locator('button[type="submit"]').click();
+  await expect(dialog(page).locator('[data-testid="provisioning-saved"]')).toBeVisible();
+  yield 'saved';
+}

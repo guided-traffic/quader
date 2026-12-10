@@ -158,6 +158,7 @@ export function summarizeGrants(g: CiGrants): string[] {
 export function tierLabel(tier: string): string {
   if (tier === 'system') return $localize`:@@ci.tier.system:System`;
   if (tier === 'every-job') return $localize`:@@ci.tier.every-job:Every job`;
+  if (tier === 'provisioning') return $localize`:@@ci.tier.provisioning:Provisioning`;
   if (tier.startsWith('project:')) return $localize`:@@ci.tier.project:Project ${tier.slice('project:'.length)}:project:`;
   if (tier.startsWith('delegation:')) return $localize`:@@ci.tier.delegation:Delegation`;
   return tier;

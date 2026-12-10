@@ -63,6 +63,7 @@ sections:
       - { id: tokens, kind: task }
       - { id: ci-systems, kind: task }
       - { id: ci-provider-connections, kind: task }
+      - { id: provisioning-pipelines, kind: task }
       - { id: repositories, kind: task }
       - { id: remote-repositories, kind: task }
       - { id: remote-downloads, kind: task }

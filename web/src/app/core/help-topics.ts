@@ -97,6 +97,7 @@ export const HELP_TOPICS: readonly (readonly [route: string, page: DocPage])[] =
   ['/admin/tokens', 'administer/tokens'],
   // >>> M4 ci
   ['/admin/ci', 'administer/ci-systems'],
+  ['/admin/ci/provisioning', 'administer/provisioning-pipelines'],
   // <<< M4 ci
   ['/admin/permissions', 'administer/permissions'],
   ['/admin/roles', 'administer/permissions'],

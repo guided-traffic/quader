@@ -12282,10 +12282,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-106 questions on [spec/ci-federation.md](spec/ci-federation.md).
+108 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 106 questions</summary>
+<summary>Q-CI: 108 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12395,6 +12395,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-126](spec/ci-federation.md#q-ci-126--a-provisioning-choice-grants-no-kind-derived-from-the-jobs-subject) | A provisioning choice grants no kind derived from the job's subject | Decided by the development agent on 2026-12-10 in building R-CI-040 | (a); the empty grant is allowed, the bundle being what the choice gives. | — |
 | [Q-CI-127](spec/ci-federation.md#q-ci-127--what-a-choice-administers-is-stored-in-the-mappings-options-and-shown-as-provisioning) | What a choice administers is stored in the mapping's options and shown as `provisioning` | Decided by the development agent on 2026-12-10 in building R-CI-040 | (a) `ci_mappings.options.provisioning`, the API's top-level `provisioning` | — |
 | [Q-CI-128](spec/ci-federation.md#q-ci-128--a-provisioning-choice-owns-its-token-and-its-end-ends-the-token) | A provisioning choice owns its token, and its end ends the token | Decided by the development agent on 2026-12-10 in building R-CI-040 | (a) The provisioning contribution owns the token; its end revokes the token, and any replace counts as an end | [ADR-342](#adr-342--a-pipeline-an-administrator-chooses-provisions-with-a-fixed-bundle-of-capabilities-behind-a-declared-gate) |
+| [Q-CI-136](spec/ci-federation.md#q-ci-136--what-a-choice-administers-is-chosen-in-the-plain-path) | What a choice administers is chosen in the plain path | Decided by the development agent on 2026-12-10 in building the screen of R-CI-040 | (a) The pipeline and what it administers in the form, "All configuration" the value of the field; name, reads, lifetime and description behind **More settings** | — |
+| [Q-CI-137](spec/ci-federation.md#q-ci-137--the-screen-fills-in-a-choices-name-priority-and-reads) | The screen fills in a choice's name, priority and reads | Decided by the development agent on 2026-12-10 in building the screen of R-CI-040 | (a) The screen fills them in, editable behind **More settings** | — |
 
 </details>
 
@@ -14854,10 +14856,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-973 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+977 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 973 questions</summary>
+<summary>Q-UI: 977 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15834,6 +15836,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1902](spec/api-and-ui.md#q-ui-1902--a-tokens-hint-stays-on-one-line-cut-with-an-ellipsis-where-its-line-is-narrower) | A token's hint stays on one line, cut with an ellipsis where its line is narrower | Decided by the development agent | (a), in the token lists of [token-table.ts](../web/src/app/shared/access/token-table.ts), [technical-token-table.ts](../web/src/app/features/service-accounts/technical-token-table.ts) and [usage-tables.ts](../web/src/app/features/usage/usage-tables.ts); the rule in `_list-screens.scss`. | — |
 | [Q-UI-1903](spec/api-and-ui.md#q-ui-1903--a-project-the-reader-may-not-see-says-not-found-or-no-access-and-never-which) | A project the reader may not see says not found or no access, and never which | Decided by the development agent | (a) Where the project list does not know the project, the page reads the project (`GET /projects/{key}`); a refusal (`404`, `403`) while the reader lists no repository of it shows the no-access state with the project's sentences | — |
 | [Q-UI-1904](spec/api-and-ui.md#q-ui-1904--a-files-details-list-who-holds-which-permission-on-it-for-a-reader-of-the-policies-or-a-manager-of-it) | A file's Details list who holds which permission on it, for a reader of the policies or a manager of it | Decided by the development agent | (a) The effective read's holders as a list in **Details** (the explainer's `<quader-access-holders>`), the trace behind each row's **Explain** | — |
+| [Q-UI-1911](spec/api-and-ui.md#q-ui-1911--the-provisioning-pipelines-are-a-page-of-identity-beside-ci-identity) | The provisioning pipelines are a page of Identity, beside CI identity | Decided by the development agent on 2026-12-10 in building the screen of [ci-federation.md](spec/ci-federation.md) R-CI-040 | (a) A page of its own at `/admin/ci/provisioning`, an entry of the side bar's Identity group under CI identity | — |
+| [Q-UI-1912](spec/api-and-ui.md#q-ui-1912--a-provisioning-choice-is-named-by-its-repository-branch-and-environment) | A provisioning choice is named by its repository, branch and environment | Decided by the development agent on 2026-12-10 | (a); the name stands in the dialog's audit hint, `ci:<issuer>/provisioning:<name>`. | — |
+| [Q-UI-1913](spec/api-and-ui.md#q-ui-1913--a-choice-saved-with-a-warning-keeps-the-dialog-open-with-it) | A choice saved with a warning keeps the dialog open with it | Decided by the development agent on 2026-12-10 | (a); the row says the same under the pipeline while the choice has no environment. | — |
+| [Q-UI-1914](spec/api-and-ui.md#q-ui-1914--a-provisioning-choice-is-managed-on-its-own-page-and-addressed-by-its-own-route) | A provisioning choice is managed on its own page and addressed by its own route | Decided by the development agent on 2026-12-10 | (a) The Mappings tab leaves the choices out; the CI view's **Edit** of a choice opens Provisioning pipelines, its enable and delete use the choice's own route | — |
 
 </details>
 

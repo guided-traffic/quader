@@ -1,0 +1,45 @@
+- heading "Provisioning pipelines 4" [level=1]
+- paragraph: The pipelines whose CI token administers this installation when their job asks for admin.
+- button "Choose a pipeline"
+- paragraph:
+  - text: Such a pipeline creates and changes projects, repositories, members, policies, CI mappings and settings. It never reads artifacts beyond what its choice reads, issues a token, binds a role or runs maintenance.
+  - link "How a pipeline provisions Quader":
+    - /url: /docs/administer/provisioning-pipelines
+- table "Pipelines that provision this installation":
+  - caption: Pipelines that provision this installation
+  - rowgroup:
+    - row "Pipeline Administers About the column Administers Last exchange Actions":
+      - columnheader "Pipeline"
+      - columnheader "Administers About the column Administers":
+        - text: Administers
+        - button "About the column Administers"
+      - columnheader "Last exchange"
+      - columnheader "Actions"
+  - rowgroup:
+    - row "acme-corp/infra-terraform · github-acme · branch main · environment production All configuration <time> Remove acme-corp/infra-terraform":
+      - rowheader "acme-corp/infra-terraform · github-acme · branch main · environment production"
+      - cell "All configuration"
+      - cell "<time>":
+        - time: <time>
+      - cell "Remove acme-corp/infra-terraform":
+        - button "Remove acme-corp/infra-terraform"
+    - row "acme-corp/platform-infrastructure-landing-zones-eu-central Disabled · github-acme · branch release/2026.12-landing-zones · environment production-eu-central-1-approval-required Projects platform-shared-services, landing-zone-*, team-payments-*, team-checkout-*, observability-stack <time> Remove acme-corp/platform-infrastructure-landing-zones-eu-central":
+      - rowheader "acme-corp/platform-infrastructure-landing-zones-eu-central Disabled · github-acme · branch release/2026.12-landing-zones · environment production-eu-central-1-approval-required"
+      - cell "Projects platform-shared-services, landing-zone-*, team-payments-*, team-checkout-*, observability-stack"
+      - cell "<time>":
+        - time: <time>
+      - cell "Remove acme-corp/platform-infrastructure-landing-zones-eu-central":
+        - button "Remove acme-corp/platform-infrastructure-landing-zones-eu-central"
+    - row "acme/customer-portal/web-frontend · gitlab-internal · branch main Every job of this branch provisions. Pin an environment to let only the deployment job do it. Projects customer-portal, team-* Never Remove acme/customer-portal/web-frontend":
+      - rowheader "acme/customer-portal/web-frontend · gitlab-internal · branch main Every job of this branch provisions. Pin an environment to let only the deployment job do it."
+      - cell "Projects customer-portal, team-*"
+      - cell "Never"
+      - cell "Remove acme/customer-portal/web-frontend":
+        - button "Remove acme/customer-portal/web-frontend"
+    - row "platform/quader-config · gitlab-onprem · branch main · environment quader Projects build-* <time> Remove platform/quader-config":
+      - rowheader "platform/quader-config · gitlab-onprem · branch main · environment quader"
+      - cell "Projects build-*"
+      - cell "<time>":
+        - time: <time>
+      - cell "Remove platform/quader-config":
+        - button "Remove platform/quader-config"

@@ -586,6 +586,11 @@ export class PipelineList {
       void this.router.navigate(['/admin/ci', m.mapping.issuer], { queryParams: { tab: 'mappings' } });
       return;
     }
+    // A provisioning choice is chosen on its own screen (R-CI-040, Q-UI-1914), not edited as a mapping.
+    if (m.mapping.tier === 'provisioning') {
+      void this.router.navigate(['/admin/ci/provisioning']);
+      return;
+    }
     const data: MappingEditorData = { issuer: m.mapping.issuer, name: m.mapping.name, project: m.mapping.project ?? null };
     const ref = this.dialog.open<MappingEditorDialog, MappingEditorData, boolean>(MappingEditorDialog, { data, width: '60rem', maxWidth: '60rem' });
     void firstValueFrom(ref.closed).then(() => this.list.refresh());
@@ -611,7 +616,9 @@ export class PipelineList {
     const del = (): Promise<unknown> =>
       m.mapping.tier === 'every-job'
         ? this.api.deleteEveryJob(m.mapping.issuer, m.etag)
-        : this.api.deleteMapping(m.mapping.issuer, m.mapping.name, m.mapping.project ?? null);
+        : m.mapping.tier === 'provisioning'
+          ? this.api.deleteProvisioning(m.mapping.issuer, m.mapping.name, m.etag)
+          : this.api.deleteMapping(m.mapping.issuer, m.mapping.name, m.mapping.project ?? null);
     await this.write(del, $localize`:@@ci.mappings.deleted:Mapping deleted.`);
   }
 

@@ -5,7 +5,7 @@
 
 /** Words after a placeholder that make it no count before a noun: a verb or a word that follows a name. */
 export const NOT_NOUN = new Set(
-  'is was has does applies allows stops waits starts limits fails becomes includes cannot in sync scanner updater instead its this ones lies takes refuses installs serves it'.split(
+  'is was has does applies allows stops waits starts limits fails becomes includes cannot in sync scanner updater instead its this ones lies takes refuses installs serves provisions it'.split(
     ' ',
   ),
 );

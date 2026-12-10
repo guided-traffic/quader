@@ -2308,6 +2308,7 @@ work packages is [ci-federation.md](ci-federation.md). The manual pages are `doc
 |---|---|---|
 | `/admin/ci` (`?tab=pipelines`, `repositories`, `issuers`) | `CiView` ([section of ci-federation.md](ci-federation.md#the-ci-view-package-p3)): `PipelineList`, `RepositoryReachList`, and `IssuerList` (name, kind, URL, audiences, availability, mapping count, key status, source) | `ci:read`; edits `ci:write` |
 | `/admin/ci/new` | `IssuerCreate` with `IssuerForm` (discovery and key check through `validate`) | `ci:write` |
+| `/admin/ci/provisioning` (`?choose=&connect=` back from a connect) | `ProvisioningList` and `ProvisioningDialog` ([TFP-2 of ci-federation.md](ci-federation.md#tfp-2-the-screen-provisioning-pipelines)); the help topic `administer/provisioning-pipelines` | `ci:read`; choose and remove `ci:write` and `roles:write` |
 | `/admin/ci/:issuer` | `IssuerDetail`: tabs Settings (`IssuerForm`; read-only with the source named for a configuration issuer), Keys (`IssuerKeys`, "Refresh keys"), Mappings (`MappingList`), Delegations (`DelegationList`), Issuances (`IssuanceList`); `?tab=` | `ci:read` |
 | `/admin/ci/:issuer/mappings/new`, `/…/mappings/:mapping` (`?delegation=` for a delegation's tier) | `MappingEditor` | `ci:write` writes, `ci:read` reads |
 | `/admin/ci/:issuer/delegations/new`, `/…/delegations/:delegation` | `DelegationForm` ([delegation-form.ts](../../web/src/app/features/ci/delegation-form.ts)) | `ci:write` writes, `ci:read` reads |

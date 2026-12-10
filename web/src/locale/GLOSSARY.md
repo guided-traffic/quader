@@ -112,6 +112,7 @@ found with a second word gets an entry there and its row here.
 | CI identity, CI issuer, mapping (of a CI issuer), tier (of mappings) | CI-Identität, CI-Aussteller, Zuordnung, Ebene |
 | claim, claim tester, dry run | Claim, Claim-Tester, Testlauf |
 | ID token, exchange (of an ID token for a token) | ID-Token, Austausch |
+| provisioning (an installation's configuration written by a pipeline), provisioning pipeline, provisions | Provisionierung, Provisionierungs-Pipeline, provisioniert |
 | connected account (at a CI provider), provider connection, connect, disconnect (an account), callback URL | verbundenes Konto, Anbieterverbindung, verbinden, trennen, Callback-URL |
 | inline grant, signing key, issuance (of a token) | Inline-Berechtigung, Signaturschlüssel, Ausstellung |
 | Bastion (the read-only cache instance), registration (of a Bastion), handshake, grace period | Bastion (plural Bastionen), Registrierung, Handshake, Karenzzeit |

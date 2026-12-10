@@ -4411,6 +4411,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/usage`, `/admin/usage/{kind}/{id}` | The usage of the instance and one caller's usage | R-UI-183, R-UI-184 |
 | `/admin/limits`, `/admin/limits/profiles`, `/admin/limits/profiles/new`, `/admin/limits/profiles/{key}`, `/admin/limits/projects`, `/admin/limits/blocks` | Download limits: rules, profiles and a profile's editor, the projects' maxima, blocks | R-UI-177, R-UI-178 |
 | `/admin/ci` (`?tab=pipelines`, `repositories`, `issuers`, `issuances`, `providers`), `/admin/ci/new`, `/admin/ci/{issuer}`, `/admin/ci/{issuer}/mappings/new`, `/admin/ci/{issuer}/mappings/{mapping}`, `/admin/ci/{issuer}/test`, `/admin/ci/{issuer}/delegations/new`, `/admin/ci/{issuer}/delegations/{delegation}` | CI identity: the CI view with the pipelines, the repositories, the issuers, the issuances and the provider connections, a new issuer, an issuer and its mappings (a delegation's with `?delegation=`), the claim tester, the form of a delegation (Q-UI-99, Q-UI-1690, Q-UI-1861) | R-UI-035, R-UI-036, R-UI-279 |
+| `/admin/ci/provisioning` (`?choose=&connect=` on the way back from a provider's connect) | Provisioning pipelines: the pipelines whose CI token provisions the installation ([Q-UI-1911](#q-ui-1911--the-provisioning-pipelines-are-a-page-of-identity-beside-ci-identity)) | R-UI-035, [ci-federation.md](ci-federation.md) R-CI-040 |
 | `/admin/bastions` | Bastions: one page with a card per registration ([bastion.md](bastion.md) Q-BAS-95) | [bastion.md](bastion.md) R-BAS-007 |
 | `/admin/bastions/{name}` | No page: the trail's step of a registration's name, which leads to its card on `/admin/bastions` | R-UI-241 |
 | `/admin/bastions/{name}/limits`, `/admin/bastions/{name}/limits/blocks` | A Bastion's download limits: the rules of its place and the blocks its replicas reported | R-UI-241 |
@@ -6430,6 +6431,15 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
   screens and routes are those of [Q-UI-99](#q-ui-99--the-ci-screens-sit-under-identity-and-a-projects-ci-screens-are-the-same-components-under-the-project);
   the bulk revoke and the detail of an issuance are Q-UI-100; the bulk revoke is offered only while every applied filter is one
   the request carries, and the day filters are the local day (Q-UI-102).
+- **Provisioning pipelines** ([ci-federation.md](ci-federation.md) R-CI-040, built 2026-12-10, package TFP-2): a page of the admin
+  area's Identity group beside CI identity (`/admin/ci/provisioning`, [Q-UI-1911](#q-ui-1911--the-provisioning-pipelines-are-a-page-of-identity-beside-ci-identity)).
+  A row per choice names the picked repository, its issuer, branch and environment, never the condition
+  ([Q-UI-1912](#q-ui-1912--a-provisioning-choice-is-named-by-its-repository-branch-and-environment)), what it administers and its last
+  exchange; above the list one sentence says what such a pipeline may do and never does, with the manual's page. **Choose a
+  pipeline** (for `ci:write` and `roles:write`) opens the dialog of R-CI-040; a save the server answers with a warning keeps the
+  dialog open with it ([Q-UI-1913](#q-ui-1913--a-choice-saved-with-a-warning-keeps-the-dialog-open-with-it)). **Remove** asks first and
+  says that its tokens end. The issuer's Mappings tab leaves the choices out, and the CI view's row of a choice leads to this page
+  ([Q-UI-1914](#q-ui-1914--a-provisioning-choice-is-managed-on-its-own-page-and-addressed-by-its-own-route)).
 
 Acceptance criteria:
 
@@ -38119,6 +38129,76 @@ the progress line and its announcement group the counts by the page's locale` of
 the reader's language does` of `format-count.spec.ts` and `R-CUR-018 the counts of a row and of a bulk are grouped as the language of
 the build does` of `remote-downloads.spec.ts` (unit, milliseconds); a unit without its words fails the type check
 of the `Record` over `JobProgressUnit`, and one without its German words the i18n check.
+
+### Q-UI-1911 · The provisioning pipelines are a page of Identity, beside CI identity
+
+Status: **Decided by the development agent on 2026-12-10** in building the screen of [ci-federation.md](ci-federation.md) R-CI-040 —
+selected from the options below; it stands until the owner objects.
+
+Context: R-CI-040 placed the screen at "Admin area › CI › Provisioning pipelines". CI identity is one page with tabs (Q-UI-99) and an
+issuer's page below it; the choices belong to no issuer.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A page of its own at `/admin/ci/provisioning`, an entry of the side bar's Identity group under CI identity (chosen) | `ci:read` sees it, as CI identity | the owner's "im Admin Panel eine Pipeline wählen" finds it by name; the route shares CI identity's family and its help | one entry more in the group |
+| (b) A tab of CI identity | `?tab=provisioning` | no entry | the tabs are what CI identity reads; a choice that administers the installation hides as the sixth tab |
+| (c) A section of an issuer's page | | near the issuer | the choices of several issuers are one list; who provisions is not a question of one issuer |
+
+**Choice:** (a). The literal route stands before the issuer's (`:issuer`), as `new` does: an issuer named `provisioning`, like one
+named `new`, has no page of its own, since the server does not reserve the two names; its mappings and choices are still reached from
+the CI view.
+**Applied:** R-UI-035; [ci.routes.ts](../../web/src/app/features/ci/ci.routes.ts), [navigation.ts](../../web/src/app/core/navigation.ts),
+[help-topics.ts](../../web/src/app/core/help-topics.ts).
+
+### Q-UI-1912 · A provisioning choice is named by its repository, branch and environment
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+Context: a choice is a mapping whose condition the picker wrote (R-CI-038): a repository ID with its label, the ref, its protection and
+an environment.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The picked repository's path, then the issuer, `branch main` and `environment production` read by the issuer profile's roles (chosen) | the condition's top-level leaves by the claims of the profile | the administrator reads which pipeline it is; the same words as the picker's summary | a condition written by the API in another form shows only the choice's name |
+| (b) The mapping's name and the condition's summary | as the issuer's mapping list | one component | `repository_id = 659921004` names nothing a person recognises |
+
+**Choice:** (a); the name stands in the dialog's audit hint, `ci:<issuer>/provisioning:<name>`. **Applied:** R-UI-035;
+[provisioning-words.ts](../../web/src/app/features/ci/provisioning-words.ts) (`choiceWords`), `ProfileFacts.ref` of
+[ci-profiles.ts](../../web/src/app/features/ci/ci-profiles.ts).
+
+### Q-UI-1913 · A choice saved with a warning keeps the dialog open with it
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+Context: the save of a choice without an environment succeeds with `provisioning_without_environment` (Q-CI-125). A dialog closes on
+its save, and a notice after it is gone in seconds.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The dialog stays with "Saved, with warnings" and the warning's sentence; **Done** closes it (chosen) | as the every-job mapping's editor | the warning is read where the choice was made, until the reader closes it | one click more on that save |
+| (b) Close, and the warning in a notice | | no extra click | a notice of seconds for the one thing the save says about risk |
+
+**Choice:** (a); the row says the same under the pipeline while the choice has no environment. **Applied:** R-UI-035;
+[provisioning-dialog.ts](../../web/src/app/features/ci/provisioning-dialog.ts).
+
+### Q-UI-1914 · A provisioning choice is managed on its own page and addressed by its own route
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+Context: the CI view lists every mapping, the choices among them (tier `provisioning`); the issuer's Mappings tab read the issuer's
+mappings; both edited and deleted through `/api/v1/ci/issuers/{issuer}/mappings/{name}`, which addresses the system tier and so a
+system mapping of the same name, or none.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The Mappings tab leaves the choices out; the CI view's **Edit** of a choice opens Provisioning pipelines, its enable and delete use the choice's own route (chosen) | one page manages them | no write reaches another tier's mapping; the page that explains what a choice may do is where it is changed | a choice is not edited in the mapping editor |
+| (b) The mapping editor edits a choice too | | one editor | the editor has no field for what a choice administers, and its save addresses the system tier |
+
+**Choice:** (a). A choice is not edited: it is removed and chosen again, which ends its tokens as any replace does (Q-CI-128).
+**Applied:** R-UI-035; [mapping-list.ts](../../web/src/app/features/ci/mapping-list.ts),
+[pipeline-list.ts](../../web/src/app/features/ci/pipeline-list.ts), `saveMapping` of
+[ci-view-dialogs.ts](../../web/src/app/features/ci/ci-view-dialogs.ts). Tests: `provisioning.spec.ts`
+(`R-CI-040 the CI view replaces a choice through its own route and keeps what it administers`).
 
 ## What this does not cover
 

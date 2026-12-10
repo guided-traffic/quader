@@ -317,7 +317,8 @@ export class MappingList {
         project ? this.projects.members(project).catch(() => []) : Promise.resolve([]),
       ]);
       this.members.set(members);
-      this.mappings.set(list.filter((m) => m.tier !== 'every-job'));
+      // The provisioning choices have their screen, Provisioning pipelines (R-CI-040, Q-UI-1914): the issuer's routes address no choice.
+      this.mappings.set(list.filter((m) => m.tier !== 'every-job' && m.tier !== 'provisioning'));
       this.error.set(null);
       this.loaded.set(true);
     } catch (e) {

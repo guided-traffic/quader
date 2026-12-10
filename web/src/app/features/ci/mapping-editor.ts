@@ -8,7 +8,7 @@ import { BrowserNavigation } from '../../core/browser-navigation';
 import { providerName } from '../../shared/ci-account-words';
 import { QuaderDialog } from '../../shared/ui/dialog';
 import { ConnectTokenDialog } from '../profile/connected-accounts-dialogs';
-import { PickerData, PipelinePicker } from './pipeline-picker';
+import { PickerData, PipelinePicker, bitbucketWorkspace } from './pipeline-picker';
 import { CiApi, CiCondition, CiDelegation, CiGrants, CiMapping, CiMappingInput, CiPickCondition, CiProfile, CiWarning, SnippetFormat } from '../../api/ci-api';
 import { FieldProblem } from '../../api/problem';
 import { PolicyApi } from '../../api/authz-api';
@@ -759,7 +759,7 @@ export class MappingEditor implements HasUnsavedChanges {
       project: this.project(),
       account,
       provider: b.provider,
-      only: this.workspaceOf(this.issuerFacts()?.issuer),
+      only: bitbucketWorkspace(this.issuerFacts()?.issuer),
       environments: facts.environment !== null,
       write: writes(this.form()),
       unconfirmed: writes(this.form()) && facts.unconfirmed === 'branch' ? 'branch' : null,
@@ -787,12 +787,6 @@ export class MappingEditor implements HasUnsavedChanges {
     const connected = await firstValueFrom(ref.closed);
     if (connected) this.browse.update((b) => (b ? { ...b, accounts: [...b.accounts, connected] } : b));
     return connected ?? null;
-  }
-
-  /** Bitbucket's issuer is one workspace's: the picker lists that workspace alone (R-UI-281). */
-  private workspaceOf(issuer: string | undefined): string | null {
-    const m = /^https:\/\/api\.bitbucket\.org\/2\.0\/workspaces\/([^/]+)\/pipelines-config\/identity\/oidc$/.exec(issuer ?? '');
-    return m ? decodeURIComponent(m[1]!) : null;
   }
 
   /** The pick fills the condition with its pins and keeps their labels (R-CI-038). */

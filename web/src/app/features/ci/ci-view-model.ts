@@ -109,6 +109,8 @@ export function mappingInputOf(m: CiMapping, change: Partial<Pick<CiMappingInput
     options: { ...m.options },
     // A save replaces the mapping, and an absent member clears its labels: the view changes no condition, so they stay as stored (R-CI-038).
     labels: { ...m.labels },
+    // What a provisioning choice administers is required on its replace (R-CI-040) and stays as stored.
+    ...(m.provisioning ? { provisioning: m.provisioning } : {}),
   };
 }
 

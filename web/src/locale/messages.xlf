@@ -2889,7 +2889,7 @@
     <unit id="nav.repositories">
       <notes>
         <note category="location">src/app/core/navigation.ts:101</note>
-        <note category="location">src/app/core/navigation.ts:320</note>
+        <note category="location">src/app/core/navigation.ts:322</note>
         <note category="location">src/app/features/search/search-model.ts:115</note>
       </notes>
       <segment>
@@ -2923,7 +2923,7 @@
     <unit id="nav.audit">
       <notes>
         <note category="location">src/app/core/navigation.ts:137</note>
-        <note category="location">src/app/core/navigation.ts:221</note>
+        <note category="location">src/app/core/navigation.ts:223</note>
       </notes>
       <segment>
         <source>Audit log</source>
@@ -3036,7 +3036,7 @@
     <unit id="nav.service-accounts">
       <notes>
         <note category="location">src/app/core/navigation.ts:190</note>
-        <note category="location">src/app/core/navigation.ts:306</note>
+        <note category="location">src/app/core/navigation.ts:308</note>
       </notes>
       <segment>
         <source>Service accounts</source>
@@ -3053,7 +3053,7 @@
     <unit id="nav.usage">
       <notes>
         <note category="location">src/app/core/navigation.ts:194</note>
-        <note category="location">src/app/core/navigation.ts:310</note>
+        <note category="location">src/app/core/navigation.ts:312</note>
       </notes>
       <segment>
         <source>Usage</source>
@@ -3070,15 +3070,23 @@
     <unit id="nav.ci">
       <notes>
         <note category="location">src/app/core/navigation.ts:198</note>
-        <note category="location">src/app/core/navigation.ts:315</note>
+        <note category="location">src/app/core/navigation.ts:317</note>
       </notes>
       <segment>
         <source>CI identity</source>
       </segment>
     </unit>
+    <unit id="nav.ci-provisioning">
+      <notes>
+        <note category="location">src/app/core/navigation.ts:200</note>
+      </notes>
+      <segment>
+        <source>Provisioning pipelines</source>
+      </segment>
+    </unit>
     <unit id="nav.section.access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:206</note>
+        <note category="location">src/app/core/navigation.ts:208</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -3086,8 +3094,8 @@
     </unit>
     <unit id="nav.permissions">
       <notes>
-        <note category="location">src/app/core/navigation.ts:208</note>
-        <note category="location">src/app/core/navigation.ts:303</note>
+        <note category="location">src/app/core/navigation.ts:210</note>
+        <note category="location">src/app/core/navigation.ts:305</note>
       </notes>
       <segment>
         <source>Permission policies</source>
@@ -3095,7 +3103,7 @@
     </unit>
     <unit id="nav.explain">
       <notes>
-        <note category="location">src/app/core/navigation.ts:210</note>
+        <note category="location">src/app/core/navigation.ts:212</note>
       </notes>
       <segment>
         <source>Explain access</source>
@@ -3103,7 +3111,7 @@
     </unit>
     <unit id="nav.roles">
       <notes>
-        <note category="location">src/app/core/navigation.ts:211</note>
+        <note category="location">src/app/core/navigation.ts:213</note>
       </notes>
       <segment>
         <source>System roles</source>
@@ -3111,7 +3119,7 @@
     </unit>
     <unit id="nav.section.system">
       <notes>
-        <note category="location">src/app/core/navigation.ts:218</note>
+        <note category="location">src/app/core/navigation.ts:220</note>
       </notes>
       <segment>
         <source>System</source>
@@ -3119,7 +3127,7 @@
     </unit>
     <unit id="nav.system">
       <notes>
-        <note category="location">src/app/core/navigation.ts:220</note>
+        <note category="location">src/app/core/navigation.ts:222</note>
       </notes>
       <segment>
         <source>System status</source>
@@ -3127,7 +3135,7 @@
     </unit>
     <unit id="nav.advisory-sources">
       <notes>
-        <note category="location">src/app/core/navigation.ts:223</note>
+        <note category="location">src/app/core/navigation.ts:225</note>
       </notes>
       <segment>
         <source>Advisory sources</source>
@@ -3135,7 +3143,7 @@
     </unit>
     <unit id="nav.section.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:232</note>
+        <note category="location">src/app/core/navigation.ts:234</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -3143,7 +3151,7 @@
     </unit>
     <unit id="nav.settings.general">
       <notes>
-        <note category="location">src/app/core/navigation.ts:234</note>
+        <note category="location">src/app/core/navigation.ts:236</note>
       </notes>
       <segment>
         <source>General</source>
@@ -3151,7 +3159,7 @@
     </unit>
     <unit id="nav.settings.auth">
       <notes>
-        <note category="location">src/app/core/navigation.ts:235</note>
+        <note category="location">src/app/core/navigation.ts:237</note>
       </notes>
       <segment>
         <source>Authentication</source>
@@ -3159,7 +3167,7 @@
     </unit>
     <unit id="nav.settings.malware">
       <notes>
-        <note category="location">src/app/core/navigation.ts:241</note>
+        <note category="location">src/app/core/navigation.ts:243</note>
       </notes>
       <segment>
         <source>Malware scanning</source>
@@ -3167,7 +3175,7 @@
     </unit>
     <unit id="nav.settings.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:251</note>
+        <note category="location">src/app/core/navigation.ts:253</note>
       </notes>
       <segment>
         <source>Vulnerability scanning</source>
@@ -3175,7 +3183,7 @@
     </unit>
     <unit id="nav.settings.signatures">
       <notes>
-        <note category="location">src/app/core/navigation.ts:255</note>
+        <note category="location">src/app/core/navigation.ts:257</note>
       </notes>
       <segment>
         <source>Signatures</source>
@@ -3183,7 +3191,7 @@
     </unit>
     <unit id="nav.settings.storage">
       <notes>
-        <note category="location">src/app/core/navigation.ts:258</note>
+        <note category="location">src/app/core/navigation.ts:260</note>
       </notes>
       <segment>
         <source>Storage</source>
@@ -3191,7 +3199,7 @@
     </unit>
     <unit id="nav.settings.property-sets">
       <notes>
-        <note category="location">src/app/core/navigation.ts:264</note>
+        <note category="location">src/app/core/navigation.ts:266</note>
       </notes>
       <segment>
         <source>Property sets</source>
@@ -3199,7 +3207,7 @@
     </unit>
     <unit id="nav.cleanup">
       <notes>
-        <note category="location">src/app/core/navigation.ts:271</note>
+        <note category="location">src/app/core/navigation.ts:273</note>
       </notes>
       <segment>
         <source>Cleanup rules</source>
@@ -3207,7 +3215,7 @@
     </unit>
     <unit id="nav.project.members">
       <notes>
-        <note category="location">src/app/core/navigation.ts:300</note>
+        <note category="location">src/app/core/navigation.ts:302</note>
       </notes>
       <segment>
         <source>Members</source>
@@ -3215,7 +3223,7 @@
     </unit>
     <unit id="nav.packages">
       <notes>
-        <note category="location">src/app/core/navigation.ts:322</note>
+        <note category="location">src/app/core/navigation.ts:324</note>
         <note category="location">src/app/features/projects/project-context.routes.ts:30</note>
       </notes>
       <segment>
@@ -3224,7 +3232,7 @@
     </unit>
     <unit id="nav.vulnerabilities">
       <notes>
-        <note category="location">src/app/core/navigation.ts:328</note>
+        <note category="location">src/app/core/navigation.ts:330</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -3232,7 +3240,7 @@
     </unit>
     <unit id="nav.section.project-access">
       <notes>
-        <note category="location">src/app/core/navigation.ts:337</note>
+        <note category="location">src/app/core/navigation.ts:339</note>
       </notes>
       <segment>
         <source>Access</source>
@@ -3240,7 +3248,7 @@
     </unit>
     <unit id="nav.project.settings">
       <notes>
-        <note category="location">src/app/core/navigation.ts:343</note>
+        <note category="location">src/app/core/navigation.ts:345</note>
       </notes>
       <segment>
         <source>Settings</source>
@@ -9875,9 +9883,17 @@
         <source>Every job</source>
       </segment>
     </unit>
-    <unit id="ci.tier.project">
+    <unit id="ci.tier.provisioning">
       <notes>
         <note category="location">src/app/features/ci/ci-model.ts:161</note>
+      </notes>
+      <segment>
+        <source>Provisioning</source>
+      </segment>
+    </unit>
+    <unit id="ci.tier.project">
+      <notes>
+        <note category="location">src/app/features/ci/ci-model.ts:162</note>
       </notes>
       <segment>
         <source>Project <ph id="0" equiv="project" disp="tier.slice(&apos;project:&apos;.length)"/></source>
@@ -9885,7 +9901,7 @@
     </unit>
     <unit id="ci.tier.delegation">
       <notes>
-        <note category="location">src/app/features/ci/ci-model.ts:162</note>
+        <note category="location">src/app/features/ci/ci-model.ts:163</note>
       </notes>
       <segment>
         <source>Delegation</source>
@@ -10037,7 +10053,7 @@
     </unit>
     <unit id="ci.close">
       <notes>
-        <note category="location">src/app/features/ci/ci-view-dialogs.ts:50,52</note>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:53,55</note>
         <note category="location">src/app/features/ci/issuance-list.ts:161,163</note>
       </notes>
       <segment>
@@ -10046,7 +10062,7 @@
     </unit>
     <unit id="ci.view.actions-title">
       <notes>
-        <note category="location">src/app/features/ci/ci-view-dialogs.ts:108,109</note>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:111,112</note>
       </notes>
       <segment>
         <source>Actions of inline grant <ph id="0" equiv="INTERPOLATION" disp="{{ number }}"/></source>
@@ -10054,7 +10070,7 @@
     </unit>
     <unit id="ci.editor.actions">
       <notes>
-        <note category="location">src/app/features/ci/ci-view-dialogs.ts:115,116</note>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:118,119</note>
         <note category="location">src/app/features/ci/mapping-editor.html:303,304</note>
       </notes>
       <segment>
@@ -10063,7 +10079,7 @@
     </unit>
     <unit id="ci.cancel">
       <notes>
-        <note category="location">src/app/features/ci/ci-view-dialogs.ts:122,123</note>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:125,126</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -10071,7 +10087,7 @@
     </unit>
     <unit id="ci.view.actions-save">
       <notes>
-        <note category="location">src/app/features/ci/ci-view-dialogs.ts:124,127</note>
+        <note category="location">src/app/features/ci/ci-view-dialogs.ts:127,130</note>
       </notes>
       <segment>
         <source> Save actions </source>
@@ -10215,7 +10231,7 @@
     </unit>
     <unit id="ci.view.derived-both">
       <notes>
-        <note category="location">src/app/features/ci/ci-view-model.ts:124</note>
+        <note category="location">src/app/features/ci/ci-view-model.ts:126</note>
       </notes>
       <segment>
         <source>Also gives what the service accounts <ph id="0" equiv="accounts" disp="accounts.join(&apos;, &apos;)"/> may do and what the groups named in the claim <ph id="1" equiv="claim" disp="claim"/> may do; not counted here.</source>
@@ -10223,7 +10239,7 @@
     </unit>
     <unit id="ci.view.derived-accounts">
       <notes>
-        <note category="location">src/app/features/ci/ci-view-model.ts:126</note>
+        <note category="location">src/app/features/ci/ci-view-model.ts:128</note>
       </notes>
       <segment>
         <source>Also gives what the service accounts <ph id="0" equiv="accounts" disp="accounts.join(&apos;, &apos;)"/> may do; not counted here.</source>
@@ -10231,7 +10247,7 @@
     </unit>
     <unit id="ci.view.derived-claim">
       <notes>
-        <note category="location">src/app/features/ci/ci-view-model.ts:128</note>
+        <note category="location">src/app/features/ci/ci-view-model.ts:130</note>
       </notes>
       <segment>
         <source>Also gives what the groups named in the claim <ph id="0" equiv="claim" disp="claim"/> may do; not counted here.</source>
@@ -10239,7 +10255,7 @@
     </unit>
     <unit id="ci.view.derived-bound">
       <notes>
-        <note category="location">src/app/features/ci/ci-view-model.ts:130</note>
+        <note category="location">src/app/features/ci/ci-view-model.ts:132</note>
       </notes>
       <segment>
         <source>A job does only what the person who started it may do.</source>
@@ -10317,9 +10333,17 @@
         <source>New CI issuer</source>
       </segment>
     </unit>
+    <unit id="route.ci.provisioning.title">
+      <notes>
+        <note category="location">src/app/features/ci/ci.routes.ts:24</note>
+      </notes>
+      <segment>
+        <source>Provisioning pipelines</source>
+      </segment>
+    </unit>
     <unit id="route.ci.issuer.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:23</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:29</note>
       </notes>
       <segment>
         <source>CI issuer</source>
@@ -10327,7 +10351,7 @@
     </unit>
     <unit id="route.ci.test.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:28</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:34</note>
       </notes>
       <segment>
         <source>Claim tester</source>
@@ -10335,7 +10359,7 @@
     </unit>
     <unit id="route.ci.mapping.new.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:33</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:39</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -10343,7 +10367,7 @@
     </unit>
     <unit id="route.ci.mapping.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:39</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:45</note>
       </notes>
       <segment>
         <source>Mapping</source>
@@ -10351,7 +10375,7 @@
     </unit>
     <unit id="route.ci.delegation.new.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:46</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:52</note>
       </notes>
       <segment>
         <source>New delegation</source>
@@ -10359,7 +10383,7 @@
     </unit>
     <unit id="route.ci.delegation.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:53</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:59</note>
       </notes>
       <segment>
         <source>Delegation</source>
@@ -10367,7 +10391,7 @@
     </unit>
     <unit id="route.delegate-ci.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:70</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:76</note>
       </notes>
       <segment>
         <source>CI mappings</source>
@@ -10375,7 +10399,7 @@
     </unit>
     <unit id="route.delegate-ci.test.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:75</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:81</note>
       </notes>
       <segment>
         <source>Claim tester</source>
@@ -10383,7 +10407,7 @@
     </unit>
     <unit id="route.delegate-ci.mapping.new.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:81</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:87</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -10391,7 +10415,7 @@
     </unit>
     <unit id="route.delegate-ci.mapping.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:88</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:94</note>
       </notes>
       <segment>
         <source>Mapping</source>
@@ -10399,7 +10423,7 @@
     </unit>
     <unit id="route.project-ci.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:102</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:108</note>
       </notes>
       <segment>
         <source>CI identity</source>
@@ -10407,7 +10431,7 @@
     </unit>
     <unit id="route.project-ci.test.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:107</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:113</note>
       </notes>
       <segment>
         <source>Claim tester</source>
@@ -10415,7 +10439,7 @@
     </unit>
     <unit id="route.project-ci.mapping.new.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:112</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:118</note>
       </notes>
       <segment>
         <source>New mapping</source>
@@ -10423,7 +10447,7 @@
     </unit>
     <unit id="route.project-ci.mapping.title">
       <notes>
-        <note category="location">src/app/features/ci/ci.routes.ts:118</note>
+        <note category="location">src/app/features/ci/ci.routes.ts:124</note>
       </notes>
       <segment>
         <source>Mapping</source>
@@ -14760,7 +14784,7 @@
     </unit>
     <unit id="ci.editor.picked">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:802</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:796</note>
       </notes>
       <segment>
         <source>The condition now pins what you picked.</source>
@@ -14768,7 +14792,7 @@
     </unit>
     <unit id="ci.editor.json-invalid">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:835</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:829</note>
       </notes>
       <segment>
         <source>This is not a JSON object. The condition keeps the last valid version until it is.</source>
@@ -14776,7 +14800,7 @@
     </unit>
     <unit id="ci.editor.created">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:918</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:912</note>
       </notes>
       <segment>
         <source>Mapping created.</source>
@@ -14784,7 +14808,7 @@
     </unit>
     <unit id="ci.editor.saved">
       <notes>
-        <note category="location">src/app/features/ci/mapping-editor.ts:950</note>
+        <note category="location">src/app/features/ci/mapping-editor.ts:944</note>
       </notes>
       <segment>
         <source>Mapping saved.</source>
@@ -15013,8 +15037,8 @@
     </unit>
     <unit id="ci.mappings.delete-title">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:332</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:603</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:333</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:608</note>
       </notes>
       <segment>
         <source>Delete mapping <ph id="0" equiv="name" disp="m.name"/>?</source>
@@ -15022,8 +15046,8 @@
     </unit>
     <unit id="ci.mappings.delete-text">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:334</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:605</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:335</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:610</note>
       </notes>
       <segment>
         <source>The tokens issued through this mapping are revoked at once, and its principal is deleted with the grants that policies gave it. A mapping created later under the same name inherits nothing.</source>
@@ -15031,8 +15055,8 @@
     </unit>
     <unit id="ci.mappings.delete-confirm">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:336</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:607</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:337</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:612</note>
       </notes>
       <segment>
         <source>Delete mapping</source>
@@ -15040,8 +15064,8 @@
     </unit>
     <unit id="ci.mappings.deleted">
       <notes>
-        <note category="location">src/app/features/ci/mapping-list.ts:342</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:615</note>
+        <note category="location">src/app/features/ci/mapping-list.ts:343</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:622</note>
       </notes>
       <segment>
         <source>Mapping deleted.</source>
@@ -15455,7 +15479,7 @@
     </unit>
     <unit id="ci.view.enabled">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:597</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:602</note>
       </notes>
       <segment>
         <source>Mapping enabled.</source>
@@ -15463,7 +15487,7 @@
     </unit>
     <unit id="ci.view.disabled">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:597</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:602</note>
       </notes>
       <segment>
         <source>Mapping disabled.</source>
@@ -15471,9 +15495,9 @@
     </unit>
     <unit id="ci.view.saved">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:622</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:634</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:644</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:629</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:641</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:651</note>
       </notes>
       <segment>
         <source>Mapping saved.</source>
@@ -15481,7 +15505,7 @@
     </unit>
     <unit id="ci.view.remove-repository-title">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:629</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:636</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="repository" disp="selector"/> from inline grant <ph id="1" equiv="number" disp="(g.ordinal ?? 0) + 1"/>?</source>
@@ -15489,8 +15513,8 @@
     </unit>
     <unit id="ci.view.remove-text">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:630</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:640</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:637</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:647</note>
       </notes>
       <segment>
         <source>The tokens the mapping gave lose what it no longer gives.</source>
@@ -15498,8 +15522,8 @@
     </unit>
     <unit id="ci.view.remove-confirm">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:631</note>
-        <note category="location">src/app/features/ci/pipeline-list.ts:641</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:638</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:648</note>
       </notes>
       <segment>
         <source>Remove</source>
@@ -15507,7 +15531,7 @@
     </unit>
     <unit id="ci.view.remove-grant-title">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-list.ts:639</note>
+        <note category="location">src/app/features/ci/pipeline-list.ts:646</note>
       </notes>
       <segment>
         <source>Remove <ph id="0" equiv="grant" disp="grantSource(g)"/> from <ph id="1" equiv="mapping" disp="m.mapping.name"/>?</source>
@@ -15515,7 +15539,7 @@
     </unit>
     <unit id="ci.picker.title">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:53,54</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:59,60</note>
       </notes>
       <segment>
         <source>Pick from <ph id="0" equiv="INTERPOLATION" disp="{{ name }}"/></source>
@@ -15523,7 +15547,7 @@
     </unit>
     <unit id="ci.picker.as">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:57</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:63</note>
       </notes>
       <segment>
         <source>Search as</source>
@@ -15531,7 +15555,7 @@
     </unit>
     <unit id="ci.picker.reconnect">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:65,67</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:71,73</note>
       </notes>
       <segment>
         <source>Connect again</source>
@@ -15539,7 +15563,7 @@
     </unit>
     <unit id="ci.picker.authorize">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:69,70</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:75,76</note>
       </notes>
       <segment>
         <source>Authorize the app for the organization at GitHub</source>
@@ -15547,7 +15571,7 @@
     </unit>
     <unit id="ci.picker.cancel">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:126,127</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:132,133</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -15555,7 +15579,7 @@
     </unit>
     <unit id="ci.picker.use">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:127,129</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:133,135</note>
       </notes>
       <segment>
         <source>Use this pick</source>
@@ -15563,7 +15587,7 @@
     </unit>
     <unit id="ci.picker.workspace">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:181</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:187</note>
       </notes>
       <segment>
         <source>Workspace</source>
@@ -15571,7 +15595,7 @@
     </unit>
     <unit id="ci.picker.group">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:183</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:189</note>
       </notes>
       <segment>
         <source>Group or user</source>
@@ -15579,7 +15603,7 @@
     </unit>
     <unit id="ci.picker.organization">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:184</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:190</note>
       </notes>
       <segment>
         <source>Organization or user</source>
@@ -15587,7 +15611,7 @@
     </unit>
     <unit id="ci.picker.only-hint">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:186</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:192</note>
       </notes>
       <segment>
         <source>This issuer serves the workspace <ph id="0" equiv="workspace" disp="this.data.only"/> only.</source>
@@ -15595,7 +15619,7 @@
     </unit>
     <unit id="ci.picker.tenant-hint">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:187</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:193</note>
       </notes>
       <segment>
         <source>Type a part of its name.</source>
@@ -15603,7 +15627,7 @@
     </unit>
     <unit id="ci.picker.project">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:188</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:194</note>
       </notes>
       <segment>
         <source>Project</source>
@@ -15611,7 +15635,7 @@
     </unit>
     <unit id="ci.picker.repository">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:188</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:194</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -15619,7 +15643,7 @@
     </unit>
     <unit id="ci.picker.repository-hint">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:191</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:197</note>
       </notes>
       <segment>
         <source>Leave it empty for every job of <ph id="0" equiv="tenant" disp="t"/>.</source>
@@ -15627,7 +15651,7 @@
     </unit>
     <unit id="ci.picker.branch">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:193</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:199</note>
       </notes>
       <segment>
         <source>Branch</source>
@@ -15635,7 +15659,7 @@
     </unit>
     <unit id="ci.picker.branch-required">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:195</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:201</note>
       </notes>
       <segment>
         <source>A mapping that publishes names its branch here: this CI system does not confirm protection.</source>
@@ -15643,7 +15667,7 @@
     </unit>
     <unit id="ci.picker.branch-hint">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:196</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:202</note>
       </notes>
       <segment>
         <source>Leave it empty for every branch.</source>
@@ -15651,7 +15675,7 @@
     </unit>
     <unit id="ci.picker.environment">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:197</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:203</note>
       </notes>
       <segment>
         <source>Environment</source>
@@ -15659,7 +15683,7 @@
     </unit>
     <unit id="ci.picker.environment-hint">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:198</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:204</note>
       </notes>
       <segment>
         <source>Leave it empty for every environment.</source>
@@ -15667,7 +15691,7 @@
     </unit>
     <unit id="ci.picker.loading-tenants">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:199</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:205</note>
       </notes>
       <segment>
         <source>Searching at the provider…</source>
@@ -15675,7 +15699,7 @@
     </unit>
     <unit id="ci.picker.loading-repositories">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:200</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:206</note>
       </notes>
       <segment>
         <source>Searching the repositories…</source>
@@ -15683,7 +15707,7 @@
     </unit>
     <unit id="ci.picker.loading-branches">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:201</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:207</note>
       </notes>
       <segment>
         <source>Searching the branches…</source>
@@ -15691,7 +15715,7 @@
     </unit>
     <unit id="ci.picker.loading-environments">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:202</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:208</note>
       </notes>
       <segment>
         <source>Searching the environments…</source>
@@ -15699,7 +15723,7 @@
     </unit>
     <unit id="ci.picker.no-tenants">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:203</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:209</note>
       </notes>
       <segment>
         <source>Nothing of that name that your account can see.</source>
@@ -15707,7 +15731,7 @@
     </unit>
     <unit id="ci.picker.no-repositories">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:204</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:210</note>
       </notes>
       <segment>
         <source>No repository of that name that your account can see.</source>
@@ -15715,7 +15739,7 @@
     </unit>
     <unit id="ci.picker.no-branches">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:205</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:211</note>
       </notes>
       <segment>
         <source>No branch of that name.</source>
@@ -15723,7 +15747,7 @@
     </unit>
     <unit id="ci.picker.no-environments">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:206</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:212</note>
       </notes>
       <segment>
         <source>No environment of that name.</source>
@@ -15731,7 +15755,7 @@
     </unit>
     <unit id="ci.picker.protected">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:207</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:213</note>
       </notes>
       <segment>
         <source>Protected</source>
@@ -15739,7 +15763,7 @@
     </unit>
     <unit id="ci.picker.private">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:208</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:214</note>
       </notes>
       <segment>
         <source>Private</source>
@@ -15747,7 +15771,7 @@
     </unit>
     <unit id="ci.picker.public">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:209</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:215</note>
       </notes>
       <segment>
         <source>Public</source>
@@ -15755,7 +15779,7 @@
     </unit>
     <unit id="ci.picker.summary-tenant">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:216</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:222</note>
       </notes>
       <segment>
         <source>This mapping is for every job of <ph id="0" equiv="tenant" disp="t.primary"/>.</source>
@@ -15763,7 +15787,7 @@
     </unit>
     <unit id="ci.picker.summary-branch-env">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:219</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:225</note>
       </notes>
       <segment>
         <source>Jobs of <ph id="0" equiv="repository" disp="r.primary"/> on <ph id="1" equiv="branch" disp="b"/> in <ph id="2" equiv="environment" disp="e"/> get this mapping.</source>
@@ -15771,7 +15795,7 @@
     </unit>
     <unit id="ci.picker.summary-branch">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:220</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:226</note>
       </notes>
       <segment>
         <source>Jobs of <ph id="0" equiv="repository" disp="r.primary"/> on <ph id="1" equiv="branch" disp="b"/> get this mapping.</source>
@@ -15779,7 +15803,7 @@
     </unit>
     <unit id="ci.picker.summary-env">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:221</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:227</note>
       </notes>
       <segment>
         <source>Jobs of <ph id="0" equiv="repository" disp="r.primary"/> in <ph id="1" equiv="environment" disp="e"/> get this mapping.</source>
@@ -15787,7 +15811,7 @@
     </unit>
     <unit id="ci.picker.summary-repository">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:222</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:228</note>
       </notes>
       <segment>
         <source>This mapping is for every job of <ph id="0" equiv="repository" disp="r.primary"/>.</source>
@@ -15795,7 +15819,7 @@
     </unit>
     <unit id="ci.picker.default-branch">
       <notes>
-        <note category="location">src/app/features/ci/pipeline-picker.ts:271</note>
+        <note category="location">src/app/features/ci/pipeline-picker.ts:277</note>
       </notes>
       <segment>
         <source>Default branch</source>
@@ -16007,6 +16031,482 @@
       </notes>
       <segment>
         <source>Accounts</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.title">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:58,60</note>
+      </notes>
+      <segment>
+        <source>Choose a provisioning pipeline</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.done">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:65,68</note>
+      </notes>
+      <segment>
+        <source>Done</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.no-issuer">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:78,79</note>
+      </notes>
+      <segment>
+        <source>A pipeline is chosen among the jobs of a CI issuer, and there is none yet.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.new-issuer">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:79,82</note>
+      </notes>
+      <segment>
+        <source>New issuer</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.issuer">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:84,86</note>
+      </notes>
+      <segment>
+        <source>CI issuer</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.pipeline">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:92,93</note>
+      </notes>
+      <segment>
+        <source>Pipeline</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.no-picker">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:98,99</note>
+      </notes>
+      <segment>
+        <source>This issuer has no pipeline picker, and a provisioning pipeline is picked, never typed. Name its provider connection in the issuer&apos;s settings.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.issuer-settings">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:100,103</note>
+      </notes>
+      <segment>
+        <source>Settings of the issuer</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.branch">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:111</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:92</note>
+      </notes>
+      <segment>
+        <source>branch</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.environment">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:116</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:95</note>
+      </notes>
+      <segment>
+        <source>environment</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.no-environment">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:124,126</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:102,105</note>
+      </notes>
+      <segment>
+        <source>Every job of this branch provisions. Pin an environment to let only the deployment job do it.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.administers">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:150,151</note>
+      </notes>
+      <segment>
+        <source>Administers</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.all">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:153,154</note>
+        <note category="location">src/app/features/ci/provisioning-list.ts:113,115</note>
+      </notes>
+      <segment>
+        <source>All configuration</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.all-hint">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:154,156</note>
+      </notes>
+      <segment>
+        <source>Projects, repositories, members, policies, CI mappings and the settings of the installation.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.only">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:158,159</note>
+      </notes>
+      <segment>
+        <source>Only these projects</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.only-hint">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:159,161</note>
+      </notes>
+      <segment>
+        <source>It creates only a project whose key matches, and changes no setting of the installation.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.projects">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:169,171</note>
+      </notes>
+      <segment>
+        <source>Projects</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.projects-hint">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:172,173</note>
+      </notes>
+      <segment>
+        <source>One project key or pattern per line, for example web or team-*.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.more">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:178,179</note>
+      </notes>
+      <segment>
+        <source>More settings</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.name">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:184,185</note>
+      </notes>
+      <segment>
+        <source>Name</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.reads-loading">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:190,192</note>
+      </notes>
+      <segment>
+        <source>Loading the Terraform repositories.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.reads">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:197,199</note>
+      </notes>
+      <segment>
+        <source>Also reads (optional)</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.reads-hint">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:200,202</note>
+      </notes>
+      <segment>
+        <source>One repository or pattern per line, such as the Terraform repository the job takes the provider from.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.ttl">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:209,211</note>
+      </notes>
+      <segment>
+        <source>Maximum token lifetime (seconds)</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.description">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:219,221</note>
+      </notes>
+      <segment>
+        <source>Description (optional)</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.cancel">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:226,227</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.save">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:227,230</note>
+      </notes>
+      <segment>
+        <source>Choose</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.choose-issuer">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:316</note>
+      </notes>
+      <segment>
+        <source>Choose an issuer…</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.issuer-disabled">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:317</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="issuer" disp="i.name"/> (disabled)</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.pick">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:326</note>
+      </notes>
+      <segment>
+        <source>Pick from <ph id="0" equiv="provider" disp="providerName(kind)"/>…</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.name-hint">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:358</note>
+      </notes>
+      <segment>
+        <source>The audit log names the pipeline ci:<ph id="0" equiv="issuer" disp="this.issuerName() || &apos;&lt;issuer&gt;&apos;"/>/provisioning:<ph id="1" equiv="name" disp="name"/>.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.ttl-hint">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:363</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="lifetime" disp="formatDuration(ttl, this.locale)"/>, within the limits of the issuer and of the installation.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.ttl-empty">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:364</note>
+      </notes>
+      <segment>
+        <source>Empty: the limits of the issuer and of the installation.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.name-taken">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:369</note>
+      </notes>
+      <segment>
+        <source>The issuer has a provisioning pipeline of this name. Choose another name.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.connect-denied">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:384</note>
+      </notes>
+      <segment>
+        <source>The provider was not allowed to connect your account, so nothing can be picked.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.connect-failed">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:386</note>
+      </notes>
+      <segment>
+        <source>Your account could not be connected, so nothing can be picked. Try again.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.saved">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:509</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="pipeline" disp="w.pipeline"/> provisions this installation now.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.dialog.pick-first">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-dialog.ts:521</note>
+      </notes>
+      <segment>
+        <source>Pick the pipeline first.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.heading">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:37,38</note>
+      </notes>
+      <segment>
+        <source>Provisioning pipelines</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.description">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:40,44</note>
+      </notes>
+      <segment>
+        <source>The pipelines whose CI token administers this installation when their job asks for admin.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.choose">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:53,55</note>
+      </notes>
+      <segment>
+        <source> Choose a pipeline </source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.may">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:62,64</note>
+      </notes>
+      <segment>
+        <source>Such a pipeline creates and changes projects, repositories, members, policies, CI mappings and settings. It never reads artifacts beyond what its choice reads, issues a token, binds a role or runs maintenance.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.manual">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:64,67</note>
+      </notes>
+      <segment>
+        <source>How a pipeline provisions Quader</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.loading">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:75,76</note>
+      </notes>
+      <segment>
+        <source>Loading the provisioning pipelines.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.empty">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:79,81</note>
+      </notes>
+      <segment>
+        <source>No pipeline provisions this installation.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.disabled">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:86,88</note>
+      </notes>
+      <segment>
+        <source>Disabled</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.projects">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:109</note>
+      </notes>
+      <segment>
+        <source>Projects</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.never">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:120,122</note>
+      </notes>
+      <segment>
+        <source>Never</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.remove">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:131</note>
+      </notes>
+      <segment>
+        <source>Remove</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.caption">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:190</note>
+      </notes>
+      <segment>
+        <source>Pipelines that provision this installation</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.col.pipeline">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:192</note>
+      </notes>
+      <segment>
+        <source>Pipeline</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.col.scope">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:195</note>
+      </notes>
+      <segment>
+        <source>Administers</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.col.scope-help">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:197</note>
+      </notes>
+      <segment>
+        <source>All configuration, or only the projects whose key matches; a choice of projects creates only such a project and changes no setting of the installation.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.col.last">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:199</note>
+      </notes>
+      <segment>
+        <source>Last exchange</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.col.actions">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:200</note>
+      </notes>
+      <segment>
+        <source>Actions</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.remove-title">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:286</note>
+      </notes>
+      <segment>
+        <source>Stop <ph id="0" equiv="pipeline" disp="name"/> provisioning this installation?</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.remove-text">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:288</note>
+      </notes>
+      <segment>
+        <source>Its tokens end at once, also the token of a job that runs now. From then on its exchange that asks for admin is refused.</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.remove-confirm">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:290</note>
+      </notes>
+      <segment>
+        <source>Remove</source>
+      </segment>
+    </unit>
+    <unit id="ci.provisioning.removed">
+      <notes>
+        <note category="location">src/app/features/ci/provisioning-list.ts:299</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="pipeline" disp="name"/> no longer provisions this installation.</source>
       </segment>
     </unit>
     <unit id="ci.reach.loading">

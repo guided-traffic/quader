@@ -250,6 +250,11 @@ export interface DocPages {
     | 'what-quader-keeps'
     | 'which-ci-issuer-searches-where'
     | 'who-does-what';
+  'administer/provisioning-pipelines':
+    | 'choose-the-pipeline'
+    | 'remove-a-choice'
+    | 'the-jobs-exchange'
+    | 'what-the-token-may-do';
   'administer/repositories':
     | 'after-a-restore'
     | 'create-a-repository'

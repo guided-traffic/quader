@@ -22,7 +22,7 @@ interface Provider {
   readonly login: string;
 }
 
-const githubProvider: Provider = { name: 'github', kind: 'github', webUrl: 'https://github.com', login: 'sam-builds' };
+export const githubProvider: Provider = { name: 'github', kind: 'github', webUrl: 'https://github.com', login: 'sam-builds' };
 const gitlabProvider: Provider = { name: 'gitlab-corp', kind: 'gitlab', webUrl: 'https://gitlab.example.com', login: 'sam.berger' };
 const bitbucketProvider: Provider = { name: 'bitbucket', kind: 'bitbucket', webUrl: 'https://bitbucket.org', login: 'sam-berger' };
 
@@ -85,7 +85,7 @@ interface Options {
 }
 
 /** Answers the reads of the picker in the browser: the connection, the user's account and the provider's lists. */
-async function answerPicker(page: Page, o: Options): Promise<void> {
+export async function answerPicker(page: Page, o: Options): Promise<void> {
   const p = o.provider;
   await page.route('**/api/v1/users/me/ci-providers', (route) =>
     answer<'CiProviderChoices'>(route, {
@@ -130,7 +130,7 @@ const dialog = (page: Page) => page.getByRole('dialog');
 const step = (page: Page, i: number) => dialog(page).locator('quader-ci-pick-field').nth(i);
 
 /** Opens a step's list (typing `text` into it) and waits for its answer. */
-async function openStep(page: Page, i: number, text = ''): Promise<void> {
+export async function openStep(page: Page, i: number, text = ''): Promise<void> {
   const input = step(page, i).locator('input');
   await input.click();
   if (text) await input.pressSequentially(text);
@@ -139,7 +139,7 @@ async function openStep(page: Page, i: number, text = ''): Promise<void> {
   await expect(page.locator('[role="listbox"][aria-busy="true"]')).toHaveCount(0);
 }
 
-async function takeOption(page: Page, name: string): Promise<void> {
+export async function takeOption(page: Page, name: string): Promise<void> {
   await page.locator('[role="option"]', { has: page.locator('.primary', { hasText: name }) }).first().click();
   await expect(page.locator('quader-ci-pick-field .popup')).toHaveCount(0);
 }

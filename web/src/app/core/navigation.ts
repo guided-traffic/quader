@@ -196,6 +196,8 @@ export const NAV_AREAS: readonly NavArea[] = [
               // <<< W-26 limits
               // >>> M4 ci
               { route: '/admin/ci', icon: 'rocket_launch', label: $localize`:@@nav.ci:CI identity`, capability: 'ci:read' },
+              // Beside it, the pipelines whose CI token provisions the installation (R-CI-040, Q-UI-1911).
+              { route: '/admin/ci/provisioning', icon: 'construction', label: $localize`:@@nav.ci-provisioning:Provisioning pipelines`, capability: 'ci:read' },
               // <<< M4 ci
             ],
           },

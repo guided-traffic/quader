@@ -71,6 +71,7 @@ import { routeTooMany } from './suggestions';
 import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
 import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConnections, userAccounts } from './ci-accounts';
 import { pickerBitbucket, pickerBounce, pickerEmpty, pickerErrors, pickerGitLab, pickerSetting, pickerSteps } from './ci-picker';
+import { provisioningRows } from './ci-provisioning';
 import { delegateEditor, delegateNew, delegateTester, delegationRefused, delegationsTab } from './ci-delegations';
 import { derivedIssuances, derivedNew, derivedProject, derivedPublic, derivedTester, derivedView } from './ci-derived';
 import { maintainerEditor, maintainerList } from './ci-maintainer';
@@ -5619,6 +5620,18 @@ export const screens: readonly Screen[] = [
   { id: 'admin-ci-picker-gitlab', path: `/ui/admin/ci/${ciIssuer}/mappings/new`, kinds: ['admin'], walk: pickerGitLab, de: true },
   { id: 'admin-ci-picker-bitbucket', path: editorPaths.bitbucketMapping, kinds: ['admin'], walk: pickerBitbucket, de: true },
   { id: 'admin-ci-picker-setting', path: '/ui/admin/ci/new', kinds: ['admin'], walk: pickerSetting, de: true },
+  // The provisioning pipelines (R-CI-040): the auditor reads them without Choose and Remove; the administrator's walk shows the page
+  // empty as the seed holds none, then four choices answered in the browser, the dialog's pick at GitHub, More settings and the save's
+  // warning.
+  { id: 'admin-ci-provisioning', path: '/ui/admin/ci/provisioning', kinds: ['auditor'], de: true },
+  {
+    id: 'admin-ci-provisioning-rows',
+    path: '/ui/admin/ci/provisioning',
+    kinds: ['admin'],
+    walk: provisioningRows,
+    de: true,
+    states: overlays('dialog', 'picked', 'more', 'saved'),
+  },
   { id: 'project-ci-test', path: `${P}/ci/test`, kinds: ['power'] },
   {
     id: 'project-ci-mapping',

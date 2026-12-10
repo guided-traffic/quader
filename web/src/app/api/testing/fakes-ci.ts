@@ -824,6 +824,76 @@ export class FakeCiApi extends CiApi {
     this.mappings = this.mappings.filter((x) => x !== current);
   }
 
+  /**
+   * The provisioning choices (R-CI-040): every one of every issuer, by issuer and priority, as `GET /api/v1/ci/provisioning` lists
+   * them with `lastExchangeAt`, null before the first exchange.
+   */
+  override async listProvisioning(): Promise<readonly CiMapping[]> {
+    this.gate();
+    return this.mappings
+      .filter((m) => m.tier === 'provisioning')
+      .sort((a, b) => a.issuer.localeCompare(b.issuer) || a.priority - b.priority)
+      .map((m) => ({ ...m, lastExchangeAt: m.lastExchangeAt ?? null }));
+  }
+
+  /**
+   * As the server's `PUT …/provisioning/{name}` (Q-CI-89, Q-CI-122): created without an `ETag`, replaced with the loaded one; the
+   * choice names what it administers, its condition pins one of the issuer's ID claims, and a choice that tests no environment on an
+   * issuer whose CI system names one saves with `provisioning_without_environment`.
+   */
+  override async putProvisioning(issuer: string, name: string, input: CiMappingInput, etag: string | null): Promise<Versioned<CiMapping>> {
+    this.gate();
+    this.calls.push(`putProvisioning ${issuer}/${name}`);
+    const is = this.issuer(issuer);
+    const current = this.mappings.find((x) => x.issuer === issuer && x.tier === 'provisioning' && x.name === name);
+    if (current && !etag) throw problem(428, 'precondition_required');
+    if (current && etag !== `"${current.version}"`) throw problem(412, 'precondition_failed', { currentEtag: `"${current.version}"` });
+    if (!current && etag) throw problem(412, 'precondition_failed');
+    if (etag) this.ifMatch.push(etag);
+    const p = input.provisioning;
+    if (!p) throw invalid('/provisioning', 'invalid_value');
+    if (p.projects !== 'all' && p.projects.length === 0) throw invalid('/provisioning/projects', 'invalid_value');
+    if (p.projects !== 'all') {
+      p.projects.forEach((k, i) => {
+        if (!/^[a-z0-9*?-]{1,32}$/.test(k)) throw invalid(`/provisioning/projects/${i}`, 'invalid_pattern');
+      });
+    }
+    const top = input.match.all ?? [];
+    if (!top.some((n) => n.claim !== undefined && is.pinClaims.includes(n.claim) && (n.equals !== undefined || n.in !== undefined))) {
+      throw invalid('/match', 'pin_required');
+    }
+    const profile = this.profileList.find((x) => x.id === is.kind);
+    const env = profile?.roles.environment?.length === 1 ? profile.roles.environment[0]! : null;
+    const warnings: CiWarning[] =
+      env && !top.some((n) => n.claim === env)
+        ? [{ code: 'provisioning_without_environment', pointer: '/match', names: [env], detail: 'the choice pins no environment' }]
+        : [];
+    const next: CiMapping = sampleMapping({
+      ...(input as Partial<CiMapping>),
+      name,
+      description: input.description ?? '',
+      maxTtlSeconds: input.maxTtlSeconds ?? null,
+      options: { allowUnprotectedRefs: false },
+      labels: input.labels ?? {},
+      tier: 'provisioning',
+      issuer,
+      version: current ? current.version + 1 : 1,
+      warnings,
+    });
+    const stored = { ...next, warnings: undefined };
+    this.mappings = current ? this.mappings.map((m) => (m === current ? stored : m)) : [...this.mappings, stored];
+    return { value: next, etag: `"${next.version}"` };
+  }
+
+  override async deleteProvisioning(issuer: string, name: string, etag: string | null): Promise<void> {
+    this.gate();
+    this.calls.push(`deleteProvisioning ${issuer}/${name}`);
+    const current = this.mappings.find((x) => x.issuer === issuer && x.tier === 'provisioning' && x.name === name);
+    if (!current) throw problem(404, 'not_found');
+    if (etag && etag !== `"${current.version}"`) throw problem(412, 'precondition_failed', { currentEtag: `"${current.version}"` });
+    this.mappings = this.mappings.filter((x) => x !== current);
+  }
+
   /** The picks the editor sent (R-CI-038). */
   readonly picks: { issuer: string; project: string | null; pick: CiPick }[] = [];
 

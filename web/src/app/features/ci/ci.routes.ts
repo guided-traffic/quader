@@ -3,7 +3,7 @@ import { unsavedChangesGuard } from '../../shared/unsaved-guard';
 
 /**
  * The CI identity screens of the administrators (R-UI-035, R-UI-036): the CI view with its tabs (R-UI-279), the
- * issuers and their mappings. The literal path `new` precedes `:issuer`, whose children take the issuer from the path; the mapping editor
+ * issuers and their mappings, and the provisioning pipelines (R-CI-040). The literal paths `new` and `provisioning` precede `:issuer`, whose children take the issuer from the path; the mapping editor
  * leaves with a question when it holds unsaved changes. The parent carries the title that gives the
  * breadcrumb its issuer step.
  */
@@ -17,6 +17,12 @@ export const CI_ROUTES: Routes = [
     path: 'new',
     title: $localize`:@@route.ci.new.title:New CI issuer`,
     loadComponent: () => import('./issuer-detail').then((m) => m.IssuerCreate),
+  },
+  // The pipelines that provision the installation (R-CI-040): a literal path before `:issuer`, as `new`.
+  {
+    path: 'provisioning',
+    title: $localize`:@@route.ci.provisioning.title:Provisioning pipelines`,
+    loadComponent: () => import('./provisioning-list').then((m) => m.ProvisioningList),
   },
   {
     path: ':issuer',
