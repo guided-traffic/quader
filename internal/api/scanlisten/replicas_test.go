@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/scanreport"
 )
 
@@ -49,7 +49,7 @@ func replicaEnv() (*fakeReplicas, *http.ServeMux) {
 
 func send(mux *http.ServeMux, method, path, kind, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
-	req = req.WithContext(httpserver.WithPrincipal(req.Context(), httpserver.Principal{Kind: httpserver.KindSystem, Name: "scanner-report"}))
+	req = req.WithContext(caller.WithPrincipal(req.Context(), caller.Principal{Kind: caller.KindSystem, Name: "scanner-report"}))
 	if kind != "" {
 		req.Header.Set("X-Test-Kind", kind)
 	}

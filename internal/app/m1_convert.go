@@ -6,7 +6,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/config"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // endpointRules turns an endpoint's configuration into the rules the
@@ -39,31 +39,31 @@ func endpointRules(rt *endpointRuntime) auth.EndpointRules {
 // principalFromResult is the one conversion from the authentication stage's
 // result to the value the chain stores. The identity area owns it; it holds IDs
 // and states only, never a token value or a hash.
-func principalFromResult(r auth.Result) httpserver.Principal {
+func principalFromResult(r auth.Result) caller.Principal {
 	if r.Anonymous {
-		p := httpserver.AnonymousPrincipal()
+		p := caller.AnonymousPrincipal()
 		if r.Credential.Registry != nil {
 			// An anonymous registry token: anonymous, with its grant as a further ceiling (R-OCI-005).
-			p.Credential = httpserver.Credential{
-				Method: httpserver.AuthMethod(r.Credential.Method), ExpiresAt: r.Credential.ExpiresAt, Registry: registryGrant(r.Credential.Registry),
+			p.Credential = caller.Credential{
+				Method: caller.AuthMethod(r.Credential.Method), ExpiresAt: r.Credential.ExpiresAt, Registry: registryGrant(r.Credential.Registry),
 			}
 		}
 		return p
 	}
-	p := httpserver.Principal{
-		Kind: httpserver.PrincipalKind(r.Principal.Kind),
+	p := caller.Principal{
+		Kind: caller.PrincipalKind(r.Principal.Kind),
 		ID:   r.Principal.ID,
 		Name: r.Principal.Name,
 		// The external flag the stage read with the status and the groups (R-AUTH-044).
 		External: r.Principal.External,
-		Credential: httpserver.Credential{
-			Method:    httpserver.AuthMethod(r.Credential.Method),
+		Credential: caller.Credential{
+			Method:    caller.AuthMethod(r.Credential.Method),
 			SessionID: r.Credential.SessionID,
 			// The security key of a local administrator session (R-AUTH-048), for whoami.
 			SecurityKey: r.Credential.SecurityKey,
 			TokenID:     r.Credential.TokenID,
 			ExpiresAt:   r.Credential.ExpiresAt,
-			TokenType:   httpserver.TokenType(r.Credential.TokenType),
+			TokenType:   caller.TokenType(r.Credential.TokenType),
 			// The subject of the request's budget for a technical token (R-AUTH-045, R-LIM-001).
 			TechnicalTokenID: r.Credential.TechnicalTokenID,
 			BasicUsername:    r.Credential.BasicUsername,
@@ -75,18 +75,18 @@ func principalFromResult(r auth.Result) httpserver.Principal {
 	}
 	if c := r.Credential.Certificate; c != nil {
 		// The leaf of the certificate subject (R-CLAMAV-010): its subject stands where a user stands, its serial where a token stands.
-		p.Credential.ClientCert = &httpserver.ClientCert{Subject: c.Subject, Issuer: c.Issuer, Serial: c.Serial}
+		p.Credential.ClientCert = &caller.ClientCert{Subject: c.Subject, Issuer: c.Issuer, Serial: c.Serial}
 	}
 	if l := r.Credential.Link; l != nil {
 		// The one file of a link and its creator, or the reason it opens none (R-STOR-113, Q-STOR-645).
-		p.Credential.Link = &httpserver.LinkReach{Repo: l.Repo, ItemID: l.ItemID, Path: l.Path, Creator: linkCreator(l.Creator), Refusal: l.Refusal}
+		p.Credential.Link = &caller.LinkReach{Repo: l.Repo, ItemID: l.ItemID, Path: l.Path, Creator: linkCreator(l.Creator), Refusal: l.Refusal}
 	}
 	if b := r.Credential.Blob; b != nil {
 		// The reach of a blob token, the malware scanner's read (R-MAL-006).
-		p.Credential.ScanBlob = &httpserver.ScanBlob{Repo: b.Repo, Digest: b.Digest}
+		p.Credential.ScanBlob = &caller.ScanBlob{Repo: b.Repo, Digest: b.Digest}
 	}
 	for _, g := range r.Groups {
-		p.Groups = append(p.Groups, httpserver.GroupRef{ID: g.ID, Name: g.Name})
+		p.Groups = append(p.Groups, caller.GroupRef{ID: g.ID, Name: g.Name})
 	}
 	if r.CI != nil {
 		// A CI token's principal set is its mappings (R-AUTHZ-002); the bundle carries the rest.
@@ -94,9 +94,9 @@ func principalFromResult(r auth.Result) httpserver.Principal {
 		p.Mappings = append([]string(nil), r.CI.Mappings...)
 		// The triggering users and service accounts the bundle names, as the stage read them (Q-AUTH-666).
 		for _, c := range r.CIPrincipals {
-			cp := httpserver.CIPrincipal{ID: c.ID, Kind: httpserver.PrincipalKind(c.Kind), Name: c.Name, Active: c.Active, External: c.External}
+			cp := caller.CIPrincipal{ID: c.ID, Kind: caller.PrincipalKind(c.Kind), Name: c.Name, Active: c.Active, External: c.External}
 			for _, g := range c.Groups {
-				cp.Groups = append(cp.Groups, httpserver.GroupRef{ID: g.ID, Name: g.Name})
+				cp.Groups = append(cp.Groups, caller.GroupRef{ID: g.ID, Name: g.Name})
 			}
 			p.CIPrincipals = append(p.CIPrincipals, cp)
 		}
@@ -105,27 +105,27 @@ func principalFromResult(r auth.Result) httpserver.Principal {
 }
 
 // linkCreator converts the creator of a link to the edge's value; nil stays nil.
-func linkCreator(c *auth.LinkCreator) *httpserver.LinkCreator {
+func linkCreator(c *auth.LinkCreator) *caller.LinkCreator {
 	if c == nil {
 		return nil
 	}
-	out := &httpserver.LinkCreator{
-		ID: c.ID, Kind: httpserver.PrincipalKind(c.Kind), Name: c.Name, Active: c.Status == principal.StatusActive, External: c.External,
+	out := &caller.LinkCreator{
+		ID: c.ID, Kind: caller.PrincipalKind(c.Kind), Name: c.Name, Active: c.Status == principal.StatusActive, External: c.External,
 	}
 	for _, g := range c.Groups {
-		out.Groups = append(out.Groups, httpserver.GroupRef{ID: g.ID, Name: g.Name})
+		out.Groups = append(out.Groups, caller.GroupRef{ID: g.ID, Name: g.Name})
 	}
 	return out
 }
 
 // registryGrant converts the grant of a registry token to the edge's value (R-OCI-005); nil stays nil.
-func registryGrant(g *registrytoken.Grant) *httpserver.RegistryGrant {
+func registryGrant(g *registrytoken.Grant) *caller.RegistryGrant {
 	if g == nil {
 		return nil
 	}
-	out := &httpserver.RegistryGrant{Catalog: g.Catalog, Digest: g.Digest}
+	out := &caller.RegistryGrant{Catalog: g.Catalog, Digest: g.Digest}
 	for _, e := range g.Entries {
-		out.Entries = append(out.Entries, httpserver.RegistryEntry{
+		out.Entries = append(out.Entries, caller.RegistryEntry{
 			Repo: e.Repo, Name: e.Name,
 			Pull: e.Actions.Has(registrytoken.Pull), Push: e.Actions.Has(registrytoken.Push), Delete: e.Actions.Has(registrytoken.Delete),
 		})

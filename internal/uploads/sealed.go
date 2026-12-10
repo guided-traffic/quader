@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -121,7 +122,7 @@ func (p pin) close() {
 // segment after them when final, and the payload checksum and the SHA-256 of the stored bytes taken in a first pass. seg may be nil
 // for a part that holds the final segment alone. It returns the body, its size, its payload checksum, the SHA-256 of what is sent
 // and the number of segments it seals.
-func (p pin) partBody(seg *blob.Spooled, offset int64, final *blobcrypt.Final) (io.ReadSeeker, int64, blob.Checksum, []byte, int64, error) {
+func (p pin) partBody(seg *blob.Spooled, offset int64, final *blobcrypt.Final) (io.ReadSeeker, int64, object.Checksum, []byte, int64, error) {
 	if p.crypt == nil {
 		return seg.Reader(), seg.Size, p.checksumOf(seg), bytes.Clone(seg.SHA256[:]), 0, nil
 	}
@@ -132,11 +133,11 @@ func (p pin) partBody(seg *blob.Spooled, offset int64, final *blobcrypt.Final) (
 	}
 	sec, err := blobcrypt.NewSection(p.crypt.key, p.crypt.seed, src, offset/blobcrypt.SegmentSize, plain, final)
 	if err != nil {
-		return nil, 0, blob.Checksum{}, nil, 0, err
+		return nil, 0, object.Checksum{}, nil, 0, err
 	}
 	sum, stored, err := p.storedSums(sec)
 	if err != nil {
-		return nil, 0, blob.Checksum{}, nil, 0, err
+		return nil, 0, object.Checksum{}, nil, 0, err
 	}
 	return sec, sec.Size(), sum, stored, segments(plain, final != nil), nil
 }
@@ -144,23 +145,23 @@ func (p pin) partBody(seg *blob.Spooled, offset int64, final *blobcrypt.Final) (
 // tailBody is what a tail object holds (R-STOR-081, Q-STOR-321): on an encrypted connection the tail segments of the plain bytes seg
 // holds, which start at the session offset offset, under the tails' key; on a plain one the bytes. It returns the body, its size,
 // its payload checksum and the number of segments it seals.
-func (p pin) tailBody(seg *blob.Spooled, offset int64) (io.ReadSeeker, int64, blob.Checksum, int64, error) {
+func (p pin) tailBody(seg *blob.Spooled, offset int64) (io.ReadSeeker, int64, object.Checksum, int64, error) {
 	if p.crypt == nil {
 		return seg.Reader(), seg.Size, p.checksumOf(seg), 0, nil
 	}
 	sec, err := blobcrypt.NewTailSection(p.crypt.key, p.crypt.seed, offset, readerAt(seg), seg.Size)
 	if err != nil {
-		return nil, 0, blob.Checksum{}, 0, err
+		return nil, 0, object.Checksum{}, 0, err
 	}
 	sum, _, err := p.storedSums(sec)
 	if err != nil {
-		return nil, 0, blob.Checksum{}, 0, err
+		return nil, 0, object.Checksum{}, 0, err
 	}
 	return sec, sec.Size(), sum, segments(seg.Size, false), nil
 }
 
 // storedSums reads a section once for its payload checksum and the SHA-256 of its bytes, and seeks it back to its start.
-func (p pin) storedSums(sec io.ReadSeeker) (blob.Checksum, []byte, error) {
+func (p pin) storedSums(sec io.ReadSeeker) (object.Checksum, []byte, error) {
 	h := sha256.New()
 	var m hash.Hash
 	w := io.Writer(h)
@@ -169,19 +170,19 @@ func (p pin) storedSums(sec io.ReadSeeker) (blob.Checksum, []byte, error) {
 		w = io.MultiWriter(h, m)
 	}
 	if _, err := io.Copy(w, sec); err != nil {
-		return blob.Checksum{}, nil, err
+		return object.Checksum{}, nil, err
 	}
 	if _, err := sec.Seek(0, io.SeekStart); err != nil {
-		return blob.Checksum{}, nil, err
+		return object.Checksum{}, nil, err
 	}
 	stored := h.Sum(nil)
 	switch p.algorithm {
 	case "sha256":
-		return blob.Checksum{Algorithm: "sha256", Value: bytes.Clone(stored)}, stored, nil
+		return object.Checksum{Algorithm: "sha256", Value: bytes.Clone(stored)}, stored, nil
 	case "md5":
-		return blob.Checksum{Algorithm: "md5", Value: m.Sum(nil)}, stored, nil
+		return object.Checksum{Algorithm: "md5", Value: m.Sum(nil)}, stored, nil
 	}
-	return blob.Checksum{}, stored, nil
+	return object.Checksum{}, stored, nil
 }
 
 // readerAt is the content of a spooled segment as the ReaderAt a section reads.

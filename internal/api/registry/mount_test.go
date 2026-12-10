@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -58,13 +59,13 @@ func TestAMountWithoutPullOnTheSourceFallsBackToASession(t *testing.T) {
 	if err := e.Mount(router, []string{"/v2/{rest...}"}, h, registry.RepositoryRoutes(oci.Routes(), "/v2/web/docker-local/")...); err != nil {
 		t.Fatal(err)
 	}
-	grant := func(entries ...httpserver.RegistryEntry) httpserver.Principal {
-		return httpserver.Principal{Kind: httpserver.KindUser, Credential: httpserver.Credential{Registry: &httpserver.RegistryGrant{Entries: entries}}}
+	grant := func(entries ...caller.RegistryEntry) caller.Principal {
+		return caller.Principal{Kind: caller.KindUser, Credential: caller.Credential{Registry: &caller.RegistryGrant{Entries: entries}}}
 	}
-	target := httpserver.RegistryEntry{Repo: local, Name: "app", Push: true}
-	sourcePull := httpserver.RegistryEntry{Repo: hub, Name: "library/alpine", Pull: true}
+	target := caller.RegistryEntry{Repo: local, Name: "app", Push: true}
+	sourcePull := caller.RegistryEntry{Repo: hub, Name: "library/alpine", Pull: true}
 	digest := "sha256:" + strings.Repeat("a", 64)
-	run := func(p httpserver.Principal, query string) string {
+	run := func(p caller.Principal, query string) string {
 		seen = "<not served>"
 		r := withPrincipal(httptest.NewRequestWithContext(context.Background(), "POST", "/v2/web/docker-local/app/blobs/uploads/?"+query, nil), p)
 		_ = r.ParseForm() // a form parsed from the old query must not survive a stripped mount
@@ -81,7 +82,7 @@ func TestAMountWithoutPullOnTheSourceFallsBackToASession(t *testing.T) {
 	if formParsed || !strings.Contains(logs.String(), "mount stripped") || !strings.Contains(logs.String(), "source=web/docker-hub/library/alpine") {
 		t.Errorf("a stripped mount keeps the old form or leaves the form unparsed (%v) or leaves no trace: %q", formParsed, logs.String())
 	}
-	if got := run(grant(target, httpserver.RegistryEntry{Repo: hub, Name: "other", Pull: true}), q); got != "" {
+	if got := run(grant(target, caller.RegistryEntry{Repo: hub, Name: "other", Pull: true}), q); got != "" {
 		t.Errorf("pull on another image: %q", got)
 	}
 	// A cache view as the source is its base repository.
@@ -92,7 +93,7 @@ func TestAMountWithoutPullOnTheSourceFallsBackToASession(t *testing.T) {
 	if got := run(grant(target), "digest="+digest); got != "digest="+digest {
 		t.Errorf("an upload without a mount: %q", got)
 	}
-	if got := run(httpserver.Principal{Kind: httpserver.KindUser}, q); got != q {
+	if got := run(caller.Principal{Kind: caller.KindUser}, q); got != q {
 		t.Errorf("a quader token presented directly: %q", got)
 	}
 }
@@ -143,7 +144,7 @@ func TestTheChallengeOfAMountNamesTheSourcesPullToo(t *testing.T) {
 		}
 	}
 	// A registry token without push on the target is told both entries as well.
-	p := httpserver.Principal{Kind: httpserver.KindUser, Credential: httpserver.Credential{Registry: &httpserver.RegistryGrant{}}}
+	p := caller.Principal{Kind: caller.KindUser, Credential: caller.Credential{Registry: &caller.RegistryGrant{}}}
 	err = e.Check(withPrincipal(req("POST", "mount="+digest+"&from=web/docker-hub/library/alpine"), p))
 	if ee, ok := errs.As(err); !ok || !strings.Contains(ee.Challenge, `scope="`+target+" "+source+`"`) {
 		t.Errorf("the challenge of a token without push on a mount's target: %v", err)

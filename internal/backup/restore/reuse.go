@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/blob"
 	storagekeys "github.com/guided-traffic/quader/internal/blob/keys"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/maintenance"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -144,7 +145,7 @@ func newWriterCheck(since time.Time, skew time.Duration) *writerCheck {
 	return &writerCheck{since: since, cutoff: since.Add(skew), by: map[string]*writes{}}
 }
 
-func (w *writerCheck) observe(conn string, o blob.ObjectInfo) {
+func (w *writerCheck) observe(conn string, o object.Info) {
 	if o.LastModified.IsZero() || !o.LastModified.After(w.cutoff) {
 		return
 	}
@@ -207,7 +208,7 @@ func (r *Restorer) stepAdopt(ctx context.Context, st *state, opts backup.Restore
 	wc := newWriterCheck(r.writerSince(), r.skew())
 	res, err := r.d.Adopt(ctx, AdoptEnv{
 		DB: r.d.Session, Installation: st.m.InstallationID,
-		Observe: func(conn string, o blob.ObjectInfo) {
+		Observe: func(conn string, o object.Info) {
 			r.progress()
 			wc.observe(conn, o)
 		},

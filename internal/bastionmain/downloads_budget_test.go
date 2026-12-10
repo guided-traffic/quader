@@ -7,7 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/bastion/iface"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -19,12 +19,12 @@ import (
 // hold is refused 429 rate_limited with Retry-After, records nothing and loses nothing (the Bastion keeps it and
 // sends it again). Another registration has a budget of its own.
 func TestR_BAS_016_DownloadEventsAreChargedToTheRegistrationByTheirCount(t *testing.T) {
-	ls, err := cluster.NewLimiterSet(cluster.LimiterOptions{})
+	ls, err := kv.NewLimiterSet(kv.LimiterOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	dl := config.BastionsDownloads{MaxBatch: 1000, MaxAge: 720 * time.Hour, EventsPerSecond: 200, EventsBurst: 2000}
-	lim := ls.NewLimiter("bastion.download_events", cluster.ScopeCluster, dl.LimiterRate(), dl.LimiterBurst())
+	lim := ls.NewLimiter("bastion.download_events", kv.ScopeCluster, dl.LimiterRate(), dl.LimiterBurst())
 	rec := &capture{}
 	in := NewIntake(IntakeOptions{
 		Audit: rec, MaxBatch: 1000, MaxAge: 720 * time.Hour, Record: true, Now: func() time.Time { return now },

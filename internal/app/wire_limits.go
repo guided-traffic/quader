@@ -19,8 +19,10 @@ import (
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/httplimit"
@@ -83,7 +85,7 @@ func (a *App) wireDownloadLimits(ctx context.Context, in infra) (downloadLimitsA
 			return 1
 		},
 	}
-	if counters := cluster.NewLimitCounters(in.vk); counters != nil {
+	if counters := kv.NewLimitCounters(in.vk); counters != nil {
 		o.Store, o.Available, o.Degraded = counters, counters.Available, counters.CountDegraded
 	}
 	eng := limits.NewEngine(o)
@@ -97,7 +99,7 @@ func (a *App) wireDownloadLimits(ctx context.Context, in infra) (downloadLimitsA
 // whatever its token's scope. It is a question in memory, not a decision: nothing is audited.
 func (a *App) isAdministrator(az authzArea) func(r *http.Request) bool {
 	return func(r *http.Request) bool {
-		p := httpserver.PrincipalFrom(r.Context())
+		p := caller.PrincipalFrom(r.Context())
 		if p.Anonymous {
 			return false
 		}
@@ -185,7 +187,7 @@ func (a *App) limitsRepo(r *http.Request) qname.Repo {
 	p := r.URL.Path
 	if strings.HasPrefix(p, registrytoken.BlobPathPrefix) {
 		// The malware scanner's read is recorded under the repository its blob token names (Q-LIM-80); the path names none.
-		if b := httpserver.PrincipalFrom(r.Context()).Credential.ScanBlob; b != nil {
+		if b := caller.PrincipalFrom(r.Context()).Credential.ScanBlob; b != nil {
 			return b.Repo
 		}
 		return qname.Repo{}
@@ -211,7 +213,7 @@ func (a *App) limitsFailedCredential() func(*http.Request, error) {
 		if errs.KindOf(err) != errs.Unauthenticated || !httplimit.ProtocolRequest(r) {
 			return
 		}
-		eng.FailedCredential(httplimit.CallerOf(r, httpserver.AnonymousPrincipal(), false), a.limitsRepo(r))
+		eng.FailedCredential(httplimit.CallerOf(r, caller.AnonymousPrincipal(), false), a.limitsRepo(r))
 	}
 }
 

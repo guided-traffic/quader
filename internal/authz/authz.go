@@ -91,7 +91,7 @@ const (
 // Subject is what authentication hands to authorization for one request
 // (Model at a glance): who, which groups, the ceiling the credential puts on
 // them, and the endpoint the request arrived on. It is built by
-// internal/api/edge.SubjectFrom from httpserver.Principal and the listener's
+// internal/api/edge.SubjectFrom from caller.Principal and the listener's
 // endpoint; the architecture test refuses a Subject built anywhere else
 // (R-EP-013, Q-EP-20).
 //

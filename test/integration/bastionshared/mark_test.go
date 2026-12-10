@@ -56,7 +56,7 @@ func TestR_BAS_136_ABastionGivenTheMainInstallationsValkeyRefusesItAndWritesNoth
 		t.Fatalf("admin client of the main installation's Valkey: %v", err)
 	}
 	t.Cleanup(admin.Close)
-	// The mark as a main installation writes it (cluster.WithInstallationMark), so the case holds whichever main
+	// The mark as a main installation writes it (kv.WithInstallationMark), so the case holds whichever main
 	// installation's client ran on the stack before.
 	if err := admin.Do(ctx, admin.B().Set().Key("quader:installation:v1").Value("main").Px(24*time.Hour).Build()).Error(); err != nil {
 		t.Fatal(err)

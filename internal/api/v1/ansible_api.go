@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -84,7 +85,7 @@ func (s *Server) readsRepository(ctx context.Context, key qname.Repo) (bool, err
 }
 
 func ansibleAudit(r *http.Request, repo repository.Repository) rows.Audit {
-	a := ActorFrom(httpserver.PrincipalFrom(r.Context()))
+	a := ActorFrom(httpcaller.PrincipalFrom(r.Context()))
 	return rows.Audit{
 		RepoKey: repo.Name.String(),
 		Actor:   rows.Actor{Kind: a.Kind, ID: a.ID, Name: a.Name, TokenID: a.TokenID, AuthMethod: a.AuthMethod},

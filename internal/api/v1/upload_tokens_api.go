@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -28,8 +29,8 @@ func (s *Server) CreateUploadToken(w http.ResponseWriter, r *http.Request, proje
 		return
 	}
 	ctx := r.Context()
-	p := httpserver.PrincipalFrom(ctx)
-	if p.Credential.Method != httpserver.MethodSession {
+	p := httpcaller.PrincipalFrom(ctx)
+	if p.Credential.Method != httpcaller.MethodSession {
 		// A client publishes with its own token; a token that minted upload tokens could renew itself without end.
 		httpserver.Problem(w, r, errs.E(errs.Forbidden, errs.CodeForbidden,
 			"The token of an upload from the screen is issued to a browser's session only; a client publishes with its own token."))

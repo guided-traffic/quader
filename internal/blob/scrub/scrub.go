@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // DuePage is the number of due copies a connection's reader asks the ledger for at a time.
@@ -256,7 +257,7 @@ func (s *Scrubber) lookAgain(ctx context.Context, c *blob.Connection, g Gone, th
 	case outcomeCancelled:
 		return EndedCancelled
 	case outcomeError:
-		if errors.Is(err, blob.ErrCircuitOpen) {
+		if errors.Is(err, object.ErrCircuitOpen) {
 			return EndedCircuitOpen
 		}
 		return ""
@@ -309,7 +310,7 @@ func (s *Scrubber) copy(ctx context.Context, c *blob.Connection, due Due, th *th
 		r.Errors++
 		s.o.Metrics.copy(c.ID(), ResultError)
 		s.o.Log.Warn("the scrub could not read a copy; it stays due", "connection", c.ID(), "sha256", due.Digest.Hex(), "error", err)
-		if errors.Is(err, blob.ErrCircuitOpen) {
+		if errors.Is(err, object.ErrCircuitOpen) {
 			return EndedCircuitOpen
 		}
 	case outcomeUnknownKey:

@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // The token exchange, POST /api/v1/auth/oidc/token (R-CI-007, R-CI-008, R-CI-021), work package W4. What the
@@ -81,7 +82,7 @@ func (s *Server) ExchangeCiToken(w http.ResponseWriter, r *http.Request) {
 		s.exchangeError(w, r, &ci.ExchangeError{Reason: reason.DatabaseUnavailable, Description: "the exchange is not available on this replica", RetryAfter: 5 * time.Second})
 		return
 	}
-	src := httpserver.SourceFrom(r.Context())
+	src := httpcaller.SourceFrom(r.Context())
 	if err := x.CheckAddress(r.Context(), src); err != nil {
 		s.exchangeError(w, r, asExchangeError(err))
 		return

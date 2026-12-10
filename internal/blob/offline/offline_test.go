@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/offline"
 )
 
@@ -160,7 +161,7 @@ func TestR_STOR_089_TheOfflineReader(t *testing.T) {
 		if err != nil || name != pa {
 			t.Errorf("locate = %q, %v", name, err)
 		}
-		if _, err := r.Locate(ctx, hexOf(sha256.Sum256([]byte("absent")))); !errors.Is(err, blob.ErrNotFound) {
+		if _, err := r.Locate(ctx, hexOf(sha256.Sum256([]byte("absent")))); !errors.Is(err, object.ErrNotFound) {
 			t.Errorf("locate of an absent blob = %v", err)
 		}
 	})

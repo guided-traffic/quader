@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -46,7 +47,7 @@ func (h *Handler) index(w http.ResponseWriter, r *http.Request, caller files.Cal
 	if page.Next != "" {
 		next = lq.EncodeCursor([]string{page.Next})
 	}
-	cw := httpserver.ContentWriterFor(w, r, httpserver.ContentIndex, "")
+	cw := httpcaller.ContentWriterFor(w, r, httpserver.ContentIndex, "")
 	cw.Header().Set("Cache-Control", edge.CacheControl(r))
 	if httpserver.PrefersHTML(r.Header.Get("Accept")) {
 		cw.Header().Set("Content-Type", "text/html; charset=utf-8")

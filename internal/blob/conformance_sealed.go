@@ -10,6 +10,7 @@ import (
 	"io"
 
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // The conformance check of an encrypted connection (R-STOR-091, the pass against a real store): what the writer and the reader of
@@ -107,7 +108,7 @@ func sameRecord(got, want map[string]string) bool {
 
 // readSealedProbe reads the probe whole and the plaintext bytes 65,530 to 65,540, which cross the boundary of its two data segments,
 // through the record the store answers with each read.
-func readSealedProbe(ctx context.Context, s ObjectStore, key string, lookup blobcrypt.KeyLookup, want blobcrypt.Want, plain []byte) error {
+func readSealedProbe(ctx context.Context, s object.Store, key string, lookup blobcrypt.KeyLookup, want blobcrypt.Want, plain []byte) error {
 	body, info, err := s.Get(ctx, key, nil)
 	if err != nil {
 		return err
@@ -123,7 +124,7 @@ func readSealedProbe(ctx context.Context, s ObjectStore, key string, lookup blob
 	if err != nil {
 		return err
 	}
-	body, info, err = s.Get(ctx, key, &ByteRange{Offset: plan.Offset, Length: plan.Length})
+	body, info, err = s.Get(ctx, key, &object.ByteRange{Offset: plan.Offset, Length: plan.Length})
 	if err != nil {
 		return err
 	}
@@ -137,7 +138,7 @@ func readSealedProbe(ctx context.Context, s ObjectStore, key string, lookup blob
 	return nil
 }
 
-func readOpened(body io.ReadCloser, info ObjectInfo, lookup blobcrypt.KeyLookup, want blobcrypt.Want, plan *blobcrypt.Range) ([]byte, error) {
+func readOpened(body io.ReadCloser, info object.Info, lookup blobcrypt.KeyLookup, want blobcrypt.Want, plan *blobcrypt.Range) ([]byte, error) {
 	defer body.Close()
 	want.ObjectSize = info.Size
 	dk, err := blobcrypt.Open(info.Metadata, lookup, want)

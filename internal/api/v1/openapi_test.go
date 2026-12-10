@@ -10,7 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 func TestOpenAPIDocument(t *testing.T) {
@@ -91,7 +91,7 @@ func TestResponsesMatchTheDocument(t *testing.T) {
 	val := newValidator(t)
 	for _, tc := range []struct {
 		name  string
-		authn func(*http.Request) (httpserver.Principal, error)
+		authn func(*http.Request) (httpcaller.Principal, error)
 	}{{"anonymous", nil}, {"authenticated", authed}} {
 		facts := Facts{
 			Valkey:      gen.ValkeyFacts{Mode: gen.ValkeyFactsModeSentinel, PrimaryName: "quader", Sentinels: 3, Tls: "verify-full", KeyPrefix: "quader:"},

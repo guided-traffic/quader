@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/malware/gate"
 	"github.com/guided-traffic/quader/internal/remotecuration/rules"
@@ -87,7 +88,7 @@ func (h *Host) serveOf(ctx context.Context, rq *formats.Request, repo formats.Re
 			Addressed: rq.Addressed().String(), Store: repo.Name.String(), RepoID: strconv.FormatInt(repo.ID, 10), Format: string(repo.Format),
 			Path: row.Path, VersionID: row.VersionID, Stored: true, Ecosystem: row.Policy.Ecosystem,
 			Block: h.o.Enforce.Decide(ctx, row.Policy, row.Block, row.VersionID),
-			Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
+			Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		}
 	}
 	if g := h.o.Malware; g.Enabled() && row.Kind == items.KindFile && download {
@@ -100,7 +101,7 @@ func (h *Host) serveOf(ctx context.Context, rq *formats.Request, repo formats.Re
 			Addressed: rq.Addressed(), HolderID: repo.ID, Path: row.Path, Digest: row.Digest, Size: row.Size, Generated: row.Generated,
 			System:  rq.Repo.Upstream.System(),
 			Verdict: row.Malware, Strict: strict, Arrived: httpserver.InfoFrom(ctx).Received,
-			Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
+			Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		}
 	}
 	if h.o.SignatureGate.Enabled() && row.Kind == items.KindFile {
@@ -183,7 +184,7 @@ func (h *Host) gateDownload(ctx context.Context, rq *formats.Request, holder for
 	}
 	d := sgate.Download{
 		Addressed: ar, Holder: hr, Path: path, Blob: blob, Generated: generated, Arrived: httpserver.InfoFrom(ctx).Received,
-		Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
+		Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		Head: rq.Request != nil && rq.Method == http.MethodHead,
 	}
 	if addressed.Class == repository.Virtual && ar.Setting.OnlyVerified {

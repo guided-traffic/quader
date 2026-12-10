@@ -8,21 +8,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
 func TestR_EP_015_EndpointRateLimitClass(t *testing.T) {
-	ls, err := cluster.NewLimiterSet(cluster.LimiterOptions{})
+	ls, err := kv.NewLimiterSet(kv.LimiterOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	n := 1
 	class := config.EndpointRateLimit{RequestsPerSecond: 1, Burst: 3, Key: "principal"}
-	lim := ls.NewLimiterShared(EndpointLimiterName("ext-a"), cluster.ScopeCluster, class.RequestsPerSecond, class.Burst, func() int { return n })
+	lim := ls.NewLimiterShared(EndpointLimiterName("ext-a"), kv.ScopeCluster, class.RequestsPerSecond, class.Burst, func() int { return n })
 	res, err := httpserver.NewResolver(nil, "https://packages.example.com", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -34,10 +35,10 @@ func TestR_EP_015_EndpointRateLimitClass(t *testing.T) {
 		router.HandleFunc("GET /api/npm/{rest...}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) })
 		return httpserver.Chain{
 			Router: router, Resolver: res,
-			Authenticate: func(r *http.Request) (httpserver.Principal, error) {
+			Authenticate: httpcaller.Stage(func(r *http.Request) (httpcaller.Principal, error) {
 				id := r.Header.Get("X-Test-Token")
-				return httpserver.Principal{ID: "sa-" + id, Kind: httpserver.KindServiceAccount, Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: id}}, nil
-			},
+				return httpcaller.Principal{ID: "sa-" + id, Kind: httpcaller.KindServiceAccount, Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: id}}, nil
+			}),
 			RateLimit: NewEndpointRateLimit(EndpointRateLimitOptions{Endpoint: endpoint, Class: "ext-a", Limit: c, Limiter: lim}),
 		}.Handler()
 	}
@@ -120,22 +121,22 @@ func TestR_EP_015_EndpointRateLimitClass(t *testing.T) {
 // move, so its bucket refills nothing: what it admits at the end is what was given back.
 func TestR_EP_015_ARequestStage7RefusesIsGivenBackToTheEndpointsClass(t *testing.T) {
 	fixed := time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)
-	user := func(*http.Request) (httpserver.Principal, error) {
-		return httpserver.Principal{ID: "u-a", Name: "a", Kind: httpserver.KindUser, Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "a"}}, nil
+	user := func(*http.Request) (httpcaller.Principal, error) {
+		return httpcaller.Principal{ID: "u-a", Name: "a", Kind: httpcaller.KindUser, Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "a"}}, nil
 	}
 	chain := func(t *testing.T, o RateLimitOptions) (http.Handler, func(time.Duration)) {
 		t.Helper()
-		epSet, err := cluster.NewLimiterSet(cluster.LimiterOptions{Now: func() time.Time { return fixed }})
+		epSet, err := kv.NewLimiterSet(kv.LimiterOptions{Now: func() time.Time { return fixed }})
 		if err != nil {
 			t.Fatal(err)
 		}
 		class := config.EndpointRateLimit{RequestsPerSecond: 1, Burst: 2, Key: "principal"}
 		ep := NewEndpointRateLimit(EndpointRateLimitOptions{
 			Endpoint: "customers", Class: "ext", Limit: class,
-			Limiter: epSet.NewLimiter(EndpointLimiterName("ext"), cluster.ScopeCluster, class.RequestsPerSecond, class.Burst),
+			Limiter: epSet.NewLimiter(EndpointLimiterName("ext"), kv.ScopeCluster, class.RequestsPerSecond, class.Burst),
 		})
 		apiClock := fixed
-		apiSet, err := cluster.NewLimiterSet(cluster.LimiterOptions{Now: func() time.Time { return apiClock }})
+		apiSet, err := kv.NewLimiterSet(kv.LimiterOptions{Now: func() time.Time { return apiClock }})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,7 +153,7 @@ func TestR_EP_015_ARequestStage7RefusesIsGivenBackToTheEndpointsClass(t *testing
 			t.Fatal(err)
 		}
 		h := httpserver.Chain{
-			Router: router, Resolver: res, Authenticate: user,
+			Router: router, Resolver: res, Authenticate: httpcaller.Stage(user),
 			RateLimit: func(next http.Handler) http.Handler { return ep(EdgeStage(nil, stage, "")(next)) },
 		}.Handler()
 		return h, func(d time.Duration) { apiClock = apiClock.Add(d) }
@@ -186,7 +187,7 @@ func TestR_EP_015_ARequestStage7RefusesIsGivenBackToTheEndpointsClass(t *testing
 			Settings: limits.Settings{Mode: limits.ModeEnforce, BlockSeconds: 900, Version: 1},
 		})
 		eng := limits.NewEngine(limits.Options{
-			Store: cluster.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", LeaseTTL: time.Minute,
+			Store: kv.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", LeaseTTL: time.Minute,
 			Share: func() int { return 1 },
 		})
 		h, _ := chain(t, RateLimitOptions{Limits: eng})

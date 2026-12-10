@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -106,7 +107,7 @@ type SweepOptions struct {
 	// Observe, when set, is called with every object the sweep lists below a connection's blob family (sha256/, keyed/): the
 	// restore onto existing blob stores tells by their times whether another installation still writes there
 	// (backup-and-restore.md R-BAK-025).
-	Observe func(connection string, o ObjectInfo)
+	Observe func(connection string, o object.Info)
 }
 
 // SweepJobArgs are the arguments of an orphan-sweep job, the body of POST /api/v1/system/tasks/orphan-sweep/run (R-STOR-026);
@@ -318,7 +319,7 @@ func (s *sweep) connection(ctx context.Context, conn *Connection, after string) 
 		}
 		s.res.Errors++
 		reason := "unavailable"
-		if errors.Is(err, ErrCircuitOpen) {
+		if errors.Is(err, object.ErrCircuitOpen) {
 			reason = "circuit_open"
 		}
 		s.skip(conn.ID(), reason)
@@ -382,7 +383,7 @@ func (s *sweep) foreign(ctx context.Context, conn *Connection, res *SweepConnect
 	}
 	// keyed/ takes the place of sha256/ on an encrypted connection with keyed names (R-STOR-086)
 	families := map[string]bool{blobFamily(conn): true, top + "_uploads/": true, top + "_probe/": true, top + "_journal/": true}
-	err := s.listAll(ctx, conn, top, "/", func(page ListPage) error {
+	err := s.listAll(ctx, conn, top, "/", func(page object.ListPage) error {
 		for _, p := range page.Prefixes {
 			if !families[p] {
 				s.foreignKey(conn, res, p)
@@ -399,7 +400,7 @@ func (s *sweep) foreign(ctx context.Context, conn *Connection, res *SweepConnect
 		return err
 	}
 	sha := blobFamily(conn)
-	return s.listAll(ctx, conn, sha, "/", func(page ListPage) error {
+	return s.listAll(ctx, conn, sha, "/", func(page object.ListPage) error {
 		for _, p := range page.Prefixes {
 			if hh := strings.TrimSuffix(strings.TrimPrefix(p, sha), "/"); !isPrefixHex(hh) {
 				s.foreignKey(conn, res, p)
@@ -432,10 +433,10 @@ func (s *sweep) foreignKey(conn *Connection, res *SweepConnectionResult, key str
 }
 
 // listAll lists every page below prefix.
-func (s *sweep) listAll(ctx context.Context, conn *Connection, prefix, delimiter string, fn func(ListPage) error) error {
+func (s *sweep) listAll(ctx context.Context, conn *Connection, prefix, delimiter string, fn func(object.ListPage) error) error {
 	token := ""
 	for {
-		page, err := conn.Objects().List(ctx, prefix, ListOptions{Delimiter: delimiter, Token: token, Max: 1000})
+		page, err := conn.Objects().List(ctx, prefix, object.ListOptions{Delimiter: delimiter, Token: token, Max: 1000})
 		if err != nil {
 			return err
 		}
@@ -452,7 +453,7 @@ func (s *sweep) listAll(ctx context.Context, conn *Connection, prefix, delimiter
 // listed is an object of a listing below sha256/ with the digest its name carries, or below keyed/, whose name carries none until
 // the object's record named it (placed).
 type listed struct {
-	o ObjectInfo
+	o object.Info
 	d Digest
 	// keyID and stored are what an object's record says, for an object of an encrypted connection the sweep placed by its record:
 	// the storage key it names and S(L) of the size its wrap binds (R-STOR-087).
@@ -462,7 +463,7 @@ type listed struct {
 
 // prefix walks one top-level prefix of a connection, a page of the listing at a time, and drops the rows whose deletes have settled.
 func (s *sweep) prefix(ctx context.Context, conn *Connection, hh string, res *SweepConnectionResult) error {
-	err := s.listAll(ctx, conn, blobFamily(conn)+hh+"/", "", func(page ListPage) error {
+	err := s.listAll(ctx, conn, blobFamily(conn)+hh+"/", "", func(page object.ListPage) error {
 		var items []listed
 		for _, o := range page.Objects {
 			res.ObjectsSeen++
@@ -771,7 +772,7 @@ func (s *sweep) staging(ctx context.Context, conn *Connection, res *SweepConnect
 	}
 	cutoff := now.Add(-s.r.c.sessionLimits().SessionMaxAge)
 	root := UploadsPrefix(conn.Prefix())
-	err := s.listAll(ctx, conn, root, "/", func(page ListPage) error {
+	err := s.listAll(ctx, conn, root, "/", func(page object.ListPage) error {
 		for _, o := range page.Objects {
 			s.foreignKey(conn, res, o.Key)
 		}
@@ -793,7 +794,7 @@ func (s *sweep) staging(ctx context.Context, conn *Connection, res *SweepConnect
 				continue // a live session of this connection: its row decides
 			}
 			if err := s.deleteOlder(ctx, conn, SessionPrefix(conn.Prefix(), id), cutoff, res); err != nil {
-				if ctx.Err() != nil || errors.Is(err, ErrCircuitOpen) {
+				if ctx.Err() != nil || errors.Is(err, object.ErrCircuitOpen) {
 					return err
 				}
 				s.res.Errors++
@@ -814,7 +815,7 @@ func (s *sweep) abortUploads(ctx context.Context, conn *Connection, cutoff time.
 	if conn.Prefix() != "" {
 		prefix = conn.Prefix() + "/"
 	}
-	after := MultipartMarker{}
+	after := object.MultipartMarker{}
 	for {
 		ups, next, err := listUploads(ctx, conn.Objects(), prefix, after)
 		if err != nil {
@@ -828,8 +829,8 @@ func (s *sweep) abortUploads(ctx context.Context, conn *Connection, cutoff time.
 				res.MultipartAborted++
 				continue
 			}
-			if err := conn.Objects().AbortMultipart(ctx, up.Key, up.UploadID); err != nil && !IsNoSuchUpload(err) && !errors.Is(err, ErrNotFound) {
-				if ctx.Err() != nil || errors.Is(err, ErrCircuitOpen) {
+			if err := conn.Objects().AbortMultipart(ctx, up.Key, up.UploadID); err != nil && !IsNoSuchUpload(err) && !errors.Is(err, object.ErrNotFound) {
+				if ctx.Err() != nil || errors.Is(err, object.ErrCircuitOpen) {
 					return err
 				}
 				s.res.Errors++
@@ -838,7 +839,7 @@ func (s *sweep) abortUploads(ctx context.Context, conn *Connection, cutoff time.
 			}
 			res.MultipartAborted++
 		}
-		if next == (MultipartMarker{}) || next == after {
+		if next == (object.MultipartMarker{}) || next == after {
 			return nil
 		}
 		after = next
@@ -848,7 +849,7 @@ func (s *sweep) abortUploads(ctx context.Context, conn *Connection, cutoff time.
 // deleteOlder deletes the objects below prefix last modified before cutoff.
 func (s *sweep) deleteOlder(ctx context.Context, conn *Connection, prefix string, cutoff time.Time, res *SweepConnectionResult) error {
 	var errs []error
-	err := s.listAll(ctx, conn, prefix, "", func(page ListPage) error {
+	err := s.listAll(ctx, conn, prefix, "", func(page object.ListPage) error {
 		for _, o := range page.Objects {
 			if o.LastModified.IsZero() || !o.LastModified.Before(cutoff) {
 				continue
@@ -857,8 +858,8 @@ func (s *sweep) deleteOlder(ctx context.Context, conn *Connection, prefix string
 				res.StagingDeleted++
 				continue
 			}
-			if err := conn.Objects().Delete(ctx, o.Key); err != nil && !errors.Is(err, ErrNotFound) {
-				if ctx.Err() != nil || errors.Is(err, ErrCircuitOpen) {
+			if err := conn.Objects().Delete(ctx, o.Key); err != nil && !errors.Is(err, object.ErrNotFound) {
+				if ctx.Err() != nil || errors.Is(err, object.ErrCircuitOpen) {
 					return err
 				}
 				errs = append(errs, err)
@@ -875,15 +876,15 @@ func (s *sweep) deleteOlder(ctx context.Context, conn *Connection, prefix string
 }
 
 // listUploads reads one page of the unfinished multipart uploads below prefix; a store that cannot page answers with all of them as one.
-func listUploads(ctx context.Context, objects ObjectStore, prefix string, after MultipartMarker) ([]MultipartUpload, MultipartMarker, error) {
-	if p, ok := objects.(MultipartPager); ok {
+func listUploads(ctx context.Context, objects object.Store, prefix string, after object.MultipartMarker) ([]object.MultipartUpload, object.MultipartMarker, error) {
+	if p, ok := objects.(object.MultipartPager); ok {
 		return p.ListMultipartPage(ctx, prefix, after, sweepPage)
 	}
-	if after != (MultipartMarker{}) {
-		return nil, MultipartMarker{}, nil
+	if after != (object.MultipartMarker{}) {
+		return nil, object.MultipartMarker{}, nil
 	}
 	ups, err := objects.ListMultipart(ctx, prefix)
-	return ups, MultipartMarker{}, err
+	return ups, object.MultipartMarker{}, err
 }
 
 // sweepPage is the number of multipart uploads the staging step lists at a time.

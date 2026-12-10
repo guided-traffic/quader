@@ -17,7 +17,8 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/blob"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/blob/object"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/malware"
 	"github.com/guided-traffic/quader/internal/malware/scanread"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -46,7 +47,7 @@ func (f *fakeStore) Open(_ context.Context, d blob.Digest, size int64, _ blob.Op
 	f.opened++
 	b, ok := f.blobs[d]
 	if !ok || f.missing[d] {
-		return nil, blob.ErrNotFound
+		return nil, object.ErrNotFound
 	}
 	if int64(len(b)) != size {
 		return nil, errors.New("size")
@@ -79,23 +80,23 @@ func newEnv() *env {
 }
 
 // do sends a request as the stage of the scan listener hands it on: with the principal p.
-func (e *env) do(method, path string, p httpserver.Principal) *httptest.ResponseRecorder {
+func (e *env) do(method, path string, p caller.Principal) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, path, nil)
-	r = r.WithContext(httpserver.WithPrincipal(r.Context(), p))
+	r = r.WithContext(caller.WithPrincipal(r.Context(), p))
 	w := httptest.NewRecorder()
 	e.mux.ServeHTTP(w, r)
 	return w
 }
 
-func blobReader(repo qname.Repo, d blob.Digest) httpserver.Principal {
-	return httpserver.Principal{
-		Kind: httpserver.KindSystem, Name: registrytoken.BlobSubject,
-		Credential: httpserver.Credential{Method: httpserver.MethodBearer, ScanID: "sid", ScanBlob: &httpserver.ScanBlob{Repo: repo, Digest: "sha256:" + d.Hex()}},
+func blobReader(repo qname.Repo, d blob.Digest) caller.Principal {
+	return caller.Principal{
+		Kind: caller.KindSystem, Name: registrytoken.BlobSubject,
+		Credential: caller.Credential{Method: caller.MethodBearer, ScanID: "sid", ScanBlob: &caller.ScanBlob{Repo: repo, Digest: "sha256:" + d.Hex()}},
 	}
 }
 
-func certified() httpserver.Principal {
-	return httpserver.Principal{Kind: httpserver.KindSystem, Name: registrytoken.BlobSubject, Credential: httpserver.Credential{Method: httpserver.MethodClientCertificate}}
+func certified() caller.Principal {
+	return caller.Principal{Kind: caller.KindSystem, Name: registrytoken.BlobSubject, Credential: caller.Credential{Method: caller.MethodClientCertificate}}
 }
 
 // R-MAL-006, Q-AUTHZ-340: the blob route serves the token's blob whole, with its length and digest, while the token's repository holds
@@ -126,7 +127,7 @@ func TestR_MAL_006_TheBlobRouteServesTheTokensBlobWhileItsRepositoryHoldsIt(t *t
 	t.Run("a Range is ignored: the scanner reads the whole blob", func(t *testing.T) {
 		r := httptest.NewRequest("GET", path, nil)
 		r.Header.Set("Range", "bytes=0-3")
-		r = r.WithContext(httpserver.WithPrincipal(r.Context(), blobReader(npmLocal, d)))
+		r = r.WithContext(caller.WithPrincipal(r.Context(), blobReader(npmLocal, d)))
 		w := httptest.NewRecorder()
 		e.mux.ServeHTTP(w, r)
 		if w.Code != 200 || w.Body.Len() != len(content) {
@@ -139,13 +140,13 @@ func TestR_MAL_006_TheBlobRouteServesTheTokensBlobWhileItsRepositoryHoldsIt(t *t
 		other := e.st.put([]byte("in another repository"), qname.Repo{Project: "web", Key: "files-internal"})
 		for name, c := range map[string]struct {
 			path string
-			p    httpserver.Principal
+			p    caller.Principal
 		}{
 			"a repository that does not hold it": {registrytoken.BlobPath("sha256:" + other.Hex()), blobReader(npmLocal, other)},
 			"a blob whose object is missing":     {registrytoken.BlobPath("sha256:" + gone.Hex()), blobReader(npmLocal, gone)},
 			"a token for another digest":         {path, blobReader(npmLocal, other)},
 			"no blob token":                      {path, certified()},
-			"another system subject":             {path, httpserver.Principal{Kind: httpserver.KindSystem, Name: registrytoken.ScanSubject}},
+			"another system subject":             {path, caller.Principal{Kind: caller.KindSystem, Name: registrytoken.ScanSubject}},
 		} {
 			w := e.do("GET", c.path, c.p)
 			if w.Code != 404 || bytes.Contains(w.Body.Bytes(), []byte("in another repository")) {
@@ -211,7 +212,7 @@ func TestR_MAL_006_TheDatabaseRoutesServeTheVersionsTheRowNames(t *testing.T) {
 		}
 	})
 	t.Run("another principal is answered 404", func(t *testing.T) {
-		if w := e.do("GET", registrytoken.DatabasePath, httpserver.Principal{Kind: httpserver.KindSystem, Name: registrytoken.ScanSubject}); w.Code != 404 {
+		if w := e.do("GET", registrytoken.DatabasePath, caller.Principal{Kind: caller.KindSystem, Name: registrytoken.ScanSubject}); w.Code != 404 {
 			t.Fatalf("%d", w.Code)
 		}
 	})

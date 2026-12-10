@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -196,7 +197,7 @@ func DamageReason(status string, err error, fallback string) string {
 	if reason, ok := blobcrypt.ReasonOf(err); ok {
 		return string(reason)
 	}
-	if errors.Is(err, ErrNotFound) || status == CopyMissing {
+	if errors.Is(err, object.ErrNotFound) || status == CopyMissing {
 		return ReasonNotFound
 	}
 	return fallback

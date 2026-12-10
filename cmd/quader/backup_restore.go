@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/restore"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/s3"
+	"github.com/guided-traffic/quader/internal/blob/s3/s3target"
 	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/journal"
@@ -111,7 +112,7 @@ func newRestorer(env *backupEnv) (backup.Restorer, error) {
 	if err := out.Err(); err != nil {
 		return nil, backup.Fail(backup.ExitUsage, backup.CodeConfig, fmt.Errorf("outbound configuration: %w", err))
 	}
-	tgt, err := s3.NewTarget(ctx, cfg.Backup, out)
+	tgt, err := s3target.NewTarget(ctx, cfg.Backup, out)
 	if err != nil {
 		return nil, backup.Fail(backup.ExitUsage, backup.CodeConfig, err)
 	}
@@ -156,7 +157,7 @@ func restoreConnections(ctx context.Context, cfg *config.Config, out *outbound.F
 			return nil, err
 		}
 		c := restore.Connection{
-			ID: el.ID, Bucket: el.Bucket, Prefix: el.KeyPrefix(), Drain: el.Drain, Store: s3.NewBlobSink(client, cc, int64(cfg.Backup.Copy.PartSize)),
+			ID: el.ID, Bucket: el.Bucket, Prefix: el.KeyPrefix(), Drain: el.Drain, Store: s3target.NewBlobSink(client, cc, int64(cfg.Backup.Copy.PartSize)),
 			Encrypted: el.Encrypted, KeyedNames: el.UsesKeyedNames(),
 		}
 		if el.Encrypted {

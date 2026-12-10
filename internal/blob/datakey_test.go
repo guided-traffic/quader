@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -142,7 +143,7 @@ func TestR_STOR_083_CopyDataKeyOpensTheRecordOfTheCopy(t *testing.T) {
 		body, rec, dk := encryptedObject(t, sk, plain)
 		d := blob.Digest(dk.Digest)
 		key := blob.Key("quader", d)
-		if err := on.Put(context.Background(), key, bytes.NewReader(body), int64(len(body)), blob.Checksum{}, rec.Metadata()); err != nil {
+		if err := on.Put(context.Background(), key, bytes.NewReader(body), int64(len(body)), object.Checksum{}, rec.Metadata()); err != nil {
 			t.Fatal(err)
 		}
 		return d, blob.Copy{Connection: conn, ObjectKey: key, StoredSize: stored, StorageKeyID: sk.ID, State: blob.CopyPresent}, body, dk

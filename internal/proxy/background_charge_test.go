@@ -6,7 +6,7 @@ import (
 	"net/netip"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -38,7 +38,7 @@ func TestR_LIM_006_EveryExchangeOfABackgroundRequestIsCountedOnce(t *testing.T) 
 		Settings: limits.Settings{Mode: limits.ModeEnforce, BlockSeconds: 900, Version: 1},
 	})
 	usage := &upstreamSum{upstream: map[string]int64{}, background: map[string]int64{}}
-	store := cluster.NewMemoryLimits()
+	store := kv.NewMemoryLimits()
 	le := limits.NewEngine(limits.Options{
 		Store: store, Index: func() *limits.Index { return x }, Replica: "r1", Share: func() int { return 1 }, Usage: usage,
 	})

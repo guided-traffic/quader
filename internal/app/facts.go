@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -280,7 +281,7 @@ func (a *App) valkeyView() *gen.ValkeyView {
 	return valkeyViewOf(vk.Status())
 }
 
-func valkeyViewOf(st cluster.ValkeyStatus) *gen.ValkeyView {
+func valkeyViewOf(st kv.ValkeyStatus) *gen.ValkeyView {
 	v := &gen.ValkeyView{
 		State: gen.ValkeyViewStateAvailable, Circuit: "closed",
 		SentinelsReachable: st.SentinelsReachable, SentinelsConfigured: st.SentinelsConfigured,

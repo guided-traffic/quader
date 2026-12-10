@@ -24,6 +24,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/observability"
@@ -148,7 +149,7 @@ func newEnv(t *testing.T, mutate func(*config.StorageS3)) *env {
 	return e
 }
 
-func put(c *s3.Client, key string, data []byte, sum blob.Checksum) error {
+func put(c *s3.Client, key string, data []byte, sum object.Checksum) error {
 	return c.Put(context.Background(), key, bytes.NewReader(data), int64(len(data)), sum, nil)
 }
 
@@ -167,7 +168,7 @@ func TestRetriesAndBreaker(t *testing.T) {
 	t.Run("R-STOR-033 two 503 SlowDown answers before a PutObject succeeds make the upload succeed", func(t *testing.T) {
 		e := newEnv(t, nil)
 		e.fake.fail = slowDown(2)
-		if err := put(e.client, "k", []byte("data"), blob.Checksum{}); err != nil {
+		if err := put(e.client, "k", []byte("data"), object.Checksum{}); err != nil {
 			t.Fatal(err)
 		}
 		if e.fake.puts.Load() != 3 {
@@ -180,9 +181,9 @@ func TestRetriesAndBreaker(t *testing.T) {
 	t.Run("R-STOR-033 retries stop at max_attempts and the error is transient with the store's code", func(t *testing.T) {
 		e := newEnv(t, func(c *config.StorageS3) { c.Retry.MaxAttempts = 3 })
 		e.fake.fail = slowDown(100)
-		err := put(e.client, "k", []byte("data"), blob.Checksum{})
-		var se *blob.StoreError
-		if !errors.As(err, &se) || se.Code != "SlowDown" || se.Status != 503 || !blob.IsTransient(err) {
+		err := put(e.client, "k", []byte("data"), object.Checksum{})
+		var se *object.StoreError
+		if !errors.As(err, &se) || se.Code != "SlowDown" || se.Status != 503 || !object.IsTransient(err) {
 			t.Fatalf("got %#v", err)
 		}
 		if e.fake.puts.Load() != 3 {
@@ -194,7 +195,7 @@ func TestRetriesAndBreaker(t *testing.T) {
 		e.fake.fail = func(w http.ResponseWriter, r *http.Request) bool { s3Error(w, r, 500, "InternalError"); return true }
 		g := blob.NewGuard(e.client, config.StorageS3Breaker{FailureThreshold: 5, OpenDuration: time.Minute})
 		for i := 0; i < 5; i++ {
-			if _, _, err := g.Get(context.Background(), "k", nil); !blob.IsTransient(err) {
+			if _, _, err := g.Get(context.Background(), "k", nil); !object.IsTransient(err) {
 				t.Fatalf("call %d: %v", i, err)
 			}
 		}
@@ -204,7 +205,7 @@ func TestRetriesAndBreaker(t *testing.T) {
 		// The request count is what "without a request" means. The guard of 10 s only tells an answer at once from a wait for the
 		// circuit's open duration of a minute; a bound of 50 ms measured the host's load, not the circuit.
 		start := time.Now()
-		if _, _, err := g.Get(context.Background(), "k", nil); !errors.Is(err, blob.ErrCircuitOpen) {
+		if _, _, err := g.Get(context.Background(), "k", nil); !errors.Is(err, object.ErrCircuitOpen) {
 			t.Fatalf("got %v", err)
 		}
 		took := time.Since(start)
@@ -223,10 +224,10 @@ func TestRetriesAndBreaker(t *testing.T) {
 func TestErrorMapping(t *testing.T) {
 	t.Run("R-STOR-033 a missing key is ErrNotFound for HEAD and GET and a delete of it succeeds", func(t *testing.T) {
 		e := newEnv(t, nil)
-		if _, err := e.client.Head(context.Background(), "nope"); !errors.Is(err, blob.ErrNotFound) {
+		if _, err := e.client.Head(context.Background(), "nope"); !errors.Is(err, object.ErrNotFound) {
 			t.Fatalf("head: %v", err)
 		}
-		if _, _, err := e.client.Get(context.Background(), "nope", nil); !errors.Is(err, blob.ErrNotFound) {
+		if _, _, err := e.client.Get(context.Background(), "nope", nil); !errors.Is(err, object.ErrNotFound) {
 			t.Fatalf("get: %v", err)
 		}
 		if err := e.client.Delete(context.Background(), "nope"); err != nil {
@@ -262,8 +263,8 @@ func TestErrorMapping(t *testing.T) {
 		}{{403, "AccessDenied"}, {404, "NoSuchBucket"}, {403, "InvalidAccessKeyId"}} {
 			e := newEnv(t, nil)
 			e.fake.fail = func(w http.ResponseWriter, r *http.Request) bool { s3Error(w, r, c.status, c.code); return true }
-			err := put(e.client, "k", []byte("x"), blob.Checksum{})
-			if !blob.IsConfig(err) || blob.IsTransient(err) || !strings.Contains(err.Error(), c.code) {
+			err := put(e.client, "k", []byte("x"), object.Checksum{})
+			if !object.IsConfig(err) || object.IsTransient(err) || !strings.Contains(err.Error(), c.code) {
 				t.Errorf("%s: %v", c.code, err)
 			}
 		}
@@ -280,9 +281,9 @@ func TestErrorMapping(t *testing.T) {
 				s3Error(w, r, c.status, c.code)
 				return true
 			}
-			err := put(e.client, "k", []byte("x"), blob.Checksum{})
-			if !blob.IsFull(err) || blob.IsTransient(err) || blob.IsConfig(err) || calls != 1 {
-				t.Errorf("%d %s: full %v, %d calls: %v", c.status, c.code, blob.IsFull(err), calls, err)
+			err := put(e.client, "k", []byte("x"), object.Checksum{})
+			if !object.IsFull(err) || object.IsTransient(err) || object.IsConfig(err) || calls != 1 {
+				t.Errorf("%d %s: full %v, %d calls: %v", c.status, c.code, object.IsFull(err), calls, err)
 			}
 		}
 	})
@@ -294,7 +295,7 @@ func TestErrorMapping(t *testing.T) {
 		}{{403, "InvalidAccessKeyId", true}, {403, "SignatureDoesNotMatch", true}, {400, "ExpiredToken", true}, {403, "AccessDenied", false}, {404, "NoSuchBucket", false}} {
 			e := newEnv(t, nil)
 			e.fake.fail = func(w http.ResponseWriter, r *http.Request) bool { s3Error(w, r, c.status, c.code); return true }
-			if err := put(e.client, "k", []byte("x"), blob.Checksum{}); blob.IsCredentialRejection(err) != c.rejection {
+			if err := put(e.client, "k", []byte("x"), object.Checksum{}); object.IsCredentialRejection(err) != c.rejection {
 				t.Errorf("%s: IsCredentialRejection = %v, want %v (%v)", c.code, !c.rejection, c.rejection, err)
 			}
 		}
@@ -318,7 +319,7 @@ func TestErrorMapping(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := map[string]blob.ErrorKind{"locked": blob.KindConfig, "busy": blob.KindTransient, "odd": blob.KindOther, "silent": blob.KindTransient}
+		want := map[string]object.ErrorKind{"locked": object.KindConfig, "busy": object.KindTransient, "odd": object.KindOther, "silent": object.KindTransient}
 		if len(failed) != len(want) {
 			t.Fatalf("failed %+v", failed)
 		}
@@ -331,7 +332,7 @@ func TestErrorMapping(t *testing.T) {
 	t.Run("R-STOR-033 an unreachable store is transient", func(t *testing.T) {
 		e := newEnv(t, func(c *config.StorageS3) { c.Retry.MaxAttempts = 1 })
 		e.srv.Close()
-		if err := put(e.client, "k", []byte("x"), blob.Checksum{}); !blob.IsTransient(err) {
+		if err := put(e.client, "k", []byte("x"), object.Checksum{}); !object.IsTransient(err) {
 			t.Fatalf("got %v", err)
 		}
 	})
@@ -339,8 +340,8 @@ func TestErrorMapping(t *testing.T) {
 		e := newEnv(t, nil)
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		err := e.client.Put(ctx, "k", bytes.NewReader([]byte("x")), 1, blob.Checksum{}, nil)
-		if !errors.Is(err, context.Canceled) || blob.IsTransient(err) {
+		err := e.client.Put(ctx, "k", bytes.NewReader([]byte("x")), 1, object.Checksum{}, nil)
+		if !errors.Is(err, context.Canceled) || object.IsTransient(err) {
 			t.Fatalf("got %v", err)
 		}
 	})
@@ -384,10 +385,10 @@ func TestCallerDeadlineWhileTheStoreNeverAnswers(t *testing.T) {
 	if body != nil {
 		_ = body.Close()
 	}
-	if !errors.Is(err, context.DeadlineExceeded) || blob.IsTransient(err) || blob.IsConfig(err) {
+	if !errors.Is(err, context.DeadlineExceeded) || object.IsTransient(err) || object.IsConfig(err) {
 		t.Fatalf("got %v, want the caller's deadline and no store failure", err)
 	}
-	var se *blob.StoreError
+	var se *object.StoreError
 	if errors.As(err, &se) {
 		t.Fatalf("the caller's deadline arrived as a StoreError: %v", err)
 	}
@@ -432,7 +433,7 @@ func TestR_STOR_033_AStoreThatNeverAnswersFailsWithoutACallersDeadline(t *testin
 	if body != nil {
 		_ = body.Close()
 	}
-	if err == nil || !blob.IsTransient(err) {
+	if err == nil || !object.IsTransient(err) {
 		t.Fatalf("got %v, want a transient store failure", err)
 	}
 	if took := time.Since(start); took > 5*time.Second {
@@ -464,7 +465,7 @@ func TestStalledTransfer(t *testing.T) {
 		defer body.Close()
 		start := time.Now()
 		_, err = io.ReadAll(body)
-		var se *blob.StoreError
+		var se *object.StoreError
 		if !errors.As(err, &se) || !strings.Contains(err.Error(), "no byte moved") || time.Since(start) > 3*time.Second {
 			t.Fatalf("after %v: %v", time.Since(start), err)
 		}
@@ -484,13 +485,13 @@ func TestPayloadChecksum(t *testing.T) {
 			}
 			return false
 		}
-		if err := put(e.client, "a", data, blob.Checksum{Algorithm: "sha256", Value: sha[:]}); err != nil {
+		if err := put(e.client, "a", data, object.Checksum{Algorithm: "sha256", Value: sha[:]}); err != nil {
 			t.Fatal(err)
 		}
 		if gotSHA != base64.StdEncoding.EncodeToString(sha[:]) {
 			t.Fatalf("x-amz-checksum-sha256 = %q", gotSHA)
 		}
-		if err := put(e.client, "b", data, blob.Checksum{Algorithm: "md5", Value: sum5[:]}); err != nil {
+		if err := put(e.client, "b", data, object.Checksum{Algorithm: "md5", Value: sum5[:]}); err != nil {
 			t.Fatal(err)
 		}
 		if gotMD5 != base64.StdEncoding.EncodeToString(sum5[:]) {
@@ -507,7 +508,7 @@ func TestOutboundClient(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := put(c, "k", []byte("x"), blob.Checksum{}); err != nil {
+		if err := put(c, "k", []byte("x"), object.Checksum{}); err != nil {
 			t.Fatal(err)
 		}
 		fams, err := m.Registry().Gather()
@@ -536,7 +537,7 @@ func TestOutboundClient(t *testing.T) {
 func TestStaticCredentials(t *testing.T) {
 	t.Run("R-STOR-031 replacing the credential files makes later requests use the new key without a restart", func(t *testing.T) {
 		e := newEnv(t, nil)
-		if err := put(e.client, "k1", []byte("x"), blob.Checksum{}); err != nil {
+		if err := put(e.client, "k1", []byte("x"), object.Checksum{}); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(e.cfg.Credentials.AccessKeyIDFile, []byte("AKIDTWO\n"), 0o600); err != nil {
@@ -547,7 +548,7 @@ func TestStaticCredentials(t *testing.T) {
 		}
 		deadline := time.Now().Add(5 * time.Second)
 		for {
-			if err := put(e.client, "k2", []byte("x"), blob.Checksum{}); err != nil {
+			if err := put(e.client, "k2", []byte("x"), object.Checksum{}); err != nil {
 				t.Fatal(err)
 			}
 			e.fake.mu.Lock()
@@ -572,7 +573,7 @@ func TestStaticCredentials(t *testing.T) {
 		if err := os.Remove(e.cfg.Credentials.SecretAccessKeyFile); err != nil {
 			t.Fatal(err)
 		}
-		if err := put(e.client, "k", []byte("x"), blob.Checksum{}); !blob.IsTransient(err) {
+		if err := put(e.client, "k", []byte("x"), object.Checksum{}); !object.IsTransient(err) {
 			t.Fatalf("got %v", err)
 		}
 	})
@@ -625,7 +626,7 @@ func TestConfiguration(t *testing.T) {
 // overrides in the signed query and the public address's host, and a temporary credential bounds its life (Q-STOR-290,
 // Q-STOR-293).
 func TestR_STOR_072_TheLink(t *testing.T) {
-	opts := blob.PresignOptions{
+	opts := object.PresignOptions{
 		Life: 60 * time.Second, ContentType: "application/gzip", ContentDisposition: "attachment; filename*=UTF-8''a.tgz",
 		CacheControl: "private, no-store", Address: "https://objects.example.com",
 	}
@@ -689,7 +690,7 @@ func TestR_STOR_072_TheLink(t *testing.T) {
 			t.Errorf("the session token is not in the link's query")
 		}
 		expires.Store(time.Now().Add(3 * time.Second))
-		if _, err := mk().Presign(context.Background(), "k", opts); !errors.Is(err, blob.ErrCredentialExpiring) {
+		if _, err := mk().Presign(context.Background(), "k", opts); !errors.Is(err, object.ErrCredentialExpiring) {
 			t.Fatalf("a credential that ends in 3 s signed: %v", err)
 		}
 	})
@@ -718,7 +719,7 @@ func TestWebIdentity(t *testing.T) {
 				WebIdentityTokenFile: token, STSEndpoint: sts.URL,
 			}
 		})
-		if err := put(e.client, "k", []byte("x"), blob.Checksum{}); err != nil {
+		if err := put(e.client, "k", []byte("x"), object.Checksum{}); err != nil {
 			t.Fatal(err)
 		}
 		e.fake.mu.Lock()

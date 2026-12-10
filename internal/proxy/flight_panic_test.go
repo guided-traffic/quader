@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -30,7 +30,7 @@ func (panickingAdapter) DiscoveryDocument() (string, string, bool) {
 func panicEngine(t *testing.T) (*Engine, *bytes.Buffer) {
 	var buf bytes.Buffer
 	return &Engine{
-		o:       Options{Runner: nothingStored{}, Flights: cluster.NewFlightLock(nil, cluster.FlightLockOptions{})},
+		o:       Options{Runner: nothingStored{}, Flights: kv.NewFlightLock(nil, kv.FlightLockOptions{})},
 		log:     slog.New(slog.NewTextHandler(&lockedWriter{w: &buf}, nil)),
 		m:       newMetrics(nil),
 		neg:     &negatives{},
@@ -66,7 +66,7 @@ func TestR_ARCH_028_APanicUnderARemotesFetchEndsTheFlightNotTheReplica(t *testin
 	t.Run("R-ARCH-028 runFlight contains the panic, ends the flight with the internal error and releases its key", func(t *testing.T) {
 		e, logs := panicEngine(t)
 		rq := Request{Remote: Remote{id: 1}, Path: "pkg/a", Kind: Metadata, Adapter: panickingAdapter{}}
-		f := cluster.NewFlightKey(1, rq.Path, rq.Variant)
+		f := kv.NewFlightKey(1, rq.Path, rq.Variant)
 		key := f.String()
 		fl, leader := e.joinOrLead(key)
 		if !leader {
@@ -90,7 +90,7 @@ func TestR_ARCH_028_APanicUnderARemotesFetchEndsTheFlightNotTheReplica(t *testin
 		e, _ := panicEngine(t)
 		release := make(chan struct{})
 		rq := Request{Remote: Remote{id: 1}, Path: "pkg/b", Kind: Metadata, Adapter: heldPanic{release: release}}
-		key := cluster.NewFlightKey(1, rq.Path, rq.Variant).String()
+		key := kv.NewFlightKey(1, rq.Path, rq.Variant).String()
 		var wg sync.WaitGroup
 		results := make([]flightResult, 2)
 		start := func(i int) {

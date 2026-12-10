@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -79,7 +80,7 @@ func TestDownloadVerification(t *testing.T) {
 		// A README read: many ranged opens one after the other, each a few KiB of a 1 MiB object.
 		charged = nil
 		for i := range 200 {
-			rr, err := f.store.Open(context.Background(), sp.SHA256, sp.Size, blob.OpenOptions{Range: &blob.ByteRange{Offset: int64(i) * 4096, Length: 4096}})
+			rr, err := f.store.Open(context.Background(), sp.SHA256, sp.Size, blob.OpenOptions{Range: &object.ByteRange{Offset: int64(i) * 4096, Length: 4096}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -130,8 +131,8 @@ func TestDownloadVerification(t *testing.T) {
 		if err := f.mem.Delete(context.Background(), f.key(sp.SHA256)); err != nil {
 			t.Fatal(err)
 		}
-		for _, o := range []blob.OpenOptions{{}, {Range: &blob.ByteRange{Offset: 0, Length: 10}}} {
-			if _, err := f.store.Open(context.Background(), sp.SHA256, sp.Size, o); !errors.Is(err, blob.ErrNotFound) {
+		for _, o := range []blob.OpenOptions{{}, {Range: &object.ByteRange{Offset: 0, Length: 10}}} {
+			if _, err := f.store.Open(context.Background(), sp.SHA256, sp.Size, o); !errors.Is(err, object.ErrNotFound) {
 				t.Fatalf("open %+v: %v, want ErrNotFound", o, err)
 			}
 		}
@@ -161,11 +162,11 @@ func TestDownloadVerification(t *testing.T) {
 		// the read "no such object" and the look after the mark finds it.
 		f.mem.SetFault(func(op, _ string) error {
 			if op == "get" {
-				return blob.ErrNotFound
+				return object.ErrNotFound
 			}
 			return nil
 		})
-		if _, err := f.store.Open(context.Background(), sp.SHA256, sp.Size, blob.OpenOptions{}); !errors.Is(err, blob.ErrNotFound) {
+		if _, err := f.store.Open(context.Background(), sp.SHA256, sp.Size, blob.OpenOptions{}); !errors.Is(err, object.ErrNotFound) {
 			t.Fatalf("open: %v", err)
 		}
 		if f.db.rows[sp.SHA256].status != "ok" || damaged.Load() != 1 {
@@ -178,7 +179,7 @@ func TestDownloadVerification(t *testing.T) {
 		f.db.now = func() time.Time { return clock }
 		key := f.key(sp.SHA256)
 		_ = f.mem.Delete(context.Background(), key)
-		if _, err := f.store.Open(context.Background(), sp.SHA256, sp.Size, blob.OpenOptions{}); !errors.Is(err, blob.ErrNotFound) {
+		if _, err := f.store.Open(context.Background(), sp.SHA256, sp.Size, blob.OpenOptions{}); !errors.Is(err, object.ErrNotFound) {
 			t.Fatalf("open: %v", err)
 		}
 		heads := func() int { return f.mem.Count("head") }
@@ -323,7 +324,7 @@ func TestDownloadVerification(t *testing.T) {
 	})
 	t.Run("R-STOR-013 a ranged read is returned as stored and is not verified", func(t *testing.T) {
 		f, sp, _ := setup(t, nil)
-		r, err := f.store.Open(context.Background(), sp.SHA256, sp.Size, blob.OpenOptions{Range: &blob.ByteRange{Offset: 10, Length: 100}})
+		r, err := f.store.Open(context.Background(), sp.SHA256, sp.Size, blob.OpenOptions{Range: &object.ByteRange{Offset: 10, Length: 100}})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -76,7 +77,7 @@ func (x *two) read(d blob.Digest, size int64) ([]byte, error) {
 func unavailable(op string) func(string, string) error {
 	return func(o, key string) error {
 		if op == "" || o == op {
-			return &blob.StoreError{Op: o, Key: key, Code: "SlowDown", Status: 503, Kind: blob.KindTransient}
+			return &object.StoreError{Op: o, Key: key, Code: "SlowDown", Status: 503, Kind: object.KindTransient}
 		}
 		return nil
 	}
@@ -312,7 +313,7 @@ func TestR_STOR_055_ReadsOverTheCopies(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := x.read(d, int64(len(data))); !errors.Is(err, blob.ErrNotFound) {
+		if _, err := x.read(d, int64(len(data))); !errors.Is(err, object.ErrNotFound) {
 			t.Fatalf("download: %v, want ErrNotFound (content_unavailable)", err)
 		}
 		if s := x.db.status(d); s != blob.StatusMissing {
@@ -320,7 +321,7 @@ func TestR_STOR_055_ReadsOverTheCopies(t *testing.T) {
 		}
 		heads := func() int { return x.a.Count("head") + x.b.Count("head") }
 		before := heads()
-		if _, err := x.read(d, int64(len(data))); !errors.Is(err, blob.ErrNotFound) || heads() != before || x.a.Count("get")+x.b.Count("get") != 2 {
+		if _, err := x.read(d, int64(len(data))); !errors.Is(err, object.ErrNotFound) || heads() != before || x.a.Count("get")+x.b.Count("get") != 2 {
 			t.Fatalf("a read of a blob without a present copy asked the store: %v", err)
 		}
 		now = now.Add(blob.MissingRecheckInterval + time.Second)
@@ -424,7 +425,7 @@ func TestR_STOR_062_TheSeamsOfTheEncryptionAndTheSignedLinks(t *testing.T) {
 			t.Fatalf("a connection with an open circuit is listed: %+v", list)
 		}
 		c, _ := x.store.Connections().Get("secondary")
-		if _, err := c.Presign(context.Background(), key(d), blob.PresignOptions{Life: time.Minute}); !errors.Is(err, blob.ErrCircuitOpen) {
+		if _, err := c.Presign(context.Background(), key(d), object.PresignOptions{Life: time.Minute}); !errors.Is(err, object.ErrCircuitOpen) {
 			t.Fatalf("a connection with an open circuit signed a link: %v", err)
 		}
 		if c.Encrypted() || c.LinkCheck().Ran {
@@ -435,7 +436,7 @@ func TestR_STOR_062_TheSeamsOfTheEncryptionAndTheSignedLinks(t *testing.T) {
 		ctx := context.Background()
 		m := blobtest.New()
 		m.MinPartSize = 0
-		if err := m.Put(ctx, "a", bytes.NewReader(data), int64(len(data)), blob.Checksum{}, blob.Metadata{"quader-key": "one"}); err != nil {
+		if err := m.Put(ctx, "a", bytes.NewReader(data), int64(len(data)), object.Checksum{}, object.Metadata{"quader-key": "one"}); err != nil {
 			t.Fatal(err)
 		}
 		if info, _ := m.Head(ctx, "a"); info.Metadata["quader-key"] != "one" {
@@ -452,21 +453,21 @@ func TestR_STOR_062_TheSeamsOfTheEncryptionAndTheSignedLinks(t *testing.T) {
 		if info, _ := m.Head(ctx, "b"); info.Metadata["quader-key"] != "one" {
 			t.Fatalf("a copy with nil: %+v", info)
 		}
-		if err := m.Copy(ctx, "a", "a", int64(len(data)), blob.Metadata{"quader-key": "two"}); err != nil {
+		if err := m.Copy(ctx, "a", "a", int64(len(data)), object.Metadata{"quader-key": "two"}); err != nil {
 			t.Fatal(err)
 		}
 		if info, _ := m.Head(ctx, "a"); info.Metadata["quader-key"] != "two" {
 			t.Fatalf("a copy with a value: %+v", info)
 		}
-		id, err := m.CreateMultipart(ctx, "mp", "", blob.Metadata{"quader-key": "mp"})
+		id, err := m.CreateMultipart(ctx, "mp", "", object.Metadata{"quader-key": "mp"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		p, err := m.UploadPart(ctx, "mp", id, 1, bytes.NewReader(data), int64(len(data)), blob.Checksum{})
+		p, err := m.UploadPart(ctx, "mp", id, 1, bytes.NewReader(data), int64(len(data)), object.Checksum{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := m.CompleteMultipart(ctx, "mp", id, []blob.Part{p}); err != nil {
+		if err := m.CompleteMultipart(ctx, "mp", id, []object.Part{p}); err != nil {
 			t.Fatal(err)
 		}
 		if info, _ := m.Head(ctx, "mp"); info.Metadata["quader-key"] != "mp" {
@@ -474,10 +475,10 @@ func TestR_STOR_062_TheSeamsOfTheEncryptionAndTheSignedLinks(t *testing.T) {
 		}
 	})
 	t.Run("R-STOR-062 metadata keys outside [a-z0-9-] and more than 2 KiB are refused", func(t *testing.T) {
-		if err := blob.CheckMetadata(blob.Metadata{"quader-key": "v"}); err != nil {
+		if err := object.CheckMetadata(object.Metadata{"quader-key": "v"}); err != nil {
 			t.Fatal(err)
 		}
-		if blob.CheckMetadata(blob.Metadata{"Quader": "v"}) == nil || blob.CheckMetadata(blob.Metadata{"k": strings.Repeat("x", 2048)}) == nil {
+		if object.CheckMetadata(object.Metadata{"Quader": "v"}) == nil || object.CheckMetadata(object.Metadata{"k": strings.Repeat("x", 2048)}) == nil {
 			t.Fatal("a bad key or too much metadata passed")
 		}
 	})
@@ -527,7 +528,7 @@ func TestR_STOR_035_TheStartCheckPerConnection(t *testing.T) {
 		other := opts
 		other.Installation = "1c8d4a6f-0000-4000-8000-000000000002"
 		_, err := blob.CheckConnection(ctx, c, nil, other)
-		if err == nil || blob.IsTransient(err) || !strings.Contains(err.Error(), "quader-blobs/quader is connection 'archive' of installation 0b7c3f5e") ||
+		if err == nil || object.IsTransient(err) || !strings.Contains(err.Error(), "quader-blobs/quader is connection 'archive' of installation 0b7c3f5e") ||
 			!strings.Contains(err.Error(), "quader/_connection") {
 			t.Fatalf("another installation: %v", err)
 		}
@@ -535,7 +536,7 @@ func TestR_STOR_035_TheStartCheckPerConnection(t *testing.T) {
 		if _, err := blob.CheckConnection(ctx, renamed, nil, opts); err == nil {
 			t.Fatal("another connection id on the location passed")
 		}
-		if err := m.Put(ctx, "quader/_connection", strings.NewReader("{}"), 2, blob.Checksum{}, nil); err != nil {
+		if err := m.Put(ctx, "quader/_connection", strings.NewReader("{}"), 2, object.Checksum{}, nil); err != nil {
 			t.Fatal(err)
 		}
 		if _, found, err := blob.ReadMarker(ctx, m, "quader"); !found || !errors.Is(err, blob.ErrNotMarker) {
@@ -569,12 +570,12 @@ func TestR_STOR_035_TheStartCheckPerConnection(t *testing.T) {
 		m := blobtest.New()
 		m.SetFault(func(op, _ string) error {
 			if op == "put" {
-				return &blob.StoreError{Op: "PutObject", Code: "InvalidArgument", Status: 400, Kind: blob.KindOther}
+				return &object.StoreError{Op: "PutObject", Code: "InvalidArgument", Status: 400, Kind: object.KindOther}
 			}
 			return nil
 		})
 		_, err := blob.CheckConnection(ctx, blob.NewConnection(element("one", "a"), m), nil, opts)
-		if !blob.IsConfig(err) || !strings.Contains(err.Error(), "payload_checksum: sha256") || !strings.Contains(err.Error(), "when_required") {
+		if !object.IsConfig(err) || !strings.Contains(err.Error(), "payload_checksum: sha256") || !strings.Contains(err.Error(), "when_required") {
 			t.Fatalf("got %v", err)
 		}
 		lax := &laxStore{Store: blobtest.New()}
@@ -594,7 +595,7 @@ func TestR_STOR_035_TheStartCheckPerConnection(t *testing.T) {
 		m := blobtest.New()
 		m.SetFault(func(op, _ string) error {
 			if op == "delete_many" {
-				return &blob.StoreError{Op: "DeleteObjects", Code: "NotImplemented", Status: 501, Kind: blob.KindOther}
+				return &object.StoreError{Op: "DeleteObjects", Code: "NotImplemented", Status: 501, Kind: object.KindOther}
 			}
 			return nil
 		})
@@ -626,7 +627,7 @@ func TestR_STOR_035_TheStartCheckPerConnection(t *testing.T) {
 		}
 		denied := blobtest.New()
 		denied.SetFault(func(op, _ string) error {
-			return &blob.StoreError{Op: op, Code: "AccessDenied", Status: 403, Kind: blob.KindConfig}
+			return &object.StoreError{Op: op, Code: "AccessDenied", Status: 403, Kind: object.KindConfig}
 		})
 		cs, _ = blob.NewConnections(blob.NewConnection(element("one", "a"), blobtest.New()), blob.NewConnection(element("two", "b"), denied))
 		if err := blob.AwaitConnections(ctx, cs, o); err == nil || !strings.Contains(err.Error(), "connection two") {
@@ -652,17 +653,17 @@ func TestR_STOR_035_TheStartCheckPerConnection(t *testing.T) {
 // laxStore accepts a write whatever its payload checksum, as a store that ignores the header does.
 type laxStore struct{ *blobtest.Store }
 
-func (l *laxStore) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, _ blob.Checksum, md blob.Metadata) error {
-	return l.Store.Put(ctx, key, body, size, blob.Checksum{}, md)
+func (l *laxStore) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, _ object.Checksum, md object.Metadata) error {
+	return l.Store.Put(ctx, key, body, size, object.Checksum{}, md)
 }
 
 // lossyCopyStore answers a copy onto itself with the new metadata and an empty object, as a gateway that lost the data of
 // such a copy did.
 type lossyCopyStore struct{ *blobtest.Store }
 
-func (l *lossyCopyStore) Copy(ctx context.Context, src, dst string, size int64, md blob.Metadata) error {
+func (l *lossyCopyStore) Copy(ctx context.Context, src, dst string, size int64, md object.Metadata) error {
 	if src != dst {
 		return l.Store.Copy(ctx, src, dst, size, md)
 	}
-	return l.Put(ctx, dst, bytes.NewReader(nil), 0, blob.Checksum{}, md)
+	return l.Put(ctx, dst, bytes.NewReader(nil), 0, object.Checksum{}, md)
 }

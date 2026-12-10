@@ -33,6 +33,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/jackc/pgx/v5"
@@ -48,6 +49,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
@@ -111,7 +113,7 @@ type env struct {
 
 	// links is the authentication stage of the link route, set by a test of the links to one stored file (filelinks_test.go): the
 	// production stage, which reads the link from the path and nothing else (storage.md R-STOR-113).
-	links func(*http.Request) (httpserver.Principal, bool)
+	links func(*http.Request) (caller.Principal, bool)
 }
 
 func newEnv(t *testing.T) *env {
@@ -246,7 +248,7 @@ func (e *env) breakGlass() {
 // sessionMarker is the request header that makes the test authentication present the credential as a session.
 const sessionMarker = "X-Test-Session"
 
-func (e *env) authenticate(r *http.Request) (httpserver.Principal, error) {
+func (e *env) authenticate(r *http.Request) (caller.Principal, error) {
 	if e.links != nil {
 		if p, ok := e.links(r); ok {
 			return p, nil
@@ -254,25 +256,25 @@ func (e *env) authenticate(r *http.Request) (httpserver.Principal, error) {
 	}
 	h := r.Header.Get("Authorization")
 	if h == "" {
-		return httpserver.AnonymousPrincipal(), nil
+		return caller.AnonymousPrincipal(), nil
 	}
 	name := strings.TrimPrefix(h, "Bearer ")
 	e.peopleMu.Lock()
 	p, ok := e.people[name]
 	e.peopleMu.Unlock()
 	if !ok {
-		return httpserver.Principal{}, errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "The token is not valid.", errs.WithChallenge("Bearer"))
+		return caller.Principal{}, errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "The token is not valid.", errs.WithChallenge("Bearer"))
 	}
-	out := httpserver.Principal{
-		Kind: httpserver.PrincipalKind(p.Kind), ID: p.ID, Name: p.Name,
-		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "test-" + p.Name},
+	out := caller.Principal{
+		Kind: caller.PrincipalKind(p.Kind), ID: p.ID, Name: p.Name,
+		Credential: caller.Credential{Method: caller.MethodBearer, TokenID: "test-" + p.Name},
 	}
 	if r.Header.Get(sessionMarker) != "" {
 		// The session cookie of a browser, which the content routes of the UI accept (R-API-025, Q-UI-106).
-		out.Credential = httpserver.Credential{Method: httpserver.MethodSession, SessionID: "test-session-" + p.Name}
+		out.Credential = caller.Credential{Method: caller.MethodSession, SessionID: "test-session-" + p.Name}
 	}
 	for _, g := range p.Groups {
-		out.Groups = append(out.Groups, httpserver.GroupRef{ID: g.ID, Name: g.Name})
+		out.Groups = append(out.Groups, caller.GroupRef{ID: g.ID, Name: g.Name})
 	}
 	return out, nil
 }
@@ -301,7 +303,7 @@ func (e *env) Hold(context.Context, meta.Tx, authz.JobSubject) error { return ni
 // s3Env is the object store under test: a prefix of its own in the shared bucket.
 type s3Env struct {
 	cfg    config.Storage
-	raw    blob.ObjectStore
+	raw    object.Store
 	prefix string
 }
 
@@ -341,7 +343,7 @@ func newS3(t *testing.T) *s3Env {
 
 // countingStore counts the requests of one replica's object-store client.
 type countingStore struct {
-	blob.ObjectStore
+	object.Store
 	gets, puts, parts atomic.Int64
 	// putDelay, in nanoseconds, delays every Put and CompleteMultipart: the tests
 	// that hold an upload in its commit use it.
@@ -361,25 +363,25 @@ func (c *countingStore) delay(ctx context.Context) {
 	}
 }
 
-func (c *countingStore) CompleteMultipart(ctx context.Context, key, id string, parts []blob.Part) error {
+func (c *countingStore) CompleteMultipart(ctx context.Context, key, id string, parts []object.Part) error {
 	c.delay(ctx)
-	return c.ObjectStore.CompleteMultipart(ctx, key, id, parts)
+	return c.Store.CompleteMultipart(ctx, key, id, parts)
 }
 
-func (c *countingStore) Get(ctx context.Context, key string, rng *blob.ByteRange) (io.ReadCloser, blob.ObjectInfo, error) {
+func (c *countingStore) Get(ctx context.Context, key string, rng *object.ByteRange) (io.ReadCloser, object.Info, error) {
 	c.gets.Add(1)
-	return c.ObjectStore.Get(ctx, key, rng)
+	return c.Store.Get(ctx, key, rng)
 }
 
-func (c *countingStore) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum blob.Checksum, md blob.Metadata) error {
+func (c *countingStore) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum object.Checksum, md object.Metadata) error {
 	c.puts.Add(1)
 	c.delay(ctx)
-	return c.ObjectStore.Put(ctx, key, body, size, sum, md)
+	return c.Store.Put(ctx, key, body, size, sum, md)
 }
 
-func (c *countingStore) UploadPart(ctx context.Context, key, id string, n int, body io.ReadSeeker, size int64, sum blob.Checksum) (blob.Part, error) {
+func (c *countingStore) UploadPart(ctx context.Context, key, id string, n int, body io.ReadSeeker, size int64, sum object.Checksum) (object.Part, error) {
 	c.parts.Add(1)
-	return c.ObjectStore.UploadPart(ctx, key, id, n, body, size, sum)
+	return c.Store.UploadPart(ctx, key, id, n, body, size, sum)
 }
 
 // recorder keeps the audit events of a replica that were committed or recorded.
@@ -668,7 +670,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	if o.storage != nil {
 		o.storage(&cfg)
 	}
-	r.obj = &countingStore{ObjectStore: e.s3.raw}
+	r.obj = &countingStore{Store: e.s3.raw}
 	conns, err := blob.NewConnections(blob.NewConnection(cfg.Connections[0], r.obj))
 	if err != nil {
 		t.Fatal(err)
@@ -813,7 +815,7 @@ func (r *replica) serve(o replicaOpts) {
 		t.Fatal(err)
 	}
 	chain := httpserver.Chain{
-		Router: router, Resolver: resolver, Authenticate: r.e.authenticate, Replica: r.name,
+		Router: router, Resolver: resolver, Authenticate: caller.Stage(r.e.authenticate), Replica: r.name,
 		ReplicaHeader: httpserver.ReplicaAlways, Draining: r.drain.Load,
 	}
 	if o.requestLog != nil {

@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -62,7 +63,7 @@ func (c *Content) Register(r *httpserver.Router) {
 
 // bySession reports whether the session cookie authenticated the request.
 func bySession(r *http.Request) bool {
-	return httpserver.PrincipalFrom(r.Context()).Credential.Method == httpserver.MethodSession
+	return caller.PrincipalFrom(r.Context()).Credential.Method == caller.MethodSession
 }
 
 // ServeHTTP answers a content request.

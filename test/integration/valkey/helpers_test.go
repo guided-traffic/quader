@@ -22,7 +22,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/valkey-io/valkey-go"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -96,13 +96,13 @@ func (s *syncBuffer) String() string {
 	return s.b.String()
 }
 
-// client is a cluster.Valkey under test with its log, registry and instance
-// name. The raw commands come from cluster.Raw, which only the integration
+// client is a kv.Valkey under test with its log, registry and instance
+// name. The raw commands come from kv.Raw, which only the integration
 // build tag compiles: outside internal/cluster no code can read or write a
 // Valkey key (Q-ARCH-16).
 type client struct {
-	*cluster.Valkey
-	cluster.IntegrationRaw
+	*kv.Valkey
+	kv.IntegrationRaw
 	Instance string
 	Log      *syncBuffer
 	Reg      *prometheus.Registry
@@ -117,11 +117,11 @@ func newClientIn(t *testing.T, cfg config.Valkey, ks string) *client {
 	c := &client{Instance: "it" + randHex(3), Log: &syncBuffer{}, Reg: prometheus.NewRegistry()}
 	log := slog.New(slog.NewJSONHandler(c.Log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	var err error
-	c.Valkey, err = cluster.NewValkey(t.Context(), cfg, c.Instance, "all", log, c.Reg, cluster.WithKeyspaceID(ks))
+	c.Valkey, err = kv.NewValkey(t.Context(), cfg, c.Instance, "all", log, c.Reg, kv.WithKeyspaceID(ks))
 	if err != nil {
 		t.Fatalf("NewValkey: %v", err)
 	}
-	c.IntegrationRaw = cluster.Raw(c.Valkey)
+	c.IntegrationRaw = kv.Raw(c.Valkey)
 	t.Cleanup(c.Close)
 	return c
 }

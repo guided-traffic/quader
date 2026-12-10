@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
@@ -108,7 +109,7 @@ func managedByProductErr(detail string) error {
 
 func ruleCaller(r *http.Request) store.Caller {
 	ctx := r.Context()
-	return store.Caller{Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: auditSource(r), PrincipalID: callerID(ctx)}
+	return store.Caller{Actor: edge.ActorFrom(httpcaller.PrincipalFrom(ctx)), Source: auditSource(r), PrincipalID: callerID(ctx)}
 }
 
 func deliveryRulesSpec() ListSpec { return ListSpec{Filters: []string{"kind", "effect", "q"}} }

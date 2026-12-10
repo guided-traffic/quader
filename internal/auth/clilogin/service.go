@@ -61,7 +61,7 @@ type Tokens interface {
 }
 
 // FailureLimiter is the count-only limiter auth.device_code_failures (R-AUTH-036, R-AUTH-038): asked before a user code is looked up,
-// counted after a wrong one. *cluster.Limiter implements it.
+// counted after a wrong one. *kv.Limiter implements it.
 type FailureLimiter interface {
 	Exceeded(ctx context.Context, bucket string) bool
 	Count(ctx context.Context, bucket string)

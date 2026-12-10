@@ -26,8 +26,10 @@ import (
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
 	storagekeys "github.com/guided-traffic/quader/internal/blob/keys"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/reconcile"
 	"github.com/guided-traffic/quader/internal/blob/s3"
+	"github.com/guided-traffic/quader/internal/blob/s3/s3target"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/outbound"
@@ -164,13 +166,13 @@ func (in *sealedInstall) restoreInto(t *testing.T, r *rig, id string, conn strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	tgt := r.tgt.(*s3.Target)
+	tgt := r.tgt.(*s3target.Target)
 	cfg := r.cfg
 	cfg.StallTimeout = 5 * time.Minute
 	res := restore.New(restore.Deps{
 		Session: session, Target: tgt, Layout: format.Layout{Prefix: cfg.Target.Prefix}, TargetEndpoint: tgt.Endpoint(), TargetBucket: tgt.Bucket(),
 		Connections: []restore.Connection{{
-			ID: conn, Bucket: el.Bucket, Prefix: pre, Store: s3.NewBlobSink(client, cc, int64(cfg.Copy.PartSize)), Encrypted: true, KeyedNames: true,
+			ID: conn, Bucket: el.Bucket, Prefix: pre, Store: s3target.NewBlobSink(client, cc, int64(cfg.Copy.PartSize)), Encrypted: true, KeyedNames: true,
 			Writer: blob.NewConnection(el, client),
 		}},
 		Keys: in.ring, Journal: func(context.Context, restore.JournalEnv) (restore.Journal, error) { return testJournal{}, nil },
@@ -436,7 +438,7 @@ func listKeysOf(t *testing.T, c *s3.Client, prefix string) []string {
 	var out []string
 	token := ""
 	for {
-		page, err := c.List(context.Background(), prefix, blob.ListOptions{Token: token})
+		page, err := c.List(context.Background(), prefix, object.ListOptions{Token: token})
 		if err != nil {
 			t.Fatal(err)
 		}

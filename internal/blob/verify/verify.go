@@ -16,6 +16,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // Defaults of [Options].
@@ -60,7 +61,7 @@ type Source interface {
 
 // Objects is the store side of a run: the existence check.
 type Objects interface {
-	Head(ctx context.Context, key string) (blob.ObjectInfo, error)
+	Head(ctx context.Context, key string) (object.Info, error)
 }
 
 // Conn is one connection of the configuration: its id, as the copy rows name it, and its client. Keys, set for an encrypted
@@ -331,7 +332,7 @@ func (st *state) check(ctx context.Context, cs *connState, row Row, c Copy) resu
 		}
 		info, err := cs.conn.Objects.Head(ctx, c.Key)
 		switch {
-		case errors.Is(err, blob.ErrNotFound):
+		case errors.Is(err, object.ErrNotFound):
 			return result{kind: KindMissing}
 		case err == nil && info.Size >= 0 && info.Size != c.StoredSize:
 			return result{kind: KindSizeMismatch, objectSize: info.Size}
@@ -339,7 +340,7 @@ func (st *state) check(ctx context.Context, cs *connState, row Row, c Copy) resu
 			return openRecord(ctx, cs, row, c, info)
 		case err == nil:
 			return result{}
-		case blob.IsConfig(err):
+		case object.IsConfig(err):
 			st.mu.Lock()
 			if cs.ended == nil {
 				cs.ended = fmt.Errorf("the object store of connection %s refuses the check of %s: %w", cs.conn.ID, c.Key, err)
@@ -467,7 +468,7 @@ func sleep(ctx context.Context, d time.Duration) error {
 // openRecord runs steps 1 to 6 of R-STOR-077 on the record of a copy on an encrypted connection, from its HeadObject, against the copy
 // row and the blob row (R-STOR-087): a refusal is a KindRecord finding with its reason, unknown_key included, since the copy cannot be
 // read now; a failed lookup of the keys (the database) leaves the copy unchecked.
-func openRecord(ctx context.Context, cs *connState, row Row, c Copy, info blob.ObjectInfo) result {
+func openRecord(ctx context.Context, cs *connState, row Row, c Copy, info object.Info) result {
 	size := info.Size
 	if size < 0 {
 		size = c.StoredSize

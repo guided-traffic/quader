@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/auth/scope"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // ownerRightsOperations are the operations on the caller's own account that declare x-quader-owner-rights: required
@@ -348,25 +348,25 @@ func TestR_API_021_TheAttributeIsRefusedOnTheOperationsOfTheFilesHandler(t *test
 }
 
 // owners are the callers the gate is asked about: who presents what.
-func owners() map[string]httpserver.Principal {
-	user := func(c httpserver.Credential) httpserver.Principal {
-		return httpserver.Principal{Kind: httpserver.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "alice", Credential: c}
+func owners() map[string]httpcaller.Principal {
+	user := func(c httpcaller.Credential) httpcaller.Principal {
+		return httpcaller.Principal{Kind: httpcaller.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "alice", Credential: c}
 	}
-	tok := func(sc scope.Scope) httpserver.Credential {
-		return httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a11", TokenType: httpserver.TokenPAT, Scope: &sc}
+	tok := func(sc scope.Scope) httpcaller.Credential {
+		return httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a11", TokenType: httpcaller.TokenPAT, Scope: &sc}
 	}
-	return map[string]httpserver.Principal{
+	return map[string]httpcaller.Principal{
 		"a token limited to one capability":           user(tok(scope.Scope{System: []string{"settings:read"}})),
 		"a token limited to one repository":           user(tok(scope.Scope{Repositories: []scope.Grant{{Repositories: []string{"it/npm-local"}, Actions: []string{"read"}}}})),
 		"a token with admin: true and inherit: false": user(tok(scope.Scope{Admin: true})),
 		"a token that inherits the owner's rights":    user(tok(scope.Scope{Inherit: true})),
 		"a token that inherits, bound to an endpoint": user(tok(scope.Scope{Inherit: true, Endpoints: []string{"default"}})),
-		"a session": user(httpserver.Credential{Method: httpserver.MethodSession, SessionID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a12"}),
+		"a session": user(httpcaller.Credential{Method: httpcaller.MethodSession, SessionID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a12"}),
 		"the break-glass session": {
-			Kind: httpserver.KindBreakGlass, ID: "break-glass", Name: "admin",
-			Credential: httpserver.Credential{Method: httpserver.MethodSession, SessionID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a13"},
+			Kind: httpcaller.KindBreakGlass, ID: "break-glass", Name: "admin",
+			Credential: httpcaller.Credential{Method: httpcaller.MethodSession, SessionID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a13"},
 		},
-		"an anonymous caller": {Anonymous: true, Kind: httpserver.KindAnonymous},
+		"an anonymous caller": {Anonymous: true, Kind: httpcaller.KindAnonymous},
 	}
 }
 
@@ -387,7 +387,7 @@ func requestFor(op Operation) *http.Request {
 
 // throughTheStep sends the request of op through the authorization step alone, with a handler that records whether it
 // ran in place of the operation's handler.
-func throughTheStep(t *testing.T, doc *Document, op Operation, p httpserver.Principal) (*httptest.ResponseRecorder, bool) {
+func throughTheStep(t *testing.T, doc *Document, op Operation, p httpcaller.Principal) (*httptest.ResponseRecorder, bool) {
 	t.Helper()
 	reached := false
 	h := New(Options{Document: doc, Access: allowAll{}}).authorize(op.Pattern, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -396,7 +396,7 @@ func throughTheStep(t *testing.T, doc *Document, op Operation, p httpserver.Prin
 	}))
 	r := requestFor(op)
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, r.WithContext(httpserver.WithPrincipal(r.Context(), p)))
+	h.ServeHTTP(w, r.WithContext(httpcaller.WithPrincipal(r.Context(), p)))
 	return w, reached
 }
 
@@ -450,7 +450,7 @@ func TestR_API_021_TheRegisteredRoutesCarryTheGate(t *testing.T) {
 				if p.Anonymous {
 					continue
 				}
-				s := newSetup(t, nil, func(*http.Request) (httpserver.Principal, error) { return p, nil })
+				s := newSetup(t, nil, func(*http.Request) (httpcaller.Principal, error) { return p, nil })
 				r := requestFor(opByID(t, s.doc, id))
 				if id == "updatePreferences" {
 					r.Header.Set("Content-Type", "application/merge-patch+json")
@@ -469,7 +469,7 @@ func TestR_API_021_TheRegisteredRoutesCarryTheGate(t *testing.T) {
 			if p.Anonymous {
 				continue
 			}
-			s := newSetup(t, nil, func(*http.Request) (httpserver.Principal, error) { return p, nil })
+			s := newSetup(t, nil, func(*http.Request) (httpcaller.Principal, error) { return p, nil })
 			r := httptest.NewRequest(http.MethodPatch, "/api/v1/users/me/preferences", strings.NewReader(`{"theme":"dark"}`))
 			r.Header.Set("Content-Type", "application/merge-patch+json")
 			w := httptest.NewRecorder()

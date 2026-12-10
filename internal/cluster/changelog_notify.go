@@ -8,6 +8,7 @@ import (
 	"sort"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
@@ -18,7 +19,7 @@ import (
 var ErrPayloadTooLarge = errors.New("cluster: change payload exceeds the 1 KiB limit; send a coarse flush entry instead")
 
 // maxPayload leaves room for the envelope {"a":…,"e":…,"v":…,"p":…}.
-const maxPayload = MaxValueSize - 96
+const maxPayload = kv.MaxValueSize - 96
 
 // The two statements of R-ARCH-018 step 1. They run on the writer's
 // transaction, last, so the area's row is held for the commit only. They are
@@ -176,7 +177,7 @@ func (c *Changes) publish(ctx context.Context, it pubItem) {
 	if bus == nil || !bus.Available() {
 		c.m.dropped.WithLabelValues(area).Inc()
 		if bus != nil {
-			bus.CountDegraded(MechanismChangeMessage)
+			bus.CountDegraded(kv.MechanismChangeMessage)
 		}
 		return
 	}
@@ -189,7 +190,7 @@ func (c *Changes) publish(ctx context.Context, it pubItem) {
 	defer cancel()
 	if err := bus.publish(pctx, ch, msg); err != nil {
 		c.m.dropped.WithLabelValues(area).Inc()
-		bus.CountDegraded(MechanismChangeMessage)
+		bus.CountDegraded(kv.MechanismChangeMessage)
 		return
 	}
 	c.m.published.WithLabelValues(area).Inc()

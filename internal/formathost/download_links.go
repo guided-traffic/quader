@@ -8,9 +8,10 @@ import (
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/downloadlinks"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/httpserver/content"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
@@ -63,25 +64,25 @@ func (s itemStore) linkOptions(ctx context.Context, rq *formats.Request, it form
 		return
 	}
 	disposition := content.Headers(content.File, fileName(row.Path), false).Get("Content-Disposition")
-	o.Link = func() (blob.Link, bool) {
+	o.Link = func() (object.Link, bool) {
 		link, declined := links.Sign(ctx, row, disposition, rq.Request.Host)
 		if declined != "" {
 			decline(declined)
-			return blob.Link{}, false
+			return object.Link{}, false
 		}
 		return link, true
 	}
 	// Step 14: everything is counted when the link is issued (R-STOR-073): the size as cached bytes of the budget key, one download
 	// in the statistics and the repository's activity, artifact.downloaded where downloads are audited, the request log's delivery,
 	// the metrics.
-	o.Linked = func(link blob.Link) {
+	o.Linked = func(link object.Link) {
 		charge.ChargeLink(row.Size)
 		links.Metrics().Issued(rq.Repo.Format, row.Size)
 		if ri := observability.RequestInfoFrom(ctx); ri != nil {
 			ri.SetDelivery("link")
 		}
 		s.h.o.Items.Served(ctx, items.ServedEvent{
-			Item: row, Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx),
+			Item: row, Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx),
 			Endpoint: rq.Subject.Endpoint, CountStats: true, Delivery: "link", LinkExpiresAt: link.ExpiresAt, Unit: s.h.downloadUnit(rq, row.Path),
 		})
 	}
@@ -99,7 +100,7 @@ func (s itemStore) handoverOptions(ctx context.Context, rq *formats.Request, row
 	}
 	o.Handover, o.HandedOver = links.HandoverOptions(ctx, downloadlinks.HandoverDownload{
 		Item: row, Artifact: rq.Route != nil && rq.Route.Kind == formats.Download && !systemRead(rq), Decided: decided,
-		Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
+		Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		Record: func(e items.ServedEvent) { e.Unit = s.h.downloadUnit(rq, e.Item.Path); s.h.o.Items.Served(ctx, e) },
 		Unit:   s.h.downloadUnit(rq, row.Path),
 	})

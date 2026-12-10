@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // The command-line login (identity-and-authentication.md R-AUTH-034, R-AUTH-035, R-AUTH-036): one service per process, built at its
@@ -91,7 +92,7 @@ func (h hostLogins) Legacy(ctx context.Context, _ *formats.Request, password str
 	if err != nil {
 		return "", err
 	}
-	return svc.Legacy(ctx, password, httpserver.InfoFrom(ctx).Client, httpserver.SourceFrom(ctx))
+	return svc.Legacy(ctx, password, httpserver.InfoFrom(ctx).Client, caller.SourceFrom(ctx))
 }
 
 // Logout implements formats.CommandLineLogins: npm logout revokes the token that authenticates the request (R-AUTH-035). A failure is
@@ -101,8 +102,8 @@ func (h hostLogins) Logout(ctx context.Context, _ *formats.Request, tok string) 
 	if svc == nil {
 		return
 	}
-	p := httpserver.PrincipalFrom(ctx)
-	caller := principal.Caller{Actor: edge.ActorFrom(p), Source: httpserver.SourceFrom(ctx)}
+	p := caller.PrincipalFrom(ctx)
+	caller := principal.Caller{Actor: edge.ActorFrom(p), Source: caller.SourceFrom(ctx)}
 	if err := svc.Logout(ctx, p.Credential.TokenID, caller, tok); err != nil {
 		httpserver.Logger(ctx).Warn("npm logout could not revoke its token; the client was answered 200 as always", "error", err)
 	}

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/observability/health"
 )
@@ -26,17 +26,17 @@ type fakeValkey struct {
 	answered  chan struct{}
 	once      sync.Once
 	err       error
-	st        cluster.ValkeyStatus
+	st        kv.ValkeyStatus
 	available []func()
 }
 
 func newFakeValkey() *fakeValkey {
-	return &fakeValkey{answered: make(chan struct{}), st: cluster.ValkeyStatus{ReasonCode: cluster.ReasonTimeout, DegradedReason: "not connected: i/o timeout"}}
+	return &fakeValkey{answered: make(chan struct{}), st: kv.ValkeyStatus{ReasonCode: kv.ReasonTimeout, DegradedReason: "not connected: i/o timeout"}}
 }
 
 func (f *fakeValkey) Answered() <-chan struct{} { return f.answered }
 
-func (f *fakeValkey) Status() cluster.ValkeyStatus {
+func (f *fakeValkey) Status() kv.ValkeyStatus {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.st
@@ -58,9 +58,9 @@ func (f *fakeValkey) OnAvailable(fn func()) {
 func (f *fakeValkey) answer(err error) {
 	f.mu.Lock()
 	if err == nil {
-		f.st = cluster.ValkeyStatus{Available: true}
+		f.st = kv.ValkeyStatus{Available: true}
 	} else {
-		f.err, f.st = err, cluster.ValkeyStatus{ReasonCode: cluster.ReasonAuthFailed, DegradedReason: "not connected: WRONGPASS"}
+		f.err, f.st = err, kv.ValkeyStatus{ReasonCode: kv.ReasonAuthFailed, DegradedReason: "not connected: WRONGPASS"}
 	}
 	f.mu.Unlock()
 	f.once.Do(func() { close(f.answered) })
@@ -69,7 +69,7 @@ func (f *fakeValkey) answer(err error) {
 // lose makes a connected client unavailable, as a primary that went away after the first readiness.
 func (f *fakeValkey) lose() {
 	f.mu.Lock()
-	f.st = cluster.ValkeyStatus{ReasonCode: cluster.ReasonCircuitOpen, DegradedReason: "circuit open"}
+	f.st = kv.ValkeyStatus{ReasonCode: kv.ReasonCircuitOpen, DegradedReason: "circuit open"}
 	f.mu.Unlock()
 }
 
@@ -77,7 +77,7 @@ func (f *fakeValkey) lose() {
 // closes.
 func (f *fakeValkey) recover() {
 	f.mu.Lock()
-	f.st = cluster.ValkeyStatus{Available: true}
+	f.st = kv.ValkeyStatus{Available: true}
 	hooks := append([]func(){}, f.available...)
 	f.mu.Unlock()
 	for _, fn := range hooks {
@@ -183,7 +183,7 @@ func TestFirstReadinessWaitsForValkey(t *testing.T) {
 		if s.State != health.StateStarting || !slices.Equal(s.Failing, []string{"startup"}) || checkOf(s, "startup").Reason != "waiting_for_valkey" {
 			t.Fatalf("while waiting: state %s, failing %v, startup reason %q", s.State, s.Failing, checkOf(s, "startup").Reason)
 		}
-		if c := checkOf(s, "valkey"); c.Status != health.Degraded || c.Reason != string(cluster.ReasonTimeout) {
+		if c := checkOf(s, "valkey"); c.Status != health.Degraded || c.Reason != string(kv.ReasonTimeout) {
 			t.Fatalf("while waiting the valkey check is %+v, want degraded with the client's reason", c)
 		}
 		stalls := measureStalls()
@@ -207,7 +207,7 @@ func TestFirstReadinessWaitsForValkey(t *testing.T) {
 		r.wait(t, answerGuard)
 		s := r.snapshot(t)
 		c := checkOf(s, "valkey")
-		if s.State != health.StateStarting || !slices.Equal(s.Failing, []string{"valkey"}) || c.Reason != string(cluster.ReasonAuthFailed) || !c.ConfigError {
+		if s.State != health.StateStarting || !slices.Equal(s.Failing, []string{"valkey"}) || c.Reason != string(kv.ReasonAuthFailed) || !c.ConfigError {
 			t.Fatalf("after a refusal: state %s, failing %v, valkey %+v", s.State, s.Failing, c)
 		}
 		if strings.Contains(r.log(), "no answer within") {
@@ -223,7 +223,7 @@ func TestFirstReadinessWaitsForValkey(t *testing.T) {
 			t.Fatalf("step 10 ended after %s, before the bound", took)
 		}
 		s := r.snapshot(t)
-		if s.State != health.StateReady || !slices.Equal(s.Degraded, []string{"valkey"}) || checkOf(s, "valkey").Reason != string(cluster.ReasonTimeout) {
+		if s.State != health.StateReady || !slices.Equal(s.Degraded, []string{"valkey"}) || checkOf(s, "valkey").Reason != string(kv.ReasonTimeout) {
 			t.Fatalf("after the bound: state %s, degraded %v, valkey %+v", s.State, s.Degraded, checkOf(s, "valkey"))
 		}
 		line := r.log()
@@ -295,7 +295,7 @@ func TestValkeyCheckFollowsTheClient(t *testing.T) {
 			}
 			return time.Since(start)
 		}
-		valkeyBecomes(health.Degraded, string(cluster.ReasonCircuitOpen)) // Run's first round has read the lost client
+		valkeyBecomes(health.Degraded, string(kv.ReasonCircuitOpen)) // Run's first round has read the lost client
 		r.vk.recover()
 		took := valkeyBecomes(health.Pass, "")
 		if s := r.h.Snapshot(); s.State != health.StateReady {

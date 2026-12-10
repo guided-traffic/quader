@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/downloadlinks"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -331,7 +332,7 @@ func TestR_STOR_074_TheConnectionAndItsAddress(t *testing.T) {
 			t.Errorf("connection: %d %v", w.Code, got)
 		}
 		r.stores["plain"].SetFault(func(string, string) error {
-			return &blob.StoreError{Op: "HeadObject", Kind: blob.KindTransient, Status: 503}
+			return &object.StoreError{Op: "HeadObject", Kind: object.KindTransient, Status: 503}
 		})
 		c, _ := r.conns.Get("plain")
 		_, _ = c.Objects().Head(context.Background(), "k")

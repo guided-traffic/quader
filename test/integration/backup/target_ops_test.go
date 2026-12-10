@@ -20,7 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/backup/target/targettest"
 	"github.com/guided-traffic/quader/internal/backup/verify"
-	"github.com/guided-traffic/quader/internal/blob/s3"
+	"github.com/guided-traffic/quader/internal/blob/s3/s3target"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -46,7 +46,7 @@ func (a *opsAudit) BackupDeleted(_ context.Context, id format.ID, reason string)
 }
 
 type opsEnv struct {
-	store  *s3.Target
+	store  *s3target.Target
 	layout format.Layout
 	mem    *targettest.Mem
 	audit  *opsAudit

@@ -6,13 +6,13 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
-func ciRequest(kind httpserver.PrincipalKind) *http.Request {
+func ciRequest(kind httpcaller.PrincipalKind) *http.Request {
 	r := httptest.NewRequest(http.MethodGet, "/api/v1/x", nil)
-	p := httpserver.Principal{Kind: kind, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "gitlab/release"}
-	return r.WithContext(httpserver.WithPrincipal(r.Context(), p))
+	p := httpcaller.Principal{Kind: kind, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "gitlab/release"}
+	return r.WithContext(httpcaller.WithPrincipal(r.Context(), p))
 }
 
 // TestACITokenIsRefusedOnTheManagementAPIByDefault (R-CI-013): the gate admits a CI token only on the
@@ -23,16 +23,16 @@ func TestACITokenIsRefusedOnTheManagementAPIByDefault(t *testing.T) {
 	cases := []struct {
 		name string
 		op   Operation
-		kind httpserver.PrincipalKind
+		kind httpcaller.PrincipalKind
 		want bool // refused
 	}{
-		{"a capability", Operation{Requirement: Requirement{Permission: "ci:read"}}, httpserver.KindCI, true},
-		{"a role", Operation{Requirement: Requirement{Role: "admin"}}, httpserver.KindCI, true},
-		{"authenticated", Operation{Requirement: Requirement{Authenticated: true}}, httpserver.KindCI, true},
-		{"authenticated and admitted", Operation{Requirement: Requirement{Authenticated: true}, CIAdmitted: true}, httpserver.KindCI, false},
-		{"a repository action", Operation{Requirement: Requirement{Action: "read", Repository: "path.repoKey"}}, httpserver.KindCI, false},
-		{"public", Operation{Requirement: Requirement{Public: true}}, httpserver.KindCI, false},
-		{"a user on a capability", Operation{Requirement: Requirement{Permission: "ci:read"}}, httpserver.KindUser, false},
+		{"a capability", Operation{Requirement: Requirement{Permission: "ci:read"}}, httpcaller.KindCI, true},
+		{"a role", Operation{Requirement: Requirement{Role: "admin"}}, httpcaller.KindCI, true},
+		{"authenticated", Operation{Requirement: Requirement{Authenticated: true}}, httpcaller.KindCI, true},
+		{"authenticated and admitted", Operation{Requirement: Requirement{Authenticated: true}, CIAdmitted: true}, httpcaller.KindCI, false},
+		{"a repository action", Operation{Requirement: Requirement{Action: "read", Repository: "path.repoKey"}}, httpcaller.KindCI, false},
+		{"public", Operation{Requirement: Requirement{Public: true}}, httpcaller.KindCI, false},
+		{"a user on a capability", Operation{Requirement: Requirement{Permission: "ci:read"}}, httpcaller.KindUser, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) { // R-CI-013

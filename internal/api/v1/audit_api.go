@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -414,7 +415,7 @@ func (s *Server) recordExport(r *http.Request, d map[string]any) error {
 		return err
 	}
 	ev := audit.Event{
-		Type: audit.AuditExported, Actor: ActorFrom(httpserver.PrincipalFrom(r.Context())), Outcome: audit.Success,
+		Type: audit.AuditExported, Actor: ActorFrom(httpcaller.PrincipalFrom(r.Context())), Outcome: audit.Success,
 		Source: auditSource(r), Details: details,
 	}
 	return s.o.API.Store.InTx(r.Context(), func(tx meta.Tx) error {
@@ -441,7 +442,7 @@ func (s *Server) recordRead(r *http.Request, rd audit.Read) error {
 	if s.o.API.Store == nil {
 		return unavailable("The audit trail")
 	}
-	actor := ActorFrom(httpserver.PrincipalFrom(r.Context()))
+	actor := ActorFrom(httpcaller.PrincipalFrom(r.Context()))
 	ev := audit.Event{Type: audit.AuditRead, Actor: actor, Outcome: audit.Success, Source: auditSource(r), Details: rd.Details()}
 	err := s.o.API.Store.InTx(r.Context(), func(tx meta.Tx) error {
 		claimed, err := audit.ClaimRead(r.Context(), tx, actor, rd)

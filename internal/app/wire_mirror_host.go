@@ -5,7 +5,7 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formathost"
@@ -122,7 +122,7 @@ type mirrorHostBuilder struct {
 	sharedHost formatHostArea
 
 	mu      sync.Mutex
-	flights cluster.FlightLock
+	flights kv.FlightLock
 	set     *invalidation.Set // the worker's own set of cache invalidations (R-REPO-045), started once
 	engine  *proxy.Engine
 	started bool
@@ -194,7 +194,7 @@ func (b *mirrorHostBuilder) get() (*formathost.MirrorHost, error) {
 func (b *mirrorHostBuilder) buildEngine() error {
 	a := b.a
 	if b.flights == nil {
-		b.flights = cluster.NewFlightLock(b.in.vk, cluster.FlightLockOptions{
+		b.flights = kv.NewFlightLock(b.in.vk, kv.FlightLockOptions{
 			TTL: a.cfg.Cluster.FlightLockTTL, PollInterval: a.cfg.Proxy.LockPollInterval(),
 			InstanceUID: a.id.UID, Registerer: a.tele.metrics.Registry(),
 		})
@@ -219,7 +219,7 @@ func (b *mirrorHostBuilder) buildEngine() error {
 	}
 	if b.engine == nil {
 		opts := proxy.Options{
-			Runner: b.in.db, Items: b.fa.items, Blobs: b.in.blobs, Flights: b.flights, Negatives: cluster.NewNegativeStore(b.in.vk),
+			Runner: b.in.db, Items: b.fa.items, Blobs: b.in.blobs, Flights: b.flights, Negatives: kv.NewNegativeStore(b.in.vk),
 			Changes: b.in.changes, Clients: b.px.clients, Invalid: b.set, Caches: b.in.caches,
 			// The engine of a worker serves no client: it is not one of the replicas that fill client misses, and its background
 			// slots must reach the share B of the repository, which a division by their number would not (Q-ARCH-317).
@@ -239,7 +239,7 @@ func (b *mirrorHostBuilder) buildEngine() error {
 			// A request that came back from a remote's upstream is not fetched again (R-REPO-025).
 			HopMark: &a.hop,
 		}
-		if b.in.vk != nil { // a nil *cluster.Valkey in the interface would not be nil
+		if b.in.vk != nil { // a nil *kv.Valkey in the interface would not be nil
 			opts.Lookups = b.in.vk
 		}
 		if b.in.signals != nil {

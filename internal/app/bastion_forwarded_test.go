@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -75,7 +76,7 @@ func forwardedChain(t *testing.T, serverProxies []string, egress ...string) (htt
 		Bastion: bastionmain.Recognize(bastionmain.RecognizeOptions{
 			Tokens: tokens, Forwarded: forwarded, Egress: egressOf,
 			Source: func(r *http.Request) (string, string) {
-				src := httpserver.SourceFrom(r.Context())
+				src := caller.SourceFrom(r.Context())
 				return src.ClientAddr, src.UserAgent
 			},
 			Problem: func(w http.ResponseWriter, r *http.Request, err error) { errs.Write(w, r, err, "", nil) },

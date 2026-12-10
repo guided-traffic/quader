@@ -8,7 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/target"
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // SourceConnection is one connection of the backup's configuration as the backup reads it (R-BAK-030).
@@ -18,7 +18,7 @@ type SourceConnection struct {
 	Drain bool
 	// Objects is the connection's client with the backup's read credential (backup.source.connections or the connection's
 	// own), usually behind its guard, so an unreachable connection opens its circuit and is skipped fast.
-	Objects blob.ObjectStore
+	Objects object.Store
 	// Endpoint and Bucket name the connection's bucket for a server-side copy into the target.
 	Endpoint, Bucket string
 	// ServerSide is true when the connection's endpoint is the target's (R-BAK-006).
@@ -101,9 +101,9 @@ func (s *StoreSource) conn(c SourceCopy) (sourceConn, error) {
 // answer; anything else (an AccessDenied of a wrong read login) passes as it is and fails the run.
 func sourceErr(err error) error {
 	switch {
-	case errors.Is(err, blob.ErrNotFound):
+	case errors.Is(err, object.ErrNotFound):
 		return ErrBlobNotFound
-	case errors.Is(err, blob.ErrCircuitOpen), Temporary(err):
+	case errors.Is(err, object.ErrCircuitOpen), Temporary(err):
 		return fmt.Errorf("%w: %w", ErrCopyUnavailable, err)
 	}
 	return err
@@ -132,7 +132,7 @@ func (s *StoreSource) Open(ctx context.Context, c SourceCopy, offset, length int
 	if err != nil {
 		return nil, SourceObject{}, err
 	}
-	rc, info, err := sc.Objects.Get(ctx, c.Key, &blob.ByteRange{Offset: offset, Length: length})
+	rc, info, err := sc.Objects.Get(ctx, c.Key, &object.ByteRange{Offset: offset, Length: length})
 	if err != nil {
 		return nil, SourceObject{}, sourceErr(err)
 	}

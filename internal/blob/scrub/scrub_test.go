@@ -15,6 +15,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -150,7 +151,7 @@ type rejecting struct{ *blobtest.Store }
 
 func (rejecting) Rejecting() (time.Duration, bool) { return 10 * time.Second, true }
 
-func connection(id string, s blob.ObjectStore, rate config.ByteSize) *blob.Connection {
+func connection(id string, s object.Store, rate config.ByteSize) *blob.Connection {
 	p := "quader"
 	return blob.NewConnection(config.StorageConnection{ID: id, Bucket: "bucket-" + id, Prefix: &p, ScrubPeriod: 720 * time.Hour, ScrubBytesPerSecond: rate}.WithDefaults(), s)
 }
@@ -262,7 +263,7 @@ func TestR_STOR_027_TheScrubReadsEveryDueCopyWhole(t *testing.T) {
 		}
 		first.SetFault(func(op, _ string) error {
 			if op == "get" {
-				return &blob.StoreError{Op: "GetObject", Status: 503, Kind: blob.KindTransient}
+				return &object.StoreError{Op: "GetObject", Status: 503, Kind: object.KindTransient}
 			}
 			return nil
 		})

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -77,7 +78,7 @@ func (s *Server) repositoryService() (*repository.Service, error) {
 // anonymousGate answers 401 for an anonymous caller while no `public` level opens anything to it.
 func (s *Server) anonymousGate(ctx context.Context) error {
 	gate := s.o.Repositories.PublicContent
-	if !httpserver.PrincipalFrom(ctx).Anonymous || gate == nil {
+	if !httpcaller.PrincipalFrom(ctx).Anonymous || gate == nil {
 		return nil
 	}
 	if !gate(ctx) {
@@ -88,7 +89,7 @@ func (s *Server) anonymousGate(ctx context.Context) error {
 
 // repositoryCaller is the actor and the origin of a write, for the audit event.
 func repositoryCaller(r *http.Request) repository.Caller {
-	return repository.Caller{Actor: ActorFrom(httpserver.PrincipalFrom(r.Context())), Source: auditSource(r), Endpoint: SubjectFrom(r.Context()).Endpoint}
+	return repository.Caller{Actor: ActorFrom(httpcaller.PrincipalFrom(r.Context())), Source: auditSource(r), Endpoint: SubjectFrom(r.Context()).Endpoint}
 }
 
 // writeCaller is the caller of a write of a repository document (create, replace, patch). The declaration

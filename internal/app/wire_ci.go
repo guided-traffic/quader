@@ -11,7 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/ci/claims"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/jobs"
@@ -188,9 +188,9 @@ func (a *App) ciAPI() v1.CIServices {
 // ci_exchange_subject, per CI issuer and subject after the subject token passed validation. Both give
 // the same answer on every replica, from Valkey or from the replica's share of the budget while
 // Valkey is unavailable.
-func ciLimiters(ls *cluster.LimiterSet, rl rateLimitCI) (address, subject *cluster.Limiter) {
-	address = ls.NewLimiter(LimiterCIExchangeAddress, cluster.ScopeCluster, float64(rl.perClientIPPerMinute)/60, rl.perClientIPBurst)
-	subject = ls.NewLimiter(LimiterCIExchangeSubject, cluster.ScopeCluster, float64(rl.perSubjectPerMinute)/60, rl.perSubjectBurst)
+func ciLimiters(ls *kv.LimiterSet, rl rateLimitCI) (address, subject *kv.Limiter) {
+	address = ls.NewLimiter(LimiterCIExchangeAddress, kv.ScopeCluster, float64(rl.perClientIPPerMinute)/60, rl.perClientIPBurst)
+	subject = ls.NewLimiter(LimiterCIExchangeSubject, kv.ScopeCluster, float64(rl.perSubjectPerMinute)/60, rl.perSubjectBurst)
 	return address, subject
 }
 

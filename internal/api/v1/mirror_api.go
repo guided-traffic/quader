@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -544,7 +545,7 @@ func (s *Server) enqueueMirrorPass(ctx context.Context, r *http.Request, tx meta
 	}
 	details, _ := json.Marshal(map[string]any{"full": full, "job": res.Job.ID})
 	if err := s.recorder().RecordTx(ctx, tx, audit.Event{
-		Type: audit.EventMirrorPassRequested, Actor: ActorFrom(httpserver.PrincipalFrom(ctx)), Outcome: audit.Success, Source: auditSource(r),
+		Type: audit.EventMirrorPassRequested, Actor: ActorFrom(httpcaller.PrincipalFrom(ctx)), Outcome: audit.Success, Source: auditSource(r),
 		Subject: audit.Subject{Kind: "repository", ID: strconv.FormatInt(t.ID, 10), Name: t.Key.String()}, Repository: t.Key.String(), Details: details,
 	}); err != nil {
 		return Outcome{}, err

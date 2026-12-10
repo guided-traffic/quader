@@ -14,7 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 func asProblem(t *testing.T, err error) *errs.Error {
@@ -230,7 +230,7 @@ func TestIdentityErrors(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTH-027 an owner other than the caller is refused", func(t *testing.T) {
-		alice := httpserver.Principal{Kind: httpserver.KindUser, Name: "alice"}
+		alice := httpcaller.Principal{Kind: httpcaller.KindUser, Name: "alice"}
 		other := "bob"
 		self := "alice"
 		if err := refuseOtherOwner(nil, alice); err != nil {
@@ -242,7 +242,7 @@ func TestIdentityErrors(t *testing.T) {
 		if asProblem(t, refuseOtherOwner(&other, alice)).Code != errs.CodeForbidden {
 			t.Fatal("impersonation")
 		}
-		if asProblem(t, refuseBreakGlass(httpserver.Principal{Kind: httpserver.KindBreakGlass})).Code != errs.CodeBreakGlassRestricted {
+		if asProblem(t, refuseBreakGlass(httpcaller.Principal{Kind: httpcaller.KindBreakGlass})).Code != errs.CodeBreakGlassRestricted {
 			t.Fatal("break-glass")
 		}
 	})

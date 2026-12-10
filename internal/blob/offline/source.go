@@ -16,7 +16,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/outbound"
@@ -43,17 +43,17 @@ type Source interface {
 	Info() Info
 	// Walk calls fn for each object whose name starts with under, in the order of their names.
 	Walk(ctx context.Context, under string, fn func(Object) error) error
-	// Head returns an object's size and metadata (nil for none); a missing object is blob.ErrNotFound.
+	// Head returns an object's size and metadata (nil for none); a missing object is object.ErrNotFound.
 	Head(ctx context.Context, name string) (Object, map[string]string, error)
 	// Open returns an object's bytes.
 	Open(ctx context.Context, name string) (io.ReadCloser, error)
 }
 
 // Bucket is the source of a bucket reached through objects (the S3 client of a connection element, or an in-memory store).
-func Bucket(objects blob.ObjectStore, info Info) Source { return bucket{objects: objects, info: info} }
+func Bucket(objects object.Store, info Info) Source { return bucket{objects: objects, info: info} }
 
 type bucket struct {
-	objects blob.ObjectStore
+	objects object.Store
 	info    Info
 }
 
@@ -62,7 +62,7 @@ func (b bucket) Info() Info { return b.info }
 func (b bucket) Walk(ctx context.Context, under string, fn func(Object) error) error {
 	token := ""
 	for {
-		page, err := b.objects.List(ctx, under, blob.ListOptions{Token: token})
+		page, err := b.objects.List(ctx, under, object.ListOptions{Token: token})
 		if err != nil {
 			return err
 		}
@@ -101,7 +101,7 @@ const maxElement = 64 << 10
 // (proxy.outbound: the system's trust store, no proxy) take their defaults, and the element's ca_file is trusted beside them. The
 // client is built as the binary builds it, so with the default credential source the AWS SDK's own chain supplies the credentials and,
 // where the element names none, the region.
-func OpenElement(ctx context.Context, path string) (blob.ObjectStore, Info, error) {
+func OpenElement(ctx context.Context, path string) (object.Store, Info, error) {
 	el, cfg, err := loadElement(path)
 	if err != nil {
 		return nil, Info{}, err
@@ -181,7 +181,7 @@ const (
 	RecordSuffix = ".record.json"
 	// manifestFormat is the format of ManifestFile.
 	manifestFormat = "quader-offline-pull-v1"
-	// maxRecordFile bounds a record file: an object's metadata is at most 2 KiB (blob.MaxMetadataBytes).
+	// maxRecordFile bounds a record file: an object's metadata is at most 2 KiB (object.MaxMetadataBytes).
 	maxRecordFile = 16 << 10
 )
 
@@ -263,7 +263,7 @@ func (d directory) Head(_ context.Context, name string) (Object, map[string]stri
 	fi, err := os.Lstat(p)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return Object{}, nil, blob.ErrNotFound
+		return Object{}, nil, object.ErrNotFound
 	case err != nil:
 		return Object{}, nil, err
 	case !fi.Mode().IsRegular():
@@ -300,7 +300,7 @@ func (d directory) Open(_ context.Context, name string) (io.ReadCloser, error) {
 	}
 	f, err := os.Open(p) //nolint:gosec // G304: a path below the directory the operator named, checked by d.path
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, blob.ErrNotFound
+		return nil, object.ErrNotFound
 	}
 	return f, err
 }

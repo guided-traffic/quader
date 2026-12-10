@@ -4,7 +4,7 @@ import (
 	"context"
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/packages"
 	"github.com/guided-traffic/quader/internal/proxy"
@@ -112,11 +112,11 @@ func (a *App) wireVirtualEngine(ctx context.Context, in infra, v virtualArea, az
 // component, so its background reloads of the circuit state end with the replica.
 func (a *App) remoteView(ctx context.Context, in infra, inv invalidationArea, vz vulnArea, fa filesArea) (*proxy.View, error) {
 	opts := proxy.Options{
-		Runner: in.db, Items: fa.items, Negatives: cluster.NewNegativeStore(in.vk), Invalid: inv.set, Caches: in.caches,
+		Runner: in.db, Items: fa.items, Negatives: kv.NewNegativeStore(in.vk), Invalid: inv.set, Caches: in.caches,
 		Config: a.cfg.Proxy, Enforce: vz.enforcer, SafetyTTL: a.cfg.Cache.SnapshotSafetyTTL,
 		Log: a.log.With("component", "proxy-view"),
 	}
-	if in.vk != nil { // a nil *cluster.Valkey in the interface would not be nil
+	if in.vk != nil { // a nil *kv.Valkey in the interface would not be nil
 		opts.Lookups = in.vk
 	}
 	view, err := proxy.NewView(opts)

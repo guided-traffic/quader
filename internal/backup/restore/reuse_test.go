@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
 	storagekeys "github.com/guided-traffic/quader/internal/blob/keys"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
@@ -272,7 +273,7 @@ func secondGeneration(t *testing.T, e *env, gen1 string) (*blobcrypt.StorageKey,
 
 func TestR_BAK_025_Finish(t *testing.T) {
 	at := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
-	adopter := func(objs map[string][]blob.ObjectInfo, res AdoptReport) func(context.Context, AdoptEnv) (AdoptReport, error) {
+	adopter := func(objs map[string][]object.Info, res AdoptReport) func(context.Context, AdoptEnv) (AdoptReport, error) {
 		return func(_ context.Context, env AdoptEnv) (AdoptReport, error) {
 			for conn, list := range objs {
 				for _, o := range list {
@@ -286,7 +287,7 @@ func TestR_BAK_025_Finish(t *testing.T) {
 		{Connection: "default", OrphansFound: 1, OrphanBytes: 7},
 		{Connection: "secondary", Adopted: 2, CopiesMarked: 1, ForeignKeys: 1},
 	}}
-	setup := func(t *testing.T, objs map[string][]blob.ObjectInfo) (*env, *Restorer, *state, *backup.RestoreReport) {
+	setup := func(t *testing.T, objs map[string][]object.Info) (*env, *Restorer, *state, *backup.RestoreReport) {
 		t.Helper()
 		e := newEnv(t)
 		e.extra = []Connection{{ID: "secondary", Bucket: "b2", Prefix: "q2", Store: &fakeBlobs{objs: map[format.Digest][]byte{}}}}
@@ -299,7 +300,7 @@ func TestR_BAK_025_Finish(t *testing.T) {
 		return e, r, st, rep
 	}
 	t.Run("R-BAK-025 the walk's counts reach the report, the finish leaves deletions paused, the summary says how they resume", func(t *testing.T) {
-		e, r, st, rep := setup(t, map[string][]blob.ObjectInfo{
+		e, r, st, rep := setup(t, map[string][]object.Info{
 			// older than step 3's end, and within the clock-skew margin after it: no evidence of a writer
 			"secondary": {{Key: "q2/sha256/aa/bb/x", LastModified: at.Add(-48 * time.Hour)}, {Key: "q2/sha256/aa/bb/y", LastModified: at.Add(4 * time.Minute)}},
 		})
@@ -328,7 +329,7 @@ func TestR_BAK_025_Finish(t *testing.T) {
 		}
 	})
 	t.Run("R-BAK-025 an object written after step 3 and the margin is a live writer: exit 6, and the restore does not finish", func(t *testing.T) {
-		e, r, st, rep := setup(t, map[string][]blob.ObjectInfo{
+		e, r, st, rep := setup(t, map[string][]object.Info{
 			"secondary": {{Key: "q2/sha256/cc/dd/z", LastModified: at.Add(10 * time.Minute)}, {Key: "q2/sha256/cc/dd/w", LastModified: at.Add(6 * time.Minute)}},
 		})
 		err := r.stepAdopt(context.Background(), st, reuse, rep)

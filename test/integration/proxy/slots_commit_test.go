@@ -17,6 +17,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
@@ -293,11 +294,11 @@ func (r gatedRunner) InTx(ctx context.Context, fn func(tx meta.Tx) error) error 
 }
 
 type gatedNegatives struct {
-	cluster.NegativeStore
+	kv.NegativeStore
 	g *armedGate
 }
 
-func (n gatedNegatives) Record(ctx context.Context, repoID int64, f cluster.FlightKey, e cluster.NegativeEntry, ttl time.Duration) error {
+func (n gatedNegatives) Record(ctx context.Context, repoID int64, f kv.FlightKey, e kv.NegativeEntry, ttl time.Duration) error {
 	n.g.hold(ctx)
 	return n.NegativeStore.Record(ctx, repoID, f, e, ttl)
 }
@@ -381,7 +382,7 @@ func TestR_REPO_040_AHeldWriteAfterA404DoesNotHoldTheUpstreamShare(t *testing.T)
 	rem := e.remote("share-404", up, func(s *repository.RemoteSettings) { s.Limits.MaxConcurrentFetches = 1 })
 	g := newArmedGate(t)
 	g.armed.Store(true) // the first negative entry is held back
-	r := e.newReplica("a", replicaOpts{negatives: func(in cluster.NegativeStore) cluster.NegativeStore { return gatedNegatives{NegativeStore: in, g: g} }})
+	r := e.newReplica("a", replicaOpts{negatives: func(in kv.NegativeStore) kv.NegativeStore { return gatedNegatives{NegativeStore: in, g: g} }})
 
 	gotA := make(chan served, 1)
 	go func() { gotA <- r.metadata(rem, docA) }()

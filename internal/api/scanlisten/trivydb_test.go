@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/vuln/imagescan"
 )
 
@@ -42,8 +42,8 @@ func (s *trivySource) Open(_ context.Context, digest string) (io.ReadCloser, int
 	return io.NopCloser(bytes.NewReader(b)), int64(len(b)), nil
 }
 
-func imageScannerCert() httpserver.Principal {
-	return httpserver.Principal{Kind: httpserver.KindSystem, Name: registrytoken.ScanSubject, Credential: httpserver.Credential{Method: httpserver.MethodClientCertificate}}
+func imageScannerCert() caller.Principal {
+	return caller.Principal{Kind: caller.KindSystem, Name: registrytoken.ScanSubject, Credential: caller.Credential{Method: caller.MethodClientCertificate}}
 }
 
 // R-VULN-049, Q-VULN-206: the listing names the database in use, its layer's size and its build time; the layer route serves the layer
@@ -57,9 +57,9 @@ func TestR_VULN_049_TheDatabaseRoutesServeTheDatabaseInUse(t *testing.T) {
 	src := &trivySource{layers: map[string][]byte{digest: layer}}
 	mux := http.NewServeMux()
 	RegisterTrivyDatabase(mux, TrivyOptions{Source: src, Log: slog.New(slog.DiscardHandler)})
-	do := func(path string, p httpserver.Principal) *httptest.ResponseRecorder {
+	do := func(path string, p caller.Principal) *httptest.ResponseRecorder {
 		r := httptest.NewRequest("GET", path, nil)
-		r = r.WithContext(httpserver.WithPrincipal(r.Context(), p))
+		r = r.WithContext(caller.WithPrincipal(r.Context(), p))
 		w := httptest.NewRecorder()
 		mux.ServeHTTP(w, r)
 		return w
@@ -87,14 +87,14 @@ func TestR_VULN_049_TheDatabaseRoutesServeTheDatabaseInUse(t *testing.T) {
 	other := "sha256:" + hex.EncodeToString(make([]byte, 32))
 	for name, c := range map[string]struct {
 		path string
-		p    httpserver.Principal
+		p    caller.Principal
 	}{
 		"another digest":              {registrytoken.TrivyDatabasePath + "/" + other, imageScannerCert()},
 		"no digest":                   {registrytoken.TrivyDatabasePath + "/latest", imageScannerCert()},
 		"the malware scanner":         {registrytoken.TrivyDatabasePath + "/" + digest, certified()},
-		"an image's scan token":       {registrytoken.TrivyDatabasePath + "/" + digest, httpserver.Principal{Kind: httpserver.KindSystem, Name: registrytoken.ScanSubject, Credential: httpserver.Credential{Method: httpserver.MethodBearer, Registry: &httpserver.RegistryGrant{}}}},
+		"an image's scan token":       {registrytoken.TrivyDatabasePath + "/" + digest, caller.Principal{Kind: caller.KindSystem, Name: registrytoken.ScanSubject, Credential: caller.Credential{Method: caller.MethodBearer, Registry: &caller.RegistryGrant{}}}},
 		"the listing to the malware":  {registrytoken.TrivyDatabasePath, certified()},
-		"no principal of the scanner": {registrytoken.TrivyDatabasePath, httpserver.Principal{}},
+		"no principal of the scanner": {registrytoken.TrivyDatabasePath, caller.Principal{}},
 	} {
 		if w := do(c.path, c.p); w.Code != http.StatusNotFound {
 			t.Errorf("%s: %d", name, w.Code)
@@ -110,7 +110,7 @@ func TestR_VULN_049_TheDatabaseRoutesServeTheDatabaseInUse(t *testing.T) {
 		src.serve = append([]byte(nil), layer...)
 		src.serve[0] ^= 0xff
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			mux.ServeHTTP(w, r.WithContext(httpserver.WithPrincipal(r.Context(), imageScannerCert())))
+			mux.ServeHTTP(w, r.WithContext(caller.WithPrincipal(r.Context(), imageScannerCert())))
 		}))
 		defer srv.Close()
 		res, err := http.Get(srv.URL + registrytoken.TrivyDatabasePath + "/" + digest)

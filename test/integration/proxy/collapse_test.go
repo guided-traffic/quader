@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/proxy/proxytest"
@@ -103,22 +103,22 @@ func bypasses(reps ...*replica) string {
 }
 
 // givenUpFlights answers Acquire or Wait as a Valkey call given up on at valkey.command_timeout does: the cluster layer turns the
-// deadline into cluster.ErrUnavailable (F-135).
+// deadline into kv.ErrUnavailable (F-135).
 type givenUpFlights struct {
-	cluster.FlightLock
+	kv.FlightLock
 	acquire, wait bool
 }
 
-var errGivenUp = fmt.Errorf("%w: %w", cluster.ErrUnavailable, context.DeadlineExceeded)
+var errGivenUp = fmt.Errorf("%w: %w", kv.ErrUnavailable, context.DeadlineExceeded)
 
-func (g givenUpFlights) Acquire(ctx context.Context, f cluster.FlightKey) (*cluster.FlightHold, bool, error) {
+func (g givenUpFlights) Acquire(ctx context.Context, f kv.FlightKey) (*kv.FlightHold, bool, error) {
 	if g.acquire {
 		return nil, false, errGivenUp
 	}
 	return g.FlightLock.Acquire(ctx, f)
 }
 
-func (g givenUpFlights) Wait(ctx context.Context, f cluster.FlightKey) (cluster.Outcome, error) {
+func (g givenUpFlights) Wait(ctx context.Context, f kv.FlightKey) (kv.Outcome, error) {
 	if g.wait {
 		return "", errGivenUp
 	}
@@ -209,8 +209,8 @@ func TestCollapse(t *testing.T) {
 		// The holder is another process that takes the flight and is killed: its client
 		// closes, so nothing extends or releases the lock and its key expires by itself.
 		holderVK, _ := e.valkeyClient("holder", vkReal)
-		holder := cluster.NewFlightLock(holderVK, cluster.FlightLockOptions{TTL: ttl, PollInterval: 100 * time.Millisecond})
-		h, ok, err := holder.Acquire(context.Background(), cluster.NewFlightKey(rem.ID(), path, ""))
+		holder := kv.NewFlightLock(holderVK, kv.FlightLockOptions{TTL: ttl, PollInterval: 100 * time.Millisecond})
+		h, ok, err := holder.Acquire(context.Background(), kv.NewFlightKey(rem.ID(), path, ""))
 		if err != nil || !ok || h == nil {
 			t.Fatalf("Acquire: %v %v", ok, err)
 		}
@@ -378,7 +378,7 @@ func TestCollapse(t *testing.T) {
 		up := e.upstream()
 		up.Set("/"+path, slow)
 		rem := e.remote("collapse-drain-wait-lost", up)
-		a := e.newReplica("a", replicaOpts{flights: func(l cluster.FlightLock) cluster.FlightLock { return givenUpFlights{FlightLock: l, wait: true} }})
+		a := e.newReplica("a", replicaOpts{flights: func(l kv.FlightLock) kv.FlightLock { return givenUpFlights{FlightLock: l, wait: true} }})
 		b := e.newReplica("b", replicaOpts{})
 		first := make(chan served, 1)
 		go func() { first <- b.artifact(rem, path) }()
@@ -406,7 +406,7 @@ func TestCollapse(t *testing.T) {
 		up.Set("/"+path, slow)
 		rem := e.remote("collapse-drain-nolock", up)
 		a := e.newReplica("a", replicaOpts{})
-		b := e.newReplica("b", replicaOpts{flights: func(l cluster.FlightLock) cluster.FlightLock { return givenUpFlights{FlightLock: l, acquire: true} }})
+		b := e.newReplica("b", replicaOpts{flights: func(l kv.FlightLock) kv.FlightLock { return givenUpFlights{FlightLock: l, acquire: true} }})
 		first := make(chan served, 1)
 		go func() { first <- b.artifact(rem, path) }()
 		waitFor(t, "the holder to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/"+path) == 1 })

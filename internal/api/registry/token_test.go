@@ -28,6 +28,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -143,19 +144,19 @@ func newFixture(t *testing.T, anonymous bool) *fixture {
 	}
 	// authenticate stands for the endpoint's stage (auth.Stage.AuthenticateTokenRequest): the PAT is alice's, no credential
 	// is anonymous when allowed, anything else is the stage's 401.
-	authenticate := func(r *http.Request, c auth.Presented) (httpserver.Principal, error) {
+	authenticate := func(r *http.Request, c auth.Presented) (caller.Principal, error) {
 		switch {
 		case c.None() && anonymous:
-			return httpserver.AnonymousPrincipal(), nil
+			return caller.AnonymousPrincipal(), nil
 		case c.None():
-			return httpserver.Principal{}, errs.E(errs.Unauthenticated, errs.CodeCredentialsRequired, "x", errs.WithChallenge(`Basic realm="quader"`))
+			return caller.Principal{}, errs.E(errs.Unauthenticated, errs.CodeCredentialsRequired, "x", errs.WithChallenge(`Basic realm="quader"`))
 		case c.SecretSHA256() == token.Hash(f.pat):
 			exp := f.expires
-			return httpserver.Principal{Kind: httpserver.KindUser, ID: aliceID, Name: "alice", Credential: httpserver.Credential{
-				Method: httpserver.MethodBasic, TokenID: "t1", TokenType: httpserver.TokenPAT, ExpiresAt: &exp,
+			return caller.Principal{Kind: caller.KindUser, ID: aliceID, Name: "alice", Credential: caller.Credential{
+				Method: caller.MethodBasic, TokenID: "t1", TokenType: caller.TokenPAT, ExpiresAt: &exp,
 			}}, nil
 		}
-		return httpserver.Principal{}, errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "x", errs.WithChallenge(`Basic realm="quader"`))
+		return caller.Principal{}, errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "x", errs.WithChallenge(`Basic realm="quader"`))
 	}
 	f.h, err = NewToken(TokenOptions{
 		Authenticate: authenticate, Signer: f.signer, Decider: decider{allow: f.allow}, Format: "oci", ValidName: nameRE.MatchString, Documents: NewDocuments(oci.New()),

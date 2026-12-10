@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -347,7 +348,7 @@ func (s *Server) addBadges(ctx context.Context, d view.VersionDetail, out *gen.P
 	if s.o.StatusBadges.Store == nil {
 		return nil
 	}
-	anon := edge.WithAccess(httpserver.WithPrincipal(ctx, httpserver.AnonymousPrincipal()), nil)
+	anon := edge.WithAccess(httpcaller.WithPrincipal(ctx, httpcaller.AnonymousPrincipal()), nil)
 	for i, r := range d.Repositories {
 		_, ok, err := s.badgeVisible(anon, r.Repo, badgeAddr{pkg: d.Name, version: d.Version})
 		if err != nil {

@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // TestR_API_018_PreflightIsAnsweredBeforeAuthentication: the chain refuses every
@@ -21,9 +22,9 @@ func TestR_API_018_PreflightIsAnsweredBeforeAuthentication(t *testing.T) {
 	}
 	h := httpserver.Chain{
 		Router: router, Resolver: res,
-		Authenticate: func(*http.Request) (httpserver.Principal, error) {
-			return httpserver.Principal{}, errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "credentials are required")
-		},
+		Authenticate: httpcaller.Stage(func(*http.Request) (httpcaller.Principal, error) {
+			return httpcaller.Principal{}, errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "credentials are required")
+		}),
 		Preflight: Preflight([]string{"https://portal.example.com"}),
 	}.Handler()
 	do := func(method, origin string, preflight bool) *httptest.ResponseRecorder {

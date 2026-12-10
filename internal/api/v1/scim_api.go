@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/scim"
 )
 
@@ -116,7 +117,7 @@ func (s *Server) IssueScimToken(w http.ResponseWriter, r *http.Request) {
 		failIdentity(w, r, err)
 		return
 	}
-	created, err := s.o.Auth.Tokens.IssueSCIM(r.Context(), s.caller(r), acct, via(httpserver.PrincipalFrom(r.Context())))
+	created, err := s.o.Auth.Tokens.IssueSCIM(r.Context(), s.caller(r), acct, via(httpcaller.PrincipalFrom(r.Context())))
 	if err != nil {
 		failIdentity(w, r, err)
 		return

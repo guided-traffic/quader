@@ -473,7 +473,7 @@ func TestE1_08RateLimits(t *testing.T) {
 }
 
 // waitForWindowStart waits until the wall clock is within the first maxInto of a window of the given length, the
-// fixed windows of cluster.Limiter (unix milliseconds divided by the window). The replicas run on the host's clock.
+// fixed windows of kv.Limiter (unix milliseconds divided by the window). The replicas run on the host's clock.
 func waitForWindowStart(t *testing.T, window, maxInto time.Duration) {
 	t.Helper()
 	into := time.Duration(time.Now().UnixMilli()%window.Milliseconds()) * time.Millisecond

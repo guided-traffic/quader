@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/vuln/imagescan"
 )
 
@@ -69,13 +70,13 @@ type trivyHandler struct{ o TrivyOptions }
 // imageScanner reports whether the request's principal is the one the routes admit: the system subject vuln-scanner-trivy with the
 // client certificate as its credential, which the stage yields for the image scanner's certificate on these routes. A route reached
 // otherwise is a defect of the wiring, answered as nothing found.
-func imageScanner(p httpserver.Principal) bool {
-	return p.Kind == httpserver.KindSystem && p.Name == registrytoken.ScanSubject && p.Credential.Registry == nil
+func imageScanner(p caller.Principal) bool {
+	return p.Kind == caller.KindSystem && p.Name == registrytoken.ScanSubject && p.Credential.Registry == nil
 }
 
 func (h *trivyHandler) listing(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if !imageScanner(httpserver.PrincipalFrom(ctx)) {
+	if !imageScanner(caller.PrincipalFrom(ctx)) {
 		notFound(w, r)
 		return
 	}
@@ -102,7 +103,7 @@ func (h *trivyHandler) listing(w http.ResponseWriter, r *http.Request) {
 func (h *trivyHandler) layer(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	digest := r.PathValue("digest")
-	if !imageScanner(httpserver.PrincipalFrom(ctx)) || !imagescan.ValidDigest(digest) {
+	if !imageScanner(caller.PrincipalFrom(ctx)) || !imagescan.ValidDigest(digest) {
 		notFound(w, r)
 		return
 	}
@@ -130,7 +131,7 @@ func (h *trivyHandler) layer(w http.ResponseWriter, r *http.Request) {
 
 // copy writes a body after the status line; a body that fails in the middle aborts the response.
 func (h *trivyHandler) copy(w http.ResponseWriter, r *http.Request, body io.Reader, name string) {
-	cw := httpserver.ContentWriterFor(w, r, httpserver.ContentFile, name)
+	cw := caller.ContentWriterFor(w, r, httpserver.ContentFile, name)
 	cw.WriteHeader(http.StatusOK)
 	if _, err := io.Copy(cw, body); err != nil {
 		if r.Context().Err() != nil {

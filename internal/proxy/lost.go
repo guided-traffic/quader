@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/vuln/enforce"
@@ -121,7 +122,7 @@ func lostOr(rq Request, lost bool, why string, miss error) error {
 // one that failed verification 500 content_unavailable, as for a file (items.Store.Open). Any other error stays.
 func storedObjectError(err error) error {
 	switch {
-	case errors.Is(err, blob.ErrNotFound):
+	case errors.Is(err, object.ErrNotFound):
 		return errs.E(errs.Unavailable, errs.CodeContentUnavailable, "The stored object of the document is missing; retry later.",
 			errs.WithRetryAfter(lostRetry), errs.WithCause(err))
 	case errors.Is(err, blob.ErrCorrupt):

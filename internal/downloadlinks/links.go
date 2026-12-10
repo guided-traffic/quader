@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -294,19 +295,19 @@ func (l *Links) unanswered() bool {
 // whose link host is that host or lies below it is skipped, since the client would keep its credential on the redirect to an alias
 // the host rule of the configured hosts does not know (R-STOR-074). declined names the reason of a download that streams instead:
 // connection, credential or signing.
-func (l *Links) Sign(ctx context.Context, it items.Item, disposition, requestHost string) (link blob.Link, declined string) {
+func (l *Links) Sign(ctx context.Context, it items.Item, disposition, requestHost string) (link object.Link, declined string) {
 	copies := it.Copies
 	if !it.CopiesRead {
 		if l.o.Copies == nil {
-			return blob.Link{}, DeclinedConnection
+			return object.Link{}, DeclinedConnection
 		}
 		var err error
 		if copies, err = l.o.Copies(ctx, it.Digest); err != nil {
-			return blob.Link{}, DeclinedConnection
+			return object.Link{}, DeclinedConnection
 		}
 	}
 	if l.o.Connections == nil {
-		return blob.Link{}, DeclinedConnection
+		return object.Link{}, DeclinedConnection
 	}
 	set := l.Settings()
 	alias := requestRule(requestHost)
@@ -319,7 +320,7 @@ func (l *Links) Sign(ctx context.Context, it items.Item, disposition, requestHos
 		if _, refused := alias.Refuses(LinkHost(st.PublicAddress, c.Bucket(), c.Config().ForcePathStyle)); refused {
 			continue
 		}
-		opts := blob.PresignOptions{Life: set.LinkLife(), ContentType: it.MediaTypeOrDefault(), ContentDisposition: disposition, CacheControl: CacheControl}
+		opts := object.PresignOptions{Life: set.LinkLife(), ContentType: it.MediaTypeOrDefault(), ContentDisposition: disposition, CacheControl: CacheControl}
 		if a, ok := set.PublicAddresses[c.ID()]; ok {
 			opts.Address = a
 		}
@@ -327,16 +328,16 @@ func (l *Links) Sign(ctx context.Context, it items.Item, disposition, requestHos
 		switch {
 		case err == nil:
 			return link, ""
-		case errors.Is(err, blob.ErrCircuitOpen):
-			return blob.Link{}, DeclinedConnection
-		case errors.Is(err, blob.ErrCredentialExpiring):
-			return blob.Link{}, DeclinedCredential
+		case errors.Is(err, object.ErrCircuitOpen):
+			return object.Link{}, DeclinedConnection
+		case errors.Is(err, object.ErrCredentialExpiring):
+			return object.Link{}, DeclinedCredential
 		default:
 			l.o.Log.Warn("a signed link could not be signed; the download streams", "connection", c.ID(), "error", err)
-			return blob.Link{}, DeclinedSigning
+			return object.Link{}, DeclinedSigning
 		}
 	}
-	return blob.Link{}, DeclinedConnection
+	return object.Link{}, DeclinedConnection
 }
 
 // requestRule is the host rule of the one host a request reached Quader by, without its port; an empty host refuses nothing.

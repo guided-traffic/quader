@@ -8,7 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // TestR_AUTH_047_OnlyAUISessionReachesAConnectedAccount: the caller of a connected-account operation is the request's UI session
@@ -17,33 +17,33 @@ import (
 // HTTP at the integration tier; a CI token here, where it costs no CI exchange.
 func TestR_AUTH_047_OnlyAUISessionReachesAConnectedAccount(t *testing.T) {
 	cookie := session.NewSecret()
-	request := func(p httpserver.Principal, withCookie bool) *http.Request {
+	request := func(p httpcaller.Principal, withCookie bool) *http.Request {
 		r := httptest.NewRequest(http.MethodGet, "/api/v1/users/me/ci-accounts", nil)
 		if withCookie {
 			r.AddCookie(&http.Cookie{Name: session.CookieSession, Value: cookie})
 		}
-		return r.WithContext(httpserver.WithPrincipal(r.Context(), p))
+		return r.WithContext(httpcaller.WithPrincipal(r.Context(), p))
 	}
-	user := httpserver.Principal{Kind: httpserver.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "alice"}
+	user := httpcaller.Principal{Kind: httpcaller.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "alice"}
 	sess := user
-	sess.Credential = httpserver.Credential{Method: httpserver.MethodSession, SessionID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20"}
+	sess.Credential = httpcaller.Credential{Method: httpcaller.MethodSession, SessionID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20"}
 	c, err := accountCaller(request(sess, true))
 	if err != nil || c.Cookie != cookie || c.SessionID != sess.Credential.SessionID || c.PrincipalID != user.ID {
 		t.Fatalf("a session's caller = %+v, %v", c, err)
 	}
-	refused := map[string]httpserver.Principal{}
-	for name, cred := range map[string]httpserver.Credential{
-		"personal access token": {Method: httpserver.MethodBearer, TokenID: "t1", TokenType: httpserver.TokenPAT},
-		"CI token":              {Method: httpserver.MethodBearer, TokenID: "t2", TokenType: httpserver.TokenCIT},
-		"basic":                 {Method: httpserver.MethodBasic, TokenID: "t3", TokenType: httpserver.TokenPAT},
+	refused := map[string]httpcaller.Principal{}
+	for name, cred := range map[string]httpcaller.Credential{
+		"personal access token": {Method: httpcaller.MethodBearer, TokenID: "t1", TokenType: httpcaller.TokenPAT},
+		"CI token":              {Method: httpcaller.MethodBearer, TokenID: "t2", TokenType: httpcaller.TokenCIT},
+		"basic":                 {Method: httpcaller.MethodBasic, TokenID: "t3", TokenType: httpcaller.TokenPAT},
 	} {
 		p := user
 		p.Credential = cred
 		refused[name] = p
 	}
-	sa := httpserver.Principal{
-		Kind: httpserver.KindServiceAccount, ID: "sa", Name: "deployer",
-		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "t4", TokenType: httpserver.TokenSAT},
+	sa := httpcaller.Principal{
+		Kind: httpcaller.KindServiceAccount, ID: "sa", Name: "deployer",
+		Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "t4", TokenType: httpcaller.TokenSAT},
 	}
 	refused["service account's token"] = sa
 	refused["session without its cookie"] = sess

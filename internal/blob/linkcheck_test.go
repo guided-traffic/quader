@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // TestR_STOR_074_TheLinkCheck: the link check passes against a store that honours the three overrides, fails against one that
@@ -55,7 +56,7 @@ func TestR_STOR_074_TheLinkCheck(t *testing.T) {
 		m := blobtest.New()
 		m.SetFault(func(op, _ string) error {
 			if op == "put" {
-				return &blob.StoreError{Op: "PutObject", Kind: blob.KindTransient, Status: 503}
+				return &object.StoreError{Op: "PutObject", Kind: object.KindTransient, Status: 503}
 			}
 			return nil
 		})
@@ -90,10 +91,10 @@ func TestR_STOR_072_TheLinksLife(t *testing.T) {
 	}{
 		{"R-STOR-072 a static key: the life", 60 * time.Second, time.Time{}, 60 * time.Second, nil},
 		{"R-STOR-072 a credential of 30 s bounds a life of 60 s", 60 * time.Second, now.Add(30500 * time.Millisecond), 30 * time.Second, nil},
-		{"R-STOR-072 a credential of 3 s signs no link", 60 * time.Second, now.Add(3 * time.Second), 0, blob.ErrCredentialExpiring},
+		{"R-STOR-072 a credential of 3 s signs no link", 60 * time.Second, now.Add(3 * time.Second), 0, object.ErrCredentialExpiring},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := blob.LinkLife(now, tc.life, tc.expires)
+			got, err := object.LinkLife(now, tc.life, tc.expires)
 			if got != tc.want || !errors.Is(err, tc.err) {
 				t.Fatalf("%s, %v", got, err)
 			}
@@ -102,7 +103,7 @@ func TestR_STOR_072_TheLinksLife(t *testing.T) {
 	m := blobtest.New()
 	m.Set("k", []byte("x"), now)
 	m.SetCredentialExpiry(time.Now().Add(3 * time.Second))
-	if _, err := m.Presign(context.Background(), "k", blob.PresignOptions{Life: time.Minute}); !errors.Is(err, blob.ErrCredentialExpiring) {
+	if _, err := m.Presign(context.Background(), "k", object.PresignOptions{Life: time.Minute}); !errors.Is(err, object.ErrCredentialExpiring) {
 		t.Fatalf("the in-memory store signed with a credential of 3 s: %v", err)
 	}
 }

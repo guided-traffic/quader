@@ -23,7 +23,7 @@ import (
 )
 
 // RecentTokens is the throttle-exemption marker store of R-AUTH-038
-// (cluster.TokenSeen). A marker lets a throttled address validate a credential;
+// (kv.TokenSeen). A marker lets a throttled address validate a credential;
 // it never authenticates anyone.
 type RecentTokens interface {
 	// Mark records a credential validated from PostgreSQL.

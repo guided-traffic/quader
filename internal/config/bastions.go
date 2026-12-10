@@ -68,7 +68,7 @@ type BastionsDownloads struct {
 
 // DownloadEventsPerUnit is the size of the unit a batch of download events is charged in (Q-BAS-117): the shared
 // counter takes one INCR per unit, and a unit of 100 events keeps the largest batch (10,000 events) within
-// cluster.MaxTakeUnits.
+// kv.MaxTakeUnits.
 const DownloadEventsPerUnit = 100
 
 // Units returns the units a batch of events is charged: the events rounded up to whole units.

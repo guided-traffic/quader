@@ -23,7 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/secrets"
 )
@@ -241,18 +241,18 @@ func TestR_BAS_052_TheCheckPresentsARegistryTokenBelowTheRegistryRoot(t *testing
 	stage := auth.New(auth.Options{Tokens: store, Registry: signer, Principals: noPrincipals{}, Now: func() time.Time { return now }})
 	rules := auth.EndpointRules{Name: "default", TokenTypes: []token.Type{token.TypePAT}}
 	var paths []string
-	cs := newCheckSetup(t, func(r *http.Request) (httpserver.Principal, error) {
+	cs := newCheckSetup(t, func(r *http.Request) (httpcaller.Principal, error) {
 		paths = append(paths, r.URL.Path)
 		res, err := stage.Authenticate(r, rules)
 		if err != nil {
-			return httpserver.Principal{}, err
+			return httpcaller.Principal{}, err
 		}
-		p := httpserver.Principal{
-			Kind: httpserver.KindUser, ID: res.Principal.ID, Name: res.Principal.Name,
-			Credential: httpserver.Credential{Method: httpserver.AuthMethod(res.Credential.Method), TokenID: res.Credential.TokenID, ExpiresAt: res.Credential.ExpiresAt},
+		p := httpcaller.Principal{
+			Kind: httpcaller.KindUser, ID: res.Principal.ID, Name: res.Principal.Name,
+			Credential: httpcaller.Credential{Method: httpcaller.AuthMethod(res.Credential.Method), TokenID: res.Credential.TokenID, ExpiresAt: res.Credential.ExpiresAt},
 		}
 		if res.Credential.Registry != nil {
-			p.Credential.Registry = &httpserver.RegistryGrant{}
+			p.Credential.Registry = &httpcaller.RegistryGrant{}
 		}
 		return p, nil
 	})

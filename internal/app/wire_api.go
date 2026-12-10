@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/scrub"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/filelinks"
 	debdata "github.com/guided-traffic/quader/internal/formatdata/deb"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
@@ -50,7 +51,7 @@ func (a *App) wireLimits(ctx context.Context, in infra, dla downloadLimitsArea) 
 		get := count.Get
 		dla.share.Store(&get)
 	}
-	ls, err := cluster.NewLimiterSet(cluster.LimiterOptions{Valkey: in.vk, Registry: a.tele.metrics.Registry(), LiveReplicas: count.Get})
+	ls, err := kv.NewLimiterSet(kv.LimiterOptions{Valkey: in.vk, Registry: a.tele.metrics.Registry(), LiveReplicas: count.Get})
 	if err != nil {
 		return limitsArea{}, err
 	}
@@ -64,17 +65,17 @@ func (a *App) wireLimits(ctx context.Context, in infra, dla downloadLimitsArea) 
 	dl := a.cfg.Bastions.Downloads
 	return limitsArea{
 		set: ls, replicas: count, ciAddress: ciAddress, ciSubject: ciSubject,
-		bastionEvents: ls.NewLimiter(LimiterBastionDownloadEvents, cluster.ScopeCluster, dl.LimiterRate(), dl.LimiterBurst()),
-		failures:      ls.NewLimiter("auth.credential_failures", cluster.ScopeCluster, float64(n)/60, n),
-		flowStarts:    ls.NewLimiter("auth.flow_starts", cluster.ScopeCluster, float64(s)/60, s),
+		bastionEvents: ls.NewLimiter(LimiterBastionDownloadEvents, kv.ScopeCluster, dl.LimiterRate(), dl.LimiterBurst()),
+		failures:      ls.NewLimiter("auth.credential_failures", kv.ScopeCluster, float64(n)/60, n),
+		flowStarts:    ls.NewLimiter("auth.flow_starts", kv.ScopeCluster, float64(s)/60, s),
 		// the revocation by value counts at the same rate in a bucket of its own, so it never spends the sign-in's (R-AUTH-038)
-		tokenRevocations: ls.NewLimiter("auth.token_revocations", cluster.ScopeCluster, float64(s)/60, s),
+		tokenRevocations: ls.NewLimiter("auth.token_revocations", kv.ScopeCluster, float64(s)/60, s),
 		// the login's callback counts in a bucket of its own, so it never spends the count its start took (R-AUTH-038)
-		flowCallbacks: ls.NewLimiter("auth.flow_callbacks", cluster.ScopeCluster, float64(s)/60, s),
+		flowCallbacks: ls.NewLimiter("auth.flow_callbacks", kv.ScopeCluster, float64(s)/60, s),
 		// wrong user codes of the device grant per user, in a window of auth.cli_login.ttl (R-AUTH-036, R-AUTH-038)
-		deviceCodes: ls.NewLimiter("auth.device_code_failures", cluster.ScopeCluster,
+		deviceCodes: ls.NewLimiter("auth.device_code_failures", kv.ScopeCluster,
 			float64(d)/a.cfg.Auth.CLILogin.TTL.Seconds(), d),
-		upstreamTests: ls.NewLimiter(v1.LimiterUpstreamTests, cluster.ScopeCluster,
+		upstreamTests: ls.NewLimiter(v1.LimiterUpstreamTests, kv.ScopeCluster,
 			float64(v1.UpstreamTestsPerHour)/3600, v1.UpstreamTestsBurst),
 	}, nil
 }

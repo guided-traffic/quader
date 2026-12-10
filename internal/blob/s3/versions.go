@@ -25,11 +25,11 @@ func (c *Client) ListVersions(ctx context.Context, key string) ([]ObjectVersion,
 	var out []ObjectVersion
 	var keyMarker, versionMarker *string
 	for {
-		page, err := c.api.ListObjectVersions(ctx, &awss3.ListObjectVersionsInput{
-			Bucket: &c.bucket, Prefix: &key, KeyMarker: keyMarker, VersionIdMarker: versionMarker,
+		page, err := c.API.ListObjectVersions(ctx, &awss3.ListObjectVersionsInput{
+			Bucket: &c.Bucket, Prefix: &key, KeyMarker: keyMarker, VersionIdMarker: versionMarker,
 		})
 		if err != nil {
-			return nil, mapError(ctx, "ListObjectVersions", key, err)
+			return nil, MapError(ctx, "ListObjectVersions", key, err)
 		}
 		for _, v := range page.Versions {
 			if aws.ToString(v.Key) == key {
@@ -51,9 +51,9 @@ func (c *Client) ListVersions(ctx context.Context, key string) ([]ObjectVersion,
 // DeleteVersion removes one version of a key for good; for a delete marker that makes the object below it visible again. It
 // needs s3:DeleteObjectVersion, which the runtime credential deliberately lacks (R-HA-023).
 func (c *Client) DeleteVersion(ctx context.Context, key, versionID string) error {
-	_, err := c.api.DeleteObject(ctx, &awss3.DeleteObjectInput{Bucket: &c.bucket, Key: &key, VersionId: &versionID})
+	_, err := c.API.DeleteObject(ctx, &awss3.DeleteObjectInput{Bucket: &c.Bucket, Key: &key, VersionId: &versionID})
 	if err != nil {
-		return mapError(ctx, "DeleteObject", key, err)
+		return MapError(ctx, "DeleteObject", key, err)
 	}
 	return nil
 }

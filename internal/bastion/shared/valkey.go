@@ -15,7 +15,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/bastion/cache"
 	"github.com/guided-traffic/quader/internal/bastion/metrics"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -61,8 +61,8 @@ func Open(ctx context.Context, o Options) (*State, io.Closer, error) {
 	if o.Signer == nil {
 		return nil, nil, ErrNoSigner
 	}
-	v, err := cluster.NewValkey(ctx, o.Valkey.Valkey(), o.Instance, "bastion", o.Log, o.Registry,
-		cluster.WithoutKeyspace(), cluster.WithMarkRefusal())
+	v, err := kv.NewValkey(ctx, o.Valkey.Valkey(), o.Instance, "bastion", o.Log, o.Registry,
+		kv.WithoutKeyspace(), kv.WithMarkRefusal())
 	if err != nil {
 		return nil, nil, fmt.Errorf("shared: valkey: %w", err)
 	}
@@ -140,31 +140,31 @@ func (o Options) withDefaults() Options {
 	return o
 }
 
-// New builds the Valkey state on a client made with cluster.WithoutKeyspace. Open is the usual way; tests
+// New builds the Valkey state on a client made with kv.WithoutKeyspace. Open is the usual way; tests
 // that own the client call New.
-func New(v *cluster.Valkey, o Options) (*State, error) {
+func New(v *kv.Valkey, o Options) (*State, error) {
 	o = o.withDefaults()
 	if o.Signer == nil {
 		return nil, ErrNoSigner
 	}
-	set, err := cluster.NewLimiterSet(cluster.LimiterOptions{
+	set, err := kv.NewLimiterSet(kv.LimiterOptions{
 		Valkey: v, Registry: o.Registry, LiveReplicas: func() int { return o.Replicas }, Now: o.Now,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("shared: %w", err)
 	}
-	store := cluster.NewBastionStore(v)
+	store := kv.NewBastionStore(v)
 	lim := &valkeyLimiter{set: set, local: newLocal(o.Replicas, o.Now), replicas: o.Replicas, limiters: map[string]*limiterEntry{}}
 	return &State{
 		Limiter:   lim,
-		Blocks:    newValkeyBlocks(store, cluster.MarkBlock, o.Now),
-		Timeouts:  newValkeyBlocks(store, cluster.MarkTimeout, o.Now),
-		Flights:   valkeyFlights{lock: cluster.NewFlightLock(v, cluster.FlightLockOptions{Registerer: o.Registry, InstanceUID: o.Instance})},
+		Blocks:    newValkeyBlocks(store, kv.MarkBlock, o.Now),
+		Timeouts:  newValkeyBlocks(store, kv.MarkTimeout, o.Now),
+		Flights:   valkeyFlights{lock: kv.NewFlightLock(v, kv.FlightLockOptions{Registerer: o.Registry, InstanceUID: o.Instance})},
 		Sweep:     valkeySweep{store: store},
 		Catalogue: valkeyCatalogue{store: store},
 		Answers:   &valkeyAnswers{store: store, signer: o.Signer, m: o.Metrics, log: o.Log},
-		Bytes:     &valkeyBytes{store: store, family: cluster.CountersThroughput, local: newLocalBytes(o.Replicas, o.Now)},
-		Budget:    &valkeyBytes{store: store, family: cluster.CountersBudget, local: newLocalBytes(o.Replicas, o.Now)},
+		Bytes:     &valkeyBytes{store: store, family: kv.CountersThroughput, local: newLocalBytes(o.Replicas, o.Now)},
+		Budget:    &valkeyBytes{store: store, family: kv.CountersBudget, local: newLocalBytes(o.Replicas, o.Now)},
 		Shared:    v.Available,
 		sharing: func() Sharing {
 			switch {
@@ -182,7 +182,7 @@ func New(v *cluster.Valkey, o Options) (*State, error) {
 // Allow is the limiter's own Take, whose fallback divides the rate and the burst by the replicas; the counters
 // of Add and Count fall back to the local sliding window, scaled by the replicas.
 type valkeyLimiter struct {
-	set      *cluster.LimiterSet
+	set      *kv.LimiterSet
 	local    *local
 	replicas int
 
@@ -191,7 +191,7 @@ type valkeyLimiter struct {
 }
 
 type limiterEntry struct {
-	l      *cluster.Limiter
+	l      *kv.Limiter
 	window time.Duration // the window of a counter, or 0 for a token bucket
 	rate   Rate
 }
@@ -200,25 +200,25 @@ func (v *valkeyLimiter) Replicas() int { return v.replicas }
 
 // entry returns the cluster limiter of a name, creating it on first use. The figures of a name change with the Bastion's
 // configuration (R-BAS-093): a call with other parameters than the name holds replaces its limiter under the same name
-// (cluster.LimiterSet.SetLimiter, Q-BAS-449), so the counters of an unchanged window go on and those of another window start
+// (kv.LimiterSet.SetLimiter, Q-BAS-449), so the counters of an unchanged window go on and those of another window start
 // empty.
-func (v *valkeyLimiter) entry(name string, window time.Duration, rate Rate) *cluster.Limiter {
+func (v *valkeyLimiter) entry(name string, window time.Duration, rate Rate) *kv.Limiter {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if e, ok := v.limiters[name]; ok && e.window == window && e.rate == rate {
 		return e.l
 	}
-	var l *cluster.Limiter
+	var l *kv.Limiter
 	if window > 0 {
 		// Only the window matters to a counter: burst over rate is the window. A burst of the window's
 		// milliseconds at a rate of 1,000 a second makes it exactly the window (a quotient of 1000 and the
 		// seconds would lose a millisecond to the rounding and misalign the windows with the clock).
-		l = v.set.SetLimiter(name, cluster.ScopeCluster, 1000, int(window.Milliseconds()))
+		l = v.set.SetLimiter(name, kv.ScopeCluster, 1000, int(window.Milliseconds()))
 	} else {
 		// A bucket whose burst would take longer than the longest window of the limiters to refill holds the burst of that
 		// window: the limiters of R-ARCH-034 count in windows of at most 12 hours.
 		burst := min(rate.Burst, max(int(rate.PerSecond*MaxWindow.Seconds()), 1))
-		l = v.set.SetLimiter(name, cluster.ScopeCluster, rate.PerSecond, burst)
+		l = v.set.SetLimiter(name, kv.ScopeCluster, rate.PerSecond, burst)
 	}
 	v.limiters[name] = &limiterEntry{l: l, window: window, rate: rate}
 	return l
@@ -285,13 +285,13 @@ func (v *valkeyLimiter) Count(ctx context.Context, name, key string, window time
 // The record in Valkey is "<level>:<until in Unix ms>"; the key's own expiry is the remaining duration. Until
 // comes from the record, not from the key's TTL, so the clock of the state decides (the tests inject one).
 type valkeyBlocks struct {
-	store *cluster.BastionStore
-	kind  cluster.MarkKind
+	store *kv.BastionStore
+	kind  kv.MarkKind
 	now   func() time.Time
 	mem   *memBlocks
 }
 
-func newValkeyBlocks(store *cluster.BastionStore, kind cluster.MarkKind, now func() time.Time) *valkeyBlocks {
+func newValkeyBlocks(store *kv.BastionStore, kind kv.MarkKind, now func() time.Time) *valkeyBlocks {
 	return &valkeyBlocks{store: store, kind: kind, now: now, mem: newMemBlocks(now)}
 }
 
@@ -335,8 +335,8 @@ func (b *valkeyBlocks) Set(ctx context.Context, addr string, d time.Duration, le
 	_ = b.mem.Set(ctx, addr, d, level)
 	now := b.now()
 	err := b.store.Mark(ctx, b.kind, addr, encodeRecord(level, now.Add(d)), d)
-	if b.kind == cluster.MarkBlock {
-		err = errors.Join(err, b.store.Mark(ctx, cluster.MarkLevel, addr, encodeRecord(level, now), MaxLevelAge))
+	if b.kind == kv.MarkBlock {
+		err = errors.Join(err, b.store.Mark(ctx, kv.MarkLevel, addr, encodeRecord(level, now), MaxLevelAge))
 	}
 	return err
 }
@@ -344,7 +344,7 @@ func (b *valkeyBlocks) Set(ctx context.Context, addr string, d time.Duration, le
 // Level implements [BlockList].
 func (b *valkeyBlocks) Level(ctx context.Context, addr string) (int, error) {
 	lv, _ := b.mem.Level(ctx, addr)
-	val, found, err := b.store.Marked(ctx, cluster.MarkLevel, addr)
+	val, found, err := b.store.Marked(ctx, kv.MarkLevel, addr)
 	if err != nil || !found {
 		return lv, nil //nolint:nilerr // see Blocked
 	}
@@ -360,11 +360,11 @@ func (b *valkeyBlocks) Level(ctx context.Context, addr string) (int, error) {
 func (b *valkeyBlocks) Size(ctx context.Context) (int, error) { return b.mem.Size(ctx) }
 
 // valkeyFlights is the fetch lock in Valkey.
-type valkeyFlights struct{ lock cluster.FlightLock }
+type valkeyFlights struct{ lock kv.FlightLock }
 
 // TryAcquire implements [FlightLock].
 func (f valkeyFlights) TryAcquire(ctx context.Context, keyHash string) (bool, func(), error) {
-	key, err := cluster.FlightKeyFromHash(keyHash)
+	key, err := kv.FlightKeyFromHash(keyHash)
 	if err != nil {
 		return true, func() {}, err
 	}
@@ -375,11 +375,11 @@ func (f valkeyFlights) TryAcquire(ctx context.Context, keyHash string) (bool, fu
 	if !ok {
 		return false, func() {}, nil
 	}
-	return true, func() { _ = hold.Release(context.WithoutCancel(ctx), cluster.OutcomeStored, "") }, nil
+	return true, func() { _ = hold.Release(context.WithoutCancel(ctx), kv.OutcomeStored, "") }, nil
 }
 
 // valkeySweep is the sweep lease in Valkey.
-type valkeySweep struct{ store *cluster.BastionStore }
+type valkeySweep struct{ store *kv.BastionStore }
 
 // TryAcquire implements [SweepLease]. A lease that cannot be asked about is held: every replica sweeps.
 func (s valkeySweep) TryAcquire(ctx context.Context, ttl time.Duration) (bool, func(), error) {
@@ -391,7 +391,7 @@ func (s valkeySweep) TryAcquire(ctx context.Context, ttl time.Duration) (bool, f
 }
 
 // valkeyCatalogue is the lease of the public catalogue's sync in Valkey (R-BAS-109).
-type valkeyCatalogue struct{ store *cluster.BastionStore }
+type valkeyCatalogue struct{ store *kv.BastionStore }
 
 // TryAcquire implements [SweepLease]. A lease that cannot be asked about is held: every replica syncs, which is safe because the
 // documents are content-addressed and the state record is one object (Q-BAS-371).
@@ -405,7 +405,7 @@ func (c valkeyCatalogue) TryAcquire(ctx context.Context, ttl time.Duration) (boo
 
 // valkeyAnswers is the [AnswerStore] in Valkey: signed on Put, verified on Get.
 type valkeyAnswers struct {
-	store  *cluster.BastionStore
+	store  *kv.BastionStore
 	signer *cache.Signer
 	m      *metrics.Metrics
 	log    *slog.Logger

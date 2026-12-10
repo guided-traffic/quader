@@ -15,6 +15,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/observability"
@@ -138,16 +139,16 @@ type waitingParts struct {
 	deadline atomic.Int64
 }
 
-func (w *waitingParts) UploadPart(ctx context.Context, key, id string, n int, body io.ReadSeeker, size int64, sum blob.Checksum) (blob.Part, error) {
+func (w *waitingParts) UploadPart(ctx context.Context, key, id string, n int, body io.ReadSeeker, size int64, sum object.Checksum) (object.Part, error) {
 	w.calls.Add(1)
 	dl, ok := ctx.Deadline()
 	if !ok {
 		w.deadline.Store(-1)
-		return blob.Part{}, errors.New("the part upload's context has no deadline")
+		return object.Part{}, errors.New("the part upload's context has no deadline")
 	}
 	w.deadline.Store(int64(time.Until(dl)))
 	<-ctx.Done()
-	return blob.Part{}, ctx.Err()
+	return object.Part{}, ctx.Err()
 }
 
 func TestR_STOR_011_APartUploadCannotOutliveItsClaim(t *testing.T) {

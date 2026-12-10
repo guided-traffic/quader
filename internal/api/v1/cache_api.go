@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"time"
 
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -305,7 +306,7 @@ func (s *Server) enqueueCacheDelete(ctx context.Context, r *http.Request, tx met
 	if !ok {
 		return Outcome{}, errors.New("the cache deletion needs a transaction of internal/meta/postgres")
 	}
-	actor := ActorFrom(httpserver.PrincipalFrom(ctx))
+	actor := ActorFrom(httpcaller.PrincipalFrom(ctx))
 	res, err := s.o.API.Queue.Enqueue(ctx, tx, jobs.EnqueueSpec{
 		Kind: remotecache.DeleteKind, DedupKey: remotecache.DeleteKey(repo.NumericID()),
 		Args:       remotecache.DeleteArgs{RepoID: repo.NumericID(), Key: repo.Name.String(), Actor: actor},

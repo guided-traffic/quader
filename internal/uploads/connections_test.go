@@ -17,6 +17,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -47,7 +48,7 @@ func (c *testClock) advance(d time.Duration) { c.mu.Lock(); c.t = c.t.Add(d); c.
 
 // unavailable is a fault that answers every call with a transient 503.
 func unavailable(op, key string) error {
-	return &blob.StoreError{Op: op, Key: key, Code: "SlowDown", Status: 503, Kind: blob.KindTransient}
+	return &object.StoreError{Op: op, Key: key, Code: "SlowDown", Status: 503, Kind: object.KindTransient}
 }
 
 func newTwoConns(t *testing.T) *twoConns {

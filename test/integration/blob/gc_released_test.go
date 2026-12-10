@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -112,7 +113,7 @@ func TestR_STOR_057_AReleasedCopyIsDeletedWhenItsConnectionAnswersAgain(t *testi
 				mu.Lock()
 				deletes++
 				mu.Unlock()
-				return &blob.StoreError{Op: "DeleteObject", Key: k, Code: "AccessDenied", Status: 403, Kind: blob.KindConfig}
+				return &object.StoreError{Op: "DeleteObject", Key: k, Code: "AccessDenied", Status: 403, Kind: object.KindConfig}
 			}
 			return nil
 		})
@@ -202,7 +203,7 @@ func refuse(s *blobtest.Store, k string) func() int {
 			mu.Lock()
 			n++
 			mu.Unlock()
-			return &blob.StoreError{Op: "DeleteObject", Key: k, Code: "AccessDenied", Status: 403, Kind: blob.KindConfig}
+			return &object.StoreError{Op: "DeleteObject", Key: k, Code: "AccessDenied", Status: 403, Kind: object.KindConfig}
 		}
 		return nil
 	})

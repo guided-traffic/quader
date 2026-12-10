@@ -11,6 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -254,7 +255,7 @@ func TestCommitProtocol(t *testing.T) {
 		f := newFixture(t, nil)
 		f.mem.SetFault(func(op, _ string) error {
 			if op == "put" {
-				return &blob.StoreError{Op: "PutObject", Status: 503, Kind: blob.KindTransient}
+				return &object.StoreError{Op: "PutObject", Status: 503, Kind: object.KindTransient}
 			}
 			return nil
 		})
@@ -320,7 +321,7 @@ func TestTransfer(t *testing.T) {
 		var n atomic.Int32
 		f.mem.SetFault(func(op, _ string) error {
 			if op == "upload_part" && n.Add(1) == 2 {
-				return &blob.StoreError{Op: "UploadPart", Status: 500, Kind: blob.KindTransient}
+				return &object.StoreError{Op: "UploadPart", Status: 500, Kind: object.KindTransient}
 			}
 			return nil
 		})
@@ -352,7 +353,7 @@ func TestTransfer(t *testing.T) {
 		f := newFixture(t, multipart)
 		f.mem.SetFault(func(op, _ string) error {
 			if op == "complete_multipart" {
-				return &blob.StoreError{Op: "CompleteMultipartUpload", Status: 500, Kind: blob.KindTransient}
+				return &object.StoreError{Op: "CompleteMultipartUpload", Status: 500, Kind: object.KindTransient}
 			}
 			return nil
 		})

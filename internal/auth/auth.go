@@ -13,7 +13,7 @@ import (
 )
 
 // Method is the credential source that proved the principal (R-AUTH-001). The
-// values match httpserver.AuthMethod. The stage evaluates only the first source
+// values match caller.AuthMethod. The stage evaluates only the first source
 // present, in this order: [MethodAPIKey] (on the routes of
 // [EndpointRules.APIKeyRoute] only), then the Authorization header
 // ([MethodBearer], [MethodBasic], or [MethodGalaxyToken] on the routes of

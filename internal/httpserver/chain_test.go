@@ -16,6 +16,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/tlsfiles/tlstest"
 )
 
@@ -77,9 +78,9 @@ func TestMiddlewareOrder(t *testing.T) {
 			MaxInFlight: 1,
 			Resolver:    res,
 			Annotate:    func(*http.Request, RequestInfo) { rec.add("addr") },
-			Authenticate: func(*http.Request) (Principal, error) {
+			Authenticate: func(*http.Request) (caller.Principal, error) {
 				rec.add("auth")
-				return Principal{Anonymous: true}, nil
+				return caller.Principal{Anonymous: true}, nil
 			},
 			RateLimit: stage("ratelimit", &rec),
 		}
@@ -252,11 +253,11 @@ func TestIdentificationHeaders(t *testing.T) {
 
 	t.Run("R-OPS-002 X-Quader-Replica follows server.replica_header", func(t *testing.T) {
 		router := newTestRouter("GET /x", func(http.ResponseWriter, *http.Request) {})
-		authed := func(r *http.Request) (Principal, error) {
+		authed := func(r *http.Request) (caller.Principal, error) {
 			if r.Header.Get("Authorization") != "" {
-				return Principal{Name: "alice"}, nil
+				return caller.Principal{Name: "alice"}, nil
 			}
-			return Principal{Anonymous: true}, nil
+			return caller.Principal{Anonymous: true}, nil
 		}
 		cases := []struct {
 			mode        string
@@ -305,8 +306,8 @@ func TestAuthenticationStage(t *testing.T) {
 	t.Run("R-ARCH-005 a credential that is present but invalid answers 401 before the handler", func(t *testing.T) {
 		called := false
 		router := newTestRouter("GET /x", func(http.ResponseWriter, *http.Request) { called = true })
-		h := Chain{Router: router, Authenticate: func(*http.Request) (Principal, error) {
-			return Principal{}, errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "The credential is not valid.", errs.WithChallenge("Bearer"))
+		h := Chain{Router: router, Authenticate: func(*http.Request) (caller.Principal, error) {
+			return caller.Principal{}, errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "The credential is not valid.", errs.WithChallenge("Bearer"))
 		}}.Handler()
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", "/x", nil))
@@ -318,15 +319,15 @@ func TestAuthenticationStage(t *testing.T) {
 	t.Run("R-ARCH-005 the handler sees the principal and the resolved request info", func(t *testing.T) {
 		res, _ := NewResolver(nil, "https://quader.example.com", nil)
 		router := newTestRouter("GET /x", func(w http.ResponseWriter, r *http.Request) {
-			if p := PrincipalFrom(r.Context()); p.Name != "alice" {
+			if p := caller.PrincipalFrom(r.Context()); p.Name != "alice" {
 				t.Errorf("principal = %+v", p)
 			}
 			if i := InfoFrom(r.Context()); i.BaseURL != "https://quader.example.com" || i.Client.String() != "192.0.2.1" {
 				t.Errorf("info = %+v", i)
 			}
 		})
-		h := Chain{Router: router, Resolver: res, Authenticate: func(*http.Request) (Principal, error) {
-			return Principal{Name: "alice"}, nil
+		h := Chain{Router: router, Resolver: res, Authenticate: func(*http.Request) (caller.Principal, error) {
+			return caller.Principal{Name: "alice"}, nil
 		}}.Handler()
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/x", nil)) // httptest peer is 192.0.2.1
 	})
@@ -334,10 +335,10 @@ func TestAuthenticationStage(t *testing.T) {
 	t.Run("R-ARCH-034 the request info carries the time the chain received the request, before authentication", func(t *testing.T) {
 		var authAt, received time.Time
 		router := newTestRouter("GET /x", func(_ http.ResponseWriter, r *http.Request) { received = InfoFrom(r.Context()).Received })
-		h := Chain{Router: router, Authenticate: func(*http.Request) (Principal, error) {
+		h := Chain{Router: router, Authenticate: func(*http.Request) (caller.Principal, error) {
 			authAt = time.Now()
 			time.Sleep(20 * time.Millisecond) // a token lookup that waits for the database
-			return Principal{Name: "alice"}, nil
+			return caller.Principal{Name: "alice"}, nil
 		}}.Handler()
 		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/x", nil))
 		if received.IsZero() || received.After(authAt) {

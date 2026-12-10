@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/observability"
@@ -23,7 +24,7 @@ func TestGuardBreaker(t *testing.T) {
 	now := time.Now()
 	clock := func() time.Time { return now }
 	fail5xx := func(op, _ string) error {
-		return &blob.StoreError{Op: op, Status: 503, Code: "SlowDown", Kind: blob.KindTransient}
+		return &object.StoreError{Op: op, Status: 503, Code: "SlowDown", Kind: object.KindTransient}
 	}
 
 	newGuard := func(t *testing.T) (*blob.Guard, *blobtest.Store, *observability.Metrics) {
@@ -40,12 +41,12 @@ func TestGuardBreaker(t *testing.T) {
 		g, mem, m := newGuard(t)
 		mem.SetFault(fail5xx)
 		for i := 0; i < 5; i++ {
-			if err := head(g); !blob.IsTransient(err) {
+			if err := head(g); !object.IsTransient(err) {
 				t.Fatalf("call %d: %v", i, err)
 			}
 		}
 		before := mem.Count("head")
-		if err := head(g); !errors.Is(err, blob.ErrCircuitOpen) {
+		if err := head(g); !errors.Is(err, object.ErrCircuitOpen) {
 			t.Fatalf("sixth call: %v", err)
 		}
 		if mem.Count("head") != before || !g.Open() {
@@ -85,7 +86,7 @@ func TestGuardBreaker(t *testing.T) {
 		// A deadline inside the transport arrives as a transient store error and counts.
 		g3, mem3, _ := newGuard(t)
 		mem3.SetFault(func(op, _ string) error {
-			return &blob.StoreError{Op: op, Kind: blob.KindTransient, Err: context.DeadlineExceeded}
+			return &object.StoreError{Op: op, Kind: object.KindTransient, Err: context.DeadlineExceeded}
 		})
 		for i := 0; i < 5; i++ {
 			_ = head(g3)
@@ -97,7 +98,7 @@ func TestGuardBreaker(t *testing.T) {
 	t.Run("R-STOR-033 404 and other 4xx answers do not count as failures", func(t *testing.T) {
 		now = time.Now()
 		g, mem, _ := newGuard(t)
-		mem.SetFault(func(op, _ string) error { return &blob.StoreError{Op: op, Status: 403, Kind: blob.KindConfig} })
+		mem.SetFault(func(op, _ string) error { return &object.StoreError{Op: op, Status: 403, Kind: object.KindConfig} })
 		for i := 0; i < 20; i++ {
 			_ = head(g)
 		}
@@ -106,7 +107,7 @@ func TestGuardBreaker(t *testing.T) {
 		}
 		mem.SetFault(nil)
 		for i := 0; i < 20; i++ {
-			if err := head(g); !errors.Is(err, blob.ErrNotFound) {
+			if err := head(g); !errors.Is(err, object.ErrNotFound) {
 				t.Fatal(err)
 			}
 		}
@@ -123,15 +124,15 @@ func TestGuardBreaker(t *testing.T) {
 			g := blob.NewGuard(mem, cfg, blob.WithGuardClock(clock), blob.WithGuardMetrics(blob.NewMetrics(m)),
 				blob.WithGuardLogger(slog.New(slog.NewTextHandler(&logs, nil)), "static"))
 			mem.SetFault(func(op, _ string) error {
-				return &blob.StoreError{Op: op, Status: 403, Code: code, Kind: blob.KindConfig, Err: errors.New("the key AKIDSECRETKEY is rejected")}
+				return &object.StoreError{Op: op, Status: 403, Code: code, Kind: object.KindConfig, Err: errors.New("the key AKIDSECRETKEY is rejected")}
 			})
 			for i := 0; i < 5; i++ {
-				if err := head(g); !blob.IsConfig(err) {
+				if err := head(g); !object.IsConfig(err) {
 					t.Fatalf("%s call %d: %v", code, i, err)
 				}
 			}
 			before := mem.Count("head")
-			if err := head(g); !errors.Is(err, blob.ErrCircuitOpen) || mem.Count("head") != before || !g.Open() {
+			if err := head(g); !errors.Is(err, object.ErrCircuitOpen) || mem.Count("head") != before || !g.Open() {
 				t.Fatalf("%s: the sixth call did not fail fast on an open circuit: %v", code, err)
 			}
 			if v := gauge(t, m, "quader_storage_s3_circuit_open"); v != 1 {
@@ -151,7 +152,7 @@ func TestGuardBreaker(t *testing.T) {
 		g, mem, _ := newGuard(t)
 		for _, code := range []string{"AccessDenied", "NoSuchBucket"} {
 			mem.SetFault(func(op, _ string) error {
-				return &blob.StoreError{Op: op, Status: 403, Code: code, Kind: blob.KindConfig}
+				return &object.StoreError{Op: op, Status: 403, Code: code, Kind: object.KindConfig}
 			})
 			for i := 0; i < 20; i++ {
 				_ = head(g)
@@ -185,7 +186,7 @@ func TestGuardBreaker(t *testing.T) {
 		}
 		now = now.Add(11 * time.Second)
 		mem.SetFault(nil)
-		if err := head(g); !errors.Is(err, blob.ErrNotFound) {
+		if err := head(g); !errors.Is(err, object.ErrNotFound) {
 			t.Fatalf("probe: %v", err)
 		}
 		if g.Open() || gauge(t, m, "quader_storage_s3_circuit_open") != 0 {
@@ -200,10 +201,10 @@ func TestGuardBreaker(t *testing.T) {
 			_ = head(g)
 		}
 		now = now.Add(11 * time.Second)
-		if err := head(g); !blob.IsTransient(err) {
+		if err := head(g); !object.IsTransient(err) {
 			t.Fatalf("probe: %v", err)
 		}
-		if err := head(g); !errors.Is(err, blob.ErrCircuitOpen) {
+		if err := head(g); !errors.Is(err, object.ErrCircuitOpen) {
 			t.Fatalf("after the failed probe: %v", err)
 		}
 	})
@@ -222,7 +223,7 @@ func TestGuardBreaker(t *testing.T) {
 		now = time.Now()
 		g, _, m := newGuard(t)
 		data := []byte("hello world")
-		if err := g.Put(context.Background(), "k", bytes.NewReader(data), int64(len(data)), blob.Checksum{}, nil); err != nil {
+		if err := g.Put(context.Background(), "k", bytes.NewReader(data), int64(len(data)), object.Checksum{}, nil); err != nil {
 			t.Fatal(err)
 		}
 		body, _, err := g.Get(context.Background(), "k", nil)
@@ -250,7 +251,7 @@ func TestGuardBreaker(t *testing.T) {
 // and at least five, and an upload that waits for "100 Continue" is refused before its body.
 func TestGuardRejecting(t *testing.T) {
 	fail := func(op, _ string) error {
-		return &blob.StoreError{Op: op, Status: 503, Code: "SlowDown", Kind: blob.KindTransient}
+		return &object.StoreError{Op: op, Status: 503, Code: "SlowDown", Kind: object.KindTransient}
 	}
 	for _, c := range []struct {
 		open time.Duration
@@ -275,7 +276,7 @@ func TestGuardRejecting(t *testing.T) {
 		if !errors.As(blob.MapStoreErr(opening), &e) || e.RetryAfter != c.want {
 			t.Fatalf("the failure that opened the circuit answered with %v, want Retry-After %s", opening, c.want)
 		}
-		if _, err := g.Head(context.Background(), "k"); !errors.Is(err, blob.ErrCircuitOpen) || !errors.As(blob.MapStoreErr(err), &e) || e.RetryAfter != c.want {
+		if _, err := g.Head(context.Background(), "k"); !errors.Is(err, object.ErrCircuitOpen) || !errors.As(blob.MapStoreErr(err), &e) || e.RetryAfter != c.want {
 			t.Fatalf("a call on the open circuit answered %v", err)
 		}
 		now = now.Add(c.open + time.Second)
@@ -289,7 +290,7 @@ func TestGuardRejecting(t *testing.T) {
 // or a cancellation of the caller's own context stays what it is.
 func TestMapStoreErrTransportTimeout(t *testing.T) {
 	var e *errs.Error
-	timeout := &blob.StoreError{Op: "GetObject", Kind: blob.KindTransient, Err: fmt.Errorf("dial tcp 10.96.0.1:9000: i/o timeout: %w", context.DeadlineExceeded)}
+	timeout := &object.StoreError{Op: "GetObject", Kind: object.KindTransient, Err: fmt.Errorf("dial tcp 10.96.0.1:9000: i/o timeout: %w", context.DeadlineExceeded)}
 	if err := blob.MapStoreErr(timeout); !errors.As(err, &e) || e.Kind != errs.Unavailable || e.RetryAfter <= 0 {
 		t.Fatalf("a transport timeout mapped to %v", err)
 	}
@@ -331,7 +332,7 @@ func TestIngestRefusesAnAwaitedBodyWhileTheCircuitIsOpen(t *testing.T) {
 		t.Fatalf("a closed circuit refused an upload: %v", err)
 	}
 	mem.SetFault(func(op, _ string) error {
-		return &blob.StoreError{Op: op, Status: 503, Code: "SlowDown", Kind: blob.KindTransient}
+		return &object.StoreError{Op: op, Status: 503, Code: "SlowDown", Kind: object.KindTransient}
 	})
 	_, _ = g.Head(context.Background(), "k") // opens the circuit
 	var e *errs.Error

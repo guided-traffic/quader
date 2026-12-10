@@ -11,7 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/formats/ansible/docgen"
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -215,7 +215,7 @@ func TestR_ANS_048_AReferenceToAnotherCollectionLinksToItsPageOrToThePublicDocum
 	}
 
 	s := &Server{}
-	if b := s.docsReadOf(httpserver.WithBastion(context.Background(), "edge"), PackageServices{}, nil, "acme.tools", "1.0.0", repository.Repository{}, rows.DocState{}); b.collections != nil {
+	if b := s.docsReadOf(httpcaller.WithBastion(context.Background(), "edge"), PackageServices{}, nil, "acme.tools", "1.0.0", repository.Repository{}, rows.DocState{}); b.collections != nil {
 		t.Error("a Bastion's catalogue looks other collections up")
 	}
 	if m := s.docsReadOf(context.Background(), PackageServices{}, nil, "acme.tools", "1.0.0", repository.Repository{}, rows.DocState{}); m.collections == nil {

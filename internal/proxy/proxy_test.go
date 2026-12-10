@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -440,17 +441,17 @@ func TestClassification(t *testing.T) {
 }
 
 type fakeNegatives struct {
-	entry cluster.NegativeEntry
+	entry kv.NegativeEntry
 	found bool
 	err   error
 	puts  int
 }
 
-func (f *fakeNegatives) Lookup(context.Context, int64, cluster.FlightKey) (cluster.NegativeEntry, bool, error) {
+func (f *fakeNegatives) Lookup(context.Context, int64, kv.FlightKey) (kv.NegativeEntry, bool, error) {
 	return f.entry, f.found, f.err
 }
 
-func (f *fakeNegatives) Record(context.Context, int64, cluster.FlightKey, cluster.NegativeEntry, time.Duration) error {
+func (f *fakeNegatives) Record(context.Context, int64, kv.FlightKey, kv.NegativeEntry, time.Duration) error {
 	f.puts++
 	return f.err
 }
@@ -474,7 +475,7 @@ func TestNegativeReaders(t *testing.T) {
 	now := time.Now()
 	rem := Remote{id: 7}
 	rem.Settings.Cache.NotFoundTTLSeconds = 60
-	build := func(store cluster.NegativeStore, inv fakeInvalid, c LookupCounter) *negatives {
+	build := func(store kv.NegativeStore, inv fakeInvalid, c LookupCounter) *negatives {
 		reg := must(cache.NewRegistry(nil, nil))
 		return &negatives{
 			l1:    cache.Register(reg, CacheNegativeL1, cache.Options[negKey, negEntry]{MaxEntries: 10, SafetyTTL: time.Hour}),
@@ -483,7 +484,7 @@ func TestNegativeReaders(t *testing.T) {
 	}
 	ctx := context.Background()
 	t.Run("R-REPO-028 a Valkey hit is copied into the L1 and answers there afterwards", func(t *testing.T) {
-		fs := &fakeNegatives{found: true, entry: cluster.NegativeEntry{Status: 404, SentAt: now.Add(-time.Second)}}
+		fs := &fakeNegatives{found: true, entry: kv.NegativeEntry{Status: 404, SentAt: now.Add(-time.Second)}}
 		n := build(fs, fakeInvalid{}, nil)
 		if _, ok := n.lookup(ctx, rem, "p", ""); !ok {
 			t.Fatal("no hit")
@@ -496,19 +497,19 @@ func TestNegativeReaders(t *testing.T) {
 	t.Run("R-REPO-028 an entry older than the period, or from the future beyond the allowance, does not count", func(t *testing.T) {
 		for name, sent := range map[string]time.Time{"old": now.Add(-2 * time.Minute), "future": now.Add(10 * time.Second)} {
 			c := &countedLookups{}
-			n := build(&fakeNegatives{found: true, entry: cluster.NegativeEntry{Status: 404, SentAt: sent}}, fakeInvalid{}, c)
+			n := build(&fakeNegatives{found: true, entry: kv.NegativeEntry{Status: 404, SentAt: sent}}, fakeInvalid{}, c)
 			if _, ok := n.lookup(ctx, rem, "p", ""); ok || c.rejected != 1 {
 				t.Errorf("%s: ok=%v rejected=%d", name, ok, c.rejected)
 			}
 		}
-		n := build(&fakeNegatives{found: true, entry: cluster.NegativeEntry{Status: 404, SentAt: now.Add(4 * time.Second)}}, fakeInvalid{}, nil)
+		n := build(&fakeNegatives{found: true, entry: kv.NegativeEntry{Status: 404, SentAt: now.Add(4 * time.Second)}}, fakeInvalid{}, nil)
 		if _, ok := n.lookup(ctx, rem, "p", ""); !ok {
 			t.Error("an entry 4 s ahead is inside the 5 s allowance")
 		}
 	})
 	t.Run("R-REPO-028 an invalidation newer than the entry minus 5 s refuses it, in the L1 as well", func(t *testing.T) {
 		c := &countedLookups{}
-		fs := &fakeNegatives{found: true, entry: cluster.NegativeEntry{Status: 404, SentAt: now.Add(-30 * time.Second)}}
+		fs := &fakeNegatives{found: true, entry: kv.NegativeEntry{Status: 404, SentAt: now.Add(-30 * time.Second)}}
 		inv := fakeInvalid{validAfter: now.Add(-60 * time.Second)}
 		n := build(fs, inv, c)
 		if _, ok := n.lookup(ctx, rem, "p", ""); !ok {
@@ -520,7 +521,7 @@ func TestNegativeReaders(t *testing.T) {
 		}
 	})
 	t.Run("R-REPO-028 with Valkey unavailable only the L1 answers, and notFoundTtlSeconds 0 records nothing", func(t *testing.T) {
-		n := build(&fakeNegatives{err: cluster.ErrUnavailable}, fakeInvalid{}, nil)
+		n := build(&fakeNegatives{err: kv.ErrUnavailable}, fakeInvalid{}, nil)
 		if _, ok := n.lookup(ctx, rem, "p", ""); ok {
 			t.Fatal("hit from an unavailable Valkey")
 		}

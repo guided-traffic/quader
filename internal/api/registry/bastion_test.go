@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -42,7 +43,7 @@ func markedChain(t *testing.T, tok *Token, cat *Catalog) http.Handler {
 	marker := bastionmark.New(bastionmark.Options{})
 	return httpserver.Chain{
 		Router:       router,
-		Authenticate: func(*http.Request) (httpserver.Principal, error) { return httpserver.AnonymousPrincipal(), nil },
+		Authenticate: httpcaller.Stage(func(*http.Request) (httpcaller.Principal, error) { return httpcaller.AnonymousPrincipal(), nil }),
 		Bastion: func(next http.Handler) http.Handler {
 			next = marker.Stage()(next)
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -177,7 +178,7 @@ func TestR_BAS_051_ABastionsHostReachesTheTokenServicesServiceCheck(t *testing.T
 	router.Handle("/v2/_token", f.h)
 	h := httpserver.Chain{
 		Router: router, Resolver: main,
-		Authenticate: func(*http.Request) (httpserver.Principal, error) { return httpserver.AnonymousPrincipal(), nil },
+		Authenticate: httpcaller.Stage(func(*http.Request) (httpcaller.Principal, error) { return httpcaller.AnonymousPrincipal(), nil }),
 		Bastion: bastionmain.Stages{
 			Recognize: bastionmain.Recognize(bastionmain.RecognizeOptions{
 				Tokens: oneBastion{},

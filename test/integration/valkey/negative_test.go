@@ -12,11 +12,11 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-func negativeKeyName(ks string, repoID int64, f cluster.FlightKey) string {
+func negativeKeyName(ks string, repoID int64, f kv.FlightKey) string {
 	return runPrefix + strings.ToLower(ks[:12]) + ":neg:v1:" + strconv.FormatInt(repoID, 10) + ":" + f.String()
 }
 
@@ -56,10 +56,10 @@ func TestNegativeStore(t *testing.T) {
 		waitAvailable(t, w)
 		waitAvailable(t, r)
 		admin := adminAt(t, v, w.Status().Primary)
-		f := cluster.NewFlightKey(7, "/does-not-exist-4711", "full")
+		f := kv.NewFlightKey(7, "/does-not-exist-4711", "full")
 		key := negativeKeyName(ks, 7, f)
 
-		if err := cluster.NewNegativeStore(w.Valkey).Record(ctx, 7, f, cluster.NegativeEntry{Status: 404, SentAt: sent}, 1800*time.Second); err != nil {
+		if err := kv.NewNegativeStore(w.Valkey).Record(ctx, 7, f, kv.NegativeEntry{Status: 404, SentAt: sent}, 1800*time.Second); err != nil {
 			t.Fatal(err)
 		}
 		val, found := getKey(ctx, t, admin, key)
@@ -69,14 +69,14 @@ func TestNegativeStore(t *testing.T) {
 		if d := pttl(ctx, t, admin, key); d <= 1790*time.Second || d > 1800*time.Second {
 			t.Fatalf("PTTL = %s, want the 1800 s of notFoundTtlSeconds", d)
 		}
-		e, found, err := cluster.NewNegativeStore(r.Valkey).Lookup(ctx, 7, f)
+		e, found, err := kv.NewNegativeStore(r.Valkey).Lookup(ctx, 7, f)
 		if err != nil || !found || e.Status != 404 || !e.SentAt.Equal(sent) {
 			t.Fatalf("Lookup on the other replica = %+v, %v, %v", e, found, err)
 		}
 		if got := negativeLookups(t, r.Reg, "hit"); got != 1 {
 			t.Fatalf("quader_valkey_cache_lookups_total{cache=negative,result=hit} = %v, want 1", got)
 		}
-		if _, found, err := cluster.NewNegativeStore(r.Valkey).Lookup(ctx, 8, f); err != nil || found {
+		if _, found, err := kv.NewNegativeStore(r.Valkey).Lookup(ctx, 8, f); err != nil || found {
 			t.Fatalf("another repository found %v (%v)", found, err)
 		}
 		if got := negativeLookups(t, r.Reg, "miss"); got != 1 {
@@ -88,10 +88,10 @@ func TestNegativeStore(t *testing.T) {
 		ks := randHex(8)
 		c := newClientIn(t, stackConfig(t, 2*time.Second), ks)
 		waitAvailable(t, c)
-		store := cluster.NewNegativeStore(c.Valkey)
+		store := kv.NewNegativeStore(c.Valkey)
 		admin := adminAt(t, v, c.Status().Primary)
-		f := cluster.NewFlightKey(7, "/short-lived", "")
-		if err := store.Record(ctx, 7, f, cluster.NegativeEntry{Status: 410, SentAt: sent}, time.Second); err != nil {
+		f := kv.NewFlightKey(7, "/short-lived", "")
+		if err := store.Record(ctx, 7, f, kv.NegativeEntry{Status: 410, SentAt: sent}, time.Second); err != nil {
 			t.Fatal(err)
 		}
 		if _, found, _ := store.Lookup(ctx, 7, f); !found {
@@ -102,8 +102,8 @@ func TestNegativeStore(t *testing.T) {
 			return err == nil && !found
 		})
 
-		off := cluster.NewFlightKey(7, "/off", "")
-		if err := store.Record(ctx, 7, off, cluster.NegativeEntry{Status: 404, SentAt: sent}, 0); err != nil {
+		off := kv.NewFlightKey(7, "/off", "")
+		if err := store.Record(ctx, 7, off, kv.NegativeEntry{Status: 404, SentAt: sent}, 0); err != nil {
 			t.Fatal(err)
 		}
 		if _, found := getKey(ctx, t, admin, negativeKeyName(ks, 7, off)); found {
@@ -115,13 +115,13 @@ func TestNegativeStore(t *testing.T) {
 		ks := randHex(8)
 		c := newClientIn(t, stackConfig(t, 2*time.Second), ks)
 		waitAvailable(t, c)
-		store := cluster.NewNegativeStore(c.Valkey)
+		store := kv.NewNegativeStore(c.Valkey)
 		admin := adminAt(t, v, c.Status().Primary)
 		for i, raw := range []string{
 			`junk`, `{}`, `{"s":404}`, `{"s":500,"c":1790000000123}`, `{"s":404,"c":-1}`,
 			`{"s":404,"c":1790000000123,"x":true}`, `{"s":404,"c":1790000000123}{}`, `[404,1790000000123]`,
 		} {
-			f := cluster.NewFlightKey(7, "/malformed", strconv.Itoa(i))
+			f := kv.NewFlightKey(7, "/malformed", strconv.Itoa(i))
 			key := negativeKeyName(ks, 7, f)
 			if err := admin.Do(ctx, admin.B().Set().Key(key).Value(raw).ExSeconds(600).Build()).Error(); err != nil {
 				t.Fatal(err)
@@ -143,11 +143,11 @@ func TestNegativeStore(t *testing.T) {
 		mine, theirs := newClientIn(t, stackConfig(t, 2*time.Second), randHex(8)), newClientIn(t, stackConfig(t, 2*time.Second), randHex(8))
 		waitAvailable(t, mine)
 		waitAvailable(t, theirs)
-		f := cluster.NewFlightKey(7, "/shared-name", "")
-		if err := cluster.NewNegativeStore(theirs.Valkey).Record(ctx, 7, f, cluster.NegativeEntry{Status: 404, SentAt: sent}, time.Minute); err != nil {
+		f := kv.NewFlightKey(7, "/shared-name", "")
+		if err := kv.NewNegativeStore(theirs.Valkey).Record(ctx, 7, f, kv.NegativeEntry{Status: 404, SentAt: sent}, time.Minute); err != nil {
 			t.Fatal(err)
 		}
-		if _, found, err := cluster.NewNegativeStore(mine.Valkey).Lookup(ctx, 7, f); err != nil || found {
+		if _, found, err := kv.NewNegativeStore(mine.Valkey).Lookup(ctx, 7, f); err != nil || found {
 			t.Fatalf("Lookup in another keyspace = %v, %v", found, err)
 		}
 	})
@@ -155,22 +155,22 @@ func TestNegativeStore(t *testing.T) {
 	t.Run("R-REPO-028 R-ARCH-031 with the breaker open Lookup and Record return ErrUnavailable at once and count the fallback", func(t *testing.T) {
 		c := newClientIn(t, stackConfig(t, 2*time.Second), randHex(8))
 		waitAvailable(t, c)
-		store := cluster.NewNegativeStore(c.Valkey)
-		f := cluster.NewFlightKey(7, "/down", "")
+		store := kv.NewNegativeStore(c.Valkey)
+		f := kv.NewFlightKey(7, "/down", "")
 		openBreaker(ctx, t, v, c, func() {
-			_ = store.Record(ctx, 7, f, cluster.NegativeEntry{Status: 404, SentAt: sent}, time.Minute)
+			_ = store.Record(ctx, 7, f, kv.NegativeEntry{Status: 404, SentAt: sent}, time.Minute)
 		})
 		start := time.Now()
-		if _, _, err := store.Lookup(ctx, 7, f); !errors.Is(err, cluster.ErrUnavailable) {
+		if _, _, err := store.Lookup(ctx, 7, f); !errors.Is(err, kv.ErrUnavailable) {
 			t.Fatalf("Lookup = %v", err)
 		}
-		if err := store.Record(ctx, 7, f, cluster.NegativeEntry{Status: 404, SentAt: sent}, time.Minute); !errors.Is(err, cluster.ErrUnavailable) {
+		if err := store.Record(ctx, 7, f, kv.NegativeEntry{Status: 404, SentAt: sent}, time.Minute); !errors.Is(err, kv.ErrUnavailable) {
 			t.Fatalf("Record = %v", err)
 		}
 		if took := time.Since(start); took > 50*time.Millisecond {
 			t.Fatalf("the calls took %s with the breaker open", took)
 		}
-		if got := metric(t, c.Reg, "quader_valkey_degraded_total", cluster.MechanismNegativeCache); got < 2 {
+		if got := metric(t, c.Reg, "quader_valkey_degraded_total", kv.MechanismNegativeCache); got < 2 {
 			t.Fatalf("quader_valkey_degraded_total{mechanism=negative_cache} = %v", got)
 		}
 		if got := negativeLookups(t, c.Reg, "unavailable"); got < 1 {

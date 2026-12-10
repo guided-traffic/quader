@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // The stream of a blob into an encrypted connection, for the writers that hold no spool of it (storage.md R-STOR-087,
@@ -78,7 +79,7 @@ func (c *Connection) WriteSealedStream(ctx context.Context, d Digest, size int64
 	if err != nil {
 		return CopyWrite{}, err
 	}
-	md := Metadata(rec.Metadata())
+	md := object.Metadata(rec.Metadata())
 	ps := PartSize(size, partSize)
 	if size > ps && ps%blobcrypt.SegmentSize != 0 {
 		return CopyWrite{}, fmt.Errorf("connection %s: a part of %d bytes holds no whole segments (R-STOR-075)", c.ID(), ps)
@@ -114,7 +115,7 @@ type sealedStream struct {
 	read int64
 	dek  blobcrypt.Key
 	seed [32]byte
-	md   Metadata
+	md   object.Metadata
 	alg  string
 	buf  []byte // the whole blob of a single request
 }
@@ -194,7 +195,7 @@ func (w *sealedStream) multipart(ctx context.Context, ps int64) (err error) {
 		_ = objects.AbortMultipart(actx, w.name, id) // what is left the orphan sweep aborts (R-STOR-026)
 	}()
 	buf := make([]byte, ps)
-	var parts []Part
+	var parts []object.Part
 	for off, number := int64(0), 1; off < w.size; off, number = off+ps, number+1 {
 		n := min(ps, w.size-off)
 		if err := w.fill(buf[:n]); err != nil {

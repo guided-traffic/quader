@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/account"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // The browser routes of the login (R-AUTH-005, R-AUTH-006, R-AUTH-013,
@@ -79,7 +80,7 @@ func New(svc *oidc.Service, sessions *session.Store, o Options) *Handler {
 		}
 	}
 	if o.Source == nil {
-		o.Source = func(r *http.Request) audit.Source { return httpserver.SourceFrom(r.Context()) }
+		o.Source = func(r *http.Request) audit.Source { return caller.SourceFrom(r.Context()) }
 	}
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)

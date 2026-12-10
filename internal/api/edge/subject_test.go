@@ -10,12 +10,13 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // serve runs a request through the chain of the named endpoint, which stores the
 // endpoint and the caller in the context as production does, and returns what the
 // handler made of the request.
-func serve(t *testing.T, endpoint string, p httpserver.Principal, handler func(*http.Request)) {
+func serve(t *testing.T, endpoint string, p caller.Principal, handler func(*http.Request)) {
 	t.Helper()
 	fills := true
 	s := config.Server{
@@ -45,7 +46,7 @@ func serve(t *testing.T, endpoint string, p httpserver.Principal, handler func(*
 	}
 	h := httpserver.Chain{
 		Router: rt, Endpoint: e, Resolver: res, MaxInFlight: e.MaxInFlight(),
-		Authenticate: func(*http.Request) (httpserver.Principal, error) { return p, nil },
+		Authenticate: caller.Stage(func(*http.Request) (caller.Principal, error) { return p, nil }),
 	}.Handler()
 	req := httptest.NewRequest("GET", "/api/npm/npm-all/x", nil)
 	req.Host, req.RemoteAddr = "packages.example.com", "192.0.2.9:4000"
@@ -74,12 +75,12 @@ func TestR_AUTHZ_002_SubjectFrom(t *testing.T) {
 			Repositories: []scope.Grant{{Repositories: []string{"generic-local"}, Actions: []string{"read"}, Paths: scope.Patterns{Include: []string{"releases/**"}}}},
 			Endpoints:    []string{"customers"},
 		}
-		p := httpserver.Principal{
-			Kind: httpserver.KindServiceAccount, ID: "id1", Name: "sa1",
-			Groups:   []httpserver.GroupRef{{ID: "g1", Name: "devs"}},
+		p := caller.Principal{
+			Kind: caller.KindServiceAccount, ID: "id1", Name: "sa1",
+			Groups:   []caller.GroupRef{{ID: "g1", Name: "devs"}},
 			MinEpoch: 7,
-			Credential: httpserver.Credential{
-				Method: httpserver.MethodBearer, TokenID: "t1", TokenType: httpserver.TokenSAT, Scope: sc,
+			Credential: caller.Credential{
+				Method: caller.MethodBearer, TokenID: "t1", TokenType: caller.TokenSAT, Scope: sc,
 			},
 		}
 		var s authz.Subject
@@ -100,11 +101,11 @@ func TestR_EP_013_TheSubjectCarriesTheListenersEndpoint(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		endpoint string
-		p        httpserver.Principal
+		p        caller.Principal
 	}{
-		{"a token on customers", "customers", httpserver.Principal{Kind: httpserver.KindUser, ID: "u1", Name: "alice"}},
-		{"an anonymous caller on customers", "customers", httpserver.AnonymousPrincipal()},
-		{"a token on default", "default", httpserver.Principal{Kind: httpserver.KindUser, ID: "u1", Name: "alice"}},
+		{"a token on customers", "customers", caller.Principal{Kind: caller.KindUser, ID: "u1", Name: "alice"}},
+		{"an anonymous caller on customers", "customers", caller.AnonymousPrincipal()},
+		{"a token on default", "default", caller.Principal{Kind: caller.KindUser, ID: "u1", Name: "alice"}},
 	} {
 		t.Run("R-EP-013 R-EP-002 "+tc.name, func(t *testing.T) {
 			var viaRequest, viaContext authz.Subject
@@ -118,7 +119,7 @@ func TestR_EP_013_TheSubjectCarriesTheListenersEndpoint(t *testing.T) {
 		})
 	}
 	t.Run("R-EP-013 a context outside a request carries no endpoint, so a job's subject has no ceiling", func(t *testing.T) {
-		if ep := SubjectOf(httpserver.WithPrincipal(context.Background(), httpserver.Principal{Kind: httpserver.KindUser, ID: "u1"})).Endpoint; ep != "" {
+		if ep := SubjectOf(caller.WithPrincipal(context.Background(), caller.Principal{Kind: caller.KindUser, ID: "u1"})).Endpoint; ep != "" {
 			t.Fatalf("endpoint %q", ep)
 		}
 	})
@@ -129,7 +130,7 @@ func TestR_EP_013_TheSubjectCarriesTheListenersEndpoint(t *testing.T) {
 // subject and from nowhere else (Q-AUTHZ-153): the default endpoint fills, a further
 // endpoint does not unless its configuration says so.
 func TestR_EP_019_TheSubjectCarriesTheEndpointsCacheFill(t *testing.T) {
-	alice := httpserver.Principal{Kind: httpserver.KindUser, ID: "u1", Name: "alice"}
+	alice := caller.Principal{Kind: caller.KindUser, ID: "u1", Name: "alice"}
 	for _, tc := range []struct {
 		endpoint string
 		fills    bool
@@ -150,14 +151,14 @@ func TestR_EP_019_TheSubjectCarriesTheEndpointsCacheFill(t *testing.T) {
 }
 
 func TestR_OPS_015_ActorFrom(t *testing.T) {
-	a := ActorFrom(httpserver.Principal{
-		Kind: httpserver.KindServiceAccount, ID: "id1", Name: "sa1",
-		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "t1"},
+	a := ActorFrom(caller.Principal{
+		Kind: caller.KindServiceAccount, ID: "id1", Name: "sa1",
+		Credential: caller.Credential{Method: caller.MethodBearer, TokenID: "t1"},
 	})
 	if a.Kind != "service_account" || a.ID != "id1" || a.Name != "sa1" || a.TokenID != "t1" || a.AuthMethod != "bearer" {
 		t.Fatalf("actor = %+v", a)
 	}
-	if got := ActorFrom(httpserver.AnonymousPrincipal()); got.Kind != "anonymous" || got.ID != "" {
+	if got := ActorFrom(caller.AnonymousPrincipal()); got.Kind != "anonymous" || got.ID != "" {
 		t.Fatalf("anonymous actor = %+v", got)
 	}
 }

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/cache"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/hopmark"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -31,7 +31,7 @@ func TestR_REPO_025_AFetchThatCameBackIsRefusedBeforeItJoinsAFlight(t *testing.T
 	t.Cleanup(e.cancel)
 	rem := Remote{Repo: repository.Repository{ID: "7", Name: qname.Repo{Project: "it", Key: "r"}, Class: repository.Remote}, id: 7}
 	rq := Request{Remote: rem, Path: "pkg/doc", Kind: Metadata}
-	key := cluster.NewFlightKey(rem.id, rq.Path, rq.Variant).String()
+	key := kv.NewFlightKey(rem.id, rq.Path, rq.Variant).String()
 	outer, leader := e.joinOrLead(key) // the outer request's flight: it waits for the inner request's answer and never ends here
 	if !leader {
 		t.Fatal("the outer flight is not the first")

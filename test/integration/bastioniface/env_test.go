@@ -29,6 +29,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/cluster/kv"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/jackc/pgx/v5"
@@ -386,7 +388,7 @@ type site struct {
 	db  *postgres.DB
 	srv *httptest.Server
 
-	vk      *cluster.Valkey
+	vk      *kv.Valkey
 	changes *cluster.Changes
 	manager *principal.Manager
 	tokens  *token.Service
@@ -443,7 +445,7 @@ func (e *env) newSite(o siteOpts) *site {
 	})
 	s.rec = &capture{writer: s.writer}
 
-	if s.vk, err = cluster.NewValkey(ctx, e.vcfg, name, "web", quiet, prometheus.NewRegistry(), cluster.WithKeyspaceID(e.ks)); err != nil {
+	if s.vk, err = kv.NewValkey(ctx, e.vcfg, name, "web", quiet, prometheus.NewRegistry(), kv.WithKeyspaceID(e.ks)); err != nil {
 		t.Fatalf("NewValkey: %v", err)
 	}
 	t.Cleanup(s.vk.Close)
@@ -524,7 +526,7 @@ func (e *env) newSite(o siteOpts) *site {
 			d, _ := json.Marshal(map[string]string{"reason": "endpoint_not_accepted", "refusal": f.Reason, "tokenType": string(f.TokenType)})
 			s.rec.Record(r.Context(), audit.Event{
 				Type: audit.EventTokenRejected, Outcome: audit.Failure, Reason: "endpoint_not_accepted", Actor: audit.Actor{Kind: "anonymous"},
-				Endpoint: "default", Source: httpserver.SourceFrom(r.Context()), Subject: audit.Subject{Kind: "token", ID: f.TokenID}, Details: d,
+				Endpoint: "default", Source: caller.SourceFrom(r.Context()), Subject: audit.Subject{Kind: "token", ID: f.TokenID}, Details: d,
 			})
 		},
 	}}
@@ -551,10 +553,10 @@ func (e *env) newSite(o siteOpts) *site {
 	if err != nil {
 		t.Fatal(err)
 	}
-	credential := func(r *http.Request) (httpserver.Principal, error) {
+	credential := func(r *http.Request) (caller.Principal, error) {
 		res, err := s.stage.Authenticate(r, s.rules.get())
 		if err != nil {
-			return httpserver.Principal{}, err
+			return caller.Principal{}, err
 		}
 		return principalOf(res), nil
 	}
@@ -596,7 +598,7 @@ func (e *env) newSite(o siteOpts) *site {
 	api.Register(router)
 	router.Handle("/api/npm/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// A stand-in for a package route: it answers with what the chain made of the request.
-		p := httpserver.PrincipalFrom(r.Context())
+		p := caller.PrincipalFrom(r.Context())
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"client": httpserver.InfoFrom(r.Context()).Client.String(), "baseURL": httpserver.InfoFrom(r.Context()).BaseURL,
 			"principal": p.Name, "anonymous": p.Anonymous, "authorization": r.Header.Get("Authorization"),
@@ -629,14 +631,14 @@ func (e *env) newSite(o siteOpts) *site {
 	}
 	chain := httpserver.Chain{
 		Log: quiet, Router: router, Resolver: resolver, Replica: name, ReplicaHeader: httpserver.ReplicaAlways,
-		Authenticate: v1.BastionRouteAuth(credential, nil),
+		Authenticate: caller.Stage(v1.BastionRouteAuth(credential, nil)),
 		Bastion: bastionmain.Stages{Recognize: bastionmain.Recognize(bastionmain.RecognizeOptions{
 			Tokens: s.bastion, Metrics: s.metrics, Problem: problem, Forwarded: forwarded, Egress: egressOf,
 			Throttle: func(r *http.Request) bastionmain.Throttle {
 				return auth.NewAddressThrottle(limiter, httpserver.InfoFrom(r.Context()).Client, nil, bastionmain.ThrottleScope)
 			},
 			Source: func(r *http.Request) (string, string) {
-				src := httpserver.SourceFrom(r.Context())
+				src := caller.SourceFrom(r.Context())
 				return src.ClientAddr, src.UserAgent
 			},
 		})}.Chain(),
@@ -646,19 +648,19 @@ func (e *env) newSite(o siteOpts) *site {
 	return s
 }
 
-func principalOf(res auth.Result) httpserver.Principal {
+func principalOf(res auth.Result) caller.Principal {
 	if res.Anonymous {
-		return httpserver.AnonymousPrincipal()
+		return caller.AnonymousPrincipal()
 	}
-	p := httpserver.Principal{
-		Kind: httpserver.PrincipalKind(res.Principal.Kind), ID: res.Principal.ID, Name: res.Principal.Name,
-		Credential: httpserver.Credential{
-			Method: httpserver.AuthMethod(res.Credential.Method), TokenID: res.Credential.TokenID,
-			TokenType: httpserver.TokenType(res.Credential.TokenType), ExpiresAt: res.Credential.ExpiresAt, Scope: res.Credential.Scope,
+	p := caller.Principal{
+		Kind: caller.PrincipalKind(res.Principal.Kind), ID: res.Principal.ID, Name: res.Principal.Name,
+		Credential: caller.Credential{
+			Method: caller.AuthMethod(res.Credential.Method), TokenID: res.Credential.TokenID,
+			TokenType: caller.TokenType(res.Credential.TokenType), ExpiresAt: res.Credential.ExpiresAt, Scope: res.Credential.Scope,
 		},
 	}
 	for _, g := range res.Groups {
-		p.Groups = append(p.Groups, httpserver.GroupRef{ID: g.ID, Name: g.Name})
+		p.Groups = append(p.Groups, caller.GroupRef{ID: g.ID, Name: g.Name})
 	}
 	return p
 }

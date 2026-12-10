@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 )
 
 // The replica's charge buffer (R-LIM-017): every limits.flush_interval one round trip carries the bytes and refused
@@ -191,19 +191,19 @@ func upstreamOf(c *Charge) int64 {
 func (e *Engine) flushCounters(ctx context.Context, now time.Time, keys map[string]*keyCharge, ceilings ceilingCharges,
 	drops, renews []lease, paced map[string]bool,
 ) {
-	var b cluster.LimitBatch
-	hIdx, hEl := cluster.WindowIndex(now, hour)
-	dIdx, _ := cluster.WindowIndex(now, day)
+	var b kv.LimitBatch
+	hIdx, hEl := kv.WindowIndex(now, hour)
+	dIdx, _ := kv.WindowIndex(now, day)
 	type rfCheck struct {
 		k  *keyCharge
 		op int
 	}
 	var rfs []rfCheck
 	add := func(fig, bucket string, w time.Duration, idx, n int64) int {
-		return b.Add(cluster.LimitOp{Kind: cluster.OpWindowAdd, Figure: fig, Bucket: bucket, Window: w, Index: idx, N: n})
+		return b.Add(kv.LimitOp{Kind: kv.OpWindowAdd, Figure: fig, Bucket: bucket, Window: w, Index: idx, N: n})
 	}
 	for _, k := range keys {
-		bucket := cluster.LimitBucket(k.key)
+		bucket := kv.LimitBucket(k.key)
 		if k.cached > 0 {
 			add(ctrCachedHour, bucket, hour, hIdx, k.cached)
 		}
@@ -222,10 +222,10 @@ func (e *Engine) flushCounters(ctx context.Context, now time.Time, keys map[stri
 	}
 	for key, n := range ceilings {
 		if n.uncached > 0 {
-			add(ctrUncachedHour, cluster.LimitBucket(key), hour, hIdx, n.uncached)
+			add(ctrUncachedHour, kv.LimitBucket(key), hour, hIdx, n.uncached)
 		}
 		if n.upstream > 0 {
-			add(ctrUpstreamHour, cluster.LimitBucket(key), hour, hIdx, n.upstream)
+			add(ctrUpstreamHour, kv.LimitBucket(key), hour, hIdx, n.upstream)
 		}
 	}
 	// A lease is given up and renewed in both places it may be held (R-LIM-019, R-LIM-024, engine.go dropLease): on the
@@ -234,20 +234,20 @@ func (e *Engine) flushCounters(ctx context.Context, now time.Time, keys map[stri
 	e.renewLocal(renews, now)
 	unsent := e.takeUnsent(now)
 	for _, d := range unsent {
-		b.Add(cluster.LimitOp{Kind: cluster.OpLeaseDrop, Bucket: d.bucket, Member: d.member, TTL: 2 * e.o.LeaseTTL})
+		b.Add(kv.LimitOp{Kind: kv.OpLeaseDrop, Bucket: d.bucket, Member: d.member, TTL: 2 * e.o.LeaseTTL})
 	}
 	for _, l := range drops {
 		b.Add(e.dropOp(l))
 	}
 	for _, l := range renews {
-		b.Add(cluster.LimitOp{
-			Kind: cluster.OpLeaseRenew, Bucket: cluster.LimitBucket(l.key), Member: l.member,
+		b.Add(kv.LimitOp{
+			Kind: kv.OpLeaseRenew, Bucket: kv.LimitBucket(l.key), Member: l.member,
 			Until: now.Add(e.o.LeaseTTL), TTL: 2 * e.o.LeaseTTL,
 		})
 	}
 	pacedOps := map[string]int{}
 	for key := range paced {
-		pacedOps[key] = b.Add(cluster.LimitOp{Kind: cluster.OpLeaseCount, Bucket: cluster.LimitBucket(key), Now: now, TTL: 2 * e.o.LeaseTTL})
+		pacedOps[key] = b.Add(kv.LimitOp{Kind: kv.OpLeaseCount, Bucket: kv.LimitBucket(key), Now: now, TTL: 2 * e.o.LeaseTTL})
 	}
 	e.mu.Lock()
 	due := e.due
@@ -256,7 +256,7 @@ func (e *Engine) flushCounters(ctx context.Context, now time.Time, keys map[stri
 	markerOps := map[int]*dueBlock{}
 	for _, d := range due {
 		ttl := max(time.Second, d.block.Until.Sub(now))
-		op := b.Add(cluster.LimitOp{Kind: cluster.OpMarkerSet, Bucket: cluster.LimitBucket(d.key), Value: d.block.MarkerValue(), TTL: ttl})
+		op := b.Add(kv.LimitOp{Kind: kv.OpMarkerSet, Bucket: kv.LimitBucket(d.key), Value: d.block.MarkerValue(), TTL: ttl})
 		markerOps[op] = d
 	}
 	res, local, err := e.run(ctx, &b)
@@ -290,7 +290,7 @@ func (e *Engine) flushCounters(ctx context.Context, now time.Time, keys map[stri
 			continue
 		}
 		r := res[rc.op]
-		est := cluster.Estimate(r.Cur, r.Prev, hEl)
+		est := kv.Estimate(r.Cur, r.Prev, hEl)
 		if est <= float64(lim) {
 			continue
 		}
@@ -314,7 +314,7 @@ func (e *Engine) wouldBlock(k *keyCharge, window int64) {
 	e.mu.Lock()
 	seen := e.wouldRefused[k.key] == window
 	e.wouldRefused[k.key] = window
-	if len(e.wouldRefused) > cluster.MaxFallbackBuckets {
+	if len(e.wouldRefused) > kv.MaxFallbackBuckets {
 		for key, w := range e.wouldRefused {
 			if w < window {
 				delete(e.wouldRefused, key)
@@ -338,13 +338,13 @@ func (e *Engine) wouldBlock(k *keyCharge, window int64) {
 // so that the next refused request does not block again at once (R-LIM-025).
 func (e *Engine) LiftBlock(ctx context.Context, b Block) error {
 	key := BudgetKey(b.Subject, b.Place)
-	bucket := cluster.LimitBucket(key)
+	bucket := kv.LimitBucket(key)
 	now := e.now()
-	idx, _ := cluster.WindowIndex(now, hour)
-	var batch cluster.LimitBatch
-	batch.Add(cluster.LimitOp{Kind: cluster.OpMarkerDrop, Bucket: bucket, Value: b.MarkerValue()})
-	batch.Add(cluster.LimitOp{Kind: cluster.OpWindowZero, Figure: ctrRefusedHour, Bucket: bucket, Window: hour, Index: idx})
-	batch.Add(cluster.LimitOp{Kind: cluster.OpWindowZero, Figure: ctrRefusedHour, Bucket: bucket, Window: hour, Index: idx - 1})
+	idx, _ := kv.WindowIndex(now, hour)
+	var batch kv.LimitBatch
+	batch.Add(kv.LimitOp{Kind: kv.OpMarkerDrop, Bucket: bucket, Value: b.MarkerValue()})
+	batch.Add(kv.LimitOp{Kind: kv.OpWindowZero, Figure: ctrRefusedHour, Bucket: bucket, Window: hour, Index: idx})
+	batch.Add(kv.LimitOp{Kind: kv.OpWindowZero, Figure: ctrRefusedHour, Bucket: bucket, Window: hour, Index: idx - 1})
 	e.mu.Lock()
 	delete(e.due, key)
 	e.mu.Unlock()
@@ -356,12 +356,12 @@ func (e *Engine) LiftBlock(ctx context.Context, b Block) error {
 // reads. used is per figure; parallel is the count of leases.
 func (e *Engine) Live(ctx context.Context, key string) (used Figures, err error) {
 	now := e.now()
-	bucket := cluster.LimitBucket(key)
-	var b cluster.LimitBatch
+	bucket := kv.LimitBucket(key)
+	var b kv.LimitBatch
 	ops := map[Figure]int{}
 	read := func(fig Figure, ctr string, w time.Duration) {
-		idx, _ := cluster.WindowIndex(now, w)
-		ops[fig] = b.Add(cluster.LimitOp{Kind: cluster.OpWindowRead, Figure: ctr, Bucket: bucket, Window: w, Index: idx})
+		idx, _ := kv.WindowIndex(now, w)
+		ops[fig] = b.Add(kv.LimitOp{Kind: kv.OpWindowRead, Figure: ctr, Bucket: bucket, Window: w, Index: idx})
 	}
 	read(RequestsPerHour, ctrRequestsHour, hour)
 	read(CachedBytesPerHour, ctrCachedHour, hour)
@@ -369,7 +369,7 @@ func (e *Engine) Live(ctx context.Context, key string) (used Figures, err error)
 	read(UpstreamRequestsPerHour, ctrUpstreamHour, hour)
 	read(BytesPerDay, ctrBytesDay, day)
 	read(RefusedPerHour, ctrRefusedHour, hour)
-	ops[ParallelTransfers] = b.Add(cluster.LimitOp{Kind: cluster.OpLeaseCount, Bucket: bucket, Now: now, TTL: 2 * e.o.LeaseTTL})
+	ops[ParallelTransfers] = b.Add(kv.LimitOp{Kind: kv.OpLeaseCount, Bucket: bucket, Now: now, TTL: 2 * e.o.LeaseTTL})
 	res, _, err := e.run(ctx, &b)
 	if err != nil {
 		return used, err
@@ -383,8 +383,8 @@ func (e *Engine) Live(ctx context.Context, key string) (used Figures, err error)
 		if fig == BytesPerDay {
 			w = day
 		}
-		_, el := cluster.WindowIndex(now, w)
-		used[fig] = int64(cluster.Estimate(res[op].Cur, res[op].Prev, el))
+		_, el := kv.WindowIndex(now, w)
+		used[fig] = int64(kv.Estimate(res[op].Cur, res[op].Prev, el))
 	}
 	return used, nil
 }

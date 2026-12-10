@@ -12,7 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/secrets"
@@ -77,11 +77,11 @@ func (s *Server) holds(ctx context.Context, permission string) (bool, error) {
 // callerID returns the caller's principal ID when it is one, "" otherwise
 // (anonymous, or a principal without a table row such as the break-glass session).
 func callerID(ctx context.Context) string {
-	return principal.IDOrEmpty(httpserver.PrincipalFrom(ctx).ID)
+	return principal.IDOrEmpty(httpcaller.PrincipalFrom(ctx).ID)
 }
 
 // auditSource describes where the request comes from for an audit event.
-func auditSource(r *http.Request) audit.Source { return httpserver.SourceFrom(r.Context()) }
+func auditSource(r *http.Request) audit.Source { return httpcaller.SourceFrom(r.Context()) }
 
 func (s *Server) recorder() audit.Recorder {
 	if s.o.API.Audit == nil {

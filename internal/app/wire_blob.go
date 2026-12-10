@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/history"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
@@ -239,12 +240,12 @@ func objectStoreCheck(conns *blob.Connections, gating bool) health.CheckFunc {
 			probe := strings.TrimPrefix(c.Prefix()+"/_probe/health", "/")
 			_, err := c.Objects().Head(ctx, probe)
 			switch {
-			case err == nil || errors.Is(err, blob.ErrNotFound):
+			case err == nil || errors.Is(err, object.ErrNotFound):
 				if !c.Drain() {
 					reachable++
 				}
 				continue
-			case blob.IsConfig(err) && !c.Drain():
+			case object.IsConfig(err) && !c.Drain():
 				configured = append(configured, c.ID())
 			}
 			failing, last = append(failing, c.ID()), err

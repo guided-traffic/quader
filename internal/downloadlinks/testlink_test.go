@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -86,7 +86,7 @@ func TestR_STOR_074_TheTestLink(t *testing.T) {
 			t.Errorf("unknown: %v", err)
 		}
 		r.stores["plain"].SetFault(func(string, string) error {
-			return &blob.StoreError{Op: "HeadObject", Kind: blob.KindTransient, Status: 503}
+			return &object.StoreError{Op: "HeadObject", Kind: object.KindTransient, Status: 503}
 		})
 		c, _ := r.conns.Get("plain")
 		_, _ = c.Objects().Head(ctx, "k")

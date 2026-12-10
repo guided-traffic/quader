@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/httplimit"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -43,7 +44,7 @@ type TokenOptions struct {
 	// request arrived on (R-OCI-004 step 3, auth.Stage.AuthenticateTokenRequest) and converts the result to the caller the
 	// chain stores. The composition root builds it per endpoint and records the caller in the request log. Its error is
 	// the stage's refusal: 401 with Basic realm="quader", 429, 503.
-	Authenticate func(r *http.Request, c auth.Presented) (httpserver.Principal, error)
+	Authenticate func(r *http.Request, c auth.Presented) (caller.Principal, error)
 	// Signer issues the registry tokens (the auth area's, so that the stage verifies with the same keys and the same
 	// lifetime, oci.token_lifetime).
 	Signer *registrytoken.Signer
@@ -76,7 +77,7 @@ type TokenOptions struct {
 	Log *slog.Logger
 	// IsAdministrator reports whether the authenticated caller holds the role admin, for the subject of the download limits
 	// (R-LIM-012); nil means nobody is.
-	IsAdministrator func(r *http.Request, p httpserver.Principal) bool
+	IsAdministrator func(r *http.Request, p caller.Principal) bool
 }
 
 // Token is the token service at GET and POST /v2/_token (R-OCI-004).
@@ -136,7 +137,7 @@ func (h *Token) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Stage 7 saw the request as anonymous: its request figures are charged here, after the handler authenticated, to the
 	// subject of the presented Quader token when it was valid, to the address otherwise (R-LIM-003).
 	charge := limits.FromContext(r.Context())
-	anonymous := httplimit.CallerOf(r, httpserver.AnonymousPrincipal(), false)
+	anonymous := httplimit.CallerOf(r, caller.AnonymousPrincipal(), false)
 	charged := false
 	defer func() {
 		if !charged {
@@ -186,7 +187,7 @@ func (h *Token) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	bastionmark.NoteCaller(r.Context(), p)
 	admin := h.o.IsAdministrator != nil && h.o.IsAdministrator(r, p)
 	charge.Retarget(r.Context(), httplimit.CallerOf(r, p, admin))
-	r = r.WithContext(httpserver.WithPrincipal(r.Context(), p))
+	r = r.WithContext(caller.WithPrincipal(r.Context(), p))
 	grant, err := h.grant(r, scopes)
 	if err != nil {
 		h.o.WriteError(w, r, err)
@@ -259,7 +260,7 @@ func (h *Token) grant(r *http.Request, scopes []registrytoken.Scope) (registryto
 
 // issue signs the token and answers 200. The lifetime is oci.token_lifetime and never beyond the expiry of the quader token
 // that authenticated the request (R-OCI-005).
-func (h *Token) issue(w http.ResponseWriter, r *http.Request, p httpserver.Principal, tr tokenRequest, grant registrytoken.Grant) {
+func (h *Token) issue(w http.ResponseWriter, r *http.Request, p caller.Principal, tr tokenRequest, grant registrytoken.Grant) {
 	now := h.o.Now()
 	iat := now.Truncate(time.Second)
 	// The one source of the lifetime is the signer's (oci.token_lifetime): it also verifies against it.
@@ -324,7 +325,7 @@ func (h *Token) denied(w http.ResponseWriter, r *http.Request, tr tokenRequest, 
 			details, _ := json.Marshal(map[string]string{"reason": deniedReason(e.Code), "credential": tr.presented})
 			h.o.Audit.Record(r.Context(), audit.Event{
 				Type: audit.EventRegistryTokenDenied, Outcome: audit.Failure, Reason: deniedReason(e.Code),
-				Actor: audit.Actor{Kind: "anonymous"}, Source: httpserver.SourceFrom(r.Context()), Endpoint: h.o.Endpoint(r),
+				Actor: audit.Actor{Kind: "anonymous"}, Source: caller.SourceFrom(r.Context()), Endpoint: h.o.Endpoint(r),
 				Details: details,
 			})
 		case errs.RateLimited:

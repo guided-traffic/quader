@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -163,7 +164,7 @@ func (i *Idempotency) Do(w http.ResponseWriter, r *http.Request, body []byte, op
 		writeOutcome(w, r, out, nil)
 		return nil
 	}
-	p := httpserver.PrincipalFrom(r.Context())
+	p := httpcaller.PrincipalFrom(r.Context())
 	if p.Anonymous || p.ID == "" {
 		return errs.E(errs.Invalid, errs.CodeInvalidHeader, "Idempotency-Key needs an authenticated caller.")
 	}

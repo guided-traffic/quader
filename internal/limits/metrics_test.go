@@ -7,7 +7,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -16,7 +16,7 @@ import (
 func TestR_LIM_030_EveryRoundOfTheChargeBufferThatEndedIsCounted(t *testing.T) {
 	reg := prometheus.NewRegistry()
 	x := NewIndex(builtinSnapshot())
-	mem := cluster.NewMemoryLimits()
+	mem := kv.NewMemoryLimits()
 	e := NewEngine(Options{
 		Store: &countingStore{mem: mem}, Index: func() *Index { return x }, Replica: "r1", Metrics: NewMetrics(reg),
 		LeaseTTL: time.Minute, Share: func() int { return 1 },

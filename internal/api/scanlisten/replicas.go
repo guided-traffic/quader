@@ -7,6 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/scanreport"
 )
 
@@ -56,7 +57,7 @@ type replicas struct{ o ReplicaOptions }
 // of the wiring and is answered like an unknown route.
 func (h *replicas) admitted(w http.ResponseWriter, r *http.Request) (kind, uid string, ok bool) {
 	kind = h.o.Kind(r)
-	if kind == "" || httpserver.PrincipalFrom(r.Context()).Kind != httpserver.KindSystem {
+	if kind == "" || caller.PrincipalFrom(r.Context()).Kind != caller.KindSystem {
 		notFound(w, r)
 		return "", "", false
 	}

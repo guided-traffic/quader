@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -61,8 +62,8 @@ func digestMismatch(algorithm string) error {
 // seconds, at least five.
 type circuitOpenError struct{ retry time.Duration }
 
-func (e *circuitOpenError) Error() string        { return ErrCircuitOpen.Error() }
-func (e *circuitOpenError) Is(target error) bool { return target == ErrCircuitOpen }
+func (e *circuitOpenError) Error() string        { return object.ErrCircuitOpen.Error() }
+func (e *circuitOpenError) Is(target error) bool { return target == object.ErrCircuitOpen }
 
 // retryHintError is a transient store failure that left the circuit open: the Retry-After of the circuit goes with it.
 type retryHintError struct {
@@ -81,7 +82,7 @@ func circuitRetryAfter(openFor time.Duration) time.Duration {
 // with the scope object-store, the connection and the store's code, and no Retry-After, since only freeing space helps. err is a
 // StoreError of KindFull.
 func storeFull(err error) error {
-	var se *StoreError
+	var se *object.StoreError
 	_ = errors.As(err, &se)
 	conn, code := se.Connection, se.Code
 	if code == "" {

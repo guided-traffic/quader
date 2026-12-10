@@ -27,6 +27,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -50,7 +51,7 @@ func runID(tb testing.TB) string {
 type s3Env struct {
 	conn   config.StorageConnection
 	cfg    config.StorageS3
-	raw    blob.ObjectStore
+	raw    object.Store
 	prefix string
 }
 
@@ -90,7 +91,7 @@ func (e *s3Env) keys(tb testing.TB, prefix string) []string {
 	var out []string
 	token := ""
 	for {
-		page, err := e.raw.List(context.Background(), prefix, blob.ListOptions{Token: token})
+		page, err := e.raw.List(context.Background(), prefix, object.ListOptions{Token: token})
 		if err != nil {
 			tb.Fatal(err)
 		}

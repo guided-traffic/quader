@@ -8,17 +8,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 // inbox collects the messages of a subscription.
 type inbox struct {
 	mu   sync.Mutex
-	msgs []cluster.Message
+	msgs []kv.Message
 }
 
-func (b *inbox) handle(m cluster.Message) {
+func (b *inbox) handle(m kv.Message) {
 	b.mu.Lock()
 	b.msgs = append(b.msgs, m)
 	b.mu.Unlock()
@@ -88,7 +88,7 @@ func TestPubSub(t *testing.T) {
 		c := newClientIn(t, stackConfig(t, 2*time.Second), ks)
 		waitAvailable(t, c)
 		ch, _ := c.Channel(chanFamily, "named")
-		stop, err := c.Subscribe(ctx, ch, func(cluster.Message) {})
+		stop, err := c.Subscribe(ctx, ch, func(kv.Message) {})
 		if err != nil {
 			t.Fatal(err)
 		}

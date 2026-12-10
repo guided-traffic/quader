@@ -8,7 +8,7 @@ import (
 )
 
 // Kind is the kind of a principal-table row (R-AUTHZ-002). The values match
-// httpserver.PrincipalKind.
+// caller.PrincipalKind.
 type Kind string
 
 // The kinds.

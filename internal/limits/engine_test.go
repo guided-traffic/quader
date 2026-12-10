@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -20,15 +20,15 @@ import (
 // answers with a timeout, as a Valkey that held the commands longer than valkey.command_timeout (CLIENT PAUSE) and ran
 // them after the client had given up.
 type countingStore struct {
-	mem   *cluster.MemoryLimits
+	mem   *kv.MemoryLimits
 	trips atomic.Int64
 	down  atomic.Bool
 	late  atomic.Bool
 }
 
-func (s *countingStore) Run(ctx context.Context, b *cluster.LimitBatch) ([]cluster.LimitResult, error) {
+func (s *countingStore) Run(ctx context.Context, b *kv.LimitBatch) ([]kv.LimitResult, error) {
 	if s.down.Load() {
-		return nil, cluster.ErrUnavailable
+		return nil, kv.ErrUnavailable
 	}
 	s.trips.Add(1)
 	res, err := s.mem.Run(ctx, b)
@@ -106,7 +106,7 @@ func newRig(t *testing.T, mode Mode, anon Figures) *rig {
 	s.Ceilings = []Ceiling{{RepoID: 21, Class: CeilingAnonymous, UpstreamRequestsPerHour: 3}}
 	x := NewIndex(s)
 	clk := &clock{t: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
-	mem := cluster.NewMemoryLimits()
+	mem := kv.NewMemoryLimits()
 	mem.Now = clk.now
 	r := &rig{store: &countingStore{mem: mem}, clk: clk, usage: &usageRecorder{}, blocks: &blockRecorder{}, x: x}
 	r.e = NewEngine(Options{

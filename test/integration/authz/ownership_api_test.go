@@ -15,7 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/test/integration/idapi"
 )
 
@@ -58,21 +58,21 @@ func newOwnAPI(t *testing.T) *ownAPI {
 
 // authenticate turns the X-Test-Person header into the principal the stage would
 // hand over: a bearer token of that person, with its groups, CI mappings and scope.
-func (api *ownAPI) authenticate(req *http.Request) (httpserver.Principal, error) {
+func (api *ownAPI) authenticate(req *http.Request) (caller.Principal, error) {
 	name := req.Header.Get("X-Test-Person")
 	if name == "" {
-		return httpserver.AnonymousPrincipal(), nil
+		return caller.AnonymousPrincipal(), nil
 	}
 	s, ok := api.people[name]
 	if !ok {
-		return httpserver.Principal{}, errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "unknown test person", errs.WithChallenge("Bearer"))
+		return caller.Principal{}, errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "unknown test person", errs.WithChallenge("Bearer"))
 	}
-	p := httpserver.Principal{
-		Kind: httpserver.PrincipalKind(s.Kind), ID: s.ID, Name: s.Name, Mappings: s.Mappings,
-		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "00000000-0000-4000-8000-000000000001", Scope: api.scopes[name]},
+	p := caller.Principal{
+		Kind: caller.PrincipalKind(s.Kind), ID: s.ID, Name: s.Name, Mappings: s.Mappings,
+		Credential: caller.Credential{Method: caller.MethodBearer, TokenID: "00000000-0000-4000-8000-000000000001", Scope: api.scopes[name]},
 	}
 	for _, g := range s.Groups {
-		p.Groups = append(p.Groups, httpserver.GroupRef{ID: g.ID, Name: g.Name})
+		p.Groups = append(p.Groups, caller.GroupRef{ID: g.ID, Name: g.Name})
 	}
 	return p, nil
 }

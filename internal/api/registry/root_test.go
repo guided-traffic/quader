@@ -17,36 +17,37 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
-func withPrincipal(r *http.Request, p httpserver.Principal) *http.Request {
+func withPrincipal(r *http.Request, p caller.Principal) *http.Request {
 	ctx := httpserver.WithResolved(r.Context(), httpserver.RequestInfo{BaseURL: "https://quader.test"})
-	return r.WithContext(httpserver.WithPrincipal(ctx, p))
+	return r.WithContext(caller.WithPrincipal(ctx, p))
 }
 
 // R-OCI-003, unit level: the end-to-end proof is in test/integration/registry.
 func TestTheVersionCheckAnswersAccordingToTheCredential(t *testing.T) {
 	h := registry.NewVersion(registry.VersionOptions{WriteError: writeError})
-	user := httpserver.Principal{Kind: httpserver.KindUser, ID: alice.ID, Name: "alice"}
-	anonToken := httpserver.AnonymousPrincipal()
-	anonToken.Credential.Registry = &httpserver.RegistryGrant{}
+	user := caller.Principal{Kind: caller.KindUser, ID: alice.ID, Name: "alice"}
+	anonToken := caller.AnonymousPrincipal()
+	anonToken.Credential.Registry = &caller.RegistryGrant{}
 	for name, c := range map[string]struct {
 		method string
-		p      httpserver.Principal
+		p      caller.Principal
 		code   int
 	}{
 		"a principal":                        {"GET", user, 200},
 		"a principal, HEAD":                  {"HEAD", user, 200},
 		"the anonymous registry token":       {"GET", anonToken, 200},
-		"no credential":                      {"GET", httpserver.AnonymousPrincipal(), 401},
-		"no credential, HEAD":                {"HEAD", httpserver.AnonymousPrincipal(), 401},
+		"no credential":                      {"GET", caller.AnonymousPrincipal(), 401},
+		"no credential, HEAD":                {"HEAD", caller.AnonymousPrincipal(), 401},
 		"a method the version check lacks":   {"POST", user, 405},
-		"a method it lacks, no credential":   {"DELETE", httpserver.AnonymousPrincipal(), 405},
-		"a registry token of a principal":    {"GET", httpserver.Principal{Kind: httpserver.KindUser, ID: alice.ID, Credential: httpserver.Credential{Registry: &httpserver.RegistryGrant{}}}, 200},
-		"an anonymous caller with a grant":   {"GET", httpserver.Principal{Anonymous: true, Credential: httpserver.Credential{Registry: &httpserver.RegistryGrant{Catalog: true}}}, 200},
-		"a principal that is also anonymous": {"GET", httpserver.Principal{Anonymous: true}, 401},
+		"a method it lacks, no credential":   {"DELETE", caller.AnonymousPrincipal(), 405},
+		"a registry token of a principal":    {"GET", caller.Principal{Kind: caller.KindUser, ID: alice.ID, Credential: caller.Credential{Registry: &caller.RegistryGrant{}}}, 200},
+		"an anonymous caller with a grant":   {"GET", caller.Principal{Anonymous: true, Credential: caller.Credential{Registry: &caller.RegistryGrant{Catalog: true}}}, 200},
+		"a principal that is also anonymous": {"GET", caller.Principal{Anonymous: true}, 401},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := httptest.NewRecorder()
@@ -161,7 +162,7 @@ func TestTheCatalogPagesOverRepositoriesInByteOrder(t *testing.T) {
 	}
 	get := func(query string) (names []string, link string, code int) {
 		w := httptest.NewRecorder()
-		c.ServeHTTP(w, withPrincipal(httptest.NewRequestWithContext(context.Background(), "GET", "/v2/_catalog"+query, nil), httpserver.Principal{Kind: httpserver.KindUser, ID: alice.ID}))
+		c.ServeHTTP(w, withPrincipal(httptest.NewRequestWithContext(context.Background(), "GET", "/v2/_catalog"+query, nil), caller.Principal{Kind: caller.KindUser, ID: alice.ID}))
 		var body struct {
 			Repositories []string `json:"repositories"`
 		}
@@ -263,14 +264,14 @@ func TestTheCatalogPagesOverRepositoriesInByteOrder(t *testing.T) {
 			Bound: func(*http.Request) (qname.Repo, bool, error) { return qname.Repo{}, false, nil },
 		})
 		w := httptest.NewRecorder()
-		noStore.ServeHTTP(w, withPrincipal(httptest.NewRequestWithContext(context.Background(), "GET", "/v2/_catalog", nil), httpserver.Principal{Kind: httpserver.KindUser}))
+		noStore.ServeHTTP(w, withPrincipal(httptest.NewRequestWithContext(context.Background(), "GET", "/v2/_catalog", nil), caller.Principal{Kind: caller.KindUser}))
 		if w.Code != http.StatusNotImplemented {
 			t.Fatalf("%d", w.Code)
 		}
 	})
 	t.Run("a method other than GET and HEAD is 405", func(t *testing.T) {
 		w := httptest.NewRecorder()
-		c.ServeHTTP(w, withPrincipal(httptest.NewRequestWithContext(context.Background(), "POST", "/v2/_catalog", nil), httpserver.Principal{Kind: httpserver.KindUser}))
+		c.ServeHTTP(w, withPrincipal(httptest.NewRequestWithContext(context.Background(), "POST", "/v2/_catalog", nil), caller.Principal{Kind: caller.KindUser}))
 		if w.Code != http.StatusMethodNotAllowed {
 			t.Fatalf("%d", w.Code)
 		}
@@ -307,7 +308,7 @@ func TestR_OCI_017_TheCatalogReadsABoundedNumberOfNamesPerRequest(t *testing.T) 
 	}
 	get := func(query string) (*httptest.ResponseRecorder, []string) {
 		w := httptest.NewRecorder()
-		c.ServeHTTP(w, withPrincipal(httptest.NewRequestWithContext(context.Background(), "GET", "/v2/_catalog"+query, nil), httpserver.Principal{Kind: httpserver.KindUser, ID: alice.ID}))
+		c.ServeHTTP(w, withPrincipal(httptest.NewRequestWithContext(context.Background(), "GET", "/v2/_catalog"+query, nil), caller.Principal{Kind: caller.KindUser, ID: alice.ID}))
 		var body struct {
 			Repositories []string `json:"repositories"`
 		}
@@ -336,7 +337,7 @@ func TestR_OCI_017_TheCatalogReadsABoundedNumberOfNamesPerRequest(t *testing.T) 
 func TestEnforcerScopeIsTheDispatchersMatchWithTheMountedAction(t *testing.T) {
 	m := newMount(t, nil, "")
 	scope := func(method, path string) string {
-		return m.enforcer.Scope(withPrincipal(httptest.NewRequestWithContext(context.Background(), method, path, nil), httpserver.AnonymousPrincipal()))
+		return m.enforcer.Scope(withPrincipal(httptest.NewRequestWithContext(context.Background(), method, path, nil), caller.AnonymousPrincipal()))
 	}
 	for _, c := range []struct{ method, path, want string }{
 		{"GET", "/v2/web/docker-local/library/app/manifests/1", "repository:web/docker-local/library/app:pull"},

@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -316,7 +317,7 @@ func (s *Server) mayCancel(ctx context.Context, createdBy string) error {
 		return err
 	}
 	if createdBy != "" && createdBy == callerID(ctx) {
-		if narrowedToken(httpserver.PrincipalFrom(ctx)) {
+		if narrowedToken(httpcaller.PrincipalFrom(ctx)) {
 			return errs.E(errs.Forbidden, errs.CodeForbidden, "A token limited to part of its owner's rights cancels a job only with settings:write; sign in or use a token that inherits the owner's rights.")
 		}
 		return nil
@@ -343,7 +344,7 @@ func (s *Server) cancel(ctx context.Context, r *http.Request, j gen.Job) error {
 			return nil
 		}
 		return s.recorder().RecordTx(ctx, tx, audit.Event{
-			Type: "system.job.cancelled", Actor: ActorFrom(httpserver.PrincipalFrom(ctx)), Outcome: audit.Success, Source: auditSource(r),
+			Type: "system.job.cancelled", Actor: ActorFrom(httpcaller.PrincipalFrom(ctx)), Outcome: audit.Success, Source: auditSource(r),
 			Subject: audit.Subject{Kind: "job", ID: j.Id.String(), Name: j.Kind}, Details: details,
 		})
 	})

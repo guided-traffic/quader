@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/downloadlinks"
 	"github.com/guided-traffic/quader/internal/formats"
@@ -152,7 +153,7 @@ func (h *handoverServe) encrypt(t *testing.T) {
 	}
 	d := blob.Digest(dk.Digest)
 	obj := blob.Key("quader", d)
-	if err := h.store.Put(context.Background(), obj, bytes.NewReader(body), int64(len(body)), blob.Checksum{}, rec.Metadata()); err != nil {
+	if err := h.store.Put(context.Background(), obj, bytes.NewReader(body), int64(len(body)), object.Checksum{}, rec.Metadata()); err != nil {
 		t.Fatal(err)
 	}
 	stored, err := blobcrypt.StoredSize(dk.Size)
@@ -364,7 +365,7 @@ func TestR_STOR_095_TheConditionsOfAHandover(t *testing.T) {
 		{"a size above the offer's max-size", downloadlinks.HandoverDeclinedSize, func(_ *testing.T, h *handoverServe) { h.rec.Offer.MaxSize = h.row.Size - 1 }},
 		{"an open circuit", downloadlinks.HandoverDeclinedConnection, func(_ *testing.T, h *handoverServe) {
 			h.store.SetFault(func(string, string) error {
-				return &blob.StoreError{Op: "HeadObject", Kind: blob.KindTransient, Status: 503}
+				return &object.StoreError{Op: "HeadObject", Kind: object.KindTransient, Status: 503}
 			})
 			_, _ = h.conns.First().Objects().Head(context.Background(), "k")
 			h.store.SetFault(nil)

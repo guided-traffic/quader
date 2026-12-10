@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cleanup"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -65,7 +66,7 @@ func (s *Server) cleanupIsAdmin(ctx context.Context) (bool, error) {
 
 func cleanupCaller(r *http.Request) cleanup.Caller {
 	ctx := r.Context()
-	return cleanup.Caller{Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: auditSource(r), PrincipalID: callerID(ctx)}
+	return cleanup.Caller{Actor: edge.ActorFrom(httpcaller.PrincipalFrom(ctx)), Source: auditSource(r), PrincipalID: callerID(ctx)}
 }
 
 // cleanupRepo loads a repository a caller may address with the actions; writing needs manage and delete, reading manage.

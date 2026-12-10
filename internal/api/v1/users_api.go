@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -192,8 +193,8 @@ func derefString(p *string) string {
 // addresses: a user or the break-glass account has a record, any other kind of
 // principal answers 403.
 func userPrincipalName(r *http.Request) (string, error) {
-	p := httpserver.PrincipalFrom(r.Context())
-	if p.Kind != httpserver.KindUser && p.Kind != httpserver.KindBreakGlass {
+	p := httpcaller.PrincipalFrom(r.Context())
+	if p.Kind != httpcaller.KindUser && p.Kind != httpcaller.KindBreakGlass {
 		return "", errs.E(errs.Forbidden, errs.CodeForbidden, "Only a user has a user record, sessions and preferences.")
 	}
 	return p.Name, nil

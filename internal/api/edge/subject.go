@@ -15,13 +15,14 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // ActorFrom converts the caller into the actor of an audit event: kind, principal
 // ID, name, and the credential that proved it (token ID and method). Every
 // handler and every Caller of a domain call builds its actor here, so an event
 // names the credential whatever area records it (Q-OPS-49).
-func ActorFrom(p httpserver.Principal) audit.Actor {
+func ActorFrom(p caller.Principal) audit.Actor {
 	return audit.Actor{
 		Kind: string(p.Kind), ID: p.ID, Name: p.Name,
 		TokenID: p.Credential.TokenID, AuthMethod: string(p.Credential.Method),
@@ -42,7 +43,7 @@ func SubjectFrom(r *http.Request) authz.Subject { return SubjectOf(r.Context()) 
 // caller and the endpoint in; outside a request it yields the anonymous subject
 // without an endpoint, which a job or a command may not be.
 func SubjectOf(ctx context.Context) authz.Subject {
-	p := httpserver.PrincipalFrom(ctx)
+	p := caller.PrincipalFrom(ctx)
 	s := authz.Subject{
 		Anonymous:  p.Anonymous,
 		Kind:       principal.Kind(p.Kind),
@@ -69,16 +70,16 @@ func SubjectOf(ctx context.Context) authz.Subject {
 		}
 		s.CIPrincipals = append(s.CIPrincipals, cp)
 	}
-	if p.Kind == httpserver.KindSystem && p.Credential.Registry != nil && len(p.Credential.Registry.Entries) == 1 {
+	if p.Kind == caller.KindSystem && p.Credential.Registry != nil && len(p.Credential.Registry.Entries) == 1 {
 		// The one repository a scan token names, which the fixed rule of system:vuln-scanner-trivy reads (R-OCI-037, Q-OCI-228).
 		s.SystemRepo = p.Credential.Registry.Entries[0].Repo
 	}
-	if l := p.Credential.Link; p.Kind == httpserver.KindLink && l.Opens() {
+	if l := p.Credential.Link; p.Kind == caller.KindLink && l.Opens() {
 		// The one file the link subject reads and its creator, whose access opens it (R-AUTHZ-044, Q-STOR-645); a link that opens
 		// nothing leaves it nil and reads nothing.
 		s.Link = &authz.LinkTarget{Repo: l.Repo, Path: l.Path, Creator: LinkCreator(l.Creator)}
 	}
-	if c := p.Credential.ClientCert; p.Kind == httpserver.KindCertificate && c != nil {
+	if c := p.Credential.ClientCert; p.Kind == caller.KindCertificate && c != nil {
 		s.CertSerial = c.Serial // the certificate subject's serial, which its audit events name (Q-CLAMAV-12)
 	}
 	if ep := httpserver.EndpointFrom(ctx); ep != nil {
@@ -90,7 +91,7 @@ func SubjectOf(ctx context.Context) authz.Subject {
 }
 
 // LinkCreator is the creator of a link in the decision point's form; nil stays nil.
-func LinkCreator(c *httpserver.LinkCreator) *authz.LinkCreator {
+func LinkCreator(c *caller.LinkCreator) *authz.LinkCreator {
 	if c == nil {
 		return nil
 	}
@@ -103,10 +104,10 @@ func LinkCreator(c *httpserver.LinkCreator) *authz.LinkCreator {
 
 // bastionOf is the Bastion registration the request came through, whose distribution is a ceiling of every decision on the subject
 // (R-AUTHZ-043, Q-AUTHZ-342): the one a forward was recognized for (an interface route of the Bastion itself decides no caller), or
-// the one the Bastion's check and a catalogue's renderer store for their callers (httpserver.WithBastion). "" for a request at the
+// the one the Bastion's check and a catalogue's renderer store for their callers (caller.WithBastion). "" for a request at the
 // main installation's own door.
 func bastionOf(ctx context.Context) string {
-	if id := httpserver.BastionFrom(ctx); id != "" {
+	if id := caller.BastionFrom(ctx); id != "" {
 		return id
 	}
 	if rec, ok := bastionmain.RecognitionFrom(ctx); ok && !rec.Route {

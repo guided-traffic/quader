@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/observability/health"
 )
@@ -32,11 +33,11 @@ func connectionsOf(t *testing.T, one, two *blobtest.Store, drainTwo bool) *blob.
 }
 
 func transient(op, key string) error {
-	return &blob.StoreError{Op: op, Key: key, Code: "SlowDown", Status: 503, Kind: blob.KindTransient}
+	return &object.StoreError{Op: op, Key: key, Code: "SlowDown", Status: 503, Kind: object.KindTransient}
 }
 
 func denied(op, key string) error {
-	return &blob.StoreError{Op: op, Key: key, Code: "AccessDenied", Status: 403, Kind: blob.KindConfig}
+	return &object.StoreError{Op: op, Key: key, Code: "AccessDenied", Status: 403, Kind: object.KindConfig}
 }
 
 func reasonOf(err error) string {

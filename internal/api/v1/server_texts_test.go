@@ -6,7 +6,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/ci/reason"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/mirror"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -42,7 +42,7 @@ func TestR_UI_214_EveryCodeASentenceStandsForIsInTheAPIsEnum(t *testing.T) {
 			t.Errorf("the mirror's error code %q is not a value of MirrorErrors.lastCode", c)
 		}
 	}
-	for _, c := range cluster.ReasonCodes() {
+	for _, c := range kv.ReasonCodes() {
 		if !gen.ValkeyViewReasonCode(c).Valid() {
 			t.Errorf("the Valkey reason %q is not a value of ValkeyView.reasonCode", c)
 		}

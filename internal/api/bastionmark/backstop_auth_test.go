@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/formats/nuget"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -52,15 +53,15 @@ func realStageChain(t *testing.T) (http.Handler, *rig) {
 	rawfiles.New(rawfiles.Options{}).Register(router)
 	stage := auth.New(auth.Options{Tokens: noTokens{t}})
 	rules := auth.EndpointRules{Name: "default", Anonymous: false, TokenTypes: []token.Type{token.TypePAT, token.TypeSAT}}
-	credential := func(req *http.Request) (httpserver.Principal, error) {
+	credential := func(req *http.Request) (caller.Principal, error) {
 		res, err := stage.Authenticate(req, rules)
 		if err != nil {
-			return httpserver.Principal{}, err
+			return caller.Principal{}, err
 		}
 		if res.Anonymous {
-			return httpserver.AnonymousPrincipal(), nil
+			return caller.AnonymousPrincipal(), nil
 		}
-		return httpserver.Principal{Kind: httpserver.PrincipalKind(res.Principal.Kind), ID: res.Principal.ID, Name: res.Principal.Name}, nil
+		return caller.Principal{Kind: caller.PrincipalKind(res.Principal.Kind), ID: res.Principal.ID, Name: res.Principal.Name}, nil
 	}
 	marker := New(Options{Shapes: r.shapes})
 	recognize := func(next http.Handler) http.Handler {
@@ -70,7 +71,7 @@ func realStageChain(t *testing.T) (http.Handler, *rig) {
 		})
 	}
 	return httpserver.Chain{
-		Router: router, Authenticate: v1.BastionRouteAuth(credential, nil),
+		Router: router, Authenticate: caller.Stage(v1.BastionRouteAuth(credential, nil)),
 		Bastion: func(next http.Handler) http.Handler { return recognize(marker.Stage()(next)) },
 	}.Handler(), r
 }

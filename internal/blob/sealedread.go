@@ -7,6 +7,7 @@ import (
 	"io"
 
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // The reader of a connection (R-STOR-062, R-STOR-082): on a plain connection the stored bytes, refused when the object carries a
@@ -23,7 +24,7 @@ import (
 // does on a plain connection. The SHA-256 of the plaintext is the caller's to compute; the final segment's length and digest are
 // checked whatever. The ObjectInfo is the store's: its Size is the stored object's (the total of a ranged answer). Use
 // [Connection.ReadBlob] where the blob's digest and size are known.
-func (c *Connection) Read(ctx context.Context, cp Copy, rng *ByteRange) (io.ReadCloser, ObjectInfo, error) {
+func (c *Connection) Read(ctx context.Context, cp Copy, rng *object.ByteRange) (io.ReadCloser, object.Info, error) {
 	if c.Encrypted() {
 		return c.readSealed(ctx, cp, blobcrypt.Want{}, rng, false)
 	}
@@ -33,7 +34,7 @@ func (c *Connection) Read(ctx context.Context, cp Copy, rng *ByteRange) (io.Read
 // ReadBlob is Read of a copy of the blob d of size bytes (the blob row's): on an encrypted connection the record must bind that
 // digest and size (step 4 of R-STOR-077) and the copy's stored size (step 5), and verify asks the reader to compare the SHA-256
 // of a whole read's plaintext as well (storage.download.verify, R-STOR-082). On a plain connection it is Read.
-func (c *Connection) ReadBlob(ctx context.Context, d Digest, size int64, cp Copy, rng *ByteRange, verify bool) (io.ReadCloser, ObjectInfo, error) {
+func (c *Connection) ReadBlob(ctx context.Context, d Digest, size int64, cp Copy, rng *object.ByteRange, verify bool) (io.ReadCloser, object.Info, error) {
 	if c.Encrypted() {
 		return c.readSealed(ctx, cp, blobcrypt.Want{Known: true, Digest: d, Size: size, StoredSize: cp.StoredSize}, rng, verify)
 	}
@@ -43,7 +44,7 @@ func (c *Connection) ReadBlob(ctx context.Context, d Digest, size int64, cp Copy
 // readPlain is the reader of a plain connection: the stored bytes, refused as format when the object carries a record (an encrypted
 // object on a connection that is not encrypted is not Quader's writing of the blob there, and its ciphertext must never reach a
 // reader, also not a ranged one).
-func (c *Connection) readPlain(ctx context.Context, cp Copy, rng *ByteRange) (io.ReadCloser, ObjectInfo, error) {
+func (c *Connection) readPlain(ctx context.Context, cp Copy, rng *object.ByteRange) (io.ReadCloser, object.Info, error) {
 	body, info, err := c.objects.Get(ctx, cp.ObjectKey, rng)
 	if err != nil {
 		return nil, info, err
@@ -69,20 +70,20 @@ func (c *Connection) refused(err error) error {
 // window [rng.Offset, rng.Offset+rng.Length) is one ranged GetObject of the window's segments, with the final segment when the window
 // reaches the last data segment (Q-STOR-317). The record comes with the answer; steps 1 to 6 run before the reader is returned, so a
 // refusal comes before the first byte and the caller falls over. want carries what the caller knows of the blob.
-func (c *Connection) readSealed(ctx context.Context, cp Copy, want blobcrypt.Want, rng *ByteRange, verify bool) (io.ReadCloser, ObjectInfo, error) {
+func (c *Connection) readSealed(ctx context.Context, cp Copy, want blobcrypt.Want, rng *object.ByteRange, verify bool) (io.ReadCloser, object.Info, error) {
 	keys, _ := c.sealing()
 	if keys == nil {
-		return nil, ObjectInfo{}, fmt.Errorf("blob: this replica holds no storage keys of connection %s", c.ID())
+		return nil, object.Info{}, fmt.Errorf("blob: this replica holds no storage keys of connection %s", c.ID())
 	}
 	plain := want.Size
 	if !want.Known {
 		var err error
 		if plain, err = blobcrypt.PlainSize(cp.StoredSize); err != nil {
-			return nil, ObjectInfo{}, c.refused(fmt.Errorf("the copy of %s on connection %s: %w", cp.ObjectKey, c.ID(), err))
+			return nil, object.Info{}, c.refused(fmt.Errorf("the copy of %s on connection %s: %w", cp.ObjectKey, c.ID(), err))
 		}
 	}
 	var plan blobcrypt.Range
-	var get *ByteRange
+	var get *object.ByteRange
 	if rng != nil {
 		last := plain - 1
 		if rng.Length >= 0 {
@@ -90,19 +91,19 @@ func (c *Connection) readSealed(ctx context.Context, cp Copy, want blobcrypt.Wan
 		}
 		if rng.Offset < 0 || rng.Offset >= plain || last < rng.Offset {
 			// the answer a plain store gives a range beyond the object
-			return nil, ObjectInfo{}, &StoreError{Op: "GetObject", Key: cp.ObjectKey, Code: "InvalidRange", Status: 416, Kind: KindOther}
+			return nil, object.Info{}, &object.StoreError{Op: "GetObject", Key: cp.ObjectKey, Code: "InvalidRange", Status: 416, Kind: object.KindOther}
 		}
 		var err error
 		if plan, err = blobcrypt.PlanRange(plain, rng.Offset, last); err != nil {
-			return nil, ObjectInfo{}, c.refused(err)
+			return nil, object.Info{}, c.refused(err)
 		}
-		get = &ByteRange{Offset: plan.Offset, Length: plan.Length}
+		get = &object.ByteRange{Offset: plan.Offset, Length: plan.Length}
 	}
 	body, info, err := c.objects.Get(ctx, cp.ObjectKey, get)
 	if err != nil {
 		return nil, info, err
 	}
-	fail := func(err error) (io.ReadCloser, ObjectInfo, error) {
+	fail := func(err error) (io.ReadCloser, object.Info, error) {
 		_ = body.Close()
 		return nil, info, c.refused(err)
 	}

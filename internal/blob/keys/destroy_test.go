@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/keys"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -346,8 +347,8 @@ func TestR_STOR_101_ReplicasForgetDestroyedKeysAndReadsAnswerDestroyedKey(t *tes
 		b := mustJSON(t, keys.DestroyedChange("a-connection-of-thirty-two-c", many))
 		var p struct{ Destroyed []string }
 		_ = json.Unmarshal(b, &p)
-		// the change log refuses a payload above cluster.MaxValueSize less its envelope of 96 bytes (cluster/changelog_notify.go)
-		if len(b) > cluster.MaxValueSize-96 || len(p.Destroyed) == 0 || len(p.Destroyed) == len(many) {
+		// the change log refuses a payload above kv.MaxValueSize less its envelope of 96 bytes (cluster/changelog_notify.go)
+		if len(b) > kv.MaxValueSize-96 || len(p.Destroyed) == 0 || len(p.Destroyed) == len(many) {
 			t.Fatalf("%d bytes with %d of %d identifiers", len(b), len(p.Destroyed), len(many))
 		}
 	})

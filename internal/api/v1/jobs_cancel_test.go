@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // TestR_API_015_TheStarterCancelsThroughASessionOrAnInheritingToken: the job records the principal that started it, not the
@@ -22,13 +22,13 @@ func TestR_API_015_TheStarterCancelsThroughASessionOrAnInheritingToken(t *testin
 			return errs.E(errs.Forbidden, errs.CodeForbidden, "no")
 		})
 	}
-	cancel := func(p httpserver.Principal, holds bool, createdBy string) error {
+	cancel := func(p httpcaller.Principal, holds bool, createdBy string) error {
 		r := httptest.NewRequest("POST", "/api/v1/system/jobs/x/cancel", nil)
-		ctx := httpserver.WithPrincipal(r.Context(), p)
+		ctx := httpcaller.WithPrincipal(r.Context(), p)
 		return New(Options{Access: settingsWrite(holds)}).mayCancel(ctx, createdBy)
 	}
 	for name, p := range owners() {
-		if p.Anonymous || p.Kind == httpserver.KindBreakGlass {
+		if p.Anonymous || p.Kind == httpcaller.KindBreakGlass {
 			continue
 		}
 		t.Run("R-API-015 "+name, func(t *testing.T) {

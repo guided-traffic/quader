@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	_ "github.com/guided-traffic/quader/internal/formats/all"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/packages/readme"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -107,13 +108,13 @@ func setupServer(t *testing.T, baseURL string, deploy bool) http.Handler {
 }
 
 // setupServerAs is setupServer for a caller authn produces; nil is anonymous.
-func setupServerAs(t *testing.T, baseURL string, deploy bool, authn func(*http.Request) (httpserver.Principal, error)) http.Handler {
+func setupServerAs(t *testing.T, baseURL string, deploy bool, authn func(*http.Request) (httpcaller.Principal, error)) http.Handler {
 	t.Helper()
 	return setupServerWith(t, baseURL, deploy, authn, nil)
 }
 
 // setupServerWith is setupServerAs with a change to the services before the server is built.
-func setupServerWith(t *testing.T, baseURL string, deploy bool, authn func(*http.Request) (httpserver.Principal, error), change func(*PackageServices)) http.Handler {
+func setupServerWith(t *testing.T, baseURL string, deploy bool, authn func(*http.Request) (httpcaller.Principal, error), change func(*PackageServices)) http.Handler {
 	t.Helper()
 	guides, err := readme.New(readme.Options{MaxSourceBytes: 256 << 10})
 	if err != nil {
@@ -150,7 +151,7 @@ func setupServerWith(t *testing.T, baseURL string, deploy bool, authn func(*http
 	if err != nil {
 		t.Fatal(err)
 	}
-	chain := httpserver.Chain{Router: router, Resolver: res, Authenticate: authn, Replica: "r", ReplicaHeader: httpserver.ReplicaAuthenticated}
+	chain := httpserver.Chain{Router: router, Resolver: res, Authenticate: httpcaller.Stage(authn), Replica: "r", ReplicaHeader: httpserver.ReplicaAuthenticated}
 	return chain.Handler()
 }
 

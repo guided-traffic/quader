@@ -11,7 +11,7 @@ import (
 )
 
 // Type is a token type, from the prefix (R-AUTH-022). The values match
-// httpserver.TokenType.
+// caller.TokenType.
 type Type string
 
 // The token types and their prefixes.

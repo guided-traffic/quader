@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -216,7 +217,7 @@ func (s *Server) enqueueTask(ctx context.Context, r *http.Request, tx meta.Tx, t
 	}
 	details, _ := json.Marshal(map[string]any{"task": t.Name, "jobId": res.Job.ID, "args": json.RawMessage(orEmptyObject(args))})
 	if err := s.recorder().RecordTx(ctx, tx, audit.Event{
-		Type: "system.task_triggered", Actor: ActorFrom(httpserver.PrincipalFrom(ctx)), Outcome: audit.Success, Source: auditSource(r),
+		Type: "system.task_triggered", Actor: ActorFrom(httpcaller.PrincipalFrom(ctx)), Outcome: audit.Success, Source: auditSource(r),
 		Subject: audit.Subject{Kind: "task", ID: t.Name, Name: t.Name}, Details: details,
 	}); err != nil {
 		return Outcome{}, err

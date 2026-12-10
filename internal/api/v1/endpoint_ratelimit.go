@@ -6,10 +6,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 )
 
@@ -38,7 +39,7 @@ type EndpointRateLimitOptions struct {
 	Class string
 	Limit config.EndpointRateLimit
 	// Limiter is the class's limiter (EndpointLimiterName).
-	Limiter *cluster.Limiter
+	Limiter *kv.Limiter
 }
 
 // NewEndpointRateLimit builds the stage of one endpoint's class. The class name
@@ -54,7 +55,7 @@ func NewEndpointRateLimit(o EndpointRateLimitOptions) func(http.Handler) http.Ha
 		return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 			v := o.Limiter.TakeAt(r.Context(), o.Endpoint+"\x00"+endpointBucket(r, o.Limit.Key), httpserver.InfoFrom(r.Context()).Received)
 			p := policy
-			if v.Mode != cluster.ModeCluster {
+			if v.Mode != kv.ModeCluster {
 				p = `"` + class + `";q=` + strconv.Itoa(v.Limit) + ";w=" + strconv.FormatInt(int64(v.Window/1e9), 10)
 			}
 			t := int64((v.Reset + 999_999_999) / 1e9)
@@ -72,8 +73,8 @@ func NewEndpointRateLimit(o EndpointRateLimitOptions) func(http.Handler) http.Ha
 
 // endpointTake is what the endpoint's class admitted for the request, so that stage 7 can give it back.
 type endpointTake struct {
-	l *cluster.Limiter
-	v cluster.Verdict
+	l *kv.Limiter
+	v kv.Verdict
 }
 
 type endpointTakeKey struct{}
@@ -89,14 +90,14 @@ func giveBackEndpointClass(ctx context.Context) {
 
 // endpointBucket is the bucket of a request under the class's key.
 func endpointBucket(r *http.Request, key string) string {
-	p := httpserver.PrincipalFrom(r.Context())
-	if key == "address" || p.Anonymous || p.Kind == httpserver.KindLink {
+	p := httpcaller.PrincipalFrom(r.Context())
+	if key == "address" || p.Anonymous || p.Kind == httpcaller.KindLink {
 		// A link names a file, not a person: its downloads count at the client address, as an anonymous caller's (R-STOR-113). The
 		// address is the anonymous subject's of R-LIM-002, an IPv6 client's /64.
 		return "addr:" + limits.AddressPrefix(httpserver.InfoFrom(r.Context()).Client)
 	}
 	switch {
-	case p.Kind == httpserver.KindCertificate:
+	case p.Kind == httpcaller.KindCertificate:
 		// The certificate subject is keyed on its certificate's subject (R-EP-015, formats/clamav.md R-CLAMAV-010).
 		return "certificate:" + p.Name
 	case p.Credential.TokenID != "":

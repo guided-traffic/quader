@@ -13,7 +13,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/tlsfiles"
 	"github.com/guided-traffic/quader/internal/tlsfiles/tlstest"
@@ -50,7 +50,7 @@ func valkeyConfig(t *testing.T, caFile string) config.Valkey {
 
 // pingWithin polls PING until it gives the wanted outcome and returns the last
 // error.
-func pingWithin(t *testing.T, raw cluster.IntegrationRaw, wantOK bool, within time.Duration) error {
+func pingWithin(t *testing.T, raw kv.IntegrationRaw, wantOK bool, within time.Duration) error {
 	t.Helper()
 	deadline := time.Now().Add(within)
 	var err error
@@ -76,13 +76,13 @@ func TestValkeyTLS(t *testing.T) {
 		t.Fatal(err)
 	}
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
-	v, err := cluster.NewValkey(t.Context(), valkeyConfig(t, caFile), "it-tls-"+randHex(3), "all", quiet, prometheus.NewRegistry(),
-		cluster.WithKeyspaceID(randHex(6)), cluster.WithTLSMetrics(m))
+	v, err := kv.NewValkey(t.Context(), valkeyConfig(t, caFile), "it-tls-"+randHex(3), "all", quiet, prometheus.NewRegistry(),
+		kv.WithKeyspaceID(randHex(6)), kv.WithTLSMetrics(m))
 	if err != nil {
 		t.Fatalf("NewValkey: %v", err)
 	}
 	t.Cleanup(v.Close)
-	raw := cluster.Raw(v)
+	raw := kv.Raw(v)
 	stack, err := os.ReadFile(testenv.CAFile(t))
 	if err != nil {
 		t.Fatal(err)

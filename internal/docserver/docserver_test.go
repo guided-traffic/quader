@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/manual"
 	"github.com/guided-traffic/quader/internal/webui"
 )
@@ -51,12 +52,12 @@ var assets = fstest.MapFS{
 	"media/.hidden-ABCDEFGH.css": {Data: []byte("x")},
 }
 
-func signedIn(*http.Request) (httpserver.Principal, error) {
-	return httpserver.Principal{Kind: httpserver.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "alice"}, nil
+func signedIn(*http.Request) (caller.Principal, error) {
+	return caller.Principal{Kind: caller.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "alice"}, nil
 }
 
 // serve builds the handler behind the client chain, which authenticates every request as authn says (nil: anonymous).
-func serve(t *testing.T, o Options, authn func(*http.Request) (httpserver.Principal, error)) http.Handler {
+func serve(t *testing.T, o Options, authn func(*http.Request) (caller.Principal, error)) http.Handler {
 	t.Helper()
 	if o.Load == nil {
 		o.Load = site(t)
@@ -75,7 +76,7 @@ func serve(t *testing.T, o Options, authn func(*http.Request) (httpserver.Princi
 	if err != nil {
 		t.Fatal(err)
 	}
-	return httpserver.Chain{Router: router, Resolver: res, Authenticate: authn, Replica: "r", ReplicaHeader: httpserver.ReplicaAuthenticated}.Handler()
+	return httpserver.Chain{Router: router, Resolver: res, Authenticate: caller.Stage(authn), Replica: "r", ReplicaHeader: httpserver.ReplicaAuthenticated}.Handler()
 }
 
 func get(h http.Handler, path string, hdr ...string) *httptest.ResponseRecorder {
@@ -120,8 +121,8 @@ func TestR_API_054_DocsGate(t *testing.T) {
 // visitor); the stylesheet of that page is served; the search index answers 401 without a body. A refused token gets the
 // sign-in page, and an error that is no refusal stays the problem it is.
 func TestR_API_054_AnEndedSessionGetsAPageNeverAProblem(t *testing.T) {
-	refuse := func(err error) func(*http.Request) (httpserver.Principal, error) {
-		return func(*http.Request) (httpserver.Principal, error) { return httpserver.Principal{}, err }
+	refuse := func(err error) func(*http.Request) (caller.Principal, error) {
+		return func(*http.Request) (caller.Principal, error) { return caller.Principal{}, err }
 	}
 	ended := errs.E(errs.Unauthenticated, errs.CodeSessionExpired, "The session has ended. Sign in again.", errs.WithChallenge(`Bearer realm="quader"`))
 	h := serve(t, Options{PublicContent: public(true)}, refuse(ended))
@@ -157,8 +158,8 @@ func TestR_API_054_AnEndedSessionGetsAPageNeverAProblem(t *testing.T) {
 // client that does not prefer HTML, another method, a file below /docs/_/ and the search index get the problem body every UI route
 // answers. Unit, milliseconds, a site of one page.
 func TestR_API_054_AnotherErrorIsAPageForABrowser(t *testing.T) {
-	refuse := func(err error) func(*http.Request) (httpserver.Principal, error) {
-		return func(*http.Request) (httpserver.Principal, error) { return httpserver.Principal{}, err }
+	refuse := func(err error) func(*http.Request) (caller.Principal, error) {
+		return func(*http.Request) (caller.Principal, error) { return caller.Principal{}, err }
 	}
 	const browser = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
 	limited := errs.E(errs.RateLimited, errs.CodeRateLimited, "Slow down: <b>3</b> requests a second.", errs.WithRetryAfter(3*time.Second))
@@ -281,7 +282,7 @@ func TestR_API_054_VersionFollowsItsGate(t *testing.T) {
 	label := `<span class="docs-version" title="The version of this installation">0.171.0</span>`
 	cases := []struct {
 		name    string
-		authn   func(*http.Request) (httpserver.Principal, error)
+		authn   func(*http.Request) (caller.Principal, error)
 		public  bool
 		visible bool
 	}{

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -352,7 +353,7 @@ func TestPayloadFitsAChangeMessage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if limit := cluster.MaxValueSize - 96; len(raw) > limit {
+		if limit := kv.MaxValueSize - 96; len(raw) > limit {
 			t.Errorf("payload is %d bytes; the limit is %d", len(raw), limit)
 		}
 		p, err := ParsePayload(raw)

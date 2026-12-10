@@ -10,13 +10,14 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
 // OpenOptions select what Open returns.
 type OpenOptions struct {
 	// Range reads part of the blob. Ranged reads cannot be verified (R-STOR-013).
-	Range *ByteRange
+	Range *object.ByteRange
 	// Verify verifies a full read even when storage.download.verify is off: a caller whose bytes reach a browser as
 	// code of quader's origin, the shared asset store of the UI (Q-UI-143), never serves an object it has not checked.
 	Verify bool
@@ -96,7 +97,7 @@ func (s *Store) Open(ctx context.Context, d Digest, size int64, o OpenOptions) (
 		body, info, err := c.ReadBlob(ctx, d, size, cp, o.Range, verify)
 		reason, refused := blobcrypt.ReasonOf(err)
 		switch {
-		case errors.Is(err, ErrNotFound):
+		case errors.Is(err, object.ErrNotFound):
 			s.metrics.fellOver(c.ID(), fallOverNotFound)
 			s.copyGone(ctx, d, c, cp, Damage{Source: source, Reason: ReasonNotFound})
 			continue
@@ -147,7 +148,7 @@ func (s *Store) Open(ctx context.Context, d Digest, size int64, o OpenOptions) (
 		return nil, corrupt
 	}
 	s.metrics.readUnavailable(readUnavailableConnection(last, copies), unavailableNoCopy, size)
-	return nil, fmt.Errorf("%w: no connection of this replica holds a present copy of %s", ErrNotFound, d.Hex())
+	return nil, fmt.Errorf("%w: no connection of this replica holds a present copy of %s", object.ErrNotFound, d.Hex())
 }
 
 // unavailableNoCopy is the reason of a read that no copy served because the blob had no present copy on a connection of this replica.
@@ -254,7 +255,7 @@ func (s *Store) RecheckMissing(ctx context.Context, d Digest, _ int64) bool {
 		}
 		info, err := c.Objects().Head(ctx, cp.ObjectKey)
 		switch {
-		case errors.Is(err, ErrNotFound):
+		case errors.Is(err, object.ErrNotFound):
 			continue
 		case err != nil:
 			s.log.Warn("could not recheck a copy of a blob marked missing", "sha256", d.Hex(), "connection", c.ID(), "error", err)

@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/formats/ansible/docgen"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages/readme"
@@ -275,7 +276,7 @@ func (c chainRenderer) Get(ctx context.Context, bastion, base, target string) (c
 	if bastion == "" {
 		return catalogue.Answer{}, errors.New("the public catalogue: a render without its Bastion")
 	}
-	req, err := http.NewRequestWithContext(httpserver.WithBastion(ctx, bastion), http.MethodGet, target, nil)
+	req, err := http.NewRequestWithContext(caller.WithBastion(ctx, bastion), http.MethodGet, target, nil)
 	if err != nil {
 		return catalogue.Answer{}, err
 	}

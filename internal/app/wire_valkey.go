@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/observability/health"
 )
@@ -19,7 +19,7 @@ import (
 type valkeyComponent struct {
 	a     *App
 	facts postgres.SystemFacts
-	vk    *cluster.Valkey
+	vk    *kv.Valkey
 }
 
 // wireValkey is the valkey area. The client is keyed by the keyspace of the
@@ -41,11 +41,11 @@ func (c *valkeyComponent) Start(ctx context.Context) error {
 	a := c.a
 	since := time.Now()
 	// The main installation marks its Valkey, so a Bastion given it by mistake refuses it (R-BAS-136).
-	opts := []cluster.ValkeyOption{
-		cluster.WithTLSMetrics(a.tele.tls), cluster.WithKeyspaceID(keyspaceHex(c.facts.KeyspaceID)), cluster.WithScriptCheck(),
-		cluster.WithInstallationMark(),
+	opts := []kv.ValkeyOption{
+		kv.WithTLSMetrics(a.tele.tls), kv.WithKeyspaceID(keyspaceHex(c.facts.KeyspaceID)), kv.WithScriptCheck(),
+		kv.WithInstallationMark(),
 	}
-	vk, err := cluster.NewValkey(ctx, a.cfg.Valkey, a.id.Instance, a.id.Role, a.log, a.tele.metrics.Registry(), opts...)
+	vk, err := kv.NewValkey(ctx, a.cfg.Valkey, a.id.Instance, a.id.Role, a.log, a.tele.metrics.Registry(), opts...)
 	if err != nil {
 		return err
 	}
@@ -58,7 +58,7 @@ func (c *valkeyComponent) Start(ctx context.Context) error {
 // valkeyReporter is what the valkey check reads of the Valkey client.
 type valkeyReporter interface {
 	StartupError() error
-	Status() cluster.ValkeyStatus
+	Status() kv.ValkeyStatus
 	OnAvailable(fn func())
 }
 
@@ -85,24 +85,24 @@ func (c *valkeyComponent) Stop(context.Context) error {
 func keyspaceHex(id string) string { return strings.ReplaceAll(id, "-", "") }
 
 // valkeyCheck is the readiness check of the Valkey client. The reason it reports
-// is the client's own code (cluster.ValkeyStatus.ReasonCode), the fixed
-// vocabulary of cluster.ReasonCodes: the ops listener never shows the free text
+// is the client's own code (kv.ValkeyStatus.ReasonCode), the fixed
+// vocabulary of kv.ReasonCodes: the ops listener never shows the free text
 // of a degraded reason, which can carry addresses and error strings of the
 // Valkey topology; the text goes to the log and to the authenticated replica
 // list only. A start-up error keeps the code of the failed connection, so a
 // rejected credential reads auth_failed, and holds back the first readiness
 // (Q-HA-13).
-func valkeyCheck(startupErr error, st cluster.ValkeyStatus) error {
+func valkeyCheck(startupErr error, st kv.ValkeyStatus) error {
 	code := string(st.ReasonCode)
 	if startupErr != nil {
 		if code == "" {
-			code = string(cluster.ReasonConfigError)
+			code = string(kv.ReasonConfigError)
 		}
 		return health.ConfigError(startupErr, code)
 	}
 	if !st.Available {
 		if code == "" {
-			code = string(cluster.ReasonProbeFailed)
+			code = string(kv.ReasonProbeFailed)
 		}
 		return health.WithReason(errUnavailable, code)
 	}
@@ -126,7 +126,7 @@ func (a *App) awaitValkey(ctx context.Context) error {
 // firstAnswer is what awaitValkeyAnswer reads of the Valkey client.
 type firstAnswer interface {
 	Answered() <-chan struct{}
-	Status() cluster.ValkeyStatus
+	Status() kv.ValkeyStatus
 }
 
 // awaitValkeyAnswer holds the first readiness until Valkey has answered once,

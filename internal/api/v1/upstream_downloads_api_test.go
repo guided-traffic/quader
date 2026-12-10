@@ -11,7 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/fills"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // fakeUpstreamDownloads is the in-memory store of the downloads from upstreams: the view a read gets.
@@ -229,8 +229,8 @@ func TestR_OPS_052_TheDownloadsFromUpstreams(t *testing.T) {
 
 func upstreamDownloadSetup(t *testing.T, c sigCaller, v fills.View, opts ...func(*Options)) setup {
 	t.Helper()
-	authn := func(*http.Request) (httpserver.Principal, error) {
-		return httpserver.Principal{Kind: httpserver.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: c.name}, nil
+	authn := func(*http.Request) (httpcaller.Principal, error) {
+		return httpcaller.Principal{Kind: httpcaller.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: c.name}, nil
 	}
 	if c.anon {
 		authn = nil

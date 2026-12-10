@@ -11,7 +11,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // staleSessions resolves every cookie to a session without a recent
@@ -22,17 +22,17 @@ func (staleSessions) Validate(context.Context, string) (session.Info, error) {
 	return session.Info{}, nil
 }
 
-func sessionCaller(*http.Request) (httpserver.Principal, error) {
-	return httpserver.Principal{
-		Kind: httpserver.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "alice",
-		Credential: httpserver.Credential{Method: httpserver.MethodSession},
+func sessionCaller(*http.Request) (httpcaller.Principal, error) {
+	return httpcaller.Principal{
+		Kind: httpcaller.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "alice",
+		Credential: httpcaller.Credential{Method: httpcaller.MethodSession},
 	}, nil
 }
 
-func tokenCaller(*http.Request) (httpserver.Principal, error) {
-	return httpserver.Principal{
-		Kind: httpserver.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "alice",
-		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a11"},
+func tokenCaller(*http.Request) (httpcaller.Principal, error) {
+	return httpcaller.Principal{
+		Kind: httpcaller.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "alice",
+		Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a11"},
 	}, nil
 }
 

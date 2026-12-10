@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/ansible/rows"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/packages/readme"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -151,7 +152,7 @@ func (s *Server) docsReadOf(ctx context.Context, ps PackageServices, scopeOf fun
 	d := &docsRead{ps: ps, st: s.o.Ansible, ctx: ctx, name: name, ver: version, repo: repo, state: state}
 	// A Bastion's catalogue keeps the pages it renders for its anonymous readers: the main installation's projects are no address
 	// there (bastion.md R-BAS-124), so a reference to another collection stays code.
-	if httpserver.BastionFrom(ctx) == "" {
+	if httpcaller.BastionFrom(ctx) == "" {
 		d.collections = collectionLookup(ctx, ps, scopeOf, repo.Name.Project)
 	}
 	return d

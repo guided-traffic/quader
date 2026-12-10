@@ -21,6 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 type allowAll struct{}
@@ -35,7 +36,7 @@ func (allowAll) RequireAction(context.Context, authz.Coordinate) error { return 
 type denyAnonymous struct{}
 
 func (denyAnonymous) Require(ctx context.Context, _ string) error {
-	if httpserver.PrincipalFrom(ctx).Anonymous {
+	if httpcaller.PrincipalFrom(ctx).Anonymous {
 		return errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "credentials required")
 	}
 	return nil
@@ -112,7 +113,7 @@ func specDocument(t testing.TB) *openapi3.T {
 	return s.Document()
 }
 
-func newSetup(t *testing.T, opts func(*Options), authn func(*http.Request) (httpserver.Principal, error)) setup {
+func newSetup(t *testing.T, opts func(*Options), authn func(*http.Request) (httpcaller.Principal, error)) setup {
 	t.Helper()
 	doc := testDocument(t)
 	ready := true
@@ -129,7 +130,7 @@ func newSetup(t *testing.T, opts func(*Options), authn func(*http.Request) (http
 	if err != nil {
 		t.Fatal(err)
 	}
-	chain := httpserver.Chain{Router: router, Resolver: res, Authenticate: authn, Replica: "quader-web-1", ReplicaHeader: httpserver.ReplicaAuthenticated}
+	chain := httpserver.Chain{Router: router, Resolver: res, Authenticate: httpcaller.Stage(authn), Replica: "quader-web-1", ReplicaHeader: httpserver.ReplicaAuthenticated}
 	return setup{handler: chain.Handler(), router: router, doc: doc, ready: &ready}
 }
 
@@ -139,8 +140,8 @@ func (s setup) get(path string) *httptest.ResponseRecorder {
 	return w
 }
 
-func authed(*http.Request) (httpserver.Principal, error) {
-	return httpserver.Principal{Kind: httpserver.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "alice"}, nil
+func authed(*http.Request) (httpcaller.Principal, error) {
+	return httpcaller.Principal{Kind: httpcaller.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: "alice"}, nil
 }
 
 func TestPing(t *testing.T) {
@@ -646,7 +647,7 @@ func TestAuthorizationStep(t *testing.T) {
 		router := httpserver.NewClientRouter()
 		New(Options{Document: d, Access: allowAll{}, Ready: func() bool { return true }}).Register(router)
 		res, _ := httpserver.NewResolver(nil, "https://quader.example.com", nil)
-		h := httpserver.Chain{Router: router, Resolver: res, Authenticate: authed, Replica: "r"}.Handler()
+		h := httpserver.Chain{Router: router, Resolver: res, Authenticate: httpcaller.Stage(authed), Replica: "r"}.Handler()
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/system/ping", nil))
 		if w.Code != http.StatusForbidden || w.Body.String() == "OK" {
@@ -687,7 +688,7 @@ func TestAuthorizationStep(t *testing.T) {
 type bootstrapLike struct{}
 
 func (bootstrapLike) Require(ctx context.Context, _ string) error {
-	if httpserver.PrincipalFrom(ctx).Anonymous {
+	if httpcaller.PrincipalFrom(ctx).Anonymous {
 		return errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "This endpoint requires an authenticated caller.", errs.WithChallenge("Bearer"))
 	}
 	return nil

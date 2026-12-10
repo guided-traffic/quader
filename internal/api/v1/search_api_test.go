@@ -13,7 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -179,7 +179,7 @@ func TestR_API_061_TheAdminKindsAreRefusedBeforeAnyLookup(t *testing.T) {
 	})
 	closed := newSetup(t, func(o *Options) {
 		o.Repositories.PublicContent = func(context.Context) bool { return false }
-	}, func(*http.Request) (httpserver.Principal, error) { return httpserver.Principal{Anonymous: true}, nil })
+	}, func(*http.Request) (httpcaller.Principal, error) { return httpcaller.Principal{Anonymous: true}, nil })
 	t.Run("R-API-060 a caller without a credential gets 401 while nothing is public", func(t *testing.T) {
 		if w := closed.get("/api/v1/search/suggestions?q=npm"); w.Code != http.StatusUnauthorized {
 			t.Fatalf("%d %s", w.Code, w.Body.String())

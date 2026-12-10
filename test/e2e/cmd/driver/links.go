@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/downloadlinks"
@@ -98,7 +99,7 @@ func overwriteCmd(ctx context.Context, cfg *config.Config, args []string, out io
 	} else {
 		_, _ = rand.Read(other)
 	}
-	if err := client.Put(ctx, key, bytes.NewReader(other), info.Size, blob.Checksum{}, nil); err != nil {
+	if err := client.Put(ctx, key, bytes.NewReader(other), info.Size, object.Checksum{}, nil); err != nil {
 		return err
 	}
 	return printJSON(out, map[string]any{"key": key, "size": info.Size, "altered": altered})

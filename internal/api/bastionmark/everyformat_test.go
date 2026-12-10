@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/repository"
 )
 
@@ -27,8 +28,8 @@ import (
 var registryExpiry = time.Unix(1_800_000_300, 0).UTC()
 
 // registryGrant is the grant of a registry token of the rig: pull on one image of web/mk-local.
-func registryGrant() *httpserver.RegistryGrant {
-	return &httpserver.RegistryGrant{Entries: []httpserver.RegistryEntry{{Repo: qr("mk-local"), Name: "left-pad", Pull: true}}}
+func registryGrant() *caller.RegistryGrant {
+	return &caller.RegistryGrant{Entries: []caller.RegistryEntry{{Repo: qr("mk-local"), Name: "left-pad", Pull: true}}}
 }
 
 // TestR_BAS_052_ARegistryTokensShapeIsAtMostPartial: the decision point computes a registry token's shape for the token it
@@ -75,13 +76,13 @@ func TestR_BAS_052_ARegistryTokensShapeIsAtMostPartial(t *testing.T) {
 // every cached image of the repository. The rig shows the same at the marking: both callers reach the resolver as one subject.
 func TestR_BAS_080_TheDecisionPointDoesNotSeeTheGrant(t *testing.T) {
 	exp := registryExpiry
-	direct := httpserver.Principal{
-		Kind: httpserver.KindUser, ID: "p-1", Name: "alice", Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "t-1", ExpiresAt: &exp},
+	direct := caller.Principal{
+		Kind: caller.KindUser, ID: "p-1", Name: "alice", Credential: caller.Credential{Method: caller.MethodBearer, TokenID: "t-1", ExpiresAt: &exp},
 	}
 	granted := direct
 	granted.Credential.Registry = registryGrant()
-	a := edge.SubjectOf(httpserver.WithPrincipal(context.Background(), direct))
-	b := edge.SubjectOf(httpserver.WithPrincipal(context.Background(), granted))
+	a := edge.SubjectOf(caller.WithPrincipal(context.Background(), direct))
+	b := edge.SubjectOf(caller.WithPrincipal(context.Background(), granted))
 	if !reflect.DeepEqual(a, b) {
 		t.Fatalf("the grant reaches the decision point: %+v != %+v", a, b)
 	}
@@ -180,7 +181,7 @@ func TestR_BAS_051_AWriteBelowTheRegistryRootNamesNoAddress(t *testing.T) {
 	marker := New(Options{Shapes: r.shapes, Metrics: r.metrics})
 	chain := httpserver.Chain{
 		Router:       router,
-		Authenticate: func(*http.Request) (httpserver.Principal, error) { return httpserver.AnonymousPrincipal(), nil },
+		Authenticate: caller.Stage(func(*http.Request) (caller.Principal, error) { return caller.AnonymousPrincipal(), nil }),
 		Bastion: func(next http.Handler) http.Handler {
 			next = marker.Stage()(next)
 			return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {

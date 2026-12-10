@@ -10,7 +10,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/limits"
 )
@@ -61,13 +61,13 @@ func TestR_LIM_030_TheFirstIndexSetsTheModeGauge(t *testing.T) {
 // TestR_AUTH_038_TheRevocationByValueSpendsABudgetOfItsOwn: the management API's revocation by value takes auth.token_revocations,
 // so a budget it has used up leaves the sign-in's auth.flow_starts of the same address untouched.
 func TestR_AUTH_038_TheRevocationByValueSpendsABudgetOfItsOwn(t *testing.T) {
-	ls, err := cluster.NewLimiterSet(cluster.LimiterOptions{Registry: prometheus.NewRegistry(), LiveReplicas: func() int { return 1 }})
+	ls, err := kv.NewLimiterSet(kv.LimiterOptions{Registry: prometheus.NewRegistry(), LiveReplicas: func() int { return 1 }})
 	if err != nil {
 		t.Fatal(err)
 	}
 	lim := limitsArea{
-		flowStarts:       ls.NewLimiter("auth.flow_starts", cluster.ScopeCluster, 1.0/60, 1),
-		tokenRevocations: ls.NewLimiter("auth.token_revocations", cluster.ScopeCluster, 1.0/60, 1),
+		flowStarts:       ls.NewLimiter("auth.flow_starts", kv.ScopeCluster, 1.0/60, 1),
+		tokenRevocations: ls.NewLimiter("auth.token_revocations", kv.ScopeCluster, 1.0/60, 1),
 	}
 	a := &App{cfg: &config.Config{}, parts: &wiring{}}
 	a.parts.put(reflect.ValueOf(lim))

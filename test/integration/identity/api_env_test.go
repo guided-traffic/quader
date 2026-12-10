@@ -16,7 +16,7 @@ import (
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/internal/auth/token"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/test/integration/idapi"
 )
 
@@ -38,7 +38,7 @@ func (e *env) bindAdmin(principalID string) {
 
 // takeLimiter adapts the cluster limiter in the take form to the API's interface,
 // as the composition root does.
-type takeLimiter struct{ l *cluster.Limiter }
+type takeLimiter struct{ l *kv.Limiter }
 
 func (t takeLimiter) Allow(ctx context.Context, bucket string) (bool, time.Duration) {
 	v := t.l.Take(ctx, bucket)

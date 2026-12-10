@@ -13,7 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/tables"
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -52,7 +52,7 @@ func listKeys(t *testing.T, d *destination, bucket, prefix string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := c.List(context.Background(), prefix, blob.ListOptions{})
+	page, err := c.List(context.Background(), prefix, object.ListOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

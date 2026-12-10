@@ -28,6 +28,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -245,7 +246,7 @@ type replica struct {
 	reg  *prometheus.Registry
 
 	db       *postgres.DB
-	vk       *cluster.Valkey
+	vk       *kv.Valkey
 	signals  *cluster.Signals
 	changes  *cluster.Changes
 	caches   *cache.Registry
@@ -292,11 +293,11 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 		if o.valkey == vkDead {
 			cfg = deadValkey(cfg)
 		}
-		var vopts []cluster.ValkeyOption
+		var vopts []kv.ValkeyOption
 		if !o.lateKeyspace {
-			vopts = append(vopts, cluster.WithKeyspaceID(e.ks))
+			vopts = append(vopts, kv.WithKeyspaceID(e.ks))
 		}
-		r.vk, err = cluster.NewValkey(ctx, cfg, name, o.role, quiet, prometheus.NewRegistry(), vopts...)
+		r.vk, err = kv.NewValkey(ctx, cfg, name, o.role, quiet, prometheus.NewRegistry(), vopts...)
 		if err != nil {
 			t.Fatalf("NewValkey(%s): %v", name, err)
 		}

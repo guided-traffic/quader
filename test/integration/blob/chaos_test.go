@@ -23,6 +23,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // invariant fails if a committed reference points at a blob that is not live
@@ -424,7 +425,7 @@ func TestDownloadVerificationOnTheStore(t *testing.T) {
 		}
 		bad := bytes.Clone(data)
 		bad[len(bad)/3] ^= 0xff
-		if err := e.raw.Put(ctx, blob.Key(e.prefix, d), bytes.NewReader(bad), int64(len(bad)), blob.Checksum{}, nil); err != nil {
+		if err := e.raw.Put(ctx, blob.Key(e.prefix, d), bytes.NewReader(bad), int64(len(bad)), object.Checksum{}, nil); err != nil {
 			t.Fatal(err)
 		}
 		body, err := r.store.Open(ctx, d, int64(len(data)), blob.OpenOptions{})

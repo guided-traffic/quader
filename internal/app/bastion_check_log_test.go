@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -56,7 +57,7 @@ func TestR_BAS_008_TheCheckLeavesTheRequestLogLineOfTheRegistration(t *testing.T
 	}
 	chain := httpserver.Chain{
 		Router: router, Log: log, AccessLog: observability.RequestLog(log, observability.NewMetrics("web")),
-		Authenticate: a.authenticate(rt), Bastion: recognize,
+		Authenticate: caller.Stage(a.authenticate(rt)), Bastion: recognize,
 	}
 	chain.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/v1/bastion/check", nil))
 

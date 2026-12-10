@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/httplimit"
 )
@@ -18,34 +19,34 @@ import (
 // address prefix of R-LIM-002, and the package class by the subject of R-LIM-001. Unit tier, microseconds, no data.
 func TestR_API_016_EveryCredentialKindLandsInItsClass(t *testing.T) {
 	v4, v6a, v6b := netip.MustParseAddr("198.51.100.7"), netip.MustParseAddr("2001:db8:1:2::a"), netip.MustParseAddr("2001:db8:1:2:ffff::b")
-	session := httpserver.Principal{
-		ID: "u-alice", Name: "alice", Kind: httpserver.KindUser,
-		Credential: httpserver.Credential{Method: httpserver.MethodSession, SessionID: "s1"},
+	session := httpcaller.Principal{
+		ID: "u-alice", Name: "alice", Kind: httpcaller.KindUser,
+		Credential: httpcaller.Credential{Method: httpcaller.MethodSession, SessionID: "s1"},
 	}
-	pat := httpserver.Principal{
-		ID: "u-alice", Name: "alice", Kind: httpserver.KindUser,
-		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "pat1", TokenType: httpserver.TokenPAT},
+	pat := httpcaller.Principal{
+		ID: "u-alice", Name: "alice", Kind: httpcaller.KindUser,
+		Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "pat1", TokenType: httpcaller.TokenPAT},
 	}
-	sat := httpserver.Principal{
-		ID: "sa-deploy", Name: "deploy", Kind: httpserver.KindServiceAccount,
-		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "sat1", TokenType: httpserver.TokenSAT, TechnicalTokenID: "tt1"},
+	sat := httpcaller.Principal{
+		ID: "sa-deploy", Name: "deploy", Kind: httpcaller.KindServiceAccount,
+		Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "sat1", TokenType: httpcaller.TokenSAT, TechnicalTokenID: "tt1"},
 	}
-	ci := httpserver.Principal{
-		ID: "m-1", Name: "ci", Kind: httpserver.KindCI,
-		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "cit1", TokenType: httpserver.TokenCIT},
+	ci := httpcaller.Principal{
+		ID: "m-1", Name: "ci", Kind: httpcaller.KindCI,
+		Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "cit1", TokenType: httpcaller.TokenCIT},
 	}
 	ci.CI = &claims.Frozen{}
 	ci.CI.IssuerID, ci.CI.RepositoryID = "iss", "4711"
 	bastion := BastionPrincipal(bastionmain.Recognition{Bastion: "edge", BastionID: "b-1", TokenID: "bst1", Route: true})
-	link := httpserver.Principal{Kind: httpserver.KindLink, Name: "hint", Credential: httpserver.Credential{Method: httpserver.MethodLink}}
-	anon := httpserver.AnonymousPrincipal()
-	at := func(method, path string, p httpserver.Principal, client netip.Addr) *http.Request {
+	link := httpcaller.Principal{Kind: httpcaller.KindLink, Name: "hint", Credential: httpcaller.Credential{Method: httpcaller.MethodLink}}
+	anon := httpcaller.AnonymousPrincipal()
+	at := func(method, path string, p httpcaller.Principal, client netip.Addr) *http.Request {
 		r := httptest.NewRequest(method, path, nil)
-		return r.WithContext(httpserver.WithPrincipal(httpserver.WithClient(r.Context(), client), p))
+		return r.WithContext(httpcaller.WithPrincipal(httpserver.WithClient(r.Context(), client), p))
 	}
 	for _, tc := range []struct {
 		name, method    string
-		p               httpserver.Principal
+		p               httpcaller.Principal
 		client          netip.Addr
 		limiter, bucket string
 	}{
@@ -68,7 +69,7 @@ func TestR_API_016_EveryCredentialKindLandsInItsClass(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name, key string
-		p         httpserver.Principal
+		p         httpcaller.Principal
 		client    netip.Addr
 		bucket    string
 	}{
@@ -86,7 +87,7 @@ func TestR_API_016_EveryCredentialKindLandsInItsClass(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name    string
-		p       httpserver.Principal
+		p       httpcaller.Principal
 		client  netip.Addr
 		subject string
 	}{

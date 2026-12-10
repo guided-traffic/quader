@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -40,7 +40,7 @@ func TestStartupErrors(t *testing.T) {
 		if !strings.Contains(c.Log.String(), `no Sentinel knows the primary name`) || !strings.Contains(c.Log.String(), "trvoe") {
 			t.Fatalf("the cause is not logged:\n%s", c.Log.String())
 		}
-		if code := c.Status().ReasonCode; code != cluster.ReasonConfigError {
+		if code := c.Status().ReasonCode; code != kv.ReasonConfigError {
 			t.Fatalf("R-OPS-001 reason code = %q, want config_error", code)
 		}
 	})
@@ -61,7 +61,7 @@ func TestStartupErrors(t *testing.T) {
 				t.Fatalf("the log contains a password:\n%s", logs)
 			}
 		}
-		if code := c.Status().ReasonCode; code != cluster.ReasonAuthFailed {
+		if code := c.Status().ReasonCode; code != kv.ReasonAuthFailed {
 			t.Fatalf("R-OPS-001 reason code = %q, want auth_failed", code)
 		}
 		if !answered(c) {
@@ -105,7 +105,7 @@ func TestStartupErrors(t *testing.T) {
 		cfg.ConnectTimeout = 500 * time.Millisecond
 		c := newClient(t, cfg)
 		eventually(t, "the first attempt to end at its deadline", 15*time.Second, func() bool {
-			return c.Status().ReasonCode == cluster.ReasonTimeout
+			return c.Status().ReasonCode == kv.ReasonTimeout
 		})
 		if err := c.StartupError(); err != nil {
 			t.Fatalf("StartupError = %v: a deadline is not an answer", err)
@@ -154,7 +154,7 @@ func TestStartupErrors(t *testing.T) {
 		if r := c.Status().DegradedReason; !strings.Contains(r, "no Sentinel reachable") {
 			t.Fatalf("degraded reason = %q", r)
 		}
-		if code := c.Status().ReasonCode; code != cluster.ReasonNoSentinel {
+		if code := c.Status().ReasonCode; code != kv.ReasonNoSentinel {
 			t.Fatalf("R-OPS-001 reason code = %q, want no_sentinel", code)
 		}
 		if got := metric(t, c.Reg, "quader_valkey_available", ""); got != 0 {

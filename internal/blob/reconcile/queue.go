@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/observability"
@@ -117,7 +118,7 @@ func (rn *run) copyFromSources(ctx context.Context, b target, srcs []blob.Copy, 
 		switch {
 		case err == nil:
 			return rn.done(ctx, out, b, m, dst)
-		case errors.Is(err, blob.ErrCircuitOpen) && errors.As(err, &te):
+		case errors.Is(err, object.ErrCircuitOpen) && errors.As(err, &te):
 			// the target's circuit opened since the batch was taken (another copy's failure, a probe that is out): the row waits
 			// without spending an attempt, as every row of a connection whose circuit is open does
 			return nil

@@ -15,6 +15,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -564,7 +565,7 @@ func (g *segReader) Read(p []byte) (int, error) {
 			g.tails = g.tails[1:]
 			rc, info, err := g.p.objects().Get(g.ctx, g.p.tailKey(g.id, t.Writer), nil)
 			if err != nil {
-				if errors.Is(err, blob.ErrNotFound) {
+				if errors.Is(err, object.ErrNotFound) {
 					return 0, errTailGone
 				}
 				return 0, blob.MapStoreError(err)

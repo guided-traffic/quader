@@ -5,6 +5,7 @@ import (
 	"math/bits"
 	"sync"
 
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -74,7 +75,7 @@ func Release(b *[]byte) {
 // and the bytes the object store can send ahead, at most the receive window
 // (Q-ARCH-330). A length that is not positive or reaches past the end reads to
 // the end.
-func RangeCost(cfg config.Storage, size int64, r ByteRange) int64 {
+func RangeCost(cfg config.Storage, size int64, r object.ByteRange) int64 {
 	n := r.Length
 	if n <= 0 || r.Offset+n > size {
 		n = size - r.Offset

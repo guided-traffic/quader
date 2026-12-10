@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -76,7 +77,7 @@ type Changes struct {
 	kick  chan struct{}
 	wmu   sync.Mutex
 	waits []chan error
-	msgq  chan Message
+	msgq  chan kv.Message
 	pubq  chan pubItem
 	// life is the loops': Stop waits for a poll in flight instead of cutting it (Q-ARCH-503). Nil before Start.
 	life   *loopLife
@@ -145,7 +146,7 @@ func NewChanges(o ChangesOptions) (*Changes, error) {
 	}
 	c := &Changes{
 		o: o, log: log, m: m, areas: map[string]*areaState{},
-		kick: make(chan struct{}, 1), msgq: make(chan Message, maxMessageBacklog), pubq: make(chan pubItem, maxMessageBacklog),
+		kick: make(chan struct{}, 1), msgq: make(chan kv.Message, maxMessageBacklog), pubq: make(chan pubItem, maxMessageBacklog),
 	}
 	c.sql = pgChangeSQL{}
 	for _, a := range Areas(ChangeArea) {
@@ -380,7 +381,7 @@ func (c *Changes) pollTimeout() time.Duration {
 
 // onMessage is the Pub/Sub handler. It runs on the reader goroutine of the
 // subscription, so it only queues.
-func (c *Changes) onMessage(m Message) {
+func (c *Changes) onMessage(m kv.Message) {
 	select {
 	case c.msgq <- m:
 	default: // the poll covers a dropped message
@@ -418,7 +419,7 @@ func (c *Changes) messageLoop() {
 // handleMessage applies a Valkey message as an early eviction. It never
 // advances the applied epoch, so a lost, late, duplicated or forged message can
 // neither suppress nor reorder a change: the poll applies every change again.
-func (c *Changes) handleMessage(m Message) {
+func (c *Changes) handleMessage(m kv.Message) {
 	var w wireChange
 	if err := json.Unmarshal([]byte(m.Payload), &w); err != nil {
 		return

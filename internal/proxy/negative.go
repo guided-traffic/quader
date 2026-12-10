@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/cache"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 )
 
@@ -39,14 +39,14 @@ type negEntry struct {
 // and nothing else.
 type negatives struct {
 	l1      *cache.Cache[negKey, negEntry]
-	store   cluster.NegativeStore
+	store   kv.NegativeStore
 	inv     invalidation.Matcher
 	counter LookupCounter
 	now     func() time.Time
 }
 
 // LookupCounter counts a lookup of a Valkey-backed cache that the reader refused
-// (quader_valkey_cache_lookups_total); *cluster.Valkey implements it.
+// (quader_valkey_cache_lookups_total); *kv.Valkey implements it.
 type LookupCounter interface {
 	CountCacheLookup(cache, result string)
 }
@@ -70,7 +70,7 @@ func (n *negatives) lookup(ctx context.Context, rem Remote, path, variant string
 	if ttl <= 0 {
 		return negEntry{}, false
 	}
-	f := cluster.NewFlightKey(rem.id, path, variant)
+	f := kv.NewFlightKey(rem.id, path, variant)
 	key := negKey{repo: rem.id, f: f.String()}
 	if v, ok := n.l1.Get(key); ok {
 		if n.valid(rem.id, path, ttl, v) {
@@ -104,14 +104,14 @@ func (n *negatives) record(ctx context.Context, rem Remote, path, variant string
 	if ttl <= 0 {
 		return nil
 	}
-	f := cluster.NewFlightKey(rem.id, path, variant)
+	f := kv.NewFlightKey(rem.id, path, variant)
 	v := negEntry{status: status, sentAt: sentAt}
 	n.l1.Set(negKey{repo: rem.id, f: f.String()}, v)
 	if n.store == nil {
 		return nil
 	}
-	err := n.store.Record(ctx, rem.id, f, cluster.NegativeEntry{Status: status, SentAt: sentAt}, ttl)
-	if err != nil && !errors.Is(err, cluster.ErrUnavailable) {
+	err := n.store.Record(ctx, rem.id, f, kv.NegativeEntry{Status: status, SentAt: sentAt}, ttl)
+	if err != nil && !errors.Is(err, kv.ErrUnavailable) {
 		return err
 	}
 	return nil

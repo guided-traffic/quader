@@ -22,6 +22,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -326,7 +327,7 @@ func (h *Handler) caller(r *http.Request, key qname.Repo) (files.Caller, error) 
 	}
 	return files.Caller{
 		Access: acc, Subject: acc.Subject,
-		Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx),
+		Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx),
 		Received: httpserver.InfoFrom(ctx).Received, BaseURL: strings.TrimSuffix(httpserver.InfoFrom(ctx).BaseURL, "/"),
 		// A write that waited for its body authenticates its credential again and decides again on a new index, for the subject
 		// with the groups its principal holds now (R-AUTHZ-015, Q-AUTH-612).

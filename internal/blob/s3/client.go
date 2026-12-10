@@ -18,19 +18,19 @@ import (
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/outbound"
 )
 
-// Client is the blob.ObjectStore of one bucket.
+// Client is the object.Store of one bucket.
 type Client struct {
-	api     *awss3.Client
-	presign *awss3.PresignClient
-	http    *http.Client
-	bucket  string
-	cfg     config.StorageS3
-	idle    time.Duration
+	API         *awss3.Client
+	presign     *awss3.PresignClient
+	http        *http.Client
+	Bucket      string
+	Config      config.StorageS3
+	IdleTimeout time.Duration
 	// copyAPI is the client of the requests that have no body and whose answer comes when the store has finished the work:
 	// CopyObject, UploadPartCopy and the completion of a multipart upload. Its HTTP client has no response-header timeout,
 	// because the store answers a server-side copy only when it is done; the callers bound these requests by a deadline
@@ -41,15 +41,15 @@ type Client struct {
 	singleCopyMax, copyStep int64
 }
 
-// long is the client of the body-less, long-running requests.
-func (c *Client) long() *awss3.Client {
+// LongAPI is the client of the body-less, long-running requests.
+func (c *Client) LongAPI() *awss3.Client {
 	if c.copyAPI != nil {
 		return c.copyAPI
 	}
-	return c.api
+	return c.API
 }
 
-var _ blob.ObjectStore = (*Client)(nil)
+var _ object.Store = (*Client)(nil)
 
 // NewFromFactory builds a client whose HTTP goes through the outbound factory
 // with the purpose objectstore and the timeouts of cfg.HTTP (storage.object_store.http for a connection).
@@ -81,16 +81,16 @@ func NewFromFactory(ctx context.Context, cfg config.StorageS3, f *outbound.Facto
 	if err != nil {
 		return nil, err
 	}
-	awsCfg, err := awsConfig(ctx, c.cfg, hc2, discard())
+	awsCfg, err := awsConfig(ctx, c.Config, hc2, discard())
 	if err != nil {
 		return nil, err
 	}
 	// one credential provider per client: the copy requests sign with the credentials the main client resolved and cached
-	awsCfg.Credentials = c.api.Options().Credentials
+	awsCfg.Credentials = c.API.Options().Credentials
 	c.copyAPI = awss3.NewFromConfig(awsCfg, func(o *awss3.Options) {
-		o.UsePathStyle = c.cfg.ForcePathStyle
-		if c.cfg.Endpoint != "" {
-			o.BaseEndpoint = aws.String(c.cfg.Endpoint)
+		o.UsePathStyle = c.Config.ForcePathStyle
+		if c.Config.Endpoint != "" {
+			o.BaseEndpoint = aws.String(c.Config.Endpoint)
 		}
 	})
 	return c, nil
@@ -168,7 +168,7 @@ func New(ctx context.Context, cfg config.StorageS3, hc *http.Client, opts ...Opt
 		}
 	})
 	// a link is signed against the connection's own endpoint; the public address a link names is stage 3's (R-STOR-074)
-	c := &Client{api: api, presign: awss3.NewPresignClient(api), http: hc, bucket: cfg.Bucket, cfg: cfg, idle: cfg.HTTP.IdleTransferTimeout}
+	c := &Client{API: api, presign: awss3.NewPresignClient(api), http: hc, Bucket: cfg.Bucket, Config: cfg, IdleTimeout: cfg.HTTP.IdleTransferTimeout}
 	return c, nil
 }
 
@@ -209,39 +209,39 @@ func retryer(cfg config.StorageS3Retry) func() aws.Retryer {
 func b64(b []byte) *string { return aws.String(base64.StdEncoding.EncodeToString(b)) }
 
 // sse applies the server-side encryption of the client (a connection's sse_mode) to a write.
-type sseFields struct {
-	mode   types.ServerSideEncryption
-	key    *string
-	bucket *bool
+type SSE struct {
+	Mode   types.ServerSideEncryption
+	Key    *string
+	Bucket *bool
 }
 
-func (c *Client) sse() sseFields {
-	switch c.cfg.SSE.Mode {
+func (c *Client) SSE() SSE {
+	switch c.Config.SSE.Mode {
 	case "s3":
-		return sseFields{mode: types.ServerSideEncryptionAes256}
+		return SSE{Mode: types.ServerSideEncryptionAes256}
 	case "kms":
-		return sseFields{mode: types.ServerSideEncryptionAwsKms, key: aws.String(c.cfg.SSE.KMSKeyID), bucket: aws.Bool(c.cfg.SSE.BucketKey)}
+		return SSE{Mode: types.ServerSideEncryptionAwsKms, Key: aws.String(c.Config.SSE.KMSKeyID), Bucket: aws.Bool(c.Config.SSE.BucketKey)}
 	}
-	return sseFields{}
+	return SSE{}
 }
 
 // call runs an upload under the stall detector.
-func (c *Client) watch(ctx context.Context) (context.Context, *idle, context.CancelFunc) {
+func (c *Client) Watch(ctx context.Context) (context.Context, *Idle, context.CancelFunc) {
 	ctx, cancel := context.WithCancel(ctx)
-	w := newIdle(c.idle, cancel)
+	w := NewIdle(c.IdleTimeout, cancel)
 	return ctx, w, func() { w.stop(); cancel() }
 }
 
-// Put implements blob.ObjectStore.
-func (c *Client) Put(ctx context.Context, key string, rs io.ReadSeeker, size int64, sum blob.Checksum, md blob.Metadata) error {
-	ctx, w, done := c.watch(ctx)
+// Put implements object.Store.
+func (c *Client) Put(ctx context.Context, key string, rs io.ReadSeeker, size int64, sum object.Checksum, md object.Metadata) error {
+	ctx, w, done := c.Watch(ctx)
 	defer done()
-	w.touch()
-	s := c.sse()
+	w.Touch()
+	s := c.SSE()
 	in := &awss3.PutObjectInput{
-		Bucket: &c.bucket, Key: &key, Body: &seeker{rs: rs, w: w}, ContentLength: aws.Int64(size),
-		ContentType: aws.String("application/octet-stream"), StorageClass: types.StorageClass(c.cfg.StorageClass),
-		ServerSideEncryption: s.mode, SSEKMSKeyId: s.key, BucketKeyEnabled: s.bucket, Metadata: md,
+		Bucket: &c.Bucket, Key: &key, Body: &Seeker{RS: rs, W: w}, ContentLength: aws.Int64(size),
+		ContentType: aws.String("application/octet-stream"), StorageClass: types.StorageClass(c.Config.StorageClass),
+		ServerSideEncryption: s.Mode, SSEKMSKeyId: s.Key, BucketKeyEnabled: s.Bucket, Metadata: md,
 	}
 	switch sum.Algorithm {
 	case "sha256":
@@ -249,39 +249,39 @@ func (c *Client) Put(ctx context.Context, key string, rs io.ReadSeeker, size int
 	case "md5":
 		in.ContentMD5 = b64(sum.Value)
 	}
-	_, err := c.api.PutObject(ctx, in)
-	if serr := w.stalled("PutObject", key); serr != nil {
+	_, err := c.API.PutObject(ctx, in)
+	if serr := w.Stalled("PutObject", key); serr != nil {
 		return serr
 	}
-	return mapError(ctx, "PutObject", key, err)
+	return MapError(ctx, "PutObject", key, err)
 }
 
-// CreateMultipart implements blob.ObjectStore.
-func (c *Client) CreateMultipart(ctx context.Context, key, algorithm string, md blob.Metadata) (string, error) {
-	s := c.sse()
+// CreateMultipart implements object.Store.
+func (c *Client) CreateMultipart(ctx context.Context, key, algorithm string, md object.Metadata) (string, error) {
+	s := c.SSE()
 	in := &awss3.CreateMultipartUploadInput{
-		Bucket: &c.bucket, Key: &key, ContentType: aws.String("application/octet-stream"),
-		StorageClass:         types.StorageClass(c.cfg.StorageClass),
-		ServerSideEncryption: s.mode, SSEKMSKeyId: s.key, BucketKeyEnabled: s.bucket, Metadata: md,
+		Bucket: &c.Bucket, Key: &key, ContentType: aws.String("application/octet-stream"),
+		StorageClass:         types.StorageClass(c.Config.StorageClass),
+		ServerSideEncryption: s.Mode, SSEKMSKeyId: s.Key, BucketKeyEnabled: s.Bucket, Metadata: md,
 	}
 	if algorithm == "sha256" {
 		in.ChecksumAlgorithm = types.ChecksumAlgorithmSha256
 	}
-	out, err := c.api.CreateMultipartUpload(ctx, in)
+	out, err := c.API.CreateMultipartUpload(ctx, in)
 	if err != nil {
-		return "", mapError(ctx, "CreateMultipartUpload", key, err)
+		return "", MapError(ctx, "CreateMultipartUpload", key, err)
 	}
 	return aws.ToString(out.UploadId), nil
 }
 
-// UploadPart implements blob.ObjectStore.
-func (c *Client) UploadPart(ctx context.Context, key, uploadID string, number int, rs io.ReadSeeker, size int64, sum blob.Checksum) (blob.Part, error) {
-	ctx, w, done := c.watch(ctx)
+// UploadPart implements object.Store.
+func (c *Client) UploadPart(ctx context.Context, key, uploadID string, number int, rs io.ReadSeeker, size int64, sum object.Checksum) (object.Part, error) {
+	ctx, w, done := c.Watch(ctx)
 	defer done()
-	w.touch()
+	w.Touch()
 	in := &awss3.UploadPartInput{
-		Bucket: &c.bucket, Key: &key, UploadId: &uploadID, PartNumber: aws.Int32(int32(number)), //nolint:gosec // at most 10,000
-		Body: &seeker{rs: rs, w: w}, ContentLength: aws.Int64(size),
+		Bucket: &c.Bucket, Key: &key, UploadId: &uploadID, PartNumber: aws.Int32(int32(number)), //nolint:gosec // at most 10,000
+		Body: &Seeker{RS: rs, W: w}, ContentLength: aws.Int64(size),
 	}
 	switch sum.Algorithm {
 	case "sha256":
@@ -290,18 +290,18 @@ func (c *Client) UploadPart(ctx context.Context, key, uploadID string, number in
 	case "md5":
 		in.ContentMD5 = b64(sum.Value)
 	}
-	out, err := c.api.UploadPart(ctx, in)
-	if serr := w.stalled("UploadPart", key); serr != nil {
-		return blob.Part{}, serr
+	out, err := c.API.UploadPart(ctx, in)
+	if serr := w.Stalled("UploadPart", key); serr != nil {
+		return object.Part{}, serr
 	}
 	if err != nil {
-		return blob.Part{}, mapError(ctx, "UploadPart", key, err)
+		return object.Part{}, MapError(ctx, "UploadPart", key, err)
 	}
-	return blob.Part{Number: number, ETag: aws.ToString(out.ETag), Size: size, Checksum: sum}, nil
+	return object.Part{Number: number, ETag: aws.ToString(out.ETag), Size: size, Checksum: sum}, nil
 }
 
-// CompleteMultipart implements blob.ObjectStore.
-func (c *Client) CompleteMultipart(ctx context.Context, key, uploadID string, parts []blob.Part) error {
+// CompleteMultipart implements object.Store.
+func (c *Client) CompleteMultipart(ctx context.Context, key, uploadID string, parts []object.Part) error {
 	cp := make([]types.CompletedPart, len(parts))
 	for i, p := range parts {
 		cp[i] = types.CompletedPart{ETag: aws.String(p.ETag), PartNumber: aws.Int32(int32(p.Number))} //nolint:gosec // at most 10,000
@@ -317,48 +317,48 @@ func (c *Client) CompleteMultipart(ctx context.Context, key, uploadID string, pa
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute+time.Duration(total/(64<<20))*time.Second)
 	defer cancel()
-	_, err := c.long().CompleteMultipartUpload(ctx, &awss3.CompleteMultipartUploadInput{
-		Bucket: &c.bucket, Key: &key, UploadId: &uploadID,
+	_, err := c.LongAPI().CompleteMultipartUpload(ctx, &awss3.CompleteMultipartUploadInput{
+		Bucket: &c.Bucket, Key: &key, UploadId: &uploadID,
 		MultipartUpload: &types.CompletedMultipartUpload{Parts: cp},
 	})
-	return mapError(ctx, "CompleteMultipartUpload", key, err)
+	return MapError(ctx, "CompleteMultipartUpload", key, err)
 }
 
-// AbortMultipart implements blob.ObjectStore.
+// AbortMultipart implements object.Store.
 func (c *Client) AbortMultipart(ctx context.Context, key, uploadID string) error {
-	_, err := c.api.AbortMultipartUpload(ctx, &awss3.AbortMultipartUploadInput{Bucket: &c.bucket, Key: &key, UploadId: &uploadID})
-	var se *blob.StoreError
-	if err = mapError(ctx, "AbortMultipartUpload", key, err); errors.As(err, &se) && se.Code == "NoSuchUpload" {
+	_, err := c.API.AbortMultipartUpload(ctx, &awss3.AbortMultipartUploadInput{Bucket: &c.Bucket, Key: &key, UploadId: &uploadID})
+	var se *object.StoreError
+	if err = MapError(ctx, "AbortMultipartUpload", key, err); errors.As(err, &se) && se.Code == "NoSuchUpload" {
 		return nil // already gone
 	}
 	return err
 }
 
-// sizeOf is the size a response announced; a response without Content-Length
+// SizeOf is the size a response announced; a response without Content-Length
 // has an unknown size (-1), not an empty object.
-func sizeOf(contentLength *int64) int64 {
+func SizeOf(contentLength *int64) int64 {
 	if contentLength == nil {
 		return -1
 	}
 	return *contentLength
 }
 
-// Head implements blob.ObjectStore.
-func (c *Client) Head(ctx context.Context, key string) (blob.ObjectInfo, error) {
-	out, err := c.api.HeadObject(ctx, &awss3.HeadObjectInput{Bucket: &c.bucket, Key: &key})
+// Head implements object.Store.
+func (c *Client) Head(ctx context.Context, key string) (object.Info, error) {
+	out, err := c.API.HeadObject(ctx, &awss3.HeadObjectInput{Bucket: &c.Bucket, Key: &key})
 	if err != nil {
-		return blob.ObjectInfo{}, mapError(ctx, "HeadObject", key, err)
+		return object.Info{}, MapError(ctx, "HeadObject", key, err)
 	}
-	return blob.ObjectInfo{
-		Key: key, Size: sizeOf(out.ContentLength), ETag: aws.ToString(out.ETag), LastModified: aws.ToTime(out.LastModified), Metadata: lowerKeys(out.Metadata),
+	return object.Info{
+		Key: key, Size: SizeOf(out.ContentLength), ETag: aws.ToString(out.ETag), LastModified: aws.ToTime(out.LastModified), Metadata: LowerKeys(out.Metadata),
 		SSE: string(out.ServerSideEncryption), SSEKMSKeyID: aws.ToString(out.SSEKMSKeyId),
 	}, nil
 }
 
-// Get implements blob.ObjectStore.
-func (c *Client) Get(ctx context.Context, key string, rng *blob.ByteRange) (io.ReadCloser, blob.ObjectInfo, error) {
+// Get implements object.Store.
+func (c *Client) Get(ctx context.Context, key string, rng *object.ByteRange) (io.ReadCloser, object.Info, error) {
 	rctx, cancel := context.WithCancel(ctx)
-	in := &awss3.GetObjectInput{Bucket: &c.bucket, Key: &key}
+	in := &awss3.GetObjectInput{Bucket: &c.Bucket, Key: &key}
 	if rng != nil {
 		if rng.Length < 0 {
 			in.Range = aws.String("bytes=" + strconv.FormatInt(rng.Offset, 10) + "-")
@@ -366,17 +366,17 @@ func (c *Client) Get(ctx context.Context, key string, rng *blob.ByteRange) (io.R
 			in.Range = aws.String("bytes=" + strconv.FormatInt(rng.Offset, 10) + "-" + strconv.FormatInt(rng.Offset+rng.Length-1, 10))
 		}
 	}
-	out, err := c.api.GetObject(rctx, in)
+	out, err := c.API.GetObject(rctx, in)
 	if err != nil {
 		cancel()
-		return nil, blob.ObjectInfo{}, mapError(ctx, "GetObject", key, err)
+		return nil, object.Info{}, MapError(ctx, "GetObject", key, err)
 	}
-	info := blob.ObjectInfo{
-		Key: key, Size: -1, ETag: aws.ToString(out.ETag), LastModified: aws.ToTime(out.LastModified), Metadata: lowerKeys(out.Metadata),
+	info := object.Info{
+		Key: key, Size: -1, ETag: aws.ToString(out.ETag), LastModified: aws.ToTime(out.LastModified), Metadata: LowerKeys(out.Metadata),
 		SSE: string(out.ServerSideEncryption), SSEKMSKeyID: aws.ToString(out.SSEKMSKeyId),
 	}
 	if rng == nil {
-		info.Size = sizeOf(out.ContentLength)
+		info.Size = SizeOf(out.ContentLength)
 	} else if cr := aws.ToString(out.ContentRange); cr != "" {
 		if i := strings.LastIndexByte(cr, '/'); i >= 0 {
 			if n, err := strconv.ParseInt(cr[i+1:], 10, 64); err == nil {
@@ -384,45 +384,45 @@ func (c *Client) Get(ctx context.Context, key string, rng *blob.ByteRange) (io.R
 			}
 		}
 	}
-	w := newIdle(c.idle, cancel)
-	return &body{ReadCloser: out.Body, w: w, cancel: cancel, op: "GetObject", key: key}, info, nil
+	w := NewIdle(c.IdleTimeout, cancel)
+	return &Body{ReadCloser: out.Body, W: w, Cancel: cancel, Op: "GetObject", Key: key}, info, nil
 }
 
-// Delete implements blob.ObjectStore.
+// Delete implements object.Store.
 func (c *Client) Delete(ctx context.Context, key string) error {
-	_, err := c.api.DeleteObject(ctx, &awss3.DeleteObjectInput{Bucket: &c.bucket, Key: &key})
-	if err = mapError(ctx, "DeleteObject", key, err); errors.Is(err, blob.ErrNotFound) {
+	_, err := c.API.DeleteObject(ctx, &awss3.DeleteObjectInput{Bucket: &c.Bucket, Key: &key})
+	if err = MapError(ctx, "DeleteObject", key, err); errors.Is(err, object.ErrNotFound) {
 		return nil
 	}
 	return err
 }
 
-// DeleteMany implements blob.ObjectStore.
-func (c *Client) DeleteMany(ctx context.Context, keys []string) ([]blob.DeleteFailure, error) {
+// DeleteMany implements object.Store.
+func (c *Client) DeleteMany(ctx context.Context, keys []string) ([]object.DeleteFailure, error) {
 	ids := make([]types.ObjectIdentifier, len(keys))
 	for i := range keys {
 		ids[i] = types.ObjectIdentifier{Key: &keys[i]}
 	}
-	out, err := c.api.DeleteObjects(ctx, &awss3.DeleteObjectsInput{
-		Bucket: &c.bucket, Delete: &types.Delete{Objects: ids, Quiet: aws.Bool(true)},
+	out, err := c.API.DeleteObjects(ctx, &awss3.DeleteObjectsInput{
+		Bucket: &c.Bucket, Delete: &types.Delete{Objects: ids, Quiet: aws.Bool(true)},
 	})
 	if err != nil {
-		return nil, mapError(ctx, "DeleteObjects", "", err)
+		return nil, MapError(ctx, "DeleteObjects", "", err)
 	}
-	var failed []blob.DeleteFailure
+	var failed []object.DeleteFailure
 	for _, e := range out.Errors {
 		if aws.ToString(e.Code) == "NoSuchKey" {
 			continue
 		}
 		code := aws.ToString(e.Code)
-		failed = append(failed, blob.DeleteFailure{Key: aws.ToString(e.Key), Code: code, Kind: codeKind(code)})
+		failed = append(failed, object.DeleteFailure{Key: aws.ToString(e.Key), Code: code, Kind: codeKind(code)})
 	}
 	return failed, nil
 }
 
-// List implements blob.ObjectStore.
-func (c *Client) List(ctx context.Context, prefix string, opts blob.ListOptions) (blob.ListPage, error) {
-	in := &awss3.ListObjectsV2Input{Bucket: &c.bucket, Prefix: &prefix}
+// List implements object.Store.
+func (c *Client) List(ctx context.Context, prefix string, opts object.ListOptions) (object.ListPage, error) {
+	in := &awss3.ListObjectsV2Input{Bucket: &c.Bucket, Prefix: &prefix}
 	if opts.Delimiter != "" {
 		in.Delimiter = &opts.Delimiter
 	}
@@ -435,13 +435,13 @@ func (c *Client) List(ctx context.Context, prefix string, opts blob.ListOptions)
 	if opts.Max > 0 {
 		in.MaxKeys = aws.Int32(int32(opts.Max)) //nolint:gosec // bounded by the caller
 	}
-	out, err := c.api.ListObjectsV2(ctx, in)
+	out, err := c.API.ListObjectsV2(ctx, in)
 	if err != nil {
-		return blob.ListPage{}, mapError(ctx, "ListObjectsV2", prefix, err)
+		return object.ListPage{}, MapError(ctx, "ListObjectsV2", prefix, err)
 	}
-	page := blob.ListPage{Next: aws.ToString(out.NextContinuationToken)}
+	page := object.ListPage{Next: aws.ToString(out.NextContinuationToken)}
 	for _, o := range out.Contents {
-		page.Objects = append(page.Objects, blob.ObjectInfo{Key: aws.ToString(o.Key), Size: aws.ToInt64(o.Size), ETag: aws.ToString(o.ETag), LastModified: aws.ToTime(o.LastModified)})
+		page.Objects = append(page.Objects, object.Info{Key: aws.ToString(o.Key), Size: aws.ToInt64(o.Size), ETag: aws.ToString(o.ETag), LastModified: aws.ToTime(o.LastModified)})
 	}
 	for _, p := range out.CommonPrefixes {
 		page.Prefixes = append(page.Prefixes, aws.ToString(p.Prefix))
@@ -452,22 +452,22 @@ func (c *Client) List(ctx context.Context, prefix string, opts blob.ListOptions)
 	return page, nil
 }
 
-// ListMultipart implements blob.ObjectStore.
-func (c *Client) ListMultipart(ctx context.Context, prefix string) ([]blob.MultipartUpload, error) {
+// ListMultipart implements object.Store.
+func (c *Client) ListMultipart(ctx context.Context, prefix string) ([]object.MultipartUpload, error) {
 	var (
-		out       []blob.MultipartUpload
+		out       []object.MultipartUpload
 		keyMarker *string
 		idMarker  *string
 	)
 	for {
-		page, err := c.api.ListMultipartUploads(ctx, &awss3.ListMultipartUploadsInput{
-			Bucket: &c.bucket, Prefix: &prefix, KeyMarker: keyMarker, UploadIdMarker: idMarker,
+		page, err := c.API.ListMultipartUploads(ctx, &awss3.ListMultipartUploadsInput{
+			Bucket: &c.Bucket, Prefix: &prefix, KeyMarker: keyMarker, UploadIdMarker: idMarker,
 		})
 		if err != nil {
-			return nil, mapError(ctx, "ListMultipartUploads", prefix, err)
+			return nil, MapError(ctx, "ListMultipartUploads", prefix, err)
 		}
 		for _, u := range page.Uploads {
-			out = append(out, blob.MultipartUpload{Key: aws.ToString(u.Key), UploadID: aws.ToString(u.UploadId), Initiated: aws.ToTime(u.Initiated)})
+			out = append(out, object.MultipartUpload{Key: aws.ToString(u.Key), UploadID: aws.ToString(u.UploadId), Initiated: aws.ToTime(u.Initiated)})
 		}
 		if !aws.ToBool(page.IsTruncated) {
 			return out, nil
@@ -476,29 +476,29 @@ func (c *Client) ListMultipart(ctx context.Context, prefix string) ([]blob.Multi
 	}
 }
 
-// Presign implements blob.ObjectStore (R-STOR-072): the query parameters of Signature Version 4 for GET of the key, signed by
+// Presign implements object.Store (R-STOR-072): the query parameters of Signature Version 4 for GET of the key, signed by
 // the connection's runtime credential, with the overrides of o in the signed query, against o.Address when it is set and the
 // connection's endpoint otherwise. The credential is retrieved once and signs with the expiry it was read with, so the link's
-// expiry and its signature agree; a temporary credential bounds the life (blob.LinkLife).
-func (c *Client) Presign(ctx context.Context, key string, o blob.PresignOptions) (blob.Link, error) {
-	provider := c.api.Options().Credentials
+// expiry and its signature agree; a temporary credential bounds the life (object.LinkLife).
+func (c *Client) Presign(ctx context.Context, key string, o object.PresignOptions) (object.Link, error) {
+	provider := c.API.Options().Credentials
 	if provider == nil {
-		return blob.Link{}, &blob.StoreError{Op: "PresignGetObject", Key: key, Kind: blob.KindConfig, Err: errors.New("the connection has no credential to sign with")}
+		return object.Link{}, &object.StoreError{Op: "PresignGetObject", Key: key, Kind: object.KindConfig, Err: errors.New("the connection has no credential to sign with")}
 	}
 	creds, err := provider.Retrieve(ctx)
 	if err != nil {
-		return blob.Link{}, mapError(ctx, "PresignGetObject", key, err)
+		return object.Link{}, MapError(ctx, "PresignGetObject", key, err)
 	}
 	now := time.Now()
 	var expires time.Time
 	if creds.CanExpire {
 		expires = creds.Expires
 	}
-	life, err := blob.LinkLife(now, o.Life, expires)
+	life, err := object.LinkLife(now, o.Life, expires)
 	if err != nil {
-		return blob.Link{}, err
+		return object.Link{}, err
 	}
-	in := &awss3.GetObjectInput{Bucket: &c.bucket, Key: &key}
+	in := &awss3.GetObjectInput{Bucket: &c.Bucket, Key: &key}
 	if o.ContentType != "" {
 		in.ResponseContentType = aws.String(o.ContentType)
 	}
@@ -518,18 +518,18 @@ func (c *Client) Presign(ctx context.Context, key string, o blob.PresignOptions)
 		})
 	})
 	if err != nil {
-		return blob.Link{}, mapError(ctx, "PresignGetObject", key, err)
+		return object.Link{}, MapError(ctx, "PresignGetObject", key, err)
 	}
-	return blob.Link{URL: r.URL, ExpiresAt: now.Add(life)}, nil
+	return object.Link{URL: r.URL, ExpiresAt: now.Add(life)}, nil
 }
 
-// lowerKeys is the metadata of an answer with lower-case keys, nil when it has none (R-STOR-062): HTTP headers are not case
+// LowerKeys is the metadata of an answer with lower-case keys, nil when it has none (R-STOR-062): HTTP headers are not case
 // sensitive, and Quader writes its keys in lower case.
-func lowerKeys(md map[string]string) blob.Metadata {
+func LowerKeys(md map[string]string) object.Metadata {
 	if len(md) == 0 {
 		return nil
 	}
-	out := make(blob.Metadata, len(md))
+	out := make(object.Metadata, len(md))
 	for k, v := range md {
 		out[strings.ToLower(k)] = v
 	}

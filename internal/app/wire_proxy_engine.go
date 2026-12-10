@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/proxy"
@@ -38,7 +39,7 @@ func (a *App) wireProxyEngine(ctx context.Context, in infra, px proxyArea, inv i
 		given("item store", fa.items)); err != nil {
 		return proxyEngineArea{}, err
 	}
-	flights := cluster.NewFlightLock(in.vk, cluster.FlightLockOptions{
+	flights := kv.NewFlightLock(in.vk, kv.FlightLockOptions{
 		TTL: a.cfg.Cluster.FlightLockTTL, PollInterval: a.cfg.Proxy.LockPollInterval(),
 		InstanceUID: a.id.UID, Registerer: a.tele.metrics.Registry(),
 	})
@@ -52,7 +53,7 @@ func (a *App) wireProxyEngine(ctx context.Context, in infra, px proxyArea, inv i
 		return proxyEngineArea{}, err
 	}
 	opts := proxy.Options{
-		Runner: in.db, Items: fa.items, Blobs: in.blobs, Flights: flights, Negatives: cluster.NewNegativeStore(in.vk),
+		Runner: in.db, Items: fa.items, Blobs: in.blobs, Flights: flights, Negatives: kv.NewNegativeStore(in.vk),
 		Changes: in.changes, Clients: px.clients, Invalid: inv.set, Caches: in.caches,
 		Replicas: fill.Get, Audit: in.rec, Config: a.cfg.Proxy, Enforce: vz.enforcer, SafetyTTL: a.cfg.Cache.SnapshotSafetyTTL,
 		Metrics: a.tele.metrics.Registry(), Log: a.log.With("component", "proxy"),
@@ -67,7 +68,7 @@ func (a *App) wireProxyEngine(ctx context.Context, in infra, px proxyArea, inv i
 	if svc := a.quotaService(); svc != nil { // the capacity guard refuses a new fill at its refusal level (R-STOR-029)
 		opts.Capacity = svc
 	}
-	if in.vk != nil { // a nil *cluster.Valkey in the interface would not be nil
+	if in.vk != nil { // a nil *kv.Valkey in the interface would not be nil
 		opts.Lookups = in.vk
 	}
 	if in.signals != nil { // the signal mirror_yield: raised by a client fetch that waits, heard by a pass's background fetches

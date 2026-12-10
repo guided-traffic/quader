@@ -11,7 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // unreachedMappings is a mapping service whose every method panics: an external caller's write must stop before it.
@@ -54,7 +54,7 @@ func TestR_AUTHZ_026_AnExternalCallerWritesNoCiMappingAndIssuesNoTechnicalToken(
 		r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(""))
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("If-Match", `"1"`)
-		r = r.WithContext(httpserver.WithPrincipal(r.Context(), httpserver.Principal{Kind: httpserver.KindUser, ID: "u1", Name: "erin", External: external}))
+		r = r.WithContext(httpcaller.WithPrincipal(r.Context(), httpcaller.Principal{Kind: httpcaller.KindUser, ID: "u1", Name: "erin", External: external}))
 		w := httptest.NewRecorder()
 		h(w, r)
 		p := gateProblem(t, w)
@@ -69,7 +69,7 @@ func TestR_AUTHZ_026_AnExternalCallerWritesNoCiMappingAndIssuesNoTechnicalToken(
 		}
 	}
 
-	ctx := httpserver.WithPrincipal(context.Background(), httpserver.Principal{Kind: httpserver.KindUser, ID: "u1", Name: "erin", External: true})
+	ctx := httpcaller.WithPrincipal(context.Background(), httpcaller.Principal{Kind: httpcaller.KindUser, ID: "u1", Name: "erin", External: true})
 	for _, a := range []accountRoute{instanceAccount("deploy"), projectAccount("web", "deploy"), repositoryAccount("web", "npm-local", "deploy")} {
 		_, err := s.technicalIssuer(ctx, a)
 		if e, ok := errs.As(err); !ok || e.Code != errs.CodeExternalCannotIssue || e.Kind != errs.Forbidden {

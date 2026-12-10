@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -40,22 +41,22 @@ func (c *Collector) sessionLimits() config.StorageUploads {
 // RemoveSession removes everything a session staged: its multipart upload and every object below its prefix. An upload the store
 // does not know any more (completed or aborted already) and an object that is gone are success. The first failure is returned,
 // after every step was tried.
-func RemoveSession(ctx context.Context, objects ObjectStore, prefix, id, uploadID string) error {
+func RemoveSession(ctx context.Context, objects object.Store, prefix, id, uploadID string) error {
 	var errs []error
 	if uploadID != "" {
-		if err := objects.AbortMultipart(ctx, SessionKey(prefix, id, "data"), uploadID); err != nil && !IsNoSuchUpload(err) && !errors.Is(err, ErrNotFound) {
+		if err := objects.AbortMultipart(ctx, SessionKey(prefix, id, "data"), uploadID); err != nil && !IsNoSuchUpload(err) && !errors.Is(err, object.ErrNotFound) {
 			errs = append(errs, fmt.Errorf("abort the multipart upload of session %s: %w", id, err))
 		}
 	}
 	token := ""
 	for {
-		page, err := objects.List(ctx, SessionPrefix(prefix, id), ListOptions{Token: token})
+		page, err := objects.List(ctx, SessionPrefix(prefix, id), object.ListOptions{Token: token})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("list the objects of session %s: %w", id, err))
 			break
 		}
 		for _, o := range page.Objects {
-			if err := objects.Delete(ctx, o.Key); err != nil && !errors.Is(err, ErrNotFound) {
+			if err := objects.Delete(ctx, o.Key); err != nil && !errors.Is(err, object.ErrNotFound) {
 				errs = append(errs, fmt.Errorf("delete %s: %w", o.Key, err))
 			}
 		}
@@ -266,7 +267,7 @@ func (r *run) cleanSession(ctx context.Context, row cleanRow) (bool, error) {
 			return true, r.deleteSessionRow(ctx, row.ID)
 		case ctx.Err() != nil:
 			return false, ctx.Err()
-		case !errors.Is(err, ErrCircuitOpen):
+		case !errors.Is(err, object.ErrCircuitOpen):
 			r.res.Errors++
 			r.c.log.Warn("could not remove the objects of an upload session", "session", row.ID, "connection", row.Conn, "error", err)
 			return false, r.bumpSession(ctx, row.ID)

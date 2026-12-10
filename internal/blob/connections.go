@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -17,7 +18,7 @@ import (
 // connection and the API. A Connection is safe for concurrent use.
 type Connection struct {
 	cfg      config.StorageConnection // with its defaults and its files read
-	objects  ObjectStore
+	objects  object.Store
 	position int
 
 	mu   sync.RWMutex
@@ -32,7 +33,7 @@ type Connection struct {
 // NewConnection builds the connection of one element. cfg should be resolved (config.ResolveConnections); its defaults are
 // applied here as well. objects is the connection's client, usually its [Guard]; on an encrypted connection it is wrapped so that a
 // write of a blob's object without the record of the stored format is refused before it is sent (sealedOnly, R-STOR-075).
-func NewConnection(cfg config.StorageConnection, objects ObjectStore) *Connection {
+func NewConnection(cfg config.StorageConnection, objects object.Store) *Connection {
 	cfg = cfg.WithDefaults()
 	if cfg.Encrypted {
 		objects = sealOnly(objects, cfg.KeyPrefix())
@@ -93,7 +94,7 @@ func (c *Connection) Encrypted() bool { return c.cfg.Encrypted }
 func (c *Connection) KeyedNames() bool { return c.cfg.UsesKeyedNames() }
 
 // Objects is the connection's client; on an encrypted connection it refuses a write of a blob's object without a record.
-func (c *Connection) Objects() ObjectStore { return c.objects }
+func (c *Connection) Objects() object.Store { return c.objects }
 
 // ObjectKey is the connection's naming function: the name of a blob's object on this connection when it is written
 // (R-STOR-062). A plain connection, and an encrypted one with keyed_names: false, name an object by its digest under the
@@ -188,7 +189,7 @@ func (c *Connection) SetLinkCheck(r LinkCheck) {
 
 // Presign signs a GET of key as o says with the connection's runtime credential, through its guard: a connection whose circuit
 // is open signs nothing (R-STOR-062, R-STOR-072).
-func (c *Connection) Presign(ctx context.Context, key string, o PresignOptions) (Link, error) {
+func (c *Connection) Presign(ctx context.Context, key string, o object.PresignOptions) (object.Link, error) {
 	return c.objects.Presign(ctx, key, o)
 }
 
@@ -256,7 +257,7 @@ func NewConnections(conns ...*Connection) (*Connections, error) {
 
 // SingleConnection is the set of one connection with the defaults of an element whose id is default and whose prefix is
 // prefix, reached through objects: the store of the one connection of a test or a tool.
-func SingleConnection(prefix string, objects ObjectStore) *Connections {
+func SingleConnection(prefix string, objects object.Store) *Connections {
 	p := prefix
 	cs, _ := NewConnections(NewConnection(config.StorageConnection{Prefix: &p}, objects))
 	return cs

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/proxy"
@@ -23,12 +23,12 @@ import (
 
 // enteredFlights signals the first wait of the flight lock before it delegates.
 type enteredFlights struct {
-	cluster.FlightLock
+	kv.FlightLock
 	entered chan struct{}
 	once    sync.Once
 }
 
-func (f *enteredFlights) Wait(ctx context.Context, k cluster.FlightKey) (cluster.Outcome, error) {
+func (f *enteredFlights) Wait(ctx context.Context, k kv.FlightKey) (kv.Outcome, error) {
 	f.once.Do(func() { close(f.entered) })
 	return f.FlightLock.Wait(ctx, k)
 }
@@ -67,7 +67,7 @@ func quiescedWaiter(t *testing.T, name string, fn func(b *replica, rem proxy.Rem
 	rem := e.remote(name, up)
 	fl := &enteredFlights{entered: make(chan struct{})}
 	a := e.newReplica("a", replicaOpts{})
-	b := e.newReplica("b", replicaOpts{flights: func(l cluster.FlightLock) cluster.FlightLock { fl.FlightLock = l; return fl }})
+	b := e.newReplica("b", replicaOpts{flights: func(l kv.FlightLock) kv.FlightLock { fl.FlightLock = l; return fl }})
 	go a.artifact(rem, path)
 	waitFor(t, "a's fetch to reach the upstream", 5*time.Second, func() bool { return up.Count("GET", "/"+path) == 1 })
 	done := make(chan struct{})

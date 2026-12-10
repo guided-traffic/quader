@@ -10,10 +10,11 @@ import (
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/httplimit"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -51,7 +52,7 @@ func classOf(name string) string { return strings.TrimPrefix(name, "api_") }
 // RateLimitOptions configure [NewRateLimit].
 type RateLimitOptions struct {
 	Config   config.APIRateLimits
-	Limiters *cluster.LimiterSet
+	Limiters *kv.LimiterSet
 	// IsAdmin reports whether the caller holds the admin capability; with
 	// api.rate_limits.exempt_admins it bypasses the limits. Nil means nobody is
 	// exempt.
@@ -131,7 +132,7 @@ func ChallengedByLevels(index func() LevelReader) func(r *http.Request) bool {
 }
 
 type classLimiter struct {
-	l       *cluster.Limiter
+	l       *kv.Limiter
 	policy  string // the RateLimit-Policy member after the class name, "q=200;w=4"
 	limited prometheus.Counter
 }
@@ -164,7 +165,7 @@ func NewRateLimit(o RateLimitOptions) (func(http.Handler) http.Handler, error) {
 		}
 	}
 	mk := func(name string, rate float64, burst int) classLimiter {
-		l := o.Limiters.NewLimiter(name, cluster.ScopeCluster, rate, burst)
+		l := o.Limiters.NewLimiter(name, kv.ScopeCluster, rate, burst)
 		w := int64(l.Window() / 1e9)
 		return classLimiter{
 			l: l, limited: rejected.WithLabelValues(classOf(name)),
@@ -208,7 +209,7 @@ func NewRateLimit(o RateLimitOptions) (func(http.Handler) http.Handler, error) {
 	}, nil
 }
 
-func classRefusal(v cluster.Verdict) error {
+func classRefusal(v kv.Verdict) error {
 	return errs.E(errs.RateLimited, errs.CodeRateLimited,
 		"Too many requests; retry after the period in the Retry-After header.", errs.WithRetryAfter(v.RetryAfter))
 }
@@ -241,7 +242,7 @@ func (g *waitGates) of(ep *httpserver.Endpoint) *limits.WaitGate {
 
 func (s protocolStage) serve(w http.ResponseWriter, r *http.Request, next http.Handler) {
 	ctx := r.Context()
-	p := httpserver.PrincipalFrom(ctx)
+	p := httpcaller.PrincipalFrom(ctx)
 	// A preflight is not a request of the protocol, and a request without a credential that the decision point is certain to
 	// answer with the challenge is no request of a subject (Q-API-290, R-LIM-005).
 	if r.Method == http.MethodOptions || s.o.Limits == nil || (p.Anonymous && s.o.Challenged != nil && s.o.Challenged(r)) {
@@ -276,9 +277,9 @@ func (s protocolStage) serve(w http.ResponseWriter, r *http.Request, next http.H
 	var check limits.ClassCheck
 	if name != "" {
 		c := s.classes[name]
-		check = func(take *cluster.LimitOp) func(cluster.LimitResult, error) error {
+		check = func(take *kv.LimitOp) func(kv.LimitResult, error) error {
 			decide := c.l.BatchTake(take, subject.String(), received)
-			return func(res cluster.LimitResult, err error) error {
+			return func(res kv.LimitResult, err error) error {
 				v := decide(res, err)
 				setRateLimitFields(w, c, name, v)
 				if v.Allowed {
@@ -339,7 +340,7 @@ const ExchangePath = "/api/v1/auth/oidc/token"
 
 // classify picks the limiter and the bucket of a request of the management API.
 func classify(r *http.Request) (limiter, bucket string) {
-	p := httpserver.PrincipalFrom(r.Context())
+	p := httpcaller.PrincipalFrom(r.Context())
 	if p.Anonymous {
 		// The address of an anonymous subject of R-LIM-002: an IPv6 client holds its whole /64, so a bucket per address would be one
 		// per request for it, and an IPv4-mapped address is its IPv4 address.
@@ -348,7 +349,7 @@ func classify(r *http.Request) (limiter, bucket string) {
 	limiter = LimiterWrite
 	// The interface of a Bastion has read semantics whatever the method: its check and its report of downloads
 	// are POSTs that change no package content, and the write class is sized for a person's changes (R-BAS-008).
-	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions || p.Kind == httpserver.KindBastion {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions || p.Kind == httpcaller.KindBastion {
 		limiter = LimiterRead
 	}
 	switch {
@@ -365,10 +366,10 @@ func classify(r *http.Request) (limiter, bucket string) {
 // setRateLimitFields sets RateLimit-Policy and RateLimit of
 // draft-ietf-httpapi-ratelimit-headers (R-API-016). During the fallback q and
 // r describe the replica's share.
-func setRateLimitFields(w http.ResponseWriter, c classLimiter, name string, v cluster.Verdict) {
+func setRateLimitFields(w http.ResponseWriter, c classLimiter, name string, v kv.Verdict) {
 	class := classOf(name)
 	policy := c.policy
-	if v.Mode != cluster.ModeCluster {
+	if v.Mode != kv.ModeCluster {
 		policy = `"` + class + `";q=` + strconv.Itoa(v.Limit) + ";w=" + strconv.FormatInt(int64(v.Window/1e9), 10)
 	}
 	t := int64((v.Reset + 999_999_999) / 1e9)

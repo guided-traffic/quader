@@ -421,7 +421,7 @@ func (e *engine) remoteCollapsing() bool {
 const remoteWaitMax = 30 * time.Second
 
 // waitRemote waits until the fetch lock of the key is free, then reports true so the request is decided again: a hit
-// once the other replica's fill committed. The holder extends its lock while its fill runs (cluster.FlightLock), so
+// once the other replica's fill committed. The holder extends its lock while its fill runs (kv.FlightLock), so
 // the wait lasts as long as the fill, sending nothing, up to bastion.cache.fill_wait_max; then the replica fetches
 // itself (R-BAS-054, H-1245). A lock whose holder is gone expires and is free.
 func (e *engine) waitRemote(q *rq) (again bool) {

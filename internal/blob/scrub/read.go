@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // Clock is the scrub's time: the throttle sleeps on it and a run's duration is measured with it; the unit tests advance a
@@ -94,7 +95,7 @@ func judge(ctx context.Context, err error) outcome {
 		return outcomeUnknownKey
 	}
 	switch {
-	case errors.Is(err, blob.ErrNotFound):
+	case errors.Is(err, object.ErrNotFound):
 		return outcomeMissing
 	case ctx.Err() != nil:
 		return outcomeCancelled

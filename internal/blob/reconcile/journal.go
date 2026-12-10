@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // The journal pass (R-STOR-056, R-STOR-059, Q-STOR-241): at the end of a full pass the run lists the revocation journal on every
@@ -100,7 +101,7 @@ func copyJournalObject(ctx context.Context, from, to *journalLister, rel string)
 		return false, fmt.Errorf("%d bytes or more below the journal's directory, more than an entry has", len(data))
 	}
 	h := sha256.Sum256(data)
-	err = to.c.Objects().Put(ctx, to.prefix+rel, bytes.NewReader(data), int64(len(data)), blob.Checksum{Algorithm: "sha256", Value: h[:]}, nil)
+	err = to.c.Objects().Put(ctx, to.prefix+rel, bytes.NewReader(data), int64(len(data)), object.Checksum{Algorithm: "sha256", Value: h[:]}, nil)
 	return err == nil, err
 }
 
@@ -116,7 +117,7 @@ type journalLister struct {
 // head is the lister's current key; ok is false at the end of its listing.
 func (l *journalLister) head(ctx context.Context) (string, bool, error) {
 	for len(l.page) == 0 && !l.done {
-		pg, err := l.c.Objects().List(ctx, l.prefix, blob.ListOptions{Token: l.token})
+		pg, err := l.c.Objects().List(ctx, l.prefix, object.ListOptions{Token: l.token})
 		if err != nil {
 			return "", false, fmt.Errorf("%s list the journal: %w", l.c.Element(), err)
 		}

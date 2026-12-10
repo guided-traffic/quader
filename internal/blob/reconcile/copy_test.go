@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -56,12 +57,12 @@ func TestR_STOR_108_TheReconciliationsMarkNamesItsReason(t *testing.T) {
 		err            error
 		status, reason string
 	}{
-		{blob.ErrNotFound, blob.CopyMissing, blob.ReasonNotFound},
-		{&blob.StoreError{Op: "GetObject", Status: 416, Kind: blob.KindOther}, blob.CopyCorrupt, blob.ReasonSize},
+		{object.ErrNotFound, blob.CopyMissing, blob.ReasonNotFound},
+		{&object.StoreError{Op: "GetObject", Status: 416, Kind: object.KindOther}, blob.CopyCorrupt, blob.ReasonSize},
 		{blob.ErrStreamNotBlob, blob.CopyCorrupt, blob.ReasonDigest},
 		{blobcrypt.ErrSegment, blob.CopyCorrupt, "segment"},
 		{blobcrypt.ErrUnknownKey, "", ""},
-		{&blob.StoreError{Op: "GetObject", Status: 503, Kind: blob.KindTransient}, "", ""},
+		{&object.StoreError{Op: "GetObject", Status: 503, Kind: object.KindTransient}, "", ""},
 	} {
 		var se *sourceError
 		if !errors.As(sourceFailure(c.err), &se) || se.status != c.status || se.reason != c.reason {
@@ -132,7 +133,7 @@ func TestR_STOR_056_TheStreamedCopy(t *testing.T) {
 		}
 		a.SetFault(func(op, _ string) error {
 			if op == "get" {
-				return blob.ErrNotFound
+				return object.ErrNotFound
 			}
 			return nil
 		})
@@ -141,7 +142,7 @@ func TestR_STOR_056_TheStreamedCopy(t *testing.T) {
 		}
 		a.SetFault(func(op, _ string) error {
 			if op == "get" {
-				return &blob.StoreError{Op: "GetObject", Status: 503, Kind: blob.KindTransient}
+				return &object.StoreError{Op: "GetObject", Status: 503, Kind: object.KindTransient}
 			}
 			return nil
 		})
@@ -157,9 +158,9 @@ func TestR_STOR_056_TheStreamedCopy(t *testing.T) {
 			err    error
 			reason string
 		}{
-			{&blob.StoreError{Op: "PutObject", Status: 503, Kind: blob.KindTransient}, ReasonUnavailable},
-			{blob.ErrCircuitOpen, ReasonUnavailable},
-			{&blob.StoreError{Op: "PutObject", Code: "AccessDenied", Status: 403, Kind: blob.KindConfig}, ReasonRefused},
+			{&object.StoreError{Op: "PutObject", Status: 503, Kind: object.KindTransient}, ReasonUnavailable},
+			{object.ErrCircuitOpen, ReasonUnavailable},
+			{&object.StoreError{Op: "PutObject", Code: "AccessDenied", Status: 403, Kind: object.KindConfig}, ReasonRefused},
 		} {
 			b.SetFault(func(op, _ string) error {
 				if op == "put" {
@@ -217,7 +218,7 @@ func TestR_STOR_056_TheServerSideCopy(t *testing.T) {
 		target := e.Bucket("bucket-secondary")
 		target.SetFault(func(op, _ string) error {
 			if op == "copy_from" {
-				return &blob.StoreError{Op: "CopyObject", Code: "AccessDenied", Status: 403, Kind: blob.KindConfig}
+				return &object.StoreError{Op: "CopyObject", Code: "AccessDenied", Status: 403, Kind: object.KindConfig}
 			}
 			return nil
 		})

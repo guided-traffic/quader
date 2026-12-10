@@ -8,6 +8,7 @@ import (
 	"io"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/signatures/scheme"
 )
 
@@ -44,9 +45,9 @@ type storedBlob struct {
 
 func (c storedBlob) Size() int64 { return c.size }
 
-func (c storedBlob) open(r *blob.ByteRange) (io.ReadCloser, error) {
+func (c storedBlob) open(r *object.ByteRange) (io.ReadCloser, error) {
 	rc, err := c.s.Open(c.ctx, c.d, c.size, blob.OpenOptions{Range: r})
-	if errors.Is(err, blob.ErrNotFound) {
+	if errors.Is(err, object.ErrNotFound) {
 		return nil, scheme.ErrBlobMissing
 	}
 	return rc, err
@@ -74,7 +75,7 @@ func (c storedBlob) ReadAt(p []byte, off int64) (int, error) {
 		return 0, io.EOF
 	}
 	n := min(int64(len(p)), c.size-off)
-	rc, err := c.open(&blob.ByteRange{Offset: off, Length: n})
+	rc, err := c.open(&object.ByteRange{Offset: off, Length: n})
 	if err != nil {
 		return 0, err
 	}

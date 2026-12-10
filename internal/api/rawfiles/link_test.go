@@ -13,7 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -94,10 +94,10 @@ const (
 )
 
 // linkPrincipal is what the stage stores for a request on the link route: the link subject with its file, or with a refusal.
-func linkPrincipal(refusal string, itemID int64, path string) httpserver.Principal {
-	p := httpserver.Principal{Kind: httpserver.KindLink, Name: "qdr_lnk_0000", Credential: httpserver.Credential{
-		Method: httpserver.MethodLink, TokenType: httpserver.TokenLNK,
-		Link: &httpserver.LinkReach{Repo: qr("generic-local"), ItemID: itemID, Path: path, Refusal: refusal},
+func linkPrincipal(refusal string, itemID int64, path string) caller.Principal {
+	p := caller.Principal{Kind: caller.KindLink, Name: "qdr_lnk_0000", Credential: caller.Credential{
+		Method: caller.MethodLink, TokenType: caller.TokenLNK,
+		Link: &caller.LinkReach{Repo: qr("generic-local"), ItemID: itemID, Path: path, Refusal: refusal},
 	}}
 	if refusal == "" {
 		p.Credential.TokenID = linkID
@@ -123,7 +123,7 @@ func TestR_STOR_113_TheLinkRouteServesItsFileAndRefusesEverythingElseAlike(t *te
 		lives   int
 		refused bool
 	}
-	ask := func(t *testing.T, p httpserver.Principal, st *counted, f files.Formats, uses *noted, method, target string, ceiling ...bool) result {
+	ask := func(t *testing.T, p caller.Principal, st *counted, f files.Formats, uses *noted, method, target string, ceiling ...bool) result {
 		t.Helper()
 		svc, err := files.New(files.Options{Items: st, Repos: repos{}, Formats: f})
 		if err != nil {
@@ -131,7 +131,7 @@ func TestR_STOR_113_TheLinkRouteServesItsFileAndRefusesEverythingElseAlike(t *te
 		}
 		charge := &limits.Charge{}
 		r := httptest.NewRequest(method, target, nil)
-		r = r.WithContext(httpserver.WithPrincipal(limits.WithCharge(r.Context(), charge), p))
+		r = r.WithContext(caller.WithPrincipal(limits.WithCharge(r.Context(), charge), p))
 		rec := httptest.NewRecorder()
 		o := Options{Service: svc, Decider: linkDecider{ceiling: len(ceiling) > 0}}
 		if uses != nil {
@@ -173,7 +173,7 @@ func TestR_STOR_113_TheLinkRouteServesItsFileAndRefusesEverythingElseAlike(t *te
 	gate := func(err error) files.Formats { return gateFormat{err: err} }
 	for _, tc := range []struct {
 		name   string
-		p      httpserver.Principal
+		p      caller.Principal
 		f      files.Formats
 		target string
 		lives  int
@@ -182,7 +182,7 @@ func TestR_STOR_113_TheLinkRouteServesItsFileAndRefusesEverythingElseAlike(t *te
 		{"a revoked link", linkPrincipal("unknown", 0, ""), nil, good, 0, false},
 		{"a malformed link", linkPrincipal("malformed", 0, ""), nil, good, 0, false},
 		{"a link the endpoint does not accept", linkPrincipal("type_not_accepted", 0, ""), nil, good, 0, false},
-		{"no link at all", httpserver.AnonymousPrincipal(), nil, good, 0, false},
+		{"no link at all", caller.AnonymousPrincipal(), nil, good, 0, false},
 		{"another name", linkPrincipal("", 42, linkPath), nil, LinkPrefix + linkSecret + "/installer-2.4.2.msi", 0, false},
 		{"the name in a folder", linkPrincipal("", 42, linkPath), nil, LinkPrefix + linkSecret + "/2.4.1/installer-2.4.1.msi", 0, false},
 		{"the path instead of the name", linkPrincipal("", 42, linkPath), nil, LinkPrefix + linkSecret + "/" + linkPath, 0, false},
@@ -235,7 +235,7 @@ func TestR_STOR_113_TheLinkRouteServesItsFileAndRefusesEverythingElseAlike(t *te
 		}
 	})
 	t.Run("a write is not allowed on a link", func(t *testing.T) {
-		got := ask(t, httpserver.AnonymousPrincipal(), newTree(), nil, nil, http.MethodPut, good)
+		got := ask(t, caller.AnonymousPrincipal(), newTree(), nil, nil, http.MethodPut, good)
 		if got.status != http.StatusMethodNotAllowed || got.header.Get("Allow") != "GET, HEAD" || strings.Contains(got.body, linkSecret[8:]) {
 			t.Fatalf("%+v", got)
 		}

@@ -8,9 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 )
 
@@ -33,7 +34,7 @@ func roleChain(t *testing.T, role string, token bool) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ls, err := cluster.NewLimiterSet(cluster.LimiterOptions{})
+	ls, err := kv.NewLimiterSet(kv.LimiterOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,12 +45,12 @@ func roleChain(t *testing.T, role string, token bool) http.Handler {
 	origins := []string{"https://portal.example.com"}
 	return httpserver.Chain{
 		Router: router, Resolver: res, Endpoint: ep,
-		Authenticate: func(*http.Request) (httpserver.Principal, error) {
+		Authenticate: httpcaller.Stage(func(*http.Request) (httpcaller.Principal, error) {
 			if !token {
-				return httpserver.AnonymousPrincipal(), nil
+				return httpcaller.AnonymousPrincipal(), nil
 			}
-			return httpserver.Principal{ID: "u-a", Name: "a", Kind: httpserver.KindUser, Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "a"}}, nil
-		},
+			return httpcaller.Principal{ID: "u-a", Name: "a", Kind: httpcaller.KindUser, Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "a"}}, nil
+		}),
 		Preflight: Preflight(origins),
 		RateLimit: EdgeStage(CORS(origins), limit, ""),
 	}.Handler()

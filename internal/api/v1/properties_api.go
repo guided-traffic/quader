@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/properties"
 	"github.com/guided-traffic/quader/internal/properties/sets"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -198,7 +199,7 @@ func (s *Server) CreatePropertySet(w http.ResponseWriter, r *http.Request) {
 	}
 	var set sets.Set
 	if err == nil {
-		set, err = svc.Create(r.Context(), edge.ActorFrom(httpserver.PrincipalFrom(r.Context())), propertySetIn(in))
+		set, err = svc.Create(r.Context(), edge.ActorFrom(httpcaller.PrincipalFrom(r.Context())), propertySetIn(in))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -237,7 +238,7 @@ func (s *Server) ReplacePropertySet(w http.ResponseWriter, r *http.Request, name
 	}
 	var set sets.Set
 	if err == nil {
-		set, err = svc.Replace(r.Context(), edge.ActorFrom(httpserver.PrincipalFrom(r.Context())), name, rev, propertySetIn(in))
+		set, err = svc.Replace(r.Context(), edge.ActorFrom(httpcaller.PrincipalFrom(r.Context())), name, rev, propertySetIn(in))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -255,7 +256,7 @@ func (s *Server) DeletePropertySet(w http.ResponseWriter, r *http.Request, name 
 		rev, err = s.propertySetRevision(r, svc, name, false)
 	}
 	if err == nil {
-		err = svc.Delete(r.Context(), edge.ActorFrom(httpserver.PrincipalFrom(r.Context())), name, rev)
+		err = svc.Delete(r.Context(), edge.ActorFrom(httpcaller.PrincipalFrom(r.Context())), name, rev)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -343,7 +344,7 @@ func (s *Server) SetRepositoryPropertySets(w http.ResponseWriter, r *http.Reques
 	}
 	var list []sets.Set
 	if err == nil {
-		list, err = svc.AssignRepository(r.Context(), edge.ActorFrom(httpserver.PrincipalFrom(r.Context())), repo.NumericID(), repo.Name.String(), in.Sets)
+		list, err = svc.AssignRepository(r.Context(), edge.ActorFrom(httpcaller.PrincipalFrom(r.Context())), repo.NumericID(), repo.Name.String(), in.Sets)
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

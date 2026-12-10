@@ -22,7 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/internal/ci/subject"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -533,7 +533,7 @@ type countingLimiter struct {
 	buckets []string
 }
 
-func (l *countingLimiter) Take(_ context.Context, bucket string) cluster.Verdict {
+func (l *countingLimiter) Take(_ context.Context, bucket string) kv.Verdict {
 	l.buckets = append(l.buckets, bucket)
-	return cluster.Verdict{Allowed: len(l.buckets) <= l.allow, RetryAfter: 3 * time.Second}
+	return kv.Verdict{Allowed: len(l.buckets) <= l.allow, RetryAfter: 3 * time.Second}
 }

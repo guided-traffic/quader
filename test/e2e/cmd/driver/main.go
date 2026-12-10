@@ -34,6 +34,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -120,7 +121,7 @@ func printJSON(w io.Writer, v any) error {
 type peer struct {
 	name    string
 	db      *postgres.DB
-	vk      *cluster.Valkey
+	vk      *kv.Valkey
 	signals *cluster.Signals
 	changes *cluster.Changes
 	queue   *jobs.Queue
@@ -155,7 +156,7 @@ func openPeer(ctx context.Context, cfg *config.Config, name string, listeners ..
 		p.close()
 		return nil, fmt.Errorf("system_state: %w", err)
 	}
-	if p.vk, err = cluster.NewValkey(ctx, cfg.Valkey, name, "web", log, prometheus.NewRegistry(), cluster.WithKeyspaceID(strings.ReplaceAll(facts.KeyspaceID, "-", ""))); err != nil {
+	if p.vk, err = kv.NewValkey(ctx, cfg.Valkey, name, "web", log, prometheus.NewRegistry(), kv.WithKeyspaceID(strings.ReplaceAll(facts.KeyspaceID, "-", ""))); err != nil {
 		p.close()
 		return nil, fmt.Errorf("valkey: %w", err)
 	}

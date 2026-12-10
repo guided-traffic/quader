@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -111,13 +112,13 @@ type Range struct{ Offset, Length int64 }
 func (s *Store) Open(ctx context.Context, it Item, rng *Range) (io.ReadCloser, error) {
 	o := blob.OpenOptions{Copies: it.Copies, CopiesRead: it.CopiesRead}
 	if rng != nil {
-		o.Range = &blob.ByteRange{Offset: rng.Offset, Length: rng.Length}
+		o.Range = &object.ByteRange{Offset: rng.Offset, Length: rng.Length}
 	}
 	body, err := s.blobs.Open(ctx, it.Digest, it.Size, o)
 	switch {
 	case err == nil:
 		return body, nil
-	case errors.Is(err, blob.ErrNotFound):
+	case errors.Is(err, object.ErrNotFound):
 		return nil, errs.E(errs.Unavailable, errs.CodeContentUnavailable, "The stored object of this file is missing; retry later.",
 			errs.WithRetryAfter(30*time.Second), errs.WithCause(err))
 	case errors.Is(err, blob.ErrCorrupt):

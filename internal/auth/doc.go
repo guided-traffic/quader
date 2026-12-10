@@ -4,7 +4,7 @@
 // endpoint the request arrived on, and yields a [Result] or a rejection.
 //
 // Handlers and package authz never see a credential, only the result, which the
-// composition root converts to httpserver.Principal (the chain stores that
+// composition root converts to caller.Principal (the chain stores that
 // type; this package is below the edge layer and cannot import it).
 //
 // Sub-packages: principal (the principal table), token, session (the UI

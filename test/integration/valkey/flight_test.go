@@ -12,7 +12,7 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -24,36 +24,36 @@ const (
 // flightReplica is a replica of the installation ks with its flight lock.
 type flightReplica struct {
 	*client
-	lock cluster.FlightLock
+	lock kv.FlightLock
 }
 
 func newFlightReplica(t *testing.T, ks string, poll time.Duration) *flightReplica {
 	t.Helper()
 	c := newClientIn(t, stackConfig(t, failoverRefresh), ks)
 	waitAvailable(t, c)
-	return &flightReplica{client: c, lock: cluster.NewFlightLock(c.Valkey, cluster.FlightLockOptions{
+	return &flightReplica{client: c, lock: kv.NewFlightLock(c.Valkey, kv.FlightLockOptions{
 		TTL: flightTTL, PollInterval: poll, Registerer: c.Reg,
 	})}
 }
 
 // newFlight is a flight key no other test uses.
-func newFlight() cluster.FlightKey {
-	return cluster.NewFlightKey(7, "/tarball/"+randHex(6)+".tgz", "")
+func newFlight() kv.FlightKey {
+	return kv.NewFlightKey(7, "/tarball/"+randHex(6)+".tgz", "")
 }
 
 // flightNames are the lock key and the outcome channel of f in the installation ks.
-func flightNames(ks string, f cluster.FlightKey) (lockKey, channel string) {
+func flightNames(ks string, f kv.FlightKey) (lockKey, channel string) {
 	p := runPrefix + strings.ToLower(ks[:12]) + ":"
 	return p + "lock:fetch:v1:" + f.String(), p + "fill:v1:" + f.String()
 }
 
 type waitResult struct {
-	o   cluster.Outcome
+	o   kv.Outcome
 	err error
 	at  time.Time
 }
 
-func startWait(ctx context.Context, l cluster.FlightLock, f cluster.FlightKey) <-chan waitResult {
+func startWait(ctx context.Context, l kv.FlightLock, f kv.FlightKey) <-chan waitResult {
 	out := make(chan waitResult, 1)
 	go func() {
 		o, err := l.Wait(ctx, f)
@@ -121,7 +121,7 @@ func listen(ctx context.Context, t *testing.T, v testenv.Valkey, primary, channe
 	in := &inbox{}
 	go func() {
 		_ = sub.Receive(ctx, sub.B().Subscribe().Channel(channel).Build(), func(m valkey.PubSubMessage) {
-			in.handle(cluster.Message{Channel: m.Channel, Payload: m.Message})
+			in.handle(kv.Message{Channel: m.Channel, Payload: m.Message})
 		})
 	}()
 	eventually(t, "the listener", 10*time.Second, func() bool { return numSub(ctx, t, v, primary, channel) >= 1 })
@@ -169,7 +169,7 @@ func TestFlightLock(t *testing.T) {
 		}
 
 		const tp = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
-		if err := h.Release(ctx, cluster.OutcomeStored, tp); err != nil {
+		if err := h.Release(ctx, kv.OutcomeStored, tp); err != nil {
 			t.Fatal(err)
 		}
 		if _, found := getKey(ctx, t, admin, lockKey); found {
@@ -184,7 +184,7 @@ func TestFlightLock(t *testing.T) {
 		if token2, _ := getKey(ctx, t, admin, lockKey); token2 == token || !strings.HasPrefix(token2, b.Instance+".") {
 			t.Fatalf("the second token %q repeats the first or lacks its instance", token2)
 		}
-		_ = h2.Release(ctx, cluster.OutcomeFailed, "")
+		_ = h2.Release(ctx, kv.OutcomeFailed, "")
 	})
 
 	t.Run("R-ARCH-033 R-REPO-026 waiters of two replicas are woken by the outcome, with one subscription per replica, and a failed outcome lets one acquire", func(t *testing.T) {
@@ -220,12 +220,12 @@ func TestFlightLock(t *testing.T) {
 		}
 
 		start := time.Now()
-		if err := h.Release(ctx, cluster.OutcomeFailed, ""); err != nil {
+		if err := h.Release(ctx, kv.OutcomeFailed, ""); err != nil {
 			t.Fatal(err)
 		}
 		for i, ch := range results {
 			r := awaitResult(t, ch, 3*time.Second, "after Release")
-			if r.err != nil || r.o != cluster.OutcomeFailed {
+			if r.err != nil || r.o != kv.OutcomeFailed {
 				t.Fatalf("waiter %d: %+v, want failed", i, r)
 			}
 			if took := r.at.Sub(start); took > 2*time.Second {
@@ -237,7 +237,7 @@ func TestFlightLock(t *testing.T) {
 		if err != nil || !ok {
 			t.Fatalf("Acquire after a failed release = %v, %v", ok, err)
 		}
-		_ = h2.Release(ctx, cluster.OutcomeStored, "")
+		_ = h2.Release(ctx, kv.OutcomeStored, "")
 		eventually(t, "the last waiter to unsubscribe", 10*time.Second, func() bool { return numSub(ctx, t, v, primary, channel) == 0 })
 	})
 
@@ -258,7 +258,7 @@ func TestFlightLock(t *testing.T) {
 		start := time.Now()
 		loseKey(ctx, t, admin, lockKey) // no PUBLISH: the message is dropped
 		r := awaitResult(t, res, 3*time.Second, "poll")
-		if r.err != nil || r.o != cluster.OutcomeGone {
+		if r.err != nil || r.o != kv.OutcomeGone {
 			t.Fatalf("Wait = %+v, want gone", r)
 		}
 		if took := r.at.Sub(start); took > flightPoll+500*time.Millisecond {
@@ -280,7 +280,7 @@ func TestFlightLock(t *testing.T) {
 		start := time.Now()
 		res := startWait(ctx, w.lock, f)
 		r := awaitResult(t, res, flightTTL+flightPoll+3*time.Second, "takeover")
-		if r.err != nil || r.o != cluster.OutcomeGone {
+		if r.err != nil || r.o != kv.OutcomeGone {
 			t.Fatalf("Wait = %+v, want gone when the key expires", r)
 		}
 		took := r.at.Sub(start)
@@ -292,27 +292,27 @@ func TestFlightLock(t *testing.T) {
 		if err != nil || !ok {
 			t.Fatalf("takeover Acquire = %v, %v", ok, err)
 		}
-		_ = h.Release(ctx, cluster.OutcomeStored, "")
+		_ = h.Release(ctx, kv.OutcomeStored, "")
 	})
 
 	t.Run("R-ARCH-033 R-ARCH-031 with the breaker open Acquire and Wait return ErrUnavailable at once", func(t *testing.T) {
 		c := newClientIn(t, stackConfig(t, failoverRefresh), randHex(8))
 		waitAvailable(t, c)
-		l := cluster.NewFlightLock(c.Valkey, cluster.FlightLockOptions{TTL: flightTTL, PollInterval: flightPoll})
+		l := kv.NewFlightLock(c.Valkey, kv.FlightLockOptions{TTL: flightTTL, PollInterval: flightPoll})
 		f := newFlight()
 		openBreaker(ctx, t, v, c, func() { _, _, _ = l.Acquire(ctx, f) })
 		start := time.Now()
 		h, ok, err := l.Acquire(ctx, f)
-		if h != nil || ok || !errors.Is(err, cluster.ErrUnavailable) {
+		if h != nil || ok || !errors.Is(err, kv.ErrUnavailable) {
 			t.Fatalf("Acquire = %v, %v, %v, want ErrUnavailable", h, ok, err)
 		}
-		if _, err := l.Wait(ctx, f); !errors.Is(err, cluster.ErrUnavailable) {
+		if _, err := l.Wait(ctx, f); !errors.Is(err, kv.ErrUnavailable) {
 			t.Fatalf("Wait = %v, want ErrUnavailable", err)
 		}
 		if took := time.Since(start); took > 50*time.Millisecond {
 			t.Fatalf("the calls took %s with the breaker open", took)
 		}
-		if got := metric(t, c.Reg, "quader_valkey_degraded_total", cluster.MechanismFlightLock); got < 2 {
+		if got := metric(t, c.Reg, "quader_valkey_degraded_total", kv.MechanismFlightLock); got < 2 {
 			t.Fatalf("quader_valkey_degraded_total{mechanism=flight_lock} = %v, want at least 2", got)
 		}
 	})
@@ -388,7 +388,7 @@ func TestFlightLockFailover(t *testing.T) {
 		for end := time.Now().Add(flightTTL + time.Second); time.Now().Before(end); time.Sleep(200 * time.Millisecond) {
 			if h, ok, err := c.lock.Acquire(ctx, f); err == nil && ok {
 				holders++
-				_ = h.Release(ctx, cluster.OutcomeFailed, "")
+				_ = h.Release(ctx, kv.OutcomeFailed, "")
 			}
 		}
 		if holders != 2 {
@@ -399,13 +399,13 @@ func TestFlightLockFailover(t *testing.T) {
 		}
 
 		// the first holder finishes: its release leaves the second holder's key alone
-		if err := hA.Release(ctx, cluster.OutcomeStored, ""); err != nil {
+		if err := hA.Release(ctx, kv.OutcomeStored, ""); err != nil {
 			t.Fatal(err)
 		}
 		if got, found := getKey(ctx, t, admin, lockKey); !found || got != tokenB {
 			t.Fatalf("lock after the first holder's Release = %q, %v, want the second holder's %q", got, found, tokenB)
 		}
-		_ = hB.Release(ctx, cluster.OutcomeStored, "")
+		_ = hB.Release(ctx, kv.OutcomeStored, "")
 		if _, found := getKey(ctx, t, admin, lockKey); found {
 			t.Fatal("the second holder's Release left the lock")
 		}
@@ -438,7 +438,7 @@ func TestFlightLockFailover(t *testing.T) {
 		t.Logf("primary %s -> %s", oldAddr, newAddr)
 		bound := failoverRefresh + 3*time.Second
 		r := awaitResult(t, res, bound+10*time.Second, "after the failover")
-		if r.err != nil || r.o != cluster.OutcomeGone {
+		if r.err != nil || r.o != kv.OutcomeGone {
 			t.Fatalf("Wait = %+v, want gone", r)
 		}
 		t.Logf("the waiter returned %s after the Sentinels announced the new primary (bound %s)", r.at.Sub(announced).Round(time.Millisecond), bound)
@@ -455,17 +455,17 @@ func TestMechanismKeys(t *testing.T) {
 	defer cancel()
 	ks := randHex(8)
 	r := newFlightReplica(t, ks, flightPoll)
-	store := cluster.NewNegativeStore(r.Valkey)
+	store := kv.NewNegativeStore(r.Valkey)
 	admin := adminAt(t, v, r.Status().Primary)
 
 	secret := "/@private-scope/left-pad/-/left-pad-1.3.0.tgz"
-	f := cluster.NewFlightKey(7, secret, "full")
+	f := kv.NewFlightKey(7, secret, "full")
 	h, ok, err := r.lock.Acquire(ctx, f)
 	if err != nil || !ok {
 		t.Fatalf("Acquire = %v, %v", ok, err)
 	}
-	defer func() { _ = h.Release(ctx, cluster.OutcomeStored, "") }()
-	if err := store.Record(ctx, 7, f, cluster.NegativeEntry{Status: 404, SentAt: time.Now()}, 30*time.Minute); err != nil {
+	defer func() { _ = h.Release(ctx, kv.OutcomeStored, "") }()
+	if err := store.Record(ctx, 7, f, kv.NegativeEntry{Status: 404, SentAt: time.Now()}, 30*time.Minute); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(time.Second) // a health probe

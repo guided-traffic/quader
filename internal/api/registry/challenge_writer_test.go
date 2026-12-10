@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // R-OCI-004 step 1 (unit level): the generic challenge of authz.Unauthenticated, which a caller without a credential meets for a private
@@ -47,7 +48,7 @@ func TestABareChallengeBelowV2BecomesTheRegistrys(t *testing.T) {
 		if path == "/v2/web/docker-local/app/blobs/uploads/" {
 			method = http.MethodPost
 		}
-		r := withPrincipal(httptest.NewRequestWithContext(context.Background(), method, path, nil), httpserver.AnonymousPrincipal())
+		r := withPrincipal(httptest.NewRequestWithContext(context.Background(), method, path, nil), caller.AnonymousPrincipal())
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, r)
 		if got := w.Header().Get("WWW-Authenticate"); w.Code != http.StatusUnauthorized || got != want {

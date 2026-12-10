@@ -17,7 +17,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/blob/verify"
 )
@@ -229,7 +229,7 @@ func repair(ctx context.Context, o Options, store Store, f verify.CopyFinding) (
 		o.Log.Info("delete marker removed", "connection", f.Connection, "key", f.Key, "versionId", m.ID, "modified", m.Modified.UTC().Format(time.RFC3339))
 	}
 	if _, err := store.Head(ctx, f.Key); err != nil {
-		if errors.Is(err, blob.ErrNotFound) {
+		if errors.Is(err, object.ErrNotFound) {
 			e.Outcome = OutcomeStillMissing
 			return e, nil
 		}

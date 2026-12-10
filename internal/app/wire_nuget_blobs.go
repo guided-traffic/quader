@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 )
 
@@ -58,7 +59,7 @@ func (r *rangeReader) ReadAt(p []byte, off int64) (int, error) {
 	}
 	want := min(int64(len(p)), r.size-off)
 	body, err := r.s.Open(r.ctx, r.d, r.size, blob.OpenOptions{
-		Range: &blob.ByteRange{Offset: off, Length: want}, Copies: r.copies, CopiesRead: true,
+		Range: &object.ByteRange{Offset: off, Length: want}, Copies: r.copies, CopiesRead: true,
 	})
 	if err != nil {
 		return 0, err

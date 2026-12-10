@@ -15,7 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // The operations of a Bastion's configuration that need no database (R-BAS-093, R-BAS-096): the permissions of a patch of the
@@ -105,7 +105,7 @@ func TestR_BAS_093_ThePresetsAreReadWithLimitsRead(t *testing.T) {
 func TestR_BAS_096_TheCheckNamesTheSubjectsLimits(t *testing.T) {
 	var asked string
 	cs := newCheckSetupWith(t, checkedCaller(nil), func(b *BastionServices) {
-		b.SubjectLimits = func(_ context.Context, _ httpserver.Principal, bastionID string) *iface.SubjectLimits {
+		b.SubjectLimits = func(_ context.Context, _ httpcaller.Principal, bastionID string) *iface.SubjectLimits {
 			asked = bastionID
 			return &iface.SubjectLimits{Key: "technical_token:0192f1c4-0000-7000-8000-0000000000e3", Rules: []string{"0193a0c6-0000-7000-8000-000000000001"}}
 		}

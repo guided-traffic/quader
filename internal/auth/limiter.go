@@ -12,7 +12,7 @@ import (
 // FailureLimiter is the count-only limiter of R-ARCH-034 that the failed-credential
 // throttle of R-AUTH-038 uses: the stage asks whether an address is over its
 // budget before it validates a credential that needs a lookup, and counts one
-// failure after a rejection. *cluster.Limiter implements it (Exceeded and Count
+// failure after a rejection. *kv.Limiter implements it (Exceeded and Count
 // of the count-only form); the implementation is cluster-wide in Valkey and falls
 // back to per-replica buckets of rate ÷ n while Valkey is unavailable, so neither
 // call ever fails a request.

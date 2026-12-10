@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // ErrPlaintextRefused is the refusal of a write of a blob's object on an encrypted connection that does not carry the record of the
@@ -22,16 +23,16 @@ var ErrPlaintextRefused = errors.New("an encrypted connection takes a blob's obj
 // connection's bytes (Q-STOR-308). Everything else passes as it is: the staging area of the sessions, whose objects the session seals
 // itself (R-STOR-081), the marker, the probes and the journal, which stay plain (Q-STOR-315).
 type sealedOnly struct {
-	ObjectStore
+	object.Store
 	families []string
 }
 
 // sealOnly wraps the client of an encrypted connection whose prefix is prefix.
-func sealOnly(objects ObjectStore, prefix string) ObjectStore {
+func sealOnly(objects object.Store, prefix string) object.Store {
 	if _, done := objects.(*sealedOnly); done {
 		return objects
 	}
-	return &sealedOnly{ObjectStore: objects, families: []string{KeyPrefix(prefix), blobcrypt.KeyedPrefix(prefix)}}
+	return &sealedOnly{Store: objects, families: []string{KeyPrefix(prefix), blobcrypt.KeyedPrefix(prefix)}}
 }
 
 // blobKey reports whether key names a blob's object.
@@ -46,42 +47,42 @@ func (s *sealedOnly) blobKey(key string) bool {
 
 // isRecord reports whether md carries the four keys of a record of the stored format (R-STOR-077). It does not open it: the
 // writers of the store make records, and this guard only keeps every other writer out.
-func isRecord(md Metadata) bool {
+func isRecord(md object.Metadata) bool {
 	return md[blobcrypt.MetaFormat] == blobcrypt.Format && md[blobcrypt.MetaKey] != "" && md[blobcrypt.MetaWrap] != "" &&
 		md[blobcrypt.MetaCommitment] != ""
 }
 
 func (s *sealedOnly) refuse(op, key string) error {
-	return &StoreError{Op: op, Key: key, Code: "PlaintextRefused", Kind: KindOther, Err: ErrPlaintextRefused}
+	return &object.StoreError{Op: op, Key: key, Code: "PlaintextRefused", Kind: object.KindOther, Err: ErrPlaintextRefused}
 }
 
 // Put implements ObjectStore.
-func (s *sealedOnly) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum Checksum, md Metadata) error {
+func (s *sealedOnly) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum object.Checksum, md object.Metadata) error {
 	if s.blobKey(key) && !isRecord(md) {
 		return s.refuse("PutObject", key)
 	}
-	return s.ObjectStore.Put(ctx, key, body, size, sum, md)
+	return s.Store.Put(ctx, key, body, size, sum, md)
 }
 
 // CreateMultipart implements ObjectStore.
-func (s *sealedOnly) CreateMultipart(ctx context.Context, key, algorithm string, md Metadata) (string, error) {
+func (s *sealedOnly) CreateMultipart(ctx context.Context, key, algorithm string, md object.Metadata) (string, error) {
 	if s.blobKey(key) && !isRecord(md) {
 		return "", s.refuse("CreateMultipartUpload", key)
 	}
-	return s.ObjectStore.CreateMultipart(ctx, key, algorithm, md)
+	return s.Store.CreateMultipart(ctx, key, algorithm, md)
 }
 
 // Copy implements ObjectStore.
-func (s *sealedOnly) Copy(ctx context.Context, srcKey, dstKey string, size int64, md Metadata) error {
+func (s *sealedOnly) Copy(ctx context.Context, srcKey, dstKey string, size int64, md object.Metadata) error {
 	if s.blobKey(dstKey) && !isRecord(md) {
 		return s.refuse("CopyObject", dstKey)
 	}
-	return s.ObjectStore.Copy(ctx, srcKey, dstKey, size, md)
+	return s.Store.Copy(ctx, srcKey, dstKey, size, md)
 }
 
 // Rejecting forwards the circuit of the wrapped client ([Guard]); a client without one never rejects.
 func (s *sealedOnly) Rejecting() (time.Duration, bool) {
-	if r, ok := s.ObjectStore.(interface{ Rejecting() (time.Duration, bool) }); ok {
+	if r, ok := s.Store.(interface{ Rejecting() (time.Duration, bool) }); ok {
 		return r.Rejecting()
 	}
 	return 0, false
@@ -89,18 +90,18 @@ func (s *sealedOnly) Rejecting() (time.Duration, bool) {
 
 // Circuit forwards the state of the wrapped client's circuit.
 func (s *sealedOnly) Circuit() string {
-	if g, ok := s.ObjectStore.(interface{ Circuit() string }); ok {
+	if g, ok := s.Store.(interface{ Circuit() string }); ok {
 		return g.Circuit()
 	}
 	return CircuitClosed
 }
 
 // Fetcher forwards the HTTP client the wrapped client's links are fetched with (FetcherOf), nil when it has none.
-func (s *sealedOnly) Fetcher() Fetcher { return FetcherOf(s.ObjectStore) }
+func (s *sealedOnly) Fetcher() Fetcher { return FetcherOf(s.Store) }
 
 // Location implements [BucketCopier]: the wrapped client's, empty when it has none.
 func (s *sealedOnly) Location() (endpoint, bucket string) {
-	if c, ok := s.ObjectStore.(BucketCopier); ok {
+	if c, ok := s.Store.(object.BucketCopier); ok {
 		return c.Location()
 	}
 	return "", ""
@@ -108,25 +109,25 @@ func (s *sealedOnly) Location() (endpoint, bucket string) {
 
 // CopyFrom implements [BucketCopier]: a copy from another bucket into a blob's object of an encrypted connection is refused
 // (Q-STOR-308); any other key passes to the wrapped client.
-func (s *sealedOnly) CopyFrom(ctx context.Context, srcBucket, srcKey, dstKey string, size int64, md Metadata) error {
+func (s *sealedOnly) CopyFrom(ctx context.Context, srcBucket, srcKey, dstKey string, size int64, md object.Metadata) error {
 	if s.blobKey(dstKey) {
 		return s.refuse("CopyObject", dstKey)
 	}
-	c, ok := s.ObjectStore.(BucketCopier)
+	c, ok := s.Store.(object.BucketCopier)
 	if !ok {
-		return &StoreError{Op: "CopyObject", Key: srcKey, Code: "NotImplemented", Status: 501, Kind: KindOther, Err: errNoBucketCopy}
+		return &object.StoreError{Op: "CopyObject", Key: srcKey, Code: "NotImplemented", Status: 501, Kind: object.KindOther, Err: errNoBucketCopy}
 	}
 	return c.CopyFrom(ctx, srcBucket, srcKey, dstKey, size, md)
 }
 
 // ListMultipartPage implements [MultipartPager] as the [Guard] does: paged when the wrapped client pages, whole otherwise.
-func (s *sealedOnly) ListMultipartPage(ctx context.Context, prefix string, after MultipartMarker, max int) ([]MultipartUpload, MultipartMarker, error) {
-	if p, ok := s.ObjectStore.(MultipartPager); ok {
+func (s *sealedOnly) ListMultipartPage(ctx context.Context, prefix string, after object.MultipartMarker, max int) ([]object.MultipartUpload, object.MultipartMarker, error) {
+	if p, ok := s.Store.(object.MultipartPager); ok {
 		return p.ListMultipartPage(ctx, prefix, after, max)
 	}
-	if after != (MultipartMarker{}) {
-		return nil, MultipartMarker{}, nil
+	if after != (object.MultipartMarker{}) {
+		return nil, object.MultipartMarker{}, nil
 	}
 	ups, err := s.ListMultipart(ctx, prefix)
-	return ups, MultipartMarker{}, err
+	return ups, object.MultipartMarker{}, err
 }

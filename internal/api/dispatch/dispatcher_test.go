@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -406,9 +407,9 @@ func TestR_ARCH_023_TheChainsRefusalsOnAPrefixAreTheFormatsShape(t *testing.T) {
 	r.router.Handle("/api/v1/ping", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }))
 	h := httpserver.Chain{
 		Router: r.router,
-		Authenticate: func(*http.Request) (httpserver.Principal, error) {
-			return httpserver.Principal{}, errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "bad", errs.WithChallenge("Bearer"))
-		},
+		Authenticate: caller.Stage(func(*http.Request) (caller.Principal, error) {
+			return caller.Principal{}, errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "bad", errs.WithChallenge("Bearer"))
+		}),
 	}.Handler()
 	for path, wantShape := range map[string]bool{"/api/probe/it/local/left-pad": true, "/api/v1/ping": false} {
 		rec := httptest.NewRecorder()

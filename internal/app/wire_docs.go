@@ -11,7 +11,7 @@ import (
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/docserver"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/manual"
 	"github.com/guided-traffic/quader/internal/manual/dist"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -89,8 +89,8 @@ func (a *App) docsTheme() func(*http.Request) string {
 		return nil
 	}
 	return func(r *http.Request) string {
-		p := httpserver.PrincipalFrom(r.Context())
-		if p.Anonymous || (p.Kind != httpserver.KindUser && p.Kind != httpserver.KindBreakGlass) {
+		p := caller.PrincipalFrom(r.Context())
+		if p.Anonymous || (p.Kind != caller.KindUser && p.Kind != caller.KindBreakGlass) {
 			return ""
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), docsThemeTimeout)

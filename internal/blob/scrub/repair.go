@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // errSource is a source copy that a read showed damaged, and why: the repair marks it and tries the next source.
@@ -211,10 +212,10 @@ func (s *Scrubber) writeParts(ctx context.Context, from *blob.Connection, src bl
 		}
 	}()
 	whole := sha256.New()
-	var parts []blob.Part
+	var parts []object.Part
 	for off, number := int64(0), 1; off < size; off, number = off+part, number+1 {
 		n := min(part, size-off)
-		data, rerr := readSource(ctx, from, src, d, size, &blob.ByteRange{Offset: off, Length: n}, n, th)
+		data, rerr := readSource(ctx, from, src, d, size, &object.ByteRange{Offset: off, Length: n}, n, th)
 		moved += int64(len(data))
 		if rerr != nil {
 			return moved, rerr
@@ -237,7 +238,7 @@ func (s *Scrubber) writeParts(ctx context.Context, from *blob.Connection, src bl
 // readSource reads n bytes of the blob d of size bytes from a source copy (all of it when rng is nil) into memory, through the
 // connection's reader bound to the digest. A source the store does not have, or whose stored format a reason that marks refuses, is
 // an *errSource; a whole read of another length is one too; a cut ranged read is an error, not evidence.
-func readSource(ctx context.Context, from *blob.Connection, src blob.Copy, d blob.Digest, size int64, rng *blob.ByteRange, n int64, th *throttle) ([]byte, error) {
+func readSource(ctx context.Context, from *blob.Connection, src blob.Copy, d blob.Digest, size int64, rng *object.ByteRange, n int64, th *throttle) ([]byte, error) {
 	body, _, err := from.ReadBlob(ctx, d, size, src, rng, rng == nil)
 	if err != nil {
 		return nil, sourceErr(ctx, err)
@@ -273,18 +274,18 @@ func (t *throttled) Read(p []byte) (int, error) {
 
 // payloadChecksum is the payload checksum of a whole write on target (R-STOR-006): the blob's digest for sha256, the MD5 of the
 // bytes for md5.
-func payloadChecksum(target *blob.Connection, data []byte, d blob.Digest) blob.Checksum {
+func payloadChecksum(target *blob.Connection, data []byte, d blob.Digest) object.Checksum {
 	switch target.PayloadChecksum() {
 	case "sha256":
-		return blob.Checksum{Algorithm: "sha256", Value: d[:]}
+		return object.Checksum{Algorithm: "sha256", Value: d[:]}
 	case "md5":
 		sum := md5.Sum(data) //nolint:gosec // see the import
-		return blob.Checksum{Algorithm: "md5", Value: sum[:]}
+		return object.Checksum{Algorithm: "md5", Value: sum[:]}
 	}
-	return blob.Checksum{}
+	return object.Checksum{}
 }
 
-func partChecksum(algorithm string, data []byte) blob.Checksum {
+func partChecksum(algorithm string, data []byte) object.Checksum {
 	var h hash.Hash
 	switch algorithm {
 	case "sha256":
@@ -292,8 +293,8 @@ func partChecksum(algorithm string, data []byte) blob.Checksum {
 	case "md5":
 		h = md5.New() //nolint:gosec // see the import
 	default:
-		return blob.Checksum{}
+		return object.Checksum{}
 	}
 	h.Write(data)
-	return blob.Checksum{Algorithm: algorithm, Value: h.Sum(nil)}
+	return object.Checksum{Algorithm: algorithm, Value: h.Sum(nil)}
 }

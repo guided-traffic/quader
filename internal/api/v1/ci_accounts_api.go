@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/account"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // The connected accounts at CI providers (identity-and-authentication.md R-AUTH-047) and the provider connections
@@ -29,14 +30,14 @@ func (s *Server) accounts(w http.ResponseWriter, r *http.Request) (*account.Serv
 
 // accountCaller is the UI session of the request with its cookie, or 403 session_required for any other credential.
 func accountCaller(r *http.Request) (account.Caller, error) {
-	p := httpserver.PrincipalFrom(r.Context())
+	p := httpcaller.PrincipalFrom(r.Context())
 	cookie := session.CookieValue(r, session.CookieSession)
-	if p.Credential.Method != httpserver.MethodSession || p.Credential.SessionID == "" || !session.WellFormed(cookie) {
+	if p.Credential.Method != httpcaller.MethodSession || p.Credential.SessionID == "" || !session.WellFormed(cookie) {
 		return account.Caller{}, errs.E(errs.Forbidden, errs.CodeSessionRequired,
 			"Connected accounts are managed in a signed-in browser session: their access is sealed with the session's cookie.")
 	}
 	return account.Caller{
-		SessionID: p.Credential.SessionID, PrincipalID: p.ID, Cookie: cookie, BreakGlass: p.Kind == httpserver.KindBreakGlass,
+		SessionID: p.Credential.SessionID, PrincipalID: p.ID, Cookie: cookie, BreakGlass: p.Kind == httpcaller.KindBreakGlass,
 		Source: auditSource(r),
 	}, nil
 }
@@ -74,7 +75,7 @@ func (s *Server) ListOwnCiProviders(w http.ResponseWriter, r *http.Request) {
 // connectedAccountsOffered is the rule of R-UI-280: the section is shown to a user who can write CI mappings somewhere (ci:write, or
 // Owner of a project) and providers are declared, or who has an account connected.
 func (s *Server) connectedAccountsOffered(r *http.Request, svc *account.Service) (bool, error) {
-	p := httpserver.PrincipalFrom(r.Context())
+	p := httpcaller.PrincipalFrom(r.Context())
 	n, err := svc.Count(r.Context(), p.ID)
 	if err != nil {
 		return false, errs.Wrap(err, "api.ciAccounts")

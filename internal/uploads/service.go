@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 )
@@ -48,7 +49,7 @@ type Session struct {
 }
 
 // ObjectStore is the part of the object-store client the service uses.
-type ObjectStore = blob.ObjectStore
+type ObjectStore = object.Store
 
 // Options configure [New].
 type Options struct {
@@ -135,14 +136,14 @@ func (p pin) tailKey(id uuid.UUID, writer string) string {
 }
 
 // checksumOf is the payload checksum of a segment written to the session's connection (R-STOR-006).
-func (p pin) checksumOf(seg *blob.Spooled) blob.Checksum {
+func (p pin) checksumOf(seg *blob.Spooled) object.Checksum {
 	switch p.algorithm {
 	case "sha256":
-		return blob.Checksum{Algorithm: "sha256", Value: bytes.Clone(seg.SHA256[:])}
+		return object.Checksum{Algorithm: "sha256", Value: bytes.Clone(seg.SHA256[:])}
 	case "md5":
-		return blob.Checksum{Algorithm: "md5", Value: bytes.Clone(seg.MD5[:])}
+		return object.Checksum{Algorithm: "md5", Value: bytes.Clone(seg.MD5[:])}
 	}
-	return blob.Checksum{}
+	return object.Checksum{}
 }
 
 // unreachable is the answer to a request of a session whose connection cannot be asked (R-STOR-054): 503 with the Retry-After of the

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -833,7 +834,7 @@ func (c *Collector) removeCopies(ctx context.Context, copies []claimedCopy, res 
 			defer wg.Done()
 			out := c.deleteOn(ctx, conn, group)
 			stop := out.stop
-			if errors.Is(stop, ErrCircuitOpen) && ctx.Err() == nil && c.releasable(conn) {
+			if errors.Is(stop, object.ErrCircuitOpen) && ctx.Err() == nil && c.releasable(conn) {
 				// the circuit opened before these were sent: no request for them can arrive late
 				for _, g := range out.unsent {
 					g.released = true
@@ -920,9 +921,9 @@ func (c *Collector) deleteOn(ctx context.Context, conn *Connection, group []clai
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
-			case derr == nil || errors.Is(derr, ErrNotFound):
+			case derr == nil || errors.Is(derr, object.ErrNotFound):
 				out.done = append(out.done, g)
-			case errors.Is(derr, ErrCircuitOpen):
+			case errors.Is(derr, object.ErrCircuitOpen):
 				out.unsent = append(out.unsent, g) // the guard refused it before a request left
 				if out.stop == nil {
 					out.stop = derr
@@ -959,7 +960,7 @@ func (c *Collector) deleteBatches(ctx context.Context, conn *Connection, group [
 		bad, derr := conn.Objects().DeleteMany(ctx, keys)
 		switch {
 		case derr == nil:
-		case errors.Is(derr, ErrCircuitOpen):
+		case errors.Is(derr, object.ErrCircuitOpen):
 			out.unsent = append(out.unsent, notGone(chunk)...)
 			out.unsent = append(out.unsent, notGone(group)...)
 			out.stop = derr
@@ -980,7 +981,7 @@ func (c *Collector) deleteBatches(ctx context.Context, conn *Connection, group [
 			c.log.Warn("batch delete failed", "connection", conn.ID(), "keys", n, "error", derr)
 			continue
 		}
-		failed := map[string]DeleteFailure{}
+		failed := map[string]object.DeleteFailure{}
 		for _, f := range bad {
 			failed[f.Key] = f
 		}
@@ -990,7 +991,7 @@ func (c *Collector) deleteBatches(ctx context.Context, conn *Connection, group [
 			switch {
 			case !notDeleted:
 				out.done = append(out.done, g)
-			case f.Kind != KindTransient:
+			case f.Kind != object.KindTransient:
 				out.done = append(out.done, refusedCopy(g))
 				c.log.Warn(refusedWarning, "connection", conn.ID(), "key", keys[i], "sha256", cp.d.Hex(), "code", f.Code)
 			default:
@@ -1023,7 +1024,7 @@ func notGone(group []claimedCopy) []copyGone {
 
 // stopsRun reports an error that ends the run instead of one candidate.
 func stopsRun(ctx context.Context, err error) bool {
-	return ctx.Err() != nil || errors.Is(err, ErrCircuitOpen) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+	return ctx.Err() != nil || errors.Is(err, object.ErrCircuitOpen) || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
 
 // finishRows finishes the rows earlier runs left: step (6) for rows whose delete

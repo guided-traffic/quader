@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/ci/account"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/files"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
@@ -71,7 +72,7 @@ type blobArea struct {
 
 // valkeyArea is the Valkey client; it never blocks on an unreachable Valkey
 // (degraded mode, Q-HA-13).
-type valkeyArea struct{ vk *cluster.Valkey }
+type valkeyArea struct{ vk *kv.Valkey }
 
 // coordArea is the coordination of the replica: signals, the change log, the
 // registry of in-process caches, the job queue and, on a replica that claims
@@ -82,7 +83,7 @@ type coordArea struct {
 	caches  *cache.Registry
 	queue   *jobs.Queue
 	leases  *cluster.Leases
-	vk      *cluster.Valkey
+	vk      *kv.Valkey
 }
 
 // infra is what every domain area takes: the shared components, all non-nil on a
@@ -96,7 +97,7 @@ type infra struct {
 	signals *cluster.Signals
 	queue   *jobs.Queue
 	blobs   *blob.Store
-	vk      *cluster.Valkey
+	vk      *kv.Valkey
 	ring    *secrets.KeyRing
 	out     *outbound.Factory
 	rec     audit.Recorder
@@ -181,22 +182,22 @@ type ownershipArea struct{ service *authz.Ownership }
 // live-replica count its fallback divides by and the two limiters of the
 // identity area (R-AUTH-038).
 type limitsArea struct {
-	set        *cluster.LimiterSet
+	set        *kv.LimiterSet
 	replicas   *replicaCount
 	failures   auth.FailureLimiter
-	flowStarts *cluster.Limiter
+	flowStarts *kv.Limiter
 	// tokenRevocations is auth.token_revocations, the revocation by value's own budget per address (R-AUTH-038).
-	tokenRevocations *cluster.Limiter
+	tokenRevocations *kv.Limiter
 	// flowCallbacks is auth.flow_callbacks, the login callback's own budget per address (R-AUTH-038).
-	flowCallbacks *cluster.Limiter
+	flowCallbacks *kv.Limiter
 	// deviceCodes is auth.device_code_failures, the wrong user codes of the device grant per user (R-AUTH-036).
-	deviceCodes *cluster.Limiter
+	deviceCodes *kv.Limiter
 	// ciAddress and ciSubject are the exchange's limiters (R-CI-021), taken by wireCIExchange.
-	ciAddress, ciSubject *cluster.Limiter
+	ciAddress, ciSubject *kv.Limiter
 	// bastionEvents charges the download events of a Bastion registration (R-BAS-016, Q-BAS-117).
-	bastionEvents *cluster.Limiter
+	bastionEvents *kv.Limiter
 	// upstreamTests is the budget of upstream tests per principal (R-REPO-024, v1.LimiterUpstreamTests).
-	upstreamTests *cluster.Limiter
+	upstreamTests *kv.Limiter
 }
 
 // sessionsArea is the session store: the session.Validator of the authentication

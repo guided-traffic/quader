@@ -9,6 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -20,7 +21,7 @@ type Connection struct {
 	// Drain is drain: true: a draining connection takes no write, so it draws nothing and holds what its rows have.
 	Drain   bool
 	Prefix  string
-	Objects blob.ObjectStore
+	Objects object.Store
 }
 
 // Ensure makes sure the replica holds the keys of an encrypted connection (R-STOR-083): it draws the storage key of generation 1 and,
@@ -197,12 +198,12 @@ func usedRefusal(connection string, lack []string) error {
 
 // LocationUsed reports whether a connection's location holds an object below sha256/ or keyed/: one listing of each, of one key
 // (R-STOR-083). The marker, the probes, the journal and the staging area of the sessions lie elsewhere and do not count.
-func LocationUsed(ctx context.Context, objects blob.ObjectStore, prefix string) (bool, error) {
+func LocationUsed(ctx context.Context, objects object.Store, prefix string) (bool, error) {
 	if objects == nil {
 		return false, errors.New("no object store to list")
 	}
 	for _, p := range []string{blob.KeyPrefix(prefix), blobcrypt.KeyedPrefix(prefix)} {
-		page, err := objects.List(ctx, p, blob.ListOptions{Max: 1})
+		page, err := objects.List(ctx, p, object.ListOptions{Max: 1})
 		if err != nil {
 			return false, err
 		}

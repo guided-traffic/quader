@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -344,12 +345,12 @@ func (s *Service) completeUpload(ctx context.Context, p pin, r row) error {
 
 // completeParts completes the multipart upload of the staging object with the recorded parts as sent and, when given, the part that
 // holds the final segment alone.
-func (s *Service) completeParts(ctx context.Context, p pin, r row, parts []part, final *blob.Part) error {
-	cp := make([]blob.Part, 0, len(parts)+1)
+func (s *Service) completeParts(ctx context.Context, p pin, r row, parts []part, final *object.Part) error {
+	cp := make([]object.Part, 0, len(parts)+1)
 	for _, pt := range parts {
-		bp := blob.Part{Number: pt.Number, ETag: pt.ETag, Size: pt.StoredSize}
+		bp := object.Part{Number: pt.Number, ETag: pt.ETag, Size: pt.StoredSize}
 		if p.algorithm == "sha256" {
-			bp.Checksum = blob.Checksum{Algorithm: "sha256", Value: pt.StoredSHA256}
+			bp.Checksum = object.Checksum{Algorithm: "sha256", Value: pt.StoredSHA256}
 		}
 		cp = append(cp, bp)
 	}
@@ -425,9 +426,9 @@ func (s *Service) completeWithFinal(ctx context.Context, p pin, r row) error {
 		}
 		return err
 	}
-	last := blob.Part{Number: number, ETag: sent.ETag, Size: sent.StoredSize}
+	last := object.Part{Number: number, ETag: sent.ETag, Size: sent.StoredSize}
 	if p.algorithm == "sha256" {
-		last.Checksum = blob.Checksum{Algorithm: "sha256", Value: sent.StoredSHA256}
+		last.Checksum = object.Checksum{Algorithm: "sha256", Value: sent.StoredSHA256}
 	}
 	return s.completeParts(ctx, p, cur, parts, &last)
 }
@@ -448,7 +449,7 @@ func (s *Service) dropUnrecorded(ctx context.Context, p pin, r row) error {
 func (s *Service) confirmStaging(ctx context.Context, p pin, r row) error {
 	info, err := p.objects().Head(ctx, p.dataKey(r.ID))
 	if err != nil {
-		if !errors.Is(err, blob.ErrNotFound) {
+		if !errors.Is(err, object.ErrNotFound) {
 			return blob.MapStoreError(err)
 		}
 		// no object: the other continuation finished and has cleaned up, or the session is lost
@@ -485,9 +486,9 @@ func (s *Service) completeSmall(ctx context.Context, p pin, r row) error {
 		return nil
 	case 0:
 		empty := sha256.Sum256(nil)
-		var sum blob.Checksum
+		var sum object.Checksum
 		if p.algorithm == "sha256" {
-			sum = blob.Checksum{Algorithm: "sha256", Value: empty[:]}
+			sum = object.Checksum{Algorithm: "sha256", Value: empty[:]}
 		}
 		return blob.MapStoreError(p.objects().Put(ctx, p.dataKey(r.ID), bytes.NewReader(nil), 0, sum, nil))
 	}
@@ -601,6 +602,6 @@ func (s *Service) tailAsPart(ctx context.Context, p pin, r row) (row, error) {
 
 // isInvalidPart reports that the store refused to complete the upload because a part is not the one that was recorded.
 func isInvalidPart(err error) bool {
-	var se *blob.StoreError
+	var se *object.StoreError
 	return errors.As(err, &se) && (se.Code == "InvalidPart" || se.Code == "InvalidPartOrder")
 }

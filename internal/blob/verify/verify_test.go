@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -222,7 +223,7 @@ func TestR_STOR_058_VerifyTreatsAStoreErrorAsUncheckedNotMissing(t *testing.T) {
 	store.SetFault(func(op, key string) error {
 		if op == "head" && strings.HasSuffix(key, flaky.Hex()) {
 			calls.Add(1)
-			return &blob.StoreError{Op: "HeadObject", Kind: blob.KindTransient, Status: 503}
+			return &object.StoreError{Op: "HeadObject", Kind: object.KindTransient, Status: 503}
 		}
 		return nil
 	})
@@ -238,12 +239,12 @@ func TestR_STOR_058_VerifyTreatsAStoreErrorAsUncheckedNotMissing(t *testing.T) {
 	db = fixture(t, 3, denied, open)
 	denied.SetFault(func(op, _ string) error {
 		if op == "head" {
-			return &blob.StoreError{Op: "HeadObject", Kind: blob.KindConfig, Code: "AccessDenied", Status: 403}
+			return &object.StoreError{Op: "HeadObject", Kind: object.KindConfig, Code: "AccessDenied", Status: 403}
 		}
 		return nil
 	})
 	rep, err = Run(context.Background(), Options{DB: db, Connections: conns(denied, open), Concurrency: 1, Sleep: noSleep})
-	if !blob.IsConfig(err) {
+	if !object.IsConfig(err) {
 		t.Errorf("err = %v, want a configuration error of the store", err)
 	}
 	if denied.Count("head") != 1 || open.Count("head") != 3 || rep.Lost != 0 || rep.Connections[0].Error == "" || rep.Connections[0].Unchecked != 3 {

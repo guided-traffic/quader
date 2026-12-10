@@ -7,7 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastionmain"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // TestR_BAS_139_TheMarkingNamesALinkByItsID: on the link route the marking's subject is the link by its ID, which a token entry of
@@ -15,10 +15,10 @@ import (
 // nothing, a throttled address and an outage are invalid, which the Bastion keeps only from the route's 404.
 func TestR_BAS_139_TheMarkingNamesALinkByItsID(t *testing.T) {
 	const id = "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e12"
-	link := func(refusal string) httpserver.Principal {
-		p := httpserver.Principal{Kind: httpserver.KindLink, Name: "qdr_lnk_0000", Credential: httpserver.Credential{
-			Method: httpserver.MethodLink, TokenType: httpserver.TokenLNK,
-			Link: &httpserver.LinkReach{Repo: qr("generic-local"), Path: "a/x.msi", Refusal: refusal},
+	link := func(refusal string) caller.Principal {
+		p := caller.Principal{Kind: caller.KindLink, Name: "qdr_lnk_0000", Credential: caller.Credential{
+			Method: caller.MethodLink, TokenType: caller.TokenLNK,
+			Link: &caller.LinkReach{Repo: qr("generic-local"), Path: "a/x.msi", Refusal: refusal},
 		}}
 		if refusal == "" {
 			p.Credential.TokenID, p.Credential.Link.ItemID = id, 42

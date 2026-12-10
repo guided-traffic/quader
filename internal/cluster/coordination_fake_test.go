@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -20,12 +21,12 @@ type fakeBus struct {
 	mu        sync.Mutex
 	available bool
 	published []string // "<channel> <message>"
-	handlers  map[string][]Handler
+	handlers  map[string][]kv.Handler
 	degraded  []string
 	subbed    []func(bool)
 }
 
-func newFakeBus() *fakeBus { return &fakeBus{available: true, handlers: map[string][]Handler{}} }
+func newFakeBus() *fakeBus { return &fakeBus{available: true, handlers: map[string][]kv.Handler{}} }
 
 func (b *fakeBus) Available() bool { b.mu.Lock(); defer b.mu.Unlock(); return b.available }
 func (b *fakeBus) setAvailable(v bool) {
@@ -34,26 +35,26 @@ func (b *fakeBus) setAvailable(v bool) {
 	b.mu.Unlock()
 }
 
-func (b *fakeBus) publish(_ context.Context, ch Channel, msg string) error {
+func (b *fakeBus) publish(_ context.Context, ch kv.Channel, msg string) error {
 	b.mu.Lock()
 	b.published = append(b.published, ch.name+" "+msg)
-	hs := append([]Handler(nil), b.handlers[ch.name]...)
+	hs := append([]kv.Handler(nil), b.handlers[ch.name]...)
 	b.mu.Unlock()
 	for _, h := range hs {
-		h(Message{Channel: ch.name, Payload: msg})
+		h(kv.Message{Channel: ch.name, Payload: msg})
 	}
 	return nil
 }
 
-func (b *fakeBus) subscribe(_ context.Context, ch Channel, h Handler) (func(), error) {
+func (b *fakeBus) subscribe(_ context.Context, ch kv.Channel, h kv.Handler) (func(), error) {
 	b.mu.Lock()
 	b.handlers[ch.name] = append(b.handlers[ch.name], h)
 	b.mu.Unlock()
 	return func() {}, nil
 }
 
-func (b *fakeBus) channel(f *ChannelFamily, parts ...string) (Channel, error) {
-	return Channel{name: "quader:test:" + join("", f.mechanism, f.version, parts)}, nil
+func (b *fakeBus) channel(f *kv.ChannelFamily, parts ...string) (kv.Channel, error) {
+	return kv.Channel{name: "quader:test:" + join("", f.mechanism, f.version, parts)}, nil
 }
 
 func (b *fakeBus) OnSubscribed(fn func(bool)) {

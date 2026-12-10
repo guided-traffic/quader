@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
 	"github.com/guided-traffic/quader/internal/blob/history"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/scrub"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -44,7 +45,7 @@ func TestR_STOR_111_AScrubFindingAndAnOutageReachThePage(t *testing.T) {
 	p.exec(t, `UPDATE quader.blob_copies SET state = 'missing', damage_source = 'download', damage_reason = 'not_found' WHERE sha256 = $1`, lost.Bytes())
 	// The secondary was unreachable on one replica for a while, and the reads fell over meanwhile.
 	rec := history.New(history.Options{Store: history.PG{DB: p.db}, Replica: "web-0"})
-	rec.Circuit("secondary", true, &blob.StoreError{Status: 503, Kind: blob.KindTransient})
+	rec.Circuit("secondary", true, &object.StoreError{Status: 503, Kind: object.KindTransient})
 	rec.Count("secondary", blob.HistoryReadFallOver, "unavailable", 0)
 	if err := rec.Flush(ctx); err != nil {
 		t.Fatal(err)

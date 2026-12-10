@@ -6,7 +6,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/authz"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/queue"
@@ -55,7 +55,7 @@ func (d deliversOnly) Package(context.Context, string, string) remotecuration.De
 func TestR_CUR_005_ARetryAsksTheRightAStartAsks(t *testing.T) {
 	const me, other = "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e01", "0190c3e2-7a1b-7c3d-8e4f-5a6b7c8d9e02"
 	s := New(Options{RemoteDownloads: RemoteDownloadsServices{Decider: deliversOnly{"x@1.0.0": true}}})
-	ctx := httpserver.WithPrincipal(context.Background(), httpserver.Principal{ID: me, Name: "mia"})
+	ctx := httpcaller.WithPrincipal(context.Background(), httpcaller.Principal{ID: me, Name: "mia"})
 	target := downloadTarget{ID: 7, Key: qname.Repo{Project: "p", Key: "r"}}
 	row := func(version, by string, origin remotecuration.Origin) queue.Row {
 		return queue.Row{ID: "row", Name: "x", Version: version, StartedBy: by, Origin: origin, BulkID: "bulk"}

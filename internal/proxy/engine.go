@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/hopmark"
@@ -100,10 +101,10 @@ type Options struct {
 	Blobs  BlobStore
 	// Flights is the cross-replica lock; nil is a replica without Valkey, which
 	// fetches under its in-process single-flight only.
-	Flights cluster.FlightLock
+	Flights kv.FlightLock
 	// Negatives is the Valkey side of the negative cache; nil keeps the L1 alone.
-	Negatives cluster.NegativeStore
-	// Lookups counts a negative entry the reader refused; *cluster.Valkey. Optional.
+	Negatives kv.NegativeStore
+	// Lookups counts a negative entry the reader refused; *kv.Valkey. Optional.
 	Lookups LookupCounter
 	Changes Notifier
 	// Signals carries the signal mirror_yield (R-REPO-055): the engine raises it when a client fetch waits for a slot and
@@ -230,7 +231,7 @@ func newEngine(o Options, readOnly bool) (*Engine, error) {
 		o.Audit = audit.Nop{}
 	}
 	if o.Flights == nil {
-		o.Flights = cluster.NewFlightLock(nil, cluster.FlightLockOptions{})
+		o.Flights = kv.NewFlightLock(nil, kv.FlightLockOptions{})
 	}
 	if o.SafetyTTL <= 0 {
 		o.SafetyTTL = 5 * time.Minute

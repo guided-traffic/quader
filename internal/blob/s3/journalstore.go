@@ -13,7 +13,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // maxJournalObject bounds what a read accepts. An entry is a few hundred bytes, an update entry a few kilobytes
@@ -46,7 +46,7 @@ func NewJournalStore(c *Client, versions bool) *JournalStore {
 // Put writes an object. The same key with the same bytes is harmless; the payload checksum makes the store verify them.
 func (s *JournalStore) Put(ctx context.Context, key string, body []byte) error {
 	h := sha256.Sum256(body)
-	return s.c.Put(ctx, key, bytes.NewReader(body), int64(len(body)), blob.Checksum{Algorithm: "sha256", Value: h[:]}, nil)
+	return s.c.Put(ctx, key, bytes.NewReader(body), int64(len(body)), object.Checksum{Algorithm: "sha256", Value: h[:]}, nil)
 }
 
 // List calls fn for every key below prefix in lexicographic order.
@@ -56,7 +56,7 @@ func (s *JournalStore) List(ctx context.Context, prefix string, fn func(key stri
 	}
 	var token string
 	for {
-		page, err := s.c.List(ctx, prefix, blob.ListOptions{Token: token})
+		page, err := s.c.List(ctx, prefix, object.ListOptions{Token: token})
 		if err != nil {
 			return err
 		}
@@ -89,11 +89,11 @@ func (s *JournalStore) listVersions(ctx context.Context, prefix string, fn func(
 	var versions []versionAt
 	var keyMarker, versionMarker *string
 	for {
-		out, err := s.c.api.ListObjectVersions(ctx, &awss3.ListObjectVersionsInput{
-			Bucket: &s.c.bucket, Prefix: &prefix, KeyMarker: keyMarker, VersionIdMarker: versionMarker,
+		out, err := s.c.API.ListObjectVersions(ctx, &awss3.ListObjectVersionsInput{
+			Bucket: &s.c.Bucket, Prefix: &prefix, KeyMarker: keyMarker, VersionIdMarker: versionMarker,
 		})
 		if err != nil {
-			return mapError(ctx, "ListObjectVersions", prefix, err)
+			return MapError(ctx, "ListObjectVersions", prefix, err)
 		}
 		for _, v := range out.Versions {
 			versions = append(versions, versionAt{key: aws.ToString(v.Key), id: aws.ToString(v.VersionId), when: aws.ToTime(v.LastModified).UnixNano()})
@@ -180,9 +180,9 @@ func (s *JournalStore) GetAll(ctx context.Context, key string) ([][]byte, error)
 func (s *JournalStore) read(ctx context.Context, key, version string) ([]byte, error) {
 	var rc io.ReadCloser
 	if version != "" {
-		out, err := s.c.api.GetObject(ctx, &awss3.GetObjectInput{Bucket: &s.c.bucket, Key: &key, VersionId: &version})
+		out, err := s.c.API.GetObject(ctx, &awss3.GetObjectInput{Bucket: &s.c.Bucket, Key: &key, VersionId: &version})
 		if err != nil {
-			return nil, mapError(ctx, "GetObject", key, err)
+			return nil, MapError(ctx, "GetObject", key, err)
 		}
 		rc = out.Body
 	} else {

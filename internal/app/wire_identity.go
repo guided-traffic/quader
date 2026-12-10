@@ -18,9 +18,10 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/authz"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -81,7 +82,7 @@ func (a *App) wireIdentity(ctx context.Context, in infra) (identityArea, error) 
 	settings := token.NewSettingsStore(token.SettingsOptions{
 		DB: in.db, Notifier: in.changes, Recorder: in.rec, Cache: in.caches, Gate: gate, Tokens: cfg.Tokens,
 	})
-	recent, err := cluster.NewTokenSeen(in.vk, cfg.RateLimit.RecentTokenWindow)
+	recent, err := kv.NewTokenSeen(in.vk, cfg.RateLimit.RecentTokenWindow)
 	if err != nil {
 		return identityArea{}, err
 	}
@@ -491,11 +492,11 @@ func (a *App) authServices() v1.AuthServices {
 
 // authenticate returns the authentication stage of an endpoint's chain: the
 // stage of the auth area (or the shell's) behind the conversion to
-// httpserver.Principal. The chain is built after every step has run, so the stage
+// caller.Principal. The chain is built after every step has run, so the stage
 // is there.
-func (a *App) authenticate(rt *endpointRuntime) func(*http.Request) (httpserver.Principal, error) {
+func (a *App) authenticate(rt *endpointRuntime) func(*http.Request) (caller.Principal, error) {
 	stage := a.credentialStage(rt)
-	return v1.BastionRouteAuth(func(r *http.Request) (httpserver.Principal, error) {
+	return v1.BastionRouteAuth(func(r *http.Request) (caller.Principal, error) {
 		p, err := stage(r)
 		if err == nil {
 			recordPrincipal(r, p)
@@ -505,16 +506,16 @@ func (a *App) authenticate(rt *endpointRuntime) func(*http.Request) (httpserver.
 }
 
 // credentialStage is the authentication stage of an endpoint as a function of the request: the stage of the
-// auth area behind the conversion to httpserver.Principal. It records nothing in the request log: the chain's
+// auth area behind the conversion to caller.Principal. It records nothing in the request log: the chain's
 // authentication (authenticate) does, and the check of the Bastion interface runs a caller's credential through
 // it on behalf of the registration, whose request the log line stays (R-BAS-008, R-BAS-011, Q-BAS-119).
-func (a *App) credentialStage(rt *endpointRuntime) func(*http.Request) (httpserver.Principal, error) {
+func (a *App) credentialStage(rt *endpointRuntime) func(*http.Request) (caller.Principal, error) {
 	rules := a.credentialRules(rt)
 	stage := a.authStage().stage
-	return withMinEpoch(func(r *http.Request) (httpserver.Principal, error) {
+	return withMinEpoch(func(r *http.Request) (caller.Principal, error) {
 		res, err := stage.Authenticate(r, rules)
 		if err != nil {
-			return httpserver.Principal{}, err
+			return caller.Principal{}, err
 		}
 		return principalFromResult(res), nil
 	})

@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	blobobject "github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // The signed links of the in-memory store (storage.md R-STOR-072): Presign signs a GET with a key of the store's own, and the
@@ -53,7 +53,7 @@ func (l *linkSigner) secret() []byte {
 }
 
 // SetCredentialExpiry makes the store's signing credential a temporary one that expires at t (the zero time: none), so that
-// blob.LinkLife bounds the links it signs (R-STOR-072).
+// object.LinkLife bounds the links it signs (R-STOR-072).
 func (s *Store) SetCredentialExpiry(t time.Time) {
 	s.links.mu.Lock()
 	s.links.expires = t
@@ -75,18 +75,18 @@ func (s *Store) IgnoreOverride(param string) {
 // check, a test's client), and no request leaves the process.
 func (s *Store) Do(req *http.Request) (*http.Response, error) { return s.RoundTrip(req) }
 
-// Presign implements blob.ObjectStore: it counts as the operation "presign" and asks the fault function with it.
-func (s *Store) Presign(_ context.Context, key string, o blob.PresignOptions) (blob.Link, error) {
+// Presign implements object.Store: it counts as the operation "presign" and asks the fault function with it.
+func (s *Store) Presign(_ context.Context, key string, o blobobject.PresignOptions) (blobobject.Link, error) {
 	if err := s.enter("presign", key); err != nil {
-		return blob.Link{}, err
+		return blobobject.Link{}, err
 	}
 	now := s.Now()
 	s.links.mu.Lock()
 	expires := s.links.expires
 	s.links.mu.Unlock()
-	life, err := blob.LinkLife(now, o.Life, expires)
+	life, err := blobobject.LinkLife(now, o.Life, expires)
 	if err != nil {
-		return blob.Link{}, err
+		return blobobject.Link{}, err
 	}
 	addr := o.Address
 	if addr == "" {
@@ -94,7 +94,7 @@ func (s *Store) Presign(_ context.Context, key string, o blob.PresignOptions) (b
 	}
 	u, err := url.Parse(strings.TrimSuffix(addr, "/") + "/" + key)
 	if err != nil {
-		return blob.Link{}, &blob.StoreError{Op: "PresignGetObject", Key: key, Kind: blob.KindOther, Err: err}
+		return blobobject.Link{}, &blobobject.StoreError{Op: "PresignGetObject", Key: key, Kind: blobobject.KindOther, Err: err}
 	}
 	q := url.Values{}
 	q.Set(qExpires, strconv.Itoa(int(life/time.Second)))
@@ -108,7 +108,7 @@ func (s *Store) Presign(_ context.Context, key string, o blob.PresignOptions) (b
 	}
 	q.Set(qSignature, s.links.sign(u.Host, u.Path, q))
 	u.RawQuery = q.Encode()
-	return blob.Link{URL: u.String(), ExpiresAt: now.Add(life)}, nil
+	return blobobject.Link{URL: u.String(), ExpiresAt: now.Add(life)}, nil
 }
 
 // sign is the signature of a GET of the host and path with the query, without its signature parameter.

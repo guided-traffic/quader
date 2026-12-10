@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/maintenance"
@@ -37,7 +38,7 @@ func oldInstallation(t *testing.T, c *s3.Client, prefix, installation, connectio
 	}
 	objects[blob.MarkerKey(prefix)] = m
 	for k, b := range objects {
-		if err := c.Put(context.Background(), k, bytes.NewReader(b), int64(len(b)), blob.Checksum{}, nil); err != nil {
+		if err := c.Put(context.Background(), k, bytes.NewReader(b), int64(len(b)), object.Checksum{}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -111,7 +112,7 @@ func TestR_BAK_025_RestoreOntoAnExistingBlobStore(t *testing.T) {
 		case "adopt":
 			time.Sleep(time.Until(loaded.Add(2500 * time.Millisecond)))
 			k := objectKey(secondPrefix, ds[1])
-			if err := c.Put(ctx, k, bytes.NewReader(content[ds[1]]), int64(len(content[ds[1]])), blob.Checksum{}, nil); err != nil {
+			if err := c.Put(ctx, k, bytes.NewReader(content[ds[1]]), int64(len(content[ds[1]])), object.Checksum{}, nil); err != nil {
 				t.Error(err)
 			}
 		}

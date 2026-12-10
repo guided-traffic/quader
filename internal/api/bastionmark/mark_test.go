@@ -25,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/formats/nuget"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -244,42 +245,42 @@ func newRig(t *testing.T, fs ...formats.Format) *rig {
 	}
 	r.chain = httpserver.Chain{
 		Router: router,
-		Authenticate: func(req *http.Request) (httpserver.Principal, error) {
+		Authenticate: caller.Stage(func(req *http.Request) (caller.Principal, error) {
 			switch req.Header.Get(hCred) {
 			case "token":
 				exp := expiry
-				return httpserver.Principal{
-					Kind: httpserver.KindUser, ID: "p-1", Name: "alice",
-					Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "t-1", ExpiresAt: &exp},
+				return caller.Principal{
+					Kind: caller.KindUser, ID: "p-1", Name: "alice",
+					Credential: caller.Credential{Method: caller.MethodBearer, TokenID: "t-1", ExpiresAt: &exp},
 				}, nil
 			case "token-no-expiry":
-				return httpserver.Principal{
-					Kind: httpserver.KindServiceAccount, ID: "p-2", Name: "bot",
-					Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "t-2"},
+				return caller.Principal{
+					Kind: caller.KindServiceAccount, ID: "p-2", Name: "bot",
+					Credential: caller.Credential{Method: caller.MethodBearer, TokenID: "t-2"},
 				}, nil
 			case "session":
-				return httpserver.Principal{
-					Kind: httpserver.KindUser, ID: "p-1", Name: "alice",
-					Credential: httpserver.Credential{Method: httpserver.MethodSession, SessionID: "s-1"},
+				return caller.Principal{
+					Kind: caller.KindUser, ID: "p-1", Name: "alice",
+					Credential: caller.Credential{Method: caller.MethodSession, SessionID: "s-1"},
 				}, nil
 			case "bad":
-				return httpserver.Principal{}, errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "The token is not valid.")
+				return caller.Principal{}, errs.E(errs.Unauthenticated, errs.CodeInvalidToken, "The token is not valid.")
 			case "registry":
 				// A registry token of the token t-1 (R-OCI-005): the principal and token of t-1, the registry token's own expiry
 				// and its grant, which the decision point does not see.
 				exp := registryExpiry
-				return httpserver.Principal{
-					Kind: httpserver.KindUser, ID: "p-1", Name: "alice",
-					Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "t-1", ExpiresAt: &exp, Registry: registryGrant()},
+				return caller.Principal{
+					Kind: caller.KindUser, ID: "p-1", Name: "alice",
+					Credential: caller.Credential{Method: caller.MethodBearer, TokenID: "t-1", ExpiresAt: &exp, Registry: registryGrant()},
 				}, nil
 			case "registry-anon":
-				p := httpserver.AnonymousPrincipal()
+				p := caller.AnonymousPrincipal()
 				exp := registryExpiry
-				p.Credential = httpserver.Credential{Method: httpserver.MethodBearer, ExpiresAt: &exp, Registry: registryGrant()}
+				p.Credential = caller.Credential{Method: caller.MethodBearer, ExpiresAt: &exp, Registry: registryGrant()}
 				return p, nil
 			}
-			return httpserver.AnonymousPrincipal(), nil
-		},
+			return caller.AnonymousPrincipal(), nil
+		}),
 		Bastion: func(next http.Handler) http.Handler { return recognize(marker.Stage()(next)) },
 	}.Handler()
 	return r
@@ -495,7 +496,7 @@ func TestR_BAS_013_SubjectHeader(t *testing.T) {
 
 // rigLimits names the subject's limits at the Bastion's place of the principal p-2 alone (R-BAS-096), as the composition root
 // resolves them from the index.
-func rigLimits(_ context.Context, p httpserver.Principal, _ string) *iface.SubjectLimits {
+func rigLimits(_ context.Context, p caller.Principal, _ string) *iface.SubjectLimits {
 	if p.ID != "p-2" {
 		return nil
 	}

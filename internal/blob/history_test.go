@@ -15,6 +15,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/observability"
 )
@@ -89,7 +90,7 @@ func (s *twoStores) commit(t *testing.T, data []byte) (*blob.Spooled, error) {
 	return sp, err
 }
 
-func (s *twoStores) read(sp *blob.Spooled, rng *blob.ByteRange) error {
+func (s *twoStores) read(sp *blob.Spooled, rng *object.ByteRange) error {
 	r, err := s.store.Open(context.Background(), sp.SHA256, sp.Size, blob.OpenOptions{Range: rng})
 	if err != nil {
 		return err
@@ -104,7 +105,7 @@ func TestR_STOR_108_EveryMarkCarriesItsSourceAndReason(t *testing.T) {
 	key := func(sp *blob.Spooled) string { return blob.Key("quader", sp.SHA256) }
 	for _, c := range []struct {
 		name  string
-		rng   *blob.ByteRange
+		rng   *object.ByteRange
 		alter func(m *blobtest.Store, k string)
 		want  string
 	}{
@@ -121,11 +122,11 @@ func TestR_STOR_108_EveryMarkCarriesItsSourceAndReason(t *testing.T) {
 			func(m *blobtest.Store, k string) { _ = m.Delete(context.Background(), k) }, "one missing download not_found",
 		},
 		{
-			"a ranged read of no such object marks read not_found", &blob.ByteRange{Offset: 10, Length: 20},
+			"a ranged read of no such object marks read not_found", &object.ByteRange{Offset: 10, Length: 20},
 			func(m *blobtest.Store, k string) { _ = m.Delete(context.Background(), k) }, "one missing read not_found",
 		},
 		{
-			"a ranged read of another size marks read size", &blob.ByteRange{Offset: 10, Length: 20},
+			"a ranged read of another size marks read size", &object.ByteRange{Offset: 10, Length: 20},
 			func(m *blobtest.Store, k string) { b, _ := m.Data(k); m.Set(k, b[:100], m.Now()) }, "one corrupt read size",
 		},
 	} {
@@ -146,7 +147,7 @@ func TestR_STOR_108_EveryMarkCarriesItsSourceAndReason(t *testing.T) {
 
 func TestR_STOR_110_TheStoreCountsWhatItAbsorbed(t *testing.T) {
 	data := content(1024, 5)
-	transient := &blob.StoreError{Op: "PutObject", Status: 503, Kind: blob.KindTransient}
+	transient := &object.StoreError{Op: "PutObject", Status: 503, Kind: object.KindTransient}
 	t.Run("R-STOR-110 a read that falls over is counted as read_fallover with the metric's reason", func(t *testing.T) {
 		s := newTwoStores(t, 2)
 		sp, _ := s.commit(t, data)
@@ -163,7 +164,7 @@ func TestR_STOR_110_TheStoreCountsWhatItAbsorbed(t *testing.T) {
 		sp, _ := s.commit(t, data)
 		_ = s.one.Delete(context.Background(), blob.Key("quader", sp.SHA256))
 		_ = s.two.Delete(context.Background(), blob.Key("quader", sp.SHA256))
-		if err := s.read(sp, nil); !errors.Is(err, blob.ErrNotFound) {
+		if err := s.read(sp, nil); !errors.Is(err, object.ErrNotFound) {
 			t.Fatalf("the read ended with %v", err)
 		}
 		if got := s.sink.counted(); !slices.Contains(got, "two read_unavailable no_copy 1024") {
@@ -207,15 +208,15 @@ func TestR_STOR_109_FailureCodesAndSteps(t *testing.T) {
 		err  error
 		want string
 	}{
-		{&blob.StoreError{Status: 503, Kind: blob.KindTransient}, blob.CodeHTTP5xx},
-		{&blob.StoreError{Code: "SlowDown", Status: 503, Kind: blob.KindTransient}, blob.CodeThrottled},
-		{&blob.StoreError{Code: "InvalidAccessKeyId", Status: 403, Kind: blob.KindConfig}, blob.CodeCredentialRejected},
-		{&blob.StoreError{Code: "AccessDenied", Status: 403, Kind: blob.KindConfig}, blob.CodeAccessDenied},
-		{&blob.StoreError{Code: "NoSuchBucket", Status: 404, Kind: blob.KindConfig}, blob.CodeNoSuchBucket},
-		{&blob.StoreError{Kind: blob.KindTransient, Err: &net.DNSError{Err: "no such host", Name: "s3.invalid"}}, blob.CodeDNS},
-		{&blob.StoreError{Kind: blob.KindTransient, Err: &net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}}, blob.CodeRefused},
-		{&blob.StoreError{Kind: blob.KindTransient, Err: context.DeadlineExceeded}, blob.CodeTimeout},
-		{blob.ErrCircuitOpen, blob.CodeCircuitOpen},
+		{&object.StoreError{Status: 503, Kind: object.KindTransient}, blob.CodeHTTP5xx},
+		{&object.StoreError{Code: "SlowDown", Status: 503, Kind: object.KindTransient}, blob.CodeThrottled},
+		{&object.StoreError{Code: "InvalidAccessKeyId", Status: 403, Kind: object.KindConfig}, blob.CodeCredentialRejected},
+		{&object.StoreError{Code: "AccessDenied", Status: 403, Kind: object.KindConfig}, blob.CodeAccessDenied},
+		{&object.StoreError{Code: "NoSuchBucket", Status: 404, Kind: object.KindConfig}, blob.CodeNoSuchBucket},
+		{&object.StoreError{Kind: object.KindTransient, Err: &net.DNSError{Err: "no such host", Name: "s3.invalid"}}, blob.CodeDNS},
+		{&object.StoreError{Kind: object.KindTransient, Err: &net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}}, blob.CodeRefused},
+		{&object.StoreError{Kind: object.KindTransient, Err: context.DeadlineExceeded}, blob.CodeTimeout},
+		{object.ErrCircuitOpen, blob.CodeCircuitOpen},
 		{fmt.Errorf("a marker of another installation"), blob.CodeOther},
 	} {
 		if got := blob.FailureCode(c.err); got != c.want {
@@ -227,7 +228,7 @@ func TestR_STOR_109_FailureCodesAndSteps(t *testing.T) {
 		m := blobtest.New()
 		m.SetFault(func(op, _ string) error {
 			if op == "list" {
-				return &blob.StoreError{Op: "ListObjectsV2", Code: "AccessDenied", Status: 403, Kind: blob.KindConfig}
+				return &object.StoreError{Op: "ListObjectsV2", Code: "AccessDenied", Status: 403, Kind: object.KindConfig}
 			}
 			return nil
 		})

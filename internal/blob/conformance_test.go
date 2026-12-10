@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 func conformanceOpts(m *blobtest.Store) blob.ConformanceOptions {
@@ -53,7 +54,7 @@ func TestConformance(t *testing.T) {
 		m := blobtest.New()
 		m.SetFault(func(op, key string) error {
 			if op == "delete" || op == "delete_many" {
-				return &blob.StoreError{Op: "DeleteObject", Key: key, Code: "AccessDenied", Status: 403, Kind: blob.KindConfig}
+				return &object.StoreError{Op: "DeleteObject", Key: key, Code: "AccessDenied", Status: 403, Kind: object.KindConfig}
 			}
 			return nil
 		})
@@ -70,7 +71,7 @@ func TestConformance(t *testing.T) {
 			t.Fatal("no check reported the missing permission")
 		}
 		err := blob.StartupCheck(context.Background(), m, "quader", "unit")
-		if !blob.IsConfig(err) || !strings.Contains(err.Error(), "delete") {
+		if !object.IsConfig(err) || !strings.Contains(err.Error(), "delete") {
 			t.Fatalf("startup check: %v", err)
 		}
 	})
@@ -100,7 +101,7 @@ func TestConformance(t *testing.T) {
 		m := blobtest.New()
 		m.SetFault(func(op, _ string) error {
 			if op == "delete_many" {
-				return &blob.StoreError{Op: "DeleteObjects", Code: "NotImplemented", Status: 501, Kind: blob.KindConfig}
+				return &object.StoreError{Op: "DeleteObjects", Code: "NotImplemented", Status: 501, Kind: object.KindConfig}
 			}
 			return nil
 		})
@@ -122,7 +123,7 @@ type staleStore struct {
 	first map[string][]byte
 }
 
-func (s *staleStore) Get(ctx context.Context, key string, r *blob.ByteRange) (io.ReadCloser, blob.ObjectInfo, error) {
+func (s *staleStore) Get(ctx context.Context, key string, r *object.ByteRange) (io.ReadCloser, object.Info, error) {
 	if s.first == nil {
 		s.first = map[string][]byte{}
 	}
@@ -156,7 +157,7 @@ func TestStartupCheck(t *testing.T) {
 		var n atomic.Int32
 		m.SetFault(func(op, _ string) error {
 			if op == "put" && n.Add(1) <= 6 {
-				return &blob.StoreError{Op: "PutObject", Status: 503, Kind: blob.KindTransient}
+				return &object.StoreError{Op: "PutObject", Status: 503, Kind: object.KindTransient}
 			}
 			return nil
 		})
@@ -172,7 +173,7 @@ func TestStartupCheck(t *testing.T) {
 		var n atomic.Int32
 		m.SetFault(func(op, _ string) error {
 			if n.Add(1) <= 2 {
-				return blob.ErrCircuitOpen
+				return object.ErrCircuitOpen
 			}
 			return nil
 		})
@@ -184,10 +185,10 @@ func TestStartupCheck(t *testing.T) {
 		for _, code := range []string{"NoSuchBucket", "AccessDenied"} {
 			m := blobtest.New()
 			m.SetFault(func(op, _ string) error {
-				return &blob.StoreError{Op: op, Code: code, Status: 404, Kind: blob.KindConfig}
+				return &object.StoreError{Op: op, Code: code, Status: 404, Kind: object.KindConfig}
 			})
 			err := blob.AwaitStartupCheck(context.Background(), m, "quader", "r1", log, fast)
-			if !blob.IsConfig(err) || !strings.Contains(err.Error(), code) {
+			if !object.IsConfig(err) || !strings.Contains(err.Error(), code) {
 				t.Fatalf("%s: got %v", code, err)
 			}
 			if m.Count("put") != 1 {
@@ -205,7 +206,7 @@ func TestStartupCheck(t *testing.T) {
 	})
 	t.Run("R-STOR-035 the wait ends when the context does", func(t *testing.T) {
 		m := blobtest.New()
-		m.SetFault(func(string, string) error { return &blob.StoreError{Kind: blob.KindTransient} })
+		m.SetFault(func(string, string) error { return &object.StoreError{Kind: object.KindTransient} })
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
 		defer cancel()
 		if err := blob.AwaitStartupCheck(ctx, m, "quader", "r1", log, fast); !errors.Is(err, context.DeadlineExceeded) {

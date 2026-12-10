@@ -7,7 +7,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/bastionmain"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // TestR_BAS_008_AForwardAndACheckAreDecidedOnTheCallersSubject: a request through a Bastion is decided as any other (R-AUTHZ-030,
@@ -18,23 +18,23 @@ import (
 // Bastion as well, and the distribution ceiling is the one difference. An interface route of the Bastion itself carries no Bastion
 // on the subject: it decides no caller.
 func TestR_BAS_008_AForwardAndACheckAreDecidedOnTheCallersSubject(t *testing.T) {
-	session := httpserver.Credential{Method: "session", SessionID: "s1"}
-	bearer := func(id string) httpserver.Credential { return httpserver.Credential{Method: "bearer", TokenID: id} }
-	callers := map[string]httpserver.Principal{
-		"a user through a session":                       {Kind: httpserver.KindUser, ID: "u1", Name: "dana", Credential: session},
-		"a user through a personal token":                {Kind: httpserver.KindUser, ID: "u1", Name: "dana", Credential: bearer("t1")},
-		"an external user through a personal token":      {Kind: httpserver.KindUser, ID: "u2", Name: "erin", External: true, Credential: bearer("t2")},
-		"a technical token of a project service account": {Kind: httpserver.KindServiceAccount, ID: "sa1", Name: "web/partner", Credential: bearer("t3")},
-		"a CI token":            {Kind: httpserver.KindCI, Name: "ci", Mappings: []string{"ci:gitlab/acme"}, Credential: bearer("t4")},
-		"the anonymous subject": {Anonymous: true, Kind: httpserver.KindAnonymous},
+	session := caller.Credential{Method: "session", SessionID: "s1"}
+	bearer := func(id string) caller.Credential { return caller.Credential{Method: "bearer", TokenID: id} }
+	callers := map[string]caller.Principal{
+		"a user through a session":                       {Kind: caller.KindUser, ID: "u1", Name: "dana", Credential: session},
+		"a user through a personal token":                {Kind: caller.KindUser, ID: "u1", Name: "dana", Credential: bearer("t1")},
+		"an external user through a personal token":      {Kind: caller.KindUser, ID: "u2", Name: "erin", External: true, Credential: bearer("t2")},
+		"a technical token of a project service account": {Kind: caller.KindServiceAccount, ID: "sa1", Name: "web/partner", Credential: bearer("t3")},
+		"a CI token":            {Kind: caller.KindCI, Name: "ci", Mappings: []string{"ci:gitlab/acme"}, Credential: bearer("t4")},
+		"the anonymous subject": {Anonymous: true, Kind: caller.KindAnonymous},
 	}
 	for name, p := range callers {
 		t.Run("R-BAS-008 "+name, func(t *testing.T) {
 			const id = "0190a1b2-0000-7000-8000-000000000001"
-			direct := SubjectOf(httpserver.WithPrincipal(context.Background(), p))
-			forward := SubjectOf(bastionmain.WithRecognition(httpserver.WithPrincipal(context.Background(), p), bastionmain.Recognition{Bastion: "partners", BastionID: id}))
-			check := SubjectOf(httpserver.WithBastion(httpserver.WithPrincipal(context.Background(), p), id))
-			route := SubjectOf(bastionmain.WithRecognition(httpserver.WithPrincipal(context.Background(), p), bastionmain.Recognition{Bastion: "partners", BastionID: id, Route: true}))
+			direct := SubjectOf(caller.WithPrincipal(context.Background(), p))
+			forward := SubjectOf(bastionmain.WithRecognition(caller.WithPrincipal(context.Background(), p), bastionmain.Recognition{Bastion: "partners", BastionID: id}))
+			check := SubjectOf(caller.WithBastion(caller.WithPrincipal(context.Background(), p), id))
+			route := SubjectOf(bastionmain.WithRecognition(caller.WithPrincipal(context.Background(), p), bastionmain.Recognition{Bastion: "partners", BastionID: id, Route: true}))
 			if direct.Bastion != "" || route.Bastion != "" {
 				t.Errorf("a direct request (%q) or an interface route (%q) carries a Bastion", direct.Bastion, route.Bastion)
 			}

@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // OCISettingsStore is the installation's retention of untagged manifests (formats/oci.md R-OCI-018); *ocidata.Store implements it.
@@ -64,7 +65,7 @@ func (s *Server) PutOciSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	var u ocidata.UntaggedRetention
 	if err == nil {
-		p := httpserver.PrincipalFrom(r.Context())
+		p := httpcaller.PrincipalFrom(r.Context())
 		u, err = st.SetUntaggedRetention(r.Context(), edge.ActorFrom(p), auditSource(r), *in.UntaggedManifestRetentionDays)
 	}
 	if err != nil {

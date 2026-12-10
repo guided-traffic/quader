@@ -29,6 +29,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	_ "github.com/guided-traffic/quader/internal/formats/all" // every format, the registry root's among them
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/packages"
@@ -211,28 +212,28 @@ func newEndpoint(t *testing.T) *endpoint {
 	marker := bastionmark.New(bastionmark.Options{Shapes: fullShapes{}})
 	h := httpserver.Chain{
 		Router: router,
-		Authenticate: func(r *http.Request) (httpserver.Principal, error) {
+		Authenticate: caller.Stage(func(r *http.Request) (caller.Principal, error) {
 			res, err := stage.Authenticate(r, rules)
 			if err != nil {
-				return httpserver.Principal{}, err
+				return caller.Principal{}, err
 			}
 			if res.Anonymous {
-				return httpserver.AnonymousPrincipal(), nil
+				return caller.AnonymousPrincipal(), nil
 			}
-			p := httpserver.Principal{Kind: httpserver.KindUser, ID: res.Principal.ID, Name: res.Principal.Name, Credential: httpserver.Credential{
-				Method: httpserver.AuthMethod(res.Credential.Method), TokenID: res.Credential.TokenID, ExpiresAt: res.Credential.ExpiresAt,
+			p := caller.Principal{Kind: caller.KindUser, ID: res.Principal.ID, Name: res.Principal.Name, Credential: caller.Credential{
+				Method: caller.AuthMethod(res.Credential.Method), TokenID: res.Credential.TokenID, ExpiresAt: res.Credential.ExpiresAt,
 			}}
 			if g := res.Credential.Registry; g != nil {
 				// The composition root's conversion of the grant (internal/app, registryGrant).
-				p.Credential.Registry = &httpserver.RegistryGrant{Catalog: g.Catalog, Digest: g.Digest}
+				p.Credential.Registry = &caller.RegistryGrant{Catalog: g.Catalog, Digest: g.Digest}
 				for _, e := range g.Entries {
-					p.Credential.Registry.Entries = append(p.Credential.Registry.Entries, httpserver.RegistryEntry{
+					p.Credential.Registry.Entries = append(p.Credential.Registry.Entries, caller.RegistryEntry{
 						Repo: e.Repo, Name: e.Name, Pull: e.Actions.Has(registrytoken.Pull), Push: e.Actions.Has(registrytoken.Push), Delete: e.Actions.Has(registrytoken.Delete),
 					})
 				}
 			}
 			return p, nil
-		},
+		}),
 		Bastion: func(next http.Handler) http.Handler {
 			next = marker.Stage()(next)
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

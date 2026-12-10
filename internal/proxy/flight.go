@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/panics"
@@ -242,7 +242,7 @@ func (e *Engine) collapse(ctx context.Context, rq Request, st *reqState) (flight
 	if err := e.o.HopMark.Refuse(ctx); err != nil {
 		return flightResult{err: err}, endDone
 	}
-	f := cluster.NewFlightKey(rq.Remote.id, rq.Path, rq.Variant)
+	f := kv.NewFlightKey(rq.Remote.id, rq.Path, rq.Variant)
 	key := f.String()
 	var deadline time.Time
 	if st.refresh > 0 {
@@ -348,7 +348,7 @@ func (e *Engine) detached(ctx context.Context) (context.Context, context.CancelF
 // runFlight is the flight: it runs detached from the request that leads it, on a goroutine of its own. A panic under it, the
 // format's code included, ends the flight with the internal error every waiter answers, as a handler's panic would (R-ARCH-028);
 // the flight is released all the same.
-func (e *Engine) runFlight(reqCtx context.Context, f cluster.FlightKey, key string, fl *flight, rq Request, st *reqState) {
+func (e *Engine) runFlight(reqCtx context.Context, f kv.FlightKey, key string, fl *flight, rq Request, st *reqState) {
 	dctx, cancel := e.detached(reqCtx)
 	defer cancel()
 	ctx, abandon := fl.bind(dctx)
@@ -365,10 +365,10 @@ func (e *Engine) runFlight(reqCtx context.Context, f cluster.FlightKey, key stri
 // acquires the flight or waits for the holder, repeats the checks of R-REPO-025
 // steps 4 to 8 after every wait, and fetches when it holds the flight or has to go
 // on without it.
-func (e *Engine) lead(ctx context.Context, f cluster.FlightKey, rq Request, st *reqState, fl *flight) flightResult {
+func (e *Engine) lead(ctx context.Context, f kv.FlightKey, rq Request, st *reqState, fl *flight) flightResult {
 	waitUntil := time.Now().Add(e.o.Config.FetchWaitTimeout())
 	var (
-		hold   *cluster.FlightHold
+		hold   *kv.FlightHold
 		bypass string
 	)
 	// The checks of step 4 to 8 once more under the flight, for a flight that began
@@ -396,7 +396,7 @@ loop:
 		}
 		h, ok, err := e.o.Flights.Acquire(ctx, f)
 		switch {
-		case err != nil && errors.Is(err, cluster.ErrUnavailable):
+		case err != nil && errors.Is(err, kv.ErrUnavailable):
 			bypass = bypassValkey
 			break loop
 		case err != nil:
@@ -423,10 +423,10 @@ loop:
 	}
 	if hold != nil {
 		if res, ok, err := e.recheck(ctx, rq, st); err != nil {
-			e.release(hold, cluster.OutcomeFailed)
+			e.release(hold, kv.OutcomeFailed)
 			return flightResult{err: err}
 		} else if ok {
-			e.release(hold, cluster.OutcomeStored)
+			e.release(hold, kv.OutcomeStored)
 			return res
 		}
 	} else {
@@ -434,9 +434,9 @@ loop:
 	}
 	res := e.contained(func() flightResult { return e.fetch(ctx, rq, st, fl) }) // a panic releases the lock as failed
 	if hold != nil {
-		o := cluster.OutcomeFailed
+		o := kv.OutcomeFailed
 		if res.stored || res.doc != nil || res.negative || res.unrepaired {
-			o = cluster.OutcomeStored
+			o = kv.OutcomeStored
 		}
 		e.release(hold, o)
 	}
@@ -446,7 +446,7 @@ loop:
 // waitOnce waits for the holder of the flight once (R-REPO-026 step 4) and repeats
 // the checks. decided says that they answer the request. stop is the bypass reason
 // when the wait cannot go on: Valkey is unavailable or the wait bound is spent.
-func (e *Engine) waitOnce(ctx context.Context, f cluster.FlightKey, rq Request, st *reqState, until time.Time) (res flightResult, decided bool, stop string) {
+func (e *Engine) waitOnce(ctx context.Context, f kv.FlightKey, rq Request, st *reqState, until time.Time) (res flightResult, decided bool, stop string) {
 	remaining := time.Until(until)
 	if remaining <= 0 {
 		return flightResult{}, false, bypassWaitTimeout
@@ -457,7 +457,7 @@ func (e *Engine) waitOnce(ctx context.Context, f cluster.FlightKey, rq Request, 
 	switch {
 	case err == nil:
 		// The holder released or its lock is gone: the entry is the answer.
-	case errors.Is(err, cluster.ErrUnavailable):
+	case errors.Is(err, kv.ErrUnavailable):
 		return flightResult{}, false, bypassValkey
 	case ctx.Err() != nil:
 		return flightResult{err: ctx.Err()}, true, ""
@@ -471,7 +471,7 @@ func (e *Engine) waitOnce(ctx context.Context, f cluster.FlightKey, rq Request, 
 	if ok {
 		st.collapsed = true
 	}
-	if !ok && outcome == cluster.OutcomeStored && st.lost && st.sawLost {
+	if !ok && outcome == kv.OutcomeStored && st.lost && st.sawLost {
 		// The holder's fill of an item this request found lost committed, and the item is lost still: the upstream serves
 		// other bytes for it, or the format kept the stored document. Fetching it here would end the same (Q-REPO-205).
 		e.noteUnrepaired(rq)
@@ -482,10 +482,10 @@ func (e *Engine) waitOnce(ctx context.Context, f cluster.FlightKey, rq Request, 
 
 // release gives the flight back on a context of its own: a cancelled fetch must
 // still release (R-ARCH-033).
-func (e *Engine) release(h *cluster.FlightHold, o cluster.Outcome) {
+func (e *Engine) release(h *kv.FlightHold, o kv.Outcome) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := h.Release(ctx, o, ""); err != nil && !errors.Is(err, cluster.ErrUnavailable) {
+	if err := h.Release(ctx, o, ""); err != nil && !errors.Is(err, kv.ErrUnavailable) {
 		e.log.Warn("releasing a flight lock failed; it expires on its own", "error", err)
 	}
 }

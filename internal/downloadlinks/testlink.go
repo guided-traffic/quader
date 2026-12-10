@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // The test link of the settings page (storage.md R-STOR-074, Q-UI-952): a link to a small probe object on one connection, signed
@@ -79,16 +80,16 @@ func (l *Links) TestLink(ctx context.Context, conn, address string) (TestLink, e
 	l.sweepTestProbes(ctx, c)
 	key := testProbePrefix(c.Prefix()) + randomSuffix()
 	body := []byte(TestLinkBody)
-	if err := c.Objects().Put(ctx, key, bytes.NewReader(body), int64(len(body)), blob.Checksum{}, nil); err != nil {
+	if err := c.Objects().Put(ctx, key, bytes.NewReader(body), int64(len(body)), object.Checksum{}, nil); err != nil {
 		return TestLink{}, fmt.Errorf("%w: the probe could not be written: %s", ErrConnectionUnavailable, storeReason(err))
 	}
-	link, err := c.Presign(ctx, key, blob.PresignOptions{
+	link, err := c.Presign(ctx, key, object.PresignOptions{
 		Life: TestLinkLife, ContentType: "text/plain; charset=utf-8", CacheControl: CacheControl, Address: origin,
 		ContentDisposition: `attachment; filename="` + TestLinkFile + `"`,
 	})
 	if err != nil {
 		l.deleteProbe(c, key)
-		if errors.Is(err, blob.ErrCircuitOpen) {
+		if errors.Is(err, object.ErrCircuitOpen) {
 			return TestLink{}, fmt.Errorf("%w: its circuit is open", ErrConnectionUnavailable)
 		}
 		return TestLink{}, fmt.Errorf("%w: the link could not be signed: %s", ErrConnectionUnavailable, storeReason(err))
@@ -122,7 +123,7 @@ func (l *Links) sweepTestProbes(ctx context.Context, c *blob.Connection) {
 	cutoff := time.Now().Add(-testLinkStale)
 	token := ""
 	for range testLinkSweepPages {
-		page, err := c.Objects().List(ctx, prefix, blob.ListOptions{Token: token})
+		page, err := c.Objects().List(ctx, prefix, object.ListOptions{Token: token})
 		if err != nil {
 			l.o.Log.Warn("the probes of earlier test links were not listed", "connection", c.ID(), "error", err)
 			return
@@ -156,7 +157,7 @@ func randomSuffix() string {
 
 // storeReason is what a store's refusal says without a link in it: a link is a bearer and goes into no answer (R-STOR-072).
 func storeReason(err error) string {
-	var se *blob.StoreError
+	var se *object.StoreError
 	if errors.As(err, &se) && se.Err != nil {
 		return se.Err.Error()
 	}

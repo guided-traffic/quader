@@ -10,7 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup"
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/restoreversions"
 	"github.com/guided-traffic/quader/internal/blob/verify"
 	"github.com/guided-traffic/quader/internal/config"
@@ -92,7 +92,7 @@ func storageRestoreVersionsCmd(args []string, s streams) error {
 		}
 	}
 	if err != nil {
-		if blob.IsConfig(err) {
+		if object.IsConfig(err) {
 			return backup.Fail(backup.ExitUsage, backup.CodeConfig, err)
 		}
 		return backupExit(err)

@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -61,7 +62,7 @@ func readSealed(t *testing.T, c *blob.Connection, d blob.Digest, size int64, cp 
 }
 
 // forge is an object of the stored format sealed under the active key of archive and bound to d whose plaintext is other.
-func forge(ks *blobtest.Keys, d blob.Digest, other []byte) ([]byte, blob.Metadata) {
+func forge(ks *blobtest.Keys, d blob.Digest, other []byte) ([]byte, object.Metadata) {
 	sk, err := ks.Active(context.Background(), "archive")
 	if err != nil {
 		panic(err)
@@ -111,34 +112,34 @@ func TestR_STOR_087_TheScrubOverEncryptedCopies(t *testing.T) {
 	// connection with a new data key under the same name
 	mutations := []struct {
 		reason string
-		change func(body []byte, md blob.Metadata, ks *blobtest.Keys, d blob.Digest) ([]byte, blob.Metadata)
+		change func(body []byte, md object.Metadata, ks *blobtest.Keys, d blob.Digest) ([]byte, object.Metadata)
 	}{
-		{"segment", func(b []byte, md blob.Metadata, _ *blobtest.Keys, _ blob.Digest) ([]byte, blob.Metadata) {
+		{"segment", func(b []byte, md object.Metadata, _ *blobtest.Keys, _ blob.Digest) ([]byte, object.Metadata) {
 			b[100] ^= 1
 			return b, md
 		}},
-		{"final", func(b []byte, md blob.Metadata, _ *blobtest.Keys, _ blob.Digest) ([]byte, blob.Metadata) {
+		{"final", func(b []byte, md object.Metadata, _ *blobtest.Keys, _ blob.Digest) ([]byte, object.Metadata) {
 			b[len(b)-5] ^= 1
 			return b, md
 		}},
-		{"size", func(b []byte, md blob.Metadata, _ *blobtest.Keys, _ blob.Digest) ([]byte, blob.Metadata) {
+		{"size", func(b []byte, md object.Metadata, _ *blobtest.Keys, _ blob.Digest) ([]byte, object.Metadata) {
 			return b[:len(b)-1], md
 		}},
-		{"format", func(b []byte, md blob.Metadata, _ *blobtest.Keys, _ blob.Digest) ([]byte, blob.Metadata) {
+		{"format", func(b []byte, md object.Metadata, _ *blobtest.Keys, _ blob.Digest) ([]byte, object.Metadata) {
 			delete(md, blobcrypt.MetaFormat)
 			return b, md
 		}},
-		{"record", func(b []byte, md blob.Metadata, _ *blobtest.Keys, _ blob.Digest) ([]byte, blob.Metadata) {
+		{"record", func(b []byte, md object.Metadata, _ *blobtest.Keys, _ blob.Digest) ([]byte, object.Metadata) {
 			md[blobcrypt.MetaWrap] = flip(md[blobcrypt.MetaWrap])
 			return b, md
 		}},
-		{"commitment", func(b []byte, md blob.Metadata, _ *blobtest.Keys, _ blob.Digest) ([]byte, blob.Metadata) {
+		{"commitment", func(b []byte, md object.Metadata, _ *blobtest.Keys, _ blob.Digest) ([]byte, object.Metadata) {
 			md[blobcrypt.MetaCommitment] = flip(md[blobcrypt.MetaCommitment])
 			return b, md
 		}},
 		// a holder of the storage key seals other bytes of the blob's size under a data key of its own, bound to the blob's digest: every
 		// tag passes and only the plaintext's SHA-256 at the end refuses it (H-1301)
-		{"digest", func(_ []byte, _ blob.Metadata, ks *blobtest.Keys, d blob.Digest) ([]byte, blob.Metadata) {
+		{"digest", func(_ []byte, _ object.Metadata, ks *blobtest.Keys, d blob.Digest) ([]byte, object.Metadata) {
 			return forge(ks, d, data(1024, 43))
 		}},
 	}

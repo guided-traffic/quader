@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/httplimit"
 	"github.com/guided-traffic/quader/internal/observability"
@@ -172,7 +173,7 @@ func (a *App) bastionRecognize(ep *httpserver.Endpoint, forwarded func(*http.Req
 		Tokens: a.bastionAuthenticator(), Metrics: a.bastionMetrics(), Throttle: a.bastionThrottle(), Egress: snap.Egress,
 		Disabled: snap.Disabled, InFlight: inflight, Serves: serves,
 		Source: func(r *http.Request) (string, string) {
-			src := httpserver.SourceFrom(r.Context())
+			src := caller.SourceFrom(r.Context())
 			return src.ClientAddr, src.UserAgent
 		},
 		Forwarded: forwarded,
@@ -365,13 +366,13 @@ func (a *App) bastionUsage() bastionmain.UsageOptions {
 // of the download limits, derived from the principal as a request of the main installation derives it, and the rule the replica's
 // index resolves for it at the registration's place, its administrator decided on the installed authorization index. It reads no
 // database. nil on a replica without the download limits.
-func (a *App) bastionSubjectLimits() func(context.Context, httpserver.Principal, string) *iface.SubjectLimits {
+func (a *App) bastionSubjectLimits() func(context.Context, caller.Principal, string) *iface.SubjectLimits {
 	dl := part[downloadLimitsArea](a.parts)
 	if dl.index == nil {
 		return nil
 	}
 	callerOf := a.bastionLimitsCaller()
-	return func(ctx context.Context, p httpserver.Principal, bastionID string) *iface.SubjectLimits {
+	return func(ctx context.Context, p caller.Principal, bastionID string) *iface.SubjectLimits {
 		if p.Anonymous {
 			return nil
 		}
@@ -386,13 +387,13 @@ func (a *App) bastionSubjectLimits() func(context.Context, httpserver.Principal,
 // bastionHolds is what the Bastion check asks before it renews a signed-in caller's answers (bastion.md Q-BAS-554): whether the
 // main installation's stage 7 would refuse the caller's next request to one of the repositories now, by its block (R-LIM-025) or
 // a request figure, and the longest wait. It counts nothing (Engine.Holds). nil on a replica without the download limits.
-func (a *App) bastionHolds() func(context.Context, httpserver.Principal, []qname.Repo) (time.Duration, bool) {
+func (a *App) bastionHolds() func(context.Context, caller.Principal, []qname.Repo) (time.Duration, bool) {
 	dl := part[downloadLimitsArea](a.parts)
 	if dl.engine == nil {
 		return nil
 	}
 	callerOf := a.bastionLimitsCaller()
-	return func(ctx context.Context, p httpserver.Principal, repos []qname.Repo) (time.Duration, bool) {
+	return func(ctx context.Context, p caller.Principal, repos []qname.Repo) (time.Duration, bool) {
 		caller := callerOf(ctx, p)
 		var longest time.Duration
 		held := false
@@ -407,13 +408,13 @@ func (a *App) bastionHolds() func(context.Context, httpserver.Principal, []qname
 
 // bastionLimitsCaller derives the caller of the download limits from a principal the Bastion check authenticated, as a request of
 // the main installation derives it: an administrator by the installed authorization index.
-func (a *App) bastionLimitsCaller() func(context.Context, httpserver.Principal) limits.Caller {
+func (a *App) bastionLimitsCaller() func(context.Context, caller.Principal) limits.Caller {
 	az := part[authzArea](a.parts)
-	return func(ctx context.Context, p httpserver.Principal) limits.Caller {
+	return func(ctx context.Context, p caller.Principal) limits.Caller {
 		admin := false
 		if az.engine != nil {
 			idx := az.engine.Index()
-			admin = idx != nil && idx.HoldsAdmin(edge.SubjectOf(httpserver.WithPrincipal(ctx, p)))
+			admin = idx != nil && idx.HoldsAdmin(edge.SubjectOf(caller.WithPrincipal(ctx, p)))
 		}
 		return httplimit.CallerOfPrincipal(ctx, p, admin)
 	}
@@ -483,14 +484,14 @@ func (a *App) bastionSnapshot() *bastionmain.RegistrationSnapshot {
 // decided as the Bastion's forward of the caller's request is decided by a replica that serves the package families; on a
 // replica of the role api, which serves the interface but not those families, the rule of Q-ARCH-302 would otherwise read
 // the path as unknown, and the stage verifies a registry token only on a path below /v2/.
-func (a *App) bastionCheckStage(rt *endpointRuntime) func(*http.Request) (httpserver.Principal, error) {
+func (a *App) bastionCheckStage(rt *endpointRuntime) func(*http.Request) (caller.Principal, error) {
 	rules := a.credentialRules(rt)
 	rules.Served = nil // every family is served: the check's paths are no routes of this process
 	stage := a.authStage().stage
-	return withMinEpoch(func(r *http.Request) (httpserver.Principal, error) {
+	return withMinEpoch(func(r *http.Request) (caller.Principal, error) {
 		res, err := stage.Authenticate(r, rules)
 		if err != nil {
-			return httpserver.Principal{}, err
+			return caller.Principal{}, err
 		}
 		return principalFromResult(res), nil
 	})

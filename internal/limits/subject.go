@@ -75,7 +75,7 @@ func (s Subject) String() string {
 func System() Subject { return Subject{Kind: KindSystem, Ref: string(KindSystem)} }
 
 // CallerKind is the principal kind of a request as the stage hands it over; the values are those of
-// httpserver.PrincipalKind, which this domain package cannot import.
+// caller.PrincipalKind, which this domain package cannot import.
 type CallerKind string
 
 // The caller kinds the table of R-LIM-001 names. A kind it does not name is charged to the client address.

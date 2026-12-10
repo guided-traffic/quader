@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
 	"github.com/guided-traffic/quader/internal/blob/keys"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/offline"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/secrets"
@@ -116,7 +116,7 @@ func putSealed(t *testing.T, s *blobtest.Store, name string, sk *blobcrypt.Stora
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Put(context.Background(), name, sec, sec.Size(), blob.Checksum{}, rec.Metadata()); err != nil {
+	if err := s.Put(context.Background(), name, sec, sec.Size(), object.Checksum{}, rec.Metadata()); err != nil {
 		t.Fatal(err)
 	}
 	return d

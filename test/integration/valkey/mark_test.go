@@ -9,7 +9,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -21,8 +21,8 @@ func TestR_BAS_136_TheMainInstallationsClientMarksItsValkey(t *testing.T) {
 	v := testenv.ValkeyConfig(t)
 	ctx := t.Context()
 	const mark = "quader:installation:v1"
-	c, err := cluster.NewValkey(ctx, stackConfig(t, 2*time.Second), "it"+randHex(3), "web", slog.New(slog.DiscardHandler),
-		prometheus.NewRegistry(), cluster.WithKeyspaceID(randHex(8)), cluster.WithInstallationMark())
+	c, err := kv.NewValkey(ctx, stackConfig(t, 2*time.Second), "it"+randHex(3), "web", slog.New(slog.DiscardHandler),
+		prometheus.NewRegistry(), kv.WithKeyspaceID(randHex(8)), kv.WithInstallationMark())
 	if err != nil {
 		t.Fatalf("NewValkey: %v", err)
 	}

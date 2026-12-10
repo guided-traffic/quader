@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // metaOf is the x-amz-meta-* headers of a request, lower case, without the prefix.
@@ -66,7 +66,7 @@ func TestR_STOR_062_TheAdapterCarriesObjectMetadata(t *testing.T) {
 	t.Run("R-STOR-062 metadata written by Put comes back from Head and Get, a copy with nil keeps it and a copy with a value replaces it", func(t *testing.T) {
 		e := newEnv(t, nil)
 		data := []byte("0123456789")
-		if err := e.client.Put(ctx, "k", strings.NewReader(string(data)), int64(len(data)), blob.Checksum{}, blob.Metadata{"quader-key": "wrapped"}); err != nil {
+		if err := e.client.Put(ctx, "k", strings.NewReader(string(data)), int64(len(data)), object.Checksum{}, object.Metadata{"quader-key": "wrapped"}); err != nil {
 			t.Fatal(err)
 		}
 		info, err := e.client.Head(ctx, "k")
@@ -87,7 +87,7 @@ func TestR_STOR_062_TheAdapterCarriesObjectMetadata(t *testing.T) {
 		if info, _ := e.client.Head(ctx, "kept"); info.Metadata["quader-key"] != "wrapped" {
 			t.Fatalf("a copy with nil metadata: %+v", info)
 		}
-		if err := e.client.Copy(ctx, "k", "k", int64(len(data)), blob.Metadata{"quader-key": "rewrapped"}); err != nil {
+		if err := e.client.Copy(ctx, "k", "k", int64(len(data)), object.Metadata{"quader-key": "rewrapped"}); err != nil {
 			t.Fatal(err)
 		}
 		if info, _ := e.client.Head(ctx, "k"); info.Metadata["quader-key"] != "rewrapped" {
@@ -106,7 +106,7 @@ func TestR_STOR_062_TheAdapterCarriesObjectMetadata(t *testing.T) {
 			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><InitiateMultipartUploadResult><Bucket>b</Bucket><Key>m</Key><UploadId>u1</UploadId></InitiateMultipartUploadResult>`))
 			return true
 		}
-		if _, err := e.client.CreateMultipart(ctx, "m", "", blob.Metadata{"quader-key": "wrapped"}); err != nil {
+		if _, err := e.client.CreateMultipart(ctx, "m", "", object.Metadata{"quader-key": "wrapped"}); err != nil {
 			t.Fatal(err)
 		}
 		if got["quader-key"] != "wrapped" {

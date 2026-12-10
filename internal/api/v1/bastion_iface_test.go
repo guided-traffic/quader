@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -90,13 +91,13 @@ type checkSetup struct {
 	elsewhere bool
 }
 
-func newCheckSetup(t *testing.T, authn func(*http.Request) (httpserver.Principal, error)) *checkSetup {
+func newCheckSetup(t *testing.T, authn func(*http.Request) (httpcaller.Principal, error)) *checkSetup {
 	t.Helper()
 	return newCheckSetupWith(t, authn, nil)
 }
 
 // newCheckSetupWith is newCheckSetup with the services edited first.
-func newCheckSetupWith(t *testing.T, authn func(*http.Request) (httpserver.Principal, error), edit func(*BastionServices)) *checkSetup {
+func newCheckSetupWith(t *testing.T, authn func(*http.Request) (httpcaller.Principal, error), edit func(*BastionServices)) *checkSetup {
 	t.Helper()
 	cs := &checkSetup{shapes: &fakeShapes{shapes: map[string]bastionmain.Shape{
 		"it/npm-all":     {Read: iface.ReadFull},
@@ -105,7 +106,7 @@ func newCheckSetupWith(t *testing.T, authn func(*http.Request) (httpserver.Princ
 	}}}
 	svc := BastionServices{
 		Config: config.Bastions{Check: config.BastionsCheck{MaxRepositories: 3}, Downloads: config.BastionsDownloads{MaxBatch: 2, MaxAge: time.Hour}},
-		Authenticate: func(r *http.Request) (httpserver.Principal, error) {
+		Authenticate: func(r *http.Request) (httpcaller.Principal, error) {
 			cs.asked = r
 			return authn(r)
 		},
@@ -137,11 +138,11 @@ func (cs *checkSetup) post(path, body string) *httptest.ResponseRecorder {
 	return w
 }
 
-func checkedCaller(exp *time.Time) func(*http.Request) (httpserver.Principal, error) {
-	return func(*http.Request) (httpserver.Principal, error) {
-		return httpserver.Principal{
-			Kind: httpserver.KindServiceAccount, ID: checkedPrincipalID, Name: "acme-full",
-			Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: callerTokenID, ExpiresAt: exp},
+func checkedCaller(exp *time.Time) func(*http.Request) (httpcaller.Principal, error) {
+	return func(*http.Request) (httpcaller.Principal, error) {
+		return httpcaller.Principal{
+			Kind: httpcaller.KindServiceAccount, ID: checkedPrincipalID, Name: "acme-full",
+			Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: callerTokenID, ExpiresAt: exp},
 		}, nil
 	}
 }
@@ -265,7 +266,7 @@ func TestR_BAS_011_ASubjectIsInvalidAnonymousRefusedOrThrottled(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			cs := newCheckSetup(t, func(*http.Request) (httpserver.Principal, error) { return httpserver.Principal{}, c.err })
+			cs := newCheckSetup(t, func(*http.Request) (httpcaller.Principal, error) { return httpcaller.Principal{}, c.err })
 			ans := decodeCheck(t, cs.post(iface.PathCheck, c.body))
 			if ans.Subject.Kind != c.kind || len(ans.Repositories) != 0 || len(cs.shapes.asked) != 0 {
 				t.Errorf("subject %+v, %d shapes, resolver asked %v", ans.Subject, len(ans.Repositories), cs.shapes.asked)
@@ -277,7 +278,7 @@ func TestR_BAS_011_ASubjectIsInvalidAnonymousRefusedOrThrottled(t *testing.T) {
 	}
 
 	t.Run("an anonymous caller is checked like any other and a none names 401", func(t *testing.T) {
-		cs := newCheckSetup(t, func(*http.Request) (httpserver.Principal, error) { return httpserver.AnonymousPrincipal(), nil })
+		cs := newCheckSetup(t, func(*http.Request) (httpcaller.Principal, error) { return httpcaller.AnonymousPrincipal(), nil })
 		cs.shapes.shapes["it/npm-secret"] = bastionmain.Shape{Read: iface.ReadNone}
 		ans := decodeCheck(t, cs.post(iface.PathCheck, `{"credential":null,"clientAddress":"203.0.113.7","repositories":["it/npm-all","it/npm-secret"]}`))
 		if ans.Subject.Kind != iface.SubjectAnonymous || ans.Repositories["it/npm-secret"] != (iface.RepositoryRead{Read: iface.ReadNone, Status: 401}) {
@@ -289,8 +290,8 @@ func TestR_BAS_011_ASubjectIsInvalidAnonymousRefusedOrThrottled(t *testing.T) {
 	})
 
 	t.Run("a failure of the stage's own stores is an error of the operation, not a verdict", func(t *testing.T) {
-		cs := newCheckSetup(t, func(*http.Request) (httpserver.Principal, error) {
-			return httpserver.Principal{}, errs.E(errs.Unavailable, errs.CodeDatabaseUnavailable, "x")
+		cs := newCheckSetup(t, func(*http.Request) (httpcaller.Principal, error) {
+			return httpcaller.Principal{}, errs.E(errs.Unavailable, errs.CodeDatabaseUnavailable, "x")
 		})
 		if w := cs.post(iface.PathCheck, `{"credential":"qdr_pat_x","clientAddress":"203.0.113.7","repositories":["it/npm-all"]}`); w.Code != http.StatusServiceUnavailable {
 			t.Errorf("status %d", w.Code)
@@ -367,7 +368,7 @@ func TestR_BAS_011_ACheckBodyIsValidated(t *testing.T) {
 // that carries one is refused as a malformed body is, before the credential is looked at, and the answer names repositories only.
 func TestR_BAS_083_TheCheckAsksAndAnswersNoPackage(t *testing.T) {
 	asked := 0
-	cs := newCheckSetup(t, func(r *http.Request) (httpserver.Principal, error) {
+	cs := newCheckSetup(t, func(r *http.Request) (httpcaller.Principal, error) {
 		asked++
 		return checkedCaller(nil)(r)
 	})

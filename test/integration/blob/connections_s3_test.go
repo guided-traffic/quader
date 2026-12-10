@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/outbound"
@@ -158,7 +159,7 @@ func TestR_STOR_056_TwoRealBuckets(t *testing.T) {
 	t.Run("R-STOR-062 a server-side copy across buckets keeps the object's metadata", func(t *testing.T) {
 		src, dst := primary.Prefix()+"/_probe/meta-src", secondary.Prefix()+"/_probe/meta-dst"
 		body := []byte("metadata")
-		if err := bp.clients["primary"].Put(ctx, src, bytes.NewReader(body), int64(len(body)), blob.Checksum{}, blob.Metadata{"quader-probe": "kept"}); err != nil {
+		if err := bp.clients["primary"].Put(ctx, src, bytes.NewReader(body), int64(len(body)), object.Checksum{}, object.Metadata{"quader-probe": "kept"}); err != nil {
 			t.Fatal(err)
 		}
 		_, bucket := bp.clients["primary"].Location()

@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -147,7 +148,7 @@ func forwardChain(t *testing.T, r *replica, snap *bastionmain.RegistrationSnapsh
 		Bastion: bastionmain.Recognize(bastionmain.RecognizeOptions{
 			Tokens: bastionmain.NewAuthenticator(r.tokens), Egress: snap.Egress,
 			Source: func(req *http.Request) (string, string) {
-				src := httpserver.SourceFrom(req.Context())
+				src := caller.SourceFrom(req.Context())
 				return src.ClientAddr, src.UserAgent
 			},
 			Forwarded: func(req *http.Request) context.Context {

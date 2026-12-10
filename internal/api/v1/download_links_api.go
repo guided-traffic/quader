@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // The operations of the delivery by signed links of the object store (storage.md R-STOR-014, R-STOR-074, Q-API-400): the
@@ -178,7 +179,7 @@ func (s *Server) UpdateDownloadLinkSettings(w http.ResponseWriter, r *http.Reque
 		err = downloadLinkViolations(touched(downloadlinks.Validate(next, d.Links.ConnectionNames(), d.Links.Rule()), cur, next))
 	}
 	if err == nil {
-		p := httpserver.PrincipalFrom(ctx)
+		p := httpcaller.PrincipalFrom(ctx)
 		_, err = d.Store.Update(ctx, audit.Actor{Kind: string(p.Kind), ID: principal.IDOrEmpty(p.ID), Name: p.Name}, next, cur.Version)
 	}
 	if err != nil {

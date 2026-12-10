@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -323,7 +324,7 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 	repo, err := d.resolve(ctx, f, key)
 	if err != nil {
 		// A repository that does not exist, asked for with a credential, is a refused request (R-LIM-008).
-		if e, ok := errs.As(err); ok && e.Code == errs.CodeRepositoryNotFound && !httpserver.PrincipalFrom(ctx).Anonymous {
+		if e, ok := errs.As(err); ok && e.Code == errs.CodeRepositoryNotFound && !caller.PrincipalFrom(ctx).Anonymous {
 			limits.FromContext(ctx).MarkRefused()
 		}
 		fail(err)
@@ -355,7 +356,7 @@ func (d *Dispatcher) serveRoute(w http.ResponseWriter, r *http.Request, f format
 		}
 		rq.Repo = target
 	}
-	formats.ServeRoute(f, w, rq, httpserver.SessionAuthenticated(r))
+	formats.ServeRoute(f, w, rq, caller.SessionAuthenticated(r))
 }
 
 // resolve looks the repository up after the decision allowed the request (R-ARCH-011

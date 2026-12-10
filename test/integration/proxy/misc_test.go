@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/proxy"
@@ -579,11 +579,11 @@ func (a *orderAdapter) OnFill(ctx context.Context, tx meta.Tx, f proxy.FillEvent
 
 // recordingFlights notes Acquire in the same log.
 type recordingFlights struct {
-	cluster.FlightLock
+	kv.FlightLock
 	a *orderAdapter
 }
 
-func (r recordingFlights) Acquire(ctx context.Context, f cluster.FlightKey) (*cluster.FlightHold, bool, error) {
+func (r recordingFlights) Acquire(ctx context.Context, f kv.FlightKey) (*kv.FlightHold, bool, error) {
 	r.a.note("Acquire")
 	return r.FlightLock.Acquire(ctx, f)
 }
@@ -597,7 +597,7 @@ func TestDownloadOrder(t *testing.T) {
 	up.Set("/pkg/ord", proxytest.Route{Body: []byte("{}"), Type: "application/json"})
 	rem := e.remote("order13", up)
 	oa := &orderAdapter{Adapter: &proxytest.Adapter{}}
-	r := e.newReplica("a", replicaOpts{flights: func(f cluster.FlightLock) cluster.FlightLock { return recordingFlights{FlightLock: f, a: oa} }})
+	r := e.newReplica("a", replicaOpts{flights: func(f kv.FlightLock) kv.FlightLock { return recordingFlights{FlightLock: f, a: oa} }})
 	admin := e.valkeyAdmin(r)
 	lockHeld := false
 	oa.onFill = func() { _, lockHeld = getKey(t, admin, e.lockKey(rem, "pkg/ord", "")) }

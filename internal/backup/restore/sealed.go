@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	storagekeys "github.com/guided-traffic/quader/internal/blob/keys"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
@@ -286,7 +287,7 @@ func (c *copier) sealedHas(ctx context.Context, sink Connection, e format.BlobEn
 	}
 	info, err := sink.Writer.Objects().Head(ctx, name)
 	switch {
-	case errors.Is(err, blob.ErrNotFound):
+	case errors.Is(err, object.ErrNotFound):
 		return false, false, nil
 	case err != nil:
 		return false, false, err
@@ -314,7 +315,7 @@ func (c *copier) sealedHas(ctx context.Context, sink Connection, e format.BlobEn
 // plaintext hashes to the digest the record binds (R-BAK-025 --deep). A failure of the store is an error.
 func (c *copier) readsAsBlob(ctx context.Context, sink Connection, name string, dk blobcrypt.DataKey) (bool, error) {
 	body, _, err := sink.Writer.Objects().Get(ctx, name, nil)
-	if errors.Is(err, blob.ErrNotFound) {
+	if errors.Is(err, object.ErrNotFound) {
 		return false, nil
 	}
 	if err != nil {
@@ -413,7 +414,7 @@ func (c *copier) streamAsIs(ctx context.Context, sink Connection, pool, name str
 	if blobcrypt.CheckRecordForm(obj.Metadata) != nil {
 		return fmt.Errorf("the pool object %s carries no record of the stored format", pool)
 	}
-	md := blob.Metadata(obj.Metadata)
+	md := object.Metadata(obj.Metadata)
 	objects := sink.Writer.Objects()
 	r := &progressReader{r: body, f: c.r.progress}
 	part := max(blob.PartSize(stored, c.r.partSize()), 5<<20)
@@ -425,7 +426,7 @@ func (c *copier) streamAsIs(ctx context.Context, sink Connection, pool, name str
 		if int64(len(b)) != stored {
 			return fmt.Errorf("the pool object %s has %d bytes, its list says %d", pool, len(b), stored)
 		}
-		return objects.Put(ctx, name, bytes.NewReader(b), stored, blob.Checksum{}, md)
+		return objects.Put(ctx, name, bytes.NewReader(b), stored, object.Checksum{}, md)
 	}
 	id, err := objects.CreateMultipart(ctx, name, "", md)
 	if err != nil {
@@ -437,13 +438,13 @@ func (c *copier) streamAsIs(ctx context.Context, sink Connection, pool, name str
 		}
 	}()
 	buf := make([]byte, part)
-	var parts []blob.Part
+	var parts []object.Part
 	for off, n := int64(0), 1; off < stored; off, n = off+part, n+1 {
 		ln := min(part, stored-off)
 		if _, err := io.ReadFull(r, buf[:ln]); err != nil {
 			return err
 		}
-		p, err := objects.UploadPart(ctx, name, id, n, bytes.NewReader(buf[:ln]), ln, blob.Checksum{})
+		p, err := objects.UploadPart(ctx, name, id, n, bytes.NewReader(buf[:ln]), ln, object.Checksum{})
 		if err != nil {
 			return err
 		}

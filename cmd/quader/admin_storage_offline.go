@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/backup"
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/offline"
 )
 
@@ -43,7 +43,7 @@ exit codes: 0 every object is sound (or written), 1 failed, 2 usage, or an expor
 // offlineDeps are what the offline commands reach outside the process: the client of a connection element's bucket, and the clock
 // of a pull. The unit tests give an in-memory store.
 type offlineDeps struct {
-	openElement func(ctx context.Context, file string) (blob.ObjectStore, offline.Info, error)
+	openElement func(ctx context.Context, file string) (object.Store, offline.Info, error)
 	now         func() time.Time
 }
 
@@ -192,7 +192,7 @@ func walkExit(cmd string, t offline.Totals) error {
 
 func (o *offlineFlags) get(ctx context.Context, r *offline.Reader, w io.Writer) error {
 	name, err := r.Locate(ctx, o.ref)
-	if errors.Is(err, blob.ErrNotFound) {
+	if errors.Is(err, object.ErrNotFound) {
 		return backup.Fail(backup.ExitFindings, backup.CodeFindings, fmt.Errorf("get: no object of %s below keyed/, sha256/ or pool/sha256/; nothing was written", o.ref))
 	}
 	if err != nil {
@@ -257,9 +257,9 @@ func offlineExit(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case offline.IsRefusal(err), blob.IsConfig(err):
+	case offline.IsRefusal(err), object.IsConfig(err):
 		return backup.Fail(backup.ExitUsage, backup.CodeConfig, err)
-	case blob.IsTransient(err):
+	case object.IsTransient(err):
 		return backup.Fail(backup.ExitTemporary, backup.CodeTemporary, err)
 	}
 	return backupExit(err)

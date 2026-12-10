@@ -14,6 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/hopmark"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/workmem"
 )
@@ -108,7 +109,7 @@ type Chain struct {
 	// Authenticate is stage 6. An error is rendered as problem+json (a credential
 	// that is present but invalid gives 401, R-ARCH-005). Nil means every caller is
 	// anonymous.
-	Authenticate func(*http.Request) (Principal, error)
+	Authenticate func(*http.Request) (caller.Principal, error)
 	// AuthFailed learns every refusal of stage 6 before it is answered: the download limits record a failed credential as
 	// a request and a refused request of the client's address (usage-and-limits.md R-LIM-003). Nil learns nothing.
 	AuthFailed func(*http.Request, error)
@@ -379,7 +380,7 @@ func (c Chain) addrStage(next http.Handler) http.Handler {
 // authStage is step 6.
 func (c Chain) authStage(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p := AnonymousPrincipal()
+		p := caller.AnonymousPrincipal()
 		if c.Authenticate != nil {
 			var err error
 			if p, err = c.Authenticate(r); err != nil {
@@ -393,9 +394,9 @@ func (c Chain) authStage(next http.Handler) http.Handler {
 		if c.ReplicaHeader == ReplicaAuthenticated && !p.Anonymous && c.Replica != "" {
 			w.Header().Set(HeaderReplica, c.Replica)
 		}
-		if note, ok := r.Context().Value(keyPrincipalNote).(func(Principal)); ok {
+		if note, ok := r.Context().Value(keyPrincipalNote).(func(caller.Principal)); ok {
 			note(p) // a stage before this one asked to learn who the caller is (WithPrincipalNote)
 		}
-		next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), p)))
+		next.ServeHTTP(w, r.WithContext(caller.WithPrincipal(r.Context(), p)))
 	})
 }

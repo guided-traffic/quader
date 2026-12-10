@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -49,7 +49,7 @@ func TestR_LIM_014_TheBudgetKeyIsTheSubjectAtItsPlace(t *testing.T) {
 
 	t.Run("R-LIM-014 what a repository's rule counted leaves the instance budget of every other repository", func(t *testing.T) {
 		clk := &clock{t: time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)}
-		mem := cluster.NewMemoryLimits()
+		mem := kv.NewMemoryLimits()
 		mem.Now = clk.now
 		e := NewEngine(Options{
 			Store: &countingStore{mem: mem}, Index: func() *Index { return x }, Replica: "r1", Usage: &usageRecorder{}, Blocks: &blockRecorder{},

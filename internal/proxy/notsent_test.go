@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/cache"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -42,7 +42,7 @@ func TestR_LIM_022_AnUpstreamRequestTheRemoteEngineDoesNotSendIsGivenBack(t *tes
 		Settings: limits.Settings{Mode: limits.ModeEnforce, BlockSeconds: 900, Version: 1},
 	})
 	le := limits.NewEngine(limits.Options{
-		Store: cluster.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", Share: func() int { return 1 },
+		Store: kv.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", Share: func() int { return 1 },
 	})
 	caller := limits.Caller{Kind: limits.CallerAnonymous, Anonymous: true, Client: netip.MustParseAddr("198.51.100.30")}
 	query := func() error {

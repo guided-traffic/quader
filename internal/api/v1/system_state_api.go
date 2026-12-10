@@ -7,6 +7,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/sysstate"
 )
 
@@ -144,7 +145,7 @@ func (s *Server) PutSystemMaintenance(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) sysCaller(r *http.Request) sysstate.Caller {
-	p := httpserver.PrincipalFrom(r.Context())
+	p := httpcaller.PrincipalFrom(r.Context())
 	return sysstate.Caller{Actor: edge.ActorFrom(p), Source: auditSource(r)}
 }
 

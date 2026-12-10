@@ -4,9 +4,10 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -31,9 +32,9 @@ const (
 	UpstreamTestsPerHour = 60
 )
 
-// UpstreamTestLimiter decides a take of a principal's budget of upstream tests; *cluster.Limiter is one.
+// UpstreamTestLimiter decides a take of a principal's budget of upstream tests; *kv.Limiter is one.
 type UpstreamTestLimiter interface {
-	Take(ctx context.Context, bucket string) cluster.Verdict
+	Take(ctx context.Context, bucket string) kv.Verdict
 }
 
 // mayTestUpstream takes a unit of the caller's budget of upstream tests; nil admits (a replica without the limiter set).
@@ -42,7 +43,7 @@ func (s *Server) mayTestUpstream(r *http.Request) error {
 	if lim == nil {
 		return nil
 	}
-	if v := lim.Take(r.Context(), httpserver.PrincipalFrom(r.Context()).ID); !v.Allowed {
+	if v := lim.Take(r.Context(), httpcaller.PrincipalFrom(r.Context()).ID); !v.Allowed {
 		return errs.E(errs.RateLimited, errs.CodeRateLimited,
 			"Too many upstream tests; retry after the period in the Retry-After header.", errs.WithRetryAfter(v.RetryAfter))
 	}

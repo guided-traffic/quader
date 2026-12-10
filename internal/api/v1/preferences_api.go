@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -68,8 +69,8 @@ func PreferredTheme(ctx context.Context, db q.DBTX, userID string) (string, erro
 // preferencesUser answers 403 for a caller that is not a user: a service
 // account or a CI token has no preferences (R-API-021).
 func preferencesUser(r *http.Request) (string, error) {
-	p := httpserver.PrincipalFrom(r.Context())
-	if p.Kind != httpserver.KindUser && p.Kind != httpserver.KindBreakGlass {
+	p := httpcaller.PrincipalFrom(r.Context())
+	if p.Kind != httpcaller.KindUser && p.Kind != httpcaller.KindBreakGlass {
 		return "", errs.E(errs.Forbidden, errs.CodeForbidden, "Service accounts and CI tokens have no UI preferences.")
 	}
 	return p.ID, nil

@@ -11,6 +11,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/observability"
 )
@@ -151,8 +152,8 @@ func TestSignals(t *testing.T) {
 		}
 		ch, _ := bus.channel(sigChannels, "jobs")
 		for _, h := range bus.handlers[ch.name] {
-			h(Message{Payload: "not json"})
-			h(Message{Payload: `{"p":["maintenance"]}`})
+			h(kv.Message{Payload: "not json"})
+			h(kv.Message{Payload: `{"p":["maintenance"]}`})
 		}
 		select {
 		case p := <-got:
@@ -169,7 +170,7 @@ func TestSignals(t *testing.T) {
 			big = append(big, fmt.Sprintf("a-rather-long-queue-payload-%03d", i))
 		}
 		body, err := encodeSignal(big, false)
-		if err != nil || len(body) > MaxValueSize || !strings.Contains(body, `"c":true`) {
+		if err != nil || len(body) > kv.MaxValueSize || !strings.Contains(body, `"c":true`) {
 			t.Fatalf("body = %q, %v", body, err)
 		}
 	})
@@ -326,7 +327,7 @@ func TestMessages(t *testing.T) {
 	}
 	t.Run("R-ARCH-018 a message evicts early and never advances the applied epoch", func(t *testing.T) {
 		c, l := newChanges(t)
-		c.handleMessage(Message{Payload: `{"a":"unit_msg","e":9,"v":1,"p":{"id":3}}`})
+		c.handleMessage(kv.Message{Payload: `{"a":"unit_msg","e":9,"v":1,"p":{"id":3}}`})
 		ch, _ := l.snapshot()
 		if len(ch) != 1 || ch[0] != `unit_msg:{"id":3}` {
 			t.Fatalf("applied = %v", ch)
@@ -337,7 +338,7 @@ func TestMessages(t *testing.T) {
 	})
 	t.Run("R-ARCH-018 a message of an unknown payload version flushes the area", func(t *testing.T) {
 		c, l := newChanges(t)
-		c.handleMessage(Message{Payload: `{"a":"unit_msg","e":9,"v":2,"p":{}}`})
+		c.handleMessage(kv.Message{Payload: `{"a":"unit_msg","e":9,"v":2,"p":{}}`})
 		_, fl := l.snapshot()
 		if len(fl) != 1 || fl[0] != "unit_msg:unknown_payload" {
 			t.Fatalf("flushes = %v", fl)
@@ -346,7 +347,7 @@ func TestMessages(t *testing.T) {
 	t.Run("R-ARCH-018 a forged or foreign message can only be ignored", func(t *testing.T) {
 		c, l := newChanges(t)
 		for _, p := range []string{"", "{", `{"a":"nonexistent","e":1,"v":1}`, `{"a":"jobs","e":1,"v":1}`, `[]`} {
-			c.handleMessage(Message{Payload: p})
+			c.handleMessage(kv.Message{Payload: p})
 		}
 		ch, fl := l.snapshot()
 		if len(ch)+len(fl) != 0 {
@@ -356,7 +357,7 @@ func TestMessages(t *testing.T) {
 	t.Run("R-ARCH-018 a listener that panics does not stop the others", func(t *testing.T) {
 		c, l := newChanges(t)
 		c.listeners = append([]Listener{panicListener{}}, c.listeners...)
-		c.handleMessage(Message{Payload: `{"a":"unit_msg","e":1,"v":1,"p":{}}`})
+		c.handleMessage(kv.Message{Payload: `{"a":"unit_msg","e":1,"v":1,"p":{}}`})
 		if ch, _ := l.snapshot(); len(ch) != 1 {
 			t.Fatal("the listener after the panicking one did not run")
 		}

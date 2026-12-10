@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/journal"
 )
 
@@ -20,7 +20,7 @@ const maxObject = 4 << 20
 // so the circuit breaker and the request metrics with the label connection see the shipper's writes (storage.md R-STOR-059).
 // The writer uses the runtime credential, which is why it can be asked to rewrite an object but never to delete one.
 type ConnectionStore struct {
-	objects  blob.ObjectStore
+	objects  object.Store
 	checksum string
 }
 
@@ -28,20 +28,20 @@ var _ journal.Store = (*ConnectionStore)(nil)
 
 // NewConnectionStore wraps a connection's client; payloadChecksum is the connection's payload_checksum (sha256, md5 or none),
 // which every write carries for the store to verify (R-STOR-006).
-func NewConnectionStore(objects blob.ObjectStore, payloadChecksum string) *ConnectionStore {
+func NewConnectionStore(objects object.Store, payloadChecksum string) *ConnectionStore {
 	return &ConnectionStore{objects: objects, checksum: payloadChecksum}
 }
 
 // Put writes an object. The same key with the same bytes is harmless.
 func (s *ConnectionStore) Put(ctx context.Context, key string, body []byte) error {
-	var sum blob.Checksum
+	var sum object.Checksum
 	switch s.checksum {
 	case "sha256":
 		h := sha256.Sum256(body)
-		sum = blob.Checksum{Algorithm: "sha256", Value: h[:]}
+		sum = object.Checksum{Algorithm: "sha256", Value: h[:]}
 	case "md5":
 		h := md5.Sum(body) //nolint:gosec // the store's payload checksum
-		sum = blob.Checksum{Algorithm: "md5", Value: h[:]}
+		sum = object.Checksum{Algorithm: "md5", Value: h[:]}
 	}
 	return s.objects.Put(ctx, key, bytes.NewReader(body), int64(len(body)), sum, nil)
 }
@@ -50,7 +50,7 @@ func (s *ConnectionStore) Put(ctx context.Context, key string, body []byte) erro
 func (s *ConnectionStore) List(ctx context.Context, prefix string, fn func(key string) error) error {
 	token := ""
 	for {
-		page, err := s.objects.List(ctx, prefix, blob.ListOptions{Token: token})
+		page, err := s.objects.List(ctx, prefix, object.ListOptions{Token: token})
 		if err != nil {
 			return err
 		}

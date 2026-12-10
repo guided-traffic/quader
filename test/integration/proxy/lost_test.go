@@ -12,7 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/blob"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/proxy"
@@ -184,8 +184,8 @@ func TestR_REPO_025_ALostDocumentBesideANegativeEntryIs503NotTheNegative404(t *t
 	// A 404 of a flight that did not see the stored entry (no cross-replica lock while Valkey is unavailable, R-REPO-026)
 	// leaves a negative entry beside an entry that is not marked gone: negative entries are never removed by a fill.
 	ctx := context.Background()
-	if err := cluster.NewNegativeStore(a.vk).Record(ctx, rem.ID(), cluster.NewFlightKey(rem.ID(), path, ""),
-		cluster.NegativeEntry{Status: http.StatusNotFound, SentAt: time.Now()}, time.Hour); err != nil {
+	if err := kv.NewNegativeStore(a.vk).Record(ctx, rem.ID(), kv.NewFlightKey(rem.ID(), path, ""),
+		kv.NegativeEntry{Status: http.StatusNotFound, SentAt: time.Now()}, time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	e.loseObject(e.entryDigest("lost-negative", path))

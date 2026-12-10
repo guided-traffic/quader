@@ -28,6 +28,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -50,7 +51,7 @@ type install struct {
 	repo   int64
 
 	s3cfg  config.StorageS3
-	obj    blob.ObjectStore
+	obj    object.Store
 	client *s3.Client
 	prefix string
 

@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -45,7 +46,7 @@ func (s *Server) filesAccess(r *http.Request, repoKey qname.Repo) (files.Caller,
 	}
 	return files.Caller{
 		Access: acc, Subject: acc.Subject,
-		Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: auditSource(r),
+		Actor: edge.ActorFrom(httpcaller.PrincipalFrom(ctx)), Source: auditSource(r),
 	}, acc, nil
 }
 

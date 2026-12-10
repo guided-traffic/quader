@@ -17,15 +17,15 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/ci/reason"
 	"github.com/guided-traffic/quader/internal/ci/subject"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
-// RateLimiter is one of the exchange's cluster limiters (R-CI-021): *cluster.Limiter.
+// RateLimiter is one of the exchange's cluster limiters (R-CI-021): *kv.Limiter.
 type RateLimiter interface {
-	Take(ctx context.Context, bucket string) cluster.Verdict
+	Take(ctx context.Context, bucket string) kv.Verdict
 }
 
 // TokenIssuer issues the token row in the exchange's transaction: *token.Service (work package W5).
@@ -158,7 +158,7 @@ func (s *ExchangeService) isExempt(addr string) bool {
 	return false
 }
 
-func retryAfter(v cluster.Verdict) time.Duration {
+func retryAfter(v kv.Verdict) time.Duration {
 	if v.RetryAfter <= 0 {
 		return time.Second
 	}

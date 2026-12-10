@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
@@ -29,7 +30,7 @@ import (
 type testAccess struct{}
 
 func (testAccess) Require(ctx context.Context, permission string) error {
-	p := httpserver.PrincipalFrom(ctx)
+	p := caller.PrincipalFrom(ctx)
 	if p.Anonymous {
 		return errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "credentials required", errs.WithChallenge("Bearer"))
 	}
@@ -45,10 +46,10 @@ func (testAccess) Require(ctx context.Context, permission string) error {
 
 // testAuth reads the caller from headers: X-Test-Principal is "<uuid>[:<token id>]",
 // X-Test-Caps the comma-separated capabilities. No header is an anonymous caller.
-func testAuth(r *http.Request) (httpserver.Principal, error) {
+func testAuth(r *http.Request) (caller.Principal, error) {
 	id, _, _ := strings.Cut(r.Header.Get("X-Test-Principal"), ":")
 	if id == "" {
-		return httpserver.AnonymousPrincipal(), nil
+		return caller.AnonymousPrincipal(), nil
 	}
 	token := id
 	if _, t, ok := strings.Cut(r.Header.Get("X-Test-Principal"), ":"); ok {
@@ -58,9 +59,9 @@ func testAuth(r *http.Request) (httpserver.Principal, error) {
 	if c := r.Header.Get("X-Test-Caps"); c != "" {
 		caps = strings.Split(c, ",")
 	}
-	return httpserver.Principal{
-		ID: id, Name: "user-" + id[:8], Kind: httpserver.KindUser,
-		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: token, Scope: &scope.Scope{Inherit: true, System: caps}},
+	return caller.Principal{
+		ID: id, Name: "user-" + id[:8], Kind: caller.KindUser,
+		Credential: caller.Credential{Method: caller.MethodBearer, TokenID: token, Scope: &scope.Scope{Inherit: true, System: caps}},
 	}, nil
 }
 
@@ -96,7 +97,7 @@ func (e *env) serveComponent(db *postgres.DB, repos v1.RepositoryServices) *node
 		t.Fatal(err)
 	}
 	chain := httpserver.Chain{
-		Router: router, Resolver: res, Authenticate: testAuth, Replica: "component", ReplicaHeader: httpserver.ReplicaAlways,
+		Router: router, Resolver: res, Authenticate: caller.Stage(testAuth), Replica: "component", ReplicaHeader: httpserver.ReplicaAlways,
 	}.Handler()
 	srv := httptest.NewServer(e.stack.Validator().Handler(t, chain))
 	t.Cleanup(srv.Close)

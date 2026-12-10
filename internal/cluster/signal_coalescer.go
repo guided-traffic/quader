@@ -10,6 +10,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -20,7 +21,7 @@ import (
 type SignalHandler func(payloads []string, coarse bool)
 
 // maxSignalPayloads and the 1 KiB cap bound a batch (R-ARCH-018).
-const signalBodyLimit = MaxValueSize - 64
+const signalBodyLimit = kv.MaxValueSize - 64
 
 // Signals is the post-commit signal path of R-ARCH-018 for the signal areas.
 // A rollback never reaches it, because publication is an After hook of the
@@ -125,7 +126,7 @@ func (s *Signals) Subscribe(ctx context.Context, area string, h SignalHandler) (
 		ch, err := s.bus.channel(sigChannels, area)
 		if err == nil {
 			var c func()
-			c, err = s.bus.subscribe(ctx, ch, func(m Message) { s.receive(area, m.Payload) })
+			c, err = s.bus.subscribe(ctx, ch, func(m kv.Message) { s.receive(area, m.Payload) })
 			if err == nil {
 				s.mu.Lock()
 				a.cancel = c
@@ -235,7 +236,7 @@ func (s *Signals) flush(a *signalArea) {
 	if s.bus == nil || !s.bus.Available() {
 		s.m.dropped.WithLabelValues(a.name).Inc()
 		if s.bus != nil {
-			s.bus.CountDegraded(MechanismSignal)
+			s.bus.CountDegraded(kv.MechanismSignal)
 		}
 		return
 	}
@@ -256,7 +257,7 @@ func (s *Signals) flush(a *signalArea) {
 		defer cancel()
 		if err := s.bus.publish(ctx, ch, body); err != nil {
 			s.m.dropped.WithLabelValues(a.name).Inc()
-			s.bus.CountDegraded(MechanismSignal)
+			s.bus.CountDegraded(kv.MechanismSignal)
 			return
 		}
 		s.m.published.WithLabelValues(a.name).Inc()

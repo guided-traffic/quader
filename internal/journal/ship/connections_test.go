@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // TestR_STOR_059_TheJournalGoesToEveryConnection ships over two in-memory stores through the connection store (unit, about
@@ -16,7 +16,7 @@ func TestR_STOR_059_TheJournalGoesToEveryConnection(t *testing.T) {
 	down := errors.New("connection down")
 	second.SetFault(func(op, _ string) error {
 		if op == "put" {
-			return &blob.StoreError{Op: op, Kind: blob.KindTransient, Err: down}
+			return &object.StoreError{Op: op, Kind: object.KindTransient, Err: down}
 		}
 		return nil
 	})

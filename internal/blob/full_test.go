@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 )
 
@@ -21,7 +22,7 @@ func TestR_STOR_036_AFullStoreAnswers507AndKeepsItsCircuitClosed(t *testing.T) {
 	}
 	x.a.SetFault(func(op, key string) error {
 		if op == "put" {
-			return &blob.StoreError{Op: "PutObject", Key: key, Code: "XMinioStorageFull", Status: 507, Kind: blob.KindFull}
+			return &object.StoreError{Op: "PutObject", Key: key, Code: "XMinioStorageFull", Status: 507, Kind: object.KindFull}
 		}
 		return nil
 	})
@@ -42,7 +43,7 @@ func TestR_STOR_036_AFullStoreAnswers507AndKeepsItsCircuitClosed(t *testing.T) {
 	if got, err := x.read(d, int64(len(stored))); err != nil || !bytes.Equal(got, stored) {
 		t.Fatalf("a read of the full connection: %v", err)
 	}
-	if code := blob.FailureCode(&blob.StoreError{Status: 403, Code: "QuotaExceeded", Kind: blob.KindFull}); code != blob.CodeStoreFull {
+	if code := blob.FailureCode(&object.StoreError{Status: 403, Code: "QuotaExceeded", Kind: object.KindFull}); code != blob.CodeStoreFull {
 		t.Fatalf("FailureCode of a full store: %q", code)
 	}
 }

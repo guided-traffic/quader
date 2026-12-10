@@ -12,7 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/token"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -311,12 +311,12 @@ type technicalIssuer struct {
 }
 
 func (s *Server) technicalIssuer(ctx context.Context, a accountRoute) (technicalIssuer, error) {
-	p := httpserver.PrincipalFrom(ctx)
+	p := httpcaller.PrincipalFrom(ctx)
 	var out technicalIssuer
 	if err := refuseExternalIssuer(ctx); err != nil {
 		return out, err
 	}
-	out.derived = p.Kind == httpserver.KindServiceAccount && p.Name == a.stored() && tokenAuthenticated(p)
+	out.derived = p.Kind == httpcaller.KindServiceAccount && p.Name == a.stored() && tokenAuthenticated(p)
 	admin, err := s.holds(ctx, "role:admin")
 	if err != nil {
 		return out, err
@@ -350,7 +350,7 @@ func (s *Server) secretRequest(r *http.Request, is technicalIssuer, ttl token.TT
 	}
 	return token.CreateRequest{
 		Caller: s.caller(r), Scope: scope, TTL: ttl, SelfRotatable: selfRotatable != nil && *selfRotatable,
-		Via: via(httpserver.PrincipalFrom(r.Context())), Admin: is.admin && !is.derived, Parent: is.parent,
+		Via: via(httpcaller.PrincipalFrom(r.Context())), Admin: is.admin && !is.derived, Parent: is.parent,
 		Delegated: is.owner && !is.admin && !is.derived,
 	}, err
 }

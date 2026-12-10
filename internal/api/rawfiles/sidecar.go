@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/sidecar"
@@ -18,7 +19,7 @@ import (
 // carries no content address of its own: a Bastion passes it through (R-BAS-058), and no download counts (R-STOR-015).
 func serveSidecar(w http.ResponseWriter, r *http.Request, res files.Resolved) {
 	body := files.SidecarBody(res)
-	cw := httpserver.ContentWriterFor(w, r, httpserver.ContentDocument, "")
+	cw := caller.ContentWriterFor(w, r, httpserver.ContentDocument, "")
 	cw.Header().Set("Content-Type", sidecar.ContentType)
 	cw.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	cw.Header().Set("Cache-Control", edge.CacheControl(r))

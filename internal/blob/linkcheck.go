@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // The link check of a connection (storage.md R-STOR-074, Q-STOR-294, Q-STOR-346): a probe object below <prefix>/_probe/, a link
@@ -35,7 +37,7 @@ type Fetcher interface {
 
 // FetcherOf is the fetcher of a store's links: what its Fetcher method gives (a [Guard] forwards its store's), the HTTP client of an
 // S3 adapter, or the store itself when it answers its links; nil for none.
-func FetcherOf(s ObjectStore) Fetcher {
+func FetcherOf(s object.Store) Fetcher {
 	switch f := s.(type) {
 	case interface{ Fetcher() Fetcher }:
 		return f.Fetcher()
@@ -80,7 +82,7 @@ func (r LinkCheck) Passed() bool { return r.Ran && r.Works && r.Overrides }
 // CheckLink runs the link check against a store: it writes a probe object named after replica below the prefix's _probe/,
 // signs a link to it with the three overrides against the store's own endpoint, fetches it with f, and deletes the probe. A
 // failure to write or sign the probe, or no fetcher, leaves Ran false; what the link's answer shows sets the two parts.
-func CheckLink(ctx context.Context, s ObjectStore, f Fetcher, prefix, replica string) LinkCheck {
+func CheckLink(ctx context.Context, s object.Store, f Fetcher, prefix, replica string) LinkCheck {
 	e := &ConformanceEnv{Store: s, Opts: ConformanceOptions{Prefix: prefix, Replica: replica}}
 	defer e.cleanup(ctx)
 	r, _ := linkCheck(ctx, e, f)
@@ -98,7 +100,7 @@ func linkCheck(ctx context.Context, e *ConformanceEnv, f Fetcher) (LinkCheck, er
 	if err := putBytes(ctx, e.Store, key, data); err != nil {
 		return r, fmt.Errorf("write the probe: %w", err)
 	}
-	link, err := e.Store.Presign(ctx, key, PresignOptions{
+	link, err := e.Store.Presign(ctx, key, object.PresignOptions{
 		Life: linkProbeLife, ContentType: linkProbeContentType, ContentDisposition: linkProbeDisposition, CacheControl: linkProbeCache,
 	})
 	if err != nil {

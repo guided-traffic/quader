@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -78,7 +79,7 @@ func (k storeKeys) Lookup(context.Context, string) blobcrypt.KeyLookup {
 
 // sentStore keeps the bytes of every Put and UploadPart below the staging area, to look for plaintext in them.
 type sentStore struct {
-	blob.ObjectStore
+	object.Store
 	mu   sync.Mutex
 	sent [][]byte
 }
@@ -98,18 +99,18 @@ func (s *sentStore) keep(key string, body io.ReadSeeker) error {
 	return err
 }
 
-func (s *sentStore) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum blob.Checksum, md blob.Metadata) error {
+func (s *sentStore) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum object.Checksum, md object.Metadata) error {
 	if err := s.keep(key, body); err != nil {
 		return err
 	}
-	return s.ObjectStore.Put(ctx, key, body, size, sum, md)
+	return s.Store.Put(ctx, key, body, size, sum, md)
 }
 
-func (s *sentStore) UploadPart(ctx context.Context, key, id string, n int, body io.ReadSeeker, size int64, sum blob.Checksum) (blob.Part, error) {
+func (s *sentStore) UploadPart(ctx context.Context, key, id string, n int, body io.ReadSeeker, size int64, sum object.Checksum) (object.Part, error) {
 	if err := s.keep(key, body); err != nil {
-		return blob.Part{}, err
+		return object.Part{}, err
 	}
-	return s.ObjectStore.UploadPart(ctx, key, id, n, body, size, sum)
+	return s.Store.UploadPart(ctx, key, id, n, body, size, sum)
 }
 
 type sealedSessions struct {
@@ -134,7 +135,7 @@ func newSealedSessions(t *testing.T, caps blob.Capabilities) *sealedSessions {
 	}
 	x := &sealedSessions{fixture: f, archive: blobtest.New(), blobs: newBlobRows(), ring: &fakeRing{keys: map[string][]byte{}}}
 	x.archive.MinPartSize = 0
-	x.sent = &sentStore{ObjectStore: x.archive}
+	x.sent = &sentStore{Store: x.archive}
 	plain := blobtest.New()
 	var err error
 	if x.conns, err = blob.NewConnections(blob.NewConnection(f.cfg.Connections[0], x.sent), blob.NewConnection(f.cfg.Connections[1], plain)); err != nil {

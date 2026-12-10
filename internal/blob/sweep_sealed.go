@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // The orphan sweep on an encrypted connection (R-STOR-087, Q-STOR-314): an object whose name has a copy row is checked as on a plain
@@ -135,7 +136,7 @@ func (s *sweep) place(ctx context.Context, conn *Connection, items []listed, res
 	for _, it := range items {
 		info, err := conn.Objects().Head(ctx, it.o.Key)
 		switch {
-		case errors.Is(err, ErrNotFound):
+		case errors.Is(err, object.ErrNotFound):
 			continue
 		case err != nil:
 			s.res.Errors++
@@ -158,7 +159,7 @@ func (s *sweep) place(ctx context.Context, conn *Connection, items []listed, res
 
 // placeOne opens the record of one object (info is its HeadObject) and checks its name against the digest the wrap binds. ok is false
 // for an object that cannot be placed; err is a failure that says nothing about the object (the database behind the key lookup).
-func (s *sweep) placeOne(ctx context.Context, conn *Connection, keys StorageKeys, it listed, info ObjectInfo) (listed, bool, error) {
+func (s *sweep) placeOne(ctx context.Context, conn *Connection, keys StorageKeys, it listed, info object.Info) (listed, bool, error) {
 	if keys == nil {
 		return it, false, errors.New("this replica holds no storage keys of the connection")
 	}

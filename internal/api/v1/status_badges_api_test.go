@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -460,8 +461,8 @@ func TestR_API_087_TheVersionMarksTheRepositoriesWhoseBadgeAnswers(t *testing.T)
 	ps := f.srv.o.Packages
 	ps.Scoper = readerScoper{badgeScoper{badgeScope{public: []string{"it/npm-pub", "it/files"}, hidden: "secret"}}, &asked}
 	f.srv.o.Packages = ps
-	reader := httpserver.Principal{Kind: httpserver.KindUser, ID: "u1", Name: "alice"}
-	ctx := httpserver.WithPrincipal(context.Background(), reader)
+	reader := httpcaller.Principal{Kind: httpcaller.KindUser, ID: "u1", Name: "alice"}
+	ctx := httpcaller.WithPrincipal(context.Background(), reader)
 	marks := func(name string) []bool {
 		t.Helper()
 		d := view.VersionDetail{Name: name, Version: "1.0.0", Repositories: []view.RepositoryEntry{

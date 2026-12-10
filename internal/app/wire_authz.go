@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/visibility"
 )
@@ -19,15 +20,15 @@ import (
 // order matters: a request with an invalid credential got its 401 from the stage
 // before the header is looked at, and an anonymous request ignores the header, so
 // an anonymous caller cannot probe the epoch.
-func withMinEpoch(next func(*http.Request) (httpserver.Principal, error)) func(*http.Request) (httpserver.Principal, error) {
-	return func(r *http.Request) (httpserver.Principal, error) {
+func withMinEpoch(next func(*http.Request) (caller.Principal, error)) func(*http.Request) (caller.Principal, error) {
+	return func(r *http.Request) (caller.Principal, error) {
 		p, err := next(r)
 		if err != nil || p.Anonymous {
 			return p, err
 		}
 		n, err := authz.ParseMinEpoch(r.Header.Get(authz.HeaderMinEpoch))
 		if err != nil {
-			return httpserver.Principal{}, err
+			return caller.Principal{}, err
 		}
 		p.MinEpoch = n
 		return p, nil

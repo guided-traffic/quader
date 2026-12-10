@@ -17,7 +17,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/backup"
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 var (
@@ -116,7 +116,7 @@ func (d *destination) objectsInBlobPrefix() int {
 	token := ""
 	c := d.blobClient()
 	for {
-		page, err := c.List(context.Background(), firstS3(d.cfg.Storage).Prefix+"/sha256/", blob.ListOptions{Token: token})
+		page, err := c.List(context.Background(), firstS3(d.cfg.Storage).Prefix+"/sha256/", object.ListOptions{Token: token})
 		if err != nil {
 			return count
 		}

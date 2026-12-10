@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/observability"
 )
@@ -167,7 +168,7 @@ func (a *App) startEndpoint(rt *endpointRuntime, router *httpserver.Router) erro
 		Trace: trace, TraceID: observabilityRequestID, AccessLog: reqLog,
 		OnRequest: label, MaxInFlight: rt.ep.MaxInFlight(), Resolver: resolver, Annotate: annotate,
 		Memory: a.memGuard, OnShed: func(reason string) { a.tele.metrics.RequestShed(rt.cfg.Name, reason) },
-		Authenticate: a.authenticate(rt), Bastion: bastion, Preflight: part[apiArea](a.parts).preflight, RateLimit: a.endpointStage(rt), Replica: a.id.Instance, ReplicaHeader: rt.ep.ReplicaHeader(),
+		Authenticate: caller.Stage(a.authenticate(rt)), Bastion: bastion, Preflight: part[apiArea](a.parts).preflight, RateLimit: a.endpointStage(rt), Replica: a.id.Instance, ReplicaHeader: rt.ep.ReplicaHeader(),
 		Draining:   a.health.Draining,
 		ExpectMark: blob.WithAwaitedBody,
 		HopMarks:   true,

@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -86,7 +87,7 @@ func TestR_STOR_109_AnOutageIsOneInterval(t *testing.T) {
 			blob.WithGuardConnection("archive"), blob.WithGuardClock(c.now), blob.WithGuardTransitions(rec.Circuit))
 		down := func() {
 			mem.SetFault(func(string, string) error {
-				return &blob.StoreError{Op: "HeadObject", Status: 503, Kind: blob.KindTransient}
+				return &object.StoreError{Op: "HeadObject", Status: 503, Kind: object.KindTransient}
 			})
 			for range 5 {
 				_, _ = g.Head(ctx, "k")
@@ -138,7 +139,7 @@ func TestR_STOR_109_AnOutageIsOneInterval(t *testing.T) {
 		mem := blobtest.New()
 		mem.SetFault(func(op, _ string) error {
 			if op == "list" {
-				return &blob.StoreError{Op: "ListObjectsV2", Status: 503, Kind: blob.KindTransient}
+				return &object.StoreError{Op: "ListObjectsV2", Status: 503, Kind: object.KindTransient}
 			}
 			return nil
 		})
@@ -166,7 +167,7 @@ func TestR_STOR_109_AnOutageIsOneInterval(t *testing.T) {
 		if err := rec.Start(ctx); err != nil {
 			t.Fatal(err)
 		}
-		rec.Circuit("archive", true, &blob.StoreError{Status: 0, Kind: blob.KindTransient, Err: context.DeadlineExceeded})
+		rec.Circuit("archive", true, &object.StoreError{Status: 0, Kind: object.KindTransient, Err: context.DeadlineExceeded})
 		c.add(5 * time.Minute)
 		if err := rec.Stop(ctx); err != nil {
 			t.Fatal(err)

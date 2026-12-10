@@ -18,8 +18,8 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/tables"
 	"github.com/guided-traffic/quader/internal/backup/target"
-	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -226,9 +226,9 @@ func (r *Restorer) classify(ctx context.Context, err error) error {
 		return backup.Fail(backup.ExitPrecondition, backup.CodeSchemaStepMismatch, err)
 	case errors.As(err, &mm):
 		return backup.Fail(backup.ExitPrecondition, backup.CodeKeyRingMismatch, err)
-	case postgres.IsUnavailable(err), blob.IsTransient(err), errors.Is(err, blob.ErrCircuitOpen):
+	case postgres.IsUnavailable(err), object.IsTransient(err), errors.Is(err, object.ErrCircuitOpen):
 		return backup.Fail(backup.ExitTemporary, backup.CodeTemporary, err)
-	case blob.IsConfig(err):
+	case object.IsConfig(err):
 		return backup.Fail(backup.ExitUsage, backup.CodeConfig, fmt.Errorf("the object store refuses the restore (check the credentials and the bucket): %w", err))
 	}
 	return err

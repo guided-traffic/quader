@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/observability/health"
 )
 
@@ -63,8 +63,8 @@ func TestValkeyReasonCodes(t *testing.T) {
 		return r.HealthReason()
 	}
 	t.Run("R-OPS-001 /readyz shows the client's own code, from the fixed vocabulary, never the text with addresses", func(t *testing.T) {
-		for _, code := range cluster.ReasonCodes() {
-			st := cluster.ValkeyStatus{ReasonCode: code, DegradedReason: "not connected: dial tcp 10.1.2.3:6379: i/o timeout"}
+		for _, code := range kv.ReasonCodes() {
+			st := kv.ValkeyStatus{ReasonCode: code, DegradedReason: "not connected: dial tcp 10.1.2.3:6379: i/o timeout"}
 			err := valkeyCheck(nil, st)
 			if got := reasonOf(err); got != string(code) {
 				t.Errorf("%s -> %q", code, got)
@@ -78,19 +78,19 @@ func TestValkeyReasonCodes(t *testing.T) {
 		}
 	})
 	t.Run("R-OPS-001 an available client passes", func(t *testing.T) {
-		if err := valkeyCheck(nil, cluster.ValkeyStatus{Available: true}); err != nil {
+		if err := valkeyCheck(nil, kv.ValkeyStatus{Available: true}); err != nil {
 			t.Fatal(err)
 		}
 	})
 	t.Run("R-OPS-001 R-HA-056 a start-up error with a rejected credential shows auth_failed and holds back readiness", func(t *testing.T) {
-		st := cluster.ValkeyStatus{ReasonCode: cluster.ReasonAuthFailed, DegradedReason: "not connected: WRONGPASS"}
+		st := kv.ValkeyStatus{ReasonCode: kv.ReasonAuthFailed, DegradedReason: "not connected: WRONGPASS"}
 		err := valkeyCheck(errors.New("WRONGPASS for 10.1.2.3:6379"), st)
 		if !health.IsConfigError(err) || reasonOf(err) != "auth_failed" {
 			t.Fatalf("config error = %v, reason = %q", health.IsConfigError(err), reasonOf(err))
 		}
 	})
 	t.Run("R-OPS-001 a start-up error without a code falls back to config_error", func(t *testing.T) {
-		err := valkeyCheck(errors.New("bad"), cluster.ValkeyStatus{})
+		err := valkeyCheck(errors.New("bad"), kv.ValkeyStatus{})
 		if reasonOf(err) != "config_error" {
 			t.Fatalf("reason = %q", reasonOf(err))
 		}

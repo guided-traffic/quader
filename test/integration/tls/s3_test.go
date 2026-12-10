@@ -15,8 +15,8 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/outbound"
@@ -61,7 +61,7 @@ func TestObjectStoreTLS(t *testing.T) {
 	put := func() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		return c.Put(ctx, key, bytes.NewReader([]byte("tls")), 3, blob.Checksum{}, nil)
+		return c.Put(ctx, key, bytes.NewReader([]byte("tls")), 3, object.Checksum{}, nil)
 	}
 	stack, err := os.ReadFile(testenv.CAFile(t))
 	if err != nil {
@@ -76,7 +76,7 @@ func TestObjectStoreTLS(t *testing.T) {
 			t.Fatal(err)
 		}
 		// The presigned URL verifies the same way through the client's own HTTP client.
-		link, err := c.Presign(context.Background(), key, blob.PresignOptions{Life: time.Minute})
+		link, err := c.Presign(context.Background(), key, object.PresignOptions{Life: time.Minute})
 		if err != nil {
 			t.Fatal(err)
 		}

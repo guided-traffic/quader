@@ -1,4 +1,4 @@
-// Package blobtest is an in-memory blob.ObjectStore with fault injection, for
+// Package blobtest is an in-memory object.Store with fault injection, for
 // the unit tests of the packages that use the blob store. It follows the
 // behaviour the conformance check asks of a real store (strong consistency,
 // atomic keys, multipart objects visible on completion only) and the rules of
@@ -20,18 +20,18 @@ import (
 	"sync"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	blobobject "github.com/guided-traffic/quader/internal/blob/object"
 )
 
 type object struct {
 	data     []byte
-	meta     blob.Metadata
+	meta     blobobject.Metadata
 	modified time.Time
 }
 
 type upload struct {
 	key       string
-	meta      blob.Metadata
+	meta      blobobject.Metadata
 	initiated time.Time
 	parts     map[int][]byte
 }
@@ -71,7 +71,7 @@ type Store struct {
 	bucket   string
 }
 
-var _ blob.ObjectStore = (*Store)(nil)
+var _ blobobject.Store = (*Store)(nil)
 
 // New returns an empty store.
 func New() *Store {
@@ -156,10 +156,10 @@ func (s *Store) enter(op, key string) error {
 }
 
 func badDigest(op, key string) error {
-	return &blob.StoreError{Op: op, Key: key, Code: "BadDigest", Status: 400, Kind: blob.KindOther}
+	return &blobobject.StoreError{Op: op, Key: key, Code: "BadDigest", Status: 400, Kind: blobobject.KindOther}
 }
 
-func checkSum(op, key string, data []byte, sum blob.Checksum) error {
+func checkSum(op, key string, data []byte, sum blobobject.Checksum) error {
 	switch sum.Algorithm {
 	case "sha256":
 		h := sha256.Sum256(data)
@@ -180,8 +180,8 @@ func etag(data []byte) string {
 	return `"` + hex.EncodeToString(h[:]) + `"`
 }
 
-// Put implements blob.ObjectStore.
-func (s *Store) Put(_ context.Context, key string, body io.ReadSeeker, size int64, sum blob.Checksum, md blob.Metadata) error {
+// Put implements object.Store.
+func (s *Store) Put(_ context.Context, key string, body io.ReadSeeker, size int64, sum blobobject.Checksum, md blobobject.Metadata) error {
 	if err := s.enter("put", key); err != nil {
 		return err
 	}
@@ -202,15 +202,15 @@ func (s *Store) Put(_ context.Context, key string, body io.ReadSeeker, size int6
 }
 
 // kept is the metadata a write keeps: none with DropMetadata. The caller holds the lock or the field does not change.
-func (s *Store) kept(md blob.Metadata) blob.Metadata {
+func (s *Store) kept(md blobobject.Metadata) blobobject.Metadata {
 	if s.DropMetadata {
 		return nil
 	}
 	return cloneMeta(md)
 }
 
-// CreateMultipart implements blob.ObjectStore.
-func (s *Store) CreateMultipart(_ context.Context, key, _ string, md blob.Metadata) (string, error) {
+// CreateMultipart implements object.Store.
+func (s *Store) CreateMultipart(_ context.Context, key, _ string, md blobobject.Metadata) (string, error) {
 	if err := s.enter("create_multipart", key); err != nil {
 		return "", err
 	}
@@ -222,33 +222,33 @@ func (s *Store) CreateMultipart(_ context.Context, key, _ string, md blob.Metada
 	return id, nil
 }
 
-// UploadPart implements blob.ObjectStore.
-func (s *Store) UploadPart(_ context.Context, key, id string, number int, body io.ReadSeeker, size int64, sum blob.Checksum) (blob.Part, error) {
+// UploadPart implements object.Store.
+func (s *Store) UploadPart(_ context.Context, key, id string, number int, body io.ReadSeeker, size int64, sum blobobject.Checksum) (blobobject.Part, error) {
 	if err := s.enter("upload_part", key); err != nil {
-		return blob.Part{}, err
+		return blobobject.Part{}, err
 	}
 	data, err := io.ReadAll(body)
 	if err != nil {
-		return blob.Part{}, err
+		return blobobject.Part{}, err
 	}
 	if int64(len(data)) != size {
-		return blob.Part{}, fmt.Errorf("part has %d bytes, declared %d", len(data), size)
+		return blobobject.Part{}, fmt.Errorf("part has %d bytes, declared %d", len(data), size)
 	}
 	if err := checkSum("UploadPart", key, data, sum); err != nil {
-		return blob.Part{}, err
+		return blobobject.Part{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	u, ok := s.uploads[id]
 	if !ok || u.key != key {
-		return blob.Part{}, &blob.StoreError{Op: "UploadPart", Key: key, Code: "NoSuchUpload", Status: 404, Kind: blob.KindOther}
+		return blobobject.Part{}, &blobobject.StoreError{Op: "UploadPart", Key: key, Code: "NoSuchUpload", Status: 404, Kind: blobobject.KindOther}
 	}
 	u.parts[number] = data
-	return blob.Part{Number: number, ETag: etag(data), Size: size}, nil
+	return blobobject.Part{Number: number, ETag: etag(data), Size: size}, nil
 }
 
-// CompleteMultipart implements blob.ObjectStore.
-func (s *Store) CompleteMultipart(_ context.Context, key, id string, parts []blob.Part) error {
+// CompleteMultipart implements object.Store.
+func (s *Store) CompleteMultipart(_ context.Context, key, id string, parts []blobobject.Part) error {
 	if err := s.enter("complete_multipart", key); err != nil {
 		return err
 	}
@@ -256,19 +256,19 @@ func (s *Store) CompleteMultipart(_ context.Context, key, id string, parts []blo
 	defer s.mu.Unlock()
 	u, ok := s.uploads[id]
 	if !ok || u.key != key {
-		return &blob.StoreError{Op: "CompleteMultipartUpload", Key: key, Code: "NoSuchUpload", Status: 404, Kind: blob.KindOther}
+		return &blobobject.StoreError{Op: "CompleteMultipartUpload", Key: key, Code: "NoSuchUpload", Status: 404, Kind: blobobject.KindOther}
 	}
 	var all []byte
 	for i, p := range parts {
 		if i > 0 && p.Number <= parts[i-1].Number {
-			return &blob.StoreError{Op: "CompleteMultipartUpload", Key: key, Code: "InvalidPartOrder", Status: 400, Kind: blob.KindOther}
+			return &blobobject.StoreError{Op: "CompleteMultipartUpload", Key: key, Code: "InvalidPartOrder", Status: 400, Kind: blobobject.KindOther}
 		}
 		data, ok := u.parts[p.Number]
 		if !ok || etag(data) != p.ETag {
-			return &blob.StoreError{Op: "CompleteMultipartUpload", Key: key, Code: "InvalidPart", Status: 400, Kind: blob.KindOther}
+			return &blobobject.StoreError{Op: "CompleteMultipartUpload", Key: key, Code: "InvalidPart", Status: 400, Kind: blobobject.KindOther}
 		}
 		if i < len(parts)-1 && len(data) < s.MinPartSize {
-			return &blob.StoreError{Op: "CompleteMultipartUpload", Key: key, Code: "EntityTooSmall", Status: 400, Kind: blob.KindOther}
+			return &blobobject.StoreError{Op: "CompleteMultipartUpload", Key: key, Code: "EntityTooSmall", Status: 400, Kind: blobobject.KindOther}
 		}
 		all = append(all, data...)
 	}
@@ -277,7 +277,7 @@ func (s *Store) CompleteMultipart(_ context.Context, key, id string, parts []blo
 	return nil
 }
 
-// AbortMultipart implements blob.ObjectStore.
+// AbortMultipart implements object.Store.
 func (s *Store) AbortMultipart(_ context.Context, key, id string) error {
 	if err := s.enter("abort_multipart", key); err != nil {
 		return err
@@ -288,8 +288,8 @@ func (s *Store) AbortMultipart(_ context.Context, key, id string) error {
 	return nil
 }
 
-// Copy implements blob.ObjectStore.
-func (s *Store) Copy(_ context.Context, srcKey, dstKey string, size int64, md blob.Metadata) error {
+// Copy implements object.Store.
+func (s *Store) Copy(_ context.Context, srcKey, dstKey string, size int64, md blobobject.Metadata) error {
 	if err := s.enter("copy", srcKey); err != nil {
 		return err
 	}
@@ -297,7 +297,7 @@ func (s *Store) Copy(_ context.Context, srcKey, dstKey string, size int64, md bl
 	defer s.mu.Unlock()
 	o, ok := s.objects[srcKey]
 	if !ok {
-		return blob.ErrNotFound
+		return blobobject.ErrNotFound
 	}
 	if size >= 0 && int64(len(o.data)) != size {
 		return fmt.Errorf("copy of %s: the object has %d bytes, declared %d", srcKey, len(o.data), size)
@@ -311,35 +311,35 @@ func (s *Store) Copy(_ context.Context, srcKey, dstKey string, size int64, md bl
 	return nil
 }
 
-// Head implements blob.ObjectStore.
-func (s *Store) Head(_ context.Context, key string) (blob.ObjectInfo, error) {
+// Head implements object.Store.
+func (s *Store) Head(_ context.Context, key string) (blobobject.Info, error) {
 	if err := s.enter("head", key); err != nil {
-		return blob.ObjectInfo{}, err
+		return blobobject.Info{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	o, ok := s.objects[key]
 	if !ok {
-		return blob.ObjectInfo{}, blob.ErrNotFound
+		return blobobject.Info{}, blobobject.ErrNotFound
 	}
-	return blob.ObjectInfo{
+	return blobobject.Info{
 		Key: key, Size: int64(len(o.data)), ETag: etag(o.data), LastModified: o.modified, Metadata: cloneMeta(o.meta),
 		SSE: s.SSE, SSEKMSKeyID: s.SSEKMSKeyID,
 	}, nil
 }
 
-// Get implements blob.ObjectStore.
-func (s *Store) Get(_ context.Context, key string, rng *blob.ByteRange) (io.ReadCloser, blob.ObjectInfo, error) {
+// Get implements object.Store.
+func (s *Store) Get(_ context.Context, key string, rng *blobobject.ByteRange) (io.ReadCloser, blobobject.Info, error) {
 	if err := s.enter("get", key); err != nil {
-		return nil, blob.ObjectInfo{}, err
+		return nil, blobobject.Info{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	o, ok := s.objects[key]
 	if !ok {
-		return nil, blob.ObjectInfo{}, blob.ErrNotFound
+		return nil, blobobject.Info{}, blobobject.ErrNotFound
 	}
-	info := blob.ObjectInfo{
+	info := blobobject.Info{
 		Key: key, Size: int64(len(o.data)), ETag: etag(o.data), LastModified: o.modified, Metadata: cloneMeta(o.meta),
 		SSE: s.SSE, SSEKMSKeyID: s.SSEKMSKeyID,
 	}
@@ -349,7 +349,7 @@ func (s *Store) Get(_ context.Context, key string, rng *blob.ByteRange) (io.Read
 	data := o.data
 	if rng != nil {
 		if rng.Offset >= int64(len(data)) {
-			return nil, info, &blob.StoreError{Op: "GetObject", Key: key, Code: "InvalidRange", Status: 416, Kind: blob.KindOther}
+			return nil, info, &blobobject.StoreError{Op: "GetObject", Key: key, Code: "InvalidRange", Status: 416, Kind: blobobject.KindOther}
 		}
 		end := int64(len(data))
 		if rng.Length >= 0 {
@@ -364,7 +364,7 @@ func (s *Store) Get(_ context.Context, key string, rng *blob.ByteRange) (io.Read
 	return body, info, nil
 }
 
-// Delete implements blob.ObjectStore.
+// Delete implements object.Store.
 func (s *Store) Delete(_ context.Context, key string) error {
 	if err := s.enter("delete", key); err != nil {
 		return err
@@ -375,13 +375,13 @@ func (s *Store) Delete(_ context.Context, key string) error {
 	return nil
 }
 
-// DeleteMany implements blob.ObjectStore.
-func (s *Store) DeleteMany(_ context.Context, keys []string) ([]blob.DeleteFailure, error) {
+// DeleteMany implements object.Store.
+func (s *Store) DeleteMany(_ context.Context, keys []string) ([]blobobject.DeleteFailure, error) {
 	if err := s.enter("delete_many", ""); err != nil {
 		return nil, err
 	}
 	if len(keys) > 1000 {
-		return nil, &blob.StoreError{Op: "DeleteObjects", Code: "MalformedXML", Status: 400, Kind: blob.KindOther}
+		return nil, &blobobject.StoreError{Op: "DeleteObjects", Code: "MalformedXML", Status: 400, Kind: blobobject.KindOther}
 	}
 	s.mu.Lock()
 	for _, k := range keys {
@@ -391,10 +391,10 @@ func (s *Store) DeleteMany(_ context.Context, keys []string) ([]blob.DeleteFailu
 	return nil, nil
 }
 
-// List implements blob.ObjectStore.
-func (s *Store) List(_ context.Context, prefix string, opts blob.ListOptions) (blob.ListPage, error) {
+// List implements object.Store.
+func (s *Store) List(_ context.Context, prefix string, opts blobobject.ListOptions) (blobobject.ListPage, error) {
 	if err := s.enter("list", prefix); err != nil {
-		return blob.ListPage{}, err
+		return blobobject.ListPage{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -409,7 +409,7 @@ func (s *Store) List(_ context.Context, prefix string, opts blob.ListOptions) (b
 	if limit <= 0 {
 		limit = 1000
 	}
-	var page blob.ListPage
+	var page blobobject.ListPage
 	seen := map[string]bool{}
 	for i, k := range keys {
 		if len(page.Objects)+len(page.Prefixes) >= limit {
@@ -427,35 +427,35 @@ func (s *Store) List(_ context.Context, prefix string, opts blob.ListOptions) (b
 			}
 		}
 		o := s.objects[k]
-		page.Objects = append(page.Objects, blob.ObjectInfo{Key: k, Size: int64(len(o.data)), ETag: etag(o.data), LastModified: o.modified})
+		page.Objects = append(page.Objects, blobobject.Info{Key: k, Size: int64(len(o.data)), ETag: etag(o.data), LastModified: o.modified})
 	}
 	return page, nil
 }
 
-// ListMultipart implements blob.ObjectStore.
-func (s *Store) ListMultipart(_ context.Context, prefix string) ([]blob.MultipartUpload, error) {
+// ListMultipart implements object.Store.
+func (s *Store) ListMultipart(_ context.Context, prefix string) ([]blobobject.MultipartUpload, error) {
 	if err := s.enter("list_multipart", prefix); err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var out []blob.MultipartUpload
+	var out []blobobject.MultipartUpload
 	for id, u := range s.uploads {
 		if strings.HasPrefix(u.key, prefix) {
-			out = append(out, blob.MultipartUpload{Key: u.key, UploadID: id, Initiated: u.initiated})
+			out = append(out, blobobject.MultipartUpload{Key: u.key, UploadID: id, Initiated: u.initiated})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].UploadID < out[j].UploadID })
 	return out, nil
 }
 
-var _ blob.MultipartPager = (*Store)(nil)
+var _ blobobject.MultipartPager = (*Store)(nil)
 
-// ListMultipartPage implements blob.MultipartPager: the uploads in order of key and id, max at a time.
-func (s *Store) ListMultipartPage(ctx context.Context, prefix string, after blob.MultipartMarker, max int) ([]blob.MultipartUpload, blob.MultipartMarker, error) {
+// ListMultipartPage implements object.MultipartPager: the uploads in order of key and id, max at a time.
+func (s *Store) ListMultipartPage(ctx context.Context, prefix string, after blobobject.MultipartMarker, max int) ([]blobobject.MultipartUpload, blobobject.MultipartMarker, error) {
 	all, err := s.ListMultipart(ctx, prefix)
 	if err != nil {
-		return nil, blob.MultipartMarker{}, err
+		return nil, blobobject.MultipartMarker{}, err
 	}
 	sort.Slice(all, func(i, j int) bool {
 		if all[i].Key != all[j].Key {
@@ -463,16 +463,16 @@ func (s *Store) ListMultipartPage(ctx context.Context, prefix string, after blob
 		}
 		return all[i].UploadID < all[j].UploadID
 	})
-	var out []blob.MultipartUpload
+	var out []blobobject.MultipartUpload
 	for _, u := range all {
 		if after.Key != "" && (u.Key < after.Key || (u.Key == after.Key && u.UploadID <= after.UploadID)) {
 			continue
 		}
 		if len(out) == max {
 			last := out[len(out)-1]
-			return out, blob.MultipartMarker{Key: last.Key, UploadID: last.UploadID}, nil
+			return out, blobobject.MultipartMarker{Key: last.Key, UploadID: last.UploadID}, nil
 		}
 		out = append(out, u)
 	}
-	return out, blob.MultipartMarker{}, nil
+	return out, blobobject.MultipartMarker{}, nil
 }

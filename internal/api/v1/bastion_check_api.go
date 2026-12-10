@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
@@ -79,7 +80,7 @@ func (s *Server) BastionCheck(w http.ResponseWriter, r *http.Request, _ gen.Bast
 	}
 	// The caller of a check is decided as a caller of a forward is: as the same caller at the main installation's own door
 	// (R-BAS-011, R-AUTHZ-030), within what the Bastion distributes (R-AUTHZ-043).
-	cctx := httpserver.WithBastion(httpserver.WithPrincipal(ctx, p), rec.BastionID)
+	cctx := httpcaller.WithBastion(httpcaller.WithPrincipal(ctx, p), rec.BastionID)
 	names := make([]qname.Repo, len(req.Repositories))
 	for i, text := range req.Repositories {
 		names[i], _ = qname.ParseRepo(text) // checkRequest has validated the text
@@ -112,7 +113,7 @@ func (s *Server) BastionCheck(w http.ResponseWriter, r *http.Request, _ gen.Bast
 // them and the next read is the conditional request, which stage 7 refuses. The look counts nothing (R-LIM-001). An anonymous
 // caller is not held here: its answers are every anonymous caller's (R-BAS-019), and its hits meet the Bastion's own budgets by
 // address (R-BAS-096).
-func (s *Server) checkHeld(ctx context.Context, subject iface.Subject, p httpserver.Principal, names []qname.Repo) (iface.Subject, bool) {
+func (s *Server) checkHeld(ctx context.Context, subject iface.Subject, p httpcaller.Principal, names []qname.Repo) (iface.Subject, bool) {
 	if subject.Kind != iface.SubjectToken || s.o.Bastion.Holds == nil {
 		return iface.Subject{}, false
 	}
@@ -154,7 +155,7 @@ func (s *Server) checkRequest(req iface.CheckRequest) (netip.Addr, error) {
 // stores is an error of the operation. A registry token is presented on a path below the registry root, the one
 // place the stage accepts it; its subject is the token it was issued for, with the registry token's own expiry
 // (R-BAS-052).
-func (s *Server) checkSubject(r *http.Request, req iface.CheckRequest, addr netip.Addr) (iface.Subject, httpserver.Principal, error) {
+func (s *Server) checkSubject(r *http.Request, req iface.CheckRequest, addr netip.Addr) (iface.Subject, httpcaller.Principal, error) {
 	cr := r.Clone(httpserver.WithClient(r.Context(), addr))
 	cr.Method, cr.URL.Path, cr.URL.RawPath, cr.URL.RawQuery = http.MethodGet, bastionCheckPath, "", ""
 	cr.Header, cr.Body = http.Header{}, http.NoBody

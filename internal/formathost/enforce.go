@@ -5,7 +5,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/vuln/enforce"
 )
@@ -38,7 +38,7 @@ func (h *Host) refuseImage(ctx context.Context, rq *formats.Request, repo format
 	}
 	return h.o.Enforce.GateImage(ctx, enforce.ImagePull{
 		Repo: r, Addressed: rq.Addressed().String(), Name: name, Digest: digest,
-		Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
+		Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 	})
 }
 

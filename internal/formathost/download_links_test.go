@@ -16,7 +16,8 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/blob/object"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/downloadlinks"
 	"github.com/guided-traffic/quader/internal/errs"
@@ -132,7 +133,7 @@ func (c *linkServe) serve() *httptest.ResponseRecorder {
 		Rules:    []limits.Rule{{ID: "r1", Place: limits.InstancePlace(), WhoKind: limits.WhoEvery, WhoRef: limits.EveryAnonymous, Profile: "p"}},
 		Settings: limits.Settings{Mode: c.mode, BlockSeconds: 900, Version: 1},
 	})
-	eng := limits.NewEngine(limits.Options{Store: cluster.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", LeaseTTL: time.Minute, Share: func() int { return 1 }})
+	eng := limits.NewEngine(limits.Options{Store: kv.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", LeaseTTL: time.Minute, Share: func() int { return 1 }})
 	caller := limits.Caller{Kind: limits.CallerAnonymous, Anonymous: true, Client: netip.MustParseAddr("198.51.100.30")}
 	ctx := context.Background()
 	if c.used {
@@ -215,7 +216,7 @@ func TestR_STOR_070_TheConditionsOfALink(t *testing.T) {
 		}},
 		{"an open circuit", downloadlinks.DeclinedConnection, func(c *linkServe) {
 			c.store.SetFault(func(string, string) error {
-				return &blob.StoreError{Op: "HeadObject", Kind: blob.KindTransient, Status: 503}
+				return &object.StoreError{Op: "HeadObject", Kind: object.KindTransient, Status: 503}
 			})
 			_, _ = c.conns.First().Objects().Head(context.Background(), "k")
 			c.store.SetFault(nil)

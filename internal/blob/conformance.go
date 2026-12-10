@@ -14,6 +14,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // This file is the object-store check of R-STOR-035, per connection. The startup check is what
@@ -42,17 +44,17 @@ type ConformanceOptions struct {
 type ConformancePeer struct {
 	ID     string
 	Prefix string
-	Store  ObjectStore
+	Store  object.Store
 }
 
 // ConformanceEnv is what a check works with.
 type ConformanceEnv struct {
-	Store ObjectStore
+	Store object.Store
 	Opts  ConformanceOptions
 	// created are the probe keys to delete when the check ends.
 	mu      sync.Mutex
 	created []string
-	uploads []MultipartUpload
+	uploads []object.MultipartUpload
 }
 
 // Key returns a new probe key; the check's cleanup deletes it.
@@ -131,24 +133,24 @@ func payload(n int) []byte {
 	return b
 }
 
-func putBytes(ctx context.Context, s ObjectStore, key string, data []byte) error {
-	return s.Put(ctx, key, bytes.NewReader(data), int64(len(data)), Checksum{}, nil)
+func putBytes(ctx context.Context, s object.Store, key string, data []byte) error {
+	return s.Put(ctx, key, bytes.NewReader(data), int64(len(data)), object.Checksum{}, nil)
 }
 
 // probeChecksum is the payload checksum of data in the algorithm of a connection's payload_checksum.
-func probeChecksum(algorithm string, data []byte) Checksum {
+func probeChecksum(algorithm string, data []byte) object.Checksum {
 	switch algorithm {
 	case "sha256":
 		h := sha256.Sum256(data)
-		return Checksum{Algorithm: "sha256", Value: h[:]}
+		return object.Checksum{Algorithm: "sha256", Value: h[:]}
 	case "md5":
 		h := md5.Sum(data) //nolint:gosec // Content-MD5, the payload checksum of a store without additional checksums
-		return Checksum{Algorithm: "md5", Value: h[:]}
+		return object.Checksum{Algorithm: "md5", Value: h[:]}
 	}
-	return Checksum{}
+	return object.Checksum{}
 }
 
-func readAll(ctx context.Context, s ObjectStore, key string, rng *ByteRange) ([]byte, error) {
+func readAll(ctx context.Context, s object.Store, key string, rng *object.ByteRange) ([]byte, error) {
 	body, _, err := s.Get(ctx, key, rng)
 	if err != nil {
 		return nil, err
@@ -157,15 +159,15 @@ func readAll(ctx context.Context, s ObjectStore, key string, rng *ByteRange) ([]
 	return io.ReadAll(body)
 }
 
-func wantMissing(ctx context.Context, s ObjectStore, key string) error {
-	if _, err := s.Head(ctx, key); !errors.Is(err, ErrNotFound) {
+func wantMissing(ctx context.Context, s object.Store, key string) error {
+	if _, err := s.Head(ctx, key); !errors.Is(err, object.ErrNotFound) {
 		return wrongAnswer("Head of a missing key", err)
 	}
 	body, _, err := s.Get(ctx, key, nil)
 	if err == nil {
 		_ = body.Close()
 	}
-	if !errors.Is(err, ErrNotFound) {
+	if !errors.Is(err, object.ErrNotFound) {
 		return wrongAnswer("Get of a missing key", err)
 	}
 	return nil
@@ -184,10 +186,10 @@ func wrongAnswer(what string, err error) error {
 	return fmt.Errorf("%s returned %w, want ErrNotFound", what, err)
 }
 
-func listHas(ctx context.Context, s ObjectStore, prefix, key string) (bool, error) {
+func listHas(ctx context.Context, s object.Store, prefix, key string) (bool, error) {
 	token := ""
 	for {
-		page, err := s.List(ctx, prefix, ListOptions{Token: token})
+		page, err := s.List(ctx, prefix, object.ListOptions{Token: token})
 		if err != nil {
 			return false, err
 		}
@@ -232,7 +234,7 @@ func ConformanceChecks() []ConformanceCheck {
 
 // RunConformance runs every check and returns one result each. A failed check
 // does not stop the others.
-func RunConformance(ctx context.Context, store ObjectStore, opts ConformanceOptions) []CheckResult {
+func RunConformance(ctx context.Context, store object.Store, opts ConformanceOptions) []CheckResult {
 	var out []CheckResult
 	for _, c := range ConformanceChecks() {
 		out = append(out, RunCheck(ctx, store, opts, c))
@@ -241,7 +243,7 @@ func RunConformance(ctx context.Context, store ObjectStore, opts ConformanceOpti
 }
 
 // RunCheck runs one check and removes what it created.
-func RunCheck(ctx context.Context, store ObjectStore, opts ConformanceOptions, c ConformanceCheck) CheckResult {
+func RunCheck(ctx context.Context, store object.Store, opts ConformanceOptions, c ConformanceCheck) CheckResult {
 	e := &ConformanceEnv{Store: store, Opts: opts}
 	defer e.cleanup(ctx)
 	start := time.Now()
@@ -267,7 +269,7 @@ func checkProbe(ctx context.Context, e *ConformanceEnv) error {
 // probe is the startup check: write, read back, compare, delete the probe
 // object (R-STOR-035). The key is <prefix>/_probe/<replica>. The write carries the connection's payload checksum, so a store
 // that refuses it fails here (checksumRefusal).
-func probe(ctx context.Context, s ObjectStore, prefix, replica, algorithm string) error {
+func probe(ctx context.Context, s object.Store, prefix, replica, algorithm string) error {
 	key := probePrefix(prefix) + replica
 	data := payload(1024)
 	if err := s.Put(ctx, key, bytes.NewReader(data), int64(len(data)), probeChecksum(algorithm, data), nil); err != nil {
@@ -297,7 +299,7 @@ func checkStartAfter(ctx context.Context, e *ConformanceEnv) error {
 			return err
 		}
 	}
-	page, err := e.Store.List(ctx, base, ListOptions{StartAfter: base + "-a"})
+	page, err := e.Store.List(ctx, base, object.ListOptions{StartAfter: base + "-a"})
 	if err != nil {
 		return fmt.Errorf("list: %w", err)
 	}
@@ -312,7 +314,7 @@ func checkStartAfter(ctx context.Context, e *ConformanceEnv) error {
 }
 
 func checkListKeyPrefix(ctx context.Context, e *ConformanceEnv) error {
-	if _, err := e.Store.List(ctx, KeyPrefix(e.Opts.Prefix), ListOptions{Max: 1}); err != nil {
+	if _, err := e.Store.List(ctx, KeyPrefix(e.Opts.Prefix), object.ListOptions{Max: 1}); err != nil {
 		return fmt.Errorf("list %s: %w", KeyPrefix(e.Opts.Prefix), err)
 	}
 	return nil
@@ -447,7 +449,7 @@ func checkRange(ctx context.Context, e *ConformanceEnv) error {
 	if err := putBytes(ctx, e.Store, key, data); err != nil {
 		return err
 	}
-	for _, r := range []ByteRange{{Offset: 0, Length: 1}, {Offset: 100, Length: 50}, {Offset: 900, Length: -1}, {Offset: 999, Length: 1}} {
+	for _, r := range []object.ByteRange{{Offset: 0, Length: 1}, {Offset: 100, Length: 50}, {Offset: 900, Length: -1}, {Offset: 999, Length: 1}} {
 		got, err := readAll(ctx, e.Store, key, &r)
 		if err != nil {
 			return fmt.Errorf("range %+v: %w", r, err)
@@ -490,7 +492,7 @@ func checkCopy(ctx context.Context, e *ConformanceEnv) error {
 	switch err := e.Store.Copy(ctx, e.Key("copy-missing"), dst, 1, nil); {
 	case err == nil:
 		return errors.New("copy of a missing source succeeded")
-	case !errors.Is(err, ErrNotFound):
+	case !errors.Is(err, object.ErrNotFound):
 		return fmt.Errorf("copy of a missing source is not reported as not found: %w", err)
 	}
 	return nil
@@ -506,19 +508,19 @@ func checkMultipart(ctx context.Context, e *ConformanceEnv) error {
 		return fmt.Errorf("create: %w", err)
 	}
 	e.mu.Lock()
-	e.uploads = append(e.uploads, MultipartUpload{Key: key, UploadID: id})
+	e.uploads = append(e.uploads, object.MultipartUpload{Key: key, UploadID: id})
 	e.mu.Unlock()
 	p1, p2 := payload(multipartPart), payload(1234)
-	var parts []Part
+	var parts []object.Part
 	for i, d := range [][]byte{p1, p2} {
-		p, err := e.Store.UploadPart(ctx, key, id, i+1, bytes.NewReader(d), int64(len(d)), Checksum{})
+		p, err := e.Store.UploadPart(ctx, key, id, i+1, bytes.NewReader(d), int64(len(d)), object.Checksum{})
 		if err != nil {
 			return fmt.Errorf("part %d: %w", i+1, err)
 		}
 		p.Number = i + 1
 		parts = append(parts, p)
 	}
-	if _, err := e.Store.Head(ctx, key); !errors.Is(err, ErrNotFound) {
+	if _, err := e.Store.Head(ctx, key); !errors.Is(err, object.ErrNotFound) {
 		return wrongAnswer("Head of the object before CompleteMultipartUpload", err)
 	}
 	ups, err := e.Store.ListMultipart(ctx, key)
@@ -565,25 +567,25 @@ func checkPartIdentity(ctx context.Context, e *ConformanceEnv) error {
 		return fmt.Errorf("create: %w", err)
 	}
 	e.mu.Lock()
-	e.uploads = append(e.uploads, MultipartUpload{Key: key, UploadID: id})
+	e.uploads = append(e.uploads, object.MultipartUpload{Key: key, UploadID: id})
 	e.mu.Unlock()
 	first, second := payload(1000), append(payload(999), 0xff)
-	pa, err := e.Store.UploadPart(ctx, key, id, 1, bytes.NewReader(first), int64(len(first)), Checksum{})
+	pa, err := e.Store.UploadPart(ctx, key, id, 1, bytes.NewReader(first), int64(len(first)), object.Checksum{})
 	if err != nil {
 		return fmt.Errorf("first upload of part 1: %w", err)
 	}
-	pb, err := e.Store.UploadPart(ctx, key, id, 1, bytes.NewReader(second), int64(len(second)), Checksum{})
+	pb, err := e.Store.UploadPart(ctx, key, id, 1, bytes.NewReader(second), int64(len(second)), object.Checksum{})
 	if err != nil {
 		return fmt.Errorf("second upload of part 1: %w", err)
 	}
 	if pa.ETag == pb.ETag {
 		return errors.New("two uploads of different bytes to one part number got the same ETag")
 	}
-	if err := e.Store.CompleteMultipart(ctx, key, id, []Part{{Number: 1, ETag: `"00000000000000000000000000000000"`, Size: 1000}}); err == nil {
+	if err := e.Store.CompleteMultipart(ctx, key, id, []object.Part{{Number: 1, ETag: `"00000000000000000000000000000000"`, Size: 1000}}); err == nil {
 		return errors.New("the store completed an upload that names an ETag it never issued (assumption A2: a part is the one that was named)")
 	}
-	if cerr := e.Store.CompleteMultipart(ctx, key, id, []Part{{Number: 1, ETag: pa.ETag, Size: pa.Size}}); cerr != nil {
-		var se *StoreError
+	if cerr := e.Store.CompleteMultipart(ctx, key, id, []object.Part{{Number: 1, ETag: pa.ETag, Size: pa.Size}}); cerr != nil {
+		var se *object.StoreError
 		if errors.As(cerr, &se) && (se.Code == "InvalidPart" || se.Code == "InvalidPartOrder") {
 			return nil // refused: the first upload was replaced, which is as safe as assembling it
 		}
@@ -606,14 +608,14 @@ func checkAbort(ctx context.Context, e *ConformanceEnv) error {
 		return fmt.Errorf("create: %w", err)
 	}
 	d := payload(multipartPart)
-	if _, err := e.Store.UploadPart(ctx, key, id, 1, bytes.NewReader(d), int64(len(d)), Checksum{}); err != nil {
+	if _, err := e.Store.UploadPart(ctx, key, id, 1, bytes.NewReader(d), int64(len(d)), object.Checksum{}); err != nil {
 		_ = e.Store.AbortMultipart(ctx, key, id)
 		return fmt.Errorf("part: %w", err)
 	}
 	if err := e.Store.AbortMultipart(ctx, key, id); err != nil {
 		return fmt.Errorf("abort: %w", err)
 	}
-	if _, err := e.Store.Head(ctx, key); !errors.Is(err, ErrNotFound) {
+	if _, err := e.Store.Head(ctx, key); !errors.Is(err, object.ErrNotFound) {
 		return wrongAnswer("Head of the object after the upload was aborted", err)
 	}
 	ups, err := e.Store.ListMultipart(ctx, key)
@@ -643,7 +645,7 @@ func checkDeleteMany(ctx context.Context, e *ConformanceEnv) error {
 		return fmt.Errorf("DeleteObjects did not delete %v", failed)
 	}
 	for _, k := range keys {
-		if _, err := e.Store.Head(ctx, k); !errors.Is(err, ErrNotFound) {
+		if _, err := e.Store.Head(ctx, k); !errors.Is(err, object.ErrNotFound) {
 			return wrongAnswer("Head of "+k+" after DeleteObjects", err)
 		}
 	}
@@ -666,16 +668,16 @@ func checkPresign(ctx context.Context, e *ConformanceEnv) error {
 // (R-STOR-035): write, read back, compare and delete <prefix>/_probe/<replica>,
 // then list <prefix>/sha256/ with one key, and the part-identity check of a multipart upload (a part number sent twice). It makes one attempt; the error is a
 // *StoreError for the store's answers.
-func StartupCheck(ctx context.Context, s ObjectStore, prefix, replica string) error {
+func StartupCheck(ctx context.Context, s object.Store, prefix, replica string) error {
 	return startupCheck(ctx, s, prefix, replica, "")
 }
 
 // startupCheck is StartupCheck whose probe write carries the payload checksum of algorithm.
-func startupCheck(ctx context.Context, s ObjectStore, prefix, replica, algorithm string) error {
+func startupCheck(ctx context.Context, s object.Store, prefix, replica, algorithm string) error {
 	if err := probe(ctx, s, prefix, replica, algorithm); err != nil {
 		return atStep(StepProbe, err)
 	}
-	if _, err := s.List(ctx, KeyPrefix(prefix), ListOptions{Max: 1}); err != nil {
+	if _, err := s.List(ctx, KeyPrefix(prefix), object.ListOptions{Max: 1}); err != nil {
 		return atStep(StepList, fmt.Errorf("list %s: %w", KeyPrefix(prefix), err))
 	}
 	// A store that assembles another upload's bytes for a part it was not asked for would store a stale writer's part under the digest of the
@@ -706,7 +708,7 @@ func WithAwaitBackoff(initial, max time.Duration) AwaitOption {
 // exponential backoff capped at 30 s for as long as it lasts, logged once per
 // minute; the replica stays not ready and does not exit, so a store outage does
 // not turn into a crash loop.
-func AwaitStartupCheck(ctx context.Context, s ObjectStore, prefix, replica string, log *slog.Logger, opts ...AwaitOption) error {
+func AwaitStartupCheck(ctx context.Context, s object.Store, prefix, replica string, log *slog.Logger, opts ...AwaitOption) error {
 	return await(ctx, func(ctx context.Context) error { return StartupCheck(ctx, s, prefix, replica) }, log, opts...)
 }
 
@@ -727,7 +729,7 @@ func await(ctx context.Context, check func(context.Context) error, log *slog.Log
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if !IsTransient(err) && !errors.Is(err, ErrCircuitOpen) {
+		if !object.IsTransient(err) && !errors.Is(err, object.ErrCircuitOpen) {
 			return err
 		}
 		if time.Since(lastLog) >= time.Minute {

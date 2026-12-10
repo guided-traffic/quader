@@ -28,6 +28,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	_ "github.com/guided-traffic/quader/internal/formats/all" // registers the OCI format, whose routes are mounted
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
@@ -174,17 +175,17 @@ func newMount(t *testing.T, matcher route.Matcher, skip string) *mount {
 			writeError(w, r, err)
 			return
 		}
-		p := httpserver.Principal{Kind: httpserver.KindUser, ID: res.Principal.ID, Name: res.Principal.Name, Anonymous: res.Anonymous}
+		p := caller.Principal{Kind: caller.KindUser, ID: res.Principal.ID, Name: res.Principal.Name, Anonymous: res.Anonymous}
 		if g := res.Credential.Registry; g != nil {
-			p.Credential.Registry = &httpserver.RegistryGrant{Catalog: g.Catalog}
+			p.Credential.Registry = &caller.RegistryGrant{Catalog: g.Catalog}
 			for _, en := range g.Entries {
-				p.Credential.Registry.Entries = append(p.Credential.Registry.Entries, httpserver.RegistryEntry{
+				p.Credential.Registry.Entries = append(p.Credential.Registry.Entries, caller.RegistryEntry{
 					Repo: en.Repo, Name: en.Name,
 					Pull: en.Actions.Has(registrytoken.Pull), Push: en.Actions.Has(registrytoken.Push), Delete: en.Actions.Has(registrytoken.Delete),
 				})
 			}
 		}
-		m.router.ServeHTTP(w, r.WithContext(httpserver.WithPrincipal(r.Context(), p)))
+		m.router.ServeHTTP(w, r.WithContext(caller.WithPrincipal(r.Context(), p)))
 	})
 	m.mint = func(g registrytoken.Grant) string {
 		now := time.Now().Truncate(time.Second)
@@ -287,7 +288,7 @@ func TestTheEnforcementPointThroughTheWholeHandler(t *testing.T) {
 	t.Run("a request without a registry token is the decision point's alone", func(t *testing.T) {
 		r := httptest.NewRequestWithContext(context.Background(), "DELETE", exampleBase+"app/manifests/1", nil)
 		w := httptest.NewRecorder()
-		m.router.ServeHTTP(w, r.WithContext(httpserver.WithPrincipal(r.Context(), httpserver.AnonymousPrincipal())))
+		m.router.ServeHTTP(w, r.WithContext(caller.WithPrincipal(r.Context(), caller.AnonymousPrincipal())))
 		if w.Code != 200 {
 			t.Fatalf("%d", w.Code)
 		}
@@ -428,16 +429,16 @@ func TestAlsoChecksTheMountsSourceActionByAction(t *testing.T) {
 	m := newMount(t, nil, "")
 	check := func(g registrytoken.Grant, source route.Target, a registrytoken.Actions) error {
 		r := httptest.NewRequestWithContext(context.Background(), "POST", exampleBase+"app/blobs/uploads/", nil)
-		hg := &httpserver.RegistryGrant{}
+		hg := &caller.RegistryGrant{}
 		for _, en := range g.Entries {
-			hg.Entries = append(hg.Entries, httpserver.RegistryEntry{
+			hg.Entries = append(hg.Entries, caller.RegistryEntry{
 				Repo: en.Repo, Name: en.Name,
 				Pull: en.Actions.Has(registrytoken.Pull), Push: en.Actions.Has(registrytoken.Push), Delete: en.Actions.Has(registrytoken.Delete),
 			})
 		}
-		p := httpserver.Principal{Kind: httpserver.KindUser, ID: alice.ID, Credential: httpserver.Credential{Registry: hg}}
+		p := caller.Principal{Kind: caller.KindUser, ID: alice.ID, Credential: caller.Credential{Registry: hg}}
 		ctx := httpserver.WithResolved(r.Context(), httpserver.RequestInfo{BaseURL: "https://quader.test"})
-		return m.enforcer.Also(r.WithContext(httpserver.WithPrincipal(ctx, p)), source, a)
+		return m.enforcer.Also(r.WithContext(caller.WithPrincipal(ctx, p)), source, a)
 	}
 	pushOnTarget := registrytoken.Grant{Entries: []registrytoken.Entry{{Repo: local, Name: "app", Actions: registrytoken.Push}}}
 	source := route.Target{Repo: hub, Image: "lib"}
@@ -470,15 +471,15 @@ func TestAlsoChecksTheMountsSourceActionByAction(t *testing.T) {
 // request's address and the caller's own token scope alone.
 func TestTheInsufficientScopeRefusalSaysMoreWithoutLeaking(t *testing.T) {
 	m := newMount(t, nil, "")
-	refusal := func(path string, sc *scope.Scope, typ httpserver.TokenType) string {
+	refusal := func(path string, sc *scope.Scope, typ caller.TokenType) string {
 		t.Helper()
 		r := httptest.NewRequestWithContext(context.Background(), "POST", path, nil)
-		p := httpserver.Principal{
-			Kind: httpserver.KindUser, ID: alice.ID,
-			Credential: httpserver.Credential{Registry: &httpserver.RegistryGrant{}, Scope: sc, TokenType: typ},
+		p := caller.Principal{
+			Kind: caller.KindUser, ID: alice.ID,
+			Credential: caller.Credential{Registry: &caller.RegistryGrant{}, Scope: sc, TokenType: typ},
 		}
 		ctx := httpserver.WithResolved(r.Context(), httpserver.RequestInfo{BaseURL: "https://quader.test"})
-		err := m.enforcer.Check(r.WithContext(httpserver.WithPrincipal(ctx, p)))
+		err := m.enforcer.Check(r.WithContext(caller.WithPrincipal(ctx, p)))
 		e, ok := errs.As(err)
 		if !ok || e.Code != errs.CodeOCIInsufficientScope {
 			t.Fatalf("no insufficient_scope refusal: %v", err)
@@ -486,7 +487,7 @@ func TestTheInsufficientScopeRefusalSaysMoreWithoutLeaking(t *testing.T) {
 		return e.Detail
 	}
 	t.Run("an authenticated token without administrator rights is told what the grant lacks and why", func(t *testing.T) {
-		got := refusal(exampleBase+"app/blobs/uploads/", &scope.Scope{Inherit: true}, httpserver.TokenPAT)
+		got := refusal(exampleBase+"app/blobs/uploads/", &scope.Scope{Inherit: true}, caller.TokenPAT)
 		for _, want := range []string{"does not grant repository:web/docker-local/app:push", "no administrator rights", "scope Administrator"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("the message lacks %q: %s", want, got)
@@ -496,12 +497,12 @@ func TestTheInsufficientScopeRefusalSaysMoreWithoutLeaking(t *testing.T) {
 	t.Run("a token with administrator rights, a restricted token and a CI token get no administrator advice", func(t *testing.T) {
 		for name, c := range map[string]struct {
 			sc  *scope.Scope
-			typ httpserver.TokenType
+			typ caller.TokenType
 		}{
-			"admin":      {&scope.Scope{Inherit: true, Admin: true}, httpserver.TokenPAT},
-			"restricted": {&scope.Scope{}, httpserver.TokenPAT},
-			"ci":         {&scope.Scope{Inherit: true}, httpserver.TokenCIT},
-			"none":       {nil, httpserver.TokenPAT},
+			"admin":      {&scope.Scope{Inherit: true, Admin: true}, caller.TokenPAT},
+			"restricted": {&scope.Scope{}, caller.TokenPAT},
+			"ci":         {&scope.Scope{Inherit: true}, caller.TokenCIT},
+			"none":       {nil, caller.TokenPAT},
 		} {
 			got := refusal(exampleBase+"app/blobs/uploads/", c.sc, c.typ)
 			if strings.Contains(got, "administrator") {
@@ -514,8 +515,8 @@ func TestTheInsufficientScopeRefusalSaysMoreWithoutLeaking(t *testing.T) {
 	})
 	t.Run("the text does not depend on the repository: only on the name the client sent", func(t *testing.T) {
 		sc := &scope.Scope{Inherit: true}
-		a := refusal("/v2/web/docker-local/app/blobs/uploads/", sc, httpserver.TokenPAT)
-		b := refusal("/v2/web/does-not-exist/app/blobs/uploads/", sc, httpserver.TokenPAT)
+		a := refusal("/v2/web/docker-local/app/blobs/uploads/", sc, caller.TokenPAT)
+		b := refusal("/v2/web/does-not-exist/app/blobs/uploads/", sc, caller.TokenPAT)
 		if strings.ReplaceAll(a, "docker-local", "X") != strings.ReplaceAll(b, "does-not-exist", "X") {
 			t.Fatalf("the two refusals differ beyond the name sent:\n%s\n%s", a, b)
 		}

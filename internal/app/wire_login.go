@@ -12,8 +12,9 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/oidc"
 	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/ci/account"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/outbound"
 )
 
@@ -81,7 +82,7 @@ func (a *App) wireLogin(ctx context.Context, in infra, id identityArea, ss sessi
 
 // takeLimiter adapts the cluster limiter in the take form (it counts every
 // request, admitted or not) to oidc.Limiter.
-type takeLimiter struct{ l *cluster.Limiter }
+type takeLimiter struct{ l *kv.Limiter }
 
 func (t takeLimiter) Allow(ctx context.Context, bucket string) (bool, time.Duration) {
 	v := t.l.Take(ctx, bucket)
@@ -103,5 +104,5 @@ func requestOrigin(r *http.Request) string {
 
 // eventSource is the source of an audit event (R-AUTH-041).
 func eventSource(r *http.Request) audit.Source {
-	return httpserver.SourceFrom(r.Context())
+	return caller.SourceFrom(r.Context())
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -98,11 +99,11 @@ func TestR_NUGET_012_TheDispatcherNamesTheRoutesThatTakeTheAPIKey(t *testing.T) 
 	router := httpserver.NewClientRouter()
 	d.Register(router)
 	var asked []bool
-	chain := httpserver.Chain{Router: router, Authenticate: func(r *http.Request) (httpserver.Principal, error) {
+	chain := httpserver.Chain{Router: router, Authenticate: caller.Stage(func(r *http.Request) (caller.Principal, error) {
 		// The stage's position: stage 6 of the chain, before the router.
 		asked = append(asked, d.APIKeyRoute(r))
-		return httpserver.AnonymousPrincipal(), nil
-	}}.Handler()
+		return caller.AnonymousPrincipal(), nil
+	})}.Handler()
 
 	for _, c := range []struct {
 		method, path string
@@ -166,10 +167,10 @@ func TestR_NUGET_012_AnEndpointWithoutThePackageSurfaceHasNoAPIKeyRoute(t *testi
 		var got []bool
 		router := httpserver.NewEndpointRouter(ep)
 		d.Register(router)
-		httpserver.Chain{Router: router, Endpoint: ep, Authenticate: func(r *http.Request) (httpserver.Principal, error) {
+		httpserver.Chain{Router: router, Endpoint: ep, Authenticate: caller.Stage(func(r *http.Request) (caller.Principal, error) {
 			got = append(got, d.APIKeyRoute(r))
-			return httpserver.AnonymousPrincipal(), nil
-		}}.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("PUT", "/api/keyed/it/local/package", nil))
+			return caller.AnonymousPrincipal(), nil
+		})}.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("PUT", "/api/keyed/it/local/package", nil))
 		if len(got) != 1 || got[0] != want {
 			t.Errorf("surface %s: APIKeyRoute %v, want %v", surface, got, want)
 		}

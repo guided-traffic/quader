@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -138,7 +139,7 @@ func (i ingestor) Link(ctx context.Context, rq *formats.Request, from formats.So
 	res, err := i.h.o.Items.CommitLinked(ctx, items.CommitSpec{
 		Repo: *rq.Repo, Path: c.Path, MediaType: c.MediaType,
 		Origin: items.OriginUpload, CreateOnly: c.CreateOnly, MayOverwrite: c.MayOverwrite,
-		Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
+		Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		Payload: &commitPayload{req: rq, inspection: c.Inspection, payload: c.Payload},
 		Extra: func(ctx context.Context, tx meta.Tx, _ items.Ref) error {
 			return st.record(ctx, tx, i.h.o.Decider, rq.Subject)
@@ -393,7 +394,7 @@ func (i ingestor) commit(ctx context.Context, rq *formats.Request, sp formats.Sp
 	res, err := i.h.o.Items.Commit(ctx, items.CommitSpec{
 		Repo: *rq.Repo, Path: c.Path, Spooled: s.s, MediaType: c.MediaType, Declared: s.expect, Companions: companions,
 		Origin: items.OriginUpload, CreateOnly: c.CreateOnly, MayOverwrite: c.MayOverwrite,
-		Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
+		Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		Payload: &commitPayload{req: rq, inspection: c.Inspection, payload: c.Payload},
 		Extra: func(ctx context.Context, tx meta.Tx, ref items.Ref) error {
 			if err := st.record(ctx, tx, i.h.o.Decider, rq.Subject); err != nil {
@@ -537,7 +538,7 @@ func (s itemStore) Serve(ctx context.Context, rq *formats.Request, w http.Respon
 		Buffer: s.h.o.DownloadBuffer,
 		Served: func() {
 			s.h.o.Items.Served(ctx, items.ServedEvent{
-				Item: row, Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx),
+				Item: row, Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx),
 				Endpoint: rq.Subject.Endpoint, CountStats: true, Unit: s.h.downloadUnit(rq, row.Path),
 			})
 		},
@@ -564,7 +565,7 @@ func (s itemStore) RecordDownload(ctx context.Context, rq *formats.Request, it f
 	}
 	bastionmain.NoteCounted(ctx)
 	s.h.o.Items.Served(ctx, items.ServedEvent{
-		Item: row, Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx),
+		Item: row, Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx),
 		Endpoint: rq.Subject.Endpoint, CountStats: true, Unit: s.h.downloadUnit(rq, row.Path),
 	})
 }

@@ -9,7 +9,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 func TestR_API_008_ParseRequirementForms(t *testing.T) {
@@ -121,7 +121,7 @@ func TestR_API_008_DecideActionAndRoleForms(t *testing.T) {
 	req.SetPathValue("key", "npm-internal")
 	req.SetPathValue("projectKey", "it")
 	withUser := func(r *http.Request) *http.Request {
-		return r.WithContext(httpserver.WithPrincipal(r.Context(), httpserver.Principal{Kind: httpserver.KindUser, ID: "u", Name: "alice"}))
+		return r.WithContext(httpcaller.WithPrincipal(r.Context(), httpcaller.Principal{Kind: httpcaller.KindUser, ID: "u", Name: "alice"}))
 	}
 	t.Run("R-API-008 the action form builds the coordinate from the request", func(t *testing.T) {
 		acc := &actionAccess{}

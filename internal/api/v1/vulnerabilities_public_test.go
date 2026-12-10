@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -26,7 +27,7 @@ import (
 
 // vulnServer serves the vulnerability operations to the caller authn produces (nil is anonymous), with public content or without, on a
 // replica that has not wired the scanning.
-func vulnServer(t *testing.T, authn func(*http.Request) (httpserver.Principal, error), anonymous bool) http.Handler {
+func vulnServer(t *testing.T, authn func(*http.Request) (httpcaller.Principal, error), anonymous bool) http.Handler {
 	t.Helper()
 	router := httpserver.NewClientRouter()
 	New(Options{
@@ -38,7 +39,7 @@ func vulnServer(t *testing.T, authn func(*http.Request) (httpserver.Principal, e
 	if err != nil {
 		t.Fatal(err)
 	}
-	return httpserver.Chain{Router: router, Resolver: res, Authenticate: authn, Replica: "r", ReplicaHeader: httpserver.ReplicaAuthenticated}.Handler()
+	return httpserver.Chain{Router: router, Resolver: res, Authenticate: httpcaller.Stage(authn), Replica: "r", ReplicaHeader: httpserver.ReplicaAuthenticated}.Handler()
 }
 
 // TestR_VULN_019_TheThreePublicReadsPassTheAnonymousGateFirst: the vulnerabilities of a version and of a package and the advisory page
@@ -212,7 +213,7 @@ func advisoryServer(t *testing.T, db *advisoryDB, reads ...string) http.Handler 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return httpserver.Chain{Router: router, Resolver: res, Authenticate: authed, Replica: "r", ReplicaHeader: httpserver.ReplicaAuthenticated}.Handler()
+	return httpserver.Chain{Router: router, Resolver: res, Authenticate: httpcaller.Stage(authed), Replica: "r", ReplicaHeader: httpserver.ReplicaAuthenticated}.Handler()
 }
 
 // TestR_VULN_019_AnAdvisoryExistsForASignedInCallerOnlyWhereItNamesAFindingTheCallerReads: an advisory of images is stored as a scan

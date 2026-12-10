@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/scope"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // The browser login of command-line tools (identity-and-authentication.md R-AUTH-034, R-AUTH-036): the device grant of RFC 8628 and
@@ -94,7 +95,7 @@ func (s *Server) ExchangeDeviceCode(w http.ResponseWriter, r *http.Request) {
 		}, 0)
 		return
 	}
-	tok, err := svc.PollDevice(r.Context(), form.Get("device_code"), httpserver.SourceFrom(r.Context()))
+	tok, err := svc.PollDevice(r.Context(), form.Get("device_code"), httpcaller.SourceFrom(r.Context()))
 	if err != nil {
 		s.deviceFailure(w, r, err)
 		return
@@ -168,12 +169,12 @@ func writeDevice(w http.ResponseWriter, status int, v any) {
 
 // approver is the UI session of the request as the approver of a login, or 403 session_required for any other credential.
 func (s *Server) approver(r *http.Request) (clilogin.Approver, error) {
-	p := httpserver.PrincipalFrom(r.Context())
-	if p.Credential.Method != httpserver.MethodSession || p.Credential.SessionID == "" {
+	p := httpcaller.PrincipalFrom(r.Context())
+	if p.Credential.Method != httpcaller.MethodSession || p.Credential.SessionID == "" {
 		return clilogin.Approver{}, errs.E(errs.Forbidden, errs.CodeSessionRequired,
 			"A command-line login is approved in a signed-in browser session: the token it mints belongs to the person in the browser.")
 	}
-	return clilogin.Approver{Caller: s.caller(r), ID: p.ID, BreakGlass: p.Kind == httpserver.KindBreakGlass}, nil
+	return clilogin.Approver{Caller: s.caller(r), ID: p.ID, BreakGlass: p.Kind == httpcaller.KindBreakGlass}, nil
 }
 
 // GetCliLogin implements GET /api/v1/auth/cli-logins/{publicId}.

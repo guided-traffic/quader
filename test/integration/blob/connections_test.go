@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -114,7 +115,7 @@ func TestR_STOR_051_AConnectionsLifeAndItsFixedProperties(t *testing.T) {
 		if err != nil {
 			t.Fatalf("a replica without the connection that holds the only copy did not start: %v", err)
 		}
-		if _, err := without.Open(ctx, d, int64(len(data)), blob.OpenOptions{}); !errors.Is(err, blob.ErrNotFound) {
+		if _, err := without.Open(ctx, d, int64(len(data)), blob.OpenOptions{}); !errors.Is(err, object.ErrNotFound) {
 			t.Fatalf("the blob only archive holds: %v, want content_unavailable", err)
 		}
 		var status string

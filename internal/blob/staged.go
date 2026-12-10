@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // The staging area of the multi-request upload sessions (R-STOR-011): every object of a session lives below
@@ -50,7 +52,7 @@ var ErrStagingGone = errors.New("the staging object of the upload is gone")
 
 // IsNoSuchUpload reports that the object store does not know the multipart upload: it was completed or aborted already.
 func IsNoSuchUpload(err error) bool {
-	var se *StoreError
+	var se *object.StoreError
 	return errors.As(err, &se) && se.Code == "NoSuchUpload"
 }
 
@@ -131,7 +133,7 @@ func (s *Store) putStaged(ctx context.Context, sp *Spooled) ([]copyWrite, error)
 func (s *Store) copyStaged(ctx context.Context, c *Connection, sp *Spooled) (copyWrite, error) {
 	key := c.ObjectKey(sp.SHA256)
 	if err := c.Objects().Copy(ctx, sp.staged, key, sp.Size, nil); err != nil {
-		if errors.Is(err, ErrNotFound) {
+		if errors.Is(err, object.ErrNotFound) {
 			return copyWrite{}, fmt.Errorf("copy %s: %w", sp.staged, ErrStagingGone)
 		}
 		return copyWrite{}, mapStoreErr(err)

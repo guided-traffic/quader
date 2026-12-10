@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/deb/rows"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -56,7 +57,7 @@ func debKeyRep(k rows.Key) gen.DebSigningKey {
 }
 
 func (s *Server) debKeyActor(r *http.Request) string {
-	return ActorFrom(httpserver.PrincipalFrom(r.Context())).ID
+	return ActorFrom(httpcaller.PrincipalFrom(r.Context())).ID
 }
 
 // ListDebSigningKeys implements GET /api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys.

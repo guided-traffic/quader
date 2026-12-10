@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 )
 
 // Bytes are the byte counters of the throughput (R-BAS-097, Q-BAS-332): a counter per name and window index, the index counted
@@ -134,10 +134,10 @@ func (l *localBytes) Add(_ context.Context, name string, idx int64, ttl time.Dur
 }
 
 // valkeyBytes is [Bytes] in Valkey, with the local form while Valkey cannot be used: the throughput's counters or the
-// budgets' (cluster.CounterFamily).
+// budgets' (kv.CounterFamily).
 type valkeyBytes struct {
-	store  *cluster.BastionStore
-	family cluster.CounterFamily
+	store  *kv.BastionStore
+	family kv.CounterFamily
 	local  *localBytes
 }
 

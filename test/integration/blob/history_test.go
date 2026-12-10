@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
 	"github.com/guided-traffic/quader/internal/blob/history"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/scrub"
 )
 
@@ -187,7 +188,7 @@ func TestR_STOR_110_TheRecordAgainstTheDatabase(t *testing.T) {
 			t.Errorf("the hour counts %d, want 4", n)
 		}
 		rec := history.New(history.Options{Store: history.PG{DB: p.db}, Replica: "web-0"})
-		rec.Circuit("primary", true, &blob.StoreError{Status: 503, Kind: blob.KindTransient})
+		rec.Circuit("primary", true, &object.StoreError{Status: 503, Kind: object.KindTransient})
 		if err := rec.Flush(ctx); err != nil {
 			t.Fatal(err)
 		}

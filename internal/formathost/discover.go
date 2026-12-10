@@ -8,6 +8,7 @@ import (
 	"io"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -115,7 +116,7 @@ func (c storedContent) ReadAt(p []byte, off int64) (int, error) {
 		return 0, io.EOF
 	}
 	n := min(int64(len(p)), c.size-off)
-	rc, err := c.blobs.Open(c.ctx, c.digest, c.size, blob.OpenOptions{Range: &blob.ByteRange{Offset: off, Length: n}})
+	rc, err := c.blobs.Open(c.ctx, c.digest, c.size, blob.OpenOptions{Range: &object.ByteRange{Offset: off, Length: n}})
 	if err != nil {
 		return 0, err
 	}

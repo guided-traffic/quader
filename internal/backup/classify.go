@@ -7,7 +7,7 @@ import (
 	"net"
 	"syscall"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
@@ -36,7 +36,7 @@ func Classify(err error) error {
 func Temporary(err error) bool {
 	var ne net.Error
 	switch {
-	case postgres.IsUnavailable(err), blob.IsTransient(err), errors.Is(err, blob.ErrCircuitOpen), errors.Is(err, ErrCopyUnavailable):
+	case postgres.IsUnavailable(err), object.IsTransient(err), errors.Is(err, object.ErrCircuitOpen), errors.Is(err, ErrCopyUnavailable):
 		return true
 	case errors.As(err, &ne), errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, syscall.ECONNRESET), errors.Is(err, syscall.ECONNREFUSED),
 		errors.Is(err, syscall.EPIPE), errors.Is(err, context.DeadlineExceeded):

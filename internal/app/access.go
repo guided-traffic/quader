@@ -3,13 +3,13 @@ package app
 import (
 	"context"
 
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
 // managedAccess is the permission check of the management API: the decision point of the authz area. Without one (inner is nil, the
@@ -49,7 +49,7 @@ func (b managedAccess) Holds(ctx context.Context, permission string) (bool, erro
 
 func (b managedAccess) Require(ctx context.Context, permission string) error {
 	if b.inner == nil {
-		if httpserver.PrincipalFrom(ctx).Anonymous {
+		if caller.PrincipalFrom(ctx).Anonymous {
 			return authz.Unauthenticated()
 		}
 		return errs.E(errs.Forbidden, errs.CodeForbidden, "The operation is not permitted.")
@@ -70,7 +70,7 @@ func (b managedAccess) RequireAction(ctx context.Context, c authz.Coordinate) er
 	if aa, ok := b.inner.(v1.ActionAccess); ok {
 		return aa.RequireAction(ctx, c)
 	}
-	if httpserver.PrincipalFrom(ctx).Anonymous {
+	if caller.PrincipalFrom(ctx).Anonymous {
 		return authz.Unauthenticated()
 	}
 	return errs.E(errs.Forbidden, errs.CodeForbidden, "The operation is not permitted.")

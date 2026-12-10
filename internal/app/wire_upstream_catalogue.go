@@ -8,12 +8,12 @@ import (
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
 	"github.com/guided-traffic/quader/internal/auth/principal"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/remotecuration"
 	"github.com/guided-traffic/quader/internal/remotecuration/catalogue"
@@ -63,8 +63,8 @@ func (a *App) buildCatalogue() (*catalogue.Engine, error) {
 		Log: a.log.With("component", "upstream-catalogue"),
 	}
 	if ls := part[limitsArea](a.parts).set; ls != nil {
-		o.RepoBudget = limiterBudget{ls.NewLimiter(LimiterCatalogueRepository, cluster.ScopeCluster, float64(c.RequestsPerMinute)/60, c.RequestsPerMinute)}
-		o.PersonBudget = limiterBudget{ls.NewLimiter(LimiterCataloguePerson, cluster.ScopeCluster, float64(c.RequestsPerMinutePerPerson)/60, c.RequestsPerMinutePerPerson)}
+		o.RepoBudget = limiterBudget{ls.NewLimiter(LimiterCatalogueRepository, kv.ScopeCluster, float64(c.RequestsPerMinute)/60, c.RequestsPerMinute)}
+		o.PersonBudget = limiterBudget{ls.NewLimiter(LimiterCataloguePerson, kv.ScopeCluster, float64(c.RequestsPerMinutePerPerson)/60, c.RequestsPerMinutePerPerson)}
 	}
 	if routing := part[virtualArea](a.parts).routing; routing != nil {
 		// The search guard (R-CUR-002, R-CUR-008): what protects a name keeps it from the upstream; the allow list of mode onlyAllowed
@@ -93,7 +93,7 @@ func (a *App) buildCatalogue() (*catalogue.Engine, error) {
 const maxOpenCounted = 1000
 
 // limiterBudget is a cluster limiter as the catalogue's budget.
-type limiterBudget struct{ l *cluster.Limiter }
+type limiterBudget struct{ l *kv.Limiter }
 
 func (b limiterBudget) Take(ctx context.Context, bucket string) (bool, time.Duration) {
 	v := b.l.Take(ctx, bucket)
@@ -169,7 +169,7 @@ func (l catalogueLookup) Exists(ctx context.Context, repoID int64, name, version
 	rs, _ := repo.Remote()
 	t := catalogue.Target{
 		RepoID: repoID, Repo: repo.Name.String(), Format: repo.Format, Upstream: rs.URL,
-		Person: principal.IDOrEmpty(httpserver.PrincipalFrom(ctx).ID),
+		Person: principal.IDOrEmpty(caller.PrincipalFrom(ctx).ID),
 	}
 	rq := discover.VersionsRequest{Limit: 1}
 	if version != "" {

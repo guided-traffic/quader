@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -99,8 +99,8 @@ func (b Block) MarkerValue() string { return b.ID + "|" + strconv.FormatInt(b.Un
 
 // Options configure [NewEngine].
 type Options struct {
-	// Store holds the counters of the cluster (*cluster.LimitCounters); nil counts in the replica's memory only.
-	Store cluster.LimitStore
+	// Store holds the counters of the cluster (*kv.LimitCounters); nil counts in the replica's memory only.
+	Store kv.LimitStore
 	// Available reports whether the store can be used now; nil is always.
 	Available func() bool
 	// Degraded counts a decision that fell back to the replica's share.
@@ -130,7 +130,7 @@ type Options struct {
 // Engine decides and counts the download limits of one replica.
 type Engine struct {
 	o     Options
-	local *cluster.MemoryLimits
+	local *kv.MemoryLimits
 	m     *Metrics
 	ids   atomic.Uint64
 
@@ -185,7 +185,7 @@ func NewEngine(o Options) *Engine {
 	if o.Metrics == nil {
 		o.Metrics = NewMetrics(nil)
 	}
-	local := cluster.NewMemoryLimits()
+	local := kv.NewMemoryLimits()
 	local.Now = o.Now
 	return &Engine{
 		o: o, local: local, m: o.Metrics, active: map[*Charge]struct{}{}, due: map[string]*dueBlock{},
@@ -219,7 +219,7 @@ func (e *Engine) Fallback() bool { return e.fallback.Load() }
 
 // run sends a batch to the cluster's counters, or runs it on the replica's local state while Valkey cannot be used. local
 // says the results are the replica's own, whose limits are the share (R-LIM-019).
-func (e *Engine) run(ctx context.Context, b *cluster.LimitBatch) (res []cluster.LimitResult, local bool, err error) {
+func (e *Engine) run(ctx context.Context, b *kv.LimitBatch) (res []kv.LimitResult, local bool, err error) {
 	if b.Len() == 0 {
 		return nil, false, nil
 	}
@@ -247,12 +247,12 @@ func (e *Engine) run(ctx context.Context, b *cluster.LimitBatch) (res []cluster.
 // localTakes fits the takes of a batch to the replica's own state (R-LIM-019): each request window at the replica's share of
 // its limit, and without the window of a class of R-API-016, which decides on its own share (R-ARCH-034). The class's windows
 // are the last of a take, so the indexes of the others stay.
-func (e *Engine) localTakes(b *cluster.LimitBatch) {
+func (e *Engine) localTakes(b *kv.LimitBatch) {
 	for i, op := range b.Ops {
-		if op.Kind != cluster.OpTake {
+		if op.Kind != kv.OpTake {
 			continue
 		}
-		ws := make([]cluster.WindowTake, 0, len(op.Windows))
+		ws := make([]kv.WindowTake, 0, len(op.Windows))
 		for _, w := range op.Windows {
 			if !w.Class {
 				w.Limit = e.scaled(w.Limit, true)
@@ -368,7 +368,7 @@ func (e *Engine) refuse(c *Charge, rf refusal, quota int64) *errs.Error {
 
 // ClassCheck adds the window of a class of R-API-016 to the take of stage 7 and returns the function that decides it from the
 // take's result.
-type ClassCheck func(take *cluster.LimitOp) func(res cluster.LimitResult, err error) error
+type ClassCheck func(take *kv.LimitOp) func(res kv.LimitResult, err error) error
 
 // window is one request window of the take of stage 7.
 type window struct {
@@ -380,9 +380,9 @@ type window struct {
 }
 
 // addWindow adds a request window to the take.
-func addWindow(take *cluster.LimitOp, ctr, bucket string, w time.Duration, at time.Time, limit int64) int {
-	idx, el := cluster.WindowIndex(at, w)
-	take.Windows = append(take.Windows, cluster.WindowTake{Figure: ctr, Bucket: bucket, Window: w, Index: idx, Elapsed: el, Limit: limit})
+func addWindow(take *kv.LimitOp, ctr, bucket string, w time.Duration, at time.Time, limit int64) int {
+	idx, el := kv.WindowIndex(at, w)
+	take.Windows = append(take.Windows, kv.WindowTake{Figure: ctr, Bucket: bucket, Window: w, Index: idx, Elapsed: el, Limit: limit})
 	return len(take.Windows) - 1
 }
 
@@ -401,8 +401,8 @@ func (e *Engine) Check(ctx context.Context, c *Charge, at time.Time, class Class
 		at = e.now()
 	}
 	f := c.Figures()
-	bucket := cluster.LimitBucket(c.Key)
-	take := cluster.LimitOp{Kind: cluster.OpTake, Bucket: bucket, Marker: true, Now: e.now(), N: 1}
+	bucket := kv.LimitBucket(c.Key)
+	take := kv.LimitOp{Kind: kv.OpTake, Bucket: bucket, Marker: true, Now: e.now(), N: 1}
 	rb := window{i: -1, fig: RequestsPerSecond, w: burstWindow(f), limit: f.Burst(), name: "requests"}
 	rh := window{i: -1, fig: RequestsPerHour, w: hour, limit: f[RequestsPerHour], name: "requests-hour"}
 	if !c.deferred.Load() {
@@ -413,11 +413,11 @@ func (e *Engine) Check(ctx context.Context, c *Charge, at time.Time, class Class
 			rh.i = addWindow(&take, ctrRequestsHour, bucket, hour, at, rh.limit)
 		}
 	}
-	var decideClass func(cluster.LimitResult, error) error
+	var decideClass func(kv.LimitResult, error) error
 	if class != nil {
 		decideClass = class(&take)
 	}
-	var b cluster.LimitBatch
+	var b kv.LimitBatch
 	b.Add(take)
 	res, local, err := e.run(ctx, &b)
 	var st Stage
@@ -429,7 +429,7 @@ func (e *Engine) Check(ctx context.Context, c *Charge, at time.Time, class Class
 	if decideClass != nil {
 		var classErr error
 		if local {
-			classErr = cluster.ErrUnavailable // the class falls back to its own share
+			classErr = kv.ErrUnavailable // the class falls back to its own share
 		}
 		if cerr := decideClass(r, classErr); cerr != nil {
 			st.Err = cerr
@@ -462,8 +462,8 @@ func (e *Engine) Holds(ctx context.Context, caller Caller, repo qname.Repo) (tim
 		return 0, false
 	}
 	f, now := res.Figures, e.now()
-	bucket := cluster.LimitBucket(key)
-	take := cluster.LimitOp{Kind: cluster.OpTake, Bucket: bucket, Marker: true, Now: now, N: 1}
+	bucket := kv.LimitBucket(key)
+	take := kv.LimitOp{Kind: kv.OpTake, Bucket: bucket, Marker: true, Now: now, N: 1}
 	var ws []window
 	if bw := burstWindow(f); bw > 0 {
 		ws = append(ws, window{i: addWindow(&take, burstCounter(bw), bucket, bw, now, f.Burst()), w: bw, limit: f.Burst()})
@@ -474,7 +474,7 @@ func (e *Engine) Holds(ctx context.Context, caller Caller, repo qname.Repo) (tim
 	for i := range take.Windows {
 		take.Windows[i].Peek = true // read, never counted
 	}
-	var b cluster.LimitBatch
+	var b kv.LimitBatch
 	b.Add(take)
 	out, local, err := e.run(ctx, &b)
 	if err != nil {
@@ -486,8 +486,8 @@ func (e *Engine) Holds(ctx context.Context, caller Caller, repo qname.Repo) (tim
 	}
 	for _, w := range ws {
 		if st := r.Windows[w.i]; !st.Fits {
-			_, el := cluster.WindowIndex(now, w.w)
-			return cluster.RoomAfter(st.Cur, st.Prev, el, w.w, e.scaled(w.limit, local), 1), true
+			_, el := kv.WindowIndex(now, w.w)
+			return kv.RoomAfter(st.Cur, st.Prev, el, w.w, e.scaled(w.limit, local), 1), true
 		}
 	}
 	return 0, false
@@ -519,11 +519,11 @@ func (e *Engine) checkBlock(ctx context.Context, c *Charge, mk string, st *Stage
 // window the request does not fit refuses it with the time after which the next request fits. The refusal is not a refused
 // request of R-LIM-008, in enforce or in audit (Q-LIM-58): a caller that keeps sending is held to its figure's rate, and
 // refusedPerHour does not block it for that.
-func (e *Engine) checkWindow(ctx context.Context, c *Charge, at time.Time, w window, s cluster.WindowState, local bool, st *Stage) {
+func (e *Engine) checkWindow(ctx context.Context, c *Charge, at time.Time, w window, s kv.WindowState, local bool, st *Stage) {
 	enforce := c.Mode == ModeEnforce
-	_, el := cluster.WindowIndex(at, w.w)
+	_, el := kv.WindowIndex(at, w.w)
 	lim := e.scaled(w.limit, local)
-	est := cluster.Estimate(s.Cur, s.Prev, el) + 1
+	est := kv.Estimate(s.Cur, s.Prev, el) + 1
 	if enforce {
 		remaining := lim - int64(est)
 		if !s.Fits {
@@ -541,7 +541,7 @@ func (e *Engine) checkWindow(ctx context.Context, c *Charge, at time.Time, w win
 	if enforce && st.Err == nil {
 		st.Err = refusal{
 			code: errs.CodeRateLimited, figure: w.fig.String(), limit: w.limit, window: w.w, place: c.Resolution.Place,
-			retry: cluster.RoomAfter(s.Cur, s.Prev, el, w.w, lim, 1), signed: c.Subject.Kind != KindAnonymous, baseURL: e.baseURL(ctx), forward: errs.BastionForward(ctx),
+			retry: kv.RoomAfter(s.Cur, s.Prev, el, w.w, lim, 1), signed: c.Subject.Kind != KindAnonymous, baseURL: e.baseURL(ctx), forward: errs.BastionForward(ctx),
 		}.err()
 	}
 }
@@ -593,17 +593,17 @@ func (e *Engine) Admit(ctx context.Context, c *Charge) error {
 		return nil
 	}
 	f := c.Figures()
-	bucket := cluster.LimitBucket(c.Key)
+	bucket := kv.LimitBucket(c.Key)
 	now := e.now()
-	var b cluster.LimitBatch
+	var b kv.LimitBatch
 	chOp, bdOp := -1, -1
 	if f[CachedBytesPerHour] > 0 {
-		idx, _ := cluster.WindowIndex(now, hour)
-		chOp = b.Add(cluster.LimitOp{Kind: cluster.OpWindowRead, Figure: ctrCachedHour, Bucket: bucket, Window: hour, Index: idx})
+		idx, _ := kv.WindowIndex(now, hour)
+		chOp = b.Add(kv.LimitOp{Kind: kv.OpWindowRead, Figure: ctrCachedHour, Bucket: bucket, Window: hour, Index: idx})
 	}
 	if f[BytesPerDay] > 0 {
-		idx, _ := cluster.WindowIndex(now, day)
-		bdOp = b.Add(cluster.LimitOp{Kind: cluster.OpWindowRead, Figure: ctrBytesDay, Bucket: bucket, Window: day, Index: idx})
+		idx, _ := kv.WindowIndex(now, day)
+		bdOp = b.Add(kv.LimitOp{Kind: kv.OpWindowRead, Figure: ctrBytesDay, Bucket: bucket, Window: day, Index: idx})
 	}
 	parOp := -1
 	if f[ParallelTransfers] > 0 {
@@ -623,10 +623,10 @@ func (e *Engine) Admit(ctx context.Context, c *Charge) error {
 		if chk.op < 0 {
 			continue
 		}
-		_, el := cluster.WindowIndex(now, chk.w)
+		_, el := kv.WindowIndex(now, chk.w)
 		lim := e.scaled(f[chk.fig], local)
 		r := res[chk.op]
-		if cluster.Estimate(r.Cur, r.Prev, el) < float64(lim) {
+		if kv.Estimate(r.Cur, r.Prev, el) < float64(lim) {
 			e.m.decision(chk.fig.String(), c.Mode, "admitted")
 			continue
 		}
@@ -635,7 +635,7 @@ func (e *Engine) Admit(ctx context.Context, c *Charge) error {
 			e.dropLease(ctx, c)
 			return e.refuse(c, refusal{
 				code: CodeDownloadLimitReached, figure: chk.fig.String(), limit: f[chk.fig], window: chk.w,
-				place: c.Resolution.Place, retry: cluster.RoomAfter(r.Cur, r.Prev, el, chk.w, lim, 1),
+				place: c.Resolution.Place, retry: kv.RoomAfter(r.Cur, r.Prev, el, chk.w, lim, 1),
 				signed: c.Subject.Kind != KindAnonymous, baseURL: e.baseURL(ctx), forward: errs.BastionForward(ctx),
 			}, lim)
 		}
@@ -647,15 +647,15 @@ func (e *Engine) Admit(ctx context.Context, c *Charge) error {
 }
 
 // addLease adds the request's lease to a batch.
-func (e *Engine) addLease(b *cluster.LimitBatch, c *Charge, now time.Time) int {
+func (e *Engine) addLease(b *kv.LimitBatch, c *Charge, now time.Time) int {
 	c.mu.Lock()
 	if c.lease == nil {
 		c.lease = &lease{key: c.Key, member: e.memberOf(c), taken: now, renewed: now}
 	}
 	l := *c.lease
 	c.mu.Unlock()
-	return b.Add(cluster.LimitOp{
-		Kind: cluster.OpLeaseTake, Bucket: cluster.LimitBucket(l.key), Member: l.member,
+	return b.Add(kv.LimitOp{
+		Kind: kv.OpLeaseTake, Bucket: kv.LimitBucket(l.key), Member: l.member,
 		Until: now.Add(e.o.LeaseTTL), Now: now, TTL: 2 * e.o.LeaseTTL,
 	})
 }
@@ -698,7 +698,7 @@ func (e *Engine) parallel(ctx context.Context, c *Charge, count int64, local boo
 			return ctx.Err()
 		case <-t.C:
 		}
-		var b cluster.LimitBatch
+		var b kv.LimitBatch
 		op := e.addLease(&b, c, e.now())
 		res, local, err := e.run(ctx, &b)
 		if err != nil {
@@ -736,7 +736,7 @@ func (e *Engine) dropLease(ctx context.Context, c *Charge) {
 	if e.o.Store == nil {
 		return
 	}
-	var b cluster.LimitBatch
+	var b kv.LimitBatch
 	b.Add(e.dropOp(*l))
 	if _, local, err := e.run(ctx, &b); err != nil || local {
 		e.keepUnsent([]lease{*l})
@@ -750,8 +750,8 @@ func (e *Engine) dropLease(ctx context.Context, c *Charge) {
 // that is sent again at every flush until one reaches Valkey or the lease has ended there on its own. Without that, the
 // downloads that ended keep their places for limits.parallel.lease and fill the share or the cluster's count, and a caller is
 // refused because Valkey failed.
-func (e *Engine) dropOp(l lease) cluster.LimitOp {
-	return cluster.LimitOp{Kind: cluster.OpLeaseDrop, Bucket: cluster.LimitBucket(l.key), Member: l.member, TTL: 2 * e.o.LeaseTTL}
+func (e *Engine) dropOp(l lease) kv.LimitOp {
+	return kv.LimitOp{Kind: kv.OpLeaseDrop, Bucket: kv.LimitBucket(l.key), Member: l.member, TTL: 2 * e.o.LeaseTTL}
 }
 
 // dropLocal gives leases up on the replica's share.
@@ -759,7 +759,7 @@ func (e *Engine) dropLocal(ls []lease) {
 	if len(ls) == 0 {
 		return
 	}
-	var b cluster.LimitBatch
+	var b kv.LimitBatch
 	for _, l := range ls {
 		b.Add(e.dropOp(l))
 	}
@@ -771,15 +771,15 @@ func (e *Engine) renewLocal(ls []lease, now time.Time) {
 	if len(ls) == 0 {
 		return
 	}
-	var b cluster.LimitBatch
+	var b kv.LimitBatch
 	for _, l := range ls {
-		b.Add(cluster.LimitOp{Kind: cluster.OpLeaseRenew, Bucket: cluster.LimitBucket(l.key), Member: l.member, Until: now.Add(e.o.LeaseTTL)})
+		b.Add(kv.LimitOp{Kind: kv.OpLeaseRenew, Bucket: kv.LimitBucket(l.key), Member: l.member, Until: now.Add(e.o.LeaseTTL)})
 	}
 	_, _ = e.local.Run(context.Background(), &b)
 }
 
 // keepUnsent remembers drops that did not reach Valkey, until the end of each lease there: its last renewal plus
-// limits.parallel.lease. Beyond cluster.MaxFallbackBuckets a drop is not kept; its lease ends on its own.
+// limits.parallel.lease. Beyond kv.MaxFallbackBuckets a drop is not kept; its lease ends on its own.
 func (e *Engine) keepUnsent(ls []lease) {
 	if e.o.Store == nil || len(ls) == 0 {
 		return
@@ -787,10 +787,10 @@ func (e *Engine) keepUnsent(ls []lease) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for _, l := range ls {
-		if len(e.unsent) >= cluster.MaxFallbackBuckets {
+		if len(e.unsent) >= kv.MaxFallbackBuckets {
 			return
 		}
-		e.unsent[unsentDrop{bucket: cluster.LimitBucket(l.key), member: l.member}] = l.renewed.Add(e.o.LeaseTTL)
+		e.unsent[unsentDrop{bucket: kv.LimitBucket(l.key), member: l.member}] = l.renewed.Add(e.o.LeaseTTL)
 	}
 }
 
@@ -832,7 +832,7 @@ func (e *Engine) MayFetch(ctx context.Context, c *Charge, repoID int64, artifact
 // Fetch is an upstream request step 9a admitted. The remote engine gives it back with NotSent when it then sends nothing.
 type Fetch struct {
 	c     *Charge
-	op    cluster.LimitOp
+	op    kv.LimitOp
 	taken bool // the take added to its windows; one audit let through without room added nothing
 	local bool
 	once  sync.Once
@@ -862,19 +862,19 @@ func (f *Fetch) NotSent(ctx context.Context) {
 // bytes of the hour, and the remote's ceiling of the caller's class, with the checks that decide them and the ceiling's key ("" when
 // the remote has none for the class). The uncached bytes are only checked; with peek the upstream requests are too, and the take
 // counts nothing.
-func (e *Engine) fetchTake(c *Charge, repoID int64, peek bool) (take cluster.LimitOp, chks []fetchCheck, class CeilingClass, ceilKey string, el float64) {
+func (e *Engine) fetchTake(c *Charge, repoID int64, peek bool) (take kv.LimitOp, chks []fetchCheck, class CeilingClass, ceilKey string, el float64) {
 	f := c.Figures()
 	class = classOf(c)
 	ceil, hasCeil := e.index().Ceiling(repoID, class)
-	hIdx, el := cluster.WindowIndex(e.now(), hour)
-	take = cluster.LimitOp{Kind: cluster.OpTake, N: 1}
+	hIdx, el := kv.WindowIndex(e.now(), hour)
+	take = kv.LimitOp{Kind: kv.OpTake, N: 1}
 	add := func(key string, fig Figure, limit int64, ceiling bool) {
 		ctr := ctrUpstreamHour
 		if fig == UncachedBytesPerHour {
 			ctr = ctrUncachedHour // the bytes are counted where they are read; the request needs room in them
 		}
-		take.Windows = append(take.Windows, cluster.WindowTake{
-			Figure: ctr, Bucket: cluster.LimitBucket(key), Window: hour, Index: hIdx, Elapsed: el, Limit: limit,
+		take.Windows = append(take.Windows, kv.WindowTake{
+			Figure: ctr, Bucket: kv.LimitBucket(key), Window: hour, Index: hIdx, Elapsed: el, Limit: limit,
 			Peek: peek || fig == UncachedBytesPerHour,
 		})
 		chks = append(chks, fetchCheck{i: len(take.Windows) - 1, fig: fig, limit: limit, ceiling: ceiling})
@@ -924,7 +924,7 @@ func (e *Engine) checkFetch(ctx context.Context, c *Charge, repoID int64) error 
 	if len(take.Windows) == 0 {
 		return nil
 	}
-	var b cluster.LimitBatch
+	var b kv.LimitBatch
 	op := b.Add(take)
 	res, local, err := e.run(ctx, &b)
 	if err != nil {
@@ -945,7 +945,7 @@ func (e *Engine) mayFetch(ctx context.Context, c *Charge, repoID int64, artifact
 		c.ceiling = ceilKey
 		c.mu.Unlock()
 	}
-	var b cluster.LimitBatch
+	var b kv.LimitBatch
 	takeOp, parOp := -1, -1
 	if len(take.Windows) > 0 {
 		takeOp = b.Add(take)
@@ -997,7 +997,7 @@ type fetchCheck struct {
 
 // decideFetch decides the figures of step 9a from what the take found in each window: the first that has no room refuses the
 // request in enforce; in audit every one is recorded as would_limit and the request goes on.
-func (e *Engine) decideFetch(ctx context.Context, c *Charge, r cluster.LimitResult, chks []fetchCheck, class CeilingClass, el float64,
+func (e *Engine) decideFetch(ctx context.Context, c *Charge, r kv.LimitResult, chks []fetchCheck, class CeilingClass, el float64,
 	local bool,
 ) error {
 	enforce := c.Mode == ModeEnforce
@@ -1017,7 +1017,7 @@ func (e *Engine) decideFetch(ctx context.Context, c *Charge, r cluster.LimitResu
 			lim := e.scaled(k.limit, local)
 			rf := refusal{
 				code: CodeUpstreamLimitReached, figure: k.fig.String(), limit: k.limit, window: hour, place: c.Resolution.Place,
-				retry: cluster.RoomAfter(s.Cur, s.Prev, el, hour, lim, 1), signed: c.Subject.Kind != KindAnonymous, baseURL: e.baseURL(ctx), forward: errs.BastionForward(ctx),
+				retry: kv.RoomAfter(s.Cur, s.Prev, el, hour, lim, 1), signed: c.Subject.Kind != KindAnonymous, baseURL: e.baseURL(ctx), forward: errs.BastionForward(ctx),
 			}
 			if k.ceiling {
 				rf.ceiling = class
@@ -1031,13 +1031,13 @@ func (e *Engine) decideFetch(ctx context.Context, c *Charge, r cluster.LimitResu
 // giveBack undoes an admitted take whose request a later check of the same step refused (Q-LIM-110): on the replica's share at
 // once, in Valkey by one more round trip, which takes back what the take added unless its window has ended. A give-back that
 // does not reach Valkey leaves the unit counted until its window ends.
-func (e *Engine) giveBack(ctx context.Context, op cluster.LimitOp, local bool) {
+func (e *Engine) giveBack(ctx context.Context, op kv.LimitOp, local bool) {
 	if local || e.o.Store == nil {
 		e.local.Return(op)
 		return
 	}
-	op.Kind = cluster.OpGiveBack
-	var b cluster.LimitBatch
+	op.Kind = kv.OpGiveBack
+	var b kv.LimitBatch
 	b.Add(op)
 	_, _ = e.o.Store.Run(context.WithoutCancel(ctx), &b)
 }
@@ -1084,16 +1084,16 @@ func (e *Engine) retarget(ctx context.Context, c *Charge, s Subject) {
 	c.Subject, c.Resolution, c.Key, c.Mode = s, res, key, mode
 	c.mu.Unlock()
 	f := res.Figures
-	var b cluster.LimitBatch
-	bucket := cluster.LimitBucket(key)
+	var b kv.LimitBatch
+	bucket := kv.LimitBucket(key)
 	now := e.now()
 	if bw := burstWindow(f); bw > 0 {
-		idx, _ := cluster.WindowIndex(now, bw)
-		b.Add(cluster.LimitOp{Kind: cluster.OpWindowAdd, Figure: burstCounter(bw), Bucket: bucket, Window: bw, Index: idx, N: 1})
+		idx, _ := kv.WindowIndex(now, bw)
+		b.Add(kv.LimitOp{Kind: kv.OpWindowAdd, Figure: burstCounter(bw), Bucket: bucket, Window: bw, Index: idx, N: 1})
 	}
 	if f[RequestsPerHour] > 0 {
-		idx, _ := cluster.WindowIndex(now, hour)
-		b.Add(cluster.LimitOp{Kind: cluster.OpWindowAdd, Figure: ctrRequestsHour, Bucket: bucket, Window: hour, Index: idx, N: 1})
+		idx, _ := kv.WindowIndex(now, hour)
+		b.Add(kv.LimitOp{Kind: kv.OpWindowAdd, Figure: ctrRequestsHour, Bucket: bucket, Window: hour, Index: idx, N: 1})
 	}
 	_, _, _ = e.run(ctx, &b)
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // PathPrefix is where the SCIM routes live; the chain's refusals below it are answered in SCIM's error shape (WriteError).
@@ -151,9 +152,9 @@ func (s *Service) Serve(w http.ResponseWriter, r *http.Request, op Op, id string
 // caller admits a token of the SCIM connector and nothing else: a session cookie, another credential and another principal's
 // token authenticate nothing here (Q-AUTH-660).
 func (s *Service) caller(r *http.Request) (principal.Caller, error) {
-	p := httpserver.PrincipalFrom(r.Context())
+	p := caller.PrincipalFrom(r.Context())
 	cred := p.Credential
-	if p.Anonymous || cred.Method != httpserver.MethodBearer || cred.TokenType != httpserver.TokenSAT {
+	if p.Anonymous || cred.Method != caller.MethodBearer || cred.TokenType != caller.TokenSAT {
 		return principal.Caller{}, &scimError{
 			status: http.StatusUnauthorized,
 			detail: "The SCIM endpoint accepts the SCIM connector's token as a bearer token only; a session and every other credential are refused.",
@@ -169,7 +170,7 @@ func (s *Service) caller(r *http.Request) (principal.Caller, error) {
 			detail: "The token is not one of the SCIM connector (the service account scim); the SCIM endpoint accepts no other.",
 		}
 	}
-	return principal.Caller{Actor: edge.ActorFrom(p), Source: httpserver.SourceFrom(r.Context()), SCIM: true}, nil
+	return principal.Caller{Actor: edge.ActorFrom(p), Source: caller.SourceFrom(r.Context()), SCIM: true}, nil
 }
 
 func (s *Service) dispatch(w http.ResponseWriter, r *http.Request, c principal.Caller, op Op, id string) error {

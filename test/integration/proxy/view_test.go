@@ -10,7 +10,7 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/guided-traffic/quader/internal/cache"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/internal/proxy/proxytest"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -35,7 +35,7 @@ func TestViewReadsWhatTheEngineStored(t *testing.T) {
 	}
 	r.changes.AddListener(reg)
 	view, err := proxy.NewView(proxy.Options{
-		Runner: r.db, Items: r.items, Negatives: cluster.NewNegativeStore(r.vk), Lookups: r.vk, Caches: reg,
+		Runner: r.db, Items: r.items, Negatives: kv.NewNegativeStore(r.vk), Lookups: r.vk, Caches: reg,
 		Config: proxyConfig(t), SafetyTTL: time.Minute, Log: quiet,
 	})
 	if err != nil {

@@ -8,7 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/proxy"
 )
 
@@ -51,7 +51,7 @@ func (r *remote) Query(ctx context.Context, rq *formats.Request, q formats.Query
 		Auth:     handshakeOf(formats.RemoteCapabilities(f.Descriptor().ID), rq.Repo, settings, nil),
 		Populate: &populate{h: r.h, rq: rq, coord: populateCoordinate(rq, queryInfo(f, q), q.Path)},
 		Caller: proxy.CallerFacts{
-			Principal: pr.ID, Actor: edge.ActorFrom(pr), Source: httpserver.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
+			Principal: pr.ID, Actor: edge.ActorFrom(pr), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		},
 	})
 	if errors.Is(err, proxy.ErrOffline) {

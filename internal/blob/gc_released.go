@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
@@ -218,9 +219,9 @@ func (c *Collector) sendReleased(ctx context.Context, conn *Connection, claimed 
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
-			case derr == nil || errors.Is(derr, ErrNotFound):
+			case derr == nil || errors.Is(derr, object.ErrNotFound):
 				out.done = append(out.done, copyGone{d: cp.d, conn: cp.conn})
-			case errors.Is(derr, ErrCircuitOpen):
+			case errors.Is(derr, object.ErrCircuitOpen):
 				out.back = append(out.back, cp.d) // the guard refused it before a request left
 				if out.stop == nil {
 					out.stop = derr
@@ -246,8 +247,8 @@ func (c *Collector) sendReleased(ctx context.Context, conn *Connection, claimed 
 // refusedDelete reports a delete the store answered with a refusal (any answer that is not transient: AccessDenied of an Object Lock or
 // a bucket policy, another 4xx). No such request can be applied later, so its claim can be taken back at once.
 func refusedDelete(err error) bool {
-	var se *StoreError
-	return errors.As(err, &se) && se.Kind != KindTransient && se.Status != 0
+	var se *object.StoreError
+	return errors.As(err, &se) && se.Kind != object.KindTransient && se.Status != 0
 }
 
 // unclaimReleased takes back the claims of released copies whose delete was never sent or was refused: their blob rows and copy rows

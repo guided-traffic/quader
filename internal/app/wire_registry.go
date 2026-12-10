@@ -12,6 +12,7 @@ import (
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // The registry root of an endpoint (R-OCI-001, R-OCI-003, Q-OCI-100): one enforcement point of the registry tokens' grants, the
@@ -64,8 +65,8 @@ func (a *App) registerRegistry(rt *endpointRuntime, router *httpserver.Router) e
 		Authenticate: a.registryTokenAuth(rt, stage), Signer: au.registry, Decider: decider, Repos: repos,
 		Format: string(f.Descriptor().ID), ValidName: ociformat.ValidName, Documents: registry.NewDocuments(f), Metrics: metrics, Audit: a.auditRecorder(),
 		WriteError: f.WriteError, Bound: disp.BoundRepository, Log: a.log.With("component", "registry-token"),
-		IsAdministrator: func(r *http.Request, p httpserver.Principal) bool {
-			return a.isAdministrator(part[authzArea](a.parts))(r.WithContext(httpserver.WithPrincipal(r.Context(), p)))
+		IsAdministrator: func(r *http.Request, p caller.Principal) bool {
+			return a.isAdministrator(part[authzArea](a.parts))(r.WithContext(caller.WithPrincipal(r.Context(), p)))
 		},
 	})
 	if err != nil {
@@ -110,13 +111,13 @@ func (a *App) registryTokenMetrics() (*registrytoken.Metrics, error) {
 // epoch of the request is read into the principal (R-AUTHZ-032), and the caller is recorded for the request log, so a token
 // request the service authenticated names its caller there. The chain does not authenticate this route, so a rate-limit class
 // keyed by principal sees a token request as anonymous and counts it in the bucket of the client address.
-func (a *App) registryTokenAuth(rt *endpointRuntime, stage *auth.Stage) func(*http.Request, auth.Presented) (httpserver.Principal, error) {
+func (a *App) registryTokenAuth(rt *endpointRuntime, stage *auth.Stage) func(*http.Request, auth.Presented) (caller.Principal, error) {
 	rules := a.credentialRules(rt)
-	return func(r *http.Request, c auth.Presented) (httpserver.Principal, error) {
-		p, err := withMinEpoch(func(r *http.Request) (httpserver.Principal, error) {
+	return func(r *http.Request, c auth.Presented) (caller.Principal, error) {
+		p, err := withMinEpoch(func(r *http.Request) (caller.Principal, error) {
 			res, err := stage.AuthenticateTokenRequest(r, rules, c)
 			if err != nil {
-				return httpserver.Principal{}, err
+				return caller.Principal{}, err
 			}
 			return principalFromResult(res), nil
 		})(r)

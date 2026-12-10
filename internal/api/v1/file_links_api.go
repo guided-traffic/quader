@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -47,10 +48,10 @@ func (s *Server) linkServices(r *http.Request, repoKey qname.Repo) (*files.Servi
 // linkSession is the caller of a creation and of a reveal: a person in a signed-in session (Q-STOR-644, Q-STOR-646), or 403
 // session_required for every token, decided before anything is read. A token, a CI job or a narrow credential mints no permanent public
 // link and collects none of the links its owner made.
-func linkSession(r *http.Request) (httpserver.Principal, error) {
-	p := httpserver.PrincipalFrom(r.Context())
-	if p.Credential.Method != httpserver.MethodSession || p.Credential.SessionID == "" || p.ID == "" {
-		return httpserver.Principal{}, errs.E(errs.Forbidden, errs.CodeSessionRequired,
+func linkSession(r *http.Request) (httpcaller.Principal, error) {
+	p := httpcaller.PrincipalFrom(r.Context())
+	if p.Credential.Method != httpcaller.MethodSession || p.Credential.SessionID == "" || p.ID == "" {
+		return httpcaller.Principal{}, errs.E(errs.Forbidden, errs.CodeSessionRequired,
 			"A link is made and shown again by a person signed in in the browser: a token makes no link and is shown none.")
 	}
 	return p, nil
@@ -125,7 +126,7 @@ func (s *Server) ListFileLinks(w http.ResponseWriter, r *http.Request, projectKe
 		httpserver.Problem(w, r, err)
 		return
 	}
-	caller := httpserver.PrincipalFrom(ctx).ID
+	caller := httpcaller.PrincipalFrom(ctx).ID
 	out := gen.FileLinkList{Items: []gen.FileLink{}}
 	for _, l := range shown {
 		state := linkState(l)
@@ -269,7 +270,7 @@ func (s *Server) GetFileLink(w http.ResponseWriter, r *http.Request, projectKey,
 	if state == gen.FileLinkStateActive && !opens[creatorPath{l.CreatorID, l.Path}] {
 		state = gen.FileLinkStateCreatorWithoutAccess
 	}
-	writeJSON(w, r, http.StatusOK, fileLinkView(r, l, httpserver.PrincipalFrom(r.Context()).ID, "", state))
+	writeJSON(w, r, http.StatusOK, fileLinkView(r, l, httpcaller.PrincipalFrom(r.Context()).ID, "", state))
 }
 
 // errNotTheCreator is the refusal of a reveal by anyone but the link's creator who may manage the link (Q-STOR-646).
@@ -318,7 +319,7 @@ func (s *Server) RevokeFileLink(w http.ResponseWriter, r *http.Request, projectK
 	links, repo, l, err := s.fileLink(r, repoKey, linkID.String())
 	revoked := false
 	if err == nil {
-		c := filelinks.Caller{Actor: edge.ActorFrom(httpserver.PrincipalFrom(r.Context())), Source: auditSource(r), Endpoint: edge.SubjectFrom(r).Endpoint}
+		c := filelinks.Caller{Actor: edge.ActorFrom(httpcaller.PrincipalFrom(r.Context())), Source: auditSource(r), Endpoint: edge.SubjectFrom(r).Endpoint}
 		revoked, err = links.Revoke(r.Context(), c, repo.NumericID(), repo.Name, l.ID)
 	}
 	if err == nil && !revoked {

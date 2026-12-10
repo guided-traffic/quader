@@ -1,4 +1,4 @@
-// Package s3 implements blob.ObjectStore with the AWS SDK for Go v2 (R-STOR-030
+// Package s3 implements object.Store with the AWS SDK for Go v2 (R-STOR-030
 // to R-STOR-033). It is the only package of quader that imports the SDK.
 //
 // All HTTP goes through a client from internal/outbound (purpose objectstore),
@@ -7,7 +7,7 @@
 // (static credentials read from files and re-read when they change, web
 // identity, role assumption), the stall detection of R-STOR-033 (a transfer
 // fails when no byte moves for storage.object_store.http.idle_transfer_timeout) and the
-// classification of errors for the circuit breaker (blob.StoreError).
+// classification of errors for the circuit breaker (object.StoreError).
 //
 // Multipart orchestration is not here: quader's own part loop lives in
 // internal/blob and calls CreateMultipart, UploadPart, CompleteMultipart and

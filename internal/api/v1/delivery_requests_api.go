@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 	rc "github.com/guided-traffic/quader/internal/remotecuration"
@@ -53,7 +54,7 @@ func (s *Server) requestSetup(ctx context.Context, key qname.Repo) (context.Cont
 
 func requestCaller(r *http.Request) requests.Caller {
 	ctx := r.Context()
-	return requests.Caller{Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: auditSource(r), PrincipalID: callerID(ctx)}
+	return requests.Caller{Actor: edge.ActorFrom(httpcaller.PrincipalFrom(ctx)), Source: auditSource(r), PrincipalID: callerID(ctx)}
 }
 
 func requestsManagerOnly(key qname.Repo) error {
@@ -391,7 +392,7 @@ func (s *Server) DiscardExaminations(w http.ResponseWriter, r *http.Request, pro
 		httpserver.Problem(w, r, errs.Wrap(err, "api.discardExaminations"))
 		return
 	}
-	c := retention.Caller{Actor: edge.ActorFrom(httpserver.PrincipalFrom(r.Context())), Source: auditSource(r)}
+	c := retention.Caller{Actor: edge.ActorFrom(httpcaller.PrincipalFrom(r.Context())), Source: auditSource(r)}
 	err = s.idem.Do(w, r, body, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 		gone, err := s.o.DeliveryRequests.Retention.DiscardTx(ctx, tx, repo, c, retention.Subject{Name: in.Name, Version: strOf(in.Version)},
 			retention.CausePerson)

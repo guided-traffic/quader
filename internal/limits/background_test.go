@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -121,7 +121,7 @@ func TestR_LIM_037_AProbesBackgroundDownloadIsTheSystems(t *testing.T) {
 		r.e.Flush(ctx)
 		for _, w := range []struct {
 			name string
-			b    *cluster.LimitBatch
+			b    *kv.LimitBatch
 			want int64
 		}{
 			{"the ceiling's upstream window", readUpstream(r, ceiling), 1 + 4},
@@ -362,16 +362,16 @@ func TestR_LIM_037_ADownloadAPersonStartedIsChargedToThePerson(t *testing.T) {
 	})
 }
 
-func readUpstream(r *rig, key string) *cluster.LimitBatch {
-	var b cluster.LimitBatch
-	idx, _ := cluster.WindowIndex(r.clk.now(), hour)
-	b.Add(cluster.LimitOp{Kind: cluster.OpWindowRead, Figure: ctrUpstreamHour, Bucket: cluster.LimitBucket(key), Window: hour, Index: idx})
+func readUpstream(r *rig, key string) *kv.LimitBatch {
+	var b kv.LimitBatch
+	idx, _ := kv.WindowIndex(r.clk.now(), hour)
+	b.Add(kv.LimitOp{Kind: kv.OpWindowRead, Figure: ctrUpstreamHour, Bucket: kv.LimitBucket(key), Window: hour, Index: idx})
 	return &b
 }
 
-func readUncached(r *rig, key string) *cluster.LimitBatch {
-	var b cluster.LimitBatch
-	idx, _ := cluster.WindowIndex(r.clk.now(), hour)
-	b.Add(cluster.LimitOp{Kind: cluster.OpWindowRead, Figure: ctrUncachedHour, Bucket: cluster.LimitBucket(key), Window: hour, Index: idx})
+func readUncached(r *rig, key string) *kv.LimitBatch {
+	var b kv.LimitBatch
+	idx, _ := kv.WindowIndex(r.clk.now(), hour)
+	b.Add(kv.LimitOp{Kind: kv.OpWindowRead, Figure: ctrUncachedHour, Bucket: kv.LimitBucket(key), Window: hour, Index: idx})
 	return &b
 }

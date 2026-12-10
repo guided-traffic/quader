@@ -10,7 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/retention"
-	"github.com/guided-traffic/quader/internal/blob/s3"
+	"github.com/guided-traffic/quader/internal/blob/s3/s3target"
 	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -22,8 +22,8 @@ import (
 // short-lived process.
 
 // openTarget builds the target client from backup.target.
-func openTarget(ctx context.Context, env *backupEnv) (*s3.Target, format.Layout, error) {
-	t, err := s3.NewTarget(ctx, env.cfg.Backup, outbound.New(env.cfg.Proxy.Outbound))
+func openTarget(ctx context.Context, env *backupEnv) (*s3target.Target, format.Layout, error) {
+	t, err := s3target.NewTarget(ctx, env.cfg.Backup, outbound.New(env.cfg.Proxy.Outbound))
 	if err != nil {
 		return nil, format.Layout{}, backup.Fail(backup.ExitUsage, backup.CodeConfig, err)
 	}

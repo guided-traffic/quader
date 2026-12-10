@@ -33,6 +33,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/scim"
 )
@@ -65,7 +66,7 @@ type Components struct {
 
 	// Authenticate, when set, replaces Stage as the authentication stage of the
 	// chain: a stand-in for tests whose subject is not the identity area.
-	Authenticate func(*http.Request) (httpserver.Principal, error)
+	Authenticate func(*http.Request) (caller.Principal, error)
 	// Engine is a decision point the caller built and started; nil builds one from
 	// the other components (the engine then needs Settings for the anonymous
 	// switch) and stops it when the test ends.
@@ -112,21 +113,21 @@ func CLILoginConfig() config.AuthCLILogin {
 
 // principalOf is the conversion of the composition root (app.principalFromResult),
 // reduced to what the tests read.
-func principalOf(res auth.Result) httpserver.Principal {
+func principalOf(res auth.Result) caller.Principal {
 	if res.Anonymous {
-		return httpserver.AnonymousPrincipal()
+		return caller.AnonymousPrincipal()
 	}
-	p := httpserver.Principal{
-		Kind: httpserver.PrincipalKind(res.Principal.Kind), ID: res.Principal.ID, Name: res.Principal.Name,
+	p := caller.Principal{
+		Kind: caller.PrincipalKind(res.Principal.Kind), ID: res.Principal.ID, Name: res.Principal.Name,
 		External: res.Principal.External,
-		Credential: httpserver.Credential{
-			Method: httpserver.AuthMethod(res.Credential.Method), SessionID: res.Credential.SessionID,
-			TokenID: res.Credential.TokenID, TokenType: httpserver.TokenType(res.Credential.TokenType),
+		Credential: caller.Credential{
+			Method: caller.AuthMethod(res.Credential.Method), SessionID: res.Credential.SessionID,
+			TokenID: res.Credential.TokenID, TokenType: caller.TokenType(res.Credential.TokenType),
 			Scope: res.Credential.Scope,
 		},
 	}
 	for _, g := range res.Groups {
-		p.Groups = append(p.Groups, httpserver.GroupRef{ID: g.ID, Name: g.Name})
+		p.Groups = append(p.Groups, caller.GroupRef{ID: g.ID, Name: g.Name})
 	}
 	return p
 }
@@ -209,17 +210,17 @@ func Handler(t testing.TB, c Components) http.Handler {
 	}
 	authenticate := c.Authenticate
 	if authenticate == nil {
-		authenticate = func(req *http.Request) (httpserver.Principal, error) {
+		authenticate = func(req *http.Request) (caller.Principal, error) {
 			res, err := c.Stage.Authenticate(req, rules)
 			if err != nil {
-				return httpserver.Principal{}, err
+				return caller.Principal{}, err
 			}
 			return principalOf(res), nil
 		}
 	}
 	chain := httpserver.Chain{
 		Log: log, Router: router, Resolver: resolver, Replica: c.Name, ReplicaHeader: httpserver.ReplicaAlways,
-		Authenticate: authenticate,
+		Authenticate: caller.Stage(authenticate),
 	}.Handler()
 	if c.Validator != nil {
 		return c.Validator.Handler(t, chain)

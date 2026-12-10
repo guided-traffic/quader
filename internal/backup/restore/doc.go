@@ -5,6 +5,6 @@
 // killed one stopped.
 //
 // The package is written against ports: [Session] is the database (internal/meta/postgres.RestoreSession implements it),
-// [BlobStore] the new installation's object store (internal/blob/s3.BlobSink), target.Store the backup target and [Journal]
+// [BlobStore] the new installation's object store (internal/blob/s3/s3target.BlobSink), target.Store the backup target and [Journal]
 // the revocation journal. Tests use fakes of each.
 package restore

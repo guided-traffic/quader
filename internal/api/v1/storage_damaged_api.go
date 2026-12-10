@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob/summary"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -160,7 +161,7 @@ func (s *Server) auditRecheck(r *http.Request, out gen.DamagedBlobRecheck) error
 	ctx := r.Context()
 	return s.o.API.Store.InTx(ctx, func(tx meta.Tx) error {
 		return s.recorder().RecordTx(ctx, tx, audit.Event{
-			Type: audit.EventStorageBlobRechecked, Actor: ActorFrom(httpserver.PrincipalFrom(ctx)), Outcome: audit.Success, Source: auditSource(r),
+			Type: audit.EventStorageBlobRechecked, Actor: ActorFrom(httpcaller.PrincipalFrom(ctx)), Outcome: audit.Success, Source: auditSource(r),
 			Subject: audit.Subject{Kind: "blob", ID: out.Sha256}, Details: details,
 		})
 	})

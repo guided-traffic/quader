@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // versionBody is the answer of the version check: an empty JSON object, as the distribution specification writes it.
@@ -45,7 +46,7 @@ func (h *version) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// A request is "without a credential" when it is anonymous and carries no registry token: the anonymous registry token is a
 	// credential (it comes from the token service), and every other credential makes the caller a principal.
-	if p := httpserver.PrincipalFrom(r.Context()); p.Anonymous && p.Credential.Registry == nil {
+	if p := caller.PrincipalFrom(r.Context()); p.Anonymous && p.Credential.Registry == nil {
 		h.o.WriteError(w, r, Challenge(h.o.Realm, r))
 		return
 	}

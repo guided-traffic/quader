@@ -16,6 +16,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/blob/verify"
 	"github.com/guided-traffic/quader/internal/config"
@@ -30,7 +31,7 @@ func TestMain(m *testing.M) { os.Exit(testenv.Main(m)) }
 // conn is a connection of the test: its id, its prefix and its client.
 type conn struct {
 	id, prefix string
-	objects    blob.ObjectStore
+	objects    object.Store
 }
 
 // defaultConn is the stack's own prefix as the connection default.
@@ -73,7 +74,7 @@ func seedItem(t *testing.T, s *testenv.Stack, repo, path string, data []byte, co
 
 func put(t *testing.T, c conn, key string, data []byte) {
 	t.Helper()
-	if err := c.objects.Put(context.Background(), key, bytes.NewReader(data), int64(len(data)), blob.Checksum{}, nil); err != nil {
+	if err := c.objects.Put(context.Background(), key, bytes.NewReader(data), int64(len(data)), object.Checksum{}, nil); err != nil {
 		t.Fatalf("put the object: %v", err)
 	}
 }

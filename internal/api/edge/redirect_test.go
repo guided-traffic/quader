@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/content"
 )
@@ -18,7 +18,7 @@ import (
 // before it.
 func TestR_STOR_072_TheRedirect(t *testing.T) {
 	it, body := stored()
-	link := blob.Link{URL: "https://objects.example.com/b/quader/sha256/5b/00/x?X-Amz-Signature=s", ExpiresAt: time.Now().Add(time.Minute)}
+	link := object.Link{URL: "https://objects.example.com/b/quader/sha256/5b/00/x?X-Amz-Signature=s", ExpiresAt: time.Now().Add(time.Minute)}
 	run := func(method string, admit func() error, hdr ...string) (*httptest.ResponseRecorder, *opener, int, int, int) {
 		o := &opener{body: body}
 		var asked, linked, served int
@@ -30,8 +30,8 @@ func TestR_STOR_072_TheRedirect(t *testing.T) {
 		err := ServeItem(rec, r, it, o.open, ServeOptions{
 			Admit:  admit,
 			Served: func() { served++ },
-			Link:   func() (blob.Link, bool) { asked++; return link, true },
-			Linked: func(l blob.Link) {
+			Link:   func() (object.Link, bool) { asked++; return link, true },
+			Linked: func(l object.Link) {
 				if l.URL != link.URL {
 					t.Errorf("Linked got %q", l.URL)
 				}
@@ -86,7 +86,7 @@ func TestR_STOR_072_TheRedirect(t *testing.T) {
 		var asked int
 		err := ServeItem(httptest.NewRecorder(), r, it, (&opener{body: body}).open, ServeOptions{
 			Admit: func() error { return refused },
-			Link:  func() (blob.Link, bool) { asked++; return link, true },
+			Link:  func() (object.Link, bool) { asked++; return link, true },
 		})
 		if !errors.Is(err, refused) || asked != 0 {
 			t.Fatalf("%v, asked %d", err, asked)
@@ -97,7 +97,7 @@ func TestR_STOR_072_TheRedirect(t *testing.T) {
 		served := 0
 		rec := httptest.NewRecorder()
 		r := httptest.NewRequest(http.MethodGet, "/x", nil)
-		if err := ServeItem(rec, r, it, o.open, ServeOptions{Served: func() { served++ }, Link: func() (blob.Link, bool) { return blob.Link{}, false }}); err != nil {
+		if err := ServeItem(rec, r, it, o.open, ServeOptions{Served: func() { served++ }, Link: func() (object.Link, bool) { return object.Link{}, false }}); err != nil {
 			t.Fatal(err)
 		}
 		if rec.Code != http.StatusOK || rec.Body.Len() != len(body) || served != 1 {

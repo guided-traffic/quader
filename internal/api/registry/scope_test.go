@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -36,7 +37,7 @@ func TestTheChallengeNamesNoScopeForAnInvalidImageName(t *testing.T) {
 	if err := e.Mount(httpserver.NewClientRouter(), []string{"/v2/{rest...}"}, ok, registry.RepositoryRoutes(oci.Routes(), "/v2/web/docker-local/")...); err != nil {
 		t.Fatal(err)
 	}
-	p := httpserver.Principal{Kind: httpserver.KindUser, Credential: httpserver.Credential{Registry: &httpserver.RegistryGrant{}}}
+	p := caller.Principal{Kind: caller.KindUser, Credential: caller.Credential{Registry: &caller.RegistryGrant{}}}
 	for path, want := range map[string]string{
 		"/v2/web/docker-local/app/manifests/1":       `scope="repository:web/docker-local/app:pull"`,
 		"/v2/web/docker-local/ap%0d%0ap/manifests/1": "",
@@ -75,7 +76,7 @@ func TestAFailedBindingLookupIsNotAMissingScope(t *testing.T) {
 	}
 	r := httptest.NewRequestWithContext(context.Background(), "GET", "/v2/library/alpine/manifests/3", nil)
 	ctx := httpserver.WithResolved(r.Context(), httpserver.RequestInfo{BaseURL: "https://quader.test", RootRepository: hub})
-	ctx = httpserver.WithPrincipal(ctx, httpserver.Principal{Kind: httpserver.KindUser, Credential: httpserver.Credential{Registry: &httpserver.RegistryGrant{}}})
+	ctx = caller.WithPrincipal(ctx, caller.Principal{Kind: caller.KindUser, Credential: caller.Credential{Registry: &caller.RegistryGrant{}}})
 	if ee, ok := errs.As(e.Check(r.WithContext(ctx))); !ok || ee.Kind != errs.Unavailable {
 		t.Fatalf("%v", ee)
 	}

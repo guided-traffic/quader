@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -44,7 +44,7 @@ func TestBreaker(t *testing.T) {
 			t.Fatalf("errors_total{timeout} = %v", got)
 		}
 		start := time.Now()
-		if err := c.Set(ctx, k, "x"); !errors.Is(err, cluster.ErrUnavailable) || time.Since(start) > 50*time.Millisecond {
+		if err := c.Set(ctx, k, "x"); !errors.Is(err, kv.ErrUnavailable) || time.Since(start) > 50*time.Millisecond {
 			t.Fatalf("Set with the circuit open = %v after %s, want ErrUnavailable at once", err, time.Since(start))
 		}
 

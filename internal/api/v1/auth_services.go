@@ -22,6 +22,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/scim"
 )
 
@@ -72,7 +73,7 @@ type AuthServices struct {
 }
 
 // FlowLimiter counts a request of an address against a limiter of R-AUTH-038 and
-// says whether it may go on, and if not for how long to wait (*cluster.Limiter behind
+// says whether it may go on, and if not for how long to wait (*kv.Limiter behind
 // an adapter).
 type FlowLimiter interface {
 	Allow(ctx context.Context, bucket string) (ok bool, retryAfter time.Duration)
@@ -116,7 +117,7 @@ func (s *Server) identityReady(w http.ResponseWriter, r *http.Request) bool {
 // so a refusal is decided, and audited, only where it applies; a token's scope
 // is its ceiling as for any other permission.
 func (s *Server) caller(r *http.Request) principal.Caller {
-	p := httpserver.PrincipalFrom(r.Context())
+	p := httpcaller.PrincipalFrom(r.Context())
 	return principal.Caller{
 		Actor:  edge.ActorFrom(p),
 		Source: auditSource(r),

@@ -15,7 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/downloadlinks"
 	"github.com/guided-traffic/quader/internal/files"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 )
@@ -64,7 +64,7 @@ func TestR_BAS_139_TheLinkRouteTellsTheMarkingItsFile(t *testing.T) {
 		ContentStatus: blob.StatusOK, ModifiedAt: time.Now(),
 		Copies: []blob.Copy{{Connection: "default", ObjectKey: key, StoredSize: 3, State: blob.CopyPresent}}, CopiesRead: true,
 	}
-	serve := func(t *testing.T, p httpserver.Principal, offered bool) (*httptest.ResponseRecorder, *decidingObserver, *bastionmain.Absence) {
+	serve := func(t *testing.T, p caller.Principal, offered bool) (*httptest.ResponseRecorder, *decidingObserver, *bastionmain.Absence) {
 		t.Helper()
 		st := &counted{tree: tree{store: store{body: body}, at: map[string]items.Item{linkPath: file}}}
 		svc, err := files.New(files.Options{Items: st, Repos: repos{}})
@@ -79,7 +79,7 @@ func TestR_BAS_139_TheLinkRouteTellsTheMarkingItsFile(t *testing.T) {
 		o := &decidingObserver{}
 		ctx := bastionmain.WithObserver(bastionmain.WithRecognition(r.Context(), rec), o)
 		ctx, a := bastionmain.WithAbsence(ctx)
-		ctx = httpserver.WithPrincipal(limits.WithCharge(ctx, &limits.Charge{}), p)
+		ctx = caller.WithPrincipal(limits.WithCharge(ctx, &limits.Charge{}), p)
 		w := httptest.NewRecorder()
 		New(Options{Service: svc, Decider: linkDecider{}, Links: dl}).ServeHTTP(w, r.WithContext(ctx))
 		return w, o, a

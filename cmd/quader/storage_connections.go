@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -107,7 +108,7 @@ func storageCheckCmd(args []string, s streams) error {
 }
 
 // readMarker reports the marker of a connection as the check finds it: absent, or the installation and the connection it names.
-func readMarker(ctx context.Context, c blob.ObjectStore, prefix string) string {
+func readMarker(ctx context.Context, c object.Store, prefix string) string {
 	m, found, err := blob.ReadMarker(ctx, c, prefix)
 	switch {
 	case errors.Is(err, blob.ErrNotMarker):

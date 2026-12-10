@@ -8,8 +8,10 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 )
 
@@ -29,9 +31,9 @@ type ServeOptions struct {
 	// Link is the last steps of the delivery by signed links of the object store (storage.md R-STOR-070 steps 12 and 13): it runs
 	// after Admit, only for a GET that would carry the whole file with 200, and answers a link, or false to stream the file as
 	// without it. The caller sets it only where the earlier conditions held. Nil streams.
-	Link func() (blob.Link, bool)
+	Link func() (object.Link, bool)
 	// Linked runs after the redirect to a link was written (R-STOR-073): the caller counts the download and charges its size there.
-	Linked func(blob.Link)
+	Linked func(object.Link)
 	// Handover is the last steps of the handover per blob to a Bastion (storage.md R-STOR-095 steps 5, 7, 9 and 11): it runs after
 	// Admit, only for a GET that would carry the whole file with 200, and reports true when it noted a handover's value for the
 	// marking (bastionmain.NoteHandover); ServeItem then writes the file's own 200 with its headers, the format's included, and
@@ -48,9 +50,9 @@ type ServeOptions struct {
 // served through a link is `private, no-store`: no cache keeps it under the link's
 // address (storage.md R-STOR-113).
 func CacheControl(r *http.Request) string {
-	p := httpserver.PrincipalFrom(r.Context())
+	p := caller.PrincipalFrom(r.Context())
 	switch {
-	case p.Kind == httpserver.KindLink:
+	case p.Kind == caller.KindLink:
 		return LinkCacheControl
 	case p.Anonymous:
 		return "no-cache"
@@ -87,7 +89,7 @@ func ServeItem(w http.ResponseWriter, r *http.Request, it items.Item, open func(
 	hd.Set("Repr-Digest", reprDigest(r.Header, it.Digest[:], it.SHA512))
 	hd.Set("Content-Type", it.MediaTypeOrDefault())
 	content := func() http.ResponseWriter {
-		cw := httpserver.ContentWriterFor(w, r, httpserver.ContentFile, fileName(it.Path))
+		cw := caller.ContentWriterFor(w, r, httpserver.ContentFile, fileName(it.Path))
 		for k, v := range hd {
 			cw.Header()[k] = v
 		}
@@ -174,8 +176,8 @@ func ServeItem(w http.ResponseWriter, r *http.Request, it items.Item, open func(
 // Cache-Control: no-store and Content-Length: 0, through the content writer, which sets the content headers of R-ARCH-007 on every
 // answer of a content route; none of ETag, Last-Modified, Accept-Ranges and Repr-Digest, which describe a body the redirect does
 // not have. The link is a bearer for its life: it goes into this header and nowhere else.
-func writeRedirect(w http.ResponseWriter, r *http.Request, it items.Item, link blob.Link) {
-	cw := httpserver.ContentWriterFor(w, r, httpserver.ContentFile, fileName(it.Path))
+func writeRedirect(w http.ResponseWriter, r *http.Request, it items.Item, link object.Link) {
+	cw := caller.ContentWriterFor(w, r, httpserver.ContentFile, fileName(it.Path))
 	h := cw.Header()
 	h.Set("Location", link.URL)
 	h.Set("Cache-Control", "no-store")

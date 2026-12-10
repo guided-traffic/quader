@@ -33,6 +33,7 @@ import (
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -210,8 +211,8 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	// The background fetch of a remote's signatures (signatures.md R-SIG-026), queued by the OCI and the npm data ports.
 	fetches := signatureFetchQueue(db, queue, sig.RefreshAfter)
 	npmOpts := npm.Options{
-		DB: db, Recorder: rec, Source: httpserver.SourceFrom, Blobs: npmBlobs(blobs),
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(httpserver.PrincipalFrom(ctx)) },
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: npmBlobs(blobs),
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
 	// The description of the versions a remote cached (R-NPM-050), queued by a fill; a restore fills nothing.
 	if queue != nil {
@@ -228,15 +229,15 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		return nil, fmt.Errorf("formats: npm data port: %w", err)
 	}
 	nuget, err := nugetdata.New(nugetdata.Options{
-		DB: db, Recorder: rec, Blobs: nugetBlobs(blobs), Jobs: queue, Source: httpserver.SourceFrom,
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(httpserver.PrincipalFrom(ctx)) },
+		DB: db, Recorder: rec, Blobs: nugetBlobs(blobs), Jobs: queue, Source: caller.SourceFrom,
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	})
 	if err != nil {
 		return nil, fmt.Errorf("formats: nuget data port: %w", err)
 	}
 	ociOpts := ocidata.Options{
-		DB: db, Recorder: rec, Source: httpserver.SourceFrom,
-		Actor:  func(ctx context.Context) audit.Actor { return edge.ActorFrom(httpserver.PrincipalFrom(ctx)) },
+		DB: db, Recorder: rec, Source: caller.SourceFrom,
+		Actor:  func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 		Caches: caches, Log: log.With("component", "oci-withheld-names"), DeclaredUntaggedRetention: ociCfg.UntaggedManifestRetention,
 	}
 	if changes != nil {
@@ -259,9 +260,9 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 		return nil, fmt.Errorf("formats: oci data port: %w", err)
 	}
 	debOpts := debdata.Options{
-		DB: db, Recorder: rec, Source: httpserver.SourceFrom, Ring: ring, IndexDelay: debCfg.IndexDelay, Log: log.With("component", "deb-mirror"),
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Ring: ring, IndexDelay: debCfg.IndexDelay, Log: log.With("component", "deb-mirror"),
 		Blobs: debBlobs(blobs),
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(httpserver.PrincipalFrom(ctx)) },
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 	}
 	// The index build's queue: the restore's refusing queue has no Running and enqueues no build, as it enqueues no job.
 	if jq, ok := queue.(debdata.Jobs); ok {
@@ -273,8 +274,8 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	}
 	bindDebCreateHook(deb)
 	ansibleOpts := ansibledata.Options{
-		DB: db, Recorder: rec, Source: httpserver.SourceFrom, Blobs: ansibleBlobs(blobs),
-		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(httpserver.PrincipalFrom(ctx)) },
+		DB: db, Recorder: rec, Source: caller.SourceFrom, Blobs: ansibleBlobs(blobs),
+		Actor: func(ctx context.Context) audit.Actor { return edge.ActorFrom(caller.PrincipalFrom(ctx)) },
 		// A signature a client posts for a version is recorded in the signature store (signatures.md R-SIG-031) with the bounds of the
 		// configuration, and wakes the job signature-verify in the post's transaction (R-SIG-011).
 		Signatures: sigstore.New(sig.storeOptions(db)),

@@ -8,6 +8,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -87,7 +88,7 @@ func (s *Server) PutDebCoordinates(w http.ResponseWriter, r *http.Request, proje
 	}
 	out, err := s.o.Deb.Coordinates.Replace(ctx, DebCoordinateChange{
 		RepoID: repoID, Repo: repoKey, Path: in.Path, Coordinates: in.Coordinates,
-		Decide: decide, Own: own, Actor: httpserver.PrincipalFrom(ctx).ID,
+		Decide: decide, Own: own, Actor: httpcaller.PrincipalFrom(ctx).ID,
 	})
 	if err != nil {
 		httpserver.Problem(w, r, err)

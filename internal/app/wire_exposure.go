@@ -9,9 +9,9 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/auth"
 	"github.com/guided-traffic/quader/internal/authz"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // The wiring of the endpoints area (WP1.9): the exposure ceiling the decision
@@ -74,8 +74,8 @@ func (a *App) warnInertEndpoints(ctx context.Context, rules *authz.ExposureServi
 // by the live replicas that serve this process's endpoints, the replicas of its
 // pool: the count the limiter set holds, shared with every other limiter of the
 // client listener (replicaCount).
-func (a *App) endpointLimits(ls *cluster.LimiterSet) map[string]func(http.Handler) http.Handler {
-	limiters := map[string]*cluster.Limiter{}
+func (a *App) endpointLimits(ls *kv.LimiterSet) map[string]func(http.Handler) http.Handler {
+	limiters := map[string]*kv.Limiter{}
 	out := map[string]func(http.Handler) http.Handler{}
 	for _, rt := range a.eps {
 		class := rt.cfg.RateLimitClass
@@ -88,7 +88,7 @@ func (a *App) endpointLimits(ls *cluster.LimiterSet) map[string]func(http.Handle
 		}
 		lim := limiters[class]
 		if lim == nil {
-			lim = ls.NewLimiter(v1.EndpointLimiterName(class), cluster.ScopeCluster, l.RequestsPerSecond, l.Burst)
+			lim = ls.NewLimiter(v1.EndpointLimiterName(class), kv.ScopeCluster, l.RequestsPerSecond, l.Burst)
 			limiters[class] = lim
 		}
 		out[rt.cfg.Name] = v1.NewEndpointRateLimit(v1.EndpointRateLimitOptions{
@@ -136,7 +136,7 @@ func (a *App) credentialRefused(rt *endpointRuntime) func(*http.Request, auth.Re
 		a.auditRecorder().Record(ctx, audit.Event{
 			Type: audit.EventTokenRejected, Outcome: audit.Failure, Reason: "endpoint_not_accepted",
 			Actor: audit.Actor{Kind: "anonymous"}, Endpoint: name,
-			Source:  httpserver.SourceFrom(ctx),
+			Source:  caller.SourceFrom(ctx),
 			Subject: audit.Subject{Kind: "token", ID: f.TokenID},
 			Details: details,
 		})

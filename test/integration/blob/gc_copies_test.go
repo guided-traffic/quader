@@ -13,6 +13,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/scrub"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/observability"
@@ -116,7 +117,7 @@ func (m *memConns) collector(opts ...blob.CollectorOption) *blob.Collector {
 func key(d blob.Digest) string { return blob.Key("quader", d) }
 
 func transient(op, key string) error {
-	return &blob.StoreError{Op: op, Key: key, Code: "RequestTimeout", Status: 504, Kind: blob.KindTransient}
+	return &object.StoreError{Op: op, Key: key, Code: "RequestTimeout", Status: 504, Kind: object.KindTransient}
 }
 
 // upload commits data on s without a reference and returns the error instead of failing the test (for a goroutine).

@@ -37,6 +37,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -289,7 +290,7 @@ type replica struct {
 	reg  *prometheus.Registry
 
 	db      *postgres.DB
-	vk      *cluster.Valkey
+	vk      *kv.Valkey
 	changes *cluster.Changes
 	caches  *cache.Registry
 	fresh   *stale
@@ -298,7 +299,7 @@ type replica struct {
 	// replicaOpts.auditDB the audit writer as well.
 	recorder         audit.Recorder
 	writer           *audit.Writer
-	tokenRevocations *cluster.Limiter
+	tokenRevocations *kv.Limiter
 
 	principals  *principal.PGStore
 	manager     *principal.Manager
@@ -356,7 +357,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	if o.valkey == vkDead {
 		vcfg = deadValkey(vcfg)
 	}
-	r.vk, err = cluster.NewValkey(ctx, vcfg, name, "web", quiet, prometheus.NewRegistry(), cluster.WithKeyspaceID(e.ks))
+	r.vk, err = kv.NewValkey(ctx, vcfg, name, "web", quiet, prometheus.NewRegistry(), kv.WithKeyspaceID(e.ks))
 	if err != nil {
 		t.Fatalf("NewValkey(%s): %v", name, err)
 	}
@@ -391,7 +392,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	})
 	var recent token.RecentTokens
 	if !o.noRecent {
-		seen, err := cluster.NewTokenSeen(r.vk, 10*time.Minute)
+		seen, err := kv.NewTokenSeen(r.vk, 10*time.Minute)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -411,20 +412,20 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 		DB: r.db, Notifier: r.changes, Recorder: r.recorder, BreakGlassName: "breakglass", Metrics: metrics,
 	})
 	if o.tokenRevocations > 0 {
-		ls, err := cluster.NewLimiterSet(cluster.LimiterOptions{Valkey: r.vk, Registry: prometheus.NewRegistry(), LiveReplicas: func() int { return max(1, o.liveReplicas) }, Now: o.limiterNow})
+		ls, err := kv.NewLimiterSet(kv.LimiterOptions{Valkey: r.vk, Registry: prometheus.NewRegistry(), LiveReplicas: func() int { return max(1, o.liveReplicas) }, Now: o.limiterNow})
 		if err != nil {
 			t.Fatal(err)
 		}
-		r.tokenRevocations = ls.NewLimiter("auth.token_revocations", cluster.ScopeCluster, float64(o.tokenRevocations)/60, o.tokenRevocations)
+		r.tokenRevocations = ls.NewLimiter("auth.token_revocations", kv.ScopeCluster, float64(o.tokenRevocations)/60, o.tokenRevocations)
 	}
 	limiter := o.limiter
 	if o.failureBudget > 0 {
 		live := max(1, o.liveReplicas)
-		ls, err := cluster.NewLimiterSet(cluster.LimiterOptions{Valkey: r.vk, Registry: r.reg, LiveReplicas: func() int { return live }, Now: o.limiterNow})
+		ls, err := kv.NewLimiterSet(kv.LimiterOptions{Valkey: r.vk, Registry: r.reg, LiveReplicas: func() int { return live }, Now: o.limiterNow})
 		if err != nil {
 			t.Fatal(err)
 		}
-		limiter = ls.NewLimiter("auth.credential_failures", cluster.ScopeCluster, float64(o.failureBudget)/60, o.failureBudget)
+		limiter = ls.NewLimiter("auth.credential_failures", kv.ScopeCluster, float64(o.failureBudget)/60, o.failureBudget)
 	}
 	if limiter == nil {
 		limiter = auth.NewLocalLimiter(300, time.Minute, nil, nil)

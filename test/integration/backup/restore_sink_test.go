@@ -16,7 +16,9 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
+	"github.com/guided-traffic/quader/internal/blob/s3/s3target"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/outbound"
 )
@@ -39,7 +41,7 @@ func TestR_BAK_021_RestoreStreamsWhenTheStoreCannotCopy(t *testing.T) {
 	}
 }
 
-func sinkFor(t *testing.T, dst *destination, threshold, part int64, opts ...s3.SinkOption) *s3.BlobSink {
+func sinkFor(t *testing.T, dst *destination, threshold, part int64, opts ...s3target.SinkOption) *s3target.BlobSink {
 	t.Helper()
 	cfg := firstS3(dst.cfg.Storage)
 	cfg.Multipart.Threshold, cfg.Multipart.PartSize = config.ByteSize(threshold), config.ByteSize(part)
@@ -47,7 +49,7 @@ func sinkFor(t *testing.T, dst *destination, threshold, part int64, opts ...s3.S
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s3.NewBlobSink(c, cfg, 5<<20, opts...)
+	return s3target.NewBlobSink(c, cfg, 5<<20, opts...)
 }
 
 func TestR_BAK_021_BlobSink(t *testing.T) {
@@ -136,7 +138,7 @@ func TestR_BAK_021_BlobSink(t *testing.T) {
 		prefix, c := firstS3(dst.cfg.Storage).Prefix, dst.blobClient()
 		put := func(key string, data []byte) {
 			t.Helper()
-			if err := c.Put(ctx, key, bytes.NewReader(data), int64(len(data)), blob.Checksum{}, nil); err != nil {
+			if err := c.Put(ctx, key, bytes.NewReader(data), int64(len(data)), object.Checksum{}, nil); err != nil {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = c.Delete(context.Background(), key) })
@@ -172,7 +174,7 @@ func TestR_BAK_021_BlobSinkMemoryIsBounded(t *testing.T) {
 
 	t.Run("R-BAK-021 concurrent streams share one budget", func(t *testing.T) {
 		const budget = 12 << 20
-		sink := sinkFor(t, dst, 100<<20, 5<<20, s3.WithMemoryBudget(budget))
+		sink := sinkFor(t, dst, 100<<20, 5<<20, s3target.WithMemoryBudget(budget))
 		var wg sync.WaitGroup
 		for range 8 {
 			b, d := content(6 << 20)

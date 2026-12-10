@@ -16,7 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/proxy"
@@ -154,7 +154,7 @@ func (r *remote) Artifact(ctx context.Context, rq *formats.Request, p formats.Pa
 	// (R-STOR-015, Q-REPO-331).
 	preq.Streamed = func(ctx context.Context, it items.Item) {
 		r.h.o.Items.Served(ctx, items.ServedEvent{
-			Item: it, Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx),
+			Item: it, Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx),
 			Endpoint: rq.Subject.Endpoint, CountStats: true, Unit: r.h.downloadUnit(rq, it.Path),
 		})
 	}
@@ -276,7 +276,7 @@ func (r *remote) Exchange(ctx context.Context, rq *formats.Request, x formats.Ex
 	}
 	pr := principalOf(ctx)
 	resp, err := r.e.Exchange(ctx, rem, req, proxy.CallerFacts{
-		Principal: pr.ID, Actor: edge.ActorFrom(pr), Source: httpserver.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
+		Principal: pr.ID, Actor: edge.ActorFrom(pr), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 	})
 	if errors.Is(err, proxy.ErrOffline) {
 		return nil, formats.ErrOffline
@@ -337,7 +337,7 @@ func (r *remote) request(ctx context.Context, rq *formats.Request, p formats.Pat
 		Unit:         downloadUnitOf(f.Descriptor().DownloadUnit),
 		Populate:     &populate{h: r.h, rq: rq, coord: populateCoordinate(rq, info, p)},
 		Caller: proxy.CallerFacts{
-			Principal: pr.ID, Actor: edge.ActorFrom(pr), Source: httpserver.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
+			Principal: pr.ID, Actor: edge.ActorFrom(pr), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 		},
 	}
 	if bg, ok := backgroundFrom(ctx); ok {
@@ -390,7 +390,7 @@ func (r *remote) fileUndelivered(ctx context.Context, rq *formats.Request, p for
 	return undeliveredFile(rq, key, f.Classify(p), facts, true, rules.KindArtifact)
 }
 
-func principalOf(ctx context.Context) httpserver.Principal { return httpserver.PrincipalFrom(ctx) }
+func principalOf(ctx context.Context) caller.Principal { return caller.PrincipalFrom(ctx) }
 
 // modeOf reads how the request treats the upstream: the cache view and
 // Cache-Control: only-if-cached never contact it (R-REPO-032).

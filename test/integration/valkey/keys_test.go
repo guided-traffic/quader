@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
 var (
-	kvFamily   = cluster.RegisterTestKeyFamily("itest:kv", 1, 60*time.Second)
-	ctrFamily  = cluster.RegisterTestKeyFamily("itest:ctr", 1, 90*time.Second)
-	chanFamily = cluster.RegisterTestChannelFamily("itest:chan", 1)
+	kvFamily   = kv.RegisterTestKeyFamily("itest:kv", 1, 60*time.Second)
+	ctrFamily  = kv.RegisterTestKeyFamily("itest:ctr", 1, 90*time.Second)
+	chanFamily = kv.RegisterTestChannelFamily("itest:chan", 1)
 )
 
 // exerciseAPI runs every write method of the client once, as the least-privilege
@@ -76,7 +76,7 @@ func TestKeys(t *testing.T) {
 	waitAvailable(t, c)
 	admin := adminAt(t, v, c.Status().Primary)
 
-	pttl := func(k cluster.Key) time.Duration {
+	pttl := func(k kv.Key) time.Duration {
 		n, err := admin.Do(ctx, admin.B().Pttl().Key(k.String()).Build()).AsInt64()
 		if err != nil {
 			t.Fatal(err)

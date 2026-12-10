@@ -21,7 +21,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/filelinks"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/secrets"
 )
 
@@ -53,13 +53,13 @@ func linkRing(t *testing.T) *secrets.KeyRing {
 var requestID = regexp.MustCompile(`"requestId":"[^"]*"`)
 
 // linkCreator is the creator the stage read for the link route, as the composition root hands it on (internal/app m1_convert.go).
-func linkCreator(c *auth.LinkCreator) *httpserver.LinkCreator {
+func linkCreator(c *auth.LinkCreator) *caller.LinkCreator {
 	if c == nil {
 		return nil
 	}
-	out := &httpserver.LinkCreator{ID: c.ID, Kind: httpserver.PrincipalKind(c.Kind), Name: c.Name, Active: c.Status == "active", External: c.External}
+	out := &caller.LinkCreator{ID: c.ID, Kind: caller.PrincipalKind(c.Kind), Name: c.Name, Active: c.Status == "active", External: c.External}
 	for _, g := range c.Groups {
-		out.Groups = append(out.Groups, httpserver.GroupRef{ID: g.ID, Name: g.Name})
+		out.Groups = append(out.Groups, caller.GroupRef{ID: g.ID, Name: g.Name})
 	}
 	return out
 }
@@ -79,18 +79,18 @@ func TestR_STOR_112_ALinkOpensOneFileToWhoeverHoldsItUntilItIsRevokedOrTheFileIs
 	}})
 	stage := auth.New(auth.Options{Links: linkResolver{a.links}, Principals: creators{sqlPrincipals{e}}})
 	rules := auth.EndpointRules{Name: "default", TokenTypes: []token.Type{token.TypePAT, token.TypeSAT, token.TypeCIT, token.TypeLNK}, Anonymous: true}
-	e.links = func(r *http.Request) (httpserver.Principal, bool) {
+	e.links = func(r *http.Request) (caller.Principal, bool) {
 		if !strings.HasPrefix(r.URL.EscapedPath(), auth.LinkPrefix) {
-			return httpserver.Principal{}, false
+			return caller.Principal{}, false
 		}
 		res, err := stage.Authenticate(r, rules)
 		if err != nil || res.Credential.Link == nil {
-			return httpserver.AnonymousPrincipal(), true
+			return caller.AnonymousPrincipal(), true
 		}
 		l := res.Credential.Link
-		return httpserver.Principal{Kind: httpserver.KindLink, Name: res.Principal.Name, Credential: httpserver.Credential{
-			Method: httpserver.MethodLink, TokenID: l.ID, TokenType: httpserver.TokenLNK,
-			Link: &httpserver.LinkReach{Repo: l.Repo, ItemID: l.ItemID, Path: l.Path, Refusal: l.Refusal, Creator: linkCreator(l.Creator)},
+		return caller.Principal{Kind: caller.KindLink, Name: res.Principal.Name, Credential: caller.Credential{
+			Method: caller.MethodLink, TokenID: l.ID, TokenType: caller.TokenLNK,
+			Link: &caller.LinkReach{Repo: l.Repo, ItemID: l.ItemID, Path: l.Path, Refusal: l.Refusal, Creator: linkCreator(l.Creator)},
 		}}, true
 	}
 	a.createRepository("generic-local", map[string]any{"visibility": map[string]any{"artifacts": "private", "wiki": "private"}})

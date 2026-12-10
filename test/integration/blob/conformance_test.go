@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // TestConformance is the object-store conformance check of R-STOR-035 against the
@@ -84,7 +85,7 @@ func TestConformance(t *testing.T) {
 			t.Fatal(err)
 		}
 		serr := blob.StartupCheck(ctx, c, e.prefix, opts.Replica)
-		if !blob.IsConfig(serr) {
+		if !object.IsConfig(serr) {
 			t.Fatalf("got %v, want a configuration error", serr)
 		}
 	})

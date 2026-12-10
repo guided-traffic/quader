@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // The writer of an encrypted connection (R-STOR-080) and the commit of an upload session's staging object on one (R-STOR-081).
@@ -23,7 +24,7 @@ type sealing struct {
 	seed   [32]byte
 	final  blobcrypt.Final
 	keyID  string
-	md     Metadata
+	md     object.Metadata
 	stored int64
 }
 
@@ -169,11 +170,11 @@ func (s *Store) finalizeSealed(ctx context.Context, c *Connection, sp *Spooled) 
 	if err != nil {
 		return w, err
 	}
-	md := Metadata(rec.Metadata())
+	md := object.Metadata(rec.Metadata())
 	w.key, w.storedSize, w.keyID = name, stored, sk.ID
 	if c.Capabilities().CopyReplacesMetadata {
 		if err := c.Objects().Copy(ctx, sp.staged, name, stored, md); err != nil {
-			if errors.Is(err, ErrNotFound) {
+			if errors.Is(err, object.ErrNotFound) {
 				return w, fmt.Errorf("copy %s: %w", sp.staged, ErrStagingGone)
 			}
 			return w, mapStoreErr(err)
@@ -190,7 +191,7 @@ func (s *Store) finalizeSealed(ctx context.Context, c *Connection, sp *Spooled) 
 
 // confirmSealed confirms an object written with a record (R-STOR-081): HeadObject must answer the stored size and the record's
 // storage key.
-func confirmSealed(ctx context.Context, c *Connection, name string, stored int64, md Metadata) error {
+func confirmSealed(ctx context.Context, c *Connection, name string, stored int64, md object.Metadata) error {
 	info, err := c.Objects().Head(ctx, name)
 	if err != nil {
 		return mapStoreErr(err)
@@ -216,7 +217,7 @@ var errStreamEnded = errors.New("the verification of the staging object ended")
 // sent with it as its payload checksum, while one reader authenticates every segment, the final segment and the SHA-256 of the
 // plaintext under the session's data key. A difference fails the finalize with 503 and leaves the session assembled for the client's
 // retry; nothing of it completes the upload.
-func (s *Store) streamStaged(ctx context.Context, c *Connection, sp *Spooled, name string, stored int64, md Metadata) (err error) {
+func (s *Store) streamStaged(ctx context.Context, c *Connection, sp *Spooled, name string, stored int64, md object.Metadata) (err error) {
 	layout := sp.sealed.parts
 	var sum int64
 	for _, p := range layout {
@@ -273,12 +274,12 @@ func (s *Store) streamStaged(ctx context.Context, c *Connection, sp *Spooled, na
 		largest = max(largest, p.StoredSize)
 	}
 	buf := make([]byte, largest) // one part in memory, as the reconciliation's streamed copy holds one
-	parts := make([]Part, 0, len(layout))
+	parts := make([]object.Part, 0, len(layout))
 	var off int64
 	for i, p := range layout {
 		b := buf[:p.StoredSize]
 		if err := readRange(ctx, objects, sp.staged, off, b); err != nil {
-			if errors.Is(err, ErrNotFound) {
+			if errors.Is(err, object.ErrNotFound) {
 				return fmt.Errorf("read %s: %w", sp.staged, ErrStagingGone)
 			}
 			return mapStoreErr(err)
@@ -309,8 +310,8 @@ func (s *Store) streamStaged(ctx context.Context, c *Connection, sp *Spooled, na
 }
 
 // readRange fills b with the bytes of key from off on, with one ranged GetObject.
-func readRange(ctx context.Context, objects ObjectStore, key string, off int64, b []byte) error {
-	body, _, err := objects.Get(ctx, key, &ByteRange{Offset: off, Length: int64(len(b))})
+func readRange(ctx context.Context, objects object.Store, key string, off int64, b []byte) error {
+	body, _, err := objects.Get(ctx, key, &object.ByteRange{Offset: off, Length: int64(len(b))})
 	if err != nil {
 		return err
 	}

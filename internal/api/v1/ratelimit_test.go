@@ -11,9 +11,9 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/guided-traffic/quader/internal/authz"
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/config"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -21,7 +21,7 @@ import (
 func limitedChain(t *testing.T, cfg config.APIRateLimits, opts ...func(*RateLimitOptions)) (http.Handler, *prometheus.Registry) {
 	t.Helper()
 	reg := prometheus.NewRegistry()
-	ls, err := cluster.NewLimiterSet(cluster.LimiterOptions{Registry: reg})
+	ls, err := kv.NewLimiterSet(kv.LimiterOptions{Registry: reg})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,13 +54,13 @@ func limitsEngine(t *testing.T, mode limits.Mode) *limits.Engine {
 	t.Helper()
 	x := limits.NewIndex(limits.Snapshot{Settings: limits.Settings{Mode: mode, BlockSeconds: 900, Version: 1}})
 	return limits.NewEngine(limits.Options{
-		Store: cluster.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", LeaseTTL: time.Minute,
+		Store: kv.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", LeaseTTL: time.Minute,
 		Share: func() int { return 1 },
 	})
 }
 
-func asPrincipal(r *http.Request, p httpserver.Principal) *http.Request {
-	return r.WithContext(httpserver.WithPrincipal(r.Context(), p))
+func asPrincipal(r *http.Request, p httpcaller.Principal) *http.Request {
+	return r.WithContext(httpcaller.WithPrincipal(r.Context(), p))
 }
 
 // rejectedByClass reads quader_api_rate_limited_total by class; it fails the test when the counter is not registered.
@@ -146,10 +146,10 @@ func TestR_API_016_ChallengedByLevels(t *testing.T) {
 }
 
 func TestRateLimitStage(t *testing.T) {
-	token := func(id string) httpserver.Principal {
-		return httpserver.Principal{ID: "u-" + id, Name: id, Kind: httpserver.KindUser, Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: id}}
+	token := func(id string) httpcaller.Principal {
+		return httpcaller.Principal{ID: "u-" + id, Name: id, Kind: httpcaller.KindUser, Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: id}}
 	}
-	do := func(h http.Handler, method, path string, p httpserver.Principal) *httptest.ResponseRecorder {
+	do := func(h http.Handler, method, path string, p httpcaller.Principal) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, asPrincipal(httptest.NewRequest(method, path, nil), p))
 		return rec
@@ -206,7 +206,7 @@ func TestRateLimitStage(t *testing.T) {
 		if pol := do(h, "POST", "/api/v1/x", token("a")).Header().Get("RateLimit-Policy"); pol != `"write";q=50;w=5` {
 			t.Fatalf("policy = %q", pol)
 		}
-		if pol := do(h, "GET", "/api/v1/x", httpserver.AnonymousPrincipal()).Header().Get("RateLimit-Policy"); pol != `"anonymous";q=20;w=4` {
+		if pol := do(h, "GET", "/api/v1/x", httpcaller.AnonymousPrincipal()).Header().Get("RateLimit-Policy"); pol != `"anonymous";q=20;w=4` {
 			t.Fatalf("policy = %q", pol)
 		}
 	})
@@ -230,7 +230,7 @@ func TestRateLimitStage(t *testing.T) {
 			rec := httptest.NewRecorder()
 			r := httptest.NewRequest("GET", "/api/v1/system/ping", nil)
 			r.RemoteAddr = addr + ":1234"
-			h.ServeHTTP(rec, asPrincipal(r, httpserver.AnonymousPrincipal()))
+			h.ServeHTTP(rec, asPrincipal(r, httpcaller.AnonymousPrincipal()))
 			return rec
 		}
 		// Without the chain's address stage every request has the zero address, so
@@ -248,10 +248,10 @@ func TestRateLimitStage(t *testing.T) {
 		h, reg := limitedChain(t, tightLimits(), func(o *RateLimitOptions) { o.Limits = limitsEngine(t, limits.ModeAudit) })
 		for _, tc := range []struct {
 			method, path string
-			p            httpserver.Principal
+			p            httpcaller.Principal
 		}{
 			{"GET", "/api/npm/main/left-pad", token("a")},
-			{"GET", "/api/npm/main/left-pad", httpserver.AnonymousPrincipal()},
+			{"GET", "/api/npm/main/left-pad", httpcaller.AnonymousPrincipal()},
 			{"PUT", "/api/npm/main/left-pad", token("w")},
 			{"GET", "/files/repo/a", token("f")},
 			{"GET", "/v2/web/docker/library/nginx/manifests/latest", token("v")},
@@ -300,8 +300,8 @@ func TestRateLimitStage(t *testing.T) {
 
 	t.Run("R-API-016 R-LIM-001 package_write is keyed by the subject: a user's tokens share one bucket", func(t *testing.T) {
 		h, _ := limitedChain(t, tightLimits(), func(o *RateLimitOptions) { o.Limits = limitsEngine(t, limits.ModeEnforce) })
-		alice := func(tok string) httpserver.Principal {
-			return httpserver.Principal{ID: "u-alice", Name: "alice", Kind: httpserver.KindUser, Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: tok}}
+		alice := func(tok string) httpcaller.Principal {
+			return httpcaller.Principal{ID: "u-alice", Name: "alice", Kind: httpcaller.KindUser, Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: tok}}
 		}
 		for i := range 2 {
 			do(h, "PUT", "/api/npm/main/left-pad", alice("t"+strconv.Itoa(i)))
@@ -327,7 +327,7 @@ func TestRateLimitStage(t *testing.T) {
 		cfg := tightLimits()
 		cfg.ExemptAdmins = true
 		h, _ := limitedChain(t, cfg, func(o *RateLimitOptions) {
-			o.IsAdmin = func(r *http.Request) bool { return httpserver.PrincipalFrom(r.Context()).Name == "root" }
+			o.IsAdmin = func(r *http.Request) bool { return httpcaller.PrincipalFrom(r.Context()).Name == "root" }
 		})
 		for range 10 {
 			if do(h, "GET", "/api/v1/x", token("root")).Code != 200 {
@@ -388,12 +388,12 @@ func TestRateLimitStage(t *testing.T) {
 			r := httptest.NewRequest("OPTIONS", "/api/v1/repositories", nil)
 			r.Header.Set("Origin", "https://portal.example.com")
 			r.Header.Set("Access-Control-Request-Method", "GET")
-			h.ServeHTTP(rec, asPrincipal(r, httpserver.AnonymousPrincipal()))
+			h.ServeHTTP(rec, asPrincipal(r, httpcaller.AnonymousPrincipal()))
 			if rec.Code != 204 {
 				t.Fatalf("preflight: %d", rec.Code)
 			}
 		}
-		if do(h, "GET", "/api/v1/system/ping", httpserver.AnonymousPrincipal()).Code != 200 {
+		if do(h, "GET", "/api/v1/system/ping", httpcaller.AnonymousPrincipal()).Code != 200 {
 			t.Fatal("preflights used up the anonymous budget")
 		}
 	})
@@ -403,9 +403,9 @@ func TestRateLimitStage(t *testing.T) {
 // the stage puts the session's charge, addressed to the repository, into the handler's context and counts the body's bytes, with
 // the general limits on and off. A PUT of the content route stays a request of the management API. In-memory counters, 2 KiB.
 func TestR_LIM_005_AContentRouteDownloadIsChargedAsAFilesDownload(t *testing.T) {
-	alice := httpserver.Principal{
-		ID: "u-alice", Name: "alice", Kind: httpserver.KindUser,
-		Credential: httpserver.Credential{Method: httpserver.MethodSession, SessionID: "s-1"},
+	alice := httpcaller.Principal{
+		ID: "u-alice", Name: "alice", Kind: httpcaller.KindUser,
+		Credential: httpcaller.Credential{Method: httpcaller.MethodSession, SessionID: "s-1"},
 	}
 	const content = "/api/v1/projects/web/repositories/generic/content/dist/app.tar"
 	body := strings.Repeat("x", 2048)
@@ -414,7 +414,7 @@ func TestR_LIM_005_AContentRouteDownloadIsChargedAsAFilesDownload(t *testing.T) 
 		cfg.Enabled = general
 		var got []*limits.Charge
 		reg := prometheus.NewRegistry()
-		ls, err := cluster.NewLimiterSet(cluster.LimiterOptions{Registry: reg})
+		ls, err := kv.NewLimiterSet(kv.LimiterOptions{Registry: reg})
 		if err != nil {
 			t.Fatal(err)
 		}

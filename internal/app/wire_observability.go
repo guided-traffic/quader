@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/buildinfo"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/tlsfiles"
@@ -116,18 +117,18 @@ func annotate(r *http.Request, info httpserver.RequestInfo) {
 // principal to it by return value; the holder in the context is the one channel.
 // The values are the log vocabulary: break_glass is "breakglass" and the NuGet
 // API key is "nuget_apikey". An anonymous caller leaves the record's defaults.
-func recordPrincipal(r *http.Request, p httpserver.Principal) {
+func recordPrincipal(r *http.Request, p caller.Principal) {
 	if p.Anonymous {
 		return
 	}
 	ri := observability.RequestInfoFrom(r.Context())
 	typ := string(p.Kind)
-	if p.Kind == httpserver.KindBreakGlass {
+	if p.Kind == caller.KindBreakGlass {
 		typ = "breakglass"
 	}
 	ri.SetPrincipal(p.Name, typ, p.ID)
 	method := string(p.Credential.Method)
-	if p.Credential.Method == httpserver.MethodAPIKey {
+	if p.Credential.Method == caller.MethodAPIKey {
 		method = "nuget_apikey"
 	}
 	ri.SetToken(p.Credential.TokenID, method)

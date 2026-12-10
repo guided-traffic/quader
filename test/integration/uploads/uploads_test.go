@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -510,7 +511,7 @@ func TestR_STOR_026_TheSweepRemovesWhatNoSessionStandsForInTheBucket(t *testing.
 	ctx := context.Background()
 	ghost := uuid.NewString()
 	ghostTail := blob.SessionKey(w.e.prefix, ghost, "tail-"+uuid.NewString())
-	if err := w.e.raw.Put(ctx, ghostTail, bytes.NewReader([]byte("x")), 1, blob.Checksum{}, nil); err != nil {
+	if err := w.e.raw.Put(ctx, ghostTail, bytes.NewReader([]byte("x")), 1, object.Checksum{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	ghostData := blob.SessionKey(w.e.prefix, ghost, "data")
@@ -518,7 +519,7 @@ func TestR_STOR_026_TheSweepRemovesWhatNoSessionStandsForInTheBucket(t *testing.
 		t.Fatal(err)
 	}
 	foreign := blob.UploadsPrefix(w.e.prefix) + "not-a-session/keep"
-	if err := w.e.raw.Put(ctx, foreign, bytes.NewReader([]byte("x")), 1, blob.Checksum{}, nil); err != nil {
+	if err := w.e.raw.Put(ctx, foreign, bytes.NewReader([]byte("x")), 1, object.Checksum{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	live, err := r.svc.Start(ctx, w.p.repo, w.sc)
@@ -586,7 +587,7 @@ func TestR_STOR_011_AMultipartServerSideCopyYieldsTheSourcesBytes(t *testing.T) 
 	}
 	data := random(11 * mib)
 	src, dst := blob.SessionKey(w.e.prefix, uuid.NewString(), "data"), blob.SessionKey(w.e.prefix, uuid.NewString(), "data")
-	if err := w.e.raw.Put(ctx, src, bytes.NewReader(data), int64(len(data)), blob.Checksum{}, nil); err != nil {
+	if err := w.e.raw.Put(ctx, src, bytes.NewReader(data), int64(len(data)), object.Checksum{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	c.SetCopyLimits(5*mib, 5*mib) // three parts: 5, 5 and 1 MiB
@@ -605,7 +606,7 @@ func TestR_STOR_011_AMultipartServerSideCopyYieldsTheSourcesBytes(t *testing.T) 
 	if !bytes.Equal(got.Bytes(), data) {
 		t.Fatalf("the copy has %d bytes that differ from the source's %d", got.Len(), len(data))
 	}
-	if err := w.e.raw.Copy(ctx, src+"-missing", dst, 1, nil); !errors.Is(err, blob.ErrNotFound) {
+	if err := w.e.raw.Copy(ctx, src+"-missing", dst, 1, nil); !errors.Is(err, object.ErrNotFound) {
 		t.Fatalf("copy of a missing source: %v", err)
 	}
 }

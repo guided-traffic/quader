@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // copyRecorder answers the requests of a server-side copy the way S3 does and records what it was asked.
@@ -73,7 +73,7 @@ func TestR_STOR_011_ServerSideCopy(t *testing.T) {
 		rec := &copyRecorder{}
 		e.fake.fail = rec.handle
 		e.client.SetCopyLimits(5, 4)
-		if err := put(e.client, "src", make([]byte, 10), blob.Checksum{}); err != nil { // the multipart copy carries the source's metadata over
+		if err := put(e.client, "src", make([]byte, 10), object.Checksum{}); err != nil { // the multipart copy carries the source's metadata over
 			t.Fatal(err)
 		}
 		if err := e.client.Copy(ctx, "src", "dst", 10, nil); err != nil {
@@ -86,7 +86,7 @@ func TestR_STOR_011_ServerSideCopy(t *testing.T) {
 	t.Run("a missing source is not found", func(t *testing.T) {
 		e := newEnv(t, nil)
 		e.fake.fail = (&copyRecorder{missing: true}).handle
-		if err := e.client.Copy(ctx, "gone", "dst", 100, nil); !errors.Is(err, blob.ErrNotFound) {
+		if err := e.client.Copy(ctx, "gone", "dst", 100, nil); !errors.Is(err, object.ErrNotFound) {
 			t.Fatalf("err = %v", err)
 		}
 	})

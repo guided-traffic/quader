@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/api/registry/route"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // PinnedRoutes are the routes of the registry-root format that a scan token reaches (R-OCI-037, Q-OCI-227): the manifest by its
@@ -19,7 +19,7 @@ type PinnedRoutes struct {
 // repository under its plain key. Everything else - a manifest by tag or by another digest, the tags list, referrers, the catalog,
 // the version check, a cache view, a bound host and every write - is the 401 with error="insufficient_scope". The scanner asks for
 // no other token, so the refusal names no scope.
-func (e *Enforcer) decidePinned(r *http.Request, g *httpserver.RegistryGrant, rt Route, t route.Target) error {
+func (e *Enforcer) decidePinned(r *http.Request, g *caller.RegistryGrant, rt Route, t route.Target) error {
 	p := e.o.Pinned
 	read := r.Method == http.MethodGet || r.Method == http.MethodHead
 	plain := rt.Kind == RouteRepository && !t.CacheView && !t.Bound && !t.Repo.IsZero() && t.Image != ""

@@ -13,6 +13,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 )
 
@@ -33,7 +34,7 @@ type BastionServices struct {
 	// Authenticate is the authentication stage of the default endpoint without the Bastion short-circuit:
 	// the check runs the caller's credential through it exactly as a direct request is (R-AUTH-023,
 	// R-AUTH-038). The request it gets carries the caller's address in its context.
-	Authenticate func(*http.Request) (httpserver.Principal, error)
+	Authenticate func(*http.Request) (httpcaller.Principal, error)
 	// Shapes computes the read shapes (work package 3).
 	Shapes bastionmain.ShapeResolver
 	// Feed, Contacts and Downloads are the revocation feed (*bastionmain.Feed), the last-contact recorder and the download
@@ -58,11 +59,11 @@ type BastionServices struct {
 	Catalogue catalogue.Reader
 	// SubjectLimits names what the Bastion of the registration bastionID charges a signed-in caller against (R-BAS-096, Q-BAS-328):
 	// the subject's key and the rule of the Bastion's place; nil names nothing, and the check answer carries no member limits.
-	SubjectLimits func(ctx context.Context, p httpserver.Principal, bastionID string) *iface.SubjectLimits
+	SubjectLimits func(ctx context.Context, p httpcaller.Principal, bastionID string) *iface.SubjectLimits
 	// Holds reports whether the main installation's stage 7 would refuse the signed-in caller p's next request to one of repos now,
 	// by its block (R-LIM-025) or a request figure, and the longest wait; the check then answers throttled and renews no answer
 	// (Q-BAS-554). It counts nothing. nil holds no caller.
-	Holds func(ctx context.Context, p httpserver.Principal, repos []qname.Repo) (time.Duration, bool)
+	Holds func(ctx context.Context, p httpcaller.Principal, repos []qname.Repo) (time.Duration, bool)
 }
 
 // BastionFeedSource is what the handshake and the feed operation read of the revocation feed (R-BAS-010, R-BAS-015):
@@ -96,10 +97,10 @@ func bastionLog(r *http.Request) *slog.Logger { return httpserver.Logger(r.Conte
 
 // BastionPrincipal is the principal of a request on an interface route: the registration whose token the
 // recognition stage checked. It holds no grant and decides nothing; the request log and the rate limits name it.
-func BastionPrincipal(rec bastionmain.Recognition) httpserver.Principal {
-	return httpserver.Principal{
-		Kind: httpserver.KindBastion, ID: rec.BastionID, Name: rec.Bastion,
-		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: rec.TokenID, TokenType: httpserver.TokenType(iface.TokenTypeBST)},
+func BastionPrincipal(rec bastionmain.Recognition) httpcaller.Principal {
+	return httpcaller.Principal{
+		Kind: httpcaller.KindBastion, ID: rec.BastionID, Name: rec.Bastion,
+		Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: rec.TokenID, TokenType: httpcaller.TokenType(iface.TokenTypeBST)},
 	}
 }
 
@@ -111,8 +112,8 @@ func BastionPrincipal(rec bastionmain.Recognition) httpserver.Principal {
 // Every other request is the stage's, a forward of a Bastion included: it carries the caller's own credential, and a Bastion
 // sends no write (R-BAS-095), so nothing is admitted for routing alone. admitted, when set, is told of the registration on an
 // interface route (the request log names it).
-func BastionRouteAuth(stage func(*http.Request) (httpserver.Principal, error), admitted func(*http.Request, httpserver.Principal)) func(*http.Request) (httpserver.Principal, error) {
-	return func(r *http.Request) (httpserver.Principal, error) {
+func BastionRouteAuth(stage func(*http.Request) (httpcaller.Principal, error), admitted func(*http.Request, httpcaller.Principal)) func(*http.Request) (httpcaller.Principal, error) {
+	return func(r *http.Request) (httpcaller.Principal, error) {
 		if rec, ok := bastionmain.RecognitionFrom(r.Context()); ok && rec.Route {
 			p := BastionPrincipal(rec)
 			if admitted != nil {

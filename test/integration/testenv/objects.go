@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/outbound"
@@ -17,7 +18,7 @@ import (
 
 // objects is a client of the installation's object store below its prefix, as an operator holds one: what it does
 // happens behind quader's back (an out-of-band deletion, ha-and-helm.md R-HA-024).
-func (s *Stack) objects(tb testing.TB) (blob.ObjectStore, string) {
+func (s *Stack) objects(tb testing.TB) (object.Store, string) {
 	tb.Helper()
 	cfg := config.ClientConfig(0, Connection(tb, tb.TempDir(), s.ObjectPrefix()), blobtest.Storage(tb, tb.TempDir()).ObjectStore)
 	c, err := s3.NewFromFactory(context.Background(), cfg, outbound.New(config.Outbound{TLS: config.OutboundTLS{UseSystemRoots: true}}))
@@ -69,7 +70,7 @@ func (s *Stack) PutObject(tb testing.TB, digest, data []byte) {
 	c, prefix := s.objects(tb)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if err := c.Put(ctx, blob.Key(prefix, blob.Digest(digest)), bytes.NewReader(data), int64(len(data)), blob.Checksum{}, nil); err != nil {
+	if err := c.Put(ctx, blob.Key(prefix, blob.Digest(digest)), bytes.NewReader(data), int64(len(data)), object.Checksum{}, nil); err != nil {
 		tb.Fatalf("put the object: %v", err)
 	}
 }
@@ -84,7 +85,7 @@ func (s *Stack) ObjectExists(tb testing.TB, digest []byte) bool {
 	switch {
 	case err == nil:
 		return true
-	case errors.Is(err, blob.ErrNotFound):
+	case errors.Is(err, object.ErrNotFound):
 		return false
 	}
 	tb.Fatalf("head the object: %v", err)
@@ -93,7 +94,7 @@ func (s *Stack) ObjectExists(tb testing.TB, digest []byte) bool {
 
 // ObjectClient is the client of the installation's object store below its prefix, with the prefix, for a test that asks the
 // store as a command of the installation does.
-func (s *Stack) ObjectClient(tb testing.TB) (blob.ObjectStore, string) {
+func (s *Stack) ObjectClient(tb testing.TB) (object.Store, string) {
 	tb.Helper()
 	return s.objects(tb)
 }

@@ -8,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -74,18 +74,18 @@ func TestR_STOR_032_EveryWriteCarriesTheConnectionsEncryption(t *testing.T) {
 				return false
 			}
 			data := []byte("0123456789")
-			if err := put(e.client, "src", data, blob.Checksum{}); err != nil {
+			if err := put(e.client, "src", data, object.Checksum{}); err != nil {
 				t.Fatal(err)
 			}
 			id, err := e.client.CreateMultipart(ctx, "m", "", nil)
 			if err != nil {
 				t.Fatal(err)
 			}
-			part, err := e.client.UploadPart(ctx, "m", id, 1, bytes.NewReader(data), int64(len(data)), blob.Checksum{})
+			part, err := e.client.UploadPart(ctx, "m", id, 1, bytes.NewReader(data), int64(len(data)), object.Checksum{})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := e.client.CompleteMultipart(ctx, "m", id, []blob.Part{part}); err != nil {
+			if err := e.client.CompleteMultipart(ctx, "m", id, []object.Part{part}); err != nil {
 				t.Fatal(err)
 			}
 			if err := e.client.Copy(ctx, "src", "one", int64(len(data)), nil); err != nil {
@@ -158,7 +158,7 @@ func TestR_STOR_035_TheStoreAppliedEncryption(t *testing.T) {
 				}
 				return false
 			}
-			if err := put(e.client, "probe", []byte("0123456789"), blob.Checksum{}); err != nil {
+			if err := put(e.client, "probe", []byte("0123456789"), object.Checksum{}); err != nil {
 				t.Fatal(err)
 			}
 			info, err := e.client.Head(ctx, "probe")
@@ -170,7 +170,7 @@ func TestR_STOR_035_TheStoreAppliedEncryption(t *testing.T) {
 				t.Fatal(err)
 			}
 			_ = body.Close()
-			for _, i := range []blob.ObjectInfo{info, got} {
+			for _, i := range []object.Info{info, got} {
 				if i.SSE != c.alg || i.SSEKMSKeyID != c.key {
 					t.Errorf("reported %q with key %q, want %q with %q", i.SSE, i.SSEKMSKeyID, c.alg, c.key)
 				}

@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/secrets"
@@ -138,25 +139,25 @@ type noLinkItems struct{ files.Items }
 // 403 forbidden; the creator's reveal shows the link. A read of one link never carries the link itself.
 func TestR_API_088_OnlyASessionMakesAndRevealsALink(t *testing.T) {
 	links := "/api/v1/projects/it/repositories/files-local/links"
-	person := func(id, name string, cred httpserver.Credential) httpserver.Principal {
-		return httpserver.Principal{Kind: httpserver.KindUser, ID: id, Name: name, Credential: cred}
+	person := func(id, name string, cred httpcaller.Credential) httpcaller.Principal {
+		return httpcaller.Principal{Kind: httpcaller.KindUser, ID: id, Name: name, Credential: cred}
 	}
-	sessionOf := func(id, name string) httpserver.Principal {
-		return person(id, name, httpserver.Credential{Method: httpserver.MethodSession, SessionID: "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e99"})
+	sessionOf := func(id, name string) httpcaller.Principal {
+		return person(id, name, httpcaller.Credential{Method: httpcaller.MethodSession, SessionID: "0193a7c4-5e21-7c3a-9b1e-2f4d6a8c0e99"})
 	}
-	tokens := map[string]httpserver.Principal{
-		"a personal access token": person(linkAlice, "alice", httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "t1", TokenType: httpserver.TokenPAT}),
+	tokens := map[string]httpcaller.Principal{
+		"a personal access token": person(linkAlice, "alice", httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "t1", TokenType: httpcaller.TokenPAT}),
 		"a service account's token": {
-			Kind: httpserver.KindServiceAccount, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a30", Name: "deployer",
-			Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "t2", TokenType: httpserver.TokenSAT},
+			Kind: httpcaller.KindServiceAccount, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a30", Name: "deployer",
+			Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "t2", TokenType: httpcaller.TokenSAT},
 		},
 		"a CI token": {
-			Kind: httpserver.KindCI, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a40", Name: "gitlab/deploy",
-			Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "t3", TokenType: httpserver.TokenCIT},
+			Kind: httpcaller.KindCI, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a40", Name: "gitlab/deploy",
+			Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "t3", TokenType: httpcaller.TokenCIT},
 		},
 	}
 	for name, p := range tokens {
-		s := newSetup(t, linkOptions(t, linkAlice), func(*http.Request) (httpserver.Principal, error) { return p, nil })
+		s := newSetup(t, linkOptions(t, linkAlice), func(*http.Request) (httpcaller.Principal, error) { return p, nil })
 		for _, call := range []struct{ what, path string }{
 			{"creates", links + "?path=" + linkFile},
 			{"reveals", links + "/" + linkID + "/reveal"},
@@ -171,10 +172,10 @@ func TestR_API_088_OnlyASessionMakesAndRevealsALink(t *testing.T) {
 
 	s := New(Options{})
 	linkOptions(t, linkAlice, linkBob)(&s.o)
-	call := func(p httpserver.Principal, method string) (*httptest.ResponseRecorder, gen.FileLink) {
+	call := func(p httpcaller.Principal, method string) (*httptest.ResponseRecorder, gen.FileLink) {
 		t.Helper()
 		r := httptest.NewRequest(method, links+"/"+linkID, nil)
-		ctx := httpserver.WithResolved(httpserver.WithPrincipal(r.Context(), p), httpserver.RequestInfo{BaseURL: "https://quader.example.com"})
+		ctx := httpserver.WithResolved(httpcaller.WithPrincipal(r.Context(), p), httpserver.RequestInfo{BaseURL: "https://quader.example.com"})
 		r = r.WithContext(ctx)
 		w := httptest.NewRecorder()
 		var id openapi_types.UUID

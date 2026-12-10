@@ -6,6 +6,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/edge"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/quota"
 )
 
@@ -84,7 +85,7 @@ func (s *Server) PutStorageSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	var c quota.Capacity
 	if err == nil {
-		p := httpserver.PrincipalFrom(r.Context())
+		p := httpcaller.PrincipalFrom(r.Context())
 		_, err = svc.SetLevels(r.Context(), edge.ActorFrom(p), auditSource(r), in.Capacity.WarnPercent, in.Capacity.LimitPercent)
 	}
 	if err == nil {

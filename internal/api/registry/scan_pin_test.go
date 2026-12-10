@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 const (
@@ -51,14 +52,14 @@ func pinnedMount(t *testing.T) http.Handler {
 	must(e.Mount(router, []string{"/v2/{project}/{key}/{rest...}"}, ok200, registry.RepositoryRoutes(oci.Routes(), exampleBase)...))
 	must(e.Mount(router, []string{"GET /v2/{$}", "GET /v2"}, ok200, registry.Route{Name: route.NameVersion, Kind: registry.RouteVersion, Method: "GET", Example: "/v2/"}))
 	must(e.Mount(router, []string{"GET /v2/_catalog"}, ok200, registry.Route{Name: route.NameCatalog, Kind: registry.RouteCatalog, Method: "GET", Example: "/v2/_catalog"}))
-	p := httpserver.Principal{
-		Kind: httpserver.KindSystem, Name: "vuln-scanner-trivy",
-		Credential: httpserver.Credential{Method: httpserver.MethodBearer, ScanID: "sid", Registry: &httpserver.RegistryGrant{
-			Digest: pinned, Entries: []httpserver.RegistryEntry{{Repo: local, Name: "app", Pull: true}},
+	p := caller.Principal{
+		Kind: caller.KindSystem, Name: "vuln-scanner-trivy",
+		Credential: caller.Credential{Method: caller.MethodBearer, ScanID: "sid", Registry: &caller.RegistryGrant{
+			Digest: pinned, Entries: []caller.RegistryEntry{{Repo: local, Name: "app", Pull: true}},
 		}},
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		router.ServeHTTP(w, r.WithContext(httpserver.WithPrincipal(r.Context(), p)))
+		router.ServeHTTP(w, r.WithContext(caller.WithPrincipal(r.Context(), p)))
 	})
 }
 

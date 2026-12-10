@@ -12,7 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/api/v1/apitest"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/proxy/invalidation"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -380,7 +380,7 @@ func testListCacheEntries(t *testing.T, val *apitest.Validator) {
 		s := newSetup(t, func(o *Options) {
 			o.Access, o.API.Config = denyAnonymous{}, apiConfigForTest()
 			o.Cache = CacheServices{Invalidations: f, Repositories: f, Authz: cacheDecider{manage: true}}
-		}, func(*http.Request) (httpserver.Principal, error) { return httpserver.Principal{Anonymous: true}, nil })
+		}, func(*http.Request) (httpcaller.Principal, error) { return httpcaller.Principal{Anonymous: true}, nil })
 		problem(t, s.do("GET", entriesPath, "", nil), 401, "unauthenticated")
 	})
 }

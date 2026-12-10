@@ -19,7 +19,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/backup/target/targettest"
-	"github.com/guided-traffic/quader/internal/blob/s3"
+	"github.com/guided-traffic/quader/internal/blob/s3/s3target"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/outbound"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -64,12 +64,12 @@ func targetConfig(tb testing.TB, bucket, sse string) config.Backup {
 	return b
 }
 
-func newTarget(tb testing.TB, cfg config.Backup, opts ...s3.TargetOption) *s3.Target {
+func newTarget(tb testing.TB, cfg config.Backup, opts ...s3target.TargetOption) *s3target.Target {
 	tb.Helper()
 	f := outbound.New(config.Outbound{TLS: config.OutboundTLS{UseSystemRoots: true}})
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	t, err := s3.NewTarget(ctx, cfg, f, opts...)
+	t, err := s3target.NewTarget(ctx, cfg, f, opts...)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestR_BAK_026_TargetSSE(t *testing.T) {
 		bad := targetConfig(t, "b", "s3")
 		bad.Target.Endpoint = "http://127.0.0.1:1"
 		f := outbound.New(config.Outbound{TLS: config.OutboundTLS{UseSystemRoots: true}})
-		if _, err := s3.NewTarget(ctx, bad, f); err == nil {
+		if _, err := s3target.NewTarget(ctx, bad, f); err == nil {
 			t.Fatal("http endpoint accepted")
 		}
 	})
@@ -275,7 +275,7 @@ func TestR_BAK_002_TargetBatchedDeleteAndPaging(t *testing.T) {
 func TestR_BAK_006_TargetServerSideCopy(t *testing.T) {
 	cfg := targetConfig(t, testenv.Get(t, "QUADER_TEST_S3_BUCKET_BACKUPS"), workingSSE(t))
 	// A single-copy limit of 6 MiB with 5 MiB parts makes a 13 MiB object take UploadPartCopy with three parts.
-	s := newTarget(t, cfg, s3.WithSingleCopyLimit(6<<20), s3.WithCopyPartSize(testPart))
+	s := newTarget(t, cfg, s3target.WithSingleCopyLimit(6<<20), s3target.WithCopyPartSize(testPart))
 	prefix := cfg.Target.Prefix + "/"
 	cleanup(t, s, prefix)
 	ctx := context.Background()

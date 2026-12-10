@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
@@ -94,8 +94,8 @@ func TestFailover(t *testing.T) {
 					resubscribed.Store(true)
 				}
 			})
-			var change atomic.Pointer[cluster.PrimaryChange]
-			c.OnPrimaryChange(func(pc cluster.PrimaryChange) { change.Store(&pc) })
+			var change atomic.Pointer[kv.PrimaryChange]
+			c.OnPrimaryChange(func(pc kv.PrimaryChange) { change.Store(&pc) })
 			eventually(t, "the subscription", 10*time.Second, func() bool { return c.Status().Subscribed })
 
 			bound := failoverRefresh + time.Second

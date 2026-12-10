@@ -16,10 +16,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
 	"github.com/guided-traffic/quader/internal/blob/keys"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/offline"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/secrets"
@@ -107,14 +107,14 @@ func newOfflineFixture(t *testing.T) *offlineFixture {
 			t.Fatal(err)
 		}
 		name, _ := blobcrypt.KeyedName(nk, "quader", d)
-		if err := f.store.Put(context.Background(), name, sec, sec.Size(), blob.Checksum{}, rec.Metadata()); err != nil {
+		if err := f.store.Put(context.Background(), name, sec, sec.Size(), object.Checksum{}, rec.Metadata()); err != nil {
 			t.Fatal(err)
 		}
 		f.blobs, f.names = append(f.blobs, plain), append(f.names, name)
 	}
 	info := offline.Info{Connection: "archive", Prefix: "quader", Encrypted: true, KeyedNames: true}
 	f.deps = offlineDeps{
-		openElement: func(_ context.Context, file string) (blob.ObjectStore, offline.Info, error) {
+		openElement: func(_ context.Context, file string) (object.Store, offline.Info, error) {
 			if file != f.element {
 				return nil, offline.Info{}, fmt.Errorf("unexpected element %s", file)
 			}
@@ -229,7 +229,7 @@ func TestR_STOR_089_QuaderAdminStorageOffline(t *testing.T) {
 		}
 		stored, _ := f.store.Data(f.names[2])
 		stored[blobcrypt.NonceSize+100] ^= 0x10
-		if err := f.store.Put(context.Background(), f.names[2], bytes.NewReader(stored), int64(len(stored)), blob.Checksum{}, info.Metadata); err != nil {
+		if err := f.store.Put(context.Background(), f.names[2], bytes.NewReader(stored), int64(len(stored)), object.Checksum{}, info.Metadata); err != nil {
 			t.Fatal(err)
 		}
 		out, errOut, code := run(append([]string{"verify"}, bucket...)...)

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/backup/platform"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/journal"
 
 	v1 "github.com/guided-traffic/quader/internal/api/v1"
@@ -159,7 +160,7 @@ type App struct {
 	comps []Component // started, in start order
 	db    *postgres.DB
 	sysf  *postgres.SystemFacts
-	vk    *cluster.Valkey
+	vk    *kv.Valkey
 	// vkSince is when the Valkey client was started: the bound of its first
 	// answer counts from it (valkey.startup_answer_timeout).
 	vkSince time.Time
@@ -356,7 +357,7 @@ func (a *App) OpsAddr() net.Addr {
 }
 
 func (a *App) setDB(db *postgres.DB) { a.mu.Lock(); a.db = db; a.mu.Unlock() }
-func (a *App) setValkey(v *cluster.Valkey, since time.Time) {
+func (a *App) setValkey(v *kv.Valkey, since time.Time) {
 	a.mu.Lock()
 	a.vk, a.vkSince = v, since
 	a.mu.Unlock()
@@ -377,8 +378,8 @@ func (a *App) systemFacts() (postgres.SystemFacts, bool) {
 	}
 	return *a.sysf, true
 }
-func (a *App) database() *postgres.DB  { a.mu.Lock(); defer a.mu.Unlock(); return a.db }
-func (a *App) valkey() *cluster.Valkey { a.mu.Lock(); defer a.mu.Unlock(); return a.vk }
+func (a *App) database() *postgres.DB { a.mu.Lock(); defer a.mu.Unlock(); return a.db }
+func (a *App) valkey() *kv.Valkey     { a.mu.Lock(); defer a.mu.Unlock(); return a.vk }
 
 // Start runs R-ARCH-024 steps 1 to 10. It returns once the ops listener is up
 // and the bootstrap runs in the background: a replica that cannot reach
@@ -1225,7 +1226,7 @@ func (a *App) Flush(ctx context.Context) error {
 }
 
 // Valkey returns the Valkey client; nil in the shell profile.
-func (a *App) Valkey() *cluster.Valkey { return a.valkey() }
+func (a *App) Valkey() *kv.Valkey { return a.valkey() }
 
 // Signals returns the signal path.
 func (a *App) Signals() *cluster.Signals { a.mu.Lock(); defer a.mu.Unlock(); return a.signals }

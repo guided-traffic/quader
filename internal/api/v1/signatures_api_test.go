@@ -11,6 +11,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/internal/signatures"
@@ -34,10 +35,10 @@ func newSigEnv(t *testing.T) sigEnv {
 // setup builds the server of one caller on the environment's document, as newSetup does, behind the response validator.
 func (e sigEnv) setup(t *testing.T, st *fakeSigStore, c sigCaller, opts ...func(*Options)) setup {
 	t.Helper()
-	authn := func(*http.Request) (httpserver.Principal, error) {
-		return httpserver.Principal{
-			Kind: httpserver.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: c.name,
-			Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a11"},
+	authn := func(*http.Request) (httpcaller.Principal, error) {
+		return httpcaller.Principal{
+			Kind: httpcaller.KindUser, ID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a10", Name: c.name,
+			Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a11"},
 		}, nil
 	}
 	if c.anon {
@@ -59,7 +60,7 @@ func (e sigEnv) setup(t *testing.T, st *fakeSigStore, c sigCaller, opts ...func(
 	if err != nil {
 		t.Fatal(err)
 	}
-	chain := httpserver.Chain{Router: router, Resolver: res, Authenticate: authn, Replica: "quader-web-1", ReplicaHeader: httpserver.ReplicaAuthenticated}
+	chain := httpserver.Chain{Router: router, Resolver: res, Authenticate: httpcaller.Stage(authn), Replica: "quader-web-1", ReplicaHeader: httpserver.ReplicaAuthenticated}
 	return setup{handler: e.val.Handler(t, chain.Handler()), router: router, doc: e.doc}
 }
 

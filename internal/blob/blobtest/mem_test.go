@@ -8,8 +8,8 @@ import (
 	"io"
 	"testing"
 
-	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 func TestMemStore(t *testing.T) {
@@ -21,21 +21,21 @@ func TestMemStore(t *testing.T) {
 			t.Fatal(err)
 		}
 		small := []byte("tiny")
-		p1, err := m.UploadPart(ctx, "k", id, 1, bytes.NewReader(small), 4, blob.Checksum{})
+		p1, err := m.UploadPart(ctx, "k", id, 1, bytes.NewReader(small), 4, object.Checksum{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		p1.Number = 1
-		p2, _ := m.UploadPart(ctx, "k", id, 2, bytes.NewReader(small), 4, blob.Checksum{})
+		p2, _ := m.UploadPart(ctx, "k", id, 2, bytes.NewReader(small), 4, object.Checksum{})
 		p2.Number = 2
-		if _, err := m.Head(ctx, "k"); !errors.Is(err, blob.ErrNotFound) {
+		if _, err := m.Head(ctx, "k"); !errors.Is(err, object.ErrNotFound) {
 			t.Fatalf("visible before completion: %v", err)
 		}
-		if err := m.CompleteMultipart(ctx, "k", id, []blob.Part{p1, p2}); err == nil {
+		if err := m.CompleteMultipart(ctx, "k", id, []object.Part{p1, p2}); err == nil {
 			t.Fatal("a 4-byte first part was accepted")
 		}
 		m.MinPartSize = 0
-		if err := m.CompleteMultipart(ctx, "k", id, []blob.Part{p1, p2}); err != nil {
+		if err := m.CompleteMultipart(ctx, "k", id, []object.Part{p1, p2}); err != nil {
 			t.Fatal(err)
 		}
 		if got, _ := m.Data("k"); string(got) != "tinytiny" {
@@ -46,29 +46,29 @@ func TestMemStore(t *testing.T) {
 		m := blobtest.New()
 		data := []byte("hello")
 		good := sha256.Sum256(data)
-		if err := m.Put(ctx, "a", bytes.NewReader(data), 5, blob.Checksum{Algorithm: "sha256", Value: good[:]}, nil); err != nil {
+		if err := m.Put(ctx, "a", bytes.NewReader(data), 5, object.Checksum{Algorithm: "sha256", Value: good[:]}, nil); err != nil {
 			t.Fatal(err)
 		}
 		bad := sha256.Sum256([]byte("other"))
-		if err := m.Put(ctx, "b", bytes.NewReader(data), 5, blob.Checksum{Algorithm: "sha256", Value: bad[:]}, nil); err == nil {
+		if err := m.Put(ctx, "b", bytes.NewReader(data), 5, object.Checksum{Algorithm: "sha256", Value: bad[:]}, nil); err == nil {
 			t.Fatal("a wrong SHA-256 was accepted")
 		}
 	})
 	t.Run("R-STOR-035 ranges, listing with a delimiter and deletion behave like the real store", func(t *testing.T) {
 		m := blobtest.New()
 		for _, k := range []string{"p/a/1", "p/a/2", "p/b/1", "p/c"} {
-			if err := m.Put(ctx, k, bytes.NewReader([]byte("0123456789")), 10, blob.Checksum{}, nil); err != nil {
+			if err := m.Put(ctx, k, bytes.NewReader([]byte("0123456789")), 10, object.Checksum{}, nil); err != nil {
 				t.Fatal(err)
 			}
 		}
-		body, _, err := m.Get(ctx, "p/c", &blob.ByteRange{Offset: 3, Length: 4})
+		body, _, err := m.Get(ctx, "p/c", &object.ByteRange{Offset: 3, Length: 4})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got, _ := io.ReadAll(body); string(got) != "3456" {
 			t.Fatalf("got %q", got)
 		}
-		page, err := m.List(ctx, "p/", blob.ListOptions{Delimiter: "/"})
+		page, err := m.List(ctx, "p/", object.ListOptions{Delimiter: "/"})
 		if err != nil || len(page.Prefixes) != 2 || len(page.Objects) != 1 {
 			t.Fatalf("%+v %v", page, err)
 		}

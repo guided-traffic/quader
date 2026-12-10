@@ -10,7 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/signatures"
@@ -294,7 +294,7 @@ func (c sigCaller) holds(p string) bool { return slices.Contains(c.caps, authz.C
 type sigAccess struct{ c sigCaller }
 
 func (a sigAccess) Require(ctx context.Context, p string) error {
-	if httpserver.PrincipalFrom(ctx).Anonymous {
+	if httpcaller.PrincipalFrom(ctx).Anonymous {
 		return errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "credentials required", errs.WithChallenge("Bearer"))
 	}
 	if a.c.holds(p) {

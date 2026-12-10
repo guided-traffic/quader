@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // The codes of a failure as the history of the stored content records them (storage.md R-STOR-109, R-STOR-110, Q-STOR-517): a short
@@ -36,13 +37,13 @@ const (
 // FailureCode is the code of a failure of the object store for the history (Q-STOR-517). A refusal of the stored format is its
 // reason (blobcrypt.Reason).
 func FailureCode(err error) string {
-	var se *StoreError
+	var se *object.StoreError
 	switch {
 	case err == nil:
 		return ""
-	case errors.Is(err, ErrCircuitOpen):
+	case errors.Is(err, object.ErrCircuitOpen):
 		return CodeCircuitOpen
-	case errors.Is(err, ErrNotFound):
+	case errors.Is(err, object.ErrNotFound):
 		return CodeNotFound
 	case errors.As(err, &se):
 		return storeErrorCode(se)
@@ -58,11 +59,11 @@ func FailureCode(err error) string {
 
 // storeErrorCode is the code of a classified store error: by the store's code or status, and by the transport's failure when the
 // request got no answer.
-func storeErrorCode(se *StoreError) string {
+func storeErrorCode(se *object.StoreError) string {
 	switch {
-	case se.Kind == KindFull:
+	case se.Kind == object.KindFull:
 		return CodeStoreFull
-	case credentialCode(se.Code):
+	case object.CredentialCode(se.Code):
 		return CodeCredentialRejected
 	case se.Code == "AccessDenied" || se.Code == "AllAccessDisabled" || se.Status == 403:
 		return CodeAccessDenied

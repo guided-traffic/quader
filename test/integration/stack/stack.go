@@ -35,6 +35,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/jackc/pgx/v5"
@@ -50,7 +51,6 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	_ "github.com/guided-traffic/quader/internal/formats/all" // registers the formats the catalog answers for
 	"github.com/guided-traffic/quader/internal/formats/catalog"
-	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/project"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -585,33 +585,33 @@ func FormatCatalog() *catalog.Registry { return catalog.Default() }
 // testAuth reads the caller from X-Test-Person (a name made by User, Group or
 // ServiceAccount) and applies Quader-Authz-Min-Epoch to an authenticated caller,
 // as the composition root does.
-func (r *Replica) testAuth(req *http.Request) (httpserver.Principal, error) {
+func (r *Replica) testAuth(req *http.Request) (caller.Principal, error) {
 	name := req.Header.Get("X-Test-Person")
 	if name == "" {
-		return httpserver.AnonymousPrincipal(), nil
+		return caller.AnonymousPrincipal(), nil
 	}
 	v, ok := r.E.people.Load(name)
 	if !ok {
-		return httpserver.Principal{}, errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "unknown test person", errs.WithChallenge("Bearer"))
+		return caller.Principal{}, errs.E(errs.Unauthenticated, errs.CodeUnauthenticated, "unknown test person", errs.WithChallenge("Bearer"))
 	}
 	p := v.(Person)
 	groups, err := r.E.groupsOf(req.Context(), p.ID)
 	if err != nil {
-		return httpserver.Principal{}, err
+		return caller.Principal{}, err
 	}
-	out := httpserver.Principal{
-		ID: p.ID, Name: p.Name, Kind: httpserver.PrincipalKind(p.Kind),
-		Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "00000000-0000-4000-8000-" + strings.Repeat("0", 11) + "1"},
+	out := caller.Principal{
+		ID: p.ID, Name: p.Name, Kind: caller.PrincipalKind(p.Kind),
+		Credential: caller.Credential{Method: caller.MethodBearer, TokenID: "00000000-0000-4000-8000-" + strings.Repeat("0", 11) + "1"},
 	}
 	for _, g := range groups {
-		out.Groups = append(out.Groups, httpserver.GroupRef{ID: g.ID, Name: g.Name})
+		out.Groups = append(out.Groups, caller.GroupRef{ID: g.ID, Name: g.Name})
 	}
 	if out.External, err = r.E.externalOf(req.Context(), p.ID); err != nil {
-		return httpserver.Principal{}, err
+		return caller.Principal{}, err
 	}
 	n, err := authz.ParseMinEpoch(req.Header.Get(authz.HeaderMinEpoch))
 	if err != nil {
-		return httpserver.Principal{}, err
+		return caller.Principal{}, err
 	}
 	out.MinEpoch = n
 	return out, nil

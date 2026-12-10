@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/format"
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -42,7 +43,7 @@ type Session interface {
 var _ Session = (*postgres.RestoreSession)(nil)
 
 // BlobStore is the new installation's object store as the restore uses it: the sink of step 3 plus the listing of check 5
-// and the probe of check 7. internal/blob/s3.BlobSink implements it.
+// and the probe of check 7. internal/blob/s3/s3target.BlobSink implements it.
 type BlobStore interface {
 	backup.BlobSink
 	// CopyAs copies a pool object server-side to key, keeping the source's metadata (an encrypted pool object's record, which src's
@@ -96,7 +97,7 @@ type AdoptEnv struct {
 	// Installation is the backup's installation id, which every walked connection's marker must name (storage.md R-STOR-051).
 	Installation string
 	// Observe is called with every object the walk lists in a connection's blob family (sha256/, keyed/), for the writer check.
-	Observe func(connection string, o blob.ObjectInfo)
+	Observe func(connection string, o object.Info)
 }
 
 // AdoptReport is what the walk did per connection, in the order of the configuration.

@@ -19,6 +19,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/filelinks"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -113,7 +114,7 @@ func (s *Server) seesAdminRole(ctx context.Context) bool {
 // (R-AUTHZ-010).
 func (s *Server) ownerRoles(ctx context.Context, recs ...token.Record) (func(token.Record) *bool, error) {
 	all := s.seesAdminRole(ctx)
-	self := principal.IDOrEmpty(httpserver.PrincipalFrom(ctx).ID)
+	self := principal.IDOrEmpty(httpcaller.PrincipalFrom(ctx).ID)
 	shown := func(r token.Record) bool { return r.Owner.ID != "" && (all || r.Owner.ID == self) }
 	ids := make([]string, 0, len(recs))
 	seen := make(map[string]bool, len(recs))
@@ -181,8 +182,8 @@ func toCreated(c token.Created) gen.TokenCreated {
 
 // tokenAuthenticated reports whether the request was authenticated by a token
 // (Bearer, or Basic with a token as the password).
-func tokenAuthenticated(p httpserver.Principal) bool {
-	return p.Credential.TokenID != "" && (p.Credential.Method == httpserver.MethodBearer || p.Credential.Method == httpserver.MethodBasic)
+func tokenAuthenticated(p httpcaller.Principal) bool {
+	return p.Credential.TokenID != "" && (p.Credential.Method == httpcaller.MethodBearer || p.Credential.Method == httpcaller.MethodBasic)
 }
 
 // requireRecentAuth is the rule of R-AUTH-011: an action that mints a long-lived
@@ -192,8 +193,8 @@ func tokenAuthenticated(p httpserver.Principal) bool {
 // operation that declares x-quader-recent-auth (R-API-007); no handler does. A
 // caller that presents a token is not asked: the token has its own rules.
 func (s *Server) requireRecentAuth(r *http.Request) error {
-	p := httpserver.PrincipalFrom(r.Context())
-	if p.Credential.Method != httpserver.MethodSession {
+	p := httpcaller.PrincipalFrom(r.Context())
+	if p.Credential.Method != httpcaller.MethodSession {
 		return nil
 	}
 	if s.o.Auth.Sessions == nil {
@@ -211,7 +212,7 @@ func (s *Server) requireRecentAuth(r *http.Request) error {
 
 // presenting returns the token that authenticates the request as the parent of
 // a derived create (R-AUTH-027), or nil for a session.
-func (s *Server) presenting(ctx context.Context, p httpserver.Principal) (*token.Info, error) {
+func (s *Server) presenting(ctx context.Context, p httpcaller.Principal) (*token.Info, error) {
 	if !tokenAuthenticated(p) {
 		return nil, nil
 	}
@@ -232,8 +233,8 @@ func (s *Server) presenting(ctx context.Context, p httpserver.Principal) (*token
 	}, nil
 }
 
-func via(p httpserver.Principal) string {
-	if p.Credential.Method == httpserver.MethodSession {
+func via(p httpcaller.Principal) string {
+	if p.Credential.Method == httpcaller.MethodSession {
 		return "ui"
 	}
 	return "api"
@@ -325,7 +326,7 @@ func (s *Server) CreateToken(w http.ResponseWriter, r *http.Request, _ gen.Creat
 		return
 	}
 	ctx := r.Context()
-	p := httpserver.PrincipalFrom(ctx)
+	p := httpcaller.PrincipalFrom(ctx)
 	body, err := ReadBody(w, r, MediaJSON, s.bodyLimit())
 	var in gen.CreateTokenRequest
 	if err == nil {
@@ -358,8 +359,8 @@ func (s *Server) CreateToken(w http.ResponseWriter, r *http.Request, _ gen.Creat
 	})
 }
 
-func refuseBreakGlass(p httpserver.Principal) error {
-	if p.Kind == httpserver.KindBreakGlass {
+func refuseBreakGlass(p httpcaller.Principal) error {
+	if p.Kind == httpcaller.KindBreakGlass {
 		return errs.E(errs.Forbidden, errs.CodeBreakGlassRestricted, "The local administrator holds no tokens.")
 	}
 	return nil
@@ -367,8 +368,8 @@ func refuseBreakGlass(p httpserver.Principal) error {
 
 // refuseOtherOwner is the rule of R-AUTH-027: there is no impersonation, so an
 // owner other than the caller is refused, administrators included.
-func refuseOtherOwner(owner *string, p httpserver.Principal) error {
-	if owner == nil || *owner == p.Name || (p.Kind == httpserver.KindServiceAccount && *owner == "sa:"+p.Name) {
+func refuseOtherOwner(owner *string, p httpcaller.Principal) error {
+	if owner == nil || *owner == p.Name || (p.Kind == httpcaller.KindServiceAccount && *owner == "sa:"+p.Name) {
 		return nil
 	}
 	return errs.E(errs.Forbidden, errs.CodeForbidden, "A personal access token can be created for the caller only; there is no impersonation.")
@@ -384,7 +385,7 @@ func (s *Server) ListTokens(w http.ResponseWriter, r *http.Request, _ gen.ListTo
 		return
 	}
 	ctx := r.Context()
-	p := httpserver.PrincipalFrom(ctx)
+	p := httpcaller.PrincipalFrom(ctx)
 	lq, err := ParseList(r, ListSpec{Filters: []string{"owner", "type", "state", "expiresBefore", "expiresAfter", "lastUsedBefore"}}, s.o.API.Config)
 	if err == nil {
 		err = firstErr(oneOf("type", lq.First("type"), "pat", "sat", "cit"), oneOf("state", lq.First("state"), "active", "expired", "revoked", "all"))
@@ -446,7 +447,7 @@ func (s *Server) ListTokens(w http.ResponseWriter, r *http.Request, _ gen.ListTo
 // tokens:read sees its own tokens and the filter is forced to the caller; one
 // who holds it may name a user or a service account. empty is true for an owner
 // that does not exist.
-func (s *Server) listOwner(ctx context.Context, p httpserver.Principal, all bool, owner string) (id string, empty bool, err error) {
+func (s *Server) listOwner(ctx context.Context, p httpcaller.Principal, all bool, owner string) (id string, empty bool, err error) {
 	if owner == "me" || (owner == "" && !all) {
 		return p.ID, false, nil
 	}
@@ -502,7 +503,7 @@ func ignoreNotFound(err error) error {
 // may not see is a 404, so that IDs cannot be enumerated (R-AUTH-028). The owner sees it through a session
 // or an inheriting token; through a token whose scope does not inherit, only that token and the tokens
 // derived from it (inLine, Q-AUTH-199), and any other token of the owner only as a holder of the capability.
-func (s *Server) visible(ctx context.Context, p httpserver.Principal, rec token.Record, capability string, ownerSees bool) (bool, error) {
+func (s *Server) visible(ctx context.Context, p httpcaller.Principal, rec token.Record, capability string, ownerSees bool) (bool, error) {
 	if rec.Owner.ID == p.ID && p.ID != "" {
 		if in, err := s.inLine(ctx, p, rec); err != nil || in {
 			return in, err
@@ -524,7 +525,7 @@ func (s *Server) visible(ctx context.Context, p httpserver.Principal, rec token.
 }
 
 // loadVisible reads a token and answers 404 when it is missing or hidden.
-func (s *Server) loadVisible(ctx context.Context, p httpserver.Principal, id, capability string, ownerSees bool) (token.Record, error) {
+func (s *Server) loadVisible(ctx context.Context, p httpcaller.Principal, id, capability string, ownerSees bool) (token.Record, error) {
 	rec, err := s.o.Auth.Tokens.Get(ctx, id)
 	if err != nil {
 		return token.Record{}, err
@@ -560,7 +561,7 @@ func (s *Server) GetToken(w http.ResponseWriter, r *http.Request, id string) {
 	if !s.identityReady(w, r) {
 		return
 	}
-	rec, err := s.loadVisible(r.Context(), httpserver.PrincipalFrom(r.Context()), id, "tokens:read", true)
+	rec, err := s.loadVisible(r.Context(), httpcaller.PrincipalFrom(r.Context()), id, "tokens:read", true)
 	var out gen.Token
 	if err == nil {
 		out, err = s.tokenWithOwnerRole(r.Context(), rec)
@@ -581,7 +582,7 @@ func (s *Server) GetCurrentToken(w http.ResponseWriter, r *http.Request) {
 	if !s.identityReady(w, r) {
 		return
 	}
-	p := httpserver.PrincipalFrom(r.Context())
+	p := httpcaller.PrincipalFrom(r.Context())
 	if !tokenAuthenticated(p) {
 		failIdentity(w, r, notAToken())
 		return
@@ -608,7 +609,7 @@ func noContent(w http.ResponseWriter) {
 // token whose scope does not inherit its owner's rights, only that token and the tokens whose derived_from chain
 // leads to it or to one of its rotation predecessors (token.Service.DescendsFrom): what it and the token it replaced
 // created.
-func (s *Server) inLine(ctx context.Context, p httpserver.Principal, rec token.Record) (bool, error) {
+func (s *Server) inLine(ctx context.Context, p httpcaller.Principal, rec token.Record) (bool, error) {
 	if !narrowedToken(p) || rec.ID == p.Credential.TokenID {
 		return true, nil
 	}
@@ -630,7 +631,7 @@ func (s *Server) RevokeToken(w http.ResponseWriter, r *http.Request, id string) 
 		return
 	}
 	ctx := r.Context()
-	p := httpserver.PrincipalFrom(ctx)
+	p := httpcaller.PrincipalFrom(ctx)
 	rec, err := s.loadVisible(ctx, p, id, "tokens:revoke", true)
 	if err != nil {
 		failIdentity(w, r, err)
@@ -652,7 +653,7 @@ func (s *Server) RevokeCurrentToken(w http.ResponseWriter, r *http.Request) {
 	if !s.identityReady(w, r) {
 		return
 	}
-	p := httpserver.PrincipalFrom(r.Context())
+	p := httpcaller.PrincipalFrom(r.Context())
 	if !tokenAuthenticated(p) {
 		failIdentity(w, r, notAToken())
 		return
@@ -669,8 +670,8 @@ func (s *Server) RevokeOwnTokens(w http.ResponseWriter, r *http.Request) {
 	if !s.identityReady(w, r) {
 		return
 	}
-	p := httpserver.PrincipalFrom(r.Context())
-	if p.Kind != httpserver.KindUser {
+	p := httpcaller.PrincipalFrom(r.Context())
+	if p.Kind != httpcaller.KindUser {
 		failIdentity(w, r, errs.E(errs.Forbidden, errs.CodeForbidden, "Only a user holds personal tokens."))
 		return
 	}
@@ -773,7 +774,7 @@ func (s *Server) revokeLeakedLink(w http.ResponseWriter, r *http.Request, raw st
 		return
 	}
 	ctx := r.Context()
-	c := filelinks.Caller{Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: auditSource(r), Endpoint: edge.SubjectFrom(r).Endpoint}
+	c := filelinks.Caller{Actor: edge.ActorFrom(httpcaller.PrincipalFrom(ctx)), Source: auditSource(r), Endpoint: edge.SubjectFrom(r).Endpoint}
 	l, found, err := s.o.FileLinks.RevokeLeaked(ctx, c, raw)
 	if err != nil {
 		httpserver.Problem(w, r, err)
@@ -820,7 +821,7 @@ func (s *Server) RotateToken(w http.ResponseWriter, r *http.Request, id string, 
 		return
 	}
 	ctx := r.Context()
-	p := httpserver.PrincipalFrom(ctx)
+	p := httpcaller.PrincipalFrom(ctx)
 	overlap, body, err := s.rotateOverlap(w, r)
 	var rec token.Record
 	if err == nil {
@@ -848,7 +849,7 @@ func (s *Server) RotateToken(w http.ResponseWriter, r *http.Request, id string, 
 // the new value would act as that user (Q-AUTH-7). A token of the owner whose scope
 // does not inherit the owner's rights rotates only itself and its derived tokens
 // (inLine, Q-AUTH-199); tokens:read lets it see the others, not rotate them.
-func (s *Server) rotationParent(ctx context.Context, p httpserver.Principal, rec token.Record) (*token.Info, error) {
+func (s *Server) rotationParent(ctx context.Context, p httpcaller.Principal, rec token.Record) (*token.Info, error) {
 	forbidden := errs.E(errs.Forbidden, errs.CodeForbidden, "Only the owner rotates a personal token; an administrator can revoke it.")
 	switch rec.Type {
 	case token.TypeCIT:
@@ -864,7 +865,7 @@ func (s *Server) rotationParent(ctx context.Context, p httpserver.Principal, rec
 	}
 	// A service-account token: its own token under the derivation rule (a narrowed one only itself and its
 	// derived tokens), or an administrator who is not external (Q-AUTHZ-428).
-	own := p.Kind == httpserver.KindServiceAccount && p.ID == rec.Owner.ID && tokenAuthenticated(p)
+	own := p.Kind == httpcaller.KindServiceAccount && p.ID == rec.Owner.ID && tokenAuthenticated(p)
 	if own {
 		in, err := s.inLine(ctx, p, rec)
 		if err != nil {
@@ -892,7 +893,7 @@ func (s *Server) RotateCurrentToken(w http.ResponseWriter, r *http.Request) {
 	if !s.identityReady(w, r) {
 		return
 	}
-	p := httpserver.PrincipalFrom(r.Context())
+	p := httpcaller.PrincipalFrom(r.Context())
 	if !tokenAuthenticated(p) {
 		failIdentity(w, r, notAToken())
 		return

@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -23,9 +24,9 @@ import (
 const contentDownload = "/api/v1/projects/it/repositories/generic-local/content/a.bin"
 
 // as returns r carrying the credential method of a principal; the authentication stage sets it in a server.
-func as(r *http.Request, method httpserver.AuthMethod) *http.Request {
-	p := httpserver.Principal{Kind: httpserver.KindUser, ID: "u1", Name: "alice", Credential: httpserver.Credential{Method: method}}
-	return r.WithContext(httpserver.WithPrincipal(r.Context(), p))
+func as(r *http.Request, method caller.AuthMethod) *http.Request {
+	p := caller.Principal{Kind: caller.KindUser, ID: "u1", Name: "alice", Credential: caller.Credential{Method: method}}
+	return r.WithContext(caller.WithPrincipal(r.Context(), p))
 }
 
 // denier refuses every decision with the outcome it holds.
@@ -87,7 +88,7 @@ func TestContentRoutes(t *testing.T) {
 		h := handler(t, d, &store{file: file, body: []byte("abc")})
 		viaFiles := httptest.NewRecorder()
 		h.ServeHTTP(viaFiles, httptest.NewRequest(http.MethodGet, "/files/it/generic-local/a.bin", nil))
-		viaContent := serveContent(t, h, 0, as(httptest.NewRequest(http.MethodGet, contentDownload, nil), httpserver.MethodSession))
+		viaContent := serveContent(t, h, 0, as(httptest.NewRequest(http.MethodGet, contentDownload, nil), caller.MethodSession))
 		if viaContent.Code != http.StatusOK || viaContent.Body.String() != "abc" {
 			t.Fatalf("status %d, body %q", viaContent.Code, viaContent.Body.String())
 		}
@@ -104,7 +105,7 @@ func TestContentRoutes(t *testing.T) {
 	t.Run("R-API-025 a download decides on one index with the repository key, like /files/", func(t *testing.T) {
 		d := &decider{}
 		serveContent(t, handler(t, d, &store{file: file, body: []byte("abc")}), 0,
-			as(httptest.NewRequest(http.MethodGet, contentDownload, nil), httpserver.MethodSession))
+			as(httptest.NewRequest(http.MethodGet, contentDownload, nil), caller.MethodSession))
 		if d.begins != 1 || len(d.keys[0]) != 1 || d.keys[0][0] != qr("generic-local") || len(d.asked) == 0 {
 			t.Fatalf("begins %d, keys %v, %d asked", d.begins, d.keys, len(d.asked))
 		}
@@ -117,12 +118,12 @@ func TestContentRoutes(t *testing.T) {
 
 	t.Run("R-API-025 a range and HEAD work as on /files/", func(t *testing.T) {
 		h := handler(t, &decider{}, &store{file: file, body: []byte("abc")})
-		req := as(httptest.NewRequest(http.MethodGet, contentDownload, nil), httpserver.MethodSession)
+		req := as(httptest.NewRequest(http.MethodGet, contentDownload, nil), caller.MethodSession)
 		req.Header.Set("Range", "bytes=1-2")
 		if rec := serveContent(t, h, 0, req); rec.Code != http.StatusPartialContent || rec.Header().Get("Content-Range") != "bytes 1-2/3" {
 			t.Errorf("range: %d %q", rec.Code, rec.Header())
 		}
-		head := serveContent(t, h, 0, as(httptest.NewRequest(http.MethodHead, contentDownload, nil), httpserver.MethodSession))
+		head := serveContent(t, h, 0, as(httptest.NewRequest(http.MethodHead, contentDownload, nil), caller.MethodSession))
 		if head.Code != http.StatusOK || head.Body.Len() != 0 || head.Header().Get("Etag") == "" {
 			t.Errorf("head: %d %q %v", head.Code, head.Body.String(), head.Header())
 		}
@@ -130,7 +131,7 @@ func TestContentRoutes(t *testing.T) {
 
 	t.Run("R-API-025 a path that is not stored answers 404", func(t *testing.T) {
 		h := handler(t, &decider{}, &store{})
-		rec := serveContent(t, h, 0, as(httptest.NewRequest(http.MethodGet, "/api/v1/projects/it/repositories/generic-local/content/missing.bin", nil), httpserver.MethodSession))
+		rec := serveContent(t, h, 0, as(httptest.NewRequest(http.MethodGet, "/api/v1/projects/it/repositories/generic-local/content/missing.bin", nil), caller.MethodSession))
 		want := httptest.NewRecorder()
 		h.ServeHTTP(want, httptest.NewRequest(http.MethodGet, "/files/it/generic-local/missing.bin", nil))
 		if rec.Code != http.StatusNotFound || rec.Code != want.Code {
@@ -141,8 +142,8 @@ func TestContentRoutes(t *testing.T) {
 	t.Run("R-API-025 every request the session did not authenticate is the 404 of an unknown path, before any decision", func(t *testing.T) {
 		unknown := httptest.NewRecorder()
 		httpserver.Problem(unknown, httptest.NewRequest(http.MethodGet, contentDownload, nil), notFoundRoute())
-		for name, method := range map[string]httpserver.AuthMethod{
-			"a bearer token": httpserver.MethodBearer, "a basic credential": httpserver.MethodBasic, "an API key": httpserver.MethodAPIKey, "no credential": httpserver.MethodNone,
+		for name, method := range map[string]caller.AuthMethod{
+			"a bearer token": caller.MethodBearer, "a basic credential": caller.MethodBasic, "an API key": caller.MethodAPIKey, "no credential": caller.MethodNone,
 		} {
 			d := &decider{}
 			h := handler(t, d, &store{file: file, body: []byte("abc")})
@@ -171,7 +172,7 @@ func TestContentRoutes(t *testing.T) {
 			h := handlerOver(t, d, &store{file: file, body: []byte("abc")})
 			viaFiles := httptest.NewRecorder()
 			h.ServeHTTP(viaFiles, httptest.NewRequest(http.MethodGet, "/files/it/generic-local/a.bin", nil))
-			viaContent := serveContent(t, h, 0, as(httptest.NewRequest(http.MethodGet, contentDownload, nil), httpserver.MethodSession))
+			viaContent := serveContent(t, h, 0, as(httptest.NewRequest(http.MethodGet, contentDownload, nil), caller.MethodSession))
 			if viaContent.Code != viaFiles.Code || viaContent.Code < 400 || strings.Contains(viaContent.Body.String(), "abc") {
 				t.Errorf("outcome %v: content %d %q, files %d", outcome, viaContent.Code, viaContent.Body.String(), viaFiles.Code)
 			}
@@ -183,7 +184,7 @@ func TestContentRoutes(t *testing.T) {
 
 	t.Run("R-API-025 an upload within the limit is stored", func(t *testing.T) {
 		h := handlerOver(t, &decider{}, &countingStore{})
-		rec := serveContent(t, h, 4, as(httptest.NewRequest(http.MethodPut, "/api/v1/projects/it/repositories/generic-local/content/new/b.bin", strings.NewReader("xyz")), httpserver.MethodSession))
+		rec := serveContent(t, h, 4, as(httptest.NewRequest(http.MethodPut, "/api/v1/projects/it/repositories/generic-local/content/new/b.bin", strings.NewReader("xyz")), caller.MethodSession))
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
 		}
@@ -198,14 +199,14 @@ func TestContentRoutes(t *testing.T) {
 	t.Run("R-API-025 an upload above ui.deploy.max_upload_bytes answers 413, a declared length before anything is spooled", func(t *testing.T) {
 		st := &countingStore{}
 		h := handlerOver(t, &decider{}, st)
-		rec := serveContent(t, h, 4, as(httptest.NewRequest(http.MethodPut, "/api/v1/projects/it/repositories/generic-local/content/big.bin", strings.NewReader("12345")), httpserver.MethodSession))
+		rec := serveContent(t, h, 4, as(httptest.NewRequest(http.MethodPut, "/api/v1/projects/it/repositories/generic-local/content/big.bin", strings.NewReader("12345")), caller.MethodSession))
 		if rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec.Body.String(), "payload_too_large") {
 			t.Fatalf("declared: %d %s", rec.Code, rec.Body.String())
 		}
 		// A body of unknown length is cut when it crosses the limit.
 		req := httptest.NewRequest(http.MethodPut, "/api/v1/projects/it/repositories/generic-local/content/big.bin", io.NopCloser(strings.NewReader("12345")))
 		req.ContentLength = -1
-		if rec := serveContent(t, h, 4, as(req, httpserver.MethodSession)); rec.Code != http.StatusRequestEntityTooLarge {
+		if rec := serveContent(t, h, 4, as(req, caller.MethodSession)); rec.Code != http.StatusRequestEntityTooLarge {
 			t.Fatalf("chunked: %d %s", rec.Code, rec.Body.String())
 		}
 	})
@@ -213,7 +214,7 @@ func TestContentRoutes(t *testing.T) {
 	t.Run("R-API-025 a limit of 0 is no limit, and /files/ has none of its own", func(t *testing.T) {
 		h := handlerOver(t, &decider{}, &countingStore{})
 		body := strings.Repeat("x", 1<<16)
-		if rec := serveContent(t, h, 0, as(httptest.NewRequest(http.MethodPut, "/api/v1/projects/it/repositories/generic-local/content/big.bin", strings.NewReader(body)), httpserver.MethodSession)); rec.Code != http.StatusCreated {
+		if rec := serveContent(t, h, 0, as(httptest.NewRequest(http.MethodPut, "/api/v1/projects/it/repositories/generic-local/content/big.bin", strings.NewReader(body)), caller.MethodSession)); rec.Code != http.StatusCreated {
 			t.Errorf("content: %d %s", rec.Code, rec.Body.String())
 		}
 		rec := httptest.NewRecorder()
@@ -226,7 +227,7 @@ func TestContentRoutes(t *testing.T) {
 	t.Run("R-API-025 a caller who may not deploy is refused before the body is read, not told 413", func(t *testing.T) {
 		st := &countingStore{}
 		h := handlerOver(t, &denier{outcome: authz.DenyVisible}, st)
-		rec := serveContent(t, h, 4, as(httptest.NewRequest(http.MethodPut, "/api/v1/projects/it/repositories/generic-local/content/big.bin", strings.NewReader("123456789")), httpserver.MethodSession))
+		rec := serveContent(t, h, 4, as(httptest.NewRequest(http.MethodPut, "/api/v1/projects/it/repositories/generic-local/content/big.bin", strings.NewReader("123456789")), caller.MethodSession))
 		if rec.Code != http.StatusForbidden || st.spooled.Load() != 0 {
 			t.Errorf("status %d, %d bodies spooled: %s", rec.Code, st.spooled.Load(), rec.Body.String())
 		}
@@ -234,7 +235,7 @@ func TestContentRoutes(t *testing.T) {
 
 	t.Run("R-API-025 a path ServeMux would clean is redirected, not served", func(t *testing.T) {
 		h := handler(t, &decider{}, &store{file: file, body: []byte("abc")})
-		rec := serveContent(t, h, 0, as(httptest.NewRequest(http.MethodGet, "/api/v1/projects/it/repositories/generic-local/content/x/../a.bin", nil), httpserver.MethodSession))
+		rec := serveContent(t, h, 0, as(httptest.NewRequest(http.MethodGet, "/api/v1/projects/it/repositories/generic-local/content/x/../a.bin", nil), caller.MethodSession))
 		if rec.Code/100 != 3 || rec.Header().Get("Location") != "/api/v1/projects/it/repositories/generic-local/content/a.bin" || rec.Body.String() == "abc" {
 			t.Errorf("status %d, location %q", rec.Code, rec.Header().Get("Location"))
 		}
@@ -242,15 +243,15 @@ func TestContentRoutes(t *testing.T) {
 
 	t.Run("R-API-025 DELETE is not a content route: 405 for the session, the 404 of an unknown path for every other caller", func(t *testing.T) {
 		for _, m := range []string{http.MethodDelete, http.MethodPost, http.MethodPatch} {
-			rec := serveContent(t, handler(t, &decider{}, &store{file: file}), 0, as(httptest.NewRequest(m, contentDownload, nil), httpserver.MethodSession))
+			rec := serveContent(t, handler(t, &decider{}, &store{file: file}), 0, as(httptest.NewRequest(m, contentDownload, nil), caller.MethodSession))
 			if rec.Code != http.StatusMethodNotAllowed || rec.Header().Get("Allow") != "GET, HEAD, PUT" {
 				t.Errorf("%s for the session: %d Allow %q", m, rec.Code, rec.Header().Get("Allow"))
 			}
 		}
 		unknown := httptest.NewRecorder()
 		httpserver.Problem(unknown, httptest.NewRequest(http.MethodDelete, contentDownload, nil), notFoundRoute())
-		for name, method := range map[string]httpserver.AuthMethod{
-			"a bearer token": httpserver.MethodBearer, "a basic credential": httpserver.MethodBasic, "an API key": httpserver.MethodAPIKey, "no credential": httpserver.MethodNone,
+		for name, method := range map[string]caller.AuthMethod{
+			"a bearer token": caller.MethodBearer, "a basic credential": caller.MethodBasic, "an API key": caller.MethodAPIKey, "no credential": caller.MethodNone,
 		} {
 			for _, m := range []string{http.MethodDelete, http.MethodPost, http.MethodPatch} {
 				rec := serveContent(t, handler(t, &decider{}, &store{file: file}), 0, as(httptest.NewRequest(m, contentDownload, nil), method))
@@ -264,7 +265,7 @@ func TestContentRoutes(t *testing.T) {
 		handler(t, &decider{}, &store{file: file}).Content(0).Register(router)
 		router.HandleFunc("GET /api/v1/projects/{projectKey}/repositories/{repoKey}", func(w http.ResponseWriter, _ *http.Request) {})
 		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, as(httptest.NewRequest(http.MethodDelete, "/api/v1/projects/it/repositories/generic-local", nil), httpserver.MethodBearer))
+		router.ServeHTTP(rec, as(httptest.NewRequest(http.MethodDelete, "/api/v1/projects/it/repositories/generic-local", nil), caller.MethodBearer))
 		if rec.Code != http.StatusMethodNotAllowed {
 			t.Errorf("DELETE of a repository with a token: %d", rec.Code)
 		}

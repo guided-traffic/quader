@@ -18,6 +18,7 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/repository"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -32,7 +33,7 @@ import (
 //	other  nothing: the repository does not exist for it
 type claimsAccess struct{}
 
-func nameOf(ctx context.Context) string { return httpserver.PrincipalFrom(ctx).Name }
+func nameOf(ctx context.Context) string { return httpcaller.PrincipalFrom(ctx).Name }
 
 func (claimsAccess) Require(ctx context.Context, permission string) error {
 	if permission == string(authz.RepositoriesWrite) && nameOf(ctx) == "admin" {
@@ -85,18 +86,18 @@ func (e *env) serveClaims(rep *replica) *claimsServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	authenticate := func(r *http.Request) (httpserver.Principal, error) {
+	authenticate := func(r *http.Request) (httpcaller.Principal, error) {
 		h := r.Header.Get("Authorization")
 		if h == "" {
-			return httpserver.AnonymousPrincipal(), nil
+			return httpcaller.AnonymousPrincipal(), nil
 		}
 		name := strings.TrimPrefix(h, "Bearer ")
-		return httpserver.Principal{
-			Kind: httpserver.KindUser, ID: "0198a000-0000-7000-8000-00000000000" + string(name[0]), Name: name,
-			Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "test-" + name},
+		return httpcaller.Principal{
+			Kind: httpcaller.KindUser, ID: "0198a000-0000-7000-8000-00000000000" + string(name[0]), Name: name,
+			Credential: httpcaller.Credential{Method: httpcaller.MethodBearer, TokenID: "test-" + name},
 		}, nil
 	}
-	chain := httpserver.Chain{Router: router, Resolver: resolver, Authenticate: authenticate, Replica: "claims", ReplicaHeader: httpserver.ReplicaAlways}
+	chain := httpserver.Chain{Router: router, Resolver: resolver, Authenticate: httpcaller.Stage(authenticate), Replica: "claims", ReplicaHeader: httpserver.ReplicaAlways}
 	val := apitest.New(t, v1.EmbeddedYAML())
 	srv, err := httpserver.NewServer(httpserver.ServerConfig{
 		Name: "client", Addr: strings.TrimPrefix(url, "http://"), Handler: val.Handler(t, chain.Handler()), Log: quiet,

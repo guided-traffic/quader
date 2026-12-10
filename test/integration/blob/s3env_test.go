@@ -33,6 +33,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/outbound"
@@ -63,7 +64,7 @@ type s3Env struct {
 	cfg     config.StorageS3         // its client's configuration
 	factory *outbound.Factory
 	http    *http.Client
-	raw     blob.ObjectStore // the client, without a breaker
+	raw     object.Store // the client, without a breaker
 	prefix  string
 }
 
@@ -111,7 +112,7 @@ func (e *s3Env) keys(tb testing.TB) []string {
 	var out []string
 	token := ""
 	for {
-		page, err := e.raw.List(context.Background(), e.prefix+"/", blob.ListOptions{Token: token})
+		page, err := e.raw.List(context.Background(), e.prefix+"/", object.ListOptions{Token: token})
 		if err != nil {
 			tb.Fatal(err)
 		}
@@ -136,7 +137,7 @@ func (e *s3Env) storage(tb testing.TB) config.Storage {
 
 // connections is the one connection of a store of this env, reached through objects, recorded in the database of p (the
 // copy rows refer to it, R-STOR-052).
-func (e *s3Env) connections(tb testing.TB, cfg config.Storage, objects blob.ObjectStore) *blob.Connections {
+func (e *s3Env) connections(tb testing.TB, cfg config.Storage, objects object.Store) *blob.Connections {
 	tb.Helper()
 	conns, err := blob.NewConnections(blob.NewConnection(cfg.Connections[0], objects))
 	if err != nil {
@@ -146,7 +147,7 @@ func (e *s3Env) connections(tb testing.TB, cfg config.Storage, objects blob.Obje
 }
 
 // newStore builds a store on this env's connection over the database and records the connection.
-func (e *s3Env) newStore(tb testing.TB, cfg config.Storage, objects blob.ObjectStore, db blob.DB, opts ...blob.Option) *blob.Store {
+func (e *s3Env) newStore(tb testing.TB, cfg config.Storage, objects object.Store, db blob.DB, opts ...blob.Option) *blob.Store {
 	tb.Helper()
 	s, err := blob.New(cfg, e.connections(tb, cfg, objects), db, opts...)
 	if err != nil {
@@ -159,13 +160,13 @@ func (e *s3Env) newStore(tb testing.TB, cfg config.Storage, objects blob.ObjectS
 }
 
 // collector builds a collector on this env's connection.
-func collector(cfg config.Storage, objects blob.ObjectStore, db blob.DB, opts ...blob.CollectorOption) *blob.Collector {
+func collector(cfg config.Storage, objects object.Store, db blob.DB, opts ...blob.CollectorOption) *blob.Collector {
 	conns, _ := blob.NewConnections(blob.NewConnection(cfg.Connections[0], objects)) // one element: never refused
 	return blob.NewCollector(cfg, conns, db, opts...)
 }
 
 // newClient builds a client for another configuration of the same store.
-func newClient(tb testing.TB, cfg config.StorageS3) (blob.ObjectStore, error) {
+func newClient(tb testing.TB, cfg config.StorageS3) (object.Store, error) {
 	tb.Helper()
 	f := outbound.New(config.Outbound{TLS: config.OutboundTLS{UseSystemRoots: true}})
 	return s3.NewFromFactory(context.Background(), cfg, f)

@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/backup/restore"
 	"github.com/guided-traffic/quader/internal/backup/target"
 	"github.com/guided-traffic/quader/internal/blob/s3"
+	"github.com/guided-traffic/quader/internal/blob/s3/s3target"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/journal"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
@@ -32,7 +33,7 @@ type source struct {
 	seed   *seeded
 	layout format.Layout
 	tgtCfg config.Backup
-	target *s3.Target
+	target *s3target.Target
 	id     format.ID
 	m      *format.Manifest
 }
@@ -132,7 +133,7 @@ func (d *destination) restorer(o restorerOptions) (*restore.Restorer, *bytes.Buf
 	ctx := context.Background()
 	cfg := d.cfg
 	f := outbound.New(cfg.Proxy.Outbound)
-	tgt, err := s3.NewTarget(ctx, cfg.Backup, f)
+	tgt, err := s3target.NewTarget(ctx, cfg.Backup, f)
 	if err != nil {
 		d.t.Fatal(err)
 	}
@@ -147,7 +148,7 @@ func (d *destination) restorer(o restorerOptions) (*restore.Restorer, *bytes.Buf
 		if err != nil {
 			d.t.Fatal(err)
 		}
-		conns = append(conns, restore.Connection{ID: el.ID, Bucket: el.Bucket, Prefix: el.KeyPrefix(), Drain: el.Drain, Store: s3.NewBlobSink(client, cc, int64(cfg.Backup.Copy.PartSize))})
+		conns = append(conns, restore.Connection{ID: el.ID, Bucket: el.Bucket, Prefix: el.KeyPrefix(), Drain: el.Drain, Store: s3target.NewBlobSink(client, cc, int64(cfg.Backup.Copy.PartSize))})
 	}
 	ring := o.ring
 	if ring == nil {

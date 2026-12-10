@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob/history"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -307,9 +308,9 @@ func (s *Server) AcknowledgeStorageFinding(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	ctx := r.Context()
-	caller := httpserver.PrincipalFrom(ctx)
+	caller := httpcaller.PrincipalFrom(ctx)
 	by := ""
-	if caller.Kind == httpserver.KindUser || caller.Kind == httpserver.KindServiceAccount {
+	if caller.Kind == httpcaller.KindUser || caller.Kind == httpcaller.KindServiceAccount {
 		by = caller.ID
 	}
 	var out history.Finding

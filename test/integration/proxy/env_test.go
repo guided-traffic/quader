@@ -34,6 +34,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/jackc/pgx/v5"
@@ -43,6 +44,7 @@ import (
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/cache"
 	"github.com/guided-traffic/quader/internal/cluster"
@@ -83,7 +85,7 @@ type env struct {
 	admin *pgx.Conn
 	mu    sync.Mutex // the admin connection is not safe for concurrent use
 	s3    config.Storage
-	obj   blob.ObjectStore
+	obj   object.Store
 	// ks is the keyspace id of the installation: the replicas of one test share it.
 	ks string
 	// prefix is the Valkey key prefix of this test.
@@ -161,7 +163,7 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
-func newS3(t *testing.T) (config.Storage, blob.ObjectStore) {
+func newS3(t *testing.T) (config.Storage, object.Store) {
 	t.Helper()
 	cfg := blobtest.Storage(t, t.TempDir())
 	cfg.Connections = []config.StorageConnection{testenv.Connection(t, t.TempDir(), "it-proxy/"+randHex(5))}
@@ -342,22 +344,22 @@ func (r *recorder) ofType(name string) []audit.Event {
 // chaosStore wraps the object store of a replica so that a test can make it fail
 // (R-STOR-036: the object store is unavailable) and can delay its writes.
 type chaosStore struct {
-	blob.ObjectStore
+	object.Store
 	down atomic.Bool
 }
 
-func (c *chaosStore) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum blob.Checksum, md blob.Metadata) error {
+func (c *chaosStore) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum object.Checksum, md object.Metadata) error {
 	if c.down.Load() {
-		return blob.ErrCircuitOpen
+		return object.ErrCircuitOpen
 	}
-	return c.ObjectStore.Put(ctx, key, body, size, sum, md)
+	return c.Store.Put(ctx, key, body, size, sum, md)
 }
 
-func (c *chaosStore) CreateMultipart(ctx context.Context, key, algorithm string, md blob.Metadata) (string, error) {
+func (c *chaosStore) CreateMultipart(ctx context.Context, key, algorithm string, md object.Metadata) (string, error) {
 	if c.down.Load() {
-		return "", blob.ErrCircuitOpen
+		return "", object.ErrCircuitOpen
 	}
-	return c.ObjectStore.CreateMultipart(ctx, key, algorithm, md)
+	return c.Store.CreateMultipart(ctx, key, algorithm, md)
 }
 
 // valkeyMode says how a replica reaches Valkey.
@@ -385,7 +387,7 @@ type replicaOpts struct {
 	// poll is cluster.epoch_poll_interval.
 	poll time.Duration
 	// flights wraps the cross-replica lock.
-	flights func(cluster.FlightLock) cluster.FlightLock
+	flights func(kv.FlightLock) kv.FlightLock
 	// items wraps the item store the engine reads and commits through.
 	items func(proxy.ItemStore) proxy.ItemStore
 	// blobs wraps the blob store the engine commits metadata documents through.
@@ -395,7 +397,7 @@ type replicaOpts struct {
 	// detach is the engine's Detach hook: it marks the context of a flight's fetch.
 	detach func(context.Context) context.Context
 	// negatives wraps the Valkey side of the negative cache.
-	negatives func(cluster.NegativeStore) cluster.NegativeStore
+	negatives func(kv.NegativeStore) kv.NegativeStore
 	// upstreamLog receives the upstream log.
 	upstreamLog io.Writer
 	// signals gives the engine the signal path of the replica (cluster.Signals on its Valkey client) and starts it, so that it
@@ -436,7 +438,7 @@ type replica struct {
 	obj     *chaosStore
 	blobs   *blob.Store
 	items   *items.Store
-	vk      *cluster.Valkey
+	vk      *kv.Valkey
 	vkReg   *prometheus.Registry
 	inv     *invalidation.Set
 	invSvc  *invalidation.Service
@@ -494,7 +496,7 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 
 	cfg := e.s3
 	cfg.Spool.Dir = t.TempDir()
-	r.obj = &chaosStore{ObjectStore: e.obj}
+	r.obj = &chaosStore{Store: e.obj}
 	conns, err := blob.NewConnections(blob.NewConnection(cfg.Connections[0], r.obj))
 	if err != nil {
 		t.Fatal(err)
@@ -527,14 +529,14 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	if err != nil {
 		t.Fatal(err)
 	}
-	flights := cluster.NewFlightLock(r.vk, cluster.FlightLockOptions{
+	flights := kv.NewFlightLock(r.vk, kv.FlightLockOptions{
 		TTL: clu.FlightLockTTL, PollInterval: pcfg.LockPollInterval(), InstanceUID: name + "-" + randHex(3), Registerer: r.reg,
 	})
 	if o.flights != nil {
 		flights = o.flights(flights)
 	}
 	po := proxy.Options{
-		Runner: r.db, Items: r.items, Blobs: r.blobs, Flights: flights, Negatives: cluster.NewNegativeStore(r.vk),
+		Runner: r.db, Items: r.items, Blobs: r.blobs, Flights: flights, Negatives: kv.NewNegativeStore(r.vk),
 		Lookups: r.vk, Changes: r.changes, Clients: clients, Caches: r.caches, Replicas: o.replicas,
 		Audit: r.rec, Config: pcfg, SafetyTTL: time.Minute, Metrics: r.reg, Log: quiet, Downloads: o.downloads, HopMark: o.hop,
 	}
@@ -619,7 +621,7 @@ func proxyConfig(t *testing.T) config.Proxy {
 
 // valkeyClient returns a Valkey client of the installation, or one that cannot
 // reach its Sentinels.
-func (e *env) valkeyClient(name string, mode valkeyMode) (*cluster.Valkey, *prometheus.Registry) {
+func (e *env) valkeyClient(name string, mode valkeyMode) (*kv.Valkey, *prometheus.Registry) {
 	t := e.t
 	t.Helper()
 	v := testenv.ValkeyConfig(t)
@@ -650,7 +652,7 @@ func (e *env) valkeyClient(name string, mode valkeyMode) (*cluster.Valkey, *prom
 		cfg.Sentinel.Addresses = []string{"127.0.0.1:1"}
 	}
 	reg := prometheus.NewRegistry()
-	vk, err := cluster.NewValkey(context.Background(), cfg, name, "web", quiet, reg, cluster.WithKeyspaceID(e.ks))
+	vk, err := kv.NewValkey(context.Background(), cfg, name, "web", quiet, reg, kv.WithKeyspaceID(e.ks))
 	if err != nil {
 		t.Fatalf("NewValkey: %v", err)
 	}

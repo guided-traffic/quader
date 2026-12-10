@@ -12,6 +12,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
@@ -75,18 +76,18 @@ func (h *Handler) serveLink(w http.ResponseWriter, r *http.Request) {
 			errs.WithAllow(http.MethodGet, http.MethodHead)))
 		return
 	}
-	p := httpserver.PrincipalFrom(r.Context())
+	p := caller.PrincipalFrom(r.Context())
 	l := p.Credential.Link
 	switch {
-	case p.Kind != httpserver.KindLink || l == nil:
+	case p.Kind != caller.KindLink || l == nil:
 		httpserver.Problem(w, m, linkRefusal())
 		return
-	case l.Refusal == httpserver.LinkThrottled:
+	case l.Refusal == caller.LinkThrottled:
 		// The address is in the failed-credential timeout (R-AUTH-038): no link was looked up.
 		httpserver.Problem(w, m, errs.E(errs.RateLimited, errs.CodeRateLimited, "Too many rejected credentials from this address.",
 			errs.WithRetryAfter(time.Minute)))
 		return
-	case l.Refusal == httpserver.LinkUnavailable:
+	case l.Refusal == caller.LinkUnavailable:
 		httpserver.Problem(w, m, errs.E(errs.Unavailable, errs.CodeDatabaseUnavailable, "The link cannot be checked right now.",
 			errs.WithRetryAfter(time.Second)))
 		return

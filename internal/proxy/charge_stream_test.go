@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/httplimit"
 	"github.com/guided-traffic/quader/internal/qname"
@@ -55,7 +55,7 @@ func TestR_LIM_006_TheBodyStreamedToTheLeaderOfAFillIsCountedOnceAsUncachedBytes
 	})
 	usage := &usageSum{}
 	le := limits.NewEngine(limits.Options{
-		Store: cluster.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", Share: func() int { return 1 }, Usage: usage,
+		Store: kv.NewMemoryLimits(), Index: func() *limits.Index { return x }, Replica: "r1", Share: func() int { return 1 }, Usage: usage,
 	})
 	c := le.Begin(limits.Caller{Kind: limits.CallerUser, PrincipalID: "u-leader", TokenID: "tok-l"}, qname.Repo{Project: "it", Key: "npm-remote"})
 	ctx = limits.WithCharge(ctx, c)

@@ -15,6 +15,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/syncwrite"
 )
 
@@ -320,7 +321,7 @@ func (r *Reader) each(ctx context.Context, n int, one func(context.Context, stri
 
 // Locate finds the object of ref: an object name below the prefix, taken as it is, or a digest (64 lowercase hex), whose object is
 // looked for at its keyed name under the name key of the connection (with keyed names), at its plain name, and in the pool. A digest
-// whose object is in none of them is blob.ErrNotFound; a name that is not of the layout is a Refusal.
+// whose object is in none of them is object.ErrNotFound; a name that is not of the layout is a Refusal.
 func (r *Reader) Locate(ctx context.Context, ref string) (string, error) {
 	info := r.src.Info()
 	d, isDigest := blob.ParseDigest(ref)
@@ -343,7 +344,7 @@ func (r *Reader) Locate(ctx context.Context, ref string) (string, error) {
 		switch _, _, err := r.src.Head(ctx, name); {
 		case err == nil:
 			return name, nil
-		case !errors.Is(err, blob.ErrNotFound):
+		case !errors.Is(err, object.ErrNotFound):
 			return "", err
 		}
 	}
@@ -359,7 +360,7 @@ func (r *Reader) Locate(ctx context.Context, ref string) (string, error) {
 		return "", err
 	}
 	if found == "" {
-		return "", blob.ErrNotFound
+		return "", object.ErrNotFound
 	}
 	return found, nil
 }

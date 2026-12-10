@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
 
-var connFamily = cluster.RegisterTestKeyFamily("itest:conn", 1, 60*time.Second)
+var connFamily = kv.RegisterTestKeyFamily("itest:conn", 1, 60*time.Second)
 
 func TestConnect(t *testing.T) {
 	v := testenv.ValkeyConfig(t)
@@ -54,7 +54,7 @@ func TestConnect(t *testing.T) {
 		c := newClient(t, stackConfig(t, 2*time.Second))
 		waitAvailable(t, c)
 		ch, _ := c.Channel(chanFamily, "conns")
-		stop, err := c.Subscribe(ctx, ch, func(cluster.Message) {})
+		stop, err := c.Subscribe(ctx, ch, func(kv.Message) {})
 		if err != nil {
 			t.Fatal(err)
 		}

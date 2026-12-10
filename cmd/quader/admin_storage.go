@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/backup"
-	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	storagekeys "github.com/guided-traffic/quader/internal/blob/keys"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/blob/verify"
 	"github.com/guided-traffic/quader/internal/config"
@@ -223,7 +223,7 @@ func verifyExit(rep *verify.Report, err error, conn string) error {
 	case rep != nil && conn != "" && rep.ConnectionFindings(conn) > 0:
 		return backup.Fail(backup.ExitFindings, backup.CodeFindings,
 			fmt.Errorf("%d copies on connection %s are missing or of another size", rep.ConnectionFindings(conn), conn))
-	case err != nil && blob.IsConfig(err):
+	case err != nil && object.IsConfig(err):
 		return backup.Fail(backup.ExitUsage, backup.CodeConfig, err)
 	case err != nil:
 		return backupExit(err)

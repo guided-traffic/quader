@@ -25,8 +25,10 @@ import (
 
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/malware"
 	"github.com/guided-traffic/quader/internal/malware/scanread"
@@ -75,21 +77,21 @@ func notFound(w http.ResponseWriter, r *http.Request) {
 // malwareScanner reports whether the request's principal is the one the malware scanning's routes admit: the system subject
 // malware-scanner-clamav, which the stage yields for a blob token on the blob route and for the malware scanner's certificate on the database
 // routes. A route reached otherwise is a defect of the wiring, answered as nothing found.
-func malwareScanner(p httpserver.Principal) bool {
-	return p.Kind == httpserver.KindSystem && p.Name == registrytoken.BlobSubject
+func malwareScanner(p caller.Principal) bool {
+	return p.Kind == caller.KindSystem && p.Name == registrytoken.BlobSubject
 }
 
 // databaseReader reports whether the request's principal may read the database routes: the malware scanner, or the updater for its
 // seed (registrytoken.UpdaterSubject, R-MAL-032), which the stage yields for their certificates.
-func databaseReader(p httpserver.Principal) bool {
-	return malwareScanner(p) || (p.Kind == httpserver.KindSystem && p.Name == registrytoken.UpdaterSubject)
+func databaseReader(p caller.Principal) bool {
+	return malwareScanner(p) || (p.Kind == caller.KindSystem && p.Name == registrytoken.UpdaterSubject)
 }
 
 // blob serves one blob to the malware scanner (R-MAL-006): the token's digest, read through the token's repository while it holds the
 // blob, whole (no Range), with Content-Length, Repr-Digest and application/octet-stream.
 func (h *handler) blob(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	p := httpserver.PrincipalFrom(ctx)
+	p := caller.PrincipalFrom(ctx)
 	b := p.Credential.ScanBlob
 	digest := r.PathValue("digest")
 	if !malwareScanner(p) || b == nil || b.Digest != digest {
@@ -132,7 +134,7 @@ func (h *handler) blob(w http.ResponseWriter, r *http.Request) {
 		for _, k := range []string{"Content-Type", "Content-Length", "Repr-Digest", "Accept-Ranges"} {
 			hd.Del(k)
 		}
-		if errors.Is(err, blob.ErrNotFound) {
+		if errors.Is(err, object.ErrNotFound) {
 			notFound(w, r) // the object is missing: the blob store marked it (R-STOR-027)
 			return
 		}
@@ -148,7 +150,7 @@ func (h *handler) blob(w http.ResponseWriter, r *http.Request) {
 // transfer and never a complete wrong one (R-STOR-013); the malware scanner hashes what it reads and ends the scan digest_mismatch or
 // registry_unavailable.
 func (h *handler) copy(w http.ResponseWriter, r *http.Request, body io.Reader, name string) {
-	cw := httpserver.ContentWriterFor(w, r, httpserver.ContentFile, name)
+	cw := caller.ContentWriterFor(w, r, httpserver.ContentFile, name)
 	cw.WriteHeader(http.StatusOK)
 	if _, err := io.Copy(cw, body); err != nil {
 		if r.Context().Err() != nil {
@@ -162,7 +164,7 @@ func (h *handler) copy(w http.ResponseWriter, r *http.Request, body io.Reader, n
 // listing answers the version in use and its files (R-MAL-006, Q-MAL-27).
 func (h *handler) listing(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if !databaseReader(httpserver.PrincipalFrom(ctx)) {
+	if !databaseReader(caller.PrincipalFrom(ctx)) {
 		notFound(w, r)
 		return
 	}
@@ -196,7 +198,7 @@ func (h *handler) listing(w http.ResponseWriter, r *http.Request) {
 // scanner checks the bytes against (R-MAL-007).
 func (h *handler) file(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if !databaseReader(httpserver.PrincipalFrom(ctx)) {
+	if !databaseReader(caller.PrincipalFrom(ctx)) {
 		notFound(w, r)
 		return
 	}

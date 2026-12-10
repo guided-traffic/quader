@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -184,7 +185,7 @@ func TestMultipartOnTheStore(t *testing.T) {
 		boom := errors.New("injected part failure")
 		r.obj.failPart = func(n int) error {
 			if n == 2 {
-				return &blob.StoreError{Op: "UploadPart", Status: 500, Kind: blob.KindTransient, Err: boom}
+				return &object.StoreError{Op: "UploadPart", Status: 500, Kind: object.KindTransient, Err: boom}
 			}
 			return nil
 		}

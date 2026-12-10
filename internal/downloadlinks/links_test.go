@@ -10,6 +10,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/items"
 )
@@ -293,7 +294,7 @@ func TestR_STOR_074_TheConnectionOfALink(t *testing.T) {
 		r := newRig(t, nil)
 		for _, m := range r.stores {
 			m.SetFault(func(string, string) error {
-				return &blob.StoreError{Op: "HeadObject", Kind: blob.KindTransient, Status: 503}
+				return &object.StoreError{Op: "HeadObject", Kind: object.KindTransient, Status: 503}
 			})
 		}
 		for _, c := range r.conns.List() {

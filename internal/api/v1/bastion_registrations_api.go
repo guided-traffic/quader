@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
 )
@@ -509,7 +510,7 @@ func (s *Server) CreateBastionToken(w http.ResponseWriter, r *http.Request, name
 		return
 	}
 	c := s.caller(r)
-	req := bastionmain.TokenRequest{Description: derefString(in.Description), TTL: ttl, Via: via(httpserver.PrincipalFrom(r.Context()))}
+	req := bastionmain.TokenRequest{Description: derefString(in.Description), TTL: ttl, Via: via(httpcaller.PrincipalFrom(r.Context()))}
 	err = s.idem.Do(w, r, body, IdempotentOp{
 		Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
 			created, err := s.o.Bastions.CreateTokenTx(ctx, tx, c, name, req)

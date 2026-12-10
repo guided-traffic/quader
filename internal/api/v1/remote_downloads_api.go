@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/httplimit"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -473,7 +474,7 @@ func (s *Server) downloadCharge(r *http.Request, ctx context.Context, t download
 		return nil, nil
 	}
 	admin, _ := s.holds(ctx, string(authz.ContentBypass))
-	tk, ok, err := eng.StartDownload(ctx, httplimit.CallerOf(r, httpserver.PrincipalFrom(ctx), admin), t.Key, t.ID)
+	tk, ok, err := eng.StartDownload(ctx, httplimit.CallerOf(r, httpcaller.PrincipalFrom(ctx), admin), t.Key, t.ID)
 	if err != nil || !ok || !tk.Charged() {
 		return nil, err
 	}
@@ -534,7 +535,7 @@ func (s *Server) downloadEvent(ctx context.Context, r *http.Request, tx meta.Tx,
 		return err
 	}
 	return s.recorder().RecordTx(ctx, tx, audit.Event{
-		Type: typ, Actor: ActorFrom(httpserver.PrincipalFrom(ctx)), Outcome: audit.Success, Source: auditSource(r),
+		Type: typ, Actor: ActorFrom(httpcaller.PrincipalFrom(ctx)), Outcome: audit.Success, Source: auditSource(r),
 		Subject: audit.Subject{Kind: "repository", ID: strconv.FormatInt(t.ID, 10), Name: t.Key.String()}, Repository: t.Key.String(), Details: raw,
 	})
 }

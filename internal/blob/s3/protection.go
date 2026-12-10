@@ -17,7 +17,7 @@ var ErrProtectionUnknown = errors.New("s3: the credential may not read this buck
 // VersioningStatus returns the versioning state of the blob bucket (GetBucketVersioning): "Enabled", "Suspended", or "" for a
 // bucket that never had versioning.
 func (c *Client) VersioningStatus(ctx context.Context) (string, error) {
-	out, err := c.api.GetBucketVersioning(ctx, &awss3.GetBucketVersioningInput{Bucket: &c.bucket})
+	out, err := c.API.GetBucketVersioning(ctx, &awss3.GetBucketVersioningInput{Bucket: &c.Bucket})
 	if err != nil {
 		return "", protectionErr("GetBucketVersioning", err)
 	}
@@ -27,7 +27,7 @@ func (c *Client) VersioningStatus(ctx context.Context) (string, error) {
 // NoncurrentExpiryDays returns the shortest period after which an enabled lifecycle rule expires noncurrent versions
 // (GetBucketLifecycleConfiguration). limited is false when no enabled rule expires them, so deleted objects are kept.
 func (c *Client) NoncurrentExpiryDays(ctx context.Context) (days int, limited bool, err error) {
-	out, err := c.api.GetBucketLifecycleConfiguration(ctx, &awss3.GetBucketLifecycleConfigurationInput{Bucket: &c.bucket})
+	out, err := c.API.GetBucketLifecycleConfiguration(ctx, &awss3.GetBucketLifecycleConfigurationInput{Bucket: &c.Bucket})
 	if err != nil {
 		var ae smithy.APIError
 		if errors.As(err, &ae) && ae.ErrorCode() == "NoSuchLifecycleConfiguration" {

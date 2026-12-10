@@ -9,6 +9,7 @@ import (
 	"github.com/guided-traffic/quader/internal/auth/session"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // The login operations that are not browser routes: the options of the sign-in
@@ -45,7 +46,7 @@ func principalErr(err error) error {
 // GetWhoami implements GET /api/v1/auth/whoami (R-AUTH-028, R-API-021).
 func (s *Server) GetWhoami(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	p := httpserver.PrincipalFrom(ctx)
+	p := httpcaller.PrincipalFrom(ctx)
 	out := gen.Whoami{
 		Principal: gen.WhoamiPrincipal{Kind: gen.WhoamiPrincipalKind(p.Kind), Name: p.Name, Id: uuidOf(p.ID)},
 	}
@@ -112,7 +113,7 @@ func (s *Server) ListOwnSessions(w http.ResponseWriter, r *http.Request) {
 		httpserver.Problem(w, r, err)
 		return
 	}
-	p := httpserver.PrincipalFrom(r.Context())
+	p := httpcaller.PrincipalFrom(r.Context())
 	s.writeSessions(w, r, p.ID, p.Credential.SessionID)
 }
 
@@ -128,7 +129,7 @@ func (s *Server) EndOwnSessions(w http.ResponseWriter, r *http.Request, params g
 		httpserver.Problem(w, r, err)
 		return
 	}
-	p := httpserver.PrincipalFrom(r.Context())
+	p := httpcaller.PrincipalFrom(r.Context())
 	keep := noSession
 	if params.KeepCurrent != nil && *params.KeepCurrent && p.Credential.SessionID != "" {
 		keep = p.Credential.SessionID
@@ -149,7 +150,7 @@ func (s *Server) EndOwnSession(w http.ResponseWriter, r *http.Request, id openap
 		httpserver.Problem(w, r, err)
 		return
 	}
-	p := httpserver.PrincipalFrom(r.Context())
+	p := httpcaller.PrincipalFrom(r.Context())
 	found, err := s.o.Auth.Sessions.EndOne(r.Context(), p.ID, id.String(), session.EndLogout, s.caller(r).Actor)
 	if err != nil {
 		failIdentity(w, r, errs.Wrap(err, "api.endSession"))

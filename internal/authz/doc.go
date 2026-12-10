@@ -13,7 +13,7 @@
 // A request takes its index once with [Decider.Begin] and asks every question of
 // it, so all of them are answered on one index. Every question takes a [Subject],
 // which authz builds nothing of itself: internal/api/edge converts the request's
-// httpserver.Principal and the listener's endpoint (this package is below the
+// caller.Principal and the listener's endpoint (this package is below the
 // edge layer and cannot import it), and the architecture test refuses a Subject
 // built anywhere else, because the endpoint it carries selects the exposure
 // ceiling of every decision. Evaluation reads the compiled grant index in

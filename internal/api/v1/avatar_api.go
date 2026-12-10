@@ -16,6 +16,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // The avatar operations of R-API-055. The image is untrusted input: internal/avatar decides the format by the bytes, bounds
@@ -53,8 +54,8 @@ func (s *Server) avatars() (AvatarService, error) {
 // part of its owner's rights never gets here: the two operations declare x-quader-owner-rights, and the shared authorization
 // step refuses it (Q-API-213, Q-API-214).
 func avatarOwner(r *http.Request) (avatar.User, error) {
-	p := httpserver.PrincipalFrom(r.Context())
-	if p.Kind != httpserver.KindUser && p.Kind != httpserver.KindBreakGlass {
+	p := httpcaller.PrincipalFrom(r.Context())
+	if p.Kind != httpcaller.KindUser && p.Kind != httpcaller.KindBreakGlass {
 		return avatar.User{}, errs.E(errs.Forbidden, errs.CodeForbidden, "Service accounts and CI tokens have no avatar.")
 	}
 	return avatar.User{ID: p.ID, Name: p.Name}, nil

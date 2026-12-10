@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -537,7 +538,7 @@ func dismissalEnd(v json.RawMessage) (time.Time, error) {
 }
 
 func (s *Server) triageActor(ctx context.Context, r *http.Request) triage.Actor {
-	return triage.Actor{ID: callerID(ctx), Audit: ActorFrom(httpserver.PrincipalFrom(ctx)), Source: auditSource(r)}
+	return triage.Actor{ID: callerID(ctx), Audit: ActorFrom(httpcaller.PrincipalFrom(ctx)), Source: auditSource(r)}
 }
 
 func (s *Server) vulnTriage() (*triage.Service, error) {

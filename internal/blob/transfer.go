@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 const (
@@ -109,7 +110,9 @@ func (s *Store) firstRejecting() string {
 
 // fallsOver reports a write failure that the next writable connection takes over (Q-STOR-229): a transient error or an open
 // circuit. Any other failure fails the request.
-func fallsOver(err error) bool { return IsTransient(err) || errors.Is(err, ErrCircuitOpen) }
+func fallsOver(err error) bool {
+	return object.IsTransient(err) || errors.Is(err, object.ErrCircuitOpen)
+}
 
 // notEnoughConnections is the 503 of a commit that reached fewer than min_copies connections (R-STOR-053), with the
 // Retry-After of the circuit that will probe first.
@@ -146,9 +149,9 @@ func mapStoreErr(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case IsFull(err):
+	case object.IsFull(err):
 		return storeFull(err)
-	case errors.Is(err, ErrCircuitOpen), IsTransient(err), IsConfig(err):
+	case errors.Is(err, object.ErrCircuitOpen), object.IsTransient(err), object.IsConfig(err):
 		// before the context cases: a deadline that ended a call inside the transport (a dial that timed out) arrives as a
 		// transient StoreError wrapping context.DeadlineExceeded, and the client is owed the 503 of R-STOR-036
 		return storeUnavailable(err)
@@ -160,14 +163,14 @@ func mapStoreErr(err error) error {
 
 // wholeChecksum is the payload checksum of a single request on a connection. SHA-256 and MD5 of the whole content are known
 // from the hashing pass.
-func wholeChecksum(c *Connection, sp *Spooled) Checksum {
+func wholeChecksum(c *Connection, sp *Spooled) object.Checksum {
 	switch c.PayloadChecksum() {
 	case "sha256":
-		return Checksum{Algorithm: "sha256", Value: sp.SHA256[:]}
+		return object.Checksum{Algorithm: "sha256", Value: sp.SHA256[:]}
 	case "md5":
-		return Checksum{Algorithm: "md5", Value: sp.MD5[:]}
+		return object.Checksum{Algorithm: "md5", Value: sp.MD5[:]}
 	}
-	return Checksum{}
+	return object.Checksum{}
 }
 
 // PartSize is the part size of a multipart upload of size bytes: the configured
@@ -192,7 +195,7 @@ func (s *Store) putMultipart(ctx context.Context, c *Connection, key string, sp 
 	}
 	partSize := PartSize(sp.Size, int64(s.cfg.ObjectStore.Multipart.PartSize))
 	n := int((sp.Size + partSize - 1) / partSize)
-	var md Metadata
+	var md object.Metadata
 	want := sp.Size // stage 1 stores the blob's bytes, so the stored size is its size
 	if sl != nil {
 		if partSize%blobcrypt.SegmentSize != 0 {
@@ -217,7 +220,7 @@ func (s *Store) putMultipart(ctx context.Context, c *Connection, key string, sp 
 		}
 	}()
 
-	parts := make([]Part, n)
+	parts := make([]object.Part, n)
 	pctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var (
@@ -290,22 +293,22 @@ launch:
 
 // uploadPart sends one part read directly from the spool file: the plain bytes [off, off+size), or with sl their segments under the
 // write's data key, encrypted as they are read (the final segment after the last part's), with the payload checksum of what is sent.
-func uploadPart(ctx context.Context, objects ObjectStore, key, id string, number int, sp *Spooled, off, size int64, algorithm string, sl *sealing, last bool) (Part, error) {
+func uploadPart(ctx context.Context, objects object.Store, key, id string, number int, sp *Spooled, off, size int64, algorithm string, sl *sealing, last bool) (object.Part, error) {
 	body, n := sp.Section(off, size), size
 	if sl != nil {
 		sec, err := sl.section(readerAt(body), off, size, last)
 		if err != nil {
-			return Part{}, fmt.Errorf("seal part %d: %w", number, err)
+			return object.Part{}, fmt.Errorf("seal part %d: %w", number, err)
 		}
 		body, n = sec, sec.Size()
 	}
 	sum, err := sendChecksum(algorithm, body)
 	if err != nil {
-		return Part{}, fmt.Errorf("hash part %d: %w", number, err)
+		return object.Part{}, fmt.Errorf("hash part %d: %w", number, err)
 	}
 	p, err := objects.UploadPart(ctx, key, id, number, body, n, sum)
 	if err != nil {
-		return Part{}, err
+		return object.Part{}, err
 	}
 	p.Number, p.Size, p.Checksum = number, n, sum
 	return p, nil
@@ -313,7 +316,7 @@ func uploadPart(ctx context.Context, objects ObjectStore, key, id string, number
 
 // sendChecksum is the payload checksum of the bytes body yields, in algorithm ("sha256", "md5" or none), taken in a first pass;
 // body is back at its start afterwards, for the request that sends it.
-func sendChecksum(algorithm string, body io.ReadSeeker) (Checksum, error) {
+func sendChecksum(algorithm string, body io.ReadSeeker) (object.Checksum, error) {
 	var h hash.Hash
 	switch algorithm {
 	case "sha256":
@@ -321,13 +324,13 @@ func sendChecksum(algorithm string, body io.ReadSeeker) (Checksum, error) {
 	case "md5":
 		h = md5.New() //nolint:gosec // see imports
 	default:
-		return Checksum{}, nil
+		return object.Checksum{}, nil
 	}
 	if _, err := io.Copy(h, body); err != nil {
-		return Checksum{}, err
+		return object.Checksum{}, err
 	}
 	if _, err := body.Seek(0, io.SeekStart); err != nil {
-		return Checksum{}, err
+		return object.Checksum{}, err
 	}
-	return Checksum{Algorithm: algorithm, Value: h.Sum(nil)}, nil
+	return object.Checksum{Algorithm: algorithm, Value: h.Sum(nil)}, nil
 }

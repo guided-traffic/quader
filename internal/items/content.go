@@ -7,6 +7,7 @@ import (
 	"io"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // Content is the committed bytes as a storage hook reads them (signatures.md R-SIG-011, Q-SIG-47): from the replica's spool where the
@@ -70,7 +71,7 @@ func (r rangedBlob) ReadAt(p []byte, off int64) (int, error) {
 		return 0, io.EOF
 	}
 	n := min(int64(len(p)), r.c.sp.Size-off)
-	rc, err := r.c.blobs.Open(r.c.ctx, r.c.sp.SHA256, r.c.sp.Size, blob.OpenOptions{Range: &blob.ByteRange{Offset: off, Length: n}})
+	rc, err := r.c.blobs.Open(r.c.ctx, r.c.sp.SHA256, r.c.sp.Size, blob.OpenOptions{Range: &object.ByteRange{Offset: off, Length: n}})
 	if err != nil {
 		return 0, err
 	}

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/backup"
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 )
 
@@ -73,15 +73,15 @@ func TestR_BAK_013_ObjectStoreErrorsMapToExitCodes(t *testing.T) {
 	e := newEnv(t)
 	r := e.restorer()
 	ctx := context.Background()
-	transient := &blob.StoreError{Op: "GetObject", Kind: blob.KindTransient, Err: errors.New("connection reset")}
-	config := &blob.StoreError{Op: "PutObject", Code: "AccessDenied", Status: 403, Kind: blob.KindConfig}
-	other := &blob.StoreError{Op: "PutObject", Status: 400, Kind: blob.KindOther}
+	transient := &object.StoreError{Op: "GetObject", Kind: object.KindTransient, Err: errors.New("connection reset")}
+	config := &object.StoreError{Op: "PutObject", Code: "AccessDenied", Status: 403, Kind: object.KindConfig}
+	other := &object.StoreError{Op: "PutObject", Status: 400, Kind: object.KindOther}
 	for name, c := range map[string]struct {
 		err  error
 		code int
 	}{
 		"an unreachable store":           {transient, backup.ExitTemporary},
-		"an open circuit":                {blob.ErrCircuitOpen, backup.ExitTemporary},
+		"an open circuit":                {object.ErrCircuitOpen, backup.ExitTemporary},
 		"a wrapped transient error":      {errors.Join(errors.New("copy x"), transient), backup.ExitTemporary},
 		"a refused credential or bucket": {config, backup.ExitUsage},
 		"another store error":            {other, backup.ExitFailed},

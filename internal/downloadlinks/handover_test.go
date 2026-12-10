@@ -25,6 +25,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -89,7 +90,7 @@ func newSealed(t *testing.T, encrypted map[string]bool, held map[string]bool) *s
 			sks.keys[id] = sk
 		}
 		body, rec, dk := sealObject(t, sk, s.plain)
-		if err := r.stores[id].Put(context.Background(), key, bytes.NewReader(body), int64(len(body)), blob.Checksum{}, rec.Metadata()); err != nil {
+		if err := r.stores[id].Put(context.Background(), key, bytes.NewReader(body), int64(len(body)), object.Checksum{}, rec.Metadata()); err != nil {
 			t.Fatal(err)
 		}
 		s.dataKeys[id] = dk

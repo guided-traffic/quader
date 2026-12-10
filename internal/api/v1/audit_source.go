@@ -5,6 +5,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/meta"
 )
 
@@ -46,7 +47,7 @@ func (r requestRecorder) Record(ctx context.Context, ev audit.Event) {
 }
 
 func completeSource(ctx context.Context, ev audit.Event) audit.Event {
-	from := httpserver.SourceFrom(ctx)
+	from := httpcaller.SourceFrom(ctx)
 	if ev.Source.ClientAddr == "" {
 		ev.Source.ClientAddr = from.ClientAddr
 	}

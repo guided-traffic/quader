@@ -3,6 +3,8 @@ package blob
 import (
 	"context"
 	"log/slog"
+
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // MapStoreErr exposes the mapping of a store failure to the answer of a request.
@@ -17,6 +19,6 @@ func PlaceByRecord(ctx context.Context, conn *Connection, key string) (d Digest,
 		return Digest{}, "", 0, false, err
 	}
 	keys, _ := conn.sealing()
-	it, ok, err := s.placeOne(ctx, conn, keys, listed{o: ObjectInfo{Key: key, Size: info.Size}}, info)
+	it, ok, err := s.placeOne(ctx, conn, keys, listed{o: object.Info{Key: key, Size: info.Size}}, info)
 	return it.d, it.keyID, it.stored, ok, err
 }

@@ -7,7 +7,7 @@
 // catalog, the shape from the bastionmain.ShapeResolver, and what the lookups and the download recording found
 // from the bastionmain.Absence record.
 //
-// It is an edge package because it reads the caller the authentication stage found (httpserver.Principal).
+// It is an edge package because it reads the caller the authentication stage found (caller.Principal).
 package bastionmark
 
 import (
@@ -20,6 +20,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
@@ -27,7 +28,6 @@ import (
 	"github.com/guided-traffic/quader/internal/bastion/iface"
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
 )
 
 // Options configure [New].
@@ -42,7 +42,7 @@ type Options struct {
 	// Limits names what the Bastion charges a signed-in caller against at its place (R-BAS-096, Q-BAS-328): the subject's key and
 	// the rule the main installation resolved, which the marking states in Quader-Bastion-Limits beside the token subject; nil
 	// states none.
-	Limits func(ctx context.Context, p httpserver.Principal, bastionID string) *iface.SubjectLimits
+	Limits func(ctx context.Context, p caller.Principal, bastionID string) *iface.SubjectLimits
 }
 
 // Marker is the Mark stage.
@@ -68,7 +68,7 @@ func (m *Marker) Stage() func(http.Handler) http.Handler {
 			st := &state{m: m, rec: rec, subject: iface.Subject{Kind: iface.SubjectInvalid}, ctx: r.Context()}
 			ctx, absence := bastionmain.WithAbsence(r.Context())
 			st.absence = absence
-			ctx = httpserver.WithPrincipalNote(ctx, st.noteCaller)
+			ctx = caller.WithPrincipalNote(ctx, st.noteCaller)
 			ctx = bastionmain.WithObserver(ctx, &observer{st: st})
 			next.ServeHTTP(&markWriter{ResponseWriter: w, st: st}, r.WithContext(ctx))
 		})
@@ -88,7 +88,7 @@ type state struct {
 	// grant is the grant of a registry token (R-OCI-005), nil for every other credential: a ceiling the decision point does
 	// not see, so the read shape is capped at partial (R-BAS-052, Q-BAS-167) and a package shape is full only on an image
 	// the grant holds pull on (R-BAS-082).
-	grant *httpserver.RegistryGrant
+	grant *caller.RegistryGrant
 	match *bastionmain.RouteMatch
 	kind  string
 	read  iface.Read
@@ -110,10 +110,10 @@ type decision struct {
 // the token with its principal and expiry, the anonymous caller, or invalid for a credential the Bastion cannot
 // use as one (a session cookie). A registry token is the token it was issued for, with the registry token's own
 // expiry (auth.Credential.ExpiresAt is that, R-BAS-052), and its grant is remembered for the cap of its shapes.
-func (s *state) noteCaller(p httpserver.Principal) {
+func (s *state) noteCaller(p caller.Principal) {
 	sub := iface.Subject{Kind: iface.SubjectInvalid}
 	switch {
-	case p.Kind == httpserver.KindLink:
+	case p.Kind == caller.KindLink:
 		// A link that opens its file is the link subject, named by the link's ID, which a token entry of the feed names when the
 		// link is revoked or its file deleted (R-BAS-139); a link that opens nothing stays invalid. A throttled address and an
 		// outage are no statement about the link, which the Bastion reads from the status (429, 503) and keeps nothing of.
@@ -139,7 +139,7 @@ func (s *state) noteCaller(p httpserver.Principal) {
 // (R-OCI-004, R-BAS-051). The marking then states that caller (Q-BAS-187), as it states the caller the chain's stage
 // accepted on every other route; a refusal of the token service is a 401 and invalid like every other. It is a no-op on a
 // request that is no recognized Bastion request.
-func NoteCaller(ctx context.Context, p httpserver.Principal) {
+func NoteCaller(ctx context.Context, p caller.Principal) {
 	if o, ok := bastionmain.ObserverFrom(ctx).(*observer); ok {
 		o.st.noteCaller(p)
 	}
@@ -216,7 +216,7 @@ func (o *observer) Decided(r *http.Request, d bastionmain.RouteDecision) {
 // package for a full shape on the repository, partial on every package for none or no shape, and the decision point's package
 // shape, computed on the index the request decided on, for a partial one; a registry token's grant limits it to the images it
 // holds pull on. It runs at the status line, once per response that names a package, outside the state's lock.
-func (m *Marker) packageRead(whole iface.Read, d *decision, grant *httpserver.RegistryGrant, key qname.Repo, pkg string) iface.Read {
+func (m *Marker) packageRead(whole iface.Read, d *decision, grant *caller.RegistryGrant, key qname.Repo, pkg string) iface.Read {
 	read := iface.ReadPartial
 	switch {
 	case whole == iface.ReadFull:

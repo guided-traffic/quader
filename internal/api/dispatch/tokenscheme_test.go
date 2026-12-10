@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -76,11 +77,11 @@ func TestR_ANS_006_TheDispatcherNamesTheRoutesThatTakeTheTokenScheme(t *testing.
 	router := httpserver.NewClientRouter()
 	d.Register(router)
 	var asked, askedKey []bool
-	chain := httpserver.Chain{Router: router, Authenticate: func(r *http.Request) (httpserver.Principal, error) {
+	chain := httpserver.Chain{Router: router, Authenticate: caller.Stage(func(r *http.Request) (caller.Principal, error) {
 		asked = append(asked, d.TokenSchemeRoute(r))
 		askedKey = append(askedKey, d.APIKeyRoute(r))
-		return httpserver.AnonymousPrincipal(), nil
-	}}.Handler()
+		return caller.AnonymousPrincipal(), nil
+	})}.Handler()
 	for _, c := range []struct {
 		method, path string
 		want         bool

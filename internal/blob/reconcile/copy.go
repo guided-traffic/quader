@@ -16,6 +16,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // The copy of one blob onto one connection from one source copy (R-STOR-056): server-side within one endpoint, streamed through
@@ -51,7 +52,7 @@ func (e *targetError) Unwrap() error { return e.err }
 
 // reason is the failure reason of a target's error (Q-STOR-258).
 func (e *targetError) reason() string {
-	if blob.IsTransient(e.err) || errors.Is(e.err, blob.ErrCircuitOpen) {
+	if object.IsTransient(e.err) || errors.Is(e.err, object.ErrCircuitOpen) {
 		return ReasonUnavailable
 	}
 	return ReasonRefused
@@ -61,9 +62,9 @@ func (e *targetError) reason() string {
 // blob, and a refusal of the connection's reader whose reason marks (R-STOR-082: every reason of the stored format but unknown_key)
 // are evidence about the copy; anything else is not, unknown_key included, which the export's import can still answer (Q-STOR-311).
 func sourceFailure(err error) error {
-	var se *blob.StoreError
+	var se *object.StoreError
 	switch {
-	case errors.Is(err, blob.ErrNotFound):
+	case errors.Is(err, object.ErrNotFound):
 		return &sourceError{status: blob.CopyMissing, reason: blob.ReasonNotFound, err: err}
 	case errors.As(err, &se) && se.Status == http.StatusRequestedRangeNotSatisfiable:
 		return &sourceError{status: blob.CopyCorrupt, reason: blob.ReasonSize, err: err}
@@ -135,8 +136,8 @@ func (c *copier) serverSideFor(src, dst *blob.Connection) bool {
 	if !c.serverSide || src.Encrypted() || dst.Encrypted() || !dst.Capabilities().ServerSideCopyFrom[src.ID()] {
 		return false
 	}
-	sc, ok1 := src.Objects().(blob.BucketCopier)
-	dc, ok2 := dst.Objects().(blob.BucketCopier)
+	sc, ok1 := src.Objects().(object.BucketCopier)
+	dc, ok2 := dst.Objects().(object.BucketCopier)
 	if !ok1 || !ok2 {
 		return false
 	}
@@ -153,16 +154,16 @@ func (c *copier) serverSideFor(src, dst *blob.Connection) bool {
 // server copies the source object into dst's bucket with dst's credential and confirms the copy by its size: present, not
 // verified (Q-STOR-234). A refusal leaves the pair to streaming for the rest of the run.
 func (c *copier) server(ctx context.Context, b target, src blob.Copy, srcConn, dst *blob.Connection) (made, error) {
-	sc := srcConn.Objects().(blob.BucketCopier)
-	dc := dst.Objects().(blob.BucketCopier)
+	sc := srcConn.Objects().(object.BucketCopier)
+	dc := dst.Objects().(object.BucketCopier)
 	_, bucket := sc.Location()
 	key := dst.ObjectKey(b.digest)
 	err := dc.CopyFrom(ctx, bucket, src.ObjectKey, key, src.StoredSize, nil)
 	switch {
 	case err == nil:
-	case errors.Is(err, blob.ErrNotFound):
+	case errors.Is(err, object.ErrNotFound):
 		return made{}, &sourceError{status: blob.CopyMissing, reason: blob.ReasonNotFound, err: err}
-	case blob.IsTransient(err), errors.Is(err, blob.ErrCircuitOpen), ctx.Err() != nil:
+	case object.IsTransient(err), errors.Is(err, object.ErrCircuitOpen), ctx.Err() != nil:
 		return made{}, &targetError{err: err}
 	default:
 		c.mu.Lock()
@@ -270,7 +271,7 @@ func (c *copier) streamParts(ctx context.Context, b target, src blob.Copy, srcCo
 	}()
 	whole := sha256.New()
 	buf := make([]byte, ps)
-	parts := make([]blob.Part, 0, n)
+	parts := make([]object.Part, 0, n)
 	for i := range n {
 		off := int64(i) * ps
 		ln := min(ps, b.size-off)
@@ -308,7 +309,7 @@ func (c *copier) streamParts(ctx context.Context, b target, src blob.Copy, srcCo
 // (on an encrypted source the segments of the window, authenticated). The first read compares the object's size, as the store
 // reports it, with the copy's stored size.
 func (c *copier) readPart(ctx context.Context, b target, src blob.Copy, srcConn *blob.Connection, off int64, buf []byte, first bool) error {
-	body, info, err := srcConn.ReadBlob(ctx, b.digest, b.size, src, &blob.ByteRange{Offset: off, Length: int64(len(buf))}, false)
+	body, info, err := srcConn.ReadBlob(ctx, b.digest, b.size, src, &object.ByteRange{Offset: off, Length: int64(len(buf))}, false)
 	if err != nil {
 		return sourceFailure(err)
 	}
@@ -323,18 +324,18 @@ func (c *copier) readPart(ctx context.Context, b target, src blob.Copy, srcConn 
 }
 
 // wholeChecksum is the payload checksum of a single request on dst: SHA-256 is the blob's digest.
-func wholeChecksum(dst *blob.Connection, d blob.Digest, data []byte) blob.Checksum {
+func wholeChecksum(dst *blob.Connection, d blob.Digest, data []byte) object.Checksum {
 	switch dst.PayloadChecksum() {
 	case "sha256":
-		return blob.Checksum{Algorithm: "sha256", Value: d[:]}
+		return object.Checksum{Algorithm: "sha256", Value: d[:]}
 	case "md5":
 		return partChecksum("md5", data)
 	}
-	return blob.Checksum{}
+	return object.Checksum{}
 }
 
 // partChecksum is the payload checksum of one request's bytes.
-func partChecksum(alg string, data []byte) blob.Checksum {
+func partChecksum(alg string, data []byte) object.Checksum {
 	var h hash.Hash
 	switch alg {
 	case "sha256":
@@ -342,8 +343,8 @@ func partChecksum(alg string, data []byte) blob.Checksum {
 	case "md5":
 		h = md5.New() //nolint:gosec // see imports
 	default:
-		return blob.Checksum{}
+		return object.Checksum{}
 	}
 	h.Write(data)
-	return blob.Checksum{Algorithm: alg, Value: h.Sum(nil)}
+	return object.Checksum{Algorithm: alg, Value: h.Sum(nil)}
 }

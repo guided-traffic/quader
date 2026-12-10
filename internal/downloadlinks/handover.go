@@ -10,6 +10,7 @@ import (
 	"github.com/guided-traffic/quader/internal/bastionmain"
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -211,15 +212,15 @@ func (l *Links) handover(ctx context.Context, it items.Item, maxSize int64) (h i
 	if !ok {
 		return iface.Handover{}, "", HandoverDeclinedConnection
 	}
-	opts := blob.PresignOptions{Life: set.LinkLife()}
+	opts := object.PresignOptions{Life: set.LinkLife()}
 	if a, ok := set.PublicAddresses[c.ID()]; ok {
 		opts.Address = a
 	}
 	link, err := c.Presign(ctx, cp.ObjectKey, opts)
 	switch {
-	case errors.Is(err, blob.ErrCircuitOpen):
+	case errors.Is(err, object.ErrCircuitOpen):
 		return iface.Handover{}, "", HandoverDeclinedConnection
-	case errors.Is(err, blob.ErrCredentialExpiring):
+	case errors.Is(err, object.ErrCredentialExpiring):
 		return iface.Handover{}, "", HandoverDeclinedCredential
 	case err != nil:
 		l.o.Log.Warn("a handover's link could not be signed; the download streams", "connection", c.ID(), "error", storeReason(err))

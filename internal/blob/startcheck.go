@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -43,11 +44,11 @@ var ErrNotMarker = errors.New("no marker of a connection")
 
 // ReadMarker reads the marker below prefix (R-STOR-051): found is false when there is none, an object there that is not a
 // marker is ErrNotMarker, and any other error is the store's.
-func ReadMarker(ctx context.Context, s ObjectStore, prefix string) (m Marker, found bool, err error) {
+func ReadMarker(ctx context.Context, s object.Store, prefix string) (m Marker, found bool, err error) {
 	key := MarkerKey(prefix)
 	body, _, err := s.Get(ctx, key, nil)
 	switch {
-	case errors.Is(err, ErrNotFound):
+	case errors.Is(err, object.ErrNotFound):
 		return Marker{}, false, nil
 	case err != nil:
 		return Marker{}, false, fmt.Errorf("read the marker %s: %w", key, err)
@@ -194,8 +195,8 @@ func otherMarker(c *Connection, m Marker) error {
 
 // sameEndpoint reports whether two connections lie on one endpoint as their clients report it.
 func sameEndpoint(a, b *Connection) bool {
-	ca, ok1 := a.Objects().(BucketCopier)
-	cb, ok2 := b.Objects().(BucketCopier)
+	ca, ok1 := a.Objects().(object.BucketCopier)
+	cb, ok2 := b.Objects().(object.BucketCopier)
 	if !ok1 || !ok2 {
 		return false
 	}
@@ -207,8 +208,8 @@ func sameEndpoint(a, b *Connection) bool {
 // checksumRefusal turns a store's refusal of the configured payload checksum into the configuration error of R-STOR-035 that
 // names the keys and the values to try.
 func checksumRefusal(c *Connection, err error) error {
-	var se *StoreError
-	if !errors.As(err, &se) || se.Kind == KindTransient {
+	var se *object.StoreError
+	if !errors.As(err, &se) || se.Kind == object.KindTransient {
 		return err
 	}
 	switch se.Code {
@@ -219,7 +220,7 @@ func checksumRefusal(c *Connection, err error) error {
 		}
 	}
 	cfg := c.Config()
-	return &StoreError{Op: se.Op, Key: se.Key, Code: se.Code, Status: se.Status, Kind: KindConfig, Err: fmt.Errorf(
+	return &object.StoreError{Op: se.Op, Key: se.Key, Code: se.Code, Status: se.Status, Kind: object.KindConfig, Err: fmt.Errorf(
 		"%s payload_checksum: the store refuses a write with payload_checksum: %s and request_checksum_calculation: %s; try payload_checksum: md5 or none, or request_checksum_calculation: when_required (R-STOR-035): %w",
 		c.Element(), cfg.PayloadChecksum, cfg.RequestChecksumCalculation, se.Err)}
 }
@@ -284,7 +285,7 @@ func probeMetadata(ctx context.Context, e *ConformanceEnv) (metadataProbe, error
 	var m metadataProbe
 	key := e.Key("metadata")
 	data := payload(32)
-	if err := e.Store.Put(ctx, key, bytes.NewReader(data), int64(len(data)), probeChecksum(e.Opts.PayloadChecksum, data), Metadata{probeMetadataKey: "written"}); err != nil {
+	if err := e.Store.Put(ctx, key, bytes.NewReader(data), int64(len(data)), probeChecksum(e.Opts.PayloadChecksum, data), object.Metadata{probeMetadataKey: "written"}); err != nil {
 		if fallsOver(err) {
 			return m, err
 		}
@@ -296,7 +297,7 @@ func probeMetadata(ctx context.Context, e *ConformanceEnv) (metadataProbe, error
 	}
 	m.kept = info.Metadata[probeMetadataKey] == "written"
 	m.sse = &SSEApplied{Algorithm: info.SSE, KMSKeyID: info.SSEKMSKeyID}
-	if err := e.Store.Copy(ctx, key, key, int64(len(data)), Metadata{probeMetadataKey: "replaced"}); err != nil {
+	if err := e.Store.Copy(ctx, key, key, int64(len(data)), object.Metadata{probeMetadataKey: "replaced"}); err != nil {
 		if fallsOver(err) {
 			return m, err
 		}
@@ -329,8 +330,8 @@ type metadataProbe struct {
 // store's credential (R-STOR-035, R-STOR-056). known is false when the peer could not be asked or the store has no copy
 // between buckets; ok is whether the copy yielded the source's bytes.
 func probePeerCopy(ctx context.Context, e *ConformanceEnv, peer ConformancePeer) (ok, known bool, err error) {
-	copier, isCopier := e.Store.(BucketCopier)
-	source, isSource := peer.Store.(BucketCopier)
+	copier, isCopier := e.Store.(object.BucketCopier)
+	source, isSource := peer.Store.(object.BucketCopier)
 	if !isCopier || !isSource {
 		return false, false, nil
 	}
@@ -398,7 +399,7 @@ func checkCopyReplacesMetadata(ctx context.Context, e *ConformanceEnv) error {
 }
 
 func checkPeerCopies(ctx context.Context, e *ConformanceEnv) error {
-	copier, ok := e.Store.(BucketCopier)
+	copier, ok := e.Store.(object.BucketCopier)
 	if !ok {
 		return note("skipped: the client copies only inside its bucket")
 	}
@@ -406,7 +407,7 @@ func checkPeerCopies(ctx context.Context, e *ConformanceEnv) error {
 	var failed []string
 	asked := 0
 	for _, p := range e.Opts.Peers {
-		source, ok := p.Store.(BucketCopier)
+		source, ok := p.Store.(object.BucketCopier)
 		if !ok {
 			continue
 		}
@@ -473,7 +474,7 @@ func AwaitConnections(ctx context.Context, conns *Connections, o StartCheckOptio
 					}
 					return nil
 				}
-				if first && (IsTransient(err) || errors.Is(err, ErrCircuitOpen)) && bg.Err() == nil {
+				if first && (object.IsTransient(err) || errors.Is(err, object.ErrCircuitOpen)) && bg.Err() == nil {
 					first = false
 					results <- outcome{c: c, err: err}
 				}

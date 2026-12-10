@@ -18,6 +18,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -88,7 +89,7 @@ func (f *fixture) commit(ctx context.Context, staged *blob.Spooled, markDone fun
 	key := blob.Key(f.prefix, staged.SHA256)
 	if _, ok := f.obj.Data(key); !ok {
 		if err := f.obj.Copy(ctx, staged.StagedKey(), key, staged.Size, nil); err != nil {
-			if errors.Is(err, blob.ErrNotFound) {
+			if errors.Is(err, object.ErrNotFound) {
 				return blob.ErrStagingGone
 			}
 			return err

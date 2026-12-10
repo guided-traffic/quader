@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 
 	"github.com/guided-traffic/quader/internal/api/edge"
@@ -333,7 +334,7 @@ func (s *Server) authorize(pattern string, next http.Handler) http.Handler {
 // /files are not operations of this table; they admit CI tokens as they admit any token. The gate
 // runs before the capability check, so the answer does not depend on what the owner principal holds.
 func ciGate(r *http.Request, op Operation) error {
-	if p := httpserver.PrincipalFrom(r.Context()); p.Kind != httpserver.KindCI {
+	if p := httpcaller.PrincipalFrom(r.Context()); p.Kind != httpcaller.KindCI {
 		return nil
 	}
 	if q := op.Requirement; q.Public || q.Action != "" || op.CIAdmitted {
@@ -345,7 +346,7 @@ func ciGate(r *http.Request, op Operation) error {
 // narrowedToken reports whether the caller presents a token whose scope does not inherit its owner's rights
 // (R-AUTH-024): a token made for some repositories, some system capabilities or the owner's roles
 // (admin: true) without inherit. A session and the break-glass session carry no scope.
-func narrowedToken(p httpserver.Principal) bool {
+func narrowedToken(p httpcaller.Principal) bool {
 	return p.Credential.Scope != nil && !p.Credential.Scope.Inherit
 }
 
@@ -356,7 +357,7 @@ func narrowedToken(p httpserver.Principal) bool {
 // inheriting token pass. It runs after the declaration was decided, so an anonymous caller is still asked
 // to authenticate, and before the handler: no handler repeats it.
 func ownerRightsGate(r *http.Request, op Operation) error {
-	if !op.OwnerRights || !narrowedToken(httpserver.PrincipalFrom(r.Context())) {
+	if !op.OwnerRights || !narrowedToken(httpcaller.PrincipalFrom(r.Context())) {
 		return nil
 	}
 	return errs.E(errs.Forbidden, errs.CodeForbidden, ownerRightsRefusal)
@@ -409,7 +410,7 @@ func (s *Server) begin(r *http.Request, q Requirement) (*http.Request, error) {
 // decide applies one declaration to the caller of the request.
 func (s *Server) decide(r *http.Request, q Requirement) error {
 	ctx := r.Context()
-	anonymous := httpserver.PrincipalFrom(ctx).Anonymous
+	anonymous := httpcaller.PrincipalFrom(ctx).Anonymous
 	unauthenticated := errs.E(errs.Unauthenticated, errs.CodeUnauthenticated,
 		"This endpoint requires an authenticated caller.", errs.WithChallenge("Bearer"))
 	refuse := func() error {

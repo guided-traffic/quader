@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/items"
 )
@@ -150,7 +151,7 @@ func TestR_REPO_025_ALostItemIsAMissAndItsAnswerIs503(t *testing.T) {
 	})
 
 	t.Run("a document's missing object is 503 and a corrupt one 500, both content_unavailable; nothing else changes", func(t *testing.T) {
-		if ee, _ := errs.As(storedObjectError(blob.ErrNotFound)); ee == nil || ee.Status() != 503 || ee.Code != errs.CodeContentUnavailable || ee.RetryAfter != lostRetry {
+		if ee, _ := errs.As(storedObjectError(object.ErrNotFound)); ee == nil || ee.Status() != 503 || ee.Code != errs.CodeContentUnavailable || ee.RetryAfter != lostRetry {
 			t.Fatalf("missing: %v", ee)
 		}
 		if ee, _ := errs.As(storedObjectError(blob.ErrCorrupt)); ee == nil || ee.Status() != 500 || ee.Code != errs.CodeContentUnavailable {
@@ -163,7 +164,7 @@ func TestR_REPO_025_ALostItemIsAMissAndItsAnswerIs503(t *testing.T) {
 	})
 
 	t.Run("a stored document's lost bytes are filled again only on the request path, once per digest", func(t *testing.T) {
-		bs := &lostBlobs{err: blob.ErrNotFound}
+		bs := &lostBlobs{err: object.ErrNotFound}
 		e := &Engine{o: Options{Blobs: bs}, log: slog.New(slog.DiscardHandler), throttled: map[string]time.Time{}}
 		e.o.Now = time.Now
 		en := entry{Digest: [32]byte{7}, Size: 10}

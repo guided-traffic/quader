@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/blob/verify"
 )
@@ -55,12 +56,12 @@ func (s *fakeStore) mark(key string, at time.Time) {
 	s.versions[key] = append(s.versions[key], s3.ObjectVersion{ID: "m" + string(rune('0'+s.seq)), Marker: true, Modified: at})
 }
 
-func (s *fakeStore) Head(_ context.Context, key string) (blob.ObjectInfo, error) {
+func (s *fakeStore) Head(_ context.Context, key string) (object.Info, error) {
 	vs := s.versions[key]
 	if len(vs) == 0 || vs[len(vs)-1].Marker {
-		return blob.ObjectInfo{}, blob.ErrNotFound
+		return object.Info{}, object.ErrNotFound
 	}
-	return blob.ObjectInfo{Size: s.sizes[key]}, nil
+	return object.Info{Size: s.sizes[key]}, nil
 }
 
 func (s *fakeStore) ListVersions(_ context.Context, key string) ([]s3.ObjectVersion, error) {
@@ -179,7 +180,7 @@ func TestR_HA_025_RestoreVersionsDryRunRemovesNothing(t *testing.T) {
 	if len(f.store.deleted) != 0 || rep.Restored != 1 || rep.MarkersRemoved != 0 {
 		t.Errorf("deleted = %v, restored = %d: a dry run changes nothing", f.store.deleted, rep.Restored)
 	}
-	if _, err := f.store.Head(context.Background(), f.keys["restorable"]); !errors.Is(err, blob.ErrNotFound) {
+	if _, err := f.store.Head(context.Background(), f.keys["restorable"]); !errors.Is(err, object.ErrNotFound) {
 		t.Errorf("the object is current after a dry run: %v", err)
 	}
 }
@@ -203,9 +204,9 @@ func TestR_HA_025_RestoreVersionsKeepsAMarkerWhenNoVersionIsBelow(t *testing.T) 
 // and a report of what was done until then.
 func TestR_HA_025_RestoreVersionsStopsAtAPermissionError(t *testing.T) {
 	f := newFixture(t)
-	f.store.denyList = &blob.StoreError{Op: "ListObjectVersions", Status: 403, Code: "AccessDenied", Kind: blob.KindConfig, Err: errors.New("denied")}
+	f.store.denyList = &object.StoreError{Op: "ListObjectVersions", Status: 403, Code: "AccessDenied", Kind: object.KindConfig, Err: errors.New("denied")}
 	rep, err := Run(context.Background(), Options{DB: f.db, Connections: f.conns(), Before: f.t0})
-	if err == nil || !blob.IsConfig(err) {
+	if err == nil || !object.IsConfig(err) {
 		t.Fatalf("err = %v, want a configuration error", err)
 	}
 	if rep == nil || rep.Missing != 3 || len(f.store.deleted) != 0 {

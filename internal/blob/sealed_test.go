@@ -15,6 +15,7 @@ import (
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/observability"
 )
@@ -33,7 +34,7 @@ type sealedFixture struct {
 }
 
 // newSealedFixture builds the fixture; wrap, when not nil, stands between the archive's connection and its in-memory store.
-func newSealedFixture(t *testing.T, mutate func(*config.Storage), wrap func(blob.ObjectStore) blob.ObjectStore) *sealedFixture {
+func newSealedFixture(t *testing.T, mutate func(*config.Storage), wrap func(object.Store) object.Store) *sealedFixture {
 	t.Helper()
 	cfg := blobtest.Storage(t, t.TempDir())
 	p := "quader"
@@ -46,7 +47,7 @@ func newSealedFixture(t *testing.T, mutate func(*config.Storage), wrap func(blob
 	}
 	f := &sealedFixture{archive: blobtest.New(), plain: blobtest.New(), db: newFakeDB(), metrics: observability.NewMetrics("web")}
 	f.archive.MinPartSize, f.plain.MinPartSize = 0, 0
-	var archive blob.ObjectStore = f.archive
+	var archive object.Store = f.archive
 	if wrap != nil {
 		archive = wrap(f.archive)
 	}
@@ -155,7 +156,7 @@ func TestR_STOR_080_WritingToAnEncryptedConnection(t *testing.T) {
 		f := newSealedFixture(t, func(c *config.Storage) {
 			c.ObjectStore.Multipart.Threshold = 64 << 10
 			c.ObjectStore.Multipart.PartSize = 64 << 10
-		}, func(s blob.ObjectStore) blob.ObjectStore { rt = &retryingStore{ObjectStore: s, part: 2}; return rt })
+		}, func(s object.Store) object.Store { rt = &retryingStore{Store: s, part: 2}; return rt })
 		data := content(192<<10, 5)
 		sp := f.commit(t, data)
 		if len(rt.attempts) != 2 || !bytes.Equal(rt.attempts[0], rt.attempts[1]) || len(rt.attempts[0]) != 64<<10+28 {
@@ -234,20 +235,20 @@ func TestR_STOR_080_WritingToAnEncryptedConnection(t *testing.T) {
 		d := blob.Digest{1}
 		body := func() io.ReadSeeker { return bytes.NewReader([]byte("plain")) }
 		for _, key := range []string{blob.Key("quader", d), f.name(t, d)} {
-			if err := objects.Put(ctx, key, body(), 5, blob.Checksum{}, nil); !errors.Is(err, blob.ErrPlaintextRefused) {
+			if err := objects.Put(ctx, key, body(), 5, object.Checksum{}, nil); !errors.Is(err, blob.ErrPlaintextRefused) {
 				t.Errorf("Put %s: %v", key, err)
 			}
-			if _, err := objects.CreateMultipart(ctx, key, "", blob.Metadata{"quader-probe": "x"}); !errors.Is(err, blob.ErrPlaintextRefused) {
+			if _, err := objects.CreateMultipart(ctx, key, "", object.Metadata{"quader-probe": "x"}); !errors.Is(err, blob.ErrPlaintextRefused) {
 				t.Errorf("CreateMultipart %s: %v", key, err)
 			}
 			if err := objects.Copy(ctx, "quader/_uploads/s/data", key, 5, nil); !errors.Is(err, blob.ErrPlaintextRefused) {
 				t.Errorf("Copy %s: %v", key, err)
 			}
-			if err := objects.(blob.BucketCopier).CopyFrom(ctx, "b", "quader/x", key, 5, nil); !errors.Is(err, blob.ErrPlaintextRefused) {
+			if err := objects.(object.BucketCopier).CopyFrom(ctx, "b", "quader/x", key, 5, nil); !errors.Is(err, blob.ErrPlaintextRefused) {
 				t.Errorf("CopyFrom %s: %v", key, err)
 			}
 		}
-		if err := objects.Put(ctx, "quader/_uploads/s/tail-w", body(), 5, blob.Checksum{}, nil); err != nil {
+		if err := objects.Put(ctx, "quader/_uploads/s/tail-w", body(), 5, object.Checksum{}, nil); err != nil {
 			t.Errorf("a staging object: %v", err)
 		}
 		if f.archive.Count("put") != 1 || f.archive.Count("create_multipart") != 0 || f.archive.Count("copy") != 0 {
@@ -258,7 +259,7 @@ func TestR_STOR_080_WritingToAnEncryptedConnection(t *testing.T) {
 
 func TestR_STOR_082_ReadingFromAnEncryptedConnection(t *testing.T) {
 	data := content(196609, 11) // three full segments and one byte
-	setup := func(t *testing.T, mutate func(*config.Storage), wrap func(blob.ObjectStore) blob.ObjectStore) (*sealedFixture, *blob.Spooled) {
+	setup := func(t *testing.T, mutate func(*config.Storage), wrap func(object.Store) object.Store) (*sealedFixture, *blob.Spooled) {
 		t.Helper()
 		f := newSealedFixture(t, func(c *config.Storage) {
 			c.Replication.MinCopies = 2 // the blob lies on both connections, so a refused read falls over to the plain copy
@@ -268,7 +269,7 @@ func TestR_STOR_082_ReadingFromAnEncryptedConnection(t *testing.T) {
 		}, wrap)
 		return f, f.commit(t, data)
 	}
-	read := func(t *testing.T, f *sealedFixture, sp *blob.Spooled, rng *blob.ByteRange) ([]byte, error) {
+	read := func(t *testing.T, f *sealedFixture, sp *blob.Spooled, rng *object.ByteRange) ([]byte, error) {
 		t.Helper()
 		r, err := f.store.Open(context.Background(), sp.SHA256, sp.Size, blob.OpenOptions{Range: rng})
 		if err != nil {
@@ -279,15 +280,15 @@ func TestR_STOR_082_ReadingFromAnEncryptedConnection(t *testing.T) {
 	}
 	t.Run("R-STOR-082 a whole read returns the blob, and a ranged read asks the store for the segments of its window only", func(t *testing.T) {
 		var rec *recordingStore
-		f, sp := setup(t, nil, func(s blob.ObjectStore) blob.ObjectStore { rec = &recordingStore{ObjectStore: s}; return rec })
+		f, sp := setup(t, nil, func(s object.Store) object.Store { rec = &recordingStore{Store: s}; return rec })
 		if got, err := read(t, f, sp, nil); err != nil || !bytes.Equal(got, data) {
 			t.Fatalf("whole read: %v", err)
 		}
 		for _, c := range []struct {
-			rng         blob.ByteRange
+			rng         object.ByteRange
 			first, last int64
 			final       bool
-		}{{blob.ByteRange{Offset: 65530, Length: 11}, 0, 1, false}, {blob.ByteRange{Offset: 196599, Length: 10}, 2, 3, true}} {
+		}{{object.ByteRange{Offset: 65530, Length: 11}, 0, 1, false}, {object.ByteRange{Offset: 196599, Length: 10}, 2, 3, true}} {
 			rec.reset()
 			got, err := read(t, f, sp, &c.rng)
 			if err != nil || !bytes.Equal(got, data[c.rng.Offset:c.rng.Offset+c.rng.Length]) {
@@ -297,7 +298,7 @@ func TestR_STOR_082_ReadingFromAnEncryptedConnection(t *testing.T) {
 			if plan.FirstSegment != c.first || plan.LastSegment != c.last || plan.Final != c.final {
 				t.Fatalf("plan %+v", plan)
 			}
-			if asked := rec.asked(); len(asked) != 1 || asked[0] == nil || *asked[0] != (blob.ByteRange{Offset: plan.Offset, Length: plan.Length}) {
+			if asked := rec.asked(); len(asked) != 1 || asked[0] == nil || *asked[0] != (object.ByteRange{Offset: plan.Offset, Length: plan.Length}) {
 				t.Fatalf("range %+v asked the store for %v, want the stored bytes %d+%d", c.rng, asked, plan.Offset, plan.Length)
 			}
 		}
@@ -305,9 +306,9 @@ func TestR_STOR_082_ReadingFromAnEncryptedConnection(t *testing.T) {
 	type mutation struct {
 		name   string
 		reason blobcrypt.Reason
-		apply  func(t *testing.T, f *sealedFixture, name string, stored []byte, md blob.Metadata)
+		apply  func(t *testing.T, f *sealedFixture, name string, stored []byte, md object.Metadata)
 	}
-	flip := func(t *testing.T, f *sealedFixture, name string, stored []byte, md blob.Metadata) {
+	flip := func(t *testing.T, f *sealedFixture, name string, stored []byte, md object.Metadata) {
 		b := bytes.Clone(stored)
 		b[blobcrypt.FullSegmentSize+100] ^= 1 // inside the second segment
 		f.archive.Set(name, b, f.archive.Now())
@@ -315,21 +316,21 @@ func TestR_STOR_082_ReadingFromAnEncryptedConnection(t *testing.T) {
 	}
 	mutations := []mutation{
 		{"a flipped bit in the second segment", blobcrypt.ReasonSegment, flip},
-		{"a byte cut off the end", blobcrypt.ReasonSize, func(t *testing.T, f *sealedFixture, name string, stored []byte, md blob.Metadata) {
+		{"a byte cut off the end", blobcrypt.ReasonSize, func(t *testing.T, f *sealedFixture, name string, stored []byte, md object.Metadata) {
 			f.archive.Set(name, stored[:len(stored)-1], f.archive.Now())
 			f.archive.SetMetadata(name, md)
 		}},
-		{"another format", blobcrypt.ReasonFormat, func(t *testing.T, f *sealedFixture, name string, stored []byte, md blob.Metadata) {
+		{"another format", blobcrypt.ReasonFormat, func(t *testing.T, f *sealedFixture, name string, stored []byte, md object.Metadata) {
 			m := cloneMD(md)
 			m[blobcrypt.MetaFormat] = "quader-blob-v2"
 			f.archive.SetMetadata(name, m)
 		}},
-		{"another commitment", blobcrypt.ReasonCommitment, func(t *testing.T, f *sealedFixture, name string, stored []byte, md blob.Metadata) {
+		{"another commitment", blobcrypt.ReasonCommitment, func(t *testing.T, f *sealedFixture, name string, stored []byte, md object.Metadata) {
 			m := cloneMD(md)
 			m[blobcrypt.MetaCommitment] = base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))
 			f.archive.SetMetadata(name, m)
 		}},
-		{"the object and record of another blob under this name", blobcrypt.ReasonRecord, func(t *testing.T, f *sealedFixture, name string, stored []byte, md blob.Metadata) {
+		{"the object and record of another blob under this name", blobcrypt.ReasonRecord, func(t *testing.T, f *sealedFixture, name string, stored []byte, md object.Metadata) {
 			body, rec, _ := encryptedObject(t, f.sk, content(len(data), 99))
 			f.archive.Set(name, body, f.archive.Now())
 			f.archive.SetMetadata(name, rec.Metadata())
@@ -338,9 +339,9 @@ func TestR_STOR_082_ReadingFromAnEncryptedConnection(t *testing.T) {
 	for _, m := range mutations {
 		for _, ranged := range []bool{false, true} {
 			kind := "a whole read"
-			var rng *blob.ByteRange
+			var rng *object.ByteRange
 			if ranged {
-				kind, rng = "a ranged read", &blob.ByteRange{Offset: 65530, Length: 11}
+				kind, rng = "a ranged read", &object.ByteRange{Offset: 65530, Length: 11}
 			}
 			t.Run("R-STOR-078 R-STOR-082 "+m.name+" is refused on "+kind+" with "+string(m.reason)+" and marks the copy corrupt", func(t *testing.T) {
 				f, sp := setup(t, nil, nil)
@@ -412,7 +413,7 @@ func TestR_STOR_082_ReadingFromAnEncryptedConnection(t *testing.T) {
 		plainCopy, _ := f.db.copyOf(sp.SHA256, "plain")
 		plainCopy.StoredSize = int64(len(body)) // the size check alone would not see it
 		f.db.putCopy(sp.SHA256, plainCopy)
-		if _, err := read(t, f, sp, &blob.ByteRange{Offset: 0, Length: 10}); err == nil {
+		if _, err := read(t, f, sp, &object.ByteRange{Offset: 0, Length: 10}); err == nil {
 			t.Fatal("a plain connection served an object of the stored format")
 		}
 		if cp, _ := f.db.copyOf(sp.SHA256, "plain"); cp.State != blob.CopyCorrupt {
@@ -430,7 +431,7 @@ func TestR_STOR_082_ReadingFromAnEncryptedConnection(t *testing.T) {
 		if got := readAll(t, body); !bytes.Equal(got, data) || info.Size != cp.StoredSize {
 			t.Fatalf("whole: %d bytes, size %d", len(got), info.Size)
 		}
-		body, _, err = c.Read(context.Background(), cp, &blob.ByteRange{Offset: 70000, Length: 5000})
+		body, _, err = c.Read(context.Background(), cp, &object.ByteRange{Offset: 70000, Length: 5000})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -485,15 +486,15 @@ func TestR_STOR_091_TheConformanceCheckOfTheStoredFormat(t *testing.T) {
 	})
 }
 
-func cloneMD(md blob.Metadata) blob.Metadata {
-	out := blob.Metadata{}
+func cloneMD(md object.Metadata) object.Metadata {
+	out := object.Metadata{}
 	for k, v := range md {
 		out[k] = v
 	}
 	return out
 }
 
-func sliceOf(data []byte, rng *blob.ByteRange) []byte {
+func sliceOf(data []byte, rng *object.ByteRange) []byte {
 	if rng == nil {
 		return data
 	}
@@ -503,38 +504,38 @@ func sliceOf(data []byte, rng *blob.ByteRange) []byte {
 // retryingStore sends one part twice, as the SDK's retry does after a failed attempt: it reads the body, seeks back and reads it
 // again, keeps both attempts and sends the second.
 type retryingStore struct {
-	blob.ObjectStore
+	object.Store
 	part     int
 	mu       sync.Mutex
 	attempts [][]byte
 }
 
-func (r *retryingStore) UploadPart(ctx context.Context, key, id string, number int, body io.ReadSeeker, size int64, sum blob.Checksum) (blob.Part, error) {
+func (r *retryingStore) UploadPart(ctx context.Context, key, id string, number int, body io.ReadSeeker, size int64, sum object.Checksum) (object.Part, error) {
 	if number == r.part {
 		for range 2 {
 			b, err := io.ReadAll(body)
 			if err != nil {
-				return blob.Part{}, err
+				return object.Part{}, err
 			}
 			if _, err := body.Seek(0, io.SeekStart); err != nil {
-				return blob.Part{}, err
+				return object.Part{}, err
 			}
 			r.mu.Lock()
 			r.attempts = append(r.attempts, b)
 			r.mu.Unlock()
 		}
 	}
-	return r.ObjectStore.UploadPart(ctx, key, id, number, body, size, sum)
+	return r.Store.UploadPart(ctx, key, id, number, body, size, sum)
 }
 
 // recordingStore keeps the ranges every Get asked for.
 type recordingStore struct {
-	blob.ObjectStore
+	object.Store
 	mu     sync.Mutex
-	ranges []*blob.ByteRange
+	ranges []*object.ByteRange
 }
 
-func (r *recordingStore) Get(ctx context.Context, key string, rng *blob.ByteRange) (io.ReadCloser, blob.ObjectInfo, error) {
+func (r *recordingStore) Get(ctx context.Context, key string, rng *object.ByteRange) (io.ReadCloser, object.Info, error) {
 	r.mu.Lock()
 	if rng != nil {
 		c := *rng
@@ -542,7 +543,7 @@ func (r *recordingStore) Get(ctx context.Context, key string, rng *blob.ByteRang
 	}
 	r.ranges = append(r.ranges, rng)
 	r.mu.Unlock()
-	return r.ObjectStore.Get(ctx, key, rng)
+	return r.Store.Get(ctx, key, rng)
 }
 
 func (r *recordingStore) reset() {
@@ -551,8 +552,8 @@ func (r *recordingStore) reset() {
 	r.mu.Unlock()
 }
 
-func (r *recordingStore) asked() []*blob.ByteRange {
+func (r *recordingStore) asked() []*object.ByteRange {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return append([]*blob.ByteRange(nil), r.ranges...)
+	return append([]*object.ByteRange(nil), r.ranges...)
 }

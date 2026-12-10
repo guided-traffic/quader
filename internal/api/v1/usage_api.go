@@ -20,6 +20,7 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/limits"
 	"github.com/guided-traffic/quader/internal/limits/store"
 	"github.com/guided-traffic/quader/internal/limits/usage"
@@ -520,8 +521,8 @@ func limitParam(p *string) string {
 // mySubject is the caller's own subject: a user's, with its groups (R-LIM-029); a technical token or a CI token reads
 // nothing of its own here.
 func (s *Server) mySubject(ctx context.Context, l LimitsServices) (limits.Subject, error) {
-	p := httpserver.PrincipalFrom(ctx)
-	if p.Anonymous || (p.Kind != httpserver.KindUser && p.Kind != httpserver.KindBreakGlass && p.Kind != "") {
+	p := httpcaller.PrincipalFrom(ctx)
+	if p.Anonymous || (p.Kind != httpcaller.KindUser && p.Kind != httpcaller.KindBreakGlass && p.Kind != "") {
 		return limits.Subject{}, errs.E(errs.Forbidden, errs.CodeForbidden, "Only a user has usage of its own here.")
 	}
 	s2 := limits.Subject{Kind: limits.KindUser, Ref: p.ID}
@@ -529,7 +530,7 @@ func (s *Server) mySubject(ctx context.Context, l LimitsServices) (limits.Subjec
 		s2.Groups = append(s2.Groups, g.ID)
 	}
 	if l.IsAdministrator != nil {
-		s2.Admin = l.IsAdministrator(ctx, p.ID, s2.Groups) || p.Kind == httpserver.KindBreakGlass
+		s2.Admin = l.IsAdministrator(ctx, p.ID, s2.Groups) || p.Kind == httpcaller.KindBreakGlass
 	}
 	return s2, nil
 }

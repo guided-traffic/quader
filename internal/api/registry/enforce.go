@@ -17,6 +17,7 @@ import (
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/repository"
 )
@@ -353,7 +354,7 @@ func (e *Enforcer) wrap(h http.Handler) http.Handler {
 // opens an ordinary session (202), which is the answer it gives for a source that does not exist or that the caller may not read
 // (R-OCI-012). The refusal is therefore not an answer of its own and tells nothing about whether the source exists (Q-OCI-102).
 func (e *Enforcer) withoutUnreadableMount(r *http.Request) *http.Request {
-	g := httpserver.PrincipalFrom(r.Context()).Credential.Registry
+	g := caller.PrincipalFrom(r.Context()).Credential.Registry
 	if g == nil || e.o.MountRoute == "" || e.o.MountSource == nil || r.Method != http.MethodPost {
 		return r
 	}
@@ -385,7 +386,7 @@ func (e *Enforcer) withoutUnreadableMount(r *http.Request) *http.Request {
 	// is never parsed again, so a later FormValue does not read the request body.
 	r2.Form, r2.PostForm = q, url.Values{}
 	// A stripped mount leaves a trace besides the access log: which quader token asked for which source.
-	e.log().Debug("registry token mount stripped: no pull on the source", "token_id", httpserver.PrincipalFrom(r.Context()).Credential.TokenID,
+	e.log().Debug("registry token mount stripped: no pull on the source", "token_id", caller.PrincipalFrom(r.Context()).Credential.TokenID,
 		"source", q0.Get("from"), "target", t.Repo.String()+"/"+t.Image)
 	return r2
 }
@@ -394,7 +395,7 @@ func (e *Enforcer) withoutUnreadableMount(r *http.Request) *http.Request {
 // anonymous request, R-OCI-004 "Direct credentials": the decision point alone decides those), and for a registry token
 // whose grant holds what the matched route needs; otherwise the 401 with error="insufficient_scope".
 func (e *Enforcer) Check(r *http.Request) error {
-	g := httpserver.PrincipalFrom(r.Context()).Credential.Registry
+	g := caller.PrincipalFrom(r.Context()).Credential.Registry
 	if g == nil {
 		return nil
 	}
@@ -414,7 +415,7 @@ func (e *Enforcer) Check(r *http.Request) error {
 // on the source name (R-OCI-006). Each action of a is checked on its own; a repository key with the cache suffix is the
 // base repository's, as the dispatcher's match maps it. nil for a request without a registry token.
 func (e *Enforcer) Also(r *http.Request, t route.Target, a registrytoken.Actions) error {
-	g := httpserver.PrincipalFrom(r.Context()).Credential.Registry
+	g := caller.PrincipalFrom(r.Context()).Credential.Registry
 	if g == nil {
 		return nil
 	}
@@ -432,7 +433,7 @@ func (e *Enforcer) Also(r *http.Request, t route.Target, a registrytoken.Actions
 	return nil
 }
 
-func (e *Enforcer) decide(r *http.Request, g *httpserver.RegistryGrant, t route.Target) error {
+func (e *Enforcer) decide(r *http.Request, g *caller.RegistryGrant, t route.Target) error {
 	e.mu.RLock()
 	rt, ok := e.routes[t.Route]
 	e.mu.RUnlock()
@@ -511,8 +512,8 @@ func insufficientText(r *http.Request, scope string) string {
 	if scope != "" {
 		text = "The registry token does not grant " + scope + "."
 	}
-	c := httpserver.PrincipalFrom(r.Context()).Credential
-	if sc := c.Scope; sc != nil && sc.Inherit && !sc.Admin && (c.TokenType == httpserver.TokenPAT || c.TokenType == httpserver.TokenSAT) {
+	c := caller.PrincipalFrom(r.Context()).Credential
+	if sc := c.Scope; sc != nil && sc.Inherit && !sc.Admin && (c.TokenType == caller.TokenPAT || c.TokenType == caller.TokenSAT) {
 		text += " The token service grants an action only where the token's owner holds that right on a repository, and this token" +
 			" carries no administrator rights, so it acts as a non-administrator also for an owner who is an administrator." +
 			" To push or pull as an administrator, create the token with the scope Administrator."

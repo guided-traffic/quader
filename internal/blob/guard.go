@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
@@ -22,7 +23,7 @@ import (
 // There is one Guard per connection and replica (R-STOR-060); it keeps no state anywhere else, and one connection's open
 // circuit changes nothing on another's.
 type Guard struct {
-	inner     ObjectStore
+	inner     object.Store
 	threshold int
 	openFor   time.Duration
 	now       func() time.Time
@@ -69,7 +70,7 @@ func WithGuardTransitions(f func(conn string, open bool, err error)) GuardOption
 func WithGuardClock(now func() time.Time) GuardOption { return func(g *Guard) { g.now = now } }
 
 // NewGuard wraps inner.
-func NewGuard(inner ObjectStore, cfg config.StorageS3Breaker, opts ...GuardOption) *Guard {
+func NewGuard(inner object.Store, cfg config.StorageS3Breaker, opts ...GuardOption) *Guard {
 	g := &Guard{inner: inner, threshold: max(1, cfg.FailureThreshold), openFor: cfg.OpenDuration, now: time.Now, conn: config.DefaultConnectionID}
 	for _, o := range opts {
 		o(g)
@@ -78,10 +79,10 @@ func NewGuard(inner ObjectStore, cfg config.StorageS3Breaker, opts ...GuardOptio
 	return g
 }
 
-var _ ObjectStore = (*Guard)(nil)
+var _ object.Store = (*Guard)(nil)
 
 // Inner is the store the Guard decorates.
-func (g *Guard) Inner() ObjectStore { return g.inner }
+func (g *Guard) Inner() object.Store { return g.inner }
 
 // Open reports whether the circuit is open (or probing).
 func (g *Guard) Open() bool {
@@ -144,7 +145,7 @@ func (g *Guard) settle(probe bool, err error) (changed, open bool) {
 	if probe {
 		g.probing = false
 	}
-	if err != nil && (errors.Is(err, context.Canceled) || (errors.Is(err, context.DeadlineExceeded) && !IsTransient(err))) {
+	if err != nil && (errors.Is(err, context.Canceled) || (errors.Is(err, context.DeadlineExceeded) && !object.IsTransient(err))) {
 		// The caller gave up or its deadline ended the call: no evidence either
 		// way. A deadline that ended a call inside the transport arrives as a
 		// transient StoreError and counts.
@@ -163,8 +164,8 @@ func (g *Guard) settle(probe bool, err error) (changed, open bool) {
 	g.failures++
 	if probe || g.failures >= g.threshold {
 		changed = !g.open
-		if g.log != nil && IsCredentialRejection(err) && (probe || !g.open) {
-			var se *StoreError
+		if g.log != nil && object.IsCredentialRejection(err) && (probe || !g.open) {
+			var se *object.StoreError
 			_ = errors.As(err, &se)
 			g.log.Warn("the object store rejects the credential; blob operations on the connection fail fast until it accepts one",
 				"connection", g.conn, "credential_source", g.source, "code", se.Code, "status", se.Status, "op", se.Op)
@@ -178,15 +179,17 @@ func (g *Guard) settle(probe bool, err error) (changed, open bool) {
 
 // countsAgainstCircuit is whether a failed call is evidence that the store is unavailable to this replica: a transient
 // failure, or an answer that rejects the credential (R-HA-007).
-func countsAgainstCircuit(err error) bool { return IsTransient(err) || IsCredentialRejection(err) }
+func countsAgainstCircuit(err error) bool {
+	return object.IsTransient(err) || object.IsCredentialRejection(err)
+}
 
 func requestOutcome(err error) string {
 	switch {
 	case err == nil:
 		return "ok"
-	case errors.Is(err, ErrNotFound):
+	case errors.Is(err, object.ErrNotFound):
 		return "not_found"
-	case errors.Is(err, ErrCircuitOpen):
+	case errors.Is(err, object.ErrCircuitOpen):
 		return "circuit_open"
 	}
 	return "error"
@@ -196,7 +199,7 @@ func requestOutcome(err error) string {
 // answers with, the refusal is counted (quader_storage_upload_rejections_total{reason="store_full"}), and one WARN line per minute
 // and connection says it, with the store's code and status.
 func (g *Guard) full(op string, err error) {
-	var se *StoreError
+	var se *object.StoreError
 	if errors.As(err, &se) && se.Connection == "" {
 		se.Connection = g.conn
 	}
@@ -233,7 +236,7 @@ func (g *Guard) call(op string, f func() error) error {
 		}
 		g.onChange(g.conn, open, cause)
 	}
-	if err != nil && IsFull(err) {
+	if err != nil && object.IsFull(err) {
 		g.full(op, err)
 	}
 	if err != nil && countsAgainstCircuit(err) {
@@ -247,7 +250,7 @@ func (g *Guard) call(op string, f func() error) error {
 }
 
 // Put implements ObjectStore.
-func (g *Guard) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum Checksum, md Metadata) error {
+func (g *Guard) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum object.Checksum, md object.Metadata) error {
 	err := g.call("put", func() error { return g.inner.Put(ctx, key, body, size, sum, md) })
 	if err == nil {
 		g.metrics.bytes(g.conn, "up", size)
@@ -256,13 +259,13 @@ func (g *Guard) Put(ctx context.Context, key string, body io.ReadSeeker, size in
 }
 
 // CreateMultipart implements ObjectStore.
-func (g *Guard) CreateMultipart(ctx context.Context, key, algorithm string, md Metadata) (id string, err error) {
+func (g *Guard) CreateMultipart(ctx context.Context, key, algorithm string, md object.Metadata) (id string, err error) {
 	err = g.call("create_multipart", func() (e error) { id, e = g.inner.CreateMultipart(ctx, key, algorithm, md); return })
 	return id, err
 }
 
 // UploadPart implements ObjectStore.
-func (g *Guard) UploadPart(ctx context.Context, key, uploadID string, number int, body io.ReadSeeker, size int64, sum Checksum) (p Part, err error) {
+func (g *Guard) UploadPart(ctx context.Context, key, uploadID string, number int, body io.ReadSeeker, size int64, sum object.Checksum) (p object.Part, err error) {
 	err = g.call("upload_part", func() (e error) {
 		p, e = g.inner.UploadPart(ctx, key, uploadID, number, body, size, sum)
 		return
@@ -274,7 +277,7 @@ func (g *Guard) UploadPart(ctx context.Context, key, uploadID string, number int
 }
 
 // CompleteMultipart implements ObjectStore.
-func (g *Guard) CompleteMultipart(ctx context.Context, key, uploadID string, parts []Part) error {
+func (g *Guard) CompleteMultipart(ctx context.Context, key, uploadID string, parts []object.Part) error {
 	return g.call("complete_multipart", func() error { return g.inner.CompleteMultipart(ctx, key, uploadID, parts) })
 }
 
@@ -284,19 +287,19 @@ func (g *Guard) AbortMultipart(ctx context.Context, key, uploadID string) error 
 }
 
 // Copy implements ObjectStore.
-func (g *Guard) Copy(ctx context.Context, srcKey, dstKey string, size int64, md Metadata) error {
+func (g *Guard) Copy(ctx context.Context, srcKey, dstKey string, size int64, md object.Metadata) error {
 	return g.call("copy", func() error { return g.inner.Copy(ctx, srcKey, dstKey, size, md) })
 }
 
 // Head implements ObjectStore.
-func (g *Guard) Head(ctx context.Context, key string) (info ObjectInfo, err error) {
+func (g *Guard) Head(ctx context.Context, key string) (info object.Info, err error) {
 	err = g.call("head", func() (e error) { info, e = g.inner.Head(ctx, key); return })
 	return info, err
 }
 
 // Get implements ObjectStore. The breaker judges the request and the response
 // headers; a failure in the middle of the body is the reader's error.
-func (g *Guard) Get(ctx context.Context, key string, rng *ByteRange) (body io.ReadCloser, info ObjectInfo, err error) {
+func (g *Guard) Get(ctx context.Context, key string, rng *object.ByteRange) (body io.ReadCloser, info object.Info, err error) {
 	err = g.call("get", func() (e error) { body, info, e = g.inner.Get(ctx, key, rng); return })
 	if err != nil {
 		return nil, info, err
@@ -322,19 +325,19 @@ func (g *Guard) Delete(ctx context.Context, key string) error {
 }
 
 // DeleteMany implements ObjectStore.
-func (g *Guard) DeleteMany(ctx context.Context, keys []string) (failed []DeleteFailure, err error) {
+func (g *Guard) DeleteMany(ctx context.Context, keys []string) (failed []object.DeleteFailure, err error) {
 	err = g.call("delete_many", func() (e error) { failed, e = g.inner.DeleteMany(ctx, keys); return })
 	return failed, err
 }
 
 // List implements ObjectStore.
-func (g *Guard) List(ctx context.Context, prefix string, opts ListOptions) (page ListPage, err error) {
+func (g *Guard) List(ctx context.Context, prefix string, opts object.ListOptions) (page object.ListPage, err error) {
 	err = g.call("list", func() (e error) { page, e = g.inner.List(ctx, prefix, opts); return })
 	return page, err
 }
 
 // ListMultipart implements ObjectStore.
-func (g *Guard) ListMultipart(ctx context.Context, prefix string) (ups []MultipartUpload, err error) {
+func (g *Guard) ListMultipart(ctx context.Context, prefix string) (ups []object.MultipartUpload, err error) {
 	err = g.call("list_multipart", func() (e error) { ups, e = g.inner.ListMultipart(ctx, prefix); return })
 	return ups, err
 }
@@ -342,9 +345,9 @@ func (g *Guard) ListMultipart(ctx context.Context, prefix string) (ups []Multipa
 // Presign implements ObjectStore. Signing is local work and sends no request, so it neither counts against the circuit nor
 // closes it; but a connection whose circuit is open signs no link (R-STOR-062, Q-STOR-245): a link to a store the replica
 // cannot reach would only move the failure to the client.
-func (g *Guard) Presign(ctx context.Context, key string, o PresignOptions) (Link, error) {
+func (g *Guard) Presign(ctx context.Context, key string, o object.PresignOptions) (object.Link, error) {
 	if after, rejecting := g.Rejecting(); rejecting {
-		return Link{}, &circuitOpenError{retry: after}
+		return object.Link{}, &circuitOpenError{retry: after}
 	}
 	return g.inner.Presign(ctx, key, o)
 }
@@ -354,14 +357,14 @@ func (g *Guard) Presign(ctx context.Context, key string, o PresignOptions) (Link
 func (g *Guard) Fetcher() Fetcher { return FetcherOf(g.inner) }
 
 // ListMultipartPage implements [MultipartPager] when the guarded store does; a store that does not answers with the whole listing.
-func (g *Guard) ListMultipartPage(ctx context.Context, prefix string, after MultipartMarker, max int) (page []MultipartUpload, next MultipartMarker, err error) {
-	p, ok := g.inner.(MultipartPager)
+func (g *Guard) ListMultipartPage(ctx context.Context, prefix string, after object.MultipartMarker, max int) (page []object.MultipartUpload, next object.MultipartMarker, err error) {
+	p, ok := g.inner.(object.MultipartPager)
 	if !ok {
-		if after != (MultipartMarker{}) {
-			return nil, MultipartMarker{}, nil
+		if after != (object.MultipartMarker{}) {
+			return nil, object.MultipartMarker{}, nil
 		}
 		page, err = g.ListMultipart(ctx, prefix)
-		return page, MultipartMarker{}, err
+		return page, object.MultipartMarker{}, err
 	}
 	err = g.call("list_multipart", func() (e error) { page, next, e = p.ListMultipartPage(ctx, prefix, after, max); return })
 	return page, next, err
@@ -372,7 +375,7 @@ var errNoBucketCopy = errors.New("the object store copies only inside its own bu
 
 // Location implements [BucketCopier]: the guarded store's, empty when it has none.
 func (g *Guard) Location() (endpoint, bucket string) {
-	if c, ok := g.inner.(BucketCopier); ok {
+	if c, ok := g.inner.(object.BucketCopier); ok {
 		return c.Location()
 	}
 	return "", ""
@@ -380,10 +383,10 @@ func (g *Guard) Location() (endpoint, bucket string) {
 
 // CopyFrom implements [BucketCopier] under the breaker; a guarded store without it answers errNoBucketCopy, which is no
 // failure of the store.
-func (g *Guard) CopyFrom(ctx context.Context, srcBucket, srcKey, dstKey string, size int64, md Metadata) error {
-	c, ok := g.inner.(BucketCopier)
+func (g *Guard) CopyFrom(ctx context.Context, srcBucket, srcKey, dstKey string, size int64, md object.Metadata) error {
+	c, ok := g.inner.(object.BucketCopier)
 	if !ok {
-		return &StoreError{Op: "CopyObject", Key: srcKey, Code: "NotImplemented", Status: 501, Kind: KindOther, Err: errNoBucketCopy}
+		return &object.StoreError{Op: "CopyObject", Key: srcKey, Code: "NotImplemented", Status: 501, Kind: object.KindOther, Err: errNoBucketCopy}
 	}
 	return g.call("copy", func() error { return c.CopyFrom(ctx, srcBucket, srcKey, dstKey, size, md) })
 }

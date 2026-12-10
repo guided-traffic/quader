@@ -14,12 +14,13 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/config"
 )
 
 // countingStore counts and can fail the requests of one replica.
 type countingStore struct {
-	blob.ObjectStore
+	object.Store
 	puts, parts, deletes, deleteMany atomic.Int64
 
 	mu         sync.Mutex
@@ -28,30 +29,30 @@ type countingStore struct {
 	manyCalled chan struct{}
 }
 
-func (c *countingStore) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum blob.Checksum, md blob.Metadata) error {
+func (c *countingStore) Put(ctx context.Context, key string, body io.ReadSeeker, size int64, sum object.Checksum, md object.Metadata) error {
 	c.puts.Add(1)
-	return c.ObjectStore.Put(ctx, key, body, size, sum, md)
+	return c.Store.Put(ctx, key, body, size, sum, md)
 }
 
-func (c *countingStore) UploadPart(ctx context.Context, key, id string, n int, body io.ReadSeeker, size int64, sum blob.Checksum) (blob.Part, error) {
+func (c *countingStore) UploadPart(ctx context.Context, key, id string, n int, body io.ReadSeeker, size int64, sum object.Checksum) (object.Part, error) {
 	count := int(c.parts.Add(1))
 	c.mu.Lock()
 	f := c.failPart
 	c.mu.Unlock()
 	if f != nil {
 		if err := f(count); err != nil {
-			return blob.Part{}, err
+			return object.Part{}, err
 		}
 	}
-	return c.ObjectStore.UploadPart(ctx, key, id, n, body, size, sum)
+	return c.Store.UploadPart(ctx, key, id, n, body, size, sum)
 }
 
 func (c *countingStore) Delete(ctx context.Context, key string) error {
 	c.deletes.Add(1)
-	return c.ObjectStore.Delete(ctx, key)
+	return c.Store.Delete(ctx, key)
 }
 
-func (c *countingStore) DeleteMany(ctx context.Context, keys []string) ([]blob.DeleteFailure, error) {
+func (c *countingStore) DeleteMany(ctx context.Context, keys []string) ([]object.DeleteFailure, error) {
 	c.deleteMany.Add(1)
 	c.mu.Lock()
 	block, called := c.blockMany, c.manyCalled
@@ -69,7 +70,7 @@ func (c *countingStore) DeleteMany(ctx context.Context, keys []string) ([]blob.D
 			return nil, ctx.Err()
 		}
 	}
-	return c.ObjectStore.DeleteMany(ctx, keys)
+	return c.Store.DeleteMany(ctx, keys)
 }
 
 // replica is one quader replica's storage: its own spool and object-store client
@@ -103,7 +104,7 @@ func newReplica(tb testing.TB, e *s3Env, p *pgEnv, mutate func(*config.Storage))
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	obj := &countingStore{ObjectStore: e.raw}
+	obj := &countingStore{Store: e.raw}
 	s := e.newStore(tb, cfg, obj, p.db, blob.WithLogger(quiet), blob.WithWaitPoll(25*time.Millisecond))
 	c := collector(cfg, obj, p.db, blob.WithCollectorLogger(quiet))
 	return &replica{store: s, coll: c, obj: obj, cfg: cfg, pg: p}
@@ -145,7 +146,7 @@ func busy(err error) bool {
 func objectExists(tb testing.TB, e *s3Env, prefix string, d blob.Digest) bool {
 	tb.Helper()
 	_, err := e.raw.Head(context.Background(), blob.Key(prefix, d))
-	if errors.Is(err, blob.ErrNotFound) {
+	if errors.Is(err, object.ErrNotFound) {
 		return false
 	}
 	if err != nil {

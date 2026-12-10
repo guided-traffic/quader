@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/s3"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/outbound"
@@ -48,7 +48,7 @@ func TestCAFile(t *testing.T) {
 	}
 
 	t.Run("R-STOR-030 R-ARCH-035 an https endpoint verifies against the connection's ca_file", func(t *testing.T) {
-		if err := put(c, "k", []byte("x"), blob.Checksum{}); err != nil {
+		if err := put(c, "k", []byte("x"), object.Checksum{}); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -60,13 +60,13 @@ func TestCAFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := put(bc, "bare", []byte("x"), blob.Checksum{}); err != nil {
+		if err := put(bc, "bare", []byte("x"), object.Checksum{}); err != nil {
 			t.Fatalf("a host without a scheme must mean https://: %v", err)
 		}
 	})
 
 	t.Run("R-STOR-030 a presigned URL fetched with the client's HTTP client verifies against the same ca_file", func(t *testing.T) {
-		link, err := c.Presign(context.Background(), "k", blob.PresignOptions{Life: time.Minute})
+		link, err := c.Presign(context.Background(), "k", object.PresignOptions{Life: time.Minute})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -84,12 +84,12 @@ func TestCAFile(t *testing.T) {
 	t.Run("R-ARCH-035 a ca_file rewritten in place applies to the next connection without a restart", func(t *testing.T) {
 		tlstest.WriteFile(t, caFile, otherCA.PEM)
 		time.Sleep(2 * every)
-		if err := put(c, "k", []byte("x"), blob.Checksum{}); err == nil || !strings.Contains(err.Error(), "certificate") {
+		if err := put(c, "k", []byte("x"), object.Checksum{}); err == nil || !strings.Contains(err.Error(), "certificate") {
 			t.Fatalf("an unrelated CA still verified the store: %v", err)
 		}
 		tlstest.WriteFile(t, caFile, storeCA.PEM)
 		time.Sleep(2 * every)
-		if err := put(c, "k", []byte("x"), blob.Checksum{}); err != nil {
+		if err := put(c, "k", []byte("x"), object.Checksum{}); err != nil {
 			t.Fatalf("restored CA not used: %v", err)
 		}
 	})
@@ -97,7 +97,7 @@ func TestCAFile(t *testing.T) {
 	t.Run("R-ARCH-035 a broken ca_file keeps the last good bundle", func(t *testing.T) {
 		tlstest.WriteFile(t, caFile, []byte("garbage"))
 		time.Sleep(2 * every)
-		if err := put(c, "k", []byte("x"), blob.Checksum{}); err != nil {
+		if err := put(c, "k", []byte("x"), object.Checksum{}); err != nil {
 			t.Fatalf("the broken file replaced the good bundle: %v", err)
 		}
 	})

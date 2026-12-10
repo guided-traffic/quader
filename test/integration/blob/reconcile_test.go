@@ -12,6 +12,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobtest"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/reconcile"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -23,7 +24,7 @@ import (
 
 // reconStore is a store over the given object stores as the connections primary, secondary and archive, recorded in p's
 // database, each with the payload checksum enforced as the in-memory store enforces it, and the configuration it was built with.
-func reconStore(tb testing.TB, p *pgEnv, mutate func(*config.Storage), stores ...blob.ObjectStore) (*blob.Store, config.Storage) {
+func reconStore(tb testing.TB, p *pgEnv, mutate func(*config.Storage), stores ...object.Store) (*blob.Store, config.Storage) {
 	tb.Helper()
 	cfg := blobtest.Storage(tb, tb.TempDir())
 	cfg.Upload.BlobWaitTimeout = 10 * time.Second
@@ -124,8 +125,8 @@ func TestR_STOR_056_TheReconciliation(t *testing.T) {
 		if g := p.gauges(t)["secondary"]; g.Queued != 10 || g.OldestSeconds < 0 {
 			t.Fatalf("the gauges of secondary: %+v", g)
 		}
-		b.SetFault(func(op, _ string) error { return &blob.StoreError{Op: op, Status: 503, Kind: blob.KindTransient} })
-		_ = guard.Put(ctx, "quader/_probe/x", bytes.NewReader(nil), 0, blob.Checksum{}, nil) // opens the circuit
+		b.SetFault(func(op, _ string) error { return &object.StoreError{Op: op, Status: 503, Kind: object.KindTransient} })
+		_ = guard.Put(ctx, "quader/_probe/x", bytes.NewReader(nil), 0, object.Checksum{}, nil) // opens the circuit
 		r := newReconciler(t, p, s, cfg, nil)
 		if res := reconcileRun(t, r); res.Copied != 0 || res.Failed != 0 {
 			t.Fatalf("while the circuit is open: %+v", res)

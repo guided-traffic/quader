@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/blob"
 	"github.com/guided-traffic/quader/internal/blob/blobcrypt"
 	"github.com/guided-traffic/quader/internal/blob/keys"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/blob/offline"
 	"github.com/guided-traffic/quader/internal/config"
 	"github.com/guided-traffic/quader/internal/secrets"
@@ -114,7 +114,7 @@ func TestR_STOR_089_TheOfflineToolReadsWhatTheStoreWrote(t *testing.T) {
 	}
 	stored, _ := f.archive.Data(nLarge)
 	stored[blobcrypt.FullSegmentSize+blobcrypt.NonceSize] ^= 1
-	if err := f.archive.Put(ctx, nLarge, bytes.NewReader(stored), int64(len(stored)), blob.Checksum{}, info.Metadata); err != nil {
+	if err := f.archive.Put(ctx, nLarge, bytes.NewReader(stored), int64(len(stored)), object.Checksum{}, info.Metadata); err != nil {
 		t.Fatal(err)
 	}
 	if tot := verifyAll(); got[nLarge].Status != string(blobcrypt.ReasonSegment) || got[nSmall].Status != offline.StatusOK || tot.Findings != 1 {

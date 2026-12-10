@@ -13,7 +13,7 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 
-	"github.com/guided-traffic/quader/internal/cluster"
+	"github.com/guided-traffic/quader/internal/cluster/kv"
 	"github.com/guided-traffic/quader/internal/proxy"
 	"github.com/guided-traffic/quader/test/integration/testenv"
 )
@@ -46,12 +46,12 @@ func (e *env) keyBase() string { return e.prefix + e.ks[:12] + ":" }
 
 // lockKey is the fetch lock of a flight (R-ARCH-030).
 func (e *env) lockKey(rem proxy.Remote, path, variant string) string {
-	return e.keyBase() + "lock:fetch:v1:" + cluster.NewFlightKey(rem.ID(), path, variant).String()
+	return e.keyBase() + "lock:fetch:v1:" + kv.NewFlightKey(rem.ID(), path, variant).String()
 }
 
 // negativeKey is the negative entry of a path (R-REPO-028).
 func (e *env) negativeKey(rem proxy.Remote, path, variant string) string {
-	return e.keyBase() + "neg:v1:" + strconv.FormatInt(rem.ID(), 10) + ":" + cluster.NewFlightKey(rem.ID(), path, variant).String()
+	return e.keyBase() + "neg:v1:" + strconv.FormatInt(rem.ID(), 10) + ":" + kv.NewFlightKey(rem.ID(), path, variant).String()
 }
 
 func getKey(t *testing.T, c valkey.Client, key string) (string, bool) {

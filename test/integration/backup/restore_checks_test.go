@@ -14,7 +14,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/backup"
 	"github.com/guided-traffic/quader/internal/backup/target"
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/test/integration/testenv"
@@ -55,7 +55,7 @@ func TestR_BAK_020_Preconditions(t *testing.T) {
 		dst := src.destination()
 		c := dst.blobClient()
 		key := firstS3(dst.cfg.Storage).Prefix + "/stray.txt"
-		if err := c.Put(context.Background(), key, strings.NewReader("x"), 1, blob.Checksum{}, nil); err != nil {
+		if err := c.Put(context.Background(), key, strings.NewReader("x"), 1, object.Checksum{}, nil); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = c.Delete(context.Background(), key) })

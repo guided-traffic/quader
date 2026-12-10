@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/guided-traffic/quader/internal/errs"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	httpcaller "github.com/guided-traffic/quader/internal/httpserver/caller"
 )
 
 // refuseExternalIssuer is authorization.md Q-AUTHZ-428: an external caller (R-AUTH-044), through its session or any of its tokens,
@@ -13,7 +13,7 @@ import (
 // create or replace, in every tier, answer it 403 external_cannot_issue. It is asked before anything is looked up, so the answer
 // tells nothing about the account, the project or the mapping. Reads, deletes and revocations stay.
 func refuseExternalIssuer(ctx context.Context) error {
-	if httpserver.PrincipalFrom(ctx).External {
+	if httpcaller.PrincipalFrom(ctx).External {
 		return errs.E(errs.Forbidden, errs.CodeExternalCannotIssue,
 			"An external user issues no technical token, no new secret of one and no CI mapping. An Owner or an administrator who is not external issues it.")
 	}

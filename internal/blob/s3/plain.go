@@ -6,7 +6,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // The methods below give a caller that must not import internal/blob (the Bastion's cache, R-BAS-001, R-BAS-030)
@@ -21,14 +21,14 @@ type Object struct {
 }
 
 // IsNotFound reports whether err says the object does not exist.
-func IsNotFound(err error) bool { return errors.Is(err, blob.ErrNotFound) }
+func IsNotFound(err error) bool { return errors.Is(err, object.ErrNotFound) }
 
 // PutPlain stores size bytes of rs under key. A non-empty sha256 (the raw 32 bytes) is sent as the payload
 // checksum, so the store rejects bytes that differ from it.
 func (c *Client) PutPlain(ctx context.Context, key string, rs io.ReadSeeker, size int64, sha256 []byte) error {
-	var sum blob.Checksum
+	var sum object.Checksum
 	if len(sha256) > 0 {
-		sum = blob.Checksum{Algorithm: "sha256", Value: sha256}
+		sum = object.Checksum{Algorithm: "sha256", Value: sha256}
 	}
 	return c.Put(ctx, key, rs, size, sum, nil)
 }
@@ -36,9 +36,9 @@ func (c *Client) PutPlain(ctx context.Context, key string, rs io.ReadSeeker, siz
 // OpenPlain opens the object, or length bytes from offset (length -1 is to the end). It returns the size of the
 // whole object, or -1 when the store did not say.
 func (c *Client) OpenPlain(ctx context.Context, key string, offset, length int64) (io.ReadCloser, int64, error) {
-	var rng *blob.ByteRange
+	var rng *object.ByteRange
 	if offset > 0 || length >= 0 {
-		rng = &blob.ByteRange{Offset: max(offset, 0), Length: length}
+		rng = &object.ByteRange{Offset: max(offset, 0), Length: length}
 	}
 	rc, info, err := c.Get(ctx, key, rng)
 	return rc, info.Size, err
@@ -56,7 +56,7 @@ func (c *Client) StatPlain(ctx context.Context, key string) (Object, error) {
 // ListPlain returns one page of the objects below prefix and the token of the next page, empty after the last.
 // limit bounds the page (0 is the store's default).
 func (c *Client) ListPlain(ctx context.Context, prefix, token string, limit int) ([]Object, string, error) {
-	page, err := c.List(ctx, prefix, blob.ListOptions{Token: token, Max: limit})
+	page, err := c.List(ctx, prefix, object.ListOptions{Token: token, Max: limit})
 	if err != nil {
 		return nil, "", err
 	}

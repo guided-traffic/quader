@@ -40,6 +40,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/manual"
 	"github.com/guided-traffic/quader/internal/webui"
 )
@@ -112,7 +113,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// The gate of the management API's public reads (Q-UI-1676): the stage has authenticated the caller, a session cookie
 	// included (R-AUTH-001 item 3). The search index holds the pages' text, so it stands behind the same gate.
-	anonymous := httpserver.PrincipalFrom(r.Context()).Anonymous
+	anonymous := caller.PrincipalFrom(r.Context()).Anonymous
 	if anonymous && (h.o.PublicContent == nil || !h.o.PublicContent(r.Context())) {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="quader"`)
 		if isAsset {

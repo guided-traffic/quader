@@ -26,7 +26,7 @@ import (
 	"github.com/guided-traffic/quader/internal/downloadlinks"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
-	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/malware/gate"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -164,7 +164,7 @@ var _ formats.Host = (*Host)(nil)
 // RecordRefusal implements [formats.Host].
 func (h *Host) RecordRefusal(ctx context.Context, rq *formats.Request, rf *rules.Refusal) {
 	h.o.Refusals.Refused(ctx, rf, rulestore.RefusalContext{
-		Actor: edge.ActorFrom(httpserver.PrincipalFrom(ctx)), Source: httpserver.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
+		Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: rq.Subject.Endpoint,
 	})
 }
 

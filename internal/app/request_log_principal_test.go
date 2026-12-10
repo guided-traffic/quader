@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/observability"
 )
 
@@ -19,32 +20,32 @@ import (
 func TestR_OPS_010_RequestLogRecordsThePrincipal(t *testing.T) {
 	cases := []struct {
 		name      string
-		principal httpserver.Principal
+		principal caller.Principal
 		want      map[string]any
 	}{
 		{
 			"R-OPS-010 a user with a bearer token",
-			httpserver.Principal{Kind: httpserver.KindUser, ID: "u-1", Name: "alice", Credential: httpserver.Credential{Method: httpserver.MethodBearer, TokenID: "t-1"}},
+			caller.Principal{Kind: caller.KindUser, ID: "u-1", Name: "alice", Credential: caller.Credential{Method: caller.MethodBearer, TokenID: "t-1"}},
 			map[string]any{"principal": "alice", "principal_type": "user", "principal_id": "u-1", "token_id": "t-1", "auth_method": "bearer"},
 		},
 		{
 			"R-OPS-010 a user with a session and no token",
-			httpserver.Principal{Kind: httpserver.KindUser, ID: "u-1", Name: "alice", Credential: httpserver.Credential{Method: httpserver.MethodSession}},
+			caller.Principal{Kind: caller.KindUser, ID: "u-1", Name: "alice", Credential: caller.Credential{Method: caller.MethodSession}},
 			map[string]any{"principal": "alice", "principal_type": "user", "principal_id": "u-1", "token_id": nil, "auth_method": "session"},
 		},
 		{
 			"R-OPS-010 the break-glass administrator is written breakglass",
-			httpserver.Principal{Kind: httpserver.KindBreakGlass, ID: "b-1", Name: "breakglass", Credential: httpserver.Credential{Method: httpserver.MethodSession}},
+			caller.Principal{Kind: caller.KindBreakGlass, ID: "b-1", Name: "breakglass", Credential: caller.Credential{Method: caller.MethodSession}},
 			map[string]any{"principal": "breakglass", "principal_type": "breakglass", "principal_id": "b-1"},
 		},
 		{
 			"R-OPS-010 a service account",
-			httpserver.Principal{Kind: httpserver.KindServiceAccount, ID: "s-1", Name: "sa:ci", Credential: httpserver.Credential{Method: httpserver.MethodBasic, TokenID: "t-2"}},
+			caller.Principal{Kind: caller.KindServiceAccount, ID: "s-1", Name: "sa:ci", Credential: caller.Credential{Method: caller.MethodBasic, TokenID: "t-2"}},
 			map[string]any{"principal": "sa:ci", "principal_type": "service_account", "token_id": "t-2", "auth_method": "basic"},
 		},
 		{
 			"R-OPS-010 an anonymous caller keeps the defaults",
-			httpserver.AnonymousPrincipal(),
+			caller.AnonymousPrincipal(),
 			map[string]any{"principal": "anonymous", "principal_type": "anonymous", "principal_id": nil, "token_id": nil, "auth_method": "none"},
 		},
 	}
@@ -57,10 +58,10 @@ func TestR_OPS_010_RequestLogRecordsThePrincipal(t *testing.T) {
 			chain := httpserver.Chain{
 				Router: router, Log: log,
 				AccessLog: observability.RequestLog(log, observability.NewMetrics("web")),
-				Authenticate: func(r *http.Request) (httpserver.Principal, error) {
+				Authenticate: caller.Stage(func(r *http.Request) (caller.Principal, error) {
 					recordPrincipal(r, tc.principal)
 					return tc.principal, nil
-				},
+				}),
 			}
 			chain.Handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/v1/ping", nil))
 

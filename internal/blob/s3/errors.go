@@ -9,7 +9,7 @@ import (
 	awshttp "github.com/aws/aws-sdk-go-v2/aws/transport/http"
 	"github.com/aws/smithy-go"
 
-	"github.com/guided-traffic/quader/internal/blob"
+	"github.com/guided-traffic/quader/internal/blob/object"
 )
 
 // configCodes are the store's answers that retrying does not fix: wrong
@@ -46,20 +46,20 @@ func fullCode(code string, status int) bool {
 
 // codeKind classifies a code that came without an HTTP status of its own: a key DeleteObjects did not delete. An empty code is
 // transient, since nothing says the store would answer it again.
-func codeKind(code string) blob.ErrorKind {
+func codeKind(code string) object.ErrorKind {
 	switch {
 	case configCode(code):
-		return blob.KindConfig
+		return object.KindConfig
 	case code == "" || transientCode(code):
-		return blob.KindTransient
+		return object.KindTransient
 	}
-	return blob.KindOther
+	return object.KindOther
 }
 
-// mapError turns an SDK error into the classified errors of internal/blob. A
-// missing key becomes blob.ErrNotFound; the caller's cancellation is returned
+// MapError turns an SDK error into the classified errors of internal/blob. A
+// missing key becomes object.ErrNotFound; the caller's cancellation is returned
 // as is.
-func mapError(ctx context.Context, op, key string, err error) error {
+func MapError(ctx context.Context, op, key string, err error) error {
 	if err == nil {
 		return nil
 	}
@@ -69,7 +69,7 @@ func mapError(ctx context.Context, op, key string, err error) error {
 	if errors.Is(err, context.Canceled) {
 		return err
 	}
-	se := &blob.StoreError{Op: op, Key: key, Err: err}
+	se := &object.StoreError{Op: op, Key: key, Err: err}
 	var re *awshttp.ResponseError
 	if errors.As(err, &re) {
 		se.Status = re.HTTPStatusCode()
@@ -80,22 +80,22 @@ func mapError(ctx context.Context, op, key string, err error) error {
 	}
 	switch {
 	case se.Code == "NoSuchKey" || se.Code == "NotFound" && op != "HeadBucket" || se.Status == http.StatusNotFound && se.Code != "NoSuchBucket" && se.Code != "NoSuchUpload":
-		return blob.ErrNotFound
+		return object.ErrNotFound
 	case fullCode(se.Code, se.Status):
 		// before the 403 and the 5xx below: a full store is an answer about the write, not a permission and not an outage
-		se.Kind = blob.KindFull
+		se.Kind = object.KindFull
 	case configCode(se.Code) || se.Status == http.StatusForbidden || se.Status == http.StatusUnauthorized:
-		se.Kind = blob.KindConfig
+		se.Kind = object.KindConfig
 	case se.Status >= 500 || se.Status == http.StatusTooManyRequests || transientCode(se.Code):
-		se.Kind = blob.KindTransient
+		se.Kind = object.KindTransient
 	case se.Status == 0:
 		// No answer: a network error, a timeout or a credential problem.
-		se.Kind = blob.KindTransient
+		se.Kind = object.KindTransient
 	default:
-		se.Kind = blob.KindOther
+		se.Kind = object.KindOther
 	}
 	if se.Status == 0 && strings.Contains(err.Error(), "failed to retrieve credentials") {
-		se.Kind = blob.KindTransient
+		se.Kind = object.KindTransient
 	}
 	return se
 }
