@@ -15,7 +15,7 @@ import (
 // what a member's row shows and never an e-mail address.
 func TestR_AUTHZ_026_PrincipalLookupBounds(t *testing.T) {
 	f := newFixture(t)
-	f.create("web")
+	f.create(t, "web")
 	for i := range 25 {
 		f.e.User(fmt.Sprintf("al-%02d", i))
 	}
@@ -112,8 +112,8 @@ func TestR_AUTHZ_026_PrincipalLookupBounds(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "GET", base+"/nothing/principals?q=al", nil), 404, "")
 		wantStatus(t, f.do(f.alice, "GET", base+"/web/principals?q=al", nil), 404, "")
 		wantStatus(t, f.do(f.auditor, "GET", base+"/web/principals?q=al", nil), 200, "") // the auditor holds identities:read
-		wantStatus(t, f.member("web", "group:web-leads", "owner"), 201, "")
-		r := f.member("web", "user:bob", "reader")
+		wantStatus(t, f.member(t, "web", "group:web-leads", "owner"), 201, "")
+		r := f.member(t, "web", "user:bob", "reader")
 		wantStatus(t, r, 201, "")
 		e := fmt.Sprint(r.Epoch())
 		wantStatus(t, f.do(f.alice, "GET", base+"/web/principals?q=al", nil, authz.HeaderMinEpoch, e), 200, "")

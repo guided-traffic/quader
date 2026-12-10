@@ -15,13 +15,13 @@ import (
 // removes (204); only users and groups are members; the writes leave the project's version alone (Q-AUTHZ-185).
 func TestR_AUTHZ_026_Members(t *testing.T) {
 	f := newFixture(t)
-	f.create("web")
+	f.create(t, "web")
 	f.e.User("dave")
 	f.e.Group("everyone")
 	f.e.Exec("UPDATE user_group SET auto_join = true WHERE principal_id = (SELECT id FROM principal WHERE name = 'everyone' AND kind = 'group')")
 
 	t.Run("R-AUTHZ-026 adding a group answers 201, the same role again 200 and records nothing", func(t *testing.T) {
-		r := f.member("web", "group:web-leads", "owner")
+		r := f.member(t, "web", "group:web-leads", "owner")
 		wantStatus(t, r, 201, "")
 		if m := r.JSON(t); m["principal"] != "group:web-leads" || m["kind"] != "group" || m["role"] != "owner" || m["project"] != "web" {
 			t.Fatalf("%v", m)
@@ -30,7 +30,7 @@ func TestR_AUTHZ_026_Members(t *testing.T) {
 			t.Errorf("events %d, journal %d", f.events("authz.project.member_added"), f.journal("authz.project.member_added"))
 		}
 		epoch := f.epoch()
-		again := f.member("web", "group:web-leads", "owner")
+		again := f.member(t, "web", "group:web-leads", "owner")
 		wantStatus(t, again, 200, "")
 		if f.epoch() != epoch || again.Epoch() != epoch || f.events("authz.project.member_added") != 1 || f.events("authz.project.member_changed") != 0 {
 			t.Error("a write that changes nothing raised the epoch or recorded an event")
@@ -50,14 +50,14 @@ func TestR_AUTHZ_026_Members(t *testing.T) {
 	})
 	t.Run("R-AUTHZ-026 only users and groups are members: 422 principal_not_allowed for the rest, 404 for the unknown", func(t *testing.T) {
 		for _, ref := range []string{"sa:ci-bot", "authenticated", "anonymous", "group:everyone", "ci:gitlab%2Fmain", "bastion:partners"} {
-			wantStatus(t, f.member("web", ref, "reader"), 422, "principal_not_allowed")
+			wantStatus(t, f.member(t, "web", ref, "reader"), 422, "principal_not_allowed")
 		}
-		wantStatus(t, f.member("web", "user:nobody", "reader"), 404, "")
-		wantStatus(t, f.member("web", "user:dave", "admin"), 422, "")
-		wantStatus(t, f.member("nothing", "user:dave", "reader"), 404, "")
+		wantStatus(t, f.member(t, "web", "user:nobody", "reader"), 404, "")
+		wantStatus(t, f.member(t, "web", "user:dave", "admin"), 422, "")
+		wantStatus(t, f.member(t, "nothing", "user:dave", "reader"), 404, "")
 	})
 	t.Run("R-AUTHZ-026 a lower role is a change, journaled as a narrowing (R-AUTHZ-031)", func(t *testing.T) {
-		wantStatus(t, f.member("web", "user:dave", "reader"), 200, "")
+		wantStatus(t, f.member(t, "web", "user:dave", "reader"), 200, "")
 		if f.events("authz.project.member_changed") != 1 || f.journal("authz.project.member_changed") != 1 {
 			t.Errorf("events %d, journal %d", f.events("authz.project.member_changed"), f.journal("authz.project.member_changed"))
 		}
@@ -89,7 +89,7 @@ func TestR_AUTHZ_026_Members(t *testing.T) {
 	})
 	t.Run("R-AUTHZ-026 the auditor reads the members and writes none", func(t *testing.T) {
 		wantStatus(t, f.do(f.auditor, "GET", base+"/web/members", nil), 200, "")
-		wantStatus(t, f.member("web", "user:bob", "reader"), 201, "")
+		wantStatus(t, f.member(t, "web", "user:bob", "reader"), 201, "")
 		wantStatus(t, f.do(f.auditor, "DELETE", base+"/web/members/user:bob", nil), 403, "")
 	})
 }
@@ -98,12 +98,12 @@ func TestR_AUTHZ_026_Members(t *testing.T) {
 // demotes the only Owner, and an administrator of Quader removes it, each leaving the project without one (Q-AUTHZ-360).
 func TestR_AUTHZ_026_AProjectMayHaveNoOwner(t *testing.T) {
 	f := newFixture(t)
-	f.create("web")
+	f.create(t, "web")
 	owners := func() int64 {
 		return f.e.Number("SELECT count(*) FROM project_member m JOIN project p ON p.id = m.project_id WHERE p.key = 'web' AND m.role = 'owner'")
 	}
 	t.Run("R-AUTHZ-026 the Owner group's member demotes the only Owner", func(t *testing.T) {
-		wantStatus(t, f.member("web", "group:web-leads", "owner"), 201, "")
+		wantStatus(t, f.member(t, "web", "group:web-leads", "owner"), 201, "")
 		epoch := fmt.Sprint(f.epoch())
 		wantStatus(t, f.do(f.alice, "PUT", base+"/web/members/group:web-leads", map[string]any{"role": "maintainer"}, authz.HeaderMinEpoch, epoch), 200, "")
 		if n := owners(); n != 0 {
@@ -111,7 +111,7 @@ func TestR_AUTHZ_026_AProjectMayHaveNoOwner(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 the Owner group's member removes the only Owner", func(t *testing.T) {
-		wantStatus(t, f.member("web", "group:web-leads", "owner"), 200, "")
+		wantStatus(t, f.member(t, "web", "group:web-leads", "owner"), 200, "")
 		epoch := fmt.Sprint(f.epoch())
 		wantStatus(t, f.do(f.alice, "DELETE", base+"/web/members/group:web-leads", nil, authz.HeaderMinEpoch, epoch), 204, "")
 		if n := owners(); n != 0 {
@@ -119,7 +119,7 @@ func TestR_AUTHZ_026_AProjectMayHaveNoOwner(t *testing.T) {
 		}
 	})
 	t.Run("R-AUTHZ-026 an administrator of quader removes the last Owner", func(t *testing.T) {
-		wantStatus(t, f.member("web", "user:alice", "owner"), 201, "")
+		wantStatus(t, f.member(t, "web", "user:alice", "owner"), 201, "")
 		wantStatus(t, f.do(f.admin, "DELETE", base+"/web/members/user:alice", nil), 204, "")
 		if n := f.e.Number("SELECT count(*) FROM project_member m JOIN project p ON p.id = m.project_id WHERE p.key = 'web'"); n != 0 {
 			t.Fatalf("%d members left", n)
@@ -131,17 +131,17 @@ func TestR_AUTHZ_026_AProjectMayHaveNoOwner(t *testing.T) {
 // that is refused records nothing, raises no epoch and leaves no journal entry.
 func TestR_AUTHZ_029_ARefusedWriteLeavesNoEvent(t *testing.T) {
 	f := newFixture(t)
-	f.create("web")
+	f.create(t, "web")
 	f.seedRepo("web", "npm", "active")
-	wantStatus(t, f.member("web", "group:web-leads", "owner"), 201, "")
+	wantStatus(t, f.member(t, "web", "group:web-leads", "owner"), 201, "")
 	events := f.e.Number("SELECT count(*) FROM audit_event WHERE category = 'authz'")
 	epoch, outbox := f.epoch(), f.e.Number("SELECT count(*) FROM revocation_outbox")
 
 	wantStatus(t, f.do(f.admin, "DELETE", base+"/web", nil), 409, "project_not_empty")
 	wantStatus(t, f.do(f.admin, "PUT", base+"/web", map[string]any{"displayName": "X"}), 428, "")
 	wantStatus(t, f.do(f.admin, "PUT", base+"/web", map[string]any{"displayName": "X"}, "If-Match", `"9"`), 412, "")
-	wantStatus(t, f.member("web", "user:nobody", "reader"), 404, "")
-	wantStatus(t, f.member("web", "sa:ci-bot", "reader"), 422, "principal_not_allowed")
+	wantStatus(t, f.member(t, "web", "user:nobody", "reader"), 404, "")
+	wantStatus(t, f.member(t, "web", "sa:ci-bot", "reader"), 422, "principal_not_allowed")
 	wantStatus(t, f.do(f.admin, "POST", base+"/web/repositories/npm/move", map[string]any{"project": "nothing"}), 404, "")
 
 	if got := f.e.Number("SELECT count(*) FROM audit_event WHERE category = 'authz'"); got != events {

@@ -49,7 +49,7 @@ func (f *fixture) serviceWith(h *policyHook) (project.Service, authz.Subject) {
 func TestR_AUTHZ_026_DeleteRetriesForNewPolicies(t *testing.T) {
 	t.Run("R-AUTHZ-026 a policy that appears between the policy deletion and the close is deleted in a second round", func(t *testing.T) {
 		f := newFixture(t)
-		f.create("web")
+		f.create(t, "web")
 		f.seedProjectPolicy("web", "first")
 		h := &policyHook{}
 		h.after = func(name string) {
@@ -75,7 +75,7 @@ func TestR_AUTHZ_026_DeleteRetriesForNewPolicies(t *testing.T) {
 
 	t.Run("R-AUTHZ-026 a project whose policies keep appearing answers 409 after three rounds and keeps what is left", func(t *testing.T) {
 		f := newFixture(t)
-		f.create("web")
+		f.create(t, "web")
 		f.seedProjectPolicy("web", "first")
 		h := &policyHook{}
 		h.after = func(string) { f.seedProjectPolicy("web", fmt.Sprintf("again-%d", h.calls.Load())) }
@@ -99,8 +99,8 @@ func TestR_AUTHZ_026_DeleteRetriesForNewPolicies(t *testing.T) {
 // replacement belongs to web and goes in a further round.
 func TestR_AUTHZ_026_DeleteSparesThePoliciesOfTheSameNameElsewhere(t *testing.T) {
 	f := newFixture(t)
-	f.create("web")
-	f.create("mobile")
+	f.create(t, "web")
+	f.create(t, "mobile")
 	f.seedProjectPolicy("web", "x")
 	f.seedProjectPolicy("mobile", "x")
 	f.e.Exec("INSERT INTO authz_policy (id, name) VALUES (gen_random_uuid(), 'x')")

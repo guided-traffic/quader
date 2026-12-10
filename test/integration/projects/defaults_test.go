@@ -18,9 +18,9 @@ func TestR_REPO_063_TheDefaultsOfANewRepository(t *testing.T) {
 	f := newFixture(t)
 	wantStatus(t, f.do(f.admin, "PATCH", settingsPath, map[string]any{"defaultLevel": "internal"},
 		"Content-Type", "application/merge-patch+json", "If-Match", "*"), 200, "")
-	f.create("web", map[string]any{"visibility": "internal"})
-	wantStatus(t, f.member("web", "user:alice", "owner"), 201, "")
-	reader := f.member("web", "user:bob", "reader")
+	f.create(t, "web", map[string]any{"visibility": "internal"})
+	wantStatus(t, f.member(t, "web", "user:alice", "owner"), 201, "")
+	reader := f.member(t, "web", "user:bob", "reader")
 	wantStatus(t, reader, 201, "")
 	// The stack's replicas learn of each other's writes from the change-log poll alone: the reader's role is a later epoch
 	// than the Owner's, so the reader's request names it (R-AUTHZ-028), whichever replica answers.

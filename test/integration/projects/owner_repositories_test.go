@@ -71,8 +71,8 @@ func wantProblem(t *testing.T, r stack.Response, status int, code string) {
 // holds repositories:write-config) is bound by none of them.
 func TestR_AUTHZ_026_AnOwnerWritesRemoteRepositoriesWithinTheRules(t *testing.T) {
 	f := ownerFixture(t)
-	f.create("web")
-	wantStatus(t, f.member("web", "user:alice", "owner"), 201, "")
+	f.create(t, "web")
+	wantStatus(t, f.member(t, "web", "user:alice", "owner"), 201, "")
 
 	repos := base + "/web/repositories"
 	// The role reaches both replicas through the change log: wait until each one answers the Owner.

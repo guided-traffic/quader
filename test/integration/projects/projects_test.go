@@ -81,7 +81,7 @@ func TestR_AUTHZ_026_ProjectLifecycleOverHTTP(t *testing.T) {
 	})
 	t.Run("R-AUTHZ-026 the list pages by key, filters by q and sorts both ways", func(t *testing.T) {
 		for _, key := range []string{"docs", "ops"} {
-			f.create(key)
+			f.create(t, key)
 		}
 		all := f.do(f.admin, "GET", base, nil)
 		wantStatus(t, all, 200, "")
@@ -123,7 +123,7 @@ func keys(r stack.Response, t *testing.T) string {
 // Q-API-2); the auditor reads every project and is refused every write.
 func TestR_AUTHZ_026_AReplaceNeedsTheCurrentIfMatch(t *testing.T) {
 	f := newFixture(t)
-	f.create("web")
+	f.create(t, "web")
 	put := map[string]any{"displayName": "Web platform", "description": ""}
 	staleTag := f.do(f.admin, "GET", base+"/web", nil).Header.Get("ETag")
 
@@ -169,13 +169,13 @@ func TestR_AUTHZ_026_AReplaceNeedsTheCurrentIfMatch(t *testing.T) {
 
 func TestR_AUTHZ_026_KeyValidationAndImmutability(t *testing.T) {
 	f := newFixture(t)
-	f.create("web")
+	f.create(t, "web")
 	for _, key := range []string{"Web", "w", "1ab", "web_app", "web.app", "-web", "web/app", "a" + strings.Repeat("b", 32)} {
 		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": key, "displayName": "X"}), 422, "invalid_key")
 	}
 	t.Run("R-AUTHZ-026 the longest key of 32 characters and the shortest of 2 are accepted", func(t *testing.T) {
-		f.create("a" + strings.Repeat("b", 31))
-		f.create("zz")
+		f.create(t, "a"+strings.Repeat("b", 31))
+		f.create(t, "zz")
 	})
 	t.Run("R-AUTHZ-026 the fields are checked", func(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"displayName": "No key"}), 422, "required")
@@ -202,10 +202,10 @@ func TestR_AUTHZ_026_KeyValidationAndImmutability(t *testing.T) {
 // (Q-AUTHZ-209: the prefix and its overlap rule went).
 func TestR_AUTHZ_026_KeysAndNamesNeedNoOverlapRule(t *testing.T) {
 	f := newFixture(t)
-	f.create("web")
-	f.create("web-app")
+	f.create(t, "web")
+	f.create(t, "web-app")
 	f.e.ServiceAccount("docs-bot")
-	f.create("docs")
+	f.create(t, "docs")
 	f.seedProjectServiceAccount("docs", "bot")
 	if n := f.e.Number("SELECT count(*) FROM principal WHERE name IN ('docs-bot', 'docs/bot')"); n != 2 {
 		t.Fatalf("%d accounts", n)
@@ -238,7 +238,7 @@ func TestR_AUTHZ_026_IdempotentCreate(t *testing.T) {
 func TestR_AUTHZ_032_EveryProjectWriteRaisesTheEpochAndAnswersIt(t *testing.T) {
 	f := newFixture(t)
 	f.e.User("carol")
-	f.create("docs")
+	f.create(t, "docs")
 	f.seedRepo("docs", "npm", "active")
 	last := f.epoch()
 	step := func(name string, r stack.Response) {
@@ -254,10 +254,10 @@ func TestR_AUTHZ_032_EveryProjectWriteRaisesTheEpochAndAnswersIt(t *testing.T) {
 	r = f.do(f.admin, "PUT", base+"/web", map[string]any{"displayName": "Web platform"}, "If-Match", `"1"`)
 	wantStatus(t, r, 200, "")
 	step("replace", r)
-	r = f.member("web", "user:carol", "owner")
+	r = f.member(t, "web", "user:carol", "owner")
 	wantStatus(t, r, 201, "")
 	step("add a member", r)
-	r = f.member("web", "user:carol", "reader")
+	r = f.member(t, "web", "user:carol", "reader")
 	wantStatus(t, r, 200, "")
 	step("change the role", r)
 	r = f.do(f.admin, "POST", base+"/docs/repositories/npm/move", map[string]any{"project": "web"})
@@ -309,10 +309,10 @@ func TestR_AUTHZ_032_EveryProjectWriteRaisesTheEpochAndAnswersIt(t *testing.T) {
 func TestR_AUTHZ_026_AMemberSeesItsOwnProjectsOnly(t *testing.T) {
 	f := newFixture(t)
 	for _, k := range []string{"web", "shop", "lab"} {
-		f.create(k)
+		f.create(t, k)
 	}
-	wantStatus(t, f.member("web", "group:web-leads", "owner"), 201, "")
-	last := f.member("lab", "user:alice", "reader")
+	wantStatus(t, f.member(t, "web", "group:web-leads", "owner"), 201, "")
+	last := f.member(t, "lab", "user:alice", "reader")
 	wantStatus(t, last, 201, "")
 	// The decision point of each replica takes the epoch of the write (R-AUTHZ-032).
 	epoch := fmt.Sprint(last.Epoch())

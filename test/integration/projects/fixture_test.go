@@ -51,9 +51,9 @@ func (f *fixture) do(person stack.Person, method, path string, body any, hdr ...
 	return f.cl.Do(person.Name, method, path, body, hdr...)
 }
 
-// create creates a project as the admin and fails the test unless it answers 201.
-func (f *fixture) create(key string, extra ...map[string]any) stack.Response {
-	f.t.Helper()
+// create creates a project as the admin and fails t, the caller's test, unless it answers 201.
+func (f *fixture) create(t testing.TB, key string, extra ...map[string]any) stack.Response {
+	t.Helper()
 	body := map[string]any{"key": key, "displayName": "Project " + key}
 	for _, m := range extra {
 		for k, v := range m {
@@ -61,14 +61,14 @@ func (f *fixture) create(key string, extra ...map[string]any) stack.Response {
 		}
 	}
 	r := f.do(f.admin, "POST", base, body)
-	wantStatus(f.t, r, 201, "")
+	wantStatus(t, r, 201, "")
 	return r
 }
 
 // wantStatus asserts the status and the code of an answer. A 422 names the
 // resource-specific code of a violation in errors[], the top-level code being
 // validation_failed (R-API-009).
-func wantStatus(t *testing.T, r stack.Response, status int, code string) {
+func wantStatus(t testing.TB, r stack.Response, status int, code string) {
 	t.Helper()
 	if status == 422 && code != "" && code != "validation_failed" && code != "idempotency_key_reused" {
 		list, _ := r.JSON(t)["errors"].([]any)
@@ -157,8 +157,8 @@ func (f *fixture) seedProjectPolicy(project, name string) {
 	f.e.Exec("INSERT INTO authz_policy (id, name, project_id) SELECT gen_random_uuid(), $1, id FROM project WHERE key = $2", project+"/"+name, project)
 }
 
-// member makes the principal a member of the project with the role, as the admin, and returns the answer.
-func (f *fixture) member(project, ref, role string) stack.Response {
-	f.t.Helper()
+// member makes the principal a member of the project with the role, as the admin, and returns the answer for t, the caller's test.
+func (f *fixture) member(t testing.TB, project, ref, role string) stack.Response {
+	t.Helper()
 	return f.do(f.admin, "PUT", base+"/"+project+"/members/"+ref, map[string]any{"role": role})
 }

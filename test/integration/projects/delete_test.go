@@ -14,11 +14,11 @@ import (
 // its member entries go with it.
 func TestR_AUTHZ_026_DeleteNeedsAnEmptyProject(t *testing.T) {
 	f := newFixture(t)
-	f.create("web")
+	f.create(t, "web")
 	f.seedRepo("web", "extra", "active")
 	f.seedRepo("web", "old", "deleting")
 	f.seedProjectServiceAccount("web", "partner")
-	wantStatus(t, f.member("web", "group:web-leads", "owner"), 201, "")
+	wantStatus(t, f.member(t, "web", "group:web-leads", "owner"), 201, "")
 	f.seedProjectPolicy("web", "read")
 
 	refused := func(why string) {
@@ -94,7 +94,7 @@ func TestR_AUTHZ_026_DeleteNeedsAnEmptyProject(t *testing.T) {
 		wantStatus(t, f.do(f.admin, "DELETE", base+"/web", nil), 404, "")
 	})
 	t.Run("R-AUTHZ-026 the key can be used again once the project is gone", func(t *testing.T) {
-		r := f.create("web")
+		r := f.create(t, "web")
 		if r.Header.Get("ETag") != `"1"` {
 			t.Errorf("ETag %s", r.Header.Get("ETag"))
 		}
@@ -108,7 +108,7 @@ func TestR_AUTHZ_026_DeleteNeedsAnEmptyProject(t *testing.T) {
 // TestR_AUTHZ_026_DeleteWithoutPolicies deletes an empty project that has none.
 func TestR_AUTHZ_026_DeleteWithoutPolicies(t *testing.T) {
 	f := newFixture(t)
-	f.create("docs")
+	f.create(t, "docs")
 	r := f.do(f.admin, "DELETE", base+"/docs", nil)
 	wantStatus(t, r, 204, "")
 	if r.Epoch() != f.epoch() || f.events("authz.policy.deleted") != 0 {

@@ -47,7 +47,7 @@ func (f *fixture) repo(project, key, artifacts, wiki string) stack.Response {
 // is audited, journaled and reaches both change areas (R-AUTHZ-036).
 func TestR_AUTHZ_033_TheLevelOfAProject(t *testing.T) {
 	f := newFixture(t)
-	created := f.create("web", map[string]any{"visibility": "public"})
+	created := f.create(t, "web", map[string]any{"visibility": "public"})
 	if got := created.JSON(t)["visibility"]; got != "public" {
 		t.Fatalf("a created project reads back %v, want public", got)
 	}
@@ -134,7 +134,7 @@ func TestR_AUTHZ_033_TheLevelOfAProject(t *testing.T) {
 		wantStatus(t, put(f.admin, "nothing", "private", "If-Match", "*"), 404, "")
 	})
 	t.Run("R-API-057 an Owner without projects:write is 403, and the level is the administrator's decision", func(t *testing.T) {
-		wantStatus(t, f.member("web", "user:alice", "owner"), 201, "")
+		wantStatus(t, f.member(t, "web", "user:alice", "owner"), 201, "")
 		wantStatus(t, put(f.alice, "web", "private", "If-Match", "*"), 403, "")
 		if f.level("web") != "public" {
 			t.Error("an Owner changed the project's level")
@@ -151,8 +151,8 @@ func TestR_AUTHZ_033_TheLevelOfAProject(t *testing.T) {
 // create, the container rules as field errors, a merge patch of one part, the move into a project of a lower level.
 func TestR_AUTHZ_033_TheLevelsOfARepository(t *testing.T) {
 	f := newFixture(t)
-	f.create("web", map[string]any{"visibility": "internal"})
-	f.create("mobile", map[string]any{"visibility": "private"})
+	f.create(t, "web", map[string]any{"visibility": "internal"})
+	f.create(t, "mobile", map[string]any{"visibility": "private"})
 
 	t.Run("R-AUTHZ-033 an absent member takes the lower of the installation's default and the project's level", func(t *testing.T) {
 		wantStatus(t, f.repo("web", "npm-a", "", ""), 201, "")
@@ -235,13 +235,13 @@ func TestR_API_056_TheInstallationsVisibilitySettings(t *testing.T) {
 	}
 	etag := get.Header.Get("ETag")
 	t.Run("R-API-056 a PATCH with the tag of the GET changes the default, and a project created afterwards takes it", func(t *testing.T) {
-		f.create("old")
+		f.create(t, "old")
 		r := patch(f.admin, map[string]any{"defaultLevel": "internal"}, "If-Match", etag)
 		wantStatus(t, r, 200, "")
 		if r.JSON(t)["defaultLevel"] != "internal" || r.Header.Get("ETag") == etag {
 			t.Errorf("the answer: %s", r.Body)
 		}
-		f.create("new")
+		f.create(t, "new")
 		if f.level("old") != "private" || f.level("new") != "internal" {
 			t.Errorf("old %s, new %s", f.level("old"), f.level("new"))
 		}
@@ -278,7 +278,7 @@ func TestR_API_056_TheInstallationsVisibilitySettings(t *testing.T) {
 // that sets a level to public is 409 public_not_allowed (R-AUTHZ-033 rule 5), and GET reports publicAvailable false.
 func TestR_AUTHZ_033_PublicNeedsAnAnonymousDoor(t *testing.T) {
 	f := newFixtureWith(t, stack.Options{NoPublic: true})
-	f.create("web")
+	f.create(t, "web")
 	wantStatus(t, f.do(f.admin, "POST", base, map[string]any{"key": "pub", "displayName": "P", "visibility": "public"}), 409, "public_not_allowed")
 	wantStatus(t, f.do(f.admin, "PUT", base+"/web/visibility", map[string]any{"level": "public"}, "If-Match", "*"), 409, "public_not_allowed")
 	wantStatus(t, f.do(f.admin, "PATCH", settingsPath, map[string]any{"defaultLevel": "public"}, "If-Match", "*", "Content-Type", "application/merge-patch+json"), 409, "public_not_allowed")
@@ -297,10 +297,10 @@ func TestR_AUTHZ_033_PublicNeedsAnAnonymousDoor(t *testing.T) {
 // TestR_AUTHZ_035_TheProjectsAnInternalUserSees: the project list and the project read decide by the level (R-AUTHZ-035 rule 8).
 func TestR_AUTHZ_035_TheProjectsAnInternalUserSees(t *testing.T) {
 	f := newFixture(t)
-	f.create("shut")
-	f.create("inner", map[string]any{"visibility": "internal"})
-	f.create("open", map[string]any{"visibility": "public"})
-	member := f.member("shut", "user:bob", "reader")
+	f.create(t, "shut")
+	f.create(t, "inner", map[string]any{"visibility": "internal"})
+	f.create(t, "open", map[string]any{"visibility": "public"})
+	member := f.member(t, "shut", "user:bob", "reader")
 	wantStatus(t, member, 201, "")
 	min := authz.HeaderMinEpoch
 	epoch := fmt.Sprint(member.Epoch())
@@ -349,8 +349,8 @@ func TestR_AUTHZ_035_TheProjectsAnInternalUserSees(t *testing.T) {
 // may choose, and none is refused; the default is never restricted; the change is audited with both sets.
 func TestR_AUTHZ_037_RestrictedLevels(t *testing.T) {
 	f := newFixture(t)
-	f.create("web", map[string]any{"visibility": "public"})
-	wantStatus(t, f.member("web", "user:alice", "owner"), 201, "")
+	f.create(t, "web", map[string]any{"visibility": "public"})
+	wantStatus(t, f.member(t, "web", "user:alice", "owner"), 201, "")
 	// The role reaches both replicas through the change log: wait until each one answers the Owner.
 	deadline := time.Now().Add(15 * time.Second)
 	for streak := 0; streak < 6; {
