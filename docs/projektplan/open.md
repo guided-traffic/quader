@@ -19,9 +19,6 @@ The session of 2026-12-10 analyses and plans the new formats only, it builds non
 
 ## 2 · Open work
 
-- **In work (a builder, 2026-12-10): what the first publish's race fix (403d7d67e) left unchecked.** A repository's delete whose claim
-  decided a name asks nothing (R-REPO-048 "Configuration changes" names neither it nor its reason); the race against the well-known
-  switch-on and the pin rules is untested; the lock order of **Switch all on** against the publish's commit step is unread.
 - **In work (a test builder, 2026-12-10): the chart tests take 350 to 420 s on the runner** (161 s locally, 115 tests, none in
   parallel, 52 s of them in `TestR_VULN_024_PromtoolRules`) and hit `go test`'s 10-minute timeout in 48603140441, which held the release.
 
@@ -34,6 +31,10 @@ The session of 2026-12-10 analyses and plans the new formats only, it builds non
   2026-12-10; `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` runs with the session's timeouts since). Shorter needs shared
   locks for the queue's coalesced jobs or an insert-only change table for suites; left until a run at R-DEB-010's reference load
   shows a need (the reference environment, #101, is parked).
+- **The first publish's 503 `shadow_check_unavailable` and its clients** (the builder of Q-REPO-530, 2026-12-10): the Go e2e helpers
+  and `ansible-galaxy` do not retry it (npm does); every e2e set waits until each replica reads a new repository, but not after a
+  PATCH of an existing virtual repository's members (`vuln_env_test.go` `ensureRepo`). Nothing failed; if a leg fails with it, wait for
+  the configuration version on every replica. The change log's epoch rows were not read against the step's locks (no deadlock seen).
 - **Measurements to repeat on a quiet host**: `TestMeasureUsedBy` (measured at load 43 to 45); `TestHeldDownloadCost` measured
   707 KiB against 704 once.
 - **Seen once, watched for a recurrence** (report again with the name and the output): F-95, one Angular unit test of 1,080
