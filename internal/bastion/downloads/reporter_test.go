@@ -104,12 +104,14 @@ func ev(i int) iface.DownloadEvent {
 	}
 }
 
+// eventually waits until cond holds. The 30 s are a guard that ends a wait for a state that never comes, not a bound of the reporter;
+// cond is a state that stays once reached, since a poller starved for longer than a flush interval misses one that passes.
 func eventually(t *testing.T, what string, cond func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	for !cond() {
 		if time.Now().After(deadline) {
-			t.Fatalf("not within 10s: %s", what)
+			t.Fatalf("not within 30s: %s", what)
 		}
 		time.Sleep(2 * time.Millisecond)
 	}

@@ -15,13 +15,16 @@ import (
 	"github.com/guided-traffic/quader/internal/config"
 )
 
-// clock is a replica's clock the test moves.
+// clock is a replica's clock the test moves. It counts its reads: every flush of the reporter reads it to ask whether the minute of the
+// served downloads has passed, so a test waits for flushes by its reads instead of sleeping.
 type clock struct {
-	mu  sync.Mutex
-	now time.Time
+	mu    sync.Mutex
+	now   time.Time
+	reads int
 }
 
-func (c *clock) Now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c.now }
+func (c *clock) Now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); c.reads++; return c.now }
+func (c *clock) Reads() int     { c.mu.Lock(); defer c.mu.Unlock(); return c.reads }
 func (c *clock) Advance(d time.Duration) {
 	c.mu.Lock()
 	c.now = c.now.Add(d)
@@ -100,7 +103,10 @@ func TestR_BAS_140_AReplicaCountsItsServedDownloadsPerContentAndReportsThemEvery
 	}
 
 	e.r.Add(hit("web/npm-all", 'c', t0.Add(10*time.Second)))
-	time.Sleep(100 * time.Millisecond) // several flushes within the replica's same minute
+	// Several flushes within the replica's same minute: when the clock has been read three more times, the two flushes before the
+	// third have ended and sent whatever they cut.
+	from := clk.Reads()
+	eventually(t, "three flushes within the same minute", func() bool { return clk.Reads() >= from+3 })
 	if n := len(withRows(e.snd.served())); n != 1 {
 		t.Fatalf("%d reports before a minute passed", n)
 	}
@@ -144,13 +150,14 @@ func TestR_BAS_140_AReportWaitsWithItsIDUntilTheMainInstallationTookIt(t *testin
 	mu.Lock()
 	fail = false
 	mu.Unlock()
-	eventually(t, "the waiting report", func() bool { return len(withRows(e.snd.served())) == 1 })
+	// The minute passed while the report waited, so the next cut is due at once: the flush after the one that sends the waiting report
+	// sends it, and "one report taken" lasts a single flush interval. The test waits for at least as many reports as it reads.
+	eventually(t, "the waiting report", func() bool { return len(withRows(e.snd.served())) >= 1 })
 	first := withRows(e.snd.served())[0]
 	if len(first.Rows) != 1 || first.Rows[0].SHA256[0] != 'a' || !first.SentAt.Equal(t0.Add(5*time.Minute)) {
 		t.Fatalf("the report sent again: %+v, want the first minute's row sent at the new time", first)
 	}
-	clk.Advance(iface.ServedEvery)
-	eventually(t, "the next cut", func() bool { return len(withRows(e.snd.served())) == 2 })
+	eventually(t, "the next cut", func() bool { return len(withRows(e.snd.served())) >= 2 })
 	if r := withRows(e.snd.served())[1]; len(r.Rows) != 1 || r.Rows[0].SHA256[0] != 'b' {
 		t.Fatalf("the next cut: %+v", r)
 	}
