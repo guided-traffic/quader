@@ -7,6 +7,7 @@ import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
+import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/list-head';
 import { Loading } from '../../shared/ui/loading';
 import { NoValue } from '../../shared/ui/no-value';
 import { TechnicalDetails } from '../../shared/technical-details';
@@ -254,7 +255,7 @@ export class DebFiles {
   protected onFilter(value: string): void {
     this.draft.set(value);
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.ask({ q: value.trim(), limit: FIRST_PAGE }), 250);
+    this.timer = setTimeout(() => this.ask({ q: value.trim(), limit: FIRST_PAGE }), SEARCH_DEBOUNCE_MS);
   }
 
   protected onArchitecture(value: string): void {

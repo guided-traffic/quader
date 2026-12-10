@@ -13,7 +13,8 @@ import { vi } from 'vitest';
 import { VulnerabilitiesApi } from '../../api/vulnerabilities-api';
 import { ApiError } from '../../api/problem';
 import { spokenText } from '../../testing/axe';
-import { expectAccessible, inProject, renderScreen, settle, text } from '../../testing/screen';
+import { expectAccessible, inProject, renderScreen, settle, steppedClock, text } from '../../testing/screen';
+import { SEARCH_DEBOUNCE_MS } from '../../shared/ui/list-head';
 import { PackageMemory } from './package-memory';
 import { PackageVersionPage } from './package-version';
 import { relationsOf } from '../../views/packages/used-by';
@@ -890,10 +891,15 @@ describe('The page of a version (R-UI-111)', () => {
       expect(rows()[1]).toContain('/usr/bin/hi');
       expect(rows()[1]).toContain('link to hello');
       const filter = r.root.querySelector<HTMLInputElement>('quader-deb-files input[type="search"]')!;
-      vi.useFakeTimers();
+      // The filter asks after the search fields' pause, not before: stepped 1 ms short, then on time.
+      const step = steppedClock(r.fixture);
       filter.value = 'changelog';
       filter.dispatchEvent(new Event('input'));
-      vi.advanceTimersByTime(300);
+      await step(SEARCH_DEBOUNCE_MS - 1);
+      expect(r.fake.contentsCalls.filter((c) => c.endsWith('?q=changelog'))).toEqual([]);
+      expect(rows()).toHaveLength(3);
+      await step(1);
+      expect(r.fake.contentsCalls.filter((c) => c.endsWith('?q=changelog'))).toHaveLength(1);
       vi.useRealTimers();
       await settle(r.fixture);
       expect(rows()).toHaveLength(1);
