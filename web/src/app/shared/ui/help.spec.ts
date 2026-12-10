@@ -1,8 +1,11 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-import { expectAccessible, settle, sleep } from '../../testing/screen';
+import { answerOf, expectAccessible, settle } from '../../testing/screen';
 import { Help } from './help';
+
+/** The moment a bubble stays after the pointer left it, unless pinned (`left()` of tooltip.ts): the test's clock steps past it. */
+const HIDE_AFTER_MS = 100;
 
 @Component({
   imports: [Help],
@@ -45,8 +48,7 @@ describe('The help sign (R-UI-267)', () => {
     sign.dispatchEvent(new Event('mouseenter'));
     await settle(fixture);
     expect(bubble()?.textContent).toContain('A read-only web interface');
-    sign.dispatchEvent(new Event('mouseleave'));
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => sign.dispatchEvent(new Event('mouseleave')), HIDE_AFTER_MS);
     expect(bubble()).toBeNull();
 
     sign.focus();
@@ -70,8 +72,7 @@ describe('The help sign (R-UI-267)', () => {
     const { fixture, root, sign } = await render();
     sign.click();
     await settle(fixture);
-    sign.dispatchEvent(new Event('mouseleave'));
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => sign.dispatchEvent(new Event('mouseleave')), HIDE_AFTER_MS);
     expect(bubble()).not.toBeNull();
     // A press on the bubble itself keeps it.
     bubble()!.dispatchEvent(new Event('pointerdown', { bubbles: true }));

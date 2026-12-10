@@ -2,8 +2,11 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, RouterLink, provideRouter } from '@angular/router';
 import { seriousViolations } from '../../testing/axe';
-import { settle, sleep } from '../../testing/screen';
+import { answerOf, settle } from '../../testing/screen';
 import { Unavailable } from './unavailable';
+
+/** The moment a bubble stays after the pointer left it, unless pinned (`left()` of tooltip.ts): the test's clock steps past it. */
+const HIDE_AFTER_MS = 100;
 
 const REASON = 'Declared in config.authz.role_bindings of the Helm configuration: remove it there.';
 
@@ -85,8 +88,7 @@ describe('An unavailable control (R-UI-270)', () => {
     act.dispatchEvent(new Event('mouseenter'));
     await settle(fixture);
     expect(bubble()?.textContent).toBe(REASON);
-    act.dispatchEvent(new Event('mouseleave'));
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => act.dispatchEvent(new Event('mouseleave')), HIDE_AFTER_MS);
     expect(bubble()).toBeNull();
 
     act.dispatchEvent(new Event('focus'));
@@ -98,8 +100,7 @@ describe('An unavailable control (R-UI-270)', () => {
 
     act.click();
     await settle(fixture);
-    act.dispatchEvent(new Event('mouseleave'));
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => act.dispatchEvent(new Event('mouseleave')), HIDE_AFTER_MS);
     expect(bubble()?.textContent).toBe(REASON);
     act.click();
     await settle(fixture);

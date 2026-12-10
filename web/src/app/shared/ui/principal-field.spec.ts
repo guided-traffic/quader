@@ -6,8 +6,8 @@ import { SearchApi } from '../../api/search-api';
 import { provideFakeApis } from '../../api/testing/fakes';
 import { FakeProjectsApi } from '../../api/testing/fakes-projects';
 import { FakeSearchApi } from '../../api/testing/fakes-search';
-import { expectAccessible, principalSearchAnswered, settle, sleep, text, typeInto, waitUntil } from '../../testing/screen';
-import { PrincipalChoice, PrincipalField, PrincipalKind, choiceFromRef, searchLocal } from './principal-field';
+import { answerOf, expectAccessible, principalSearchAnswered, settle, text, typeInto, waitUntil } from '../../testing/screen';
+import { PRINCIPAL_DEBOUNCE_MS, PrincipalChoice, PrincipalField, PrincipalKind, choiceFromRef, searchLocal } from './principal-field';
 
 @Component({
   imports: [PrincipalField],
@@ -65,8 +65,8 @@ async function render(setup: (h: Host) => void = () => undefined) {
 describe('The principal field (R-UI-150)', () => {
   it('R-UI-150 searches from the second character after a pause and lists each match with its avatar, its name and its username', async () => {
     const { fixture, root, input, options, search } = await render();
-    typeInto(root, 'Bind to', 's');
-    await sleep(fixture, 320); // longer than the pause: nothing is searched below the second character
+    // A full pause on the test's clock: nothing is searched below the second character.
+    await answerOf(fixture, () => typeInto(root, 'Bind to', 's'), PRINCIPAL_DEBOUNCE_MS);
     expect(search.requests).toHaveLength(0);
     expect(input().getAttribute('aria-expanded')).toBe('false');
 

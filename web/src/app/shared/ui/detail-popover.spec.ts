@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { renderScreen, settle, sleep, text } from '../../testing/screen';
+import { answerOf, renderScreen, settle, steppedClock, text } from '../../testing/screen';
 import { DETAIL_POPOVER_DELAY_MS, DetailPopover } from './detail-popover';
 
 /** A button with details, as a mark has them, and a link beside it to move the focus to. */
@@ -12,6 +12,9 @@ import { DETAIL_POPOVER_DELAY_MS, DetailPopover } from './detail-popover';
   `,
 })
 class Host {}
+
+/** The moment the card stays after the pointer left it and the button (`closeSoon()` of detail-popover.ts). */
+const CLOSE_AFTER_MS = 100;
 
 const card = (): Element | null => document.querySelector('[data-testid="card"]');
 const panel = (): HTMLElement | null => document.querySelector('quader-detail-popover-panel');
@@ -29,21 +32,23 @@ describe('Details on demand (R-UI-256)', () => {
     const { fixture, trigger } = await render();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(trigger.getAttribute('type')).toBe('button');
+    // The pauses are what is tested, on the test's clock.
+    const step = steppedClock(fixture);
     trigger.dispatchEvent(new MouseEvent('mouseenter'));
-    await sleep(fixture, DETAIL_POPOVER_DELAY_MS / 3);
+    await step(DETAIL_POPOVER_DELAY_MS - 1);
     // A pointer that passes over a list opens nothing.
     expect(card()).toBeNull();
-    await sleep(fixture, DETAIL_POPOVER_DELAY_MS);
+    await step(1);
     expect(text(card()!)).toBe('Checked 3 days ago');
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(trigger.getAttribute('aria-controls')).toBe(panel()!.id);
     // Hoverable (WCAG 1.4.13): from the button onto the card keeps it.
     trigger.dispatchEvent(new MouseEvent('mouseleave'));
     panel()!.parentElement!.dispatchEvent(new MouseEvent('mouseenter'));
-    await sleep(fixture, 150);
+    await step(CLOSE_AFTER_MS);
     expect(card()).not.toBeNull();
     panel()!.parentElement!.dispatchEvent(new MouseEvent('mouseleave'));
-    await sleep(fixture, 150);
+    await step(CLOSE_AFTER_MS);
     expect(card()).toBeNull();
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(trigger.hasAttribute('aria-controls')).toBe(false);
@@ -70,8 +75,7 @@ describe('Details on demand (R-UI-256)', () => {
     trigger.click();
     await settle(fixture);
     expect(card()).not.toBeNull();
-    trigger.dispatchEvent(new MouseEvent('mouseleave'));
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => trigger.dispatchEvent(new MouseEvent('mouseleave')), CLOSE_AFTER_MS);
     expect(card()).not.toBeNull();
     // A press inside the card (its Technical details) keeps it.
     panel()!.querySelector('button')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));

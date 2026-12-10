@@ -54,12 +54,6 @@ export async function settle(fixture: ComponentFixture<unknown>, rounds = 6): Pr
   }
 }
 
-/** Waits for real timers and macrotasks (file reads, hashing) that `whenStable` does not see. */
-export async function sleep(fixture: ComponentFixture<unknown>, ms = 60): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, ms));
-  await settle(fixture);
-}
-
 /**
  * Does `act` on the test's clock and waits for its answer: while the act runs the timers are the test's, and only what is due at
  * once runs, round after round, until no render is pending: the render the act scheduled, and one a later step of the answer

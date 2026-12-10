@@ -1,7 +1,10 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { settle, sleep } from '../../testing/screen';
+import { answerOf, settle } from '../../testing/screen';
 import { Tooltip } from './tooltip';
+
+/** The moment a bubble stays after the pointer left it, unless pinned (`left()` of tooltip.ts): the test's clock steps past it. */
+const HIDE_AFTER_MS = 100;
 
 @Component({
   imports: [Tooltip],
@@ -66,8 +69,7 @@ describe('Quader tooltip', () => {
     const pin = root.querySelector<HTMLButtonElement>('.pin')!;
     pin.click();
     await settle(fixture);
-    pin.dispatchEvent(new Event('mouseleave'));
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => pin.dispatchEvent(new Event('mouseleave')), HIDE_AFTER_MS);
     expect(bubble()?.textContent).toBe('Pinned by a tap');
     pin.click();
     await settle(fixture);
@@ -77,8 +79,7 @@ describe('Quader tooltip', () => {
     plain.dispatchEvent(new Event('mouseenter'));
     plain.click();
     await settle(fixture);
-    plain.dispatchEvent(new Event('mouseleave'));
-    await sleep(fixture, 150);
+    await answerOf(fixture, () => plain.dispatchEvent(new Event('mouseleave')), HIDE_AFTER_MS);
     expect(bubble()).toBeNull();
   });
 });
