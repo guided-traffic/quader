@@ -80903,7 +80903,7 @@
       </notes>
       <segment>
         <source>Vulnerabilities not scanned (no image)</source>
-        <target>Schwachstellen nicht geprüft (kein Image)</target>
+        <target>Schwachstellen ungeprüft (kein Image)</target>
       </segment>
     </unit>
     <unit id="vuln.check.summary.pending">
@@ -80930,7 +80930,7 @@
       </notes>
       <segment>
         <source>Vulnerabilities not scanned</source>
-        <target>Schwachstellen nicht geprüft</target>
+        <target>Schwachstellen ungeprüft</target>
       </segment>
     </unit>
     <unit id="vuln.grade.rule.s-image">
