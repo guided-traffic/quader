@@ -7,7 +7,7 @@ type Health struct {
 	CheckInterval       time.Duration `yaml:"check_interval" default:"5s" validate:"min=100ms"`
 	CheckTimeout        time.Duration `yaml:"check_timeout" default:"2s" validate:"min=100ms"`
 	FailureThreshold    int           `yaml:"failure_threshold" default:"2" validate:"min=1"`
-	SuccessThreshold    int           `yaml:"success_threshold" default:"1" validate:"min=1"`
+	SuccessThreshold    int           `yaml:"success_threshold" default:"1" validate:"min=1" doc:"Consecutive passes before a failing check passes again. Each pass above 1 delays the end of a failure, or of degraded, by one interval of that check (check_interval; valkey.health_check_interval for Valkey)."`
 	RequireObjectStore  bool          `yaml:"require_object_store" default:"false" doc:"True makes the object store gate readiness continuously."`
 	WatchdogTimeout     time.Duration `yaml:"watchdog_timeout" default:"2m" validate:"min=1s" doc:"Bound for the watched loops of liveness."`
 	ShutdownDrainDelay  time.Duration `yaml:"shutdown_drain_delay" default:"5s" validate:"min=0s" doc:"Must exceed the edge's endpoint removal time."`

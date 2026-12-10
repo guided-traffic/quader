@@ -2973,6 +2973,10 @@ k6 records only `2xx` and `304`:
   throughout; the circuit opens on every serving replica; the p99 of the k6 load stays below its baseline plus twice
   `valkey.command_timeout`; after the end `degraded` clears within `open_duration` plus `health_check_interval` plus 5 s.
 
+The two bounds on clearing `degraded` assume `health.success_threshold` 1, the default: the Valkey check clears after that many
+consecutive passes, one every `valkey.health_check_interval`, so each pass the threshold asks for above 1 adds one
+`health_check_interval` to them ([operations-and-observability.md](operations-and-observability.md) R-OPS-001).
+
 ## Upgrades and migrations
 
 ### R-HA-018 · Expand/contract schema migrations

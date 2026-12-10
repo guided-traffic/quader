@@ -458,7 +458,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `health.failure_threshold` `QUADER_HEALTH_FAILURE_THRESHOLD` | integer, at least 1; default `2` |  |
 | `health.require_object_store` `QUADER_HEALTH_REQUIRE_OBJECT_STORE` | boolean; default `false` | True makes the object store gate readiness continuously. |
 | `health.shutdown_drain_delay` `QUADER_HEALTH_SHUTDOWN_DRAIN_DELAY` | duration, at least 0s; default `5s` | Must exceed the edge's endpoint removal time. |
-| `health.success_threshold` `QUADER_HEALTH_SUCCESS_THRESHOLD` | integer, at least 1; default `1` |  |
+| `health.success_threshold` `QUADER_HEALTH_SUCCESS_THRESHOLD` | integer, at least 1; default `1` | Consecutive passes before a failing check passes again. Each pass above 1 delays the end of a failure, or of degraded, by one interval of that check (check\_interval; valkey.health\_check\_interval for Valkey). |
 | `health.watchdog_timeout` `QUADER_HEALTH_WATCHDOG_TIMEOUT` | duration, at least 1s; default `2m` | Bound for the watched loops of liveness. |
 
 </details>

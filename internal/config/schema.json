@@ -2658,6 +2658,7 @@
         },
         "success_threshold": {
           "default": 1,
+          "description": "Consecutive passes before a failing check passes again. Each pass above 1 delays the end of a failure, or of degraded, by one interval of that check (check_interval; valkey.health_check_interval for Valkey).",
           "minimum": 1,
           "type": "integer",
           "x-quader-env": "QUADER_HEALTH_SUCCESS_THRESHOLD"

@@ -309,7 +309,7 @@ health:
   check_interval: 5s              # default (proposed)
   check_timeout: 2s               # default (proposed)
   failure_threshold: 2            # default (proposed)
-  success_threshold: 1            # default (proposed)
+  success_threshold: 1            # default (proposed); each pass above 1 delays a recovery by one interval of the check (R-HA-057)
   require_object_store: false     # default (proposed); true = object storage gates readiness continuously (Q-OPS-2)
   watchdog_timeout: 2m            # default (proposed); bound for the watched loops of liveness (Q-OPS-1)
   shutdown_drain_delay: 5s        # default; must exceed the edge's endpoint removal time (R-HA-059, Q-HA-111)
