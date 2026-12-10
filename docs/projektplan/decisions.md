@@ -5,15 +5,25 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
-## 2026-12-10 · Terraform before the LLM registries, planned only in this session
+## 2026-12-10 · Block T is built now
+
+The owner, in the next session of the same day: "Die Einschränkung der Session vom 2026-12-10 ("nur analysieren und planen, keine
+Umsetzung") ist aufgehoben: setze jetzt Block T um." The registry is built after its plan, phase A (TF-1 to TF-5) and then phase B
+(TF-6 to TF-9) in the order of its §4; the provider and the module after theirs (TFP-1 to TFP-8), TFP-6 and TFP-7 only once the
+registry's provider and module protocols (TF-4, TF-3) have landed. "Builder sind erlaubt, höchstens vier gleichzeitig, keine
+Review-Subagents. … Feature-Builder effort high, Builder, die vor allem Tests bauen, effort xhigh. Besonderes Augenmerk auf die Tests:
+inhaltlich korrekt, sinnvoll, schnell, eine Format-Leg nach den Regeln aus CLAUDE.md" ([rules.md](rules.md#2--hard-rules), rule 10;
+[CLAUDE.md](../../CLAUDE.md), "Tests stay runnable").
+
+## 2026-12-10 · Terraform before the LLM registries, first planned only
 
 The owner: "Ich habe festgestellt, dass wir für unseren Quader noch ein Terraform Module/Provider brauchen um damit die
 provisionierung über die Pipeline laufen kann. Dafür müssen wir neben dem Provider/Module an sich aber auch die Registry dafür
 aufbauen. Das werden wir noch vor hugging face u.ä. einschieben. Wir werden uns darum als nächstes kümmern. Also vor den llm
 registries. Das wird aber bitte in dieser Session nur analysiert und geplant. In dieser Session keine Umsetzung von neuen
 Registries oder dem Terraform Part!" Block T of [FULL.md](FULL.md#t--terraform-for-provisioning-quader-before-block-l) comes
-before block L. In the session of 2026-12-10 the Terraform provider, its module, the Terraform registry and every other new
-format are analysed and planned (spec pages and plans), not built.
+before block L. That session analysed and planned the Terraform provider, its module and the Terraform registry (spec pages and
+plans) and built none of them; the entry above lifts that.
 
 His further words of the same day, each applied on the page it decides:
 

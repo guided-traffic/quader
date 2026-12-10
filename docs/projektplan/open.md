@@ -6,13 +6,13 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-The session of 2026-12-10 analyses and plans the new formats only, it builds none of them
-([decisions.md](decisions.md#2026-12-10--terraform-before-the-llm-registries-planned-only-in-this-session)).
-
-1. **Block T, Terraform for provisioning Quader**: specified and planned on 2026-12-10, not built. The registry format
-   ([plan](plans/terraform-registry-plan.md): phase A, TF-1 to TF-5, then phase B, TF-6 to TF-9) and Quader's provider and module
-   ([plan](plans/terraform-provider-plan.md): TFP-1 to TFP-8), at most four builders between them; the owner's answers of 2026-12-10 are
-   on the spec pages (Q-TF-19, Q-TFP-10 to Q-TFP-12).
+1. **Block T, Terraform for provisioning Quader**, built since 2026-12-10 ([decisions.md](decisions.md#2026-12-10--block-t-is-built-now)):
+   the registry format ([plan](plans/terraform-registry-plan.md): phase A, TF-1 to TF-5, then phase B, TF-6 to TF-9) and Quader's
+   provider and module ([plan](plans/terraform-provider-plan.md): TFP-1 to TFP-8), at most four builders between them; TFP-6 and TFP-7
+   wait for TF-4 and TF-3. The owner's answers of 2026-12-10 are on the spec pages (Q-TF-19, Q-TFP-10 to Q-TFP-12).
+   - **In work:** TF-1 (bound-host paths), TF-2 (download grant), TF-3 (the format and local modules; wires TF-1 and TF-2 once they
+     have landed), TFP-1 (the server side of a provisioning pipeline).
+   - **Next, as a slot frees:** TF-4, TFP-3, TF-5, then TFP-2, TFP-4, TFP-5, TFP-8; TFP-6 and TFP-7 after TF-4; phase B after TF-5.
 2. **Then block L**, Hugging Face first ([plan](plans/huggingface-plan.md), specified 2026-12-10, the owner's answers Q-HF-15 and
    Q-HF-16), then block B's order (generic remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page
    from its catalog page, FULL.md 🟡 then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.

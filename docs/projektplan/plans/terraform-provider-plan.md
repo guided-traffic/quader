@@ -1,11 +1,10 @@
 # Plan: Quader's Terraform provider and module
 
-> **State (2026-12-10):** open, planned; nothing built. Specified on [terraform-provider.md](../../spec/terraform-provider.md)
+> **State (2026-12-10):** in work: TFP-1 is building; nothing has landed. Specified on [terraform-provider.md](../../spec/terraform-provider.md)
 > (R-TFP-001 to R-TFP-012) and, for the pipeline chosen in the admin panel, on [ci-federation.md](../../spec/ci-federation.md)
 > (R-CI-040, R-CI-041) and [authorization.md](../../spec/authorization.md) (Q-AUTHZ-445 to Q-AUTHZ-447). The owner answered both
 > questions on 2026-12-10 ([below](#the-owners-answers)). The registry that serves the provider and the module to `terraform init` is
-> the Terraform format's work, planned beside this one in [terraform-registry-plan.md](terraform-registry-plan.md). Built after the
-> session of 2026-12-10, which plans only.
+> the Terraform format's work, planned beside this one in [terraform-registry-plan.md](terraform-registry-plan.md).
 
 Written on 2026-12-10 against `main` at `4c8c1271d`. Marks: **[V]** read in the code, `api/openapi.yaml` or a cited source that day;
 **[I]** estimated or inferred. Builder-days and seconds are [I].

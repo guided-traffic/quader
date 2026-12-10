@@ -42,9 +42,9 @@ repositories) before it counts as done.
 
 ## T · Terraform for provisioning Quader (before block L)
 
-By the owner's decision of 2026-12-10 ([decisions.md](decisions.md#2026-12-10--terraform-before-the-llm-registries-planned-only-in-this-session)):
+By the owner's decision of 2026-12-10 ([decisions.md](decisions.md#2026-12-10--block-t-is-built-now)):
 a CI pipeline provisions a Quader installation's configuration with Terraform or OpenTofu, and gets the provider and the team's
-modules from a Quader repository. Specified and planned on 2026-12-10, not built.
+modules from a Quader repository. Specified and planned on 2026-12-10 and built since that day.
 
 - 🟡 **T1 · Quader's Terraform provider and module** ([terraform-provider.md](../spec/terraform-provider.md),
   [plan](plans/terraform-provider-plan.md)): projects, repositories, members, policies and CI mappings first; signed in with a token or

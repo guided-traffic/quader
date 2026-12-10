@@ -1,8 +1,8 @@
 # Terraform registry · phase plan · base `main` at `4c8c1271d`
 
-> **State (2026-12-10):** planned, nothing built. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
+> **State (2026-12-10):** in work: TF-1, TF-2 and TF-3 are building; nothing has landed. Phase A (TF-1 to TF-5) is what the provisioning pipeline needs; phase B (TF-6 to
 > TF-9) completes the format; both go before Hugging Face (the owner, 2026-12-10). The pipeline's state lives in an `s3` bucket beside
-> Quader ([below](#8--the-owners-answers)). Built after the session of 2026-12-10, which plans only. The specification is [formats/terraform.md](../../spec/formats/terraform.md); its platform parts are
+> Quader ([below](#8--the-owners-answers)). The specification is [formats/terraform.md](../../spec/formats/terraform.md); its platform parts are
 > [endpoints.md](../../spec/endpoints.md) R-EP-021, Q-EP-100 and Q-EP-101.
 
 For the orchestrator. The owner's decision of 2026-12-10: "Ich habe festgestellt, dass wir für unseren Quader noch ein Terraform
