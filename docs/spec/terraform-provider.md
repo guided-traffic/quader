@@ -1,8 +1,9 @@
 # Terraform provider
 
 Status: specified 2026-12-10; the provider's core is built (TFP-3: R-TFP-001, R-TFP-003 to R-TFP-006, the version warning of
-R-TFP-002, the data source `quader_project` of R-TFP-010), the rest is not. The decisions Q-TFP-1 to Q-TFP-9 and Q-TFP-13 to
-Q-TFP-17 are the development agent's, Q-TFP-10 to Q-TFP-12 the owner's; the packages are in
+R-TFP-002, the data source `quader_project` of R-TFP-010) and the repositories (TFP-4: R-TFP-007, R-TFP-008, the repository data
+sources of R-TFP-010), the rest is not. The decisions Q-TFP-1 to Q-TFP-9, Q-TFP-13 to Q-TFP-17 and Q-TFP-21 to Q-TFP-24 are the
+development agent's, Q-TFP-10 to Q-TFP-12 the owner's; the packages are in
 [terraform-provider-plan.md](../projektplan/plans/terraform-provider-plan.md). The code's guide is
 [docs/developer/terraform-provider.md](../developer/terraform-provider.md). The
 pipeline that provisions with its CI token is [ci-federation.md](ci-federation.md) R-CI-040, its rights
@@ -187,9 +188,10 @@ Priority: **P1** · Covers: quader-only
 Built (TFP-3): the client wrapper `api.Do` ([api.go](../../internal/tfprovider/api.go)), which every request passes, and the shared
 rules of [rules.go](../../internal/tfprovider/rules.go) and [diag.go](../../internal/tfprovider/diag.go), used by `quader_project` and
 `quader_project_member`; unit tests `TestR_TFP_004_…` against `httptest`, the acceptance criteria in the area `tfprovider`
-(`TestR_TFP_004_ALostCreateAnswerCreatesOneProject` with a project, `TestR_TFP_004_AChangeAfterTheRefreshFailsTheApply`). The
-`timeouts` block comes with the first resource whose write answers 202 (TFP-4), and the refusal of another class's or format's block
-with the repository (TFP-4).
+(`TestR_TFP_004_ALostCreateAnswerCreatesOneProject` with a project, `TestR_TFP_004_AChangeAfterTheRefreshFailsTheApply`). TFP-4
+added the `timeouts` block of `quader_repository`, whose destroy is the one write that answers 202 (`timeouts { delete = "30m" }`),
+and the refusal at plan of another class's or format's block (`validateBlocks` in
+[repository.go](../../internal/tfprovider/repository.go)).
 
 ```mermaid
 flowchart LR
@@ -255,18 +257,32 @@ Acceptance criteria:
 ### R-TFP-007 · Repositories
 Priority: **P1** · Covers: quader-only
 
+Built (TFP-4, 2026-12-10): [repository.go](../../internal/tfprovider/repository.go) over the table
+[repository_fields.gen.go](../../internal/tfprovider/repository_fields.gen.go), which `blockgen`
+([internal/tfprovider/blockgen](../../internal/tfprovider/blockgen/main.go)) writes from `Repository` (Q-TFP-22), and its mapping in
+[fields_schema.go](../../internal/tfprovider/fields_schema.go) and [fields_map.go](../../internal/tfprovider/fields_map.go); unit
+`TestR_TFP_007_EveryFormatBlockMapsBothWays`, `TestR_TFP_007_ABlockOfAnotherClassOrFormatIsRefusedAtPlan`,
+`TestR_TFP_007_ADestroyWaitsForItsJob`, area `tfprovider` `TestR_TFP_007_LocalRemoteAndVirtual`.
+
 `quader_repository` is one resource for every format and class
 ([Q-TFP-5](#q-tfp-5--one-repository-resource-whose-format-blocks-are-generated)):
 
-- typed common attributes: `project`, `key`, `format`, `class` (the three force a new resource), `description`, `include_patterns`,
-  `exclude_patterns`, `disabled`, `visibility`, `hide_existence`, `unlisted`, `admin_notes`;
+- `project`, `key`, `format`, `class` (each forces a new resource) and the typed members of `Repository`: `description`,
+  `include_patterns`, `exclude_patterns`, `disabled`, `visibility`, `priority_member`, `hide_existence`, `unlisted`, `admin_notes`,
+  `bastions`;
 - the blocks `local`, `remote`, `virtual`, `storage`, `vulnerabilities`, `malware`, `signatures` and one block per format (`npm`,
-  `nuget`, `oci`, `deb`, `ansible`, and each later format's), generated from the members of `Repository` in `api/openapi.yaml`,
-  each with the validators of its schema;
+  `nuget`, `oci`, `deb`, `ansible`, and each later format's), all generated from the members of `Repository` in `api/openapi.yaml`,
+  each with the validators of its schema; a block of another class or format than the resource's is refused at plan;
 - a format adds its block by regenerating the provider and one row of the mapping's unit test, nothing else;
+- a member the configuration leaves out keeps the server's value and is never sent, not even as null (Q-TFP-23); an element of a
+  list of objects (`remote.extra_hosts`, `virtual.pinning.rules`) is sent whole, and a member left out of it takes its default
+  (Q-TFP-24); a member the server stores in a normal form (the upstream URL, an extra host's pattern) keeps the configuration's
+  spelling, so neither the apply nor the next plan sees a change;
+- a write's `warnings` (R-REPO-008) become warnings of the apply;
 - `confirm_shadowing`: when an update answers `409 shadowing_unconfirmed`, the diagnostic names the confirmation value; set as this
   argument, the next apply sends it (R-REPO-048);
-- destroy deletes the repository and waits for its job (R-TFP-004); `detach = true` sends `?detach`.
+- destroy deletes the repository and waits for its job within `timeouts.delete`, default 20 minutes (R-TFP-004); `detach = true`
+  sends `?detach=true`.
 
 Acceptance criteria:
 
@@ -277,16 +293,25 @@ Acceptance criteria:
 ### R-TFP-008 · Secrets are write-only
 Priority: **P1** · Covers: quader-only
 
+Built (TFP-4, 2026-12-10): [repository_secret.go](../../internal/tfprovider/repository_secret.go) and `ModifyPlan` of
+[repository.go](../../internal/tfprovider/repository.go); unit `TestR_TFP_008_TheWriteOnlyPasswordIsSentOnlyWhenItMust`, area
+`tfprovider` `TestR_TFP_008_ThePasswordIsInNoStateAndNoPlan` (the upstream receives it, a removal in the screen plans it again, a
+raised version rotates it).
+
 A secret the configuration gives is a write-only argument
 ([Q-TFP-7](#q-tfp-7--a-secret-is-a-write-only-argument-with-a-version-trigger)), never in the plan and never in the state
 ([HashiCorp](https://developer.hashicorp.com/terraform/plugin/framework/resources/write-only-arguments),
 [OpenTofu](https://opentofu.org/docs/language/ephemerality/write-only-attributes/)):
 
-- `remote.password_wo` with `remote.password_wo_version`; `remote.password_secret_ref` is a normal attribute (a reference is no
-  secret, R-REPO-033).
-- The value is sent on create, when `password_wo_version` changes and when the upstream URL changes (the server refuses `set: true`
-  then, `422 secret_value_required`); otherwise the update sends `{"set": true}`.
-- The state holds `{"set": true}` as the read shows it, so a secret removed in the screen shows as drift.
+- `remote_password_wo` with `remote_password_wo_version`, at the resource's top level
+  ([Q-TFP-21](#q-tfp-21--a-write-only-argument-sits-at-the-resources-top-level)); `remote.password_secret_ref` is a normal attribute
+  (a reference is no secret, R-REPO-033). Both set is refused at plan.
+- The value is sent on create, when `remote_password_wo_version` changes, when what receives it changes (`remote.url`,
+  `remote.extra_hosts`, `remote.forward_auth_on_redirect`, `ansible.auth_url`: the server refuses to keep a stored value then,
+  `422 secret_value_required`, Q-REPO-503) and when the read shows no stored value; otherwise nothing of it is sent, and the merge
+  patch leaves the stored value as it is.
+- The state holds `remote.password_set` as the read shows it (`{"set": true}`); with `remote_password_wo` configured it is planned
+  `true`, so a secret removed in the screen shows as drift and the next apply sends it again.
 - No resource of the first cut issues a token ([Q-TFP-8](#q-tfp-8--no-resource-of-the-first-cut-issues-a-credential)).
 
 Acceptance criteria:
@@ -315,7 +340,9 @@ Acceptance criteria:
 Priority: **P1** · Covers: quader-only
 
 Built (TFP-3) for `quader_project` ([project_data.go](../../internal/tfprovider/project_data.go): the key, display name, description,
-level and owners), read in `TestR_TFP_005_AProjectsLifeCycle`. Not built: `quader_repository`, `quader_repository_defaults` (TFP-4),
+level and owners), read in `TestR_TFP_005_AProjectsLifeCycle`; (TFP-4) for `quader_repository` and `quader_repository_defaults`
+([repository_data.go](../../internal/tfprovider/repository_data.go), the members of the resource's table, every one computed; the
+defaults' `repository` block, `suggested_key` and `registry_presets`), read in `TestR_TFP_007_LocalRemoteAndVirtual`. Not built:
 `quader_ci_issuer` (TFP-5).
 
 `quader_project` and `quader_repository` by key; `quader_ci_issuer` by name with its profile, audiences and whether it is public;
@@ -412,7 +439,7 @@ Acceptance criteria:
 |---|---|---|---|
 | Unit (`internal/tfprovider/...`) | the mapping of every attribute both ways with one row per format block; import IDs; the write-only rules; the ETag in private state; the version warning; the token's sources and scheme; the retry and epoch rules against `httptest`; the validators against the OpenAPI document | in-memory structs | 1 to 2; 0.3 measured for TFP-3's |
 | Unit (`internal/api/v1`, `internal/authz`) | the gate admits a provisioning token only on declared operations; the declaration test refuses `x-quader-ci: provisioning` on an operation of Q-AUTHZ-446's list; the bundle's capabilities | tables | under 1 |
-| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members and policies; a CI mapping; a provisioning token through `test/cistub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 13 measured for TFP-3's four tests, plus about 2 for the pinned Terraform's download (38 MB) |
+| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members and policies; a CI mapping; a provisioning token through `test/cistub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 29 measured for the six tests of TFP-3 and TFP-4 (13 the two repository tests), plus about 2 for the pinned Terraform's download (38 MB) |
 | Integration, area `ci` | R-CI-040: the save rules, the exchange with and without `admin`, the gate, the revocation, the audit actor | tokens of `test/cistub` | about 6 |
 | Nightly (`make test-tfprovider-tofu` in the latency job) | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60; 12 measured for TFP-3's |
 | Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members and policies; a CI mapping; a provisioning token through the issuer double `test/oidcstub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b |
@@ -700,6 +727,70 @@ exception is what the tests and a port-forward need.
 
 **Applied in the spec:** R-TFP-001, R-TFP-003.
 
+### Q-TFP-21 · A write-only argument sits at the resource's top level
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+Context: the plugin framework refuses a write-only attribute inside a computed nested attribute, and `remote` is computed, so that a
+block left out keeps the server's value (R-TFP-004).
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `remote_password_wo` and `remote_password_wo_version` at the top level; `remote.password_secret_ref` and `remote.password_set` stay in the block (chosen) | a secret member at the path `a.b` gives `a_b_wo` | `remote` stays computed; the generator names every secret alike | the value is not written inside the block it belongs to |
+| (b) `remote` optional and not computed | | the value in its block | a remote that takes its format's default upstream and writes no `remote` block plans the block's removal on every run |
+| (c) `remote` as a nested block | | as (b) | a block is never computed: the same removal |
+
+**Choice:** (a). **Rationale:** only (a) keeps "a member left out keeps the server's value" for the whole block; the plan-time refusal
+treats the argument as part of `remote`.
+
+**Applied in the spec:** R-TFP-008.
+
+### Q-TFP-22 · The repository's members are a generated table, mapped by one hand-written engine
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `blockgen` writes the members of `Repository` as a `[]field`; `fields_schema.go` and `fields_map.go` build the schema, the validators, the bodies, the state and the pointers from it (chosen) | the generated file is data | each rule (computed, normal forms, defaults of list elements, secrets) is written once; a format adds a row of data | the mapping is generic code, read through the table |
+| (b) Generated framework code per block | a schema and a mapping function per format | each block's code is plain to read | every rule repeated per block in generated code; a rule's fix regenerates everything |
+| (c) HashiCorp's OpenAPI code generator | the document to a provider specification to framework code | a maintained tool | no `oneOf` secret, no merge patch, no class or format block; one more tool to pin |
+
+**Choice:** (a). **Rationale:** a format's block then costs no hand-written line (Q-TFP-5), and a rule the provider learns (a normal
+form, a destination of a secret) is one entry for every block.
+
+**Applied in the spec:** R-TFP-007.
+
+### Q-TFP-23 · A member left out keeps the server's value and is never sent as null
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every member optional and computed; the plan keeps the state's value, the patch sends only what the plan changed (chosen) | | a team manages part of a repository in code and the screen keeps the rest (Q-TFP-6); defaults that depend on the format or a preset stay the server's | a member whose `null` means something (`virtual.deploy_target`, `deb.upstream_keys`, `npm.audit.provider_url`) cannot be set back to null from the code (H-3022) |
+| (b) An empty string sends null | | clears a nullable string | not generic: an empty string is a value of some members; no form for a number |
+| (c) Not computed, with the schema's defaults | | what the code says is what is stored | the provider would have to know the defaults of every format and preset; a member the code does not name is reset by every apply |
+
+**Choice:** (a).
+
+**Applied in the spec:** R-TFP-004, R-TFP-007.
+
+### Q-TFP-24 · An element of a list of objects is sent whole, its members neither computed nor kept
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+Context: the framework matches the elements of a list of the plan and of the state by position.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Members of an element optional, not computed; one left out takes the schema's default, and an answer of the default reads as left out (chosen) | `remote.extra_hosts`, `virtual.pinning.rules` | what the code says of an element is what is stored | a member set in the screen on an element the code names is reset by the next apply that changes the list |
+| (b) Computed, kept from the state's element at the same position | the framework's usual way | the screen's values stay | a host inserted before one with `send_credentials = true` takes that value: the credentials go to the new host |
+| (c) A set keyed by a member | | no positions | the framework cannot keep a set element's computed member either; the pin rules' order would be lost |
+
+**Choice:** (a). **Rationale:** (b) sends a credential to a host nobody chose.
+
+**Applied in the spec:** R-TFP-007.
+
+
 ## What this does not cover
 
 ### H-2983 · The Terraform state holds the installation's configuration
@@ -743,3 +834,20 @@ and whose answer was lost. The retry carries the old ETag and answers `412`; the
 the change is the provider's own and was applied. Nothing is lost: the next plan reads the server and shows nothing to do. Live for
 every update over an unreliable connection; a create is safe through its `Idempotency-Key`, a member's `PUT` by being idempotent, a
 delete through its `404`.
+
+### H-3021 · A stored password replaced outside Terraform is no drift
+
+Component: the write-only password of R-TFP-008. Subject: a remote repository's password replaced in the screen or through the API by
+another value. The read says only that a value is stored, so the plan shows nothing and the remote fetches with the replacement until
+the code's version is raised. A removed password, a changed URL and a changed host are drift and are corrected. Live wherever the
+provider manages a remote with `remote_password_wo`; what makes it real is a holder of `repositories:write-config` or the project's
+Owner who points the remote at an account of their choosing. What shows it: the audit event `repository.updated` of the change.
+
+### H-3022 · A nullable member cannot be cleared from the code
+
+Component: Q-TFP-23. Subject: a member whose `null` means something: `virtual.deploy_target` (null: the virtual repository takes no
+writes), `deb.upstream_keys`, `remote.source_network`, `npm.audit.provider_url`. Removing it from the code plans no change and leaves
+the stored value, so a team that removes `deploy_target` to make a virtual repository read-only still has it writable. Live for every
+repository the provider manages; what makes it real is an operator who reads the code as the configuration. The screen or the API
+clears such a member; the next plan then shows nothing, because the code does not name it.
+

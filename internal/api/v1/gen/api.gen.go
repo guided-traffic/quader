@@ -4189,6 +4189,24 @@ func (e LocalFormatName) Valid() bool {
 	}
 }
 
+// Defines values for LocalSettingsPackageOwnership.
+const (
+	LocalSettingsPackageOwnershipEnforce LocalSettingsPackageOwnership = "enforce"
+	LocalSettingsPackageOwnershipOff     LocalSettingsPackageOwnership = "off"
+)
+
+// Valid indicates whether the value is a known member of the LocalSettingsPackageOwnership enum.
+func (e LocalSettingsPackageOwnership) Valid() bool {
+	switch e {
+	case LocalSettingsPackageOwnershipEnforce:
+		return true
+	case LocalSettingsPackageOwnershipOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MaintenanceInputMode.
 const (
 	MaintenanceInputModeNormal   MaintenanceInputMode = "normal"
@@ -18679,6 +18697,24 @@ type LimitWhoUserKind string
 // is created. The create form offers these for a local repository.
 type LocalFormatName string
 
+// LocalSettings The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with
+// package names and answers `422 not_applicable` on another; `autoClaim` also needs a format with claims.
+type LocalSettings struct {
+	// AutoClaim A first publish of a name no claim of the repository covers claims the name for it (R-REPO-023).
+	AutoClaim *bool `json:"autoClaim,omitempty"`
+
+	// OwnershipDomain A shared ownership domain (R-AUTHZ-020); answers `422 not_applicable` until that is built (Q-AUTHZ-155).
+	OwnershipDomain *string `json:"ownershipDomain,omitempty"`
+
+	// PackageOwnership The first publisher of a name owns it and a later version needs an owner (`enforce`), or anyone who may publish there
+	// publishes every name (`off`, R-AUTHZ-018). Left out, the format's default, stored with the document (Q-AUTHZ-2).
+	PackageOwnership *LocalSettingsPackageOwnership `json:"packageOwnership,omitempty"`
+}
+
+// LocalSettingsPackageOwnership The first publisher of a name owns it and a later version needs an owner (`enforce`), or anyone who may publish there
+// publishes every name (`off`, R-AUTHZ-018). Left out, the format's default, stored with the document (Q-AUTHZ-2).
+type LocalSettingsPackageOwnership string
+
 // LoginOptions What the sign-in screen offers (R-AUTH-009). It names no issuer, client ID or error detail.
 type LoginOptions struct {
 	// AutoRedirect The provider ID to redirect to at once; `null` shows the buttons. `?auto_sign_in=false` on the sign-in page waives the redirect.
@@ -22405,10 +22441,13 @@ type Repository struct {
 	Key string `json:"key"`
 
 	// LastActivityAt The latest upload or download as the replicas flushed it (at most a minute late).
-	LastActivityAt *time.Time              `json:"lastActivityAt,omitempty"`
-	Layout         *string                 `json:"layout,omitempty"`
-	Lifecycle      *RepositoryLifecycle    `json:"lifecycle,omitempty"`
-	Local          *map[string]interface{} `json:"local,omitempty"`
+	LastActivityAt *time.Time           `json:"lastActivityAt,omitempty"`
+	Layout         *string              `json:"layout,omitempty"`
+	Lifecycle      *RepositoryLifecycle `json:"lifecycle,omitempty"`
+
+	// Local The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with
+	// package names and answers `422 not_applicable` on another; `autoClaim` also needs a format with claims.
+	Local *LocalSettings `json:"local,omitempty"`
 
 	// Malware The member `malware` of a repository document (R-MAL-020, R-REPO-004), on every class of every format. It only adds
 	// strictness: with the installation's switch on it changes nothing, with it off `onlyChecked: true` serves only checked

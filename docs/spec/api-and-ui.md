@@ -22636,6 +22636,21 @@ create of the service in the caller's transaction.
 `importSigningIdentity`, `createDebSigningKey`, `addAnsibleVersionSignature`. **Rationale:** the key is built where a retry happens.
 
 **Applied in the spec:** R-API-014.
+### Q-API-513 · The `local` section of a repository document is a schema of its own
+
+Status: **Decided by the development agent** on 2026-12-10 (the Terraform provider's repository resource); it stands until the owner
+objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `LocalSettings` with `packageOwnership`, `ownershipDomain`, `autoClaim` and no other member (chosen) | The OpenAPI states what `repository.LocalSettings` decodes | The document's description matches the decoder, which refuses an unknown member already; the provider's generator and the web's types read the three members | A new member is written in two places, the Go type and the schema |
+| (b) A free-form object | The description says nothing | None | A client learns the members from prose; the provider could not generate the block |
+
+**Choice:** (a). Nothing the server accepts changes: `DisallowUnknownFields` of `internal/repository/document.go` refused another member
+before. `ownershipDomain` takes at most 64 characters, the length of a repository key, since every request string has a bound
+(R-API-017).
+
+**Applied in the spec:** R-REPO-004 already lists the members; none. Code: `api/openapi.yaml` (`LocalSettings`, `Repository.local`).
 
 ### Q-API-275 · A package in a repository read in part is decided on its document
 

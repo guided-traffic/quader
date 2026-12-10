@@ -1,8 +1,9 @@
 # Terraform provider
 
 Status: the core is built (TFP-3): the provider, its client, the shared rules of every resource, `quader_project`,
-`quader_project_member` and the data source `quader_project`. The repository, the secrets, the policies and CI mappings, the module,
-the release and the marker are not built; the spec's status line says which package brings each. Requirements:
+`quader_project_member` and the data source `quader_project`; and the repositories (TFP-4): `quader_repository` with its generated
+format blocks and write-only password, the data sources `quader_repository` and `quader_repository_defaults`. The policies and CI
+mappings, the module, the release and the marker are not built; the spec's status line says which package brings each. Requirements:
 [terraform-provider.md](../spec/terraform-provider.md).
 
 ## What to have in your head first
@@ -18,7 +19,7 @@ the release and the marker are not built; the spec's status line says which pack
 ```mermaid
 flowchart LR
   tf["terraform / tofu"] -->|"protocol 6"| srv["providerserver<br/>cmd/terraform-provider-quader"]
-  srv --> res["resources and data sources<br/>project.go, member.go, project_data.go"]
+  srv --> res["resources and data sources<br/>project.go, member.go, repository.go, …"]
   res --> gen["generated client<br/>gen/client.gen.go"]
   gen --> do["api.Do<br/>token, epoch, retries"]
   do --> q["Quader management API"]
@@ -39,7 +40,48 @@ flowchart LR
 | [project.go](../../internal/tfprovider/project.go) | `quader_project`: replace with `If-Match`, then `/visibility` with the new ETag |
 | [project_data.go](../../internal/tfprovider/project_data.go) | data source `quader_project` |
 | [member.go](../../internal/tfprovider/member.go), [members.go](../../internal/tfprovider/members.go) | `quader_project_member`; the member list read once per project and run, forgotten by a write |
+| [repository.go](../../internal/tfprovider/repository.go) | `quader_repository`: the schema from the table, `validateBlocks` (another class's or format's block refused at plan), `ModifyPlan` (a secret's `_set`), create, merge-patch update, delete with its job in `timeouts.delete`, import `<project>/<key>` |
+| [repository_secret.go](../../internal/tfprovider/repository_secret.go) | when an update sends a write-only value (R-TFP-008): `secretWrite.send`, `credentialDestinations` |
+| [repository_data.go](../../internal/tfprovider/repository_data.go) | data sources `quader_repository` and `quader_repository_defaults` |
+| [fields.go](../../internal/tfprovider/fields.go), [fields_schema.go](../../internal/tfprovider/fields_schema.go), [fields_map.go](../../internal/tfprovider/fields_map.go) | the descriptor `field`; the schema and validators of a table; document to values (`valuesOf`), values to document (`documentOf`), the merge patch (`patchOf`), a problem's pointer to the attribute (`pathOf`), the server's normal forms (`normalForms`) |
+| [blockgen/main.go](../../internal/tfprovider/blockgen/main.go), [repository_fields.gen.go](../../internal/tfprovider/repository_fields.gen.go) | the generator of the repository's members and its output (below) |
 | [gen/cfg.yaml](../../internal/tfprovider/gen/cfg.yaml) | oapi-codegen with `include-operation-ids`: only the operations the provider calls (Q-TFP-15); `make generate-check` holds `client.gen.go` |
+
+## The repository's members are generated
+
+`quader_repository` is one resource for every format and class (Q-TFP-5). Its members are no hand-written code: `go generate
+./internal/tfprovider/` runs `blockgen`, which reads `Repository` of `api/openapi.yaml` and writes them as one table, `[]field`
+(Q-TFP-22). The resource and both data sources build their schema and their mapping from that table; `make generate-check` fails when
+the committed table is not the document's.
+
+```mermaid
+flowchart LR
+  doc["api/openapi.yaml<br/>Repository and its schemas"] -->|"go generate: blockgen"| tab["repository_fields.gen.go<br/>[]field"]
+  tab --> sch["fields_schema.go<br/>schema, validators"]
+  tab --> map["fields_map.go<br/>document and values, patch, pointer"]
+  sch --> res["repository.go, repository_data.go"]
+  map --> res
+```
+
+| In the document | In the provider |
+|---|---|
+| `key`, `class`, `format`, `project` | the resource's own attributes, each forcing a new resource |
+| a `readOnly` member or schema | nothing: an answer, not a setting |
+| a member named by a value of `class` | that class's block, refused at plan on another class |
+| a member whose schema is `<Member>Settings` | that format's block, refused at plan on another format |
+| string, boolean, integer, array of strings | an attribute with the schema's enum, pattern, length, bounds, count and uniqueness as validators |
+| object with properties | a nested attribute; every member optional and computed (Q-TFP-23) |
+| array of objects | a list of nested attributes whose members are neither computed nor kept from the state (Q-TFP-24) |
+| a `oneOf` with `SecretField` | `<member>_secret_ref`, `<member>_set` in the block; `<path>_wo`, `<path>_wo_version` at the top level (Q-TFP-21) |
+| an array of a string or an object with a required `name` | a list of names (`bastions`) |
+| an object without properties | nothing: free-form, named in the generated file's header (`remote.headers`) |
+
+A new format's block costs nothing by hand: the format adds its member `<format>` with `<Format>Settings` to `Repository` (which
+`TestR_ARCH_008_EveryFormatsSettingsSchemaHasItsOpenAPIMember` asks of it anyway), `go generate ./internal/tfprovider/` writes the
+block, and one row in `blockRows` of [repository_test.go](../../internal/tfprovider/repository_test.go) proves its mapping both ways. Two
+hand-kept lists stay: `normalForms` in [fields_map.go](../../internal/tfprovider/fields_map.go) for a member the server stores in a normal
+form, and `credentialDestinations` in [repository_secret.go](../../internal/tfprovider/repository_secret.go) for a member whose change makes
+the server refuse to keep a stored secret.
 
 ## How to add a resource
 
@@ -56,10 +98,10 @@ flowchart LR
 
 | Tier | Where | Run | Measured |
 |---|---|---|---|
-| Unit | [rules_test.go](../../internal/tfprovider/rules_test.go) (the shared rules against a scripted `httptest` server), [schema_test.go](../../internal/tfprovider/schema_test.go) | `go test ./internal/tfprovider/` | 0.3 s |
+| Unit | [rules_test.go](../../internal/tfprovider/rules_test.go) (the shared rules against a scripted `httptest` server), [schema_test.go](../../internal/tfprovider/schema_test.go), [repository_test.go](../../internal/tfprovider/repository_test.go) (a row per block, the write-only rule, the refusal at plan, the destroy's job) | `go test ./internal/tfprovider/` | 0.5 s |
 | Architecture | [tfprovider_test.go](../../internal/archtest/tfprovider_test.go) | `go test ./internal/archtest/` | with the whole package |
-| Integration, area `tfprovider` (shard b) | [test/integration/tfprovider](../../test/integration/tfprovider): the provider in process (`ProtoV6ProviderFactories`), the stack of `testenv`, a replica of role `api`, the pinned Terraform as `TF_ACC_TERRAFORM_PATH` | `make terraform`, then `test/integration/run.sh ./test/integration/tfprovider/` | 13 s for four tests |
-| Nightly | the same area with OpenTofu | `make test-tfprovider-tofu` | 12 s |
+| Integration, area `tfprovider` (shard b) | [test/integration/tfprovider](../../test/integration/tfprovider): the provider in process (`ProtoV6ProviderFactories`), the stack of `testenv`, a replica of role `api` (and one of role `worker` for the repository tests, whose destroy waits for its job), the pinned Terraform as `TF_ACC_TERRAFORM_PATH` | `make terraform`, then `test/integration/run.sh ./test/integration/tfprovider/` | 29 s for six tests, 13 s of them the two repository tests |
+| Nightly | the same area with OpenTofu | `make test-tfprovider-tofu` | 31 s |
 
 The area's `proxy` in [env_test.go](../../test/integration/tfprovider/env_test.go) sits between the provider and the replica: it can
 drop a connection after forwarding (a lost answer) and run a change of the "screen" before a request. It disables keep-alive: Go's

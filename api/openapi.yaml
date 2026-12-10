@@ -38202,8 +38202,7 @@ components:
             deleting or moving it. On a `private` repository it changes nothing until the level opens. Absent is `false`; `true` on
             another format answers `422 not_applicable`.
         local:
-          type: object
-          additionalProperties: true
+          $ref: "#/components/schemas/LocalSettings"
         remote:
           $ref: "#/components/schemas/RemoteSettings"
         virtual:
@@ -38251,6 +38250,26 @@ components:
             $ref: "#/components/schemas/RepositoryWarning"
         credentialCheck:
           $ref: "#/components/schemas/RepositoryCredentialCheck"
+    LocalSettings:
+      type: object
+      additionalProperties: false
+      description: |
+        The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with
+        package names and answers `422 not_applicable` on another; `autoClaim` also needs a format with claims.
+      properties:
+        packageOwnership:
+          type: string
+          enum: [enforce, "off"]
+          description: |
+            The first publisher of a name owns it and a later version needs an owner (`enforce`), or anyone who may publish there
+            publishes every name (`off`, R-AUTHZ-018). Left out, the format's default, stored with the document (Q-AUTHZ-2).
+        ownershipDomain:
+          type: string
+          maxLength: 64
+          description: A shared ownership domain (R-AUTHZ-020); answers `422 not_applicable` until that is built (Q-AUTHZ-155).
+        autoClaim:
+          type: boolean
+          description: A first publish of a name no claim of the repository covers claims the name for it (R-REPO-023).
     NpmSettings:
       type: object
       additionalProperties: false

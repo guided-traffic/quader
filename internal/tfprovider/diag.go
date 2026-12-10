@@ -74,6 +74,9 @@ func diagnose(diags *diag.Diagnostics, a answer, fields attrs) {
 			fmt.Sprintf("Quader refused to %s: the object changed since Terraform read it (current ETag %s). Nothing was changed.",
 				a.op, deref(p.CurrentEtag)))
 		return
+	case a.status == http.StatusConflict && p.Code == "shadowing_unconfirmed":
+		diags.AddError("Local packages would shadow names; confirm them with confirm_shadowing", shadowing(a))
+		return
 	case a.status == http.StatusConflict && slices.Contains(valuesCodes(), p.Code):
 		diags.AddError("Declared in the installation's Helm values",
 			fmt.Sprintf("Quader refused to %s (%s): the Helm values declare it, and what they declare is changed there, not by Terraform. %s",
@@ -93,6 +96,26 @@ func diagnose(diags *diag.Diagnostics, a answer, fields attrs) {
 		}
 		diags.AddError(summary, fmt.Sprintf("%s %s: %s (%s)", strings.TrimSpace(text), e.Pointer, e.Detail, e.Code))
 	}
+}
+
+// shadowing is the detail of a 409 shadowing_unconfirmed (R-REPO-048): the names and the confirmation that confirms exactly them,
+// as the argument confirm_shadowing of the resource takes it (R-TFP-007).
+func shadowing(a answer) string {
+	var ext struct {
+		Confirmation string   `json:"confirmation"`
+		Shadowed     []string `json:"shadowed"`
+		Unchecked    []string `json:"unchecked"`
+	}
+	_ = json.Unmarshal(a.body, &ext)
+	text := fmt.Sprintf("Quader refused to %s: in a virtual repository, local packages would serve names in front of a remote "+
+		"member or another repository's claim. Nothing was changed.", a.op)
+	if len(ext.Shadowed) > 0 {
+		text += "\nShadowed: " + strings.Join(ext.Shadowed, ", ")
+	}
+	if len(ext.Unchecked) > 0 {
+		text += "\nNot checked: " + strings.Join(ext.Unchecked, ", ")
+	}
+	return text + fmt.Sprintf("\nTo confirm exactly these names, set confirm_shadowing = %q and apply again.", ext.Confirmation)
 }
 
 // excerpt is the start of a body that is no problem, for a diagnostic.

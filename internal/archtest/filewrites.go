@@ -44,6 +44,8 @@ var FileWritesAllowed = map[string]string{
 	"internal/config/schemagen": "a generator of the repository's own files, run by make",
 	"internal/manual/pagesgen":  "a generator of the repository's own files, run by make",
 	"cmd/quader":                "the result of an import at the path the operator's flag names",
+
+	"internal/tfprovider/blockgen": "a generator of the repository's own files, run by go generate",
 }
 
 // CheckFileWrites finds every package of the binary (test doubles, whose last path element ends in "test", are none) that calls a

@@ -17398,9 +17398,7 @@ export interface components {
              *     another format answers `422 not_applicable`.
              */
             unlisted?: boolean;
-            local?: {
-                [key: string]: unknown;
-            };
+            local?: components["schemas"]["LocalSettings"];
             remote?: components["schemas"]["RemoteSettings"];
             virtual?: components["schemas"]["VirtualSettings"];
             storage?: components["schemas"]["RepositoryStorageSettings"];
@@ -17426,6 +17424,22 @@ export interface components {
             /** @description Findings of the write that did not block it; present on create, replace and update. */
             readonly warnings?: components["schemas"]["RepositoryWarning"][];
             credentialCheck?: components["schemas"]["RepositoryCredentialCheck"];
+        };
+        /**
+         * @description The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with
+         *     package names and answers `422 not_applicable` on another; `autoClaim` also needs a format with claims.
+         */
+        LocalSettings: {
+            /**
+             * @description The first publisher of a name owns it and a later version needs an owner (`enforce`), or anyone who may publish there
+             *     publishes every name (`off`, R-AUTHZ-018). Left out, the format's default, stored with the document (Q-AUTHZ-2).
+             * @enum {string}
+             */
+            packageOwnership?: "enforce" | "off";
+            /** @description A shared ownership domain (R-AUTHZ-020); answers `422 not_applicable` until that is built (Q-AUTHZ-155). */
+            ownershipDomain?: string;
+            /** @description A first publish of a name no claim of the repository covers claims the name for it (R-REPO-023). */
+            autoClaim?: boolean;
         };
         /**
          * @description The settings of the npm format, the `npm` member of a repository document (R-REPO-004). The document

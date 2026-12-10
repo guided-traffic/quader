@@ -4169,6 +4169,38 @@ handler).
 
 **Spec:** [ci-federation.md](spec/ci-federation.md) R-CI-040; [authorization.md](spec/authorization.md) R-AUTHZ-010, R-AUTHZ-014;
 [api-and-ui.md](spec/api-and-ui.md) R-API-014.
+### ADR-345 · The provider's repository resource is generated from the document and keeps its password write-only
+
+**Status:** Decided by the development agent on 2026-12-10, building the provider's repository resource
+([Q-TFP-21](spec/terraform-provider.md#q-tfp-21--a-write-only-argument-sits-at-the-resources-top-level),
+[Q-TFP-22](spec/terraform-provider.md#q-tfp-22--the-repositorys-members-are-a-generated-table-mapped-by-one-hand-written-engine),
+[Q-TFP-23](spec/terraform-provider.md#q-tfp-23--a-member-left-out-keeps-the-servers-value-and-is-never-sent-as-null),
+[Q-TFP-24](spec/terraform-provider.md#q-tfp-24--an-element-of-a-list-of-objects-is-sent-whole-its-members-neither-computed-nor-kept),
+[Q-API-513](spec/api-and-ui.md#q-api-513--the-local-section-of-a-repository-document-is-a-schema-of-its-own)).
+
+**Context.** One resource serves every format and class (R-TFP-007); 25 formats are planned, and a format's block may cost no
+hand-written line (Q-TFP-5). The upstream password may be in no state and no plan (R-TFP-008), and the server refuses a kept password
+when the place it is sent to changes (Q-REPO-503).
+
+**Decision.**
+- `internal/tfprovider/blockgen` reads `Repository` of `api/openapi.yaml` and writes `repository_fields.gen.go`, a table of `field`;
+  `go generate` and `make generate-check` keep it current. One engine (`fields_schema.go`, `fields_map.go`) builds the schema, the
+  validators, the create body, the merge patch, the state and the problem pointers from the table.
+- Every member is optional and computed; one left out keeps the server's value. Members of a list element are not computed and are sent
+  whole.
+- A `SecretField` member gives `<n>_secret_ref`, a computed `<n>_set`, and at the top level a write-only `<path>_wo` with
+  `<path>_wo_version`. The value is sent on a create, on a new version, when the stored password is gone, and when a destination of the
+  credential changes; never otherwise.
+- `local` of the OpenAPI is `LocalSettings`, the members the decoder already accepted.
+
+**Consequences.** A new format's `<Format>Settings` member appears as a block on the next `make generate`. A nullable member cannot be
+cleared from the code (H-3022). A password replaced in the screen is no drift (H-3021).
+
+**Alternatives considered.** Generated framework code per block: every rule repeated per format. HashiCorp's OpenAPI generator: no
+`oneOf` secret, merge patch or class block. The write-only argument inside `remote`: refused by the framework while `remote` is computed.
+
+**Spec:** [terraform-provider.md](spec/terraform-provider.md) R-TFP-004, R-TFP-007, R-TFP-008, R-TFP-010;
+[repositories-and-proxy.md](spec/repositories-and-proxy.md) R-REPO-004.
 
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
@@ -10797,10 +10829,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-API
 
-196 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
+197 questions on [spec/api-and-ui.md](spec/api-and-ui.md) and [spec/formats/ansible.md](spec/formats/ansible.md).
 
 <details>
-<summary>Q-API: 196 questions</summary>
+<summary>Q-API: 197 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11000,6 +11032,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-API-502](spec/api-and-ui.md#q-api-502--a-file-is-found-when-the-caller-may-list-it-never-because-it-may-fetch-it-by-its-path) | A file is found when the caller may list it, never because it may fetch it by its path | Decided by the development agent on 2026-12-06 | (a) The Files listing's decision: `ReadScopeOn` per repository, `ReadAll` whole, `ReadRows` per row with `PathsAllowed` on `KindMetadata, Listing: true` and the format's `Classify` | — |
 | [Q-API-503](spec/api-and-ui.md#q-api-503--the-file-search-needs-a-name-a-checksum-or-a-selective-glob-and-sorts-by-the-ladder-the-name-or-the-last-change) | The file search needs a name, a checksum or a selective glob, and sorts by the ladder, the name or the last change | Decided by the development agent on 2026-12-06 (plan of the file search, §2.7, §2.8) | (a) `name`, `checksum` or a glob with a literal (a whole first segment with `repository`, or 3 characters in its last segment) required; dates and the scope only narrow; `sort` `relevance` (default), `name`, `modifiedAt`, `-modifiedAt` | — |
 | [Q-API-506](spec/api-and-ui.md#q-api-506--every-create-takes-an-idempotency-key-but-the-scim-protocols-and-a-named-list-not-built-yet) | Every create takes an Idempotency-Key, but the SCIM protocol's and a named list not built yet | Decided by the development agent on 2026-12-10 in building R-CI-040 for the Terraform provider, which sends the key on every create (R-TFP-004) | (a) The eleven now, the rest on a named list with its reason, held by a test | [ADR-342](#adr-342--a-pipeline-an-administrator-chooses-provisions-with-a-fixed-bundle-of-capabilities-behind-a-declared-gate) |
+| [Q-API-513](spec/api-and-ui.md#q-api-513--the-local-section-of-a-repository-document-is-a-schema-of-its-own) | The `local` section of a repository document is a schema of its own | Decided by the development agent on 2026-12-10 (the Terraform provider's repository resource) | (a) `LocalSettings` with `packageOwnership`, `ownershipDomain`, `autoClaim` and no other member | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
 
 </details>
 
@@ -14169,7 +14202,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-REPO-500](spec/repositories-and-proxy.md#q-repo-500--a-remote-member-a-merge-cannot-read-is-left-out-not-the-whole-merge) | A remote member a merge cannot read is left out, not the whole merge | Decided by the development agent under the owner's rule of 2026-12-02 | (a) The merge names the members it left out | [ADR-325](#adr-325--a-merge-leaves-out-a-remote-member-it-cannot-read-instead-of-failing) |
 | [Q-REPO-501](spec/repositories-and-proxy.md#q-repo-501--stored-already-counts-what-the-stored-manifests-name) | Stored already counts what the stored manifests name | Decided by the development agent under the owner's rule of 2026-11-19 | (a) When every named file is stored, the format's `ProbeContent` expands them over the cache alone and every file it names must be stored too | — |
 | [Q-REPO-502](spec/repositories-and-proxy.md#q-repo-502--a-configuration-change-that-would-shadow-asks-first) | A configuration change that would shadow asks first | Decided by the development agent under Q-REPO-6's line | (a), for every such change: a configuration write, the switch-on of a well-known repository (one, or **Switch all on** once over all), and a write of claims that removes or narrows one. | [ADR-036](#adr-036--dependency-confusion-protection-through-namespace-claims-and-pin-rules) |
-| [Q-REPO-503](spec/repositories-and-proxy.md#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new) | Every writer gives an upstream secret again where it would go somewhere new | Decided by the development agent on 2026-12-09 | (a) Every writer: a kept sealed value with a changed `url`, a new `sendCredentials` host, `forwardAuthOnRedirect` switched on or a changed `ansible.authUrl` answers `422 secret_value_required` | — |
+| [Q-REPO-503](spec/repositories-and-proxy.md#q-repo-503--every-writer-gives-an-upstream-secret-again-where-it-would-go-somewhere-new) | Every writer gives an upstream secret again where it would go somewhere new | Decided by the development agent on 2026-12-09 | (a) Every writer: a kept sealed value with a changed `url`, a new `sendCredentials` host, `forwardAuthOnRedirect` switched on or a changed `ansible.authUrl` answers `422 secret_value_required` | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
 | [Q-REPO-504](spec/repositories-and-proxy.md#q-repo-504--a-change-of-ansibleauthurl-is-a-change-of-where-the-credential-goes) | A change of `ansible.authUrl` is a change of where the credential goes | Decided by the development agent on 2026-12-09 | (a) Any difference of the member counts: set, moved (host or path) or removed | — |
 | [Q-REPO-505](spec/repositories-and-proxy.md#q-repo-505--the-cache-of-a-disabled-remote-is-deleted-on-request-by-a-job-and-a-remote-that-serves-keeps-it) | The cache of a disabled remote is deleted on request, by a job, and a remote that serves keeps it | Decided by the development agent on 2026-12-09 | (a) `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cache` with `manage`, only for a remote that is disabled; `202` with the job `remote-cache-delete`, which removes every cached file in batches of 500 through the item store as `remote-cache-cleanup` does, the person as the actor of each removal, `repository.cache_deleted` for the request | — |
 | [Q-REPO-510](spec/repositories-and-proxy.md#q-repo-510--a-clients-request-pre-empts-a-background-fetch-of-the-artifact-it-asks-for) | A client's request pre-empts a background fetch of the artifact it asks for | Decided by the development agent | (b) The client pre-empts it | — |
@@ -14784,10 +14817,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TFP
 
-17 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
+21 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
 
 <details>
-<summary>Q-TFP: 17 questions</summary>
+<summary>Q-TFP: 21 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14795,7 +14828,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TFP-2](spec/terraform-provider.md#q-tfp-2--the-provider-lives-in-this-repository-and-its-module) | The provider lives in this repository and its module | Decided by the development agent on 2026-12-10 | (a) This repository, this Go module | — |
 | [Q-TFP-3](spec/terraform-provider.md#q-tfp-3--the-provider-has-quaders-version-and-warns-on-a-different-server) | The provider has Quader's version and warns on a different server | Decided by the development agent on 2026-12-10 | (a) Quader's version, a warning on a different server | — |
 | [Q-TFP-4](spec/terraform-provider.md#q-tfp-4--the-client-is-generated-from-the-openapi-document) | The client is generated from the OpenAPI document | Decided by the development agent on 2026-12-10 | (a) oapi-codegen at its pin with `client: true` | — |
-| [Q-TFP-5](spec/terraform-provider.md#q-tfp-5--one-repository-resource-whose-format-blocks-are-generated) | One repository resource whose format blocks are generated | Decided by the development agent on 2026-12-10 | (a) One resource, typed common attributes, a generated block per format | — |
+| [Q-TFP-5](spec/terraform-provider.md#q-tfp-5--one-repository-resource-whose-format-blocks-are-generated) | One repository resource whose format blocks are generated | Decided by the development agent on 2026-12-10 | (a) One resource, typed common attributes, a generated block per format | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
 | [Q-TFP-6](spec/terraform-provider.md#q-tfp-6--updates-are-merge-patches-of-what-changed-guarded-by-the-etag-of-the-last-read) | Updates are merge patches of what changed, guarded by the ETag of the last read | Decided by the development agent on 2026-12-10 | (a) Merge patch of the changed attributes, `If-Match` from private state | — |
 | [Q-TFP-7](spec/terraform-provider.md#q-tfp-7--a-secret-is-a-write-only-argument-with-a-version-trigger) | A secret is a write-only argument with a version trigger | Decided by the development agent on 2026-12-10 | (a), with `secret_ref` beside it. | — |
 | [Q-TFP-8](spec/terraform-provider.md#q-tfp-8--no-resource-of-the-first-cut-issues-a-credential) | No resource of the first cut issues a credential | Decided by the development agent on 2026-12-10 | (a) None in the first cut; later an ephemeral `quader_technical_token` for a static token | — |
@@ -14808,6 +14841,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TFP-15](spec/terraform-provider.md#q-tfp-15--the-generated-client-covers-only-the-operations-the-provider-calls) | The generated client covers only the operations the provider calls | Decided by the development agent on 2026-12-10 | (a) `include-operation-ids` in `internal/tfprovider/gen/cfg.yaml` | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
 | [Q-TFP-16](spec/terraform-provider.md#q-tfp-16--an-update-without-a-kept-etag-is-not-sent) | An update without a kept ETag is not sent | Decided by the development agent on 2026-12-10 | (a) The update fails with "No ETag in the state" and asks for a refresh | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
 | [Q-TFP-17](spec/terraform-provider.md#q-tfp-17--the-token-goes-over-https-plain-http-only-to-a-loopback-address-and-no-redirect-is-followed) | The token goes over https, plain http only to a loopback address, and no redirect is followed | Decided by the development agent on 2026-12-10 | (a) `https`; `http` only to `localhost` or a loopback address; a redirect is returned, not followed | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
+| [Q-TFP-21](spec/terraform-provider.md#q-tfp-21--a-write-only-argument-sits-at-the-resources-top-level) | A write-only argument sits at the resource's top level | Decided by the development agent on 2026-12-10 | (a) `remote_password_wo` and `remote_password_wo_version` at the top level; `remote.password_secret_ref` and `remote.password_set` stay in the block | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
+| [Q-TFP-22](spec/terraform-provider.md#q-tfp-22--the-repositorys-members-are-a-generated-table-mapped-by-one-hand-written-engine) | The repository's members are a generated table, mapped by one hand-written engine | Decided by the development agent on 2026-12-10 | (a) `blockgen` writes the members of `Repository` as a `[]field`; `fields_schema.go` and `fields_map.go` build the schema, the validators, the bodies, the state and the pointers from it | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
+| [Q-TFP-23](spec/terraform-provider.md#q-tfp-23--a-member-left-out-keeps-the-servers-value-and-is-never-sent-as-null) | A member left out keeps the server's value and is never sent as null | Decided by the development agent on 2026-12-10 | (a) Every member optional and computed; the plan keeps the state's value, the patch sends only what the plan changed | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
+| [Q-TFP-24](spec/terraform-provider.md#q-tfp-24--an-element-of-a-list-of-objects-is-sent-whole-its-members-neither-computed-nor-kept) | An element of a list of objects is sent whole, its members neither computed nor kept | Decided by the development agent on 2026-12-10 | (a) Members of an element optional, not computed; one left out takes the schema's default, and an answer of the default reads as left out | [ADR-345](#adr-345--the-providers-repository-resource-is-generated-from-the-document-and-keeps-its-password-write-only) |
 
 </details>
 

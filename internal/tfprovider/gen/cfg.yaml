@@ -21,3 +21,9 @@ output-options:
     - listProjectMembers
     - setProjectMember
     - removeProjectMember
+    # quader_repository and the data sources quader_repository and quader_repository_defaults (R-TFP-007, R-TFP-010).
+    - createProjectRepository
+    - getRepository
+    - updateRepository
+    - deleteRepository
+    - getRepositoryDefaults

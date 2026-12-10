@@ -131,7 +131,7 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
 | [web-ui.md](web-ui.md) | The Angular workspace, the local UI development profile with hot reload, the renders of every screen (`make ui-renders`), the embedded build, the budget and the UI tests |
 | [design-language.md](design-language.md) | The look of the UI: the measured colours of both schemes, what was adjusted for WCAG AA, where the values live and how to change one |
 | [ui-style-guide.md](ui-style-guide.md) | How to build and style a screen: page anatomy, lists, settings pages, forms, buttons, text, and the checklist before a commit |
-| [terraform-provider.md](terraform-provider.md) | The Terraform provider `quader` (core built): what runs where, the one door every request passes, the files, how to add a resource, the area `tfprovider` and the pinned Terraform and OpenTofu |
+| [terraform-provider.md](terraform-provider.md) | The Terraform provider `quader` (core and repositories built): what runs where, the one door every request passes, the files, the generated repository members, how to add a resource, the area `tfprovider` and the pinned Terraform and OpenTofu |
 | [manual.md](manual.md) | The documentation site under `/docs/`: the pipeline, the page, how to write and add a page, the tests |
 
 ## Core flows
@@ -255,7 +255,7 @@ quader/
 │   ├── fills/                # the downloads from upstreams (upstream-downloads.md): tracker, speed window, publisher with its sweep, store
 │   ├── mirror/               # the mirror mode of remote repositories (mirror.md): the engine (dispatch, pass, fence, window, bounds, store, metrics) beside the names of its job kinds and queue; discover/ is the leaf contract a format's remote adapter implements
 │   ├── tfprovider/           # the Terraform provider: resources, the one door of every request (api.go), the shared rules; gen/ is
-│   │                         # generated from api/openapi.yaml for the operations it calls; imports no server package (terraform-provider.md)
+│   │                         # generated from api/openapi.yaml for the operations it calls, blockgen/ writes the repository's members; imports no server package (terraform-provider.md)
 │   ├── importer/             # the import tooling (import.md): the runner, the clients of the source and of the target, the state file, the npm and NuGet formats of the importer
 │   ├── tools/coverage/       # the requirement coverage generator (docs/coverage)
 │   ├── tools/ciworkflows/    # tests of .github: no bare apt-get, step timeouts of the gating jobs, apt-install.sh against stubs, every integration package in one shard, the cluster state by one script

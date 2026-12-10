@@ -20,13 +20,46 @@ import (
 
 // Defines values for CiConditionEveryJob.
 const (
-	True CiConditionEveryJob = true
+	CiConditionEveryJobTrue CiConditionEveryJob = true
 )
 
 // Valid indicates whether the value is a known member of the CiConditionEveryJob enum.
 func (e CiConditionEveryJob) Valid() bool {
 	switch e {
-	case True:
+	case CiConditionEveryJobTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DebSettingsCompression.
+const (
+	Xz DebSettingsCompression = "xz"
+)
+
+// Valid indicates whether the value is a known member of the DebSettingsCompression enum.
+func (e DebSettingsCompression) Valid() bool {
+	switch e {
+	case Xz:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliverySettingsMode.
+const (
+	AllExceptBlocked DeliverySettingsMode = "allExceptBlocked"
+	OnlyAllowed      DeliverySettingsMode = "onlyAllowed"
+)
+
+// Valid indicates whether the value is a known member of the DeliverySettingsMode enum.
+func (e DeliverySettingsMode) Valid() bool {
+	switch e {
+	case AllExceptBlocked:
+		return true
+	case OnlyAllowed:
 		return true
 	default:
 		return false
@@ -120,6 +153,24 @@ func (e JobState) Valid() bool {
 	}
 }
 
+// Defines values for LocalSettingsPackageOwnership.
+const (
+	LocalSettingsPackageOwnershipEnforce LocalSettingsPackageOwnership = "enforce"
+	LocalSettingsPackageOwnershipOff     LocalSettingsPackageOwnership = "off"
+)
+
+// Valid indicates whether the value is a known member of the LocalSettingsPackageOwnership enum.
+func (e LocalSettingsPackageOwnership) Valid() bool {
+	switch e {
+	case LocalSettingsPackageOwnershipEnforce:
+		return true
+	case LocalSettingsPackageOwnershipOff:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MemberKind.
 const (
 	Group MemberKind = "group"
@@ -132,6 +183,126 @@ func (e MemberKind) Valid() bool {
 	case Group:
 		return true
 	case User:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MirrorSettingsDiscovery.
+const (
+	MirrorSettingsDiscoveryAuto    MirrorSettingsDiscovery = "auto"
+	MirrorSettingsDiscoveryFeed    MirrorSettingsDiscovery = "feed"
+	MirrorSettingsDiscoveryListing MirrorSettingsDiscovery = "listing"
+	MirrorSettingsDiscoveryNames   MirrorSettingsDiscovery = "names"
+)
+
+// Valid indicates whether the value is a known member of the MirrorSettingsDiscovery enum.
+func (e MirrorSettingsDiscovery) Valid() bool {
+	switch e {
+	case MirrorSettingsDiscoveryAuto:
+		return true
+	case MirrorSettingsDiscoveryFeed:
+		return true
+	case MirrorSettingsDiscoveryListing:
+		return true
+	case MirrorSettingsDiscoveryNames:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NpmSettingsAuditMode.
+const (
+	NpmSettingsAuditModeDisabled NpmSettingsAuditMode = "disabled"
+	NpmSettingsAuditModeForward  NpmSettingsAuditMode = "forward"
+	NpmSettingsAuditModeLocal    NpmSettingsAuditMode = "local"
+)
+
+// Valid indicates whether the value is a known member of the NpmSettingsAuditMode enum.
+func (e NpmSettingsAuditMode) Valid() bool {
+	switch e {
+	case NpmSettingsAuditModeDisabled:
+		return true
+	case NpmSettingsAuditModeForward:
+		return true
+	case NpmSettingsAuditModeLocal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NpmSettingsDistTagStrategy.
+const (
+	NpmSettingsDistTagStrategyHighestSemver   NpmSettingsDistTagStrategy = "highest-semver"
+	NpmSettingsDistTagStrategyMemberOrder     NpmSettingsDistTagStrategy = "member-order"
+	NpmSettingsDistTagStrategyNewestPublished NpmSettingsDistTagStrategy = "newest-published"
+)
+
+// Valid indicates whether the value is a known member of the NpmSettingsDistTagStrategy enum.
+func (e NpmSettingsDistTagStrategy) Valid() bool {
+	switch e {
+	case NpmSettingsDistTagStrategyHighestSemver:
+		return true
+	case NpmSettingsDistTagStrategyMemberOrder:
+		return true
+	case NpmSettingsDistTagStrategyNewestPublished:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NpmSettingsLatestStrategy.
+const (
+	NpmSettingsLatestStrategyHighestMemberLatest NpmSettingsLatestStrategy = "highest-member-latest"
+	NpmSettingsLatestStrategyNewestPublished     NpmSettingsLatestStrategy = "newest-published"
+)
+
+// Valid indicates whether the value is a known member of the NpmSettingsLatestStrategy enum.
+func (e NpmSettingsLatestStrategy) Valid() bool {
+	switch e {
+	case NpmSettingsLatestStrategyHighestMemberLatest:
+		return true
+	case NpmSettingsLatestStrategyNewestPublished:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NugetSettingsDeleteMode.
+const (
+	Delete NugetSettingsDeleteMode = "delete"
+	Unlist NugetSettingsDeleteMode = "unlist"
+)
+
+// Valid indicates whether the value is a known member of the NugetSettingsDeleteMode enum.
+func (e NugetSettingsDeleteMode) Valid() bool {
+	switch e {
+	case Delete:
+		return true
+	case Unlist:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NugetSettingsVulnerabilityInfo.
+const (
+	NugetSettingsVulnerabilityInfoLocal NugetSettingsVulnerabilityInfo = "local"
+	NugetSettingsVulnerabilityInfoOff   NugetSettingsVulnerabilityInfo = "off"
+)
+
+// Valid indicates whether the value is a known member of the NugetSettingsVulnerabilityInfo enum.
+func (e NugetSettingsVulnerabilityInfo) Valid() bool {
+	switch e {
+	case NugetSettingsVulnerabilityInfoLocal:
+		return true
+	case NugetSettingsVulnerabilityInfoOff:
 		return true
 	default:
 		return false
@@ -156,6 +327,225 @@ func (e ProjectRole) Valid() bool {
 	case Owner:
 		return true
 	case Reader:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoteSettingsAuthMode.
+const (
+	Basic  RemoteSettingsAuthMode = "basic"
+	Bearer RemoteSettingsAuthMode = "bearer"
+	None   RemoteSettingsAuthMode = "none"
+)
+
+// Valid indicates whether the value is a known member of the RemoteSettingsAuthMode enum.
+func (e RemoteSettingsAuthMode) Valid() bool {
+	switch e {
+	case Basic:
+		return true
+	case Bearer:
+		return true
+	case None:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoteSettingsAvailabilityMode.
+const (
+	Offline RemoteSettingsAvailabilityMode = "offline"
+	Online  RemoteSettingsAvailabilityMode = "online"
+)
+
+// Valid indicates whether the value is a known member of the RemoteSettingsAvailabilityMode enum.
+func (e RemoteSettingsAvailabilityMode) Valid() bool {
+	switch e {
+	case Offline:
+		return true
+	case Online:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoteSettingsCacheFillAction.
+const (
+	Deploy RemoteSettingsCacheFillAction = "deploy"
+	Read   RemoteSettingsCacheFillAction = "read"
+)
+
+// Valid indicates whether the value is a known member of the RemoteSettingsCacheFillAction enum.
+func (e RemoteSettingsCacheFillAction) Valid() bool {
+	switch e {
+	case Deploy:
+		return true
+	case Read:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoteSettingsIntegrityChecksumPolicy.
+const (
+	Ignore            RemoteSettingsIntegrityChecksumPolicy = "ignore"
+	PassThrough       RemoteSettingsIntegrityChecksumPolicy = "pass-through"
+	Require           RemoteSettingsIntegrityChecksumPolicy = "require"
+	VerifyIfAvailable RemoteSettingsIntegrityChecksumPolicy = "verify-if-available"
+)
+
+// Valid indicates whether the value is a known member of the RemoteSettingsIntegrityChecksumPolicy enum.
+func (e RemoteSettingsIntegrityChecksumPolicy) Valid() bool {
+	switch e {
+	case Ignore:
+		return true
+	case PassThrough:
+		return true
+	case Require:
+		return true
+	case VerifyIfAvailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoteSettingsMode.
+const (
+	Mirror      RemoteSettingsMode = "mirror"
+	PullThrough RemoteSettingsMode = "pullThrough"
+)
+
+// Valid indicates whether the value is a known member of the RemoteSettingsMode enum.
+func (e RemoteSettingsMode) Valid() bool {
+	switch e {
+	case Mirror:
+		return true
+	case PullThrough:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RemoteSettingsOutboundProxyMode.
+const (
+	Default RemoteSettingsOutboundProxyMode = "default"
+	Direct  RemoteSettingsOutboundProxyMode = "direct"
+	Named   RemoteSettingsOutboundProxyMode = "named"
+)
+
+// Valid indicates whether the value is a known member of the RemoteSettingsOutboundProxyMode enum.
+func (e RemoteSettingsOutboundProxyMode) Valid() bool {
+	switch e {
+	case Default:
+		return true
+	case Direct:
+		return true
+	case Named:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RepositoryClass.
+const (
+	RepositoryClassLocal   RepositoryClass = "local"
+	RepositoryClassRemote  RepositoryClass = "remote"
+	RepositoryClassVirtual RepositoryClass = "virtual"
+)
+
+// Valid indicates whether the value is a known member of the RepositoryClass enum.
+func (e RepositoryClass) Valid() bool {
+	switch e {
+	case RepositoryClassLocal:
+		return true
+	case RepositoryClassRemote:
+		return true
+	case RepositoryClassVirtual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RepositoryHideExistence.
+const (
+	RepositoryHideExistenceFalse   RepositoryHideExistence = "false"
+	RepositoryHideExistenceInherit RepositoryHideExistence = "inherit"
+	RepositoryHideExistenceTrue    RepositoryHideExistence = "true"
+)
+
+// Valid indicates whether the value is a known member of the RepositoryHideExistence enum.
+func (e RepositoryHideExistence) Valid() bool {
+	switch e {
+	case RepositoryHideExistenceFalse:
+		return true
+	case RepositoryHideExistenceInherit:
+		return true
+	case RepositoryHideExistenceTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RepositoryLifecycle.
+const (
+	Active   RepositoryLifecycle = "active"
+	Deleting RepositoryLifecycle = "deleting"
+)
+
+// Valid indicates whether the value is a known member of the RepositoryLifecycle enum.
+func (e RepositoryLifecycle) Valid() bool {
+	switch e {
+	case Active:
+		return true
+	case Deleting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RepositoryConsumerViewClass.
+const (
+	RepositoryConsumerViewClassLocal   RepositoryConsumerViewClass = "local"
+	RepositoryConsumerViewClassRemote  RepositoryConsumerViewClass = "remote"
+	RepositoryConsumerViewClassVirtual RepositoryConsumerViewClass = "virtual"
+)
+
+// Valid indicates whether the value is a known member of the RepositoryConsumerViewClass enum.
+func (e RepositoryConsumerViewClass) Valid() bool {
+	switch e {
+	case RepositoryConsumerViewClassLocal:
+		return true
+	case RepositoryConsumerViewClassRemote:
+		return true
+	case RepositoryConsumerViewClassVirtual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RepositoryCredentialCheckState.
+const (
+	Resolved   RepositoryCredentialCheckState = "resolved"
+	Unresolved RepositoryCredentialCheckState = "unresolved"
+)
+
+// Valid indicates whether the value is a known member of the RepositoryCredentialCheckState enum.
+func (e RepositoryCredentialCheckState) Valid() bool {
+	switch e {
+	case Resolved:
+		return true
+	case Unresolved:
 		return true
 	default:
 		return false
@@ -198,6 +588,60 @@ func (e RepositoryReferenceKind) Valid() bool {
 	}
 }
 
+// Defines values for RepositoryWarningCode.
+const (
+	ClaimOverlaps                  RepositoryWarningCode = "claim_overlaps"
+	DebUpstreamUnverified          RepositoryWarningCode = "deb_upstream_unverified"
+	DependencyConfusionUnprotected RepositoryWarningCode = "dependency_confusion_unprotected"
+	MemberInactive                 RepositoryWarningCode = "member_inactive"
+	MirrorUnbounded                RepositoryWarningCode = "mirror_unbounded"
+	NoMembers                      RepositoryWarningCode = "no_members"
+	PatternUnscopedOnly            RepositoryWarningCode = "pattern_unscoped_only"
+	PlainHttpUpstream              RepositoryWarningCode = "plain_http_upstream"
+	PublicNotAllowedLowered        RepositoryWarningCode = "public_not_allowed_lowered"
+	PublicPopulatesRemote          RepositoryWarningCode = "public_populates_remote"
+	ReservationNamesOwned          RepositoryWarningCode = "reservation_names_owned"
+	ReservationsInert              RepositoryWarningCode = "reservations_inert"
+	SourceNetworkSingleAddress     RepositoryWarningCode = "source_network_single_address"
+	UnusedCacheRemoved             RepositoryWarningCode = "unused_cache_removed"
+)
+
+// Valid indicates whether the value is a known member of the RepositoryWarningCode enum.
+func (e RepositoryWarningCode) Valid() bool {
+	switch e {
+	case ClaimOverlaps:
+		return true
+	case DebUpstreamUnverified:
+		return true
+	case DependencyConfusionUnprotected:
+		return true
+	case MemberInactive:
+		return true
+	case MirrorUnbounded:
+		return true
+	case NoMembers:
+		return true
+	case PatternUnscopedOnly:
+		return true
+	case PlainHttpUpstream:
+		return true
+	case PublicNotAllowedLowered:
+		return true
+	case PublicPopulatesRemote:
+		return true
+	case ReservationNamesOwned:
+		return true
+	case ReservationsInert:
+		return true
+	case SourceNetworkSingleAddress:
+		return true
+	case UnusedCacheRemoved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RoleName.
 const (
 	Admin           RoleName = "admin"
@@ -225,6 +669,21 @@ func (e RoleName) Valid() bool {
 	}
 }
 
+// Defines values for SecretFieldSet.
+const (
+	SecretFieldSetTrue SecretFieldSet = true
+)
+
+// Valid indicates whether the value is a known member of the SecretFieldSet enum.
+func (e SecretFieldSet) Valid() bool {
+	switch e {
+	case SecretFieldSetTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VisibilityLevel.
 const (
 	VisibilityLevelInternal VisibilityLevel = "internal"
@@ -244,6 +703,88 @@ func (e VisibilityLevel) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// Defines values for VulnerabilitySettingsMatchPublicAdvisories.
+const (
+	VulnerabilitySettingsMatchPublicAdvisoriesAlways VulnerabilitySettingsMatchPublicAdvisories = "always"
+	VulnerabilitySettingsMatchPublicAdvisoriesAuto   VulnerabilitySettingsMatchPublicAdvisories = "auto"
+	VulnerabilitySettingsMatchPublicAdvisoriesNever  VulnerabilitySettingsMatchPublicAdvisories = "never"
+)
+
+// Valid indicates whether the value is a known member of the VulnerabilitySettingsMatchPublicAdvisories enum.
+func (e VulnerabilitySettingsMatchPublicAdvisories) Valid() bool {
+	switch e {
+	case VulnerabilitySettingsMatchPublicAdvisoriesAlways:
+		return true
+	case VulnerabilitySettingsMatchPublicAdvisoriesAuto:
+		return true
+	case VulnerabilitySettingsMatchPublicAdvisoriesNever:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VulnerabilitySettingsOnMissingData.
+const (
+	Allow VulnerabilitySettingsOnMissingData = "allow"
+	Block VulnerabilitySettingsOnMissingData = "block"
+)
+
+// Valid indicates whether the value is a known member of the VulnerabilitySettingsOnMissingData enum.
+func (e VulnerabilitySettingsOnMissingData) Valid() bool {
+	switch e {
+	case Allow:
+		return true
+	case Block:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetRepositoryDefaultsParamsClass.
+const (
+	GetRepositoryDefaultsParamsClassLocal   GetRepositoryDefaultsParamsClass = "local"
+	GetRepositoryDefaultsParamsClassRemote  GetRepositoryDefaultsParamsClass = "remote"
+	GetRepositoryDefaultsParamsClassVirtual GetRepositoryDefaultsParamsClass = "virtual"
+)
+
+// Valid indicates whether the value is a known member of the GetRepositoryDefaultsParamsClass enum.
+func (e GetRepositoryDefaultsParamsClass) Valid() bool {
+	switch e {
+	case GetRepositoryDefaultsParamsClassLocal:
+		return true
+	case GetRepositoryDefaultsParamsClassRemote:
+		return true
+	case GetRepositoryDefaultsParamsClassVirtual:
+		return true
+	default:
+		return false
+	}
+}
+
+// AnsibleSettings The settings of the Ansible Galaxy format, the `ansible` member of a repository document (R-REPO-004, R-ANS-019). The document
+// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_AnsibleSettingsSchemaEqualsTheOpenAPIMember`
+// fails on any difference between the two. Every setting is for remote repositories; local and virtual repositories have no
+// settings of the format, and a setting that does not apply to the class of the repository answers 422 `not_applicable`. An
+// omitted setting takes its default.
+type AnsibleSettings struct {
+	// AuthUrl Remote repositories of a Galaxy-compatible hub behind single sign-on (R-ANS-019). The https URL (http only for a loopback
+	// address, which the service checks) of the token endpoint of the hub's identity realm, where the offline token stored in the
+	// repository's credential is exchanged for a short-lived access token. The repository needs `authMode` bearer, and the
+	// endpoint's host is the upstream's or an `extraHosts` entry with `sendCredentials`. Left out, the upstream is called with
+	// the credential as it is (a static token).
+	AuthUrl *string `json:"authUrl,omitempty"`
+
+	// ClientId Remote repositories with `authUrl` (R-ANS-019). The client id the exchange presents to the realm.
+	ClientId *string `json:"clientId,omitempty"`
+
+	// FetchDocumentation Remote repositories (R-ANS-035, R-ANS-042). Fetch the docs-blob document of a version from the upstream, by the job that
+	// follows the version document and by a client's request for the route, and keep the documentation it holds. With `false` the
+	// route answers 404 and no rows are written; a client that wants the document goes to the upstream.
+	FetchDocumentation *bool `json:"fetchDocumentation,omitempty"`
 }
 
 // CiCondition A node of a condition tree (R-CI-010): a combinator (exactly one of `all`, `any`, `not`) or a leaf (`claim` or `path`
@@ -280,6 +821,81 @@ type CiCondition struct {
 
 // CiConditionEveryJob The condition of an issuer's every-job mapping, alone: it matches every valid job of the issuer (R-CI-039).
 type CiConditionEveryJob bool
+
+// DebSettings The settings of the Debian (APT) format, the `deb` member of a repository document (R-REPO-004, R-DEB-008, R-DEB-024). The
+// document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_DebSettingsSchemaEqualsTheOpenAPIMember`
+// fails on any difference between the two. A setting that does not apply to the class of the repository answers 422
+// `not_applicable`: `architectures`, `compression`, `origin` and `label` are for local and virtual repositories, `suites` and
+// `components` for virtual ones, `upstreamKeys` and `mirror` for remote ones. An omitted setting takes its default. A change
+// of `architectures`, `compression`, `origin`, `label`, `suites` or `components` raises the `changeSeq` of every suite of the
+// repository, so the next build reflects it. The repository document reads back the read-only `upstreamKeyFingerprints` of a
+// remote's keys beside it.
+type DebSettings struct {
+	// Architectures Local and virtual. Architectures every suite's indexes are built for; a local repository adds the architectures of its stored files. `all` is not listed, since the files of that architecture are listed under every architecture of the suite.
+	Architectures *[]string `json:"architectures,omitempty"`
+
+	// Components Virtual. Components merged.
+	Components *[]string `json:"components,omitempty"`
+
+	// Compression Local and virtual. Index variants built besides gzip, which is always built.
+	Compression *[]DebSettingsCompression `json:"compression,omitempty"`
+
+	// Label Local and virtual. The `Label` field of every `Release`; the repository key while it is not set.
+	Label *string `json:"label,omitempty"`
+
+	// Mirror Remote (R-DEB-024, Q-DEB-17). What a mirror of an APT archive keeps; present in both modes and effective in mode `mirror`.
+	// A caller without `repositories:write-config` on the project cannot change it on a mirror (R-REPO-050, `422 mirror_restricted`).
+	Mirror *struct {
+		// Architectures Architectures whose `Packages` indexes and package files are kept; `all` is always kept and not listed.
+		Architectures *[]string `json:"architectures,omitempty"`
+
+		// Components Components whose indexes and package files are kept.
+		Components *[]string `json:"components,omitempty"`
+
+		// Sources Whether `Sources` indexes and source package files are kept.
+		Sources *bool `json:"sources,omitempty"`
+
+		// Suites Suites (below `dists/`) to mirror; required in mode `mirror` (`422 deb_mirror_suites_required`).
+		Suites *[]string `json:"suites,omitempty"`
+
+		// Translations Languages of `i18n/Translation-<language>` kept.
+		Translations *[]string `json:"translations,omitempty"`
+	} `json:"mirror,omitempty"`
+
+	// Origin Local and virtual. The `Origin` field of every `Release`; printable ASCII without `:`, 1 to 64 characters.
+	Origin *string `json:"origin,omitempty"`
+
+	// Suites Virtual. Suites served besides those of the local members.
+	Suites *[]string `json:"suites,omitempty"`
+
+	// UpstreamKeyFingerprints Remote, read-only. The v4 fingerprints of the certificates in `upstreamKeys`, so that an operator can compare them through a second channel (R-DEB-020).
+	UpstreamKeyFingerprints *[]string `json:"upstreamKeyFingerprints,omitempty"`
+
+	// UpstreamKeys Remote. ASCII-armored OpenPGP public keys of the upstream, one block of 1 to 32 certificates and at most 256 KiB: the
+	// remote verifies the signatures of its upstream's release documents against them (R-DEB-020). `null` leaves the remote
+	// unverified; a mirror and a member of a virtual repository need them (`422 deb_upstream_keys_required`).
+	UpstreamKeys *string `json:"upstreamKeys,omitempty"`
+}
+
+// DebSettingsCompression defines model for DebSettings.Compression.
+type DebSettingsCompression string
+
+// DeliverySettings The delivery mode and the switches of the curation of a remote repository (`remote.delivery`, remote-curation.md R-CUR-001,
+// R-CUR-020): configuration, which `repositories:write-config` and the project's Owner set. The rules themselves are written through
+// `…/delivery-rules`.
+type DeliverySettings struct {
+	// ExamineOnRequest A new request entry starts a download for examination (R-CUR-015).
+	ExamineOnRequest *bool `json:"examineOnRequest,omitempty"`
+
+	// ExaminedRetentionDays What was fetched for examination and is still not delivered is removed after these days (R-CUR-016).
+	ExaminedRetentionDays *int `json:"examinedRetentionDays,omitempty"`
+
+	// Mode Everything is delivered unless a rule blocks it, or nothing unless a rule allows it.
+	Mode *DeliverySettingsMode `json:"mode,omitempty"`
+}
+
+// DeliverySettingsMode Everything is delivered unless a rule blocks it, or nothing unless a rule allows it.
+type DeliverySettingsMode string
 
 // FieldError defines model for FieldError.
 type FieldError struct {
@@ -362,6 +978,11 @@ type JobReference struct {
 	State JobState           `json:"state"`
 }
 
+// JobReferenceEnvelope defines model for JobReferenceEnvelope.
+type JobReferenceEnvelope struct {
+	Job JobReference `json:"job"`
+}
+
 // JobState defines model for JobState.
 type JobState string
 
@@ -370,6 +991,24 @@ type JobTarget struct {
 	Key  string `json:"key"`
 	Kind string `json:"kind"`
 }
+
+// LocalSettings The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with
+// package names and answers `422 not_applicable` on another; `autoClaim` also needs a format with claims.
+type LocalSettings struct {
+	// AutoClaim A first publish of a name no claim of the repository covers claims the name for it (R-REPO-023).
+	AutoClaim *bool `json:"autoClaim,omitempty"`
+
+	// OwnershipDomain A shared ownership domain (R-AUTHZ-020); answers `422 not_applicable` until that is built (Q-AUTHZ-155).
+	OwnershipDomain *string `json:"ownershipDomain,omitempty"`
+
+	// PackageOwnership The first publisher of a name owns it and a later version needs an owner (`enforce`), or anyone who may publish there
+	// publishes every name (`off`, R-AUTHZ-018). Left out, the format's default, stored with the document (Q-AUTHZ-2).
+	PackageOwnership *LocalSettingsPackageOwnership `json:"packageOwnership,omitempty"`
+}
+
+// LocalSettingsPackageOwnership The first publisher of a name owns it and a later version needs an owner (`enforce`), or anyone who may publish there
+// publishes every name (`off`, R-AUTHZ-018). Left out, the format's default, stored with the document (Q-AUTHZ-2).
+type LocalSettingsPackageOwnership string
 
 // Member A member of a project (Q-AUTHZ-207). Only users and groups are members; a service account reaches a project through its policies.
 type Member struct {
@@ -419,6 +1058,165 @@ type MemberInput struct {
 // MemberList defines model for MemberList.
 type MemberList struct {
 	Items []Member `json:"items"`
+}
+
+// MirrorSettings The settings of the mirror mode (`remote.mirror`, R-REPO-050). Every member is returned, with its default where a
+// request omitted it; they take effect in `mode: mirror` only. An Owner without `repositories:write-config` keeps them as stored and may
+// change `paused` only (Q-REPO-142, `422 mirror_restricted`).
+type MirrorSettings struct {
+	// Concurrency Ceiling of the pass's concurrent background fetches, held below the background share of the fetch budget (R-REPO-054, R-REPO-055).
+	Concurrency *int `json:"concurrency,omitempty"`
+
+	// Discovery How the pass discovers names (R-REPO-051); `auto` tries feed, listing and names in that order.
+	Discovery *MirrorSettingsDiscovery `json:"discovery,omitempty"`
+
+	// FullPassIntervalSeconds Age of the last full pass after which the next pass is full; `0` only when an incremental pass cannot run; otherwise at least 86400 (R-REPO-051).
+	FullPassIntervalSeconds *int `json:"fullPassIntervalSeconds,omitempty"`
+
+	// Include The mirror's scope (remote-curation.md R-CUR-017): name patterns of R-AUTHZ-005, folded by the format's name rule; `[]` is
+	// everything the delivery rules deliver. A pass stores what the scope and the rules both admit.
+	Include *[]string `json:"include,omitempty"`
+
+	// IncludePrereleases Whether the pass stores prerelease versions (R-REPO-051).
+	IncludePrereleases *bool `json:"includePrereleases,omitempty"`
+
+	// IntervalSeconds From the start of one pass to the start of the next (R-REPO-053).
+	IntervalSeconds *int `json:"intervalSeconds,omitempty"`
+
+	// MaxBytes Byte bound of the repository's stored content beyond which the pass adds nothing; `null` no bound of its own
+	// (R-REPO-052). A mirror of the format's well-known upstream needs it or a scope (`include`) whose patterns each have a
+	// literal prefix (`422 mirror_unbounded`).
+	MaxBytes *int64 `json:"maxBytes,omitempty"`
+
+	// MaxVersionsPerPackage Newest versions of a package the pass stores by the format's version order; `0` all (R-REPO-051).
+	MaxVersionsPerPackage *int `json:"maxVersionsPerPackage,omitempty"`
+
+	// Paused No pass starts; a running pass stops before its next package (R-REPO-053). Pause and resume are this member.
+	Paused *bool `json:"paused,omitempty"`
+}
+
+// MirrorSettingsDiscovery How the pass discovers names (R-REPO-051); `auto` tries feed, listing and names in that order.
+type MirrorSettingsDiscovery string
+
+// NpmSettings The settings of the npm format, the `npm` member of a repository document (R-REPO-004). The document
+// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NpmSettingsSchemaEqualsTheOpenAPIMember`
+// fails on any difference between the two. A setting that does not apply to the class of the repository
+// answers 422 `not_applicable`. An omitted setting takes its default.
+type NpmSettings struct {
+	// Audit Every class (R-NPM-038, R-VULN-017). The security audit endpoint: answer from Quader's own advisory data, or
+	// forward the names this remote has fetched, and that nothing marks internal, to an advisory provider.
+	Audit *struct {
+		// MaxBodySize The largest audit body as sent, `1KiB` to `10MiB`; ten times that decompressed. Larger bodies answer 413.
+		MaxBodySize *string `json:"maxBodySize,omitempty"`
+
+		// Mode `local` answers from Quader's own advisory data and sends nothing out (every class; `503 vulnerability_data_unavailable`
+		// until the npm data is complete; answers like `disabled` while `vulnerabilities.enabled` is false). `forward` answers
+		// through the first remote that forwards (remote and virtual repositories; a local repository answers like `disabled`);
+		// `disabled` answers 501 `npm_audit_unavailable`. Left out, the audit answers from Quader's data while
+		// `vulnerabilities.enabled` is true and the OSV source is not `off`; else the mode is `forward` on remote and virtual
+		// repositories and `disabled` on local ones (Q-ARCH-341).
+		Mode *NpmSettingsAuditMode `json:"mode,omitempty"`
+
+		// ProviderURL Mode `forward` only. The https registry URL of the advisory provider, without user info, query or fragment; null is the remote's
+		// upstream URL. The provider gets the repository's sealed upstream credentials only when it is the upstream's
+		// origin or an `extraHosts` entry with `sendCredentials` (R-REPO-033), never through the URL.
+		ProviderURL *string `json:"providerURL,omitempty"`
+
+		// Timeout Mode `forward` only. The longest a forward may take, `1s` to `300s`; never longer than `server.shutdown_timeout` minus one second.
+		Timeout *string `json:"timeout,omitempty"`
+	} `json:"audit,omitempty"`
+
+	// DistTagStrategy Virtual repositories (R-NPM-031). How the other dist-tags are merged.
+	DistTagStrategy *NpmSettingsDistTagStrategy `json:"distTagStrategy,omitempty"`
+
+	// LatestGuard Local repositories (R-NPM-016). A publish under `latest` does not move `latest` backwards or onto a pre-release in front of a release; the version is stored and `latest` stays.
+	LatestGuard *bool `json:"latestGuard,omitempty"`
+
+	// LatestStrategy Virtual repositories (R-NPM-031). How `latest` is merged.
+	LatestStrategy *NpmSettingsLatestStrategy `json:"latestStrategy,omitempty"`
+
+	// ServeRemovedVersions Remote repositories (R-NPM-026, Q-REPO-494). Keep serving the cached tarball of a version the upstream no longer lists and the stored document of a package it deleted, and keep such a version in the package documents while the repository holds it. Set to false, the tarball of such a version and every version of a deleted package answer 404 and the documents leave them out (Q-NPM-35).
+	ServeRemovedVersions *bool `json:"serveRemovedVersions,omitempty"`
+}
+
+// NpmSettingsAuditMode `local` answers from Quader's own advisory data and sends nothing out (every class; `503 vulnerability_data_unavailable`
+// until the npm data is complete; answers like `disabled` while `vulnerabilities.enabled` is false). `forward` answers
+// through the first remote that forwards (remote and virtual repositories; a local repository answers like `disabled`);
+// `disabled` answers 501 `npm_audit_unavailable`. Left out, the audit answers from Quader's data while
+// `vulnerabilities.enabled` is true and the OSV source is not `off`; else the mode is `forward` on remote and virtual
+// repositories and `disabled` on local ones (Q-ARCH-341).
+type NpmSettingsAuditMode string
+
+// NpmSettingsDistTagStrategy Virtual repositories (R-NPM-031). How the other dist-tags are merged.
+type NpmSettingsDistTagStrategy string
+
+// NpmSettingsLatestStrategy Virtual repositories (R-NPM-031). How `latest` is merged.
+type NpmSettingsLatestStrategy string
+
+// NugetSettings The settings of the NuGet format, the `nuget` member of a repository document (R-REPO-004). The document
+// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NugetSettingsSchemaEqualsTheOpenAPIMember`
+// fails on any difference between the two. A setting that does not apply to the class of the repository
+// answers 422 `not_applicable`. An omitted setting takes its default.
+type NugetSettings struct {
+	// DeleteMode Local repositories (R-NUGET-007, Q-NUGET-1). What the protocol `DELETE` of a package does: `unlist` keeps the
+	// version in the flat container and downloadable, `delete` removes it and writes its tombstone. A delete through
+	// the management API, the UI or `/files/` is always a hard delete.
+	DeleteMode *NugetSettingsDeleteMode `json:"deleteMode,omitempty"`
+
+	// ForwardSearch Remote repositories (R-NUGET-016, Q-NUGET-4). Forward the search and autocomplete requests to the upstream's
+	// search resource; `false` answers from the packages the remote has cached.
+	ForwardSearch *bool `json:"forwardSearch,omitempty"`
+
+	// SymbolServerUrl Remote repositories (R-NUGET-022, Q-NUGET-178). The symbol server a debugger's request for a symbol file is
+	// passed on to, `<symbolServerUrl>/<key>`, when the cache does not hold the file; its host must be the upstream's
+	// or one of `remote.extraHosts`. No default: a remote created from nuget.org's preset stores
+	// `https://symbols.nuget.org/download/symbols`, any other asks no symbol server until it is set.
+	SymbolServerUrl *string `json:"symbolServerUrl,omitempty"`
+
+	// VulnerabilityInfo The vulnerability information of the service index (R-VULN-018): `local` lists VulnerabilityInfo/6.7.0 and serves Quader's
+	// own NuGet advisory data while that data is complete (every class; answers like `off` while `vulnerabilities.enabled` is
+	// false); `off` lists nothing. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not
+	// off, else `off`. The pass-through of the upstream's information, `upstream`, is refused until R-NUGET-023 is built.
+	VulnerabilityInfo *NugetSettingsVulnerabilityInfo `json:"vulnerabilityInfo,omitempty"`
+}
+
+// NugetSettingsDeleteMode Local repositories (R-NUGET-007, Q-NUGET-1). What the protocol `DELETE` of a package does: `unlist` keeps the
+// version in the flat container and downloadable, `delete` removes it and writes its tombstone. A delete through
+// the management API, the UI or `/files/` is always a hard delete.
+type NugetSettingsDeleteMode string
+
+// NugetSettingsVulnerabilityInfo The vulnerability information of the service index (R-VULN-018): `local` lists VulnerabilityInfo/6.7.0 and serves Quader's
+// own NuGet advisory data while that data is complete (every class; answers like `off` while `vulnerabilities.enabled` is
+// false); `off` lists nothing. Left out, the mode is `local` while `vulnerabilities.enabled` is true and the OSV source is not
+// off, else `off`. The pass-through of the upstream's information, `upstream`, is refused until R-NUGET-023 is built.
+type NugetSettingsVulnerabilityInfo string
+
+// OciSettings The settings of the OCI format, the `oci` member of a repository document (R-REPO-004, R-OCI-026). The document of the
+// format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_OciSettingsSchemaEqualsTheOpenAPIMember`
+// fails on any difference between the two. A local repository has `untaggedManifestRetentionDays` alone, a virtual one no
+// setting of the format: a setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted
+// setting takes its default.
+type OciSettings struct {
+	// Mirror Remote repositories (R-OCI-026, Q-OCI-16). Which tags a mirror of a registry keeps; present in both modes and effective in mode
+	// `mirror`. A caller without `repositories:write-config` on the project cannot change it on a mirror (R-REPO-050, Q-OCI-22).
+	Mirror *struct {
+		// ExcludeTags Tag patterns that are never mirrored.
+		ExcludeTags *[]string `json:"excludeTags,omitempty"`
+
+		// Tags Tag patterns (`*` and `?`) a tag must match to be mirrored; a pattern without a wildcard names a tag that is always kept.
+		Tags *[]string `json:"tags,omitempty"`
+	} `json:"mirror,omitempty"`
+
+	// Platforms Remote repositories (Q-OCI-223). The platforms (`os/arch` or `os/arch/variant`) of an index whose manifests the repository
+	// downloads ahead: the background download a probe of a tag starts (R-REPO-065) and a mirror's passes (R-OCI-026). Empty is
+	// every platform; left out, `linux/amd64` and `linux/arm64` (the owner, 2026-11-19).
+	Platforms *[]string `json:"platforms,omitempty"`
+
+	// UntaggedManifestRetentionDays Local repositories (R-OCI-018). Days an image that lost its last tag stays pullable by digest, counted from the later of
+	// the sweep finding it untagged and its last pull by digest; then `oci-sweep` removes it. Left out, the installation's value
+	// (`GET /api/v1/settings/oci`, 90 days until an administrator changes it). A CI repository can keep 14 days, a release
+	// repository 180.
+	UntaggedManifestRetentionDays *int `json:"untaggedManifestRetentionDays,omitempty"`
 }
 
 // PackageDocConfigCli defines model for PackageDocConfigCli.
@@ -486,6 +1284,15 @@ type PackageDocReturnValue struct {
 	Type                   *string     `json:"type,omitempty"`
 	VersionAdded           *string     `json:"versionAdded,omitempty"`
 	VersionAddedCollection *string     `json:"versionAddedCollection,omitempty"`
+}
+
+// PinRule Only the listed members are consulted for the names that `packages` selects (R-REPO-023). A
+// pattern is an exact name or a literal followed by one trailing `*` or `**`; the rule of the most
+// specific matching pattern applies. Pin rules take precedence over claims. A rule without members
+// answers `404` for its names. The members are listed in the order of the member list.
+type PinRule struct {
+	Members  []string `json:"members"`
+	Packages []string `json:"packages"`
 }
 
 // Problem RFC 9457 problem details. The extension members are `code`, `requestId`, `errors`, `currentEtag`, `job` and `references`.
@@ -636,6 +1443,447 @@ type ProjectVisibilityResult struct {
 	Project Project `json:"project"`
 }
 
+// RegistryPresetChoice defines model for RegistryPresetChoice.
+type RegistryPresetChoice struct {
+	DisplayName string               `json:"displayName"`
+	ExtraHosts  []UpstreamPresetHost `json:"extraHosts"`
+
+	// Url The upstream URL as R-REPO-024 normalizes it.
+	Url string `json:"url"`
+}
+
+// RemoteExtraHost defines model for RemoteExtraHost.
+type RemoteExtraHost struct {
+	// Pattern A host name pattern in lower case with the wildcards `*` and `?`, for example `*.nuget.org`. No port, no path.
+	Pattern string `json:"pattern"`
+
+	// SendCredentials Send the upstream credentials to hosts that match (R-REPO-033).
+	SendCredentials *bool `json:"sendCredentials,omitempty"`
+}
+
+// RemoteSettings The `remote` section of a remote repository (R-REPO-024). Every member is returned, the
+// defaults of the format applied. Omitted members of a request take their defaults. The password
+// is a secret field: it is never returned (R-REPO-033).
+type RemoteSettings struct {
+	AuthMode     *RemoteSettingsAuthMode `json:"authMode,omitempty"`
+	Availability *struct {
+		CircuitOpenSeconds *int                            `json:"circuitOpenSeconds,omitempty"`
+		FailureThreshold   *int                            `json:"failureThreshold,omitempty"`
+		Mode               *RemoteSettingsAvailabilityMode `json:"mode,omitempty"`
+	} `json:"availability,omitempty"`
+	Cache *struct {
+		MaxStaleSeconds               *int `json:"maxStaleSeconds,omitempty"`
+		MetadataRefreshTimeoutSeconds *int `json:"metadataRefreshTimeoutSeconds,omitempty"`
+
+		// MetadataTtlSeconds The format's default (npm 7200, NuGet 300).
+		MetadataTtlSeconds *int `json:"metadataTtlSeconds,omitempty"`
+
+		// NotFoundTtlSeconds The format's default (npm and NuGet 1800).
+		NotFoundTtlSeconds *int `json:"notFoundTtlSeconds,omitempty"`
+
+		// StoreArtifacts `false` is pass-through (R-REPO-044, P1) and is refused with `not_applicable` until it is built.
+		StoreArtifacts *bool `json:"storeArtifacts,omitempty"`
+
+		// UnusedRetentionHours Hours after which the task `remote-cache-cleanup` removes a cached file no client downloaded (the later of its fetch
+		// and its last download, R-REPO-046, storage.md R-STOR-045); 0, the default, keeps every cached file. The next request
+		// fetches a removed file again, but one the upstream no longer has is gone for good: a value above 0 is saved with the
+		// warning `unused_cache_removed`. The layer the image scanning reads as its database is never removed.
+		UnusedRetentionHours *int `json:"unusedRetentionHours,omitempty"`
+	} `json:"cache,omitempty"`
+	CacheFillAction *RemoteSettingsCacheFillAction `json:"cacheFillAction,omitempty"`
+
+	// ClientCertificate A named client certificate (R-REPO-034, P1). A value is refused with `not_applicable` until it is built.
+	ClientCertificate *string `json:"clientCertificate,omitempty"`
+	ConnectTimeoutMs  *int    `json:"connectTimeoutMs,omitempty"`
+
+	// Delivery The delivery mode and the switches of the curation of a remote repository (`remote.delivery`, remote-curation.md R-CUR-001,
+	// R-CUR-020): configuration, which `repositories:write-config` and the project's Owner set. The rules themselves are written through
+	// `…/delivery-rules`.
+	Delivery *DeliverySettings `json:"delivery,omitempty"`
+
+	// DownloadOnProbe A request that names exactly one version or file without fetching its content (the manifest of an OCI tag, an npm version
+	// document, a HEAD of a file) starts the download of that version's content in the background, charged to the caller's
+	// upstream budget (R-REPO-065, usage-and-limits.md R-LIM-037). `false` for an upstream that counts every request it answers.
+	DownloadOnProbe *bool `json:"downloadOnProbe,omitempty"`
+
+	// ExtraHosts Further hosts that upstream metadata or redirects may point to (R-REPO-043). The format
+	// proposes entries for its well-known upstream only.
+	ExtraHosts *[]RemoteExtraHost `json:"extraHosts,omitempty"`
+
+	// ForwardAuthOnRedirect Also send the credentials to the other origins of a redirect chain (R-REPO-039). The first
+	// request to a host that is neither the upstream nor an `extraHosts` entry with
+	// `sendCredentials` never carries them.
+	ForwardAuthOnRedirect *bool `json:"forwardAuthOnRedirect,omitempty"`
+
+	// Headers Custom request headers (R-REPO-036, P1). A non-empty list is refused with `not_applicable` until it is built.
+	Headers   *[]map[string]interface{} `json:"headers,omitempty"`
+	Integrity *struct {
+		AllowedContentTypes         *[]string `json:"allowedContentTypes,omitempty"`
+		BlockUnexpectedContentTypes *bool     `json:"blockUnexpectedContentTypes,omitempty"`
+
+		// ChecksumPolicy `require` is refused with `not_applicable` for a format whose upstream announces no digest (NuGet), and `ignore` and `pass-through` for a format that always verifies the digest its metadata announces (npm) (R-REPO-041, Q-ARCH-269, Q-NPM-79).
+		ChecksumPolicy *RemoteSettingsIntegrityChecksumPolicy `json:"checksumPolicy,omitempty"`
+	} `json:"integrity,omitempty"`
+	Limits *struct {
+		// MaxArtifactBytes `null` is the system value `proxy.max_artifact_bytes`.
+		MaxArtifactBytes     *int64 `json:"maxArtifactBytes,omitempty"`
+		MaxConcurrentFetches *int   `json:"maxConcurrentFetches,omitempty"`
+
+		// MaxMetadataBytes `null` is the system value `proxy.max_metadata_bytes`.
+		MaxMetadataBytes *int64 `json:"maxMetadataBytes,omitempty"`
+	} `json:"limits,omitempty"`
+
+	// Mirror The settings of the mirror mode (`remote.mirror`, R-REPO-050). Every member is returned, with its default where a
+	// request omitted it; they take effect in `mode: mirror` only. An Owner without `repositories:write-config` keeps them as stored and may
+	// change `paused` only (Q-REPO-142, `422 mirror_restricted`).
+	Mirror *MirrorSettings `json:"mirror,omitempty"`
+
+	// Mode `pullThrough` fetches what clients ask for; `mirror` also stores, in background passes on `worker`, what the
+	// upstream offers within the patterns and bounds (R-REPO-050). A format whose upstream cannot be discovered answers
+	// `422 not_applicable`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of
+	// another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 mirror_restricted` (Q-REPO-142).
+	Mode *RemoteSettingsMode `json:"mode,omitempty"`
+
+	// OutboundProxy `named` is refused with `not_applicable` until named proxies are built (R-REPO-037, P1).
+	OutboundProxy *struct {
+		Mode *RemoteSettingsOutboundProxyMode `json:"mode,omitempty"`
+		Name *string                          `json:"name,omitempty"`
+	} `json:"outboundProxy,omitempty"`
+
+	// Password The password, or the token with `bearer`. Needed with `bearer`; `basic` needs a username or a password. `{"set": true}`
+	// keeps a stored value only while the update leaves `url`, the `sendCredentials` hosts, `forwardAuthOnRedirect` and
+	// `ansible.authUrl` as they were: otherwise 422 `secret_value_required` at `/remote/password`, for every writer (Q-REPO-503).
+	Password      *SecretField `json:"password,omitempty"`
+	ReadTimeoutMs *int         `json:"readTimeoutMs,omitempty"`
+
+	// SourceNetwork An IPv4 or IPv6 CIDR prefix; each replica binds its upstream connections to the first of its
+	// own interface addresses inside it (Q-REPO-9). Stored as the network. A prefix that holds a
+	// single address is saved with the warning `source_network_single_address`; a value that is not
+	// a prefix is `422 invalid_source_network`.
+	SourceNetwork *string `json:"sourceNetwork,omitempty"`
+
+	// Syncs The downloads a remote repository keeps in sync (`remote.syncs`, remote-curation.md R-CUR-020, R-CUR-027): configuration, which
+	// `repositories:write-config` and the project's Owner set. The syncs themselves are set up through `…/download-syncs` by the
+	// holders of `manage`.
+	Syncs *SyncSettings `json:"syncs,omitempty"`
+
+	// Url The upstream base URL (NuGet: the service index URL): absolute `http` or `https`, without user
+	// information, a query (a lone `?` included) or a fragment (422 `invalid_upstream_url`, Q-REPO-195). Stored normalized:
+	// scheme and host in lower case, the default port removed, an empty path as `/`. Required unless the format proposes an
+	// upstream.
+	// A plain `http` URL is saved with the warning `plain_http_upstream`.
+	Url *string `json:"url,omitempty"`
+
+	// Username Sent with `basic`; ignored with `bearer`. It must not contain a colon.
+	Username *string `json:"username,omitempty"`
+}
+
+// RemoteSettingsAuthMode defines model for RemoteSettings.AuthMode.
+type RemoteSettingsAuthMode string
+
+// RemoteSettingsAvailabilityMode defines model for RemoteSettings.Availability.Mode.
+type RemoteSettingsAvailabilityMode string
+
+// RemoteSettingsCacheFillAction defines model for RemoteSettings.CacheFillAction.
+type RemoteSettingsCacheFillAction string
+
+// RemoteSettingsIntegrityChecksumPolicy `require` is refused with `not_applicable` for a format whose upstream announces no digest (NuGet), and `ignore` and `pass-through` for a format that always verifies the digest its metadata announces (npm) (R-REPO-041, Q-ARCH-269, Q-NPM-79).
+type RemoteSettingsIntegrityChecksumPolicy string
+
+// RemoteSettingsMode `pullThrough` fetches what clients ask for; `mirror` also stores, in background passes on `worker`, what the
+// upstream offers within the patterns and bounds (R-REPO-050). A format whose upstream cannot be discovered answers
+// `422 not_applicable`; a mirror of the format's well-known upstream without a bound `422 mirror_unbounded`, of
+// another upstream the warning `mirror_unbounded`; an Owner without `repositories:write-config` `422 mirror_restricted` (Q-REPO-142).
+type RemoteSettingsMode string
+
+// RemoteSettingsOutboundProxyMode defines model for RemoteSettings.OutboundProxy.Mode.
+type RemoteSettingsOutboundProxyMode string
+
+// Repository The configuration document of a repository (R-REPO-004): the body of a create, the answer of a
+// read and the base of a patch. A member that does not apply to the class or the format is absent.
+// Secret fields are never returned. `layout`, `lifecycle`, `createdAt`, `updatedAt`,
+// `lastActivityAt`, `warnings` and `credentialCheck` are read-only: a body obtained by `GET` can be sent back, and
+// they are ignored.
+type Repository struct {
+	// AdminNotes Only for holders of `repositories:read-config`.
+	AdminNotes *string `json:"adminNotes,omitempty"`
+
+	// Ansible The settings of the Ansible Galaxy format, the `ansible` member of a repository document (R-REPO-004, R-ANS-019). The document
+	// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_AnsibleSettingsSchemaEqualsTheOpenAPIMember`
+	// fails on any difference between the two. Every setting is for remote repositories; local and virtual repositories have no
+	// settings of the format, and a setting that does not apply to the class of the repository answers 422 `not_applicable`. An
+	// omitted setting takes its default.
+	Ansible *AnsibleSettings `json:"ansible,omitempty"`
+
+	// Bastions The Bastions that distribute the repository beyond the main installation's network (bastion.md R-BAS-134, Q-REPO-491), by
+	// name; empty for none. `visibility` is the main installation's level: a repository leaves the network through a Bastion only
+	// while it is named here, whatever its level. Its project's Owner, or a holder of `repositories:write-config`, chooses among
+	// the Bastions that allow the project (`GET /api/v1/projects/{projectKey}/bastions`); another name answers `422
+	// validation_failed` with `bastion_not_allowed` at `/bastions/<i>`. A Bastion added records `repository.bastion.added`, one
+	// taken off `repository.bastion.removed`, journaled (Q-BAS-521). A move to another project, and an administrator taking the
+	// project off the Bastion's list, delete the choices.
+	Bastions *RepositoryBastions `json:"bastions,omitempty"`
+
+	// Class Fixed at creation.
+	Class     RepositoryClass `json:"class"`
+	CreatedAt *time.Time      `json:"createdAt,omitempty"`
+
+	// CredentialCheck What the background check of the replica that answered found for a remote repository's credential that is read from a file: a `secretRef` of the password or the files of an account the configuration declares (R-REPO-033, R-REPO-077, Q-REPO-497). Each replica reads the files as often as its clients do (every 10 s), so the state follows a file that appears, changes or goes within that time. Present on the read of one repository by a caller who reads its configuration, once the replica has checked the configuration version read; absent for a sealed password, no credential, a disabled repository and the consumer view. The value itself is never part of it.
+	CredentialCheck *RepositoryCredentialCheck `json:"credentialCheck,omitempty"`
+
+	// Deb The settings of the Debian (APT) format, the `deb` member of a repository document (R-REPO-004, R-DEB-008, R-DEB-024). The
+	// document of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_DebSettingsSchemaEqualsTheOpenAPIMember`
+	// fails on any difference between the two. A setting that does not apply to the class of the repository answers 422
+	// `not_applicable`: `architectures`, `compression`, `origin` and `label` are for local and virtual repositories, `suites` and
+	// `components` for virtual ones, `upstreamKeys` and `mirror` for remote ones. An omitted setting takes its default. A change
+	// of `architectures`, `compression`, `origin`, `label`, `suites` or `components` raises the `changeSeq` of every suite of the
+	// repository, so the next build reflects it. The repository document reads back the read-only `upstreamKeyFingerprints` of a
+	// remote's keys beside it.
+	Deb         *DebSettings `json:"deb,omitempty"`
+	Description *string      `json:"description,omitempty"`
+	Disabled    *bool        `json:"disabled,omitempty"`
+
+	// ExcludePatterns Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).
+	ExcludePatterns *[]string `json:"excludePatterns,omitempty"`
+
+	// Format Fixed at creation; the names of `GET /api/v1/formats`.
+	Format        string                   `json:"format"`
+	HideExistence *RepositoryHideExistence `json:"hideExistence,omitempty"`
+
+	// IncludePatterns Local and virtual repositories (R-REPO-005); a remote has none and answers `422 not_applicable` (R-CUR-002).
+	IncludePatterns *[]string `json:"includePatterns,omitempty"`
+
+	// Key Fixed at creation; unique within the project (Q-REPO-212).
+	Key string `json:"key"`
+
+	// LastActivityAt The latest upload or download as the replicas flushed it (at most a minute late).
+	LastActivityAt *time.Time           `json:"lastActivityAt,omitempty"`
+	Layout         *string              `json:"layout,omitempty"`
+	Lifecycle      *RepositoryLifecycle `json:"lifecycle,omitempty"`
+
+	// Local The `local` section of a local repository (R-REPO-004): who may publish a name. Every member applies only to a format with
+	// package names and answers `422 not_applicable` on another; `autoClaim` also needs a format with claims.
+	Local *LocalSettings `json:"local,omitempty"`
+
+	// Malware The member `malware` of a repository document (R-MAL-020, R-REPO-004), on every class of every format. It only adds
+	// strictness: with the installation's switch on it changes nothing, with it off `onlyChecked: true` serves only checked
+	// artifacts from this repository, and through a virtual repository that names it or lists it. Switching it on records
+	// `repository.narrowed`; switching it off needs `repositories:write-config` or `vulnerabilities:triage` (`403
+	// malware_weakening_refused` for a project Owner). An absent member is the default.
+	Malware *RepositoryMalwareSettings `json:"malware,omitempty"`
+
+	// Npm The settings of the npm format, the `npm` member of a repository document (R-REPO-004). The document
+	// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NpmSettingsSchemaEqualsTheOpenAPIMember`
+	// fails on any difference between the two. A setting that does not apply to the class of the repository
+	// answers 422 `not_applicable`. An omitted setting takes its default.
+	Npm *NpmSettings `json:"npm,omitempty"`
+
+	// Nuget The settings of the NuGet format, the `nuget` member of a repository document (R-REPO-004). The document
+	// of the format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_NugetSettingsSchemaEqualsTheOpenAPIMember`
+	// fails on any difference between the two. A setting that does not apply to the class of the repository
+	// answers 422 `not_applicable`. An omitted setting takes its default.
+	Nuget *NugetSettings `json:"nuget,omitempty"`
+
+	// Oci The settings of the OCI format, the `oci` member of a repository document (R-REPO-004, R-OCI-026). The document of the
+	// format's JSON Schema is `settingsSchema` of `GET /api/v1/formats`; `TestR_ARCH_008_OciSettingsSchemaEqualsTheOpenAPIMember`
+	// fails on any difference between the two. A local repository has `untaggedManifestRetentionDays` alone, a virtual one no
+	// setting of the format: a setting that does not apply to the class of the repository answers 422 `not_applicable`. An omitted
+	// setting takes its default.
+	Oci            *OciSettings `json:"oci,omitempty"`
+	PriorityMember *bool        `json:"priorityMember,omitempty"`
+
+	// Project The key of the project the repository belongs to (Q-AUTHZ-206). Read on every answer; the path names the
+	// project on a write, and a value that differs from it answers `422`. `POST …/move` moves the repository. The
+	// members, deploy target and pin rules of a virtual repository name repositories of this project by bare key.
+	Project *string `json:"project,omitempty"`
+
+	// Remote The `remote` section of a remote repository (R-REPO-024). Every member is returned, the
+	// defaults of the format applied. Omitted members of a request take their defaults. The password
+	// is a secret field: it is never returned (R-REPO-033).
+	Remote *RemoteSettings `json:"remote,omitempty"`
+
+	// Signatures The member `signatures` of a repository document (R-SIG-040, R-SIG-061, R-REPO-004). `fetch`, on a remote repository, lets the
+	// background fetch ask the upstream for the signatures of what the remote stored (R-SIG-026): `false` for an upstream whose rate
+	// limits are tight (Docker Hub without an account). On a local or a virtual repository it answers `422 not_applicable` at
+	// `/signatures/fetch`. An absent member, or one without `fetch`, is the default (on).
+	//
+	// `onlyVerified` switches the repository's gate on (stage 3 of the signatures): only artifacts with a signature of their publisher or
+	// build that a trust anchor of the repository accepts are served from it, every other download answers `403 signature_not_verified`
+	// (or `503 signature_check_pending` while the signatures are checked). `anchors`, empty for any anchor of the repository's scope (the
+	// shipped public ones included), names the anchors it accepts as `<scope>/<key>`, the scope one of `shipped`, `configuration`,
+	// `installation` and `project` (the repository's own project); at most 32, none twice, each an anchor of the scope at the write
+	// (`422 invalid_value` at its index); a reference to an anchor removed later stays and matches nothing. `anchors` while `onlyVerified`
+	// is false is stored and does nothing. On a Debian repository both answer `422 not_applicable`: no package carries its publisher's
+	// signature. Every writer of the settings may narrow the gate; switching it off, accepting any anchor instead of a list, or adding a
+	// reference needs `repositories:write-config` or `vulnerabilities:triage` (`403 signature_weakening_refused` for a project Owner).
+	// It belongs in the closed section **Signatures** of a repository's settings, never in the form that creates one.
+	Signatures *RepositorySignatureSettings `json:"signatures,omitempty"`
+
+	// Storage The member `storage` of a repository document (storage.md R-STOR-014, Q-STOR-283), a closed object: any other member answers
+	// `422 invalid_value` at its pointer. `downloadLinks: false` keeps every download of the repository away from a signed link of the
+	// object store, whatever the installation's switch says, also while it is off; it is taken on a format with a route whose clients
+	// all check a digest (the `formats` of `GET /api/v1/download-links/switch`) and answered `422 not_applicable` on any other. `false` records
+	// `repository.narrowed`. An absent member is the default.
+	Storage *RepositoryStorageSettings `json:"storage,omitempty"`
+
+	// Unlisted A repository of a format whose clients read no listing (`unlistable` of `GET /api/v1/formats`, the generic format)
+	// lists nothing to whoever reads it only by its level `internal` or `public`: such a reader fetches a file by its exact path,
+	// and every listing, item description, statistic and search answers the `404` of a missing path (R-GENERIC-018). Members and
+	// holders of a grant see everything. The path is the secret: a guessable path is found, and a file is withdrawn only by
+	// deleting or moving it. On a `private` repository it changes nothing until the level opens. Absent is `false`; `true` on
+	// another format answers `422 not_applicable`.
+	Unlisted  *bool      `json:"unlisted,omitempty"`
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+
+	// Virtual The `virtual` section of a virtual repository (R-REPO-017). The members, the deploy target and
+	// the pin rules are stored as rows, so that a repository which is a member or a target cannot be
+	// deleted (`409 repository_referenced`, or `detach=true`); the document is rendered from them.
+	Virtual *VirtualSettings `json:"virtual,omitempty"`
+
+	// Visibility The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and
+	// download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts
+	// level is at most the project's level and the wiki level at most the artifacts level (`422 validation_failed` with
+	// `visibility_above_project` or `visibility_wiki_above_artifacts`). A merge patch may name one part. A caller without
+	// `security-settings:write` cannot choose a level the installation restricts (`403 visibility_level_restricted`); a level
+	// the repository has stays, and an absent part of a create takes the highest level it may choose (R-AUTHZ-037).
+	Visibility *RepositoryVisibility `json:"visibility,omitempty"`
+
+	// Vulnerabilities The `vulnerabilities` member of a repository document (R-VULN-002): local and remote repositories of a format with the
+	// vulnerability adapter (npm, NuGet). Virtual repositories and other formats answer `422 not_applicable` at
+	// `/vulnerabilities`. A member that sets some fields takes the defaults of the others. A change of `enabled` or
+	// `matchPublicAdvisories` enqueues a `vuln-rescan` of the repository in the same transaction; `blockMalicious` and
+	// `onMissingData` act without a job.
+	Vulnerabilities *VulnerabilitySettings `json:"vulnerabilities,omitempty"`
+
+	// Warnings Findings of the write that did not block it; present on create, replace and update.
+	Warnings *[]RepositoryWarning `json:"warnings,omitempty"`
+}
+
+// RepositoryClass Fixed at creation.
+type RepositoryClass string
+
+// RepositoryHideExistence defines model for Repository.HideExistence.
+type RepositoryHideExistence string
+
+// RepositoryLifecycle defines model for Repository.Lifecycle.
+type RepositoryLifecycle string
+
+// RepositoryBastion A Bastion that distributes the repository (R-BAS-134, Q-REPO-491). A read gives the object; a write names the Bastion by its
+// name, as a string or as the object a read returned, whose `addresses` and `disabled` are read-only and ignored.
+type RepositoryBastion struct {
+	union json.RawMessage
+}
+
+// RepositoryBastion0 defines model for RepositoryBastion.0.
+type RepositoryBastion0 = string
+
+// RepositoryBastion1 defines model for RepositoryBastion.1.
+type RepositoryBastion1 struct {
+	// Addresses The base URLs its deployments reported within the last 24 hours that are entries of `server.additional_base_urls`.
+	Addresses *[]string `json:"addresses,omitempty"`
+	Disabled  *bool     `json:"disabled,omitempty"`
+	Name      string    `json:"name"`
+}
+
+// RepositoryBastions The Bastions that distribute the repository beyond the main installation's network (bastion.md R-BAS-134, Q-REPO-491), by
+// name; empty for none. `visibility` is the main installation's level: a repository leaves the network through a Bastion only
+// while it is named here, whatever its level. Its project's Owner, or a holder of `repositories:write-config`, chooses among
+// the Bastions that allow the project (`GET /api/v1/projects/{projectKey}/bastions`); another name answers `422
+// validation_failed` with `bastion_not_allowed` at `/bastions/<i>`. A Bastion added records `repository.bastion.added`, one
+// taken off `repository.bastion.removed`, journaled (Q-BAS-521). A move to another project, and an administrator taking the
+// project off the Bastion's list, delete the choices.
+type RepositoryBastions = []RepositoryBastion
+
+// RepositoryConsumerView What a caller sees who may read a repository but not its configuration (R-REPO-010).
+type RepositoryConsumerView struct {
+	// Addresses The client addresses: absolute URLs, the public base URL followed by the repository's path.
+	Addresses []string `json:"addresses"`
+
+	// Bastions The Bastions that distribute the repository beyond the main installation's network (bastion.md R-BAS-134, Q-REPO-491), by
+	// name; empty for none. `visibility` is the main installation's level: a repository leaves the network through a Bastion only
+	// while it is named here, whatever its level. Its project's Owner, or a holder of `repositories:write-config`, chooses among
+	// the Bastions that allow the project (`GET /api/v1/projects/{projectKey}/bastions`); another name answers `422
+	// validation_failed` with `bastion_not_allowed` at `/bastions/<i>`. A Bastion added records `repository.bastion.added`, one
+	// taken off `repository.bastion.removed`, journaled (Q-BAS-521). A move to another project, and an administrator taking the
+	// project off the Bastion's list, delete the choices.
+	Bastions    RepositoryBastions          `json:"bastions"`
+	Class       RepositoryConsumerViewClass `json:"class"`
+	Description string                      `json:"description"`
+
+	// Disabled The repository is disabled and answers no client; its screens offer no client setup, address or download of it.
+	Disabled bool   `json:"disabled"`
+	Format   string `json:"format"`
+	Key      string `json:"key"`
+	Layout   string `json:"layout"`
+
+	// SignatureGate The repository serves only artifacts with a verified signature (`signatures.onlyVerified`, R-SIG-061); the anchors it accepts are not part of this view (R-SIG-074).
+	SignatureGate bool `json:"signatureGate"`
+
+	// Unlisted The repository is unlisted (R-GENERIC-018); a caller who reads it only by its level fetches a file by its address and lists nothing.
+	Unlisted bool `json:"unlisted"`
+
+	// Visibility The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and
+	// download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts
+	// level is at most the project's level and the wiki level at most the artifacts level (`422 validation_failed` with
+	// `visibility_above_project` or `visibility_wiki_above_artifacts`). A merge patch may name one part. A caller without
+	// `security-settings:write` cannot choose a level the installation restricts (`403 visibility_level_restricted`); a level
+	// the repository has stays, and an absent part of a create takes the highest level it may choose (R-AUTHZ-037).
+	Visibility RepositoryVisibility `json:"visibility"`
+}
+
+// RepositoryConsumerViewClass defines model for RepositoryConsumerView.Class.
+type RepositoryConsumerViewClass string
+
+// RepositoryCredentialCheck What the background check of the replica that answered found for a remote repository's credential that is read from a file: a `secretRef` of the password or the files of an account the configuration declares (R-REPO-033, R-REPO-077, Q-REPO-497). Each replica reads the files as often as its clients do (every 10 s), so the state follows a file that appears, changes or goes within that time. Present on the read of one repository by a caller who reads its configuration, once the replica has checked the configuration version read; absent for a sealed password, no credential, a disabled repository and the consumer view. The value itself is never part of it.
+type RepositoryCredentialCheck struct {
+	// Detail Why the credential cannot be used, naming the file; absent while it resolves.
+	Detail *string `json:"detail,omitempty"`
+
+	// Replica The instance name of the replica whose check this is.
+	Replica string `json:"replica"`
+
+	// Since When this replica first found the current state.
+	Since time.Time `json:"since"`
+
+	// State `unresolved`: the repository's fetches on this replica answer 502 `upstream_secret_unavailable` until the file can be used.
+	State RepositoryCredentialCheckState `json:"state"`
+}
+
+// RepositoryCredentialCheckState `unresolved`: the repository's fetches on this replica answer 502 `upstream_secret_unavailable` until the file can be used.
+type RepositoryCredentialCheckState string
+
+// RepositoryDefaults defines model for RepositoryDefaults.
+type RepositoryDefaults struct {
+	// RegistryPresets For the class `remote`, the installation's registry presets of the format in the administrator's order (R-REPO-076); empty
+	// for another class. The form offers them as buttons after the format's well-known registries (R-UI-082).
+	RegistryPresets []RegistryPresetChoice `json:"registryPresets"`
+
+	// Repository The document a create of only `key`, `class` and `format` in the project would store, without `key` (R-REPO-063): the
+	// members of `Repository` that apply to the class, at their defaults. `visibility` is the lower of the installation's
+	// default and the project's level; a remote's section is canonical, with the default preset's `url` and `extraHosts` and
+	// every member of `RemoteSettings`; a virtual's has no members and no deploy target; a local's `packageOwnership` is the
+	// format's. The format's own member is absent: its defaults are the `default`s of the format's `settingsSchema`.
+	Repository map[string]interface{} `json:"repository"`
+
+	// SuggestedKey `<format>-<class>`, or the first of `<format>-<class>-2` to `<format>-<class>-9` that no repository of the project holds;
+	// `null` when all ten are taken (R-REPO-063).
+	SuggestedKey *string `json:"suggestedKey"`
+}
+
+// RepositoryMalwareSettings The member `malware` of a repository document (R-MAL-020, R-REPO-004), on every class of every format. It only adds
+// strictness: with the installation's switch on it changes nothing, with it off `onlyChecked: true` serves only checked
+// artifacts from this repository, and through a virtual repository that names it or lists it. Switching it on records
+// `repository.narrowed`; switching it off needs `repositories:write-config` or `vulnerabilities:triage` (`403
+// malware_weakening_refused` for a project Owner). An absent member is the default.
+type RepositoryMalwareSettings struct {
+	OnlyChecked *bool `json:"onlyChecked,omitempty"`
+}
+
+// RepositoryRead The answer of a read, by the caller's view.
+type RepositoryRead struct {
+	union json.RawMessage
+}
+
 // RepositoryReference defines model for RepositoryReference.
 type RepositoryReference struct {
 	Kind RepositoryReferenceKind `json:"kind"`
@@ -646,6 +1894,44 @@ type RepositoryReference struct {
 
 // RepositoryReferenceKind defines model for RepositoryReference.Kind.
 type RepositoryReferenceKind string
+
+// RepositorySignatureSettings The member `signatures` of a repository document (R-SIG-040, R-SIG-061, R-REPO-004). `fetch`, on a remote repository, lets the
+// background fetch ask the upstream for the signatures of what the remote stored (R-SIG-026): `false` for an upstream whose rate
+// limits are tight (Docker Hub without an account). On a local or a virtual repository it answers `422 not_applicable` at
+// `/signatures/fetch`. An absent member, or one without `fetch`, is the default (on).
+//
+// `onlyVerified` switches the repository's gate on (stage 3 of the signatures): only artifacts with a signature of their publisher or
+// build that a trust anchor of the repository accepts are served from it, every other download answers `403 signature_not_verified`
+// (or `503 signature_check_pending` while the signatures are checked). `anchors`, empty for any anchor of the repository's scope (the
+// shipped public ones included), names the anchors it accepts as `<scope>/<key>`, the scope one of `shipped`, `configuration`,
+// `installation` and `project` (the repository's own project); at most 32, none twice, each an anchor of the scope at the write
+// (`422 invalid_value` at its index); a reference to an anchor removed later stays and matches nothing. `anchors` while `onlyVerified`
+// is false is stored and does nothing. On a Debian repository both answer `422 not_applicable`: no package carries its publisher's
+// signature. Every writer of the settings may narrow the gate; switching it off, accepting any anchor instead of a list, or adding a
+// reference needs `repositories:write-config` or `vulnerabilities:triage` (`403 signature_weakening_refused` for a project Owner).
+// It belongs in the closed section **Signatures** of a repository's settings, never in the form that creates one.
+type RepositorySignatureSettings struct {
+	Anchors      *[]string `json:"anchors,omitempty"`
+	Fetch        *bool     `json:"fetch,omitempty"`
+	OnlyVerified *bool     `json:"onlyVerified,omitempty"`
+}
+
+// RepositoryStorageSettings The member `storage` of a repository document (storage.md R-STOR-014, Q-STOR-283), a closed object: any other member answers
+// `422 invalid_value` at its pointer. `downloadLinks: false` keeps every download of the repository away from a signed link of the
+// object store, whatever the installation's switch says, also while it is off; it is taken on a format with a route whose clients
+// all check a digest (the `formats` of `GET /api/v1/download-links/switch`) and answered `422 not_applicable` on any other. `false` records
+// `repository.narrowed`. An absent member is the default.
+type RepositoryStorageSettings struct {
+	DownloadLinks *bool `json:"downloadLinks,omitempty"`
+
+	// MaxUploadSize The largest upload in bytes this repository accepts (R-STOR-004).
+	MaxUploadSize *int64 `json:"maxUploadSize,omitempty"`
+
+	// Quota The repository's storage quota in bytes, at least 1 MiB (R-STOR-029): an upload that would take the repository's gross size
+	// above it is refused with `507 quota_exceeded`. Taken on a local repository; `422 not_applicable` on a remote or a virtual one.
+	// Absent is none; the project's quota bounds the repository as well.
+	Quota *int64 `json:"quota,omitempty"`
+}
 
 // RepositoryVisibility The levels of a repository's two parts (R-AUTHZ-033, R-AUTHZ-034): `artifacts`, what package clients resolve, install and
 // download, and `wiki`, the documentation of its packages that Quader serves or shows apart from the files. The artifacts
@@ -665,8 +1951,65 @@ type RepositoryVisibility struct {
 	Wiki VisibilityLevel `json:"wiki"`
 }
 
+// RepositoryWarning A finding of a write that did not block it. A client matches on `code`; the screen says the warning per code in its own language (R-UI-214), and `detail` is the English sentence for a reader of the API.
+type RepositoryWarning struct {
+	Code    RepositoryWarningCode `json:"code"`
+	Detail  string                `json:"detail"`
+	Pointer *string               `json:"pointer,omitempty"`
+}
+
+// RepositoryWarningCode defines model for RepositoryWarning.Code.
+type RepositoryWarningCode string
+
 // RoleName defines model for RoleName.
 type RoleName string
+
+// SecretField A secret member of a document (R-REPO-033). A request sends `value`, which is sealed at once, or
+// `secretRef`, or `set: true`, which keeps the stored value; a document that was read can therefore
+// be sent back without blanking or leaking the secret. A read shows `{"set": true}` for a sealed
+// value and the reference itself for a reference. The value is never returned. `value` and
+// `secretRef` together, an empty value, a reference outside the rules of R-OPS-029 (a file
+// `<domain>/<name>` under `config_as_code.secrets_dir`), a reference whose domain does not hold the
+// upstream's host or an `extraHosts` pattern with `sendCredentials` (Q-REPO-493), and `set: false` are
+// `422 invalid_secret`.
+type SecretField struct {
+	// SecretRef A file under `config_as_code.secrets_dir`, written `<domain>/<name>`: the folder is a host name in lower case or an
+	// IP address, and the value goes only to that host and the hosts below it on a label boundary, at every hop (Q-REPO-493).
+	SecretRef *SecretReference `json:"secretRef,omitempty"`
+	Set       *SecretFieldSet  `json:"set,omitempty"`
+	Value     *string          `json:"value,omitempty"`
+}
+
+// SecretFieldSet defines model for SecretField.Set.
+type SecretFieldSet bool
+
+// SecretReference A file under `config_as_code.secrets_dir`, written `<domain>/<name>`: the folder is a host name in lower case or an
+// IP address, and the value goes only to that host and the hosts below it on a label boundary, at every hop (Q-REPO-493).
+type SecretReference struct {
+	File string `json:"file"`
+}
+
+// SyncSettings The downloads a remote repository keeps in sync (`remote.syncs`, remote-curation.md R-CUR-020, R-CUR-027): configuration, which
+// `repositories:write-config` and the project's Owner set. The syncs themselves are set up through `…/download-syncs` by the
+// holders of `manage`.
+type SyncSettings struct {
+	// IntervalSeconds The time from one run of a sync to its next, the same for every sync of the repository (Q-CUR-242).
+	IntervalSeconds *int `json:"intervalSeconds,omitempty"`
+
+	// MaxBytes The repository's stored bytes (its folded counter) at which its syncs start no run; null for no bound of their own
+	// (Q-CUR-246).
+	MaxBytes *int64 `json:"maxBytes,omitempty"`
+
+	// Paused No sync of the repository starts a run; a run in progress goes on.
+	Paused *bool `json:"paused,omitempty"`
+}
+
+// UpstreamPresetHost defines model for UpstreamPresetHost.
+type UpstreamPresetHost struct {
+	// Pattern A host name pattern of `remote.extraHosts` (R-REPO-024).
+	Pattern         string `json:"pattern"`
+	SendCredentials bool   `json:"sendCredentials"`
+}
 
 // Version defines model for Version.
 type Version struct {
@@ -684,10 +2027,54 @@ type Version struct {
 	Version string `json:"version"`
 }
 
+// VirtualSettings The `virtual` section of a virtual repository (R-REPO-017). The members, the deploy target and
+// the pin rules are stored as rows, so that a repository which is a member or a target cannot be
+// deleted (`409 repository_referenced`, or `detach=true`); the document is rendered from them.
+type VirtualSettings struct {
+	// DeployTarget The key of the local member that takes writes (R-REPO-021); `null` makes the repository read-only.
+	DeployTarget *string `json:"deployTarget,omitempty"`
+
+	// Members The keys of the member repositories in resolution order: local and remote repositories of
+	// the virtual repository's format, no duplicates, at most `repositories.max_virtual_members`.
+	// Virtual members arrive with nested virtual repositories (R-REPO-018).
+	Members *[]string `json:"members,omitempty"`
+
+	// MergedMetadataTtlSeconds How long a merged metadata document is cached (R-REPO-020).
+	MergedMetadataTtlSeconds *int `json:"mergedMetadataTtlSeconds,omitempty"`
+	Pinning                  *struct {
+		Rules *[]PinRule `json:"rules,omitempty"`
+	} `json:"pinning,omitempty"`
+}
+
 // VisibilityLevel A visibility level (R-AUTHZ-033), from the most restrictive: `private` reads for the members of the project and the
 // principals a grant names; `internal` besides for every internal subject (R-AUTHZ-030); `public` besides for every
 // request, also one without a credential.
 type VisibilityLevel string
+
+// VulnerabilitySettings The `vulnerabilities` member of a repository document (R-VULN-002): local and remote repositories of a format with the
+// vulnerability adapter (npm, NuGet). Virtual repositories and other formats answer `422 not_applicable` at
+// `/vulnerabilities`. A member that sets some fields takes the defaults of the others. A change of `enabled` or
+// `matchPublicAdvisories` enqueues a `vuln-rescan` of the repository in the same transaction; `blockMalicious` and
+// `onMissingData` act without a job.
+type VulnerabilitySettings struct {
+	// BlockMalicious Refuse the versions an open malicious finding names (R-VULN-015).
+	BlockMalicious *bool `json:"blockMalicious,omitempty"`
+
+	// Enabled false: the repository's stored versions are neither evaluated nor blocked.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// MatchPublicAdvisories Which stored versions public advisories apply to (R-VULN-010).
+	MatchPublicAdvisories *VulnerabilitySettingsMatchPublicAdvisories `json:"matchPublicAdvisories,omitempty"`
+
+	// OnMissingData What a version of an ecosystem whose advisory data was never imported completely gets (R-VULN-015).
+	OnMissingData *VulnerabilitySettingsOnMissingData `json:"onMissingData,omitempty"`
+}
+
+// VulnerabilitySettingsMatchPublicAdvisories Which stored versions public advisories apply to (R-VULN-010).
+type VulnerabilitySettingsMatchPublicAdvisories string
+
+// VulnerabilitySettingsOnMissingData What a version of an ecosystem whose advisory data was never imported completely gets (R-VULN-015).
+type VulnerabilitySettingsOnMissingData string
 
 // CleanupExceptionId defines model for CleanupExceptionId.
 type CleanupExceptionId = openapi_types.UUID
@@ -704,6 +2091,9 @@ type CleanupRuleKey = string
 // CleanupRunId defines model for CleanupRunId.
 type CleanupRunId = openapi_types.UUID
 
+// ConfirmShadowing defines model for ConfirmShadowing.
+type ConfirmShadowing = string
+
 // DebFingerprint defines model for DebFingerprint.
 type DebFingerprint = string
 
@@ -715,6 +2105,9 @@ type IfMatch = string
 
 // IfMatchOptional defines model for IfMatchOptional.
 type IfMatchOptional = string
+
+// IfNoneMatch defines model for IfNoneMatch.
+type IfNoneMatch = string
 
 // JobId defines model for JobId.
 type JobId = openapi_types.UUID
@@ -794,6 +2187,75 @@ type ReplaceProjectParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// CreateProjectRepositoryParams defines parameters for CreateProjectRepository.
+type CreateProjectRepositoryParams struct {
+	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
+	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
+	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
+	// `confirmation`. A change that shadows nothing ignores it.
+	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
+
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// DeleteRepositoryParams defines parameters for DeleteRepository.
+type DeleteRepositoryParams struct {
+	Detach *bool `form:"detach,omitempty" json:"detach,omitempty"`
+
+	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
+	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
+	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
+	// `confirmation`. A change that shadows nothing ignores it.
+	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
+
+	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
+	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
+
+	// IdempotencyKey 1 to 255 printable ASCII characters, preferably a UUID (R-API-014).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// GetRepositoryParams defines parameters for GetRepository.
+type GetRepositoryParams struct {
+	// IfNoneMatch An ETag the client holds; a match answers `304` (R-API-012).
+	IfNoneMatch *IfNoneMatch `json:"If-None-Match,omitempty"`
+}
+
+// UpdateRepositoryApplicationMergePatchPlusJSONBody defines parameters for UpdateRepository.
+type UpdateRepositoryApplicationMergePatchPlusJSONBody map[string]interface{}
+
+// UpdateRepositoryParams defines parameters for UpdateRepository.
+type UpdateRepositoryParams struct {
+	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
+	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
+	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
+	// `confirmation`. A change that shadows nothing ignores it.
+	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
+
+	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// GetRepositoryDefaultsParams defines parameters for GetRepositoryDefaults.
+type GetRepositoryDefaultsParams struct {
+	// Format A format of `GET /api/v1/formats`.
+	Format string                           `form:"format" json:"format"`
+	Class  GetRepositoryDefaultsParamsClass `form:"class" json:"class"`
+}
+
+// GetRepositoryDefaultsParamsClass defines parameters for GetRepositoryDefaults.
+type GetRepositoryDefaultsParamsClass string
+
 // SetProjectVisibilityParams defines parameters for SetProjectVisibility.
 type SetProjectVisibilityParams struct {
 	// IfMatch The ETag loaded with the resource, or `*` to overwrite deliberately (R-API-012).
@@ -809,8 +2271,138 @@ type ReplaceProjectJSONRequestBody = ProjectInput
 // SetProjectMemberJSONRequestBody defines body for SetProjectMember for application/json ContentType.
 type SetProjectMemberJSONRequestBody = MemberInput
 
+// CreateProjectRepositoryJSONRequestBody defines body for CreateProjectRepository for application/json ContentType.
+type CreateProjectRepositoryJSONRequestBody = Repository
+
+// UpdateRepositoryApplicationMergePatchPlusJSONRequestBody defines body for UpdateRepository for application/merge-patch+json ContentType.
+type UpdateRepositoryApplicationMergePatchPlusJSONRequestBody UpdateRepositoryApplicationMergePatchPlusJSONBody
+
 // SetProjectVisibilityJSONRequestBody defines body for SetProjectVisibility for application/json ContentType.
 type SetProjectVisibilityJSONRequestBody = ProjectVisibilityRequest
+
+// AsRepositoryBastion0 returns the union data inside the RepositoryBastion as a RepositoryBastion0
+func (t RepositoryBastion) AsRepositoryBastion0() (RepositoryBastion0, error) {
+	var body RepositoryBastion0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRepositoryBastion0 overwrites any union data inside the RepositoryBastion as the provided RepositoryBastion0
+func (t *RepositoryBastion) FromRepositoryBastion0(v RepositoryBastion0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRepositoryBastion0 performs a merge with any union data inside the RepositoryBastion, using the provided RepositoryBastion0
+func (t *RepositoryBastion) MergeRepositoryBastion0(v RepositoryBastion0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRepositoryBastion1 returns the union data inside the RepositoryBastion as a RepositoryBastion1
+func (t RepositoryBastion) AsRepositoryBastion1() (RepositoryBastion1, error) {
+	var body RepositoryBastion1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRepositoryBastion1 overwrites any union data inside the RepositoryBastion as the provided RepositoryBastion1
+func (t *RepositoryBastion) FromRepositoryBastion1(v RepositoryBastion1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRepositoryBastion1 performs a merge with any union data inside the RepositoryBastion, using the provided RepositoryBastion1
+func (t *RepositoryBastion) MergeRepositoryBastion1(v RepositoryBastion1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RepositoryBastion) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RepositoryBastion) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsRepository returns the union data inside the RepositoryRead as a Repository
+func (t RepositoryRead) AsRepository() (Repository, error) {
+	var body Repository
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRepository overwrites any union data inside the RepositoryRead as the provided Repository
+func (t *RepositoryRead) FromRepository(v Repository) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRepository performs a merge with any union data inside the RepositoryRead, using the provided Repository
+func (t *RepositoryRead) MergeRepository(v Repository) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsRepositoryConsumerView returns the union data inside the RepositoryRead as a RepositoryConsumerView
+func (t RepositoryRead) AsRepositoryConsumerView() (RepositoryConsumerView, error) {
+	var body RepositoryConsumerView
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromRepositoryConsumerView overwrites any union data inside the RepositoryRead as the provided RepositoryConsumerView
+func (t *RepositoryRead) FromRepositoryConsumerView(v RepositoryConsumerView) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeRepositoryConsumerView performs a merge with any union data inside the RepositoryRead, using the provided RepositoryConsumerView
+func (t *RepositoryRead) MergeRepositoryConsumerView(v RepositoryConsumerView) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RepositoryRead) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RepositoryRead) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -1021,6 +2613,156 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /api/v1/projects/{projectKey}/members/{principalRef} (the `SetProjectMember` operationId).
 	SetProjectMember(ctx context.Context, projectKey ProjectKey, principalRef string, body SetProjectMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateProjectRepositoryWithBody Create a repository
+	//
+	// Creates a repository from its configuration document (R-REPO-009). Omitted settings take
+	// their defaults. The document is validated in one pass and every violation is reported (`422`,
+	// R-REPO-008); an unknown or duplicate member is `400 malformed_request` with its JSON pointer.
+	// Create is never an upsert: a key that is taken in the project, also by a repository being deleted,
+	// answers `409 already_exists`. The configuration, the audit event and the change-log row are one
+	// transaction, so the repository is usable on every replica as soon as this answers
+	// (R-API-052). The body of the answer is the stored document plus `warnings`.
+	//
+	// The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
+	// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
+	// key that is taken in the project answers `409 already_exists`. A caller who holds
+	// `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
+	// deploy target are repositories of the same project, named by their bare keys (`422
+	// repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
+	// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
+	// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
+	// caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+	// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+	// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+	// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/repositories (the `CreateProjectRepository` operationId).
+	CreateProjectRepositoryWithBody(ctx context.Context, projectKey ProjectKey, params *CreateProjectRepositoryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateProjectRepository Create a repository
+	//
+	// Creates a repository from its configuration document (R-REPO-009). Omitted settings take
+	// their defaults. The document is validated in one pass and every violation is reported (`422`,
+	// R-REPO-008); an unknown or duplicate member is `400 malformed_request` with its JSON pointer.
+	// Create is never an upsert: a key that is taken in the project, also by a repository being deleted,
+	// answers `409 already_exists`. The configuration, the audit event and the change-log row are one
+	// transaction, so the repository is usable on every replica as soon as this answers
+	// (R-API-052). The body of the answer is the stored document plus `warnings`.
+	//
+	// The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
+	// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
+	// key that is taken in the project answers `409 already_exists`. A caller who holds
+	// `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
+	// deploy target are repositories of the same project, named by their bare keys (`422
+	// repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
+	// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
+	// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
+	// caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+	// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+	// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+	// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/repositories (the `CreateProjectRepository` operationId).
+	CreateProjectRepository(ctx context.Context, projectKey ProjectKey, params *CreateProjectRepositoryParams, body CreateProjectRepositoryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteRepository Delete a repository
+	//
+	// Marks the repository as being deleted and removes its items in the background (R-REPO-013):
+	// `202` with the job to poll, and the same job when the delete is repeated while it runs; `204`
+	// for a repository without content. From the first transaction on the repository is not
+	// resolvable and not addressable, and it is listed only to holders of
+	// `repositories:read-config`; its key stays taken until the job removed the row. `If-Match` is
+	// honoured when sent. A repository that a virtual repository of the project lists as a member, a deploy target
+	// or a pin-rule member answers `409 repository_referenced` naming those repositories; with
+	// `detach=true` the references are removed in the same transaction (R-REPO-013). The key is free in the
+	// project again once the job has removed the row.
+	// A local repository whose claims decide names in virtual repositories (claims of scope `global`, or of scope `members` in the
+	// virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
+	// repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
+	// and stores nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-530), as a write of claims
+	// that removes them would. The confirmed delete is a request of its own: an `Idempotency-Key` that answered the `409`
+	// replays it, so the resend takes a new key.
+	//
+	// Corresponds with DELETE /api/v1/projects/{projectKey}/repositories/{repoKey} (the `DeleteRepository` operationId).
+	DeleteRepository(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *DeleteRepositoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRepository Read a repository
+	//
+	// The configuration document of a repository (R-REPO-010). A holder of `repositories:read-config`, or an Owner of the
+	// project, receives the full document, `ETag: "<config_version>"`; a caller who holds a repository action on it (which
+	// a member of the project does through the role, Q-AUTHZ-208) receives the consumer view (`key`, `class`, `format`,
+	// `description`, `layout`, `visibility`, `addresses`, `project`), `ETag: "<config_version>-consumer"`; a caller who holds nothing on
+	// it, a caller on a repository that does not exist, and a caller who cannot see the project receive the same `404`
+	// (R-AUTHZ-016). Secrets are never returned. The answer comes from PostgreSQL, so a write that committed on another
+	// replica shows at once (R-API-052).
+	//
+	// Corresponds with GET /api/v1/projects/{projectKey}/repositories/{repoKey} (the `GetRepository` operationId).
+	GetRepository(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *GetRepositoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateRepositoryWithBody Update a repository configuration
+	//
+	// Applies a JSON merge patch (RFC 7396, `application/merge-patch+json`) to the stored document
+	// (R-REPO-011): arrays are replaced as a whole, `null` removes an optional setting. `If-Match` is
+	// required. A patch that changes nothing writes nothing: same version, no event. Key, class and
+	// format cannot change (`422 validation_failed`, field code `immutable`); a value equal to the stored one is ignored.
+	// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
+	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+	// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+	// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+	// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /api/v1/projects/{projectKey}/repositories/{repoKey} (the `UpdateRepository` operationId).
+	UpdateRepositoryWithBody(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *UpdateRepositoryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateRepositoryWithApplicationMergePatchPlusJSONBody Update a repository configuration
+	//
+	// Applies a JSON merge patch (RFC 7396, `application/merge-patch+json`) to the stored document
+	// (R-REPO-011): arrays are replaced as a whole, `null` removes an optional setting. `If-Match` is
+	// required. A patch that changes nothing writes nothing: same version, no event. Key, class and
+	// format cannot change (`422 validation_failed`, field code `immutable`); a value equal to the stored one is ignored.
+	// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
+	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+	// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+	// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+	// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`.
+	//
+	// Takes a body of the `application/merge-patch+json` content type.
+	//
+	// Corresponds with PATCH /api/v1/projects/{projectKey}/repositories/{repoKey} (the `UpdateRepository` operationId).
+	UpdateRepositoryWithApplicationMergePatchPlusJSONBody(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *UpdateRepositoryParams, body UpdateRepositoryApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRepositoryDefaults Read the defaults of a new repository
+	//
+	// What a create of only `key`, `class` and `format` in the project would store, and a key that is free in the project
+	// (R-REPO-063): the values the creation form shows in its fields. It writes nothing and records no audit event. An unknown
+	// format and a class the format lacks answer the `422` of a create (`unknown_format` at `/format`, `unsupported_class` at
+	// `/class`); a project that does not exist answers `404`.
+	//
+	// Corresponds with GET /api/v1/projects/{projectKey}/repository-defaults (the `GetRepositoryDefaults` operationId).
+	GetRepositoryDefaults(ctx context.Context, projectKey ProjectKey, params *GetRepositoryDefaultsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetProjectVisibilityWithBody Set the visibility level of a project
 	//
@@ -1298,6 +3040,226 @@ func (c *Client) SetProjectMemberWithBody(ctx context.Context, projectKey Projec
 // Corresponds with PUT /api/v1/projects/{projectKey}/members/{principalRef} (the `SetProjectMember` operationId).
 func (c *Client) SetProjectMember(ctx context.Context, projectKey ProjectKey, principalRef string, body SetProjectMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetProjectMemberRequest(c.Server, projectKey, principalRef, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateProjectRepositoryWithBody Create a repository
+//
+// Creates a repository from its configuration document (R-REPO-009). Omitted settings take
+// their defaults. The document is validated in one pass and every violation is reported (`422`,
+// R-REPO-008); an unknown or duplicate member is `400 malformed_request` with its JSON pointer.
+// Create is never an upsert: a key that is taken in the project, also by a repository being deleted,
+// answers `409 already_exists`. The configuration, the audit event and the change-log row are one
+// transaction, so the repository is usable on every replica as soon as this answers
+// (R-API-052). The body of the answer is the stored document plus `warnings`.
+//
+// The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
+// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
+// key that is taken in the project answers `409 already_exists`. A caller who holds
+// `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
+// deploy target are repositories of the same project, named by their bare keys (`422
+// repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
+// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
+// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
+// caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/repositories (the `CreateProjectRepository` operationId).
+func (c *Client) CreateProjectRepositoryWithBody(ctx context.Context, projectKey ProjectKey, params *CreateProjectRepositoryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProjectRepositoryRequestWithBody(c.Server, projectKey, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateProjectRepository Create a repository
+//
+// Creates a repository from its configuration document (R-REPO-009). Omitted settings take
+// their defaults. The document is validated in one pass and every violation is reported (`422`,
+// R-REPO-008); an unknown or duplicate member is `400 malformed_request` with its JSON pointer.
+// Create is never an upsert: a key that is taken in the project, also by a repository being deleted,
+// answers `409 already_exists`. The configuration, the audit event and the change-log row are one
+// transaction, so the repository is usable on every replica as soon as this answers
+// (R-API-052). The body of the answer is the stored document plus `warnings`.
+//
+// The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
+// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
+// key that is taken in the project answers `409 already_exists`. A caller who holds
+// `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
+// deploy target are repositories of the same project, named by their bare keys (`422
+// repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
+// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
+// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
+// caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/repositories (the `CreateProjectRepository` operationId).
+func (c *Client) CreateProjectRepository(ctx context.Context, projectKey ProjectKey, params *CreateProjectRepositoryParams, body CreateProjectRepositoryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProjectRepositoryRequest(c.Server, projectKey, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteRepository Delete a repository
+//
+// Marks the repository as being deleted and removes its items in the background (R-REPO-013):
+// `202` with the job to poll, and the same job when the delete is repeated while it runs; `204`
+// for a repository without content. From the first transaction on the repository is not
+// resolvable and not addressable, and it is listed only to holders of
+// `repositories:read-config`; its key stays taken until the job removed the row. `If-Match` is
+// honoured when sent. A repository that a virtual repository of the project lists as a member, a deploy target
+// or a pin-rule member answers `409 repository_referenced` naming those repositories; with
+// `detach=true` the references are removed in the same transaction (R-REPO-013). The key is free in the
+// project again once the job has removed the row.
+// A local repository whose claims decide names in virtual repositories (claims of scope `global`, or of scope `members` in the
+// virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
+// repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
+// and stores nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-530), as a write of claims
+// that removes them would. The confirmed delete is a request of its own: an `Idempotency-Key` that answered the `409`
+// replays it, so the resend takes a new key.
+//
+// Corresponds with DELETE /api/v1/projects/{projectKey}/repositories/{repoKey} (the `DeleteRepository` operationId).
+func (c *Client) DeleteRepository(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *DeleteRepositoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteRepositoryRequest(c.Server, projectKey, repoKey, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRepository Read a repository
+//
+// The configuration document of a repository (R-REPO-010). A holder of `repositories:read-config`, or an Owner of the
+// project, receives the full document, `ETag: "<config_version>"`; a caller who holds a repository action on it (which
+// a member of the project does through the role, Q-AUTHZ-208) receives the consumer view (`key`, `class`, `format`,
+// `description`, `layout`, `visibility`, `addresses`, `project`), `ETag: "<config_version>-consumer"`; a caller who holds nothing on
+// it, a caller on a repository that does not exist, and a caller who cannot see the project receive the same `404`
+// (R-AUTHZ-016). Secrets are never returned. The answer comes from PostgreSQL, so a write that committed on another
+// replica shows at once (R-API-052).
+//
+// Corresponds with GET /api/v1/projects/{projectKey}/repositories/{repoKey} (the `GetRepository` operationId).
+func (c *Client) GetRepository(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *GetRepositoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRepositoryRequest(c.Server, projectKey, repoKey, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateRepositoryWithBody Update a repository configuration
+//
+// Applies a JSON merge patch (RFC 7396, `application/merge-patch+json`) to the stored document
+// (R-REPO-011): arrays are replaced as a whole, `null` removes an optional setting. `If-Match` is
+// required. A patch that changes nothing writes nothing: same version, no event. Key, class and
+// format cannot change (`422 validation_failed`, field code `immutable`); a value equal to the stored one is ignored.
+// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
+// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /api/v1/projects/{projectKey}/repositories/{repoKey} (the `UpdateRepository` operationId).
+func (c *Client) UpdateRepositoryWithBody(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *UpdateRepositoryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateRepositoryRequestWithBody(c.Server, projectKey, repoKey, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateRepositoryWithApplicationMergePatchPlusJSONBody Update a repository configuration
+//
+// Applies a JSON merge patch (RFC 7396, `application/merge-patch+json`) to the stored document
+// (R-REPO-011): arrays are replaced as a whole, `null` removes an optional setting. `If-Match` is
+// required. A patch that changes nothing writes nothing: same version, no event. Key, class and
+// format cannot change (`422 validation_failed`, field code `immutable`); a value equal to the stored one is ignored.
+// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
+// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`.
+//
+// Takes a body of the `application/merge-patch+json` content type.
+//
+// Corresponds with PATCH /api/v1/projects/{projectKey}/repositories/{repoKey} (the `UpdateRepository` operationId).
+func (c *Client) UpdateRepositoryWithApplicationMergePatchPlusJSONBody(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *UpdateRepositoryParams, body UpdateRepositoryApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateRepositoryRequestWithApplicationMergePatchPlusJSONBody(c.Server, projectKey, repoKey, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRepositoryDefaults Read the defaults of a new repository
+//
+// What a create of only `key`, `class` and `format` in the project would store, and a key that is free in the project
+// (R-REPO-063): the values the creation form shows in its fields. It writes nothing and records no audit event. An unknown
+// format and a class the format lacks answer the `422` of a create (`unknown_format` at `/format`, `unsupported_class` at
+// `/class`); a project that does not exist answers `404`.
+//
+// Corresponds with GET /api/v1/projects/{projectKey}/repository-defaults (the `GetRepositoryDefaults` operationId).
+func (c *Client) GetRepositoryDefaults(ctx context.Context, projectKey ProjectKey, params *GetRepositoryDefaultsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRepositoryDefaultsRequest(c.Server, projectKey, params)
 	if err != nil {
 		return nil, err
 	}
@@ -1724,6 +3686,416 @@ func NewSetProjectMemberRequestWithBody(server string, projectKey ProjectKey, pr
 	return req, nil
 }
 
+// NewCreateProjectRepositoryRequest calls the generic CreateProjectRepository builder with application/json body
+func NewCreateProjectRepositoryRequest(server string, projectKey ProjectKey, params *CreateProjectRepositoryParams, body CreateProjectRepositoryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateProjectRepositoryRequestWithBody(server, projectKey, params, "application/json", bodyReader)
+}
+
+// NewCreateProjectRepositoryRequestWithBody constructs an http.Request for the CreateProjectRepository method, with any body, and a specified content type
+func NewCreateProjectRepositoryRequestWithBody(server string, projectKey ProjectKey, params *CreateProjectRepositoryParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/repositories", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ConfirmShadowing != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "confirmShadowing", *params.ConfirmShadowing, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewDeleteRepositoryRequest constructs an http.Request for the DeleteRepository method
+func NewDeleteRepositoryRequest(server string, projectKey ProjectKey, repoKey RepoKey, params *DeleteRepositoryParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repoKey", repoKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/repositories/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Detach != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "detach", *params.Detach, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ConfirmShadowing != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "confirmShadowing", *params.ConfirmShadowing, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", *params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Match", headerParam0)
+		}
+
+		if params.IdempotencyKey != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam1)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewGetRepositoryRequest constructs an http.Request for the GetRepository method
+func NewGetRepositoryRequest(server string, projectKey ProjectKey, repoKey RepoKey, params *GetRepositoryParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repoKey", repoKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/repositories/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IfNoneMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-None-Match", *params.IfNoneMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-None-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewUpdateRepositoryRequestWithApplicationMergePatchPlusJSONBody calls the generic UpdateRepository builder with application/merge-patch+json body
+func NewUpdateRepositoryRequestWithApplicationMergePatchPlusJSONBody(server string, projectKey ProjectKey, repoKey RepoKey, params *UpdateRepositoryParams, body UpdateRepositoryApplicationMergePatchPlusJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateRepositoryRequestWithBody(server, projectKey, repoKey, params, "application/merge-patch+json", bodyReader)
+}
+
+// NewUpdateRepositoryRequestWithBody constructs an http.Request for the UpdateRepository method, with any body, and a specified content type
+func NewUpdateRepositoryRequestWithBody(server string, projectKey ProjectKey, repoKey RepoKey, params *UpdateRepositoryParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "repoKey", repoKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/repositories/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ConfirmShadowing != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "confirmShadowing", *params.ConfirmShadowing, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("If-Match", headerParam0)
+
+	}
+
+	return req, nil
+}
+
+// NewGetRepositoryDefaultsRequest constructs an http.Request for the GetRepositoryDefaults method
+func NewGetRepositoryDefaultsRequest(server string, projectKey ProjectKey, params *GetRepositoryDefaultsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "projectKey", projectKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/projects/%s/repository-defaults", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "format", params.Format, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "class", params.Class, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSetProjectVisibilityRequest calls the generic SetProjectVisibility builder with application/json body
 func NewSetProjectVisibilityRequest(server string, projectKey ProjectKey, params *SetProjectVisibilityParams, body SetProjectVisibilityJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -2032,6 +4404,162 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /api/v1/projects/{projectKey}/members/{principalRef} (the `SetProjectMember` operationId).
 	SetProjectMemberWithResponse(ctx context.Context, projectKey ProjectKey, principalRef string, body SetProjectMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProjectMemberResponse, error)
+
+	// CreateProjectRepositoryWithBodyWithResponse Create a repository
+	//
+	// Creates a repository from its configuration document (R-REPO-009). Omitted settings take
+	// their defaults. The document is validated in one pass and every violation is reported (`422`,
+	// R-REPO-008); an unknown or duplicate member is `400 malformed_request` with its JSON pointer.
+	// Create is never an upsert: a key that is taken in the project, also by a repository being deleted,
+	// answers `409 already_exists`. The configuration, the audit event and the change-log row are one
+	// transaction, so the repository is usable on every replica as soon as this answers
+	// (R-API-052). The body of the answer is the stored document plus `warnings`.
+	//
+	// The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
+	// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
+	// key that is taken in the project answers `409 already_exists`. A caller who holds
+	// `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
+	// deploy target are repositories of the same project, named by their bare keys (`422
+	// repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
+	// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
+	// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
+	// caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+	// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+	// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+	// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/repositories (the `CreateProjectRepository` operationId).
+	CreateProjectRepositoryWithBodyWithResponse(ctx context.Context, projectKey ProjectKey, params *CreateProjectRepositoryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProjectRepositoryResponse, error)
+
+	// CreateProjectRepositoryWithResponse Create a repository
+	//
+	// Creates a repository from its configuration document (R-REPO-009). Omitted settings take
+	// their defaults. The document is validated in one pass and every violation is reported (`422`,
+	// R-REPO-008); an unknown or duplicate member is `400 malformed_request` with its JSON pointer.
+	// Create is never an upsert: a key that is taken in the project, also by a repository being deleted,
+	// answers `409 already_exists`. The configuration, the audit event and the change-log row are one
+	// transaction, so the repository is usable on every replica as soon as this answers
+	// (R-API-052). The body of the answer is the stored document plus `warnings`.
+	//
+	// The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
+	// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
+	// key that is taken in the project answers `409 already_exists`. A caller who holds
+	// `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
+	// deploy target are repositories of the same project, named by their bare keys (`422
+	// repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
+	// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
+	// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
+	// caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+	// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+	// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+	// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/projects/{projectKey}/repositories (the `CreateProjectRepository` operationId).
+	CreateProjectRepositoryWithResponse(ctx context.Context, projectKey ProjectKey, params *CreateProjectRepositoryParams, body CreateProjectRepositoryJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProjectRepositoryResponse, error)
+
+	// DeleteRepositoryWithResponse Delete a repository
+	//
+	// Marks the repository as being deleted and removes its items in the background (R-REPO-013):
+	// `202` with the job to poll, and the same job when the delete is repeated while it runs; `204`
+	// for a repository without content. From the first transaction on the repository is not
+	// resolvable and not addressable, and it is listed only to holders of
+	// `repositories:read-config`; its key stays taken until the job removed the row. `If-Match` is
+	// honoured when sent. A repository that a virtual repository of the project lists as a member, a deploy target
+	// or a pin-rule member answers `409 repository_referenced` naming those repositories; with
+	// `detach=true` the references are removed in the same transaction (R-REPO-013). The key is free in the
+	// project again once the job has removed the row.
+	// A local repository whose claims decide names in virtual repositories (claims of scope `global`, or of scope `members` in the
+	// virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
+	// repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
+	// and stores nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-530), as a write of claims
+	// that removes them would. The confirmed delete is a request of its own: an `Idempotency-Key` that answered the `409`
+	// replays it, so the resend takes a new key.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /api/v1/projects/{projectKey}/repositories/{repoKey} (the `DeleteRepository` operationId).
+	DeleteRepositoryWithResponse(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *DeleteRepositoryParams, reqEditors ...RequestEditorFn) (*DeleteRepositoryResponse, error)
+
+	// GetRepositoryWithResponse Read a repository
+	//
+	// The configuration document of a repository (R-REPO-010). A holder of `repositories:read-config`, or an Owner of the
+	// project, receives the full document, `ETag: "<config_version>"`; a caller who holds a repository action on it (which
+	// a member of the project does through the role, Q-AUTHZ-208) receives the consumer view (`key`, `class`, `format`,
+	// `description`, `layout`, `visibility`, `addresses`, `project`), `ETag: "<config_version>-consumer"`; a caller who holds nothing on
+	// it, a caller on a repository that does not exist, and a caller who cannot see the project receive the same `404`
+	// (R-AUTHZ-016). Secrets are never returned. The answer comes from PostgreSQL, so a write that committed on another
+	// replica shows at once (R-API-052).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/projects/{projectKey}/repositories/{repoKey} (the `GetRepository` operationId).
+	GetRepositoryWithResponse(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *GetRepositoryParams, reqEditors ...RequestEditorFn) (*GetRepositoryResponse, error)
+
+	// UpdateRepositoryWithBodyWithResponse Update a repository configuration
+	//
+	// Applies a JSON merge patch (RFC 7396, `application/merge-patch+json`) to the stored document
+	// (R-REPO-011): arrays are replaced as a whole, `null` removes an optional setting. `If-Match` is
+	// required. A patch that changes nothing writes nothing: same version, no event. Key, class and
+	// format cannot change (`422 validation_failed`, field code `immutable`); a value equal to the stored one is ignored.
+	// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
+	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+	// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+	// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+	// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/projects/{projectKey}/repositories/{repoKey} (the `UpdateRepository` operationId).
+	UpdateRepositoryWithBodyWithResponse(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *UpdateRepositoryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateRepositoryResponse, error)
+
+	// UpdateRepositoryWithApplicationMergePatchPlusJSONBodyWithResponse Update a repository configuration
+	//
+	// Applies a JSON merge patch (RFC 7396, `application/merge-patch+json`) to the stored document
+	// (R-REPO-011): arrays are replaced as a whole, `null` removes an optional setting. `If-Match` is
+	// required. A patch that changes nothing writes nothing: same version, no event. Key, class and
+	// format cannot change (`422 validation_failed`, field code `immutable`); a value equal to the stored one is ignored.
+	// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
+	// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+	// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+	// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+	// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+	// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+	// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+	// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+	// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`.
+	//
+	// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /api/v1/projects/{projectKey}/repositories/{repoKey} (the `UpdateRepository` operationId).
+	UpdateRepositoryWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *UpdateRepositoryParams, body UpdateRepositoryApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateRepositoryResponse, error)
+
+	// GetRepositoryDefaultsWithResponse Read the defaults of a new repository
+	//
+	// What a create of only `key`, `class` and `format` in the project would store, and a key that is free in the project
+	// (R-REPO-063): the values the creation form shows in its fields. It writes nothing and records no audit event. An unknown
+	// format and a class the format lacks answer the `422` of a create (`unknown_format` at `/format`, `unsupported_class` at
+	// `/class`); a project that does not exist answers `404`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/projects/{projectKey}/repository-defaults (the `GetRepositoryDefaults` operationId).
+	GetRepositoryDefaultsWithResponse(ctx context.Context, projectKey ProjectKey, params *GetRepositoryDefaultsParams, reqEditors ...RequestEditorFn) (*GetRepositoryDefaultsResponse, error)
 
 	// SetProjectVisibilityWithBodyWithResponse Set the visibility level of a project
 	//
@@ -3064,6 +5592,714 @@ func (r SetProjectMemberResponse) ContentType() string {
 	return ""
 }
 
+// CreateProjectRepositoryResponse201Headers the declared response headers of an HTTP 201 response for CreateProjectRepository
+type CreateProjectRepositoryResponse201Headers struct {
+	ETag                *string
+	IdempotencyReplayed *string
+	Location            *string
+}
+
+// CreateProjectRepositoryResponse401Headers the declared response headers of an HTTP 401 response for CreateProjectRepository
+type CreateProjectRepositoryResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// CreateProjectRepositoryResponse409Headers the declared response headers of an HTTP 409 response for CreateProjectRepository
+type CreateProjectRepositoryResponse409Headers struct {
+	RetryAfter *int
+}
+
+// CreateProjectRepositoryResponse429Headers the declared response headers of an HTTP 429 response for CreateProjectRepository
+type CreateProjectRepositoryResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// CreateProjectRepositoryResponse503Headers the declared response headers of an HTTP 503 response for CreateProjectRepository
+type CreateProjectRepositoryResponse503Headers struct {
+	RetryAfter *int
+}
+
+type CreateProjectRepositoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Repository
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *PayloadTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *CreateProjectRepositoryResponse201Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *CreateProjectRepositoryResponse401Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *CreateProjectRepositoryResponse409Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *CreateProjectRepositoryResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *CreateProjectRepositoryResponse503Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateProjectRepositoryResponse) GetJSON201() *Repository {
+	return r.JSON201
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r CreateProjectRepositoryResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r CreateProjectRepositoryResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r CreateProjectRepositoryResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r CreateProjectRepositoryResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r CreateProjectRepositoryResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r CreateProjectRepositoryResponse) GetApplicationproblemJSON413() *PayloadTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r CreateProjectRepositoryResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r CreateProjectRepositoryResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r CreateProjectRepositoryResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r CreateProjectRepositoryResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r CreateProjectRepositoryResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateProjectRepositoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateProjectRepositoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateProjectRepositoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateProjectRepositoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// DeleteRepositoryResponse202Headers the declared response headers of an HTTP 202 response for DeleteRepository
+type DeleteRepositoryResponse202Headers struct {
+	IdempotencyReplayed *string
+	Location            *string
+}
+
+// DeleteRepositoryResponse204Headers the declared response headers of an HTTP 204 response for DeleteRepository
+type DeleteRepositoryResponse204Headers struct {
+	IdempotencyReplayed *string
+}
+
+// DeleteRepositoryResponse401Headers the declared response headers of an HTTP 401 response for DeleteRepository
+type DeleteRepositoryResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// DeleteRepositoryResponse409Headers the declared response headers of an HTTP 409 response for DeleteRepository
+type DeleteRepositoryResponse409Headers struct {
+	RetryAfter *int
+}
+
+// DeleteRepositoryResponse429Headers the declared response headers of an HTTP 429 response for DeleteRepository
+type DeleteRepositoryResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// DeleteRepositoryResponse503Headers the declared response headers of an HTTP 503 response for DeleteRepository
+type DeleteRepositoryResponse503Headers struct {
+	RetryAfter *int
+}
+
+type DeleteRepositoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *JobReferenceEnvelope
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
+	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers202 the parsed response headers for an HTTP 202 response
+	Headers202 *DeleteRepositoryResponse202Headers
+	// Headers204 the parsed response headers for an HTTP 204 response
+	Headers204 *DeleteRepositoryResponse204Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *DeleteRepositoryResponse401Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *DeleteRepositoryResponse409Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *DeleteRepositoryResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *DeleteRepositoryResponse503Headers
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r DeleteRepositoryResponse) GetJSON202() *JobReferenceEnvelope {
+	return r.JSON202
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r DeleteRepositoryResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r DeleteRepositoryResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r DeleteRepositoryResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r DeleteRepositoryResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r DeleteRepositoryResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
+func (r DeleteRepositoryResponse) GetApplicationproblemJSON412() *PreconditionFailed {
+	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r DeleteRepositoryResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r DeleteRepositoryResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r DeleteRepositoryResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteRepositoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteRepositoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteRepositoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteRepositoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetRepositoryResponse200Headers the declared response headers of an HTTP 200 response for GetRepository
+type GetRepositoryResponse200Headers struct {
+	ETag *string
+}
+
+// GetRepositoryResponse304Headers the declared response headers of an HTTP 304 response for GetRepository
+type GetRepositoryResponse304Headers struct {
+	ETag *string
+}
+
+// GetRepositoryResponse401Headers the declared response headers of an HTTP 401 response for GetRepository
+type GetRepositoryResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// GetRepositoryResponse429Headers the declared response headers of an HTTP 429 response for GetRepository
+type GetRepositoryResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// GetRepositoryResponse503Headers the declared response headers of an HTTP 503 response for GetRepository
+type GetRepositoryResponse503Headers struct {
+	RetryAfter *int
+}
+
+type GetRepositoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RepositoryRead
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetRepositoryResponse200Headers
+	// Headers304 the parsed response headers for an HTTP 304 response
+	Headers304 *GetRepositoryResponse304Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *GetRepositoryResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetRepositoryResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetRepositoryResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRepositoryResponse) GetJSON200() *RepositoryRead {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetRepositoryResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetRepositoryResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r GetRepositoryResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetRepositoryResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetRepositoryResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRepositoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRepositoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRepositoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRepositoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// UpdateRepositoryResponse200Headers the declared response headers of an HTTP 200 response for UpdateRepository
+type UpdateRepositoryResponse200Headers struct {
+	ETag *string
+}
+
+// UpdateRepositoryResponse401Headers the declared response headers of an HTTP 401 response for UpdateRepository
+type UpdateRepositoryResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// UpdateRepositoryResponse409Headers the declared response headers of an HTTP 409 response for UpdateRepository
+type UpdateRepositoryResponse409Headers struct {
+	RetryAfter *int
+}
+
+// UpdateRepositoryResponse429Headers the declared response headers of an HTTP 429 response for UpdateRepository
+type UpdateRepositoryResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// UpdateRepositoryResponse503Headers the declared response headers of an HTTP 503 response for UpdateRepository
+type UpdateRepositoryResponse503Headers struct {
+	RetryAfter *int
+}
+
+type UpdateRepositoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Repository
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON409 the response for an HTTP 409 `application/problem+json` response
+	ApplicationproblemJSON409 *Conflict
+	// ApplicationproblemJSON412 the response for an HTTP 412 `application/problem+json` response
+	ApplicationproblemJSON412 *PreconditionFailed
+	// ApplicationproblemJSON413 the response for an HTTP 413 `application/problem+json` response
+	ApplicationproblemJSON413 *PayloadTooLarge
+	// ApplicationproblemJSON415 the response for an HTTP 415 `application/problem+json` response
+	ApplicationproblemJSON415 *UnsupportedMediaType
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
+	// ApplicationproblemJSON428 the response for an HTTP 428 `application/problem+json` response
+	ApplicationproblemJSON428 *PreconditionRequired
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *UpdateRepositoryResponse200Headers
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *UpdateRepositoryResponse401Headers
+	// Headers409 the parsed response headers for an HTTP 409 response
+	Headers409 *UpdateRepositoryResponse409Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *UpdateRepositoryResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *UpdateRepositoryResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateRepositoryResponse) GetJSON200() *Repository {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r UpdateRepositoryResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r UpdateRepositoryResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r UpdateRepositoryResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r UpdateRepositoryResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON409 returns the response for an HTTP 409 `application/problem+json` response
+func (r UpdateRepositoryResponse) GetApplicationproblemJSON409() *Conflict {
+	return r.ApplicationproblemJSON409
+}
+
+// GetApplicationproblemJSON412 returns the response for an HTTP 412 `application/problem+json` response
+func (r UpdateRepositoryResponse) GetApplicationproblemJSON412() *PreconditionFailed {
+	return r.ApplicationproblemJSON412
+}
+
+// GetApplicationproblemJSON413 returns the response for an HTTP 413 `application/problem+json` response
+func (r UpdateRepositoryResponse) GetApplicationproblemJSON413() *PayloadTooLarge {
+	return r.ApplicationproblemJSON413
+}
+
+// GetApplicationproblemJSON415 returns the response for an HTTP 415 `application/problem+json` response
+func (r UpdateRepositoryResponse) GetApplicationproblemJSON415() *UnsupportedMediaType {
+	return r.ApplicationproblemJSON415
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r UpdateRepositoryResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON428 returns the response for an HTTP 428 `application/problem+json` response
+func (r UpdateRepositoryResponse) GetApplicationproblemJSON428() *PreconditionRequired {
+	return r.ApplicationproblemJSON428
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r UpdateRepositoryResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r UpdateRepositoryResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r UpdateRepositoryResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateRepositoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateRepositoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateRepositoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateRepositoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetRepositoryDefaultsResponse401Headers the declared response headers of an HTTP 401 response for GetRepositoryDefaults
+type GetRepositoryDefaultsResponse401Headers struct {
+	WWWAuthenticate *string
+}
+
+// GetRepositoryDefaultsResponse429Headers the declared response headers of an HTTP 429 response for GetRepositoryDefaults
+type GetRepositoryDefaultsResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int
+}
+
+// GetRepositoryDefaultsResponse503Headers the declared response headers of an HTTP 503 response for GetRepositoryDefaults
+type GetRepositoryDefaultsResponse503Headers struct {
+	RetryAfter *int
+}
+
+type GetRepositoryDefaultsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RepositoryDefaults
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *BadRequest
+	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
+	ApplicationproblemJSON401 *Unauthenticated
+	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
+	ApplicationproblemJSON403 *Forbidden
+	// ApplicationproblemJSON404 the response for an HTTP 404 `application/problem+json` response
+	ApplicationproblemJSON404 *NotFound
+	// ApplicationproblemJSON422 the response for an HTTP 422 `application/problem+json` response
+	ApplicationproblemJSON422 *Unprocessable
+	// ApplicationproblemJSON429 the response for an HTTP 429 `application/problem+json` response
+	ApplicationproblemJSON429 *TooManyRequests
+	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
+	ApplicationproblemJSON500 *Internal
+	// ApplicationproblemJSON503 the response for an HTTP 503 `application/problem+json` response
+	ApplicationproblemJSON503 *Unavailable
+	// Headers401 the parsed response headers for an HTTP 401 response
+	Headers401 *GetRepositoryDefaultsResponse401Headers
+	// Headers429 the parsed response headers for an HTTP 429 response
+	Headers429 *GetRepositoryDefaultsResponse429Headers
+	// Headers503 the parsed response headers for an HTTP 503 response
+	Headers503 *GetRepositoryDefaultsResponse503Headers
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRepositoryDefaultsResponse) GetJSON200() *RepositoryDefaults {
+	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r GetRepositoryDefaultsResponse) GetApplicationproblemJSON400() *BadRequest {
+	return r.ApplicationproblemJSON400
+}
+
+// GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
+func (r GetRepositoryDefaultsResponse) GetApplicationproblemJSON401() *Unauthenticated {
+	return r.ApplicationproblemJSON401
+}
+
+// GetApplicationproblemJSON403 returns the response for an HTTP 403 `application/problem+json` response
+func (r GetRepositoryDefaultsResponse) GetApplicationproblemJSON403() *Forbidden {
+	return r.ApplicationproblemJSON403
+}
+
+// GetApplicationproblemJSON404 returns the response for an HTTP 404 `application/problem+json` response
+func (r GetRepositoryDefaultsResponse) GetApplicationproblemJSON404() *NotFound {
+	return r.ApplicationproblemJSON404
+}
+
+// GetApplicationproblemJSON422 returns the response for an HTTP 422 `application/problem+json` response
+func (r GetRepositoryDefaultsResponse) GetApplicationproblemJSON422() *Unprocessable {
+	return r.ApplicationproblemJSON422
+}
+
+// GetApplicationproblemJSON429 returns the response for an HTTP 429 `application/problem+json` response
+func (r GetRepositoryDefaultsResponse) GetApplicationproblemJSON429() *TooManyRequests {
+	return r.ApplicationproblemJSON429
+}
+
+// GetApplicationproblemJSON500 returns the response for an HTTP 500 `application/problem+json` response
+func (r GetRepositoryDefaultsResponse) GetApplicationproblemJSON500() *Internal {
+	return r.ApplicationproblemJSON500
+}
+
+// GetApplicationproblemJSON503 returns the response for an HTTP 503 `application/problem+json` response
+func (r GetRepositoryDefaultsResponse) GetApplicationproblemJSON503() *Unavailable {
+	return r.ApplicationproblemJSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRepositoryDefaultsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRepositoryDefaultsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRepositoryDefaultsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRepositoryDefaultsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // SetProjectVisibilityResponse200Headers the declared response headers of an HTTP 200 response for SetProjectVisibility
 type SetProjectVisibilityResponse200Headers struct {
 	ETag             *string
@@ -3620,6 +6856,204 @@ func (c *ClientWithResponses) SetProjectMemberWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseSetProjectMemberResponse(rsp)
+}
+
+// CreateProjectRepositoryWithBodyWithResponse Create a repository
+//
+// Creates a repository from its configuration document (R-REPO-009). Omitted settings take
+// their defaults. The document is validated in one pass and every violation is reported (`422`,
+// R-REPO-008); an unknown or duplicate member is `400 malformed_request` with its JSON pointer.
+// Create is never an upsert: a key that is taken in the project, also by a repository being deleted,
+// answers `409 already_exists`. The configuration, the audit event and the change-log row are one
+// transaction, so the repository is usable on every replica as soon as this answers
+// (R-API-052). The body of the answer is the stored document plus `warnings`.
+//
+// The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
+// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
+// key that is taken in the project answers `409 already_exists`. A caller who holds
+// `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
+// deploy target are repositories of the same project, named by their bare keys (`422
+// repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
+// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
+// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
+// caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/repositories (the `CreateProjectRepository` operationId).
+func (c *ClientWithResponses) CreateProjectRepositoryWithBodyWithResponse(ctx context.Context, projectKey ProjectKey, params *CreateProjectRepositoryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProjectRepositoryResponse, error) {
+	rsp, err := c.CreateProjectRepositoryWithBody(ctx, projectKey, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProjectRepositoryResponse(rsp)
+}
+
+// CreateProjectRepositoryWithResponse Create a repository
+//
+// Creates a repository from its configuration document (R-REPO-009). Omitted settings take
+// their defaults. The document is validated in one pass and every violation is reported (`422`,
+// R-REPO-008); an unknown or duplicate member is `400 malformed_request` with its JSON pointer.
+// Create is never an upsert: a key that is taken in the project, also by a repository being deleted,
+// answers `409 already_exists`. The configuration, the audit event and the change-log row are one
+// transaction, so the repository is usable on every replica as soon as this answers
+// (R-API-052). The body of the answer is the stored document plus `warnings`.
+//
+// The repository is created in the project of the path and stays in it (Q-AUTHZ-206): `project` in the body, if
+// present, must equal it (`422`). The key is unique within the project, not in the installation (Q-REPO-212): a
+// key that is taken in the project answers `409 already_exists`. A caller who holds
+// `repositories:write-config`, or is an Owner of the project, creates it. A virtual repository's members and
+// deploy target are repositories of the same project, named by their bare keys (`422
+// repository_outside_project`, Q-AUTHZ-178). A project the caller cannot see answers `404`.
+// An Owner's create whose member `vulnerabilities` is weaker than the defaults (`enabled: false`,
+// `matchPublicAdvisories: never`, `blockMalicious: false`) answers `403 vulnerability_weakening_refused` unless the
+// caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`. The confirmed create is a request of its
+// own: an `Idempotency-Key` that answered the `409` replays it, so the resend takes a new key.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/projects/{projectKey}/repositories (the `CreateProjectRepository` operationId).
+func (c *ClientWithResponses) CreateProjectRepositoryWithResponse(ctx context.Context, projectKey ProjectKey, params *CreateProjectRepositoryParams, body CreateProjectRepositoryJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProjectRepositoryResponse, error) {
+	rsp, err := c.CreateProjectRepository(ctx, projectKey, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProjectRepositoryResponse(rsp)
+}
+
+// DeleteRepositoryWithResponse Delete a repository
+//
+// Marks the repository as being deleted and removes its items in the background (R-REPO-013):
+// `202` with the job to poll, and the same job when the delete is repeated while it runs; `204`
+// for a repository without content. From the first transaction on the repository is not
+// resolvable and not addressable, and it is listed only to holders of
+// `repositories:read-config`; its key stays taken until the job removed the row. `If-Match` is
+// honoured when sent. A repository that a virtual repository of the project lists as a member, a deploy target
+// or a pin-rule member answers `409 repository_referenced` naming those repositories; with
+// `detach=true` the references are removed in the same transaction (R-REPO-013). The key is free in the
+// project again once the job has removed the row.
+// A local repository whose claims decide names in virtual repositories (claims of scope `global`, or of scope `members` in the
+// virtual repositories that list it) leaves those names to the other members: while another local member of such a virtual
+// repository holds one, the delete answers `409 shadowing_unconfirmed` with the names that another member would then serve,
+// and stores nothing, unless their confirmation is sent in `confirmShadowing` (R-REPO-048, Q-REPO-530), as a write of claims
+// that removes them would. The confirmed delete is a request of its own: an `Idempotency-Key` that answered the `409`
+// replays it, so the resend takes a new key.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /api/v1/projects/{projectKey}/repositories/{repoKey} (the `DeleteRepository` operationId).
+func (c *ClientWithResponses) DeleteRepositoryWithResponse(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *DeleteRepositoryParams, reqEditors ...RequestEditorFn) (*DeleteRepositoryResponse, error) {
+	rsp, err := c.DeleteRepository(ctx, projectKey, repoKey, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteRepositoryResponse(rsp)
+}
+
+// GetRepositoryWithResponse Read a repository
+//
+// The configuration document of a repository (R-REPO-010). A holder of `repositories:read-config`, or an Owner of the
+// project, receives the full document, `ETag: "<config_version>"`; a caller who holds a repository action on it (which
+// a member of the project does through the role, Q-AUTHZ-208) receives the consumer view (`key`, `class`, `format`,
+// `description`, `layout`, `visibility`, `addresses`, `project`), `ETag: "<config_version>-consumer"`; a caller who holds nothing on
+// it, a caller on a repository that does not exist, and a caller who cannot see the project receive the same `404`
+// (R-AUTHZ-016). Secrets are never returned. The answer comes from PostgreSQL, so a write that committed on another
+// replica shows at once (R-API-052).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/projects/{projectKey}/repositories/{repoKey} (the `GetRepository` operationId).
+func (c *ClientWithResponses) GetRepositoryWithResponse(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *GetRepositoryParams, reqEditors ...RequestEditorFn) (*GetRepositoryResponse, error) {
+	rsp, err := c.GetRepository(ctx, projectKey, repoKey, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRepositoryResponse(rsp)
+}
+
+// UpdateRepositoryWithBodyWithResponse Update a repository configuration
+//
+// Applies a JSON merge patch (RFC 7396, `application/merge-patch+json`) to the stored document
+// (R-REPO-011): arrays are replaced as a whole, `null` removes an optional setting. `If-Match` is
+// required. A patch that changes nothing writes nothing: same version, no event. Key, class and
+// format cannot change (`422 validation_failed`, field code `immutable`); a value equal to the stored one is ignored.
+// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
+// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/projects/{projectKey}/repositories/{repoKey} (the `UpdateRepository` operationId).
+func (c *ClientWithResponses) UpdateRepositoryWithBodyWithResponse(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *UpdateRepositoryParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateRepositoryResponse, error) {
+	rsp, err := c.UpdateRepositoryWithBody(ctx, projectKey, repoKey, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateRepositoryResponse(rsp)
+}
+
+// UpdateRepositoryWithApplicationMergePatchPlusJSONBodyWithResponse Update a repository configuration
+//
+// Applies a JSON merge patch (RFC 7396, `application/merge-patch+json`) to the stored document
+// (R-REPO-011): arrays are replaced as a whole, `null` removes an optional setting. `If-Match` is
+// required. A patch that changes nothing writes nothing: same version, no event. Key, class and
+// format cannot change (`422 validation_failed`, field code `immutable`); a value equal to the stored one is ignored.
+// An Owner's patch that weakens the member `vulnerabilities` (`enabled` to false, fewer public advisories
+// matched, `blockMalicious` to false, `onMissingData` from `block` to `allow`) answers `403 vulnerability_weakening_refused`
+// unless the caller also holds `vulnerabilities:triage` (R-VULN-002, Q-VULN-69).
+// A change that lets a local member of a virtual repository serve names in front of a remote member or of another repository's
+// claim (a local repository added beside remote members, a remote member added or switched on, patterns widened, a local
+// repository whose exact claims outrank another repository's claim) answers `409 shadowing_unconfirmed` with those names and
+// stores nothing, unless the confirmation of those names is sent in `confirmShadowing` (R-REPO-048, Q-REPO-502). Whether a remote member serves a name is
+// read from its stored documents first and then probed, at most 50 probes per change; a name left unasked is listed as
+// `unchecked`. The resend carries the answer's `confirmation` in `confirmShadowing`.
+//
+// Takes a body of the `application/merge-patch+json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /api/v1/projects/{projectKey}/repositories/{repoKey} (the `UpdateRepository` operationId).
+func (c *ClientWithResponses) UpdateRepositoryWithApplicationMergePatchPlusJSONBodyWithResponse(ctx context.Context, projectKey ProjectKey, repoKey RepoKey, params *UpdateRepositoryParams, body UpdateRepositoryApplicationMergePatchPlusJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateRepositoryResponse, error) {
+	rsp, err := c.UpdateRepositoryWithApplicationMergePatchPlusJSONBody(ctx, projectKey, repoKey, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateRepositoryResponse(rsp)
+}
+
+// GetRepositoryDefaultsWithResponse Read the defaults of a new repository
+//
+// What a create of only `key`, `class` and `format` in the project would store, and a key that is free in the project
+// (R-REPO-063): the values the creation form shows in its fields. It writes nothing and records no audit event. An unknown
+// format and a class the format lacks answer the `422` of a create (`unknown_format` at `/format`, `unsupported_class` at
+// `/class`); a project that does not exist answers `404`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/projects/{projectKey}/repository-defaults (the `GetRepositoryDefaults` operationId).
+func (c *ClientWithResponses) GetRepositoryDefaultsWithResponse(ctx context.Context, projectKey ProjectKey, params *GetRepositoryDefaultsParams, reqEditors ...RequestEditorFn) (*GetRepositoryDefaultsResponse, error) {
+	rsp, err := c.GetRepositoryDefaults(ctx, projectKey, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRepositoryDefaultsResponse(rsp)
 }
 
 // SetProjectVisibilityWithBodyWithResponse Set the visibility level of a project
@@ -4789,6 +8223,810 @@ func ParseSetProjectMemberResponse(rsp *http.Response) (*SetProjectMemberRespons
 		response.Headers429 = &headers
 	case rsp.StatusCode == 503:
 		var headers SetProjectMemberResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseCreateProjectRepositoryResponse parses an HTTP response from a CreateProjectRepositoryWithResponse call
+func ParseCreateProjectRepositoryResponse(rsp *http.Response) (*CreateProjectRepositoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateProjectRepositoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Repository
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers CreateProjectRepositoryResponse201Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		if values := rsp.Header.Values("Idempotency-Replayed"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Idempotency-Replayed", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.IdempotencyReplayed = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers201 = &headers
+	case rsp.StatusCode == 401:
+		var headers CreateProjectRepositoryResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 409:
+		var headers CreateProjectRepositoryResponse409Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 429:
+		var headers CreateProjectRepositoryResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers CreateProjectRepositoryResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseDeleteRepositoryResponse parses an HTTP response from a DeleteRepositoryWithResponse call
+func ParseDeleteRepositoryResponse(rsp *http.Response) (*DeleteRepositoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteRepositoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest JobReferenceEnvelope
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 202:
+		var headers DeleteRepositoryResponse202Headers
+		if values := rsp.Header.Values("Idempotency-Replayed"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Idempotency-Replayed", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.IdempotencyReplayed = &value
+		}
+		if values := rsp.Header.Values("Location"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Location", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Location = &value
+		}
+		response.Headers202 = &headers
+	case rsp.StatusCode == 204:
+		var headers DeleteRepositoryResponse204Headers
+		if values := rsp.Header.Values("Idempotency-Replayed"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Idempotency-Replayed", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.IdempotencyReplayed = &value
+		}
+		response.Headers204 = &headers
+	case rsp.StatusCode == 401:
+		var headers DeleteRepositoryResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 409:
+		var headers DeleteRepositoryResponse409Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 429:
+		var headers DeleteRepositoryResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers DeleteRepositoryResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetRepositoryResponse parses an HTTP response from a GetRepositoryWithResponse call
+func ParseGetRepositoryResponse(rsp *http.Response) (*GetRepositoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRepositoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RepositoryRead
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetRepositoryResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 304:
+		var headers GetRepositoryResponse304Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers304 = &headers
+	case rsp.StatusCode == 401:
+		var headers GetRepositoryResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers GetRepositoryResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetRepositoryResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseUpdateRepositoryResponse parses an HTTP response from a UpdateRepositoryWithResponse call
+func ParseUpdateRepositoryResponse(rsp *http.Response) (*UpdateRepositoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateRepositoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Repository
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 412:
+		var dest PreconditionFailed
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON412 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest PayloadTooLarge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 415:
+		var dest UnsupportedMediaType
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON415 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 428:
+		var dest PreconditionRequired
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON428 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers UpdateRepositoryResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 401:
+		var headers UpdateRepositoryResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 409:
+		var headers UpdateRepositoryResponse409Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers409 = &headers
+	case rsp.StatusCode == 429:
+		var headers UpdateRepositoryResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers UpdateRepositoryResponse503Headers
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers503 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetRepositoryDefaultsResponse parses an HTTP response from a GetRepositoryDefaultsWithResponse call
+func ParseGetRepositoryDefaultsResponse(rsp *http.Response) (*GetRepositoryDefaultsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRepositoryDefaultsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RepositoryDefaults
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthenticated
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Unprocessable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Internal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Unavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON503 = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 401:
+		var headers GetRepositoryDefaultsResponse401Headers
+		if values := rsp.Header.Values("WWW-Authenticate"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "WWW-Authenticate", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.WWWAuthenticate = &value
+		}
+		response.Headers401 = &headers
+	case rsp.StatusCode == 429:
+		var headers GetRepositoryDefaultsResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
+		}
+		response.Headers429 = &headers
+	case rsp.StatusCode == 503:
+		var headers GetRepositoryDefaultsResponse503Headers
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value int
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {

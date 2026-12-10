@@ -472,8 +472,7 @@ export class RepositoryDetail implements HasUnsavedChanges {
   protected readonly namesEditable = computed(() => this.manages() && this.stored()?.lifecycle !== 'deleting');
   /** `local.packageOwnership` of the stored document, which decides whether a reservation applies (R-AUTHZ-018). */
   protected readonly packageOwnership = computed<'enforce' | 'off' | null>(() => {
-    const own = (this.stored()?.local as { packageOwnership?: unknown } | undefined)?.packageOwnership;
-    return own === 'enforce' || own === 'off' ? own : null;
+    return this.stored()?.local?.packageOwnership ?? null;
   });
   private readonly names = viewChild(RepositoryNamesSection);
   /**
