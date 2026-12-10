@@ -19,10 +19,6 @@ The session of 2026-12-10 analyses and plans the new formats only, it builds non
 
 ## 2 · Open work
 
-- **In work (a builder, 2026-12-10): a cached version can lose its dependency rows.** `TestR_NPM_050` failed a second time (shard a
-  of 48575665362, after 48244136331): the task describe's fill read the npm manifest before the description job committed it, then
-  deleted the job's committed rows and kept the read mark (`internal/packages/dependents/fill.go`, `Put`). The fix makes the mark
-  row the lock both writers take.
 - **In work (a builder, 2026-12-10): what the first publish's race fix (403d7d67e) left unchecked.** A repository's delete whose claim
   decided a name asks nothing (R-REPO-048 "Configuration changes" names neither it nor its reason); the race against the well-known
   switch-on and the pin rules is untested; the lock order of **Switch all on** against the publish's commit step is unread.
