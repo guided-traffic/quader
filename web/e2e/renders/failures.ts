@@ -1,4 +1,5 @@
 import { Page, Route, expect } from '@playwright/test';
+import { Problem, problem as respondProblem } from './answer';
 import { mainProject } from './seed';
 
 /**
@@ -18,31 +19,32 @@ const REQUEST_ID = '7f3c9a1e5b2d48c6a0e4f1b9d8c27a65';
 const PROXY_PAGE =
   '<html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body>\r\n<center><h1>502 Bad Gateway</h1></center>\r\n<hr><center>nginx/1.27.3</center>\r\n</body>\r\n</html>\r\n';
 
+/** A failed answer: a problem document, a gateway's page of HTML, or nothing. */
 interface Answer {
   readonly status: number;
-  readonly contentType?: string;
   readonly headers?: Readonly<Record<string, string>>;
-  readonly body?: string;
+  readonly problem?: Problem;
+  readonly html?: string;
 }
 
 /** A problem document as the server writes one. */
-function problem(status: number, title: string, code: string, detail: string, extra: Record<string, unknown> = {}): Answer {
+function problem(status: number, title: string, code: string, detail: string, extra: Partial<Problem> = {}): Answer {
   return {
     status,
-    contentType: 'application/problem+json',
     headers: { 'X-Request-Id': REQUEST_ID },
-    body: JSON.stringify({ type: 'about:blank', title, status, code, detail, requestId: REQUEST_ID, ...extra }),
+    problem: { type: 'about:blank', title, status, code, detail, requestId: REQUEST_ID, ...extra },
   };
 }
 
 /** Answers the GETs of `match` with `answer` from now on. */
 async function answerWith(page: Page, match: (url: URL) => boolean, answer: Answer): Promise<void> {
   await page.unroute(match);
-  await page.route(match, (route: Route) =>
-    route.request().method() === 'GET'
-      ? route.fulfill({ status: answer.status, contentType: answer.contentType, headers: answer.headers, body: answer.body ?? '' })
-      : route.fallback(),
-  );
+  await page.route(match, (route: Route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    if (answer.problem) return respondProblem(route, answer.problem, { headers: answer.headers });
+    // answer-untyped: a gateway's page of HTML or an empty answer, which no schema of the API describes.
+    return route.fulfill({ status: answer.status, contentType: answer.html ? 'text/html' : undefined, headers: answer.headers, body: answer.html ?? '' });
+  });
 }
 
 /** Loads the page again and waits for its notice; opens its Technical details where it has any. */
@@ -71,9 +73,8 @@ export async function* failureStates(page: Page): AsyncGenerator<string> {
   await page.unroute(isWhoami);
   await answerWith(page, isRepository, {
     status: 502,
-    contentType: 'text/html',
     headers: { Server: 'nginx/1.27.3' },
-    body: PROXY_PAGE,
+    html: PROXY_PAGE,
   });
   await shown(page, true);
   yield 'gateway-page';

@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { Change, Schemas, amend } from './answer';
 import { ciIssuer, group, serviceAccount } from './seed';
 
 /**
@@ -10,13 +11,12 @@ import { ciIssuer, group, serviceAccount } from './seed';
  */
 
 /** A GET of the app's API answered by the server and changed in the browser, and the page loaded again. */
-async function answerWith(page: Page, path: string, change: (body: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
+async function answerWith<K extends keyof Schemas = never>(page: Page, path: string, change: Change<NoInfer<K>>): Promise<void> {
   const url = (u: URL): boolean => u.pathname === path;
   await page.unroute(url);
   await page.route(url, async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    await route.fulfill({ response: res, body: JSON.stringify(change((await res.json()) as Record<string, unknown>)) });
+    await amend<K>(route, change);
   });
   const answered = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === path);
   await page.reload();
@@ -38,12 +38,9 @@ async function tapped(page: Page, control: ReturnType<Page['locator']>): Promise
  * unavailable, no note under the table; then that **Unbind** tapped, its reason pinned.
  */
 export async function* helmRoleBinding(page: Page): AsyncGenerator<string> {
-  await answerWith(page, '/api/v1/role-bindings', (body) => ({
+  await answerWith<'RoleBindingList'>(page, '/api/v1/role-bindings', (body) => ({
     ...body,
-    items: [
-      ...((body['items'] as unknown[]) ?? []),
-      { role: 'admin', principal: 'group:platform-admins', grantedAt: '2026-11-02T08:00:00Z', grantedBy: '', source: 'configuration' },
-    ],
+    items: [...body.items, { role: 'admin', principal: 'group:platform-admins', grantedAt: '2026-11-02T08:00:00Z', grantedBy: '', source: 'configuration' }],
   }));
   const unbind = page.locator('main section.card').first().locator('tbody tr', { hasText: 'platform-admins' }).locator('button');
   await expect(unbind).toHaveAttribute('aria-disabled', 'true');
@@ -59,7 +56,7 @@ export async function* helmRoleBinding(page: Page): AsyncGenerator<string> {
  * read-only fields; then **Advanced** opened and **Delete issuer** tapped, its reason pinned.
  */
 export async function* helmIssuer(page: Page): AsyncGenerator<string> {
-  await answerWith(page, `/api/v1/ci/issuers/${ciIssuer}`, (body) => ({ ...body, source: 'configuration', removedFromConfiguration: false }));
+  await answerWith<'CiIssuer'>(page, `/api/v1/ci/issuers/${ciIssuer}`, { source: 'configuration', removedFromConfiguration: false });
   await expect(page.locator('main [data-testid="ci-issuer-declared"]')).toBeVisible();
   yield '';
   const advanced = page.locator('main quader-disclosure button[aria-expanded]').last();
@@ -77,9 +74,9 @@ export async function* helmIssuer(page: Page): AsyncGenerator<string> {
  * name unavailable; then **Advanced** opened and **Delete group** tapped, its reason pinned.
  */
 export async function* helmGroup(page: Page): AsyncGenerator<string> {
-  await answerWith(page, `/api/v1/groups/${group}`, (body) => ({
+  await answerWith<'Group'>(page, `/api/v1/groups/${group}`, (body) => ({
     ...body,
-    roles: [...new Set([...((body['roles'] as string[]) ?? []), 'admin'])],
+    roles: [...new Set([...(body.roles ?? []), 'admin'])],
     declaredRoles: ['admin'],
   }));
   await expect(page.locator('main input[name="name"]')).toHaveAttribute('aria-disabled', 'true');
@@ -103,9 +100,9 @@ export async function* helmGroup(page: Page): AsyncGenerator<string> {
  * A user or an instance-wide service account a binding of the Helm configuration names (Q-AUTHZ-235): the page as it reads, then
  * **Advanced** opened and **Delete** tapped, its reason pinned.
  */
-function helmBoundPrincipal(path: string): (page: Page) => AsyncGenerator<string> {
+function helmBoundPrincipal(declared: (page: Page) => Promise<void>): (page: Page) => AsyncGenerator<string> {
   return async function* (page: Page): AsyncGenerator<string> {
-    await answerWith(page, path, (body) => ({ ...body, declaredRoles: ['auditor'] }));
+    await declared(page);
     yield '';
     const advanced = page.locator('main quader-disclosure button[aria-expanded]').last();
     if ((await advanced.getAttribute('aria-expanded')) !== 'true') await advanced.click();
@@ -119,7 +116,9 @@ function helmBoundPrincipal(path: string): (page: Page) => AsyncGenerator<string
 }
 
 /** The seed's user sam as one a binding of the Helm configuration names. */
-export const helmUser = helmBoundPrincipal('/api/v1/users/sam');
+export const helmUser = helmBoundPrincipal((page) => answerWith<'User'>(page, '/api/v1/users/sam', { declaredRoles: ['auditor'] }));
 
 /** The seed's instance-wide service account as one a binding of the Helm configuration names. */
-export const helmServiceAccount = helmBoundPrincipal(`/api/v1/service-accounts/${serviceAccount}`);
+export const helmServiceAccount = helmBoundPrincipal((page) =>
+  answerWith<'ServiceAccount'>(page, `/api/v1/service-accounts/${serviceAccount}`, { declaredRoles: ['auditor'] }),
+);

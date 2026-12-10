@@ -14,7 +14,8 @@ import { SystemClients } from '../app/core/system-clients';
 import { renderScreen, settle, text } from '../app/testing/screen';
 import { bastionDataInterceptor } from './data/http';
 import { BastionFormatCatalog, BastionSystemClients, provideBastionReads } from './data/reads';
-import { BastionState, BastionStateStore } from './data/state';
+import { BastionState } from './data/answers';
+import { BastionStateStore } from './data/state';
 import { DocumentationHits } from './pages/documentation-hits';
 import { VersionPage } from './pages/package-pages';
 

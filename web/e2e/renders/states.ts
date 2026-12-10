@@ -1,4 +1,5 @@
 import { Locator, Page, Route, expect } from '@playwright/test';
+import { amend, answer, read, problem, Schema } from './answer';
 import { bitbucketIssuer, bitbucketMapping, cachedSources, ciIssuer, delegatedPolicy, exposureRule, instancePolicy, kinds, mainProject, otherProject, projectMapping, projectPolicy, systemMapping } from './seed';
 
 /**
@@ -63,20 +64,15 @@ export function withStates(
 
 /** A problem document of a refused save, with its field problems (R-API-008), as the server writes one. */
 function refused(route: Route, errors: readonly { pointer: string; code: string; detail: string; repository?: string }[]): Promise<void> {
-  return route.fulfill({
+  return problem(route, {
+    type: '/api/v1/problems/validation_failed',
+    title: 'Validation failed',
     status: 422,
-    contentType: 'application/problem+json',
-    headers: { 'X-Request-Id': REQUEST_ID },
-    body: JSON.stringify({
-      type: '/api/v1/problems/validation_failed',
-      title: 'Validation failed',
-      status: 422,
-      code: 'validation_failed',
-      detail: `the request has ${errors.length} problems`,
-      requestId: REQUEST_ID,
-      errors,
-    }),
-  });
+    code: 'validation_failed',
+    detail: `the request has ${errors.length} problems`,
+    requestId: REQUEST_ID,
+    errors: [...errors],
+  }, { headers: { 'X-Request-Id': REQUEST_ID } });
 }
 
 // ---- The shell ----
@@ -107,27 +103,23 @@ export async function* shellMenus(page: Page): AsyncGenerator<string> {
 /** The notices above the content (R-UI-002, R-UI-033): the read-only maintenance mode and a critical banner with a link, answered in the browser. */
 async function answerNotices(page: Page, maintenance: boolean): Promise<void> {
   await page.route('**/api/v1/system/banner', (route) =>
-    route.fulfill({
-      json: {
-        enabled: true,
-        severity: 'critical',
-        title: 'Storage migration tonight',
-        message:
-          'From 22:00 to 23:30 CET the object storage moves to the new cluster. Uploads and pushes fail during that time; downloads from the cache keep working. Details and the timeline: [the change record CHG-2026-1184](https://status.example.com/changes/CHG-2026-1184).',
-      },
+    answer<'Banner'>(route, {
+      enabled: true,
+      severity: 'critical',
+      title: 'Storage migration tonight',
+      message:
+        'From 22:00 to 23:30 CET the object storage moves to the new cluster. Uploads and pushes fail during that time; downloads from the cache keep working. Details and the timeline: [the change record CHG-2026-1184](https://status.example.com/changes/CHG-2026-1184).',
     }),
   );
   if (maintenance) {
     await page.route('**/api/v1/system/maintenance', (route) =>
-      route.fulfill({
-        json: {
-          mode: 'read_only',
-          cacheFill: true,
-          message: 'The database is being upgraded to PostgreSQL 18. Publishing, deleting and every change of a setting wait until about 21:15 CET.',
-          retryAfterSeconds: 1800,
-          since: new Date(Date.now() - 25 * 60_000).toISOString(),
-          by: 'Ada Example',
-        },
+      answer<'MaintenanceMode'>(route, {
+        mode: 'read_only',
+        cacheFill: true,
+        message: 'The database is being upgraded to PostgreSQL 18. Publishing, deleting and every change of a setting wait until about 21:15 CET.',
+        retryAfterSeconds: 1800,
+        since: new Date(Date.now() - 25 * 60_000).toISOString(),
+        by: 'Ada Example',
       }),
     );
   }
@@ -156,10 +148,7 @@ export async function* loginNotice(page: Page): AsyncGenerator<string> {
  * are answered here without public content, and the page stands alone with the wordmark and the legal line at the window's end.
  */
 export async function* legalAlone(page: Page): AsyncGenerator<string> {
-  await page.route('**/api/v1/auth/login-options', async (route) => {
-    const res = await route.fetch();
-    await route.fulfill({ response: res, json: { ...(await res.json()), publicContent: false } });
-  });
+  await page.route('**/api/v1/auth/login-options', (route) => amend<'LoginOptions'>(route, { publicContent: false }));
   await page.reload();
   await expect(page.locator('quader-legal-page .bare-panel')).toHaveCount(1);
   yield 'alone';
@@ -385,9 +374,10 @@ export async function* debianKeys(page: Page): AsyncGenerator<string> {
   await page.route(keys, async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const real = await route.fetch();
-    const body = (await real.json()) as { keys: Record<string, unknown>[] };
-    const primary = body.keys[0] ?? {};
-    const key = (state: string, fingerprint: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+    const body = await read<'DebSigningKeyList'>(real);
+    const primary = body.keys[0];
+    if (!primary) return route.fulfill({ response: real });
+    const key = (state: Schema<'DebSigningKey'>['state'], fingerprint: string, extra: Partial<Schema<'DebSigningKey'>> = {}): Schema<'DebSigningKey'> => ({
       ...primary,
       fingerprint,
       state,
@@ -397,9 +387,9 @@ export async function* debianKeys(page: Page): AsyncGenerator<string> {
       createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
       ...extra,
     });
-    return route.fulfill({
-      response: real,
-      json: {
+    return answer<'DebSigningKeyList'>(
+      route,
+      {
         ...body,
         keys: [
           ...body.keys,
@@ -407,7 +397,8 @@ export async function* debianKeys(page: Page): AsyncGenerator<string> {
           key('withheld', '0C3E5A7B9D1F2A4C6E8B0D2F4A6C8E0B2D4F6A8C', { origin: 'imported', promotedAt: null, withheldAt: new Date(Date.now() - 86_400_000).toISOString() }),
         ],
       },
-    });
+      { response: real },
+    );
   });
   await page.reload();
   // The section renders its keys once it is opened: found by its heading.
@@ -423,19 +414,14 @@ export async function* debianKeys(page: Page): AsyncGenerator<string> {
   await menuFrom(page, table.locator('tr[data-state="next"] td.actions button'));
   yield 'key-menu';
   await page.route('**/api/v1/projects/*/repositories/*/deb/signing-keys/promote', (route) =>
-    route.fulfill({
+    problem(route, {
+      type: '/api/v1/problems/deb_key_store_unavailable',
+      title: 'Key store unavailable',
       status: 500,
-      contentType: 'application/problem+json',
-      headers: { 'X-Request-Id': REQUEST_ID },
-      body: JSON.stringify({
-        type: '/api/v1/problems/deb_key_store_unavailable',
-        title: 'Key store unavailable',
-        status: 500,
-        code: 'deb_key_store_unavailable',
-        detail: 'the key ring of debian-internal-packages-for-bookworm-and-trixie could not be written: the key store answered 503',
-        requestId: REQUEST_ID,
-      }),
-    }),
+      code: 'deb_key_store_unavailable',
+      detail: 'the key ring of debian-internal-packages-for-bookworm-and-trixie could not be written: the key store answered 503',
+      requestId: REQUEST_ID,
+    }, { headers: { 'X-Request-Id': REQUEST_ID } }),
   );
   await openMenu(page).locator('[role=menuitem]').first().click();
   // A promotion asks first (the old primary key's private key is erased): confirmed here.
@@ -559,7 +545,7 @@ export async function* ciViewStates(page: Page): AsyncGenerator<string> {
     ['pipelines', '**/api/v1/ci/view/pipelines*', 'empty'],
     ['repositories', '**/api/v1/ci/view/repositories*', 'repositories-empty'],
   ] as const) {
-    await page.route(call, (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
+    await page.route(call, (route) => answer<'CiViewPipelineList' | 'CiViewRepositoryList'>(route, { items: [], nextCursor: null }));
     await page.goto(`/ui/admin/ci?tab=${tab}`);
     await expect(page.locator('main quader-empty-state')).toBeVisible();
     yield state;
@@ -575,24 +561,23 @@ export async function* ciViewStates(page: Page): AsyncGenerator<string> {
  */
 export async function* projectCiChoices(page: Page): AsyncGenerator<string> {
   yield '';
-  const issuers = (n: number): unknown[] =>
+  // The pin claims of the issuers' profile (internal/ci/profile/table.go): what a mapping of a public issuer pins its project by.
+  const pinClaims = ['project_id', 'namespace_id', 'job_project_id', 'job_namespace_id'];
+  const issuers = (n: number): Schema<'CiIssuerChoice'>[] =>
     [
-      { name: ciIssuer, kind: 'gitlab', issuer: 'https://gitlab.renders.invalid', publicIssuer: true },
-      { name: 'gitlab-com', kind: 'gitlab', issuer: 'https://gitlab.com', publicIssuer: true },
-      { name: 'gitlab-internal-eu', kind: 'gitlab', issuer: 'https://gitlab.eu.example.com', publicIssuer: false },
+      { name: ciIssuer, kind: 'gitlab', issuer: 'https://gitlab.renders.invalid', publicIssuer: true, pinClaims },
+      { name: 'gitlab-com', kind: 'gitlab', issuer: 'https://gitlab.com', publicIssuer: true, pinClaims },
+      { name: 'gitlab-internal-eu', kind: 'gitlab', issuer: 'https://gitlab.eu.example.com', publicIssuer: false, pinClaims },
     ].slice(0, n);
   const offer = async (n: number, suspended = false): Promise<void> => {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await page.route('**/api/v1/projects/*/ci/issuers', (route) =>
-      route.request().method() === 'GET' ? route.fulfill({ json: { items: issuers(n) } }) : route.fallback(),
+      route.request().method() === 'GET' ? answer<'CiIssuerChoiceList'>(route, { items: issuers(n) }) : route.fallback(),
     );
     if (suspended) {
-      await page.route('**/api/v1/projects/*/ci/mappings', async (route) => {
-        if (route.request().method() !== 'GET') return route.fallback();
-        const res = await route.fetch();
-        const body = (await res.json()) as { items: Record<string, unknown>[] };
-        await route.fulfill({ response: res, json: { items: body.items.map((m) => ({ ...m, suspended: true })) } });
-      });
+      await page.route('**/api/v1/projects/*/ci/mappings', (route) =>
+        route.request().method() !== 'GET' ? route.fallback() : amend<'CiMappingList'>(route, (body) => ({ ...body, items: body.items.map((m) => ({ ...m, suspended: true })) })),
+      );
     }
     await page.reload();
     await expect(page.locator('main section.card').first().locator('tbody tr')).toHaveCount(n);
@@ -623,7 +608,7 @@ export async function* everyJobStates(page: Page): AsyncGenerator<string> {
   const read = '**/api/v1/ci/issuers/*/every-job';
   await page.route(read, (route) =>
     route.request().method() === 'GET'
-      ? route.fulfill({ status: 404, contentType: 'application/problem+json', json: { status: 404, code: 'not_found', title: 'Not found', detail: 'The CI issuer has no every-job mapping.' } })
+      ? problem(route, { type: 'about:blank', status: 404, code: 'not_found', title: 'Not found', detail: 'The CI issuer has no every-job mapping.' })
       : route.fallback(),
   );
   await page.reload();
@@ -657,15 +642,13 @@ export async function* issuerSystems(page: Page): AsyncGenerator<string> {
   await form.locator('[data-testid="ci-kind-github"]').click();
   await expect(form.locator('[role="group"][aria-labelledby="ci-form-host-label"]')).toBeVisible();
   await page.route(test, (route) =>
-    route.fulfill({
-      json: {
-        issuer: 'https://token.actions.githubusercontent.com',
-        jwksUri: 'https://token.actions.githubusercontent.com/.well-known/jwks',
-        keys: [
-          { kid: 'cc413527-173f-5a05-976e-9c52b1d7b431', kty: 'RSA', alg: 'RS256', ignored: false },
-          { kid: '38826b17-6a30-5f9b-b169-8beb8202f723', kty: 'RSA', alg: 'RS256', ignored: false },
-        ],
-      },
+    answer<'CiKeyStatus'>(route, {
+      issuer: 'https://token.actions.githubusercontent.com',
+      jwksUri: 'https://token.actions.githubusercontent.com/.well-known/jwks',
+      keys: [
+        { kid: 'cc413527-173f-5a05-976e-9c52b1d7b431', kty: 'RSA', alg: 'RS256', ignored: false },
+        { kid: '38826b17-6a30-5f9b-b169-8beb8202f723', kty: 'RSA', alg: 'RS256', ignored: false },
+      ],
     }),
   );
   await form.locator('[data-testid="ci-test-connection"]').click();

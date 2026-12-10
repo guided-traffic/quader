@@ -1,4 +1,5 @@
 import { Browser, Page, expect } from '@playwright/test';
+import { Schema, answer } from './answer';
 import { ownersOne } from './owners';
 import { authFile, edge } from './paths';
 import { namesReserved } from './names';
@@ -121,19 +122,19 @@ export async function* ownVerdictCannot(page: Page): AsyncGenerator<string> {
     (url) => url.pathname === '/api/v1/authz/check',
     async (route) => {
       const body = route.request().postDataJSON() as { checks: { action: string; package?: string }[] };
-      const results = body.checks.map((c) => ({ ...c, allowed: c.action === 'read' || (c.action === 'deploy' && !c.package) }));
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results }) });
+      const results = body.checks.map((c) => ({ allowed: c.action === 'read' || (c.action === 'deploy' && !c.package) }));
+      await answer<'PermissionCheckResponse'>(route, { results, epoch: refused.epoch });
     },
   );
   await page.route(
     (url) => url.pathname === '/api/v1/authz/explain',
-    (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(refused) }),
+    (route) => answer<'PermissionExplanation'>(route, refused),
   );
   await page.route(
     (url) => url.pathname.endsWith(`/packages/${encodeURIComponent(ownersOne.name)}/owners`),
     (route) =>
       route.request().method() === 'GET'
-        ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(otherOwners) })
+        ? answer<'PackageOwners'>(route, otherOwners)
         : route.fallback(),
   );
   await page.reload();
@@ -147,7 +148,7 @@ export async function* ownVerdictCannot(page: Page): AsyncGenerator<string> {
   yield 'every-check';
 }
 
-const paymentsTeam = {
+const paymentsTeam: Schema<'PackageOwner'> = {
   owner: 'group:customer-portal-payments-and-invoicing-platform-team',
   display: 'customer-portal-payments-and-invoicing-platform-team',
   reason: 'added',
@@ -156,7 +157,7 @@ const paymentsTeam = {
 };
 
 /** The owners of the name in this answer: another team. */
-const otherOwners = {
+const otherOwners: Schema<'PackageOwners'> = {
   repository,
   domain: repository,
   format: 'npm',
@@ -168,7 +169,7 @@ const otherOwners = {
 };
 
 /** The explanation of a developer's publish of a name another team owns, as the server answers it. */
-const refused = {
+const refused: Schema<'PermissionExplanation'> = {
   decision: 'deny',
   reason: 'deny.ownership',
   status: 403,

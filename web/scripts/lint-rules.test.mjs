@@ -25,6 +25,7 @@ import { viewFindings } from './views-rule.mjs';
 import { bastionBundleFindings } from './bastion-bundle-rule.mjs';
 import { TIME_FORMATTER, directTimeFormatting } from './time-format-rule.mjs';
 import { spacedWrappers, spacedWrappersInTargets, unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
+import { untypedAnswers } from './render-answers-rule.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const eslint = new ESLint({ cwd: root });
@@ -778,4 +779,31 @@ test('R-UI-171 a with-stop wrapper that starts with a space fails the lint, in a
   const unit = (id, target) => `<unit id="${id}"><segment><source>x</source><target>${target}</target></segment></unit>`;
   const xlf = [unit('spaced', `in f${span} (s).</pc>`), unit('outside', `in f (${span}s).</pc>`)].join('\n');
   assert.deepEqual(spacedWrappersInTargets(xlf), ['spaced']);
+});
+
+test("a render's answer with a body past the typed helpers fails the rule; the helpers, a passed-on answer and a marked body pass", () => {
+  const bad = [
+    "await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) });",
+    'await route.fulfill({ response: res, json: { ...body, internal: false } });',
+    'await route.fulfill({ ...answerOf(body) });',
+    'await route.fulfill(problem(404, "Not Found"));',
+    "await route.fulfill({ path: 'fixtures/list.json' });",
+    'route.fulfill({\n  status: 200,\n  // the list\n  body: JSON.stringify(list),\n});',
+  ];
+  for (const text of bad) assert.equal(untypedAnswers(text).length, 1, text);
+  assert.match(untypedAnswers(bad[0])[0].problem, /a body past the typed helpers/);
+  assert.deepEqual(untypedAnswers('const a = 1;\n\nawait route.fulfill({ json: x });').map((f) => f.line), [3]);
+  const good = [
+    "await answer<'CiEvaluateResult'>(route, { matched: [], claimGroups: [] });",
+    "await amend<'AuthzMe'>(route, { internal: false });",
+    'await route.fulfill({ response });',
+    "await route.fulfill({ status: 204, headers: { 'Cache-Control': 'no-store' } });",
+    '// answer-untyped: a page of HTML, which no schema of the API describes.\nawait route.fulfill({ status: 502, body: page });',
+    "await route.fulfill({ status: 502, body: page }); // answer-untyped: a page of HTML",
+    '/* route.fulfill({ body: x }) in a comment */',
+    "const text = 'route.fulfill({ body: x })';",
+  ];
+  for (const text of good) assert.deepEqual(untypedAnswers(text), [], text);
+  // The mark without its reason is no mark.
+  assert.equal(untypedAnswers('// answer-untyped:\nawait route.fulfill({ body: x });').length, 1);
 });

@@ -1,3 +1,5 @@
+import type { Schema } from './answer';
+
 /**
  * The stored content of Settings › Storage and the dashboard's card (api-and-ui.md R-UI-262 to R-UI-266), answered in the browser: the
  * render profile runs one connection, so every state the page can show with several (filling, draining, detached, unreachable,
@@ -8,9 +10,18 @@
 const at = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
 const summaryAt = at(23);
 
-type Json = Record<string, unknown>;
+type Connection = Schema<'StorageConnection'>;
+type Figures = Schema<'StorageConnectionFigures'>;
+type ConnectionList = Schema<'StorageConnectionList'>;
+type Overview = Schema<'StorageOverview'>;
+type History = Schema<'StorageHistory'>;
+type Bucket = Schema<'StorageHistoryConnection'>['buckets'][number];
+type BucketFindings = Schema<'StorageHistoryConnection'>['findings'];
+type Problem = Schema<'StorageProblem'>;
+type Finding = Schema<'StorageFinding'>;
+type Change<T> = (body: T) => T;
 
-function figures(id: string, over: Json = {}): Json {
+function figures(id: string, over: Partial<Figures> = {}): Figures {
   return {
     id,
     computedAt: summaryAt,
@@ -30,7 +41,7 @@ function figures(id: string, over: Json = {}): Json {
   };
 }
 
-function settings(over: Json = {}): Json {
+function settings(over: Partial<Schema<'StorageConnectionSettings'>> = {}): Schema<'StorageConnectionSettings'> {
   return {
     region: 'eu01',
     forcePathStyle: false,
@@ -47,7 +58,7 @@ function settings(over: Json = {}): Json {
   };
 }
 
-function connection(id: string, over: Json = {}): Json {
+function connection(id: string, over: Partial<Connection> = {}): Connection {
   return {
     id,
     position: 1,
@@ -87,15 +98,15 @@ function connection(id: string, over: Json = {}): Json {
 }
 
 /** One connection as a default installation shows it once the summary has run: `default`, active, every blob on it. */
-export function oneConnection(): (body: Json) => Json {
+export function oneConnection(): Change<ConnectionList> {
   return (b) => {
-    const real = ((b['connections'] as Json[] | undefined) ?? [])[0] ?? {};
+    const real = b.connections[0];
     return {
       connections: [
         connection('default', {
-          endpoint: real['endpoint'] ?? 'https://object.storage.eu01.onstackit.cloud',
-          bucket: real['bucket'] ?? 'quader-blobs',
-          prefix: real['prefix'] ?? 'quader',
+          endpoint: real?.endpoint ?? 'https://object.storage.eu01.onstackit.cloud',
+          bucket: real?.bucket ?? 'quader-blobs',
+          prefix: real?.prefix ?? 'quader',
           summary: figures('default', { presentCopies: 18_342, presentBytes: 7_816_329_216, verifiedWithinPeriod: 18_342 }),
         }),
       ],
@@ -109,11 +120,11 @@ export function oneConnection(): (body: Json) => Json {
  * `minio-old` draining, `ceph-2024` drained and configured on 2 of 3 replicas (a rolling update), `archive` detached with blobs only
  * it holds; `legacy` retired.
  */
-export function severalConnections(): (body: Json) => Json {
+export function severalConnections(): Change<ConnectionList> {
   return () => ({
     connections: [
       connection('default', {
-        capabilities: { payloadChecksumEnforced: true, batchDelete: true, metadata: true, copyReplacesMetadata: true, serverSideCopyFrom: { 'stackit-copy': true }, checkedAt: at(60 * 7) },
+        capabilities: { payloadChecksumEnforced: true, batchDelete: true, metadata: true, copyReplacesMetadata: true, serverSideCopyFrom: { 'stackit-copy': true }, sseApplied: { algorithm: '', kmsKeyId: '' }, checkedAt: at(60 * 7) },
       }),
       connection('stackit-copy', {
         position: 2,
@@ -123,7 +134,7 @@ export function severalConnections(): (body: Json) => Json {
         lastFullPassAt: null,
         queue: { blobs: 1_204, oldestQueuedAt: at(7) },
         summary: figures('stackit-copy', { presentCopies: 259_618, presentBytes: 1_192_804_946_042, backlogBlobs: 152_475, backlogBytes: 700_536_238_470, fillRatio: 0.63, verifiedWithinPeriod: 259_618 }),
-        capabilities: { payloadChecksumEnforced: true, batchDelete: true, metadata: true, copyReplacesMetadata: true, serverSideCopyFrom: { default: true }, checkedAt: at(60 * 7) },
+        capabilities: { payloadChecksumEnforced: true, batchDelete: true, metadata: true, copyReplacesMetadata: true, serverSideCopyFrom: { default: true }, sseApplied: { algorithm: '', kmsKeyId: '' }, checkedAt: at(60 * 7) },
       }),
       connection('aws-frankfurt-backup-copy', {
         position: 3,
@@ -149,7 +160,7 @@ export function severalConnections(): (body: Json) => Json {
         bucket: 'quader',
         settings: settings({ region: 'us-east-1', forcePathStyle: true, payloadChecksum: 'md5', requestChecksumCalculation: 'when_required', responseChecksumValidation: 'when_required', batchDelete: false }),
         summary: figures('minio-old', { presentCopies: 98_211, presentBytes: 401_216_839_680, backlogBlobs: 313_882, fillRatio: 0.2383 }),
-        capabilities: { payloadChecksumEnforced: false, batchDelete: false, metadata: true, copyReplacesMetadata: true, serverSideCopyFrom: {}, checkedAt: at(60 * 7) },
+        capabilities: { payloadChecksumEnforced: false, batchDelete: false, metadata: true, copyReplacesMetadata: true, serverSideCopyFrom: {}, sseApplied: { algorithm: '', kmsKeyId: '' }, checkedAt: at(60 * 7) },
       }),
       connection('ceph-2024', {
         position: 5,
@@ -179,8 +190,8 @@ export function severalConnections(): (body: Json) => Json {
 }
 
 /** Three blobs no connection holds whole and more, one corrupt, one referenced only by a trashed item, one by many items. */
-export function damagedBlobs(): (body: Json) => Json {
-  const copy = (connection: string, state: string): Json => ({ connection, state, verifiedAt: at(60 * 24 * 12), checkedAt: at(31), stateChangedAt: at(31) });
+export function damagedBlobs(): Change<Schema<'DamagedBlobList'>> {
+  const copy = (connection: string, state: Schema<'DamagedBlob'>['copies'][number]['state']): Schema<'DamagedBlob'>['copies'][number] => ({ connection, state, verifiedAt: at(60 * 24 * 12), checkedAt: at(31), stateChangedAt: at(31) });
   return () => ({
     items: [
       {
@@ -204,7 +215,7 @@ export function damagedBlobs(): (body: Json) => Json {
 }
 
 /** No blob is damaged. */
-export function noDamagedBlob(): (body: Json) => Json {
+export function noDamagedBlob(): Change<Schema<'DamagedBlobList'>> {
   return () => ({ items: [], nextCursor: null });
 }
 
@@ -212,15 +223,15 @@ const TIB = 1024 ** 4;
 const GIB = 1024 ** 3;
 
 /** The period the page asked the real overview for, so that a fixture's tile names the period the page shows. */
-function realPeriod(b: Json): string {
-  return ((b['problems'] as Json | undefined)?.['period'] as string | undefined) ?? '30d';
+function realPeriod(b: Overview): Overview['problems']['period'] {
+  return b.problems.period;
 }
 
 /**
  * The storage overview (R-STOR-107) of one store as a default installation answers it once the summary has run: healthy, one store,
  * no encryption, every copy read whole within its period.
  */
-export function overviewOne(): (body: Json) => Json {
+export function overviewOne(): Change<Overview> {
   return (b) => ({
     at: new Date().toISOString(),
     figuresAt: summaryAt,
@@ -247,7 +258,7 @@ export function overviewOne(): (body: Json) => Json {
  * nothing asked; `archive` encrypted by Quader since its first key, filling, unreachable on 1 of 3 replicas, asking its store for kms,
  * with an active and a retired storage key and no capacity stated.
  */
-export function twoForThePage(): (body: Json) => Json {
+export function twoForThePage(): Change<ConnectionList> {
   return () => ({
     connections: [
       connection('default', {
@@ -290,7 +301,7 @@ export function twoForThePage(): (body: Json) => Json {
 }
 
 /** The overview of `twoForThePage`: degraded, at risk, partly encrypted, the scrub still checking the new copies. */
-export function overviewTwo(): (body: Json) => Json {
+export function overviewTwo(): Change<Overview> {
   return (b) => ({
     at: new Date().toISOString(),
     figuresAt: summaryAt,
@@ -316,7 +327,7 @@ export function overviewTwo(): (body: Json) => Json {
 }
 
 /** The overview of `severalConnections`: a detached connection, damaged copies, blobs without a whole copy and copies overdue. */
-export function overviewSeveral(): (body: Json) => Json {
+export function overviewSeveral(): Change<Overview> {
   return (b) => ({
     at: new Date().toISOString(),
     figuresAt: summaryAt,
@@ -352,21 +363,21 @@ export function overviewSeveral(): (body: Json) => Json {
 /** The cells of a period: the real answer's period and times, with a strip per connection and the cells `cells` names changed. */
 export function historyFor(
   ids: readonly string[],
-  cells: Readonly<Record<string, Readonly<Record<number, Json>>>> = {},
-  findings: Readonly<Record<string, Json>> = {},
-): (body: Json) => Json {
+  cells: Readonly<Record<string, Readonly<Record<number, Partial<Bucket>>>>> = {},
+  findings: Readonly<Record<string, Partial<BucketFindings>>> = {},
+): Change<History> {
   return (b) => {
-    const bucketSeconds = (b['bucketSeconds'] as number | undefined) ?? 86_400;
-    const to = Date.parse((b['to'] as string | undefined) ?? new Date().toISOString());
-    const n = Math.round((to - Date.parse((b['from'] as string | undefined) ?? new Date(to - 30 * 86_400_000).toISOString())) / (bucketSeconds * 1000));
+    const bucketSeconds = b.bucketSeconds;
+    const to = Date.parse(b.to);
+    const n = Math.round((to - Date.parse(b.from)) / (bucketSeconds * 1000));
     const from = to - n * bucketSeconds * 1000;
     // A cell named counted from the end: -1 is the last cell, so a fixture means the same day whatever the period's length.
-    const cellOf = (id: string, i: number): Json => cells[id]?.[i] ?? cells[id]?.[i - n] ?? {};
+    const cellOf = (id: string, i: number): Partial<Bucket> => cells[id]?.[i] ?? cells[id]?.[i - n] ?? {};
     return {
       ...b,
       connections: ids.map((id) => ({
         id,
-        buckets: Array.from({ length: n }, (_, i) => {
+        buckets: Array.from({ length: n }, (_, i): Bucket => {
           const over = cellOf(id, i);
           return {
             start: new Date(from + i * bucketSeconds * 1000).toISOString(),
@@ -382,11 +393,11 @@ export function historyFor(
 }
 
 /** A list answered whole: the items, no next page. */
-export function listOf(items: readonly Json[]): (body: Json) => Json {
-  return () => ({ items, nextCursor: null });
+export function listOf<T>(items: readonly T[]): () => { items: T[]; nextCursor: null } {
+  return () => ({ items: [...items], nextCursor: null });
 }
 
-function problem(over: Json): Json {
+function problem(over: Partial<Problem>): Problem {
   return {
     kind: 'unreachable', connection: 'archive', startedAt: at(60 * 24 * 7 + 75), endedAt: at(60 * 24 * 7 + 3), seconds: 4_320, tone: 'warning',
     replicas: 3, occurrences: 4, count: 0, bytes: 0, resolved: 0, open: 0, acknowledged: 0, unavailable: 0, codes: ['timeout'], sources: [], steps: [],
@@ -394,7 +405,7 @@ function problem(over: Json): Json {
   };
 }
 
-function finding(over: Json): Json {
+function finding(over: Partial<Finding>): Finding {
   return {
     id: 4182, detectedAt: at(60 * 24 * 5 + 12), connection: 'default', sha256: '5be0c1d2a3f4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e',
     status: 'corrupt', source: 'scrub', reason: 'digest', storedSize: 1_153_433, unavailable: false, resolvedAt: at(60 * 24 * 5 + 11),
@@ -405,7 +416,7 @@ function finding(over: Json): Json {
 }
 
 /** The two connections' period: an outage of archive on 3 replicas a week ago, three copies of default the scrub repaired. */
-export function historyTwo(): (body: Json) => Json {
+export function historyTwo(): Change<History> {
   return historyFor(
     ['default', 'archive'],
     {
@@ -421,7 +432,7 @@ export function historyTwo(): (body: Json) => Json {
   );
 }
 
-export function problemsTwo(): (body: Json) => Json {
+export function problemsTwo(): Change<Schema<'StorageProblemList'>> {
   return listOf([
     problem({ startedAt: at(10), endedAt: null, seconds: 600, replicas: 1, occurrences: 2, codes: ['http_5xx'] }),
     problem({ kind: 'copies_damaged', connection: 'default', startedAt: at(60 * 24 * 5 + 12), endedAt: at(60 * 24 * 5 + 11), seconds: 64, tone: 'warning',
@@ -430,7 +441,7 @@ export function problemsTwo(): (body: Json) => Json {
   ]);
 }
 
-export function findingsTwo(): (body: Json) => Json {
+export function findingsTwo(): Change<Schema<'StorageFindingList'>> {
   return listOf([
     finding({}),
     finding({ id: 4181, detectedAt: at(60 * 24 * 5 + 12), sha256: '0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9', storedSize: 1_048_576, itemCount: 1,
@@ -440,7 +451,7 @@ export function findingsTwo(): (body: Json) => Json {
 }
 
 /** The six connections' period: refused uploads and an open damaged copy no other copy held, outages and a failing start check. */
-export function historySeveral(): (body: Json) => Json {
+export function historySeveral(): Change<History> {
   return historyFor(
     ['default', 'stackit-copy', 'aws-frankfurt-backup-copy', 'minio-old', 'ceph-2024', 'archive'],
     {
@@ -459,7 +470,7 @@ export function historySeveral(): (body: Json) => Json {
   );
 }
 
-export function problemsSeveral(): (body: Json) => Json {
+export function problemsSeveral(): Change<Schema<'StorageProblemList'>> {
   return listOf([
     problem({ kind: 'copies_damaged', connection: 'default', startedAt: at(31), endedAt: null, seconds: 1_860, tone: 'error', replicas: 0, occurrences: 0,
       count: 3, bytes: 5_262_225, open: 2, acknowledged: 1, unavailable: 2, codes: ['not_found', 'digest'], sources: ['download', 'scrub'] }),
@@ -473,7 +484,7 @@ export function problemsSeveral(): (body: Json) => Json {
   ]);
 }
 
-export function findingsSeveral(): (body: Json) => Json {
+export function findingsSeveral(): Change<Schema<'StorageFindingList'>> {
   return listOf([
     finding({ id: 4190, detectedAt: at(31), sha256: '3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b', status: 'missing', source: 'download',
       reason: 'not_found', storedSize: 18_432, unavailable: true, resolvedAt: null, resolution: null, itemCount: 1,
@@ -494,7 +505,7 @@ const TiB = 1024 ** 4;
  * The capacity guard of a walk (storage.md R-STOR-029): two connections that state 5 TiB and 8 TiB, the guard on the smaller, `used`
  * stored on each.
  */
-export function capacityConnections(used: number): (body: Json) => Json {
+export function capacityConnections(used: number): Change<ConnectionList> {
   return () => ({
     connections: [
       connection('default', { capacityBytes: 5 * TiB, summary: figures('default', { presentBytes: used }) }),
@@ -507,11 +518,11 @@ export function capacityConnections(used: number): (body: Json) => Json {
  * The storage settings' answer for `used` of the 5 TiB, with the state the server derives from the levels in force (80 and 95 unless
  * the walk declares 85 and 98 in the Helm configuration).
  */
-export function capacityGuard(used: number, declared = false): (body: Json) => Json {
+export function capacityGuard(used: number, declared = false): Change<Schema<'StorageSettings'>> {
   return (b) => {
-    const real = (b['capacity'] as Json | undefined) ?? {};
-    const warn = declared ? 85 : Number(real['warnPercent'] ?? 80);
-    const limit = declared ? 98 : Number(real['limitPercent'] ?? 95);
+    const real = b.capacity;
+    const warn = declared ? 85 : real.warnPercent;
+    const limit = declared ? 98 : real.limitPercent;
     const share = used / (5 * TiB);
     const state = share >= limit / 100 ? 'limit' : share >= warn / 100 ? 'warning' : 'ok';
     return {
@@ -528,6 +539,6 @@ export function capacityGuard(used: number, declared = false): (body: Json) => J
 }
 
 /** The overview's stored bytes as `used`. */
-export function storedAs(used: number): (body: Json) => Json {
-  return (b) => ({ ...b, stored: { ...(b['stored'] as Json), bytes: used } });
+export function storedAs(used: number): Change<Overview> {
+  return (b) => ({ ...b, stored: { ...b.stored, bytes: used } });
 }

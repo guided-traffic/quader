@@ -1,4 +1,5 @@
 import { Page, Route, expect } from '@playwright/test';
+import { amend, problem } from './answer';
 
 const isApi = (url: URL): boolean => url.pathname.startsWith('/api/v1/');
 
@@ -111,19 +112,14 @@ async function endSession(page: Page, publicContent: boolean): Promise<void> {
   await page.route(isApi, async (route: Route) => {
     if (new URL(route.request().url()).pathname === '/api/v1/auth/login-options') {
       if (publicContent) return route.fallback();
-      const real = await route.fetch();
-      return route.fulfill({ response: real, json: { ...((await real.json()) as object), publicContent: false } });
+      return amend<'LoginOptions'>(route, { publicContent: false });
     }
-    return route.fulfill({
+    return problem(route, {
+      type: 'about:blank',
+      title: 'Session expired',
       status: 401,
-      contentType: 'application/problem+json',
-      body: JSON.stringify({
-        type: 'about:blank',
-        title: 'Session expired',
-        status: 401,
-        code: 'session_expired',
-        detail: 'The session has ended. Sign in again.',
-      }),
+      code: 'session_expired',
+      detail: 'The session has ended. Sign in again.',
     });
   });
   await visibility(page, 'hidden');

@@ -1,5 +1,6 @@
 import { APIRequestContext, Browser, Page, expect } from '@playwright/test';
 import { authFile, edge } from './paths';
+import { answer, read } from './answer';
 import { Api, expectStatus, kinds, mainProject, patient } from './seed';
 
 /*
@@ -142,7 +143,7 @@ export async function* shareByLink(page: Page): AsyncGenerator<string> {
     const api = await Api.of(page.context().request, edge);
     const live = (await listLinks(api)).find((l) => l.state === 'active' && l.createdByCaller);
     const shown = await api.post(`${linksOf}/${live?.id ?? ''}/reveal`, undefined);
-    await route.fulfill({ status: 201, contentType: 'application/json', body: await shown.text() });
+    await answer<'FileLink'>(route, await read<'FileLink'>(shown), { status: 201 });
   });
   await page.locator('quader-file-link-dialog [data-testid="link-create"]').click();
   await expect(page.locator('quader-file-link-dialog #link-shown-heading')).not.toContainText('qdr_lnk_');

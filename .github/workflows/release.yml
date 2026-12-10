@@ -545,7 +545,9 @@ jobs:
       - name: make web-ci
         run: make web-ci
 
-      - name: make web-lint (ESLint and the project rules)
+      # The type check of web/e2e holds the renders' answers to the API's schemas (Q-ARCH-1108): a mock that lost a member the API
+      # made required fails here, not in a layout leg.
+      - name: make web-lint (ESLint, the type check of the end-to-end code and the project rules)
         run: make web-lint
 
       - name: make web-test

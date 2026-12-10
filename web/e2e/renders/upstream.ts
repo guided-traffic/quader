@@ -1,4 +1,5 @@
 import { Page, Route, expect } from '@playwright/test';
+import { Schema, answer, problem } from './answer';
 
 /**
  * The tab Upstream of a remote repository (remote-curation.md R-CUR-018) and its states. The seed keeps the remotes of public
@@ -14,17 +15,17 @@ function at(minutes: number): string {
   return new Date(Date.now() + minutes * 60_000).toISOString();
 }
 
-const delivered = { delivered: true, decidedBy: { mode: 'onlyAllowed' } };
-const notAllowed = { delivered: false, reason: 'notAllowed', decidedBy: { mode: 'onlyAllowed' } };
-const allowedBy = (subject: string, kind = 'package'): Record<string, unknown> => ({ delivered: true, decidedBy: { kind, subject, effect: 'allow' } });
-const blockedBy = (subject: string, kind = 'package'): Record<string, unknown> => ({ delivered: false, reason: 'blocked', decidedBy: { kind, subject, effect: 'block' } });
+type Decision = Schema<'DeliveryDecision'>;
+type Kind = NonNullable<Decision['decidedBy']['kind']>;
 
-function json(route: Route, body: unknown, status = 200, headers: Record<string, string> = {}): Promise<void> {
-  return route.fulfill({ status, contentType: status < 300 ? 'application/json' : 'application/problem+json', headers, body: JSON.stringify(body) });
-}
+const notAllowed: Decision = { delivered: false, reason: 'notAllowed', decidedBy: { mode: 'onlyAllowed' } };
+const allExceptBlocked: Decision = { delivered: true, decidedBy: { mode: 'allExceptBlocked' } };
+const allowedBy = (subject: string, kind: Kind = 'package'): Decision => ({ delivered: true, decidedBy: { kind, subject, effect: 'allow' } });
+const blockedBy = (subject: string, kind: Kind = 'package'): Decision => ({ delivered: false, reason: 'blocked', decidedBy: { kind, subject, effect: 'block' } });
 
-function problem(route: Route, status: number, code: string, detail: string, retryAfter?: number): Promise<void> {
-  return json(route, { code, title: code, status, detail }, status, retryAfter ? { 'Retry-After': String(retryAfter) } : {});
+/** A refusal of the catalogue as the server writes one, with the seconds of its Retry-After. */
+function refuse(route: Route, status: number, code: string, detail: string, retryAfter?: number): Promise<void> {
+  return problem(route, { type: `/api/v1/problems/${code}`, code, title: code, status, detail }, { headers: retryAfter ? { 'Retry-After': String(retryAfter) } : {} });
 }
 
 const apiOf = (suffix: string) => (url: URL): boolean => new RegExp(`^/api/v1/projects/[^/]+/repositories/[^/]+/${suffix}$`).test(url.pathname);
@@ -39,7 +40,7 @@ export const previewUrl = apiOf('downloads/preview');
 
 // ---- npm ----
 
-function npmCaps(over: Record<string, unknown> = {}): Record<string, unknown> {
+function npmCaps(over: Partial<Schema<'UpstreamCatalogue'>> = {}): Schema<'UpstreamCatalogue'> {
   return {
     search: 'upstream',
     searchWindow: 5250,
@@ -58,8 +59,8 @@ function npmCaps(over: Record<string, unknown> = {}): Record<string, unknown> {
 }
 
 /** A hit as the API answers it to whoever may set rules: its package level, what it inherits and its version rules (R-CUR-024). */
-function hit(name: string, over: Record<string, unknown> = {}): Record<string, unknown> {
-  const delivery = over['delivery'] ?? notAllowed;
+function hit(name: string, over: Partial<Schema<'UpstreamHit'>> = {}): Schema<'UpstreamHit'> {
+  const delivery = over.delivery ?? notAllowed;
   return {
     name, description: '', latest: '1.0.0', updated: at(-60 * 24 * 3), flags: [], delivery, stored: 'none', request: null,
     level: delivery, inherited: notAllowed, versionRules: { allow: 0, block: 0 }, ...over,
@@ -67,7 +68,7 @@ function hit(name: string, over: Record<string, unknown> = {}): Record<string, u
 }
 
 /** The hits of "gitlab" on the npm registry: every state of a hit, a long name and a long description. */
-function npmHits(): Record<string, unknown>[] {
+function npmHits(): Schema<'UpstreamHit'>[] {
   return [
     hit('@gitlab/ui', { description: 'GitLab UI Components', latest: '124.0.3', delivery: allowedBy('@gitlab/*', 'section'), stored: 'partial' }),
     hit('gitlab-ai-provider', { description: 'An AI SDK provider for GitLab Duo and the GitLab language server', latest: '4.98.1', stored: 'partial', versionRules: { allow: 1, block: 1 } }),
@@ -87,15 +88,15 @@ function npmHits(): Record<string, unknown>[] {
  * 3,893 versions, the newest 24 on the first page, with every state a version can have. The API answers 100 a page; the walk answers
  * fewer, since the screen's paging reads the same with 24 rows and a page of 100 stacked at 390 px is a picture of 20,000 px.
  */
-function npmVersions(name: string, level: Record<string, unknown> = notAllowed): Record<string, unknown>[] {
-  const out: Record<string, unknown>[] = [];
+function npmVersions(name: string, level: Decision = notAllowed): Schema<'UpstreamVersion'>[] {
+  const out: Schema<'UpstreamVersion'>[] = [];
   for (let i = 0; i < 24; i++) {
     const minor = 99 - i;
     const version = i === 0 ? '5.0.0-beta.2' : i === 8 ? '4.91.0-canary.bfb9accdc' : `4.${minor}.${i % 3}`;
-    let delivery: Record<string, unknown> = level;
-    let stored = 'none';
-    let queued: Record<string, unknown> | null = null;
-    let request: Record<string, unknown> | null = null;
+    let delivery = level;
+    let stored: Schema<'UpstreamVersion'>['stored'] = 'none';
+    let queued: Schema<'UpstreamQueued'> = null;
+    let request: Schema<'UpstreamRequestState'> = null;
     const flags: string[] = i === 0 || i === 8 ? ['prerelease'] : [];
     if (i === 1) delivery = allowedBy(`${name}@${version}`, 'version');
     if (i === 1) stored = 'whole';
@@ -123,7 +124,7 @@ function npmVersions(name: string, level: Record<string, unknown> = notAllowed):
   return out;
 }
 
-function npmPackage(name: string, over: Record<string, unknown> = {}): Record<string, unknown> {
+function npmPackage(name: string, over: Partial<Schema<'UpstreamPackage'>> = {}): Schema<'UpstreamPackage'> {
   return {
     name,
     description: 'An AI SDK provider for GitLab Duo and the GitLab language server',
@@ -153,7 +154,7 @@ function npmPackage(name: string, over: Record<string, unknown> = {}): Record<st
   };
 }
 
-function verdicts(body: { name: string; versions: string[] }): Record<string, unknown> {
+function verdicts(body: { name: string; versions: string[] }): Schema<'UpstreamVulnerabilities'> {
   return {
     notCovered: false,
     versions: body.versions.map((version, i) =>
@@ -164,7 +165,7 @@ function verdicts(body: { name: string; versions: string[] }): Record<string, un
   };
 }
 
-function download(over: Record<string, unknown>): Record<string, unknown> {
+function download(over: Partial<Schema<'RemoteDownload'>>): Schema<'RemoteDownload'> {
   return {
     id: 'dl-1',
     name: '',
@@ -193,7 +194,7 @@ function download(over: Record<string, unknown>): Record<string, unknown> {
   };
 }
 
-function request(over: Record<string, unknown>): Record<string, unknown> {
+function request(over: Partial<Schema<'DeliveryRequest'>>): Schema<'DeliveryRequest'> {
   return {
     id: 'req-x',
     name: '',
@@ -215,7 +216,7 @@ function request(over: Record<string, unknown>): Record<string, unknown> {
 }
 
 /** The open entries those who decide see: people's asks with notes, clients' refusals, an examination running. */
-function openRequests(): Record<string, unknown>[] {
+function openRequests(): Schema<'DeliveryRequest'>[] {
   return [
     request({
       id: 'req-1',
@@ -242,7 +243,7 @@ function openRequests(): Record<string, unknown>[] {
 }
 
 /** A reader's own entries: one open, one declined with its reason. */
-function myRequests(): Record<string, unknown>[] {
+function myRequests(): Schema<'DeliveryRequest'>[] {
   return [
     request({ id: 'req-2', name: 'axios', version: '0.21.1', askers: [{ id: null, name: null, note: 'For the legacy portal build.', askedAt: at(-50) }], askerCount: 1 }),
     request({
@@ -257,8 +258,8 @@ function myRequests(): Record<string, unknown>[] {
   ];
 }
 
-function rules(): Record<string, unknown>[] {
-  const by = { id: null, name: 'Priya Example' };
+function rules(): Schema<'DeliveryRule'>[] {
+  const by = { id: '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e0a11', name: 'Priya Example' };
   return [
     { id: 'r1', kind: 'section', subject: '@gitlab/*', pattern: '@gitlab/*', effect: 'allow', note: 'Everything GitLab publishes under its scope.', requestId: null, createdBy: by, createdAt: at(-60 * 24 * 2) },
     { id: 'r2', kind: 'package', subject: 'gitlab', name: 'gitlab', effect: 'block', note: '', requestId: null, createdBy: by, createdAt: at(-60 * 24 * 3) },
@@ -288,7 +289,7 @@ function rules(): Record<string, unknown>[] {
   ];
 }
 
-const preview = {
+const preview: Schema<'RemoteDownloadPreview'> = {
   versions: 212,
   packages: null,
   bytes: null,
@@ -303,9 +304,9 @@ const preview = {
 };
 
 /** The preview of what the dialog asks: a range of versions (Q-CUR-190) counts the 37 versions between its bounds and keeps them. */
-function previewOf(body: Record<string, unknown> | null): Record<string, unknown> {
-  const from = (body?.['fromVersion'] as string | undefined) ?? null;
-  const to = (body?.['toVersion'] as string | undefined) ?? null;
+function previewOf(body: { readonly fromVersion?: string | null; readonly toVersion?: string | null; readonly toInclusive?: boolean } | null): Schema<'RemoteDownloadPreview'> {
+  const from = body?.fromVersion ?? null;
+  const to = body?.toVersion ?? null;
   if (!from && !to) return preview;
   return {
     ...preview,
@@ -313,45 +314,45 @@ function previewOf(body: Record<string, unknown> | null): Record<string, unknown
     sizeUnknown: 37,
     stored: 2,
     notDelivered: 35,
-    bounds: { ...preview.bounds, fromVersion: from, toVersion: to, toInclusive: body?.['toInclusive'] !== false },
+    bounds: { ...preview.bounds, fromVersion: from, toVersion: to, toInclusive: body?.toInclusive !== false },
   };
 }
 
 /** Every call of the tab answered as an npm remote in mode `onlyAllowed` answers it; `over` changes one call's answer. */
 export async function answerNpm(p: Page, over: { caps?: (r: Route) => Promise<void>; search?: (r: Route) => Promise<void>; pkg?: (r: Route) => Promise<void> } = {}): Promise<void> {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
-  await p.route(capsUrl, over.caps ?? ((r) => json(r, npmCaps())));
+  await p.route(capsUrl, over.caps ?? ((r) => answer<'UpstreamCatalogue'>(r, npmCaps())));
   await p.route(searchUrl, over.search ?? ((r) => {
     const q = new URL(r.request().url()).searchParams.get('q') ?? '';
-    if (q === 'zzqx') return json(r, { hits: [], total: 0, nextCursor: null, done: true, truncated: false, note: null, withheld: null, withheldNote: null });
-    return json(r, { hits: npmHits(), total: 11235, nextCursor: 'bW9yZQ', done: false, truncated: true, note: null, withheld: null, withheldNote: null });
+    if (q === 'zzqx') return answer<'UpstreamSearchPage'>(r, { hits: [], total: 0, nextCursor: null, done: true, truncated: false, note: null, withheld: null, withheldNote: null });
+    return answer<'UpstreamSearchPage'>(r, { hits: npmHits(), total: 11235, nextCursor: 'bW9yZQ', done: false, truncated: true, note: null, withheld: null, withheldNote: null });
   }));
-  await p.route(levelsUrl, (r) => json(r, { levels: [], packages: [], total: null, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null }));
-  await p.route(packageUrl, over.pkg ?? ((r) => json(r, packageOf(new URL(r.request().url()).searchParams.get('name') ?? 'gitlab-ai-provider'))));
-  await p.route(verdictsUrl, (r) => json(r, verdicts(r.request().postDataJSON())));
+  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, { levels: [], packages: [], total: null, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null }));
+  await p.route(packageUrl, over.pkg ?? ((r) => answer<'UpstreamPackage'>(r, packageOf(new URL(r.request().url()).searchParams.get('name') ?? 'gitlab-ai-provider'))));
+  await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, verdicts(r.request().postDataJSON())));
   await p.route(requestsUrl, (r) => {
     if (r.request().method() !== 'GET') return r.fallback();
     const mine = new URL(r.request().url()).searchParams.get('mine') === 'true';
-    return json(r, { items: mine ? myRequests() : openRequests(), nextCursor: null });
+    return answer<'DeliveryRequestPage'>(r, { items: mine ? myRequests() : openRequests(), nextCursor: null });
   });
-  await p.route(rulesUrl, (r) => (r.request().method() === 'GET' ? json(r, { items: rules(), nextCursor: null }) : r.fallback()));
-  await p.route(previewUrl, (r) => json(r, previewOf(r.request().postDataJSON() as Record<string, unknown> | null)));
+  await p.route(rulesUrl, (r) => (r.request().method() === 'GET' ? answer<'DeliveryRulePage'>(r, { items: rules(), nextCursor: null }) : r.fallback()));
+  await p.route(previewUrl, (r) => answer<'RemoteDownloadPreview'>(r, previewOf(r.request().postDataJSON())));
 }
 
 /**
  * The package a lookup answers: `axios` allowed by its package rule with one version blocked (R-CUR-024's mixed switches), every other
  * name the not allowed `gitlab-ai-provider` of the search.
  */
-function packageOf(name: string): Record<string, unknown> {
+function packageOf(name: string): Schema<'UpstreamPackage'> {
   if (name !== 'axios') return npmPackage(name);
   const level = allowedBy('axios');
   return npmPackage(name, { delivery: level, level, inherited: notAllowed, versionRules: { allow: 1, block: 1 }, versions: npmVersions(name, level) });
 }
 
 /** The package and the hits of a repository in mode `allExceptBlocked` without a rule: every switch on, the cache's Download. */
-function deliveredByMode(name: string): Record<string, unknown> {
-  const all = { delivered: true, decidedBy: { mode: 'allExceptBlocked' } };
-  const versions = npmVersions(name, all).map((v, i) => ({ ...v, delivery: all, inherited: all, stored: i === 1 ? 'whole' : 'none', request: null }));
+function deliveredByMode(name: string): Schema<'UpstreamPackage'> {
+  const all = allExceptBlocked;
+  const versions = npmVersions(name, all).map((v, i): Schema<'UpstreamVersion'> => ({ ...v, delivery: all, inherited: all, stored: i === 1 ? 'whole' : 'none', request: null }));
   return npmPackage(name, { delivery: all, level: all, inherited: all, versionRules: { allow: 0, block: 0 }, versions });
 }
 
@@ -360,18 +361,18 @@ function deliveredByMode(name: string): Record<string, unknown> {
  * pre-release lies above it and the oldest versions below it, each with the badge Outside the allowed versions; one version outside the
  * range switched on by its own allow.
  */
-function rangedPackage(name: string): Record<string, unknown> {
+function rangedPackage(name: string): Schema<'UpstreamPackage'> {
   const range = { fromVersion: '4.80.1', toVersion: '5.0.0', toInclusive: false };
-  const all = { delivered: true, decidedBy: { mode: 'allExceptBlocked' } };
-  const level = { delivered: true, decidedBy: { kind: 'package', subject: name, effect: 'allow', range } };
-  const outside = { delivered: false, reason: 'outsideRange', decidedBy: { kind: 'package', subject: name, effect: 'allow', range } };
+  const all = allExceptBlocked;
+  const level: Decision = { delivered: true, decidedBy: { kind: 'package', subject: name, effect: 'allow', range } };
+  const outside: Decision = { delivered: false, reason: 'outsideRange', decidedBy: { kind: 'package', subject: name, effect: 'allow', range } };
   const inside = (v: string): boolean => {
     if (v.startsWith('5.')) return false;
     const minor = Number(v.split('.')[1]);
     return minor > 80 || (minor === 80 && !v.endsWith('.0'));
   };
   const versions = npmVersions(name, level).map((v, i) => {
-    const version = v['version'] as string;
+    const version = v.version;
     const own = i === 1 ? allowedBy(`${name}@${version}`, 'version') : null;
     return { ...v, delivery: own ?? (inside(version) ? level : outside), inherited: inside(version) ? level : outside, queued: null, request: null };
   });
@@ -434,9 +435,9 @@ export async function* upstreamTabWalk(p: Page): AsyncGenerator<string> {
   yield 'lookup';
   // Mode allExceptBlocked without a rule: the package's switch and every version's on, the cache's Download (R-CUR-024).
   await answerNpm(p, {
-    caps: (r) => json(r, npmCaps({ mode: 'allExceptBlocked', rules: 0, openRequests: 0 })),
-    search: (r) => json(r, { hits: npmHits().map((h) => ({ ...h, delivery: { delivered: true, decidedBy: { mode: 'allExceptBlocked' } }, level: { delivered: true, decidedBy: { mode: 'allExceptBlocked' } } })), total: 11235, nextCursor: null, done: true, truncated: true, note: null, withheld: null, withheldNote: null }),
-    pkg: (r) => json(r, deliveredByMode(new URL(r.request().url()).searchParams.get('name') ?? 'gitlab-ai-provider')),
+    caps: (r) => answer<'UpstreamCatalogue'>(r, npmCaps({ mode: 'allExceptBlocked', rules: 0, openRequests: 0 })),
+    search: (r) => answer<'UpstreamSearchPage'>(r, { hits: npmHits().map((h) => ({ ...h, delivery: allExceptBlocked, level: allExceptBlocked })), total: 11235, nextCursor: null, done: true, truncated: true, note: null, withheld: null, withheldNote: null }),
+    pkg: (r) => answer<'UpstreamPackage'>(r, deliveredByMode(new URL(r.request().url()).searchParams.get('name') ?? 'gitlab-ai-provider')),
   });
   await open(p, '?q=gitlab');
   await p.locator(`${tab} button[aria-controls="up-gitlab-ai-provider"]`).click();
@@ -445,8 +446,8 @@ export async function* upstreamTabWalk(p: Page): AsyncGenerator<string> {
   // A range of the package's allow (R-CUR-026): the line under the switch with Limit versions…, the versions outside it with their
   // badge and the package's range as their rule. The dialog is rendered in the image's walk (upstreamLookupWalk).
   await answerNpm(p, {
-    caps: (r) => json(r, npmCaps({ mode: 'allExceptBlocked', rules: 2, openRequests: 0 })),
-    pkg: (r) => json(r, rangedPackage(new URL(r.request().url()).searchParams.get('name') ?? 'gitlab-ai-provider')),
+    caps: (r) => answer<'UpstreamCatalogue'>(r, npmCaps({ mode: 'allExceptBlocked', rules: 2, openRequests: 0 })),
+    pkg: (r) => answer<'UpstreamPackage'>(r, rangedPackage(new URL(r.request().url()).searchParams.get('name') ?? 'gitlab-ai-provider')),
   });
   await open(p, '?name=gitlab-ai-provider');
   await expect(p.locator(`${tab} [data-testid="upstream-package-range"]`)).toBeVisible();
@@ -455,23 +456,23 @@ export async function* upstreamTabWalk(p: Page): AsyncGenerator<string> {
   await open(p, '?q=zzqx');
   await expect(p.locator(`${tab} quader-data-table`)).toBeVisible();
   yield 'no-hit';
-  await answerNpm(p, { search: (r) => problem(r, 429, 'catalogue_budget_exhausted', 'The upstream catalogue budget of web-frontend/npmjs is used up.', 40) });
+  await answerNpm(p, { search: (r) => refuse(r, 429, 'catalogue_budget_exhausted', 'The upstream catalogue budget of web-frontend/npmjs is used up.', 40) });
   await open(p, '?q=gitlab');
   await expect(p.locator(`${tab} [data-testid="upstream-list-state"]`)).toBeVisible();
   yield 'budget';
-  await answerNpm(p, { pkg: (r) => problem(r, 502, 'catalogue_answer_too_large', 'The document is larger than 64 MiB.') });
+  await answerNpm(p, { pkg: (r) => refuse(r, 502, 'catalogue_answer_too_large', 'The document is larger than 64 MiB.') });
   await open(p, '?name=typescript');
   await expect(p.locator(`${tab} [data-testid="upstream-package-state"]`)).toBeVisible();
   yield 'too-large';
-  await answerNpm(p, { caps: (r) => problem(r, 503, 'upstream_assumed_offline', 'The upstream of web-frontend/npmjs is assumed to be offline.', 600) });
+  await answerNpm(p, { caps: (r) => refuse(r, 503, 'upstream_assumed_offline', 'The upstream of web-frontend/npmjs is assumed to be offline.', 600) });
   await open(p, '');
   await expect(p.locator(`${tab} [data-testid="upstream-state"]`)).toBeVisible();
   yield 'offline';
   // A reader in mode onlyAllowed: the hits that are not delivered are withheld, with the sentence that says how to ask for one.
   await answerNpm(p, {
-    caps: (r) => json(r, npmCaps({ openRequests: null, maySetRules: false })),
+    caps: (r) => answer<'UpstreamCatalogue'>(r, npmCaps({ openRequests: null, maySetRules: false })),
     search: (r) =>
-      json(r, { hits: npmHits().filter((h) => (h['delivery'] as { delivered: boolean }).delivered), total: 11235, nextCursor: null, done: true, truncated: true, note: null, withheld: 14, withheldNote: null }),
+      answer<'UpstreamSearchPage'>(r, { hits: npmHits().filter((h) => h.delivery.delivered), total: 11235, nextCursor: null, done: true, truncated: true, note: null, withheld: 14, withheldNote: null }),
   });
   await open(p, '?q=gitlab');
   await expect(p.locator(`${tab} [data-testid="upstream-withheld"]`)).toBeVisible();
@@ -492,7 +493,7 @@ export const upstreamExpected = [
 
 // ---- OCI: an upstream that offers only the lookup by name ----
 
-const ghcrCaps = {
+const ghcrCaps: Schema<'UpstreamCatalogue'> = {
   search: 'none',
   searchWindow: null,
   searchHint: 'ghcr',
@@ -507,7 +508,7 @@ const ghcrCaps = {
   maySetRules: true,
 };
 
-function ociTags(): Record<string, unknown>[] {
+function ociTags(): Schema<'UpstreamVersion'>[] {
   return ['v2.4.0', 'v2.3.1', 'v2.3.0', 'v2.2.3', 'latest'].map((version, i) => ({
     version,
     published: null,
@@ -516,7 +517,7 @@ function ociTags(): Record<string, unknown>[] {
     flags: [],
     platforms: ['linux/amd64', 'linux/arm64', 'linux/arm/v7'],
     digest: `sha256:${'4f3c2a1b'.repeat(8)}`,
-    delivery: { delivered: true, decidedBy: { mode: 'allExceptBlocked' } },
+    delivery: allExceptBlocked,
     stored: i === 1 ? 'whole' : 'none',
     queued: null,
     request: null,
@@ -529,12 +530,12 @@ function ociTags(): Record<string, unknown>[] {
  */
 export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
-  await p.route(capsUrl, (r) => json(r, ghcrCaps));
-  await p.route(requestsUrl, (r) => json(r, { items: [], nextCursor: null }));
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, ghcrCaps));
+  await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
   await p.route(packageUrl, (r) =>
-    json(r, { name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: { delivered: true, decidedBy: { mode: 'allExceptBlocked' } }, stored: 'partial', request: null, versions: ociTags(), total: 5, nextCursor: null, done: true }),
+    answer<'UpstreamPackage'>(r, { name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: allExceptBlocked, stored: 'partial', request: null, versions: ociTags(), total: 5, nextCursor: null, done: true }),
   );
-  await p.route(verdictsUrl, (r) => json(r, { notCovered: true, versions: [] }));
+  await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
   await p.reload();
   await expect(p.locator(`${tab} form.search`)).toBeVisible();
   yield '';
@@ -544,16 +545,16 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
   // An image allowed from v2.3.0 (R-CUR-026): latest is no version of the tag order and lies outside it, with its own switch off, and
   // the head says that docker pull without a tag asks for it (Q-CUR-223).
   const range = { fromVersion: 'v2.3.0', toVersion: null, toInclusive: true };
-  const level = { delivered: true, decidedBy: { kind: 'package', subject: 'fluxcd/flux-cli', effect: 'allow', range } };
-  const outside = { delivered: false, reason: 'outsideRange', decidedBy: { kind: 'package', subject: 'fluxcd/flux-cli', effect: 'allow', range } };
+  const level: Decision = { delivered: true, decidedBy: { kind: 'package', subject: 'fluxcd/flux-cli', effect: 'allow', range } };
+  const outside: Decision = { delivered: false, reason: 'outsideRange', decidedBy: { kind: 'package', subject: 'fluxcd/flux-cli', effect: 'allow', range } };
   const ranged = ociTags().map((t) => {
-    const inside = ['v2.4.0', 'v2.3.1', 'v2.3.0'].includes(t['version'] as string);
+    const inside = ['v2.4.0', 'v2.3.1', 'v2.3.0'].includes(t.version);
     return { ...t, delivery: inside ? level : outside, inherited: inside ? level : outside };
   });
   await p.unroute(packageUrl);
   await p.route(packageUrl, (r) =>
-    json(r, {
-      name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: level, level, inherited: { delivered: true, decidedBy: { mode: 'allExceptBlocked' } },
+    answer<'UpstreamPackage'>(r, {
+      name: 'fluxcd/flux-cli', description: '', tags: {}, delivery: level, level, inherited: allExceptBlocked,
       versionRules: { allow: 0, block: 0 }, stored: 'partial', request: null, versions: ranged, total: 5, nextCursor: null, done: true,
     }),
   );
@@ -570,7 +571,7 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
     await expect(p.locator('quader-version-range-dialog')).toBeHidden();
   }
   await p.unroute(packageUrl);
-  await p.route(packageUrl, (r) => problem(r, 503, 'upstream_assumed_offline', 'The upstream is assumed to be offline after repeated failures.', 1320));
+  await p.route(packageUrl, (r) => refuse(r, 503, 'upstream_assumed_offline', 'The upstream is assumed to be offline after repeated failures.', 1320));
   await p.reload();
   await expect(p.locator(`${tab} [data-testid="upstream-package-state"]`)).toBeVisible();
   yield 'offline';
@@ -579,7 +580,7 @@ export async function* upstreamLookupWalk(p: Page): AsyncGenerator<string> {
 
 // ---- OCI: a namespace Docker Hub does not have ----
 
-const hubCaps = {
+const hubCaps: Schema<'UpstreamCatalogue'> = {
   ...ghcrCaps,
   search: 'upstream',
   searchHint: 'dockerHub',
@@ -589,9 +590,9 @@ const hubCaps = {
   hosts: ['hub.docker.com'],
 };
 
-const emptyLevel = { levels: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null };
+const emptyLevel: Schema<'UpstreamLevelPage'> = { levels: [], packages: [], total: 0, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null };
 
-const hubLevels: Record<string, Record<string, unknown>> = {
+const hubLevels: Record<string, Schema<'UpstreamLevelPage'>> = {
   '': emptyLevel,
   // The owner's namespace typed with the hyphen of his domain (2026-11-24): no Docker Hub namespace holds one (Q-CUR-165).
   'guided-traffic': { ...emptyLevel, unknown: { upstream: 'Docker Hub', rule: 'lowercaseDigits', forbidden: '-', suggestion: 'guidedtraffic' } },
@@ -604,9 +605,9 @@ const hubLevels: Record<string, Record<string, unknown>> = {
  */
 export async function* upstreamUnknownLevelWalk(p: Page): AsyncGenerator<string> {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
-  await p.route(capsUrl, (r) => json(r, hubCaps));
-  await p.route(requestsUrl, (r) => json(r, { items: [], nextCursor: null }));
-  await p.route(levelsUrl, (r) => json(r, hubLevels[decodeURIComponent(new URL(r.request().url()).searchParams.get('level') ?? '')] ?? emptyLevel));
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, hubCaps));
+  await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, hubLevels[decodeURIComponent(new URL(r.request().url()).searchParams.get('level') ?? '')] ?? emptyLevel));
   await open(p, '?level=guided-traffic');
   await expect(p.locator(`${tab} [data-testid="upstream-suggestion"]`)).toBeVisible();
   yield 'rule';
@@ -618,7 +619,7 @@ export async function* upstreamUnknownLevelWalk(p: Page): AsyncGenerator<string>
 
 // ---- Debian: suites and the index search ----
 
-const debCaps = {
+const debCaps: Schema<'UpstreamCatalogue'> = {
   search: 'index',
   searchWindow: null,
   searchHint: 'aptIndex',
@@ -633,13 +634,13 @@ const debCaps = {
   maySetRules: true,
 };
 
-const debLevels: Record<string, Record<string, unknown>> = {
+const debLevels: Record<string, Schema<'UpstreamLevelPage'>> = {
   '': { levels: ['trixie', 'trixie-updates', 'trixie-security', 'bookworm'], packages: [], total: 4, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null },
   trixie: { levels: ['main', 'contrib', 'non-free', 'non-free-firmware'], packages: [], total: 4, nextCursor: null, done: true, withheld: null, withheldNote: null, unknown: null },
 };
 
-function debHits(): Record<string, unknown>[] {
-  const d = { delivered: true, decidedBy: { mode: 'allExceptBlocked' } };
+function debHits(): Schema<'UpstreamHit'>[] {
+  const d = allExceptBlocked;
   return [
     { name: 'libssl3t64', description: 'Secure Sockets Layer toolkit - shared libraries', latest: '3.5.1-1+deb13u1', updated: null, flags: [], delivery: d, stored: 'none', request: null },
     { name: 'libssl-dev', description: 'Secure Sockets Layer toolkit - development files', latest: '3.5.1-1+deb13u1', updated: null, flags: [], delivery: d, stored: 'none', request: null },
@@ -650,16 +651,16 @@ function debHits(): Record<string, unknown>[] {
 /** A Debian remote: its suites and a suite's components, then the index searched by name only and a package opened. */
 export async function* upstreamDebWalk(p: Page): AsyncGenerator<string> {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
-  await p.route(capsUrl, (r) => json(r, debCaps));
-  await p.route(requestsUrl, (r) => json(r, { items: [], nextCursor: null }));
-  await p.route(levelsUrl, (r) => json(r, debLevels[decodeURIComponent(new URL(r.request().url()).searchParams.get('level') ?? '')] ?? debLevels['']));
-  await p.route(searchUrl, (r) => json(r, { hits: debHits(), total: 3, nextCursor: null, done: true, truncated: false, note: null, withheld: null, withheldNote: null }));
+  await p.route(capsUrl, (r) => answer<'UpstreamCatalogue'>(r, debCaps));
+  await p.route(requestsUrl, (r) => answer<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  await p.route(levelsUrl, (r) => answer<'UpstreamLevelPage'>(r, debLevels[decodeURIComponent(new URL(r.request().url()).searchParams.get('level') ?? '')] ?? debLevels['']!));
+  await p.route(searchUrl, (r) => answer<'UpstreamSearchPage'>(r, { hits: debHits(), total: 3, nextCursor: null, done: true, truncated: false, note: null, withheld: null, withheldNote: null }));
   await p.route(packageUrl, (r) =>
-    json(r, {
+    answer<'UpstreamPackage'>(r, {
       name: 'libssl3t64',
       description: 'Secure Sockets Layer toolkit - shared libraries',
       tags: {},
-      delivery: { delivered: true, decidedBy: { mode: 'allExceptBlocked' } },
+      delivery: allExceptBlocked,
       stored: 'none',
       request: null,
       versions: ['3.5.1-1+deb13u1', '3.5.1-1', '3.5.0-2'].map((version) => ({
@@ -670,7 +671,7 @@ export async function* upstreamDebWalk(p: Page): AsyncGenerator<string> {
         flags: [],
         platforms: ['amd64', 'arm64'],
         digest: null,
-        delivery: { delivered: true, decidedBy: { mode: 'allExceptBlocked' } },
+        delivery: allExceptBlocked,
         stored: 'none',
         queued: null,
         request: null,
@@ -680,7 +681,7 @@ export async function* upstreamDebWalk(p: Page): AsyncGenerator<string> {
       done: true,
     }),
   );
-  await p.route(verdictsUrl, (r) => json(r, { notCovered: true, versions: [] }));
+  await p.route(verdictsUrl, (r) => answer<'UpstreamVulnerabilities'>(r, { notCovered: true, versions: [] }));
   await p.reload();
   await expect(p.locator(`${tab} [data-testid="upstream-levels"] li a`).first()).toBeVisible();
   yield '';

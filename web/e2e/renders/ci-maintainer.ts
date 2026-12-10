@@ -1,4 +1,5 @@
 import { Page, Route, expect } from '@playwright/test';
+import { amend, answer, problem as respondProblem, Schema } from './answer';
 import { ciIssuer, ciProject, kinds, mainProject } from './seed';
 
 /*
@@ -12,7 +13,7 @@ import { ciIssuer, ciProject, kinds, mainProject } from './seed';
 const REQUEST_ID = '7d1e9b3a5c2f4e8a0b6d3c9f1a2e4b57';
 
 /** The mapping the Maintainer created: protected tags of the web frontend publish to two npm repositories, one by a pattern. */
-export const maintainerMapping = {
+export const maintainerMapping: Schema<'CiMapping'> = {
   name: 'web-frontend-publish-npm',
   description: 'Protected tags of the web frontend publish its npm packages.',
   priority: 40,
@@ -42,7 +43,9 @@ export const maintainerMapping = {
   suspended: false,
   unconfirmedProtection: null,
   createdBy: `user:${kinds.power}`,
-} as const;
+  createdAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+  updatedAt: new Date(Date.now() - 86_400_000).toISOString(),
+};
 
 /** What the Maintainer holds itself, per repository key of the main project: read and deploy on two, read on one, nothing elsewhere. */
 const held: Record<string, readonly string[]> = {
@@ -51,23 +54,14 @@ const held: Record<string, readonly string[]> = {
   downloads: ['read'],
 };
 
-const problem = (route: Route, status: number, body: Record<string, unknown>): Promise<void> =>
-  route.fulfill({
-    status,
-    headers: { 'Content-Type': 'application/problem+json', 'X-Request-Id': REQUEST_ID },
-    body: JSON.stringify({ type: 'about:blank', status, requestId: REQUEST_ID, ...body }),
-  });
+const problem = (route: Route, status: number, body: Omit<Schema<'Problem'>, 'type' | 'status' | 'requestId'> & { readonly [extension: string]: unknown }): Promise<void> =>
+  respondProblem(route, { type: 'about:blank', status, requestId: REQUEST_ID, ...body }, { headers: { 'X-Request-Id': REQUEST_ID } });
 
 /** The caller is the main project's Maintainer, its own check holds `held`, and the project's list carries the Maintainer's mapping. */
 async function asMaintainer(page: Page): Promise<void> {
-  await page.route('**/api/v1/authz/me', async (route) => {
-    const res = await route.fetch();
-    const me = (await res.json()) as { projects?: { key: string; role: string }[] };
-    const projects = (me.projects ?? []).map((p) =>
-      p.key === mainProject ? { ...p, role: 'maintainer' } : p,
-    );
-    await route.fulfill({ response: res, json: { ...me, projects } });
-  });
+  await page.route('**/api/v1/authz/me', (route) =>
+    amend<'AuthzMe'>(route, (me) => ({ ...me, projects: me.projects.map((p) => (p.key === mainProject ? { ...p, role: 'maintainer' } : p)) })),
+  );
   await page.route('**/api/v1/authz/check', async (route) => {
     const { checks } = route.request().postDataJSON() as {
       checks: { repository: string; action: string }[];
@@ -75,40 +69,32 @@ async function asMaintainer(page: Page): Promise<void> {
     const results = checks.map((c) => ({
       allowed: (held[c.repository.replace(`${mainProject}/`, '')] ?? []).includes(c.action),
     }));
-    await route.fulfill({ json: { results, epoch: 1 } });
+    await answer<'PermissionCheckResponse'>(route, { results, epoch: 1 });
   });
   // The seed offers no issuer to projects (R-CI-035); the GitLab issuer is offered here, so New mapping is the Maintainer's.
   await page.route(`**/api/v1/projects/${mainProject}/ci/issuers`, (route) =>
     route.request().method() === 'GET'
-      ? route.fulfill({
-          json: {
-            items: [
-              {
-                name: ciIssuer,
-                kind: 'gitlab',
-                issuer: 'https://gitlab.renders.invalid',
-                publicIssuer: true,
-                pinClaims: ['project_id'],
-              },
-            ],
-          },
+      ? answer<'CiIssuerChoiceList'>(route, {
+          items: [
+            {
+              name: ciIssuer,
+              kind: 'gitlab',
+              issuer: 'https://gitlab.renders.invalid',
+              publicIssuer: true,
+              pinClaims: ['project_id'],
+            },
+          ],
         })
       : route.fallback(),
   );
-  await page.route(`**/api/v1/projects/${mainProject}/ci/mappings`, async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    const body = (await res.json()) as { items: Record<string, unknown>[] };
-    await route.fulfill({ response: res, json: { items: [...body.items, maintainerMapping] } });
-  });
+  await page.route(`**/api/v1/projects/${mainProject}/ci/mappings`, (route) =>
+    route.request().method() !== 'GET' ? route.fallback() : amend<'CiMappingList'>(route, (body) => ({ ...body, items: [...body.items, maintainerMapping] })),
+  );
   await page.route(
     `**/api/v1/projects/${mainProject}/ci/mappings/${ciIssuer}/${maintainerMapping.name}`,
     (route) =>
       route.request().method() === 'GET'
-        ? route.fulfill({
-            json: maintainerMapping,
-            headers: { ETag: `"${maintainerMapping.version}"` },
-          })
+        ? answer<'CiMapping'>(route, maintainerMapping, { headers: { ETag: `"${maintainerMapping.version}"` } })
         : problem(route, 403, {
             title: 'Outside your own rights',
             code: 'outside_own_rights',

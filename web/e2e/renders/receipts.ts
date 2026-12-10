@@ -1,3 +1,5 @@
+import type { Schema } from './answer';
+
 /**
  * Quader's own signatures in the details of a version, an image and a file, for the renders of R-SIG-056's second half: npm's registry
  * signature of a local version as "Origin confirmed by registry · this installation" and the receipt attestation of every artifact. The
@@ -7,10 +9,12 @@
  * sealed by the profile's key ring. The identity is the one of renders/signing.ts; its npm key ID and fingerprint are the upload's there.
  */
 
-type Body = Record<string, unknown>;
-type Entry = Record<string, unknown>;
+type Entry = Schema<'SignatureEntry'>;
+type Origin = Schema<'SignatureOrigin'>;
+/** A report that holds signatures and receipts: a version's repository or a file's. */
+type Holder = Schema<'SignatureRepositoryReport'> | Schema<'SignatureFileReport'>;
 
-const issuedBy = {
+const issuedBy: Schema<'SignatureIssuedBy'> = {
   identity: 3,
   subject: 'CN=Quader signing,O=Nordwind Logistik GmbH,C=DE',
   fingerprint: '8ab2bd4682527e32b5c568365fabc54476a3d52b3f6393468135139cad32636a',
@@ -18,11 +22,11 @@ const issuedBy = {
 };
 const npmKeyId = 'SHA256:ppEfO0+zms4YTC+AuPEyWvx63580lKut8w80mgHwf0A';
 const predicateType = 'https://github.com/guided-traffic/quader/blob/main/docs/spec/signatures.md#receipt-attestation-v1';
-const later = (iso: unknown, seconds: number): string => new Date(Date.parse(String(iso ?? new Date().toISOString())) + seconds * 1000).toISOString();
+const later = (iso: string | undefined, seconds: number): string => new Date(Date.parse(iso ?? new Date().toISOString()) + seconds * 1000).toISOString();
 
 /** A receipt of this installation at the item it is attached to, decoded as the API answers it (R-SIG-055). */
-function receipt(id: number, repository: string, location: string, origin: unknown, over: Entry = {}): Entry {
-  const received = (origin as { at?: string } | null)?.at ?? new Date(Date.now() - 86_400_000).toISOString();
+function receipt(id: number, repository: string, location: string, origin: Origin | null, over: Partial<Entry> = {}): Entry & { attestation: Schema<'SignatureReceipt'> } {
+  const received = origin?.at ?? new Date(Date.now() - 86_400_000).toISOString();
   return {
     id,
     role: 'attestation',
@@ -66,27 +70,26 @@ function receipt(id: number, repository: string, location: string, origin: unkno
 }
 
 /** The integrity states a receipt names: those of the signatures the answer lists, without their trust (R-SIG-051). */
-function named(signatures: readonly Entry[]): Entry[] {
+function named(signatures: readonly Entry[]): Schema<'SignatureReceiptSignature'>[] {
   return signatures
-    .filter((s) => s['role'] === 'publisher' || s['role'] === 'provenance')
-    .map((s) => ({ role: s['role'], scheme: s['scheme'], integrity: s['state'], ...(s['identity'] ? { identity: s['identity'] } : {}) }));
+    .filter((s) => s.role === 'publisher' || s.role === 'provenance')
+    .map((s) => ({ role: s.role, scheme: s.scheme, integrity: s.state, ...(s.identity ? { identity: s.identity } : {}) }));
 }
 
-function withReceipt(r: Entry, made: Entry): Entry {
-  const att = made['attestation'] as Entry;
-  att['signatures'] = named((r['signatures'] as Entry[]) ?? []);
-  return { ...r, attestations: [made, ...((r['attestations'] as Entry[]) ?? [])] };
+function withReceipt<H extends Holder>(r: H, made: Entry & { attestation: Schema<'SignatureReceipt'> }): H {
+  made.attestation.signatures = named(r.signatures);
+  return { ...r, attestations: [made, ...r.attestations] };
 }
 
 /**
  * A local npm version as an installation with an identity answers it: npmjs's registry signature replaced by Quader's own (the version
  * was published here, so the registry is this installation), the provenance as it is, and the tarball's receipt served through the API.
  */
-export function issuedVersion(body: Body): Body {
-  const repos = (body['repositories'] as Entry[]).map((r) => {
-    const published = (r['origin'] as { at?: string } | null)?.at;
-    const sigs = ((r['signatures'] as Entry[]) ?? []).map((s) =>
-      s['role'] === 'registry'
+export function issuedVersion(body: Schema<'SignatureVersionReport'>): Schema<'SignatureVersionReport'> {
+  const repos = body.repositories.map((r) => {
+    const published = r.origin?.at;
+    const sigs = r.signatures.map((s): Entry =>
+      s.role === 'registry'
         ? {
             ...s,
             // Quader checks no signature it made (R-SIG-054): no trust row; signed by the job right after the publish.
@@ -97,33 +100,33 @@ export function issuedVersion(body: Body): Body {
             keyIds: [npmKeyId],
             keyId: npmKeyId,
             source: 'issued',
-            attachments: ((s['attachments'] as Entry[]) ?? []).map((a) => ({ ...a, source: 'issued' })),
+            attachments: s.attachments.map((a) => ({ ...a, source: 'issued' })),
             issuedBy,
           }
         : s,
     );
-    const tarball = String((sigs.find((s) => s['path']) ?? {})['path'] ?? '');
-    return withReceipt({ ...r, signatures: sigs }, receipt(9001, String(r['repository']), tarball, r['origin']));
+    const tarball = sigs.find((s) => s.path)?.path ?? '';
+    return withReceipt({ ...r, signatures: sigs }, receipt(9001, r.repository, tarball, r.origin));
   });
   return { ...body, repositories: repos };
 }
 
 /** The image's receipt: a referrer beside the publisher's signatures (R-SIG-054), or through the API with the reason it gives. */
-export function issuedImage(served: 'referrer' | 'hides_signature'): (body: Body) => Body {
+export function issuedImage(served: 'referrer' | 'hides_signature'): (body: Schema<'SignatureVersionReport'>) => Schema<'SignatureVersionReport'> {
   return (body) => ({
     ...body,
-    repositories: (body['repositories'] as Entry[]).map((r) => {
-      const own = ((r['signatures'] as Entry[]) ?? []).find((s) => !s['platform']);
-      const digest = String(own?.['subject'] ?? 'ab'.repeat(32));
-      const image = String((own?.['attachments'] as Entry[] | undefined)?.[0]?.['location'] ?? '').split('/_')[0] || 'portal/web';
-      const over: Entry = served === 'referrer' ? { servedAs: 'referrer' } : { servedAs: 'api', servedReason: 'hides_signature' };
-      return withReceipt(r, receipt(9002, String(r['repository']), `${image}/_manifests/sha256:${digest}`, r['origin'], { subject: digest, ...over }));
+    repositories: body.repositories.map((r) => {
+      const own = r.signatures.find((s) => !s.platform);
+      const digest = own?.subject ?? 'ab'.repeat(32);
+      const image = (own?.attachments[0]?.location ?? '').split('/_')[0] || 'portal/web';
+      const over: Partial<Entry> = served === 'referrer' ? { servedAs: 'referrer' } : { servedAs: 'api', servedReason: 'hides_signature' };
+      return withReceipt(r, receipt(9002, r.repository, `${image}/_manifests/sha256:${digest}`, r.origin, { subject: digest, ...over }));
     }),
   });
 }
 
 /** A file's answer while its receipt waits for the checks (R-SIG-053): none listed yet, the details say that it follows. */
-export function pendingReceiptFile(body: Body): Body {
+export function pendingReceiptFile(body: Schema<'SignatureFileReport'>): Schema<'SignatureFileReport'> {
   return { ...body, receiptPending: true };
 }
 
@@ -132,11 +135,11 @@ export function pendingReceiptFile(body: Body): Body {
  * scanner, so the file's own fact reads "Checking": its receipt is the one made at the bound of `wait_for_checks` (an hour after the
  * upload) with the malware state `pending` (R-SIG-053), "No verdict yet when it was issued".
  */
-export function issuedFile(body: Body): Body {
-  const made = receipt(9003, String(body['repository']), String(body['path']), body['origin'], { subject: body['sha256'] });
-  const att = made['attestation'] as Entry;
-  const issued = later(att['receivedAt'], 3600);
-  att['issuedAt'] = issued;
-  att['malware'] = { state: 'pending', released: false };
+export function issuedFile(body: Schema<'SignatureFileReport'>): Schema<'SignatureFileReport'> {
+  const made = receipt(9003, body.repository, body.path, body.origin, { subject: body.sha256 });
+  const att = made.attestation;
+  const issued = later(att.receivedAt, 3600);
+  att.issuedAt = issued;
+  att.malware = { state: 'pending', released: false };
   return withReceipt(body, { ...made, claimedAt: issued, receivedAt: issued });
 }

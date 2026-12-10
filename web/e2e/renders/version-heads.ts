@@ -1,4 +1,5 @@
 import { Page, Route, expect } from '@playwright/test';
+import { Schema, amend, answer, read } from './answer';
 import { holdCalls } from './routes';
 
 /*
@@ -8,12 +9,6 @@ import { holdCalls } from './routes';
  * version held by three repositories, and a long README with tables, code and an image.
  */
 
-/** Answers a JSON read with the server's own answer, changed. */
-async function changed(route: Route, change: (body: Record<string, unknown>) => unknown): Promise<void> {
-  const response = await route.fetch();
-  if (!response.ok()) return route.fulfill({ response });
-  return route.fulfill({ response, json: change((await response.json()) as Record<string, unknown>) });
-}
 
 /** The versions a package of thirty shows: 5.4.1 down to 2.0.0, every fifth a pre-release of the next. */
 function thirtyVersions(onlyPrereleases: boolean): { version: string; prerelease: boolean }[] {
@@ -37,19 +32,20 @@ export async function manyVersions(page: Page, onlyPrereleases = false): Promise
   const latest = onlyPrereleases ? versions[0]!.version : versions.find((v) => !v.prerelease)!.version;
   let seededLatest: string | null = null;
   await page.route((url) => url.pathname === '/api/v1/packages/lookup', (route) =>
-    changed(route, (body) => {
-      seededLatest = body['latestVersion'] as string;
+    amend<'PackageSummary'>(route, (body) => {
+      seededLatest = body.latestVersion;
       return { ...body, versionCount: versions.length, latestVersion: latest };
     }),
   );
   await page.route(
     (url) => /^\/api\/v1\/packages\/[^/]+\/versions$/.test(url.pathname),
     (route) =>
-      changed(route, (body) => {
-        const items = (body['items'] as Record<string, unknown>[]) ?? [];
-        const model = items[0] ?? {};
+      amend<'PackageVersionList'>(route, (body) => {
+        const model = body.items[0];
+        if (!model) return body;
         const limit = Number(new URL(route.request().url()).searchParams.get('limit') ?? versions.length);
         return {
+          ...body,
           items: versions.slice(0, limit).map((v) => ({ ...model, version: v.version, prerelease: v.prerelease })),
           nextCursor: limit < versions.length ? 'next' : null,
         };
@@ -80,18 +76,18 @@ export async function manyVersions(page: Page, onlyPrereleases = false): Promise
       url.pathname = url.pathname.replace(/[^/]+$/, encodeURIComponent(seededLatest));
       const response = await route.fetch({ url: url.toString() });
       if (!response.ok()) return route.fulfill({ response });
-      const body = (await response.json()) as Record<string, unknown>;
-      const metadata = (body['metadata'] as Record<string, unknown>) ?? {};
-      const docs = metadata['docs'] as Record<string, unknown> | undefined;
-      return route.fulfill({
-        response,
-        json: {
+      const body = await read<'PackageVersion'>(response);
+      const docs = body.metadata.docs;
+      return answer<'PackageVersion'>(
+        route,
+        {
           ...body,
           version: asked,
           prerelease: v.prerelease,
-          metadata: docs && docs['state'] === 'available' ? { ...metadata, docs: { ...docs, entries: 96 } } : metadata,
+          metadata: docs && docs.state === 'available' ? { ...body.metadata, docs: { ...docs, entries: 96 } } : body.metadata,
         },
-      });
+        { response },
+      );
     },
   );
 }
@@ -101,12 +97,12 @@ export async function threeRepositories(page: Page): Promise<void> {
   await page.route(
     (url) => /^\/api\/v1\/packages\/[^/]+\/versions\/[^/]+$/.test(url.pathname),
     (route) =>
-      changed(route, (body) => {
-        const held = (body['repositories'] as { key: string; class: string; publishedAt: string; available: boolean }[]) ?? [];
+      amend<'PackageVersion'>(route, (body) => {
+        const held = body.repositories;
         const first = held[0];
         if (!first) return body;
         const project = first.key.split('/')[0];
-        const more = [
+        const more: Schema<'PackageVersionRepository'>[] = [
           { key: `${project}/npm-mirror-of-the-public-registry`, class: 'remote', publishedAt: first.publishedAt, available: true, badge: false },
           { key: `${project}/npm-all-teams`, class: 'virtual', publishedAt: first.publishedAt, available: true, badge: false },
         ];
@@ -143,7 +139,7 @@ export class SaveBar {}</code></pre>
 export async function longReadme(page: Page): Promise<void> {
   await page.route(
     (url) => /^\/api\/v1\/packages\/[^/]+\/versions\/[^/]+\/readme$/.test(url.pathname),
-    (route) => route.fulfill({ status: 200, contentType: 'application/json', json: { html: LONG_README, truncated: false, externalImagesBlocked: 0 } }),
+    (route) => answer<'PackageReadme'>(route, { contentType: 'text/markdown', html: LONG_README, truncated: false, externalImagesBlocked: 0 }),
   );
 }
 

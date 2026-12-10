@@ -8,8 +8,8 @@ import { FormatIconView } from '../../app/shared/format-icon';
 import { valueOf } from '../../app/shared/paged-resource';
 import { PageHeader } from '../../app/shared/ui/page-header';
 import { Tooltip } from '../../app/shared/ui/tooltip';
+import { PublicRepository } from '../data/answers';
 import { BastionProjects } from '../data/projects';
-import { PublicRepository } from '../data/repositories';
 import { BastionStateStore } from '../data/state';
 import { BastionTrail, repositoryTrail } from '../data/trail';
 

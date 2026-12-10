@@ -1,4 +1,5 @@
 import { Page, Route, expect } from '@playwright/test';
+import { Schema, answer as respond, problem } from './answer';
 
 /**
  * The top bar's button **Downloads** and its panel (api-and-ui.md R-UI-210 to R-UI-212), answered in the browser: the render profile
@@ -8,7 +9,9 @@ import { Page, Route, expect } from '@playwright/test';
  * is changed on the server.
  */
 
-type Json = Record<string, unknown>;
+type Running = Schema<'UpstreamDownloadRunning'>;
+type Finished = Schema<'UpstreamDownloadFinished'>;
+type Waiting = Schema<'UpstreamDownloadWaiting'>;
 
 /** The time `seconds` before now, RFC 3339: the rows' times stay relative to the run. */
 const ago = (seconds: number): string => new Date(Date.now() - seconds * 1000).toISOString();
@@ -20,7 +23,7 @@ const OWNERS_IMAGE = 'guidedtraffic/stackit-s3-provisioner';
 /** A scoped npm name of 120 characters: the longest a row must wrap inside itself. */
 const LONG_NAME = '@acme-platform-engineering/shared-frontend-infrastructure-design-system-tokens-and-theming-utilities-for-web-apps-nextv2';
 
-function running(over: Json): Json {
+function running(over: Partial<Running>): Running {
   return {
     id: '',
     repository: { project: 'web-frontend', key: 'npmjs', format: 'npm' },
@@ -42,7 +45,7 @@ function running(over: Json): Json {
   };
 }
 
-function finished(over: Json): Json {
+function finished(over: Partial<Finished>): Finished {
   return {
     id: '',
     repository: { project: 'web-frontend', key: 'npmjs', format: 'npm' },
@@ -73,7 +76,7 @@ function finished(over: Json): Json {
  * files nobody names in advance, without a total; a 120-character scoped npm name of a bulk; the vulnerability database in its first
  * second. 140 more run than the replicas listed.
  */
-function sixRunning(): Json[] {
+function sixRunning(): Running[] {
   return [
     running({
       id: '0193d1a0-0000-7000-8000-000000000001',
@@ -172,8 +175,8 @@ const NAMES: readonly (readonly [format: string, project: string, key: string, n
  * its 23 files; a NuGet package failed with integrity; cancelled; interrupted), durations of 72 s, 0.4 s and 1 h 5 min, a client's pull
  * of an image, then completed downloads of every format, older and older.
  */
-function hundredFinished(): Json[] {
-  const first: Json[] = [
+function hundredFinished(): Finished[] {
+  const first: Finished[] = [
     finished({
       id: '0193d1b0-0000-7000-8000-000000000001',
       name: 'lodash',
@@ -262,7 +265,7 @@ function hundredFinished(): Json[] {
       origin: 'mirror',
     }),
   ];
-  const rest = Array.from({ length: 94 }, (_, i): Json => {
+  const rest = Array.from({ length: 94 }, (_, i): Finished => {
     const [format, project, key, name, version, path] = NAMES[i % NAMES.length]!;
     const bytes = 40_960 + ((i * 7_919_113) % 48_000_000);
     const duration = 0.6 + (i % 9) * 3.7;
@@ -289,7 +292,7 @@ function hundredFinished(): Json[] {
  * The download queues an upstream's rate limit holds (remote-curation.md R-CUR-011, Q-UI-1101): the owner's Docker Hub queue of
  * 2026-11-25 with 206 rows and no time of the upstream's own, and one row of a long project's npm remote whose upstream named its time.
  */
-function heldQueues(): Json[] {
+function heldQueues(): Waiting[] {
   return [
     {
       repository: { project: 'upstream', key: 'docker-hub', format: 'oci' },
@@ -314,11 +317,11 @@ function heldQueues(): Json[] {
 
 /** What the two endpoints answer now; the walk changes it between its states. */
 interface Answers {
-  running: Json[];
+  running: Running[];
   runningCount: number;
-  finished: Json[];
+  finished: Finished[];
   listStatus: number;
-  waiting?: Json[];
+  waiting?: Waiting[];
 }
 
 const listUrl = '**/api/v1/system/upstream-downloads';
@@ -330,24 +333,21 @@ async function answer(page: Page, a: Answers): Promise<void> {
   await page.unroute(summaryUrl);
   await page.route(listUrl, (route: Route) =>
     a.listStatus === 200
-      ? route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          headers: { 'Cache-Control': 'no-store' },
-          body: JSON.stringify({
+      ? respond<'UpstreamDownloadList'>(
+          route,
+          {
             asOf: new Date().toISOString(),
             pollSeconds: 2,
             runningCount: a.runningCount,
             running: a.running,
             finished: a.finished,
             waiting: a.waiting ?? [],
-          }),
-        })
-      : route.fulfill({ status: a.listStatus, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'Service Unavailable', status: a.listStatus }) }),
+          },
+          { headers: { 'Cache-Control': 'no-store' } },
+        )
+      : problem(route, { type: 'about:blank', title: 'Service Unavailable', status: a.listStatus, code: 'unavailable' }),
   );
-  await page.route(summaryUrl, (route: Route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ running: a.runningCount, pollSeconds: 2 }) }),
-  );
+  await page.route(summaryUrl, (route: Route) => respond<'UpstreamDownloadSummary'>(route, { running: a.runningCount, pollSeconds: 2 }));
 }
 
 const button = (page: Page) => page.locator('header.topbar button.downloads-button');

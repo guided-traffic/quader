@@ -39,6 +39,9 @@
 //    targets and the code's values with a unit (count-space-rule.mjs).
 //  - a test's name carries a requirement ID, never a decision's number: no `describe`, `it` or `test` title of a spec, a journey or
 //    a script's test names a `Q-…` or an `ADR-…` (test-names-rule.mjs).
+//  - Q-ARCH-1108: a render answers a call with a body only through the typed helpers of e2e/renders/answer.ts, whose bodies
+//    `npm run lint` type-checks against the API's schemas; a body no schema describes carries `answer-untyped: <why>`
+//    (render-answers-rule.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,6 +64,7 @@ import { directTimeFormatting } from './time-format-rule.mjs';
 import { spacedWrappers, spacedWrappersInTargets, unwrappedStops, unwrappedStopsInTargets } from './with-stop-rule.mjs';
 import { countsWithoutOne } from './plural-rule.mjs';
 import { brokenCounts, brokenCountsInTargets, brokenUnitsInCode } from './count-space-rule.mjs';
+import { untypedAnswers } from './render-answers-rule.mjs';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..');
 
@@ -333,6 +337,17 @@ for (const file of sources.filter((p) => p.endsWith('.ts'))) {
     for (const { line, title } of decisionNumbersInTestNames(readFileSync(file, 'utf8'))) {
       failed = true;
       console.error(`test names: ${relative(root, file)}:${line}: a test name with a decision's number; name the requirement it holds: ${title}`);
+    }
+  }
+}
+
+// A render's answer is written against the API's schema, so a member the API made required fails the type check, not a layout leg.
+{
+  const renders = join(root, 'e2e/renders');
+  for (const file of [...walk(renders)].filter((p) => p.endsWith('.ts') && p !== join(renders, 'answer.ts'))) {
+    for (const { line, problem } of untypedAnswers(readFileSync(file, 'utf8'))) {
+      failed = true;
+      console.error(`Q-ARCH-1108: ${relative(root, file)}:${line}: ${problem}`);
     }
   }
 }

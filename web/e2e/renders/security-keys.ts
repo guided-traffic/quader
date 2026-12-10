@@ -1,4 +1,6 @@
 import { Page, expect } from '@playwright/test';
+import type { LocalChallenge } from '../../src/app/api/login-api';
+import { Schema, Schemas, amend, answerAs, problem } from './answer';
 import { settle } from './settle';
 
 /**
@@ -67,15 +69,11 @@ async function keyMode(page: Page, mode: KeyMode): Promise<void> {
   await page.evaluate((m) => ((window as unknown as { __keyMode: string }).__keyMode = m), mode);
 }
 
-/** A GET of the app's API answered by the server and changed in the browser. */
-async function changeAnswer(page: Page, path: string, change: (body: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
+/** A GET of the app's API, of the schema `K`, answered by the server and changed in the browser. */
+async function changeAnswer<K extends keyof Schemas = never>(page: Page, path: string, change: (body: Schema<NoInfer<K>>) => Schema<NoInfer<K>>): Promise<void> {
   const url = (u: URL): boolean => u.pathname === path;
   await page.unroute(url);
-  await page.route(url, async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    await route.fulfill({ response: res, body: JSON.stringify(change((await res.json()) as Record<string, unknown>)) });
-  });
+  await page.route(url, (route) => (route.request().method() === 'GET' ? amend<K>(route, change) : route.fallback()));
 }
 
 /** The sign-in's local form, filled, and its **Sign in** pressed. */
@@ -92,27 +90,19 @@ async function signIn(page: Page): Promise<void> {
  */
 export async function* loginKeyWalk(page: Page): AsyncGenerator<string> {
   await fakeAuthenticator(page);
-  await changeAnswer(page, '/api/v1/auth/login-options', (body) => ({ ...body, localLogin: true, localLoginSecurityKey: true }));
+  await changeAnswer<'LoginOptions'>(page, '/api/v1/auth/login-options', (body) => ({ ...body, localLogin: true, localLoginSecurityKey: true }));
   const host = new URL(page.url()).hostname;
   await page.route('**/auth/local/challenge', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ challenge: 'q8Xk3vQ2bN8sWm1pLr7tYc0Aq8Xk3vQ2bN8sWm1pLr7', rpId: host, timeoutMs: 120000, keys: ['Xk3vQ2bN8sWm1pLr7tYc0A'] }),
-    }),
+    answerAs<LocalChallenge>(route, { challenge: 'q8Xk3vQ2bN8sWm1pLr7tYc0Aq8Xk3vQ2bN8sWm1pLr7', rpId: host, timeoutMs: 120000, keys: ['Xk3vQ2bN8sWm1pLr7tYc0A'] }),
   );
   await page.route('**/auth/local/login', (route) =>
-    route.fulfill({
+    problem(route, {
+      type: '/api/v1/problems/invalid_credentials',
+      title: 'Invalid credentials',
       status: 401,
-      contentType: 'application/problem+json',
-      body: JSON.stringify({
-        type: 'https://quader.dev/problems/invalid_credentials',
-        title: 'Invalid credentials',
-        status: 401,
-        detail: 'The user name, the password or the security key is not valid.',
-        code: 'invalid_credentials',
-        requestId: '01JF8Q7Y3K2M9ZC4R6T1V5X8BN',
-      }),
+      detail: 'The user name, the password or the security key is not valid.',
+      code: 'invalid_credentials',
+      requestId: '01JF8Q7Y3K2M9ZC4R6T1V5X8BN',
     }),
   );
   await page.reload();
@@ -176,7 +166,7 @@ export async function* registerKeyWalk(page: Page): AsyncGenerator<string> {
 }
 
 /** Two keys as the Helm configuration declares them: a hardware key and a passkey of a password manager. */
-const declaredKeys = [
+const declaredKeys: Schema<'AuthSettings'>['status']['breakGlass']['securityKeys'] = [
   { name: 'safe-a', credentialId: 'Xk3vQ2bN8sWm1pLr7tYc0AoP9sN2rL6vB4mQ8wT1yZ3uC5eG7iK0hJ2fD4sA6qW8eR0tY2uI4oP6aS8dF0gH2jK4lZ6xC8vB0nM', algorithm: 'ES256' },
   { name: 'team-passkey-vault', credentialId: 'pQ9wE2rT4yU6iO8pA0sD2f', algorithm: 'EdDSA' },
 ];
@@ -189,15 +179,14 @@ const declaredKeys = [
 export async function* authSettingsKeysWalk(page: Page): AsyncGenerator<string> {
   const host = new URL(page.url()).hostname;
   const as = async (keys: typeof declaredKeys, rpId: string, sessionKey: string | null): Promise<void> => {
-    await changeAnswer(page, '/api/v1/settings/auth', (body) => {
-      const status = body['status'] as Record<string, unknown>;
-      const breakGlass = { ...(status['breakGlass'] as Record<string, unknown>), enabled: true, passwordStatus: 'ok', lockedUntil: null, rpId, securityKeys: keys };
-      return { ...body, status: { ...status, breakGlass } };
+    await changeAnswer<'AuthSettings'>(page, '/api/v1/settings/auth', (body) => {
+      const breakGlass: Schema<'AuthSettings'>['status']['breakGlass'] = { ...body.status.breakGlass, enabled: true, passwordStatus: 'ok', lockedUntil: null, rpId, securityKeys: keys };
+      return { ...body, status: { ...body.status, breakGlass } };
     });
-    await changeAnswer(page, '/api/v1/auth/whoami', (body) => ({
+    await changeAnswer<'Whoami'>(page, '/api/v1/auth/whoami', (body) => ({
       ...body,
-      principal: { ...(body['principal'] as Record<string, unknown>), kind: 'break_glass', name: 'admin' },
-      credential: { ...(body['credential'] as Record<string, unknown>), ...(sessionKey ? { securityKey: sessionKey } : {}) },
+      principal: { ...body.principal, kind: 'break_glass', name: 'admin' },
+      credential: { ...body.credential, ...(sessionKey ? { securityKey: sessionKey } : {}) },
     }));
     await page.reload();
     await settle(page);

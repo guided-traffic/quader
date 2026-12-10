@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { Schema, answer } from './answer';
 import { Api, expectStatus } from './seed';
 
 /**
@@ -12,6 +13,11 @@ import { Api, expectStatus } from './seed';
  * What the upstream wrote is answered as the API answers it to the session's reader (Q-CUR-268): a reader without manage who did not
  * start the row reads one line in its place. Nothing is changed on the server.
  */
+
+type Row = Schema<'RemoteDownload'>;
+type Failure = Schema<'RemoteDownloadFailure'>;
+type Bulk = Schema<'RemoteDownloadBulk'>;
+type Sync = Schema<'RemoteDownloadSync'>;
 
 const BULK = '0193a1b2-0000-7000-8000-0000000000b1';
 const BULK_FAILED = '0193a1b2-0000-7000-8000-0000000000b2';
@@ -28,7 +34,7 @@ const errorPage =
   '<address>nginx/1.27.3 at registry-cache-eu-west-1b.internal.example.com Port 443, request id 7f3c9a2e-41d8-4b61-9c0e-' +
   'a5d2f1e8b7c4, upstream mirror-pool-3 (10.42.17.9:8080) answered after 30.001 s</address></body></html>';
 
-function row(over: Record<string, unknown>): Record<string, unknown> {
+function row(over: Partial<Row>): Row {
   return {
     id: '',
     name: '',
@@ -57,7 +63,7 @@ function row(over: Record<string, unknown>): Record<string, unknown> {
   };
 }
 
-function failure(over: Record<string, unknown>): Record<string, unknown> {
+function failure(over: Partial<Failure>): Failure {
   return {
     class: 'upstream_error',
     step: 'status',
@@ -80,21 +86,20 @@ function failure(over: Record<string, unknown>): Record<string, unknown> {
  * A failure as the API answers it to a reader (R-CUR-012, Q-CUR-268): the upstream's excerpt, headers and target only where `upstream`
  * holds (a holder of manage, the row's starter); otherwise null, and upstreamWithheld where one was there.
  */
-function asRead(f: unknown, upstream: boolean): unknown {
-  if (!f || upstream) return f;
-  const failed = f as Record<string, unknown>;
-  const withheld = failed['excerpt'] != null || failed['headers'] != null || failed['target'] != null;
-  return { ...failed, excerpt: null, headers: null, target: null, upstreamWithheld: withheld };
+function asRead(f: Failure, upstream: boolean): Failure {
+  if (upstream) return f;
+  const withheld = f.excerpt != null || f.headers != null || f.target != null;
+  return { ...f, excerpt: null, headers: null, target: null, upstreamWithheld: withheld };
 }
 
 /** A row's or a bulk's failure for a reader: the starter reads it whole, as a holder of manage does. */
-function readBy<T extends Record<string, unknown>>(item: T, manager: boolean, me: string): T {
-  const by = (item['startedBy'] as { id: string | null } | null)?.id;
-  return { ...item, failure: asRead(item['failure'], manager || (!!by && by === me)) };
+function readBy<T extends Row | Bulk>(item: T, manager: boolean, me: string): T {
+  const by = item.startedBy?.id;
+  return { ...item, failure: item.failure && asRead(item.failure, manager || (!!by && by === me)) };
 }
 
 /** The rows of a queue while a cache is built: newest first within running and waiting first, as the API orders them. */
-export function queueRows(): Record<string, unknown>[] {
+export function queueRows(): Row[] {
   return [
     row({ id: '0193a1b2-0000-7000-8000-000000000001', name: '@acme/design-tokens', version: '5.4.2', origin: 'bulk', bulk: BULK, state: 'running', attempts: 1, files: 1, stored: 0, startedAt: at(-1) }),
     row({
@@ -179,17 +184,17 @@ export function queueRows(): Record<string, unknown>[] {
   ];
 }
 
-function page(items: Record<string, unknown>[], more: boolean): Record<string, unknown> {
-  const count = (s: string): number => items.filter((r) => r['state'] === s).length;
+function page(items: Row[], more: boolean): Schema<'RemoteDownloadPage'> {
+  const count = (s: Row['state']): number => items.filter((r) => r.state === s).length;
   // The repository's whole queue is larger than its first page: ten more waiting rows and the rows done before.
-  return { items, nextCursor: more ? 'more' : null, counts: { waiting: count('waiting') + 10, running: count('running'), failed: count('failed'), done: count('done') + 228 } };
+  return { items, nextCursor: more ? 'more' : null, counts: { waiting: count('waiting') + 10, running: count('running'), failed: count('failed'), done: count('done') + 228 }, limit: null };
 }
 
 /** The bounds of a bulk without a range of versions. */
-const noRange = { maxVersions: 100, maxBytes: 107374182400, includePrereleases: true, fromVersion: null, toVersion: null, toInclusive: true };
+const noRange: Schema<'RemoteDownloadBounds'> = { maxVersions: 100, maxBytes: 107374182400, includePrereleases: true, fromVersion: null, toVersion: null, toInclusive: true };
 
 /** A bulk of a package asked for a range of versions (Q-CUR-193): its line says "From 5.0.0 up to 5.4.7". */
-const bulk = {
+const bulk: Bulk = {
   id: BULK,
   level: 'package',
   subject: '@acme/design-tokens',
@@ -198,6 +203,8 @@ const bulk = {
   bounds: { ...noRange, fromVersion: '5.0.0', toVersion: '5.4.7' },
   versionsFound: 38,
   versionsQueued: 38,
+  versionsRefused: 0,
+  sync: null,
   failure: null,
   startedBy: { id: null, name: null },
   createdAt: at(-15),
@@ -206,7 +213,7 @@ const bulk = {
 };
 
 /** The bulk of the owner's report of 2026-11-24: its expansion failed before its first row, at a host the repository may not reach. */
-const failedBulk = {
+const failedBulk: Bulk = {
   ...bulk,
   id: BULK_FAILED,
   subject: '@customer-portal/release-candidates-for-the-frontend-design-system-components',
@@ -231,7 +238,7 @@ const failedBulk = {
 };
 
 /** A sub-section's bulk that is still finding versions: nothing queued yet. */
-const expandingBulk = {
+const expandingBulk: Bulk = {
   ...bulk,
   id: BULK_EXPANDING,
   level: 'section',
@@ -249,7 +256,7 @@ const expandingBulk = {
 const bulks = [expandingBulk, failedBulk, bulk];
 
 /** The bulk of a queue an upstream's rate limit holds, as the owner's of 2026-11-25: 315 versions found, 105 done, 206 wait. */
-const heldBulk = {
+const heldBulk: Bulk = {
   ...bulk,
   id: BULK,
   subject: '@types/node',
@@ -261,7 +268,7 @@ const heldBulk = {
 };
 
 /** The upstream's limit of that queue: a 429 without a time of its own, the third wait in a row; Quader asks again in 17 minutes. */
-const heldLimit = {
+const heldLimit: Schema<'RemoteDownloadLimit'> = {
   since: at(-61),
   until: at(17),
   holds: true,
@@ -285,11 +292,11 @@ const heldLimit = {
 };
 
 /** The rows of the held queue: the newest waiting rows of the bulk, one that met the limit, and the done ones under them. */
-function heldRows(): Record<string, unknown>[] {
+function heldRows(): Row[] {
   const waiting = ['24.10.1', '24.10.0', '24.9.2', '24.9.1', '24.9.0'].map((v, i) =>
     row({ id: `0193a1b2-0000-7000-8000-0000000001${i}0`, name: '@types/node', version: v, origin: 'bulk', bulk: BULK, createdAt: at(-64) }),
   );
-  waiting[0] = { ...waiting[0], failure: heldLimit.failure };
+  waiting[0] = { ...waiting[0]!, failure: heldLimit.failure };
   const done = ['22.19.0', '22.18.13'].map((v, i) =>
     row({ id: `0193a1b2-0000-7000-8000-0000000002${i}0`, name: '@types/node', version: v, origin: 'bulk', bulk: BULK, state: 'done', outcome: 'completed', attempts: 1, files: 1, stored: 1, bytes: 2_412_544, finishedAt: at(-62) }),
   );
@@ -297,11 +304,11 @@ function heldRows(): Record<string, unknown>[] {
 }
 
 /** A run of a sync: a bulk of the origin sync (R-CUR-027). */
-function syncRun(id: string, sync: string, over: Record<string, unknown>): Record<string, unknown> {
+function syncRun(id: string, sync: string, over: Partial<Bulk>): Bulk {
   return { ...bulk, id, origin: 'sync', sync, bounds: { ...noRange, maxVersions: 3, includePrereleases: false }, versionsRefused: 0, startedBy: null, ...over };
 }
 
-function sync(id: string, over: Record<string, unknown>): Record<string, unknown> {
+function sync(id: string, over: Partial<Sync>): Sync {
   return {
     id,
     level: 'package',
@@ -323,7 +330,7 @@ function sync(id: string, over: Record<string, unknown>): Record<string, unknown
  * found nothing new and left out a version the rules do not deliver, one that waits for its previous run, one an upstream's limit
  * holds, and a paused one of a range with a long name.
  */
-function syncs(me: { id: string; name: string | null }): Record<string, unknown>[] {
+function syncs(me: Schema<'RemoteDownloadStarter'>): Sync[] {
   const S = (n: number) => `0193a1b2-0000-7000-8000-0000000000c${n}`;
   return [
     sync(S(1), {
@@ -375,9 +382,9 @@ export async function* downloadsWalk(p: Page): AsyncGenerator<string> {
   const manager =
     ((await check.json()) as { results: { allowed: boolean }[] }).results[0]?.allowed === true ||
     ((await authzMe.json()) as { roles: string[] }).roles.includes('admin');
-  const mine = { ...bulk, startedBy: { id: me.id, name: me.name ?? null } };
-  const answered = (b: Record<string, unknown>) => readBy(b['id'] === bulk.id ? mine : b, manager, me.id);
-  const rowsRead = (rows: Record<string, unknown>[]) => rows.map((r) => readBy(r, manager, me.id));
+  const mine: Bulk = { ...bulk, startedBy: { id: me.id, name: me.name ?? null } };
+  const answered = (b: Bulk): Bulk => readBy(b.id === bulk.id ? mine : b, manager, me.id);
+  const rowsRead = (rows: Row[]): Row[] => rows.map((r) => readBy(r, manager, me.id));
   // A limit has no starter: only manage reads its answer.
   const limitRead = { ...heldLimit, failure: asRead(heldLimit.failure, manager) };
   // The queue an upstream's limit holds is answered once the walk reaches it.
@@ -389,18 +396,18 @@ export async function* downloadsWalk(p: Page): AsyncGenerator<string> {
     const nameOnly = params.get('name');
     if (held) {
       const counts = { waiting: 206, running: 0, failed: 0, done: 105 };
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: rowsRead(heldRows()), nextCursor: 'more', counts, limit: limitRead }) });
+      return answer<'RemoteDownloadPage'>(route, { items: rowsRead(heldRows()), nextCursor: 'more', counts, limit: limitRead });
     }
-    const items = rowsRead(queueRows()).filter((r) => (!bulkOnly || r['bulk'] === bulkOnly) && (!nameOnly || r['name'] === nameOnly));
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(page(items, !bulkOnly && !nameOnly)) });
+    const items = rowsRead(queueRows()).filter((r) => (!bulkOnly || r.bulk === bulkOnly) && (!nameOnly || r.name === nameOnly));
+    return answer<'RemoteDownloadPage'>(route, page(items, !bulkOnly && !nameOnly));
   });
   await p.route(bulkUrl, (route) => {
     const id = new URL(route.request().url()).pathname.split('/').at(-1);
-    const answer = held ? readBy(heldBulk, manager, me.id) : answered(bulks.find((b) => b.id === id) ?? bulk);
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) });
+    const shown = held ? readBy(heldBulk, manager, me.id) : answered(bulks.find((b) => b.id === id) ?? bulk);
+    return answer<'RemoteDownloadBulk'>(route, shown);
   });
   await p.route(bulksUrl, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: held ? [readBy(heldBulk, manager, me.id)] : bulks.map(answered), nextCursor: null }) }),
+    answer<'RemoteDownloadBulkPage'>(route, { items: held ? [readBy(heldBulk, manager, me.id)] : bulks.map(answered), nextCursor: null }),
   );
   await p.reload();
   await expect(p.locator(rowsOfTab)).toHaveCount(9);
@@ -408,11 +415,7 @@ export async function* downloadsWalk(p: Page): AsyncGenerator<string> {
   yield 'queue';
   // The downloads it keeps in sync above its bulks (R-CUR-027), each row's menu for who may change it.
   await p.route(syncsUrl, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ items: syncs({ id: me.id, name: me.name ?? null }), nextCursor: null, intervalSeconds: 21_600, paused: false, maxSyncs: 100 }),
-    }),
+    answer<'RemoteDownloadSyncPage'>(route, { items: syncs({ id: me.id, name: me.name ?? null }), nextCursor: null, intervalSeconds: 21_600, paused: false, maxSyncs: 100 }),
   );
   await p.reload();
   await expect(p.locator('main [data-testid="download-syncs"] tbody tr')).toHaveCount(5);

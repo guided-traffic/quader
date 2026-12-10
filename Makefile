@@ -152,7 +152,7 @@ $(OXIPNG_BIN):
 	  mv "$$tmp/oxipng" $@
 
 .PHONY: web-lint
-web-lint: ## ESLint and the R-UI-046 rules in web/ (after web-ci)
+web-lint: ## ESLint, the type check of web/e2e (the renders' answers against the API's schemas) and the R-UI-046 rules in web/ (after web-ci)
 	cd web && npm run lint
 
 .PHONY: web-test

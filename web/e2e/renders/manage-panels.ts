@@ -1,7 +1,8 @@
 import { Page, Route, expect } from '@playwright/test';
+import { Schema, amend, answer } from './answer';
 
 /** A mirror's status as `GET …/mirror` answers it: scheduled after a complete pass, with a bound (R-REPO-056). */
-const MIRROR_STATUS = {
+const MIRROR_STATUS: Schema<'MirrorStatus'> = {
   mode: 'mirror',
   state: 'scheduled',
   pass: null,
@@ -22,7 +23,7 @@ const MIRROR_STATUS = {
   lastFullPassAt: '2026-11-30T02:00:00Z',
   errors: { consecutiveFailures: 0, lastAt: null, lastCode: null, lastMessage: null },
   rateLimit: { waits: 0, waitSeconds: 0, lastAt: null, lastStatus: null, until: null },
-  bound: { reached: false, at: null, maxBytes: 10_737_418_240, usedBytes: 48_234_496 },
+  bound: { reached: null, at: null, maxBytes: 10_737_418_240, usedBytes: 48_234_496 },
 };
 
 /**
@@ -42,29 +43,25 @@ export function managePanels(repository: string, manage = true): (page: Page) =>
     const mirror = (url: URL): boolean => url.pathname === `${base}/mirror`;
     const reindex = (url: URL): boolean => url.pathname === `${base}/reindex`;
     if (manage) {
-      await page.route(check, async (route: Route) => {
-        const asked = (route.request().postDataJSON() as { checks: { repository?: string; action?: string }[] }).checks;
-        const res = await route.fetch();
-        const body = (await res.json()) as { results: { allowed: boolean }[] };
-        const results = body.results.map((r, i) => (asked[i]?.repository === repository && asked[i]?.action === 'manage' ? { allowed: true } : r));
-        await route.fulfill({ response: res, body: JSON.stringify({ ...body, results }) });
+      await page.route(check, (route: Route) => {
+        const asked = (route.request().postDataJSON() as Schema<'PermissionCheckRequest'>).checks;
+        return amend<'PermissionCheckResponse'>(route, (body) => ({
+          ...body,
+          results: body.results.map((r, i) => (asked[i]?.repository === repository && asked[i]?.action === 'manage' ? { allowed: true } : r)),
+        }));
       });
       await page.route(tombstones, (route) =>
-        route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            items: [
-              { name: 'acme.platform', version: '1.1.0', sha256: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08', deletedAt: '2026-11-30T09:12:00Z', deletedBy: 'user:priya' },
-              { name: 'acme.platform', version: '0.9.0', sha256: '60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752', deletedAt: '2026-11-02T16:40:00Z', deletedBy: 'user:priya' },
-            ],
-            nextCursor: null,
-          }),
+        answer<'AnsibleTombstoneList'>(route, {
+          items: [
+            { name: 'acme.platform', version: '1.1.0', sha256: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08', deletedAt: '2026-11-30T09:12:00Z', deletedBy: 'user:priya' },
+            { name: 'acme.platform', version: '0.9.0', sha256: '60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752', deletedAt: '2026-11-02T16:40:00Z', deletedBy: 'user:priya' },
+          ],
+          nextCursor: null,
         }),
       );
       await page.route(mirror, (route) =>
         route.request().method() === 'GET'
-          ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MIRROR_STATUS) })
+          ? answer<'MirrorStatus'>(route, MIRROR_STATUS)
           : route.fallback(),
       );
       await page.route(reindex, (route) =>

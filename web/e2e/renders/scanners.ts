@@ -1,3 +1,4 @@
+import type { Schema } from './answer';
 import { malwareDatabase } from './malware';
 import { lit, psql } from './seed';
 
@@ -50,14 +51,14 @@ export const scannerRows: readonly Row[] = [
  * never has. `mixed`: one pod on the database in use (busy), one on an older database, one ready pod without a database yet and one that
  * starts; `current`: every pod on the database in use. The rows of the other kinds stay as the profile answered them.
  */
-export function trivyDatabases(mode: 'mixed' | 'current'): (body: Record<string, unknown>) => Record<string, unknown> {
+export function trivyDatabases(mode: 'mixed' | 'current'): (body: Schema<'ScannerList'>) => Schema<'ScannerList'> {
   const inUse = { version: '3f2a9c0d1e7b5a4c8d6e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c', builtAt: new Date(Date.now() - 5 * 3_600_000).toISOString() };
   const older = { version: '8b1d7e3c9a2f4d6b0e5c1a7f3d9b2e8c4a6f0d1b7e3c9a5f2d8b4e0c6a1f7d3b', builtAt: null };
   const at = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
-  const pod = (suffix: string, node: string, over: Record<string, unknown>): Record<string, unknown> => ({
+  const pod = (suffix: string, node: string, over: Partial<Schema<'ScannerReplica'>>): Schema<'ScannerReplica'> => ({
     kind: 'trivy', instanceUid: `5c0f8a52-1d4e-4b7a-9f3c-2e6d7a8b9d${suffix}`, name: `quader-vuln-scanner-trivy-7d9f6c5b8-${suffix}xyz`, node,
     version: 'dev', revision: 'renders', state: 'ready', reason: null, stateSince: at(190), lost: false, startedAt: at(190),
-    heartbeatAt: new Date().toISOString(), toolVersion: '0.67.2', slots: { inUse: 0, total: 1 }, database: inUse, ...over,
+    heartbeatAt: new Date().toISOString(), toolVersion: '0.67.2', slots: { inUse: 0, total: 1 }, database: inUse, calls: null, ...over,
   });
   const pods =
     mode === 'current'
@@ -68,7 +69,7 @@ export function trivyDatabases(mode: 'mixed' | 'current'): (body: Record<string,
           pod('03', 'pool-c-8n4r', { database: null, stateSince: at(2), startedAt: at(2) }),
           pod('04', 'pool-a-7x2k', { state: 'starting', reason: 'starting', toolVersion: null, database: null, stateSince: at(0), startedAt: at(0) }),
         ];
-  return (b) => ({ ...b, items: [...pods, ...(b['items'] as Record<string, unknown>[]).filter((r) => r['kind'] !== 'trivy')] });
+  return (b) => ({ ...b, items: [...pods, ...b.items.filter((r) => r.kind !== 'trivy')] });
 }
 
 /** Writes the rows, replacing whatever a run before left. */

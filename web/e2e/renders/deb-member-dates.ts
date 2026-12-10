@@ -1,4 +1,5 @@
 import { Page, Route, expect } from '@playwright/test';
+import { Schema, Schemas, answer, read } from './answer';
 import { longDebKey, otherProject } from './seed';
 
 /** The remote member of the walk that the seed does not hold: the one frozen on a release two weeks old. */
@@ -12,12 +13,12 @@ function before(now: number, hours: number): string {
 }
 
 /** The real answer of a GET, fetched without the browser's validator so that it has a body to change. */
-async function changeReal(route: Route, change: (body: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
+async function changeReal<K extends keyof Schemas = never>(route: Route, change: (body: Schema<NoInfer<K>>) => Schema<NoInfer<K>>): Promise<void> {
   if (route.request().method() !== 'GET') return route.fallback();
   const headers = { ...route.request().headers() };
   delete headers['if-none-match'];
   const res = await route.fetch({ headers });
-  await route.fulfill({ response: res, body: JSON.stringify(change((await res.json()) as Record<string, unknown>)), headers: { ...res.headers(), etag: '' } });
+  await answer<K>(route, change(await read<K>(res)), { response: res, headers: { etag: '' } });
 }
 
 /**
@@ -33,16 +34,16 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
   const index = (url: URL): boolean => url.pathname === `${base}/deb/index`;
   const list = (url: URL): boolean => url.pathname === '/api/v1/repositories';
   await page.route(repo, (route) =>
-    changeReal(route, (body) => ({ ...body, virtual: { ...(body['virtual'] as object), members: [longDebKey, 'debian', frozenKey] } })),
+    changeReal<'Repository'>(route, (body) => ({ ...body, virtual: { ...body.virtual, members: [longDebKey, 'debian', frozenKey] } })),
   );
   await page.route(list, (route) =>
-    changeReal(route, (body) => {
-      const items = body['items'] as Record<string, unknown>[];
-      const debian = items.find((r) => r['project'] === otherProject && r['key'] === 'debian');
+    changeReal<'RepositoryList'>(route, (body) => {
+      const items = body.items;
+      const debian = items.find((r) => r.project === otherProject && r.key === 'debian');
       return debian ? { ...body, items: [...items, { ...debian, key: frozenKey, description: 'security.debian.org, cached.' }] } : body;
     }),
   );
-  const suite = (distribution: string, generation: number, members: readonly [string, number][]) => ({
+  const suite = (distribution: string, generation: number, members: readonly [string, number][]): Schema<'DebIndexState'>['suites'][number] => ({
     distribution,
     changeSeq: 0,
     publishedSeq: 0,
@@ -61,7 +62,7 @@ export async function* debMemberDates(page: Page): AsyncGenerator<string> {
       suite('testing', 17, [['debian', 2 * 24]]),
     ],
   };
-  await page.route(index, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state) }));
+  await page.route(index, (route) => answer<'DebIndexState'>(route, state));
   const answered = page.waitForResponse((res) => index(new URL(res.url())));
   await page.reload();
   await answered;

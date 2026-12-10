@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { amend, answer, problem, Schema } from './answer';
 
 /*
  * The ClamAV definitions in the renders (R-UI-187, R-UI-188, R-UI-194, R-CLAMAV-006): the profile runs no updater and no malware
@@ -78,7 +79,7 @@ const idOf = (db: string): string => `pkg_clamav${db}`;
 const REPO = 'upstream/clamav';
 const CONTENT = '/api/v1/projects/upstream/repositories/clamav/content';
 
-function metadata(db: string, v: Version): Record<string, unknown> {
+function metadata(db: string, v: Version): Schema<'PackageVersion'>['metadata'] {
   const removed = v.state === 'files_removed';
   return {
     database: db,
@@ -116,7 +117,7 @@ function versionsOf(db: string): readonly Version[] | undefined {
   return vs.map((v) => (v.state === 'in_use' ? { ...v, builtAgo: ago } : v));
 }
 
-function summary(db: string): Record<string, unknown> {
+function summary(db: string): Schema<'PackageSummary'> {
   const vs = versionsOf(db)!;
   const inUse = vs.find((v) => v.state === 'in_use')!;
   return {
@@ -134,7 +135,7 @@ function summary(db: string): Record<string, unknown> {
   };
 }
 
-function versionSummary(v: Version): Record<string, unknown> {
+function versionSummary(v: Version): Schema<'PackageVersionSummary'> {
   return {
     version: v.version,
     prerelease: false,
@@ -148,7 +149,7 @@ function versionSummary(v: Version): Record<string, unknown> {
   };
 }
 
-function versionDetail(db: string, v: Version): Record<string, unknown> {
+function versionDetail(db: string, v: Version): Schema<'PackageVersion'> {
   const files =
     v.state === 'files_removed'
       ? []
@@ -167,14 +168,14 @@ function versionDetail(db: string, v: Version): Record<string, unknown> {
     format: 'clamav',
     name: db,
     licenses: [],
+    keywords: [],
     hasReadme: false,
     metadata: metadata(db, v),
-    repositories: [{ key: REPO, class: 'local', publishedAt: iso(v.builtAgo - 40 * 60_000), available: true }],
+    repositories: [{ key: REPO, class: 'local', publishedAt: iso(v.builtAgo - 40 * 60_000), available: true, badge: false }],
     files,
   };
 }
 
-const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
 /**
  * Answers the package calls of the definitions in the browser: the list of `upstream/clamav`'s packages, a database's lookup, its
@@ -185,23 +186,23 @@ export async function routeDefinitions(page: Page): Promise<void> {
   await page.route('**/api/v1/packages?**', async (route) => {
     const url = new URL(route.request().url());
     if (!url.searchParams.getAll('format').includes('clamav')) return route.fallback();
-    return route.fulfill(json({ items: ['bytecode', 'daily', 'main'].map(summary), nextCursor: null }));
+    return answer<'PackageList'>(route, { items: ['bytecode', 'daily', 'main'].map(summary), nextCursor: null });
   });
   await page.route('**/api/v1/packages/lookup?**', async (route) => {
     const url = new URL(route.request().url());
     const name = url.searchParams.get('name') ?? '';
     if (url.searchParams.get('format') !== 'clamav' || !DATABASES[name]) return route.fallback();
-    return route.fulfill(json(summary(name)));
+    return answer<'PackageSummary'>(route, summary(name));
   });
   await page.route('**/api/v1/packages/pkg_clamav*/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     const m = /\/packages\/pkg_clamav(\w+)\/versions(?:\/([^/]+))?(\/vulnerabilities)?$/.exec(path);
     const db = m?.[1] ?? '';
     const vs = versionsOf(db);
-    if (!m || !vs || m[3] || path.endsWith('/vulnerabilities')) return route.fulfill({ status: 404, contentType: 'application/problem+json', body: JSON.stringify({ code: 'not_found', detail: 'No report.', requestId: 'render' }) });
-    if (!m[2]) return route.fulfill(json({ items: vs.map(versionSummary), nextCursor: null }));
+    if (!m || !vs || m[3] || path.endsWith('/vulnerabilities')) return problem(route, { type: 'about:blank', title: 'Not Found', status: 404, code: 'not_found', detail: 'No report.', requestId: 'render' });
+    if (!m[2]) return answer<'PackageVersionList'>(route, { items: vs.map(versionSummary), nextCursor: null });
     const v = vs.find((x) => x.version === decodeURIComponent(m[2]!));
-    return v ? route.fulfill(json(versionDetail(db, v))) : route.fallback();
+    return v ? answer<'PackageVersion'>(route, versionDetail(db, v)) : route.fallback();
   });
 }
 
@@ -235,10 +236,10 @@ export type SwitchState = 'off' | 'on' | 'lowered' | 'certificates';
 /** The address of `upstream/clamav` on the endpoint of the client certificates the walk `certificates` names (example). */
 export const CERTIFICATE_ADDRESS = 'https://clamav.quader.example.com/api/clamav/upstream/clamav';
 
-function patched(item: Record<string, unknown>, state: SwitchState): Record<string, unknown> {
-  if (item['key'] !== 'clamav') return item;
-  const clients = {
-    ...(item['clients'] as Record<string, unknown>),
+function patched(item: Schema<'UpstreamRepository'>, state: SwitchState): Schema<'UpstreamRepository'> {
+  if (item.key !== 'clamav') return item;
+  const clients = item.clients && {
+    ...item.clients,
     enabled: state !== 'off',
     certificateAddresses: state === 'certificates' ? [CERTIFICATE_ADDRESS] : [],
   };
@@ -259,21 +260,12 @@ export async function switchState(page: Page, state: SwitchState): Promise<void>
   await page.unroute('**/api/v1/upstream-repositories');
   await page.unroute('**/api/v1/upstream-repositories/clamav');
   await page.unroute('**/api/v1/visibility-choices');
-  await page.route('**/api/v1/upstream-repositories', async (route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as { items: Record<string, unknown>[] };
-    await route.fulfill({ response: res, body: JSON.stringify({ ...body, items: body.items.map((i) => patched(i, state)) }) });
-  });
-  await page.route('**/api/v1/upstream-repositories/clamav', async (route) => {
-    const res = await route.fetch();
-    await route.fulfill({ response: res, body: JSON.stringify(patched((await res.json()) as Record<string, unknown>, state)) });
-  });
+  await page.route('**/api/v1/upstream-repositories', (route) =>
+    amend<'UpstreamRepositoryList'>(route, (body) => ({ ...body, items: body.items.map((i) => patched(i, state)) })),
+  );
+  await page.route('**/api/v1/upstream-repositories/clamav', (route) => amend<'UpstreamRepository'>(route, (body) => patched(body, state)));
   if (state === 'lowered') {
-    await page.route('**/api/v1/visibility-choices', async (route) => {
-      const res = await route.fetch();
-      const body = { ...((await res.json()) as Record<string, unknown>), publicAvailable: false };
-      await route.fulfill({ response: res, body: JSON.stringify(body) });
-    });
+    await page.route('**/api/v1/visibility-choices', (route) => amend<'VisibilityChoices'>(route, { publicAvailable: false }));
   }
   await page.reload();
   await page.waitForLoadState('networkidle');

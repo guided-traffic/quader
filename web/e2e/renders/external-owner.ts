@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { amend, answer } from './answer';
 import { maintainerMapping } from './ci-maintainer';
 import { ciIssuer, mainProject } from './seed';
 
@@ -11,18 +12,13 @@ import { ciIssuer, mainProject } from './seed';
 
 /** The caller is external; the project's list carries one mapping, which the editor opens. */
 async function asExternal(page: Page): Promise<void> {
-  await page.route('**/api/v1/authz/me', async (route) => {
-    const res = await route.fetch();
-    await route.fulfill({ response: res, json: { ...((await res.json()) as object), internal: false } });
-  });
+  await page.route('**/api/v1/authz/me', (route) => amend<'AuthzMe'>(route, { internal: false }));
   await page.route(`**/api/v1/projects/${mainProject}/ci/mappings`, async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    const body = (await res.json()) as { items: Record<string, unknown>[] };
-    await route.fulfill({ response: res, json: { items: [...body.items, maintainerMapping] } });
+    await amend<'CiMappingList'>(route, (body) => ({ ...body, items: [...body.items, maintainerMapping] }));
   });
   await page.route(`**/api/v1/projects/${mainProject}/ci/mappings/${ciIssuer}/${maintainerMapping.name}`, (route) =>
-    route.fulfill({ json: maintainerMapping, headers: { ETag: `"${maintainerMapping.version}"` } }),
+    answer<'CiMapping'>(route, maintainerMapping, { headers: { ETag: `"${maintainerMapping.version}"` } }),
   );
 }
 

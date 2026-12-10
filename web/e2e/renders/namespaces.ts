@@ -1,4 +1,5 @@
-import { Page, Route, expect } from '@playwright/test';
+import { Page, expect } from '@playwright/test';
+import { Schema, answer } from './answer';
 import { capsUrl, levelsUrl, open, packageUrl, searchUrl, tab } from './upstream';
 
 /*
@@ -10,13 +11,6 @@ import { capsUrl, levelsUrl, open, packageUrl, searchUrl, tab } from './upstream
  * Ansible Galaxy remote's catalogue with tags, downloads at the upstream and its signed state. Nothing is written on the server.
  */
 
-function json(route: Route, body: unknown): Promise<void> {
-  return route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify(body),
-  });
-}
 
 /** The time `days` before now, RFC 3339. */
 function ago(days: number): string {
@@ -37,7 +31,7 @@ interface Summary {
   readonly latest?: string;
 }
 
-function summary(s: Summary, i: number): Record<string, unknown> {
+function summary(s: Summary, i: number): Schema<'PackageSummary'> {
   return {
     id: `pkg_${s.name.replace(/[^a-z0-9]/gi, '').toLowerCase()}`,
     format: s.format,
@@ -45,8 +39,8 @@ function summary(s: Summary, i: number): Record<string, unknown> {
     ...(s.key ? { key: s.key } : {}),
     description: s.description === undefined ? null : s.description,
     latestVersion: s.latest ?? `${1 + (i % 4)}.${i % 7}.${i % 3}`,
-    keywords: s.keywords ?? [],
-    repositories: s.repositories ?? ['platform/collections'],
+    keywords: [...(s.keywords ?? [])],
+    repositories: [...(s.repositories ?? ['platform/collections'])],
     createdAt: ago(200 + i),
     updatedAt: ago(1 + i * 2),
     versionCount: 1 + (i % 9),
@@ -65,7 +59,7 @@ async function answerList(page: Page, rows: readonly Summary[]): Promise<void> {
       const limit = Number(url.searchParams.get('limit') ?? 50);
       const start = Number(url.searchParams.get('cursor') ?? 0);
       const items = rows.slice(start, start + limit).map((s, i) => summary(s, start + i));
-      return json(route, {
+      return answer<'PackageList'>(route, {
         items,
         nextCursor: start + limit < rows.length ? String(start + limit) : null,
       });
@@ -107,7 +101,7 @@ const acmeCollections: readonly Summary[] = Array.from({ length: 40 }, (_, i) =>
 });
 
 /** What decides a publish into acme, as the server answers a reader of the configuration of two repositories. */
-function acmePublishing(): Record<string, unknown> {
+function acmePublishing(): Schema<'PackageNamespace'> {
   return {
     format: 'ansible',
     name: 'acme',
@@ -196,7 +190,7 @@ export async function* namespaceReaderOfConfiguration(page: Page): AsyncGenerato
   await answerList(page, acmeCollections);
   await page.route(
     (url) => url.pathname === '/api/v1/packages/namespace',
-    (route) => json(route, acmePublishing()),
+    (route) => answer<'PackageNamespace'>(route, acmePublishing()),
   );
   await page.reload();
   await settledList(page);
@@ -210,7 +204,7 @@ export async function* namespaceReaderOfPackages(page: Page): AsyncGenerator<str
   await page.route(
     (url) => url.pathname === '/api/v1/packages/namespace',
     (route) =>
-      json(route, { format: 'ansible', name: 'acme', kind: 'namespace', publishing: null }),
+      answer<'PackageNamespace'>(route, { format: 'ansible', name: 'acme', kind: 'namespace', publishing: null }),
   );
   await page.reload();
   await settledList(page);
@@ -282,7 +276,7 @@ export async function* documentationHits(page: Page): AsyncGenerator<string> {
     shortDescription: string,
     project = 'platform',
     repository = 'collections',
-  ) => ({
+  ): Schema<'DocumentationHit'> => ({
     format: 'ansible',
     packageId: `pkg_${pkg.replace(/[^a-z]/g, '')}`,
     package: pkg,
@@ -298,7 +292,7 @@ export async function* documentationHits(page: Page): AsyncGenerator<string> {
     (url) => url.pathname === '/api/v1/search/documentation',
     (route) =>
       new URL(route.request().url()).searchParams.get('cursor')
-        ? json(route, {
+        ? answer<'DocumentationHitList'>(route, {
             items: [
               hit(
                 'acme.network',
@@ -310,7 +304,7 @@ export async function* documentationHits(page: Page): AsyncGenerator<string> {
             ],
             nextCursor: null,
           })
-        : json(route, {
+        : answer<'DocumentationHitList'>(route, {
             items: [
               hit(
                 'acme.firewall',
@@ -369,9 +363,9 @@ export async function* documentationHits(page: Page): AsyncGenerator<string> {
 
 // ---- The tab Upstream of an Ansible Galaxy remote ----
 
-const delivered = { delivered: true, decidedBy: { mode: 'allExceptBlocked' } };
+const delivered: Schema<'DeliveryDecision'> = { delivered: true, decidedBy: { mode: 'allExceptBlocked' } };
 
-function galaxyHit(name: string, over: Record<string, unknown> = {}): Record<string, unknown> {
+function galaxyHit(name: string, over: Partial<Schema<'UpstreamHit'>> = {}): Schema<'UpstreamHit'> {
   return {
     name,
     description: '',
@@ -389,7 +383,7 @@ function galaxyHit(name: string, over: Record<string, unknown> = {}): Record<str
 }
 
 /** The hits of "docker" on the public Galaxy: its tags and signed state; its keyword search answers no download count. */
-function galaxyHits(): Record<string, unknown>[] {
+function galaxyHits(): Schema<'UpstreamHit'>[] {
   return [
     galaxyHit('community.docker', {
       description: 'Modules and plugins for working with Docker',
@@ -429,7 +423,7 @@ function galaxyHits(): Record<string, unknown>[] {
   ];
 }
 
-function galaxyVersions(): Record<string, unknown>[] {
+function galaxyVersions(): Schema<'UpstreamVersion'>[] {
   return Array.from({ length: 8 }, (_, i) => ({
     version: `5.${4 - Math.floor(i / 3)}.${2 - (i % 3)}`,
     published: ago(10 + i * 21),
@@ -449,7 +443,7 @@ function galaxyVersions(): Record<string, unknown>[] {
 async function answerGalaxy(page: Page): Promise<void> {
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   await page.route(capsUrl, (r) =>
-    json(r, {
+    answer<'UpstreamCatalogue'>(r, {
       search: 'upstream',
       searchWindow: 0,
       searchHint: 'galaxy',
@@ -465,7 +459,7 @@ async function answerGalaxy(page: Page): Promise<void> {
     }),
   );
   await page.route(searchUrl, (r) =>
-    json(r, {
+    answer<'UpstreamSearchPage'>(r, {
       hits: galaxyHits(),
       total: 289,
       nextCursor: 'bW9yZQ',
@@ -477,7 +471,7 @@ async function answerGalaxy(page: Page): Promise<void> {
     }),
   );
   await page.route(levelsUrl, (r) =>
-    json(r, {
+    answer<'UpstreamLevelPage'>(r, {
       levels: [],
       packages: [
         galaxyHit('community.docker', {
@@ -505,7 +499,7 @@ async function answerGalaxy(page: Page): Promise<void> {
     }),
   );
   await page.route(packageUrl, (r) =>
-    json(r, {
+    answer<'UpstreamPackage'>(r, {
       name: 'community.docker',
       description: 'Modules and plugins for working with Docker',
       tags: {},

@@ -1,4 +1,5 @@
 import { Page, Route, expect } from '@playwright/test';
+import { Schema, Schemas, amend, problem as respondProblem } from './answer';
 import { ciIssuer, group, privateIssuer, serviceAccount } from './seed';
 
 /*
@@ -10,20 +11,15 @@ import { ciIssuer, group, privateIssuer, serviceAccount } from './seed';
 
 const REQUEST_ID = '7d1e4c9a2b8f4a3e9b6c0d5f8a2e1c47';
 
-const problem = (route: Route, status: number, body: Record<string, unknown>): Promise<void> =>
-  route.fulfill({
-    status,
-    headers: { 'Content-Type': 'application/problem+json', 'X-Request-Id': REQUEST_ID },
-    body: JSON.stringify({ type: 'about:blank', status, requestId: REQUEST_ID, ...body }),
-  });
+const problem = (route: Route, status: number, body: Omit<Schema<'Problem'>, 'type' | 'status' | 'requestId'>): Promise<void> =>
+  respondProblem(route, { type: 'about:blank', status, requestId: REQUEST_ID, ...body }, { headers: { 'X-Request-Id': REQUEST_ID } });
 
-/** Answers the GET of `path` with its real body changed by `change`. */
-async function changeGet(page: Page, path: string, change: (body: Record<string, unknown>) => unknown): Promise<void> {
-  await page.route((url) => url.pathname === path, async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    await route.fulfill({ response: res, json: change((await res.json()) as Record<string, unknown>) });
-  });
+/** Answers the GET of `path`, of the schema `K`, with its real body changed by `change`. */
+async function changeGet<K extends keyof Schemas = never>(page: Page, path: string, change: (body: Schema<NoInfer<K>>) => Schema<NoInfer<K>>): Promise<void> {
+  await page.route(
+    (url) => url.pathname === path,
+    (route) => (route.request().method() === 'GET' ? amend<K>(route, change) : route.fallback()),
+  );
 }
 
 /** Waits until every finite animation of the page has run. */
@@ -99,22 +95,17 @@ export async function* derivedProject(page: Page): AsyncGenerator<string> {
 
 /** The claim tester of the public issuer with a dry run that matched a mapping taking groups from a claim, answered in the browser. */
 export async function* derivedTester(page: Page): AsyncGenerator<string> {
-  await page.route(`**/api/v1/ci/issuers/${ciIssuer}/evaluate`, async (route) => {
+  await page.route(`**/api/v1/ci/issuers/${ciIssuer}/evaluate`, (route) => {
     if (route.request().method() !== 'POST') return route.fallback();
-    const res = await route.fetch();
-    const body = (await res.json()) as Record<string, unknown> & { grants?: Record<string, unknown> | null };
-    await route.fulfill({
-      response: res,
-      json: {
-        ...body,
-        grants: { ...(body.grants ?? {}), triggeringUser: { loginProvider: 'gitlab', ifUnknown: 'deny' } },
-        claimGroups: [
-          { name: 'acme/customer-portal', groupId: '0193a2c4-5b6d-7e8f-9a0b-1c2d3e4f5a6b' },
-          { name: 'acme/customer-portal/web-frontend', reason: 'no_such_group' },
-          { name: 'partners/agency', reason: 'not_allowed' },
-        ],
-      },
-    });
+    return amend<'CiEvaluateResult'>(route, (body) => ({
+      ...body,
+      grants: { ...body.grants, triggeringUser: { loginProvider: 'gitlab', ifUnknown: 'deny' } },
+      claimGroups: [
+        { name: 'acme/customer-portal', groupId: '0193a2c4-5b6d-7e8f-9a0b-1c2d3e4f5a6b' },
+        { name: 'acme/customer-portal/web-frontend', reason: 'no_such_group' },
+        { name: 'partners/agency', reason: 'not_allowed' },
+      ],
+    }));
   });
   const tester = page.locator('main quader-ci-claim-tester');
   await tester.locator('button.btn-confirm + button.btn-default').first().click();
@@ -129,14 +120,13 @@ export async function* derivedTester(page: Page): AsyncGenerator<string> {
  * administrator reads it: the person, a service account, a group from the claim and the names of the claim it ignored.
  */
 export async function* derivedIssuances(page: Page): AsyncGenerator<string> {
-  await changeGet(page, '/api/v1/ci/issuances', (body) => {
-    const items = (body['items'] as Record<string, unknown>[] | undefined) ?? [];
+  await changeGet<'CiIssuanceList'>(page, '/api/v1/ci/issuances', (body) => {
+    const items = body.items;
     const first = items[0];
     if (first) {
-      const groups = (first['groups'] as Record<string, unknown>[] | undefined) ?? [];
       items[0] = {
         ...first,
-        groups: [...groups, { id: '0193a2c4-5b6d-7e8f-9a0b-1c2d3e4f5a6b', name: `gitlab-${group}`, fromClaim: true }],
+        groups: [...first.groups, { id: '0193a2c4-5b6d-7e8f-9a0b-1c2d3e4f5a6b', name: `gitlab-${group}`, fromClaim: true }],
         derived: {
           triggeringUserBound: true,
           triggeringUser: { id: '0193a2c4-0000-7000-8000-000000000001', name: 'sam' },
@@ -165,9 +155,8 @@ export async function* derivedIssuances(page: Page): AsyncGenerator<string> {
 
 /** The CI view with the first pipeline's first mapping following the job's subject: its fold says what it gives beyond the count. */
 export async function* derivedView(page: Page): AsyncGenerator<string> {
-  await changeGet(page, '/api/v1/ci/view/pipelines', (body) => {
-    const items = (body['items'] as { mappings?: { mapping: { grants: Record<string, unknown> } }[] }[] | undefined) ?? [];
-    const m = items[0]?.mappings?.[0];
+  await changeGet<'CiViewPipelineList'>(page, '/api/v1/ci/view/pipelines', (body) => {
+    const m = body.items[0]?.mappings[0];
     if (m) {
       m.mapping.grants = {
         ...m.mapping.grants,

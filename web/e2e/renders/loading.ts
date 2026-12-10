@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { problem } from './answer';
 import { holdCalls } from './routes';
 import { answerNpm, open, packageUrl, previewUrl, searchUrl, tab } from './upstream';
 
@@ -82,11 +83,7 @@ export async function* pageLoadWalk(p: Page): AsyncGenerator<string> {
 
   await p.route(isAccount, (route) =>
     route.request().method() === 'GET'
-      ? route.fulfill({
-          status: 503,
-          contentType: 'application/problem+json',
-          body: JSON.stringify({ type: 'about:blank', title: 'Service Unavailable', status: 503, code: 'unavailable', detail: 'The service is unavailable.' }),
-        })
+      ? problem(route, { type: 'about:blank', title: 'Service Unavailable', status: 503, code: 'unavailable', detail: 'The service is unavailable.' })
       : route.fallback(),
   );
   await p.reload();

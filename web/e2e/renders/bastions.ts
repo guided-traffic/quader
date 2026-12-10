@@ -1,4 +1,5 @@
 import { Locator, Page, expect } from '@playwright/test';
+import { Schema, amend, answer as respond } from './answer';
 import { Api, expectStatus, mainProject, psql } from './seed';
 
 /**
@@ -8,12 +9,14 @@ import { Api, expectStatus, mainProject, psql } from './seed';
  * with each file's key are answers of the walks. Nothing is saved: the switch is never sent.
  */
 
-type Json = Record<string, unknown>;
+type Bastion = Schema<'Bastion'>;
+type Report = Schema<'BastionReplicaStatus'>;
+type Connection = Schema<'DownloadLinkSettings'>['connections'][number];
 
 const DAY = 86_400_000;
 
 /** A link check the store answered 403 with no bytes (Q-UI-996): the fields the pages word the reason from. */
-export const forbiddenLink = { outcome: 'unexpected_answer', status: 403, bytes: 0, expectedStatus: 200, expectedBytes: 2048 };
+export const forbiddenLink: NonNullable<Connection['reasons'][number]['check']> = { outcome: 'unexpected_answer', status: 403, bytes: 0, expectedStatus: 200, expectedBytes: 2048 };
 const at = (days: number): string => new Date(Date.now() + days * DAY).toISOString();
 
 /** The read of a Bastion's projects (R-BAS-134), which a walk answers wherever it answers the registrations. */
@@ -39,7 +42,7 @@ async function openCards(page: Page, ...names: readonly string[]): Promise<void>
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
 }
 
-function contact(replica: string, address: string, baseUrl: string, minutesAgo: number, over: Json = {}): Json {
+function contact(replica: string, address: string, baseUrl: string, minutesAgo: number, over: Partial<Schema<'BastionContact'>> = {}): Schema<'BastionContact'> {
   return {
     replica,
     contactAt: at(-minutesAgo / 1440),
@@ -54,7 +57,7 @@ function contact(replica: string, address: string, baseUrl: string, minutesAgo: 
 }
 
 /** The limits of a new registration (R-LIM-046, R-BAS-093): the preset Internet in Enforce, 200 MB/s. */
-function limits(over: Json = {}): Json {
+function limits(over: Partial<Schema<'BastionLimits'>> = {}): Schema<'BastionLimits'> {
   return {
     mode: 'enforce',
     preset: 'internet',
@@ -74,7 +77,7 @@ function limits(over: Json = {}): Json {
 }
 
 /** What a replica reported a minute ago (R-LIM-045): half of the card's line, the read rate near its cap, blocks. */
-function report(replica: string, blocks: readonly Json[], over: Json = {}): Json {
+function report(replica: string, blocks: Report['blocks'], over: Partial<Report> = {}): Report {
   return {
     replica,
     reportedAt: at(-1 / 1440),
@@ -93,7 +96,7 @@ function report(replica: string, blocks: readonly Json[], over: Json = {}): Json
   };
 }
 
-function token(id: string, description: string, hint: string, createdDays: number, expiresDays: number): Json {
+function token(id: string, description: string, hint: string, createdDays: number, expiresDays: number): Schema<'BastionTokenSummary'> {
   return { id, hint, description, createdAt: at(-createdDays), expiresAt: at(expiresDays), lastUsedAt: at(-0.002), declared: false };
 }
 
@@ -106,7 +109,7 @@ function token(id: string, description: string, hint: string, createdDays: numbe
  * The sections Replicas and Tokens (Q-UI-1622, Q-UI-1623): `dmz-frankfurt-edge` runs two versions and has a token expiring in 20 days,
  * `partners` one in 21, so their sections warn and open by themselves; `dmz-munich` is healthy, every section closed and one line.
  */
-function registrations(frankfurtOn: boolean, handovers: readonly Json[] = []): { items: Json[] } {
+function registrations(frankfurtOn: boolean, handovers: readonly NonNullable<Report['handovers']>[number][] = []): Schema<'BastionList'> {
   return {
     items: [
       {
@@ -128,12 +131,12 @@ function registrations(frankfurtOn: boolean, handovers: readonly Json[] = []): {
         limits: limits({
           mode: 'audit',
           preset: 'custom',
-          flood: { ...(limits()['flood'] as Json), anonymous: { requestsPerSecond: 80, burst: 1600, missesPerMinute: 1000 }, exemptNetworks: ['198.51.100.0/24'] },
+          flood: { ...limits().flood, anonymous: { requestsPerSecond: 80, burst: 1600, missesPerMinute: 1000 }, exemptNetworks: ['198.51.100.0/24'] },
           throughput: { bytesPerSecond: 150_000_000, anonymousShare: 0.25, bytesPerHour: { anonymous: 50_000_000_000, signedIn: null, catalogue: null } },
         }),
         status: [
           // What this replica met reading the handovers per connection (R-BAS-075): the walk of the reads gives some.
-          report('quader-bastion-dmz-frankfurt-edge-partners-eu1-6f8b9c7d4f-x2k4q', [{ address: '203.0.113.9/32', until: at(0.01), reason: 'refusals' }], { handovers }),
+          report('quader-bastion-dmz-frankfurt-edge-partners-eu1-6f8b9c7d4f-x2k4q', [{ address: '203.0.113.9/32', until: at(0.01), reason: 'refusals' }], { handovers: [...handovers] }),
           report('quader-bastion-dmz-frankfurt-edge-partners-eu1-6f8b9c7d4f-m8v2j', [
             { address: '203.0.113.9/32', until: at(0.01), reason: 'refusals' },
             { address: '2001:db8:4::/64', until: at(0.02), reason: 'failed_auth' },
@@ -234,7 +237,7 @@ function registrations(frankfurtOn: boolean, handovers: readonly Json[] = []): {
   };
 }
 
-function connection(name: string, endpoint: string, over: Json = {}): Json {
+function connection(name: string, endpoint: string, over: Partial<Connection> = {}): Connection {
   return { name, encrypted: false, endpoint, publicAddress: null, usable: true, reasons: [], handoverUsable: true, handoverReasons: [], ...over };
 }
 
@@ -403,10 +406,16 @@ SELECT p.id, 'quader-bastion-6c9f7d5b8-k2m4x', now(), '${JSON.stringify(status)}
 ON CONFLICT (bastion_id, replica) DO UPDATE SET reported_at = now(), status = EXCLUDED.status;`);
 }
 
+/** The figures of a rule that limits nothing: every figure the server answers, none set. */
+const unlimited: Schema<'LimitFigures'> = {
+  requestsPerSecond: null, requestsBurst: null, requestsPerHour: null, cachedBytesPerSecond: null, cachedBytesPerHour: null, uncachedBytesPerSecond: null,
+  uncachedBytesPerHour: null, upstreamRequestsPerHour: null, parallelTransfers: null, bytesPerDay: null, refusedPerHour: null,
+};
+
 /** The kind rules a preset wrote at `partners`, as the place's rules answer them (R-LIM-043), for the preset's dialog. */
-function partnersRules(): Json {
-  const place = { kind: 'bastion', bastion: 'partners' };
-  const kinds: [string, string][] = [
+function partnersRules(): Schema<'LimitAssignmentList'> {
+  const place: Schema<'LimitAssignment'>['place'] = { kind: 'bastion', bastion: 'partners' };
+  const kinds: [Extract<Schema<'LimitWho'>, { kind: 'every' }>['callerKind'], string][] = [
     ['anonymous', 'bastion-anonymous'],
     ['user', 'bastion-signed-in'],
     ['technicalToken', 'bastion-signed-in'],
@@ -421,7 +430,7 @@ function partnersRules(): Json {
       who: { kind: 'every', callerKind: kind },
       profile,
       overrides: {},
-      effective: {},
+      effective: unlimited,
       clamped: {},
       capped: false,
       builtin: true,
@@ -434,29 +443,21 @@ function partnersRules(): Json {
 
 /** The registrations of the walk and the place's rules of `partners` answered in the browser, then the page loaded again. */
 async function answerLimits(page: Page): Promise<void> {
-  await page.route('**/api/v1/bastions', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(registrations(false)) }),
-  );
-  await page.route('**/api/v1/bastions/partners/limits/assignments**', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(partnersRules()) }),
-  );
+  await page.route('**/api/v1/bastions', (route) => respond<'BastionList'>(route, registrations(false)));
+  await page.route('**/api/v1/bastions/partners/limits/assignments**', (route) => respond<'LimitAssignmentList'>(route, partnersRules()));
   // The preview of the mode's dialog for `dmz-frankfurt-edge` (R-UI-240): what its place would have limited in the last 24 hours.
   await page.route('**/api/v1/limits/mode-preview?place=bastion*', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        period: { from: at(-1), to: at(0) },
-        subjects: 7,
-        refusedRequests: 1840,
-        slowedDownloads: 3,
-        blockedSubjects: 1,
-        byFigure: [
-          { figure: 'requestsPerSecond', subjects: 5, events: 1720 },
-          { figure: 'cachedBytesPerHour', subjects: 2, events: 118 },
-        ],
-        byKind: [{ kind: 'anonymous', subjects: 7 }],
-      }),
+    respond<'LimitModePreview'>(route, {
+      period: { from: at(-1), to: at(0) },
+      subjects: 7,
+      refusedRequests: 1840,
+      slowedDownloads: 3,
+      blockedSubjects: 1,
+      byFigure: [
+        { figure: 'requestsPerSecond', subjects: 5, events: 1720 },
+        { figure: 'cachedBytesPerHour', subjects: 2, events: 118 },
+      ],
+      byKind: [{ kind: 'anonymous', subjects: 7 }],
     }),
   );
   await answerProjects(page);
@@ -546,7 +547,7 @@ export async function* bastionLimits(page: Page): AsyncGenerator<string> {
  * A healthy registration (W-41's 3.1): its replicas heard a minute ago from the networks it lists, an edge above its flood figures, its
  * web interface built, a token a year away, its direct reads off, Internet in Enforce at 200 MB/s. `over` changes what a state needs.
  */
-function healthy(name: string, id: string, contacts: Json[], over: Json = {}): Json {
+function healthy(name: string, id: string, contacts: Schema<'BastionContact'>[], over: Partial<Bastion> = {}): Bastion {
   return {
     id,
     name,
@@ -573,7 +574,7 @@ function healthy(name: string, id: string, contacts: Json[], over: Json = {}): J
  * What a replica of a deployment on the bucket backend reports: its deployment's bucket, which each of its replicas reports alike, and its
  * limits shared through the Bastion's Valkey unless `sharedState` says otherwise (R-BAS-137).
  */
-function bucketReport(replica: string, bytesPerSecond: number, operation: Json = { disabled: null, running: 0 }, sharedState: Json = { state: 'shared', replicas: 3 }): Json {
+function bucketReport(replica: string, bytesPerSecond: number, operation: Report['operation'] = { disabled: null, running: 0 }, sharedState: Report['sharedState'] = { state: 'shared', replicas: 3 }): Report {
   return report(replica, [], {
     cache: { shared: true, bytes: 3_500_000_000, capacityBytes: 5_000_000_000, hits: 9_700, misses: 300, evictions: 12, protectedBytes: 2_250_000_000 },
     throughput: { limited: false, bytesPerSecondByClass: { anonymous: bytesPerSecond / 4, signedIn: (bytesPerSecond * 3) / 4, catalogue: 0 } },
@@ -591,8 +592,8 @@ function bucketReport(replica: string, bytesPerSecond: number, operation: Json =
  * configuration, healthy: **Delete** unavailable with its reason; `dmz-dresden`, connected by its status reports beside a handshake 20
  * minutes old, whose one warning is inside: a token that expires in 12 days (Q-UI-1665).
  */
-function stateRegistrations(): { items: Json[] } {
-  const soft = (minutes: number): Json => ({ mode: 'soft', at: at(-minutes / 1440) });
+function stateRegistrations(): Schema<'BastionList'> {
+  const soft = (minutes: number): Schema<'BastionDisable'> => ({ mode: 'soft', at: at(-minutes / 1440) });
   return {
     items: [
       healthy(
@@ -656,7 +657,7 @@ function stateRegistrations(): { items: Json[] } {
 export async function* bastionStates(page: Page): AsyncGenerator<string> {
   await clearFolds(page);
   await page.route('**/api/v1/bastions', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stateRegistrations()) }),
+    respond<'BastionList'>(route, stateRegistrations()),
   );
   await answerProjects(page);
   await page.reload();
@@ -716,8 +717,8 @@ export async function* bastionStates(page: Page): AsyncGenerator<string> {
  * and `dmz-rhine`, a pair of deployments of two replicas each, each through its own Valkey, whose line says that each holds half
  * (R-BAS-138, Q-UI-1668).
  */
-function sharingRegistrations(): { items: Json[] } {
-  const pair = (name: string, id: string, address: string, state: string): Json => {
+function sharingRegistrations(): Schema<'BastionList'> {
+  const pair = (name: string, id: string, address: string, state: NonNullable<Report['sharedState']>['state']): Bastion => {
     const replicas = [`quader-bastion-${id.slice(-2)}7c6d5b4-k2m4x`, `quader-bastion-${id.slice(-2)}7c6d5b4-p8r3t`];
     return healthy(name, id, replicas.map((r, i) => contact(r, address, `https://packages.${name}.example.com`, i + 1)), {
       status: replicas.map((r) => bucketReport(r, 8_000_000, { disabled: null, running: 0 }, { state, replicas: 2 })),
@@ -735,7 +736,7 @@ function sharingRegistrations(): { items: Json[] } {
 }
 
 /** A pair of deployments under one registration (R-BAS-135, R-BAS-138): two base URLs, two replicas each, heard within three minutes. */
-function deployments(name: string, id: string): Json {
+function deployments(name: string, id: string): Bastion {
   const sites = [
     { url: `https://pkgs-eu.${name}.example.com`, address: '192.0.2.75', pod: 'eu' },
     { url: `https://pkgs-us.${name}.example.com`, address: '198.51.100.40', pod: 'us' },
@@ -759,7 +760,7 @@ function deployments(name: string, id: string): Json {
 export async function* bastionSharing(page: Page): AsyncGenerator<string> {
   await clearFolds(page);
   await page.route('**/api/v1/bastions', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(sharingRegistrations()) }),
+    respond<'BastionList'>(route, sharingRegistrations()),
   );
   await answerProjects(page);
   await page.reload();
@@ -786,15 +787,15 @@ export async function* bastionSharing(page: Page): AsyncGenerator<string> {
 }
 
 /** A project a Bastion allows (R-BAS-134), allowed `days` ago by `by`, with the repositories whose Owner chose the Bastion. */
-function allowed(project: string, displayName: string, days: number, repositories: readonly string[], by = 'root'): Json {
-  return { project, displayName, allowedAt: at(-days), allowedBy: by, repositories };
+function allowed(project: string, displayName: string, days: number, repositories: readonly string[], by = 'root'): Schema<'BastionProject'> {
+  return { project, displayName, allowedAt: at(-days), allowedBy: by, repositories: [...repositories] };
 }
 
 /**
  * The twelve projects `artifacts` allows (W-41's 3.8): one with seven repositories distributed (the cell names five and counts the rest),
  * two with none chosen yet, display names long and short.
  */
-const twelveProjects: readonly Json[] = [
+const twelveProjects: readonly Schema<'BastionProject'>[] = [
   allowed('customer-portal', 'Customer portal', 40, ['web-app', 'npm-components', 'images']),
   allowed('data-science', 'Data science and machine learning platform', 30, []),
   allowed('developer-tools', 'Developer tools', 28, ['cli', 'homebrew-tap']),
@@ -819,12 +820,8 @@ async function answerProjects(page: Page, bastion = '', shown = 0): Promise<void
     (route) => {
       const name = /\/bastions\/([^/]+)\/projects$/.exec(new URL(route.request().url()).pathname)?.[1] ?? '';
       const items = name === bastion ? twelveProjects.slice(0, shown) : [];
-      const repositories = items.reduce((n, p) => n + (p['repositories'] as unknown[]).length, 0);
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ items, nextCursor: null, totals: { projects: items.length, repositories } }),
-      });
+      const repositories = items.reduce((n, p) => n + p.repositories.length, 0);
+      return respond<'BastionProjectList'>(route, { items, nextCursor: null, totals: { projects: items.length, repositories } });
     },
   );
 }
@@ -837,9 +834,9 @@ async function answerProjects(page: Page, bastion = '', shown = 0): Promise<void
  */
 export async function* bastionProjects(page: Page): AsyncGenerator<string> {
   await clearFolds(page);
-  const registrations = stateRegistrations().items.filter((b) => b['name'] === 'artifacts');
+  const registrations = stateRegistrations().items.filter((b) => b.name === 'artifacts');
   registrations.push(healthy('dmz-hamburg', '0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a65', [contact('quader-bastion-3b5c7d9e8-h6k2v', '192.0.2.75', 'https://packages.dmz-hamburg.example.com', 1)]));
-  await page.route('**/api/v1/bastions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: registrations }) }));
+  await page.route('**/api/v1/bastions', (route) => respond<'BastionList'>(route, { items: registrations }));
   await answerProjects(page, 'artifacts', 2);
   await page.reload();
   await page.waitForLoadState('networkidle');
@@ -919,20 +916,17 @@ export async function* bastionLimitsPage(page: Page): AsyncGenerator<string> {
 }
 
 /** The registrations and the connections' states as the walk wants them, then the page loaded again. */
-async function answer(page: Page, frankfurtOn: boolean, connections: readonly Json[], handovers: readonly Json[] = []): Promise<void> {
+async function answer(page: Page, frankfurtOn: boolean, connections: readonly Connection[], handovers: readonly NonNullable<Report['handovers']>[number][] = []): Promise<void> {
   const list = '**/api/v1/bastions';
   const settings = '**/api/v1/download-links/settings';
   await page.unroute(list);
   await page.route(list, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(registrations(frankfurtOn, handovers)) }),
+    respond<'BastionList'>(route, registrations(frankfurtOn, handovers)),
   );
   await page.unroute(projectsUrl);
   await answerProjects(page);
   await page.unroute(settings);
-  await page.route(settings, async (route) => {
-    const res = await route.fetch();
-    await route.fulfill({ response: res, body: JSON.stringify({ ...((await res.json()) as Json), connections }) });
-  });
+  await page.route(settings, (route) => amend<'DownloadLinkSettings'>(route, { connections: [...connections] }));
   await page.reload();
   await page.waitForLoadState('networkidle');
   await expect(page.locator('main quader-bastion-card')).toHaveCount(registrations(false).items.length);
@@ -956,7 +950,7 @@ export async function* bastionsHandover(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-bastion-card', { hasText: seededBastion.name })).toBeVisible();
   await openCards(page, seededBastion.name);
   yield '';
-  await page.route('**/api/v1/bastions', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
+  await page.route('**/api/v1/bastions', (route) => respond<'BastionList'>(route, { items: [] }));
   await page.reload();
   await expect(page.locator('main quader-empty-state')).toBeVisible();
   yield 'empty';
@@ -1002,7 +996,7 @@ const readsConnections = [
   connection('eu-backup-frankfurt', 'https://s3.backup.eu-central-2.example.net'),
   connection('archive', 'https://objects.archive.internal.example.com', { encrypted: true, usable: false, reasons: [{ code: 'encrypted', detail: null }] }),
 ];
-const readsReported = [
+const readsReported: NonNullable<Report['handovers']> = [
   { connection: 'default', lastRead: at(-2 / 1440), failure: null },
   { connection: 'eu-backup-frankfurt', lastRead: at(-1), failure: { outcome: 'fallback', at: at(-3 / 1440), status: 403, reason: 'the store answered 403' } },
 ];
@@ -1026,7 +1020,7 @@ export async function* bastionsReads(page: Page): AsyncGenerator<string> {
 }
 
 /** The traces of data keys handed to a Bastion (storage.md R-STOR-096) as the main installation writes them, with the files' paths. */
-function handed(id: string, minutesAgo: number, path: string, sha256: string, replica: string): Json {
+function handed(id: string, minutesAgo: number, path: string, sha256: string, replica: string): Schema<'AuditEvent'> {
   return {
     id,
     occurredAt: at(-minutesAgo / 1440),
@@ -1087,7 +1081,7 @@ export async function* auditDataKeys(page: Page): AsyncGenerator<string> {
   const isList = (url: URL): boolean => url.pathname.endsWith('/api/v1/audit/rows');
   const rows = items.map((event) => ({ event, group: null }));
   await page.route(isList, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: rows, nextCursor: null }) }),
+    respond<'AuditRowList'>(route, { items: rows, nextCursor: null }),
   );
   await page.reload();
   await page.waitForLoadState('networkidle');

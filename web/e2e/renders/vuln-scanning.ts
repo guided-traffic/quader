@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { Schema, Schemas, amend } from './answer';
 import { trivyDatabases } from './scanners';
 
 /**
@@ -8,13 +9,12 @@ import { trivyDatabases } from './scanners';
  * what. Every control is found by its place or its test id, never by an English word, so the German pass walks them too.
  */
 
-type Body = Record<string, unknown>;
 
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 const DIGEST = 'sha256:7f3a9c51e2d84b6a0c1f5e9d2b7a4c8e6f0d3b5a9c7e1f2d4b6a8c0e2f4a6b8c';
 
 /** The image scanning at work: many waiting for several reasons, two in a call, a long tail of failures, the last with its long text. */
-function atWork(b: Body): Body {
+function atWork(b: Schema<'VulnerabilityImageScans'>): Schema<'VulnerabilityImageScans'> {
   return {
     ...b,
     enabled: true,
@@ -35,7 +35,7 @@ function atWork(b: Body): Body {
     ],
     oldestWaitingAt: hoursAgo(2.5),
     lastFailure: {
-      ...(b['lastFailure'] as Body | null),
+      ...b.lastFailure,
       repository: 'customer-portal-release-delivery/container-images-production',
       image: 'platform/observability/opentelemetry-collector-contrib-distribution',
       digest: 'sha256:5a0c0b8e6c1f4d2a9e7b3c6d8f0a1b2c3d4e5f60718293a4b5c6d7e8f9012345',
@@ -49,16 +49,16 @@ function atWork(b: Body): Body {
 }
 
 /** Today's database, in use: built five hours ago, fetched four hours ago. */
-function inUse(b: Body): Body {
+function inUse(b: Schema<'VulnerabilityDatabase'>): Schema<'VulnerabilityDatabase'> {
   return { ...b, scanner: 'vuln-scanner-trivy', digest: DIGEST, builtAt: hoursAgo(5), syncedAt: hoursAgo(4), stale: false };
 }
 
 /** The database's row among the sources: in use, confirmed four hours ago, imported yesterday; or failing twice with its long text. */
-function sources(failing: boolean): (b: Body) => Body {
+function sources(failing: boolean): (b: Schema<'VulnerabilitySourceList'>) => Schema<'VulnerabilitySourceList'> {
   return (b) => ({
     ...b,
-    items: ((b['items'] as Body[]) ?? []).map((s) =>
-      s['source'] !== 'trivy'
+    items: b.items.map((s) =>
+      s.source !== 'trivy'
         ? s
         : {
             ...s,
@@ -79,13 +79,9 @@ function sources(failing: boolean): (b: Body) => Body {
 }
 
 /** Changes the real answer of a URL from now on. */
-async function change(page: Page, url: string, edit: (b: Body) => Body): Promise<void> {
+async function change<K extends keyof Schemas = never>(page: Page, url: string, edit: (b: Schema<NoInfer<K>>) => Schema<NoInfer<K>>): Promise<void> {
   await page.unroute(url);
-  await page.route(url, async (route) => {
-    const res = await route.fetch();
-    const body = res.ok() ? ((await res.json()) as Body) : {};
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(edit(body)) });
-  });
+  await page.route(url, (route) => amend<K>(route, edit));
 }
 
 /** Loads the page again with the answers changed, and waits until it stands. */
@@ -105,10 +101,10 @@ const blocker = (page: Page) => page.locator('main [data-testid="vuln-blocker"]'
 export async function* vulnScanningSettings(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main h2#vuln-scanning')).toBeVisible();
   yield '';
-  await change(page, '**/api/v1/vulnerabilities/image-scans', atWork);
-  await change(page, '**/api/v1/vulnerabilities/database', inUse);
-  await change(page, '**/api/v1/vulnerabilities/sources', sources(false));
-  await change(page, '**/api/v1/system/scanners', trivyDatabases('current'));
+  await change<'VulnerabilityImageScans'>(page, '**/api/v1/vulnerabilities/image-scans', atWork);
+  await change<'VulnerabilityDatabase'>(page, '**/api/v1/vulnerabilities/database', inUse);
+  await change<'VulnerabilitySourceList'>(page, '**/api/v1/vulnerabilities/sources', sources(false));
+  await change<'ScannerList'>(page, '**/api/v1/system/scanners', trivyDatabases('current'));
   await reload(page);
   await expect(page.locator('main [data-testid="vuln-last-failure"]')).toBeVisible();
   await expect(blocker(page)).toHaveCount(0);
@@ -117,29 +113,29 @@ export async function* vulnScanningSettings(page: Page): AsyncGenerator<string> 
   await fold.click();
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
   yield 'scanners';
-  await change(page, '**/api/v1/system/scanners', (b) => {
+  await change<'ScannerList'>(page, '**/api/v1/system/scanners', (b) => {
     const mixed = trivyDatabases('mixed')(b);
-    return { ...mixed, items: (mixed['items'] as Body[]).map((r) => (r['kind'] === 'trivy' ? { ...r, database: null } : r)) };
+    return { ...mixed, items: mixed.items.map((r) => (r.kind === 'trivy' ? { ...r, database: null } : r)) };
   });
   await reload(page);
   await expect(blocker(page)).toHaveAttribute('data-blocker', 'loading');
   yield 'loading';
   // The kind reports itself (as in a cluster; the render backend's role all names it as configured nowhere) and no pod of it has.
-  await change(page, '**/api/v1/system/scanners', (b) => ({
+  await change<'ScannerList'>(page, '**/api/v1/system/scanners', (b) => ({
     ...b,
-    kinds: ((b['kinds'] as Body[]) ?? []).map((k) => (k['kind'] === 'trivy' ? { ...k, replicas: 'reporting' } : k)),
-    items: ((b['items'] as Body[]) ?? []).filter((r) => r['kind'] !== 'trivy'),
+    kinds: b.kinds.map((k) => (k.kind === 'trivy' ? { ...k, replicas: 'reporting' } : k)),
+    items: b.items.filter((r) => r.kind !== 'trivy'),
   }));
   await reload(page);
   await expect(blocker(page)).toHaveAttribute('data-blocker', 'no_scanner');
   yield 'no-scanner';
   await page.unroute('**/api/v1/system/scanners');
   await page.unroute('**/api/v1/vulnerabilities/database');
-  await change(page, '**/api/v1/vulnerabilities/sources', sources(true));
+  await change<'VulnerabilitySourceList'>(page, '**/api/v1/vulnerabilities/sources', sources(true));
   await reload(page);
   await expect(page.locator('main [data-testid="vuln-db-error"]')).toBeVisible();
   yield 'import-failing';
-  await change(page, '**/api/v1/vulnerabilities/image-scans', (b) => ({ ...b, enabled: false, waiting: 0, scanning: 0, scanned: 0, failed: 0, reasons: [], lastFailure: null }));
+  await change<'VulnerabilityImageScans'>(page, '**/api/v1/vulnerabilities/image-scans', (b) => ({ ...b, enabled: false, waiting: 0, scanning: 0, scanned: 0, failed: 0, reasons: [], lastFailure: null }));
   await reload(page);
   await expect(blocker(page)).toHaveAttribute('data-blocker', 'off');
   yield 'off';
@@ -147,21 +143,21 @@ export async function* vulnScanningSettings(page: Page): AsyncGenerator<string> 
 }
 
 /** A version's report of an image whose grade is N/A in the state, with its code. */
-async function routeState(page: Page, state: string, code: string | null): Promise<void> {
+async function routeState(page: Page, state: Schema<'VulnerabilityGrade'>['state'], code: string | null): Promise<void> {
   const url = '**/api/v1/packages/*/versions/*/vulnerabilities**';
   await page.unroute(url);
-  await page.route(url, async (route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as { repositories?: { grade: Body; evaluation: string }[] };
-    for (const r of body.repositories ?? []) {
-      r.grade = {
-        ...r.grade, grade: 'N/A', open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, fixable: 0, checkedAt: null,
-        state, stateSince: state === 'queued' ? hoursAgo(0.4) : null, stateCode: code,
-      };
-      r.evaluation = 'pending_data';
-    }
-    await route.fulfill({ response: res, body: JSON.stringify(body) });
-  });
+  await page.route(url, (route) =>
+    amend<'VulnerabilityVersionReport'>(route, (body) => {
+      for (const r of body.repositories) {
+        r.grade = {
+          ...r.grade, grade: 'N/A', open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, fixable: 0, checkedAt: null,
+          state, stateSince: state === 'queued' ? hoursAgo(0.4) : null, stateCode: code,
+        };
+        r.evaluation = 'pending_data';
+      }
+      return body;
+    }),
+  );
 }
 
 /**

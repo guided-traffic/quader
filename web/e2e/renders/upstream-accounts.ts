@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { Schema, amend, answer } from './answer';
 
 /**
  * The accounts of the upstream registries (repositories-and-proxy.md R-REPO-077, api-and-ui.md R-UI-188, Q-UI-1160 to Q-UI-1162): the
@@ -17,7 +18,7 @@ function at(minutes: number): string {
 }
 
 /** The account the Helm values declare, its files in the state `files` on the answering server. */
-function declared(files: 'readable' | 'missing'): Record<string, unknown> {
+function declared(files: 'readable' | 'missing'): Schema<'UpstreamRepositoryAccountInfo'> {
   return {
     authMode: 'basic',
     username: null,
@@ -34,9 +35,7 @@ async function answerAccount(page: Page, files: 'readable' | 'missing'): Promise
   await page.unroute(itemUrl);
   await page.route(itemUrl, async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    const item = (await res.json()) as Record<string, unknown>;
-    await route.fulfill({ response: res, body: JSON.stringify({ ...item, account: declared(files), accountRaisesLimit: false }) });
+    await amend<'UpstreamRepository'>(route, { account: declared(files), accountRaisesLimit: false });
   });
   await page.reload();
   await expect(page.locator('main [aria-labelledby="wk-account"] .account-facts')).toBeVisible();
@@ -58,7 +57,7 @@ const listUrl = (url: URL): boolean => /^\/api\/v1\/projects\/[^/]+\/repositorie
 const bulksUrl = (url: URL): boolean => /^\/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/download-bulks$/.test(url.pathname);
 
 /** Docker Hub's limit without an account, as it held the owner's queue on 2026-11-25: a 429 without a time of its own. */
-const hubLimit = {
+const hubLimit: Schema<'RemoteDownloadLimit'> = {
   since: at(-42),
   until: at(14),
   holds: true,
@@ -77,13 +76,14 @@ const hubLimit = {
     excerpt: '{"errors":[{"code":"TOOMANYREQUESTS","message":"You have reached your unauthenticated pull rate limit."}]}',
     retryAfter: null,
     headers: { 'ratelimit-limit': '100;w=21600', 'ratelimit-remaining': '0;w=21600' },
+    upstreamWithheld: false,
     detail: 'Docker Hub is rate limiting Quader (status 429); Quader asks again after the wait, and the wait is no failed attempt of the file.',
     attempt: 1,
     at: at(-3),
   },
 };
 
-function waitingRow(i: number): Record<string, unknown> {
+function waitingRow(i: number): Schema<'RemoteDownload'> {
   return {
     id: `0193a1b2-0000-7000-8000-0000000001${String(i).padStart(2, '0')}`,
     name: 'library/postgres',
@@ -116,15 +116,9 @@ export async function* accountOfferWalk(page: Page): AsyncGenerator<string> {
   await page.route(listUrl, (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const counts = { waiting: 3, running: 0, failed: 0, done: 0 };
-    return route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ items: [1, 2, 3].map(waitingRow), nextCursor: null, counts, limit: hubLimit }),
-    });
+    return answer<'RemoteDownloadPage'>(route, { items: [1, 2, 3].map(waitingRow), nextCursor: null, counts, limit: hubLimit });
   });
-  await page.route(bulksUrl, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], nextCursor: null }) }),
-  );
+  await page.route(bulksUrl, (route) => answer<'RemoteDownloadBulkPage'>(route, { items: [], nextCursor: null }));
   await page.reload();
   await expect(page.locator('main [data-testid="download-limit-account"]')).toBeVisible();
   yield 'limited-account';

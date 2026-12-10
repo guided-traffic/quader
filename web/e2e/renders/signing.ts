@@ -1,3 +1,5 @@
+import type { Schema } from './answer';
+
 /**
  * The answers of Quader's signing identity for the renders of the section **Signing identity** (R-SIG-056). The profile holds no
  * company CA and no identity, so the real answer of `GET /api/v1/signing/identity` is the state without one; every other state is
@@ -30,9 +32,9 @@ wrEbyRdAYBN1QNo=
 -----END CERTIFICATE REQUEST-----
 `;
 
-type Identity = Record<string, unknown>;
+type Identity = Schema<'SigningIdentity'>;
 
-function identity(over: Identity): Identity {
+function identity(over: Partial<Identity>): Identity {
   return {
     id: 3,
     source: 'upload',
@@ -89,13 +91,13 @@ const previous = (): Identity[] => [
   }),
 ];
 
-const backlog = [
+const backlog: Schema<'SigningBacklog'>[] = [
   { kind: 'npm', due: 0, failed: 0, oldestDueAt: null },
   { kind: 'attestation', due: 0, failed: 0, oldestDueAt: null },
 ];
 
 /** The job's backlog of the upload (R-SIG-055 `backlog`, the section's quiet line): a few publishes and a rotation's receipts made again. */
-const busyBacklog = (): Record<string, unknown>[] => [
+const busyBacklog = (): Schema<'SigningBacklog'>[] => [
   { kind: 'npm', due: 3, failed: 0, oldestDueAt: at(-240_000 / DAY) },
   { kind: 'attestation', due: 1204, failed: 2, oldestDueAt: at(-840_000 / DAY) },
 ];
@@ -103,9 +105,9 @@ const busyBacklog = (): Record<string, unknown>[] => [
 /** The states the walk renders, each as a change of the real answer. */
 export type SigningState = 'pending' | 'upload' | 'helm' | 'helm-refused';
 
-export function signingAnswer(state: SigningState): (body: Record<string, unknown>) => Record<string, unknown> {
+export function signingAnswer(state: SigningState): (body: Schema<'SigningOverview'>) => Schema<'SigningOverview'> {
   return (body) => {
-    const base = { ...body, state: 'none', managed: false, current: null, announced: null, pending: null, previous: [], refused: null, backlog };
+    const base: Schema<'SigningOverview'> = { ...body, state: 'none', managed: false, current: null, announced: null, pending: null, previous: [], refused: null, backlog };
     switch (state) {
       case 'pending':
         return {

@@ -1,4 +1,7 @@
 import { Page, Route, expect } from '@playwright/test';
+import { Schema, amend, answer } from './answer';
+
+type Scim = Schema<'AuthSettingsScim'>;
 
 /**
  * SCIM provisioning's screens (R-UI-031, R-UI-024, R-AUTH-039). The profile runs without `auth.scim`, so the section reads Off as the
@@ -13,10 +16,10 @@ const ISSUE = '/api/v1/settings/auth/scim/token';
 /** A token's value as the server issues one: `qdr_sat_` and 49 characters (Q-AUTH-661). Answered in the browser only. */
 const ISSUED_VALUE = 'qdr_sat_7Kp2Vx9QmL4sTzR8bN3cW6yH1dF5gJ0aE2uY7iO4pXk';
 
-const declared = { declared: true, secretName: 'quader-scim-token', hint: 'qdr_sat_…Ab7', createdAt: '2026-12-01T09:00:00Z', expiresAt: null };
+const declared: Schema<'AuthSettingsScimToken'> = { declared: true, secretName: 'quader-scim-token', hint: 'qdr_sat_…Ab7', createdAt: '2026-12-01T09:00:00Z', expiresAt: null };
 
 /** SCIM's status in a state of the walk: on, with the counts of an installation of some size. */
-function scimOn(token: Record<string, unknown> | null, lastRequestAt: string | null): Record<string, unknown> {
+function scimOn(token: Scim['token'], lastRequestAt: string | null): Scim {
   return {
     enabled: true,
     endpoint: 'https://quader.example.com/api/v1/scim/v2',
@@ -34,15 +37,13 @@ async function still(page: Page): Promise<void> {
 }
 
 /** Every GET of the settings answered by the server with SCIM's part as `scim()` says at that moment; the page loaded again. */
-async function scimAnswers(page: Page, scim: () => Record<string, unknown> | null): Promise<void> {
+async function scimAnswers(page: Page, scim: () => Scim | null): Promise<void> {
   const url = (u: URL): boolean => u.pathname === SETTINGS;
   await page.unroute(url);
-  await page.route(url, async (route: Route) => {
+  await page.route(url, (route: Route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    const body = (await res.json()) as { status: Record<string, unknown> };
     const s = scim();
-    await route.fulfill({ response: res, body: JSON.stringify(s ? { ...body, status: { ...body.status, scim: s } } : body) });
+    return amend<'AuthSettings'>(route, (body) => (s ? { ...body, status: { ...body.status, scim: s } } : body));
   });
   const answered = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === SETTINGS);
   await page.reload();
@@ -68,7 +69,7 @@ export async function* scimSettings(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main quader-scim-section [data-testid="scim-off"]')).toBeVisible();
   yield '';
 
-  let state: Record<string, unknown> | null = scimOn(null, null);
+  let state: Scim | null = scimOn(null, null);
   await scimAnswers(page, () => state);
   await opened(page);
   await expect(page.locator('main quader-scim-section [data-testid="scim-token-none"]')).toBeVisible();
@@ -78,12 +79,11 @@ export async function* scimSettings(page: Page): AsyncGenerator<string> {
     (u) => u.pathname === ISSUE,
     async (route) => {
       state = scimOn({ declared: false, secretName: null, hint: 'qdr_sat_…pXk', createdAt: '2026-12-06T10:00:00Z', expiresAt: '2027-12-06T09:00:00Z' }, null);
-      await route.fulfill({
-        status: 201,
-        contentType: 'application/json',
-        headers: { 'Cache-Control': 'no-store' },
-        body: JSON.stringify({ id: '0193a7c4-5b6e-7f80-9a1b-2c3d4e5f6a7b', value: ISSUED_VALUE, hint: 'qdr_sat_…pXk', expiresAt: '2027-12-06T09:00:00Z' }),
-      });
+      await answer<'ScimTokenIssued'>(
+        route,
+        { id: '0193a7c4-5b6e-7f80-9a1b-2c3d4e5f6a7b', value: ISSUED_VALUE, hint: 'qdr_sat_…pXk', expiresAt: '2027-12-06T09:00:00Z' },
+        { status: 201, headers: { 'Cache-Control': 'no-store' } },
+      );
     },
   );
   await page.locator('main quader-scim-section [data-testid="scim-issue"]').click();
@@ -128,13 +128,9 @@ export async function* scimSettings(page: Page): AsyncGenerator<string> {
  */
 export async function* scimUser(page: Page): AsyncGenerator<string> {
   const path = '/api/v1/users/sam';
-  let change: Record<string, unknown> = { origin: 'scim' };
+  let change: Partial<Schema<'User'>> = { origin: 'scim' };
   const url = (u: URL): boolean => u.pathname === path;
-  await page.route(url, async (route) => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    await route.fulfill({ response: res, body: JSON.stringify({ ...((await res.json()) as Record<string, unknown>), ...change }) });
-  });
+  await page.route(url, (route) => (route.request().method() === 'GET' ? amend<'User'>(route, change) : route.fallback()));
   const reload = async (): Promise<void> => {
     const answered = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === path);
     await page.reload();

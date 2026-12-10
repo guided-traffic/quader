@@ -1,4 +1,5 @@
 import { Locator, Page, Route, expect } from '@playwright/test';
+import { Problem, Schema, Schemas, amend, answer, problem, read } from './answer';
 import { expandHoldsColumns } from './expand-holds';
 import { backupVerifications, dashboardVerification } from './backups';
 import { locale } from './paths';
@@ -604,7 +605,7 @@ const renderSignature = Buffer.from(
  */
 async function* collectionUploadGated(page: Page): AsyncGenerator<string> {
   const doc = '**/api/v1/projects/*/repositories/collections';
-  await routeWith(page, doc, (b) => ({ ...b, ...('signatureGate' in b ? { signatureGate: true } : { signatures: { fetch: true, onlyVerified: true, anchors: [] } }) }));
+  await routeWith<'Repository'>(page, doc, (b) => ({ ...b, ...('signatureGate' in b ? { signatureGate: true } : { signatures: { fetch: true, onlyVerified: true, anchors: [] } }) }));
   const act = page.locator('quader-repository-items .files-actions button');
   if ((await act.count()) === 0) return;
   await act.click();
@@ -627,27 +628,25 @@ async function* collectionUploadGated(page: Page): AsyncGenerator<string> {
   const sign = '**/api/v1/projects/*/repositories/*/ansible/collections/*/versions/*/signatures';
   const revoke = '**/api/v1/tokens/9c1e0000-0000-4000-8000-0000000000a2';
   await page.route(tokens, (r) =>
-    r.fulfill({ status: 201, json: { id: '9c1e0000-0000-4000-8000-0000000000a2', token: 'qdr_pat_render', expiresAt: at, publishPath: '/api/ansible/platform/collections/v3/artifacts/collections/' } }),
+    answer<'UploadToken'>(r, { id: '9c1e0000-0000-4000-8000-0000000000a2', token: 'qdr_pat_render', expiresAt: at, publishPath: '/api/ansible/platform/collections/v3/artifacts/collections/', symbolsPath: null }, { status: 201 }),
   );
   await page.route(revoke, (r) => (r.request().method() === 'DELETE' ? r.fulfill({ status: 204 }) : r.fallback()));
+  // answer-untyped: the Galaxy client's own publish route answers in Galaxy's shape, which no schema of the API describes.
   await page.route(publish, (r) => r.fulfill({ status: 202, json: { task: `https://quader.example/api/ansible/platform/collections/v3/imports/collections/${id}/` } }));
   await page.route(tasks, (r) =>
-    r.fulfill({
-      status: 200,
-      json: {
-        id,
-        state: 'completed',
-        namespace: 'acme',
-        name: 'platform_kubernetes_infrastructure',
-        version: '2.4.0-rc.3',
-        createdAt: at,
-        finishedAt: at,
-        error: null,
-        messages: [{ level: 'INFO', message: 'Collection acme.platform_kubernetes_infrastructure 2.4.0-rc.3 stored (sha256 d3499c41a2b7…)', time: at }],
-      },
+    answer<'AnsibleImportTask'>(r, {
+      id,
+      state: 'completed',
+      namespace: 'acme',
+      name: 'platform_kubernetes_infrastructure',
+      version: '2.4.0-rc.3',
+      createdAt: at,
+      finishedAt: at,
+      error: null,
+      messages: [{ level: 'INFO', message: 'Collection acme.platform_kubernetes_infrastructure 2.4.0-rc.3 stored (sha256 d3499c41a2b7…)', time: at }],
     }),
   );
-  await page.route(sign, (r) => r.fulfill({ status: 201, json: { fingerprint: '0b5d1f3a9c2e4d6f8a1b3c5d7e9f0a2b4c6d8e0f', signature: renderSignature.toString() } }));
+  await page.route(sign, (r) => answer<'AnsibleSignature'>(r, { fingerprint: '0b5d1f3a9c2e4d6f8a1b3c5d7e9f0a2b4c6d8e0f', signature: renderSignature.toString() }, { status: 201 }));
   await dialog.locator('.dialog-actions .btn-confirm').click();
   await expect(dialog.locator('[data-testid="ansible-upload-signed"]')).toBeVisible();
   yield 'completed';
@@ -662,11 +661,8 @@ async function* collectionUploadGated(page: Page): AsyncGenerator<string> {
  */
 async function* signatureAddWalk(page: Page): AsyncGenerator<string> {
   const details = `**/api/v1/packages/*/versions/${ansiblePackage.versions[1]}`;
-  const refused = { state: 'none', stale: false, refused: true, refusedReason: 'missing' };
-  await answerWith(page, details, (b) => {
-    const files = (b['files'] as Record<string, unknown>[] | undefined) ?? [];
-    return { ...b, signatures: refused, files: files.map((f) => ({ ...f, signatures: refused })) };
-  });
+  const refused: Schema<'SignatureStatus'> = { state: 'none', stale: false, refused: true, refusedReason: 'missing' };
+  await answerWith<'PackageVersion'>(page, details, (b) => ({ ...b, signatures: refused, files: b.files.map((f) => ({ ...f, signatures: refused })) }));
   await expect(page.locator('main [data-testid="signature-banner"]').first()).toBeVisible();
   yield '';
   const add = page.locator('main [data-testid="signature-add"]');
@@ -678,11 +674,11 @@ async function* signatureAddWalk(page: Page): AsyncGenerator<string> {
   yield 'dialog';
   const sign = '**/api/v1/projects/*/repositories/*/ansible/collections/*/versions/*/signatures';
   await page.route(sign, (r) =>
-    r.fulfill({
-      status: 422,
-      headers: { 'Content-Type': 'application/problem+json', 'X-Request-Id': '7f3c9a2e5b8d4f1a6c0e9b3d7a5f2c90' },
-      json: { type: 'about:blank', title: 'Signature invalid', status: 422, code: 'signature_invalid', detail: "The signature does not sign the version's MANIFEST.json." },
-    }),
+    problem(
+      r,
+      { type: 'about:blank', title: 'Signature invalid', status: 422, code: 'signature_invalid', detail: "The signature does not sign the version's MANIFEST.json." },
+      { headers: { 'X-Request-Id': '7f3c9a2e5b8d4f1a6c0e9b3d7a5f2c90' } },
+    ),
   );
   await dialog.locator('.dialog-actions .btn-confirm').click();
   await expect(dialog.locator('quader-error-notice')).toBeVisible();
@@ -699,19 +695,20 @@ async function* signatureAddWalk(page: Page): AsyncGenerator<string> {
 async function* signatureAddVirtualWalk(page: Page): AsyncGenerator<string> {
   const report = `**/api/v1/packages/*/versions/${ansiblePackage.versions[1]}/signatures`;
   await page.unroute(report);
-  await page.route(report, async (route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as { repositories: Record<string, unknown>[] };
-    const local = body.repositories.find((r) => r['class'] === 'local') ?? body.repositories[0] ?? {};
-    const virtual = body.repositories.find((r) => r['class'] === 'virtual') ?? {
-      ...local,
-      repository: `${otherProject}/ansible`,
-      class: 'virtual',
-      members: [local['repository']],
-    };
-    const gated = { ...virtual, gate: gateView('refused') };
-    await route.fulfill({ response: res, json: { ...body, repositories: [local, gated] } });
-  });
+  await page.route(report, (route) =>
+    amend<'SignatureVersionReport'>(route, (body) => {
+      const local = body.repositories.find((r) => r.class === 'local') ?? body.repositories[0];
+      if (!local) return body;
+      const virtual = body.repositories.find((r) => r.class === 'virtual') ?? {
+        ...local,
+        repository: `${otherProject}/ansible`,
+        class: 'virtual',
+        members: [local.repository],
+      };
+      const gated = { ...virtual, gate: gateView('refused') };
+      return { ...body, repositories: [local, gated] };
+    }),
+  );
   await page.reload();
   await page.waitForLoadState('networkidle');
   await expect(page.locator('main [data-testid="gate-refused"]')).toBeVisible();
@@ -742,7 +739,7 @@ async function* collectionUpload(page: Page): AsyncGenerator<string> {
   yield 'upload';
   const at = '2026-11-26T09:41:07Z';
   const id = '6f1c0000-0000-4000-8000-0000000000a1';
-  const task = {
+  const task: Schema<'AnsibleImportTask'> = {
     id,
     state: 'completed',
     namespace: 'acme',
@@ -762,16 +759,18 @@ async function* collectionUpload(page: Page): AsyncGenerator<string> {
   const publish = '**/api/ansible/*/*/v3/artifacts/collections/';
   const tasks = '**/api/v1/projects/*/repositories/*/ansible/imports/*';
   await page.route(tokens, (r) =>
-    r.fulfill({
-      status: 201,
-      json: { id: '9c1e0000-0000-4000-8000-0000000000a1', token: 'qdr_pat_render', expiresAt: at, publishPath: '/api/ansible/platform/collections/v3/artifacts/collections/' },
-    }),
+    answer<'UploadToken'>(
+      r,
+      { id: '9c1e0000-0000-4000-8000-0000000000a1', token: 'qdr_pat_render', expiresAt: at, publishPath: '/api/ansible/platform/collections/v3/artifacts/collections/', symbolsPath: null },
+      { status: 201 },
+    ),
   );
   // The dialog revokes the token once the publish answered.
   const revoke = '**/api/v1/tokens/9c1e0000-0000-4000-8000-0000000000a1';
   await page.route(revoke, (r) => (r.request().method() === 'DELETE' ? r.fulfill({ status: 204 }) : r.fallback()));
+  // answer-untyped: the Galaxy client's own publish route answers in Galaxy's shape, which no schema of the API describes.
   await page.route(publish, (r) => r.fulfill({ status: 202, json: { task: `https://quader.example/api/ansible/platform/collections/v3/imports/collections/${id}/` } }));
-  await page.route(tasks, (r) => r.fulfill({ status: 200, json: task }));
+  await page.route(tasks, (r) => answer<'AnsibleImportTask'>(r, task));
   await dialog.locator('.dialog-actions .btn-confirm').click();
   await expect(dialog.locator('[data-testid="ansible-upload-outcome"]')).toBeVisible();
   yield 'completed';
@@ -779,6 +778,7 @@ async function* collectionUpload(page: Page): AsyncGenerator<string> {
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await page.route(publish, (r) =>
+    // answer-untyped: the Galaxy client's own publish route refuses in Galaxy's shape of errors, which no schema of the API describes.
     r.fulfill({
       status: 409,
       headers: { 'X-Request-Id': '7f3c9a2e5b8d4f1a6c0e9b3d7a5f2c8e' },
@@ -801,6 +801,23 @@ async function* collectionUpload(page: Page): AsyncGenerator<string> {
  * then uploaded (the upload is answered by the walk, so the seed's folder stays as it is), New folder with a name typed, the
  * folder's menu, and the confirmation of Delete folder from it, cancelled.
  */
+/** The item a deploy of the upload dialog answers (R-UI-011): the walk answers it, so the seed's folder stays as it is. */
+function uploadedItem(url: URL): Schema<'Item'> {
+  const [, project = '', key = '', path = ''] = /^\/api\/v1\/projects\/([^/]+)\/repositories\/([^/]+)\/content\/(.+)$/.exec(url.pathname) ?? [];
+  const stamp = { at: new Date().toISOString(), by: 'priya' };
+  return {
+    repository: `${project}/${key}`,
+    path: decodeURIComponent(path),
+    kind: 'file',
+    created: stamp,
+    modified: stamp,
+    updatedAt: stamp.at,
+    package: null,
+    upstreamUrl: null,
+    itemUrl: `${url.origin}/api/v1/projects/${project}/repositories/${key}/items?path=${path}`,
+  };
+}
+
 async function* folderOperations(page: Page): AsyncGenerator<string> {
   yield '';
   if ((await page.getByRole('button', { name: 'Upload files' }).count()) === 0) return;
@@ -814,7 +831,7 @@ async function* folderOperations(page: Page): AsyncGenerator<string> {
   });
   yield 'upload';
   await page.route('**/api/v1/projects/*/repositories/*/content/**', (route) =>
-    route.request().method() === 'PUT' ? route.fulfill({ status: 201, json: {} }) : route.fallback(),
+    route.request().method() === 'PUT' ? answer<'Item'>(route, uploadedItem(new URL(route.request().url())), { status: 201 }) : route.fallback(),
   );
   await dialog.getByRole('button', { name: 'Upload', exact: true }).click();
   await expect(dialog.getByText('uploaded', { exact: true })).toBeVisible();
@@ -871,8 +888,8 @@ async function* docChangelog(page: Page): AsyncGenerator<string> {
  */
 async function* docNoneChangelog(page: Page): AsyncGenerator<string> {
   const version = ansibleNotesPackage.versions[0];
-  await routeWith(page, `**/api/v1/packages/*/versions/${version}/docs`, (b) => ({ state: 'none', repository: b['repository'], changelog: b['changelog'] }));
-  await answerWith(page, `**/api/v1/packages/*/versions/${version}`, (b) => ({
+  await routeWith<'PackageDocTree'>(page, `**/api/v1/packages/*/versions/${version}/docs`, (b) => ({ state: 'none', repository: b['repository'], changelog: b['changelog'] }));
+  await answerWith<'PackageVersion'>(page, `**/api/v1/packages/*/versions/${version}`, (b) => ({
     ...b,
     metadata: { ...(b['metadata'] as Record<string, unknown>), docs: { state: 'none', changelog: true } },
   }));
@@ -913,7 +930,7 @@ async function* systemFileView(page: Page): AsyncGenerator<string> {
   const base = '**/api/v1/projects/upstream/repositories/clamav';
   // Relative to the render's clock: the page says how long ago, and a fixed date grew from "3 days ago" to months with the calendar.
   const at = new Date(Date.now() - 3 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
-  const item = {
+  const item: Schema<'Item'> = {
     repository: 'upstream/clamav',
     path: systemFile,
     kind: 'file',
@@ -935,10 +952,8 @@ async function* systemFileView(page: Page): AsyncGenerator<string> {
     contentUrl: `/api/v1/projects/upstream/repositories/clamav/content/${systemFile}`,
     itemUrl: `https://localhost:4200/api/v1/projects/upstream/repositories/clamav/items?path=${encodeURIComponent(systemFile)}`,
   };
-  await page.route(`${base}/items?**`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(item) }));
-  await page.route(`${base}/stats?**`, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ downloads: 0, lastDownloadAt: null, lastDownloader: null }) }),
-  );
+  await page.route(`${base}/items?**`, (route) => answer<'Item'>(route, item));
+  await page.route(`${base}/stats?**`, (route) => answer<'ItemStats'>(route, { downloads: 0, lastDownloadAt: null, lastDownloader: null }));
   // The seed leaves ClamAV definition updates on; this page is the one of a repository that answers no client (Q-UI-908).
   await switchState(page, 'off');
   await expect(page.locator('[data-testid="file-system"]')).toBeVisible();
@@ -1035,21 +1050,21 @@ async function* systemScanners(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="scanner-replicas"] table')).toHaveCount(3);
   yield '';
   const url = '**/api/v1/system/scanners';
-  await answerWith(page, url, trivyDatabases('mixed'));
+  await answerWith<'ScannerList'>(page, url, trivyDatabases('mixed'));
   await expect(page.locator('main [data-testid="scanner-database-lag"]')).toBeVisible();
   yield 'scanners-databases';
-  await answerWith(page, url, trivyDatabases('current'));
+  await answerWith<'ScannerList'>(page, url, trivyDatabases('current'));
   await expect(page.locator('main [data-testid="scanner-replicas"] .database-state')).toHaveCount(2);
   await expect(page.locator('main [data-testid="scanner-database-lag"]')).toHaveCount(0);
   yield 'scanners-current';
-  await answerWith(page, url, (b) => ({
+  await answerWith<'ScannerList'>(page, url, (b) => ({
     ...b,
     items: [],
-    kinds: (b['kinds'] as Record<string, unknown>[]).map((k) => ({ ...k, replicas: 'reporting' })),
+    kinds: b.kinds.map((k) => ({ ...k, replicas: 'reporting' })),
   }));
   await expect(page.locator('main [data-testid="scanners-none-clamav"]')).toBeVisible();
   yield 'scanners-none';
-  await answerWith(page, url, (b) => ({ ...b, items: [] }));
+  await answerWith<'ScannerList'>(page, url, (b) => ({ ...b, items: [] }));
   await expect(page.locator('main [data-testid="scanners-none-trivy"]')).toBeVisible();
   yield 'scanners-all';
   await page.unroute(url);
@@ -1058,10 +1073,11 @@ async function* systemScanners(page: Page): AsyncGenerator<string> {
   // that kept its UID gave the replicas' table one key three times, NG0955 on the page's next read.
   const replicas = '**/api/v1/system/replicas';
   const lostAt = new Date(Date.now() - 47 * 60_000).toISOString();
-  await answerWith(page, replicas, (b) => {
-    const items = (b['items'] as Record<string, unknown>[]) ?? [];
-    const first = items[0] ?? {};
-    const lost = (name: string, instanceUid: string): Record<string, unknown> => ({
+  await answerWith<'ReplicaList'>(page, replicas, (b) => {
+    const items = b.items;
+    const first = items[0];
+    if (!first) return b;
+    const lost = (name: string, instanceUid: string): Schema<'ReplicaList'>['items'][number] => ({
       ...first,
       name,
       instanceUid,
@@ -1096,7 +1112,7 @@ const deletionPause = '**/api/v1/system/maintenance/deletions';
  * A pause a restore onto existing blob stores left 26 hours ago, past the day of QuaderDeletionsPaused: its backup and the objects the
  * restored database does not reference.
  */
-function pausedByARestore(): (body: Record<string, unknown>) => Record<string, unknown> {
+function pausedByARestore(): () => Schema<'DeletionPause'> {
   return () => ({
     paused: true,
     since: new Date(Date.now() - 26 * 3_600_000).toISOString(),
@@ -1128,7 +1144,7 @@ async function* storagePage(page: Page): AsyncGenerator<string> {
   // The deletion pause a restore onto existing blob stores left (backup-and-restore.md Q-BAK-130, Q-UI-1830): the notice above the figures,
   // then Resume deletions' confirmation. The render database holds no pause: the answer is changed in the browser, and the next state's
   // reload reads the real one again.
-  await answerWith(page, deletionPause, pausedByARestore());
+  await answerWith<'DeletionPause'>(page, deletionPause, pausedByARestore());
   await expect(main.locator('[data-testid="deletions-paused"]')).toBeVisible();
   yield 'deletions-paused';
   await main.locator('[data-testid="deletions-paused"] button').click();
@@ -1137,21 +1153,21 @@ async function* storagePage(page: Page): AsyncGenerator<string> {
   await page.keyboard.press('Escape');
   await expect(page.locator('quader-resume-deletions-dialog')).toHaveCount(0);
   await page.unroute(deletionPause);
-  await routeWith(page, damaged, noDamagedBlob());
-  await routeWith(page, overview, overviewOne());
-  await routeWith(page, history, historyFor(['default']));
-  await routeWith(page, problems, listOf([]));
-  await routeWith(page, findings, listOf([]));
-  await answerWith(page, connections, oneConnection());
+  await routeWith<'DamagedBlobList'>(page, damaged, noDamagedBlob());
+  await routeWith<'StorageOverview'>(page, overview, overviewOne());
+  await routeWith<'StorageHistory'>(page, history, historyFor(['default']));
+  await routeWith<'StorageProblemList'>(page, problems, listOf([]));
+  await routeWith<'StorageFindingList'>(page, findings, listOf([]));
+  await answerWith<'StorageConnectionList'>(page, connections, oneConnection());
   await expect(main.locator('#connections tbody tr:not(.expansion)')).toHaveCount(1);
   await expect(main.locator('#problems quader-storage-timeline')).toHaveCount(1);
   await expect(main.locator('#problems tbody tr')).toHaveCount(0);
   yield 'one';
-  await routeWith(page, overview, overviewTwo());
-  await routeWith(page, history, historyTwo());
-  await routeWith(page, problems, problemsTwo());
-  await routeWith(page, findings, findingsTwo());
-  await answerWith(page, connections, twoForThePage());
+  await routeWith<'StorageOverview'>(page, overview, overviewTwo());
+  await routeWith<'StorageHistory'>(page, history, historyTwo());
+  await routeWith<'StorageProblemList'>(page, problems, problemsTwo());
+  await routeWith<'StorageFindingList'>(page, findings, findingsTwo());
+  await answerWith<'StorageConnectionList'>(page, connections, twoForThePage());
   await expect(main.locator('#connections tbody tr:not(.expansion)')).toHaveCount(2);
   await expect(main.locator('#problems quader-storage-timeline')).toHaveCount(2);
   // Each fold by its place, and its state awaited before the next: a list of the closed toggles shrinks under the loop.
@@ -1168,12 +1184,12 @@ async function* storagePage(page: Page): AsyncGenerator<string> {
   await expect(main.locator('#problems .picked')).toBeVisible();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   yield 'two';
-  await routeWith(page, damaged, damagedBlobs());
-  await routeWith(page, overview, overviewSeveral());
-  await routeWith(page, history, historySeveral());
-  await routeWith(page, problems, problemsSeveral());
-  await routeWith(page, findings, findingsSeveral());
-  await answerWith(page, connections, severalConnections());
+  await routeWith<'DamagedBlobList'>(page, damaged, damagedBlobs());
+  await routeWith<'StorageOverview'>(page, overview, overviewSeveral());
+  await routeWith<'StorageHistory'>(page, history, historySeveral());
+  await routeWith<'StorageProblemList'>(page, problems, problemsSeveral());
+  await routeWith<'StorageFindingList'>(page, findings, findingsSeveral());
+  await answerWith<'StorageConnectionList'>(page, connections, severalConnections());
   await expect(main.locator('#connections tbody tr:not(.expansion)')).toHaveCount(6);
   const fold = main.locator('quader-storage-damaged-blobs quader-disclosure > .disclosure > .heading > button.toggle');
   await fold.click();
@@ -1203,13 +1219,13 @@ async function* storagePage(page: Page): AsyncGenerator<string> {
 async function* dashboardStorage(page: Page): AsyncGenerator<string> {
   yield '';
   const overview = '**/api/v1/storage/overview**';
-  await answerWith(page, overview, overviewTwo());
+  await answerWith<'StorageOverview'>(page, overview, overviewTwo());
   await expect(page.locator('main section[aria-labelledby="dash-s3"] quader-storage-summary .tile')).toHaveCount(6);
   yield 'storage';
   await page.unroute(overview);
   yield* dashboardVerification(page);
   // The deletion pause as the instance bar's warning, a link to its notice on Settings › Storage (R-UI-266, Q-BAK-130).
-  await answerWith(page, deletionPause, pausedByARestore());
+  await answerWith<'DeletionPause'>(page, deletionPause, pausedByARestore());
   await expect(page.locator('main [data-testid="dashboard-deletions-paused"]')).toBeVisible();
   yield 'deletions-paused';
   await page.unroute(deletionPause);
@@ -1523,9 +1539,9 @@ async function* storageCapacity(page: Page): AsyncGenerator<string> {
   await expect(section.locator('[data-testid="capacity-none"]')).toBeVisible();
   yield 'unset';
   const at = async (used: number, declared = false): Promise<void> => {
-    await routeWith(page, overview, storedAs(used));
-    await routeWith(page, connections, capacityConnections(used));
-    await answerWith(page, settings, capacityGuard(used, declared));
+    await routeWith<'StorageOverview'>(page, overview, storedAs(used));
+    await routeWith<'StorageConnectionList'>(page, connections, capacityConnections(used));
+    await answerWith<'StorageSettings'>(page, settings, capacityGuard(used, declared));
     await expect(section.locator('[data-testid="capacity-use"]')).toBeVisible();
     await expect(page.locator('main quader-storage-summary [data-tile="stored"] quader-storage-meter')).toBeVisible();
   };
@@ -1548,22 +1564,19 @@ async function* storageCapacity(page: Page): AsyncGenerator<string> {
  */
 async function* mirrorStorageBound(page: Page): AsyncGenerator<string> {
   const repo = `**/api/v1/projects/${mainProject}/repositories/npmjs`;
-  const status = (reached: string) => ({
+  const status = (reached: Schema<'MirrorBoundKind'>): Schema<'MirrorStatus'> => ({
     ...scheduledStatus,
     state: 'bound_reached',
-    lastCompletePass: { ...scheduledStatus.lastCompletePass, outcome: 'bound_reached' },
+    lastCompletePass: scheduledStatus.lastCompletePass && { ...scheduledStatus.lastCompletePass, outcome: 'bound_reached' },
     bound: { reached, at: '2026-11-23T08:14:37Z', maxBytes: null, usedBytes: 3_435_973_837 },
   });
   const section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
-  for (const reached of ['quota', 'capacity']) {
+  for (const reached of ['quota', 'capacity'] as const) {
     await page.unroute(`${repo}/mirror`);
     await page.route(`${repo}/mirror`, (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(status(reached)) }),
+      answer<'MirrorStatus'>(route, status(reached)),
     );
-    await answerWith(page, repo, (body) => ({
-      ...body,
-      remote: { ...(body['remote'] as Record<string, unknown>), mode: 'mirror', mirror: { include: ['@acme/*'], maxBytes: null } },
-    }));
+    await answerWith<'Repository'>(page, repo, (body) => mirrored(body, { include: ['@acme/*'], maxBytes: null }));
     await section.locator('.toggle').first().click();
     await expect(section.locator('[data-testid="mirror-state"][data-state="bound_reached"]')).toBeVisible();
     await expect(section.locator('[data-testid="mirror-bound"]')).toBeVisible();
@@ -1573,7 +1586,7 @@ async function* mirrorStorageBound(page: Page): AsyncGenerator<string> {
 }
 
 /** A mirror status of the state unbounded, as the server answers it for a stored mirror of a well-known registry without a bound. */
-const unboundedStatus = {
+const unboundedStatus: Schema<'MirrorStatus'> = {
   mode: 'mirror',
   state: 'unbounded',
   pass: null,
@@ -1594,9 +1607,9 @@ const unboundedStatus = {
 async function* mirrorUnbounded(page: Page): AsyncGenerator<string> {
   const repo = `**/api/v1/projects/${mainProject}/repositories/npmjs`;
   await page.route(`${repo}/mirror`, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(unboundedStatus) }),
+    answer<'MirrorStatus'>(route, unboundedStatus),
   );
-  await answerWith(page, repo, (body) => ({ ...body, remote: { ...(body['remote'] as Record<string, unknown>), mode: 'mirror' } }));
+  await answerWith<'Repository'>(page, repo, (body) => mirrored(body));
   const section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
   await section.getByRole('button', { name: 'Mirror', exact: true }).click();
   await expect(section.locator('[data-testid="mirror-state"][data-state="unbounded"]')).toBeVisible();
@@ -1606,7 +1619,7 @@ async function* mirrorUnbounded(page: Page): AsyncGenerator<string> {
 }
 
 /** A mirror status of a bounded mirror between two passes, after a complete one, as the server answers it. */
-const scheduledStatus = {
+const scheduledStatus: Schema<'MirrorStatus'> = {
   mode: 'mirror',
   state: 'scheduled',
   pass: null,
@@ -1631,10 +1644,20 @@ const scheduledStatus = {
 };
 
 /** The format's own mirror members of a stored mirror (R-OCI-026, R-DEB-024): what the seed's remotes never store. */
-const formatMirror: Record<string, Record<string, unknown>> = {
+const formatMirror: { readonly oci: NonNullable<Schema<'OciSettings'>['mirror']>; readonly deb: NonNullable<Schema<'DebSettings'>['mirror']> } = {
   oci: { tags: ['1.*', 'stable', 'latest'], excludeTags: ['*-rc*', '*-debug'] },
   deb: { suites: ['bookworm', 'bookworm-updates', 'bookworm-security'], components: ['main', 'contrib'], architectures: ['amd64', 'arm64'], translations: ['en', 'de'], sources: false },
 };
+
+/**
+ * The repository's answer as a remote in the mode mirror: its mirror's settings as the server returns them (every member, R-REPO-050),
+ * with `change` over them. An answer without them is left as it is, and the walk's wait for the mirror's state says so.
+ */
+function mirrored(body: Schema<'Repository'>, change: Partial<Schema<'MirrorSettings'>> = {}): Schema<'Repository'> {
+  const remote = body.remote;
+  if (!remote?.mirror) return body;
+  return { ...body, remote: { ...remote, mode: 'mirror', mirror: { ...remote.mirror, ...change } } };
+}
 
 /**
  * A remote of a format with mirror settings of its own (an OCI and a Debian remote), stored in the mode mirror (section 12, part C; W-24):
@@ -1646,20 +1669,12 @@ const formatMirror: Record<string, Record<string, unknown>> = {
 async function* storedMirror(page: Page): AsyncGenerator<string> {
   const repo = `**/api/v1/projects/${otherProject}/repositories/${new URL(page.url()).pathname.split('/').at(-2)}`;
   const section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
-  const stored = (bounded: boolean) => (body: Record<string, unknown>): Record<string, unknown> => {
-    const format = body['format'] as string;
-    const remote = body['remote'] as Record<string, unknown>;
-    const mirror = (remote['mirror'] as Record<string, unknown> | undefined) ?? {};
+  const stored = (bounded: boolean) => (body: Schema<'Repository'>): Schema<'Repository'> => {
+    const oci = body.format === 'oci';
+    const own = oci && body.oci ? { oci: { ...body.oci, mirror: formatMirror.oci } } : body.deb ? { deb: { ...body.deb, mirror: formatMirror.deb } } : {};
     return {
-      ...body,
-      remote: {
-        ...remote,
-        mode: 'mirror',
-        mirror: bounded
-          ? { ...mirror, include: format === 'oci' ? ['library/nginx', 'library/postgres', 'bitnami/*'] : ['nginx*', 'postgresql-16*'], maxBytes: 10_737_418_240 }
-          : { ...mirror, include: [], maxBytes: null },
-      },
-      [format]: { ...(body[format] as Record<string, unknown>), mirror: formatMirror[format] },
+      ...mirrored(body, bounded ? { include: oci ? ['library/nginx', 'library/postgres', 'bitnami/*'] : ['nginx*', 'postgresql-16*'], maxBytes: 10_737_418_240 } : { include: [], maxBytes: null }),
+      ...own,
     };
   };
   const open = async (state: string): Promise<void> => {
@@ -1669,13 +1684,13 @@ async function* storedMirror(page: Page): AsyncGenerator<string> {
     await expect(section.locator('quader-format-settings')).toBeVisible();
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   };
-  await page.route(`${repo}/mirror`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(scheduledStatus) }));
-  await answerWith(page, repo, stored(true));
+  await page.route(`${repo}/mirror`, (route) => answer<'MirrorStatus'>(route, scheduledStatus));
+  await answerWith<'Repository'>(page, repo, stored(true));
   await open('scheduled');
   yield 'stored';
   await page.unroute(`${repo}/mirror`);
-  await page.route(`${repo}/mirror`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(unboundedStatus) }));
-  await answerWith(page, repo, stored(false));
+  await page.route(`${repo}/mirror`, (route) => answer<'MirrorStatus'>(route, unboundedStatus));
+  await answerWith<'Repository'>(page, repo, stored(false));
   await open('unbounded');
   await expect(section.locator('quader-mirror-status .split .btn-confirm').first()).toBeDisabled();
   yield 'stored-unbounded';
@@ -1773,11 +1788,7 @@ async function* restrictedLevels(page: Page): AsyncGenerator<string> {
  * the caller is an administrator stays the server's (R-UI-141). The page is loaded again, because the forms read the choices once.
  */
 async function restrictInternal(page: Page): Promise<void> {
-  await page.route('**/api/v1/visibility-choices', async (route) => {
-    const res = await route.fetch();
-    const body = { ...((await res.json()) as Record<string, unknown>), restrictedLevels: ['internal'] };
-    await route.fulfill({ response: res, body: JSON.stringify(body) });
-  });
+  await page.route('**/api/v1/visibility-choices', (route) => amend<'VisibilityChoices'>(route, { restrictedLevels: ['internal'] }));
   // The reloaded form is used once its calls are answered: a project chosen while the page was still loading stood on "Choose a
   // project" again afterwards, and the walk waited for a key in vain.
   const answered = page.waitForResponse('**/api/v1/visibility-choices');
@@ -1787,12 +1798,9 @@ async function restrictInternal(page: Page): Promise<void> {
 }
 
 /** Changes the real answers of a URL from now on, without loading the page again: for an answer the page reads later (a section that opens). */
-async function routeWith(page: Page, url: string, change: (body: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
+async function routeWith<K extends keyof Schemas = never>(page: Page, url: string, change: (body: Schema<NoInfer<K>>) => Schema<NoInfer<K>>): Promise<void> {
   await page.unroute(url);
-  await page.route(url, async (route) => {
-    const res = await route.fetch();
-    await route.fulfill({ response: res, body: JSON.stringify(change((await res.json()) as Record<string, unknown>)) });
-  });
+  await page.route(url, (route) => amend<K>(route, change));
 }
 
 /**
@@ -1800,8 +1808,8 @@ async function routeWith(page: Page, url: string, change: (body: Record<string, 
  * that the shared render database cannot hold (R-MAL-023, R-MAL-024): a stale database with a failure, none yet, the scanning off,
  * the installation's switch on. Whether the caller may read it stays the server's.
  */
-async function answerWith(page: Page, url: string, change: (body: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
-  await routeWith(page, url, change);
+async function answerWith<K extends keyof Schemas = never>(page: Page, url: string, change: (body: Schema<NoInfer<K>>) => Schema<NoInfer<K>>): Promise<void> {
+  await routeWith<K>(page, url, change);
   const answered = page.waitForResponse(url);
   await page.reload();
   await answered;
@@ -1825,8 +1833,8 @@ async function* malwareSettings(page: Page): AsyncGenerator<string> {
   await expect(database).toBeVisible();
   yield '';
   // The controller at work (R-MAL-041, R-UI-257): the replicas' calls name rows of its queue, so Working on names their files.
-  await routeWith(page, '**/api/v1/system/scanners', scannersWithCalls);
-  await answerWith(page, controller, controllerAtWork(false));
+  await routeWith<'ScannerList'>(page, '**/api/v1/system/scanners', scannersWithCalls);
+  await answerWith<'MalwareController'>(page, controller, controllerAtWork(false));
   await expect(page.locator('main [data-testid="malware-controller-stopped"]')).toBeVisible();
   yield 'controller';
   await page.locator('main quader-malware-controller quader-disclosure.queue button.inline-toggle').click();
@@ -1835,13 +1843,13 @@ async function* malwareSettings(page: Page): AsyncGenerator<string> {
   await clamavFold.click();
   await expect(clamavFold).toHaveAttribute('aria-expanded', 'true');
   yield 'queue';
-  await answerWith(page, controller, controllerAtWork(true));
+  await answerWith<'MalwareController'>(page, controller, controllerAtWork(true));
   await expect(page.locator('main [data-testid="malware-controller-advice"]')).toBeVisible();
   yield 'behind';
   await page.locator('main [data-testid="malware-rescans"] button.toggle').click();
   await expect(page.locator('main [data-testid="malware-rescans"] input[name="recent"]')).toBeVisible();
   yield 'rescans';
-  await answerWith(page, controller, controllerIdle);
+  await answerWith<'MalwareController'>(page, controller, controllerIdle);
   await expect(page.locator('main [data-testid="malware-controller"]')).toHaveAttribute('data-state', 'idle');
   yield 'idle';
   await page.unroute(controller);
@@ -1862,7 +1870,7 @@ async function* malwareSettings(page: Page): AsyncGenerator<string> {
     ['confirm', { unchecked: 48213, notCheckable: 1207 }],
     ['confirm-uncounted', null],
   ] as const) {
-    await answerWith(page, settings, (b) => ({ ...b, onlyChecked: false, backlog, backlogAt: backlog ? b['backlogAt'] : null }));
+    await answerWith<'MalwareSettings'>(page, settings, (b) => ({ ...b, onlyChecked: false, backlog, backlogAt: backlog ? b['backlogAt'] : null }));
     await downloads.getByRole('checkbox').check();
     await downloads.locator('button[type="submit"]').click();
     const dialog = page.getByRole('dialog');
@@ -1871,7 +1879,7 @@ async function* malwareSettings(page: Page): AsyncGenerator<string> {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
   }
-  await answerWith(page, settings, (b) => ({
+  await answerWith<'MalwareSettings'>(page, settings, (b) => ({
     ...b,
     backlog: { unchecked: 48213, notCheckable: 1207 },
     database: {
@@ -1892,23 +1900,23 @@ async function* malwareSettings(page: Page): AsyncGenerator<string> {
   }));
   await expect(page.locator('main section[aria-labelledby="malware-database"] quader-code-window')).toBeVisible();
   yield 'stale';
-  await answerWith(page, settings, (b) => ({
+  await answerWith<'MalwareSettings'>(page, settings, (b) => ({
     ...b,
     onlyChecked: true,
     backlog: { unchecked: 0, notCheckable: 0 },
-    database: { ...(b['database'] as object), version: null, builtAt: null, importedAt: null, stale: false, lastError: null },
+    database: { ...b.database, version: null, builtAt: null, importedAt: null, stale: false, lastError: null },
   }));
   await expect(page.locator('main [data-testid="malware-db-none"]')).toBeVisible();
   yield 'none';
   // No malware scanner replica: the profile's own answer, in which no scanner is configured (R-OPS-048).
   const scanners = '**/api/v1/system/scanners';
-  await answerWith(page, scanners, (b) => ({ ...b, items: [] }));
+  await answerWith<'ScannerList'>(page, scanners, (b) => ({ ...b, items: [] }));
   await expect(page.locator('main [data-testid="scanners-none-clamav"]')).toBeVisible();
   // Before the first set and with no updater configured, the database part says why none arrives (Q-UI-1003).
   await expect(page.locator('main [data-testid="malware-db-no-updater"]')).toBeVisible();
   yield 'scanners-none';
   await page.unroute(scanners);
-  await answerWith(page, settings, (b) => ({ ...b, enabled: false }));
+  await answerWith<'MalwareSettings'>(page, settings, (b) => ({ ...b, enabled: false }));
   await expect(page.locator('main [data-testid="malware-off"]')).toBeVisible();
   yield 'off';
   await page.unroute(settings);
@@ -1926,7 +1934,7 @@ async function* malwareFinds(page: Page): AsyncGenerator<string> {
   // How current the checks are (R-MAL-041, R-UI-257): the profile's controller never counts, so the page opens with "Not counted yet";
   // the four classes and the 20 checks made longest ago are the real answer changed in the browser, the fold opened.
   const coverage = '**/api/v1/malware/coverage';
-  await answerWith(page, coverage, coverageCounted);
+  await answerWith<'MalwareCoverage'>(page, coverage, coverageCounted);
   await page.locator('main [data-testid="malware-coverage"] quader-disclosure button.inline-toggle').click();
   await expect(page.locator('main [data-testid="malware-oldest"] tbody tr').first()).toBeVisible();
   yield 'coverage';
@@ -1952,7 +1960,7 @@ async function* malwareFinds(page: Page): AsyncGenerator<string> {
   yield 'release';
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await answerWith(page, '**/api/v1/malware/finds?**', () => ({ items: [], nextCursor: null }));
+  await answerWith<'MalwareFindPage'>(page, '**/api/v1/malware/finds?**', () => ({ items: [], nextCursor: null }));
   await expect(page.locator('main quader-malware-finds quader-empty-state')).toBeVisible();
   yield 'empty';
   await page.unroute('**/api/v1/malware/finds?**');
@@ -2032,7 +2040,7 @@ async function* malwareSection(page: Page): AsyncGenerator<string> {
   // The section by its component, not its heading: the German pass walks the page too (UI_RENDERS_LOCALE=de).
   await openSectionOf(page, 'quader-repository-malware');
   yield '';
-  await answerWith(page, '**/api/v1/malware/switch', (b) => ({ ...b, onlyChecked: true }));
+  await answerWith<'MalwareSwitch'>(page, '**/api/v1/malware/switch', (b) => ({ ...b, onlyChecked: true }));
   await openSectionOf(page, 'quader-repository-malware');
   await expect(page.locator('main quader-repository-malware .check-row input[aria-disabled="true"]')).toBeVisible();
   yield 'installation-on';
@@ -2109,13 +2117,13 @@ async function* storageSettings(page: Page): AsyncGenerator<string> {
   await page.getByRole('button', { name: /^Test link/ }).first().click();
   await expect(page.locator('main [data-testid^="links-test-"] quader-address-field').first()).toBeVisible();
   yield 'test';
-  await answerWith(page, settings, (b) => ({ ...b, enabled: true }));
+  await answerWith<'DownloadLinkSettings'>(page, settings, (b) => ({ ...b, enabled: true }));
   await expect(page.locator('main [data-testid="links-status"] .ok')).toBeVisible();
   yield 'on';
-  const plain = (name: string, endpoint: string, over: Record<string, unknown> = {}): Record<string, unknown> => ({
+  const plain = (name: string, endpoint: string, over: Partial<Schema<'DownloadLinkSettings'>['connections'][number]> = {}): Schema<'DownloadLinkSettings'>['connections'][number] => ({
     name, encrypted: false, endpoint, publicAddress: null, usable: true, reasons: [], handoverUsable: true, handoverReasons: [], ...over,
   });
-  await answerWith(page, settings, (b) => ({
+  await answerWith<'DownloadLinkSettings'>(page, settings, (b) => ({
     ...b,
     enabled: true,
     minSize: 16 * 1048576,
@@ -2144,13 +2152,13 @@ async function* storageSettings(page: Page): AsyncGenerator<string> {
   const test = '**/api/v1/download-links/test';
   await page.route(test, (route) => {
     const url = 'https://objects.archive.internal.example.com/quader-blobs/quader/_probe/link-test-4f1c?X-Amz-Expires=60&X-Amz-Signature=5e3d';
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ url, expiresAt: new Date(Date.now() + 60_000).toISOString(), command: `curl -fsS '${url}'` }) });
+    return answer<'DownloadLinkTest'>(route, { url, expiresAt: new Date(Date.now() + 60_000).toISOString(), command: `curl -fsS '${url}'` });
   });
   await page.getByRole('button', { name: 'Test link (archive)' }).click();
   await expect(page.locator('main [data-testid="links-test-archive"] quader-address-field')).toBeVisible();
   yield 'encrypted-test';
   await page.unroute(test);
-  await answerWith(page, settings, (b) => ({
+  await answerWith<'DownloadLinkSettings'>(page, settings, (b) => ({
     ...b,
     enabled: true,
     connections: [
@@ -2183,7 +2191,7 @@ async function* downloadLinksSection(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="repo-links-installation-off"]')).toBeVisible();
   yield '';
   const sw = '**/api/v1/download-links/switch';
-  await answerWith(page, sw, (b) => ({ ...b, enabled: true }));
+  await answerWith<'DownloadLinkSwitch'>(page, sw, (b) => ({ ...b, enabled: true }));
   await openSectionOf(page, 'quader-repository-download-links');
   await expect(page.locator('main [data-testid="repo-links-installation-on"]')).toBeVisible();
   yield 'on';
@@ -2233,10 +2241,10 @@ async function* quotaNotice(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main [data-testid="quota-notice"]')).toBeVisible();
   yield '';
   const url = `**/api/v1/projects/${mainProject}/repositories/npm-internal/storage-quota`;
-  await answerWith(page, url, (b) => ({ ...b, scheduledBytes: Math.round(1.6 * 1024 ** 3) }));
+  await answerWith<'RepositoryStorageQuota'>(page, url, (b) => ({ ...b, scheduledBytes: Math.round(1.6 * 1024 ** 3) }));
   await expect(page.locator('main [data-testid="quota-notice"]')).toBeVisible();
   yield 'scheduled';
-  await answerWith(page, url, (b) => ({ ...b, usedBytes: Math.round(14.2 * 1024 ** 3), reached: true, scheduledBytes: Math.round(1.6 * 1024 ** 3) }));
+  await answerWith<'RepositoryStorageQuota'>(page, url, (b) => ({ ...b, usedBytes: Math.round(14.2 * 1024 ** 3), reached: true, scheduledBytes: Math.round(1.6 * 1024 ** 3) }));
   await expect(page.locator('main [data-testid="quota-notice"]')).toBeVisible();
   yield 'reached';
   await page.unroute(url);
@@ -2252,23 +2260,18 @@ async function* quotaUpload(page: Page): AsyncGenerator<string> {
   const used = Math.round(384.5 * 1024 ** 2);
   await page.route('**/api/v1/projects/*/repositories/assets/content/**', (route) =>
     route.request().method() === 'PUT'
-      ? route.fulfill({
+      ? problem(route, {
+          type: 'about:blank',
+          title: 'Quota exceeded',
           status: 507,
-          contentType: 'application/problem+json',
-          headers: { 'X-Request-Id': '01JF7Q4M2Z8Y6X5W4V3T2S1R0Q' },
-          body: JSON.stringify({
-            type: 'about:blank',
-            title: 'Quota exceeded',
-            status: 507,
-            code: 'quota_exceeded',
-            detail: `The storage quota of the repository ${mainProject}/assets is reached: it holds 384.5 MiB of its quota of 384.0 MiB. The project's Owner can raise the repository's quota; deleting content or running its cleanup rules frees space.`,
-            requestId: '01JF7Q4M2Z8Y6X5W4V3T2S1R0Q',
-            quota: `${mainProject}/assets`,
-            scope: 'repository',
-            limitBytes: limit,
-            usedBytes: used,
-          }),
-        })
+          code: 'quota_exceeded',
+          detail: `The storage quota of the repository ${mainProject}/assets is reached: it holds 384.5 MiB of its quota of 384.0 MiB. The project's Owner can raise the repository's quota; deleting content or running its cleanup rules frees space.`,
+          requestId: '01JF7Q4M2Z8Y6X5W4V3T2S1R0Q',
+          quota: `${mainProject}/assets`,
+          scope: 'repository',
+          limitBytes: limit,
+          usedBytes: used,
+        }, { headers: { 'X-Request-Id': '01JF7Q4M2Z8Y6X5W4V3T2S1R0Q' } })
       : route.fallback(),
   );
   await page.locator('main .files-actions button.btn-default:has(.material-icons:text("upload"))').first().click();
@@ -2302,20 +2305,16 @@ async function* visibilityRefused(page: Page): AsyncGenerator<string> {
   const stored = `**/api/v1/projects/${mainProject}/repositories/npm-internal`;
   await page.route(stored, (route) =>
     route.request().method() === 'PATCH'
-      ? route.fulfill({
+      ? problem(route, {
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
           status: 422,
-          contentType: 'application/problem+json',
-          body: JSON.stringify({
-            type: 'about:blank',
-            title: 'Unprocessable Entity',
-            status: 422,
-            code: 'validation_failed',
-            detail: 'The repository document is not valid.',
-            errors: [
-              { pointer: '/visibility/artifacts', code: 'visibility_above_project', detail: "The artifacts level is at most the project's level, private." },
-              { pointer: '/visibility/wiki', code: 'visibility_wiki_above_artifacts', detail: 'The wiki level is at most the artifacts level, private.' },
-            ],
-          }),
+          code: 'validation_failed',
+          detail: 'The repository document is not valid.',
+          errors: [
+            { pointer: '/visibility/artifacts', code: 'visibility_above_project', detail: "The artifacts level is at most the project's level, private." },
+            { pointer: '/visibility/wiki', code: 'visibility_wiki_above_artifacts', detail: 'The wiki level is at most the artifacts level, private.' },
+          ],
         })
       : route.fallback(),
   );
@@ -2407,17 +2406,13 @@ async function* createErrors(page: Page): AsyncGenerator<string> {
   await page.getByRole('button', { name: 'Advanced settings' }).click();
   await page.route('**/api/v1/projects/*/repositories', (route) =>
     route.request().method() === 'POST'
-      ? route.fulfill({
+      ? problem(route, {
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
           status: 422,
-          contentType: 'application/problem+json',
-          body: JSON.stringify({
-            type: 'about:blank',
-            title: 'Unprocessable Entity',
-            status: 422,
-            code: 'validation_failed',
-            detail: 'The repository document is not valid.',
-            errors: [{ pointer: '/includePatterns/0', code: 'invalid_pattern', detail: "the pattern '@acme/[' has an unclosed bracket" }],
-          }),
+          code: 'validation_failed',
+          detail: 'The repository document is not valid.',
+          errors: [{ pointer: '/includePatterns/0', code: 'invalid_pattern', detail: "the pattern '@acme/[' has an unclosed bracket" }],
         })
       : route.fallback(),
   );
@@ -2429,7 +2424,7 @@ async function* createErrors(page: Page): AsyncGenerator<string> {
 }
 
 /** Eight repositories with long keys a virtual repository can take as members, answered in the browser for the picker (R-UI-081). */
-function eightCandidates(): Record<string, unknown> {
+function eightCandidates(): Schema<'RepositoryList'> {
   const keys = [
     'release-candidates-for-the-customer-portal-frontend',
     'shared-design-system-components-and-icons-internal',
@@ -2441,17 +2436,19 @@ function eightCandidates(): Record<string, unknown> {
     'legacy-angularjs-packages-kept-for-the-old-portal',
   ];
   return {
-    items: keys.map((key, i) => ({
+    items: keys.map((key, i): Schema<'RepositorySummary'> => ({
       key,
       project: mainProject,
       class: i === 3 ? 'remote' : 'local',
       format: 'npm',
       description: '',
       visibility: { artifacts: 'private', wiki: 'private' },
+      bastions: [],
       addresses: [],
       disabled: false,
       lifecycle: 'active',
       lastActivityAt: null,
+      logicalBytes: 0,
     })),
     nextCursor: null,
   };
@@ -2463,7 +2460,7 @@ async function* eightMembers(page: Page): AsyncGenerator<string> {
   const list = (url: URL): boolean => url.pathname === '/api/v1/repositories';
   await page.route(list, (route) =>
     route.request().method() === 'GET'
-      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(eightCandidates()) })
+      ? answer<'RepositoryList'>(route, eightCandidates())
       : route.fallback(),
   );
   await page.getByRole('radio', { name: /^Virtual/ }).check();
@@ -2528,8 +2525,9 @@ const createForms: Screen[] = (['oci', 'npm', 'ansible', 'nuget', 'deb'] as cons
 );
 
 /** An answer of the upstream test, as the server gives it (R-REPO-024, R-REPO-064), for a state of the upstream section. */
-function testAnswer(over: Record<string, unknown>): Record<string, unknown> {
+function testAnswer(over: Partial<Schema<'UpstreamTestResult'>>): Schema<'UpstreamTestResult'> {
   return {
+    verdict: 'accepted',
     probeUrl: 'https://registry.gitlab.com/v2/',
     credential: 'basic',
     reachable: true,
@@ -2571,7 +2569,7 @@ async function* upstreamHint(page: Page): AsyncGenerator<string> {
         'https://galaxy.ansible.com/ answered, but not with the API root of a Galaxy server (a JSON object with available_versions); the API root of a Galaxy server usually ends in /api/.',
     },
   });
-  await page.route('**/upstream-tests', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }));
+  await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, body));
   await upstream.locator('.test > button').click();
   await expect(upstream.locator('[data-testid="upstream-test-hint"]')).toBeVisible();
   yield 'test-hint';
@@ -2579,7 +2577,7 @@ async function* upstreamHint(page: Page): AsyncGenerator<string> {
 }
 
 /** GitLab's token service as the test names it, with the status of its answer to the login. */
-function gitlabTokenService(httpStatus: number): Record<string, unknown> {
+function gitlabTokenService(httpStatus: number): Schema<'UpstreamTestResult'>['tokenService'] {
   return {
     host: 'gitlab.com',
     allowed: true,
@@ -2609,7 +2607,7 @@ function upstreamWalk(preset: string | null, full: boolean): Screen['walk'] {
       await page.locator('#f-remote-username').fill('ci-robot');
       await page.locator('#f-remote-password').fill('a-password-of-the-renders');
       yield 'preset-credentials';
-      const answers: [string, Record<string, unknown>][] = [
+      const answers: [string, Schema<'UpstreamTestResult'>][] = [
         ['test-accepted', testAnswer({ verdict: 'accepted', authenticated: true, tokenService: gitlabTokenService(200) })],
         ['test-refused', testAnswer({ verdict: 'refused', authenticated: false, tokenService: gitlabTokenService(401) })],
         [
@@ -2643,7 +2641,7 @@ function upstreamWalk(preset: string | null, full: boolean): Screen['walk'] {
         ],
       ];
       for (const [state, body] of answers) {
-        await page.route('**/upstream-tests', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }));
+        await page.route('**/upstream-tests', (route) => answer<'UpstreamTestResult'>(route, body));
         await upstream.getByRole('button', { name: 'Test connection' }).click();
         await expect(upstream.locator('[data-testid="upstream-test-result"]')).toBeVisible();
         yield state;
@@ -2722,8 +2720,8 @@ async function* registryPresetsWalk(page: Page): AsyncGenerator<string> {
 async function* toastsWalk(page: Page): AsyncGenerator<string> {
   await page.route('**/api/v1/upstream-repositories/*/state', async (route) => {
     const url = new URL(route.request().url());
-    const item = (await (await page.request.get(url.href.replace(/\/state$/, ''))).json()) as Record<string, unknown>;
-    await route.fulfill({ status: 200, contentType: 'application/json', headers: { ETag: '"1"' }, body: JSON.stringify({ ...item, state: 'active' }) });
+    const item = await read<'UpstreamRepository'>(await page.request.get(url.href.replace(/\/state$/, '')));
+    await answer<'UpstreamRepository'>(route, { ...item, state: 'active' }, { headers: { ETag: '"1"' } });
   });
   const off = page.locator('main quader-upstream-registries [role="switch"][aria-checked="false"]');
   const toasts = page.locator('quader-notices .toast');
@@ -2763,7 +2761,7 @@ async function* toastsWalk(page: Page): AsyncGenerator<string> {
  * changed on the server; no control is found by an English word, so the German pass walks it too.
  */
 async function* upstreamStatusWalk(page: Page): AsyncGenerator<string> {
-  const cases: Record<string, Record<string, unknown>> = {
+  const cases: Record<string, Partial<Schema<'UpstreamRepository'>>> = {
     'docker-hub': {
       state: 'active',
       bastions: [{ name: 'partners', addresses: ['https://pkgs.partner.example.com'], disabled: false }],
@@ -2781,10 +2779,7 @@ async function* upstreamStatusWalk(page: Page): AsyncGenerator<string> {
   };
   await page.route('**/api/v1/upstream-repositories', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    const list = (await res.json()) as { items: Record<string, unknown>[] };
-    const items = list.items.map((it) => ({ ...it, ...(cases[String(it['key'])] ?? {}) }));
-    await route.fulfill({ response: res, body: JSON.stringify({ ...list, items }) });
+    await amend<'UpstreamRepositoryList'>(route, (list) => ({ ...list, items: list.items.map((it) => ({ ...it, ...cases[it.key] })) }));
   });
   await page.reload();
   const listed = page.locator('main quader-upstream-registries [data-testid="status-off-listed"]');
@@ -2827,12 +2822,10 @@ async function* upstreamSwitchBusy(page: Page): AsyncGenerator<string> {
  * place, so the German pass walks it too.
  */
 async function* registrySizeWalk(page: Page): AsyncGenerator<string> {
-  let state = 'active';
-  await page.route('**/api/v1/upstream-repositories/docker-hub', async (route) => {
+  let state: Schema<'UpstreamRepository'>['state'] = 'active';
+  await page.route('**/api/v1/upstream-repositories/docker-hub', (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    const item = (await res.json()) as Record<string, unknown>;
-    await route.fulfill({ response: res, body: JSON.stringify({ ...item, state, storedFiles: 1840, storedBytes: 9_663_676_416 }) });
+    return amend<'UpstreamRepository'>(route, (item) => ({ ...item, state, storedFiles: 1840, storedBytes: 9_663_676_416 }));
   });
   for (const [s, name] of [['active', 'on'], ['switched-off', 'off']] as const) {
     state = s;
@@ -2905,7 +2898,7 @@ async function* registryCacheWalk(page: Page): AsyncGenerator<string> {
 /** The section without a registry of the installation: the list answered empty (R-UI-195). */
 async function* registryPresetsEmpty(page: Page): AsyncGenerator<string> {
   await page.route('**/api/v1/settings/registry-presets', (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', headers: { ETag: '"1"' }, body: JSON.stringify({ presets: [] }) }),
+    answer<'RegistryPresets'>(route, { presets: [] }, { headers: { ETag: '"1"' } }),
   );
   await page.reload();
   const section = page.locator('quader-registry-presets');
@@ -2934,6 +2927,7 @@ async function inEnforce(page: Page): Promise<void> {
   await page.route(enforceAnswers, async (route) => {
     const res = await route.fetch();
     const body = (await res.text()).replaceAll('"mode":"audit"', '"mode":"enforce"');
+    // answer-untyped: the server's own answers of four reads, their mode switched text for text; no member is built here.
     await route.fulfill({ response: res, body });
   });
   await page.reload();
@@ -3021,25 +3015,25 @@ async function* usageDetailWalk(page: Page): AsyncGenerator<string> {
   // Bastion reports usage yet): By place lists the installation, the Bastion and the sum. The three screens of this walk read the detail
   // from three addresses: the instance's caller, a project's caller and the own usage of the profile (Q-UI-1593).
   const detail = (url: URL): boolean => /^\/api\/v1\/((projects\/[^/]+\/)?usage\/subjects\/|users\/me\/usage$)/.test(url.pathname);
-  await page.route(detail, async (route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as { budgets: { place: unknown; figures: Record<string, { used?: number }> }[] };
-    const first = body.budgets[0];
-    if (first) {
-      const used = (n: number) => (f: { used?: number }) => ({ ...f, used: n });
-      body.budgets.push({
-        ...first,
-        place: { kind: 'bastion', bastion: seededBastion.name },
-        figures: {
-          ...first.figures,
-          requestsPerHour: used(4_200)(first.figures['requestsPerHour'] ?? {}),
-          uncachedBytesPerHour: used(1_800_000_000)(first.figures['uncachedBytesPerHour'] ?? {}),
-          bytesPerDay: used(31_000_000_000)(first.figures['bytesPerDay'] ?? {}),
-        },
-      });
-    }
-    await route.fulfill({ response: res, body: JSON.stringify(body) });
-  });
+  await page.route(detail, (route) =>
+    amend<'UsageDetail'>(route, (body) => {
+      const first = body.budgets[0];
+      if (first) {
+        const used = (n: number) => (f: Schema<'UsageBudgetFigure'>): Schema<'UsageBudgetFigure'> => ({ ...f, used: n });
+        body.budgets.push({
+          ...first,
+          place: { kind: 'bastion', bastion: seededBastion.name },
+          figures: {
+            ...first.figures,
+            requestsPerHour: used(4_200)(first.figures.requestsPerHour),
+            uncachedBytesPerHour: used(1_800_000_000)(first.figures.uncachedBytesPerHour),
+            bytesPerDay: used(31_000_000_000)(first.figures.bytesPerDay),
+          },
+        });
+      }
+      return body;
+    }),
+  );
   await page.reload();
   await expect(page.locator('main quader-usage-places')).toBeVisible();
   yield 'places';
@@ -3098,7 +3092,7 @@ async function* signatureVersions(page: Page): AsyncGenerator<string> {
   // publisher's provenance and its receipt under Attestations, the receipt's fold opened (renders/receipts.ts).
   const report = `**/api/v1/packages/*/versions/${signedVersions.public}/signatures`;
   await page.goto(`${ver(P, manyVersionsPackage, signedVersions.public)}?tab=signatures`);
-  await answerWith(page, report, issuedVersion);
+  await answerWith<'SignatureVersionReport'>(page, report, issuedVersion);
   await expect(page.locator('main [data-testid="signature-receipt"]')).toBeVisible();
   await page.locator('main [data-testid="signature-receipt"] quader-disclosure button.inline-toggle').click();
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
@@ -3117,10 +3111,10 @@ async function* signatureImages(page: Page): AsyncGenerator<string> {
   await openTechnical(page);
   yield 'technical';
   const image = `**/api/v1/packages/*/versions/${signedImage.tag}/signatures`;
-  await answerWith(page, image, issuedImage('referrer'));
+  await answerWith<'SignatureVersionReport'>(page, image, issuedImage('referrer'));
   await expect(page.locator('main [data-testid="signature-receipt-served"]')).toContainText('As a referrer of the image');
   yield 'receipt';
-  await routeWith(page, image, issuedImage('hides_signature'));
+  await routeWith<'SignatureVersionReport'>(page, image, issuedImage('hides_signature'));
   await page.goto(`${ver(P, { format: 'oci', name: signedImage.untrusted }, '1.4.0')}?tab=signatures`);
   await expect(page.locator('main [data-testid="signature-entry"]').first()).toBeVisible();
   await expect(page.locator('main [data-testid="signature-receipt-served"]')).toContainText('older cosign signature');
@@ -3137,7 +3131,7 @@ async function* signatureFile(page: Page): AsyncGenerator<string> {
   yield '';
   // The section reads the file's answer when it opens, so the change is in place before the toggle.
   const report = `**/api/v1/projects/${mainProject}/repositories/${signedFile.repo}/signatures?**`;
-  await routeWith(page, report, issuedFile);
+  await routeWith<'SignatureFileReport'>(page, report, issuedFile);
   const { toggle } = sectionHeaded(page, 'Signatures');
   await toggle.click();
   await expect(page.locator('main [data-testid="signature-origin"]')).toBeVisible();
@@ -3146,7 +3140,7 @@ async function* signatureFile(page: Page): AsyncGenerator<string> {
   yield 'details';
   await page.unroute(report);
   // R-SIG-056: the same file while its receipt waits for the checks, before any is listed.
-  await routeWith(page, report, pendingReceiptFile);
+  await routeWith<'SignatureFileReport'>(page, report, pendingReceiptFile);
   await page.reload();
   await sectionHeaded(page, 'Signatures').toggle.click();
   await expect(page.locator('main [data-testid="signature-receipt-pending"]')).toBeVisible();
@@ -3215,21 +3209,19 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
   const impact = '**/api/v1/signatures/impact';
   let released = gateReleases().slice(0, 2);
   await page.route(impact, (route) =>
-    route.fulfill({
-      json: {
-        artifacts: 1328,
-        repositories: 23,
-        complete: true,
-        bound: 'exact',
-        byRepository: [
-          { repository: `${mainProject}/images`, artifacts: 1120 },
-          { repository: `${mainProject}/npm-vendor`, artifacts: 140 },
-          { repository: 'customer-portal-release-delivery/signed-release-artifacts', artifacts: 61 },
-          { repository: `${otherProject}/collections`, artifacts: 7 },
-        ],
-        released,
-        releasedCount: released.length,
-      },
+    answer<'SignatureImpact'>(route, {
+      artifacts: 1328,
+      repositories: 23,
+      complete: true,
+      bound: 'exact',
+      byRepository: [
+        { repository: `${mainProject}/images`, artifacts: 1120 },
+        { repository: `${mainProject}/npm-vendor`, artifacts: 140 },
+        { repository: 'customer-portal-release-delivery/signed-release-artifacts', artifacts: 61 },
+        { repository: `${otherProject}/collections`, artifacts: 7 },
+      ],
+      released,
+      releasedCount: released.length,
     }),
   );
   // The anchor by its name, which is data.
@@ -3260,13 +3252,13 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
   await page.unroute(impact);
   // The profile does not refresh the public root (Q-UI-1047): 'sections' shows the release's snapshot, the stack's answer, and a
   // refreshed root is answered here, without a failure, and in 'switch-off' with one.
-  await answerWith(page, settings, (b) => ({
+  await answerWith<'SignatureSettings'>(page, settings, (b) => ({
     ...b,
     trustRoot: { source: 'refreshed', fetchedAt: new Date(Date.now() - 6 * 3_600_000).toISOString(), tufVersion: 171, lastError: null, lastErrorAt: null },
   }));
   await openRoot(page);
   yield 'root-refreshed';
-  await answerWith(page, settings, (b) => ({
+  await answerWith<'SignatureSettings'>(page, settings, (b) => ({
     ...b,
     projectAnchors: false,
     backlog: { pending: 1240, stale: 38211 },
@@ -3281,7 +3273,7 @@ async function* signatureSettings(page: Page): AsyncGenerator<string> {
   }));
   await openRoot(page);
   yield 'switch-off';
-  await answerWith(page, settings, (b) => ({ ...b, enabled: false }));
+  await answerWith<'SignatureSettings'>(page, settings, (b) => ({ ...b, enabled: false }));
   yield 'off';
   await page.unroute(settings);
 }
@@ -3307,10 +3299,10 @@ async function* signingIdentity(page: Page): AsyncGenerator<string> {
     yield 'create';
     await dialog.getByRole('button', { name: ui('signing.dialog.cancel', locale) }).click();
   }
-  await answerWith(page, url, signingAnswer('pending'));
+  await answerWith<'SigningOverview'>(page, url, signingAnswer('pending'));
   await expect(section.locator('quader-code-window')).toBeVisible();
   yield 'pending';
-  await answerWith(page, url, signingAnswer('upload'));
+  await answerWith<'SigningOverview'>(page, url, signingAnswer('upload'));
   const { toggle } = sectionHeaded(page, ui('signing.prev', locale));
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -3318,12 +3310,12 @@ async function* signingIdentity(page: Page): AsyncGenerator<string> {
   // The job's backlog of both kinds in its quiet line (R-SIG-055 `backlog`); the Helm values' state below has none ("Nothing waits").
   await expect(section.locator('[data-testid="signing-backlog"]')).not.toHaveText(ui('signing.backlog.idle', locale));
   yield 'upload';
-  await answerWith(page, url, signingAnswer('helm'));
+  await answerWith<'SigningOverview'>(page, url, signingAnswer('helm'));
   await expect(section.locator('[data-testid="signing-facts-current"]')).toBeVisible();
   await expect(section.locator('[data-testid="signing-no-npm"]')).toBeVisible();
   await expect(section.locator('[data-testid="signing-backlog"]')).toHaveText(ui('signing.backlog.idle', locale));
   yield 'helm';
-  await answerWith(page, url, signingAnswer('helm-refused'));
+  await answerWith<'SigningOverview'>(page, url, signingAnswer('helm-refused'));
   await expect(section.locator('[data-testid="signing-refused"]')).toBeVisible();
   yield 'helm-refused';
   await page.unroute(url);
@@ -3336,7 +3328,7 @@ async function* signingIdentity(page: Page): AsyncGenerator<string> {
 async function* setupVerify(page: Page): AsyncGenerator<string> {
   yield '';
   const url = '**/api/v1/projects/*/repositories/*/client-setup*';
-  await answerWith(page, url, withVerify);
+  await answerWith<'ClientSetup'>(page, url, withVerify);
   // npm's step holds npm audit signatures before the attestation's command: the last one is the server's added snippet either way.
   await expect(page.locator('main section[aria-labelledby="step-verify"] quader-setup-snippet pre').last()).toBeVisible();
   yield 'verify';
@@ -3358,10 +3350,10 @@ async function* projectAnchors(page: Page): AsyncGenerator<string> {
     yield 'add';
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
   }
-  await answerWith(page, anchors, (b) => ({
+  await answerWith<'ProjectSignatureAnchorList'>(page, anchors, (b) => ({
     ...b,
     projectAnchors: false,
-    items: ((b['items'] as Record<string, unknown>[] | undefined) ?? []).map((a) => ({ ...a, applied: false })),
+    items: b.items.map((a) => ({ ...a, applied: false })),
   }));
   const off = sectionHeaded(page, 'Trust anchors');
   if ((await off.toggle.count()) > 0) {
@@ -3396,7 +3388,7 @@ async function* signatureFindings(page: Page): AsyncGenerator<string> {
   await expect(page.locator('main .list-filters .chip-row')).toBeVisible();
   await expect(page.locator('main tbody tr').first()).toBeVisible();
   yield 'blocked';
-  await page.route('**/api/v1/signatures/findings?**', (route) => route.fulfill({ json: { items: [], nextCursor: null } }));
+  await page.route('**/api/v1/signatures/findings?**', (route) => answer<'SignatureFindingPage'>(route, { items: [], nextCursor: null }));
   await page.goto('/ui/security/signatures');
   await expect(page.getByText('No invalid signatures.')).toBeVisible();
   yield 'empty';
@@ -3409,7 +3401,7 @@ async function* signatureFindings(page: Page): AsyncGenerator<string> {
 const gateRepo = 'assets';
 const chosenAnchors = ['installation/example-code-signing', 'installation/release-key-2026', 'project/web-team-release-key', 'installation/old-build-server'];
 /** A preview of thousands of artifacts with refusals of several reasons and twenty examples (R-SIG-072), answered in the browser. */
-function gatePreviewOf(complete: boolean): Record<string, unknown> {
+function gatePreviewOf(complete: boolean): Schema<'SignatureGatePreview'> {
   const reasons = ['missing', 'blocked', 'missing', 'invalid', 'not_chosen'] as const;
   return {
     examined: 6203,
@@ -3423,7 +3415,7 @@ function gatePreviewOf(complete: boolean): Record<string, unknown> {
       path: `releases/portal-cli/1.${20 - i}.0/portal-cli-1.${20 - i}.0-linux-amd64-with-a-long-build-suffix.tar.gz`,
       package: null,
       version: null,
-      reason: reasons[i % reasons.length],
+      reason: reasons[i % reasons.length]!,
     })),
   };
 }
@@ -3448,30 +3440,28 @@ async function* gateSection(page: Page): AsyncGenerator<string> {
   const preview = `**/api/v1/projects/${mainProject}/repositories/${gateRepo}/signatures/preview**`;
   await openGate(page);
   yield 'off';
-  await page.route(preview, (route) => route.fulfill({ json: gatePreviewOf(true) }));
+  await page.route(preview, (route) => answer<'SignatureGatePreview'>(route, gatePreviewOf(true)));
   await page.locator('main [data-testid="repo-signatures"] quader-checkbox input').first().check();
   await page.getByRole('button', { name: 'Save changes (signatures)' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   yield 'confirm';
   await dialog.getByRole('button', { name: 'Cancel' }).click();
-  const gateOf = (anchors: readonly string[]) => (b: Record<string, unknown>) => ({
-    ...b,
-    signatures: { ...(b['signatures'] as Record<string, unknown>), onlyVerified: true, anchors },
-  });
-  await answerWith(page, doc, gateOf([]));
+  const gateOf = (anchors: readonly string[]) => (b: Schema<'Repository'>): Schema<'Repository'> =>
+    b.signatures ? { ...b, signatures: { ...b.signatures, onlyVerified: true, anchors: [...anchors] } } : b;
+  await answerWith<'Repository'>(page, doc, gateOf([]));
   await openGate(page);
   yield 'any';
   await page.unroute(preview);
-  await page.route(preview, (route) => route.fulfill({ json: gatePreviewOf(false) }));
-  await answerWith(page, doc, gateOf(chosenAnchors));
+  await page.route(preview, (route) => answer<'SignatureGatePreview'>(route, gatePreviewOf(false)));
+  await answerWith<'Repository'>(page, doc, gateOf(chosenAnchors));
   await openGate(page);
   yield 'chosen';
   await page.unroute(preview);
   await page.route(preview, (route) =>
-    route.fulfill({ status: 409, contentType: 'application/problem+json', json: { code: 'signatures_not_enabled', status: 409, title: 'Conflict' } }),
+    problem(route, { type: '/api/v1/problems/signatures_not_enabled', code: 'signatures_not_enabled', status: 409, title: 'Conflict' }),
   );
-  await answerWith(page, doc, gateOf([]));
+  await answerWith<'Repository'>(page, doc, gateOf([]));
   await openGate(page);
   yield 'checks-off';
   await page.unroute(preview);
@@ -3479,7 +3469,7 @@ async function* gateSection(page: Page): AsyncGenerator<string> {
 }
 
 /** The gate's member of a signatures answer (R-SIG-073), as the walks below answer it. */
-function gateView(decision: string, over: Record<string, unknown> = {}): Record<string, unknown> {
+function gateView(decision: Schema<'SignatureGateView'>['decision'], over: Partial<Schema<'SignatureGateView'>> = {}): Schema<'SignatureGateView'> {
   return {
     onlyVerified: true,
     anchors: [
@@ -3495,13 +3485,8 @@ function gateView(decision: string, over: Record<string, unknown> = {}): Record<
 }
 
 /** Each repository of a version's signatures answer with the gate's member. */
-async function withGate(page: Page, url: string, gate: Record<string, unknown>): Promise<void> {
-  await page.unroute(url);
-  await page.route(url, async (route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as { repositories: Record<string, unknown>[] };
-    await route.fulfill({ response: res, json: { ...body, repositories: body.repositories.map((r) => ({ ...r, gate })) } });
-  });
+async function withGate(page: Page, url: string, gate: Schema<'SignatureGateView'>): Promise<void> {
+  await routeWith<'SignatureVersionReport'>(page, url, (body) => ({ ...body, repositories: body.repositories.map((r) => ({ ...r, gate })) }));
 }
 
 /**
@@ -3522,12 +3507,11 @@ async function* refusedVersionWalk(page: Page): AsyncGenerator<string> {
   const details = `**/api/v1/packages/*/versions/${signedVersions.none}`;
   const report = `**/api/v1/packages/*/versions/${signedVersions.none}/signatures`;
   const releases = `**/api/v1/projects/${mainProject}/repositories/*/signatures/releases`;
-  const refused = { state: 'none', stale: false, refused: true, refusedReason: 'missing' };
+  const refused: Schema<'SignatureStatus'> = { state: 'none', stale: false, refused: true, refusedReason: 'missing' };
   let sha = '';
-  await answerWith(page, details, (b) => {
-    const files = (b['files'] as Record<string, unknown>[] | undefined) ?? [];
-    sha = String(files[0]?.['sha256'] ?? '');
-    return { ...b, signatures: refused, files: files.map((f) => ({ ...f, signatures: refused })) };
+  await answerWith<'PackageVersion'>(page, details, (b) => {
+    sha = b.files[0]?.sha256 ?? '';
+    return { ...b, signatures: refused, files: b.files.map((f) => ({ ...f, signatures: refused })) };
   });
   await expect(page.locator('main [data-testid="signature-banner"]').first()).toBeVisible();
   yield '';
@@ -3545,22 +3529,24 @@ async function* refusedVersionWalk(page: Page): AsyncGenerator<string> {
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await withGate(page, report, gateView('pass', { passedBy: { kind: 'release', signature: null } }));
     await page.route(releases, (route) =>
-      route.fulfill({
-        json: {
-          items: [
-            {
-              repository: `${mainProject}/npm-vendor`,
-              sha256: sha,
-              reason: 'The vendor signs its releases from 3.6.0 on; the hotfix of ticket OPS-4711 needs this one today.',
-              refusedReason: 'missing',
-              releasedBy: 'user:noor',
-              releasedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
-            },
-          ],
-        },
+      answer<'SignatureReleaseList'>(route, {
+        items: [
+          {
+            repository: `${mainProject}/${manyVersionsPackage.repo}`,
+            format: manyVersionsPackage.format,
+            path: `${manyVersionsPackage.name}/-/${manyVersionsPackage.name}-${signedVersions.none}.tgz`,
+            package: manyVersionsPackage.name,
+            version: signedVersions.none,
+            sha256: sha,
+            reason: 'The vendor signs its releases from 3.6.0 on; the hotfix of ticket OPS-4711 needs this one today.',
+            refusedReason: 'missing',
+            releasedBy: 'user:noor',
+            releasedAt: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+          },
+        ],
       }),
     );
-    await answerWith(page, details, (b) => b);
+    await answerWith<'PackageVersion'>(page, details, (b) => b);
     await page.getByRole('tab', { name: 'Signatures' }).click();
     await expect(page.locator('main [data-testid="gate-released"] .release-reason')).toBeVisible();
     yield 'released';
@@ -3574,10 +3560,9 @@ async function* refusedVersionWalk(page: Page): AsyncGenerator<string> {
 async function* gateImage(page: Page): AsyncGenerator<string> {
   const details = `**/api/v1/packages/*/versions/${signedImage.tag}`;
   const report = `**/api/v1/packages/*/versions/${signedImage.tag}/signatures`;
-  await page.route(details, async (route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as Record<string, unknown> & { metadata: Record<string, unknown> };
-    const given = Array.isArray(body.metadata['platforms']) ? (body.metadata['platforms'] as unknown[]) : [];
+  await page.route(details, (route) =>
+    amend<'PackageVersion'>(route, (body) => {
+    const given: unknown[] = Array.isArray(body.metadata['platforms']) ? body.metadata['platforms'] : [];
     const platforms =
       given.length > 1
         ? given
@@ -3587,22 +3572,18 @@ async function* gateImage(page: Page): AsyncGenerator<string> {
             mediaType: 'application/vnd.oci.image.manifest.v1+json',
             size: 1024,
           }));
-    await route.fulfill({ response: res, json: { ...body, metadata: { ...body.metadata, platforms } } });
-  });
-  await page.route(report, async (route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as { repositories: (Record<string, unknown> & { signatures: { id: number; platform?: string | null }[] })[] };
-    await route.fulfill({
-      response: res,
-      json: {
-        ...body,
-        repositories: body.repositories.map((r) => {
-          const own = r.signatures.find((e) => !e.platform) ?? r.signatures[0];
-          return { ...r, gate: gateView('pass', { anchors: [], passedBy: { kind: 'signature', signature: own?.id ?? null } }) };
-        }),
-      },
-    });
-  });
+    return { ...body, metadata: { ...body.metadata, platforms } };
+    }),
+  );
+  await page.route(report, (route) =>
+    amend<'SignatureVersionReport'>(route, (body) => ({
+      ...body,
+      repositories: body.repositories.map((r) => {
+        const own = r.signatures.find((e) => !e.platform) ?? r.signatures[0];
+        return { ...r, gate: gateView('pass', { anchors: [], passedBy: { kind: 'signature', signature: own?.id ?? null } }) };
+      }),
+    })),
+  );
   await page.reload();
   await expect(page.locator('main [data-testid="gate-platforms"]')).toBeVisible();
   yield '';
@@ -3617,31 +3598,26 @@ async function* gateImage(page: Page): AsyncGenerator<string> {
  */
 async function* gateImageRefused(page: Page): AsyncGenerator<string> {
   const report = `**/api/v1/packages/*/versions/${signedImage.tag}/signatures`;
-  const decided = (i: number): Record<string, unknown> =>
-    [
-      { decision: 'pass', reason: null, passedBy: { kind: 'signature', signature: 1 } },
-      { decision: 'refused', reason: 'untrusted', passedBy: null },
-      { decision: 'pending', reason: null, passedBy: null },
-      { decision: 'not_stored', reason: null, passedBy: null },
-    ][i % 4]!;
+  const decisions: Pick<Schema<'SignatureGatePlatform'>, 'decision' | 'reason' | 'passedBy'>[] = [
+    { decision: 'pass', reason: null, passedBy: { kind: 'signature', signature: 1 } },
+    { decision: 'refused', reason: 'untrusted', passedBy: null },
+    { decision: 'pending', reason: null, passedBy: null },
+    { decision: 'not_stored', reason: null, passedBy: null },
+  ];
+  const decided = (i: number) => decisions[i % decisions.length]!;
   const fallback = ['linux/amd64', 'linux/arm64', 'linux/arm/v7', 'linux/s390x'].map((platform, i) => ({
     platform,
     digest: `sha256:${String(i + 1).repeat(64)}`,
   }));
-  await page.route(report, async (route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as { repositories: Record<string, unknown>[] };
-    await route.fulfill({
-      response: res,
-      json: {
-        ...body,
-        repositories: body.repositories.map((r) => ({
-          ...r,
-          gate: gateView('refused', { platforms: fallback.map((p, i) => ({ ...p, ...decided(i) })) }),
-        })),
-      },
-    });
-  });
+  await page.route(report, (route) =>
+    amend<'SignatureVersionReport'>(route, (body) => ({
+      ...body,
+      repositories: body.repositories.map((r) => ({
+        ...r,
+        gate: gateView('refused', { platforms: fallback.map((p, i) => ({ ...p, ...decided(i) })) }),
+      })),
+    })),
+  );
   await page.reload();
   await expect(page.locator('main [data-testid="gate-platform-decisions"]')).toBeVisible();
   yield '';
@@ -3656,26 +3632,21 @@ async function* gateImageRefused(page: Page): AsyncGenerator<string> {
 async function* refusedFileWalk(page: Page): AsyncGenerator<string> {
   const item = `**/api/v1/projects/${mainProject}/repositories/${signedFile.repo}/items?**`;
   const report = `**/api/v1/projects/${mainProject}/repositories/${signedFile.repo}/signatures?**`;
-  await answerWith(page, item, (b) => ({ ...b, signatures: { ...(b['signatures'] as Record<string, unknown>), refused: true, refusedReason: 'not_chosen' } }));
+  await answerWith<'Item'>(page, item, (b) => ({ ...b, signatures: b.signatures && { ...b.signatures, refused: true, refusedReason: 'not_chosen' } }));
   await expect(page.locator('main [data-testid="signature-refused"]')).toBeVisible();
   yield '';
-  await page.route(report, async (route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as Record<string, unknown>;
-    await route.fulfill({
-      response: res,
-      json: {
-        ...body,
-        gate: gateView('refused', {
-          reason: 'not_chosen',
-          anchors: [
-            { ref: 'installation/build-server-key', title: 'Build server key', kind: 'public-key', scope: 'installation', removed: false },
-            { ref: 'installation/old-build-server', title: null, kind: null, scope: 'installation', removed: true },
-          ],
-        }),
-      },
-    });
-  });
+  await page.route(report, (route) =>
+    amend<'SignatureFileReport'>(route, (body) => ({
+      ...body,
+      gate: gateView('refused', {
+        reason: 'not_chosen',
+        anchors: [
+          { ref: 'installation/build-server-key', title: 'Build server key', kind: 'public-key', scope: 'installation', removed: false },
+          { ref: 'installation/old-build-server', title: null, kind: null, scope: 'installation', removed: true },
+        ],
+      }),
+    })),
+  );
   const { toggle } = sectionHeaded(page, 'Signatures');
   await toggle.click();
   await expect(page.locator('main [data-testid="gate-refused"]')).toBeVisible();
@@ -3693,7 +3664,7 @@ function digestOf(text: string): string {
 }
 
 /** Refused downloads of several reasons, long paths, one released (R-SIG-073), answered in the browser: the profile refuses nothing. */
-function refusalRows(): Record<string, unknown>[] {
+function refusalRows(): Schema<'SignatureRefusal'>[] {
   const at = (h: number): string => new Date(Date.now() - h * 3_600_000).toISOString();
   const row = (
     repository: string,
@@ -3701,11 +3672,11 @@ function refusalRows(): Record<string, unknown>[] {
     path: string,
     pkg: string | null,
     version: string | null,
-    reason: string,
+    reason: Schema<'SignatureRefusal'>['reason'],
     last: number,
     count: number,
-    release: Record<string, unknown> | null = null,
-  ): Record<string, unknown> => ({ repository, format, path, package: pkg, version, sha256: digestOf(path), reason, firstAt: at(last + 70), lastAt: at(last), count, release });
+    release: Schema<'SignatureRefusal'>['release'] = null,
+  ): Schema<'SignatureRefusal'> => ({ repository, format, path, package: pkg, version, sha256: digestOf(path), reason, firstAt: at(last + 70), lastAt: at(last), count, release });
   return [
     row(`${mainProject}/images`, 'oci', 'portal/api/_tags/1.4.0', 'portal/api', '1.4.0', 'untrusted', 0.2, 41),
     row(`${mainProject}/npm-vendor`, 'npm', 'chart-render-kit/-/chart-render-kit-3.5.0.tgz', 'chart-render-kit', '3.5.0', 'missing', 1, 1287),
@@ -3737,7 +3708,7 @@ function refusalRows(): Record<string, unknown>[] {
  * Releases of the gates as the API names them (Q-SIG-424): an image by its tag and manifest digest, packages by name and version, a file
  * by its path, one whose repository holds no stored file of it by its digest; the newest first.
  */
-function gateReleases(): Record<string, unknown>[] {
+function gateReleases(): Schema<'SignatureRelease'>[] {
   const ago = (hours: number): string => new Date(Date.now() - hours * 3_600_000).toISOString();
   return [
     {
@@ -3768,11 +3739,11 @@ function gateReleases(): Record<string, unknown>[] {
 async function* refusalsWalk(page: Page): AsyncGenerator<string> {
   const list = '**/api/v1/signatures/refusals?**';
   const releases = '**/api/v1/signatures/releases?**';
-  await page.route(list, (route) => route.fulfill({ json: { items: refusalRows(), nextCursor: null } }));
+  await page.route(list, (route) => answer<'SignatureRefusalPage'>(route, { items: refusalRows(), nextCursor: null }));
   // The installation's list (Q-SIG-424); filtered by a signer, the first two.
   await page.route(releases, (route) => {
     const signer = new URL(route.request().url()).searchParams.get('signer');
-    route.fulfill({ json: { items: signer ? gateReleases().slice(0, 2) : gateReleases(), nextCursor: null } });
+    return answer<'SignatureReleasePage'>(route, { items: signer ? gateReleases().slice(0, 2) : gateReleases(), nextCursor: null });
   });
   await page.reload();
   await expect(page.locator('main [data-testid="signature-refusals"] tbody tr').first()).toBeVisible();
@@ -3807,10 +3778,10 @@ async function* refusalsWalk(page: Page): AsyncGenerator<string> {
  */
 async function* gateSetup(page: Page): AsyncGenerator<string> {
   const doc = `**/api/v1/projects/${mainProject}/repositories/${gateRepo}`;
-  await answerWith(page, doc, (b) =>
+  await answerWith<'RepositoryRead'>(page, doc, (b) =>
     'addresses' in b
       ? { ...b, signatureGate: true }
-      : { ...b, signatures: { ...(b['signatures'] as Record<string, unknown>), onlyVerified: true, anchors: chosenAnchors.slice(0, 3) } },
+      : { ...b, signatures: { fetch: b.signatures?.fetch ?? true, onlyVerified: true, anchors: chosenAnchors.slice(0, 3) } },
   );
   await expect(page.locator('main [data-testid="setup-gate"]')).toBeVisible();
   yield '';
@@ -3831,7 +3802,7 @@ export const KEEP_OPEN = 'quader-renders.keep-open';
  */
 async function* disabledFile(page: Page): AsyncGenerator<string> {
   const doc = `**/api/v1/projects/${mainProject}/repositories/assets`;
-  await answerWith(page, doc, (b) => ({ ...b, disabled: true }));
+  await answerWith<'Repository'>(page, doc, (b) => ({ ...b, disabled: true }));
   await expect(page.locator('main quader-repository-file')).toBeVisible();
   yield '';
   await page.unroute(doc);
@@ -3844,9 +3815,9 @@ async function* disabledFile(page: Page): AsyncGenerator<string> {
  */
 async function* disabledVersion(page: Page): AsyncGenerator<string> {
   const details = '**/api/v1/packages/*/versions/1.1.0';
-  await answerWith(page, details, (b) => ({
+  await answerWith<'PackageVersion'>(page, details, (b) => ({
     ...b,
-    repositories: (b['repositories'] as Record<string, unknown>[]).map((r) => ({ ...r, available: false })),
+    repositories: b.repositories.map((r) => ({ ...r, available: false })),
   }));
   await expect(page.locator('main [data-testid="install-disabled"]')).toBeVisible();
   await expect(page.locator('main quader-install-command')).toHaveCount(0);
@@ -3866,9 +3837,9 @@ async function* disabledVersion(page: Page): AsyncGenerator<string> {
  */
 async function* blockedVersion(page: Page): AsyncGenerator<string> {
   const report = `**/api/v1/packages/*/versions/${gradedPackage.version}/vulnerabilities`;
-  await answerWith(page, report, (b) => ({
+  await answerWith<'VulnerabilityVersionReport'>(page, report, (b) => ({
     ...b,
-    repositories: (b['repositories'] as Record<string, unknown>[]).map((r) => ({ ...r, blocked: true, blockReason: 'triage' })),
+    repositories: b.repositories.map((r) => ({ ...r, blocked: true, blockReason: 'triage' })),
   }));
   await expect(page.locator('main [data-testid="install-blocked"]')).toBeVisible();
   yield '';
@@ -3883,24 +3854,19 @@ async function* blockedVersion(page: Page): AsyncGenerator<string> {
  */
 async function* listUnavailable(page: Page): AsyncGenerator<string> {
   const list = (url: URL): boolean => url.pathname === '/api/v1/repositories';
-  const answer = async (status: number, code: string, detail: string, title: string): Promise<void> => {
+  const refuse = async (status: number, code: string, detail: string, title: string): Promise<void> => {
     await page.unroute(list);
     await page.route(list, (route) =>
       route.request().method() === 'GET'
-        ? route.fulfill({
-            status,
-            headers: { 'X-Request-Id': '7f3c9a1e5b2d48c6a0e4f1b9d8c27a65' },
-            contentType: 'application/problem+json',
-            body: JSON.stringify({ type: 'about:blank', title, status, code, detail }),
-          })
+        ? problem(route, { type: 'about:blank', title, status, code, detail }, { headers: { 'X-Request-Id': '7f3c9a1e5b2d48c6a0e4f1b9d8c27a65' } })
         : route.fallback(),
     );
     await page.reload();
   };
-  await answer(503, 'database_unavailable', 'The database is not reachable.', 'Service Unavailable');
+  await refuse(503, 'database_unavailable', 'The database is not reachable.', 'Service Unavailable');
   await expect(page.locator('main quader-error-notice button', { hasText: 'Retry' })).toBeVisible();
   yield '';
-  await answer(
+  await refuse(
     500,
     'upstream_index_inconsistent',
     'The repository index of web-frontend/npm-internal lists a version whose metadata the store does not hold; the next reconciliation pass repairs it.',
@@ -3908,7 +3874,7 @@ async function* listUnavailable(page: Page): AsyncGenerator<string> {
   );
   await expect(page.locator('main quader-error-notice .request')).toBeVisible();
   yield 'unknown-code';
-  await answer(403, 'forbidden', 'missing repositories:read', 'Forbidden');
+  await refuse(403, 'forbidden', 'missing repositories:read', 'Forbidden');
   await expect(page.locator('main quader-error-notice', { hasText: 'You do not have the permission for this.' })).toBeVisible();
   yield 'forbidden';
   await page.unroute(list);
@@ -3929,39 +3895,36 @@ const unavailableNotice = [
  */
 async function* imageNotChecked(page: Page): AsyncGenerator<string> {
   const report = (url: URL): boolean => url.pathname.endsWith('/versions/1.4.0/vulnerabilities');
-  const answer = (missingData: string, state: string, errorCode?: string) => (route: Route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        packageId: 'render',
-        version: '1.4.0',
-        repositories: [
-          {
-            repository: `${mainProject}/images`,
-            evaluation: state === 'failed' ? 'scan_failed' : 'pending_scan',
-            blocked: true,
-            blockReason: 'missing_data',
-            missingData,
-            findings: [],
-            grade: {
-              grade: 'N/A', open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, fixable: 0, checkedAt: null,
-              evaluation: state === 'failed' ? 'scan_failed' : 'pending_scan', repository: `${mainProject}/images`,
-            },
-            images: [
-              { digest: `sha256:${'a1'.repeat(32)}`, platform: 'linux/amd64', state, ...(errorCode ? { errorCode } : {}), scannedAt: null },
-              { digest: `sha256:${'b2'.repeat(32)}`, platform: 'linux/arm64', state: 'pending', scannedAt: null },
-            ],
+  const reportOf = (missingData: Schema<'VulnerabilityVersionReport'>['repositories'][number]['missingData'], state: 'pending' | 'failed', errorCode?: string) => (route: Route) =>
+    answer<'VulnerabilityVersionReport'>(route, {
+      packageId: 'render',
+      version: '1.4.0',
+      repositories: [
+        {
+          repository: `${mainProject}/images`,
+          evaluation: state === 'failed' ? 'scan_failed' : 'pending_scan',
+          blocked: true,
+          blockReason: 'missing_data',
+          missingData,
+          findings: [],
+          grade: {
+            grade: 'N/A', open: { critical: 0, high: 0, medium: 0, low: 0, none: 0, unknown: 0 }, fixable: 0, checkedAt: null,
+            evaluation: state === 'failed' ? 'scan_failed' : 'pending_scan', repository: `${mainProject}/images`,
+            state: state === 'failed' ? 'over_limits' : 'queued', stateSince: state === 'failed' ? null : new Date(Date.now() - 13 * 60_000).toISOString(), stateCode: errorCode ?? null,
           },
-        ],
-      }),
+          images: [
+            { digest: `sha256:${'a1'.repeat(32)}`, platform: 'linux/amd64', state, ...(errorCode ? { errorCode } : {}), scannedAt: null },
+            { digest: `sha256:${'b2'.repeat(32)}`, platform: 'linux/arm64', state: 'pending', scannedAt: null },
+          ],
+        },
+      ],
     });
   for (const [missingData, state, errorCode, name] of [
     ['image_not_scanned', 'pending', undefined, 'not-scanned'],
     ['image_over_limits', 'failed', 'image_too_large', 'over-limits'],
   ] as const) {
     await page.unroute(report);
-    await page.route(report, answer(missingData, state, errorCode));
+    await page.route(report, reportOf(missingData, state, errorCode));
     await page.reload();
     await expect(page.locator('quader-package-vulnerabilities .banner-warning')).toBeVisible();
     yield name;
@@ -4000,7 +3963,7 @@ async function* imageDetailsOpened(page: Page): AsyncGenerator<string> {
  * and the labels' facts, and the opened platform says to whom they are shown.
  */
 async function* imageConfigHidden(page: Page): AsyncGenerator<string> {
-  await answerWith(page, `**/versions/${factsImages.tags[0]}`, (b) => {
+  await answerWith<'PackageVersion'>(page, `**/versions/${factsImages.tags[0]}`, (b) => {
     const md = { ...(b['metadata'] as Record<string, unknown>) };
     delete md['configs'];
     delete md['labeled'];
@@ -4027,10 +3990,10 @@ async function* vulnerabilitiesTab(page: Page): AsyncGenerator<string> {
  */
 async function* staleAdvisories(page: Page): AsyncGenerator<string> {
   const summary = '**/api/v1/vulnerabilities/summary?**';
-  await answerWith(page, summary, (b) => ({
+  await answerWith<'VulnerabilitySummary'>(page, summary, (b) => ({
     ...b,
     coverage: {
-      ...(b['coverage'] as Record<string, number>),
+      ...b.coverage,
       pendingDatabase: 1,
       // Why the repositories are not covered (Q-UI-1870): three reasons, the plural and the singular. The repository's own switch names
       // it, a link to its settings for the administrator and plain text for the plain user; the installation's reason links to the
@@ -4073,32 +4036,31 @@ async function* auditEvent(page: Page): AsyncGenerator<string> {
   // The list carries the events the panel shows: its first event becomes the long one.
   // The log reads its rows (R-OPS-055); the two rows replaced are single events.
   const list = (url: URL): boolean => url.pathname === '/api/v1/audit/rows';
-  await page.route(list, async (route) => {
-    const res = await route.fetch();
-    type Event = Record<string, unknown> & { actor: Record<string, unknown> };
-    const body = (await res.json()) as { items: { event: Event; group: unknown }[] };
-    const [first, second] = body.items.map((r) => r.event);
-    // The import of advisory data as the job ui-layout met it among the seed's events: an actor without a name, only its identifier,
-    // and a target that is a kind and an identifier (vulnerability_source, osv:npm); the log fell to blocks at 1,440 and 1,024 px.
-    const nameless = second && {
-      ...second,
-      action: 'vulnerability.source.imported',
-      repository: null,
-      path: null,
-      project: null,
-      resource: { type: 'vulnerability_source', id: 'osv:npm', name: null },
-      actor: { ...second.actor, name: null, id: '01a208c6-2bda-776d-a125-d83c6b9ca7ac', type: 'service_account', tokenId: null, authMethod: null },
-    };
-    const long = first && {
-      ...first,
-      action: 'storage.object_lock.retention_extended',
-      repository: `${longProject}/signed-release-artifacts`,
-      path: 'releases/2026/11/customer-portal-installer-with-a-long-name-for-the-windows-build-agents.exe',
-      actor: { ...first.actor, type: 'user', authMethod: 'bearer' },
-    };
-    const rows = long && nameless ? [{ event: long, group: null }, { event: nameless, group: null }, ...body.items.slice(2)] : body.items;
-    await route.fulfill({ response: res, json: { ...body, items: rows } });
-  });
+  await page.route(list, (route) =>
+    amend<'AuditRowList'>(route, (body) => {
+      const [first, second] = body.items.map((r) => r.event);
+      // The import of advisory data as the job ui-layout met it among the seed's events: an actor without a name, only its identifier,
+      // and a target that is a kind and an identifier (vulnerability_source, osv:npm); the log fell to blocks at 1,440 and 1,024 px.
+      const nameless = second && {
+        ...second,
+        action: 'vulnerability.source.imported',
+        repository: null,
+        path: null,
+        project: null,
+        resource: { type: 'vulnerability_source', id: 'osv:npm', name: null },
+        actor: { ...second.actor, name: null, id: '01a208c6-2bda-776d-a125-d83c6b9ca7ac', type: 'service_account', tokenId: null, authMethod: null },
+      };
+      const long = first && {
+        ...first,
+        action: 'storage.object_lock.retention_extended',
+        repository: `${longProject}/signed-release-artifacts`,
+        path: 'releases/2026/11/customer-portal-installer-with-a-long-name-for-the-windows-build-agents.exe',
+        actor: { ...first.actor, type: 'user', authMethod: 'bearer' },
+      };
+      const rows = long && nameless ? [{ event: long, group: null }, { event: nameless, group: null }, ...body.items.slice(2)] : body.items;
+      return { ...body, items: rows };
+    }),
+  );
   // The log anew, without the event of the address: the first row opens the long one.
   await page.goto('/ui/admin/audit');
   await page.locator('main table.data tbody td a.details-link').first().click();

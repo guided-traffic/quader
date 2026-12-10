@@ -1,4 +1,6 @@
 import { Page, Route, expect, request } from '@playwright/test';
+import type { BastionProject, BastionState, PublicRepository } from '../../src/bastion/data/answers';
+import { amendAs, answerAs, problem } from './answer';
 import { publicGradedPackage, publicMalwarePackage, publicReadmePackage, runtimePublicPackage } from './advisories';
 import { markedNewest, markedVersion } from './malware-marks';
 import { bastionGradeDetails } from './grade-details';
@@ -70,11 +72,7 @@ async function* searchVersion(page: Page): AsyncGenerator<string> {
 /** The state answered as the Bastion answers it, with the fields a walk sets: a band above an old page. */
 async function* stale(page: Page): AsyncGenerator<string> {
   const at = new Date(Date.now() - 3 * 3_600_000).toISOString();
-  await page.route('**/ui/data/v1/state', async (route: Route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as Record<string, unknown>;
-    await route.fulfill({ response: res, body: JSON.stringify({ ...body, confirmedAt: at, stale: true }) });
-  });
+  await page.route('**/ui/data/v1/state', (route: Route) => amendAs<BastionState>(route, { confirmedAt: at, stale: true }));
   await page.reload();
   await expect(page.locator('.stale-band')).toBeVisible();
   yield '';
@@ -83,17 +81,13 @@ async function* stale(page: Page): AsyncGenerator<string> {
 /** A replica without a catalogue: the state answers 503 not_ready, as the Bastion's own problem (R-BAS-117), and the page says so. */
 async function* notReady(page: Page): AsyncGenerator<string> {
   await page.route('**/ui/data/v1/state', (route: Route) =>
-    route.fulfill({
+    problem(route, {
+      type: 'about:blank',
+      title: 'Service Unavailable',
       status: 503,
-      headers: { 'Retry-After': '30', 'Content-Type': 'application/problem+json' },
-      body: JSON.stringify({
-        type: 'about:blank',
-        title: 'Service Unavailable',
-        status: 503,
-        detail: 'This page is not available right now. Try again in a few minutes.',
-        code: 'not_ready',
-      }),
-    }),
+      detail: 'This page is not available right now. Try again in a few minutes.',
+      code: 'not_ready',
+    }, { headers: { 'Retry-After': '30' } }),
   );
   await page.reload();
   await expect(page.locator('main .not-ready')).toBeVisible();
@@ -107,11 +101,7 @@ async function* notReady(page: Page): AsyncGenerator<string> {
  */
 async function* isoTime(page: Page): AsyncGenerator<string> {
   const at = new Date(Date.now() - 3 * 3_600_000).toISOString();
-  await page.route('**/ui/data/v1/state', async (route: Route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as Record<string, unknown>;
-    await route.fulfill({ response: res, body: JSON.stringify({ ...body, confirmedAt: at, stale: true, timeFormat: 'iso' }) });
-  });
+  await page.route('**/ui/data/v1/state', (route: Route) => amendAs<BastionState>(route, { confirmedAt: at, stale: true, timeFormat: 'iso' }));
   await page.reload();
   await expect(page.locator('.stale-band')).toContainText(/\d{4}-\d{2}-\d{2}/);
   yield '';
@@ -128,7 +118,7 @@ const notReadyAnswer = [{ match: /^GET \/ui\/data\/v1\/state answered 503$/, why
 /** A Bastion that shows no project yet (W-41: every Bastion serves nothing until its projects are allowed): the start says so. */
 async function* emptyStart(page: Page): AsyncGenerator<string> {
   await page.route('**/ui/data/v1/projects', (route: Route) =>
-    route.fulfill({ status: 200, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: [] }) }),
+    answerAs<{ items: BastionProject[] }>(route, { items: [] }),
   );
   await page.reload();
   await expect(page.locator('main quader-data-table quader-empty-state')).toBeVisible();
@@ -195,17 +185,10 @@ async function* clamavDatabases(page: Page): AsyncGenerator<string> {
  */
 function hidden(next?: (page: Page) => AsyncGenerator<string>): (page: Page) => AsyncGenerator<string> {
   return async function* (page: Page): AsyncGenerator<string> {
-    await page.route('**/ui/data/v1/state', async (route: Route) => {
-      const res = await route.fetch();
-      const body = (await res.json()) as Record<string, unknown>;
-      await route.fulfill({ response: res, body: JSON.stringify({ ...body, hideRepositories: true }) });
-    });
-    await page.route(/\/ui\/data\/v1\/repositories\/[^/]+\/[^/?]+$/, async (route: Route) => {
-      const res = await route.fetch();
-      if (!res.ok()) return route.fulfill({ response: res });
-      const body = (await res.json()) as { name: string; format: string };
-      await route.fulfill({ response: res, body: JSON.stringify({ name: body.name, format: body.format }) });
-    });
+    await page.route('**/ui/data/v1/state', (route: Route) => amendAs<BastionState>(route, { hideRepositories: true }));
+    await page.route(/\/ui\/data\/v1\/repositories\/[^/]+\/[^/?]+$/, (route: Route) =>
+      amendAs<PublicRepository>(route, (body) => ({ name: body.name, format: body.format })),
+    );
     await page.reload();
     await expect(page.locator('main h1').first()).toBeVisible();
     if (next) {

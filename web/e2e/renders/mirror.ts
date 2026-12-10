@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Page, expect } from '@playwright/test';
+import { Schema, Schemas, answer, read } from './answer';
 import { longDebKey, otherProject, remoteCache } from './seed';
 
 /**
@@ -110,23 +111,21 @@ export async function* mirrorFilled(page: Page): AsyncGenerator<string> {
   const ref = `${otherProject}/${key}`;
   const pass = passRows[format];
   const source = `${otherProject}/${pass.template}`;
-  const read = async (url: string): Promise<Record<string, unknown>> => {
+  const readOk = async <K extends keyof Schemas>(url: string): Promise<Schemas[K]> => {
     const res = await page.request.get(url);
     expect(res.ok(), `${url}: ${res.status()}`).toBe(true);
-    return (await res.json()) as Record<string, unknown>;
+    return read<K>(res);
   };
   // The server's own row and version of the format, with the grade it answers for them where the installation scans. An image's version
   // is read as the opened item reads it, one entry per manifest (`group=content`, Q-API-432), so its entry carries the members of that
   // form (`aliases`, `aliasesMore`) as the server writes them.
-  const sourceRow = ((await read(`/api/v1/packages?repository=${encodeURIComponent(source)}&format=${format}&include=vulnerabilities`))['items'] as Record<string, unknown>[])[0]!;
+  const sourceRow = (await readOk<'PackageList'>(`/api/v1/packages?repository=${encodeURIComponent(source)}&format=${format}&include=vulnerabilities`)).items[0]!;
   const grouped = format === 'oci' ? '&sort=-version&group=content' : '';
   const sourceVersion = (
-    (await read(`/api/v1/packages/${encodeURIComponent(sourceRow['id'] as string)}/versions?repository=${encodeURIComponent(source)}&include=digest${grouped}`))[
-      'items'
-    ] as Record<string, unknown>[]
-  )[0]!;
-  const sourceGrade = sourceRow['vulnerabilityGrade'] as Record<string, unknown> | undefined;
-  const grade = sourceGrade === undefined ? undefined : { ...sourceGrade, repository: ref };
+    await readOk<'PackageVersionList'>(`/api/v1/packages/${encodeURIComponent(sourceRow.id)}/versions?repository=${encodeURIComponent(source)}&include=digest${grouped}`)
+  ).items[0]!;
+  const sourceGrade = sourceRow.vulnerabilityGrade;
+  const grade = sourceGrade && { ...sourceGrade, repository: ref };
   // The pass ended two hours ago; it stored the versions of a row a few seconds apart.
   const passEnd = Date.now() - 2 * 3_600_000;
   const at = (secondsBefore: number): string => new Date(passEnd - secondsBefore * 1000).toISOString();
@@ -137,7 +136,7 @@ export async function* mirrorFilled(page: Page): AsyncGenerator<string> {
    * The page an opened row asks for: with `group=content` one entry per image with its other tags as `aliases`; without it every tag its
    * own entry, the tags that are versions first and the others after them, as the plain list answers (R-API-029).
    */
-  const versionsOf = (row: PassRow, r: number, limit: number, byContent: boolean) => {
+  const versionsOf = (row: PassRow, r: number, limit: number, byContent: boolean): Schema<'PackageVersionList'>['items'] => {
     const entries: (PassVersion & { readonly lead: string })[] = byContent
       ? row.versions.map((v) => ({ ...v, lead: v.version }))
       : [
@@ -159,7 +158,7 @@ export async function* mirrorFilled(page: Page): AsyncGenerator<string> {
     }));
   };
   const { vulnerabilityGrade: _grade, ...rowShape } = sourceRow;
-  const rowOf = (row: PassRow, r: number, withGrade: boolean): Record<string, unknown> => ({
+  const rowOf = (row: PassRow, r: number, withGrade: boolean): Schema<'PackageList'>['items'][number] => ({
     ...rowShape,
     id: idOf(row),
     format,
@@ -180,7 +179,7 @@ export async function* mirrorFilled(page: Page): AsyncGenerator<string> {
     if (!url.searchParams.getAll('repository').includes(ref)) return route.fallback();
     const withGrade = url.searchParams.getAll('include').includes('vulnerabilities');
     const items = pass.rows.map((row, r) => rowOf(row, r, withGrade));
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items, nextCursor: null }) });
+    return answer<'PackageList'>(route, { items, nextCursor: null });
   });
   for (const [r, row] of pass.rows.entries()) {
     const id = idOf(row);
@@ -190,20 +189,12 @@ export async function* mirrorFilled(page: Page): AsyncGenerator<string> {
       const limit = Number(query.get('limit') ?? VERSIONS_PAGE);
       const byContent = query.get('group') === 'content';
       const shown = byContent ? row.versions.length : row.versions.reduce((n, v) => n + 1 + (v.aliases?.length ?? 0), 0);
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ items: versionsOf(row, r, limit, byContent), nextCursor: row.count > Math.min(limit, shown) ? 'next' : null }),
-      });
+      return answer<'PackageVersionList'>(route, { items: versionsOf(row, r, limit, byContent), nextCursor: row.count > Math.min(limit, shown) ? 'next' : null });
     });
     await page.route((url) => url.pathname === `/api/v1/packages/${id}/vulnerabilities`, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          packageId: idOf(row),
-          versions: grade ? row.versions.flatMap((v) => [v.version, ...(v.aliases ?? [])]).map((version) => ({ version, grade })) : [],
-        }),
+      answer<'VulnerabilityPackageReport'>(route, {
+        packageId: idOf(row),
+        versions: grade ? row.versions.flatMap((v) => [v.version, ...(v.aliases ?? [])]).map((version) => ({ version, grade })) : [],
       }),
     );
   }

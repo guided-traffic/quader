@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { problem } from './answer';
 import { Api, ansiblePackage, expectStatus, mainProject, npmPackage, otherProject } from './seed';
 
 /*
@@ -120,7 +121,7 @@ export async function* versionProperties(page: Page): AsyncGenerator<string> {
 export async function* virtualProperties(page: Page): AsyncGenerator<string> {
   const holder = `**/api/v1/projects/${mainProject}/repositories/npm-internal/properties?**`;
   await page.route(holder, (r) =>
-    r.fulfill({ status: 404, contentType: 'application/problem+json', json: { type: 'about:blank', status: 404, code: 'not_found', detail: 'The item does not exist.' } }),
+    problem(r, { type: 'about:blank', title: 'Not Found', status: 404, code: 'not_found', detail: 'The item does not exist.' }),
   );
   await page.reload();
   await expect(page.locator('main [data-testid="props-from"]')).toBeVisible();

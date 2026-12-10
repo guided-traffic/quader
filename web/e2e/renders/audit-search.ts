@@ -1,4 +1,5 @@
-import { Page, Route, expect } from '@playwright/test';
+import { Page, expect } from '@playwright/test';
+import { Schema, answer as respond } from './answer';
 
 /*
  * The audit log's search and strip (api-and-ui.md R-UI-037, the owner's review of 2026-12-04), answered in the browser: a month of a
@@ -7,7 +8,7 @@ import { Page, Route, expect } from '@playwright/test';
  * repository are answered here; the rest of the page is the profile's own.
  */
 
-type Json = Record<string, unknown>;
+type Event = Schema<'AuditEvent'>;
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -19,9 +20,9 @@ const ROWS = 20;
 const TOKEN_CI ='0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0b31';
 const TOKEN_PRIYA = '0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0b11';
 const TOKEN_SAM = '0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0b21';
-const priya = { type: 'user', id: '0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0a11', name: 'priya', tokenId: TOKEN_PRIYA, authMethod: 'bearer' };
-const sam = { type: 'user', id: '0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0a21', name: 'sam', tokenId: TOKEN_SAM, authMethod: 'bearer' };
-const ci = { type: 'ci', id: '0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0a31', name: 'ci:gitlab-internal/platform-release', tokenId: TOKEN_CI, authMethod: 'bearer' };
+const priya = { type: 'user', id: '0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0a11', name: 'priya', tokenId: TOKEN_PRIYA, authMethod: 'bearer' } satisfies Schema<'AuditActor'>;
+const sam = { type: 'user', id: '0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0a21', name: 'sam', tokenId: TOKEN_SAM, authMethod: 'bearer' } satisfies Schema<'AuditActor'>;
+const ci = { type: 'ci', id: '0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0a31', name: 'ci:gitlab-internal/platform-release', tokenId: TOKEN_CI, authMethod: 'bearer' } satisfies Schema<'AuditActor'>;
 
 /** The bits of an IPv4 or IPv6 address, most significant first; null for anything else. */
 function bits(address: string): string | null {
@@ -46,7 +47,7 @@ function within(address: string | null, network: string): boolean {
 }
 
 let seq = 0;
-function event(at: number, action: string, actor: Json, ip: string, over: Json = {}): Json {
+function event(at: number, action: string, actor: Schema<'AuditActor'>, ip: string, over: Partial<Event> = {}): Event {
   seq++;
   return {
     id: `01a21b${String(seq).padStart(6, '0').slice(-6)}-0000-7000-8000-${String(seq).padStart(12, '0')}`,
@@ -73,9 +74,9 @@ function event(at: number, action: string, actor: Json, ip: string, over: Json =
  * ago from a build host of 10.40.0.0/24 and little else; the CI identity pulls the release tools every hour from 10.40.0.12 with its
  * token; a few sign-ins come from IPv6.
  */
-function month(now: number): Json[] {
+function month(now: number): Event[] {
   seq = 0;
-  const out: Json[] = [];
+  const out: Event[] = [];
   for (let d = 0; d < 30; d++) {
     const day = now - d * DAY;
     if (new Date(day).getUTCDay() % 6 === 0) continue;
@@ -117,11 +118,11 @@ function month(now: number): Json[] {
       }),
     );
   }
-  return out.sort((a, b) => String(b['occurredAt']).localeCompare(String(a['occurredAt'])));
+  return out.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 }
 
 /** The CI identity's last pull as the server groups it: one row of six items, as in the owner's screenshot. */
-function ciPull(now: number): Json {
+function ciPull(now: number): Schema<'AuditRow'> {
   const at = now - 25 * 1000;
   const e = event(at, 'artifact.downloaded', ci, '10.40.0.12', {
     repository: 'web-frontend/images',
@@ -148,27 +149,27 @@ function ciPull(now: number): Json {
 }
 
 /** The events of a question: the filters of the address that the walk sets. */
-function chosen(events: readonly Json[], q: URLSearchParams): Json[] {
+function chosen(events: readonly Event[], q: URLSearchParams): Event[] {
   const from = q.get('from') ?? '';
   const to = q.get('to') ?? '￿';
   const actor = q.get('actor');
   const token = q.get('token');
   const address = q.get('address');
   return events.filter((e) => {
-    const a = e['actor'] as Json;
-    const at = String(e['occurredAt']);
+    const a = e.actor;
+    const at = e.occurredAt;
     return (
       at >= from &&
       at < to &&
-      (!actor || a['name'] === actor || a['id'] === actor) &&
-      (!token || a['tokenId'] === token) &&
-      (!address || within(String((e['source'] as Json)['ip'] ?? ''), address))
+      (!actor || a.name === actor || a.id === actor) &&
+      (!token || a.tokenId === token) &&
+      (!address || within(e.source.ip ?? '', address))
     );
   });
 }
 
 /** The counts of a question in the server's cells: the shortest of the ladder that cuts the range into at most 52, counted back from `to`. */
-function timeline(events: readonly Json[], q: URLSearchParams): Json {
+function timeline(events: readonly Event[], q: URLSearchParams): Schema<'AuditTimeline'> {
   const to = Date.parse(q.get('to') ?? new Date().toISOString());
   const from = Date.parse(q.get('from') ?? new Date(to - DAY).toISOString());
   const ladder = [60, 300, 900, 3_600, 21_600, 86_400, 259_200, 604_800, 2_592_000];
@@ -178,33 +179,49 @@ function timeline(events: readonly Json[], q: URLSearchParams): Json {
   const first = to - n * cell * 1000;
   const cells = Array.from({ length: n }, (_, i) => ({ start: new Date(first + i * cell * 1000).toISOString(), events: 0 }));
   for (const e of chosen(events, q)) {
-    const i = Math.floor((Date.parse(String(e['occurredAt'])) - first) / (cell * 1000));
+    const i = Math.floor((Date.parse(e.occurredAt) - first) / (cell * 1000));
     if (i >= 0 && i < n) cells[i]!.events++;
   }
   return { from: new Date(from).toISOString(), to: new Date(to).toISOString(), cellSeconds: cell, cells };
 }
 
-const json = (route: Route, body: unknown): Promise<void> =>
-  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+/** The tokens of the walk as the search finds them. */
+const TOKENS: readonly Schema<'TokenSuggestion'>[] = [
+  { id: TOKEN_PRIYA, type: 'pat', description: 'publish from laptop', hint: 'qdr_pat_7Hq2', owner: { kind: 'user', name: 'priya' }, technicalToken: null, state: 'active' },
+  { id: TOKEN_SAM, type: 'pat', description: 'release pipeline (old)', hint: 'qdr_pat_k9Pz', owner: { kind: 'user', name: 'sam' }, technicalToken: null, state: 'revoked' },
+  { id: TOKEN_CI, type: 'sat', description: 'release pipeline', hint: 'qdr_sat_3mQx', owner: { kind: 'service_account', name: 'platform/release-bot' }, technicalToken: 'pull', state: 'active' },
+];
 
 /** The search's matches: two people, a service account, the tokens of the walk. */
-function suggestions(q: string): Json {
+function suggestions(q: string): Schema<'SearchSuggestions'> {
   const t = q.toLowerCase();
   const has = (...texts: string[]): boolean => texts.some((s) => s.toLowerCase().includes(t));
-  const users = [
+  const users: Schema<'UserSuggestion'>[] = [
     { id: priya.id, username: 'priya', displayName: 'Priya Raman', disabled: false, avatarUrl: null, origin: 'jit' },
     { id: sam.id, username: 'sam', displayName: 'Sam Okafor', disabled: false, avatarUrl: null, origin: 'jit' },
-  ].filter((u) => has(u.username, u.displayName));
-  const tokens = [
-    { id: TOKEN_PRIYA, type: 'pat', description: 'publish from laptop', hint: 'qdr_pat_7Hq2', owner: { kind: 'user', name: 'priya' }, technicalToken: null, state: 'active' },
-    { id: TOKEN_SAM, type: 'pat', description: 'release pipeline (old)', hint: 'qdr_pat_k9Pz', owner: { kind: 'user', name: 'sam' }, technicalToken: null, state: 'revoked' },
-    { id: TOKEN_CI, type: 'sat', description: 'release pipeline', hint: 'qdr_sat_3mQx', owner: { kind: 'service_account', name: 'platform/release-bot' }, technicalToken: 'pull', state: 'active' },
-  ].filter((k) => has(k.description, k.hint, k.owner.name));
-  const accounts = [{ name: 'platform/release-bot', description: 'Pulls the release tools', project: 'platform' }].filter((a) => has(a.name));
+  ];
+  const accounts: Schema<'ServiceAccountSuggestion'>[] = [{ name: 'platform/release-bot', description: 'Pulls the release tools', project: 'platform' }];
   return {
-    users: { items: users, more: false },
-    serviceAccounts: { items: accounts, more: false },
-    tokens: { items: tokens, more: false },
+    users: { items: users.filter((u) => has(u.username, u.displayName ?? '')), more: false },
+    serviceAccounts: { items: accounts.filter((a) => has(a.name)), more: false },
+    tokens: { items: TOKENS.filter((k) => has(k.description, k.hint, k.owner.name)), more: false },
+  };
+}
+
+/** A repository of the list the screen reads its packages' formats from. */
+function listed(project: string, key: string, format: string): Schema<'RepositorySummary'> {
+  return {
+    project,
+    key,
+    class: 'local',
+    format,
+    description: '',
+    visibility: { artifacts: 'private', wiki: 'private' },
+    bastions: [],
+    addresses: [],
+    disabled: false,
+    lastActivityAt: null,
+    logicalBytes: 0,
   };
 }
 
@@ -223,27 +240,38 @@ async function answer(page: Page): Promise<() => Promise<void>> {
   // layout checks of each such picture took 6 s (the timeout of run 47509819494).
   await page.route(rows, (route) => {
     const q = new URL(route.request().url()).searchParams;
-    const list = chosen(events, q).slice(0, ROWS).map((event) => ({ event, group: null }));
-    const withPull = chosen([pull['event'] as Json], q).length > 0 ? [pull, ...list] : list;
-    return json(route, { items: withPull, nextCursor: null });
+    const list: Schema<'AuditRow'>[] = chosen(events, q).slice(0, ROWS).map((event) => ({ event, group: null }));
+    const withPull = chosen([pull.event], q).length > 0 ? [pull, ...list] : list;
+    return respond<'AuditRowList'>(route, { items: withPull, nextCursor: null });
   });
-  await page.route(counts, (route) => json(route, timeline(events, new URL(route.request().url()).searchParams)));
-  await page.route(suggest, (route) => json(route, suggestions(new URL(route.request().url()).searchParams.get('q') ?? '')));
+  await page.route(counts, (route) => respond<'AuditTimeline'>(route, timeline(events, new URL(route.request().url()).searchParams)));
+  await page.route(suggest, (route) => respond<'SearchSuggestions'>(route, suggestions(new URL(route.request().url()).searchParams.get('q') ?? '')));
+  // A token the row names, as its page reads it: the members a suggestion does not carry are those of a token never used.
   await page.route(token, (route) => {
     const id = new URL(route.request().url()).pathname.split('/').at(-1);
-    const all = suggestions('')['tokens'] as { items: Json[] };
-    const found = all.items.find((k) => k['id'] === id);
-    return json(route, { ...found, scope: { inherit: true, admin: false, repositories: [], system: [] }, createdAt: new Date(now - 90 * DAY).toISOString() });
+    const { technicalToken, ...found } = TOKENS.find((k) => k.id === id) ?? TOKENS[0]!;
+    return respond<'Token'>(route, {
+      ...found,
+      scope: { inherit: true, admin: false, repositories: [], system: [] },
+      unknownEndpoints: [],
+      createdAt: new Date(now - 90 * DAY).toISOString(),
+      createdBy: null,
+      createdVia: 'api',
+      expiresAt: null,
+      lastUsedAt: null,
+      lastUsedAddr: null,
+      revokedAt: null,
+      revokedBy: null,
+      revocationReason: null,
+      rotatedFrom: null,
+      selfRotatable: false,
+      ciContext: null,
+      technicalToken: technicalToken === null ? null : { id: '0192f0b1-2c3d-7e4f-8a5b-6c7d8e9f0c31', name: technicalToken },
+    });
   });
   // The repositories the screen reads its packages' formats from, in one list.
   await page.route(repository, (route) =>
-    json(route, {
-      items: [
-        { project: 'web-frontend', key: 'images', class: 'local', format: 'oci', description: '' },
-        { project: 'web', key: 'npm-local', class: 'local', format: 'npm', description: '' },
-      ],
-      nextCursor: null,
-    }),
+    respond<'RepositoryList'>(route, { items: [listed('web-frontend', 'images', 'oci'), listed('web', 'npm-local', 'npm')], nextCursor: null }),
   );
   return async () => {
     for (const r of [rows, counts, suggest, token, repository]) await page.unroute(r);

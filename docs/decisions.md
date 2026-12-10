@@ -10839,10 +10839,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-319 questions on [spec/architecture.md](spec/architecture.md).
+320 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 319 questions</summary>
+<summary>Q-ARCH: 320 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11165,6 +11165,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1105](spec/architecture.md#q-arch-1105--check-17-holds-the-vulnerability-blocks-refusals-in-the-declared-error-shape) | Check 17 holds the vulnerability block's refusals in the declared error shape | Decided by the development agent | (a) Check 17's gate answers include `vulnerability_blocked` and `vulnerability_data_missing` as the gate builds them, and every answer is read in the declared error shape with the gate's code and text | — |
 | [Q-ARCH-1106](spec/architecture.md#q-arch-1106--the-tasks-that-queue-other-queues-work-have-a-queue-of-their-own) | The tasks that queue other queues' work have a queue of their own | Decided by the development agent | (a) A queue `dispatch` for `mirror-dispatch`, `remote-downloads-dispatch`, `cleanup-dispatch` and `deb-index-refresh`, one slot per worker by default. | — |
 | [Q-ARCH-1107](spec/architecture.md#q-arch-1107--the-reference-lockfile-is-held-by-a-unit-test-not-by-a-regeneration-in-docker) | The reference lockfile is held by a unit test, not by a regeneration in Docker | Decided by the development agent on 2026-12-09 | (a) Drop the target and the script's `--check` mode; keep `make npm-reference` | — |
+| [Q-ARCH-1108](spec/architecture.md#q-arch-1108--a-renders-answer-is-type-checked-against-the-apis-schemas) | A render's answer is type-checked against the API's schemas | Decided by the development agent | (a) Every body goes through helpers of `e2e/renders/answer.ts` typed by the generated schema (`answer<'Name'>`, `amend<'Name'>`, `problem`), `npm run lint` type-checks `web/e2e` with `tsc`, and a rule reports a `route.fulfill` that writes a body past them | — |
 
 </details>
 

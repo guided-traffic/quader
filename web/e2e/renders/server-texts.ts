@@ -1,4 +1,5 @@
 import { Locator, Page, expect } from '@playwright/test';
+import { Schema, Schemas, amend, answer, read } from './answer';
 import { ciIssuer, mainProject } from './seed';
 
 /**
@@ -14,23 +15,21 @@ function at(minutes: number): string {
   return new Date(Date.now() + minutes * 60_000).toISOString();
 }
 
-/** The change of an answer: its body, and the address it answers (a list's page by its `cursor` and `limit`). */
-type Change = (body: Record<string, unknown>, url: URL) => Record<string, unknown>;
+/** The change of an answer of the schema `K`: its body, and the address it answers (a list's page by its `cursor` and `limit`). */
+type Change<K extends keyof Schemas> = (body: Schema<K>, url: URL) => Schema<K>;
 
 /** A GET of the app's API answered by the server and changed in the browser. */
-async function changeAnswer(page: Page, url: string, change: Change): Promise<void> {
+async function changeAnswer<K extends keyof Schemas = never>(page: Page, url: string, change: Change<NoInfer<K>>): Promise<void> {
   await page.unroute(url);
   await page.route(url, async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    const body = change((await res.json()) as Record<string, unknown>, new URL(route.request().url()));
-    await route.fulfill({ response: res, body: JSON.stringify(body) });
+    await amend<K>(route, (body) => change(body, new URL(route.request().url())));
   });
 }
 
 /** The same, and the page loaded again so that it reads the changed answer. */
-async function reloadWith(page: Page, url: string, change: Change): Promise<void> {
-  await changeAnswer(page, url, change);
+async function reloadWith<K extends keyof Schemas = never>(page: Page, url: string, change: Change<NoInfer<K>>): Promise<void> {
+  await changeAnswer<K>(page, url, change);
   const answered = page.waitForResponse(url);
   await page.reload();
   await answered;
@@ -60,8 +59,8 @@ export async function* remoteSettingsFailures(page: Page): AsyncGenerator<string
   await page.route(repo, async (route) => {
     if (route.request().method() !== 'PATCH') return route.fallback();
     const res = await route.fetch({ method: 'GET', postData: undefined });
-    const body = (await res.json()) as Record<string, unknown>;
-    const warnings = [
+    const body = await read<'Repository'>(res);
+    const warnings: Schema<'RepositoryWarning'>[] = [
       { code: 'plain_http_upstream', pointer: '/remote/url', detail: 'the upstream is reached over plain http: credentials and content cross the network unprotected' },
       {
         code: 'public_populates_remote',
@@ -69,7 +68,7 @@ export async function* remoteSettingsFailures(page: Page): AsyncGenerator<string
         detail: 'A request without a credential at this installation fills the cache of this repository: its cacheFillAction is read. Through a Bastion it never does. Set it to deploy to let only a deploying caller fill it.',
       },
     ];
-    await route.fulfill({ response: res, body: JSON.stringify({ ...body, warnings }) });
+    await answer<'Repository'>(route, { ...body, warnings }, { response: res });
   });
   await page.locator('main form.top #f-description').fill('The public npm registry, cached for the web team.');
   await page.locator('main form.top button[type="submit"]').click();
@@ -78,27 +77,24 @@ export async function* remoteSettingsFailures(page: Page): AsyncGenerator<string
   await page.unroute(repo);
   const upstream = page.locator('main quader-upstream-settings');
   await page.route('**/upstream-tests', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        verdict: 'unreachable',
-        probeUrl: 'https://registry.npm.example-company.com/-/ping',
-        credential: 'none',
-        reachable: false,
-        httpStatus: null,
-        authenticated: null,
-        durationMs: 412,
-        tls: null,
-        outboundProxy: null,
-        sourceAddress: null,
-        tokenService: null,
-        body: null,
-        error: {
-          code: 'tls_untrusted',
-          message: 'tls: failed to verify certificate: x509: certificate signed by unknown authority (registry.npm.example-company.com:443)',
-        },
-      }),
+    answer<'UpstreamTestResult'>(route, {
+      verdict: 'unreachable',
+      probeUrl: 'https://registry.npm.example-company.com/-/ping',
+      credential: 'none',
+      reachable: false,
+      httpStatus: null,
+      authenticated: null,
+      durationMs: 412,
+      tls: null,
+      outboundProxy: null,
+      sourceAddress: null,
+      tokenService: null,
+      body: null,
+      hint: null,
+      error: {
+        code: 'tls_untrusted',
+        message: 'tls: failed to verify certificate: x509: certificate signed by unknown authority (registry.npm.example-company.com:443)',
+      },
     }),
   );
   await upstream.locator('.test button').click();
@@ -118,24 +114,21 @@ export async function* registryTestFailure(page: Page): AsyncGenerator<string> {
   // The saved registry is tested at its own address (`…/upstream-test`), a changed one at the project's (`…/upstream-tests`).
   const tests = (url: URL): boolean => /\/upstream-tests?$/.test(url.pathname);
   await page.route(tests, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        verdict: 'unreachable',
-        probeUrl: 'https://deb.debian.org/debian/dists/stable/InRelease',
-        credential: 'none',
-        reachable: false,
-        httpStatus: null,
-        authenticated: null,
-        durationMs: 3,
-        tls: null,
-        outboundProxy: null,
-        sourceAddress: null,
-        tokenService: null,
-        body: null,
-        error: { code: 'connection_refused', message: 'dial tcp 151.101.2.132:443: connect: connection refused (deb.debian.org)' },
-      }),
+    answer<'UpstreamTestResult'>(route, {
+      verdict: 'unreachable',
+      probeUrl: 'https://deb.debian.org/debian/dists/stable/InRelease',
+      credential: 'none',
+      reachable: false,
+      httpStatus: null,
+      authenticated: null,
+      durationMs: 3,
+      tls: null,
+      outboundProxy: null,
+      sourceAddress: null,
+      tokenService: null,
+      body: null,
+      hint: null,
+      error: { code: 'connection_refused', message: 'dial tcp 151.101.2.132:443: connect: connection refused (deb.debian.org)' },
     }),
   );
   await test.click();
@@ -144,8 +137,11 @@ export async function* registryTestFailure(page: Page): AsyncGenerator<string> {
   await page.unroute(tests);
 }
 
+/** The token service a test names. */
+type TokenService = NonNullable<Schema<'UpstreamTestResult'>['tokenService']>;
+
 /** GitLab's token service as the test names it. */
-const GITLAB_TOKEN = {
+const GITLAB_TOKEN: TokenService = {
   host: 'gitlab.example-company.com',
   allowed: false,
   receivesCredential: false,
@@ -156,7 +152,7 @@ const GITLAB_TOKEN = {
 };
 
 /** Docker Hub's token service as the test names it, with the status of its answer to the login. */
-const hubToken = (httpStatus: number | null): Record<string, unknown> => ({
+const hubToken = (httpStatus: number | null): TokenService => ({
   host: 'auth.docker.io',
   allowed: true,
   receivesCredential: true,
@@ -167,7 +163,7 @@ const hubToken = (httpStatus: number | null): Record<string, unknown> => ({
 });
 
 /** An answer of the test at Docker Hub, as the server gives it (R-REPO-024, R-REPO-064, Q-REPO-488, Q-REPO-489). */
-function hubAnswer(over: Record<string, unknown>): Record<string, unknown> {
+function hubAnswer(over: Partial<Schema<'UpstreamTestResult'>>): Schema<'UpstreamTestResult'> {
   return {
     verdict: 'login_asked',
     probeUrl: 'https://registry-1.docker.io/v2/',
@@ -181,6 +177,7 @@ function hubAnswer(over: Record<string, unknown>): Record<string, unknown> {
     sourceAddress: null,
     tokenService: hubToken(null),
     body: null,
+    hint: null,
     error: null,
     ...over,
   };
@@ -196,7 +193,7 @@ export async function* registryTests(page: Page): AsyncGenerator<string> {
   const test = page.locator('main form .actions button[type="button"]').first();
   await expect(test).toBeVisible();
   const tests = (url: URL): boolean => /\/upstream-tests?$/.test(url.pathname);
-  const answers: [string, Record<string, unknown>][] = [
+  const answers: [string, Schema<'UpstreamTestResult'>][] = [
     ['accepted', hubAnswer({ verdict: 'accepted', credential: 'basic', authenticated: true, tokenService: hubToken(200) })],
     ['anonymous', hubAnswer({})],
     ['refused', hubAnswer({ verdict: 'refused', credential: 'basic', authenticated: false, tokenService: hubToken(401) })],
@@ -240,11 +237,11 @@ export async function* registryTests(page: Page): AsyncGenerator<string> {
       }),
     ],
   ];
-  for (const [state, answer] of answers) {
-    await page.route(tests, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) }));
+  for (const [state, result] of answers) {
+    await page.route(tests, (route) => answer<'UpstreamTestResult'>(route, result));
     await test.click();
     await expect(page.locator('main [data-testid="upstream-test-result"] dl').first()).toBeVisible();
-    if (answer['body']) await openDetails(page, page.locator('main .test-result'));
+    if (result.body) await openDetails(page, page.locator('main .test-result'));
     yield `test-${state}`;
     await page.unroute(tests);
   }
@@ -258,34 +255,30 @@ export async function* registryTests(page: Page): AsyncGenerator<string> {
 export async function* claimTesterFailure(page: Page): AsyncGenerator<string> {
   const evaluate = `**/api/v1/ci/issuers/${ciIssuer}/evaluate`;
   await page.route(evaluate, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        selected: [],
-        // claimGroups is always part of the answer (R-CI-024, CiEvaluateResult): the tester reads it whether a mapping matched or not.
-        claimGroups: [],
-        failure: 'no_matching_mapping',
-        detail: 'No mapping of the issuer matches these claims.',
-        trace: [
-          {
-            tier: 'system',
-            mapping: 'web-frontend-release',
-            matched: false,
-            contributes: false,
-            failedLeaf: '/match/all/1',
-            detail: 'ref_protected equals true: value false',
-            leaves: [
-              { pointer: '/match/all/0', claim: 'project_id', operator: 'equals', expected: ['4711'], actual: ['4711'], absent: false, passed: true },
-              { pointer: '/match/all/1', claim: 'ref_protected', operator: 'equals', expected: ['true'], actual: ['false'], absent: false, passed: false },
-            ],
-          },
-        ],
-        warnings: [
-          { code: 'scope_policy_grants_not_checked', pointer: '/scope', names: ['delete:web-frontend/npm-internal'], detail: 'the scope asks for delete:web-frontend/npm-internal, which only a listed policy or group may give; the dry run reads no policy and took the item as held' },
-          { code: 'mutable_user_claim', pointer: '/match/all/2', names: ['user_login'], detail: 'a condition on user_login: GitLab users can change it' },
-        ],
-      }),
+    answer<'CiEvaluateResult'>(route, {
+      selected: [],
+      // claimGroups is always part of the answer (R-CI-024): the tester reads it whether a mapping matched or not.
+      claimGroups: [],
+      failure: 'no_matching_mapping',
+      detail: 'No mapping of the issuer matches these claims.',
+      trace: [
+        {
+          tier: 'system',
+          mapping: 'web-frontend-release',
+          matched: false,
+          contributes: false,
+          failedLeaf: '/match/all/1',
+          detail: 'ref_protected equals true: value false',
+          leaves: [
+            { pointer: '/match/all/0', claim: 'project_id', operator: 'equals', expected: ['4711'], actual: ['4711'], absent: false, passed: true },
+            { pointer: '/match/all/1', claim: 'ref_protected', operator: 'equals', expected: ['true'], actual: ['false'], absent: false, passed: false },
+          ],
+        },
+      ],
+      warnings: [
+        { code: 'scope_policy_grants_not_checked', pointer: '/scope', names: ['delete:web-frontend/npm-internal'], detail: 'the scope asks for delete:web-frontend/npm-internal, which only a listed policy or group may give; the dry run reads no policy and took the item as held' },
+        { code: 'mutable_user_claim', pointer: '/match/all/2', names: ['user_login'], detail: 'a condition on user_login: GitLab users can change it' },
+      ],
     }),
   );
   await page.locator('main .row-actions button.btn-default').click();
@@ -299,7 +292,7 @@ export async function* claimTesterFailure(page: Page): AsyncGenerator<string> {
 
 /** The keys tab of the seed's CI issuer whose last fetch failed: the class and the status in words, the stored line folded (R-CI-003). */
 export async function* issuerKeysFailure(page: Page): AsyncGenerator<string> {
-  await reloadWith(page, `**/api/v1/ci/issuers/${ciIssuer}/keys`, (b) => ({
+  await reloadWith<'CiKeyStatus'>(page, `**/api/v1/ci/issuers/${ciIssuer}/keys`, (b) => ({
     ...b,
     lastError: 'http_status status=502 host=gitlab.renders.invalid',
     lastErrorAt: at(-7),
@@ -312,9 +305,9 @@ export async function* issuerKeysFailure(page: Page): AsyncGenerator<string> {
 
 /** The list of CI issuers, the seed's issuer with a failed key fetch said in words (R-CI-003, R-UI-035). */
 export async function* issuerListFailure(page: Page): AsyncGenerator<string> {
-  await reloadWith(page, '**/api/v1/ci/issuers', (b) => ({
+  await reloadWith<'CiIssuerList'>(page, '**/api/v1/ci/issuers', (b) => ({
     ...b,
-    items: (b['items'] as Record<string, unknown>[]).map((i) => ({
+    items: b.items.map((i) => ({
       ...i,
       keys: { usable: 0, ignored: 0, fetchedAt: null, lastError: 'tls_verification_failed host=gitlab.renders.invalid', lastErrorAt: at(-3) },
     })),
@@ -326,7 +319,7 @@ export async function* issuerListFailure(page: Page): AsyncGenerator<string> {
 
 /** A failed job of every ending (R-UI-038): the reason in words, the attempt, and the handler's text folded, opened for the first. */
 export async function* jobsFailures(page: Page): AsyncGenerator<string> {
-  const job = (over: Record<string, unknown>): Record<string, unknown> => ({
+  const job = (over: Partial<Schema<'Job'>>): Schema<'Job'> => ({
     id: crypto.randomUUID(),
     kind: 'vuln-sync',
     state: 'failed',
@@ -355,12 +348,11 @@ export async function* jobsFailures(page: Page): AsyncGenerator<string> {
     job({ kind: 'mirror-pass', state: 'queued', finishedAt: null, attempt: 1, error: { code: 'job_timeout', detail: 'the pass ran past its 30 minutes', attempt: 1 } }),
     job({ kind: 'gc', state: 'cancelled', attempt: 1, error: { code: 'cancelled' } }),
   ];
-  const id = failed[0]!['id'] as string;
-  failed[0]!['href'] = `/api/v1/system/jobs/${id}`;
+  failed[0]!.href = `/api/v1/system/jobs/${failed[0]!.id}`;
   // The failed jobs head the first page only, which stays a page long: the list reads its pages again while a job is active
   // (R-UI-213), and the same jobs added to its second read too stood twice in it (CI run 46532639225, NG0955).
-  await reloadWith(page, '**/api/v1/system/jobs?**', (b, url) => {
-    const items = (b['items'] as unknown[] | undefined) ?? [];
+  await reloadWith<'JobList'>(page, '**/api/v1/system/jobs?**', (b, url) => {
+    const items = b.items;
     if (url.searchParams.has('cursor')) return b;
     return { ...b, items: [...failed, ...items].slice(0, Number(url.searchParams.get('limit') ?? items.length + failed.length)) };
   });
@@ -373,10 +365,10 @@ export async function* jobsFailures(page: Page): AsyncGenerator<string> {
 /** **Settings › Malware scanning** with a signature database whose update fails: the title from the code, the task's text folded (R-MAL-023). */
 export async function* malwareDatabaseFailure(page: Page): AsyncGenerator<string> {
   const settings = '**/api/v1/malware/settings';
-  await reloadWith(page, settings, (b) => ({
+  await reloadWith<'MalwareSettings'>(page, settings, (b) => ({
     ...b,
     database: {
-      ...(b['database'] as Record<string, unknown>),
+      ...b.database,
       lastError: {
         code: 'database_missing',
         detail: 'The repository ops/clamav-db holds no main.cvd, daily.cvd or bytecode.cvd at its root.',
@@ -393,14 +385,15 @@ export async function* malwareDatabaseFailure(page: Page): AsyncGenerator<string
 /** **Advisory sources** with a source whose last run failed on a known code and one on a code the screen does not know (R-VULN-022). */
 export async function* advisorySourceFailures(page: Page): AsyncGenerator<string> {
   const sources = '**/api/v1/vulnerabilities/sources';
-  await reloadWith(page, sources, (b) => ({
+  await reloadWith<'VulnerabilitySourceList'>(page, sources, (b) => ({
     ...b,
-    items: (b['items'] as Record<string, unknown>[]).map((s, i) =>
+    items: b.items.map((s, i) =>
       i === 0
         ? {
             ...s,
             failures: 2,
             lastError: {
+              type: '/api/v1/problems/archive_limit',
               code: 'archive_limit',
               status: 502,
               title: 'The archive crosses a limit.',
@@ -408,7 +401,7 @@ export async function* advisorySourceFailures(page: Page): AsyncGenerator<string
             },
           }
         : i === 1
-          ? { ...s, failures: 1, lastError: { code: 'upstream_changed', status: 502, title: 'The source changed.', detail: 'the source answered 418 to the request of the index' } }
+          ? { ...s, failures: 1, lastError: { type: '/api/v1/problems/upstream_changed', code: 'upstream_changed', status: 502, title: 'The source changed.', detail: 'the source answered 418 to the request of the index' } }
           : s,
     ),
   }));
@@ -420,7 +413,7 @@ export async function* advisorySourceFailures(page: Page): AsyncGenerator<string
 /** **Settings › Signatures**, the public root's last refresh failed: the screen's sentence, the task's text folded (R-SIG-036). */
 export async function* signatureRootFailure(page: Page): AsyncGenerator<string> {
   const settings = '**/api/v1/signatures/settings';
-  await reloadWith(page, settings, (b) => ({
+  await reloadWith<'SignatureSettings'>(page, settings, (b) => ({
     ...b,
     trustRoot: {
       source: 'refreshed',
@@ -445,7 +438,7 @@ export async function* signatureRootFailure(page: Page): AsyncGenerator<string> 
  */
 export async function* mirrorFailure(page: Page): AsyncGenerator<string> {
   const repo = `**/api/v1/projects/${mainProject}/repositories/npmjs`;
-  const status = {
+  const status: Schema<'MirrorStatus'> = {
     mode: 'mirror',
     state: 'failing',
     nextPassAt: at(40),
@@ -473,8 +466,8 @@ export async function* mirrorFailure(page: Page): AsyncGenerator<string> {
     rateLimit: { waits: 0, waitSeconds: 0, lastAt: null, lastStatus: null, until: null },
     bound: { reached: null, at: null, maxBytes: null, usedBytes: 9_126_805_504 },
   };
-  await page.route(`${repo}/mirror`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(status) }));
-  await changeAnswer(page, repo, (body) => ({ ...body, remote: { ...(body['remote'] as Record<string, unknown>), mode: 'mirror' } }));
+  await page.route(`${repo}/mirror`, (route) => answer<'MirrorStatus'>(route, status));
+  await changeAnswer<'Repository'>(page, repo, (body) => ({ ...body, remote: body.remote && { ...body.remote, mode: 'mirror' } }));
   await page.reload();
   await page.waitForLoadState('networkidle');
   const section = page.locator('main quader-disclosure').filter({ has: page.locator('quader-mirror-settings') });
@@ -492,11 +485,11 @@ export async function* mirrorFailure(page: Page): AsyncGenerator<string> {
 export async function* signatureNote(page: Page): AsyncGenerator<string> {
   const report = '**/api/v1/packages/*/versions/*/signatures';
   const note = 'the signature does not verify with the certificate of the bundle: crypto/ecdsa: verification error';
-  await reloadWith(page, report, (b) => ({
+  await reloadWith<'SignatureVersionReport'>(page, report, (b) => ({
     ...b,
-    repositories: (b['repositories'] as Record<string, unknown>[]).map((r) => ({
+    repositories: b.repositories.map((r) => ({
       ...r,
-      signatures: ((r['signatures'] as Record<string, unknown>[] | undefined) ?? []).map((s, i) => (i === 0 ? { ...s, detail: note } : s)),
+      signatures: (r.signatures ?? []).map((s, i) => (i === 0 ? { ...s, detail: note } : s)),
     })),
   }));
   for (const fold of await page.locator('main quader-signature-report quader-disclosure button.inline-toggle').all()) {
@@ -514,14 +507,14 @@ export async function* signatureNote(page: Page): AsyncGenerator<string> {
  * row, and the client's own text, which names an address, folded in the row.
  */
 export async function* valkeyDegraded(page: Page): AsyncGenerator<string> {
-  await changeAnswer(page, '**/api/v1/system/info', (b) => ({ ...b, valkey: { ...(b['valkey'] as Record<string, unknown>), degradedReplicas: 1 } }));
-  await reloadWith(page, '**/api/v1/system/replicas', (b) => ({
+  await changeAnswer<'SystemInfo'>(page, '**/api/v1/system/info', (b) => ({ ...b, valkey: { ...b.valkey, degradedReplicas: 1 } }));
+  await reloadWith<'ReplicaList'>(page, '**/api/v1/system/replicas', (b) => ({
     ...b,
-    items: (b['items'] as Record<string, unknown>[]).map((r) => ({
+    items: b.items.map((r) => ({
       ...r,
       degraded: ['valkey'],
-      valkey: {
-        ...(r['valkey'] as Record<string, unknown>),
+      valkey: r.valkey && {
+        ...r.valkey,
         state: 'degraded',
         reasonCode: 'probe_failed',
         reason: 'probe failed: dial tcp 10.42.3.17:6379: i/o timeout',
@@ -540,11 +533,10 @@ export async function* valkeyDegraded(page: Page): AsyncGenerator<string> {
  */
 export async function* valkeyModes(page: Page): AsyncGenerator<string> {
   const info = '**/api/v1/system/info';
-  const valkey = (b: Record<string, unknown>) => b['valkey'] as Record<string, unknown>;
-  await reloadWith(page, info, (b) => ({ ...b, valkey: { ...valkey(b), mode: 'endpoint', primaryName: '', sentinels: 0 } }));
+  await reloadWith<'SystemInfo'>(page, info, (b) => ({ ...b, valkey: { ...b.valkey, mode: 'endpoint', primaryName: '', sentinels: 0 } }));
   await expect(page.locator('main').getByText('endpoint', { exact: true })).toBeVisible();
   yield 'valkey-endpoint';
-  await reloadWith(page, info, (b) => ({ ...b, valkey: { ...valkey(b), mode: 'sentinel', primaryName: 'quader', sentinels: 3 } }));
+  await reloadWith<'SystemInfo'>(page, info, (b) => ({ ...b, valkey: { ...b.valkey, mode: 'sentinel', primaryName: 'quader', sentinels: 3 } }));
   await expect(page.locator('main').getByText('quader', { exact: true })).toBeVisible();
   yield 'valkey-sentinel';
   await page.unroute(info);

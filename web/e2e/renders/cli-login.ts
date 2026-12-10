@@ -1,4 +1,5 @@
 import { APIRequestContext, Page, Route, expect, request } from '@playwright/test';
+import { Schema, amend, problem } from './answer';
 import { mainProject } from './seed';
 
 /**
@@ -24,14 +25,9 @@ export const cliLoginExpected = [
   { match: /^POST \/api\/v1\/auth\/device\/verify answered (404|429)$/, why: 'a wrong code and the limit of wrong codes, answered in the browser' },
 ];
 
-/** A problem document as the server writes one. */
-function problem(status: number, title: string, code: string, detail: string, headers: Record<string, string> = {}) {
-  return {
-    status,
-    contentType: 'application/problem+json',
-    headers: { 'X-Request-Id': REQUEST_ID, ...headers },
-    body: JSON.stringify({ type: 'about:blank', title, status, code, detail, requestId: REQUEST_ID }),
-  };
+/** Answers the call with a problem document as the server writes one. */
+function refuse(route: Route, status: number, title: string, code: string, detail: string, headers: Record<string, string> = {}): Promise<void> {
+  return problem(route, { type: 'about:blank', title, status, code, detail, requestId: REQUEST_ID }, { headers: { 'X-Request-Id': REQUEST_ID, ...headers } });
 }
 
 /** A request context without the browser's session, as a terminal has none: npm's start and the device grant's authorization. */
@@ -67,13 +63,9 @@ async function startDeviceLogin(page: Page): Promise<string> {
 }
 
 /** Answers every read of the login's record with the server's, changed by `change`, from now on. */
-async function recordAs(page: Page, change: (login: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
+async function recordAs(page: Page, change: (login: Schema<'CliLogin'>) => Schema<'CliLogin'>): Promise<void> {
   await page.unroute(isRecord);
-  await page.route(isRecord, async (route: Route) => {
-    const real = await route.fetch();
-    const login = (await real.json()) as Record<string, unknown>;
-    await route.fulfill({ response: real, json: change(login) });
-  });
+  await page.route(isRecord, (route: Route) => amend<'CliLogin'>(route, change));
 }
 
 /** Waits for the page of the login to stand: its heading and its facts. */
@@ -110,7 +102,7 @@ export async function* cliLoginWalk(page: Page): AsyncGenerator<string> {
   await page.unroute(isRecord);
 
   await page.route(isApprove, (route: Route) =>
-    route.fulfill(problem(401, 'Unauthorized', 'reauthentication_required', 'This action needs an interactive sign-in within the last 1h0m0s.')),
+    refuse(route, 401, 'Unauthorized', 'reauthentication_required', 'This action needs an interactive sign-in within the last 1h0m0s.'),
   );
   await page.locator('main form.decision button.btn-confirm').click();
   await expect(page.locator('quader-session-dialog')).toBeVisible();
@@ -143,11 +135,9 @@ export async function* cliLoginWalk(page: Page): AsyncGenerator<string> {
   await page.unroute(isDeny);
   await page.unroute(isRecord);
 
-  await page.route(isWhoami, async (route: Route) => {
-    const real = await route.fetch();
-    const who = (await real.json()) as { principal: Record<string, unknown> };
-    await route.fulfill({ response: real, json: { ...who, principal: { ...who.principal, kind: 'break_glass', name: 'admin' } } });
-  });
+  await page.route(isWhoami, (route: Route) =>
+    amend<'Whoami'>(route, (who) => ({ ...who, principal: { ...who.principal, kind: 'break_glass', name: 'admin' } })),
+  );
   await page.goto(`/ui/cli-login/${await startNpmLogin(page)}`);
   await opened(page);
   await expect(page.locator('main [data-testid="cli-login-break-glass"]')).toBeVisible();
@@ -167,7 +157,7 @@ export async function* deviceWalk(page: Page): AsyncGenerator<string> {
   yield '';
 
   await page.route(isVerify, (route: Route) =>
-    route.fulfill(problem(404, 'Not Found', 'not_found', 'No command-line login waits for this code: check it against the terminal, or start the login again if it expired.')),
+    refuse(route, 404, 'Not Found', 'not_found', 'No command-line login waits for this code: check it against the terminal, or start the login again if it expired.'),
   );
   await field.fill('BKDF-HJTW');
   await go.click();
@@ -177,11 +167,9 @@ export async function* deviceWalk(page: Page): AsyncGenerator<string> {
   await page.unroute(isVerify);
 
   await page.route(isVerify, (route: Route) =>
-    route.fulfill(
-      problem(429, 'Too Many Requests', 'rate_limited', 'Too many wrong user codes: wait until the window of 10m0s has passed, then type the code again.', {
-        'Retry-After': '540',
-      }),
-    ),
+    refuse(route, 429, 'Too Many Requests', 'rate_limited', 'Too many wrong user codes: wait until the window of 10m0s has passed, then type the code again.', {
+      'Retry-After': '540',
+    }),
   );
   await field.fill('BKDF-HJTX');
   await go.click();

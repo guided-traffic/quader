@@ -14819,6 +14819,27 @@ change demands, writes them.
 (writes only), [perf/README.md](../../perf/README.md), [Q-NPM-43](formats/npm.md#q-npm-43--which-npm-writes-the-reference-lockfile-and-how-it-is-kept-honest) revised; `TestReferenceLockfileMatchesTheCorpus` of
 [test/npmstub/lockfile_test.go](../../test/npmstub/lockfile_test.go).
 
+### Q-ARCH-1108 · A render's answer is type-checked against the API's schemas
+
+Status: **Decided by the development agent**; it stands until the owner objects.
+
+Context: the walks of the renders answer calls of the pages in the browser with bodies written by hand, and nothing compared them with
+`api/openapi.yaml`. A member the API made required (`claimGroups` of a CI dry run) was missing from a mock, and the page crashed in a
+layout leg of CI, after the release.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Every body goes through helpers of `e2e/renders/answer.ts` typed by the generated schema (`answer<'Name'>`, `amend<'Name'>`, `problem`), `npm run lint` type-checks `web/e2e` with `tsc`, and a rule reports a `route.fulfill` that writes a body past them (chosen) | One type per answer, named at the call | A missing or misspelt member fails `make web-lint` in seconds, before any stack runs, and names the member | A read the document does not describe (the Bastion's GUI reads) is typed by the application's own interface (`answerAs`, `amendAs`); a body no type describes carries `answer-untyped: <why>` |
+| (b) Validate the bodies against the OpenAPI document at run time | A validator in the routes' handler | Also checks formats and patterns | Fails only in a render, minutes into a leg, and only on the screens that run |
+| (c) `as` casts on the bodies | A type named per mock | No helper | A cast silences the missing member that started this |
+
+**Choice:** (a). **Rationale:** the failure belongs at the cheapest tier that can show it; the type check of `web/e2e` takes about
+2.4 s of the `web` job, which already gates the release.
+
+**Applied:** [answer.ts](../../web/e2e/renders/answer.ts), [render-answers-rule.mjs](../../web/scripts/render-answers-rule.mjs) (run by
+`check-rules.mjs`, tested in `lint-rules.test.mjs`), the `lint` script of [package.json](../../web/package.json)
+(`tsc -p e2e/tsconfig.json`), the Bastion's read types in [answers.ts](../../web/src/bastion/data/answers.ts).
+
 ## What this does not cover
 
 

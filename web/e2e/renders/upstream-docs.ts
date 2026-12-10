@@ -1,4 +1,5 @@
 import { Page, Route, expect } from '@playwright/test';
+import { Schema, answer as respond, problem } from './answer';
 import { capsUrl, open, packageUrl, searchUrl, tab } from './upstream';
 
 /*
@@ -14,15 +15,11 @@ const readmeUrl = (url: URL): boolean => /^\/api\/v1\/projects\/[^/]+\/repositor
 const verdictsUrl = (url: URL): boolean => /^\/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/upstream\/vulnerabilities$/.test(url.pathname);
 const requestsUrl = (url: URL): boolean => /^\/api\/v1\/projects\/[^/]+\/repositories\/[^/]+\/delivery-requests$/.test(url.pathname);
 
-function json(route: Route, body: unknown, status = 200, headers: Record<string, string> = {}): Promise<void> {
-  return route.fulfill({ status, contentType: status < 300 ? 'application/json' : 'application/problem+json', headers, body: JSON.stringify(body) });
-}
-
-const all = { delivered: true, decidedBy: { mode: 'allExceptBlocked' } };
+const all: Schema<'DeliveryDecision'> = { delivered: true, decidedBy: { mode: 'allExceptBlocked' } };
 
 /** The caps of a remote of the format, for whoever may set rules. */
-function caps(format: 'npm' | 'nuget' | 'ansible'): Record<string, unknown> {
-  const hint = { npm: 'npmRegistry', nuget: 'nugetSearch', ansible: 'galaxy' }[format];
+function caps(format: 'npm' | 'nuget' | 'ansible'): Schema<'UpstreamCatalogue'> {
+  const hint = ({ npm: 'npmRegistry', nuget: 'nugetSearch', ansible: 'galaxy' } as const)[format];
   return {
     search: 'upstream',
     searchWindow: null,
@@ -39,8 +36,8 @@ function caps(format: 'npm' | 'nuget' | 'ansible'): Record<string, unknown> {
   };
 }
 
-function versions(list: readonly string[]): Record<string, unknown>[] {
-  return list.map((version, i) => ({
+function versions(list: readonly string[]): Schema<'UpstreamVersion'>[] {
+  return list.map((version, i): Schema<'UpstreamVersion'> => ({
     version,
     published: new Date(Date.now() - (i + 1) * 9 * 86_400_000).toISOString(),
     size: 48_213 + i * 311,
@@ -88,7 +85,7 @@ interface Answers {
   readonly name: string;
   readonly description: string;
   readonly list: readonly string[];
-  readonly about: Record<string, unknown>;
+  readonly about: Schema<'UpstreamAbout'>;
   readonly readme: boolean;
   readonly answer: (route: Route) => Promise<void>;
   readonly tags?: Record<string, string>;
@@ -97,19 +94,19 @@ interface Answers {
 
 async function answer(p: Page, a: Answers): Promise<void> {
   await p.unrouteAll({ behavior: 'ignoreErrors' });
-  await p.route(capsUrl, (r) => json(r, caps(a.format)));
-  await p.route(requestsUrl, (r) => json(r, { items: [], nextCursor: null }));
-  await p.route(verdictsUrl, (r) => json(r, { notCovered: a.format !== 'npm', versions: [] }));
+  await p.route(capsUrl, (r) => respond<'UpstreamCatalogue'>(r, caps(a.format)));
+  await p.route(requestsUrl, (r) => respond<'DeliveryRequestPage'>(r, { items: [], nextCursor: null }));
+  await p.route(verdictsUrl, (r) => respond<'UpstreamVulnerabilities'>(r, { notCovered: a.format !== 'npm', versions: [] }));
   await p.route(searchUrl, (r) =>
-    json(r, {
+    respond<'UpstreamSearchPage'>(r, {
       hits: [
         {
           name: a.name,
           description: a.description,
-          latest: a.list[0],
+          latest: a.list[0] ?? null,
           updated: null,
           flags: [],
-          ...(a.keywords ? { keywords: a.keywords } : {}),
+          ...(a.keywords ? { keywords: [...a.keywords] } : {}),
           delivery: all,
           stored: 'partial',
           request: null,
@@ -128,11 +125,11 @@ async function answer(p: Page, a: Answers): Promise<void> {
     }),
   );
   await p.route(packageUrl, (r) =>
-    json(r, {
+    respond<'UpstreamPackage'>(r, {
       name: a.name,
       description: a.description,
       tags: a.tags ?? {},
-      ...(a.keywords ? { keywords: a.keywords } : {}),
+      ...(a.keywords ? { keywords: [...a.keywords] } : {}),
       delivery: all,
       stored: 'partial',
       request: null,
@@ -150,10 +147,10 @@ async function answer(p: Page, a: Answers): Promise<void> {
   await p.route(readmeUrl, a.answer);
 }
 
-const available = (version: string, html: string, contentType = 'text/markdown') => (r: Route) =>
-  json(r, { version, state: 'available', host: null, until: null, readme: { contentType, html, truncated: false, externalImagesBlocked: 3 } });
+const available = (version: string, html: string, contentType: Schema<'PackageReadme'>['contentType'] = 'text/markdown') => (r: Route) =>
+  respond<'UpstreamReadme'>(r, { version, state: 'available', host: null, until: null, readme: { contentType, html, truncated: false, externalImagesBlocked: 3 } });
 
-const npmAbout = {
+const npmAbout: NonNullable<Schema<'UpstreamAbout'>> = {
   version: '4.17.21',
   license: 'MIT',
   links: [
@@ -210,16 +207,16 @@ export async function* upstreamReadmeNpmWalk(p: Page): AsyncGenerator<string> {
   await open(p, '?name=lodash');
   await expect(p.locator(`${tab} [data-testid="upstream-no-readme"]`)).toBeVisible();
   yield 'readme-no-wiki';
-  await answer(p, npmAnswers({ answer: (r) => json(r, { version: '4.17.21', state: 'unreachable', host: 'readme-mirror.cdn.example-company.com', until: null, readme: null }) }));
+  await answer(p, npmAnswers({ answer: (r) => respond<'UpstreamReadme'>(r, { version: '4.17.21', state: 'unreachable', host: 'readme-mirror.cdn.example-company.com', until: null, readme: null }) }));
   await open(p, '?name=lodash');
   await expect(p.locator(`${tab} [data-testid="upstream-readme-unreachable"]`)).toBeVisible();
   yield 'readme-unreachable';
-  await answer(p, npmAnswers({ answer: (r) => json(r, { code: 'upstream_error', title: 'Upstream error', status: 502, detail: 'The upstream answered Internal Server Error (500) to the README of lodash 4.17.21.' }, 502) }));
+  await answer(p, npmAnswers({ answer: (r) => problem(r, { type: '/api/v1/problems/upstream_error', code: 'upstream_error', title: 'Upstream error', status: 502, detail: 'The upstream answered Internal Server Error (500) to the README of lodash 4.17.21.' }) }));
   await open(p, '?name=lodash');
   await expect(p.locator(`${tab} [data-testid="upstream-readme"] quader-error-notice`)).toBeVisible();
   yield 'readme-failed';
   const until = new Date(Date.now() + 25 * 60_000).toISOString();
-  await answer(p, npmAnswers({ answer: (r) => json(r, { version: '4.17.21', state: 'limited', host: null, until, readme: null }) }));
+  await answer(p, npmAnswers({ answer: (r) => respond<'UpstreamReadme'>(r, { version: '4.17.21', state: 'limited', host: null, until, readme: null }) }));
   await open(p, '?name=lodash');
   await expect(p.locator(`${tab} [data-testid="upstream-readme-limited"]`)).toBeVisible();
   yield 'readme-limited';

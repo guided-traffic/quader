@@ -1,4 +1,5 @@
 import { Page, Route, expect } from '@playwright/test';
+import { Schema, problem as respondProblem } from './answer';
 import { Api, ciIssuer, ciProject, expectStatus, externalGroup, kinds, mainProject } from './seed';
 
 /*
@@ -77,12 +78,12 @@ export async function seedDelegations(admin: Api): Promise<void> {
   }
 }
 
-const problem = (route: Route, status: number, body: Record<string, unknown>): Promise<void> =>
-  route.fulfill({
-    status,
-    headers: { 'Content-Type': 'application/problem+json', 'X-Request-Id': REQUEST_ID },
-    body: JSON.stringify({ type: 'about:blank', status, requestId: REQUEST_ID, ...body }),
-  });
+/** A refusal as the server writes it, with the extension members of its code. */
+const problem = (
+  route: Route,
+  status: number,
+  body: Omit<Schema<'Problem'>, 'type' | 'status' | 'requestId'> & { readonly [extension: string]: unknown },
+): Promise<void> => respondProblem(route, { type: 'about:blank', status, requestId: REQUEST_ID, ...body }, { headers: { 'X-Request-Id': REQUEST_ID } });
 
 /** Waits until every finite animation of the page has run. */
 async function still(page: Page): Promise<void> {

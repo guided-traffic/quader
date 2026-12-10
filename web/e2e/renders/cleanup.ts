@@ -1,6 +1,7 @@
 import { Page, Route, expect } from '@playwright/test';
 import { Api, expectStatus, longDebKey, mainProject, otherProject } from './seed';
 import { malwarePackage } from './malware';
+import { answer } from './answer';
 
 /*
  * The cleanup rules (storage.md R-STOR-037 to R-STOR-042, the owner's #82): a few rules through the API as the break-glass account and
@@ -188,9 +189,7 @@ export async function* disableAllAsked(page: Page): AsyncGenerator<string> {
   await page.locator('[data-testid="cleanup-disable-all"]').click();
   await expect(page.locator('quader-confirm-dialog')).toBeVisible();
   yield 'disable-all-confirm';
-  await page.route('**/api/v1/cleanup-rules/disable-all', (route: Route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ disabled: 3, stopped: 2 }) }),
-  );
+  await page.route('**/api/v1/cleanup-rules/disable-all', (route: Route) => answer<'CleanupRulesDisabled'>(route, { disabled: 3, stopped: 2 }));
   await page.locator('quader-confirm-dialog .btn-confirm').click();
   await expect(page.locator('quader-confirm-dialog')).toBeHidden();
   await expect(page.locator('quader-notices .toast').first()).toBeVisible();

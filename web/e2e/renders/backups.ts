@@ -1,4 +1,5 @@
 import { Page, Route, expect } from '@playwright/test';
+import { Schema, amend } from './answer';
 import { lit, psql } from './seed';
 
 /**
@@ -215,7 +216,7 @@ function verificationRows(): string[] {
   });
 }
 
-type Summary = Record<string, unknown> & { verification: Record<string, unknown> & { last: Record<string, unknown> | null } };
+type Summary = Schema<'BackupSummary'>;
 
 const SUMMARY = '**/api/v1/system/backups/summary';
 
@@ -223,8 +224,7 @@ const SUMMARY = '**/api/v1/system/backups/summary';
 async function answerSummary(page: Page, change: (s: Summary) => Summary): Promise<void> {
   await page.route(SUMMARY, async (route: Route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    await route.fulfill({ response: res, body: JSON.stringify(change((await res.json()) as Summary)) });
+    await amend<'BackupSummary'>(route, change);
   });
 }
 

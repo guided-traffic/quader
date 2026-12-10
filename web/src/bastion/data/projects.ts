@@ -1,12 +1,6 @@
 import { Injectable, inject } from '@angular/core';
+import { BastionProject } from './answers';
 import { BastionData } from './http';
-
-/** A project as `/ui/data/v1/projects` names it (bastion.md R-BAS-128): its key, display name and description ("" for none). */
-export interface BastionProject {
-  readonly key: string;
-  readonly displayName: string;
-  readonly description: string;
-}
 
 /** How long one read of the projects serves the pages and titles that ask together (a navigation's title and its page). */
 const SHARED_MS = 5_000;

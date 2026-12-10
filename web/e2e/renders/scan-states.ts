@@ -1,4 +1,5 @@
 import { Page, expect } from '@playwright/test';
+import { Schema, amend, read } from './answer';
 
 /**
  * The state of a version's check by its cause in every list (R-VULN-039, Q-VULN-274, Q-UI-1120) and of a file's malware scan
@@ -26,9 +27,9 @@ export const CHECK_STATES = [
   'not_an_image',
   'no_advisory_data',
   'ecosystem_not_imported',
-] as const;
+] as const satisfies readonly Schema<'VulnerabilityCheckState'>[];
 
-type Grade = Record<string, unknown>;
+type Grade = Schema<'VulnerabilityGrade'>;
 
 /** A grade of the answer turned N/A with the state; a time where the state has one, a code where a failed or put-off scan has one. */
 function withState(g: Grade, state: (typeof CHECK_STATES)[number], minutes: number): Grade {
@@ -50,14 +51,14 @@ function withState(g: Grade, state: (typeof CHECK_STATES)[number], minutes: numb
 async function routeList(page: Page, from: number): Promise<void> {
   const url = '**/api/v1/packages?**';
   await page.unroute(url);
-  await page.route(url, async (route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as { items?: { vulnerabilityGrade?: Grade }[] };
-    (body.items ?? []).forEach((p, i) => {
-      if (i > 0 && p.vulnerabilityGrade) p.vulnerabilityGrade = withState(p.vulnerabilityGrade, CHECK_STATES[(from + i - 1) % CHECK_STATES.length]!, 13);
-    });
-    await route.fulfill({ response: res, body: JSON.stringify(body) });
-  });
+  await page.route(url, (route) =>
+    amend<'PackageList'>(route, (body) => {
+      body.items.forEach((p, i) => {
+        if (i > 0 && p.vulnerabilityGrade) p.vulnerabilityGrade = withState(p.vulnerabilityGrade, CHECK_STATES[(from + i - 1) % CHECK_STATES.length]!, 13);
+      });
+      return body;
+    }),
+  );
 }
 
 /**
@@ -68,24 +69,24 @@ async function routeList(page: Page, from: number): Promise<void> {
 async function routeReport(page: Page, from: number): Promise<void> {
   const url = '**/api/v1/packages/*/vulnerabilities**';
   await page.unroute(url);
-  await page.route(url, async (route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as { versions?: { version: string; grade: Grade }[] };
-    const report = new URL(route.request().url());
-    const list = new URL(report.pathname.replace(/\/vulnerabilities$/, '/versions'), report.origin);
-    for (const r of report.searchParams.getAll('repository')) list.searchParams.append('repository', r);
-    list.searchParams.set('sort', '-version');
-    list.searchParams.set('group', 'content');
-    list.searchParams.set('limit', '100');
-    const images = ((await (await page.request.get(list.toString())).json()) as { items?: { version: string; aliases?: string[] }[] }).items ?? [];
-    const row = new Map<string, number>();
-    images.forEach((image, k) => [image.version, ...(image.aliases ?? [])].forEach((tag) => row.set(tag, k)));
-    for (const v of body.versions ?? []) {
-      const k = row.get(v.version) ?? images.length;
-      v.grade = withState(v.grade, CHECK_STATES[(from + k) % CHECK_STATES.length]!, 13 + k);
-    }
-    await route.fulfill({ response: res, body: JSON.stringify(body) });
-  });
+  await page.route(url, (route) =>
+    amend<'VulnerabilityPackageReport'>(route, async (body) => {
+      const report = new URL(route.request().url());
+      const list = new URL(report.pathname.replace(/\/vulnerabilities$/, '/versions'), report.origin);
+      for (const r of report.searchParams.getAll('repository')) list.searchParams.append('repository', r);
+      list.searchParams.set('sort', '-version');
+      list.searchParams.set('group', 'content');
+      list.searchParams.set('limit', '100');
+      const images = (await read<'PackageVersionList'>(await page.request.get(list.toString()))).items;
+      const row = new Map<string, number>();
+      images.forEach((image, k) => [image.version, ...(image.aliases ?? [])].forEach((tag) => row.set(tag, k)));
+      for (const v of body.versions) {
+        const k = row.get(v.version) ?? images.length;
+        v.grade = withState(v.grade, CHECK_STATES[(from + k) % CHECK_STATES.length]!, 13 + k);
+      }
+      return body;
+    }),
+  );
 }
 
 /**
@@ -134,15 +135,15 @@ export async function* scanStatesPackage(page: Page): AsyncGenerator<string> {
 /** A version's card of a failed scan (Q-UI-1120): the class in words, the code folded under Technical details, then opened. */
 export async function* scanFailedCard(page: Page): AsyncGenerator<string> {
   const url = '**/api/v1/packages/*/versions/*/vulnerabilities**';
-  await page.route(url, async (route) => {
-    const res = await route.fetch();
-    const body = (await res.json()) as { repositories?: { grade: Grade; evaluation: string }[] };
-    for (const r of body.repositories ?? []) {
-      r.grade = withState(r.grade, 'over_limits', 0);
-      r.evaluation = 'scan_failed';
-    }
-    await route.fulfill({ response: res, body: JSON.stringify(body) });
-  });
+  await page.route(url, (route) =>
+    amend<'VulnerabilityVersionReport'>(route, (body) => {
+      for (const r of body.repositories) {
+        r.grade = withState(r.grade, 'over_limits', 0);
+        r.evaluation = 'scan_failed';
+      }
+      return body;
+    }),
+  );
   await page.reload();
   const card = page.locator('main quader-grade-card').first();
   await expect(card.locator('quader-technical-details')).toBeVisible();
@@ -155,7 +156,7 @@ export async function* scanFailedCard(page: Page): AsyncGenerator<string> {
 
 /** A version's files whose malware scan waits (Q-UI-1123): queued with its time, no scanner, no signatures, each in a picture. */
 export async function* malwareWaiting(page: Page): AsyncGenerator<string> {
-  const waits = [
+  const waits: (Pick<Schema<'MalwareStatus'>, 'waiting' | 'queuedSince'> & { name: string })[] = [
     { name: '', waiting: 'queued', queuedSince: new Date(Date.now() - 13 * 60_000).toISOString() },
     { name: 'no-scanner', waiting: 'no_scanner', queuedSince: null },
     { name: 'no-database', waiting: 'no_database', queuedSince: null },
@@ -163,15 +164,15 @@ export async function* malwareWaiting(page: Page): AsyncGenerator<string> {
   const url = /\/api\/v1\/packages\/[^/]+\/versions\/[^/?]+(\?.*)?$/;
   for (const { name, ...wait } of waits) {
     await page.unroute(url);
-    await page.route(url, async (route) => {
-      const res = await route.fetch();
-      const body = (await res.json()) as { files?: { malware?: Record<string, unknown> }[] };
-      for (const f of body.files ?? []) {
-        if (!f.malware) continue;
-        f.malware = { ...f.malware, state: 'pending', signature: null, part: null, reason: null, released: false, releasedBy: null, releasedAt: null, refused: false, scannedAt: null, ...wait };
-      }
-      await route.fulfill({ response: res, body: JSON.stringify(body) });
-    });
+    await page.route(url, (route) =>
+      amend<'PackageVersion'>(route, (body) => {
+        for (const f of body.files) {
+          if (!f.malware) continue;
+          f.malware = { ...f.malware, state: 'pending', signature: null, part: null, reason: null, released: false, releasedBy: null, releasedAt: null, refused: false, scannedAt: null, ...wait };
+        }
+        return body;
+      }),
+    );
     await page.reload();
     await expect(page.locator('main .malware-cell [data-testid="malware-mark"]:visible').first()).toBeVisible();
     yield name;

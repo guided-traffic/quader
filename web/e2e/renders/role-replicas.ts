@@ -1,4 +1,5 @@
 import { Page, Route, expect } from '@playwright/test';
+import { Schema, Schemas, amend } from './answer';
 
 /**
  * The System page as the owner sees it (R-UI-277, 2026-11-29): the replicas of the three roles `api`, `packages` and `worker`, several each,
@@ -19,11 +20,10 @@ const replicas: readonly { role: 'api' | 'packages' | 'worker'; name: string; no
 ];
 
 /** The real answer of a GET changed in the browser; anything else goes on. */
-async function changed(page: Page, url: string, change: (body: Record<string, unknown>) => Record<string, unknown>): Promise<void> {
+async function changed<K extends keyof Schemas = never>(page: Page, url: string, change: (body: Schema<K>) => Schema<K>): Promise<void> {
   await page.route(url, async (route: Route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    const res = await route.fetch();
-    await route.fulfill({ response: res, body: JSON.stringify(change((await res.json()) as Record<string, unknown>)) });
+    await amend<K>(route, change);
   });
 }
 
@@ -31,8 +31,8 @@ async function changed(page: Page, url: string, change: (body: Record<string, un
 export async function* threeRoles(page: Page): AsyncGenerator<string> {
   const replicasUrl = '**/api/v1/system/replicas';
   const infoUrl = '**/api/v1/system/info';
-  await changed(page, replicasUrl, (b) => {
-    const first = ((b['items'] as Record<string, unknown>[]) ?? [])[0] ?? {};
+  await changed<'ReplicaList'>(page, replicasUrl, (b) => {
+    const first = b.items[0]!;
     return {
       ...b,
       items: replicas.map((r, i) => ({
@@ -45,16 +45,14 @@ export async function* threeRoles(page: Page): AsyncGenerator<string> {
         state: r.state,
         lost: false,
         // Every check passes: the profile's replica runs no scanner, which its checks report as degraded.
-        checks: Object.fromEntries(
-          Object.entries((first['checks'] as Record<string, Record<string, unknown>>) ?? {}).map(([name, c]) => [name, { ...c, status: 'pass' }]),
-        ),
+        checks: Object.fromEntries(Object.entries(first.checks).map(([name, c]) => [name, { ...c, status: 'pass' as const }])),
         degraded: [],
       })),
     };
   });
-  await changed(page, infoUrl, (b) => {
-    const summary = (b['replicas'] as Record<string, unknown>) ?? {};
-    const roles: Record<string, { live: number; ready: number; degraded: number; nodes: number }> = {};
+  await changed<'SystemInfo'>(page, infoUrl, (b) => {
+    const summary = b.replicas;
+    const roles: Schema<'ReplicaSummary'>['roles'] = {};
     for (const r of replicas) {
       const c = (roles[r.role] ??= { live: 0, ready: 0, degraded: 0, nodes: 0 });
       c.live++;

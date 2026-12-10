@@ -11,7 +11,8 @@ import { DataTable, TableColumn } from '../../app/shared/ui/data-table';
 import { ListHead } from '../../app/shared/ui/list-head';
 import { RowDescription } from '../../app/shared/ui/row-description';
 import { Tooltip } from '../../app/shared/ui/tooltip';
-import { BastionRepositories, PublicRepository } from '../data/repositories';
+import { PublicRepository } from '../data/answers';
+import { BastionRepositories } from '../data/repositories';
 import { BastionStateStore } from '../data/state';
 import { BastionProjectHead } from './project-head';
 

@@ -1,5 +1,6 @@
 import { Browser, Page, expect } from '@playwright/test';
 import { authFile, edge } from './paths';
+import { Schema, answer } from './answer';
 import { namesReserved } from './names';
 import {
   Api,
@@ -92,7 +93,7 @@ export async function* ownersPublishers(page: Page): AsyncGenerator<string> {
 }
 
 /** One principal of the effective read as the server answers it (R-AUTHZ-024). */
-function holder(principal: string, over: Record<string, unknown>): Record<string, unknown> {
+function holder(principal: string, over: Partial<Schema<'EffectivePrincipal'>>): Schema<'EffectivePrincipal'> {
   const at = principal.indexOf(':');
   const kind = principal.startsWith('group:') ? 'group' : principal.startsWith('sa:') ? 'service_account' : principal.startsWith('ci:') ? 'ci_mapping' : 'user';
   return {
@@ -117,7 +118,7 @@ function holder(principal: string, over: Record<string, unknown>): Record<string
  * holder of manage, an administrator, people and groups with long names through roles and policies, a CI mapping whose grant renders
  * from a job's claims; ten rows and then Show all.
  */
-const twelve = {
+const twelve: Schema<'EffectivePermissions'> = {
   repository: `${mainProject}/${namesReserved.repo}`,
   format: 'npm',
   class: 'local',
@@ -161,7 +162,7 @@ const twelve = {
 export async function* ownersTwelve(page: Page): AsyncGenerator<string> {
   await page.route(
     (url) => url.pathname === '/api/v1/authz/effective',
-    (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(twelve) }),
+    (route) => answer<'EffectivePermissions'>(route, twelve),
   );
   await openOwners(page);
   await page.locator('main [data-testid="package-owners"] quader-disclosure.publishers button.inline-toggle').first().click();

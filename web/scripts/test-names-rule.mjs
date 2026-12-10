@@ -69,7 +69,7 @@ export function decisionNumbersInTestNames(text) {
 }
 
 // At a string, a comment or a regular expression literal that starts at i, the index after it; otherwise i.
-function skipNonCode(text, i) {
+export function skipNonCode(text, i) {
   const c = text[i];
   if (c === "'" || c === '"' || c === '`') {
     const literal = readString(text, i);
@@ -100,7 +100,7 @@ function skipNonCode(text, i) {
   return i + 1;
 }
 
-function skipSpace(text, i) {
+export function skipSpace(text, i) {
   for (;;) {
     while (i < text.length && /\s/.test(text[i])) i += 1;
     if (text.startsWith('//', i)) {
@@ -116,7 +116,7 @@ function skipSpace(text, i) {
 }
 
 // From an opening parenthesis at i, the index after its closing one, or -1; strings inside are skipped.
-function skipBalanced(text, i) {
+export function skipBalanced(text, i) {
   let depth = 0;
   while (i < text.length) {
     const c = text[i];
@@ -137,7 +137,7 @@ function skipBalanced(text, i) {
 }
 
 // A string or template literal that starts at i: its value (escapes resolved for quotes, `${…}` kept) and the index after it.
-function readString(text, i) {
+export function readString(text, i) {
   const quote = text[i];
   if (quote !== "'" && quote !== '"' && quote !== '`') return null;
   let value = '';

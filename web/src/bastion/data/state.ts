@@ -2,22 +2,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { ApiError } from '../../app/api/problem';
 import { LegalStore } from '../../app/core/legal-store';
 import { isTimeFormat, timeFormat } from '../../app/shared/time-format';
+import { BastionState } from './answers';
 import { BastionData } from './http';
-
-/** The answer of `/ui/data/v1/state` (bastion.md R-BAS-118). */
-export interface BastionState {
-  readonly confirmedAt: string;
-  readonly staleAfterSeconds: number;
-  readonly stale: boolean;
-  readonly docs: boolean;
-  /**
-   * The switch **Hide repositories** (bastion.md R-BAS-131): the pages name no repository and a project shows its packages alone
-   * (api-and-ui.md R-UI-274). Absent from an answer reads as off, the switch's default.
-   */
-  readonly hideRepositories?: boolean;
-  /** The installation's default form of a time (bastion.md R-BAS-128), which every time of the application is written in. */
-  readonly timeFormat: string;
-}
 
 /**
  * The Bastion's state as the application shows it (R-UI-227, W-35's B.2b): the time of the catalogue it serves, for the footer's "As

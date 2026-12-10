@@ -1,19 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiError } from '../../app/api/problem';
 import { seg } from '../../app/api/query';
+import { PublicRepository } from './answers';
 import { BastionData } from './http';
-
-/**
- * A public repository as `/ui/data/v1/repositories` and `/ui/data/v1/repositories/<project>/<key>` name it (bastion.md R-BAS-129,
- * R-BAS-132): its qualified name and format always; its class and description while the repositories are shown, which the single
- * answer leaves out while they are hidden (R-BAS-131).
- */
-export interface PublicRepository {
-  readonly name: string;
-  readonly format: string;
-  readonly class?: string;
-  readonly description?: string;
-}
 
 /** How long one read serves the pages and titles that ask together (a navigation's guard, its title and its page). */
 const SHARED_MS = 5_000;
