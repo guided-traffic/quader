@@ -6,11 +6,13 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -177,9 +179,9 @@ func (r *debRig) install(rep *testenv.Replica, file string) []byte {
 	return a.Body
 }
 
-// R-DEB-024, Mirror discovery: a pass with the defaults keeps the release, the Packages indexes of main for amd64 and all, the
-// translation and every package file those indexes list, asks for nothing of contrib or arm64, and the repository then serves a client
-// with the upstream stopped.
+// R-DEB-024, Mirror discovery: a pass with the defaults keeps the release, the Packages indexes of main for amd64 and all and every
+// package file those indexes list, asks for nothing of contrib or arm64, and the repository then serves a client with the upstream
+// stopped. Stable lists no translation; testing's is asserted in TheVersionBoundKeepsTheNewestVersionOfEachNameAcrossTheSuites.
 func TestR_DEB_024_APassStoresTheScopeAndTheMirrorServesWithTheStubStopped(t *testing.T) {
 	r := newDebRig(t, debOptions{})
 	one, _, web := r.workers()
@@ -254,7 +256,8 @@ func TestR_DEB_024_APassStoresTheScopeAndTheMirrorServesWithTheStubStopped(t *te
 	})
 }
 
-// R-DEB-024: with include patterns and one version per name, only the newest version of each name is stored, over two suites.
+// R-DEB-024: with include patterns and one version per name, only the newest version of each name is stored, over two suites; the
+// pass keeps each listed variant of testing's English translation by its hashes, and nothing of stable's, whose release lists none.
 func TestR_DEB_024_TheVersionBoundKeepsTheNewestVersionOfEachNameAcrossTheSuites(t *testing.T) {
 	r := newDebRig(t, debOptions{
 		include: []string{"quader-hello", "quader-tools"}, mirror: settings{"maxVersionsPerPackage": 1},
@@ -282,6 +285,50 @@ func TestR_DEB_024_TheVersionBoundKeepsTheNewestVersionOfEachNameAcrossTheSuites
 	if has("quader-config") || has("libquader1") {
 		t.Errorf("a name no pattern names is stored: %v", got)
 	}
+
+	kept := r.items("dists/testing/main/i18n/")
+	variants := 0
+	rel := r.stubRelease("testing")
+	for _, f := range rel.Files {
+		if !strings.HasPrefix(f.Path, "main/i18n/Translation-en") || strings.Contains(f.Path, "by-hash") {
+			continue
+		}
+		variants++
+		for _, h := range []string{"SHA256/" + hex.EncodeToString(f.SHA256[:]), "SHA512/" + rel.SHA512[f.Path]} {
+			if p := "dists/testing/main/i18n/by-hash/" + h; !slices.Contains(kept, p) {
+				t.Errorf("%s is not kept as %s: %v", f.Path, p, kept)
+			}
+		}
+	}
+	if variants == 0 {
+		t.Fatal("testing's release lists no main/i18n/Translation-en")
+	}
+	if n := len(r.items("dists/stable/main/i18n/")); n != 0 {
+		t.Errorf("%d files below stable's i18n, whose release lists none", n)
+	}
+}
+
+// stubRelease is the stub's release of a suite, parsed.
+func (r *debRig) stubRelease(suite string) *release.Release {
+	r.t.Helper()
+	resp, err := http.Get(r.srv.URL + "/debian/dists/" + suite + "/InRelease")
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	text, err := openpgp.ClearText(body, openpgp.Limits{})
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	rel, err := release.Parse(text)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return rel
 }
 
 // R-DEB-024: a second pass with nothing changed sends one conditional request per release document and nothing for an index or a

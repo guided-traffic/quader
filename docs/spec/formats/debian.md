@@ -1983,8 +1983,9 @@ Acceptance criteria (integration, the stub of R-DEB-035):
 
 - A stub with `stable` (components `main` and `contrib`; architectures `amd64`, `arm64`, `all`) and a mirror with `suites:
   ["stable"]` and the defaults: the pass stores `stable`'s `InRelease`, the `Packages` files of `main/binary-amd64` and
-  `main/binary-all`, `main/i18n/Translation-en` and every package file those indexes list; the stub records no request for a file of
-  `contrib` or `arm64`.
+  `main/binary-all` and every package file those indexes list; the stub records no request for a file of `contrib` or `arm64`.
+- With `suites: ["stable", "testing"]`: the pass stores each variant of `main/i18n/Translation-en` that `testing`'s release lists, by
+  its SHA256 and its SHA512, and nothing below `stable`'s `main/i18n/`, whose release lists no translation.
 - With `includePatterns: ["quader-*"]` and `maxVersionsPerPackage: 1`, and `quader-hello` in the versions `1.0` and `1.1`: the pass
   stores `1.1` of each `quader-*` name only; `apt-get install quader-hello=1.0` through the remote still succeeds by pull-through.
 - A second pass with nothing changed upstream sends one conditional request per release document and no request for an index or
@@ -2006,7 +2007,7 @@ against PostgreSQL, Valkey with Sentinel and S3 plus the conformance kit, and e2
 | R-DEB-010 to R-DEB-014 (builds, content, by-hash, deletion, state) | renderers, determinism | parallel uploads on three replicas, fault-injected build, Valkey stopped, by-hash retention, trash, reindex, index wait | `deb` (`Packages.xz` by hash); the delay bound in `make test-performance` (Q-DEB-59) |
 | R-DEB-015 to R-DEB-018 (keys, signatures, rotation, public key) | signer and verifier | key API, sealing, import rules, dual signatures, promotion, journal entry | `deb` (verification in four images, a wrong keyring fails, the rotation table) |
 | R-DEB-019 to R-DEB-023 (remote) | release parser, anti-rollback decision | the counting stub: byte-for-byte release, verification, rollback, pair, by-hash, plain-path check, pool digests, parse rows, shadowing check | `deb` (remote `pullThrough`) |
-| R-DEB-024, Mirror discovery | plan over fixtures | stub passes (suites, components, architectures, patterns, versions, bound, moved suite, unknown key, offline) | `deb` (a pass, `TestDebMirror`; a pass on two worker processes while clients install and the drain are not built) |
+| R-DEB-024, Mirror discovery | plan over fixtures | stub passes (suites, components, architectures, translation, patterns, versions, bound, moved suite, unknown key, offline) | `deb` (a pass, `TestDebMirror`; a pass on two worker processes while clients install and the drain are not built) |
 | R-DEB-025 to R-DEB-028 (virtual) | merge over fixtures; uploads through the target (the dispatcher, the decision point) | merge order, claims, member paths, gate, member without stored copy, refresh; the delay bound in `make test-performance` | `deb` (local and remote packages through `apt`, the claim row) |
 | R-DEB-029, R-DEB-030 (setup, screens) | templates render, kit check 8 | view API | `deb` (rendered snippets), browser journey of the package and key screens |
 | R-DEB-031 to R-DEB-035 (replicas, backups, metrics, limits, suites) | crafted inputs (kit) | Valkey stopped, journal replay of deletions and retirements, read budget rows | `deb` in `scatter`; closing run with Valkey stopped; restore drill (R-BAK-029) |

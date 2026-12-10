@@ -708,8 +708,8 @@ make deb-stub-image            # the container image, tag $(DEB_STUB_IMAGE)
 
 In a Go test, `debstub.New(cfg)`, `stub.Start("127.0.0.1:0", ss.ServerConfig())` with `ss, _ := debstub.NewSelfSigned(debstub.LoopbackHosts...)`;
 `Running.URL` is `https://deb.localhost:<port>` and the name resolves through `Running.DialContext` or `Running.DialOverride()` (Quader's
-`outbound.WithDialOverride`), as with the other stubs. What it does not do: bzip2, LZMA, xz and zstd indexes, `Contents` and translation files, `dep11`
-and uploads; the xz handling of Quader is tested with its own unit tests.
+`outbound.WithDialOverride`), as with the other stubs. What it does not do: bzip2, LZMA, xz and zstd indexes, `Contents`, a translation other than `testing`'s
+`main/i18n/Translation-en`, `dep11` and uploads; the xz handling of Quader is tested with its own unit tests.
 
 ## What is built and what is not
 
