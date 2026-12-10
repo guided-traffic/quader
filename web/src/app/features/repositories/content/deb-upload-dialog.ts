@@ -23,6 +23,14 @@ type Phase = 'choose' | 'sending' | 'done' | 'refused';
 export const DEFAULT_DISTRIBUTION = 'stable';
 export const DEFAULT_COMPONENT = 'main';
 
+/** The names a field holds, several separated by commas (Q-DEB-153): each trimmed, the empty ones left out. */
+export function namesOf(field: string): string[] {
+  return field
+    .split(',')
+    .map((n) => n.trim())
+    .filter((n) => n !== '');
+}
+
 /**
  * The suite a new dialog holds (Q-DEB-152): the one published last, where the repository's uploads went most recently; the first by
  * name among those of one time; `stable` in a repository without a published suite.
@@ -40,7 +48,8 @@ export function latestSuite(suites: readonly DebSuiteState[]): string {
  * Upload package of a Debian repository (formats/debian.md R-DEB-006, Q-DEB-152): one `.deb`, chosen with a button or dropped, the
  * distribution and the component it is listed in, and the result of the upload route. The fields hold their values from the start: the
  * suite published last and `main`; the repository's suites and the components the chosen suite lists are offered, and a new name may be
- * typed. Nothing of the file is read here but its name and its size: the server reads the name, the version and the architecture from
+ * typed. Several suites or components are separated by commas (Q-DEB-153); the upload route decides what one request may name, and its
+ * refusal is the error notice. Nothing of the file is read here but its name and its size: the server reads the name, the version and the architecture from
  * its control file and runs every check of the route. The answer is the result, the package with the suites and components it is listed
  * in and a link to its version; a refusal is the error notice with every fact of the answer (R-UI-216), and the file stays chosen. The
  * frame is NuGet's Upload package (`nuget-upload-dialog.ts`, Q-UI-1364).
@@ -144,7 +153,7 @@ export function latestSuite(suites: readonly DebSuiteState[]): string {
         } @else {
           <p class="hint" i18n="@@deb.upload.hint">
             The .deb that dpkg-deb or debuild makes. Quader reads the name, the version and the architecture from the package; a new
-            suite or component starts with its first package.
+            suite or component starts with its first package. Several suites or components are separated by commas.
           </p>
         }
         @if (failure(); as f) {
@@ -253,11 +262,12 @@ export class DebUploadDialog {
   protected readonly suites = signal<readonly DebSuiteState[] | null>(null);
   protected readonly distribution = signal(DEFAULT_DISTRIBUTION);
   protected readonly component = signal(DEFAULT_COMPONENT);
-  /** The components the chosen suite lists, with `main`, the one a new dialog holds. */
+  /** The components the chosen suites list, each once and by name, with `main`, the one a new dialog holds. */
   protected readonly components = computed(() => {
-    const suite = (this.suites() ?? []).find((s) => s.distribution === this.distribution().trim());
-    const listed = suite?.components ?? [];
-    return listed.includes(DEFAULT_COMPONENT) ? listed : [DEFAULT_COMPONENT, ...listed];
+    const chosen = namesOf(this.distribution());
+    const listed = new Set((this.suites() ?? []).filter((s) => chosen.includes(s.distribution)).flatMap((s) => s.components));
+    listed.add(DEFAULT_COMPONENT);
+    return [...listed].sort();
   });
   protected readonly phase = signal<Phase>('choose');
   protected readonly loaded = signal(0);
@@ -269,7 +279,11 @@ export class DebUploadDialog {
   protected readonly running = computed(() => this.phase() === 'sending');
   protected readonly ready = computed(
     () =>
-      !this.running() && this.suites() !== null && this.file() !== null && this.distribution().trim() !== '' && this.component().trim() !== '',
+      !this.running() &&
+      this.suites() !== null &&
+      this.file() !== null &&
+      namesOf(this.distribution()).length > 0 &&
+      namesOf(this.component()).length > 0,
   );
   protected readonly progressLabel = $localize`:@@deb.upload.progress:Upload progress`;
   private published = false;
@@ -351,7 +365,7 @@ export class DebUploadDialog {
       const r = await this.api.publish(
         this.data.repository,
         file,
-        { distribution: this.distribution().trim(), component: this.component().trim() },
+        { distribution: namesOf(this.distribution()).join(','), component: namesOf(this.component()).join(',') },
         { signal: this.abort.signal, onProgress: (loaded, total) => this.progress(loaded, total) },
       );
       this.result.set(r);

@@ -52,9 +52,10 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 | Field | Holds when the dialog opens | Offers |
 |---|---|---|
 | Suite | the suite published last; `stable` in an empty repository | the repository's suites; type a new name to start a suite |
-| Component | `main` | the components the chosen suite lists |
+| Component | `main` | the components the chosen suites list |
 
 The result lists where the package is listed and links to the version; a refusal says why. Several suites or components in one upload stay with `curl`.
+Several suites or components in one upload are separated by commas (`bookworm, trixie`): the file is stored once and listed in every combination. The dialog shows the stored package, version and architecture with the suites and components it is listed in, and a link to the version; a refused upload shows why.
 
 A stored file's suites and components change through the API without a new upload, to move a package from `testing` to `stable`. A repository holds at most 64 suites; a suite exists while a file is listed in it. A package of architecture `all` is listed under every architecture.
 

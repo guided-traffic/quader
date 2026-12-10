@@ -346,7 +346,8 @@ curl -fsS -u "ci-bot:${QUADER_TOKEN}" --upload-file ./hello_2.10-3_amd64.deb \
   the raw body to `publishPath` with the file's name and the coordinates appended, served by the role `packages` with every check of
   this route; the dialog revokes the token once the upload answered. **Suite** and **Component** are fields with the values the
   upload is sent with: the suites of the index state (R-DEB-014) and the components the chosen suite lists are offered, the most recently
-  published suite and `main` are the values a new dialog holds. The result is the package, its version and architecture and the
+  published suite and `main` are the values a new dialog holds; several names in a field are separated by commas and sent as the route's
+  comma-separated values ([Q-DEB-153](#q-deb-153--upload-package-takes-several-suites-and-components-as-names-separated-by-commas)). The result is the package, its version and architecture and the
   coordinates the file is listed in, with a link to the version; a refusal is the error notice with every fact of its problem document.
   *Built:* [deb-upload-dialog.ts](../../../web/src/app/features/repositories/content/deb-upload-dialog.ts), `ScreenPublish` of
   [handlers_upload.go](../../../internal/formats/deb/handlers_upload.go).
@@ -2023,7 +2024,7 @@ Every entry of the catalog page, with what this phase does (Q-DEB-2). "Built" me
 | PKG-DEB-001 Three classes | Built; the federated class is outside the phase (no federation exists) | R-DEB-001 |
 | PKG-DEB-002 Automatic layout and coordinates | Built; coordinates are rows, not properties, and Quader chooses the pool path | R-DEB-003, R-DEB-008, R-DEB-009, Q-DEB-5 |
 | PKG-DEB-003 Flat layout | Not offered for local and virtual repositories; flat upstreams served by remote pull-through | R-DEB-021, Q-DEB-23 |
-| PKG-DEB-004 Deploy with coordinates | Built as `PUT upload/<file>` with query parameters, and on the screen as **Upload package** with a distribution and a component | R-DEB-006, Q-DEB-3, Q-DEB-152 |
+| PKG-DEB-004 Deploy with coordinates | Built as `PUT upload/<file>` with query parameters, and on the screen as **Upload package** with distributions and components | R-DEB-006, Q-DEB-3, Q-DEB-152, Q-DEB-153 |
 | PKG-DEB-005 Several coordinate sets | Built: repeated or comma-separated parameters, the coordinates operation | R-DEB-006, R-DEB-009 |
 | PKG-DEB-006 Architecture-independent packages | Built | R-DEB-009, R-DEB-011, R-DEB-013 |
 | PKG-DEB-007 Source packages | Built for remote repositories (pull-through, and a mirror with `sources: true`); uploads of source packages and a generated `Sources` stay in FULL.md | R-DEB-021, R-DEB-024, Q-DEB-28 |
@@ -4521,8 +4522,8 @@ without making a reader learn the archive's layout.
 those of the cached-only index below `_cached/` left out), so a local repository's are its files' and a virtual one's `deb.components`;
 a suite is offered once a build has published it. An empty repository offers none and holds `stable` and `main`, the names of R-DEB-006's
 example. A read of the index state that fails leaves the two values and no offers: the upload does not need them. Several suites or
-components at once stay with `curl` (the route's comma-separated values), and the server's refusals of a name are the dialog's error notice
-(`deb_invalid_coordinate`). **Applied:** [deb-upload-dialog.ts](../../../web/src/app/features/repositories/content/deb-upload-dialog.ts),
+components at once: [Q-DEB-153](#q-deb-153--upload-package-takes-several-suites-and-components-as-names-separated-by-commas). The
+server's refusals of a name are the dialog's error notice (`deb_invalid_coordinate`). **Applied:** [deb-upload-dialog.ts](../../../web/src/app/features/repositories/content/deb-upload-dialog.ts),
 `publish` of [deb-api.ts](../../../web/src/app/api/deb-api.ts), `ScreenPublish` of
 [handlers_upload.go](../../../internal/formats/deb/handlers_upload.go), `DebSuiteStates` of
 [deb_build.sql](../../../internal/meta/postgres/queries/deb_build.sql). Tests: `TestR_DEB_006_AnUploadOnTheScreenGoesToTheUploadRoute`
@@ -4530,6 +4531,27 @@ components at once stay with `curl` (the route's comma-separated values), and th
 `TestR_DEB_025_AClaimKeepsTheNameOfTheOtherMembersOut` (`debvirtual`, no time of its own), `deb-upload-dialog.spec.ts`,
 `deb-api.spec.ts` (the address, the type and the token's revocation), the toolbar's case in `repository-content.spec.ts`, the states
 `deb-upload-*` (`make ui-states`).
+### Q-DEB-153 · Upload package takes several suites and components as names separated by commas
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+R-DEB-006; it closes what Q-DEB-152 left to `curl`.
+
+The upload route takes several suites and components in one request (comma-separated or repeated, at most 16 of each and 32
+combinations), stores the file once and lists it in every combination. The dialog had one name per field.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One name per field; several stay with `curl` | Nothing to explain | A package for two suites is uploaded twice, or leaves the screen |
+| **(b) The two fields take several names separated by commas, sent as the route's own values; a sentence of the hint says so (chosen)** | No new control: the plain path is still a file, two values and Upload; the route decides what one request may name and its refusal is the error notice; the file is stored once and listed where asked | The offers of a field complete one name, not a list |
+| (c) A disclosure **More suites and components** with a check box per name the repository has | Every name one click away | A second place for the same two values; a new suite needs a field again; more to build and to test for a detail |
+
+**Choice:** (b). **Rationale:** what the route already does needs no control of its own on the screen (CLAUDE.md, details on demand); a
+person who uploads to one suite sees nothing new but a sentence. The dialog trims each name, leaves the empty ones out and sends them
+joined by commas; the components offered are those of every chosen suite. **Applied:** `namesOf` of
+[deb-upload-dialog.ts](../../../web/src/app/features/repositories/content/deb-upload-dialog.ts). Tests:
+`TestR_DEB_006_CommaSeparatedSuitesAndComponentsMakeEveryCombination` (unit, milliseconds), `R-DEB-006 several suites and components
+separated by commas go in one upload, each listed` of `deb-upload-dialog.spec.ts` (Vitest).
+
 ### Q-DEB-149 · A suite stands for the release its codename names, and a package is matched by its source in that release
 
 Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.

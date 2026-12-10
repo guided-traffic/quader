@@ -12395,10 +12395,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-122 questions on [spec/formats/debian.md](spec/formats/debian.md).
+123 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 122 questions</summary>
+<summary>Q-DEB: 123 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12524,6 +12524,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-148](spec/formats/debian.md#q-deb-148--a-caller-who-may-not-fill-a-remote-member-reads-a-cached-only-index-signed-like-the-suite) | A caller who may not fill a remote member reads a cached-only index, signed like the suite | Decided by the development agent under the owner's rules (decision #14 of 2026-12-03: the format contract's text holds for every format, and D11: nothing cached stops being served) | (a), amended the same day (below): the cached-only index is built for every suite a remote member takes part in. | — |
 | [Q-DEB-149](spec/formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release) | A suite stands for the release its codename names, and a package is matched by its source in that release | Decided by the development agent | (a) A suite stands for a release when its name, lower-cased and cut at its first `-` or `/`, is the codename of a release of Debian (woody 3.0 to duke 15); a file is matched under `<codename>/<source>` of each such suite with its source version; a version none of whose suites stands for a release says `no_release` | [ADR-338](#adr-338--the-format-contract-gains-the-optional-qualifiedadapter-of-an-ecosystem-whose-advisories-name-a-release) |
 | [Q-DEB-152](spec/formats/debian.md#q-deb-152--upload-package-on-the-screen-offers-the-repositorys-own-suites-and-components) | Upload package on the screen offers the repository's own suites and components | Decided by the development agent on 2026-12-10 | (a). | — |
+| [Q-DEB-153](spec/formats/debian.md#q-deb-153--upload-package-takes-several-suites-and-components-as-names-separated-by-commas) | Upload package takes several suites and components as names separated by commas | Decided by the development agent on 2026-12-10 | (b). | — |
 
 </details>
 

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 
@@ -256,5 +257,19 @@ func TestR_API_029_ADebianVersionIsNoPrerelease(t *testing.T) {
 		if a.Prerelease(v) {
 			t.Errorf("Prerelease(%q) = true", v)
 		}
+	}
+}
+
+// R-DEB-006, Q-DEB-153: the dialog sends the names of its fields as the route's comma-separated values; each is trimmed, an empty one is
+// left out, a repeated one counted once, and the file gets every combination of suite and component.
+func TestR_DEB_006_CommaSeparatedSuitesAndComponentsMakeEveryCombination(t *testing.T) {
+	got, err := parseCoordinates(url.Values{"distribution": {"stable, testing,"}, "component": {" main ,contrib,main"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []rows.Coordinate{{Suite: "stable", Component: "main"}, {Suite: "stable", Component: "contrib"},
+		{Suite: "testing", Component: "main"}, {Suite: "testing", Component: "contrib"}}
+	if !slices.Equal(got, want) {
+		t.Errorf("coordinates = %+v, want %+v", got, want)
 	}
 }

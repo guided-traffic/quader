@@ -32291,7 +32291,7 @@
     </unit>
     <unit id="deb.upload.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:52,53</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:61,62</note>
       </notes>
       <segment>
         <source>Upload package</source>
@@ -32299,7 +32299,7 @@
     </unit>
     <unit id="deb.upload.repository">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:55,56</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:64,65</note>
       </notes>
       <segment>
         <source>Repository</source>
@@ -32307,7 +32307,7 @@
     </unit>
     <unit id="deb.upload.completed">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:61</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:70</note>
       </notes>
       <segment>
         <source>The package is stored:</source>
@@ -32315,7 +32315,7 @@
     </unit>
     <unit id="deb.upload.listed">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:66</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:75</note>
       </notes>
       <segment>
         <source>Listed in</source>
@@ -32323,7 +32323,7 @@
     </unit>
     <unit id="deb.upload.index">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:67,69</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:76,78</note>
       </notes>
       <segment>
         <source>The index lists it within seconds.</source>
@@ -32331,7 +32331,7 @@
     </unit>
     <unit id="deb.upload.choose-other">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:82,84</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:91,93</note>
       </notes>
       <segment>
         <source>Choose another file</source>
@@ -32339,7 +32339,7 @@
     </unit>
     <unit id="deb.upload.drop">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:85,86</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:94,95</note>
       </notes>
       <segment>
         <source>Drop the .deb here, or</source>
@@ -32347,7 +32347,7 @@
     </unit>
     <unit id="deb.upload.choose">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:86,88</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:95,97</note>
       </notes>
       <segment>
         <source>Choose file</source>
@@ -32355,7 +32355,7 @@
     </unit>
     <unit id="deb.upload.loading">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:99,100</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:108,109</note>
       </notes>
       <segment>
         <source>Loading the repository&apos;s suites.</source>
@@ -32363,7 +32363,7 @@
     </unit>
     <unit id="deb.upload.distribution">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:103,105</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:112,114</note>
       </notes>
       <segment>
         <source>Suite</source>
@@ -32371,7 +32371,7 @@
     </unit>
     <unit id="deb.upload.component">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:122,124</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:131,133</note>
       </notes>
       <segment>
         <source>Component</source>
@@ -32379,15 +32379,15 @@
     </unit>
     <unit id="deb.upload.hint">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:146,148</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:155,157</note>
       </notes>
       <segment>
-        <source> The .deb that dpkg-deb or debuild makes. Quader reads the name, the version and the architecture from the package; a new suite or component starts with its first package. </source>
+        <source> The .deb that dpkg-deb or debuild makes. Quader reads the name, the version and the architecture from the package; a new suite or component starts with its first package. Several suites or components are separated by commas. </source>
       </segment>
     </unit>
     <unit id="deb.upload.close">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:158,159</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:167,168</note>
       </notes>
       <segment>
         <source>Close</source>
@@ -32395,7 +32395,7 @@
     </unit>
     <unit id="deb.upload.open">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:159,161</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:168,170</note>
       </notes>
       <segment>
         <source>Open version</source>
@@ -32403,7 +32403,7 @@
     </unit>
     <unit id="deb.upload.cancel">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:162,164</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:171,173</note>
       </notes>
       <segment>
         <source>Cancel upload</source>
@@ -32411,7 +32411,7 @@
     </unit>
     <unit id="deb.upload.cancel-dialog">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:164,167</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:173,176</note>
       </notes>
       <segment>
         <source>Cancel</source>
@@ -32419,7 +32419,7 @@
     </unit>
     <unit id="deb.upload.start">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:174,176</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:183,185</note>
       </notes>
       <segment>
         <source> Upload </source>
@@ -32427,7 +32427,7 @@
     </unit>
     <unit id="deb.upload.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:274</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:288</note>
       </notes>
       <segment>
         <source>Upload progress</source>
@@ -32435,7 +32435,7 @@
     </unit>
     <unit id="deb.upload.announce.completed">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:360</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:374</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="package" disp="r.package"/> <ph id="1" equiv="version" disp="r.version"/> is stored.</source>
@@ -32443,7 +32443,7 @@
     </unit>
     <unit id="deb.upload.announce.refused">
       <notes>
-        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:368</note>
+        <note category="location">src/app/features/repositories/content/deb-upload-dialog.ts:382</note>
       </notes>
       <segment>
         <source>The upload was refused.</source>

@@ -138,7 +138,7 @@ commit's transaction, and raises the suites (below). The same bytes uploaded aga
 is `Format.ScreenPublish` (`upload/`, no symbols route), which the management API's `createUploadToken`
 ([upload_tokens_api.go](../../internal/api/v1/upload_tokens_api.go)) answers with the session's token. The browser puts the `.deb` to
 `upload/<file>?distribution=&component=` with it, so the upload runs every check above. The dialog offers the suites and the components of
-the index state (`components` below).
+the index state (`components` below); several names in a field go as the route's comma-separated values (`namesOf`, Q-DEB-153).
 
 **Reading a package** ([inspect.go](../../internal/formats/deb/inspect.go), `readPackage`) goes through three leaves. A violation of the control file's
 grammar is 422 `deb_invalid_control` naming the field; `properties` are the read-only properties of R-DEB-007.

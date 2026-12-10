@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import { DebApi, DebSuiteState } from '../../../api/deb-api';
+import { DebApi, DebPublished, DebSuiteState } from '../../../api/deb-api';
 import { ApiError } from '../../../api/problem';
 import { provideFakeApis } from '../../../api/testing/fakes';
 import { FakeDebApi } from '../../../api/testing/fakes-deb';
@@ -74,6 +74,33 @@ describe('Upload package of a Debian repository (R-DEB-006)', () => {
     link.click();
     expect(d.close).toHaveBeenCalledWith(true);
     await expectAccessible(d.root);
+  });
+
+  it('R-DEB-006 several suites and components separated by commas go in one upload, each listed', async () => {
+    const d = await open((api) => {
+      api.published = {
+        ...(api.published as DebPublished),
+        coordinates: [
+          { distribution: 'stable', component: 'main' },
+          { distribution: 'stable', component: 'contrib' },
+          { distribution: 'testing', component: 'main' },
+          { distribution: 'testing', component: 'contrib' },
+        ],
+      };
+    });
+    await d.type('distribution', 'stable, testing,');
+    // The components either suite lists, each once.
+    expect(d.offered('components')).toEqual(['contrib', 'main']);
+    await d.type('component', ' main ,contrib');
+    await d.choose('hello_2.10-3_amd64.deb');
+    await d.upload();
+    expect(d.api.uploads.map((u) => u.at)).toEqual([{ distribution: 'stable,testing', component: 'main,contrib' }]);
+    expect(text(d.root)).toContain('Listed in stable/main, stable/contrib, testing/main, testing/contrib.');
+    // A field of commas alone names nothing: no upload.
+    const none = await open();
+    await none.choose('hello_2.10-3_amd64.deb');
+    await none.type('distribution', ' , ');
+    expect(buttonOf(none.root, 'Upload').disabled).toBe(true);
   });
 
   it('R-DEB-006 holds stable and main in an empty repository, and in one whose suites could not be read', async () => {
