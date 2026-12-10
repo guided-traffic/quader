@@ -14,10 +14,12 @@ import { UpstreamApi } from '../../../api/upstream-api';
 import { FakeUpstreamApi } from '../../../api/testing/fakes-upstream';
 import { SessionApi } from '../../../api/session-api';
 import { FakeSessionApi } from '../../../api/testing/fakes';
+import { OwnershipApi } from '../../../api/ownership-api';
+import { FakeOwnershipApi, effective, holder } from '../../../api/testing/fakes-ownership';
 import { FrequentPlaces } from '../../../core/frequent-places';
 import { SessionStore } from '../../../core/session-store';
 import { spokenText } from '../../../testing/axe';
-import { browserStorage, expectAccessible, renderScreen, settle, text } from '../../../testing/screen';
+import { browserStorage, expectAccessible, renderScreen, settle, text, waitUntil } from '../../../testing/screen';
 import { RepositoryContent } from './repository-content';
 import { RepositoryItems } from '../../../views/repositories/repository-items';
 import { contentShapeOf } from '../../../views/repositories/content-shape';
@@ -678,6 +680,68 @@ describe('Repository content page', () => {
     // Nor does its folder have the section Details, which holds only the properties.
     expect(folder.root.querySelector('quader-disclosure.folder-details')).toBeNull();
     expect((folder.get(PropertiesApi) as FakePropertiesApi).calls).toEqual([]);
+  });
+
+  it('R-UI-010 a file\'s Details list who holds which permission on it for the reader the effective read admits; a row explains only to who may explain', async () => {
+    const at = async (capabilities: readonly string[], manage: boolean) => {
+      // Details opens as the reader left it (`remember`): each reader starts with it closed.
+      browserStorage.clear('local');
+      const r = await renderScreen(RepositoryContent, {
+        inputs: { project: 'web', key: 'generic-local', filePath: 'releases/app.tar.gz' },
+        capabilities,
+        setup: (get) => {
+          (get(FilesApi) as FakeFilesApi).tree.set('web/generic-local', [
+            { path: 'releases', kind: 'folder' },
+            { path: 'releases/app.tar.gz', kind: 'file', size: 4096 },
+          ]);
+          (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'manage' || manage;
+          (get(OwnershipApi) as FakeOwnershipApi).reads.set(
+            'web/generic-local|path:releases/app.tar.gz',
+            effective(
+              'web/generic-local',
+              [
+                holder('user:priya', { displayName: 'Priya Raman', actions: ['read', 'deploy', 'delete'] }),
+                holder('group:team-web', { actions: ['read'], sources: [{ kind: 'policy', name: 'web-readers', project: 'web' }] }),
+              ],
+              { format: 'generic', path: 'releases/app.tar.gz', visibility: 'internal' },
+            ),
+          );
+        },
+      });
+      await settle(r.fixture);
+      const details = r.root.querySelector<HTMLElement>('quader-disclosure.details')!;
+      const toggle = details.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      // A closed section reads nothing, and says no read either: no status in the fold.
+      expect(details.querySelector('quader-access-holders quader-loading')).toBeNull();
+      toggle.click();
+      await settle(r.fixture);
+      // The rights' check, then the effective read, where the reader may read it.
+      if (capabilities.includes('policies:read') || manage) {
+        await waitUntil(r.fixture, () => !!details.querySelector('quader-access-holders tbody tr'), 'the effective permissions');
+      }
+      return { ...r, details };
+    };
+    const admin = await at(['policies:read', 'identities:read'], false);
+    const block = admin.details.querySelector('quader-access-holders')!;
+    expect(text(admin.details)).toContain('Effective permissions');
+    const rows = [...block.querySelectorAll('tbody tr')].map((tr) => text(tr));
+    expect(rows[0]).toContain('Priya Raman');
+    expect(rows[0]).toContain('read, deploy, delete');
+    expect(rows[1]).toContain('web-readers');
+    expect(text(block.querySelector('[data-testid="holders-level"]')!)).toContain('every signed-in internal user reads it');
+    expect(block.querySelectorAll('[data-testid="holder-explain"]')).toHaveLength(2);
+    expect((admin.get(OwnershipApi) as FakeOwnershipApi).effectiveReads).toEqual(['web/generic-local|path:releases/app.tar.gz']);
+    await expectAccessible(admin.root);
+    // A holder of manage on the file reads who holds it too, but explains no one else (Q-AUTHZ-401).
+    const manager = await at([], true);
+    expect(manager.details.querySelectorAll('quader-access-holders tbody tr')).toHaveLength(2);
+    expect(manager.details.querySelector('[data-testid="holder-explain"]')).toBeNull();
+    // A reader without either sees no block, and nothing asks for it.
+    const reader = await at([], false);
+    expect(reader.details.querySelector('quader-access-holders')).toBeNull();
+    expect(text(reader.details)).not.toContain('Effective permissions');
+    expect((reader.get(OwnershipApi) as FakeOwnershipApi).effectiveReads).toEqual([]);
   });
 
   it('R-UI-144 an empty package repository shows Set up client once, in its header, and its empty state says what fills it and for whom', async () => {

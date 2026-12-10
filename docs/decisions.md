@@ -14512,10 +14512,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-971 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+972 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 971 questions</summary>
+<summary>Q-UI: 972 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15490,6 +15490,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1901](spec/api-and-ui.md#q-ui-1901--a-typed-name-in-a-sentence-the-screen-builds-stays-as-typed) | A typed name in a sentence the screen builds stays as typed | Decided by the development agent | (a) The code wraps a typed name with two private-use characters (`typedName`), and `<quader-sentence>` shows each as a `span` marked `translate="no"`, the rest as text | — |
 | [Q-UI-1902](spec/api-and-ui.md#q-ui-1902--a-tokens-hint-stays-on-one-line-cut-with-an-ellipsis-where-its-line-is-narrower) | A token's hint stays on one line, cut with an ellipsis where its line is narrower | Decided by the development agent | (a), in the token lists of [token-table.ts](../web/src/app/shared/access/token-table.ts), [technical-token-table.ts](../web/src/app/features/service-accounts/technical-token-table.ts) and [usage-tables.ts](../web/src/app/features/usage/usage-tables.ts); the rule in `_list-screens.scss`. | — |
 | [Q-UI-1903](spec/api-and-ui.md#q-ui-1903--a-project-the-reader-may-not-see-says-not-found-or-no-access-and-never-which) | A project the reader may not see says not found or no access, and never which | Decided by the development agent | (a) Where the project list does not know the project, the page reads the project (`GET /projects/{key}`); a refusal (`404`, `403`) while the reader lists no repository of it shows the no-access state with the project's sentences | — |
+| [Q-UI-1904](spec/api-and-ui.md#q-ui-1904--a-files-details-list-who-holds-which-permission-on-it-for-a-reader-of-the-policies-or-a-manager-of-it) | A file's Details list who holds which permission on it, for a reader of the policies or a manager of it | Decided by the development agent | (a) The effective read's holders as a list in **Details** (the explainer's `<quader-access-holders>`), the trace behind each row's **Explain** | — |
 
 </details>
 

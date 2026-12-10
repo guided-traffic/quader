@@ -5044,7 +5044,16 @@ own and no tree across the repositories of a project.
   repository, which answers every download 404 (R-REPO-005), has no **Download**, no download address and no download with `curl`;
   one muted sentence says why where the address stood, and its folder's rows have no address to copy and no image or version a
   button **Pull** or **Install** ([Q-UI-965](#q-ui-965--a-disabled-repository-offers-no-download-address-or-command-and-says-why-once)). Properties (R-API-026: the API is built, the
-  file page's block is not yet) and Effective permissions (P1, R-API-034) are not built yet. The link from a file to its package version appears when the API
+  file page's block is not yet) are not built yet. **Effective permissions** in **Details**
+  ([Q-UI-1904](#q-ui-1904--a-files-details-list-who-holds-which-permission-on-it-for-a-reader-of-the-policies-or-a-manager-of-it)), after
+  the downloads: who holds which permission on the file, read from `GET /api/v1/authz/effective` with the file's path (R-API-034), the
+  explainer's own grant index and no second evaluation: the principal, its actions in the order of R-AUTHZ-006, through what (a project
+  role, a policy, the repository's account, a system role, a CI mapping's grant), and a line that names the visibility level where it lets
+  more read (Internal, Public); ten rows, then **Show all**. Shown to whom the read admits, a holder of `policies:read` or of `manage` on
+  the file (asked with `authz/check` when **Details** opens); a plain reader sees no block and causes no read. Read when **Details** opens
+  and again every 30 seconds while it is open (R-UI-213). The trace is the detail: each row's **Explain** opens the explainer
+  (R-UI-028) on that principal and the file, for a reader who may explain another principal (`policies:read` and `identities:read`,
+  Q-AUTHZ-401); a policy's name links its page for a reader of the policies. The link from a file to its package version appears when the API
   reports one; it reports none today (`package` is always null).
 - What a plain reader sees: the list, a folder, a file, Download and the copy buttons. Every operation of R-UI-011 is offered only to
   the caller who may use it there ([Q-UI-512](#q-ui-512--the-operations-stand-where-they-act-and-only-for-who-may-use-them)).
@@ -5938,6 +5947,9 @@ Built ([Q-UI-1810](#q-ui-1810--explain-access-is-a-page-of-the-admin-area-whose-
 [Q-UI-1812](#q-ui-1812--the-no-access-state-says-not-found-or-no-access-and-never-which) to
 [Q-UI-1816](#q-ui-1816--the-claim-tester-explains-the-mapping-not-the-token-of-the-dry-run)), with the entry points below. What is
 not explained: the token of a claim tester's dry run, which does not exist (Q-UI-1816).
+[Q-UI-1811](#q-ui-1811--an-explanation-is-said-in-the-readers-words-and-the-trace-is-a-detail)), and the holders of a file listed in its
+Details with **Explain** in each row (R-UI-010, Q-UI-1904); not built: the no-access state (R-UI-003 has none yet) and the claim tester as
+entry points, and the holders of a repository listed on the page.
 
 - **Explain access**, `/admin/permissions/explain`, an entry of the admin area's group Access after **Permission policies**, for a
   holder of `policies:read` (the API decides: another principal needs `identities:read` too, another's token `tokens:read`,
@@ -37979,6 +37991,28 @@ second component. A filter that matches nothing keeps the list's own empty state
 [repository-list.ts](../../web/src/app/features/repositories/repository-list.ts) (`noAccess`, `readAgainRefused`),
 [no-access.ts](../../web/src/app/shared/no-access.ts). Tests: `repository-list.spec.ts` (`R-UI-003 a project the caller may not see,
 with no repository it reads there, says not found or no access and never which`); the render `project-no-access`.
+
+### Q-UI-1904 · A file's Details list who holds which permission on it, for a reader of the policies or a manager of it
+
+Status: **Decided by the development agent** (2026-12-10), building R-UI-010's **Effective permissions**; it stands until the owner objects.
+
+Context: R-UI-010 names **Effective permissions** in a file's **Details**; it was not built. The API has the read
+(`GET /api/v1/authz/effective`, R-API-034) for `policies:read` or `manage` on the coordinate, and the explainer (R-UI-028) answers why for
+one principal.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The effective read's holders as a list in **Details** (the explainer's `<quader-access-holders>`), the trace behind each row's **Explain** (chosen) | Who first, why on demand | The plain answer (who may do what) without a question to fill in; one evaluator, the server's; a manager of the file reads it too | A list in **Details** that grows with the holders: ten rows, then **Show all** |
+| (b) Only a link **Explain access** into the explainer | Nothing in the page | Smallest | Needs `policies:read` and `identities:read`; a manager of the file, whom the read admits, gets nothing; the answer is a question to fill in first |
+| (c) The client works out the holders from the policies and the members | A list without the read | — | A second evaluator, which will disagree with the server's |
+
+**Choice:** (a). The block is shown to a holder of `policies:read`, and to a holder of `manage` on the file, asked with `authz/check`
+when **Details** opens; a plain reader sees no heading and causes no read. A row's **Explain** and a policy's link only for who may open
+them (Q-AUTHZ-401). The rows are read while **Details** is open, and a closed **Details** holds no status of a read. **Applied:** R-UI-010,
+R-UI-028; [repository-file.ts](../../web/src/app/features/repositories/content/repository-file.ts) (`effectiveShown`, `holdersQuestion`),
+[access-holders.ts](../../web/src/app/features/permissions/access-holders.ts) (`explainable`). Tests: `repository-content.spec.ts`
+(`R-UI-010 a file's Details list who holds which permission on it for the reader the effective read admits; a row explains only to who
+may explain`); the render `files-file-effective`.
 
 ## What this does not cover
 

@@ -4102,6 +4102,24 @@ async function* detailsRemembered(page: Page): AsyncGenerator<string> {
   yield 'remembered';
 }
 
+/**
+ * A file's **Details** opened (R-UI-010, Q-UI-1904): who holds which permission on it, for a reader of the policies with each row's
+ * **Explain**, for a holder of \`manage\` without it, for a plain reader not at all. Found by its place, so the German pass walks it too.
+ */
+async function* effectiveOpened(page: Page): AsyncGenerator<string> {
+  // The file's own Details, not its section Signatures, which is a closed section of the same look.
+  const toggle = page.locator('main quader-disclosure.details > .disclosure').getByRole('button', { name: 'Details', exact: true });
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await page.waitForLoadState('networkidle');
+  const holders = page.locator('main quader-access-holders');
+  if ((await holders.count()) > 0) {
+    await expect(holders.locator('tbody tr').first()).toBeVisible();
+    await holders.scrollIntoViewIfNeeded();
+  }
+  yield 'details';
+}
+
 const all: readonly Kind[] = ['plain', 'power', 'admin'];
 /** A signed-out visitor's page asks who is signed in and is told nobody. */
 const noSession = [{ match: /^GET \/api\/v1\/auth\/whoami answered 401$/, why: 'an anonymous visitor has no session' }];
@@ -4809,6 +4827,8 @@ export const screens: readonly Screen[] = [
   },
   // Details stays open across a visit (Q-UI-319, Q-UI-967).
   { id: 'file-details-remembered', path: `${P}/repositories/assets/files/README.md`, kinds: ['power'], walk: detailsRemembered },
+  // Who holds which permission on a file, in its Details (R-UI-010, Q-UI-1904): the policies' reader, a holder of manage, a plain reader.
+  { id: 'files-file-effective', path: `${P}/repositories/assets/files/README.md`, kinds: all, walk: effectiveOpened, de: true },
   // A file of a disabled repository: no Download, no address, one sentence (Q-UI-965).
   { id: 'files-file-disabled', path: `${P}/repositories/assets/files/README.md`, kinds: all, walk: disabledFile },
   // A generic file's commands behind Download (R-GENERIC-017): the panel of the chevron with each client's tab, a file whose name a

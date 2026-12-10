@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, resource, 
 import { RouterLink } from '@angular/router';
 import { EffectivePermissions, EffectivePrincipal, EffectiveTarget, OwnershipApi } from '../../api/ownership-api';
 import { LIVE_SLOW_MS, live, refreshResource } from '../../core/live-refresh';
+import { SessionStore } from '../../core/session-store';
 import { ErrorNotice } from '../../shared/error-notice';
 import { failureOf, valueOf } from '../../shared/paged-resource';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
@@ -56,7 +57,7 @@ export function holderActions(p: EffectivePrincipal): string {
       <quader-data-table
         class="holders"
         [caption]="caption()"
-        [columns]="columns"
+        [columns]="columns()"
         [empty]="r.principals.length === 0"
         [emptyText]="emptyText"
         data-testid="access-holders"
@@ -81,11 +82,13 @@ export function holderActions(p: EffectivePrincipal): string {
                 <br /><span class="secondary" i18n="@@owners.publishers.conditional">Only for the jobs whose claims match</span>
               }
             </td>
-            <td class="end">
-              @if (explainOf(p); as e) {
-                <a class="btn btn-default btn-sm" [routerLink]="e.commands" [queryParams]="e.queryParams" [attr.aria-label]="explainLabel(p)" data-testid="holder-explain" i18n="@@holders.explain">Explain</a>
-              }
-            </td>
+            @if (explainable()) {
+              <td class="end">
+                @if (explainOf(p); as e) {
+                  <a class="btn btn-default btn-sm" [routerLink]="e.commands" [queryParams]="e.queryParams" [attr.aria-label]="explainLabel(p)" data-testid="holder-explain" i18n="@@holders.explain">Explain</a>
+                }
+              </td>
+            }
           </tr>
         }
       </quader-data-table>
@@ -95,7 +98,7 @@ export function holderActions(p: EffectivePrincipal): string {
         </p>
       }
       <p class="hint" i18n="@@holders.hint">A token can hold less than its owner, and an endpoint's exposure rules can refuse more. A group's members hold what the group holds.</p>
-    } @else if (shown()) {
+    } @else if (visible()) {
       <quader-loading i18n="@@holders.loading">Reading who has access.</quader-loading>
     }
   `,
@@ -131,6 +134,7 @@ export function holderActions(p: EffectivePrincipal): string {
 })
 export class AccessHolders {
   private readonly api = inject(OwnershipApi);
+  private readonly session = inject(SessionStore);
 
   /** The coordinate asked about. */
   readonly question = input.required<HoldersQuestion>();
@@ -139,6 +143,11 @@ export class AccessHolders {
   readonly endpoint = input<string | undefined>(undefined);
   /** The rows are read only while they are shown (a closed section reads nothing). */
   readonly visible = input(true);
+  /**
+   * A row's **Explain** into the explainer, for a reader who may explain another principal (`policies:read` and `identities:read`,
+   * Q-AUTHZ-401); false leaves the column out (a file's **Effective permissions** for a holder of `manage`, Q-UI-1904).
+   */
+  readonly explainable = input(true);
 
   private readonly params = computed(() => (this.visible() ? this.question() : undefined));
   private readonly effective = resource({
@@ -162,7 +171,7 @@ export class AccessHolders {
       : $localize`:@@holders.caption:Who has access to ${q.repository}:repository:`;
   });
   protected readonly emptyText = $localize`:@@holders.empty:No person, group, service account or CI mapping holds a permission here.`;
-  protected readonly columns: readonly TableColumn[] = [
+  protected readonly columns = computed<readonly TableColumn[]>(() => [
     {
       id: 'principal',
       label: $localize`:@@owners.col.principal:Principal`,
@@ -183,8 +192,8 @@ export class AccessHolders {
       help: $localize`:@@holders.col.through-help:Where the permission comes from: a role in the project, a permission policy, the repository's own service account, a system role or a grant of a CI mapping.`,
       width: '18rem',
     },
-    { id: 'explain', label: $localize`:@@holders.col.explain:Explain`, hideLabel: true, end: true },
-  ];
+    ...(this.explainable() ? [{ id: 'explain', label: $localize`:@@holders.col.explain:Explain`, hideLabel: true, end: true }] : []),
+  ]);
 
   constructor() {
     // Who holds the permissions changes with policies, members and roles: read again in place while it is seen (R-UI-213).
@@ -214,8 +223,8 @@ export class AccessHolders {
   }
 
   protected source(s: EffectivePrincipal['sources'][number]) {
-    // A reader of this page holds policies:read: a global policy links to its page.
-    return sourceText(s, true);
+    // A global policy links to its page for a reader of the policies; a holder of `manage` alone reads its name (Q-UI-1904).
+    return sourceText(s, this.session.has('policies:read'));
   }
 
   protected actions(p: EffectivePrincipal): string {

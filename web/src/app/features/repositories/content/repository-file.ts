@@ -14,6 +14,7 @@ import { TimeAgo } from '../../../shared/ui/time-ago';
 import { GATE_ACT } from '../../../views/acts';
 import { FileView } from '../../../views/files/file-view';
 import { ItemPropertiesBlock } from '../../properties/item-properties';
+import { AccessHolders, HoldersQuestion } from '../../permissions/access-holders';
 import { mayExplain } from '../../permissions/explain-entry';
 import { explainRoute } from '../../permissions/explanation-words';
 import { nameOf } from './file-paths';
@@ -34,7 +35,7 @@ const shellQuote = (value: string): string => `'${value.replaceAll("'", "'\\''")
  */
 @Component({
   selector: 'quader-repository-file',
-  imports: [DocumentBlock, ErrorNotice, FileView, ItemPropertiesBlock, Loading, RouterLink, TimeAgo],
+  imports: [AccessHolders, DocumentBlock, ErrorNotice, FileView, ItemPropertiesBlock, Loading, RouterLink, TimeAgo],
   // The gate's release and withdrawal at the place the view of its decision offers them (R-SIG-070, R-UI-223).
   providers: [{ provide: GATE_ACT, useFactory: gateActSlot }],
   template: `
@@ -73,6 +74,12 @@ const shellQuote = (value: string): string => `'${value.replaceAll("'", "'\\''")
           <p class="hint" i18n="@@files.stats.hint">Counts reach the database within a minute of a download.</p>
         } @else if (detailsOpen()) {
           <quader-loading i18n="@@files.details.loading">Loading the file's details.</quader-loading>
+        }
+        <!-- Who holds which permission on the file, from the effective read (R-UI-010, R-API-034, Q-UI-1904), for the reader it admits:
+             \`policies:read\`, or \`manage\` on the file. Each row's Explain, the trace, for a reader who may explain another principal. -->
+        @if (effectiveShown()) {
+          <h3 i18n="@@files.effective.heading">Effective permissions</h3>
+          <quader-access-holders [question]="holdersQuestion()" [visible]="detailsOpen()" [explainable]="explainable()" />
         }
         @if (explain(); as e) {
           <!-- Who may use the file, and why: the explainer of the admin area, asked about this file (R-UI-028, Q-UI-1814). -->
@@ -158,6 +165,23 @@ export class RepositoryFile {
     loader: ({ params }) => this.files.stats(params.repo, params.path),
   });
   protected readonly statsFailure = failureOf(this.stats);
+  /**
+   * \`manage\` on the file, asked once Details is open by a reader without \`policies:read\` (R-AUTHZ-023, cached by the session): the
+   * effective read admits either (R-AUTHZ-024). A failed check offers nothing, as a refusal does.
+   */
+  private readonly manages = resource({
+    params: () =>
+      this.detailsOpen() && !this.session.has('policies:read') ? { repository: this.item().repository, path: this.item().path } : undefined,
+    loader: async ({ params }) => (await this.session.check([{ ...params, action: 'manage' }]))[0] ?? false,
+  });
+  /** **Effective permissions** stand in Details for the reader the effective read admits (Q-UI-1904). */
+  protected readonly effectiveShown = computed(() => this.session.has('policies:read') || (valueOf(this.manages) ?? false));
+  // The same question while the file is read again in place: a new answer of the item is no new read of who holds it.
+  protected readonly holdersQuestion = computed<HoldersQuestion>(() => ({ repository: this.item().repository, path: this.item().path }), {
+    equal: (a, b) => a.repository === b.repository && a.path === b.path,
+  });
+  /** A row's **Explain** names another principal: for a reader who may ask about one (Q-AUTHZ-401). */
+  protected readonly explainable = computed(() => mayExplain(this.session));
   protected readonly copyItem = $localize`:@@files.api.copy-json:Copy the description`;
   /**
    * Who last downloaded the file, named as the other pages name a person (`priya`), never in a principal's syntax (`user:priya`); the

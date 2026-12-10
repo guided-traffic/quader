@@ -31,9 +31,8 @@ flowchart TD
   S -- yes --> OK
 ```
 
-A virtual repository needs `read` on itself; its content is decided on the serving member, a write on its deployment target. A
-remote cache is filled only with the cache-fill action, and an owned package name is changed only by its owners and `manage` holders
-([Repositories](repositories.md)).
+A virtual repository needs `read` on itself; its content is decided on the serving member, a write on its deployment target. An
+owned package name is changed only by its owners and `manage` holders ([Repositories](repositories.md)).
 
 | Refused | Answer |
 |---|---|
@@ -43,7 +42,7 @@ remote cache is filled only with the cache-fill action, and an owned package nam
 | A write or an administration | `403`, naming the action |
 
 `authz.hide_existence: false`, or **Hide existence from callers without access** per repository, answers a refused read `403`
-for troubleshooting ([`authz`](../reference/configuration.md#authz)).
+([`authz`](../reference/configuration.md#authz)).
 
 Every replica applies a change within about a second; one that cannot confirm its copy for `authz.cache.max_staleness` answers
 `503 authz_stale`.
@@ -150,19 +149,21 @@ Fixed roles, bound to users, groups and service accounts of no project on **Admi
 4. **Repositories and patterns**: the **Repository selectors**; **Limit to package names or paths** with its **Pattern tester**.
 5. Check the **Preview**, then **Create policy**; a change ends with **Review and save**.
 
-**Try it** in the preview explains a question under this draft alone.
+**Try it** in the preview explains a question under this draft.
 
 ## Explain access
 
 **Who:** holders of `policies:read`
 
-Open **Admin area › Access › Explain access**, or **Explain access** on a principal's page, a token, the policy editor, a file's
-**Details**, a **Not found, or no access** page or the [claim tester](../use/ci-pipelines.md#test-a-mapping-with-the-dry-run). Asked
-about a repository alone, it lists who has access.
+Open **Admin area › Access › Explain access**, or **Explain access** on a principal, a token, the policy editor, a file, a refused
+page or the [claim tester](../use/ci-pipelines.md#test-a-mapping-with-the-dry-run). Asked about a repository alone,
+it lists who has access.
 
 ![The checks of an answer in order, the one that decided marked](../shots/explain-access.light.png)
 
 For yourself: **Why?** under a package's **Owners**, **Check access** at a token.
+
+A file's **Details** list who holds what on it (**Effective permissions**), for holders of `policies:read` or `manage` on it.
 
 ## Typical setups
 
