@@ -201,8 +201,10 @@ NetworkPolicy admits the scrape from the namespace `monitoring`. Its interface i
    `helm upgrade --install quader deploy/helm/quader -n quader -f deploy/dev/values-dev.yaml --wait`.
    The migration Job runs first as a hook.
 
-Measured on an Apple-silicon laptop with Docker, cold (`make dev-down`, then `make dev-up`, the nodes pull every
-image, the Quader image built beforehand): __COLD__ (E0.3 budget: 15 min). A repeat run: about 40 s.
+`up.sh` prints each task's time and the whole run's (`dev profile is up in …`). Measured once, on 2026-10-29 on an
+Apple-silicon laptop with Docker, before Keycloak and the scanner pods joined the profile: cold (`make dev-down`, then
+`make dev-up`, the nodes pull every image, the Quader image built beforehand) 2 min 33 s, a repeat run about 40 s (E0.3
+budget: 15 min; [e2e.md](e2e.md#measured-on-the-dev-cluster)). Not measured since.
 
 ### Secrets
 
