@@ -204,7 +204,8 @@ not fetched yet make the request wait up to 25 s from its arrival while that wor
 served without a decision (R-SIG-067). A trust row older than a narrowing is narrowed at the gate by subtraction from the replica's snapshot,
 so the minutes of the recomputation never serve what a removed anchor or a block refuses (R-SIG-066,
 [H-1175](#h-1175--the-shown-trust-lags-a-change-of-anchors-by-the-recomputation)); an anchor whose material changed, also by a refresh of the
-public root that took a log, an authority or a key away (Q-SIG-431), makes what only it passed wait for the recomputation (Q-SIG-432); a
+public root or by an upgrade whose snapshot of it took a log, an authority or a key away (Q-SIG-431, Q-SIG-433; H-2919 closed on
+2026-12-10), makes what only it passed wait for the recomputation (Q-SIG-432); a
 widening waits for the recomputation and refuses until then. A remote's fill is held until its stored item is judged, and a body the remote engine would pass on unstored during an outage of the
 object store is answered pending (Q-SIG-140). PostgreSQL down fails the download; the object store takes no part.
 
@@ -312,16 +313,6 @@ false` or whose refresh fails. Live there. The release's snapshot ages: a key th
 known or still trusted until the next release, and a compromised key the project withdrew stays trusted in the installation. What shows it:
 `quader_signatures_trust_root_age_seconds` and `QuaderSignatureTrustRootStale` (14 days), the admin page's section **Public Sigstore root**.
 What makes it real: a withdrawal by the Sigstore project in an installation that follows no release for weeks.
-
-### H-2919 · An upgrade whose embedded public root is narrower narrows nothing
-
-Component: the shipped anchor `sigstore-public` (R-SIG-017, R-SIG-066). Subject: installations whose public root in use is the release's
-snapshot: `signatures.trust_root.refresh: false`, a refresh that keeps failing, or a release built after the last stored refresh. Live
-there, dormant elsewhere. `quader migrate` compares the shipped anchors' material, and `sigstore-public`'s material names the public root
-without holding it, so an upgrade whose embedded root lost a log neither raises the anchor epoch nor narrows the anchor: the gate passes
-on rows of the previous root until something else makes the trust job run. A refresh compares the documents (Q-SIG-431); the release's
-previous snapshot is stored nowhere to compare against. What makes it real: Sigstore withdrawing a compromised log key, an installation
-without internet, and an upgrade to a release built after the withdrawal.
 
 ### H-1171 · A verified signature says who signed, not that the content is safe
 

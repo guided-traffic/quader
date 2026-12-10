@@ -470,13 +470,21 @@ SELECT (EXISTS (SELECT 1 FROM signatures s
   FROM signature_settings st WHERE st.id;
 
 -- name: SignatureTrustRoots :many
--- The TUF targets the task stored.
+-- The TUF targets the task stored or quader migrate recorded from the release (Q-SIG-433).
 SELECT name, document, tuf_version_number, fetched_at FROM signature_trust_roots ORDER BY name;
 
 -- name: SignatureStoreTrustRoot :exec
 -- Stores a TUF target the task fetched.
 INSERT INTO signature_trust_roots (name, document, tuf_version_number, fetched_at)
 VALUES (sqlc.arg(name)::text, sqlc.arg(document)::bytea, sqlc.arg(tuf_version_number)::bigint, now())
+ON CONFLICT (name) DO UPDATE SET document = EXCLUDED.document, tuf_version_number = EXCLUDED.tuf_version_number, fetched_at = EXCLUDED.fetched_at;
+
+-- name: SignatureStoreReleaseRoot :exec
+-- Records a TUF target of the release quader migrate applies, read when the release was built (R-SIG-017, Q-SIG-433): the next upgrade
+-- compares its own snapshot with it.
+INSERT INTO signature_trust_roots (name, document, tuf_version_number, fetched_at)
+VALUES (sqlc.arg(name)::text, sqlc.arg(document)::bytea, sqlc.arg(tuf_version_number)::bigint,
+        COALESCE(NULLIF(sqlc.arg(built_at)::text, '')::timestamptz, now()))
 ON CONFLICT (name) DO UPDATE SET document = EXCLUDED.document, tuf_version_number = EXCLUDED.tuf_version_number, fetched_at = EXCLUDED.fetched_at;
 
 -- name: SignatureTrustRootSucceeded :exec

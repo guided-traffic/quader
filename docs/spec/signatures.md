@@ -834,6 +834,11 @@ together with their preset; no general list of public code-signing CAs; every sh
   [Q-SIG-431](#q-sig-431--a-refresh-narrows-the-anchors-of-the-public-root-only-where-it-takes-something-away)), makes the `invalid` verdicts the previous root or keys may have decided due again (R-SIG-016,
   [Q-SIG-430](#q-sig-430--a-refreshed-public-root-checks-the-invalid-verdicts-again)) and records `signature.trust_root.updated`. A failure keeps the previous document and records
   `signature.trust_root.failed` (at most once a day).
+- **At an upgrade.** `quader migrate` records the release's two targets in `signature_trust_roots` with the release's TUF version and build
+  time when that version is newer than every stored one, and narrows what they take from the documents stored before as a refresh does
+  (R-SIG-066, [Q-SIG-433](#q-sig-433--an-upgrade-records-the-releases-snapshot-and-narrows-what-it-takes-away)): an upgrade whose snapshot dropped a log or an npm key holds back what only it passed until the trust
+  job computed the rows again. From the commit on, replicas of the previous release read the recorded documents too, since they are newer
+  than their own snapshot. The settings answer `trustRoot.source: release` while the stored version is not newer than the release's.
 - **Without internet** (`signatures.trust_root.refresh: false`): the release's snapshot holds, and it ages with the release
   ([H-1170](../security/artifact-signatures.md#h-1170--without-internet-the-public-sigstore-root-is-the-releases-snapshot)); an operator
   may set `signatures.trust_root.url` to a TUF mirror of your own.
@@ -3264,8 +3269,8 @@ away or adds a block, which needs no cryptography, so the gate applies it itself
 
 - **Two columns join stage 1's tables:** `signature_anchors.narrowed_epoch bigint NOT NULL DEFAULT 0`, set to the raised `anchor_epoch` by a
   write that narrows the anchor (it is switched off; material is removed or replaced; a CA anchor's subject restriction or use is added or
-  changed; a Sigstore identity's issuer, pattern or trust root changes; a stored refresh of the public root or npm's keys takes an entry
-  away, [Q-SIG-431](#q-sig-431--a-refresh-narrows-the-anchors-of-the-public-root-only-where-it-takes-something-away)); and `signature_blocks.anchor_epoch bigint NOT NULL DEFAULT 0`, the
+  changed; a Sigstore identity's issuer, pattern or trust root changes; a stored refresh of the public root or npm's keys, or an upgrade's snapshot of them, takes an entry
+  away, [Q-SIG-431](#q-sig-431--a-refresh-narrows-the-anchors-of-the-public-root-only-where-it-takes-something-away), [Q-SIG-433](#q-sig-433--an-upgrade-records-the-releases-snapshot-and-narrows-what-it-takes-away)); and `signature_blocks.anchor_epoch bigint NOT NULL DEFAULT 0`, the
   anchor epoch the block's creation raised. Neither is a revision a client holds, so neither carries a name the rule of revision columns
   claims ([architecture.md](architecture.md) R-ARCH-009; [Q-SIG-144](#q-sig-144--the-blocks-epoch-is-named-anchor_epoch)).
 - **An anchor of a row's `anchor_ids` counts** only while it is in force in the snapshot (it exists, it is switched on, and a project anchor
@@ -3294,8 +3299,8 @@ and `quader migrate` for a shipped or declared anchor whose material changed
 ([Q-SIG-135](#q-sig-135--any-change-of-an-anchors-material-narrows-it-for-the-gate)); `CreateBlock` sets the block's `anchor_epoch`; the
 replica's snapshot (`signatureGateComponent`, change area `signature_anchors`, a minute as safety period) and `Snapshot.Subtract`. Built
 2026-12-10: `StoreTrustRoot` sets it on every Sigstore anchor of the public root and on `npmjs` when the refresh took an entry from their
-document (`markRefreshNarrowed`, `shipped.TrustedRootNarrows`, `NPMKeysNarrow`), and `judgeRow` waits on a row older than a change of
-material (`Snapshot.Narrowed`).
+document (`markRootNarrowed`, `shipped.TrustedRootNarrows`, `NPMKeysNarrow`), `quader migrate` the same for the release's snapshot
+(`ApplyRelease`, `releaseStepOf`), and `judgeRow` waits on a row older than a change of material (`Snapshot.Narrowed`).
 
 Acceptance criteria:
 
@@ -3310,6 +3315,12 @@ Acceptance criteria:
 - Integration (area `signatures`, `TestR_SIG_066_ARefreshNarrowsTheAnchorsOfWhatItTookAway`, under a second): a refresh of the same
   documents narrows nothing; one without a log narrows `sigstore-public` and an installation's Sigstore identity of the public root, not
   `npmjs` or a public key; one without an npm key narrows `npmjs` alone.
+- Unit (`internal/signatures/store`, `TestR_SIG_066_AnUpgradeNarrowsWhatItsSnapshotTakesAway`, microseconds, documents of a few bytes): a
+  release no newer than what is stored changes nothing; a first record compares nothing; a newer snapshot with the same documents is recorded
+  without raising the epoch; an added log raises it and narrows nothing; a log or an npm key taken away narrows its document.
+- Integration (area `signatures`, `TestR_SIG_066_AnUpgradeWhoseSnapshotDropsALogNarrowsItsAnchors`, under a second): the first record
+  narrows nothing and reads as `release`; an upgrade without a log narrows `sigstore-public`, not `npmjs`, and the trust material of a
+  replica of the older release is the recorded root; the migrate of the older release afterwards changes nothing.
 - Integration (area `signatures`, `TestR_SIG_066_…`, about 2 s, the trust job held by the test): with the gate on `files-internal`, a block of
   the release key's fingerprint through replica A refuses its signed file on the next request through replica B, before a trust row changed.
 - Unit (`internal/signatures/job`, `TestR_SIG_066_AKeyTheTrustStepLearntIsBlockedAtOnce`, milliseconds): a raw `cosign sign-blob`
@@ -7042,9 +7053,8 @@ verified. A refresh stores whenever the TUF snapshot's version rises, which a re
 cryptography which signers it still knows, so it treats the anchor as narrowed (Q-SIG-432 decides what the client sees meanwhile). Additions
 are a widening and reach the gate with the trust job's rows (R-SIG-066). Unknown members and unreadable documents narrow, so the comparison
 fails closed. A trusted root narrows every Sigstore anchor of the public root (any scope), npm's keys `npmjs` alone. **Applied in the
-spec:** R-SIG-066, R-SIG-017, Q-SIG-135. Code: [roots.go](../../internal/signatures/store/roots.go) `markRefreshNarrowed`,
-[narrow.go](../../internal/signatures/shipped/narrow.go). The release's own snapshot changing at an upgrade is not compared
-([H-2919](../security/artifact-signatures.md#h-2919--an-upgrade-whose-embedded-public-root-is-narrower-narrows-nothing)).
+spec:** R-SIG-066, R-SIG-017, Q-SIG-135. Code: [roots.go](../../internal/signatures/store/roots.go) `markRootNarrowed`,
+[narrow.go](../../internal/signatures/shipped/narrow.go). An upgrade's snapshot is compared the same way ([Q-SIG-433](#q-sig-433--an-upgrade-records-the-releases-snapshot-and-narrows-what-it-takes-away)).
 
 ### Q-SIG-432 · A row older than a change of material waits for the trust job
 
@@ -7063,6 +7073,38 @@ edit, a release, a refresh under Q-SIG-431) the new row often passes again, and 
 **Choice:** (b). Pending never serves, so it fails closed like (a); it only gives the honest answer and lets the waiting work finish.
 **Applied in the spec:** R-SIG-066, R-SIG-067. Code: [snapshot.go](../../internal/signatures/gate/snapshot.go) `Narrowed`,
 [decide.go](../../internal/signatures/gate/decide.go) `judgeRow`.
+
+### Q-SIG-433 · An upgrade records the release's snapshot and narrows what it takes away
+
+Status: **Decided by the development agent on 2026-12-10**; it stands until the owner objects.
+
+Context: `sigstore-public`'s material names the public root without holding it, and the release's snapshot was stored nowhere, so an
+upgrade whose embedded root lost a log compared nothing: neither the anchor epoch rose nor the anchor narrowed, and the gate passed on rows of
+the previous root. Subject: installations whose root in use is the release's (`signatures.trust_root.refresh: false`, a refresh that keeps
+failing, a release built after the last stored refresh). During a rollout, replicas of both releases run side by side; each trust job builds
+its scopes from `TrustMaterial`, which reads a stored document only when it is newer than the replica's own snapshot.
+
+```
+quader migrate (release N+1)         signature_trust_roots           replicas
+  snapshot N+1 newer than stored? --> documents N+1, version N+1 --> release N:   stored N+1 > own N -> reads N+1
+  compare with stored N (narrow.go)                                  release N+1: stored = own        -> reads N+1
+  narrowed -> narrowed_epoch on sigstore-public / npmjs
+```
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `quader migrate` records the release's documents in `signature_trust_roots` under the release's TUF version when it is newer than every stored one, and compares them with the stored ones through `narrow.go` (chosen) | `ApplyRelease` in migrate's transaction, beside `ApplyShipped` | One writer, once per upgrade, before a replica of the new release serves; replicas of the previous release read the recorded documents from the commit on, so every trust job of the rollout computes with the same root; a stored refresh newer than the release is left alone | The first migrate after this change has nothing recorded to compare with; the stored row no longer says by itself that a refresh stored it, so the settings compare its version with the release's |
+| (b) Each replica compares at its start | The same comparison in the startup of every replica | No write in migrate | Many writers racing for one row; a replica of the previous release that restarts during the rollout keeps computing with its older root, and its rows pass the narrowing |
+| (c) A column or table of its own for the release's snapshot, not read by `TrustMaterial` | Migration 00228 | The stored refresh keeps its meaning | Replicas of the previous release go on computing with their own root during the rollout and write rows at the raised epoch that the narrowing then counts; a migration for it |
+
+**Choice:** (a). **Rationale:** the table every release already reads with the rule "a stored document newer than mine wins" is the one
+place where the new snapshot reaches the old replicas, so the narrowing and the root of the recomputation agree for the whole rollout. A
+release older than the stored version (a downgrade, a replica of the previous release that migrates again) records and narrows nothing.
+A newer snapshot with the same documents is recorded without raising the epoch; one that only adds raises it for the trust job and narrows
+nothing. The shipped anchor `npmjs` also narrows at an upgrade through `ApplyShipped`, whose material is the release's keys (Q-SIG-135).
+**Applied in the spec:** R-SIG-017, R-SIG-066. Code: [roots.go](../../internal/signatures/store/roots.go) `ApplyRelease`,
+`releaseStepOf`, [settings.go](../../internal/signatures/store/settings.go) `settingsOf`,
+[migrate_signatures.go](../../internal/app/migrate_signatures.go). Closes H-2919 (2026-12-10).
 
 ## What this does not cover
 

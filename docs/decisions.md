@@ -14006,10 +14006,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-SIG
 
-228 questions on [spec/signatures.md](spec/signatures.md).
+229 questions on [spec/signatures.md](spec/signatures.md).
 
 <details>
-<summary>Q-SIG: 228 questions</summary>
+<summary>Q-SIG: 229 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14241,6 +14241,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-SIG-430](spec/signatures.md#q-sig-430--a-refreshed-public-root-checks-the-invalid-verdicts-again) | A refreshed public root checks the invalid verdicts again | Decided by the development agent on 2026-12-10 | (a) A stored refresh is a change of the material of `sigstore-public` and `npmjs`: in its transaction it makes the `invalid` verdicts of `signature_mismatch`, `log_entry_invalid` and `timestamp_invalid` due and wakes `signature-verify` (`recheckInvalid`, chosen) | — |
 | [Q-SIG-431](spec/signatures.md#q-sig-431--a-refresh-narrows-the-anchors-of-the-public-root-only-where-it-takes-something-away) | A refresh narrows the anchors of the public root only where it takes something away | Decided by the development agent on 2026-12-10 | (b) Compare the documents entry by entry: an entry of the previous trusted root (a log, a CA, a CT log, a timestamp authority) or npm key not in the new one unchanged, another member changed, or a document that does not read narrows; added entries narrow nothing | — |
 | [Q-SIG-432](spec/signatures.md#q-sig-432--a-row-older-than-a-change-of-material-waits-for-the-trust-job) | A row older than a change of material waits for the trust job | Decided by the development agent on 2026-12-10 | (b) Pending: a decision that only an anchor in force with changed material could pass waits (R-SIG-067) and answers `503` with `Retry-After`; another anchor of the row still passes, a removed or switched-off one refuses at once | — |
+| [Q-SIG-433](spec/signatures.md#q-sig-433--an-upgrade-records-the-releases-snapshot-and-narrows-what-it-takes-away) | An upgrade records the release's snapshot and narrows what it takes away | Decided by the development agent on 2026-12-10 | (a) `quader migrate` records the release's documents in `signature_trust_roots` under the release's TUF version when it is newer than every stored one, and compares them with the stored ones through `narrow.go` | — |
 
 </details>
 

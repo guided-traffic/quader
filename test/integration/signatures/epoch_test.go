@@ -216,19 +216,7 @@ func TestR_SIG_066_ARefreshNarrowsTheAnchorsOfWhatItTookAway(t *testing.T) {
 			FROM signature_anchors a, signature_settings s
 			WHERE a.id = ANY($1::bigint[]) OR (a.scope = 'shipped' AND a.key IN ('sigstore-public', 'npmjs'))`, []int64{identity.ID, key.ID})
 	}
-	drop := func(doc []byte, list string) []byte {
-		var m map[string]json.RawMessage
-		if err := json.Unmarshal(doc, &m); err != nil {
-			t.Fatal(err)
-		}
-		var l []json.RawMessage
-		if err := json.Unmarshal(m[list], &l); err != nil || len(l) < 2 {
-			t.Fatalf("%s: %d entries, %v", list, len(l), err)
-		}
-		m[list], _ = json.Marshal(l[1:])
-		out, _ := json.Marshal(m)
-		return out
-	}
+	drop := func(doc []byte, list string) []byte { return dropFirst(t, doc, list) }
 	rel := shipped.Release()
 	steps := []struct {
 		name string
@@ -258,6 +246,79 @@ func TestR_SIG_066_ARefreshNarrowsTheAnchorsOfWhatItTookAway(t *testing.T) {
 		if got := narrowed(); got != s.want {
 			t.Errorf("%s: narrowed at the refresh's epoch %q, want %q", s.name, got, s.want)
 		}
+	}
+}
+
+// dropFirst is a TUF target with the first entry of one of its lists taken away.
+func dropFirst(t *testing.T, doc []byte, list string) []byte {
+	t.Helper()
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(doc, &m); err != nil {
+		t.Fatal(err)
+	}
+	var l []json.RawMessage
+	if err := json.Unmarshal(m[list], &l); err != nil || len(l) < 2 {
+		t.Fatalf("%s: %d entries, %v", list, len(l), err)
+	}
+	m[list], _ = json.Marshal(l[1:])
+	out, _ := json.Marshal(m)
+	return out
+}
+
+// TestR_SIG_066_AnUpgradeWhoseSnapshotDropsALogNarrowsItsAnchors: quader migrate records the release's snapshot of the public root and
+// npm's keys (R-SIG-017, Q-SIG-433). The first record narrows nothing; the migrate of a release whose snapshot lost a log narrows
+// sigstore-public at the raised epoch and leaves npmjs, and a replica of the previous release (this process, whose own snapshot is
+// older) reads the recorded root from then on; the migrate of an older release changes nothing. Integration in process, about a
+// second, the release's two documents.
+func TestR_SIG_066_AnUpgradeWhoseSnapshotDropsALogNarrowsItsAnchors(t *testing.T) {
+	e := newEpochEnv(t, 0)
+	ctx := context.Background()
+	rel := shipped.Release()
+	migrate := func(snap shipped.Snapshot) {
+		t.Helper()
+		if err := e.db.InTx(ctx, func(tx meta.Tx) error {
+			if err := e.s.ApplyShipped(ctx, tx, shipped.Anchors()); err != nil {
+				return err
+			}
+			return e.s.ApplyRelease(ctx, tx, snap)
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := func() string {
+		return e.st.Text(`SELECT (SELECT string_agg(a.key || '=' || (a.narrowed_epoch = s.anchor_epoch)::text, ',' ORDER BY a.key)
+			FROM signature_anchors a WHERE a.scope = 'shipped' AND a.key IN ('sigstore-public', 'npmjs'))
+			|| ' v' || (SELECT string_agg(r.tuf_version_number::text, ',' ORDER BY r.name) FROM signature_trust_roots r)
+			FROM signature_settings s`)
+	}
+	v := strconv.FormatInt(rel.TUFVersion, 10)
+	v1 := strconv.FormatInt(rel.TUFVersion+1, 10)
+
+	migrate(rel)
+	if got, want := state(), "npmjs=false,sigstore-public=false v"+v+","+v; got != want {
+		t.Fatalf("the first record: %q, want %q", got, want)
+	}
+	if st, err := e.s.Settings(ctx); err != nil || st.TrustRoot.Source != signatures.TrustRootRelease {
+		t.Fatalf("the recorded snapshot reads as %q, %v; want the release's", st.TrustRoot.Source, err)
+	}
+
+	newer := rel
+	newer.TrustedRoot, newer.TUFVersion = dropFirst(t, rel.TrustedRoot, "tlogs"), rel.TUFVersion+1
+	migrate(newer)
+	if got, want := state(), "npmjs=false,sigstore-public=true v"+v1+","+v1; got != want {
+		t.Fatalf("an upgrade that drops a log: %q, want %q", got, want)
+	}
+	m, err := e.s.TrustMaterial(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(m.PublicRoot, newer.TrustedRoot) {
+		t.Error("a replica of the previous release does not read the root the upgrade recorded")
+	}
+
+	migrate(rel)
+	if got, want := state(), "npmjs=false,sigstore-public=true v"+v1+","+v1; got != want {
+		t.Errorf("the migrate of an older release: %q, want it unchanged, %q", got, want)
 	}
 }
 

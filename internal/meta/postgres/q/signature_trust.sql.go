@@ -1401,6 +1401,32 @@ func (q *Queries) SignatureStats(ctx context.Context) (SignatureStatsRow, error)
 	return i, err
 }
 
+const signatureStoreReleaseRoot = `-- name: SignatureStoreReleaseRoot :exec
+INSERT INTO signature_trust_roots (name, document, tuf_version_number, fetched_at)
+VALUES ($1::text, $2::bytea, $3::bigint,
+        COALESCE(NULLIF($4::text, '')::timestamptz, now()))
+ON CONFLICT (name) DO UPDATE SET document = EXCLUDED.document, tuf_version_number = EXCLUDED.tuf_version_number, fetched_at = EXCLUDED.fetched_at
+`
+
+type SignatureStoreReleaseRootParams struct {
+	Name             string
+	Document         []byte
+	TufVersionNumber int64
+	BuiltAt          string
+}
+
+// Records a TUF target of the release quader migrate applies, read when the release was built (R-SIG-017, Q-SIG-433): the next upgrade
+// compares its own snapshot with it.
+func (q *Queries) SignatureStoreReleaseRoot(ctx context.Context, arg SignatureStoreReleaseRootParams) error {
+	_, err := q.db.Exec(ctx, signatureStoreReleaseRoot,
+		arg.Name,
+		arg.Document,
+		arg.TufVersionNumber,
+		arg.BuiltAt,
+	)
+	return err
+}
+
 const signatureStoreTrustRoot = `-- name: SignatureStoreTrustRoot :exec
 INSERT INTO signature_trust_roots (name, document, tuf_version_number, fetched_at)
 VALUES ($1::text, $2::bytea, $3::bigint, now())
@@ -1670,7 +1696,7 @@ const signatureTrustRoots = `-- name: SignatureTrustRoots :many
 SELECT name, document, tuf_version_number, fetched_at FROM signature_trust_roots ORDER BY name
 `
 
-// The TUF targets the task stored.
+// The TUF targets the task stored or quader migrate recorded from the release (Q-SIG-433).
 func (q *Queries) SignatureTrustRoots(ctx context.Context) ([]SignatureTrustRoot, error) {
 	rows, err := q.db.Query(ctx, signatureTrustRoots)
 	if err != nil {

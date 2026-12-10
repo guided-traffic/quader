@@ -25,7 +25,8 @@ import (
 const maxAnchorFile = 1 << 20
 
 // applySignatureAnchors is the part of `quader migrate`'s declared state that belongs to the signatures (signatures.md R-SIG-017,
-// R-SIG-018): the release's shipped anchors and the anchors of the configuration, in one transaction. An anchor of the configuration
+// R-SIG-018): the release's shipped anchors, its snapshot of the public Sigstore root and npm's keys (Q-SIG-433) and the anchors of the
+// configuration, in one transaction. An anchor of the configuration
 // whose material fails the checks of R-SIG-015 stops the migration with its key and the reason; one no longer declared is removed. Both
 // raise the anchor epoch when anything changed, which wakes the trust job (R-SIG-012), and wake the check of the invalid verdicts the
 // change made due again (R-SIG-016).
@@ -37,6 +38,9 @@ func applySignatureAnchors(ctx context.Context, s *postgres.MigrationSession, ch
 	st := sigstore.New(sigstore.Options{Runner: s, Audit: recorder, Changes: changes, Wake: job.WakeVerify, WakeTrust: job.WakeTrust})
 	if err := s.InTx(ctx, func(tx meta.Tx) error {
 		if err := st.ApplyShipped(ctx, tx, shipped.Anchors()); err != nil {
+			return err
+		}
+		if err := st.ApplyRelease(ctx, tx, shipped.Release()); err != nil {
 			return err
 		}
 		return st.ApplyConfiguration(ctx, tx, sigstore.ConfigurationActor(), declared)

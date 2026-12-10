@@ -1,8 +1,10 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/guided-traffic/quader/internal/audit"
 	"github.com/guided-traffic/quader/internal/meta"
@@ -11,9 +13,9 @@ import (
 	"github.com/guided-traffic/quader/internal/signatures/shipped"
 )
 
-// The writes of the task signature-trust-root (R-SIG-017, R-SIG-039).
+// The writes of the task signature-trust-root and quader migrate's record of the release's snapshot (R-SIG-017, R-SIG-039, Q-SIG-433).
 
-// TrustRoots answers the TUF targets the task stored, by name (shipped.TargetTrustedRoot, shipped.TargetNPMKeys).
+// TrustRoots answers the TUF targets the task stored or migrate recorded, by name (shipped.TargetTrustedRoot, shipped.TargetNPMKeys).
 func (s *Store) TrustRoots(ctx context.Context) (map[string]StoredRoot, error) {
 	var out map[string]StoredRoot
 	err := s.in(ctx, func(qs *q.Queries, _ meta.Tx) (err error) {
@@ -65,7 +67,9 @@ func (s *Store) StoreTrustRoot(ctx context.Context, r shipped.Refreshed) (bool, 
 		if err != nil {
 			return err
 		}
-		if err := markRefreshNarrowed(ctx, qs, epoch, inUse, r); err != nil {
+		root := shipped.TrustedRootNarrows(inUse.TrustedRoot, r.TrustedRoot)
+		npm := shipped.NPMKeysNarrow(inUse.NPMKeys, r.NPMKeys)
+		if err := markRootNarrowed(ctx, qs, epoch, root, npm); err != nil {
 			return err
 		}
 		return s.recheckInvalid(ctx, qs, tx)
@@ -86,13 +90,78 @@ func documentsInUse(have map[string]StoredRoot) shipped.Snapshot {
 	return rel
 }
 
-// markRefreshNarrowed records the refresh's epoch on the anchors whose material it narrowed for the gate (R-SIG-066, Q-SIG-431): when the
-// trusted root lost or changed an entry, every Sigstore anchor that reads the public root (sigstore-public and an identity of any scope
-// with the trust root public); when npm's keys lost or changed one, npmjs. A refresh that only adds narrows nothing: the trust job's new
-// rows bring what it adds.
-func markRefreshNarrowed(ctx context.Context, qs *q.Queries, epoch int64, before shipped.Snapshot, after shipped.Refreshed) error {
-	root := shipped.TrustedRootNarrows(before.TrustedRoot, after.TrustedRoot)
-	npm := shipped.NPMKeysNarrow(before.NPMKeys, after.NPMKeys)
+// ApplyRelease records the release's two TUF targets in quader migrate's transaction when its TUF version is newer than every stored
+// one, and narrows as a refresh does what the documents in use before lose by it (R-SIG-017, R-SIG-066, Q-SIG-433): an upgrade whose
+// snapshot dropped a log or an npm key holds back the rows of the previous documents until the trust job computed them again. Replicas
+// of the previous release read the recorded documents from the commit on, since they are newer than their own snapshot, so during a
+// rollout every trust job computes with the same root. A release older than what is stored changes nothing.
+func (s *Store) ApplyRelease(ctx context.Context, tx meta.Tx, rel shipped.Snapshot) error {
+	qs, err := queries(tx)
+	if err != nil {
+		return err
+	}
+	have, err := trustRoots(ctx, qs)
+	if err != nil {
+		return err
+	}
+	step := releaseStepOf(have, rel)
+	if !step.record {
+		return nil
+	}
+	for name, doc := range map[string][]byte{shipped.TargetTrustedRoot: rel.TrustedRoot, shipped.TargetNPMKeys: rel.NPMKeys} {
+		if err := qs.SignatureStoreReleaseRoot(ctx, q.SignatureStoreReleaseRootParams{
+			Name: name, Document: doc, TufVersionNumber: rel.TUFVersion, BuiltAt: rfc3339(rel.BuiltAt),
+		}); err != nil {
+			return fmt.Errorf("record the release's %s: %w", name, err)
+		}
+	}
+	if !step.changed {
+		return nil
+	}
+	epoch, err := s.changed(ctx, qs, tx)
+	if err != nil {
+		return err
+	}
+	if err := markRootNarrowed(ctx, qs, epoch, step.root, step.npm); err != nil {
+		return err
+	}
+	return s.recheckInvalid(ctx, qs, tx)
+}
+
+// releaseStep is what quader migrate does with the release's snapshot: record it, raise the anchor epoch because a document in use
+// changed, and which of the two documents it narrowed.
+type releaseStep struct {
+	record, changed, root, npm bool
+}
+
+// releaseStepOf compares the release's snapshot with the stored documents. A snapshot no newer than a stored one is not recorded: a
+// refresh or a newer release is in use. A target stored nowhere is recorded without a comparison: there is nothing in use to narrow
+// against but the release's own snapshot.
+func releaseStepOf(have map[string]StoredRoot, rel shipped.Snapshot) releaseStep {
+	newest := int64(0)
+	for _, name := range []string{shipped.TargetTrustedRoot, shipped.TargetNPMKeys} {
+		newest = max(newest, have[name].TUFVersion)
+	}
+	if rel.TUFVersion <= newest {
+		return releaseStep{}
+	}
+	out := releaseStep{record: true}
+	if r, ok := have[shipped.TargetTrustedRoot]; ok {
+		out.root = shipped.TrustedRootNarrows(r.Document, rel.TrustedRoot)
+		out.changed = !bytes.Equal(r.Document, rel.TrustedRoot)
+	}
+	if r, ok := have[shipped.TargetNPMKeys]; ok {
+		out.npm = shipped.NPMKeysNarrow(r.Document, rel.NPMKeys)
+		out.changed = out.changed || !bytes.Equal(r.Document, rel.NPMKeys)
+	}
+	return out
+}
+
+// markRootNarrowed records an epoch on the anchors whose material a new trusted root or new npm keys narrowed for the gate (R-SIG-066,
+// Q-SIG-431): when the trusted root lost or changed an entry, every Sigstore anchor that reads the public root (sigstore-public and an
+// identity of any scope with the trust root public); when npm's keys lost or changed one, npmjs. A change that only adds narrows
+// nothing: the trust job's new rows bring what it adds.
+func markRootNarrowed(ctx context.Context, qs *q.Queries, epoch int64, root, npm bool) error {
 	if !root && !npm {
 		return nil
 	}

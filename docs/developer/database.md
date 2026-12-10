@@ -902,8 +902,8 @@ The statements are in [signature_fetch.sql](../../internal/meta/postgres/queries
 `signature_settings` (one row: the switch for project Owners, the anchor epoch, discovery's cursor and pass, the daily retry of failed,
 the trust root task's last failure), `signature_anchors` (the four kinds in four scopes, `project_id uuid REFERENCES project` for a project's,
 unique per scope, project and key), `signature_blocks` (unique per kind, value and issuer), `signature_trust` (one row per signature and
-scope, `project_id` NULL for the installation's, with the epoch it was computed under) and `signature_trust_roots` (the refreshed public
-Sigstore root and npm's keys with the TUF snapshot's version number). It also registers the change area `signature_anchors` in `cluster_epoch`.
+scope, `project_id` NULL for the installation's, with the epoch it was computed under) and `signature_trust_roots` (the public
+Sigstore root and npm's keys in use, refreshed or recorded from the release by `quader migrate`, with the TUF snapshot's version number). It also registers the change area `signature_anchors` in `cluster_epoch`.
 No table references `repositories`. The statements are in [signature_trust.sql](../../internal/meta/postgres/queries/signature_trust.sql);
 `signature_trust` is `transient` (after a restore the trust job computes every row again from the restored fields), the others are `data`
 ([tables_signatures.go](../../internal/meta/postgres/tables_signatures.go)). The number 00098 follows 00097_usage_certificate.

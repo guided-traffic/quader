@@ -40,12 +40,14 @@ func settingsOf(r q.SignatureSettingsRow) signatures.Settings {
 			LastError: r.TrustRootError, LastErrorAt: timeOf(r.TrustRootErrorAt.Valid, r.TrustRootErrorAt.Time),
 		},
 	}
-	if r.RootStored {
+	// A stored root no newer than the release's snapshot is the snapshot that quader migrate recorded (Q-SIG-433) or a refresh the
+	// release has overtaken: the release's snapshot is in use.
+	rel := shipped.Release()
+	if r.RootStored && r.RootTufVersion > rel.TUFVersion {
 		out.TrustRoot.Source = signatures.TrustRootRefreshed
 		out.TrustRoot.FetchedAt = timeOf(r.RootFetchedAt.Valid, r.RootFetchedAt.Time)
 		out.TrustRoot.TUFVersion = r.RootTufVersion
 	} else {
-		rel := shipped.Release()
 		out.TrustRoot.Source = signatures.TrustRootRelease
 		out.TrustRoot.FetchedAt = rel.BuiltAt.UTC()
 		out.TrustRoot.TUFVersion = rel.TUFVersion
