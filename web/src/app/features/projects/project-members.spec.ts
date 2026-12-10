@@ -3,7 +3,7 @@ import { ProjectsApi } from '../../api/projects-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeProjectsApi } from '../../api/testing/fakes-projects';
-import { buttonByText, choosePrincipal, expectAccessible, inProject, renderScreen, searchList, settle, sleep, text, type } from '../../testing/screen';
+import { answerOf, buttonByText, choosePrincipal, expectAccessible, inProject, renderScreen, searchList, settle, text, type } from '../../testing/screen';
 import { ProjectMembersPage } from './project-members-page';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
@@ -13,9 +13,7 @@ async function removeMember(fixture: ComponentFixture<unknown>, members: HTMLEle
   const remove = [...members.querySelectorAll<HTMLButtonElement>('td.actions button')].find((b) => text(b) === `Remove ${principal}`);
   if (!remove) throw new Error(`no Remove for ${principal}`);
   expect(remove.classList).toContain('btn-tertiary');
-  remove.click();
-  await settle(fixture);
-  await sleep(fixture, 100);
+  await answerOf(fixture, () => remove.click());
 }
 
 type Get = <A>(token: abstract new (...args: never[]) => A) => A;
@@ -48,13 +46,11 @@ describe('Project members (R-UI-041)', () => {
     expect((get(ProjectsApi) as FakeProjectsApi).lookups.at(-1)).toEqual({ key: 'web', q: 'bo', kinds: ['user', 'group'] });
     type(dialog.querySelector<HTMLSelectElement>('select[name="new-role"]')!, 'maintainer');
     await settle(fixture);
-    buttonByText(dialog, 'Add member').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Add member').click());
     const api = get(ProjectsApi) as FakeProjectsApi;
     expect(api.calls).toEqual(['setMember web user:bob maintainer']);
     expect(text(members)).toContain('bob');
-    type(members.querySelector<HTMLSelectElement>('select[name="role-user:bob"]')!, 'reader');
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => type(members.querySelector<HTMLSelectElement>('select[name="role-user:bob"]')!, 'reader'));
     expect(api.calls).toContain('setMember web user:bob reader');
     await removeMember(fixture, members, 'user:bob');
     expect(api.calls).toContain('removeMember web user:bob');

@@ -16,8 +16,8 @@ import { helpFor } from '../../core/help-topics';
 import { Navigation } from '../../core/navigation';
 import { SessionStore } from '../../core/session-store';
 import { seriousViolations } from '../../testing/axe';
-import { button, buttonByText, choosePrincipal, principalSearchAnswered, renderScreen, settle, sleep, text, type, typeInto, waitUntil } from '../../testing/screen';
-import { PREVIEW_DEBOUNCE_MS, PolicyEditor } from '../permissions/policy-editor';
+import { answerOf, button, buttonByText, choosePrincipal, principalSearchAnswered, renderScreen, settle, text, type, typeInto, waitUntil } from '../../testing/screen';
+import { PolicyEditor } from '../permissions/policy-editor';
 import { RepositoryCreate } from '../repositories/repository-create';
 import { ServiceAccountDetail } from '../service-accounts/service-account-detail';
 
@@ -68,12 +68,12 @@ describe('The project policy editor (R-UI-041, R-AUTHZ-026)', () => {
     ]);
 
     const policies = get(PolicyApi) as FakePolicyApi;
-    await sleep(fixture, PREVIEW_DEBOUNCE_MS + 100);
+    // The preview is validated a pause after the last edit, which ran on the host's clock with the lookups.
+    await waitUntil(fixture, () => policies.validated.length > 0, "the preview's validation");
     expect(policies.validated.length).toBeGreaterThan(0);
     expect(policies.validated.every((v) => v.project === 'web')).toBe(true);
     expect(await seriousViolations(root)).toEqual([]);
-    buttonByText(root, 'Create policy').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Create policy').click());
     expect(policies.calls).toEqual(['create publish']);
     expect(policies.policies.find((p) => p.name === 'publish')?.project).toBe('web');
   });
@@ -105,8 +105,7 @@ describe('The project policy editor (R-UI-041, R-AUTHZ-026)', () => {
     await settle(fixture);
     buttonByText(root, 'Review and save').click();
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-policy-diff-dialog') as HTMLElement, 'Save policy').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-policy-diff-dialog') as HTMLElement, 'Save policy').click());
     const api = get(PolicyApi) as FakePolicyApi;
     expect(api.calls).toEqual(['replace web-publish "3"']);
     expect(api.validated.length).toBeGreaterThan(0);
@@ -169,8 +168,7 @@ describe('A project service account (R-UI-041)', () => {
     });
     buttonByText(root, 'Disable').click();
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Disable').click();
-    await sleep(fixture, 300);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-confirm-dialog') as HTMLElement, 'Disable').click());
     expect((get(IdentityApi) as FakeIdentityApi).calls).toContain('disableServiceAccount ci revokeTokens=false');
     expect((buttonByText(root, 'Enable') as HTMLButtonElement).disabled).toBe(false);
     // The way back is the breadcrumb (Q-UI-307); the header names the account, the line under it its project.
@@ -212,8 +210,7 @@ describe('The creation form of a repository and its project (R-REPO-001, R-AUTHZ
     });
     type(root.querySelector<HTMLInputElement>('#f-key')!, 'libs');
     await settle(fixture);
-    button(root, /Create repository/).click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => button(root, /Create repository/).click());
     const api = get(RepositoriesApi) as FakeRepositoriesApi;
     expect(api.createProjects).toEqual(['web']);
     expect(api.repositories.find((r) => r.key === 'libs')?.project).toBe('web');

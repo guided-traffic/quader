@@ -1,7 +1,8 @@
 import { BastionProject, BastionsApi } from '../../api/bastions-api';
 import { FakeBastionsApi, sampleBastion, sampleBastionProject } from '../../api/testing/fakes-bastions';
 import { seriousViolations } from '../../testing/axe';
-import { buttonByText, choosePrincipal, renderScreen, settle, sleep, text, typeInto } from '../../testing/screen';
+import { answerOf, buttonByText, choosePrincipal, renderScreen, settle, text, typeInto } from '../../testing/screen';
+import { PRINCIPAL_DEBOUNCE_MS } from '../../shared/ui/principal-field';
 import { BastionList } from './bastion-list';
 import { BastionProjectsPage, distributedNote } from './bastion-projects';
 
@@ -87,15 +88,13 @@ describe("A Bastion's projects on its card and its page (R-UI-240, R-BAS-134)", 
     // The chip names the project by its display name; Allow is offered now.
     expect(text(form.querySelector('.chip')!)).toContain('Platform');
     expect(allow.disabled).toBe(false);
-    allow.click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => allow.click());
     expect((get(BastionsApi) as FakeBastionsApi).calls).toContain('allowProject standby platform');
     expect(text(toggle(root, 'standby'))).toBe('chevron_rightProjects 1No repository distributed yet');
     expect(rows(section(root, 'standby')).map((r) => text(r.querySelector('th')!))).toEqual(['platformplatform']);
     // The field is empty again and no longer offers what the list holds.
     expect(form.querySelector('.chip')).toBeNull();
-    typeInto(form, 'Allow a project', 'plat');
-    await sleep(fixture, 350);
+    await answerOf(fixture, () => typeInto(form, 'Allow a project', 'plat'), PRINCIPAL_DEBOUNCE_MS);
     expect([...document.querySelectorAll('quader-principal-field [role="option"]')].map((o) => text(o))).toEqual(['Web platformweb']);
   });
 
@@ -110,8 +109,7 @@ describe("A Bastion's projects on its card and its page (R-UI-240, R-BAS-134)", 
     expect(text(dialog)).toContain(
       "Its 2 distributed repositories are no longer served there, within seconds. Their owners' choices go with it: allowing the project again distributes nothing until they choose again.",
     );
-    buttonByText(dialog, 'Remove').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Remove').click());
     expect((get(BastionsApi) as FakeBastionsApi).calls).toContain('removeProject partners platform');
     expect(rows(section(root, 'partners')).map((r) => text(r.querySelector('th')!))).toEqual(['Upstreamupstream']);
     expect(text(toggle(root, 'partners'))).toBe('chevron_rightProjects 1No repository distributed yet');
@@ -141,13 +139,11 @@ describe("A Bastion's projects on its card and its page (R-UI-240, R-BAS-134)", 
     expect(text(root.querySelector('h1')!)).toBe('Projects of partners');
     expect(text(root.querySelector('quader-page-header')!)).toContain('The projects whose owners may distribute their repositories through this Bastion. A new Bastion allows none.');
     expect(rows(root)).toHaveLength(50);
-    buttonByText(root, 'Load more').click();
-    await sleep(fixture, 50);
+    await answerOf(fixture, () => buttonByText(root, 'Load more').click());
     expect(rows(root)).toHaveLength(60);
     const filter = root.querySelector<HTMLInputElement>('quader-list-head input[type="search"]')!;
     filter.value = 'p07';
-    filter.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    await sleep(fixture, 50);
+    await answerOf(fixture, () => filter.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
     expect(rows(root).map((r) => text(r.querySelector('th')!))).toEqual(['Project p07p07']);
     expect((get(BastionsApi) as FakeBastionsApi).projectReads.at(-1)?.query).toMatchObject({ q: 'p07', limit: 50 });
     expect(root.querySelector('[data-testid="bastion-projects-all"]')).toBeNull();

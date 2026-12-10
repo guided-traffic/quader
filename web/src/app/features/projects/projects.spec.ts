@@ -7,7 +7,7 @@ import { StorageQuotaApi } from '../../api/storage-quota-api';
 import { FakeStorageQuotaApi } from '../../api/testing/fakes-storage-quota';
 import { Project, ProjectsApi } from '../../api/projects-api';
 import { seriousViolations } from '../../testing/axe';
-import { buttonByText, choosePrincipal, expectAccessible, renderScreen, settle, sleep, text, type, typeInto } from '../../testing/screen';
+import { answerOf, buttonByText, choosePrincipal, expectAccessible, renderScreen, settle, text, type, typeInto } from '../../testing/screen';
 import { ProjectSettings } from './project-settings';
 import { ProjectPoliciesPage, ProjectServiceAccountsPage } from './project-list-pages';
 import { ProjectsHome } from './projects-home';
@@ -163,8 +163,7 @@ describe('The start page holds what the admin area\'s list of projects held (R-U
     typeInto(dialog, 'Key', 'team-a');
     typeInto(dialog, 'Display name', 'Team A');
     await choosePrincipal(fixture, dialog, 'First Owners', 'leads', 'web-leads');
-    buttonByText(dialog, 'Create project').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Create project').click());
     const api = get(ProjectsApi) as FakeProjectsApi;
     expect(api.calls).toEqual(['create team-a']);
     expect(api.keys).toHaveLength(1);
@@ -254,8 +253,7 @@ describe('Project settings (R-UI-041)', () => {
     typeInto(root, 'Display name', 'The web team');
     await settle(fixture);
     expect(save.disabled).toBe(false);
-    save.click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => save.click());
     const api = get(ProjectsApi) as FakeProjectsApi;
     expect(api.calls.some((c) => c.startsWith('replace web'))).toBe(true);
     expect(save.disabled).toBe(true);
@@ -269,8 +267,7 @@ describe('Project settings (R-UI-041)', () => {
     api.bump('web');
     typeInto(root, 'Display name', 'Web crew');
     await settle(fixture);
-    buttonByText(root, 'Save changes').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(root, 'Save changes').click());
     expect(api.ifMatch).toEqual(['"1"']);
     expect(overlay().querySelector('quader-conflict-dialog')).toBeTruthy();
   });
@@ -305,8 +302,7 @@ describe('Project settings (R-UI-041)', () => {
     const confirm = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     type(confirm.querySelector<HTMLInputElement>('#confirm-name')!, 'web');
     await settle(fixture);
-    buttonByText(confirm, 'Delete project').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(confirm, 'Delete project').click());
     expect((get(ProjectsApi) as FakeProjectsApi).calls).toEqual(['delete web']);
   });
 
@@ -319,8 +315,7 @@ describe('Project settings (R-UI-041)', () => {
     const confirm = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     type(confirm.querySelector<HTMLInputElement>('#confirm-name')!, 'web');
     await settle(fixture);
-    buttonByText(confirm, 'Delete project').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(confirm, 'Delete project').click());
     expect(text(root)).toContain('still has repositories or service accounts');
   });
 

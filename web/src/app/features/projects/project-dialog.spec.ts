@@ -1,6 +1,6 @@
 import { ProjectsApi } from '../../api/projects-api';
 import { FakeProjectsApi } from '../../api/testing/fakes-projects';
-import { buttonByText, renderScreen, settle, sleep, text, typeInto } from '../../testing/screen';
+import { answerOf, buttonByText, renderScreen, settle, text, typeInto } from '../../testing/screen';
 import { ProjectsHome } from './projects-home';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
@@ -15,11 +15,9 @@ describe('The project dialog saves a sequence of calls (R-UI-041, R-UI-042, R-AP
     // "web" exists: 409, stored under the key.
     typeInto(dialog, 'Key', 'web');
     typeInto(dialog, 'Display name', 'Web X');
-    buttonByText(dialog, 'Create project').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Create project').click());
     typeInto(dialog, 'Key', 'team-a');
-    buttonByText(dialog, 'Create project').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Create project').click());
     const api = get(ProjectsApi) as FakeProjectsApi;
     expect(api.calls).toEqual(['create web', 'create team-a']);
     expect(new Set(api.keys).size).toBe(2);
@@ -42,8 +40,7 @@ describe('The project dialog saves a sequence of calls (R-UI-041, R-UI-042, R-AP
     expect(text(dialog)).toContain('The display name is required, 1 to 128 characters.');
     expect((get(ProjectsApi) as FakeProjectsApi).calls).toEqual([]);
     typeInto(dialog, 'Display name', 'Team A');
-    buttonByText(dialog, 'Create project').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Create project').click());
     expect((get(ProjectsApi) as FakeProjectsApi).calls).toEqual(['create team-a']);
   });
 
@@ -55,8 +52,7 @@ describe('The project dialog saves a sequence of calls (R-UI-041, R-UI-042, R-AP
     expect(dialog.querySelector('select[name="add-repository"]')).toBeNull();
     typeInto(dialog, 'Key', 'team-a');
     typeInto(dialog, 'Display name', 'Team A');
-    buttonByText(dialog, 'Create project').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Create project').click());
     const api = get(ProjectsApi) as FakeProjectsApi;
     expect(api.calls).toEqual(['create team-a']);
     expect(api.projects.some((p) => p.key === 'team-a')).toBe(true);

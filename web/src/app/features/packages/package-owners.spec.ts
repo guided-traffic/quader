@@ -7,7 +7,7 @@ import { PackagesApi } from '../../api/packages-api';
 import { SessionApi } from '../../api/session-api';
 import { FakeSessionApi } from '../../api/testing/fakes';
 import { FakeOwnershipApi, effective, holder, packageOwner, packageOwners } from '../../api/testing/fakes-ownership';
-import { buttonByText, choosePrincipal, expectAccessible, helpSigns, inProject, openSection, renderScreen, settle, sleep, text } from '../../testing/screen';
+import { answerOf, buttonByText, choosePrincipal, expectAccessible, helpSigns, inProject, openSection, renderScreen, settle, text } from '../../testing/screen';
 import { PackageDetail } from './package-detail';
 import { publisherRows, sourceText, verdictText } from './owners-model';
 
@@ -61,11 +61,10 @@ async function open(options: Options = {}) {
 }
 
 /** Opens a fold inside a section (an inline disclosure) by its words, and waits for what it reads. */
-async function openFold(r: { fixture: Parameters<typeof sleep>[0]; root: HTMLElement }, label: string): Promise<void> {
+async function openFold(r: { fixture: Parameters<typeof settle>[0]; root: HTMLElement }, label: string): Promise<void> {
   const toggle = [...r.root.querySelectorAll<HTMLButtonElement>('quader-disclosure .inline-toggle')].find((b) => text(b).includes(label));
   if (!toggle) throw new Error(`no fold "${label}"`);
-  toggle.click();
-  await sleep(r.fixture);
+  await answerOf(r.fixture, () => toggle.click());
 }
 
 const ownerRows = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>('[data-testid="owner-row"] .who')].map((who) => text(who));
@@ -129,16 +128,14 @@ describe("A package's owners in its Details (R-API-048)", () => {
     expect(r.root.querySelector('[data-testid="owner-remove"], [data-testid="owner-release"]')).toBeNull();
     // A member of the project searches the project's members (Q-UI-1731): no lookup of the project.
     await choosePrincipal(r.fixture, r.root, 'Add an owner', 'web', 'web-leads');
-    buttonByText(r.root.querySelector('[data-testid="owner-add"]')!, 'Add owner').click();
-    await sleep(r.fixture);
+    await answerOf(r.fixture, () => buttonByText(r.root.querySelector('[data-testid="owner-add"]')!, 'Add owner').click());
     expect(r.fake.writes.map((w) => [w.op, w.owner])).toEqual([['add', 'group:web-leads']]);
     expect(r.fake.writes[0]!.key).toBeTruthy();
     expect(ownerRows(r.root)).toEqual([expect.stringContaining('team-web'), expect.stringContaining('web-leads')]);
 
     const remove = r.root.querySelectorAll<HTMLButtonElement>('[data-testid="owner-remove"]');
     expect(remove.length).toBe(2);
-    remove[1]!.click();
-    await sleep(r.fixture);
+    await answerOf(r.fixture, () => remove[1]!.click());
     expect(r.fake.writes.at(-1)).toEqual({ op: 'remove', repository: LOCAL, name: NAME, owner: 'group:web-leads', release: false });
     expect(ownerRows(r.root)).toEqual([expect.stringContaining('team-web')]);
   });
@@ -147,13 +144,11 @@ describe("A package's owners in its Details (R-API-048)", () => {
     const r = await open({ setup: (fake) => owned(fake, ['user:alice']) });
     r.fake.failure = new ApiError(422, { code: 'validation_failed', detail: 'Invalid.', errors: [{ pointer: '/owner', code: 'principal_outside_project', detail: 'Elsewhere.' }] }, null);
     await choosePrincipal(r.fixture, r.root, 'Add an owner', 'bo', 'bob');
-    buttonByText(r.root.querySelector('[data-testid="owner-add"]')!, 'Add owner').click();
-    await sleep(r.fixture);
+    await answerOf(r.fixture, () => buttonByText(r.root.querySelector('[data-testid="owner-add"]')!, 'Add owner').click());
     expect(text(r.root.querySelector('[data-testid="owner-add"] .field-error')!)).toBe('A service account of another project cannot own names here.');
 
     r.fake.failure = new ApiError(403, { code: 'forbidden', detail: 'You need manage on web/npm-local.' }, 'req-7');
-    buttonByText(r.root.querySelector('[data-testid="owner-add"]')!, 'Add owner').click();
-    await sleep(r.fixture);
+    await answerOf(r.fixture, () => buttonByText(r.root.querySelector('[data-testid="owner-add"]')!, 'Add owner').click());
     const notice = r.root.querySelector('[data-testid="package-owners"] quader-error-notice')!;
     expect(text(notice)).toContain('req-7');
   });
@@ -165,8 +160,7 @@ describe("A package's owners in its Details (R-API-048)", () => {
     const ask = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     expect(text(ask)).toContain('Release @team-a/ui?');
     expect(text(ask)).toContain('its next version needs someone who manages the repository');
-    buttonByText(ask, 'Release').click();
-    await sleep(r.fixture, 100);
+    await answerOf(r.fixture, () => buttonByText(ask, 'Release').click());
     expect(r.fake.writes.at(-1)).toEqual({ op: 'remove', repository: LOCAL, name: NAME, owner: 'user:alice', release: true });
     expect(text(r.root.querySelector('[data-testid="owners-none"]')!)).toBe(
       'Nobody owns the name: its next version needs someone who manages the repository.',
