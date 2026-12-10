@@ -78,6 +78,9 @@ const (
 	MethodClientCertificate AuthMethod = "client_certificate"
 	// MethodLink is the link in the path of /files/-/<link>/<name> (R-STOR-113): on that route the stage reads no other credential.
 	MethodLink AuthMethod = "link"
+	// MethodGrant is the download grant in a URL's query (endpoints.md R-EP-021): TokenID, TokenType, ExpiresAt and Scope are those
+	// of the token it names. A request authenticated by a grant is handed no new grant.
+	MethodGrant AuthMethod = "grant"
 )
 
 // TokenType is the type of a quader token, from its prefix (R-AUTH-022).

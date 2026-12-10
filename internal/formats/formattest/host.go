@@ -60,6 +60,9 @@ type HostOptions struct {
 	Data any
 	// Logins answers Host.Logins, the command-line login of an identity route (ADR-334); nil is formats.NoCommandLineLogins.
 	Logins formats.CommandLineLogins
+	// Grants answers Host.DownloadGrants, the download grant of a route that declares Route.DownloadGrant (ADR-340); nil is
+	// formats.NoDownloadGrants, every URL unchanged.
+	Grants formats.DownloadGrants
 	// Allow decides Authorize; nil allows every target.
 	Allow func(formats.Target) error
 	// Admit is the admission of the download limits that Host.Serve runs for a GET of a Download route before the status line
@@ -738,6 +741,15 @@ func (h *Host) Logins() formats.CommandLineLogins {
 		return h.opts.Logins
 	}
 	return formats.NoCommandLineLogins()
+}
+
+// DownloadGrants implements formats.Host: HostOptions.Grants, or formats.NoDownloadGrants as the production Host answers before the
+// composition root wires the grants (ADR-340).
+func (h *Host) DownloadGrants() formats.DownloadGrants {
+	if h.opts.Grants != nil {
+		return h.opts.Grants
+	}
+	return formats.NoDownloadGrants()
 }
 
 // Markup implements formats.Host.

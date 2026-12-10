@@ -165,3 +165,19 @@ func TestR_AUTH_023_ChangesEvictWhatTheyName(t *testing.T) {
 		t.Fatal("an unknown kind must flush")
 	}
 }
+
+// TestR_EP_021_TheTokenOfAGrantIsReadByItsIDAndAnOutageIsNoRefusal: the token a download grant names is read by its ID; a value that
+// is no token ID is unknown without a read and counts as a failed credential, and a database that does not answer is 503, never the
+// refusal of a grant, so a client keeps its working URL (R-AUTH-001).
+func TestR_EP_021_TheTokenOfAGrantIsReadByItsIDAndAnOutageIsNoRefusal(t *testing.T) {
+	db := &downDB{}
+	s := newTestService(t, db, &freshness{fresh: true}, nil)
+	th := &countThrottle{}
+	if _, err := s.CheckID(context.Background(), "not-an-id", Request{Throttle: th}); !errors.Is(err, ErrUnknown) || db.reads != 0 || th.counted != 1 {
+		t.Fatalf("CheckID(not-an-id) = %v, %d reads, %d counted", err, db.reads, th.counted)
+	}
+	_, err := s.CheckID(context.Background(), "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20", Request{Throttle: th})
+	if e, ok := errs.As(err); !ok || e.Status() != 503 || db.reads != 1 || th.counted != 1 {
+		t.Fatalf("CheckID with the database down = %v, %d reads, %d counted", err, db.reads, th.counted)
+	}
+}

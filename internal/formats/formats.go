@@ -844,6 +844,9 @@ func checkRoutes(f Format, d Descriptor) error {
 		if err := checkClientDigest(d.ID, r); err != nil {
 			return err
 		}
+		if err := checkDownloadGrant(d, r); err != nil {
+			return err
+		}
 		if r.Identity && (r.Action != ActionRead || r.Kind != Volatile) {
 			return fmt.Errorf("%q: identity route %q must have the action read and the kind volatile: it skips the coarse check, so it serves no content and writes nothing of the repository (ADR-334)", d.ID, r.Name)
 		}
@@ -895,6 +898,21 @@ func checkClientDigest(id ID, r *Route) error {
 		return fmt.Errorf("%q: route %q (%s %s) declares that its clients check a digest, which only a GET of the kind download can (R-STOR-071)", id, r.Name, r.Method, r.Kind)
 	case strings.TrimSpace(cd.Against) == "" || strings.TrimSpace(cd.Evidence) == "":
 		return fmt.Errorf("%q: route %q declares that its clients check a digest without saying what they compare against and the evidence that shows it (R-STOR-071)", id, r.Name)
+	}
+	return nil
+}
+
+// checkDownloadGrant refuses a declaration of the download grant (R-EP-021, ADR-340) on a route that is no GET of the kind Download or
+// Computed - a grant reads, and only what a client fetches without its credential - and in a format of the registry root, whose routes
+// below /v2/ the dispatcher's match for the authentication stage does not cover, so a grant there could never be accepted.
+func checkDownloadGrant(d Descriptor, r *Route) error {
+	switch {
+	case !r.DownloadGrant:
+		return nil
+	case r.Method != http.MethodGet || (r.Kind != Download && r.Kind != Computed):
+		return fmt.Errorf("%q: route %q (%s %s) declares the download grant, which only a GET of the kind download or computed can (R-EP-021)", d.ID, r.Name, r.Method, r.Kind)
+	case d.RegistryRoot:
+		return fmt.Errorf("%q: route %q declares the download grant in a format of the registry root (R-EP-021)", d.ID, r.Name)
 	}
 	return nil
 }

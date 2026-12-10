@@ -17,7 +17,8 @@ import (
 // present, in this order: [MethodAPIKey] (on the routes of
 // [EndpointRules.APIKeyRoute] only), then the Authorization header
 // ([MethodBearer], [MethodBasic], or [MethodGalaxyToken] on the routes of
-// [EndpointRules.TokenSchemeRoute] only), then [MethodSession], then none.
+// [EndpointRules.TokenSchemeRoute] only), then a download grant in the query
+// ([MethodGrant]), then [MethodSession], then none.
 type Method string
 
 // The credential sources.
@@ -39,6 +40,10 @@ const (
 	// MethodLink is the link in the path of /files/-/<link>/<name> (storage.md R-STOR-113): on that route the stage reads it and no
 	// other credential (R-AUTH-001).
 	MethodLink Method = "link"
+	// MethodGrant is the download grant in the query of a request without Authorization on a route that declares it (endpoints.md
+	// R-EP-021): the token it names is the principal's credential, and the request log, the metrics and the audit name the method
+	// grant beside the token's ID.
+	MethodGrant Method = "grant"
 )
 
 // HeaderAPIKey is the NuGet API-key header (R-AUTH-001 item 1, R-AUTH-033). The
@@ -153,6 +158,11 @@ type EndpointRules struct {
 	// that header is not a quader token and is rejected without a lookup. The composition root hands the dispatcher's own match,
 	// as for APIKeyRoute, and the stage asks it only for a request whose header has that scheme. Nil: no route is.
 	TokenSchemeRoute func(*http.Request) bool
+	// DownloadGrantRoute reports whether the request matches a package-protocol route that declares the download grant
+	// (formats.Route.DownloadGrant, endpoints.md R-EP-021). Only there is a grant in the query of a request without Authorization a
+	// credential; anywhere else a grant is refused with 401 invalid_grant. The composition root hands the dispatcher's own match, as for
+	// APIKeyRoute, and the stage asks it only for a request whose query carries a grant. Nil: no route is.
+	DownloadGrantRoute func(*http.Request) bool
 	// Refused, when set, is told of every request the endpoint's rules refused
 	// (R-EP-010): a token type the endpoint does not accept, a token bound
 	// elsewhere or an unbound token where only bound ones are accepted, and a

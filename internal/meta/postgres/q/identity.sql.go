@@ -3733,6 +3733,38 @@ func (q *Queries) IdentityTokenRow(ctx context.Context, id string) ([]IdentityTo
 	return items, nil
 }
 
+const identityTokenSecretByID = `-- name: IdentityTokenSecretByID :many
+SELECT t.secret_sha256, t.type FROM api_token t
+ WHERE t.id = $1::text::uuid AND t.type NOT IN ('bst', 'lnk')
+`
+
+type IdentityTokenSecretByIDRow struct {
+	SecretSha256 []byte
+	Type         string
+}
+
+// The secret's hash and the type of the token a download grant names by its ID (endpoints.md R-EP-021): the grant's token is then
+// checked by the hash, as a presented token is. A Bastion token and a link are no token a grant names.
+func (q *Queries) IdentityTokenSecretByID(ctx context.Context, id string) ([]IdentityTokenSecretByIDRow, error) {
+	rows, err := q.db.Query(ctx, identityTokenSecretByID, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []IdentityTokenSecretByIDRow{}
+	for rows.Next() {
+		var i IdentityTokenSecretByIDRow
+		if err := rows.Scan(&i.SecretSha256, &i.Type); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const identityTokensEnteringNotice = `-- name: IdentityTokensEnteringNotice :many
 SELECT t.id::text AS id, t.type, t.hint, t.description, t.expires_at, p.kind AS owner_kind, p.name AS owner_name, p.id::text AS owner_id
   FROM api_token t JOIN principal p ON p.id = t.principal_id

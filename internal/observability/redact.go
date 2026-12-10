@@ -86,6 +86,7 @@ type Scrubber struct {
 	idHint   *regexp.Regexp
 	handover *regexp.Regexp
 	provider *regexp.Regexp
+	grant    *regexp.Regexp
 	query    *regexp.Regexp
 	// deny is the redaction list in lower case: a name on it loses its value in an address too, even one of ProductQueryParams.
 	deny map[string]bool
@@ -169,7 +170,10 @@ func NewScrubber(queryParams []string) *Scrubber {
 		// GitHub's user, OAuth, server, refresh and personal tokens, GitLab's personal access token, an Atlassian API token. The prefix
 		// stays readable, the rest is redacted.
 		provider: regexp.MustCompile(`\b(gh[uopsr]_|github_pat_|glpat-|ATATT)[A-Za-z0-9_\-=]{12,}`),
-		deny:     map[string]bool{},
+		// The signature of a download grant (endpoints.md R-EP-021) is redacted whatever log.request.redact_query_params holds, as a
+		// token is: it is a credential for its lifetime. qdr_exp and qdr_tid stay, so a line names the token and the expiry (Q-OPS-480).
+		grant: regexp.MustCompile(`([?&]qdr_sig)=[^&#\s"']*`),
+		deny:  map[string]bool{},
 	}
 	for _, p := range queryParams {
 		s.deny[strings.ToLower(p)] = true
@@ -222,6 +226,9 @@ func (s *Scrubber) String(in string) string {
 	}
 	if strings.Contains(out, "://") && strings.Contains(out, "?") {
 		out = absoluteURL.ReplaceAllStringFunc(out, s.textAddress)
+	}
+	if strings.Contains(out, "qdr_sig") {
+		out = s.grant.ReplaceAllString(out, "${1}="+RedactedValue)
 	}
 	if s.query != nil && strings.ContainsAny(out, "?&;") {
 		out = s.query.ReplaceAllString(out, "${1}="+RedactedValue)

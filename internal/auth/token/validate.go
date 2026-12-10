@@ -113,6 +113,42 @@ func (s *Service) CheckSecretHash(ctx context.Context, hash [32]byte, typ Type, 
 	return s.checkHash(ctx, hash, typ, req)
 }
 
+// CheckID is [Service.Check] for the token a download grant names by its ID (endpoints.md R-EP-021), whose MAC the authentication
+// stage verified: one indexed read of the token's secret hash and type by the ID, which never change for an ID, then steps 2 to 4 of
+// R-AUTH-023 by the hash, with the same cache, freshness gate, throttle and rejection events as the presented token, so a revocation
+// ends the grant within the bound that holds for the token. An ID that names no row, a Bastion token or a link is unknown and counts
+// as a failed credential of the address.
+func (s *Service) CheckID(ctx context.Context, id string, req Request) (Info, error) {
+	if !principal.IsID(id) {
+		s.count(ctx, req)
+		return Info{}, ErrUnknown
+	}
+	var (
+		hash [32]byte
+		typ  Type
+	)
+	err := s.o.DB.Read(ctx, func(db q.DBTX) error {
+		rows, err := q.New(db).IdentityTokenSecretByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 || len(rows[0].SecretSha256) != len(hash) {
+			return ErrUnknown
+		}
+		copy(hash[:], rows[0].SecretSha256)
+		typ = Type(rows[0].Type)
+		return nil
+	})
+	switch {
+	case errors.Is(err, ErrUnknown):
+		s.count(ctx, req)
+		return Info{}, err
+	case err != nil:
+		return Info{}, principal.DBErr("token.validate", err)
+	}
+	return s.CheckSecretHash(ctx, hash, typ, req)
+}
+
 // checkHash is steps 2 to 4 of R-AUTH-023 for a token of a known type.
 func (s *Service) checkHash(ctx context.Context, hash [32]byte, typ Type, req Request) (Info, error) {
 	gateOpen := s.o.Gate.Open()

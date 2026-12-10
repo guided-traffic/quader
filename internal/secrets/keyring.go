@@ -348,7 +348,7 @@ func (d *DerivedKeys) LogValue() slog.Value {
 // purpose as info, so that a purpose never uses a key of the ring directly and two purposes never share a key (R-ARCH-021:
 // the content URLs use "quader content-url v1", the registry tokens "quader registry token v3" and, for their sealed claims,
 // "quader registry token seal v3", each followed by the incarnation, the hidden position of a listing's cursor "quader listing cursor v1", the flow cookie of a
-// browser sign-in "quader oidc flow v1"). The active key's
+// browser sign-in "quader oidc flow v1", the download grants "quader download-grant v1"). The active key's
 // derivation signs; every key's derivation verifies, so a rotation of the ring needs no new secret for the purpose. info must be
 // non-empty and size between 16 and 64 bytes.
 func (r *KeyRing) Derive(info string, size int) (*DerivedKeys, error) {

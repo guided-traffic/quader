@@ -1649,6 +1649,7 @@ type Route struct {
 	PackageParam string // the placeholder of Params that holds the package name the route acts on ("name" for OCI), "" for none; the core reads the package through it
 	APIKey   bool     // the route accepts a credential in the format's API-key header besides Authorization (NuGet X-NuGet-ApiKey, R-NUGET-012); examined only there, first (Q-ARCH-266)
 	TokenScheme bool  // the route accepts "Authorization: Token <quader token>", the scheme the Galaxy clients send (R-ANS-006); examined only there, from the dispatcher's own match (Q-ANS-4, ADR-191)
+	DownloadGrant bool // a client fetches the route's URLs without its credential, so the format puts the request's download grant on them (Host.DownloadGrants, endpoints.md R-EP-021, ADR-340); the stage accepts a grant only there, from the dispatcher's own match; Register requires a GET of the kind Download or Computed outside the registry root
 	Wiki     bool     // the route serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part wiki; kit check 15 requires the kind Metadata or Computed and the action read
 	Identity bool     // a route of the client's own login command (npm login and logout, ADR-334): the dispatcher runs no coarse check, the handler answers through Host.Logins; Register requires the action read and the kind Volatile
 	ClientDigest ClientDigest // whether every client checks the body against a digest it knew (storage.md R-STOR-071); the zero value streams
@@ -2365,6 +2366,16 @@ type CommandLineLogins interface {
 // does nothing.
 func NoCommandLineLogins() CommandLineLogins
 
+// DownloadGrants puts the download grant of endpoints.md R-EP-021 on a URL of a route that declares Route.DownloadGrant (ADR-340): the
+// grant of the token that authenticated rq (a PAT, a SAT or a CI token through Authorization or the API-key header), bound to the URL's
+// host and path. Every other request gets rawURL unchanged; a URL that is not absolute is an error.
+type DownloadGrants interface {
+	URL(rq *Request, rawURL string) (string, error)
+}
+
+// NoDownloadGrants returns the grants of a host that has not wired them: every URL unchanged.
+func NoDownloadGrants() DownloadGrants
+
 // CapabilitiesOf reads the capabilities off a format: the one place that asserts to an interface of this package.
 func CapabilitiesOf(f Format) Capabilities
 
@@ -2996,6 +3007,7 @@ type Host interface {
 	// the request list (remote-curation.md R-CUR-004). ServeRoute calls it once for the refusal a route answers; a format does not.
 	RecordRefusal(ctx context.Context, rq *Request, rf *rules.Refusal)
 	Logins() CommandLineLogins // the command-line login an identity route answers through (R-AUTH-034, R-AUTH-035, ADR-334); NoCommandLineLogins until wired
+	DownloadGrants() DownloadGrants // the download grant of the request's token on a URL of a route that declares it (endpoints.md R-EP-021, ADR-340); NoDownloadGrants until wired
 }
 
 // MemberRules is the delivery rule set of a remote member of the request's virtual repository, which a format's merge filters that

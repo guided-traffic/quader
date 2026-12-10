@@ -556,6 +556,12 @@ SELECT t.id::text AS id, t.type, t.scope, t.principal_id::text AS owner_id,
   FROM api_token t JOIN principal p ON p.id = t.principal_id LEFT JOIN app_user u ON u.principal_id = p.id
  WHERE t.secret_sha256 = sqlc.arg(secret_sha256)::bytea;
 
+-- name: IdentityTokenSecretByID :many
+-- The secret's hash and the type of the token a download grant names by its ID (endpoints.md R-EP-021): the grant's token is then
+-- checked by the hash, as a presented token is. A Bastion token and a link are no token a grant names.
+SELECT t.secret_sha256, t.type FROM api_token t
+ WHERE t.id = sqlc.arg(id)::text::uuid AND t.type NOT IN ('bst', 'lnk');
+
 -- name: IdentityMarkRejectionLogged :many
 UPDATE api_token SET rejection_logged_at = now()
  WHERE id = sqlc.arg(id)::text::uuid AND (rejection_logged_at IS NULL OR rejection_logged_at < now() - interval '1 hour')

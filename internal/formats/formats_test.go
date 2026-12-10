@@ -444,6 +444,51 @@ func TestR_STOR_071_RegisterRefusesADeclarationItCannotHold(t *testing.T) {
 	})
 }
 
+// TestR_EP_021_RegisterTakesTheDownloadGrantOnlyOnARead: a route declares the download grant only as a GET of the kind Download or
+// Computed, and not in the format of the registry root, whose routes the stage's match does not reach (ADR-340).
+func TestR_EP_021_RegisterTakesTheDownloadGrantOnlyOnARead(t *testing.T) {
+	withBase := func(id string, r Route) fake {
+		d := valid(id)
+		d.ProtocolBasePath = "/api/" + id + "/{project}/{key}/"
+		return fake{d: d, routes: []Route{r}}
+	}
+	for name, edit := range map[string]func(*Route){
+		"a Metadata route":       func(r *Route) { r.Kind = Metadata },
+		"a Volatile route":       func(r *Route) { r.Kind = Volatile },
+		"an Upload route by PUT": func(r *Route) { r.Method, r.Kind, r.Action = http.MethodPut, Upload, ActionDeploy },
+		"a Download route by POST": func(r *Route) {
+			r.Method = http.MethodPost
+		},
+	} {
+		t.Run("R-EP-021 "+name+" is refused", func(t *testing.T) {
+			r := route("archive.get", http.MethodGet, "/{name}", "a")
+			r.DownloadGrant = true
+			edit(&r)
+			if err := Validate(withBase("probe-grant", r)); err == nil || !strings.Contains(err.Error(), "declares the download grant") {
+				t.Fatalf("Validate = %v", err)
+			}
+		})
+	}
+	t.Run("R-EP-021 a format of the registry root is refused", func(t *testing.T) {
+		r := route("blob.get", http.MethodGet, "/{name}", "a")
+		r.DownloadGrant = true
+		d := valid("probe-grant-root")
+		d.RegistryRoot, d.ProtocolBasePath = true, "/v2/{project}/{key}/"
+		if err := Validate(fake{d: d, routes: []Route{r}}); err == nil || !strings.Contains(err.Error(), "registry root") {
+			t.Fatalf("Validate = %v", err)
+		}
+	})
+	t.Run("R-EP-021 a GET of the kind Download or Computed is accepted", func(t *testing.T) {
+		for _, k := range []RouteKind{Download, Computed} {
+			r := route("archive.get", http.MethodGet, "/{name}", "a")
+			r.Kind, r.DownloadGrant = k, true
+			if err := Validate(withBase("probe-grant-ok", r)); err != nil {
+				t.Fatalf("%s: %v", k, err)
+			}
+		}
+	})
+}
+
 // TestR_ARCH_010_RegisterChecksTheDataPort: a data port is an interface type.
 func TestR_ARCH_010_RegisterChecksTheDataPort(t *testing.T) {
 	d := valid("probe-port")

@@ -133,6 +133,12 @@ type Route struct {
 	// token with (Ansible Galaxy, R-ANS-006). The authentication stage reads that scheme only on such a route, from the
 	// dispatcher's own match like APIKey, and treats the header as "not a quader token" everywhere else (Q-ANS-4, ADR-191).
 	TokenScheme bool
+	// DownloadGrant marks a route whose URLs a client fetches without its credential, so that the URLs the format hands out for it
+	// carry a download grant of the request's token ([Host.DownloadGrants], endpoints.md R-EP-021): Terraform's module archive, provider
+	// zip, SHA256SUMS and its signature. The authentication stage accepts a grant only on such a route, from the dispatcher's own match
+	// like APIKey, and refuses it with 401 invalid_grant everywhere else. Register refuses it on a route that is no GET of the kind
+	// Download or Computed, and in a format of the registry root.
+	DownloadGrant bool
 	// Wiki marks a route that serves only wiki content (R-AUTHZ-034): the dispatcher's coarse check decides it with the part
 	// wiki, so a caller who may read the artifacts and not the wiki is refused as for a missing resource. The kit (check 15)
 	// requires the Kind Metadata or Computed and the action read.

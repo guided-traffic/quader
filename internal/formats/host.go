@@ -98,6 +98,9 @@ type Host interface {
 	// Logins is the login of the client's own login command, which a format's identity routes call (R-AUTH-034, R-AUTH-035,
 	// ADR-334). A host that has not wired it answers [NoCommandLineLogins], so a format never meets nil.
 	Logins() CommandLineLogins
+	// DownloadGrants puts the download grant of the request's token on a URL of a route that declares Route.DownloadGrant
+	// (endpoints.md R-EP-021, ADR-340). A host that has not wired it answers [NoDownloadGrants], so a format never meets nil.
+	DownloadGrants() DownloadGrants
 }
 
 // Ingestor is the upload pipeline of R-ARCH-014.

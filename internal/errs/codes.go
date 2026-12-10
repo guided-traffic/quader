@@ -75,7 +75,10 @@ const (
 //
 // >>> M1 identity
 const (
-	CodeInvalidToken          = "invalid_token"
+	CodeInvalidToken = "invalid_token"
+	// CodeInvalidGrant: the download grant in a URL's query is malformed, altered, of an unknown key, expired, names a token that is
+	// no longer valid, or stands on a route that declares none (endpoints.md R-EP-021).
+	CodeInvalidGrant          = "invalid_grant"
 	CodeCredentialsRequired   = "credentials_required"
 	CodeInvalidCredentials    = "invalid_credentials" //nolint:gosec // G101: an error code, not a credential
 	CodePrincipalDisabled     = "principal_disabled"
@@ -1030,6 +1033,7 @@ var registry = []CodeInfo{
 	//
 	// >>> M1 identity
 	{CodeInvalidToken, Unauthenticated, "Invalid token", "The token is malformed, unknown, expired or revoked. The response does not say which; request a new token."},
+	{CodeInvalidGrant, Unauthenticated, "Invalid download grant", "The grant in the URL is malformed, altered, expired, names a token that is no longer valid, or stands on a route that takes none. Ask the registry's API for the URL again."},
 	{CodeCredentialsRequired, Unauthenticated, "Credentials required", "The request carries no credential and anonymous access is off or does not cover it."},
 	{CodeInvalidCredentials, Unauthenticated, "Invalid credentials", "The credentials were refused."},
 	{CodePrincipalDisabled, Unauthenticated, "Principal disabled", "The credential is valid but its owner is disabled."},

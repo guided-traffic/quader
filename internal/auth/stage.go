@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/audit"
+	"github.com/guided-traffic/quader/internal/auth/downloadgrant"
 	"github.com/guided-traffic/quader/internal/auth/principal"
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
 	"github.com/guided-traffic/quader/internal/auth/session"
@@ -90,9 +91,14 @@ type Options struct {
 	// dispatcher's match of the request, as APIKeyRoute does; nil adds no scope.
 	RegistryScope func(*http.Request) string
 	// Links resolves the link of a request on the link route (storage.md R-STOR-113); nil opens no link.
-	Links   LinkResolver
-	Metrics *principal.Metrics
-	Log     *slog.Logger
+	Links LinkResolver
+	// Grants verifies the download grant in a request's query (endpoints.md R-EP-021); nil refuses every grant.
+	Grants GrantVerifier
+	// GrantHost is the host name a grant of the request is checked against: the host of the request's response base URL, which
+	// the URLs a format hands out are built on (R-EP-003). Nil is the request's own Host header without its port.
+	GrantHost func(*http.Request) string
+	Metrics   *principal.Metrics
+	Log       *slog.Logger
 	// Now is the clock a registry token's expiry is checked against; nil is time.Now.
 	Now func() time.Time
 }
@@ -155,6 +161,11 @@ func (s *Stage) Authenticate(r *http.Request, ep EndpointRules) (Result, error) 
 			return s.byRegistryToken(r, p, ep, secret)
 		}
 		return s.byToken(r, p, ep, secret, method, user)
+	}
+	if downloadgrant.Present(r.URL.RawQuery) {
+		// A grant in the query of a request without Authorization (R-EP-021): the credential on a route that declares it, a 401
+		// everywhere else, never a fall-through to the cookie or to anonymous.
+		return s.byGrant(r, p, ep)
 	}
 	if ep.AcceptsSession && s.o.Sessions != nil && sessionAllowed(r.Method, p) {
 		// The cookie is never a credential on an API-key route, whatever the

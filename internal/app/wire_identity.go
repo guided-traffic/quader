@@ -265,7 +265,7 @@ func (a *App) wireAuth(_ context.Context, id identityArea, lim limitsArea, ss se
 			return authArea{}, err
 		}
 	}
-	stage := auth.New(auth.Options{
+	opts := auth.Options{
 		Tokens: id.tokens, Sessions: sessions, Principals: id.principals, Limiter: lim.failures,
 		ExemptCIDRs: cfg.RateLimit.ExemptPrefixes(), ClientAddr: clientAddr, SignInURL: signInURL, BasicEnabled: cfg.Clients.Basic.Enabled,
 		APIKeyHeader: cfg.Clients.NuGetAPIKeyHeader,
@@ -276,7 +276,18 @@ func (a *App) wireAuth(_ context.Context, id identityArea, lim limitsArea, ss se
 		Registry: signer, RegistryRealm: registryRealm, RegistryScope: a.registryScope,
 		// A link to one stored file is the credential of its route's path (storage.md R-STOR-113).
 		Links: linkResolver{links: id.links},
-	})
+		// The grant of a download URL is checked against the host of the request's response base URL (R-EP-021).
+		GrantHost: grantHost,
+	}
+	grants, err := a.downloadGrants()
+	if err != nil {
+		return authArea{}, err
+	}
+	// A nil signer must not become a non-nil verifier: a stage without one refuses every grant.
+	if grants != nil {
+		opts.Grants = grants
+	}
+	stage := auth.New(opts)
 	return authArea{stage: stage, publicOps: publicOps, ignoredOps: ignoredOps, registry: signer}, nil
 }
 
@@ -291,6 +302,7 @@ func (a *App) credentialRules(rt *endpointRuntime) auth.EndpointRules {
 	rules.Served = func(r *http.Request) bool { return rt.ep.ServesRequest(r.URL.Path) }
 	rules.APIKeyRoute = a.apiKeyRoute()
 	rules.TokenSchemeRoute = a.tokenSchemeRoute()
+	rules.DownloadGrantRoute = a.downloadGrantRoute()
 	rules.Refused = a.credentialRefused(rt)
 	if isScanListener(rt) {
 		rules.MalwareScanner = a.malwareScannerPeer()   // the blob route admits the malware scanner's name (Q-MAL-61)

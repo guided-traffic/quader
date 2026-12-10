@@ -443,6 +443,14 @@ func (a *App) wireFormatHost(_ context.Context, in infra, fm formatsArea, repo r
 		// The storage quotas admit a client's upload before its body (storage.md R-STOR-029, wire_quota.go).
 		Quota: a.quotaService(),
 	}
+	// The download grants on the URLs of a route that declares them (R-EP-021, wire_grants.go), set only where the ring is.
+	grants, err := a.downloadGrants()
+	if err != nil {
+		return formatHostArea{}, err
+	}
+	if grants != nil {
+		hostOpts.Grants = grants
+	}
 	// A nil pointer in an interface would not be nil: the session service is set only where it was built.
 	if a.uploads != nil {
 		hostOpts.Uploads = a.uploads

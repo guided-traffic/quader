@@ -84,6 +84,8 @@ type Dispatcher struct {
 	tokened map[string]bool
 	// bound maps each bound path a format declares to that format ([Dispatcher.BoundPaths], bound.go).
 	bound map[string]formats.Format
+	// granted holds the IDs of the formats with a route that declares the download grant ([Dispatcher.DownloadGrantRoute]).
+	granted map[string]bool
 }
 
 // New creates the dispatcher over the formats that have routes below /api/<id>/. The format that declares the registry root has
@@ -101,7 +103,10 @@ func New(o Options) (*Dispatcher, error) {
 	if o.Formats == nil {
 		o.Formats = formats.List
 	}
-	d := &Dispatcher{o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, tokened: map[string]bool{}, bound: map[string]formats.Format{}}
+	d := &Dispatcher{
+		o: o, formats: map[string]formats.Format{}, keyed: map[string]bool{}, tokened: map[string]bool{},
+		bound: map[string]formats.Format{}, granted: map[string]bool{},
+	}
 	for _, f := range o.Formats() {
 		for _, p := range f.Descriptor().BoundPaths {
 			d.bound[p] = challenged{f}
@@ -114,6 +119,7 @@ func New(o Options) (*Dispatcher, error) {
 		d.formats[id] = challenged{f}
 		d.keyed[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.APIKey })
 		d.tokened[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.TokenScheme })
+		d.granted[id] = slices.ContainsFunc(routes, func(r formats.Route) bool { return r.DownloadGrant })
 	}
 	return d, nil
 }
@@ -140,6 +146,15 @@ func (d *Dispatcher) APIKeyRoute(r *http.Request) bool {
 func (d *Dispatcher) TokenSchemeRoute(r *http.Request) bool {
 	route := d.matchedRoute(r, d.tokened)
 	return route != nil && route.TokenScheme
+}
+
+// DownloadGrantRoute reports whether the request reaches a route that declares [formats.Route.DownloadGrant] (endpoints.md R-EP-021,
+// ADR-340): a route whose URLs a client fetches without its credential. The authentication stage asks it to know where a download grant
+// in the query is a credential, with the same match as [Dispatcher.APIKeyRoute], so the stage and the dispatcher agree on the route. A
+// format without such a route costs a map lookup.
+func (d *Dispatcher) DownloadGrantRoute(r *http.Request) bool {
+	route := d.matchedRoute(r, d.granted)
+	return route != nil && route.DownloadGrant
 }
 
 // matchedRoute is the route the request reaches, or nil: the dispatcher's own match, which the stage asks before the dispatcher runs.

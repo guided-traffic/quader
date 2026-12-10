@@ -124,6 +124,9 @@ type Options struct {
 	// Logins is the command-line login behind Host.Logins (R-AUTH-034, R-AUTH-035, ADR-334); the composition root builds it over
 	// internal/auth/clilogin. nil answers formats.NoCommandLineLogins, a replica that has not wired it.
 	Logins formats.CommandLineLogins
+	// Grants mints the download grants behind Host.DownloadGrants (endpoints.md R-EP-021, ADR-340); the composition root builds it over
+	// internal/auth/downloadgrant. nil answers formats.NoDownloadGrants, a replica that has not wired it.
+	Grants GrantMinter
 	// Verdicts answers what a format asks of the verdicts of signatures before it serves one (signatures.md R-SIG-028); the trust step
 	// of internal/signatures implements it. nil vouches for nothing.
 	Verdicts ProvenanceVerdicts

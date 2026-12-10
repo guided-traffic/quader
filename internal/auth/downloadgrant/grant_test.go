@@ -1,0 +1,209 @@
+package downloadgrant
+
+import (
+	"encoding/base64"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/secrets"
+)
+
+const (
+	host    = "quader.example.com"
+	archive = "/api/terraform/infra/tf-local/v1/modules/acme/network/aws/1.2.0/archive.tar.gz"
+	tokenID = "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a20"
+)
+
+var t0 = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+
+// keyFile writes a key file <id>.key of 32 bytes filled from fill and returns its path.
+func keyFile(t *testing.T, dir, id string, fill byte) string {
+	t.Helper()
+	raw := make([]byte, 32)
+	for i := range raw {
+		raw[i] = fill + byte(i)
+	}
+	p := filepath.Join(dir, id+".key")
+	if err := os.WriteFile(p, []byte(base64.StdEncoding.EncodeToString(raw)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// signerAt loads a ring of the key files with the active key and returns its signer with the default lifetime, on a clock the test
+// moves.
+func signerAt(t *testing.T, now *time.Time, active string, files ...string) *Signer {
+	t.Helper()
+	ring, err := secrets.Load(config.Secrets{EncryptionKeyFiles: files, ActiveKeyID: active})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewSigner(ring, 300*time.Second, func() time.Time { return *now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// TestR_EP_021_AGrantVerifiesOnlyForItsHostPathAndToken is the acceptance of R-EP-021 for the form: a grant minted for a token on the
+// module archive admits the request and names the token; on another path, another host, with another qdr_tid, an altered expiry or
+// signature, and after qdr_exp it is refused with the reason the metrics name.
+func TestR_EP_021_AGrantVerifiesOnlyForItsHostPathAndToken(t *testing.T) {
+	now := t0
+	dir := t.TempDir()
+	s := signerAt(t, &now, "k1", keyFile(t, dir, "k1", 1))
+	q := s.Mint(host, archive, tokenID, nil)
+	if !strings.HasPrefix(q, "qdr_exp=1796904300&qdr_tid="+tokenID+"&qdr_sig=v1.k1.") {
+		t.Fatalf("minted %q, want qdr_exp the minting time plus 300 s, the token and the signature of key k1", q)
+	}
+	if id, err := s.Verify(host, archive, q); err != nil || id != tokenID {
+		t.Fatalf("Verify = %q, %v; want the token", id, err)
+	}
+	if id, err := s.Verify("Quader.Example.COM", archive, "a=1&"+q+"&b=2"); err != nil || id != tokenID {
+		t.Fatalf("a host name in another case and further parameters: %q, %v", id, err)
+	}
+	for _, c := range []struct {
+		name, host, path, query string
+		want                    error
+	}{
+		{"R-EP-021 another path", host, strings.Replace(archive, "1.2.0", "1.2.1", 1), q, ErrSignature},
+		{"R-EP-021 another route of the same repository", host, strings.TrimSuffix(archive, "/archive.tar.gz") + "/download", q, ErrSignature},
+		{"R-EP-021 the path escaped otherwise", host, strings.Replace(archive, "acme", "%61cme", 1), q, ErrSignature},
+		{"R-EP-021 another host", "evil.example.com", archive, q, ErrSignature},
+		{"R-EP-021 another token", host, archive, strings.Replace(q, tokenID, "0192f0c4-7a7e-7b51-9b1e-2f0d6c9e1a21", 1), ErrSignature},
+		{"R-EP-021 a later expiry", host, archive, strings.Replace(q, "1796904300", "1796907900", 1), ErrSignature},
+		{"R-EP-021 an altered signature", host, archive, flipLast(q), ErrSignature},
+		{"R-EP-021 an unknown key ID", host, archive, strings.Replace(q, "v1.k1.", "v1.k9.", 1), ErrUnknownKey},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if _, err := s.Verify(c.host, c.path, c.query); !errors.Is(err, c.want) {
+				t.Fatalf("Verify = %v, want %v", err, c.want)
+			}
+		})
+	}
+	now = t0.Add(300 * time.Second)
+	if _, err := s.Verify(host, archive, q); !errors.Is(err, ErrExpired) {
+		t.Fatalf("at qdr_exp: %v, want ErrExpired", err)
+	}
+}
+
+// flipLast changes the last character of the signature, which stays base64url of 32 bytes.
+func flipLast(q string) string {
+	last := q[len(q)-1]
+	repl := byte('A')
+	if last == 'A' {
+		repl = 'B'
+	}
+	return q[:len(q)-1] + string(repl)
+}
+
+// TestR_EP_021_TheExpiryIsTheLifetimeAndNeverAfterTheToken: qdr_exp is the minting time plus server.download_grant_ttl, and the token's
+// own expiry when that comes first, so a grant never outlives its token.
+func TestR_EP_021_TheExpiryIsTheLifetimeAndNeverAfterTheToken(t *testing.T) {
+	now := t0
+	s := signerAt(t, &now, "k1", keyFile(t, t.TempDir(), "k1", 1))
+	soon := t0.Add(90*time.Second + 500*time.Millisecond)
+	q := s.Mint(host, archive, tokenID, &soon)
+	if !strings.HasPrefix(q, "qdr_exp=1796904090&") {
+		t.Fatalf("minted %q, want the token's expiry in whole seconds", q)
+	}
+	later := t0.Add(24 * time.Hour)
+	if q := s.Mint(host, archive, tokenID, &later); !strings.HasPrefix(q, "qdr_exp=1796904300&") {
+		t.Fatalf("minted %q, want the lifetime", q)
+	}
+	now = soon
+	if _, err := s.Verify(host, archive, q); !errors.Is(err, ErrExpired) {
+		t.Fatalf("after the token's expiry: %v, want ErrExpired", err)
+	}
+}
+
+// TestR_EP_021_AKeyRotationKeepsOutstandingGrants: a grant signed with the old active key verifies while its key stays in the ring, and
+// a ring without it refuses the grant as one of an unknown key (R-ARCH-021).
+func TestR_EP_021_AKeyRotationKeepsOutstandingGrants(t *testing.T) {
+	now := t0
+	dir := t.TempDir()
+	k1, k2 := keyFile(t, dir, "k1", 1), keyFile(t, dir, "k2.2026-12", 2)
+	q := signerAt(t, &now, "k1", k1, k2).Mint(host, archive, tokenID, nil)
+	rotated := signerAt(t, &now, "k2.2026-12", k1, k2)
+	if _, err := rotated.Verify(host, archive, q); err != nil {
+		t.Fatalf("a grant of the old active key after the rotation: %v", err)
+	}
+	q2 := rotated.Mint(host, archive, tokenID, nil)
+	if !strings.Contains(q2, "qdr_sig=v1.k2.2026-12.") {
+		t.Fatalf("minted %q, want the new active key, whose ID holds dots", q2)
+	}
+	if _, err := rotated.Verify(host, archive, q2); err != nil {
+		t.Fatalf("a key ID with dots: %v", err)
+	}
+	if _, err := signerAt(t, &now, "k2.2026-12", k2).Verify(host, archive, q); !errors.Is(err, ErrUnknownKey) {
+		t.Fatalf("the old key removed from the ring: %v, want ErrUnknownKey", err)
+	}
+}
+
+// TestR_EP_021_AMalformedGrantIsRefused: a query that is not the minted form is malformed, never read in part.
+func TestR_EP_021_AMalformedGrantIsRefused(t *testing.T) {
+	now := t0
+	s := signerAt(t, &now, "k1", keyFile(t, t.TempDir(), "k1", 1))
+	q := s.Mint(host, archive, tokenID, nil)
+	exp, _, _ := strings.Cut(q, "&")
+	for name, query := range map[string]string{
+		"R-EP-021 no signature":           exp + "&qdr_tid=" + tokenID,
+		"R-EP-021 no expiry":              strings.TrimPrefix(q, exp+"&"),
+		"R-EP-021 no token":               strings.Replace(q, "qdr_tid="+tokenID+"&", "", 1),
+		"R-EP-021 a parameter twice":      q + "&" + exp,
+		"R-EP-021 an expiry with a sign":  strings.Replace(q, "qdr_exp=", "qdr_exp=+", 1),
+		"R-EP-021 an expiry too long":     strings.Replace(q, "qdr_exp=", "qdr_exp=9999999999", 1),
+		"R-EP-021 a token ID with a dot":  strings.Replace(q, tokenID, "a.b", 1),
+		"R-EP-021 another version":        strings.Replace(q, "qdr_sig=v1.", "qdr_sig=v2.", 1),
+		"R-EP-021 a signature without ID": strings.Replace(q, "v1.k1.", "v1.", 1),
+		"R-EP-021 a short MAC":            q[:len(q)-4],
+		"R-EP-021 an escaped value":       strings.Replace(q, "v1.k1.", "v1%2Ek1.", 1),
+		"R-EP-021 an empty query":         "",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := s.Verify(host, archive, query); err == nil || errors.Is(err, ErrExpired) {
+				t.Fatalf("Verify(%q) = %v, want a refusal of the form", query, err)
+			}
+		})
+	}
+}
+
+// TestR_EP_021_PresentReadsTheNamesAsSent: a parameter of a grant makes the query one that carries a grant; an escaped name, a name
+// that merely starts alike and a value that holds one do not.
+func TestR_EP_021_PresentReadsTheNamesAsSent(t *testing.T) {
+	for query, want := range map[string]bool{
+		"qdr_sig=x":               true,
+		"a=1&qdr_exp=1":           true,
+		"qdr_tid":                 true,
+		"":                        false,
+		"page=2":                  false,
+		"qdr%5Fsig=x":             false,
+		"qdr_sigx=1":              false,
+		"q=qdr_sig%3Dx&x=qdr_tid": false,
+	} {
+		if got := Present(query); got != want {
+			t.Errorf("Present(%q) = %v, want %v", query, got, want)
+		}
+	}
+}
+
+// TestR_EP_021_TheLifetimeIsBounded: server.download_grant_ttl lies between 1 s and an hour.
+func TestR_EP_021_TheLifetimeIsBounded(t *testing.T) {
+	ring, err := secrets.Load(config.Secrets{EncryptionKeyFiles: []string{keyFile(t, t.TempDir(), "k1", 1)}, ActiveKeyID: "k1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ttl := range []time.Duration{0, time.Hour + time.Second} {
+		if _, err := NewSigner(ring, ttl, nil); err == nil {
+			t.Errorf("NewSigner(%s) accepted the lifetime", ttl)
+		}
+	}
+	if _, err := NewSigner(ring, time.Hour, nil); err != nil {
+		t.Errorf("NewSigner(1h): %v", err)
+	}
+}

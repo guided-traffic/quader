@@ -771,7 +771,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 ## `server`
 
 <details>
-<summary>36 keys</summary>
+<summary>37 keys</summary>
 
 | Key and variable | Type and default | Description |
 |---|---|---|
@@ -779,6 +779,7 @@ Where Quader reads its configuration, which source wins and how a key becomes a 
 | `server.base_url` `QUADER_SERVER_BASE_URL` | string; default `""` | Canonical external origin; empty is allowed for development only. |
 | `server.content_base_url` `QUADER_SERVER_CONTENT_BASE_URL` | string; default `""` | Separate content origin (P1); empty means one origin. |
 | `server.content_url_ttl` `QUADER_SERVER_CONTENT_URL_TTL` | duration; default `5m` | Lifetime of a signed content URL. |
+| `server.download_grant_ttl` `QUADER_SERVER_DOWNLOAD_GRANT_TTL` | duration, 1s to 1h; default `5m` | Lifetime of a download grant, the query of a URL a client fetches without its credential (Terraform's archives and checksum files); never longer than its token's. |
 | `server.endpoint_rate_limits` `QUADER_SERVER_ENDPOINT_RATE_LIMITS` | map; default `{"external":{"burst":200,"key":"principal","requests_per_second":50}}` | Rate-limit classes by name. |
 | `server.endpoints` `QUADER_SERVER_ENDPOINTS` | map; default `{}` | Further endpoints by name: each needs listen and base\_url. The entry default may set only hosts, wildcard\_host, host\_roots, surface, auth, exposure, cache\_fill, rate\_limit\_class and replica\_header. |
 | `server.forwarded_header` `QUADER_SERVER_FORWARDED_HEADER` | one of `x-forwarded-for`, `forwarded`; default `x-forwarded-for` | The one header family the edge rewrites: X-Forwarded-\* or Forwarded (RFC 7239). The other is never read. |

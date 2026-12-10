@@ -157,6 +157,7 @@ formats.Digests: field SHA512 []byte
 formats.Discoverer: method DiscoveryDocument() (Path, string, bool)
 formats.Discoverer: method ParseDiscovery(context.Context, RemoteContext, []byte) (any, error)
 formats.DocumentRewriter: method PackageDocumentRewrite() []catalog.Rewrite
+formats.DownloadGrants: method URL(*Request, string) (string, error)
 formats.DownloadUnit: type uint8
 formats.EndpointFacts: field Bound bool
 formats.EndpointFacts: field BoundRepo qname.Repo
@@ -240,6 +241,7 @@ formats.HandlerFunc: type func(context.Context, *Request, http.ResponseWriter) e
 formats.Host: method Authorize(context.Context, *Request, Target) error
 formats.Host: method Begin(*Request) func()
 formats.Host: method CheckOwnership(context.Context, *Request, Target, OwnershipWrite) error
+formats.Host: method DownloadGrants() DownloadGrants
 formats.Host: method FormatData(ID) any
 formats.Host: method Ingest() Ingestor
 formats.Host: method Items() ItemStore
@@ -545,6 +547,7 @@ formats.Route: field APIKey bool
 formats.Route: field Action authz.Action
 formats.Route: field Classes []Class
 formats.Route: field ClientDigest ClientDigest
+formats.Route: field DownloadGrant bool
 formats.Route: field Examples []string
 formats.Route: field Handler HandlerFunc
 formats.Route: field Identity bool
@@ -779,6 +782,7 @@ formats.Lookup: func(string) (Format, bool)
 formats.MatchRoutes: func([]Route, string, string) (*Route, Params, error)
 formats.MemberDelivery: func(*Request, RepoRef) *MemberRules
 formats.NoCommandLineLogins: func() CommandLineLogins
+formats.NoDownloadGrants: func() DownloadGrants
 formats.NoMarkup: func() Markup
 formats.NoSignatures: func(string, string) SignatureAdapter
 formats.NoVulnerabilityData: func() VulnerabilityData

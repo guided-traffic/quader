@@ -126,13 +126,14 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 401 Unauthorized
 
 <details>
-<summary>10 codes</summary>
+<summary>11 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
 | `bastion_token_invalid` | **Bastion token invalid.** The Bastion token of the request is invalid, revoked or expired. It concerns the Bastion, not the caller; a disabled registration's token stays valid. |
 | `credentials_required` | **Credentials required.** The request carries no credential and anonymous access is off or does not cover it. |
 | `invalid_credentials` | **Invalid credentials.** The credentials were refused. |
+| `invalid_grant` | **Invalid download grant.** The grant in the URL is malformed, altered, expired, names a token that is no longer valid, or stands on a route that takes none. Ask the registry's API for the URL again. |
 | `invalid_token` | **Invalid token.** The token is malformed, unknown, expired or revoked. The response does not say which; request a new token. |
 | `oci_insufficient_scope` | **OCI registry token lacks the scope.** The registry token does not grant what the request needs on this image name; the challenge names the scope to ask the token service for. |
 | `principal_disabled` | **Principal disabled.** The credential is valid but its owner is disabled. |

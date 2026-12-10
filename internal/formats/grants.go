@@ -1,0 +1,22 @@
+package formats
+
+// DownloadGrants puts the download grant of endpoints.md R-EP-021 on a URL a format hands out for a route that declares
+// [Route.DownloadGrant] (ADR-340): the client fetches that URL without its credential, so the URL carries a short-lived grant bound to
+// the token that authenticated the request, to the URL's host and to its path. Host.DownloadGrants returns it.
+type DownloadGrants interface {
+	// URL returns rawURL, an absolute URL the format built with Host.Links, with the grant's query qdr_exp, qdr_tid and qdr_sig
+	// appended. A request that a PAT, a SAT or a CI token authenticated through Authorization or the API-key header gets a grant; an
+	// anonymous request, a session, a client certificate, a registry token and a request that a grant authenticated get rawURL
+	// unchanged, so the client fetches it as it fetched the answer. A URL that is not absolute is an error.
+	URL(rq *Request, rawURL string) (string, error)
+}
+
+// NoDownloadGrants returns the grants of a host that has not wired them: every URL is returned unchanged.
+func NoDownloadGrants() DownloadGrants { return noGrants{} }
+
+type noGrants struct{}
+
+var _ DownloadGrants = noGrants{}
+
+// URL implements [DownloadGrants]: rawURL unchanged.
+func (noGrants) URL(_ *Request, rawURL string) (string, error) { return rawURL, nil }

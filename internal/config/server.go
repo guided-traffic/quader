@@ -27,6 +27,7 @@ type Server struct {
 	InternalTLS        ServerInternalTLS `yaml:"internal_tls" doc:"The trust anchor of the links between quader's pods (R-ARCH-038)."`
 	ContentBaseURL     string            `yaml:"content_base_url" default:"" doc:"Separate content origin (P1); empty means one origin."`
 	ContentURLTTL      time.Duration     `yaml:"content_url_ttl" default:"300s" doc:"Lifetime of a signed content URL."`
+	DownloadGrantTTL   time.Duration     `yaml:"download_grant_ttl" default:"300s" validate:"min=1s,max=1h" doc:"Lifetime of a download grant, the query of a URL a client fetches without its credential (Terraform's archives and checksum files, R-EP-021); never longer than its token's."`
 	BaseURL            string            `yaml:"base_url" default:"" doc:"Canonical external origin; empty is allowed for development only."`
 	TrustedProxies     []string          `yaml:"trusted_proxies" default:"[]" doc:"Addresses or CIDRs of the edge that sets the forwarding header. A /0 prefix is refused."`
 	ForwardedHeader    string            `yaml:"forwarded_header" default:"x-forwarded-for" validate:"oneof=x-forwarded-for|forwarded" doc:"The one header family the edge rewrites: X-Forwarded-* or Forwarded (RFC 7239). The other is never read."`
