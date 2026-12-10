@@ -72,12 +72,12 @@ export function orderBastionRules(rules: readonly LimitRule[]): LimitRule[] {
             </quader-caller-cell>
             <!-- The note under whom the rule applies to (Q-UI-1001): the list keeps its table in a settings column at 1,024 px. -->
             @if (r.note) {
-              <span class="secondary rule-note">{{ r.note }}</span>
+              <span class="secondary rule-note" translate="no">{{ r.note }}</span>
             }
           </th>
           <td>
             <span class="profile">
-              <span>{{ profileName(r.profile) }}</span>
+              <span translate="no">{{ profileName(r.profile) }}</span>
               @if (clampedText(r); as clamp) {
                 <span class="badge warn" tabindex="0" [quaderTooltip]="clamp"
                   ><span class="material-icons" aria-hidden="true">warning</span

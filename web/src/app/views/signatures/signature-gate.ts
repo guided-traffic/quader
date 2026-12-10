@@ -183,7 +183,7 @@ export interface GateSigning {
                 }
               </p>
               @if (releaseOf(); as rel) {
-                <p class="release-reason"><span class="muted" i18n="@@sig.gate.release-reason">Reason:</span>&ngsp;<span>{{ rel.reason }}</span></p>
+                <p class="release-reason"><span class="muted" i18n="@@sig.gate.release-reason">Reason:</span>&ngsp;<span translate="no">{{ rel.reason }}</span></p>
                 @if (gateAct; as slot) {
                   @if (slot.offered() && withdrawal(); as act) {
                     <ng-container *ngComponentOutlet="slot.component; inputs: act" />

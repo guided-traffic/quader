@@ -5,6 +5,7 @@ import { figureName, formatBytes, formatCount, limitText, unitOf } from '../limi
 import { UsageMeter } from './usage-meter';
 import { stateOfRatio } from './usage-words';
 import { profileName } from '../limits/builtin-profiles';
+import { AroundValue, aroundValue } from '../../shared/value-list';
 
 /** The windowed figures with a meter, and the rates as text, in the order of R-UI-184. */
 export const WINDOWED: readonly (keyof BudgetFigures)[] = [
@@ -80,7 +81,8 @@ interface FigureRow {
     @for (b of budgets(); track placeKey(b.place)) {
       <section class="budget" [attr.aria-label]="placeName(b.place)">
         <h3 translate="no">{{ placeName(b.place) }}</h3>
-        <p class="why">{{ sentence(b) }}</p>
+        @let why = sentence(b);
+        <p class="why">{{ why.before }}@if (why.profile) {<span translate="no">{{ why.profile }}</span>}{{ why.after }}</p>
         <table class="figures">
           <caption class="visually-hidden">{{ placeName(b.place) }}</caption>
           <tbody>
@@ -166,8 +168,10 @@ export class UsageBudgets {
     }
   }
 
-  protected sentence(b: UsageBudget): string {
-    return ruleSentence(b.rule, b.place, b.rule ? profileName(b.rule.profile, b.rule.profileName) : '', this.own());
+  /** The rule's sentence around its profile's name, which a person may have typed and no translation touches (R-UI-214). */
+  protected sentence(b: UsageBudget): AroundValue & { readonly profile: string } {
+    const profile = b.rule ? profileName(b.rule.profile, b.rule.profileName) : '';
+    return { profile, ...aroundValue((name) => ruleSentence(b.rule, b.place, name, this.own())) };
   }
 
   protected stateOf(ratio: number | null) {

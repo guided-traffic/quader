@@ -52525,7 +52525,7 @@
     </unit>
     <unit id="tt.create">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:43,45</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:44,46</note>
       </notes>
       <segment>
         <source>New technical token</source>
@@ -52534,7 +52534,7 @@
     </unit>
     <unit id="tt.external">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:48,50</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:49,51</note>
       </notes>
       <segment>
         <source> As an external user you issue no technical tokens: they read every internal repository. An Owner or an administrator who is not external issues them. </source>
@@ -52543,7 +52543,7 @@
     </unit>
     <unit id="tt.form-heading">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:60,62</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:61,63</note>
       </notes>
       <segment>
         <source>New technical token</source>
@@ -52552,7 +52552,7 @@
     </unit>
     <unit id="tt.secret-heading">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:62,64</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:63,65</note>
       </notes>
       <segment>
         <source>New secret for <ph id="0" equiv="INTERPOLATION" disp="{{ f.name }}"/></source>
@@ -52561,7 +52561,7 @@
     </unit>
     <unit id="tt.ended-heading">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:103,104</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:104,105</note>
       </notes>
       <segment>
         <source>Expired and revoked</source>
@@ -52570,7 +52570,7 @@
     </unit>
     <unit id="tt.loading">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:116,118</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:117,119</note>
       </notes>
       <segment>
         <source>Loading technical tokens.</source>
@@ -52579,7 +52579,7 @@
     </unit>
     <unit id="tt.empty">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:148</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:149</note>
       </notes>
       <segment>
         <source>This account has no technical token yet.</source>
@@ -52588,7 +52588,7 @@
     </unit>
     <unit id="tt.empty-active">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:149</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:150</note>
       </notes>
       <segment>
         <source>No technical token of this account has a live secret.</source>
@@ -52597,7 +52597,7 @@
     </unit>
     <unit id="tt.ended-caption">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:150</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:151</note>
       </notes>
       <segment>
         <source>Expired and revoked technical tokens</source>
@@ -52606,7 +52606,7 @@
     </unit>
     <unit id="tt.create-submit">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:159</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:160</note>
       </notes>
       <segment>
         <source>Create technical token</source>
@@ -52615,7 +52615,7 @@
     </unit>
     <unit id="tt.renew-submit">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:160</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:161</note>
       </notes>
       <segment>
         <source>Issue new secret</source>
@@ -52624,7 +52624,7 @@
     </unit>
     <unit id="tt.limit-removed">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:228</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:229</note>
       </notes>
       <segment>
         <source>Limit removed.</source>
@@ -52633,7 +52633,7 @@
     </unit>
     <unit id="tt.limit-saved">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:229</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:230</note>
       </notes>
       <segment>
         <source>Limit saved.</source>
@@ -52642,7 +52642,7 @@
     </unit>
     <unit id="tt.revoke-title">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:300</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:301</note>
       </notes>
       <segment>
         <source>Revoke this technical token?</source>
@@ -52651,7 +52651,7 @@
     </unit>
     <unit id="tt.revoke-text">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:302</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:303</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="name" disp="t.name"/> stops working at once on every replica. It keeps its name and its limit, and can get a new secret later.</source>
@@ -52660,7 +52660,7 @@
     </unit>
     <unit id="tt.revoke-confirm">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:304</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:305</note>
       </notes>
       <segment>
         <source>Revoke</source>
@@ -52669,7 +52669,7 @@
     </unit>
     <unit id="tt.revoked">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:309</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:310</note>
       </notes>
       <segment>
         <source>Technical token revoked.</source>
@@ -52678,7 +52678,7 @@
     </unit>
     <unit id="tt.description-saved">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:320</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:321</note>
       </notes>
       <segment>
         <source>Description saved.</source>
@@ -52687,7 +52687,7 @@
     </unit>
     <unit id="tt.delete-title">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:327</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:328</note>
       </notes>
       <segment>
         <source>Delete this technical token?</source>
@@ -52696,16 +52696,16 @@
     </unit>
     <unit id="tt.delete-text">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:328</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:329</note>
       </notes>
       <segment>
-        <source><ph id="0" equiv="name" disp="t.name"/> and its secrets are removed: it stops working at once on every replica. This cannot be undone.</source>
-        <target><ph id="0" equiv="name" disp="t.name"/> und seine Geheimnisse werden entfernt: Es funktioniert sofort auf keinem Replikat mehr. Das kann nicht rückgängig gemacht werden.</target>
+        <source><ph id="0" equiv="name" disp="name"/> and its secrets are removed: it stops working at once on every replica. This cannot be undone.</source>
+        <target><ph id="0" equiv="name" disp="name"/> und seine Geheimnisse werden entfernt: Es funktioniert sofort auf keinem Replikat mehr. Das kann nicht rückgängig gemacht werden.</target>
       </segment>
     </unit>
     <unit id="tt.delete-confirm">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:329</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:330</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -52714,7 +52714,7 @@
     </unit>
     <unit id="tt.deleted">
       <notes>
-        <note category="location">src/app/features/service-accounts/technical-tokens.ts:334</note>
+        <note category="location">src/app/features/service-accounts/technical-tokens.ts:335</note>
       </notes>
       <segment>
         <source>Technical token deleted.</source>
@@ -69302,7 +69302,7 @@
     </unit>
     <unit id="usage.who.group">
       <notes>
-        <note category="location">src/app/features/usage/usage-budgets.ts:26</note>
+        <note category="location">src/app/features/usage/usage-budgets.ts:27</note>
       </notes>
       <segment>
         <source>the group <ph id="0" equiv="group" disp="w.displayName || w.group"/></source>
@@ -69311,7 +69311,7 @@
     </unit>
     <unit id="usage.who.address">
       <notes>
-        <note category="location">src/app/features/usage/usage-budgets.ts:30</note>
+        <note category="location">src/app/features/usage/usage-budgets.ts:31</note>
       </notes>
       <segment>
         <source>the addresses <ph id="0" equiv="prefix" disp="w.prefix"/></source>
@@ -69320,7 +69320,7 @@
     </unit>
     <unit id="usage.rule.none">
       <notes>
-        <note category="location">src/app/features/usage/usage-budgets.ts:42</note>
+        <note category="location">src/app/features/usage/usage-budgets.ts:43</note>
       </notes>
       <segment>
         <source>No rule applies <ph id="0" equiv="place" disp="placeText(place)"/>: every figure is unlimited.</source>
@@ -69329,7 +69329,7 @@
     </unit>
     <unit id="usage.rule.own-builtin">
       <notes>
-        <note category="location">src/app/features/usage/usage-budgets.ts:49</note>
+        <note category="location">src/app/features/usage/usage-budgets.ts:50</note>
       </notes>
       <segment>
         <source>Your limits come from the default for <ph id="0" equiv="who" disp="who"/> <ph id="1" equiv="place" disp="where"/>, profile <ph id="2" equiv="profile" disp="profileName"/>.</source>
@@ -69338,7 +69338,7 @@
     </unit>
     <unit id="usage.rule.own-rule">
       <notes>
-        <note category="location">src/app/features/usage/usage-budgets.ts:50</note>
+        <note category="location">src/app/features/usage/usage-budgets.ts:51</note>
       </notes>
       <segment>
         <source>Your limits come from the rule for <ph id="0" equiv="who" disp="who"/> <ph id="1" equiv="place" disp="where"/>, profile <ph id="2" equiv="profile" disp="profileName"/>.</source>
@@ -69347,7 +69347,7 @@
     </unit>
     <unit id="usage.rule.applies-builtin">
       <notes>
-        <note category="location">src/app/features/usage/usage-budgets.ts:53</note>
+        <note category="location">src/app/features/usage/usage-budgets.ts:54</note>
       </notes>
       <segment>
         <source>Applies: the default for <ph id="0" equiv="who" disp="who"/> <ph id="1" equiv="place" disp="where"/>, profile <ph id="2" equiv="profile" disp="profileName"/>.</source>
@@ -69356,7 +69356,7 @@
     </unit>
     <unit id="usage.rule.applies-rule">
       <notes>
-        <note category="location">src/app/features/usage/usage-budgets.ts:54</note>
+        <note category="location">src/app/features/usage/usage-budgets.ts:55</note>
       </notes>
       <segment>
         <source>Applies: the rule for <ph id="0" equiv="who" disp="who"/> <ph id="1" equiv="place" disp="where"/>, profile <ph id="2" equiv="profile" disp="profileName"/>.</source>
@@ -69365,7 +69365,7 @@
     </unit>
     <unit id="usage.used-of">
       <notes>
-        <note category="location">src/app/features/usage/usage-budgets.ts:60</note>
+        <note category="location">src/app/features/usage/usage-budgets.ts:61</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="used" disp="amount(used)"/> of <ph id="1" equiv="limit" disp="amount(limit)"/></source>
@@ -72110,7 +72110,7 @@
     </unit>
     <unit id="malware.release.reason-label">
       <notes>
-        <note category="location">src/app/features/vulnerabilities/malware-finds.html:158,159</note>
+        <note category="location">src/app/features/vulnerabilities/malware-finds.html:158</note>
       </notes>
       <segment>
         <source>Reason of the release:</source>

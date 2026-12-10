@@ -14,6 +14,7 @@ import { TokenSecret } from '../../shared/access/token-secret';
 import { ErrorNotice } from '../../shared/error-notice';
 import { asApiError } from '../../shared/paged-resource';
 import { QuaderDialog } from '../../shared/ui/dialog';
+import { valueText } from '../../shared/value-list';
 import { TechnicalTokenLimits, accountPlace } from '../limits/technical-token-limit';
 import { RotateDialog } from '../tokens/token-manager';
 import { TechnicalTokenTable, TokenLimitsView, currentSecret } from './technical-token-table';
@@ -325,7 +326,7 @@ export class TechnicalTokens {
   protected async remove(t: TechnicalToken): Promise<void> {
     const answer = await this.confirmer.ask({
       title: $localize`:@@tt.delete-title:Delete this technical token?`,
-      lines: [$localize`:@@tt.delete-text:${t.name}:name: and its secrets are removed: it stops working at once on every replica. This cannot be undone.`],
+      lines: [valueText((name) => $localize`:@@tt.delete-text:${name}:name: and its secrets are removed: it stops working at once on every replica. This cannot be undone.`, t.name)],
       confirmLabel: $localize`:@@tt.delete-confirm:Delete`,
     });
     if (answer === null) return;
