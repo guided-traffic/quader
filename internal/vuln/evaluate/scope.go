@@ -30,6 +30,9 @@ type Ecosystem struct {
 	// Formats are the IDs of the formats whose repositories are matched in the ecosystem.
 	Formats []string
 	Adapter match.Adapter
+	// Keys, when set, maps a stored version to the names the ecosystem's advisories use ([DebianKeys]); nil matches a version under its
+	// own name.
+	Keys Keys
 }
 
 // Scope is how a stored version relates to public advisories (R-VULN-010).

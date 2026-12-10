@@ -152,11 +152,23 @@ func Decode(data []byte, ecosystem string, ad match.Adapter) (*Record, error) {
 	if len(w.Affected) > MaxAffected {
 		return nil, reject("%d affected entries", len(w.Affected))
 	}
+	qa, qualified := ad.(match.QualifiedAdapter)
 	for _, e := range w.Affected {
-		if e.Package.Ecosystem != ecosystem {
+		var name string
+		var ok bool
+		switch qualifier, inRelease := strings.CutPrefix(e.Package.Ecosystem, ecosystem+":"); {
+		case e.Package.Ecosystem == ecosystem:
+			name, ok = ad.AdvisoryName(e.Package.Name)
+		case inRelease && qualified:
+			// An entry of one release of the ecosystem ("Debian:12"): a release the format does not know is no release a stored
+			// version is published in, so it is left out like an entry of another ecosystem, not counted as unevaluable; so is a
+			// name the format refuses in it.
+			if name, ok = qa.AdvisoryQualifiedName(qualifier, e.Package.Name); !ok {
+				continue
+			}
+		default:
 			continue
 		}
-		name, ok := ad.AdvisoryName(e.Package.Name)
 		if !ok || name == "" || hasControl(name) {
 			rec.Unevaluable++
 			continue

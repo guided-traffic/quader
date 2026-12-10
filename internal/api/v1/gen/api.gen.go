@@ -9624,6 +9624,7 @@ const (
 	VulnerabilityCheckStateInternal             VulnerabilityCheckState = "internal"
 	VulnerabilityCheckStateNoAdvisoryData       VulnerabilityCheckState = "no_advisory_data"
 	VulnerabilityCheckStateNoDatabase           VulnerabilityCheckState = "no_database"
+	VulnerabilityCheckStateNoRelease            VulnerabilityCheckState = "no_release"
 	VulnerabilityCheckStateNoScanner            VulnerabilityCheckState = "no_scanner"
 	VulnerabilityCheckStateNotAnImage           VulnerabilityCheckState = "not_an_image"
 	VulnerabilityCheckStateNotChecked           VulnerabilityCheckState = "not_checked"
@@ -9653,6 +9654,8 @@ func (e VulnerabilityCheckState) Valid() bool {
 	case VulnerabilityCheckStateNoAdvisoryData:
 		return true
 	case VulnerabilityCheckStateNoDatabase:
+		return true
+	case VulnerabilityCheckStateNoRelease:
 		return true
 	case VulnerabilityCheckStateNoScanner:
 		return true
@@ -27217,8 +27220,9 @@ type VulnerabilityBlockReason string
 // or for an image its image scanning, is off), `ecosystem_not_imported` (the installation does not import the advisory data of the
 // package's ecosystem, `vulnerabilities.sources.osv.ecosystems` leaves it out, Q-VULN-344), `off_repository` (the repository's), `not_matched` (the repository's
 // `matchPublicAdvisories` is `never`), `unknown_upstream` (a remote whose upstream is no public registry of its format, R-VULN-010),
-// `internal` (a name of the organisation's own), `format_not_scanned` (a format without the vulnerability adapter: Debian, Ansible
-// Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
+// `internal` (a name of the organisation's own), `no_release` (a Debian package published only in suites that name no release of
+// Debian, such as `stable` or a name of the organisation's own: Debian's advisories are matched per release, Q-DEB-149),
+// `format_not_scanned` (a format without the vulnerability adapter: Ansible Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
 // grade N/A. An image's state is read per manifest, so every tag of one image says the same. An anonymous caller is told the public
 // form only (Q-VULN-280): `checked`, `format_not_scanned`, `not_an_image`, `pending` (not checked yet: every state that waits, cannot be
 // checked now or failed) or `not_checked` (every state of a setting, of an upstream that is not matched, or of an internal name);
@@ -27244,8 +27248,9 @@ type VulnerabilityCoverageReason struct {
 	// or for an image its image scanning, is off), `ecosystem_not_imported` (the installation does not import the advisory data of the
 	// package's ecosystem, `vulnerabilities.sources.osv.ecosystems` leaves it out, Q-VULN-344), `off_repository` (the repository's), `not_matched` (the repository's
 	// `matchPublicAdvisories` is `never`), `unknown_upstream` (a remote whose upstream is no public registry of its format, R-VULN-010),
-	// `internal` (a name of the organisation's own), `format_not_scanned` (a format without the vulnerability adapter: Debian, Ansible
-	// Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
+	// `internal` (a name of the organisation's own), `no_release` (a Debian package published only in suites that name no release of
+	// Debian, such as `stable` or a name of the organisation's own: Debian's advisories are matched per release, Q-DEB-149),
+	// `format_not_scanned` (a format without the vulnerability adapter: Ansible Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
 	// grade N/A. An image's state is read per manifest, so every tag of one image says the same. An anonymous caller is told the public
 	// form only (Q-VULN-280): `checked`, `format_not_scanned`, `not_an_image`, `pending` (not checked yet: every state that waits, cannot be
 	// checked now or failed) or `not_checked` (every state of a setting, of an upstream that is not matched, or of an internal name);
@@ -27521,8 +27526,9 @@ type VulnerabilityGrade struct {
 	// or for an image its image scanning, is off), `ecosystem_not_imported` (the installation does not import the advisory data of the
 	// package's ecosystem, `vulnerabilities.sources.osv.ecosystems` leaves it out, Q-VULN-344), `off_repository` (the repository's), `not_matched` (the repository's
 	// `matchPublicAdvisories` is `never`), `unknown_upstream` (a remote whose upstream is no public registry of its format, R-VULN-010),
-	// `internal` (a name of the organisation's own), `format_not_scanned` (a format without the vulnerability adapter: Debian, Ansible
-	// Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
+	// `internal` (a name of the organisation's own), `no_release` (a Debian package published only in suites that name no release of
+	// Debian, such as `stable` or a name of the organisation's own: Debian's advisories are matched per release, Q-DEB-149),
+	// `format_not_scanned` (a format without the vulnerability adapter: Ansible Galaxy, generic files), `not_an_image` (an OCI artifact that is no container image, Q-VULN-275). Every state but `checked` has the
 	// grade N/A. An image's state is read per manifest, so every tag of one image says the same. An anonymous caller is told the public
 	// form only (Q-VULN-280): `checked`, `format_not_scanned`, `not_an_image`, `pending` (not checked yet: every state that waits, cannot be
 	// checked now or failed) or `not_checked` (every state of a setting, of an upstream that is not matched, or of an internal name);

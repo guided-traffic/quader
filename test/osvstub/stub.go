@@ -322,13 +322,19 @@ func (s *Stub) setFillerLocked(st *ecoState, n int, at time.Time) {
 	for i := range n {
 		pkgName := fmt.Sprintf("quader-test-filler-%04d", i)
 		rng := Range{Type: "SEMVER", Events: []map[string]string{Introduced("0"), Fixed("1.0.1")}}
-		if st.name == "NuGet" {
+		pkgEco := st.name
+		switch st.name {
+		case "NuGet":
 			pkgName = fmt.Sprintf("Quader.Test.Filler%04d", i)
 			rng.Type = "ECOSYSTEM"
+		case "Debian":
+			// Debian's records name a source package in a release (formats/debian.md Q-DEB-149).
+			pkgEco = "Debian:12"
+			rng = Range{Type: "ECOSYSTEM", Events: []map[string]string{Introduced("0"), Fixed("1.0-2")}}
 		}
 		a := Advisory{
 			SchemaVersion: SchemaVersion, ID: fmt.Sprintf("GHSA-fill-%04d-0000", i), Summary: "Filler record " + pkgName,
-			Affected: []Affected{{Package: Package{Ecosystem: st.name, Name: pkgName}, Ranges: []Range{rng}}},
+			Affected: []Affected{{Package: Package{Ecosystem: pkgEco, Name: pkgName}, Ranges: []Range{rng}}},
 		}
 		s.putLocked(st, a.ID, a.JSON(), at)
 	}

@@ -1167,6 +1167,8 @@ match.Adapter: method AdvisoryVersion(string) (string, bool)
 match.Adapter: method CompareVersions(string, string) (int, error)
 match.Adapter: method Ecosystem() string
 match.Entry: method Affects(string) Result
+match.QualifiedAdapter: embedded Adapter
+match.QualifiedAdapter: method AdvisoryQualifiedName(string, string) (string, bool)
 match.Result: field Affected bool
 match.Result: field FixAvailable bool
 match.Result: field Unevaluable int

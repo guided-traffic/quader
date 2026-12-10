@@ -28,6 +28,7 @@ func TestR_VULN_039_AnAnonymousCallerIsToldThePublicStateOfACheck(t *testing.T) 
 		vuln.CheckNotMatched:       vuln.CheckNotChecked,
 		vuln.CheckUnknownUpstream:  vuln.CheckNotChecked,
 		vuln.CheckInternal:         vuln.CheckNotChecked,
+		vuln.CheckNoRelease:        vuln.CheckNotChecked,
 		vuln.CheckFormatNotScanned: vuln.CheckFormatNotScanned,
 		vuln.CheckNotAnImage:       vuln.CheckNotAnImage,
 		vuln.CheckPending:          vuln.CheckPending,

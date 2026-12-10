@@ -30,6 +30,7 @@ import (
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 	"github.com/guided-traffic/quader/internal/mirror/discover"
 	"github.com/guided-traffic/quader/internal/openpgp"
+	"github.com/guided-traffic/quader/internal/vuln"
 )
 
 // The bounds of the parse of an index (R-DEB-023, R-DEB-034): 1 GiB decompressed, 1,000,000 paragraphs, 1 MiB per field (the
@@ -423,12 +424,14 @@ func (b *batch) add(pkg, version, arch, p string, sum [32]byte, size int64) {
 }
 
 // entryFacts are what the upstream catalogue searches of a binary row (R-DEB-036): its Provides, its short description, its
-// Description-md5, and the long description its record carries inline, if any (Q-CUR-269).
+// Description-md5, and the long description its record carries inline, if any (Q-CUR-269); and its Source field as written, by which
+// the vulnerability scanning matches the package (Q-DEB-149).
 type entryFacts struct {
-	provides, description, md5, long string
+	provides, description, md5, long, source string
 }
 
 func (b *batch) addFacts(pkg, version, arch, p string, sum [32]byte, size int64, f entryFacts) {
+	b.arg.Sources = append(b.arg.Sources, f.source)
 	b.arg.Provides = append(b.arg.Provides, f.provides)
 	b.arg.Descriptions = append(b.arg.Descriptions, f.description)
 	b.arg.DescriptionMd5s = append(b.arg.DescriptionMd5s, f.md5)
@@ -552,8 +555,14 @@ func (j *RemoteJobs) replaceRows(ctx context.Context, a ParseArgs, ref rows.Inde
 			if err := qs.DebLockCoordinates(ctx, a.RepoID); err != nil {
 				return err
 			}
-			if _, err := qs.DebRecordParsedCoordinates(ctx, q.DebRecordParsedCoordinatesParams{RepoID: a.RepoID, Dir: a.Dir, IndexPath: a.Path}); err != nil {
+			recorded, err := qs.DebRecordParsedCoordinates(ctx, q.DebRecordParsedCoordinatesParams{RepoID: a.RepoID, Dir: a.Dir, IndexPath: a.Path})
+			if err != nil {
 				return err
+			}
+			if recorded > 0 {
+				if err := enqueueVulnRescan(ctx, tx, qs, a.RepoID); err != nil {
+					return err
+				}
 			}
 		}
 		return qs.DebRemoteUpsertIndex(ctx, q.DebRemoteUpsertIndexParams{
@@ -561,6 +570,21 @@ func (j *RemoteJobs) replaceRows(ctx context.Context, a ParseArgs, ref rows.Inde
 			Skipped: int32(min(skipped, 1<<31-1)), //nolint:gosec // bounded above
 		})
 	})
+}
+
+// enqueueVulnRescan queues the vulnerability scanning's rescan of the repository after a parse recorded the suites of files it had
+// cached before (formats/debian.md Q-DEB-149): the fill evaluated such a file while no suite named the release its advisories are
+// matched in. The rescan coalesces, so the parses of one refresh queue one.
+func enqueueVulnRescan(ctx context.Context, tx meta.Tx, qs *q.Queries, repoID int64) error {
+	name, err := qs.DebRemoteRepositoryName(ctx, repoID)
+	if err != nil {
+		return err
+	}
+	_, err = jobs.EnqueueTx(ctx, tx, vuln.RescanKindSpec(), jobs.EnqueueSpec{
+		Kind: vuln.KindRescan, Args: vuln.RescanArgs{Repository: name, RepositoryID: repoID}, DedupKey: vuln.RescanKey(repoID),
+		TargetKind: "repository", TargetKey: name,
+	})
+	return err
 }
 
 // decompress opens an index by the suffix of its file name, under the bound of 1 GiB decompressed (R-DEB-034).
@@ -645,6 +669,11 @@ func factsOf(p control.Paragraph) entryFacts {
 	}
 	if m := strings.ToLower(strings.TrimSpace(p.Value("Description-md5"))); md5RE.MatchString(m) {
 		f.md5 = m
+	}
+	// The source package and its version ("openssl (3.0.11-1)"): a name outside the grammar, or a field longer than a name and a version
+	// can be, is not kept, and the package then stands for itself.
+	if s := strings.TrimSpace(p.Value("Source")); len(s) <= 300 && packageRE.MatchString(strings.SplitN(s, " ", 2)[0]) {
+		f.source = s
 	}
 	return f
 }

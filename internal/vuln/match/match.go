@@ -27,6 +27,17 @@ type Adapter interface {
 	CompareVersions(a, b string) (int, error)
 }
 
+// QualifiedAdapter is the optional part of an [Adapter] whose advisories name a package in a release of the ecosystem: OSV writes such
+// an entry's ecosystem as "<Ecosystem>:<qualifier>" ("Debian:12"), and the package it names is the one of that release. The OSV decoder
+// keeps such an entry under the name AdvisoryQualifiedName gives it, so that a stored version is matched only by the entries of its own
+// release (formats/debian.md Q-DEB-149). An adapter without it takes the entries of its plain ecosystem only.
+type QualifiedAdapter interface {
+	Adapter
+	// AdvisoryQualifiedName normalizes the name of an entry of the qualified ecosystem: ok is false for a qualifier the format knows no
+	// release of, and for a name it refuses; the decoder leaves such an entry out.
+	AdvisoryQualifiedName(qualifier, name string) (normalized string, ok bool)
+}
+
 // Result is what [Affects] says about one stored version and one affected entry.
 type Result struct {
 	// Affected is true when the version is in the entry's versions[], the entry is an every-version entry, or the

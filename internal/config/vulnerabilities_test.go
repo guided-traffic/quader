@@ -37,13 +37,14 @@ func TestR_VULN_025_TheSectionDefaults(t *testing.T) {
 		t.Errorf("epss %+v", e)
 	}
 	pu := v.Matching.PublicUpstreams
-	if !slices.Equal(pu["npm"], []string{"registry.npmjs.org"}) || !slices.Equal(pu["nuget"], []string{"api.nuget.org", "www.nuget.org"}) || len(pu) != 2 {
+	if !slices.Equal(pu["npm"], []string{"registry.npmjs.org"}) || !slices.Equal(pu["nuget"], []string{"api.nuget.org", "www.nuget.org"}) ||
+		!slices.Equal(pu["deb"], []string{"deb.debian.org", "security.debian.org"}) || len(pu) != 3 {
 		t.Errorf("public_upstreams %v", pu)
 	}
 	if v.Findings.ResolvedRetention != 9600*time.Hour || v.Export.MaxRows != 100000 {
 		t.Errorf("findings %+v export %+v", v.Findings, v.Export)
 	}
-	if got := o.EffectiveEcosystems(); !slices.Equal(got, []string{"npm", "NuGet"}) {
+	if got := o.EffectiveEcosystems(); !slices.Equal(got, []string{"npm", "NuGet", "Debian"}) {
 		t.Errorf("EffectiveEcosystems = %v", got)
 	}
 }

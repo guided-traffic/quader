@@ -8,6 +8,7 @@ import (
 
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/deb/advisorykey"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/vuln"
@@ -29,6 +30,10 @@ func vulnEcosystems() []evaluate.Ecosystem {
 		e := byName[adapter.Ecosystem()]
 		if e == nil {
 			e = &evaluate.Ecosystem{Name: adapter.Ecosystem(), Adapter: adapter}
+			if e.Name == advisorykey.Ecosystem {
+				// Debian's advisories name a source package in a release, not the stored binary package (formats/debian.md Q-DEB-149).
+				e.Keys = evaluate.DebianKeys
+			}
 			byName[e.Name] = e
 		}
 		e.Formats = append(e.Formats, string(f.Descriptor().ID))

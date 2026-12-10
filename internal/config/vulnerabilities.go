@@ -62,7 +62,7 @@ type VulnerabilityImages struct {
 type VulnerabilityOSV struct {
 	Mode                string        `yaml:"mode" default:"online" validate:"oneof=online|repository|off" doc:"online: the worker role fetches the per-ecosystem archives (R-VULN-004); repository: it reads them from a generic local repository of the installation, for an air-gapped installation (R-VULN-005); off: the stored data stays as it is and ages, and is never deleted by turning the source off."`
 	BaseURL             string        `yaml:"base_url" default:"https://osv-vulnerabilities.storage.googleapis.com/" doc:"The root of the OSV export bucket; https only. The sync requests <ecosystem>/all.zip, <ecosystem>/modified_id.csv and <ecosystem>/<id>.json below it, never the global archive."`
-	Ecosystems          []string      `yaml:"ecosystems" default:"[]" doc:"OSV ecosystems to import. Empty: every ecosystem of a format that has the vulnerability adapter in this release (npm, NuGet). The list may only narrow that set; an ecosystem without an adapter is refused. A repository of an ecosystem left out is not covered: it never waits for advisory data, and onMissingData block does not refuse its versions."`
+	Ecosystems          []string      `yaml:"ecosystems" default:"[]" doc:"OSV ecosystems to import. Empty: every ecosystem of a format that has the vulnerability adapter in this release (npm, NuGet, Debian). The list may only narrow that set; an ecosystem without an adapter is refused. A repository of an ecosystem left out is not covered: it never waits for advisory data, and onMissingData block does not refuse its versions."`
 	Repository          string        `yaml:"repository" default:"" doc:"Mode repository: the qualified name <projectKey>/<repoKey> of a generic local repository that holds osv/<ecosystem>/all.zip (R-VULN-005). Whoever holds deploy on it decides the advisory data of the installation."`
 	FullResyncThreshold int           `yaml:"full_resync_threshold" default:"2000" validate:"min=1" doc:"Changed records above which an incremental run turns into a full one."`
 	Overlap             time.Duration `yaml:"overlap" default:"1h" validate:"min=0,max=168h" doc:"Subtracted from the time a download started to set the watermark, because the exporter writes the archive and the change file at different times (Q-VULN-11)."`
@@ -97,7 +97,7 @@ type VulnerabilityEPSS struct {
 
 // VulnerabilityMatching configures which stored versions public advisories apply to (R-VULN-010).
 type VulnerabilityMatching struct {
-	PublicUpstreams map[string][]string `yaml:"public_upstreams" default:"{\"npm\":[\"registry.npmjs.org\"],\"nuget\":[\"api.nuget.org\",\"www.nuget.org\"]}" doc:"Per format ID, the hosts of the public registries. A remote repository whose upstream host is listed is matched with matchPublicAdvisories auto; any other remote is not_covered until it sets always. Replaces the whole map when set."`
+	PublicUpstreams map[string][]string `yaml:"public_upstreams" default:"{\"npm\":[\"registry.npmjs.org\"],\"nuget\":[\"api.nuget.org\",\"www.nuget.org\"],\"deb\":[\"deb.debian.org\",\"security.debian.org\"]}" doc:"Per format ID, the hosts of the public registries. A remote repository whose upstream host is listed is matched with matchPublicAdvisories auto; any other remote is not_covered until it sets always. Replaces the whole map when set."`
 }
 
 // VulnerabilityFindings configures the history of findings (R-VULN-014).
@@ -113,7 +113,7 @@ type VulnerabilityExport struct {
 // vulnerabilityEcosystems are the OSV ecosystems of the formats that implement the vulnerability adapter in this release
 // (R-VULN-003, R-VULN-009), spelled as OSV spells them. The configuration is a leaf and cannot read the format registry,
 // so the list is fixed here; the work package that adds a format's adapter adds its ecosystem.
-func vulnerabilityEcosystems() []string { return []string{"npm", "NuGet"} }
+func vulnerabilityEcosystems() []string { return []string{"npm", "NuGet", "Debian"} }
 
 // VulnerabilityEcosystems returns the OSV ecosystems the running release can import.
 func VulnerabilityEcosystems() []string { return vulnerabilityEcosystems() }

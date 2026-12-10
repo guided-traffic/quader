@@ -287,11 +287,16 @@ func (s *Service) version(ctx context.Context, sc Scope, format, name, version s
 	if err != nil {
 		return nil, false, err
 	}
+	unreleased, err := s.unreleased(ctx, format, holders)
+	if err != nil {
+		return nil, false, err
+	}
 	out := make([]RepositoryVersion, 0, len(repos))
 	scanners := &presenceOnce{s: s.scanners}
 	for _, id := range repos {
 		r, _ := sc.snap.Repository(id)
 		eval, base := s.coverage(ctx, r, name, data)
+		eval, base = releaseCoverage(eval, base, unreleased[holderKey{id, gradeKey{Name: name, Version: version}}])
 		rv := RepositoryVersion{Repository: r.Name.String(), Evaluation: eval, Findings: []Finding{}}
 		check := Check{State: base}
 		if format == imageFormat {

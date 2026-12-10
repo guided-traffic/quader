@@ -7,8 +7,9 @@ See which stored versions a known advisory or a malicious-package report affects
 | What | Checked how | Against |
 |---|---|---|
 | npm and NuGet versions | By name and version, the files unopened, when a version is stored and again whenever the advisory data changes | The GitHub Advisory Database and OpenSSF malicious-packages through osv.dev, the CISA list of exploited vulnerabilities ([Advisory sources](vulnerability-sources.md)) |
+| Debian packages | By source package and version in the suite's release, at the same times ([Debian](../formats/apt-packages.md#vulnerabilities)) | Debian's advisories through osv.dev, the CISA list |
 | Container images | The image's content analysed by `vuln-scanner-trivy`, again after each new database, about every six hours | Trivy's vulnerability database |
-| Ansible collections, Debian packages, generic files | Not checked: no public source lists collections by version, matching Debian's source-package advisories is not built, a file has no name and version | — |
+| Ansible collections, generic files | Not checked: no public source lists collections by version, a file has no name and version | — |
 
 A match is a **finding**: one advisory affecting one stored version in one repository. You see the findings of the repositories you
 may read; auditors see every project's on the [Security dashboard](security-dashboard.md).
@@ -53,10 +54,10 @@ no finding of opens only if you read every repository.
 comment of up to 4,000 characters stays in the history. Tick several rows and select **Change status** to change them at once; the dialog
 reports each one's result.
 
-**Dismissed for** says how long the dismissal lasts: **Permanently**, **30 days**, **90 days**, **1 year** or **Until a date** (until the
-end of that day). It starts at **90 days** for **Risk accepted** and at **Permanently** for every other reason. When the time is over,
-Quader returns the finding within the hour to the status it had before: a blocked version is refused again, and the finding counts in
-the grade again. The status then reads **Dismissed until** the end; the history says **Dismissal ended**. Nobody is told in advance.
+**Dismissed for** sets how long: **Permanently**, **30 days**, **90 days**, **1 year** or **Until a date** (to the end of that day). It
+starts at **90 days** for **Risk accepted**, otherwise at **Permanently**. Meanwhile the status reads **Dismissed until** the end. Then
+Quader restores within the hour the status from before: a blocked version is refused again, the finding counts in the grade, and the
+history says **Dismissal ended**. Nobody is told in advance.
 
 > [!WARNING]
 > **Block downloads** refuses the version to every client of that repository and of the virtual repositories over it, with `403`. It
@@ -85,7 +86,7 @@ count.
 | **Queued**, **Scanning** | On its own |
 | **No scanner**, **No database**, **No advisory data** | Once an administrator provides it |
 | **Scan failed** | Tried again, or waits for raised limits; the code is under **Technical details** |
-| **Scanning off**, **Not imported**, **Not matched**, **Internal**, **Not scanned**, **Not an image** | Never by itself: a setting, or what the artifact is |
+| **Scanning off**, **Not imported**, **Not matched**, **Internal**, **No release**, **Not scanned**, **Not an image** | Never by itself: a setting, or what the artifact is |
 
 A version whose runtime ended (a Helm chart's is the Kubernetes of its `kubeVersion`) says **runtime end of life** after its counts,
 also beside N/A, which it never changes. A NuGet target such as `net6.0` whose release ended runs on .NET 10, uncapped; its card says so.
@@ -100,8 +101,8 @@ before pinning an old one.
 ![A version's tab Vulnerabilities: the card with the grade, the severity bar and the facts, then the open findings](../shots/vulnerabilities-version.light.png)
 
 One card per repository you may read that holds the version: grade and rule, severity bar, the operating system or when the data was
-synchronised, and **Findings in**, which opens the report for that version. The card names each runtime the version declares with its
-end of life, from endoflife.date's data. Below it stand the block and its reason, and the open
+synchronised, and **Findings in**, which opens the report for that version. The card names each declared runtime with its end of life
+(endoflife.date). Below it stand the block and its reason, and the open
 findings, worst first, 25 at a time.
 
 A repository can refuse what it cannot check yet; the client and the page give the same reason:

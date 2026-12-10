@@ -309,6 +309,13 @@ func (s *Service) namesOf(ctx context.Context, ev *store.Eval, ecosystem string,
 	if err != nil {
 		return nil, err
 	}
+	if keys := s.eco[ecosystem].Keys; keys != nil {
+		// The records name keys; the stored names are the packages the keys concern (formats/debian.md Q-DEB-149). The names of
+		// findings below are stored names already.
+		if groups, err = keys.Stored(ctx, ev, groups); err != nil {
+			return nil, err
+		}
+	}
 	for _, n := range groups {
 		set[n] = true
 	}

@@ -147,3 +147,27 @@ func TestR_VULN_039_TheScannersAreAskedOncePerAnswerAndOnlyForAWaitingImage(t *t
 		t.Fatalf("%d questions, want 1", c.n)
 	}
 }
+
+// R-VULN-039, Q-DEB-149: a Debian version whose suites name no release is not covered, with its own state, where it would be checked or
+// would wait for the data; a cause the repository decides stands. Unit, microseconds.
+func TestR_VULN_039_ADebianVersionWithoutAReleaseSaysSo(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		eval       vuln.Evaluation
+		state      vuln.CheckState
+		unreleased bool
+		wantEval   vuln.Evaluation
+		wantState  vuln.CheckState
+	}{
+		{"checked, in a release", vuln.EvaluationEvaluated, vuln.CheckChecked, false, vuln.EvaluationEvaluated, vuln.CheckChecked},
+		{"checked, in no release", vuln.EvaluationEvaluated, vuln.CheckChecked, true, vuln.EvaluationNotCovered, vuln.CheckNoRelease},
+		{"waiting for data, in no release", vuln.EvaluationPendingData, vuln.CheckNoAdvisoryData, true, vuln.EvaluationNotCovered, vuln.CheckNoRelease},
+		{"switched off, in no release", vuln.EvaluationNotCovered, vuln.CheckOffRepository, true, vuln.EvaluationNotCovered, vuln.CheckOffRepository},
+		{"internal, in no release", vuln.EvaluationInternal, vuln.CheckInternal, true, vuln.EvaluationInternal, vuln.CheckInternal},
+	} {
+		eval, state := releaseCoverage(tc.eval, tc.state, tc.unreleased)
+		if eval != tc.wantEval || state != tc.wantState {
+			t.Errorf("%s: %s/%s, want %s/%s", tc.name, eval, state, tc.wantEval, tc.wantState)
+		}
+	}
+}

@@ -119,7 +119,8 @@ export interface DocPages {
     | 'remote-or-virtual-who-signs-what-is-listed'
     | 'search-the-upstream'
     | 'settings'
-    | 'upload-and-install';
+    | 'upload-and-install'
+    | 'vulnerabilities';
   'formats/ansible-collections':
     | 'configure-ansible-galaxy'
     | 'install-and-publish'

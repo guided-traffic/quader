@@ -914,6 +914,7 @@ type DebRemoteEntry struct {
 	Provides       string
 	Description    string
 	DescriptionMd5 pgtype.Text
+	Source         string
 }
 
 type DebRemoteFile struct {

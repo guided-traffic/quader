@@ -50394,7 +50394,7 @@
     </unit>
     <unit id="upstream.verdict.not-covered.oci">
       <notes>
-        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:273</note>
+        <note category="location">src/app/features/repositories/upstream/upstream-words.ts:272</note>
       </notes>
       <segment>
         <source>An image is analysed for vulnerabilities once its platforms are stored.</source>
@@ -81555,7 +81555,7 @@
     </unit>
     <unit id="vuln.check.summary.not-matched">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:177</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:178</note>
       </notes>
       <segment>
         <source>Vulnerabilities not matched</source>
@@ -81564,7 +81564,7 @@
     </unit>
     <unit id="vuln.check.summary.not-an-image">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:179</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:180</note>
       </notes>
       <segment>
         <source>Vulnerabilities not scanned (no image)</source>
@@ -81573,7 +81573,7 @@
     </unit>
     <unit id="vuln.check.summary.pending">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:181</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:182</note>
       </notes>
       <segment>
         <source>Vulnerabilities not checked yet</source>
@@ -81582,7 +81582,7 @@
     </unit>
     <unit id="vuln.check.summary.not-checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:183</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:184</note>
       </notes>
       <segment>
         <source>Vulnerabilities unchecked</source>
@@ -81591,7 +81591,7 @@
     </unit>
     <unit id="vuln.check.summary.not-scanned">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:185</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:186</note>
       </notes>
       <segment>
         <source>Vulnerabilities not scanned</source>
@@ -81600,7 +81600,7 @@
     </unit>
     <unit id="vuln.grade.rule.s-image">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:202</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:203</note>
       </notes>
       <segment>
         <source>No known vulnerabilities, and the OS is supported</source>
@@ -81609,7 +81609,7 @@
     </unit>
     <unit id="vuln.grade.rule.s">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:203</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:204</note>
       </notes>
       <segment>
         <source>No known vulnerabilities</source>
@@ -81618,7 +81618,7 @@
     </unit>
     <unit id="vuln.grade.rule.a">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:205</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:206</note>
       </notes>
       <segment>
         <source>Only Low or Unknown, at most <ph id="0" equiv="max" disp="GRADE_A_MAX_LOW"/></source>
@@ -81627,7 +81627,7 @@
     </unit>
     <unit id="vuln.grade.rule.b-medium">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:208</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:209</note>
       </notes>
       <segment>
         <source>Medium found, no High or Critical</source>
@@ -81636,7 +81636,7 @@
     </unit>
     <unit id="vuln.grade.rule.b-low">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:209</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:210</note>
       </notes>
       <segment>
         <source>More than <ph id="0" equiv="max" disp="GRADE_A_MAX_LOW"/> Low or Unknown</source>
@@ -81645,7 +81645,7 @@
     </unit>
     <unit id="vuln.grade.rule.c">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:211</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:212</note>
       </notes>
       <segment>
         <source>High found, no Critical</source>
@@ -81654,7 +81654,7 @@
     </unit>
     <unit id="vuln.grade.rule.c-runtime-eol">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:213</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:214</note>
       </notes>
       <segment>
         <source>Runtime end of life: no more security updates for the runtime it needs</source>
@@ -81663,7 +81663,7 @@
     </unit>
     <unit id="vuln.grade.rule.c-eosl">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:214</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:215</note>
       </notes>
       <segment>
         <source>OS end of life: no more security updates, the scan may miss vulnerabilities</source>
@@ -81672,7 +81672,7 @@
     </unit>
     <unit id="vuln.grade.rule.d">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:216</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:217</note>
       </notes>
       <segment>
         <source>1 to <ph id="0" equiv="max" disp="GRADE_D_MAX_CRITICAL"/> Critical</source>
@@ -81681,7 +81681,7 @@
     </unit>
     <unit id="vuln.grade.rule.e">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:218</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:219</note>
       </notes>
       <segment>
         <source>More than <ph id="0" equiv="max" disp="GRADE_D_MAX_CRITICAL"/> Critical</source>
@@ -81690,7 +81690,7 @@
     </unit>
     <unit id="vuln.check.word.checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:231</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:232</note>
       </notes>
       <segment>
         <source>Checked</source>
@@ -81699,7 +81699,7 @@
     </unit>
     <unit id="vuln.check.word.queued">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:233</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:234</note>
       </notes>
       <segment>
         <source>Queued</source>
@@ -81708,7 +81708,7 @@
     </unit>
     <unit id="vuln.check.word.scanning">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:235</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:236</note>
       </notes>
       <segment>
         <source>Scanning</source>
@@ -81717,7 +81717,7 @@
     </unit>
     <unit id="vuln.check.word.no-scanner">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:237</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:238</note>
       </notes>
       <segment>
         <source>No scanner</source>
@@ -81726,7 +81726,7 @@
     </unit>
     <unit id="vuln.check.word.no-database">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:239</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:240</note>
       </notes>
       <segment>
         <source>No database</source>
@@ -81735,7 +81735,7 @@
     </unit>
     <unit id="vuln.check.word.no-advisory-data">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:241</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:242</note>
       </notes>
       <segment>
         <source>No advisory data</source>
@@ -81744,7 +81744,7 @@
     </unit>
     <unit id="vuln.check.word.not-imported">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:243</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:244</note>
       </notes>
       <segment>
         <source>Not imported</source>
@@ -81753,7 +81753,7 @@
     </unit>
     <unit id="vuln.check.word.failed">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:247</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:248</note>
       </notes>
       <segment>
         <source>Scan failed</source>
@@ -81762,7 +81762,7 @@
     </unit>
     <unit id="vuln.check.word.off">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:251</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:252</note>
       </notes>
       <segment>
         <source>Scanning off</source>
@@ -81771,7 +81771,7 @@
     </unit>
     <unit id="vuln.check.word.unknown-upstream">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:253</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:254</note>
       </notes>
       <segment>
         <source>Not matched</source>
@@ -81780,16 +81780,25 @@
     </unit>
     <unit id="vuln.check.word.internal">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:255</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:256</note>
       </notes>
       <segment>
         <source>Internal</source>
         <target>Intern</target>
       </segment>
     </unit>
+    <unit id="vuln.check.word.no-release">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:258</note>
+      </notes>
+      <segment>
+        <source>No release</source>
+        <target>Kein Release</target>
+      </segment>
+    </unit>
     <unit id="vuln.check.word.not-an-image">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:257</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:260</note>
       </notes>
       <segment>
         <source>Not an image</source>
@@ -81798,7 +81807,7 @@
     </unit>
     <unit id="vuln.check.word.pending">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:260</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:263</note>
       </notes>
       <segment>
         <source>Not checked yet</source>
@@ -81807,7 +81816,7 @@
     </unit>
     <unit id="vuln.check.word.not-checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:262</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:265</note>
       </notes>
       <segment>
         <source>Not checked</source>
@@ -81816,7 +81825,7 @@
     </unit>
     <unit id="vuln.check.word.not-scanned">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:264</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:267</note>
       </notes>
       <segment>
         <source>Not scanned</source>
@@ -81825,7 +81834,7 @@
     </unit>
     <unit id="vuln.check.checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:312</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:315</note>
       </notes>
       <segment>
         <source>Checked for vulnerabilities</source>
@@ -81834,7 +81843,7 @@
     </unit>
     <unit id="vuln.check.queued-since">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:315</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:318</note>
       </notes>
       <segment>
         <source>Waits for its vulnerability scan since <ph id="0" equiv="time" disp="since"/>. It is scanned in turn, without anyone having to act.</source>
@@ -81843,7 +81852,7 @@
     </unit>
     <unit id="vuln.check.queued">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:316</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:319</note>
       </notes>
       <segment>
         <source>Waits for its vulnerability scan. It is scanned in turn, without anyone having to act.</source>
@@ -81852,7 +81861,7 @@
     </unit>
     <unit id="vuln.check.queued-reason">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:318</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:321</note>
       </notes>
       <segment>
         <source>Last attempt: <ph id="0" equiv="reason" disp="reason"/>.</source>
@@ -81861,7 +81870,7 @@
     </unit>
     <unit id="vuln.check.scanning-since">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:322</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:325</note>
       </notes>
       <segment>
         <source>Being scanned for vulnerabilities, since <ph id="0" equiv="time" disp="since"/>.</source>
@@ -81870,7 +81879,7 @@
     </unit>
     <unit id="vuln.check.scanning">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:323</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:326</note>
       </notes>
       <segment>
         <source>Being scanned for vulnerabilities.</source>
@@ -81879,7 +81888,7 @@
     </unit>
     <unit id="vuln.check.no-scanner">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:325</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:328</note>
       </notes>
       <segment>
         <source>No vulnerability scanner is connected, so it cannot be scanned now. It is scanned once one is.</source>
@@ -81888,7 +81897,7 @@
     </unit>
     <unit id="vuln.check.no-database">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:327</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:330</note>
       </notes>
       <segment>
         <source>No vulnerability database for images is in use, so it cannot be scanned now. It is scanned once one is imported.</source>
@@ -81897,7 +81906,7 @@
     </unit>
     <unit id="vuln.check.no-advisory-data">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:329</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:332</note>
       </notes>
       <segment>
         <source>The advisory data of its ecosystem has not been imported yet. It is checked once the data is there.</source>
@@ -81906,7 +81915,7 @@
     </unit>
     <unit id="vuln.check.scan-failed">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:331</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:334</note>
       </notes>
       <segment>
         <source>The scan did not finish and is tried again.</source>
@@ -81915,7 +81924,7 @@
     </unit>
     <unit id="vuln.check.over-limits">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:333</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:336</note>
       </notes>
       <segment>
         <source>The image exceeds the limits of the scan. It is scanned once an administrator raises them.</source>
@@ -81924,7 +81933,7 @@
     </unit>
     <unit id="vuln.check.unreadable">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:335</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:338</note>
       </notes>
       <segment>
         <source>The scan could not read the image. It is scanned again by a release of Quader that reads it.</source>
@@ -81933,7 +81942,7 @@
     </unit>
     <unit id="vuln.check.off-installation">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:337</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:340</note>
       </notes>
       <segment>
         <source>Vulnerability scanning is switched off for this installation.</source>
@@ -81942,7 +81951,7 @@
     </unit>
     <unit id="vuln.check.not-imported">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:339</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:342</note>
       </notes>
       <segment>
         <source>This installation does not import the advisory data of its ecosystem, so it is not checked. An administrator can add the ecosystem to the imported ones.</source>
@@ -81951,7 +81960,7 @@
     </unit>
     <unit id="vuln.check.off-repository">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:341</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:344</note>
       </notes>
       <segment>
         <source>Vulnerability scanning is switched off for this repository.</source>
@@ -81960,7 +81969,7 @@
     </unit>
     <unit id="vuln.check.not-matched">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:343</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:346</note>
       </notes>
       <segment>
         <source>This repository is set not to match public advisories.</source>
@@ -81969,7 +81978,7 @@
     </unit>
     <unit id="vuln.check.unknown-upstream">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:345</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:348</note>
       </notes>
       <segment>
         <source>Its upstream is not a known public registry, so public advisories are not matched. The repository&apos;s settings can match them.</source>
@@ -81978,16 +81987,25 @@
     </unit>
     <unit id="vuln.check.internal">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:347</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:350</note>
       </notes>
       <segment>
         <source>An internal name: public advisories do not apply.</source>
         <target>Ein interner Name: Öffentliche Advisories gelten nicht.</target>
       </segment>
     </unit>
+    <unit id="vuln.check.no-release">
+      <notes>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:352</note>
+      </notes>
+      <segment>
+        <source>Its suites name no release of Debian, so Debian&apos;s advisories, which name a release, are not matched. Published into a suite named after a release, such as bookworm or trixie-security, it is checked.</source>
+        <target>Seine Suiten nennen kein Release von Debian, daher werden die Advisories von Debian, die ein Release nennen, nicht abgeglichen. In einer Suite veröffentlicht, die nach einem Release benannt ist, etwa bookworm oder trixie-security, wird es geprüft.</target>
+      </segment>
+    </unit>
     <unit id="vuln.check.not-an-image">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:349</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:354</note>
       </notes>
       <segment>
         <source>Not a container image: this kind of artifact is not scanned for vulnerabilities.</source>
@@ -81996,7 +82014,7 @@
     </unit>
     <unit id="vuln.check.pending">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:351</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:356</note>
       </notes>
       <segment>
         <source>This version has not been checked for vulnerabilities yet.</source>
@@ -82005,7 +82023,7 @@
     </unit>
     <unit id="vuln.check.not-checked">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:353</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:358</note>
       </notes>
       <segment>
         <source>This version is not checked for vulnerabilities.</source>
@@ -82014,7 +82032,7 @@
     </unit>
     <unit id="vuln.check.format-not-scanned">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:356</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:361</note>
       </notes>
       <segment>
         <source>Packages of this type are not scanned for vulnerabilities.</source>
@@ -82023,7 +82041,7 @@
     </unit>
     <unit id="vuln.grade.count.critical">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:368</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:373</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:26</note>
       </notes>
       <segment>
@@ -82033,7 +82051,7 @@
     </unit>
     <unit id="vuln.grade.count.high">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:369</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:374</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:28</note>
       </notes>
       <segment>
@@ -82043,7 +82061,7 @@
     </unit>
     <unit id="vuln.grade.count.medium">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:370</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:375</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:30</note>
       </notes>
       <segment>
@@ -82053,7 +82071,7 @@
     </unit>
     <unit id="vuln.grade.count.low">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:371</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:376</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:32</note>
       </notes>
       <segment>
@@ -82063,7 +82081,7 @@
     </unit>
     <unit id="vuln.grade.count.unknown">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:372</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:377</note>
         <note category="location">src/app/shared/vulnerability/severity-bar.ts:34</note>
       </notes>
       <segment>
@@ -82073,7 +82091,7 @@
     </unit>
     <unit id="vuln.col.help.package">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:395</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:400</note>
       </notes>
       <segment>
         <source>The grade of the newest version, from S (no known vulnerabilities) to E (more than 5 Critical); N/A when it is not checked, with the reason beside it. C at best when the OS of an image or the runtime a package needs is at its end of life. Open the grade for when, by what and against which data it was checked.</source>
@@ -82082,7 +82100,7 @@
     </unit>
     <unit id="vuln.col.help.version">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:396</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:401</note>
       </notes>
       <segment>
         <source>The grade of the version, from S (no known vulnerabilities) to E (more than 5 Critical); N/A when it is not checked, with the reason beside it. C at best when the OS of an image or the runtime a package needs is at its end of life. Open the grade for when, by what and against which data it was checked.</source>
@@ -82091,7 +82109,7 @@
     </unit>
     <unit id="repo.content.col.vulnerabilities">
       <notes>
-        <note category="location">src/app/shared/vulnerability/grade-words.ts:405</note>
+        <note category="location">src/app/shared/vulnerability/grade-words.ts:410</note>
       </notes>
       <segment>
         <source>Vulnerabilities</source>
@@ -87500,7 +87518,7 @@
     <unit id="repo.content.versions">
       <notes>
         <note category="location">src/app/views/repositories/clamav-databases.ts:148</note>
-        <note category="location">src/app/views/repositories/content-shape.ts:144</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:143</note>
       </notes>
       <segment>
         <source>Versions</source>
@@ -87516,18 +87534,9 @@
         <target>Collections werden nicht auf Schwachstellen geprüft: Keine öffentliche Advisory-Quelle führt Ansible-Collections nach Version.</target>
       </segment>
     </unit>
-    <unit id="repo.content.no-scanning.deb">
-      <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:72</note>
-      </notes>
-      <segment>
-        <source>Debian packages are not checked for vulnerabilities yet: Debian&apos;s advisories name source packages and releases, and matching a package against them is not built yet.</source>
-        <target>Debian-Pakete werden noch nicht auf Schwachstellen geprüft: Die Advisories von Debian nennen Quellpakete und Releases, und der Abgleich eines Pakets mit ihnen ist noch nicht gebaut.</target>
-      </segment>
-    </unit>
     <unit id="repo.content.no-scanning.generic">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:74</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:72</note>
       </notes>
       <segment>
         <source>Files are not checked for vulnerabilities: a file has no package name and version that an advisory could name.</source>
@@ -87536,7 +87545,7 @@
     </unit>
     <unit id="repo.content.no-scanning">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:83</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:82</note>
       </notes>
       <segment>
         <source>This package type is not scanned for vulnerabilities yet.</source>
@@ -87545,7 +87554,7 @@
     </unit>
     <unit id="repo.content.oci.fill-remote">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:100</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:99</note>
       </notes>
       <segment>
         <source>It fills as clients pull images through it; Set up client shows how.</source>
@@ -87554,7 +87563,7 @@
     </unit>
     <unit id="repo.content.oci.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:101</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:100</note>
       </notes>
       <segment>
         <source>Push an image with your client; Set up client shows how.</source>
@@ -87563,7 +87572,7 @@
     </unit>
     <unit id="repo.content.oci.items">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:103</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:102</note>
       </notes>
       <segment>
         <source>Images</source>
@@ -87572,7 +87581,7 @@
     </unit>
     <unit id="repo.content.oci.item">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:104</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:103</note>
       </notes>
       <segment>
         <source>Image</source>
@@ -87581,7 +87590,7 @@
     </unit>
     <unit id="repo.content.oci.versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:105</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:104</note>
       </notes>
       <segment>
         <source>Tags</source>
@@ -87590,7 +87599,7 @@
     </unit>
     <unit id="repo.content.oci.version">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:106</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:105</note>
       </notes>
       <segment>
         <source>Tag</source>
@@ -87599,7 +87608,7 @@
     </unit>
     <unit id="repo.content.oci.filter">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:107</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:106</note>
       </notes>
       <segment>
         <source>Filter images</source>
@@ -87608,7 +87617,7 @@
     </unit>
     <unit id="repo.content.oci.empty-remote3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:109</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:108</note>
       </notes>
       <segment>
         <source>This repository has cached no images yet.</source>
@@ -87617,7 +87626,7 @@
     </unit>
     <unit id="repo.content.oci.empty3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:110</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:109</note>
       </notes>
       <segment>
         <source>This repository holds no images yet.</source>
@@ -87626,7 +87635,7 @@
     </unit>
     <unit id="repo.content.oci.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:112</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:111</note>
       </notes>
       <segment>
         <source>Members who may push to it fill it with their client.</source>
@@ -87635,7 +87644,7 @@
     </unit>
     <unit id="repo.content.oci.empty-filtered">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:113</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:112</note>
       </notes>
       <segment>
         <source>No image matches the filter.</source>
@@ -87644,7 +87653,7 @@
     </unit>
     <unit id="repo.content.oci.fetched">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:115</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:114</note>
       </notes>
       <segment>
         <source>Fetched</source>
@@ -87653,7 +87662,7 @@
     </unit>
     <unit id="repo.content.oci.published">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:116</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:115</note>
       </notes>
       <segment>
         <source>Pushed</source>
@@ -87662,7 +87671,7 @@
     </unit>
     <unit id="repo.content.oci.verb">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:118</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:117</note>
       </notes>
       <segment>
         <source>Pull</source>
@@ -87671,7 +87680,7 @@
     </unit>
     <unit id="repo.content.oci.all-versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:121</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:120</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="count" disp="count"/> tags</source>
@@ -87680,7 +87689,7 @@
     </unit>
     <unit id="repo.content.fill-remote">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:124</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:123</note>
       </notes>
       <segment>
         <source>It fills as clients fetch through it; Set up client shows how.</source>
@@ -87689,7 +87698,7 @@
     </unit>
     <unit id="repo.content.files.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:126</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:125</note>
       </notes>
       <segment>
         <source>Upload files with your client; Set up client shows how.</source>
@@ -87698,7 +87707,7 @@
     </unit>
     <unit id="repo.content.files">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:129</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:128</note>
       </notes>
       <segment>
         <source>Files</source>
@@ -87707,7 +87716,7 @@
     </unit>
     <unit id="repo.content.files.empty-remote">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:131</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:130</note>
       </notes>
       <segment>
         <source>This repository has cached no files yet.</source>
@@ -87716,7 +87725,7 @@
     </unit>
     <unit id="repo.content.files.empty3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:132</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:131</note>
       </notes>
       <segment>
         <source>This repository holds no files yet.</source>
@@ -87725,7 +87734,7 @@
     </unit>
     <unit id="repo.content.files.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:134</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:133</note>
       </notes>
       <segment>
         <source>Members who may upload to it fill it with their client.</source>
@@ -87734,7 +87743,7 @@
     </unit>
     <unit id="repo.content.files.verb">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:135</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:134</note>
       </notes>
       <segment>
         <source>Download</source>
@@ -87743,7 +87752,7 @@
     </unit>
     <unit id="repo.content.fill">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:140</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:139</note>
       </notes>
       <segment>
         <source>Publish a package with your client; Set up client shows how.</source>
@@ -87752,7 +87761,7 @@
     </unit>
     <unit id="repo.content.items">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:142</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:141</note>
       </notes>
       <segment>
         <source>Packages</source>
@@ -87761,7 +87770,7 @@
     </unit>
     <unit id="repo.content.item">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:143</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:142</note>
       </notes>
       <segment>
         <source>Package</source>
@@ -87770,7 +87779,7 @@
     </unit>
     <unit id="repo.content.version">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:145</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:144</note>
       </notes>
       <segment>
         <source>Version</source>
@@ -87779,7 +87788,7 @@
     </unit>
     <unit id="repo.content.filter">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:146</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:145</note>
       </notes>
       <segment>
         <source>Filter packages</source>
@@ -87788,7 +87797,7 @@
     </unit>
     <unit id="repo.content.empty-remote3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:148</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:147</note>
       </notes>
       <segment>
         <source>This repository has cached no packages yet.</source>
@@ -87797,7 +87806,7 @@
     </unit>
     <unit id="repo.content.empty3">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:149</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:148</note>
       </notes>
       <segment>
         <source>This repository holds no packages yet.</source>
@@ -87806,7 +87815,7 @@
     </unit>
     <unit id="repo.content.fill-others">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:151</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:150</note>
       </notes>
       <segment>
         <source>Members who may publish to it fill it with their client.</source>
@@ -87815,7 +87824,7 @@
     </unit>
     <unit id="repo.content.empty-filtered">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:152</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:151</note>
       </notes>
       <segment>
         <source>No package matches the filter.</source>
@@ -87824,7 +87833,7 @@
     </unit>
     <unit id="repo.content.published">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:153</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:152</note>
       </notes>
       <segment>
         <source>Published</source>
@@ -87833,7 +87842,7 @@
     </unit>
     <unit id="repo.content.verb">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:155</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:154</note>
       </notes>
       <segment>
         <source>Install</source>
@@ -87842,7 +87851,7 @@
     </unit>
     <unit id="repo.content.all-versions">
       <notes>
-        <note category="location">src/app/views/repositories/content-shape.ts:158</note>
+        <note category="location">src/app/views/repositories/content-shape.ts:157</note>
       </notes>
       <segment>
         <source>All <ph id="0" equiv="count" disp="count"/> versions</source>

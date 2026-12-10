@@ -12,20 +12,24 @@ import (
 	"github.com/guided-traffic/quader/test/osvstub"
 )
 
-// R-VULN-003 acceptance: with the default configuration the sync requests exactly npm/all.zip and NuGet/all.zip, and later the
-// change files, and nothing else under the archive root.
+// R-VULN-003 acceptance: with the default configuration the sync requests exactly npm/all.zip, NuGet/all.zip and Debian/all.zip, and
+// later the change files, and nothing else under the archive root; Debian's entries of a release are stored under the release's key
+// (formats/debian.md Q-DEB-149).
 func TestR_VULN_003_RequestsOnlyTheArchivesOfTheEcosystemsItServes(t *testing.T) {
-	e := newEnv(t, options{})
+	e := newEnv(t, options{DefaultEcosystems: true})
 	e.mustSucceed(taskOSV, nil)
 	c := e.stub.Counts()
-	if c.Total != 2 || c.Path("/npm/all.zip").Requests != 1 || c.Path("/NuGet/all.zip").Requests != 1 {
+	if c.Total != 3 || c.Path("/npm/all.zip").Requests != 1 || c.Path("/NuGet/all.zip").Requests != 1 || c.Path("/Debian/all.zip").Requests != 1 {
 		t.Fatalf("the first run asked for %v\n%s", c.Paths, e.requestLog())
+	}
+	if got := e.text("SELECT COALESCE(string_agg(name, ','), '') FROM vuln_affected WHERE ecosystem = 'Debian'"); got != "bookworm/"+osvstub.DebianSource {
+		t.Errorf("the Debian entries are stored as %q, want the key bookworm/%s", got, osvstub.DebianSource)
 	}
 	e.mustSucceed(taskOSV, nil)
 	c = e.stub.Counts()
 	for p := range c.Paths {
 		switch p {
-		case "/npm/all.zip", "/NuGet/all.zip", "/npm/modified_id.csv", "/NuGet/modified_id.csv":
+		case "/npm/all.zip", "/NuGet/all.zip", "/Debian/all.zip", "/npm/modified_id.csv", "/NuGet/modified_id.csv", "/Debian/modified_id.csv":
 		default:
 			t.Errorf("the sync requested %s", p)
 		}

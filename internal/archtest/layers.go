@@ -11,7 +11,7 @@ import (
 type layer int
 
 const (
-	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys}, formats/oci/manifest, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
+	layerLeaf   layer = iota // config, errs, buildinfo, qname, observability, cache, meta, rowfilter, backup/tables, backup/target, tlsfiles, formats/catalog, wellknown, formats/untrusted, formats/versionkey, servefacts, formats/nuget/{id,version,nupkg,nuspec}, formats/deb/{control,debfile,version,index,archivekeys,advisorykey}, formats/oci/manifest, formats/<id>/rows, auth/scope, ci/{reason,claims,subject}, auth/jws, vuln/{advisory,match,osv,metrics,runtimeeol}, mirror/discover, docs/manual: usable from every layer
 	layerInfra               // meta/postgres, blob, cluster, outbound, secrets
 	layerDomain              // repository, proxy, virtual, formatdata, authz, project, auth, jobs, audit, backup, manual, mirror, remotecuration/{rules/store,catalogue,queue,requests,retention}
 	layerEdge                // httpserver, api/v1, webui, formats
@@ -153,6 +153,10 @@ func layerTable() []layerRule {
 		// The archive keyrings of the Debian and Ubuntu presets (Q-REPO-379): two embedded files and nothing else, a leaf so that the
 		// format (edge) gives them to its presets and the signatures (domain) ship them as anchors (R-SIG-017).
 		{"internal/formats/deb/archivekeys", layerLeaf},
+		// The keys a Debian package is matched by against Debian's advisories (Q-DEB-149): the release table and the source rule, standard
+		// library only, a leaf so that the format's adapter (edge) maps the advisory side and the scanning's store the stored side with one
+		// rule (R-VULN-009).
+		{"internal/formats/deb/advisorykey", layerLeaf},
 		// The Ansible Galaxy rule libraries import only errs, internal/formats/untrusted, the standard library, the YAML module (one
 		// scalar of meta/runtime.yml) and each other: semantic versions and their sort key (version), the collection archive reader
 		// (collection, with collectiontest, its builder of archives for tests), the Galaxy documents (galaxydoc), the generator and the markup

@@ -27,6 +27,7 @@ export const CHECK_STATES = [
   'not_an_image',
   'no_advisory_data',
   'ecosystem_not_imported',
+  'no_release',
 ] as const satisfies readonly Schema<'VulnerabilityCheckState'>[];
 
 type Grade = Schema<'VulnerabilityGrade'>;

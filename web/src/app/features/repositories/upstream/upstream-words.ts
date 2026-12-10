@@ -259,18 +259,18 @@ export function verdictText(v: UpstreamVerdict): string | null {
 }
 
 /**
- * The sentence of a verdict that cannot exist for a format (R-CUR-014): why Debian and Ansible Galaxy are not checked for vulnerabilities,
- * in the words of every other screen (Q-UI-1244); an OCI image is analysed only once its platforms are stored.
+ * The sentence of a verdict that cannot exist for a format (R-CUR-014): why Ansible Galaxy is not checked for vulnerabilities, in the
+ * words of every other screen (Q-UI-1244); an OCI image is analysed only once its platforms are stored.
  */
 export function notCoveredText(format: string): string {
   const f = format as RemoteFormatName;
   switch (f) {
     // The format's reason, the sentence of the version's page and the repository's content (Q-UI-1244, R-UI-221).
-    case 'deb':
     case 'ansible':
       return notScannedText(f);
     case 'oci':
       return $localize`:@@upstream.verdict.not-covered.oci:An image is analysed for vulnerabilities once its platforms are stored.`;
+    case 'deb':
     case 'npm':
     case 'nuget':
       break;

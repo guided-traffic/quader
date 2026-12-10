@@ -301,6 +301,47 @@ func TestR_VULN_006_Affected(t *testing.T) {
 	})
 }
 
+// releaseAdapter is a format whose advisories name a package in a release (match.QualifiedAdapter): release "1" only.
+type releaseAdapter struct{ numericAdapter }
+
+func (releaseAdapter) Ecosystem() string { return "Debian" }
+
+func (releaseAdapter) AdvisoryName(string) (string, bool) { return "", false }
+
+func (a releaseAdapter) AdvisoryQualifiedName(qualifier, name string) (string, bool) {
+	n, ok := a.numericAdapter.AdvisoryName(name)
+	if qualifier != "1" || !ok {
+		return "", false
+	}
+	return "one/" + n, true
+}
+
+// R-VULN-009, Q-DEB-149: an entry of a release ("Debian:1") is kept under the key the adapter gives it; an entry of a release the format
+// does not know is left out uncounted, an entry of the plain ecosystem the format refuses is counted, and an adapter without the
+// qualified part takes no entry of a release.
+func TestR_VULN_009_AnEntryOfAReleaseIsKeyedByTheAdapter(t *testing.T) {
+	body := `{` + base + `,"affected":[` +
+		`{"package":{"ecosystem":"Debian:1","name":"Foo"},"ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"1.2"}]}]},` +
+		`{"package":{"ecosystem":"Debian:2","name":"foo"},"versions":["1.0"]},` +
+		`{"package":{"ecosystem":"Debian","name":"foo"},"versions":["1.0"]},` +
+		`{"package":{"ecosystem":"Debian:1:extra","name":"foo"},"versions":["1.0"]},` +
+		`{"package":{"ecosystem":"npm","name":"foo"},"versions":["1.0"]}]}`
+	r, err := osv.Decode([]byte(body), "Debian", releaseAdapter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Advisory.Affected) != 1 || r.Advisory.Affected[0].Name != "one/foo" || fmt.Sprint(r.Advisory.Affected[0].Fixed) != "[1.2]" || r.Unevaluable != 1 {
+		t.Fatalf("got %+v, unevaluable %d", r.Advisory.Affected, r.Unevaluable)
+	}
+	plain, err := osv.Decode([]byte(body), "Debian", numericAdapter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plain.Advisory.Affected) != 1 || plain.Advisory.Affected[0].Name != "foo" {
+		t.Fatalf("an adapter without releases: %+v", plain.Advisory.Affected)
+	}
+}
+
 // R-VULN-008: the catalog.
 func TestR_VULN_008_DecodeKEV(t *testing.T) {
 	good := `{"title":"x","vulnerabilities":[` +

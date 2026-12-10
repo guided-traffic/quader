@@ -4,7 +4,8 @@
 // stack and the test advisory source of test/osvstub: a TLS server in the test process that the worker replica trusts and
 // may reach, whose request log says what the sync asked of it.
 //
-// The replicas run with the adapters of the formats (npm and NuGet), as production does.
+// The replicas run with the adapters of the formats (npm, NuGet and Debian), as production does; the tests sync npm and NuGet unless
+// one asks for the default configuration (options.DefaultEcosystems).
 package vulnsync
 
 import (
@@ -60,7 +61,13 @@ type options struct {
 	Valkey bool
 	// NoWorker does not start the worker, for a test that builds its own.
 	NoWorker bool
+	// DefaultEcosystems syncs the ecosystems of the default configuration. Every other test syncs npm and NuGet alone: the sync's
+	// mechanics are the same for every ecosystem, so a format that adds one adds nothing to these tests.
+	DefaultEcosystems bool
 }
+
+// syncedEcosystems is the configuration of the ecosystems the tests sync unless DefaultEcosystems is set.
+const syncedEcosystems = `QUADER_VULNERABILITIES_SOURCES_OSV_ECOSYSTEMS=["npm","NuGet"]`
 
 // taskOff is the configuration that keeps the scheduler from enqueueing the runs of the sync by itself: a worker enqueues the
 // latest due slot of its tasks when it starts, and the tests decide when a run happens.
@@ -82,6 +89,9 @@ func newEnv(t *testing.T, o options) *env {
 	ca := filepath.Join(dir, "osv-ca.pem")
 	if err := os.WriteFile(ca, ss.CAPEM, 0o600); err != nil {
 		t.Fatal(err)
+	}
+	if !o.DefaultEcosystems {
+		o.Env = append([]string{syncedEcosystems}, o.Env...)
 	}
 	st := testenv.NewStack(t, testenv.StackOptions{Name: "vulnsync", Valkey: o.Valkey, Env: append([]string{
 		"QUADER_PROXY_OUTBOUND_TLS_CA_FILES=[" + strconv.Quote(ca) + "]",

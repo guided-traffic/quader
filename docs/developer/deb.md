@@ -373,7 +373,10 @@ lock of the directory. `RecordRelease` is the single place that decides the floo
 `Host.BackgroundUpstream` (by hash when the release has `Acquire-By-Hash`), and replaces the rows in one transaction (bounds 1 GiB and 1,000,000
 paragraphs, `too_many_entries`); an empty path fetches the release of a directory (recording an absent suite) and enqueues the parses of its scope.
 Each run is counted in `quader_deb_remote_parse_total{outcome}` through `RemoteJobs.CountParse`, which `startDebRemote`
-([wire_deb_remote.go](../../internal/app/wire_deb_remote.go)) registers.
+([wire_deb_remote.go](../../internal/app/wire_deb_remote.go)) registers. The rows keep each paragraph's `Source:` field
+(`deb_remote_entries.source`), and a parse that recorded coordinates of cached files queues `vuln-rescan` of the repository
+(`enqueueVulnRescan`, coalesced): the vulnerability matching reads a file's source package and suites from them
+([vulnerabilities.md](vulnerabilities.md#debian-keys-instead-of-names-q-deb-149)).
 `deb-index` of a remote (`RunIndex`) re-verifies the unverified releases from the cache and forgets what `deb.by_hash_keep` has passed; the remote part
 of `deb-index-refresh` enqueues it. The runtime is `RemoteJobs`; the composition root wires it as a late value on a replica that claims jobs
 ([wire_deb_remote.go](../../internal/app/wire_deb_remote.go), ADR-187) and implements `Background` over the mirror host.

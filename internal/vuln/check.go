@@ -51,7 +51,10 @@ const (
 	CheckUnknownUpstream CheckState = "unknown_upstream"
 	// CheckInternal: a name of the organisation's own; public advisories do not apply (R-VULN-010).
 	CheckInternal CheckState = "internal"
-	// CheckFormatNotScanned: the format has no vulnerability adapter (Debian, Ansible Galaxy, generic files).
+	// CheckNoRelease: a Debian package published only in suites that name no release of Debian ("stable", "sid", a name of the
+	// organisation's own): Debian's advisories are matched per release, so nothing says which apply (formats/debian.md Q-DEB-149).
+	CheckNoRelease CheckState = "no_release"
+	// CheckFormatNotScanned: the format has no vulnerability adapter (Ansible Galaxy, generic files).
 	CheckFormatNotScanned CheckState = "format_not_scanned"
 	// CheckNotAnImage: an OCI artifact that is no container image (a chart, a signature, an attestation), which is never scanned.
 	CheckNotAnImage CheckState = "not_an_image"

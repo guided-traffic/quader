@@ -753,13 +753,13 @@ func (q *Queries) DebRemoteInsertDescriptions(ctx context.Context, arg DebRemote
 }
 
 const debRemoteInsertEntries = `-- name: DebRemoteInsertEntries :exec
-INSERT INTO deb_remote_entries (repo_id, dir, index_path, package, version, architecture, path, sha256, size, provides, description, description_md5)
-SELECT $1::bigint, $2::text, $3::text, e.pk, e.v, e.a, e.p, e.s, e.z, e.pr, e.d, NULLIF(e.m, '')
+INSERT INTO deb_remote_entries (repo_id, dir, index_path, package, version, architecture, path, sha256, size, provides, description, description_md5, source)
+SELECT $1::bigint, $2::text, $3::text, e.pk, e.v, e.a, e.p, e.s, e.z, e.pr, e.d, NULLIF(e.m, ''), e.src
   FROM (SELECT unnest($4::text[]) AS pk, unnest($5::text[]) AS v,
                unnest($6::text[]) AS a, unnest($7::text[]) AS p,
                unnest($8::bytea[]) AS s, unnest($9::bigint[]) AS z,
                unnest($10::text[]) AS pr, unnest($11::text[]) AS d,
-               unnest($12::text[]) AS m) AS e
+               unnest($12::text[]) AS m, unnest($13::text[]) AS src) AS e
 `
 
 type DebRemoteInsertEntriesParams struct {
@@ -775,10 +775,11 @@ type DebRemoteInsertEntriesParams struct {
 	Provides        []string
 	Descriptions    []string
 	DescriptionMd5s []string
+	Sources         []string
 }
 
-// The Provides, the short description and the Description-md5 of a binary row are what the upstream catalogue searches (R-DEB-036); a
-// row of a Sources index carries them empty.
+// The Provides, the short description and the Description-md5 of a binary row are what the upstream catalogue searches (R-DEB-036), its
+// Source field what the vulnerability scanning matches it by (Q-DEB-149); a row of a Sources index carries them empty.
 func (q *Queries) DebRemoteInsertEntries(ctx context.Context, arg DebRemoteInsertEntriesParams) error {
 	_, err := q.db.Exec(ctx, debRemoteInsertEntries,
 		arg.RepoID,
@@ -793,6 +794,7 @@ func (q *Queries) DebRemoteInsertEntries(ctx context.Context, arg DebRemoteInser
 		arg.Provides,
 		arg.Descriptions,
 		arg.DescriptionMd5s,
+		arg.Sources,
 	)
 	return err
 }
@@ -1139,6 +1141,21 @@ func (q *Queries) DebRemoteRepoMeta(ctx context.Context, repoID int64) (DebRemot
 		&i.Project,
 	)
 	return i, err
+}
+
+const debRemoteRepositoryName = `-- name: DebRemoteRepositoryName :one
+SELECT (p.key || '/' || r.key)::text AS name
+  FROM repositories r
+  JOIN project p ON p.id = r.project_id
+ WHERE r.id = $1::bigint
+`
+
+// The qualified name of a repository, project and repository: what the rescan a parse queues names (R-VULN-011, Q-DEB-149).
+func (q *Queries) DebRemoteRepositoryName(ctx context.Context, repoID int64) (string, error) {
+	row := q.db.QueryRow(ctx, debRemoteRepositoryName, repoID)
+	var name string
+	err := row.Scan(&name)
+	return name, err
 }
 
 const debRemoteSupersedeFiles = `-- name: DebRemoteSupersedeFiles :exec

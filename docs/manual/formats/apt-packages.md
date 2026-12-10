@@ -47,20 +47,20 @@ sudo apt-get update && sudo apt-get install hello=2.10-3
 - The index is built by a job a few seconds after the answer. A script waits with `GET …/deb/index?waitFor=<suite>:<changeSeq>`, the number the upload answered ([API](../reference/api.md#deb)).
 - Uploading needs deploy, deleting (`DELETE` of the pool path) delete, both with the package's ownership; the first upload of a name makes you its owner.
 
-Without `curl`, **Upload package** in the toolbar of a local repository's page, or of a virtual one with a deployment target, takes one `.deb` and runs every check of this upload:
+**Upload package** in the toolbar of a local repository, or of a virtual one with a deployment target, uploads one `.deb` with the same checks:
 
 | Field | Holds when the dialog opens | Offers |
 |---|---|---|
 | Suite | the suite published last; `stable` in an empty repository | the repository's suites; type a new name to start a suite |
 | Component | `main` | the components the chosen suite lists |
 
-The dialog shows the stored package, version and architecture with the suites and components it is listed in, and a link to the version; a refused upload shows why. Several suites or components in one upload stay with `curl`.
+The result lists where the package is listed and links to the version; a refusal says why. Several suites or components in one upload stay with `curl`.
 
-The suites and components of a stored file, its coordinates, change through the API without a new upload, which moves a package from `testing` to `stable`. A repository holds at most 64 suites; a suite exists while a file is listed in it. A package of architecture `all` is listed under every architecture. APT installs the highest version among all its sources.
+A stored file's suites and components change through the API without a new upload, to move a package from `testing` to `stable`. A repository holds at most 64 suites; a suite exists while a file is listed in it. A package of architecture `all` is listed under every architecture.
 
 ## Remote or virtual: who signs, what is listed
 
-APT checks the signature of every index, so the class decides whom the client trusts. A remote stays a full mirror that the client uses without trusting Quader; a virtual repository is trusted with its own key and in return lists what the upstream dropped.
+APT checks the signature of every index, so the class decides whom the client trusts.
 
 | | Remote | Virtual |
 |---|---|---|
@@ -70,18 +70,16 @@ APT checks the signature of every index, so the class decides whom the client tr
 | A version the upstream dropped | downloadable by its pool path while cached, not listed | listed while a remote member holds its file |
 | A version the delivery rules refuse | listed; its download fails with `403` and no reason | not listed |
 
-A reader who may not fill the remote (`remote.cacheFillAction: deploy`, or an endpoint without cache fill) gets an index of what the remote has cached, signed with the same key, at the next index check after a file is cached. A local repository signs with its own key, as a virtual one does. Point clients at the remote to mirror an archive without a key exchange; at a virtual repository over the remote when builds must keep installing what the upstream removed, or when the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Any suite of the archive works through a remote, also a flat one (`./`). Reading a virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Through a Bastion the snippets name its address; it passes the signed files unchanged.
+A reader who may not fill the remote (`remote.cacheFillAction: deploy`, or an endpoint without cache fill) gets an index of what the remote has cached, signed with the same key. A local repository signs with its own key. Point clients at the remote to mirror an archive without a key exchange; at a virtual repository when builds must keep installing what the upstream removed, or when the remote has delivery rules ([Curating a remote repository](../security/remote-curation.md)). Any suite of the archive works through a remote, also a flat one (`./`). Reading a virtual index needs read on every member (`403 deb_members_unreadable`); a new upload reaches it within [`deb.virtual_index_interval`](../reference/configuration.md#deb). Through a Bastion the snippets name its address; it passes the signed files unchanged.
 
 ## Search the upstream
 
-The tab **Upstream** of a remote searches the indexes the remote holds, as `apt search` does: every word must occur in the package's
-name, its `Provides`, or its short or long description; **Names only** searches the name and `Provides` alone. A suite is searchable once
-a client ran `apt update` through the remote, or once you chose **Read the index** at the suite, a component or an architecture (or beside
-the **Suite** field, for a suite the tab does not list yet). The read fetches the suite's signed release, verified with the
-**Upstream keys**, and the level's `Packages` with the architecture `all` and its `Translation-en`; a suite reads the components and
-architectures of the mirror settings, by default `main` and `amd64`. It is a row on the tab **Downloads**, charged to you
-([Downloads into a remote's cache](../administer/remote-downloads.md)), and the tab shows its progress in place until it is read.
-A read of trixie's `main` and `amd64` (about 21 MB) took 17 seconds in Quader's measurement.
+The tab **Upstream** of a remote searches the indexes the remote holds, as `apt search` does: every word must occur in the name,
+`Provides` or the short or long description; **Names only** searches name and `Provides`. A suite is searchable once a client ran
+`apt update` through the remote, or after **Read the index** at a suite, component or architecture. For a suite the tab does not list
+yet, **Read the index** stands beside the **Suite** field. The read verifies the release with the **Upstream keys** and fetches the
+level's `Packages` and `Translation-en`. It is a row on the tab **Downloads**, charged to you
+([Downloads into a remote's cache](../administer/remote-downloads.md)); trixie's `main` and `amd64` (about 21 MB) took 17 seconds.
 
 ## Keys and clocks
 
@@ -103,11 +101,11 @@ flowchart TD
 | **Withheld** (only after a restore) | no | no |
 | **Retired**: the private key is erased | no | no |
 
-Quader cannot tell which clients replaced their key file: announce a promotion. **Import a key** takes an Ed25519 key, or RSA of at least 3,072 bits, without expiry, as the next key; send it with `curl` to keep the secret key out of a browser. Private keys are sealed in the database with the stored-secret key ring and leave it only for signing. Whoever holds the key ring and a copy of the database can sign for every Debian repository: guard both.
+Quader cannot tell which clients replaced their key file: announce a promotion. **Import a key** takes an Ed25519 key, or RSA of at least 3,072 bits, without expiry, as the next key; send it with `curl` to keep the secret key out of a browser. Private keys are sealed with the stored-secret key ring: whoever holds it and a copy of the database can sign for every Debian repository.
 
 ## Settings
 
-**Who:** the project's Owner, and holders of `repositories:write-config`; the signing keys need manage on the repository, whose holder finds **Signing keys** and **Indexes** on the repository's settings page also without reading its configuration
+**Who:** the project's Owner, and holders of `repositories:write-config`; **Signing keys** and **Indexes** need manage on the repository, also without reading its configuration
 
 A local or virtual repository gets its first key when it is created. Its sections **Signing keys** and **Indexes** show the keys and each suite's state: **current**, **pending** or **failed** with a reason, such as `no_signing_key` after a restore. **End of life** names the release of Debian or Ubuntu a suite such as `bookworm` names, and whether it is supported. **Rebuild all indexes** rebuilds every suite from the stored rows. The format's own settings are in **Debian (APT) settings**:
 
@@ -131,9 +129,20 @@ In the mode **Mirror** ([Mirror](../administer/remote-repositories.md#mirror)) a
 
 After a restore, a package file deleted or a key retired since the restore point is withheld until an administrator reinstates it or confirms the deletion ([Backup and restore](../operate/backup-and-restore.md)).
 
+## Vulnerabilities
+
+Quader checks every package file against Debian's advisories by its source package and version, in the release its suite names:
+`libssl3` with `Source: openssl (3.0.11-1)` in `bookworm-security` is checked as `openssl` `3.0.11-1` of Debian 12. A suite names a
+release when its name before a `-` or `/` is a Debian codename (`bookworm`, `trixie-security`). A version only in `stable`, `testing`,
+`sid`, an Ubuntu suite or a name of your own reads **No release** and is not checked.
+
+A local repository's names count as your own, so public advisories do not apply; one that holds copies of Debian's packages sets
+`vulnerabilities.matchPublicAdvisories` to `always` ([Management API](../reference/api.md#repositories)). Findings, grades and the
+download block work as for every format ([Vulnerabilities](../security/vulnerabilities.md)).
+
 ## Not available
 
 - Source packages cannot be uploaded; `deb-src` works through a remote. No `dput`, `.udeb` or debug-symbol packages.
 - No nested virtual repositories, snapshots, copies between repositories, or mirror of a flat repository.
-- No `Valid-Until` in Quader's releases, no external key service, no vulnerability matching of Debian packages.
+- No `Valid-Until` in Quader's releases, no external key service.
 - An endpoint with exposure rules serves no Debian repository; a Bastion does.

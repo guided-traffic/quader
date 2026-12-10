@@ -436,6 +436,7 @@ CREATE TABLE deb_binaries (                 -- one row per stored package file o
   control        text NOT NULL CHECK (octet_length(control) <= 1048576),  -- the normalized paragraph (R-DEB-007)
   UNIQUE (repo_id, package, version, architecture)
 );
+CREATE INDEX deb_binaries_source ON deb_binaries (source);  -- the binaries of a source package an advisory names (Q-DEB-149)
 
 CREATE TABLE deb_coordinates (              -- the suites and components a file is listed in (R-DEB-009)
   item_id    bigint NOT NULL REFERENCES deb_binaries (item_id) ON DELETE CASCADE,
@@ -1184,6 +1185,7 @@ CREATE TABLE deb_remote_entries (
   path          text COLLATE "C" NOT NULL,   -- the Filename (or a file of a source entry), relative to remote.url
   sha256        bytea NOT NULL CHECK (octet_length(sha256) = 32),
   size          bigint NOT NULL CHECK (size >= 0),
+  source        text COLLATE "C" NOT NULL DEFAULT '' CHECK (length(source) <= 300),  -- the Source field as written, '' for none (Q-DEB-149)
   FOREIGN KEY (repo_id, dir, index_path) REFERENCES deb_remote_indexes (repo_id, dir, path) ON DELETE CASCADE
 );
 CREATE INDEX deb_remote_entries_path ON deb_remote_entries (repo_id, path);
@@ -2068,7 +2070,7 @@ IDs of other pages below are reserved for those edits and recorded there by the 
 | [api-and-ui.md](../api-and-ui.md) | The management operations of R-DEB-009, R-DEB-014 and R-DEB-015 (with confirm and reinstate of a withheld key); the `apt` setup templates and guide; the signing key panel and the index state on the repository screen | Q-DEB-12 |
 | [operations-and-observability.md](../operations-and-observability.md) | The audit events and metrics of R-DEB-033; the job kinds `deb-index`, `deb-remote-parse` and the task `deb-index-refresh` | — |
 | [endpoints.md](../endpoints.md) | R-EP-018: the format has no exposure adapter, so an endpoint with exposure rules does not serve it; a caller who may not fill a remote member reads the cached-only index, so every file a merged index shows it can be downloaded | Q-DEB-26, Q-DEB-148 |
-| [vulnerability-scanning.md](../vulnerability-scanning.md) | Deferred: Debian packages are not matched in this phase | Q-DEB-26 |
+| [vulnerability-scanning.md](../vulnerability-scanning.md) | R-VULN-003: the ecosystem `Debian` is imported; R-VULN-009: a package file is matched by its source package in the release of its suite; R-VULN-039: `no_release` | Q-DEB-149 |
 | [decisions.md](../../decisions.md) | ADR-170, ADR-171, ADR-172 and the table rows of Q-DEB-1 to Q-DEB-43 | — |
 
 ## Curation of a remote
@@ -2177,7 +2179,6 @@ the hook deletes the version once (a later file of the same version finds it gon
 | Mirrors of flat repositories | P2 | Flat upstreams are served by pull-through (Q-DEB-23). |
 | `Valid-Until` on Quader's own releases | P2 | With a periodic re-signing ([H-624](#h-624--quaders-own-release-files-carry-no-valid-until)). |
 | Signing keys in an external key service | P2 | A key management service or an HSM that signs without handing out the key (Q-DEB-9). |
-| Debian vulnerability matching | P2 | OSV's Debian data is keyed by source package and release; it needs a mapping of its own (Q-DEB-26). |
 | Copy and move of Debian packages | P1 | With R-STOR-019: the coordinates travel with the file. |
 | Debian on endpoints with exposure rules, in nested virtual repositories | P2 | Q-DEB-26; nested virtual repositories with R-REPO-018. Through the Bastion: *superseded on 2026-11-22*, [bastion.md](../bastion.md#r-bas-055--debian-through-a-bastion) R-BAS-055 (MVP; built). |
 
@@ -2692,11 +2693,12 @@ polling inside the wait if it shows in the database load.
 
 ### Q-DEB-26 · No exposure rules, no Bastion and no vulnerability matching for the format in this phase
 
-Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects. Its Bastion part was
+superseded on 2026-11-22 and its vulnerability part on 2026-12-10 (below); what stands is the part about exposure rules.
 
 | Option | What it means | For | Against |
 |---|---|---|---|
-| (a) The format has no exposure adapter and is not served on an endpoint with exposure rules or through the Bastion; Debian packages are not matched against advisories yet (chosen; the Bastion's part superseded on 2026-11-22, below) | Later | An endpoint's narrowed view of a signed index is the problem of Q-DEB-19 per endpoint; Debian advisories are keyed by source package and release | These features wait |
+| (a) The format has no exposure adapter and is not served on an endpoint with exposure rules or through the Bastion; Debian packages are not matched against advisories yet (chosen; the Bastion's part superseded on 2026-11-22, the vulnerability part on 2026-12-10, below) | Later | An endpoint's narrowed view of a signed index is the problem of Q-DEB-19 per endpoint; Debian advisories are keyed by source package and release | These features wait |
 | (b) Build them now | Complete | Uniform with npm | Each needs a design of its own |
 
 **Choice:** (a).
@@ -2708,10 +2710,13 @@ endpoint or an audit needs Debian content.
 liefern wie die Hauptinstanz"). A Bastion connects to the default endpoint and never narrows a signed index, so the problem of Q-DEB-19 per
 endpoint does not arise there: the signed indexes pass unchanged, and by-hash keeps an `apt update` consistent
 ([bastion.md](../bastion.md#r-bas-055--debian-through-a-bastion) R-BAS-055, Q-BAS-174, Q-BAS-175; built). The statements
-about exposure rules and vulnerability matching stand.
+about exposure rules stand.
 
-**Applied in the spec:** [Deferred](#deferred); [Changes to other pages](#changes-to-other-pages) (endpoints.md,
-vulnerability-scanning.md).
+**Superseded in part on 2026-12-10.** Debian packages are matched against Debian's advisories: a package file by its source package
+and source version in the release its suite stands for ([Q-DEB-149](#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release)). The statement about
+exposure rules stands.
+
+**Applied in the spec:** [Deferred](#deferred); [Changes to other pages](#changes-to-other-pages) (endpoints.md).
 
 ### Q-DEB-27 · The real clients: four images, verification on, a stub archive generated in code
 
@@ -4525,6 +4530,61 @@ components at once stay with `curl` (the route's comma-separated values), and th
 `TestR_DEB_025_AClaimKeepsTheNameOfTheOtherMembersOut` (`debvirtual`, no time of its own), `deb-upload-dialog.spec.ts`,
 `deb-api.spec.ts` (the address, the type and the token's revocation), the toolbar's case in `repository-content.spec.ts`, the states
 `deb-upload-*` (`make ui-states`).
+### Q-DEB-149 · A suite stands for the release its codename names, and a package is matched by its source in that release
+
+Status: **Decided by the development agent** — selected from the options below; it stands until the owner objects.
+
+Context: Debian's advisories reach Quader through OSV's ecosystem `Debian` (R-VULN-003). An entry names a source package in one release:
+its ecosystem is `Debian:12`, its name `openssl`, its versions are source versions in dpkg's order. A stored package file is a binary
+package (`libssl3`) whose `Source:` field names the source package it was built from (`openssl (3.0.11-1)`), listed in suites the
+repository's owner names (`bookworm-security`, `stable`, `internal`). Matching needs the release a stored file is in, and the source
+package and version it is matched as.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A suite stands for a release when its name, lower-cased and cut at its first `-` or `/`, is the codename of a release of Debian (woody 3.0 to duke 15); a file is matched under `<codename>/<source>` of each such suite with its source version; a version none of whose suites stands for a release says `no_release` (chosen) | `bookworm`, `bookworm-security`, `Bookworm-Updates`, `buster/updates` stand for their release; `stable`, `testing`, `sid`, an Ubuntu codename and an own name stand for none | The rule by which a suite's end of life is judged ([Q-VULN-340](../vulnerability-scanning.md#q-vuln-340--a-charts-kubeversion-is-read-from-its-facts-and-a-debian-suite-is-judged-by-its-codename)), so one suite names one release everywhere; a suite name is a fact every stored file has, local, remote and virtual alike; the unmatched case is said, never a silent zero | A repository whose suites carry own names is not matched until it publishes into a suite named after a release |
+| (b) Also read `stable`, `oldstable` and `testing` as the release they name on the day | More repositories matched | Matches a mirror of Debian's archive that publishes `stable` | In a repository of Quader `stable` is the owner's own name, and on Debian's archive it moves to the next release on a release day, so a finding would change with the calendar, not with the package |
+| (c) Read the release from the `Codename` field of the suite's `Release` file | The archive's own statement | Exact for a mirror of Debian's archive | A local repository's `Release` is Quader's own, whose `Codename` is the suite's name; a remote's index state keeps no release (H-2840 of [vulnerability-scanning.md](../vulnerability-scanning.md)) |
+| (d) Match a file against the entries of every release | Nothing to map | Every file is matched | A source version is judged against another release's fixed version: `1.0-1+deb12u1` is fixed in bookworm and would be called affected by trixie's `1.0-3` |
+
+**Choice:** (a).
+
+**The name and the version.** A file is matched by its source package and source version as dpkg reads a control file: the `Source:`
+field's name and the version in its parentheses; without parentheses the package's own version, without the field the package's own name
+and version (`advisorykey.Source`). A binary rebuild (`1.0-1+b1`, `Source: foo (1.0-1)`) is matched as `1.0-1`. Matching by the binary
+package's name was not an option: Debian's advisories name source packages, so `libssl3` would never meet `openssl`.
+
+**The advisory side.** The format adds the optional `match.QualifiedAdapter` ([ADR-338](../../decisions.md#adr-338--the-format-contract-gains-the-optional-qualifiedadapter-of-an-ecosystem-whose-advisories-name-a-release)): an entry of `Debian:<number>` is
+stored under `<codename>/<source>` when the number is a release of the table, and left out uncounted otherwise, as an entry of another
+ecosystem is; an entry of the plain ecosystem `Debian` names no release and is refused and counted as unevaluable (R-VULN-009). Versions
+are compared in dpkg's order (`version.Compare`, R-DEB-002); a version outside its grammar does not parse.
+
+**Where the stored side is read.** One statement per evaluation batch reads, for each version's live package files, the `Source:` field
+(of the control paragraph a local upload or the describe job wrote, R-DEB-037, else of the upstream index row a remote cached the file by)
+and the suites of `deb_coordinates` and `deb_remote_coordinates`. The keys are derived in Go by the leaf
+[advisorykey](../../../internal/formats/deb/advisorykey/advisorykey.go), which the format's adapter uses for the advisory side, so both
+sides spell one key. A changed advisory reaches the binary packages its source package built (`deb_binaries.source`, indexed) and a
+package named like the source. A remote's recorded coordinates queue a rescan of the repository (coalesced per repository), so a file
+whose suite became known after its fill is matched then. A remote miss (R-VULN-022) is matched by the upstream's index row of the
+version.
+
+**Scope.** The rules of R-VULN-010 apply to the binary package's name: a local repository that claims the names of its first publishes
+(`local.autoClaim`, R-REPO-023) holds them as internal names and is not matched unless it sets `matchPublicAdvisories: always`; a remote is
+matched when its upstream's host is in `public_upstreams` (`deb.debian.org`, `security.debian.org` by default).
+
+**Cost** (derived from the code, not measured): an evaluation of a Debian repository's versions adds one statement per batch (the files'
+source fields and suites); an advisory change adds one statement (the stored names of its source packages, over the index
+`deb_binaries_source` of migration 00227); a grade adds one statement per answer that holds a Debian version (its suites, for `no_release`).
+
+**Applied in the spec:** [vulnerability-scanning.md](../vulnerability-scanning.md) R-VULN-003, R-VULN-009, R-VULN-010, R-VULN-039;
+[api-and-ui.md](../api-and-ui.md) R-API-087, Q-UI-1244. Code: [advisorykey.go](../../../internal/formats/deb/advisorykey/advisorykey.go),
+[vuln.go](../../../internal/formats/deb/vuln.go), [keys.go](../../../internal/vuln/evaluate/keys.go),
+[debian.go](../../../internal/vuln/store/debian.go), [vuln_debian.sql](../../../internal/meta/postgres/queries/vuln_debian.sql),
+[release.go](../../../internal/vuln/report/release.go), `enqueueVulnRescan` in
+[remote_parse.go](../../../internal/formatdata/deb/remote_parse.go). Tests: `TestR_VULN_009_DebianASuiteStandsForTheReleaseItsCodenameNames` and the other
+`TestR_VULN_009_Debian…` tests of [advisorykey_test.go](../../../internal/formats/deb/advisorykey/advisorykey_test.go) and
+[vuln_test.go](../../../internal/formats/deb/vuln_test.go) (unit), `TestR_VULN_039_ADebianVersionWithoutAReleaseSaysSo` (unit),
+`TestR_VULN_009_ADebianPackageIsMatchedByItsSourcePackageInTheReleaseOfItsSuite` (integration, area `deblocal`).
 
 ## What this does not cover
 
@@ -4698,3 +4758,17 @@ repository the reader may read, which APT would not find there). What is left is
 | At a Bastion that hides its repositories, a member's package through a virtual repository | Its repositories' indexes are not kept, so only the repositories a package's summary names count |
 
 Live for such names; it costs a click on the package list, never a wrong page.
+
+### H-2910 · A package in a suite of an own name, and an Ubuntu package, is not matched
+
+Component: Q-DEB-149. Subject: Debian repositories whose suites carry no codename of a Debian release (`stable`, `testing`, `sid`,
+`internal`, `jammy`). Live: each version published only there says `no_release`, N/A, and no finding of Debian's advisories is recorded for it. The
+owner publishes into a suite named after the release (`bookworm`, `trixie-security`); Ubuntu's advisories are another ecosystem of OSV,
+which Quader does not import.
+
+### H-2911 · A changed advisory reaches a cached package of another name only after the package is described
+
+Component: Q-DEB-149, the job `deb-remote-describe` (R-DEB-037). Subject: a remote's cached binary package whose name is not its source
+package's (`libssl3` of `openssl`). Live in the seconds of H-2094: until the job wrote the file's control paragraph, the evaluation of a
+changed advisory does not find the package by its source; the evaluation at the fill and every rescan or full evaluation match it by the
+upstream's index row.

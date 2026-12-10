@@ -252,12 +252,26 @@ func (s *Service) changed(tx meta.Tx, repoID int64) {
 // version of the names (a job), the findings are upserted and resolved by their identity (R-VULN-012). existing are the
 // findings of those names, resolved ones included; a finding whose version is not among the versions is not touched.
 func (r *run) evaluateNames(ctx context.Context, names []string, versions []store.StoredVersion, existing []store.Finding) error {
-	var rows []store.AffectedRow
-	if r.affected != nil {
-		rows = *r.affected
-	} else {
+	// An ecosystem with keys matches each version under its keys: the advisories are read for the names the keys name (R-VULN-009).
+	var keys map[int64][]Key
+	lookup := names
+	if r.eco.Keys != nil {
 		var err error
-		if rows, err = r.ev.AffectedForNames(ctx, r.eco.Name, names); err != nil {
+		if keys, err = r.eco.Keys.Versions(ctx, r.ev, versions); err != nil {
+			return err
+		}
+		if keys == nil {
+			keys = map[int64][]Key{} // no version has a key: none is matched
+		}
+		lookup = keyNames(keys)
+	}
+	var rows []store.AffectedRow
+	switch {
+	case r.affected != nil:
+		rows = *r.affected
+	case len(lookup) > 0:
+		var err error
+		if rows, err = r.ev.AffectedForNames(ctx, r.eco.Name, lookup); err != nil {
 			return err
 		}
 	}
@@ -303,18 +317,30 @@ func (r *run) evaluateNames(ctx context.Context, names []string, versions []stor
 			scopes[sk] = sc
 		}
 		var found map[string]*matched
-		if sc.scope == ScopeMatched {
-			found = matchVersion(r.eco.Adapter, byName[v.Name], v.Version, &r.st)
+		var withdrawn map[string]bool
+		switch {
+		case keys != nil:
+			if sc.scope == ScopeMatched {
+				found = matchKeys(r.eco.Adapter, byName, keys[v.VersionID], &r.st)
+			}
+			withdrawn = withdrawnOf(byName, keys[v.VersionID])
+		default:
+			if sc.scope == ScopeMatched {
+				found = matchVersion(r.eco.Adapter, byName[v.Name], v.Version, &r.st)
+			}
+			if na := byName[v.Name]; na != nil {
+				withdrawn = na.withdrawn
+			}
 		}
 		r.st.versions++
-		var withdrawn map[string]bool
-		if na := byName[v.Name]; na != nil {
-			withdrawn = na.withdrawn
-		}
 		held := r.holdBlocked && sc.scope == ScopeMatched
 		if err := r.apply(ctx, rv, v, found, byKey[key{v.RepoID, v.Name, v.Version}], withdrawn, rekey, held); err != nil {
 			return err
 		}
+	}
+	if keys != nil {
+		// An advisory of an ecosystem with keys names a key, never a stored name, so no advisory names an internal name (R-VULN-010).
+		return nil
 	}
 	return r.recordClaimed(ctx, names, byName)
 }

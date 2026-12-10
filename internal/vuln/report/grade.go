@@ -328,6 +328,10 @@ func (s *Service) eachGrade(ctx context.Context, sc Scope, format string, holder
 	if err != nil {
 		return err
 	}
+	unreleased, err := s.unreleased(ctx, format, holders)
+	if err != nil {
+		return err
+	}
 	// The evaluation of a repository depends on the name, not the version (R-VULN-010); an image's is refined by its scans.
 	type covered struct {
 		eval  vuln.Evaluation
@@ -348,7 +352,8 @@ func (s *Service) eachGrade(ctx context.Context, sc Scope, format string, holder
 		}
 		k := holderKey{h.RepoID, gradeKey{Name: h.Package, Version: h.Version}}
 		var images []ImageState
-		eval, check := base.eval, Check{State: base.state}
+		eval, state := releaseCoverage(base.eval, base.state, unreleased[k])
+		check := Check{State: state}
 		if image {
 			images = scans[k]
 			if images == nil {

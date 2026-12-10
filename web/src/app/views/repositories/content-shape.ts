@@ -60,18 +60,17 @@ export interface ContentShape {
 
 /**
  * Why the versions of a format are not checked for vulnerabilities (Q-UI-1244), the reason of each format that is not: an Ansible
- * collection has no public advisory source that lists it by version (Q-ANS-15, H-841); Debian's advisories exist but name source
- * packages and releases, and the matching is not built (Q-DEB-26); a file has no package identity an advisory could name.
+ * collection has no public advisory source that lists it by version (Q-ANS-15, H-841); a file has no package identity an advisory could
+ * name. A Debian package is matched against Debian's advisories by its source package and release (Q-DEB-26, Q-DEB-149).
  */
 export function notScannedText(format: string | null | undefined): string {
   const f = format as FormatName;
   switch (f) {
     case 'ansible':
       return $localize`:@@repo.content.no-scanning.ansible:Collections are not checked for vulnerabilities: no public advisory source lists Ansible collections by version.`;
-    case 'deb':
-      return $localize`:@@repo.content.no-scanning.deb:Debian packages are not checked for vulnerabilities yet: Debian's advisories name source packages and releases, and matching a package against them is not built yet.`;
     case 'generic':
       return $localize`:@@repo.content.no-scanning.generic:Files are not checked for vulnerabilities: a file has no package name and version that an advisory could name.`;
+    case 'deb':
     case 'npm':
     case 'nuget':
     case 'oci':

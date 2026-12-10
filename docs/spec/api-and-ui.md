@@ -2942,7 +2942,8 @@ werden, dass dafür beim Ausliefern nicht jedes mal viel Rechenzeit gebraucht wi
 |---|---|---|---|
 | npm, NuGet | graded from advisories, the end of life of the runtime a version declares (**C · runtime end of life**, R-VULN-038) | yes | yes |
 | OCI | an image graded by its scan, its OS's end of life; a chart **N/A · Not an image** | yes | yes |
-| Debian, Ansible Galaxy, ClamAV, generic files | **N/A · Not scanned** | yes | Debian always **No signature** (the index is signed, not the package) |
+| Debian | graded from Debian's advisories by its source package and release ([Q-DEB-149](formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release)); a version in no release's suite **N/A · Not checked** | yes | always **No signature** (the index is signed, not the package) |
+| Ansible Galaxy, ClamAV, generic files | **N/A · Not scanned** | yes | yes |
 
 - **Who reads it.** The operation declares `x-quader-credentials: ignored`: the authentication stage reads no token, cookie or certificate
   on it, so every caller is the endpoint's anonymous one, a presented credential is neither checked nor a `401`, and it falls in the
@@ -8202,12 +8203,13 @@ Priority: **P1** · Covers: quader-only
   `endOfLife.kind` of the grade (R-VULN-039).
 - **N/A is never said bare** (the owner, 2026-11-25; [Q-UI-1120](#q-ui-1120--na-says-its-state-in-a-word-and-its-sentence-is-the-cells-description)).
   Beside the N/A shield stands the word of the grade's `state` (R-VULN-039), the server's, never a sentence of the server's: "Queued",
-  "Scanning", "No scanner", "No database", "No advisory data", "Scan failed", "Scanning off", "Not matched", "Internal", "Not scanned",
-  "Not an image" (German "Wartet", "Wird geprüft", "Kein Scanner", "Keine Datenbank", "Keine Advisory-Daten", "Prüfung fehlgeschlagen",
-  "Prüfung aus", "Nicht abgeglichen", "Intern", "Nicht geprüft", "Kein Image"). The sentence of **Not scanned** (`format_not_scanned`)
+  "Scanning", "No scanner", "No database", "No advisory data", "Scan failed", "Scanning off", "Not matched", "Internal", "No release",
+  "Not scanned", "Not an image" (German "Wartet", "Wird geprüft", "Kein Scanner", "Keine Datenbank", "Keine Advisory-Daten",
+  "Prüfung fehlgeschlagen", "Prüfung aus", "Nicht abgeglichen", "Intern", "Kein Release", "Nicht geprüft", "Kein Image"). The sentence of **Not scanned** (`format_not_scanned`)
   says the reason of the format where the screen knows the format (the owner, 2026-11-25,
-  [Q-UI-1244](#q-ui-1244--not-checked-for-vulnerabilities-says-the-reason-of-the-format)): an Ansible collection has no public advisory source that lists it by version, Debian's advisories
-  name source packages and releases and the matching is not built yet, a file has no package name and version an advisory could name.
+  [Q-UI-1244](#q-ui-1244--not-checked-for-vulnerabilities-says-the-reason-of-the-format)): an Ansible collection has no public advisory source that lists it by version, a file has no package
+  name and version an advisory could name. **No release** (`no_release`) is a Debian version none of whose suites names a release of
+  Debian, so Debian's advisories are not matched ([formats/debian.md](formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release) Q-DEB-149).
   Its sentence, why and what comes ("Waits for its
   vulnerability scan since 25 Nov 2026, 08:31. It is scanned in turn, without anyone having to act."), is the cell's accessible
   description and the first line of its details, and the rule of the version page's card, which folds a failed or put-off scan's `stateCode` under
@@ -31703,7 +31705,6 @@ the development agent**. The owner asked why collections are not scanned and cho
 | Format | The sentence |
 |---|---|
 | Ansible Galaxy | "Collections are not checked for vulnerabilities: no public advisory source lists Ansible collections by version." ([Q-ANS-15](formats/ansible.md#q-ans-15--no-vulnerability-adapter-the-state-is-not_covered), [H-841](formats/ansible.md#h-841--collections-are-not-evaluated-for-vulnerabilities)) |
-| Debian | "Debian packages are not checked for vulnerabilities yet: Debian's advisories name source packages and releases, and matching a package against them is not built yet." ([Q-DEB-26](formats/debian.md#q-deb-26--no-exposure-rules-no-bastion-and-no-vulnerability-matching-for-the-format-in-this-phase)) |
 | Generic files | "Files are not checked for vulnerabilities: a file has no package name and version that an advisory could name." |
 | Another, or where the screen does not know the format | "Packages of this type are not scanned for vulnerabilities." |
 
@@ -31715,6 +31716,12 @@ for a second sentence that helps, and it runs whatever the vulnerability scannin
 
 **Applied in the spec:** R-UI-091, [vulnerability-scanning.md](vulnerability-scanning.md) (the state `format_not_scanned`). Tests: the
 cases of the sentences in [grade-words.spec.ts](../../web/src/app/shared/vulnerability/grade-words.spec.ts).
+
+**Superseded in part on 2026-12-10.** Debian packages are checked ([Q-DEB-149](formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release)), so Debian's row
+is gone. A Debian version none of whose suites stands for a release says the state `no_release` with a sentence of its own, by the same
+rule as every state of R-UI-091: "Its suites name no release of Debian, so Debian's advisories, which name a release, are not matched.
+Published into a suite named after a release, such as bookworm or trixie-security, it is checked." (`checkSentence` of
+[grade-words.ts](../../web/src/app/shared/vulnerability/grade-words.ts)).
 
 ### Q-UI-1245 · A version without documentation opens on its first tab with content, and its README tab says so
 

@@ -93,6 +93,7 @@ const TABLE: Readonly<Record<FormatName, Entry>> = {
   deb: {
     displayName: 'Debian (APT)',
     clients: [{ id: 'apt', displayName: 'APT (apt, apt-get)' }],
+    vulnerabilityScanning: true,
     signatureKinds: [{ name: 'release signature', role: 'registry' }],
   },
   ansible: {

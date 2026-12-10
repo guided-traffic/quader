@@ -4006,6 +4006,36 @@ document lists sits at a version's path.
 
 **Spec:** [formats/npm.md](spec/formats/npm.md) R-NPM-036, Q-NPM-96; [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-223;
 [storage.md](spec/storage.md) R-STOR-007.
+### ADR-338 · The format contract gains the optional QualifiedAdapter of an ecosystem whose advisories name a release
+
+**Status:** Decided by the development agent on 2026-12-10, building the matching of Debian packages
+([Q-DEB-149](spec/formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release)).
+An addition: `ContractVersion` stays 21.
+
+**Context.** OSV writes the ecosystem of a Debian entry with its release, `Debian:12`, and names the source package of that release. The
+decoder of R-VULN-006 kept only the entries whose ecosystem equals the adapter's (`npm`, `NuGet`) and normalized their names with
+`AdvisoryName(name)`, which cannot see the release. A Debian package is matched only by the entries of the release its suite stands for,
+so the release has to become part of the stored name.
+
+**Decision.**
+- The leaf `internal/vuln/match` gains `QualifiedAdapter`, an `Adapter` with `AdvisoryQualifiedName(qualifier, name string) (string, bool)`.
+  The decoder asks the adapter it was given for it: an entry of `<Ecosystem>:<qualifier>` is kept under the name the method returns, and
+  left out uncounted when it returns false, as an entry of another ecosystem is. An adapter without it keeps the entries of its plain
+  ecosystem only, as before.
+- The Debian format implements it (`<codename>/<source>`); npm and NuGet do not.
+- `internal/formats/testdata/contract.txt` records the interface in the same change.
+
+**Consequences.** A format whose advisories name a release, or another qualifier, states it once in its adapter; the sync, the store and the
+evaluation are unchanged for every other format. The conformance kit does not see the method: the decoder's test with a stub adapter and the
+format's own table test hold it.
+
+**Alternatives considered.** A method of `formats.VulnerabilityAdapter`: every adapter would implement it, and the contract's rule puts an
+optional behaviour in an optional interface (Q-ARCH-254). An optional interface of `internal/formats` with a field in `Capabilities`: the
+decoder receives a `match.Adapter`, never the format's capabilities, and the scanning's domain imports no interface of the contract
+(ADR-150), so the field would be threaded through the sync for one assertion. The release in the stored row's own column: a schema change of
+`vuln_affected` and of every query that reads it, for one format.
+
+**Spec:** [vulnerability-scanning.md](spec/vulnerability-scanning.md) R-VULN-009; [formats/debian.md](spec/formats/debian.md) Q-DEB-149.
 
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
@@ -10949,7 +10979,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-251](spec/architecture.md#q-arch-251--the-coverage-generator-reads-a-requirement-id-in-a-go-function-name-in-its-underscore-form) | The coverage generator reads a requirement ID in a Go function name in its underscore form | Decided by the development agent | (a) The generator reads both forms | — |
 | [Q-ARCH-252](spec/architecture.md#q-arch-252--a-member-request-is-derived-and-the-addressed-repository-cannot-be-named-by-a-format) | A member request is derived, and the addressed repository cannot be named by a format | Decided by the development agent | (a) Unexport the field; `Addressed()`, `Member(m)` and `WriteTarget(t)` | — |
 | [Q-ARCH-253](spec/architecture.md#q-arch-253--the-stored-versions-are-a-method-of-the-view-contract-and-the-source-is-built-before-the-rule-service) | The stored versions are a method of the view contract, and the source is built before the rule service | Decided by the development agent | (a) `Stored` is a method of `ViewAdapter`; the bridge is `formathost.ViewAdapters`; a new wiring area `formatports` builds the data ports and the adapters before the exposure area; `ExposureServiceOptions.Stored` is a constructor input | [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1) |
-| [Q-ARCH-254](spec/architecture.md#q-arch-254--the-written-contract-equals-the-code-and-a-capability-is-not-found-by-a-type-assertion) | The written contract equals the code, and a capability is not found by a type assertion | Decided by the development agent | (a) A test parses the Go blocks of R-ARCH-008/009 and compares them with the package; an archtest rule bans the assertion; the two optional interfaces become methods of `RemoteAdapter` with defaults in `RemoteBase` | — |
+| [Q-ARCH-254](spec/architecture.md#q-arch-254--the-written-contract-equals-the-code-and-a-capability-is-not-found-by-a-type-assertion) | The written contract equals the code, and a capability is not found by a type assertion | Decided by the development agent | (a) A test parses the Go blocks of R-ARCH-008/009 and compares them with the package; an archtest rule bans the assertion; the two optional interfaces become methods of `RemoteAdapter` with defaults in `RemoteBase` | [ADR-338](#adr-338--the-format-contract-gains-the-optional-qualifiedadapter-of-an-ecosystem-whose-advisories-name-a-release) |
 | [Q-ARCH-255](spec/architecture.md#q-arch-255--shared-code-says-tags-not-dist-tags) | Shared code says tags, not dist-tags | Decided by the development agent | (a) Rename the Go identifiers to `Tags`; leave the JSON name `distTags`, the database column `dist_tags` and the generated types | — |
 | [Q-ARCH-256](spec/architecture.md#q-arch-256--the-dormant-methods-leave-the-frozen-contract-and-the-contract-grows-by-optional-interfaces) | The dormant methods leave the frozen contract, and the contract grows by optional interfaces | Decided by the development agent | (a) Take them out; `OnItemsRestored` becomes the optional `ItemsRestorer` that `CapabilitiesOf` finds; R-ARCH-025 gets the additive-evolution rule | [ADR-089](#adr-089--derived-metadata-is-rendered-per-request-and-a-publish-never-waits-for-an-index), [ADR-136](#adr-136--the-format-contract-freezes-at-version-1-as-the-smaller-contract-and-grows-by-optional-interfaces), [ADR-141](#adr-141--the-format-contract-is-frozen-at-version-1) |
 | [Q-ARCH-257](spec/architecture.md#q-arch-257--a-minimal-contract-the-npm-concepts-leave-the-shared-types) | A minimal contract: the npm concepts leave the shared types | Decided by the development agent | (a) Move what is npm's into npm, drop what the core does not call, derive what exists twice | [ADR-136](#adr-136--the-format-contract-freezes-at-version-1-as-the-smaller-contract-and-grows-by-optional-interfaces), [ADR-282](#adr-282--a-format-says-which-of-its-versions-is-a-pre-release-in-its-view-adapter) |
@@ -12362,10 +12392,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-DEB
 
-121 questions on [spec/formats/debian.md](spec/formats/debian.md).
+122 questions on [spec/formats/debian.md](spec/formats/debian.md).
 
 <details>
-<summary>Q-DEB: 121 questions</summary>
+<summary>Q-DEB: 122 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12394,7 +12424,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-23](spec/formats/debian.md#q-deb-23--flat-repositories-only-through-remotes-by-pull-through) | Flat repositories only through remotes, by pull-through | Decided by the development agent | (a) A remote serves a flat directory (`deb <url> binary/`) as a release directory; local and virtual repositories have no flat layout; mirrors take `dists/` suites only | — |
 | [Q-DEB-24](spec/formats/debian.md#q-deb-24--libraries-an-openpgp-module-the-module-it-requires-and-an-xz-module-the-ar-reader-in-untrusted) | Libraries: an OpenPGP module, the module it requires, and an xz module; the `ar` reader in `untrusted` | Decided by the development agent | (a) `github.com/ProtonMail/go-crypto` for OpenPGP (v1.5.2 at the review, which requires `github.com/cloudflare/circl` v1.6.3) and `github.com/ulikunitz/xz` (v0.5.17) for xz, each pinned once in `go.mod`; the `ar` reader written in `internal/formats/untrusted`; zstd from the pinned `klauspost/compress` | — |
 | [Q-DEB-25](spec/formats/debian.md#q-deb-25--no-upload-waits-for-an-index-an-index-state-read-can-wait) | No upload waits for an index; an index state read can wait | Decided by the development agent | (a) The upload answers with `changeSeq`; `GET …/deb/index?waitFor=` waits up to `deb.index_wait_max` | — |
-| [Q-DEB-26](spec/formats/debian.md#q-deb-26--no-exposure-rules-no-bastion-and-no-vulnerability-matching-for-the-format-in-this-phase) | No exposure rules, no Bastion and no vulnerability matching for the format in this phase | Decided by the development agent | (a) The format has no exposure adapter and is not served on an endpoint with exposure rules or through the Bastion; Debian packages are not matched against advisories yet (chosen; the Bastion's part superseded on 2026-11-22, below) | [ADR-238](#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table) |
+| [Q-DEB-26](spec/formats/debian.md#q-deb-26--no-exposure-rules-no-bastion-and-no-vulnerability-matching-for-the-format-in-this-phase) | No exposure rules, no Bastion and no vulnerability matching for the format in this phase | Decided by the development agent | (a) The format has no exposure adapter and is not served on an endpoint with exposure rules or through the Bastion; Debian packages are not matched against advisories yet (chosen; the Bastion's part superseded on 2026-11-22, the vulnerability part on 2026-12-10, below) | [ADR-238](#adr-238--a-bastion-serves-every-format-the-registry-root-the-formats-bastion-facts-and-the-handshakes-format-table) |
 | [Q-DEB-27](spec/formats/debian.md#q-deb-27--the-real-clients-four-images-verification-on-a-stub-archive-generated-in-code) | The real clients: four images, verification on, a stub archive generated in code | Decided by the development agent | (a) `debian:13`, `debian:12`, `ubuntu:24.04` and `ubuntu:22.04` pinned by digest; `--error-on=any`; never `trusted=yes`; the rotation row on Debian 13, Ubuntu 24.04 and Ubuntu 22.04; a stub archive generated in code | — |
 | [Q-DEB-28](spec/formats/debian.md#q-deb-28--source-packages-only-through-remotes) | Source packages only through remotes | Decided by the development agent | (a) A remote passes `Sources` and source files through, a mirror keeps them with `sources: true`; local and virtual repositories have none | — |
 | [Q-DEB-29](spec/formats/debian.md#q-deb-29--default-upstream-cache-periods-and-configuration-defaults) | Default upstream, cache periods and configuration defaults | Decided by the development agent | (a) `https://deb.debian.org/debian/`; metadata 600 s, not-found 300 s; `deb.index_delay` 2 s, `deb.virtual_index_interval` 60 s, `deb.by_hash_keep` 1 h, `deb.index_wait_max` 30 s | — |
@@ -12489,6 +12519,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-DEB-145](spec/formats/debian.md#q-deb-145--the-contents-are-those-of-one-package-file-chosen-by-its-architecture) | The contents are those of one package file, chosen by its architecture | Decided by the development agent | (b) One answer per file, chosen by `architecture=`, the first by default | — |
 | [Q-DEB-146](spec/formats/debian.md#q-deb-146--a-failed-verification-is-counted-wherever-it-is-met-and-its-event-is-claimed-once-an-hour-for-the-cluster) | A failed verification is counted wherever it is met, and its event is claimed once an hour for the cluster | Decided by the development agent under the owner's rule of 2026-12-02 | (a), as the signing failures claim theirs (`SigningClaimFailedReport`, R-SIG-057). | — |
 | [Q-DEB-148](spec/formats/debian.md#q-deb-148--a-caller-who-may-not-fill-a-remote-member-reads-a-cached-only-index-signed-like-the-suite) | A caller who may not fill a remote member reads a cached-only index, signed like the suite | Decided by the development agent under the owner's rules (decision #14 of 2026-12-03: the format contract's text holds for every format, and D11: nothing cached stops being served) | (a), amended the same day (below): the cached-only index is built for every suite a remote member takes part in. | — |
+| [Q-DEB-149](spec/formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release) | A suite stands for the release its codename names, and a package is matched by its source in that release | Decided by the development agent | (a) A suite stands for a release when its name, lower-cased and cut at its first `-` or `/`, is the codename of a release of Debian (woody 3.0 to duke 15); a file is matched under `<codename>/<source>` of each such suite with its source version; a version none of whose suites stands for a release says `no_release` | [ADR-338](#adr-338--the-format-contract-gains-the-optional-qualifiedadapter-of-an-ecosystem-whose-advisories-name-a-release) |
 | [Q-DEB-152](spec/formats/debian.md#q-deb-152--upload-package-on-the-screen-offers-the-repositorys-own-suites-and-components) | Upload package on the screen offers the repository's own suites and components | Decided by the development agent on 2026-12-10 | (a). | — |
 
 </details>

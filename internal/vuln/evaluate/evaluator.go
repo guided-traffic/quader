@@ -2,6 +2,7 @@ package evaluate
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/guided-traffic/quader/internal/qname"
@@ -94,10 +95,13 @@ func (s *Service) OnVersionCommitted(ctx context.Context, tx meta.Tx, c vuln.Com
 			return err
 		},
 		func(e *store.Eval) (err error) { gate, err = e.DataGate(ctx, eco.Name); return err },
-		func(e *store.Eval) (err error) {
+	}
+	if eco.Keys == nil {
+		// An ecosystem with keys reads the affected entries by the keys of the version, which the evaluation reads first.
+		steps = append(steps, func(e *store.Eval) (err error) {
 			affected, err = e.AffectedForItem(ctx, eco.Name, c.ItemID)
 			return err
-		},
+		})
 	}
 	for i, f := range eco.Formats {
 		steps = append(steps, func(e *store.Eval) (err error) { holders[i], err = e.ClaimHoldersForItem(ctx, f, c.ItemID); return err })
@@ -136,7 +140,9 @@ func (s *Service) OnVersionCommitted(ctx context.Context, tx meta.Tx, c vuln.Com
 		s: s, tx: tx, ev: ev, eco: eco, trigger: trigger, canResolve: canResolveWith(gate), rule: ClaimRule{Claims: claims}, single: true,
 		holdBlocked: holdsEvictedBlocks(gate.Complete, gate.NotSyncedSinceRestore),
 		repos:       func(id int64) (repoView, bool) { return rv, id == rv.ID },
-		affected:    &affected,
+	}
+	if eco.Keys == nil {
+		r.affected = &affected
 	}
 	if err := r.evaluateNames(ctx, []string{ver.Name}, []store.StoredVersion{ver}, ofVersion); err != nil {
 		return err
@@ -226,11 +232,32 @@ func (s *Service) readMiss(ctx context.Context, eco Ecosystem, repoID int64, m v
 		if err != nil {
 			return err
 		}
-		rows, err := ev.AffectedForNames(ctx, eco.Name, []string{m.Name})
-		if err != nil {
-			return err
+		stored := []string{m.Version}
+		if eco.Keys != nil {
+			// The keys of the version the path names come from the upstream's index rows; a version the index does not list has none
+			// and is matched by nothing (formats/debian.md Q-DEB-149).
+			var keys []Key
+			if keys, stored, err = eco.Keys.Miss(ctx, ev, repoID, m.Name, m.Version); err != nil {
+				return err
+			}
+			names := make([]string, 0, len(keys))
+			for _, k := range keys {
+				names = append(names, k.Name)
+			}
+			var rows []store.AffectedRow
+			if len(names) > 0 {
+				if rows, err = ev.AffectedForNames(ctx, eco.Name, names); err != nil {
+					return err
+				}
+			}
+			in.found = matchKeys(eco.Adapter, groupAffected(rows), keys, &st)
+		} else {
+			rows, err := ev.AffectedForNames(ctx, eco.Name, []string{m.Name})
+			if err != nil {
+				return err
+			}
+			in.found = matchVersion(eco.Adapter, groupAffected(rows)[m.Name], m.Version, &st)
 		}
-		in.found = matchVersion(eco.Adapter, groupAffected(rows)[m.Name], m.Version, &st)
 		all, err := ev.FindingsOfRepoNames(ctx, repoID, eco.Name, []string{m.Name})
 		if err != nil {
 			return err
@@ -238,7 +265,7 @@ func (s *Service) readMiss(ctx context.Context, eco Ecosystem, repoID int64, m v
 		in.existing = in.existing[:0]
 		var stray []string
 		for _, f := range all {
-			if f.Version == m.Version {
+			if slices.Contains(stored, f.Version) {
 				in.existing = append(in.existing, f)
 				if in.found[f.AdvisoryID] == nil {
 					stray = append(stray, f.AdvisoryID)

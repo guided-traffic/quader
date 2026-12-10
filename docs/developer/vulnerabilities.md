@@ -7,8 +7,8 @@ flow with no fake behind a port ([test/integration/vulnflow](../../test/integrat
 the browser journeys and the client runs (`npm audit`, `pnpm audit`, `yarn npm audit`, `dotnet restore`) in the set `vuln`, the drain of a
 node during a full sync, the failure suite and the restore drill in the set `vuln-long`, and the performance scenarios of R-VULN-028 in the
 nightly job `vuln-perf` ([performance.yml](../../.github/workflows/performance.yml)). The package formats with the vulnerability adapter
-are npm and NuGet; Debian, Ansible Galaxy and every other format without it show `not_covered`, and generic repositories are never
-evaluated (R-VULN-001). Container images are scanned by what they hold, in the pods of the unit `vuln-scanner-trivy`
+are npm, NuGet and Debian ([Debian: keys instead of names](#debian-keys-instead-of-names-q-deb-149)); Ansible Galaxy and every other format
+without it show `not_covered`, and generic repositories are never evaluated (R-VULN-001). Container images are scanned by what they hold, in the pods of the unit `vuln-scanner-trivy`
 ([Container images](#container-images-r-vuln-033-to-r-vuln-037-r-vuln-041-to-r-vuln-043-r-vuln-048-r-vuln-049), R-VULN-033 to
 R-VULN-037, R-VULN-041 to R-VULN-046, R-VULN-048, R-VULN-049), and a version's grade with its count of fixable findings is built
 ([R-VULN-038 to R-VULN-040](#the-grade-of-a-version-r-vuln-038-r-vuln-039)).
@@ -121,6 +121,28 @@ The frozen contract's surface file [internal/formats/testdata/contract.txt](../.
 contract speaks in: `internal/vuln/advisory` (types, fields, methods and constants) and `internal/vuln/match` (types, fields, methods; not its functions or `MatcherVersion`). A field added to
 `advisory.Advisory` or `match.Result` therefore fails `TestR_ARCH_025` like a change of the contract, and is an ADR-150 amendment. Regenerate with
 `go test ./internal/formats -run TestR_ARCH_025 -update-contract` after the ADR and the spec block of R-ARCH-008 are updated.
+
+### Debian: keys instead of names (Q-DEB-149)
+
+Debian's advisories name a source package in a release (`Debian:12`, `openssl`); a stored version is a binary package listed in suites. The
+two meet in a key, `<codename>/<source>`, spelled by one leaf, [internal/formats/deb/advisorykey](../../internal/formats/deb/advisorykey/advisorykey.go)
+(`SuiteRelease`, `Source`, `Keys`, `SplitKey`), so the advisory side and the stored side cannot drift apart ([Q-DEB-149](../spec/formats/debian.md#q-deb-149--a-suite-stands-for-the-release-its-codename-names-and-a-package-is-matched-by-its-source-in-that-release)).
+
+| Where | What |
+|---|---|
+| [match.go](../../internal/vuln/match/match.go) `QualifiedAdapter`, [record.go](../../internal/vuln/osv/record.go) `Decode` | The optional adapter method `AdvisoryQualifiedName(qualifier, name)`; the decoder stores an entry of `Debian:12` under `bookworm/<source>` and leaves out a release the table does not know ([ADR-338](../decisions.md#adr-338--the-format-contract-gains-the-optional-qualifiedadapter-of-an-ecosystem-whose-advisories-name-a-release)) |
+| [deb/vuln.go](../../internal/formats/deb/vuln.go) | The format's adapter: a plain `Debian` entry is refused, versions in dpkg's order (`version.Compare`) |
+| [evaluate/keys.go](../../internal/vuln/evaluate/keys.go) `Keys`, `DebianKeys` | `Ecosystem.Keys`, set in [wire_vuln_eval.go](../../internal/app/wire_vuln_eval.go) for `Debian` only. With it `evaluateNames` reads the advisories of the versions' keys and matches each version under its keys (`matchKeys`), `namesOf` turns the keys a changed advisory names into stored names (`Stored`), the remote miss reads the upstream's index row (`Miss`); the claimed-name matches are skipped (H-2912 of the spec) and the commit hook reads by keys, not `AffectedForItem` |
+| [store/debian.go](../../internal/vuln/store/debian.go), [vuln_debian.sql](../../internal/meta/postgres/queries/vuln_debian.sql) | The raw facts, one statement each: a version's live files with their `Source:` field and suites (`VulnDebVersionFacts`), the binaries of source packages (`VulnDebStoredNames`, index `deb_binaries_source`), a miss's index rows (`VulnDebMissFacts`), the suites of a grade's holders (`VulnDebHolderFacts`) |
+| [report/release.go](../../internal/vuln/report/release.go) | `unreleased` and `releaseCoverage`: a Debian holder none of whose suites stands for a release says `no_release` (`vuln.CheckNoRelease`), not `checked` or `no_advisory_data` |
+| [formatdata/deb/remote_parse.go](../../internal/formatdata/deb/remote_parse.go) `enqueueVulnRescan` | A parse that recorded coordinates of cached files queues `vuln-rescan` of the repository (coalesced), so a file whose suite became known after its fill is matched; the upstream index row keeps `Source:` (`deb_remote_entries.source`, migration 00227) |
+
+Tests: `TestR_VULN_009_Debian…` of [advisorykey_test.go](../../internal/formats/deb/advisorykey/advisorykey_test.go) and
+[deb/vuln_test.go](../../internal/formats/deb/vuln_test.go), `TestR_VULN_009_AnEntryOfAReleaseIsKeyedByTheAdapter` (osv),
+`TestR_VULN_039_ADebianVersionWithoutAReleaseSaysSo` (report), all milliseconds; one integration test in the area `deblocal`,
+`TestR_VULN_009_ADebianPackageIsMatchedByItsSourcePackageInTheReleaseOfItsSuite` (three package files of about 1 KiB, a few seconds), and
+the sync's acceptance in `vulnsync`, which stores the stub's Debian record under its key. The other `vulnsync` tests sync `npm` and `NuGet`
+only (`syncedEcosystems` of [env_test.go](../../test/integration/vulnsync/env_test.go)), so a new ecosystem adds no archive to them.
 
 ### Schema
 
