@@ -8,7 +8,7 @@ import { FakeFilesApi, FakeNode, FakeRepositoriesApi, GENERIC_FORMAT, PACKAGE_FO
 import { PermissionCheck } from '../../../api/session-api';
 import { malwareStatus } from '../../../api/testing/fakes-malware';
 import { spokenText } from '../../../testing/axe';
-import { answerOf, button, expectAccessible, renderScreen, settle, text, type } from '../../../testing/screen';
+import { answerOf, button, expectAccessible, renderScreen, settle, text, type, waitUntil } from '../../../testing/screen';
 import { RepositoryContent } from './repository-content';
 
 /**
@@ -194,7 +194,9 @@ describe('The files of a repository', () => {
     await settle(fixture);
     expect(text(body)).toContain('Larger than 100 MiB');
     await expectAccessible(body.querySelector('[role="dialog"]')!);
-    await answerOf(fixture, () => button(body, 'Upload').click());
+    // The checksum before the upload is the host's work, no timer: the test waits for the upload's answer.
+    button(body, 'Upload').click();
+    await waitUntil(fixture, () => !!body.querySelector('.state .ok'), 'the upload');
     expect(files.uploads).toHaveLength(1);
     expect(files.uploads[0]).toMatchObject({ repository: 'web/generic-local', path: 'releases/hello.txt', overwrite: false });
     expect(files.uploads[0]?.reprDigest).toMatch(/^sha-256=:[A-Za-z0-9+/=]+:$/);
@@ -214,7 +216,8 @@ describe('The files of a repository', () => {
     Object.defineProperty(drop, 'dataTransfer', { value: { files: [new File(['a'], 'a.bin')] } });
     body.querySelector('.drop')!.dispatchEvent(drop);
     await settle(fixture);
-    await answerOf(fixture, () => button(body, 'Upload').click());
+    button(body, 'Upload').click();
+    await waitUntil(fixture, () => !!body.querySelector('.state.failed'), "the upload's refusal");
     expect(text(body)).toContain('do not admit this path');
   });
 
