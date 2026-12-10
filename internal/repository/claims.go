@@ -199,6 +199,22 @@ type claimHit struct {
 // (R-REPO-023). A lookup costs no query.
 type claimIndex struct {
 	byFormat map[string]*patTrie[claimRef]
+	// gone leaves out the claims of the repositories it reports (nil: none), see without.
+	gone func(int64) bool
+}
+
+// without is the index without the claims of the repositories gone reports; it shares the tries. The shadowing checks use it for the
+// claims of a repository being deleted, which routing keeps until the deletion job removes the row (Q-REPO-106, Q-REPO-530).
+func (x *claimIndex) without(gone func(int64) bool) *claimIndex {
+	return &claimIndex{byFormat: x.byFormat, gone: gone}
+}
+
+// deletingIn reports the repositories the snapshot shows being deleted.
+func deletingIn(snap *snapshot) func(int64) bool {
+	return func(id int64) bool {
+		r, ok := snap.byID(id)
+		return ok && r.Lifecycle == Deleting
+	}
 }
 
 func buildClaimIndex(rows []q.ListNamespaceClaimsRow, log *slog.Logger) *claimIndex {
@@ -229,7 +245,9 @@ func (x *claimIndex) lookup(format, name string) []claimHit {
 	}
 	var out []claimHit
 	for _, e := range t.matches(name) {
-		out = append(out, claimHit{claimRef: e.val, pattern: e.pat})
+		if x.gone == nil || !x.gone(e.val.repoID) {
+			out = append(out, claimHit{claimRef: e.val, pattern: e.pat})
+		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if !out[i].pattern.sameRank(out[j].pattern) {
@@ -643,7 +661,7 @@ func (s *Service) claimsBaseline(ctx context.Context, qs *q.Queries, row q.Repos
 	if global {
 		sc.format = row.Format
 	}
-	return &shadowBase{before: snap, claims: buildClaimIndex(rows, s.log)}, sc, nil
+	return &shadowBase{before: snap, claims: buildClaimIndex(rows, s.log).without(deletingIn(snap))}, sc, nil
 }
 
 // splitClaims separates the claims of a repository into the manual ones

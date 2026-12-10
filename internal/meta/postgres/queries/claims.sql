@@ -90,13 +90,15 @@ SELECT m.virtual_id, v.config_version AS virtual_version,
 -- a write of its claims, and not with the FOR KEY SHARE of other publishes' bodies (Q-ARCH-1118). Nothing is written.
 SELECT id, config_version FROM repositories WHERE id = sqlc.arg(id)::bigint FOR NO KEY UPDATE;
 
--- name: HoldRemoteMembersForPublish :many
--- The rows of the remote members of the virtual repositories that list a repository a first publish goes to, FOR KEY SHARE and in id
--- order, with their configuration versions, in the publish's pre-commit step after the repository's row: an update of a remote member
--- (its patterns, its switch, R-REPO-068) takes its row FOR UPDATE, so it committed before and the versions show it, or it waits for
--- the publish's commit and its own shadowing check sees the package (R-REPO-048, Q-ARCH-1118). Cache fills and other publishes'
--- steps take the rows FOR KEY SHARE as well and do not wait.
-SELECT id, config_version FROM repositories WHERE id = ANY(sqlc.arg(ids)::bigint[]) ORDER BY id FOR KEY SHARE;
+-- name: HoldExposureRowsForPublish :many
+-- The rows of the remote members of the virtual repositories that list a repository a first publish goes to, and of the repositories
+-- whose claims kept the name from them when the publish's shadowing check read it, FOR KEY SHARE and in id order, with their
+-- configuration versions and lifecycles, in the publish's pre-commit step after the repository's row: an update of a remote member
+-- (its patterns, its switch, R-REPO-068) and the delete of a claim's repository (R-REPO-013) take the row FOR UPDATE, so they committed
+-- before and the versions or the lifecycle show it, or they wait for the publish's commit and their own shadowing check sees the
+-- package (R-REPO-048, Q-ARCH-1118, Q-REPO-530). Cache fills, publishes and other publishes' steps take the rows FOR KEY SHARE as well
+-- and do not wait.
+SELECT id, config_version, lifecycle FROM repositories WHERE id = ANY(sqlc.arg(ids)::bigint[]) ORDER BY id FOR KEY SHARE;
 
 -- name: ClaimsStillHeld :many
 -- Which of the claims (repository id and pattern, pairwise) are still stored, with their scope: the claims of other repositories that

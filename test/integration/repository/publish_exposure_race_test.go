@@ -453,6 +453,38 @@ func TestR_REPO_048_FirstPublishMeetsAConfigurationChange(t *testing.T) {
 		asked(t, meets(t, "cfg-pinw-local", "cfg-pinw-pkg", unpin("cfg-pinw-v")), "cfg-pinw-pkg")
 	})
 
+	// A global claim of a repository that no virtual repository lists keeps the name from the remote member, so the check finds
+	// nothing exposed; the delete of that repository takes the claim out of routing with the row (Q-REPO-530). The delete changes no
+	// version the step compares: the step holds the claim's repository FOR KEY SHARE, which the delete takes FOR UPDATE.
+	owned := func(t *testing.T, v, local, owner, remote, name string) {
+		a.mustCreate(local, "local", "pkgfmt", `"local":{"autoClaim":false}`)
+		a.mustCreate(owner, "local", "pkgfmt", `"local":{"autoClaim":false}`)
+		a.mustCreate(remote, "remote", "pkgfmt", "")
+		a.mustCreate(v, "virtual", "pkgfmt", `"virtual":{"members":["`+local+`","`+remote+`"]}`)
+		in := repository.ClaimInput{Claims: []repository.ClaimEntry{{Pattern: name, Scope: repository.ScopeGlobal}}}
+		_, err := a.svc.PutClaims(ctx, caller, qr(owner), repository.MatchAny(), in, allowGlobal)
+		must(t, err)
+		a.settled(e, local, owner, remote, v)
+		a.claimed(name)
+	}
+	deleted := func(key string) func() error {
+		return func() error {
+			_, err := a.svc.Delete(ctx, caller, qr(key), false)
+			return err
+		}
+	}
+
+	t.Run("R-REPO-048 a first publish of a name another repository's global claim keeps from the remote member is refused when that repository is deleted before the commit", func(t *testing.T) {
+		owned(t, "cfg-del-v", "cfg-del-local", "cfg-del-owner", "cfg-del-remote", "cfg-del-pkg")
+		h := during(t, "cfg-del-local", "cfg-del-pkg", deleted("cfg-del-owner"))
+		refused(t, h, "cfg-del-local", "cfg-del-pkg")
+	})
+
+	t.Run("R-REPO-048 the delete of the repository whose global claim keeps the name from the remote member that meets a first publish in its pre-commit step waits for the commit and asks to confirm the shadowing of the name", func(t *testing.T) {
+		owned(t, "cfg-delw-v", "cfg-delw-local", "cfg-delw-owner", "cfg-delw-remote", "cfg-delw-pkg")
+		asked(t, meets(t, "cfg-delw-local", "cfg-delw-pkg", deleted("cfg-delw-owner")), "cfg-delw-pkg")
+	})
+
 	// A preset repository of the project upstream is switched on by an administrator's operation (R-REPO-073: one, or Switch all on),
 	// which writes the repository's switch with the product's caller and runs the shadowing check of its own around the write.
 	switchOn := func(key string) func() error {

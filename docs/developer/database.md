@@ -556,8 +556,9 @@ Rules that hold for them:
   ([Q-ARCH-1118](../spec/architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)).
   A step that finds a decision of the body overtaken returns `meta.ErrConcurrentChange`; `meta.InTx` runs the transaction again.
   A first publish whose auto claim writes nothing takes its repository's row there too, `FOR NO KEY UPDATE` without a write
-  (`HoldRepositoryForPublish`), and confirms after it what its shadowing check read (`confirmExposure`): the remote members' rows
-  `FOR KEY SHARE` in id order (`HoldRemoteMembersForPublish`), and the configuration lock `(4, 5)` first when it confirms another
+  (`HoldRepositoryForPublish`), and confirms after it what its shadowing check read (`confirmExposure`): the rows of the remote
+  members and of the repositories whose claims it read `FOR KEY SHARE`, in one statement in id order (`HoldExposureRowsForPublish`),
+  which an update or a delete of one of them waits for, and the configuration lock `(4, 5)` first when it confirms another
   repository's claim.
 - **Several repository rows, id order.** A transaction that writes several repositories of the project `upstream` (**Switch all on**,
   the level of all, the reconcile and the accounts of `quader migrate`) takes their rows `FOR UPDATE` in id order before its first write

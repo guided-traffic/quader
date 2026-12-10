@@ -98,6 +98,10 @@ therefore which source a client's `npm install` trusts. It has four properties t
   ([routing.go](../../internal/repository/routing.go) `AutoClaim`, `writeAutoClaim`; Q-ARCH-1118).
 - **Claims and pin rules fail toward protection.** A claim whose repository is disabled or being deleted still decides: the name
   resolves from nothing (404), not from the remote members. The claims of a deleted repository stay in effect until its row goes.
+  The delete of a repository whose claims leave names another local member holds to the other members asks first
+  (`409 shadowing_unconfirmed`, as removing the claims would, [Q-REPO-530](../spec/repositories-and-proxy.md#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)),
+  and the shadowing checks count the claims of a repository being deleted as gone, so a first publish during the deletion job is
+  checked against what serves its name once the row is gone ([claims.go](../../internal/repository/claims.go) `claimIndex.without`).
   A member that cannot be linked into the snapshot is left out, never added. A repository that a virtual repository lists cannot
   be deleted without `detach`, and a detach leaves a pin rule that lost its last member as a rule that blocks its names
   (Q-REPO-107).
@@ -175,6 +179,7 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   | L's own patterns | L's `config_version` | the update takes L `FOR UPDATE` |
   | A remote member switched on (R-REPO-068, or `disabled` cleared) | the member's `config_version` | the update takes the member `FOR UPDATE`; the step takes it `FOR KEY SHARE` |
   | A claim of another repository that decided the name, removed or narrowed | its pattern and scope | `PutClaims` takes `(4, 5)` first; so does the step, before L's row |
+  | The repository whose claim decided the name, deleted | that it is not being deleted | the delete takes the repository `FOR UPDATE`; the step takes it `FOR KEY SHARE`, with the remote members in id order |
   | L's own claim that covered the name, removed | L's claims, when nothing else holds | `PutClaims` takes L `FOR NO KEY UPDATE` |
 
   A version moves with every write of a configuration, also one that leaves the routing as it was, and a replica's snapshot follows a

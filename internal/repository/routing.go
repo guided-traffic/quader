@@ -513,20 +513,33 @@ func membershipsOf(rels map[int64]*virtualRel) map[int64]map[int64][]int64 {
 }
 
 // committedExposure is what the pre-commit step of a first publish reads after it holds the local repository's row: the row's
-// configuration version and the memberships; the versions of the remote members under their row lock are read once, when a basis
-// needs them.
+// configuration version and the memberships; the versions of the remote members and the lifecycles of the repositories whose
+// claims the bases record (owners) are read once, under their row locks, when a basis needs them.
 type committedExposure struct {
 	qs          *q.Queries
 	local       int64
 	own         int64
 	memberships []q.MembershipsOfMemberRow
+	owners      []int64
 	remotes     map[int64]int64
+	active      map[int64]bool
+}
+
+// claimOwners are the repositories whose claims the bases record, which the step holds together with the remote members.
+func claimOwners(bases ...ShadowBasis) []int64 {
+	var out []int64
+	for _, b := range bases {
+		for _, c := range b.claims {
+			out = append(out, c.repo)
+		}
+	}
+	return out
 }
 
 // confirms reports whether the committed state is the one b was read from, as far as it moves the exposure set: every virtual
 // repository with a remote member that lists the repository now is one the check read, with the same members and version, and the
-// repository, each remote member and each claim that decided the name are as the check read them. With no such virtual repository
-// nothing is exposed, whatever the check read.
+// repository, each remote member and each claim that decided the name are as the check read them, the claim's repository not being
+// deleted. With no such virtual repository nothing is exposed, whatever the check read.
 func (c *committedExposure) confirms(ctx context.Context, b ShadowBasis) (bool, error) {
 	var remotes []int64
 	for _, r := range c.memberships {
@@ -555,29 +568,38 @@ func (c *committedExposure) confirms(ctx context.Context, b ShadowBasis) (bool, 
 	return c.claimsHeld(ctx, b.claims)
 }
 
-// readRemotes takes the rows of the remote members FOR KEY SHARE, once per step, and keeps their versions (HoldRemoteMembersForPublish).
+// readRemotes takes the rows of the remote members and of the claims' repositories FOR KEY SHARE, in one statement in id order,
+// once per step, and keeps their versions and whether each is active (HoldExposureRowsForPublish).
 func (c *committedExposure) readRemotes(ctx context.Context, ids []int64) error {
 	if c.remotes != nil {
 		return nil
 	}
-	ids = slices.Clone(ids) // Compact clears the tail, and the caller compares every id it passed
+	ids = append(slices.Clone(ids), c.owners...) // Compact clears the tail, and the caller compares every id it passed
 	slices.Sort(ids)
-	rows, err := c.qs.HoldRemoteMembersForPublish(ctx, slices.Compact(ids))
+	rows, err := c.qs.HoldExposureRowsForPublish(ctx, slices.Compact(ids))
 	if err != nil {
 		return err
 	}
-	c.remotes = make(map[int64]int64, len(rows))
+	c.remotes, c.active = make(map[int64]int64, len(rows)), make(map[int64]bool, len(rows))
 	for _, r := range rows {
 		c.remotes[r.ID] = r.ConfigVersion
+		c.active[r.ID] = Lifecycle(r.Lifecycle) == Active
 	}
 	return nil
 }
 
-// claimsHeld reports whether every claim that decided the name when the check read it is still stored with the same scope. The
-// caller holds the configuration lock (4, 5), which every write of manual claims takes first.
+// claimsHeld reports whether every claim that decided the name when the check read it is still stored with the same scope, by a
+// repository that is not being deleted: the delete of that repository takes its row FOR UPDATE, which the step holds FOR KEY SHARE
+// (readRemotes), and its own check counts the claims as gone (Q-REPO-530). The caller holds the configuration lock (4, 5), which
+// every write of manual claims takes first.
 func (c *committedExposure) claimsHeld(ctx context.Context, claims []basisClaim) (bool, error) {
 	if len(claims) == 0 {
 		return true, nil
+	}
+	for _, cl := range claims {
+		if !c.active[cl.repo] {
+			return false, nil
+		}
 	}
 	arg := q.ClaimsStillHeldParams{RepoIds: make([]int64, len(claims)), Patterns: make([]string, len(claims))}
 	for i, cl := range claims {
@@ -607,17 +629,21 @@ func (c *committedExposure) claimsHeld(ctx context.Context, claims []basisClaim)
 // V covers the name no remote member is consulted, so nothing is shadowed. An
 // empty set lets the publish proceed without an upstream request. Nested virtual
 // repositories (R-REPO-018) are not expanded. The basis is what the set was read
-// from (ShadowBasis), which the publish hands to AutoClaim.
+// from (ShadowBasis), which the publish hands to AutoClaim. The claims of a
+// repository being deleted count as gone: routing keeps them until the deletion
+// job removes the row (Q-REPO-106), and the set is what the name meets from then
+// on (Q-REPO-530).
 func (rt *Routing) ExposureSet(ctx context.Context, local Repository, name string) ([]Exposure, ShadowBasis, error) {
 	snap, err := rt.src.snapshot(ctx)
 	if err != nil {
 		return nil, ShadowBasis{}, err
 	}
 	basis := shadowBasisOf(snap, local.rid)
-	idx, err := rt.index(ctx)
+	all, err := rt.index(ctx)
 	if err != nil {
 		return nil, ShadowBasis{}, err
 	}
+	idx := all.without(deletingIn(snap))
 	var out []Exposure
 	for _, v := range snap.containing[local.rid] {
 		if v.Disabled || v.Lifecycle != Active {
@@ -831,7 +857,9 @@ func (rt *Routing) writeAutoClaim(ctx context.Context, tx meta.Tx, local Reposit
 	if err != nil {
 		return err
 	}
-	committed := &committedExposure{qs: qs, local: local.rid, own: bumped.ConfigVersion, memberships: memberships}
+	committed := &committedExposure{
+		qs: qs, local: local.rid, own: bumped.ConfigVersion, memberships: memberships, owners: claimOwners(chk.checked),
+	}
 	if ok, err := committed.confirms(ctx, chk.checked); err != nil || !ok {
 		if err == nil {
 			err = errExposureChanged()
@@ -902,9 +930,9 @@ type exposureCheck struct {
 // writes nothing (R-REPO-048, Q-ARCH-1118). The step takes the repository's row FOR NO KEY UPDATE (HoldRepositoryForPublish): a
 // change of a member list that lists the repository or of a virtual repository that lists it (both lock it FOR SHARE), its own
 // update (FOR UPDATE) and a write of its claims (FOR NO KEY UPDATE) wait for it or have committed before. After it the step reads the
-// memberships and the versions, takes the remote members' rows FOR KEY SHARE, which their updates wait for, and, where the check
-// read claims of other repositories, reads them after the configuration lock (4, 5), which every write of manual claims takes
-// first. What moved refuses the publish (errExposureChanged), unless a claim of the repository covers the name now: that claim
+// memberships and the versions, takes the rows of the remote members and of the claims' repositories FOR KEY SHARE in id order,
+// which their updates and deletes wait for, and, where the check read claims of other repositories, reads them after the
+// configuration lock (4, 5), which every write of manual claims takes first. What moved refuses the publish (errExposureChanged), unless a claim of the repository covers the name now: that claim
 // keeps every remote member from the name, and a write that removes it waits for the row. Nothing is written, so no ETag moves. The
 // step runs once per transaction and repository, for all its names. member is what the decision read; with an auto claim of this
 // transaction still to be written, the step takes (4, 5) first, in the order of Q-REPO-285.
@@ -942,7 +970,13 @@ func confirmChecks(ctx context.Context, tx meta.Tx, local Repository, ec *exposu
 	if err != nil {
 		return err
 	}
-	committed := &committedExposure{qs: qs, local: local.rid, own: held.ConfigVersion, memberships: memberships}
+	bases := make([]ShadowBasis, len(ec.checks))
+	for i, c := range ec.checks {
+		bases[i] = c.basis
+	}
+	committed := &committedExposure{
+		qs: qs, local: local.rid, own: held.ConfigVersion, memberships: memberships, owners: claimOwners(bases...),
+	}
 	var own []string
 	for _, c := range ec.checks {
 		ok, err := committed.confirms(ctx, c.basis)

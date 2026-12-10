@@ -61,12 +61,18 @@ type DeleteResult struct {
 // resolvable or addressable, its key stays taken, and the job removes the items
 // in batches and the row last. A repeated delete while the job runs answers with
 // the same job. A virtual repository has no content and is removed at once.
+//
+// The delete of a local repository whose claims decided names in virtual repositories leaves those names to the other members:
+// without the confirmation of c it answers 409 shadowing_unconfirmed, as removing the claims would (R-REPO-048 "Configuration
+// changes", Q-REPO-530). DeleteTx is one run of it; a caller of DeleteTx runs it in WithShadowing.
 func (s *Service) Delete(ctx context.Context, c Caller, name qname.Repo, detach bool) (DeleteResult, error) {
 	var res DeleteResult
-	err := s.run.InTx(ctx, func(tx meta.Tx) error {
-		var err error
-		res, err = s.DeleteTx(ctx, tx, c, name, detach, nil)
-		return err
+	err := s.WithShadowing(ctx, c, func(c Caller) error {
+		return s.run.InTx(ctx, func(tx meta.Tx) error {
+			var err error
+			res, err = s.DeleteTx(ctx, tx, c, name, detach, nil)
+			return err
+		})
 	})
 	if err != nil {
 		return DeleteResult{}, err
@@ -111,6 +117,10 @@ func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 	}
 	if Lifecycle(row.Lifecycle) == Active {
 		// >>> M2 virtual
+		base, sc, err := s.deleteBaseline(ctx, qs, c, row)
+		if err != nil {
+			return DeleteResult{}, err
+		}
 		if err := s.detachReferences(ctx, tx, qs, c, row, project, detach); err != nil {
 			return DeleteResult{}, err
 		}
@@ -123,6 +133,13 @@ func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 			return DeleteResult{}, errors.New("repository: marking for deletion matched no row although the row was locked")
 		}
 		row = marked[0]
+		// >>> M2 virtual
+		if base != nil {
+			if err := s.checkShadowing(ctx, tx, qs, c, base, sc); err != nil {
+				return DeleteResult{}, err
+			}
+		}
+		// <<< M2 virtual
 		r, _ := toRepository(row, project, s.cat)
 		if mh, ok := s.hooks.(MarkHooks); ok {
 			if err := mh.OnMarkedDeleting(ctx, tx, c, r); err != nil {
@@ -149,6 +166,34 @@ func (s *Service) deleteLocked(ctx context.Context, tx meta.Tx, qs *q.Queries, c
 	res.JobID, res.JobState = job.Job.ID, job.Job.State
 	return res, nil
 }
+
+// >>> M2 virtual
+
+// deleteBaseline is the routing before the delete of a local repository with claims: the delete takes them out of every virtual
+// repository, those of scope members with its membership, as removing them would (claimsBaseline), so the names they kept to it
+// can fall to another member (R-REPO-048 "Configuration changes", Q-REPO-530). The virtual repositories that list the repository
+// are named in the scope: the detach takes it out of their member lists, so the snapshot after the delete no longer names them.
+// Nil for a write of the product, a repository without claims, or one whose claims are in effect in no virtual repository.
+func (s *Service) deleteBaseline(ctx context.Context, qs *q.Queries, c Caller, row q.Repository) (*shadowBase, shadowScope, error) {
+	if c.product.on || Class(row.Class) != Local {
+		return nil, shadowScope{}, nil
+	}
+	existing, err := qs.ListRepositoryClaims(ctx, row.ID)
+	if err != nil || len(existing) == 0 {
+		return nil, shadowScope{}, err
+	}
+	base, sc, err := s.claimsBaseline(ctx, qs, row, existing, nil, patternsOf(existing))
+	if err != nil || base == nil {
+		return nil, shadowScope{}, err
+	}
+	sc.cause = causeDelete
+	for _, v := range base.before.containing[row.ID] {
+		sc.listed = append(sc.listed, v.rid)
+	}
+	return base, sc, nil
+}
+
+// <<< M2 virtual
 
 // deleteNow removes a repository that has no content: the row goes in the
 // transaction that decided it. project is the key of its project.

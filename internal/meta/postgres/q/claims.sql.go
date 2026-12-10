@@ -239,30 +239,33 @@ func (q *Queries) DeleteClaimOwners(ctx context.Context, arg DeleteClaimOwnersPa
 	return err
 }
 
-const holdRemoteMembersForPublish = `-- name: HoldRemoteMembersForPublish :many
-SELECT id, config_version FROM repositories WHERE id = ANY($1::bigint[]) ORDER BY id FOR KEY SHARE
+const holdExposureRowsForPublish = `-- name: HoldExposureRowsForPublish :many
+SELECT id, config_version, lifecycle FROM repositories WHERE id = ANY($1::bigint[]) ORDER BY id FOR KEY SHARE
 `
 
-type HoldRemoteMembersForPublishRow struct {
+type HoldExposureRowsForPublishRow struct {
 	ID            int64
 	ConfigVersion int64
+	Lifecycle     string
 }
 
-// The rows of the remote members of the virtual repositories that list a repository a first publish goes to, FOR KEY SHARE and in id
-// order, with their configuration versions, in the publish's pre-commit step after the repository's row: an update of a remote member
-// (its patterns, its switch, R-REPO-068) takes its row FOR UPDATE, so it committed before and the versions show it, or it waits for
-// the publish's commit and its own shadowing check sees the package (R-REPO-048, Q-ARCH-1118). Cache fills and other publishes'
-// steps take the rows FOR KEY SHARE as well and do not wait.
-func (q *Queries) HoldRemoteMembersForPublish(ctx context.Context, ids []int64) ([]HoldRemoteMembersForPublishRow, error) {
-	rows, err := q.db.Query(ctx, holdRemoteMembersForPublish, ids)
+// The rows of the remote members of the virtual repositories that list a repository a first publish goes to, and of the repositories
+// whose claims kept the name from them when the publish's shadowing check read it, FOR KEY SHARE and in id order, with their
+// configuration versions and lifecycles, in the publish's pre-commit step after the repository's row: an update of a remote member
+// (its patterns, its switch, R-REPO-068) and the delete of a claim's repository (R-REPO-013) take the row FOR UPDATE, so they committed
+// before and the versions or the lifecycle show it, or they wait for the publish's commit and their own shadowing check sees the
+// package (R-REPO-048, Q-ARCH-1118, Q-REPO-530). Cache fills, publishes and other publishes' steps take the rows FOR KEY SHARE as well
+// and do not wait.
+func (q *Queries) HoldExposureRowsForPublish(ctx context.Context, ids []int64) ([]HoldExposureRowsForPublishRow, error) {
+	rows, err := q.db.Query(ctx, holdExposureRowsForPublish, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []HoldRemoteMembersForPublishRow{}
+	items := []HoldExposureRowsForPublishRow{}
 	for rows.Next() {
-		var i HoldRemoteMembersForPublishRow
-		if err := rows.Scan(&i.ID, &i.ConfigVersion); err != nil {
+		var i HoldExposureRowsForPublishRow
+		if err := rows.Scan(&i.ID, &i.ConfigVersion, &i.Lifecycle); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -712,9 +712,9 @@ Priority: **MVP** · Covers: REPO-063, RMT-002, API-063
 
 | | |
 |---|---|
-| Request | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}?detach=true\|false` |
+| Request | `DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}?detach=true\|false&confirmShadowing=<confirmation>` |
 | Success | 204 for a virtual repository (no content); 202 with a job reference for local and remote repositories; repeated while the job runs: 202 with the same job |
-| Errors | 401; 403; 404; 409 `repository_referenced` naming the referencing virtual repositories, when `detach` is false; 409 managed by configuration as code; 409 `managed_by_product` for a repository of the project `upstream` (R-REPO-069) |
+| Errors | 401; 403; 404; 409 `repository_referenced` naming the referencing virtual repositories, when `detach` is false; 409 `shadowing_unconfirmed` without the confirmation of the names its claims leave to other members (below); 409 managed by configuration as code; 409 `managed_by_product` for a repository of the project `upstream` (R-REPO-069) |
 | Permission | as create (R-REPO-009) |
 
 - A repository is listed only by virtual repositories of its own project, and a repository of the project `upstream` by those of
@@ -725,6 +725,14 @@ Priority: **MVP** · Covers: REPO-063, RMT-002, API-063
   resolvable, not addressable by clients, absent from virtual resolution and listed only to holders
   of `repositories:read-config`. With `detach=true`, the same transaction removes it from every
   member list, pin rule and deploy-target reference.
+- **The names its claims kept.** A local repository whose claims decide names in virtual repositories (a `global` claim in every
+  virtual repository of the format, a `members` claim in those that list it) leaves those names to the other members. Where another
+  local member holds such a name, the delete asks as a write of claims that removes them does: `409 shadowing_unconfirmed` with the
+  names, nothing changed, and with `confirmShadowing` the delete goes through and audits each name (R-REPO-048 "Configuration
+  changes", [Q-REPO-530](#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)). The check runs in the
+  transaction that detaches the repository and marks it, and the shadowing checks count the claims of a repository being deleted as
+  gone, although routing keeps them until the row goes (below). A confirmed delete is a request of its own: an `Idempotency-Key`
+  that answered the `409` replays it.
 - A background job ([architecture.md](architecture.md)) removes items permanently, bypassing the
   trash can ([storage.md](storage.md), R-STOR-018), and removes cache entries, URL mappings
   and invalidations in batches. The claims of the repository stay in effect until the row goes and
@@ -1782,8 +1790,8 @@ before the operation's transaction. No database transaction is held open during 
   needed; an uncommitted publish never causes it to be skipped.
 - What the check read is confirmed when the publish commits, also with `autoClaim: false`, after L's row is held: the virtual
   repositories with a remote member that list L, each with its members and its configuration version, L's version, each remote
-  member's version, and the claims of other repositories that decided n in them. Every change of these is ordered with that step
-  (Q-ARCH-1118): a change that committed before it answers the publish `503 shadow_check_unavailable` with `Retry-After: 1`, and
+  member's version, and the claims of other repositories that decided n in them, by repositories that are not being deleted. Every
+  change of these, the delete of such a claim's repository included, is ordered with that step (Q-ARCH-1118, Q-REPO-530): a change that committed before it answers the publish `503 shadow_check_unavailable` with `Retry-After: 1`, and
   nothing is stored; the next attempt is checked on the new configuration. A change that comes after waits for the commit and is
   asked (below). A claim of L that covers n when the step runs approves the publish, as it would have before the check. A
   configuration change during a publish thus leaves the publish checked or the change asked, never neither
@@ -1791,9 +1799,10 @@ before the operation's transaction. No database transaction is held open during 
 
 **Configuration changes** ([Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first)). A change of a
 repository's configuration, of its claims or of a well-known repository's switch can make the same shadowing without a publish.
-Create, replace and update of a repository, the switch-on of a well-known repository (R-REPO-073: one or **Switch all on**) and a
-write of claims that removes or narrows one run the check on the names the local members of a virtual repository hold when the
-change can move that virtual repository's routing:
+Create, replace and update of a repository, the switch-on of a well-known repository (R-REPO-073: one or **Switch all on**), a
+write of claims that removes or narrows one, and the delete of a local repository with claims (R-REPO-013,
+[Q-REPO-530](#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)) run the check on the names the local
+members of a virtual repository hold when the change can move that virtual repository's routing:
 
 | Change | What it shadows |
 |---|---|
@@ -1801,6 +1810,7 @@ change can move that virtual repository's routing:
 | A remote member added, or switched on again, also a well-known repository of the project `upstream`; the patterns or pin rules of the virtual repository, or a local member's patterns, widened | Each held name that a remote member now serves beside the local one |
 | A local repository whose exact claim of a name joins a virtual repository where another repository's claim covers it | The name: the more specific claim now decides it (no question to a remote member) |
 | A claim removed, or narrowed from `global` to `members` (`PUT …/claims`, R-REPO-023) | Each held name it covered that a remote member now serves beside the local one; each name another local member now serves where the claim decided it (no question) |
+| The delete of a local repository with claims (`DELETE …/repositories/{repoKey}`, R-REPO-013) | Each name another local member now serves where one of the repository's claims decided it (no question): its `global` claims in every virtual repository of the format, its `members` claims in those that listed it |
 
 ```mermaid
 sequenceDiagram
@@ -1825,8 +1835,13 @@ sequenceDiagram
   now and did not before (a claim that kept it out is gone). Switching a virtual repository itself on again restores routing it had
   and asks nothing.
 - A write of claims looks at the virtual repositories that list the repository and, where the lost claim was `global`, at every
-  virtual repository of the format, and only at the names a lost pattern covers. **Switch all on** asks once, over the names of every
+  virtual repository of the format, and only at the names a lost pattern covers; a delete looks at the same, for all the repository's
+  claims, and at the virtual repositories its detach takes it out of. **Switch all on** asks once, over the names of every
   repository it switches on.
+- The claims of a repository being deleted stay in routing until the deletion job removes its row (Q-REPO-106), so its `global`
+  claims keep protecting their names meanwhile. The shadowing checks count them as gone: the delete's own check, the check of every
+  configuration change and the exposure set of a first publish decide on what serves the names once the row is gone, so a name the
+  deletion leaves to another member is asked at the delete or checked at its publish, never left to the job's end.
 - Whether a remote member serves a name follows "Whether R serves n", outside every transaction, with two bounds per change: the
   stored state of at most 10,000 (remote member, name) pairs, then at most 50 probes, 8 at once. A name beyond a bound, an
   undetermined probe and a replica without the remote engine (role `api`) are **unchecked**. Each question is asked once per change;
@@ -1845,7 +1860,8 @@ sequenceDiagram
   scrolls (R-UI-215), with the count in its heading. The answer's `detail` and the dialog say what answers for the names instead,
   by the cause: local packages in place of what serves them (a configuration change), the switched-on registry beside the local
   packages (R-UI-187, its button **Switch on**), or the virtual repositories' other members where the claim kept the names (a
-  claim removed or narrowed). No screen removes a claim: the API asks.
+  claim removed or narrowed; the delete of its repository, the button **Delete repository**). No screen removes a claim: the API
+  asks.
 - Not checked: a write of the product (the reconcile, R-REPO-067), switching off, a claim added (the warning `claim_overlaps`
   marks one that overlaps), and a remote's delivery rules, which are no part of the exposure set (as at a publish).
 
@@ -11743,6 +11759,33 @@ Context: `RateLimitOf` keeps `RateLimit` and `RateLimit-Policy` for display and 
 
 **Applied in the spec:** R-REPO-078 rule 4.
 
+### Q-REPO-530 · The delete of a repository whose claims decided names asks first
+
+Status: **Decided by the development agent under Q-REPO-6's line** — deliberate shadowing is allowed and audited, a silent side
+effect is not.
+
+Context: Q-REPO-502 asks before a write of claims removes a claim that kept a name from a virtual repository's other members. The
+delete of the claim's repository removes the same claims, its `members` claims with the detach at once and its `global` claims when
+the deletion job removes the row (Q-REPO-106), and asked nothing: the other members answered for the names without a decision. A first
+publish checked during the job read the `global` claim as still deciding, so nothing was exposed, and the name fell to the remote
+member when the row went. A first publish checked before the delete committed read the claim, and its pre-commit step found it still
+stored.
+
+| Option | For | Against |
+|---|---|---|
+| (a) The delete asks as the removal of its claims would, in the transaction that detaches and marks it; the checks count the claims of a repository being deleted as gone (chosen) | One rule for every way a claim goes; the caller who deletes decides, with the names in front of them; the job window is checked on its outcome | A second request where names move; the claims are gone for the checks before they are gone for routing |
+| (b) Not checked; listed under "Not checked" | No change | The names fall to the other members silently, the case H-10 names |
+| (c) Asked at the job's end, when the row goes | The claims go there | No caller is there to confirm; the job cannot refuse |
+
+**Choice:** (a). The delete's check compares the routing before the delete with the routing once the repository's claims are gone, in
+its transaction; the routing of the job window stays as Q-REPO-106 decided. The pre-commit step of a first publish holds the
+repositories whose claims its check read FOR KEY SHARE, together with the remote members in one statement in id order, and a claim
+of a repository being deleted is no longer held; a delete that comes after waits for the publish's commit and asks. **Applied in the
+spec:** R-REPO-013 "The names its claims kept", R-REPO-048 "Configuration changes" and its step; `confirmShadowing` on
+`deleteRepository`. Code: `deleteBaseline` of [repository/delete.go](../../internal/repository/delete.go), `claimIndex.without` of
+[repository/claims.go](../../internal/repository/claims.go), `committedExposure.claimsHeld` of
+[repository/routing.go](../../internal/repository/routing.go); the dialog `shadowing-dialog.ts` with the action `delete`.
+
 ## What this does not cover
 
 ### H-4 · Malicious content from a legitimate upstream
@@ -11811,10 +11854,12 @@ remains, live with the MVP:
   legitimate. It is audited (`repository.remote_package_shadowed`), not prevented.
 - **Configuration changes ask first.** Closed by [Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first): a
   change that lets a local member serve names in front of a remote member or another repository's claim answers 409 with those names
-  until the caller confirms it, and each confirmed name is audited; so do switching on a well-known repository and removing or
-  narrowing a claim. What stays: names beyond the bound of 50 probes, and every name on a replica without the remote engine, are
-  confirmed unchecked; a removed prefix claim lists only the names a local member holds, so a name under it that nobody holds (an
-  `@acme/` name not yet published) reaches the remote members unasked; deleting a local repository removes its claims without asking.
+  until the caller confirms it, and each confirmed name is audited; so do switching on a well-known repository, removing or
+  narrowing a claim, and deleting the repository that holds it ([Q-REPO-530](#q-repo-530--the-delete-of-a-repository-whose-claims-decided-names-asks-first)).
+  What stays: names beyond the bound of 50 probes, and every name on a replica without the remote engine, are confirmed unchecked; a
+  removed prefix claim, or the claims of a deleted repository, list only the names another local member holds, so a name under them
+  that nobody else holds (an `@acme/` name not yet published, or one only the deleted repository held) reaches the remote members
+  unasked.
 - **Offline remotes count as not serving.** A remote in offline mode (R-REPO-030, R-REPO-031) that
   holds no stored document of a name does not count. A name published while it is offline shadows
   that remote's package once it is back online.

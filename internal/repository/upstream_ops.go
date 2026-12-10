@@ -606,7 +606,7 @@ func (s *Service) SwitchOnAllUpstreamTx(ctx context.Context, tx meta.Tx, c Calle
 
 // lockUpstreamRows takes the rows of the repositories of the project upstream that keys name, FOR UPDATE in id order after the
 // project FOR SHARE, before a transaction writes several of them (a bulk operation, the reconcile): the pre-commit step of a first
-// publish takes the remote members FOR KEY SHARE in id order (HoldRemoteMembersForPublish), and writes that took them in key order
+// publish takes the remote members FOR KEY SHARE in id order (HoldExposureRowsForPublish), and writes that took them in key order
 // could hold one the step waits for while waiting for one it holds (Q-ARCH-1118). Each write takes its row again, held by then.
 func lockUpstreamRows(ctx context.Context, tx meta.Tx, keys []string) error {
 	if len(keys) < 2 {

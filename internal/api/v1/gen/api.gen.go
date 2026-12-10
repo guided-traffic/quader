@@ -29495,8 +29495,8 @@ type ListProjectRepositoriesParamsView string
 // CreateProjectRepositoryParams defines parameters for CreateProjectRepository.
 type CreateProjectRepositoryParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
-	// Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
 	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
@@ -29510,6 +29510,15 @@ type CreateProjectRepositoryParams struct {
 // DeleteRepositoryParams defines parameters for DeleteRepository.
 type DeleteRepositoryParams struct {
 	Detach *bool `form:"detach,omitempty" json:"detach,omitempty"`
+
+	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
+	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
+	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
+	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
+	// `confirmation`. A change that shadows nothing ignores it.
+	ConfirmShadowing *ConfirmShadowing `form:"confirmShadowing,omitempty" json:"confirmShadowing,omitempty"`
 
 	// IfMatch The ETag loaded with the resource, or `*`. A `DELETE` honours it when sent and answers `412` for a stale one (R-API-012).
 	IfMatch *IfMatchOptional `json:"If-Match,omitempty"`
@@ -29530,8 +29539,8 @@ type UpdateRepositoryApplicationMergePatchPlusJSONBody map[string]interface{}
 // UpdateRepositoryParams defines parameters for UpdateRepository.
 type UpdateRepositoryParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
-	// Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
 	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
@@ -29545,8 +29554,8 @@ type UpdateRepositoryParams struct {
 // ReplaceRepositoryParams defines parameters for ReplaceRepository.
 type ReplaceRepositoryParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
-	// Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
 	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
@@ -29653,8 +29662,8 @@ type GetRepositoryClaimsParams struct {
 // PutRepositoryClaimsParams defines parameters for PutRepositoryClaims.
 type PutRepositoryClaimsParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
-	// Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
 	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
@@ -31000,8 +31009,8 @@ type SetAllUpstreamRepositoriesVisibilityParams struct {
 // SwitchOnAllUpstreamRepositoriesParams defines parameters for SwitchOnAllUpstreamRepositories.
 type SwitchOnAllUpstreamRepositoriesParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
-	// Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
 	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
@@ -31042,8 +31051,8 @@ type SetUpstreamRepositoryAddressParams struct {
 // SetUpstreamRepositoryStateParams defines parameters for SetUpstreamRepositoryState.
 type SetUpstreamRepositoryStateParams struct {
 	// ConfirmShadowing Confirms that the change lets local packages replace, in a virtual repository, what a remote member or another repository's
-	// claim serves for those names, or lets another member serve names a removed claim kept to its repository (R-REPO-048,
-	// Q-REPO-502). Without it such a change answers `409 shadowing_unconfirmed` with the
+	// claim serves for those names, or lets another member serve names a removed claim, or the claims of a deleted repository, kept
+	// to its repository (R-REPO-048, Q-REPO-502, Q-REPO-530). Without it such a change answers `409 shadowing_unconfirmed` with the
 	// extensions `shadowed` and `unchecked`, every name of each, sorted, and `confirmation`, and stores nothing. The value is that
 	// `confirmation`: it confirms exactly the names of that answer. Sent with it the change is stored and each name is audited
 	// (`repository.remote_package_shadowed`); where the set differs by then, the answer is `409` again with the new set and its
@@ -44814,6 +44823,19 @@ func (siw *ServerInterfaceWrapper) DeleteRepository(w http.ResponseWriter, r *ht
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "detach"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "detach", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "confirmShadowing" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "confirmShadowing", r.URL.Query(), &params.ConfirmShadowing, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "confirmShadowing"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirmShadowing", Err: err})
 		}
 		return
 	}

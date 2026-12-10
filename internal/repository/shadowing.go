@@ -23,7 +23,7 @@ import (
 // virtual repository with remote members, a remote member added or switched on beside a local one (a well-known repository of the
 // project upstream too), the patterns of a virtual or local repository widened, a local repository whose exact claims join a
 // virtual repository in which another repository's claim decided those names, and a claim removed or narrowed that kept a name to
-// its repository. The write computes, in its own transaction, the names of the local members that the change lets another member
+// its repository, also by the delete of that repository (Q-REPO-530). The write computes, in its own transaction, the names of the local members that the change lets another member
 // serve beside them or lets them serve in front of what served them; whether a remote member serves a name is asked outside every
 // transaction (ShadowGuard), and the write then runs again with the answers. It goes through only with the caller's
 // confirmation, and each confirmed name is audited.
@@ -168,16 +168,21 @@ type shadowScope struct {
 	names   func(string) bool
 	// cause is what the change is, for the sentence of its refusal.
 	cause shadowCause
+	// listed are the virtual repositories that listed a changed repository before the change and may no longer list it after (the
+	// detach of a delete): the snapshot after the change no longer names them for it.
+	listed []int64
 }
 
 // shadowCause is the kind of change a shadowing check asks for.
 type shadowCause uint8
 
-// The causes: a configuration write, the switch-on of well-known repositories, a write of claims that removes or narrows one.
+// The causes: a configuration write, the switch-on of well-known repositories, a write of claims that removes or narrows one, the
+// delete of a repository whose claims decided names.
 const (
 	causeConfig shadowCause = iota
 	causeSwitchOn
 	causeClaims
+	causeDelete
 )
 
 // shadowBaseline reads the routing before an update of a repository of class with these changed members; nil when the update
@@ -230,7 +235,8 @@ func (s *Service) shadowSnapshot(ctx context.Context, qs *q.Queries) (*snapshot,
 // checkShadowing is the shadowing check of a configuration write, in its transaction after the write: base is the routing the
 // transaction saw before it, sc what the write can move. A run without the answers it needs returns shadowAsk; a change that
 // shadows answers 409 shadowing_unconfirmed unless the caller confirmed it, and records repository.remote_package_shadowed for
-// each name when it did.
+// each name when it did. The claims of a repository being deleted count as gone: the routing keeps them until the deletion job
+// removes the row (Q-REPO-106), and the check decides on what serves the names from then on (Q-REPO-530).
 func (s *Service) checkShadowing(ctx context.Context, tx meta.Tx, qs *q.Queries, c Caller, base *shadowBase, sc shadowScope) error {
 	after, err := s.shadowSnapshot(ctx, qs)
 	if err != nil {
@@ -240,7 +246,7 @@ func (s *Service) checkShadowing(ctx context.Context, tx meta.Tx, qs *q.Queries,
 	if err != nil {
 		return err
 	}
-	cands, err := s.shadowCandidates(ctx, qs, base, after, buildClaimIndex(rows, s.log), sc)
+	cands, err := s.shadowCandidates(ctx, qs, base, after, buildClaimIndex(rows, s.log).without(deletingIn(after)), sc)
 	if err != nil || len(cands) == 0 {
 		return err
 	}
@@ -337,6 +343,11 @@ func shadowVirtuals(after *snapshot, sc shadowScope) ([]Repository, map[int64]in
 		}
 		for _, v := range after.containing[id] {
 			add(v, id)
+		}
+	}
+	for _, vid := range sc.listed {
+		if v, ok := after.byID(vid); ok && v.Class == Virtual && len(sc.changed) > 0 {
+			add(v, sc.changed[0])
 		}
 	}
 	if sc.format != "" && len(sc.changed) > 0 {
@@ -564,7 +575,7 @@ func shadowingUnconfirmed(sc shadowScope, after *snapshot, shadowed, unchecked [
 
 // shadowSentence is the detail of the refusal by the change's cause: local packages in place of what serves the names today (a
 // configuration change), the switched-on registries beside the local packages, or the virtual repository's other members where
-// the claim kept the names to its repository.
+// the claim, or the claims of the repository deleted, kept the names to its repository.
 func shadowSentence(sc shadowScope, after *snapshot) string {
 	const resend = " Nothing was stored; send the request again with confirmShadowing set to the confirmation of this answer to make it."
 	switch sc.cause {
@@ -582,6 +593,9 @@ func shadowSentence(sc shadowScope, after *snapshot) string {
 	case causeClaims:
 		return "Removing or narrowing the claim would let the other members of the virtual repositories answer for those names, which " +
 			"the claim kept to this repository until now." + resend
+	case causeDelete:
+		return "Deleting the repository would let the other members of the virtual repositories answer for those names, which its " +
+			"claims kept to it until now." + resend
 	default:
 		return "The change would let local packages replace, in a virtual repository, what a remote member or another repository's " +
 			"claim serves for those names." + resend

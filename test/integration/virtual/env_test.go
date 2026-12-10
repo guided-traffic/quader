@@ -33,6 +33,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats/versionkey"
 	"github.com/guided-traffic/quader/internal/items"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres"
 	"github.com/guided-traffic/quader/internal/packages"
@@ -281,7 +282,14 @@ func (e *env) newReplica(name string, o replicaOpts) *replica {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if r.svc, err = repository.NewService(repository.Options{Runner: r.db, Catalog: cat, Notifier: r.changes, Recorder: o.recorder, Log: quiet}); err != nil {
+	// The deletion job is queued and never runs (no worker): a repository deleted here stays being deleted, its claims in the
+	// table, which is the window the shadowing checks count them as gone in (Q-REPO-530).
+	reg := jobs.NewRegistry()
+	reg.RegisterKind(repository.DeleteJobKind, repository.DeleteJobSpec(func(context.Context, *jobs.Run) error { return nil }))
+	queue := jobs.NewQueue(jobs.QueueOptions{DB: r.db.Main(), Registry: reg, Signals: r.signals, Log: quiet})
+	if r.svc, err = repository.NewService(repository.Options{
+		Runner: r.db, Catalog: cat, Notifier: r.changes, Recorder: o.recorder, Jobs: queue, Log: quiet,
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if r.routing, err = repository.NewRouting(repository.RoutingOptions{

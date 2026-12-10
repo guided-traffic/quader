@@ -187,8 +187,9 @@ after the row (`committedExposure.confirms`):
 | each virtual repository that lists the repository, with its member ids | `MembershipsOfMember` (only those with a remote member count) | `lockMembers`: `FOR SHARE` on every member |
 | its `config_version` | the same statement | the same: every update of a virtual repository locks its members |
 | the repository's `config_version` | `HoldRepositoryForPublish` or `BumpClaimsVersion` | its update takes the row `FOR UPDATE` |
-| each remote member's `config_version` | `HoldRemoteMembersForPublish`, `FOR KEY SHARE` in id order | its update (patterns, switch) takes the row `FOR UPDATE`; a write of several (**Switch all on**) takes them in id order first (`lockUpstreamRows`) |
+| each remote member's `config_version` | `HoldExposureRowsForPublish`, `FOR KEY SHARE` in id order | its update (patterns, switch) takes the row `FOR UPDATE`; a write of several (**Switch all on**) takes them in id order first (`lockUpstreamRows`) |
 | the claims of other repositories that decided the name (`Route.claims`) | `ClaimsStillHeld`: pattern and scope | `(4, 5)`, which `PutClaims` takes first |
+| the repositories of those claims, active | the same statement as the remote members (`committedExposure.owners`): `lifecycle` | the delete takes the row `FOR UPDATE` (Q-REPO-530) |
 
 With no virtual repository with a remote member listing the repository nothing past the memberships is read. What does not hold
 refuses the publish with `errExposureChanged` (503 `shadow_check_unavailable`, `Retry-After: 1`), not `meta.ErrConcurrentChange`: the
@@ -439,7 +440,11 @@ token: a confirmation covers exactly the names it was given for. The same check 
 update: `shadowSwitchOn` of [upstream_ops.go](../../internal/repository/upstream_ops.go) (the switch-on of well-known repositories,
 one `shadowScope` over all a **Switch all on** changes) and `claimsBaseline` of [claims.go](../../internal/repository/claims.go) (a
 claim removed or narrowed: the claim index before the write in `shadowBase.claims`, the names its patterns cover, and for a `global`
-claim every virtual repository of the format). The engine is wired after the repository area,
+claim every virtual repository of the format); `deleteBaseline` of [delete.go](../../internal/repository/delete.go) runs it for the
+delete of a local repository with claims (Q-REPO-530): all its claims as lost, and the virtual repositories its detach takes it out of
+in `shadowScope.listed`. The checks read the claim index `without` the claims of repositories being deleted (`deletingIn`), which
+routing keeps until the deletion job removes the row: the delete, a configuration change during the job and `ExposureSet` decide on
+what serves the names once they are gone. The engine is wired after the repository area,
 so `wireVirtualEngine` binds it (`BindShadowGuard`); `Options.Documents` names a format's package document (`formathost.ShadowDocuments`).
 
 ### The explanation API

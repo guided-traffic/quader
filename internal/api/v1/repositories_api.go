@@ -1120,20 +1120,25 @@ func (s *Server) DeleteRepository(w http.ResponseWriter, r *http.Request, projec
 	}
 	detach := params.Detach != nil && *params.Detach
 	caller := repositoryCaller(r)
-	err = s.idem.Do(w, r, nil, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
-		res, err := svc.DeleteTx(ctx, tx, caller, key, detach, cond)
-		if err != nil {
-			return Outcome{}, err
-		}
-		if res.Done {
-			return Outcome{Status: http.StatusNoContent}, nil
-		}
-		return Outcome{
-			Status: http.StatusAccepted,
-			Header: map[string]string{"Location": jobLocation(r, res.JobID)},
-			Body:   gen.JobReferenceEnvelope{Job: jobReference(res.JobID, repository.DeleteJobKind, res.JobState)},
-		}, nil
-	}})
+	caller.ConfirmShadowing = confirmed(params.ConfirmShadowing)
+	// A delete whose shadowing check asks the remote members runs again once they answered (R-REPO-048, Q-REPO-530): the run that
+	// asked rolled back, the Idempotency-Key included.
+	err = svc.WithShadowing(r.Context(), caller, func(caller repository.Caller) error {
+		return s.idem.Do(w, r, nil, IdempotentOp{Run: func(ctx context.Context, tx meta.Tx) (Outcome, error) {
+			res, err := svc.DeleteTx(ctx, tx, caller, key, detach, cond)
+			if err != nil {
+				return Outcome{}, err
+			}
+			if res.Done {
+				return Outcome{Status: http.StatusNoContent}, nil
+			}
+			return Outcome{
+				Status: http.StatusAccepted,
+				Header: map[string]string{"Location": jobLocation(r, res.JobID)},
+				Body:   gen.JobReferenceEnvelope{Job: jobReference(res.JobID, repository.DeleteJobKind, res.JobState)},
+			}, nil
+		}})
+	})
 	if err != nil {
 		httpserver.Problem(w, r, err)
 	}
