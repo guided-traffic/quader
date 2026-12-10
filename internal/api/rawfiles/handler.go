@@ -31,6 +31,7 @@ import (
 	"github.com/guided-traffic/quader/internal/downloadlinks"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/files"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/items"
 	"github.com/guided-traffic/quader/internal/limits"
@@ -60,6 +61,16 @@ type Options struct {
 	// LinkUses counts a download through a link of a file for its publisher and marks a link that opened its file (storage.md
 	// R-STOR-113); nil counts and marks none.
 	LinkUses LinkUses
+	// Deploys serves a deploy into a repository whose format turns it into its own publish (formats/npm.md R-NPM-036); nil hands
+	// none over, and the files service refuses such a deploy as for every format with a protocol of its own (Q-ARCH-223).
+	Deploys FormatDeploys
+}
+
+// FormatDeploys serves a PUT through /files/ into a repository whose format publishes the file itself (formats.RawDeployer); it reports
+// false, having written nothing, for any other repository. *dispatch.Dispatcher implements it.
+type FormatDeploys interface {
+	ServeDeploy(w http.ResponseWriter, r *http.Request, key qname.Repo, rest string, cleaned repository.Cleaned, declared formats.Digests,
+		refused error, answer func(w http.ResponseWriter, r *http.Request, repo qname.Repo, d formats.Deployed) error) bool
 }
 
 // LinkUses counts the downloads of links and marks a link that opened its file; *filelinks.Service implements it.
@@ -78,13 +89,14 @@ type Handler struct {
 	api     config.API
 	dlinks  *downloadlinks.Links
 	uses    LinkUses
+	deploys FormatDeploys
 }
 
 // New creates the handler.
 func New(o Options) *Handler {
 	api := o.API
 	api.PageSizeDefault, api.PageSizeMax = 1000, 10_000
-	return &Handler{svc: o.Service, decider: o.Decider, creds: o.Credentials, buf: max(int(o.Download.BufferSize), 4096), api: api, dlinks: o.Links, uses: o.LinkUses}
+	return &Handler{svc: o.Service, decider: o.Decider, creds: o.Credentials, buf: max(int(o.Download.BufferSize), 4096), api: api, dlinks: o.Links, uses: o.LinkUses, deploys: o.Deploys}
 }
 
 // Register mounts the routes of the files family on the router: the four methods
@@ -164,6 +176,11 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request, key qname.Repo, 
 	p, err := repository.CleanPath(rest)
 	if err != nil { // before authorization (R-GENERIC-002)
 		httpserver.Problem(w, r, err)
+		return
+	}
+	// A deploy through /files/ into a repository whose format publishes the file itself is that format's request from here on
+	// (formats/npm.md R-NPM-036); the dispatcher marks, decides and answers it. The UI's content routes are not handed over.
+	if r.Method == http.MethodPut && !literal && h.formatDeploy(w, r, key, rest, p, matrix) {
 		return
 	}
 	// The marking stage of a Bastion request learns the route here, before the caller is decided or a body
@@ -451,6 +468,49 @@ func (h *Handler) put(w http.ResponseWriter, r *http.Request, caller files.Calle
 		w.Header().Set("ETag", res.Item.ETag())
 	}
 	edge.WriteJSON(w, r, status, edge.DescribeItem(res.Item, l))
+}
+
+// formatDeploy hands a PUT through /files/ to the format dispatcher when the repository's format publishes the file itself
+// (formats.RawDeployer, formats/npm.md R-NPM-036), and reports whether it did. A Repr-Digest that does not parse is answered by the
+// files service, as for every deploy; properties in matrix parameters are refused once the deploy is decided, because only the files
+// service reads them: the format's publish takes the Quader-Properties header (R-STOR-009).
+func (h *Handler) formatDeploy(w http.ResponseWriter, r *http.Request, key qname.Repo, rest string, p repository.Cleaned, matrix properties.Set) bool {
+	if h.deploys == nil {
+		return false
+	}
+	expect, err := edge.ParseReprDigest(r.Header)
+	if err != nil {
+		return false
+	}
+	var refused error
+	if len(matrix) > 0 {
+		refused = errs.E(errs.Invalid, errs.CodeInvalid,
+			"A package published through /files/ carries its properties in the Quader-Properties header, not as matrix parameters.")
+	}
+	declared := formats.Digests{SHA256: expect.SHA256, SHA512: expect.SHA512, SHA1: expect.SHA1, MD5: expect.MD5}
+	return h.deploys.ServeDeploy(w, r, key, rest, p, declared, refused, h.deployed)
+}
+
+// deployed answers a deploy a format published (formats/npm.md R-NPM-036) as every deploy is answered (R-STOR-007): 201 when it
+// stored the file, 200 when it changed nothing, Location and ETag of the file, the description of the item, and the headers the format
+// adds.
+func (h *Handler) deployed(w http.ResponseWriter, r *http.Request, repo qname.Repo, d formats.Deployed) error {
+	it, err := h.svc.Deployed(r.Context(), repo, d.Path)
+	if err != nil {
+		return err
+	}
+	for k, v := range d.Header {
+		w.Header()[k] = v
+	}
+	status := http.StatusOK
+	if d.Created {
+		status = http.StatusCreated
+	}
+	l := h.links(r)
+	w.Header().Set("Location", l.File(repo, it.Path, false))
+	w.Header().Set("ETag", it.ETag())
+	edge.WriteJSON(w, r, status, edge.DescribeItem(it, l))
+	return nil
 }
 
 // mediaType reads the Content-Type to store with the item: a well-formed media

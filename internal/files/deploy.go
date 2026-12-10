@@ -275,3 +275,21 @@ func (req DeployRequest) actions() []authz.Action {
 	}
 	return []authz.Action{authz.Deploy}
 }
+
+// Deployed reads the item a deploy through /files/ just stored where the repository's format served the deploy as its own publish
+// (formats/npm.md R-NPM-036): the answer of that deploy describes it as the answer of every deploy does. It decides nothing: the
+// deploy decided its write, and the item is the caller's own.
+func (s *Service) Deployed(ctx context.Context, repoKey qname.Repo, path string) (items.Item, error) {
+	repo, err := s.repos.ByName(ctx, repoKey)
+	if err != nil {
+		return items.Item{}, err
+	}
+	it, found, err := s.items.Live(ctx, items.RepoOf(repo), path)
+	if err != nil {
+		return items.Item{}, err
+	}
+	if !found {
+		return items.Item{}, errs.E(errs.Internal, errs.CodeInternal, "The file the deploy stored is missing.")
+	}
+	return it, nil
+}

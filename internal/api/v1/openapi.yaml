@@ -14106,8 +14106,13 @@ paths:
         file with different bytes needs `overwrite` as well (`403` without it, and the first content
         is still served); an identical re-upload needs `deploy` only and answers `200`. A path
         outside the repository's include and exclude patterns is `403 not_admitted` for every caller.
-        A repository whose format has a protocol of its own (npm) takes no file and no folder here:
-        `409 conflict`, naming that protocol's address, before the body is read (R-STOR-007).
+        A repository whose format has a protocol of its own takes no file and no folder here:
+        `409 conflict`, naming that protocol's address, before the body is read (R-STOR-007). An npm repository is the
+        exception: a package tarball (`.tgz`) put at its canonical path `<name>/-/<basename>-<version>.tgz` is a publish of the
+        version its `package.json` names (formats/npm.md R-NPM-036), with every check of `npm publish` and its codes (`npm_*`); any
+        other path answers `400 npm_deploy_path`, after the body when the tarball names the canonical path (member `canonicalPath`).
+        The version gets the dist-tag of `distTag`, `latest` without it, under npm's latest guard, whose `npm-notice` header the answer
+        carries; a virtual npm repository routes the deploy to its deployment target.
         `If-None-Match: *` makes the deploy create-only (`412` when the path exists). A trailing
         slash with an empty body creates an explicit folder and its missing parents (`201`, `200` for
         an existing folder). A path names a file or a folder, never both (`409 path_conflict`). The
@@ -14138,6 +14143,12 @@ paths:
         - name: If-None-Match
           in: header
           description: "`*` makes the deploy create-only."
+          schema:
+            type: string
+        - name: distTag
+          in: query
+          required: false
+          description: "The dist-tag of a package tarball deployed into an npm repository (R-NPM-036); `latest` when absent. Ignored by every other format."
           schema:
             type: string
         - name: Quader-Properties
@@ -14431,8 +14442,10 @@ paths:
         The transfer of `PUT /files/{projectKey}/{repoKey}/{path}` (R-API-025, Q-UI-106) for a request that the session cookie
         authenticates, served by the role `api`: the same decision (`deploy`, and `overwrite` to replace different
         content, both decided before the body is read), the same `Repr-Digest` check, the same answers. A path that names a checksum
-        file (R-STOR-010) is stored here as the file it is given: a person who uploads `notes.md5` means the file. The request
-        needs the session's CSRF token like every unsafe request of a session. A request that the session cookie did
+        file (R-STOR-010) is stored here as the file it is given: a person who uploads `notes.md5` means the file. A package tarball
+        is not published here: an npm repository answers `409 conflict` naming its protocol and `/files/`, because a publish asks the
+        upstreams of the shadowing check, which the role `api` does not (R-NPM-036; the screen uploads it with the token of
+        `createUploadToken`). The request needs the session's CSRF token like every unsafe request of a session. A request that the session cookie did
         not authenticate answers `404` like an unknown path. A body larger than `ui.deploy.max_upload_bytes` (when it
         is not 0) answers `413` before it is spooled: at once for a declared `Content-Length` above the limit, when
         the limit is crossed for a body of unknown length.
@@ -16131,11 +16144,11 @@ paths:
       tags: [repositories]
       summary: Issue the short-lived token of an upload from the screen
       description: |
-        The screens' upload of a package (formats/ansible.md R-ANS-061, formats/nuget.md R-NUGET-006, Q-ANS-140): the management API,
+        The screens' upload of a package (formats/ansible.md R-ANS-061, formats/nuget.md R-NUGET-006, formats/npm.md R-NPM-036, Q-ANS-140): the management API,
         where the caller's session lives, issues a personal access token of the caller for five minutes whose scope is `read` and
         `deploy` on this repository and, for a virtual repository, on its deployment target, and nothing else. The browser sends the
         package with it, `Authorization: Bearer <token>`, to the client's own publish route of the repository (`publishPath`: Ansible
-        Galaxy's collection publish, NuGet's package publish resource) and, where the format takes a symbol package, to `symbolsPath`
+        Galaxy's collection publish, NuGet's package publish resource, npm's deploy of a tarball through `/files/`) and, where the format takes a symbol package, to `symbolsPath`
         (NuGet's symbol publish resource); the format decides both. The role `packages` serves them with every check of the client's
         publish, the shadowing probes of a first version among them (R-ARCH-001: the role `api` asks no upstream). The token is an
         ordinary personal access token: it is in the caller's list of tokens until it expires, its creation is the audit event
@@ -47346,7 +47359,7 @@ components:
     UploadToken:
       type: object
       required: [id, token, expiresAt, publishPath, symbolsPath]
-      description: The token of one upload from the screen (R-ANS-061, R-NUGET-006).
+      description: The token of one upload from the screen (R-ANS-061, R-NUGET-006, R-NPM-036).
       properties:
         id:
           type: string
@@ -47362,7 +47375,8 @@ components:
           description: |
             The client's publish route of the repository, relative to the server: `/api/ansible/{projectKey}/{repoKey}/v3/artifacts/collections/`
             (the archive's raw body, `POST`), `/api/nuget/{projectKey}/{repoKey}/v3/package` (the `.nupkg`'s raw body, `PUT`; the answer's
-            `Quader-Package` and `Quader-Version` name the version).
+            `Quader-Package` and `Quader-Version` name the version), `/files/{projectKey}/{repoKey}/` (npm: the tarball's raw body, `PUT` to
+            this address followed by the tarball's canonical path `<name>/-/<basename>-<version>.tgz`, R-NPM-036).
         symbolsPath:
           type: [string, "null"]
           description: The client's symbol publish route, `/api/nuget/{projectKey}/{repoKey}/v3/symbolpackage` (the `.snupkg`'s raw body, `PUT`, after the package); null for a format without symbol packages.

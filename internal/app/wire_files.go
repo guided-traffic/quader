@@ -147,6 +147,9 @@ func (a *App) registerFiles(r *httpserver.Router) {
 	if fa.standing != nil {
 		o.Credentials = fa.standing // a deploy's credential, authenticated again after its body (Q-AUTH-612)
 	}
+	if disp := part[formatHostArea](a.parts).disp; disp != nil {
+		o.Deploys = disp // a deploy that the repository's format publishes itself (formats/npm.md R-NPM-036)
+	}
 	h := rawfiles.New(o)
 	h.Register(r)
 	// The UI's content routes below /api/v1/ (R-API-025, Q-UI-106) are of the family api: the router drops them on a

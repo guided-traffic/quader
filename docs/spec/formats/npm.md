@@ -1,9 +1,10 @@
 # npm registry
 
 Status: built, except R-NPM-022 (trusted
-publishing), R-NPM-034 (the external dependency rewrite), R-NPM-035 (the recalculation of npm metadata), R-NPM-036 (a deploy of a
-tarball without the npm client), R-NPM-037 (search) and R-NPM-039 (the build-tool lookup); R-NPM-049 (the upstream catalogue and the
-delivery rules of a remote, [remote-curation.md](../remote-curation.md)) is built
+publishing), R-NPM-034 (the external dependency rewrite), R-NPM-035 (the recalculation of npm metadata), R-NPM-037 (search) and
+R-NPM-039 (the build-tool lookup); R-NPM-049 (the upstream catalogue and the delivery rules of a remote,
+[remote-curation.md](../remote-curation.md)) and R-NPM-036 (a deploy of a tarball without the npm client, through `/files/` and the
+screen's **Upload package**) are built
 
 This page specifies how Quader speaks the npm registry protocol for local, remote and virtual
 npm repositories: the endpoints below `/api/npm/<projectKey>/<repoKey>/`, how the npm format plug-in classifies
@@ -612,7 +613,8 @@ new name both succeed.
 
 Notes on the implementation (Q-NPM-20, Q-NPM-22, Q-NPM-24): the body is read by a scanner that does not assume the order of its members; outside the attachment data it
 may hold 768 KiB, a provenance bundle 256 KiB. The bundle is committed with the tarball in one transaction (Q-NPM-58), so a publish with a bundle raises `rev_seq` once. An upload to an npm
-repository through `/files/` is refused until R-NPM-036 exists. The answer of an acknowledged retry carries the current `rev`.
+repository through `/files/` is a publish of the tarball's `package.json` (R-NPM-036, Q-NPM-96), which runs steps 1 and 3 to 6 without the
+comparison with a request manifest. The answer of an acknowledged retry carries the current `rev`.
 
 Configuration (`quader.yaml`):
 
@@ -2015,17 +2017,27 @@ Acceptance criteria:
 ### R-NPM-036 · Deploy a tarball without the npm client
 Priority: **P1** · Covers: PKG-NPM-017, PKG-NPM-018, ART-006
 
-- From P1, `PUT /files/<projectKey>/<npm local>/<path>` with a `.tgz` body (also used by the UI deploy dialog)
-  is a publish: name and version come from the tarball's `package.json`, which is also the
-  manifest, and R-NPM-007 (without the manifest comparison), R-NPM-008 and R-NPM-016 apply. The
-  tag is `latest` unless the query parameter `distTag` names another. Until then `/files/` refuses
-  every deploy into an npm repository, file or folder, with `409` `conflict` naming the npm
-  protocol address, before the body is read, as [storage.md](../storage.md) R-STOR-007 describes
-  ([architecture.md](../architecture.md) Q-ARCH-223).
-- `<path>` MUST equal the canonical path derived from the tarball; otherwise 400 naming the
-  canonical path. This is PKG-NPM-018's path enforcement, always on.
-- Any other file type in an npm repository answers 400. Virtual repositories route to the
-  deployment target; remote repositories answer 405. Permission as publish.
+- `PUT /files/<projectKey>/<npm local>/<path>` with a `.tgz` body (also used by the screen's **Upload package**) is a publish: name and
+  version come from the tarball's `package.json`, which is also the manifest, and R-NPM-007 (without the manifest comparison),
+  R-NPM-008 and R-NPM-016 apply. The tag is `latest` unless the query parameter `distTag` names another. The files handler hands the
+  request to the format dispatcher, which decides it as a route of npm's (Q-NPM-96); the answers are those of the files API (R-STOR-007:
+  `201` with the item's description, `Location` and `ETag`, problem bodies), with npm's codes for npm's refusals.
+- The manifest is what npm publishes of that `package.json`: the normalization steps of R-NPM-007 applied, every `_`-prefixed key
+  dropped (no client ran), and the server's fields set as for every publish. `npm.publish.manifest_consistency` does not apply: there is
+  no second manifest.
+- `<path>` MUST equal the canonical path derived from the tarball; otherwise 400 `npm_deploy_path` naming the canonical path (member
+  `canonicalPath`). This is PKG-NPM-018's path enforcement, always on. A path that names a version of a package is decided as a publish
+  of that package before the body is read (`deploy` on the package document and the ownership question of R-AUTHZ-018).
+- Any other file type, and a folder, in an npm repository answers 400 `npm_deploy_path` before the body is read. Virtual repositories
+  route to the deployment target; remote repositories answer 405. Permission as publish.
+- The latest guard applies as for `npm publish`: the deploy is a publish (Q-NPM-60), and its `201` carries the guard's `npm-notice`.
+  A deploy of the same bytes by the same principal within `npm.publish.retry_window`, under the same tag, is the acknowledged retry of
+  R-NPM-007 step 4 and answers `200` with its `npm-notice`; any other deploy of a stored version answers 409 `npm_version_exists`.
+- `Repr-Digest` is checked as on every deploy; properties come with the header `Quader-Properties`, and matrix parameters answer 400.
+- The UI's content route (`PUT …/content/{path}`, role `api`) publishes nothing: it answers 409 naming the npm protocol and `/files/`,
+  because a publish asks the upstreams of the shadowing check, which the role `api` does not (R-ARCH-001). The screen uploads with the
+  token of `createUploadToken`, whose `publishPath` for npm is the repository's `/files/` address
+  ([api-and-ui.md](../api-and-ui.md) Q-UI-1879).
 
 Acceptance criteria:
 
@@ -3858,12 +3870,14 @@ publish limits (100,000 entries, 2 GiB unpacked).
 | (b) Refuse them | `OnCommit` of an upload without the publish's payload is 400 `npm_bad_publish` until the raw deploy of R-NPM-036 is built | R-NPM-008 holds without exception | `/files/` cannot add to an npm repository |
 | (c) Inspect with the publish limits | One limit set | One set | Fails the kit's crafted inputs, and a caller of `Inspect` gets 2 GiB |
 
-**Choice:** (b), and `Inspect` uses the limits of the inspection (`untrusted`, tightened by the descriptor: 1 MiB `package.json`, depth 64, ratio 100:1) and answers 422
+**Choice:** (b), revisited with R-NPM-036 (Q-NPM-96): a tarball deployed through `/files/` is a publish and reaches `OnCommit` with the
+publish's payload; (b) holds for every other road. `Inspect` uses the limits of the inspection (`untrusted`, tightened by the descriptor: 1 MiB `package.json`, depth 64, ratio 100:1) and answers 422
 `content_refused` where the publish answers 400 `npm_bad_publish` and 413 where a bound is crossed. A publish validates with `npm.publish.*`, which are the format's own.
 
 **Rationale:** R-NPM-007 states 400 for a malformed or ambiguous archive, so the publish keeps it; `Inspect` is the contract's path for content that is not a publish, which the kit
-holds to 413 or 422. The development agent would revisit (b) with R-NPM-036. Since [architecture.md](../architecture.md) Q-ARCH-223 the generic layer refuses a deploy through
-`/files/`, file or folder, with `409` before the body is read; the refusal of `OnCommit` stays for any other road that commits an upload without a publish.
+holds to 413 or 422. Since [architecture.md](../architecture.md) Q-ARCH-223 the generic layer refuses a deploy through
+`/files/`, file or folder, with `409` before the body is read, except the deploy of a tarball that R-NPM-036 hands to the format; the
+refusal of `OnCommit` stays for any other road that commits an upload without a publish.
 
 **Applied in the spec:** R-NPM-007 (a note after the processing steps), R-NPM-036. Code: `internal/formats/npm/{hooks.go,publish.go,format.go}`.
 
@@ -5472,6 +5486,39 @@ with `npm deprecate` (R-NPM-018, P1).
 **Choice:** (a), then (b) on 2026-11-28: the protocol write calls the same store write (`Store.SetDeprecated`) per changed version, in one
 transaction with one revision.
 **Applied in the spec:** R-NPM-018, [api-and-ui.md](../api-and-ui.md) R-API-085.
+
+### Q-NPM-96 · A tarball deployed through `/files/` is a publish the format runs, answered as the files API answers
+
+Status: **Decided by the development agent** on 2026-12-10 — selected from the options below; it stands until the owner objects.
+
+Context: R-NPM-036 makes a `.tgz` put through `/files/` a publish with every rule of R-NPM-007, R-NPM-008 and R-NPM-016. The files service
+is a domain package below the formats and has no `formats.Request`; npm's publish code (the tarball pass, the immutability and its
+acknowledged retry, the shadowing check, the commit whose hook stores the version) runs on one, through the Host.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The files handler hands the PUT to the format dispatcher, which decides it as a route of npm's (kind Upload, action `deploy`, a local repository's) and calls the format's `RawDeploy`; the publish code is shared with `PUT {name}` and the answer is written by the files handler (chosen) | `formats.RawDeployer`, `dispatch.ServeDeploy` ([decisions.md](../../decisions.md) ADR-337) | One validator: the publish's own code from the spool on; the coarse check, the read-only mode, a virtual repository's deployment target and a remote's 405 are the dispatcher's as for every route | A contract addition |
+| (b) The files service reads the tarball itself through its seam (`files.Formats`) | A method beside `RawDeploy` | No contract change | A second validator and a second commit path, without the Host's gates, signing or shadowing check |
+| (c) Store the upload as a raw item and let a job turn it into a version | — | The files path unchanged | A window in which a tarball no document lists sits at a version's path, the gap R-NPM-008 and Q-NPM-24 close |
+
+**Choice:** (a). What the deploy is besides the publish, decided with it:
+- the manifest is the tarball's `package.json` normalized by R-NPM-007's steps, without `_`-prefixed keys; the dist-tag is `distTag` or
+  `latest`, and the latest guard holds as for a publish, its `npm-notice` on the answer;
+- a path that is not the canonical one answers 400 `npm_deploy_path` (a new code), naming the canonical path once the tarball was read; a
+  path that cannot be a tarball's answers it before the body; a path that names a package's version is decided before the body as a
+  publish of that package;
+- the answer is the files API's: `201` and the item's description, `200` for the acknowledged retry, problem bodies with npm's codes;
+  `Repr-Digest` is checked by the spool; matrix properties answer 400, the header `Quader-Properties` is read as on npm's own routes;
+- the UI's content route keeps refusing with `409`, because the role `api` makes no shadowing probes; the screen sends the tarball to
+  `/files/` with the upload token of every screen upload.
+
+**Rationale:** the brief of R-NPM-036 is "the publish's checks, not a second validator", and only (a) gives the deploy the publish's code
+from the spool to the commit. The development agent would revisit it if a second format takes deploys through `/files/` in a shape the
+route of (a) cannot hold.
+
+**Applied in the spec:** R-NPM-036, R-NPM-007 (the note after the processing steps), Q-NPM-24, [storage.md](../storage.md) R-STOR-007,
+[architecture.md](../architecture.md) Q-ARCH-223, R-ARCH-008. Code: `internal/formats/npm/{deploy.go,publish.go}`,
+`internal/formats/npm/publish/request.go` (`FromTarball`), `internal/api/dispatch/files.go`, `internal/api/rawfiles/handler.go`.
 
 ## What this does not cover
 

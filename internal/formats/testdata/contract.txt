@@ -45,6 +45,7 @@ formats.Capabilities: field ImageScanned ImageScanned
 formats.Capabilities: field ItemsRestorer ItemsRestorer
 formats.Capabilities: field NameSpeller NameSpeller
 formats.Capabilities: field NameSpellingRewriter NameSpellingRewriter
+formats.Capabilities: field RawDeployer RawDeployer
 formats.Capabilities: field Remote RemoteCaps
 formats.Capabilities: field RemovalLocker RemovalLocker
 formats.Capabilities: field ScreenPublisher ScreenPublisher
@@ -116,6 +117,9 @@ formats.CredentialExchanger: method ReadExchange(context.Context, RemoteContext,
 formats.Currency: type uint8
 formats.DataPorts: method FormatData(ID) any
 formats.DependencyRanges: method RangeHolds(string, string) RangeVerdict
+formats.Deployed: field Created bool
+formats.Deployed: field Header http.Header
+formats.Deployed: field Path string
 formats.Deprecation: field Alternate *DeprecationAlternate
 formats.Deprecation: field Message string
 formats.Deprecation: field Package bool
@@ -415,6 +419,7 @@ formats.RangeVerdict: method String() string
 formats.RangeVerdict: type uint8
 formats.RankedVersion: field ID VersionID
 formats.RankedVersion: field Rank int
+formats.RawDeployer: method RawDeploy(context.Context, *Request, Digests) (Deployed, error)
 formats.ReadScope: method CompileRows(qname.Repo) (rowfilter.Repo, bool)
 formats.ReadScope: method MayRead(qname.Repo, string, string) bool
 formats.ReadScope: method Shape(qname.Repo) ReadShape

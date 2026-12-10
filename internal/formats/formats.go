@@ -377,6 +377,9 @@ type Capabilities struct {
 	// ScreenPublisher names the client's publish routes an upload on the screen sends a package to (R-ANS-061, R-NUGET-006); nil for
 	// a format whose packages are not uploaded on the screen.
 	ScreenPublisher ScreenPublisher
+	// RawDeployer turns a deploy through /files/ into the format's own publish (formats/npm.md R-NPM-036); nil for a format whose
+	// repositories take nothing through /files/ (Q-ARCH-223).
+	RawDeployer RawDeployer
 	// ViewRanker ranks what the format's package search finds (R-ANS-057, ADR-287); nil for a format whose matches all rank 0.
 	ViewRanker ViewRanker
 	// SignatureCoverage answers which signed documents name a stored file (signatures.md R-SIG-030); nil for a format whose signatures
@@ -441,6 +444,9 @@ func CapabilitiesOf(f Format) Capabilities {
 	}
 	if sp, ok := f.(ScreenPublisher); ok {
 		c.ScreenPublisher = sp
+	}
+	if rd, ok := f.(RawDeployer); ok {
+		c.RawDeployer = rd
 	}
 	if rk, ok := f.(ViewRanker); ok {
 		c.ViewRanker = rk

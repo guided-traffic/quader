@@ -133,14 +133,60 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 			return manifest.CheckConsistency(req.Manifest, res.Manifest, res.Facts)
 		}
 	}
-	if err := rq.Host.Authorize(ctx, rq, tarballTarget(n, version, formats.ActionDeploy)); err != nil {
+	out, err := f.publishVersion(ctx, rq, rep, st, req, res, tarSpool, sigSpool)
+	if err != nil {
 		return err
+	}
+	return writePublishOutcome(w, rq, req, out)
+}
+
+// published is what a publish did: the package and the revision it left, the latest tag after it and whether the latest guard held
+// it (R-NPM-016), or, for the retry of a publish whose answer was lost, the time the version was published at (R-NPM-007 step 4).
+type published struct {
+	pkg    formats.PackageID
+	rev    formats.RevSeq
+	latest string
+	kept   bool
+	// retried says that the request was acknowledged as the retry of the publish that stored the version; nothing changed.
+	retried     bool
+	publishedAt time.Time
+}
+
+// notice is the npm-notice of the answer, "" for none: the acknowledged retry's, or the latest guard's (R-NPM-007 step 4, R-NPM-016).
+func (p published) notice(req *publish.Request) string {
+	switch {
+	case p.retried:
+		return fmt.Sprintf(retryAcknowledgedNotice, req.Name, req.Version.Canonical(), p.publishedAt.UTC().Format(time.RFC3339))
+	case p.kept:
+		return fmt.Sprintf(latestKeptNotice, p.latest)
+	}
+	return ""
+}
+
+// writePublishOutcome answers PUT {name}: 201 with the body npm ignores, and the npm-notice of the outcome.
+func writePublishOutcome(w http.ResponseWriter, rq *formats.Request, req *publish.Request, out published) error {
+	if n := out.notice(req); n != "" {
+		w.Header().Set("npm-notice", n)
+	}
+	return writePublished(w, req.Name.String(), Rev(rq.RepoRef().ID, out.pkg, out.rev))
+}
+
+// publishVersion is the part of a publish that follows the checks of what was sent (R-NPM-007 steps 3 to 5), the same for PUT {name}
+// and for the deploy of a tarball through /files/ (R-NPM-036): the write of the tarball's and the bundle's paths decided, the
+// immutability rule and the acknowledged retry of step 4, the shadowing check, and the commit, whose hook stores the version with its
+// tag under the package row lock. req is the publish that passed the checks, res the tarball's pass.
+func (f *Format) publishVersion(ctx context.Context, rq *formats.Request, rep *replica, st Store, req *publish.Request, res *tarball.Result,
+	tarSpool, sigSpool formats.Spooled,
+) (published, error) {
+	n, version := req.Name, req.Version.Canonical()
+	if err := rq.Host.Authorize(ctx, rq, tarballTarget(n, version, formats.ActionDeploy)); err != nil {
+		return published{}, err
 	}
 	// The provenance bundle is a file of its own, decided on its own path: a publish
 	// that would store a bundle the caller may not write is refused whole (Q-NPM-83).
 	if sigSpool != nil {
 		if err := rq.Host.Authorize(ctx, rq, sigstoreTarget(n, version, formats.ActionDeploy)); err != nil {
-			return err
+			return published{}, err
 		}
 	}
 
@@ -149,14 +195,14 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 	repo := rq.RepoRef()
 	facts, err := st.VersionFacts(ctx, repo.ID, n.String(), version)
 	if err != nil {
-		return err
+		return published{}, err
 	}
-	if done, err := f.versionTaken(ctx, rq, w, rep, st, req, facts, integrity, sigSpool); done || err != nil {
-		return err
+	if out, done, err := f.versionTaken(ctx, rq, rep, st, req, facts, integrity, sigSpool); done || err != nil {
+		return out, err
 	}
 	shadow, shadowSkipped, err := f.shadowCheck(ctx, rq, n.String())
 	if err != nil {
-		return err
+		return published{}, err
 	}
 
 	insp := &formats.Inspection{
@@ -164,7 +210,7 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 		Properties: map[string]string{"npm.name": n.String(), "npm.version": version},
 	}
 	pc := &publishCommit{
-		name: n, version: version, tag: req.Tag, res: res, principal: rq.Subject.ID, audit: audit,
+		name: n, version: version, tag: req.Tag, res: res, principal: rq.Subject.ID, audit: auditOf(rq),
 		installScript: manifest.HasInstallScript(res.Manifest, res.Facts), shadowing: shadow, shadowSkipped: shadowSkipped,
 		latestGuard: settingsOf(rq.Repo.Config).LatestGuard,
 	}
@@ -186,26 +232,22 @@ func (f *Format) handlePublish(ctx context.Context, rq *formats.Request, w http.
 	}
 	committed, err := rq.Host.Ingest().Commit(ctx, rq, tarSpool, commit)
 	if err != nil {
-		return f.commitError(ctx, rq, w, rep, st, req, err, integrity, sigSpool)
+		return f.commitError(ctx, rq, rep, st, req, err, integrity, sigSpool)
 	}
 	if committed.Identical {
 		// The item was there already with these bytes: a publish that committed on
 		// another replica meanwhile. The hook did not run here.
 		facts, err := st.VersionFacts(ctx, repo.ID, n.String(), version)
 		if err != nil {
-			return err
+			return published{}, err
 		}
-		_, err = f.versionTakenAfterCommit(ctx, rq, w, rep, st, req, facts, integrity, sigSpool)
-		return err
+		return f.versionTakenAfterCommit(ctx, rq, rep, st, req, facts, integrity, sigSpool)
 	}
 	rev := pc.rev
 	if sigSpool != nil {
 		rev = sc.rev
 	}
-	if pc.kept {
-		w.Header().Set("npm-notice", fmt.Sprintf(latestKeptNotice, pc.latest))
-	}
-	return writePublished(w, n.String(), Rev(repo.ID, pc.pkg, rev))
+	return published{pkg: pc.pkg, rev: rev, latest: pc.latest, kept: pc.kept}, nil
 }
 
 // spoolError reports a spool that grew past its limit as the 413 of npm.
@@ -277,40 +319,41 @@ func (f *Format) Inspect(ctx context.Context, in formats.InspectInput) (*formats
 
 // versionTaken applies the immutability rule and the acknowledged retry of
 // R-NPM-007 step 4 and R-NPM-008 to the facts read before the commit. It returns
-// done when it answered the request.
-func (f *Format) versionTaken(ctx context.Context, rq *formats.Request, w http.ResponseWriter, rep *replica, st Store,
+// done when the version is taken: the outcome of an acknowledged retry, or the refusal.
+func (f *Format) versionTaken(ctx context.Context, rq *formats.Request, rep *replica, st Store,
 	req *publish.Request, facts rows.VersionFacts, integrity string, sig formats.Spooled,
-) (bool, error) {
+) (published, bool, error) {
 	switch {
 	case facts.Tombstoned:
-		return false, errs.E(errs.Conflict, errs.CodeNPMVersionUnpublished,
+		return published{}, true, errs.E(errs.Conflict, errs.CodeNPMVersionUnpublished,
 			req.Name.String()+"@"+req.Version.Canonical()+" was unpublished and is never accepted again; publish a new version.")
 	case !facts.Live:
-		return false, nil
+		return published{}, false, nil
 	}
-	return f.versionTakenAfterCommit(ctx, rq, w, rep, st, req, facts, integrity, sig)
+	out, err := f.versionTakenAfterCommit(ctx, rq, rep, st, req, facts, integrity, sig)
+	return out, true, err
 }
 
 // versionTakenAfterCommit decides a request whose version is live: it is the retry
 // of a publish whose answer was lost, and is acknowledged, or it is a second
 // publish and answers 409 npm_version_exists.
-func (f *Format) versionTakenAfterCommit(ctx context.Context, rq *formats.Request, w http.ResponseWriter, rep *replica, st Store,
+func (f *Format) versionTakenAfterCommit(ctx context.Context, rq *formats.Request, rep *replica, st Store,
 	req *publish.Request, facts rows.VersionFacts, integrity string, sig formats.Spooled,
-) (bool, error) {
+) (published, error) {
 	n, version := req.Name, req.Version.Canonical()
 	switch {
 	case facts.Tombstoned:
-		return false, errs.E(errs.Conflict, errs.CodeNPMVersionUnpublished,
+		return published{}, errs.E(errs.Conflict, errs.CodeNPMVersionUnpublished,
 			n.String()+"@"+version+" was unpublished and is never accepted again; publish a new version.")
 	case !facts.Live:
-		return false, errs.E(errs.Conflict, errs.CodeNPMVersionExists, n.String()+"@"+version+" could not be published; read it again and retry.")
+		return published{}, errs.E(errs.Conflict, errs.CodeNPMVersionExists, n.String()+"@"+version+" could not be published; read it again and retry.")
 	}
 	ok, err := f.isRetry(ctx, rq, rep, req, facts, integrity, sig)
 	if err != nil {
-		return false, err
+		return published{}, err
 	}
 	if !ok {
-		return false, errs.E(errs.Conflict, errs.CodeNPMVersionExists,
+		return published{}, errs.E(errs.Conflict, errs.CodeNPMVersionExists,
 			n.String()+"@"+version+" is published already; a version is never accepted again with other bytes.")
 	}
 	audit := auditOf(rq)
@@ -318,18 +361,17 @@ func (f *Format) versionTakenAfterCommit(ctx context.Context, rq *formats.Reques
 		return st.RecordRetry(ctx, tx, rows.RetryInput{Name: n.String(), Version: version, Integrity: integrity, Tag: req.Tag, Audit: audit})
 	})
 	if err != nil {
-		return false, err
+		return published{}, err
 	}
 	rep.met.retryAcknowledged(rq.Repo.Name.String())
 	row, found, err := rq.Host.Packages().Package(ctx, rq.RepoRef(), n.String())
 	if err != nil {
-		return false, err
+		return published{}, err
 	}
 	if !found {
-		return false, errs.E(errs.Internal, errs.CodeInternal, "The package row of a published version is missing.")
+		return published{}, errs.E(errs.Internal, errs.CodeInternal, "The package row of a published version is missing.")
 	}
-	w.Header().Set("npm-notice", fmt.Sprintf(retryAcknowledgedNotice, n, version, facts.PublishedAt.UTC().Format(time.RFC3339)))
-	return true, writePublished(w, n.String(), Rev(rq.RepoRef().ID, row.Ref.ID, row.Ref.RevSeq))
+	return published{pkg: row.Ref.ID, rev: row.Ref.RevSeq, retried: true, publishedAt: facts.PublishedAt}, nil
 }
 
 // isRetry reports whether the request is the retry of the publish that created the
@@ -361,17 +403,16 @@ func (f *Format) isRetry(ctx context.Context, rq *formats.Request, rep *replica,
 // commitError decides what a failed commit means. A path that took other content
 // meanwhile answers 403 from the item store, which for a version number is the
 // immutability rule's 409.
-func (f *Format) commitError(ctx context.Context, rq *formats.Request, w http.ResponseWriter, rep *replica, st Store,
+func (f *Format) commitError(ctx context.Context, rq *formats.Request, rep *replica, st Store,
 	req *publish.Request, err error, integrity string, sig formats.Spooled,
-) error {
+) (published, error) {
 	if e, ok := errs.As(err); ok && e.Kind == errs.Forbidden && e.Code == errs.CodeForbidden {
 		facts, ferr := st.VersionFacts(ctx, rq.RepoRef().ID, req.Name.String(), req.Version.Canonical())
 		if ferr == nil && (facts.Live || facts.Tombstoned) {
-			_, verr := f.versionTakenAfterCommit(ctx, rq, w, rep, st, req, facts, integrity, sig)
-			return verr
+			return f.versionTakenAfterCommit(ctx, rq, rep, st, req, facts, integrity, sig)
 		}
 	}
-	return err
+	return published{}, err
 }
 
 // shadowCheck is step 6 of the flow: the first publish of a name that a remote

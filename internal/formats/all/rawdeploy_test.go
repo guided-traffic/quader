@@ -17,7 +17,9 @@ import (
 // registered format: /files/ deploys only into a repository whose format has /files/ as its protocol (the generic format), and a
 // deploy into any other format's repository is refused with 409 conflict, whose detail names the format's protocol address. The
 // files service asks the seam before it reads the body, for a file and for a folder alike (internal/files, the test of the same
-// requirement), so the refusal is the whole answer. A format added to Quader is held to the rule here without a test of its own.
+// requirement), so the refusal is the whole answer. A format added to Quader is held to the rule here without a test of its own. npm
+// takes a package tarball through /files/ as its own publish (formats.RawDeployer, R-NPM-036): the files handler hands that deploy to
+// the dispatcher before the service is asked, so the seam's refusal stands for npm on the UI's content route and names /files/ besides.
 func TestR_STOR_007_NoFormatWithAProtocolOfItsOwnTakesARawDeploy(t *testing.T) {
 	seam := formathost.NewFilesSeam(func() (formats.Host, error) { return nil, nil }, formathost.Deps{})
 	var takes, refuses []string

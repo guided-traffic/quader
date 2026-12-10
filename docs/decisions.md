@@ -3976,6 +3976,37 @@ declared by the format.
 
 **Spec:** [storage.md](spec/storage.md) R-STOR-010, Q-STOR-640, Q-STOR-643; [architecture.md](spec/architecture.md) R-ARCH-010 (check 26).
 
+### ADR-337 · The format contract gains the deploy through /files/ that a format publishes itself
+
+**Status:** Decided by the development agent on 2026-12-10 in building R-NPM-036
+([Q-NPM-96](spec/formats/npm.md#q-npm-96--a-tarball-deployed-through-files-is-a-publish-the-format-runs-answered-as-the-files-api-answers)).
+It adds to the frozen format contract and keeps `ContractVersion` 21.
+
+**Context.** R-NPM-036 makes a `.tgz` put through `/files/` into an npm repository a publish with every check of `npm publish`. The files
+service is a domain package below the formats; npm's publish code runs on a `formats.Request` through the Host. Q-ARCH-223 had refused
+every deploy into a format with a protocol of its own and named R-NPM-036 as the case that needs a fact of its own.
+
+**Decision.**
+- `formats.RawDeployer` (`RawDeploy(ctx, rq, declared Digests) (Deployed, error)`) is an optional interface of a `Format`, found by
+  `CapabilitiesOf` (`Capabilities.RawDeployer`); `formats.Deployed` names the stored file's path, whether it was created, and the headers
+  the format adds. npm has it.
+- The files handler hands a `PUT` of `/files/` into a repository of such a format to the dispatcher (`ServeDeploy`), which serves it as a
+  route of the format (kind Upload, action `deploy`, a local repository's: the Bastion marking, the coarse check, the read-only mode, the
+  lifecycle, a virtual repository's deployment target, a remote's 405) with errors in the files API's problem shape, and the files handler
+  writes the answer of what was stored. The files service's seam keeps refusing such a deploy (`409`), which leaves the UI's content route.
+- A `ScreenPublisher` that is a `RawDeployer` names its routes relative to the repository's `/files/` address; `createUploadToken`
+  answers that address.
+
+**Consequences.** An addition: no format changes code. A format whose client deploys files by path (Maven) can take them as its own
+publish with one method instead of a second validator in the generic layer.
+
+**Alternatives considered.** A method of the files seam that reads the tarball in the generic layer: a second validator and commit path
+without the Host's gates, signing and shadowing check. Storing a raw item that a job turns into a version: a window in which a tarball no
+document lists sits at a version's path.
+
+**Spec:** [formats/npm.md](spec/formats/npm.md) R-NPM-036, Q-NPM-96; [architecture.md](spec/architecture.md) R-ARCH-008, Q-ARCH-223;
+[storage.md](spec/storage.md) R-STOR-007.
+
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
 **Status:** Decided by the owner's words of 2026-11-26 ("Wir brauchen eine Art Scan-Controller, der die Reihenfolge und Abfolge der

@@ -285,20 +285,28 @@ const rawProtocol = "/files/{project}/{key}/"
 // format has /files/ as its protocol. A format with a protocol of its own builds
 // its documents from what that protocol receives, so a raw file or folder beside
 // them would be content no document lists, or a path that blocks the protocol's
-// next write; /files/ takes nothing into its repositories (R-STOR-007, R-API-025,
-// Q-ARCH-223). A format this replica does not know takes nothing either.
+// next write; the files service takes nothing into its repositories (R-STOR-007,
+// R-API-025, Q-ARCH-223). A format that publishes a file deployed through /files/
+// itself (formats.RawDeployer, formats/npm.md R-NPM-036) gets that deploy from the
+// files handler before the service is asked; the service is then reached only by
+// the UI's content routes, and the refusal names both ways in. A format this
+// replica does not know takes nothing either.
 func (s *FilesSeam) RawDeploy(repo repository.Repository) error {
 	f, ok := s.d.lookup(repo.Format)
 	if ok && f.Descriptor().ProtocolBasePath == rawProtocol {
 		return nil
 	}
-	way := "the protocol of its format " + repo.Format
+	way, here := "the protocol of its format "+repo.Format, "/files/ does not deploy into it"
 	if ok {
 		d := f.Descriptor()
 		way = "the " + d.DisplayName + " protocol under " + qname.ProtocolBase(d.ProtocolBasePath, repo.Name)
+		if formats.CapabilitiesFor(d.ID).RawDeployer != nil {
+			way += " and a package's deploy under /files/" + repo.Name.String() + "/"
+			here = "this route does not deploy into it"
+		}
 	}
 	return errs.E(errs.Conflict, errs.CodeConflict,
-		"The repository "+repo.Name.String()+" takes content only through "+way+"; /files/ does not deploy into it.")
+		"The repository "+repo.Name.String()+" takes content only through "+way+"; "+here+".")
 }
 
 // ChecksumSidecars implements [files.Formats]: the catalogue fact of the repository's format (storage.md R-STOR-010); a format this

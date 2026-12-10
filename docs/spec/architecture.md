@@ -2051,6 +2051,7 @@ type Capabilities struct {
 	ViewSizer     ViewSizer            // nil for a format whose versions are the sum of their files (ADR-177)
 	ViewEmbedder  ViewEmbedder         // nil for a format whose packages embed no file the screens show (formats/nuget.md R-NUGET-038, ADR-293)
 	ScreenPublisher ScreenPublisher    // nil for a format whose packages are not uploaded on the screen (formats/nuget.md R-NUGET-006, ADR-293)
+	RawDeployer   RawDeployer          // nil for a format whose repositories take nothing through /files/ (formats/npm.md R-NPM-036, ADR-337)
 	ViewRanker    ViewRanker           // nil for a format whose package search ranks every match 0 (formats/ansible.md R-ANS-057, ADR-287)
 	SourceSpeller SourceSpeller        // nil for a format whose items have one spelling (Q-OCI-129)
 	NameSpeller   NameSpeller          // nil for a format whose package names have one spelling (formats/oci.md Q-OCI-279, ADR-327)
@@ -2118,6 +2119,24 @@ type ViewEmbedder interface {
 // createUploadToken answers them with the browser's short-lived token (ADR-293).
 type ScreenPublisher interface {
 	ScreenPublish() (pkg, symbols string)
+}
+
+// RawDeployer is the optional interface of a Format whose repositories take a file through /files/ and turn it into the format's own
+// publish (formats/npm.md R-NPM-036: a package tarball at its canonical path). The files handler hands a PUT into such a repository to
+// the dispatcher, which decides and prepares it as a request of the format's own routes (kind Upload, action deploy, a local
+// repository's; a virtual repository's deployment target, a remote one's 405) and answers in the files API's shape. RawDeploy publishes
+// the body, with declared the digests of Repr-Digest, and returns what it stored; it writes no response. A ScreenPublisher that is
+// also a RawDeployer names its routes relative to the repository's /files/ address (ADR-337).
+type RawDeployer interface {
+	RawDeploy(ctx context.Context, rq *Request, declared Digests) (Deployed, error)
+}
+
+// Deployed is what a RawDeployer stored: the file's canonical path in the repository the request wrote to, whether the deploy created
+// it (false for a retry acknowledged as the publish that stored it), and the headers the format adds to the answer (npm-notice).
+type Deployed struct {
+	Path    string
+	Created bool
+	Header  http.Header
 }
 
 // ViewSize is the size of a version as a ViewSizer reports it (R-API-080, ADR-205).
@@ -2823,7 +2842,7 @@ R-ARCH-025 says which changes keep the version (Q-ARCH-280).
 **Optional behaviour.** `Format` holds what every format answers. A behaviour that only some formats have, or that
 the core cannot call yet, is an optional interface of this package, found by `CapabilitiesOf` when the format registers
 and recorded in the registry (`CapabilitiesFor`); the core never asks the format value (the architecture test allows
-that assertion in `CapabilitiesOf` alone). Today there are twenty-one: `ItemsRestorer`, `RemovalLocker`, `ServeFactsKeyer` (`Capabilities.ServeFacts`, Q-ARCH-291), `ViewSizer` (`Capabilities.ViewSizer`, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)), `ViewEmbedder` (`Capabilities.ViewEmbedder` with the names `EmbeddedIcon` and `EmbeddedLicense`, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens)), `ScreenPublisher` (`Capabilities.ScreenPublisher`, the same ADR), `VersionLiner` (`Capabilities.VersionLine`, with the problem text
+that assertion in `CapabilitiesOf` alone). Today there are twenty-two: `ItemsRestorer`, `RemovalLocker`, `ServeFactsKeyer` (`Capabilities.ServeFacts`, Q-ARCH-291), `ViewSizer` (`Capabilities.ViewSizer`, [ADR-177](../decisions.md#adr-177--the-format-contract-gains-the-optional-viewsizer-for-the-size-of-a-version-that-is-not-the-sum-of-its-files)), `ViewEmbedder` (`Capabilities.ViewEmbedder` with the names `EmbeddedIcon` and `EmbeddedLicense`, [ADR-293](../decisions.md#adr-293--the-format-contract-gains-the-kind-of-an-install-template-and-the-reader-of-the-files-a-package-embeds-for-the-screens)), `ScreenPublisher` (`Capabilities.ScreenPublisher`, the same ADR), `RawDeployer` (`Capabilities.RawDeployer`, with `Deployed`, [ADR-337](../decisions.md#adr-337--the-format-contract-gains-the-deploy-through-files-that-a-format-publishes-itself)), `VersionLiner` (`Capabilities.VersionLine`, with the problem text
 `NoVersionLine`) and `CleanupProtector` (`Capabilities.CleanupProtector`, with `Protection` and its kinds `ProtectedDistTag` and
 `ProtectedSuiteNewest`; both [ADR-331](../decisions.md#adr-331--the-format-contract-gains-the-version-line-and-the-protections-of-the-cleanup-rules)), `DependencyRanges` (`Capabilities.DependencyRanges`, with `RangeVerdict` and its values `RangeHolds`, `RangeOutside` and `RangeUnknown`, [ADR-333](../decisions.md#adr-333--the-format-contract-gains-how-a-formats-client-reads-a-dependencys-range)) and `ViewRanker` (`Capabilities.ViewRanker`, [ADR-287](../decisions.md#adr-287--the-format-contract-gains-the-ranked-package-search-the-namespaces-of-a-formats-names-and-what-an-upstream-tells-beside-a-package)) on the format, `Discoverer`,
 `FillInspector` with `FillStreamer` (`RemoteCaps.FillStreams`, Q-ARCH-267), `MirrorLister`, `Authenticator`, `Revalidator`, `FactsGate`, `DigestAddressed` (`RemoteCaps.Digests`,
@@ -8888,8 +8907,10 @@ it."). A format this replica does not know takes nothing.
 
 **Rationale:** a format with a protocol of its own builds its documents from what that protocol receives; a raw file or folder
 beside them is content no document lists, or a path that blocks the protocol's next write. Deciding it before the body costs
-nothing and closes both. The development agent would revisit this with R-NPM-036, which turns a raw `.tgz` into a publish and
-then needs a descriptor fact ("takes raw deploys") instead of the protocol path.
+nothing and closes both. Revisited with R-NPM-036 on 2026-12-10 ([formats/npm.md](formats/npm.md) Q-NPM-96): the fact is the
+optional interface `formats.RawDeployer` (ADR-337), not a descriptor fact. The files handler hands a PUT into a repository of such a
+format to the dispatcher before the files service is asked, so the rule above holds for every other format and, for npm, on the UI's
+content route alone.
 
 **Applied in the spec:** [storage.md](storage.md) R-STOR-007, [api-and-ui.md](api-and-ui.md) R-API-025 (by reference),
 [formats/npm.md](formats/npm.md) R-NPM-036. Code: `internal/files/{formats.go,deploy.go}`, `internal/formathost/hooks.go`

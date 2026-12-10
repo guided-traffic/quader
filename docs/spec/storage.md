@@ -837,14 +837,16 @@ Response sketch:
 }
 ```
 
-Format repositories accept raw deploys only where the format plug-in allows them (an npm
-repository accepts tarballs only through `npm publish`); the plug-in answers `409` with a
-reason otherwise. In this build a format accepts them exactly when its protocol is `/files/`
-itself (the generic format): a deploy of a file or of a folder into a repository of any other
-format answers `409` `conflict`, naming the format's protocol address, after the decision and
-before the body is read, so no body is spooled and no `100 Continue` is sent
-([architecture.md](architecture.md) Q-ARCH-223). A folder is refused as a file is: an empty folder
-at a path the format writes (a version's tarball path) would block its next write there.
+Format repositories accept raw deploys only where the format plug-in allows them; the plug-in
+answers `409` with a reason otherwise. In this build a format accepts them when its protocol is
+`/files/` itself (the generic format), or when it publishes the deployed file itself
+(`formats.RawDeployer`): an npm repository takes a package tarball at its canonical path as a
+publish ([formats/npm.md](formats/npm.md) R-NPM-036, Q-NPM-96), with the publish's checks and npm's
+codes in a problem body. A deploy of a file or of a folder into a repository of any other format
+answers `409` `conflict`, naming the format's protocol address, after the decision and before the
+body is read, so no body is spooled and no `100 Continue` is sent ([architecture.md](architecture.md)
+Q-ARCH-223). A folder is refused as a file is: an empty folder at a path the format writes (a
+version's tarball path) would block its next write there.
 
 Acceptance criteria:
 

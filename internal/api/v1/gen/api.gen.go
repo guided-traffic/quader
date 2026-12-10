@@ -25512,7 +25512,7 @@ type TokenSuggestions struct {
 	More bool `json:"more"`
 }
 
-// UploadToken The token of one upload from the screen (R-ANS-061, R-NUGET-006).
+// UploadToken The token of one upload from the screen (R-ANS-061, R-NUGET-006, R-NPM-036).
 type UploadToken struct {
 	ExpiresAt time.Time `json:"expiresAt"`
 
@@ -25521,7 +25521,8 @@ type UploadToken struct {
 
 	// PublishPath The client's publish route of the repository, relative to the server: `/api/ansible/{projectKey}/{repoKey}/v3/artifacts/collections/`
 	// (the archive's raw body, `POST`), `/api/nuget/{projectKey}/{repoKey}/v3/package` (the `.nupkg`'s raw body, `PUT`; the answer's
-	// `Quader-Package` and `Quader-Version` name the version).
+	// `Quader-Package` and `Quader-Version` name the version), `/files/{projectKey}/{repoKey}/` (npm: the tarball's raw body, `PUT` to
+	// this address followed by the tarball's canonical path `<name>/-/<basename>-<version>.tgz`, R-NPM-036).
 	PublishPath string `json:"publishPath"`
 
 	// SymbolsPath The client's symbol publish route, `/api/nuget/{projectKey}/{repoKey}/v3/symbolpackage` (the `.snupkg`'s raw body, `PUT`, after the package); null for a format without symbol packages.

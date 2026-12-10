@@ -64,7 +64,7 @@ func (e *Envelope) Request(pathName string, lim manifest.Limits) (*Request, erro
 	for k, v := range e.Versions {
 		key, raw = k, v
 	}
-	v, err := parseVersion(key)
+	v, err := parseVersion(key, "the version of the publish request")
 	if err != nil {
 		return nil, err
 	}
@@ -98,19 +98,57 @@ func (e *Envelope) Request(pathName string, lim manifest.Limits) (*Request, erro
 	return r, nil
 }
 
-// parseVersion applies the version check of R-NPM-007 step 3: the version after
-// semver.Clean, parsed as SemVer 2.0.0, without build metadata (Q-NPM-15).
-func parseVersion(key string) (semver.Version, error) {
+// FromTarball is the publish that a deploy of a tarball without the npm client describes (R-NPM-036): the name and the version are
+// those of the tarball's package.json, which is also the manifest. The manifest is what npm publishes of a package.json: the
+// normalization of R-NPM-007 applied (a trimmed name, a cleaned version, bin, scripts and the dependency fields in npm's form), with every
+// key that only a publishing client sets (`_`-prefixed: _npmUser, _nodeVersion, _id …) dropped, because no client ran. The checks are
+// those of a publish request that need no request body (step 3): a name valid for a new package (400 npm_invalid_name), a SemVer 2.0.0
+// version without build metadata (npm_invalid_version), the dist-tag (npm_invalid_tag) and no NUL in the manifest (npm_bad_publish).
+// The archive rules are the tarball pass's, run before (tarball.Validate).
+func FromTarball(packaged manifest.Manifest, f manifest.Facts, tag string) (*Request, error) {
+	norm := manifest.Normalize(packaged, f)
+	pkg, _ := norm["name"].(string)
+	if pkg == "" {
+		return nil, manifest.BadPublish("the package.json of the tarball names no package")
+	}
+	n, err := name.ParseNew(pkg)
+	if err != nil {
+		return nil, err
+	}
+	raw, _ := packaged["version"].(string)
+	v, err := parseVersion(raw, "the version in the package.json of the tarball")
+	if err != nil {
+		return nil, err
+	}
+	if err := semver.ValidateTag(tag); err != nil {
+		return nil, err
+	}
+	m := manifest.Manifest{}
+	for k, x := range norm {
+		if !strings.HasPrefix(k, "_") {
+			m[k] = x
+		}
+	}
+	m["name"], m["version"] = n.String(), v.Canonical()
+	if hasNUL(m) {
+		return nil, manifest.BadPublish("the package.json of the tarball holds a NUL character")
+	}
+	return &Request{Name: n, Version: v, Tag: tag, Manifest: m}, nil
+}
+
+// parseVersion applies the version check of R-NPM-007 step 3 to the version what names: the version after semver.Clean, parsed as
+// SemVer 2.0.0, without build metadata (Q-NPM-15).
+func parseVersion(key, what string) (semver.Version, error) {
 	cleaned, ok := semver.Clean(key)
 	if !ok {
-		return semver.Version{}, errs.E(errs.Invalid, semver.CodeInvalidVersion, "the version of the publish request is not a SemVer 2.0.0 version")
+		return semver.Version{}, errs.E(errs.Invalid, semver.CodeInvalidVersion, what+" is not a SemVer 2.0.0 version")
 	}
 	v, err := semver.Parse(cleaned)
 	if err != nil {
 		return semver.Version{}, err
 	}
 	if strings.Contains(key, "+") {
-		return semver.Version{}, errs.E(errs.Invalid, semver.CodeInvalidVersion, "the version of the publish request carries build metadata, which a published version does not")
+		return semver.Version{}, errs.E(errs.Invalid, semver.CodeInvalidVersion, what+" carries build metadata, which a published version does not")
 	}
 	return v, nil
 }

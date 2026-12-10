@@ -796,6 +796,7 @@ const (
 	CodeNPMNotImplemented          = "npm_not_implemented"
 	CodeNPMAuditUnavailable        = "npm_audit_unavailable"
 	CodeNPMInvalidUpstreamDocument = "npm_invalid_upstream_document"
+	CodeNPMDeployPath              = "npm_deploy_path"
 )
 
 // <<< M2 npm
@@ -1368,6 +1369,7 @@ var registry = []CodeInfo{
 	{CodeNPMNotImplemented, NotImplemented, "npm operation not implemented", "The operation is part of the npm protocol and is not implemented by Quader."},
 	{CodeNPMAuditUnavailable, NotImplemented, "npm audit not available", "The audit endpoint is not available for this repository: no remote of it forwards, it may not contact its upstream, or the endpoint does not allow it; npm 6's audit endpoints always answer it."},
 	{CodeNPMInvalidUpstreamDocument, UpstreamFailed, "Invalid npm upstream document", "The upstream package document failed validation and was not stored."},
+	{CodeNPMDeployPath, Invalid, "npm deploy at the wrong path", "A file deployed through /files/ into an npm repository is a package tarball at its canonical path, <name>/-/<basename>-<version>.tgz; the problem's canonicalPath names the path of the tarball that was sent, when it was read."},
 	// <<< M2 npm
 	{CodeOCINameInvalid, Invalid, "Invalid OCI image name", "The image name is not in the component grammar of the OCI distribution specification, or the whole name (project key, repository key and image name) is longer than 255 bytes. Upper-case letters are refused, never folded."},
 	{CodeOCITagInvalid, Invalid, "Invalid OCI tag", "A tag matches [a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}."},

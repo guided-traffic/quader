@@ -7,7 +7,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 400 Bad Request
 
 <details>
-<summary>108 codes</summary>
+<summary>109 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -70,6 +70,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `not_a_package` | **Not a package.** The format refuses content that is not one of its packages. |
 | `not_applicable` | **Not applicable.** The setting does not apply to the repository's class or format. |
 | `npm_bad_publish` | **Malformed npm publish.** The publish request or its tarball is malformed or ambiguous: the envelope, the attachments, the archive rules of R-NPM-007. |
+| `npm_deploy_path` | **npm deploy at the wrong path.** A file deployed through /files/ into an npm repository is a package tarball at its canonical path, \<name\>/-/\<basename\>-\<version\>.tgz; the problem's canonicalPath names the path of the tarball that was sent, when it was read. |
 | `npm_invalid_name` | **Invalid npm package name.** The package name breaks the rules of R-NPM-002: an empty, "." or ".." segment, a control character, a percent sign left after decoding, more than one "/", or, for a name being published, npm's rules for new names or a look-alike of an existing name. |
 | `npm_invalid_range` | **Invalid npm version range.** The version range is not accepted by node-semver. |
 | `npm_invalid_tag` | **Invalid npm dist-tag.** A dist-tag is 1 to 128 characters, starts with a letter or digit and is not a valid SemVer range; the version of a tag must be a live version. |
