@@ -511,7 +511,18 @@ describe('Repository content page', () => {
     // A reader, a remote repository and another format have none.
     expect(act((await ansible('local', false)).root)).toEqual([]);
     expect(act((await ansible('remote')).root)).toEqual([]);
-    expect(act((await open(NPM_REPO)).root)).toEqual([]);
+    expect(act((await open(OCI_REPO)).root)).toEqual([]);
+  });
+
+  it('R-NPM-036 an npm repository offers Upload package in its toolbar to who may deploy, and opens npm\'s dialog for it', async () => {
+    const npm = (deploy: boolean) => open(NPM_REPO, ({ session }) => void (session.allow = (c) => deploy || c.action !== 'deploy'));
+    const act = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('quader-repository-items .files-actions button')];
+    const r = await npm(true);
+    expect(act(r.root).map((b) => text(b))).toEqual(['upload Upload package']);
+    act(r.root)[0]!.click();
+    await settle(r.fixture);
+    expect(text(document.querySelector('quader-npm-upload-dialog .target')!)).toBe('web/npm-local');
+    expect(act((await npm(false)).root)).toEqual([]);
   });
 
   it('R-UI-052 R-UI-144 an empty repository says how it is filled and offers the upload to who may upload; a disabled one offers nothing', async () => {

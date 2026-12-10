@@ -60,6 +60,16 @@ Installing needs read, publishing and dist-tags deploy, unpublishing delete ([Pe
 | Remote | No writes (`405 npm_class_not_writable`); a package document is asked again after its metadata period |
 | Virtual | Publish, dist-tags and unpublish go to the deployment target; without one `405 no_deploy_target`. pnpm 11 and 12 cannot unpublish through it: unpublish at the target |
 
+### Publish without the npm client
+
+A tarball that `npm pack` made can be published without a client. **Upload package** in the toolbar of a local or virtual repository's page takes the `.tgz`. Or `PUT` it below the repository's files path at the address npm gives it, `<name>/-/<basename>-<version>.tgz` (`quader_curl` is on [Generic files](files.md#with-curl-wget-or-powershell)):
+
+```shell
+quader_curl --fail --upload-file ui-1.3.0.tgz "https://quader.example.com/files/web/npm-local/@acme/ui/-/ui-1.3.0.tgz"   # example
+```
+
+It is a publish: Quader reads the name, the version and the manifest from the tarball's `package.json` and runs every check of `npm publish`, with deploy permission and the name's ownership. The tag is `latest`, which **Guard the latest tag** keeps where it is for a lower version or a pre-release; `?distTag=next` names another. `201` publishes the version, `200` is the same upload again within the retry window. Another path answers `400 npm_deploy_path` with the right one in `canonicalPath`, and a file that is no `.tgz` the same, before its bytes are read; properties come with the header `Quader-Properties`.
+
 The first publish of a name to a local repository makes you its owner and claims the name, so a virtual repository never takes a public package of that name from a remote member ([Protection against dependency confusion](../administer/repositories.md#protection-against-dependency-confusion)). `npm publish --stage` answers `501`. What an endpoint with exposure rules serves of npm is on [Endpoints](../operate/endpoints.md#npm-through-a-customer-endpoint).
 
 ## Lockfiles

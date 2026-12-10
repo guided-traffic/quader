@@ -733,9 +733,9 @@ export function tarGz(entries: readonly (readonly [string, Buffer])[]): Buffer {
   return gzipSync(Buffer.concat([...entries.map(([name, content]) => tarEntry(name, content)), Buffer.alloc(1024)]));
 }
 
-/** The body of an npm publish, as the npm client sends it: the manifest and the tarball as an attachment. */
-export function npmPublishBody(edge: string, project: string, p: NpmSeed): object {
-  const manifest = {
+/** The manifest of a seeded npm version: in its tarball's package.json and in its publish body alike. */
+function npmManifest(p: NpmSeed): Record<string, unknown> {
+  return {
     name: p.name,
     version: p.version,
     description: `${p.name}, published by the seed of the renders`,
@@ -745,11 +745,21 @@ export function npmPublishBody(edge: string, project: string, p: NpmSeed): objec
     ...(p.engines ? { engines: p.engines } : {}),
     repository: { type: 'git', url: 'https://git.example.invalid/web/ui-kit.git' },
   };
-  const entries = [tarEntry('package/package.json', Buffer.from(JSON.stringify(manifest, null, 2)))];
+}
+
+/** The tarball of a seeded npm version, as npm pack makes one: its package.json and its README under `package/`. */
+export function npmTarball(p: NpmSeed): Buffer {
+  const entries = [tarEntry('package/package.json', Buffer.from(JSON.stringify(npmManifest(p), null, 2)))];
   if (p.readme) entries.push(tarEntry('package/README.md', Buffer.from(p.readme)));
   // Stored, not compressed: the zlib of the Node.js that runs the seed compresses the same bytes to another length on another
   // machine (259 bytes on Apple silicon, 262 on the runners' x86-64 Linux), and a version's size stands in the docs shots.
-  const tgz = gzipSync(Buffer.concat([...entries, Buffer.alloc(1024)]), { level: 0 });
+  return gzipSync(Buffer.concat([...entries, Buffer.alloc(1024)]), { level: 0 });
+}
+
+/** The body of an npm publish, as the npm client sends it: the manifest and the tarball as an attachment. */
+export function npmPublishBody(edge: string, project: string, p: NpmSeed): object {
+  const manifest = npmManifest(p);
+  const tgz = npmTarball(p);
   const file = `${p.name.split('/').pop()}-${p.version}.tgz`;
   return {
     _id: p.name,

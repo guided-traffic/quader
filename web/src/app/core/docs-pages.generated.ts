@@ -95,6 +95,7 @@ export interface DocPages {
     | 'configure-the-client'
     | 'install-publish-and-maintain'
     | 'lockfiles'
+    | 'publish-without-the-npm-client'
     | 'settings';
   'formats/nuget':
     | 'configure-the-client'

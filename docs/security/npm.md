@@ -69,8 +69,35 @@ event `npm.publish.manifest_mismatch` and the publish is accepted with the reque
 dependency tree from can list other dependencies than the tarball's `package.json`. `hasInstallScript` is computed from the tarball in
 both modes. The `name` and `version` check of step 7 refuses in both modes (Q-NPM-6, Q-NPM-19).
 
-A file that reaches an npm repository by any other road than a publish, a raw upload through `/files/` included, is refused by `OnCommit`
-with 400 `npm_bad_publish`: no raw path can block a version's tarball path or place a tarball that no document lists.
+A file that reaches an npm repository by any other road than a publish, a raw upload through the screen's content route included, is
+refused by `OnCommit` with 400 `npm_bad_publish`: no raw path can block a version's tarball path or place a tarball that no document lists.
+
+### A tarball deployed through `/files/`
+
+`PUT /files/<project>/<repository>/<path>` into an npm repository is no raw write: the files handler hands it to npm's route of the format
+dispatcher ([handler.go](../../internal/api/rawfiles/handler.go) `formatDeploy`, [dispatch/files.go](../../internal/api/dispatch/files.go)
+`ServeDeploy`), which runs the coarse `deploy` check, the class rules (a virtual repository's deployment target, `405` for a remote one)
+and the write gate as for every protocol write, and then npm's `RawDeploy` ([deploy.go](../../internal/formats/npm/deploy.go),
+[R-NPM-036](../spec/formats/npm.md#r-npm-036--deploy-a-tarball-without-the-npm-client), Q-NPM-96):
+
+- Before the body: a path that is no `.tgz`, or a folder, is 400 `npm_deploy_path`; `?distTag=` must be a valid tag; a path that names a
+  version of a package asks `deploy` on that package's document and the ownership question of R-AUTHZ-018, as step 1 does.
+- The body is spooled with the `Repr-Digest` the caller declared, capped at `npm.publish.max_tarball_size`, and validated as in step 6.
+- The manifest is the tarball's `package.json`, normalized as a publish's, with every `_`-prefixed key dropped: a tarball cannot set
+  `_npmUser`, `dist` or another field the server writes. `name` passes the rules for new names and the version must be canonical
+  SemVer without build metadata, as in step 4; step 7 has no second manifest to compare.
+- The path must be the tarball's canonical path, `<name>/-/<basename>-<version>.tgz`; any other is 400 `npm_deploy_path` naming it, so
+  the path a grant's patterns decided is the path the version's tarball takes.
+- Steps 8 to 11 are the publish's own code (`publishVersion`): the permission on the name, version and tarball path, the immutability
+  with its acknowledged retry (answered `200`), the shadowing check, the commit with the ownership claim, the latest guard, the gates
+  and the signing of every upload.
+
+The screen's **Upload package** takes this road with the upload token of `createUploadToken` (a personal token of five minutes, scoped
+to `read` and `deploy` on the repository, issued only to a browser session and revoked once the upload answered, Q-ANS-140), whose
+`publishPath` for npm is the repository's `/files/` address. A session can therefore mint that token for an npm repository; it holds no
+right the session does not. The browser reads the tarball's `package.json` only to address the upload and decides nothing
+([api-and-ui.md](../spec/api-and-ui.md) Q-UI-1879). The content route of `/api/v1/`, served by the role `api`, which asks no upstream,
+keeps refusing with 409 (Q-ARCH-223), because it cannot run the shadowing check.
 
 ## A version number is taken for good
 

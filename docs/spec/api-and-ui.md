@@ -1557,10 +1557,11 @@ API conventions that apply on top:
   a path that ServeMux would redirect (an empty, `.` or `..` segment) is redirected as on every route of `/api/v1/`,
   where `/files/` answers `400 invalid_path` (Q-API-195); `ui.deploy.max_upload_bytes` is a configuration key of the
   `ui` section (default `100MiB`).
-- npm and NuGet repositories refuse raw deploys of files and folders (`409` `conflict` before the body
+- npm and NuGet repositories refuse raw deploys of files and folders through these routes (`409` `conflict` before the body
   is read, with a reason naming the format's protocol address, where `npm publish` or `dotnet nuget push`
   sends), because a raw upload would bypass their metadata generation
-  ([architecture.md](architecture.md) Q-ARCH-223).
+  ([architecture.md](architecture.md) Q-ARCH-223); an npm repository names `/files/` as well, where a tarball's deploy is a publish
+  ([formats/npm.md](formats/npm.md) R-NPM-036).
 - The items operations decide a path of a package format on the package and the version the format gives
   it, as `/files/` does ([authorization.md](authorization.md) Q-AUTHZ-160); the delete asks the ownership
   question of every package whose files it removes (Q-AUTHZ-161) and applies the repository's patterns and
@@ -5074,7 +5075,10 @@ Priority: **P1** · Covers: UI-013
   holds `deploy`. npm, NuGet, OCI and Debian repositories take no raw upload (R-API-025) and offer none: their clients publish, and
   **Set up client** says how. An Ansible Galaxy repository takes none either; its collections are published on the screen with
   **Upload collection**, which runs the client's publish ([formats/ansible.md](formats/ansible.md) R-ANS-061), in the same place of the
-  toolbar ([Q-UI-1320](#q-ui-1320--upload-collection-stands-in-the-toolbar-of-the-collections-where-upload-files-stands)).
+  toolbar ([Q-UI-1320](#q-ui-1320--upload-collection-stands-in-the-toolbar-of-the-collections-where-upload-files-stands)); a NuGet
+  repository's packages with **Upload package** ([formats/nuget.md](formats/nuget.md) R-NUGET-006), and an npm repository's with its
+  own **Upload package**, a publish of the tarball through `/files/` ([formats/npm.md](formats/npm.md) R-NPM-036,
+  [Q-UI-1879](#q-ui-1879--npms-upload-package-reads-the-tarballs-name-and-version-only-to-address-it-and-sends-it-through-files-with-the-upload-token)).
 - Fields: target folder (prefilled with the page's folder, relative to the root; missing folders are created), files (a drop zone plus
   a "Choose files" button, so dragging is never required), overwrite (only with `overwrite`).
 - The size limit `ui.deploy.max_upload_bytes` is checked before the upload starts; larger files are
@@ -32785,6 +32789,30 @@ made one; the push answers at once and has no import log.
 Code: [nuget-upload-dialog.ts](../../web/src/app/features/repositories/content/nuget-upload-dialog.ts), `uploadCollection` of
 [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts). Tests: `nuget-upload-dialog.spec.ts`, the states
 `nuget-upload-*` (`make ui-states`).
+
+### Q-UI-1879 · npm's Upload package reads the tarball's name and version only to address it, and sends it through /files/ with the upload token
+
+Status: **Decided by the development agent** on 2026-12-10 — selected from the options below and by the dialog's states at 390 and
+1,440 px; it stands until the owner objects.
+
+Context: [formats/npm.md](formats/npm.md) R-NPM-036, Q-NPM-96. A tarball deployed through `/files/` into an npm repository is a publish,
+at its canonical path `<name>/-/<basename>-<version>.tgz`, which only the tarball's `package.json` names. The screen's content route runs
+in the role `api`, which asks no upstream, so it cannot run the publish's shadowing check (R-REPO-048); the role `packages` can.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) **Upload package** where NuGet's stands, NuGet's frame with one `.tgz`; the browser reads the name and the version from the tarball's `package.json` (gzip and tar read as the bytes come, stopped at that file, 1 MiB at most) to address the deploy, and sends the tarball with the token of `createUploadToken` to the repository's `/files/` address; when the server answers `npm_deploy_path` with another `canonicalPath`, the tarball goes once more there (chosen) | `npm-tarball.ts`, `npm-api.ts`, `npm-upload-dialog.ts` | One road with every check of `npm publish`; no second validator: the browser refuses nothing, the server reads the tarball again; one upload in the usual case | The browser reads the start of the archive |
+| (b) The content route publishes | The role `api` would run the publish | No token | The shadowing check needs the upstreams, which the role `api` never asks (R-ARCH-001) |
+| (c) The browser sends to a fixed path and follows the server's `canonicalPath` | No reading in the browser | Simplest client | Every upload goes twice |
+| (d) A field for the dist-tag | `?distTag=` | Prereleases under `next` from the screen | A field for an expert in the plain path; `npm dist-tag add` and the version's page set a tag afterwards |
+
+**Choice:** (a). The tag is `latest`, with the latest guard of R-NPM-016 as for every publish; the dialog has no tag field (the product
+rule "simple by default"). A file the browser cannot read goes to a stand-in path, `package.tgz`, so the server's reason (no gzip, no
+`package.json`) is the one the notice shows. **Applied in the spec:** [formats/npm.md](formats/npm.md) R-NPM-036, R-UI-012.
+Code: [npm-upload-dialog.ts](../../web/src/app/features/repositories/content/npm-upload-dialog.ts),
+[npm-api.ts](../../web/src/app/api/npm-api.ts), [npm-tarball.ts](../../web/src/app/api/npm-tarball.ts), `uploadCollection` of
+[repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts). Tests: `npm-api.spec.ts`,
+`npm-upload-dialog.spec.ts`, the render `repository-npm-upload`.
 
 ### Q-UI-1380 · A row is one download and never lists its files; the file that failed stands in the badge's title
 

@@ -36188,6 +36188,141 @@
         <target>tar-Archiv</target>
       </segment>
     </unit>
+    <unit id="npm.upload.title">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:33,34</note>
+      </notes>
+      <segment>
+        <source>Upload package</source>
+        <target>Paket hochladen</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.repository">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:36,37</note>
+      </notes>
+      <segment>
+        <source>Repository</source>
+        <target>Repository</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:42</note>
+      </notes>
+      <segment>
+        <source>The package is published:</source>
+        <target>Das Paket ist veröffentlicht:</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.choose-other">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:59,61</note>
+      </notes>
+      <segment>
+        <source>Choose another file</source>
+        <target>Andere Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.drop">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:62,63</note>
+      </notes>
+      <segment>
+        <source>Drop the package tarball here, or</source>
+        <target>Tarball des Pakets hierher ziehen oder</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.choose">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:63,65</note>
+      </notes>
+      <segment>
+        <source>Choose file</source>
+        <target>Datei auswählen</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.hint">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:78,80</note>
+      </notes>
+      <segment>
+        <source>The .tgz that npm pack makes. Quader reads the name and the version from its package.json.</source>
+        <target>Die .tgz, die npm pack erstellt. Quader liest den Namen und die Version aus ihrer package.json.</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.close">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:88,89</note>
+      </notes>
+      <segment>
+        <source>Close</source>
+        <target>Schließen</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.open">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:89,91</note>
+      </notes>
+      <segment>
+        <source>Open version</source>
+        <target>Version öffnen</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.cancel">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:92,94</note>
+      </notes>
+      <segment>
+        <source>Cancel upload</source>
+        <target>Upload abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.cancel-dialog">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:94,97</note>
+      </notes>
+      <segment>
+        <source>Cancel</source>
+        <target>Abbrechen</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.start">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:104,106</note>
+      </notes>
+      <segment>
+        <source> Upload </source>
+        <target>Hochladen</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.progress">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:176</note>
+      </notes>
+      <segment>
+        <source>Upload progress</source>
+        <target>Fortschritt des Uploads</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.announce.completed">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:242</note>
+      </notes>
+      <segment>
+        <source><ph id="0" equiv="name" disp="r.name"/> <ph id="1" equiv="version" disp="r.version"/> is published.</source>
+        <target><ph id="0" equiv="name" disp="r.name"/> <ph id="1" equiv="version" disp="r.version"/> ist veröffentlicht.</target>
+      </segment>
+    </unit>
+    <unit id="npm.upload.announce.refused">
+      <notes>
+        <note category="location">src/app/features/repositories/content/npm-upload-dialog.ts:250</note>
+      </notes>
+      <segment>
+        <source>The upload was refused.</source>
+        <target>Der Upload wurde abgelehnt.</target>
+      </segment>
+    </unit>
     <unit id="nuget.upload.title">
       <notes>
         <note category="location">src/app/features/repositories/content/nuget-upload-dialog.ts:33,34</note>
@@ -36504,7 +36639,7 @@
     </unit>
     <unit id="repo.content.sentence.remote">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:212</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:216</note>
       </notes>
       <segment>
         <source>A cache of another registry. It lists what clients have fetched through it.</source>
@@ -36513,7 +36648,7 @@
     </unit>
     <unit id="repo.content.sentence.virtual">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:214</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:218</note>
       </notes>
       <segment>
         <source>Combines other repositories behind one address. It lists what they resolve to.</source>
@@ -36522,7 +36657,7 @@
     </unit>
     <unit id="repo.content.sentence.local2">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:216</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:220</note>
       </notes>
       <segment>
         <source>Holds what is published to it.</source>
@@ -36531,7 +36666,7 @@
     </unit>
     <unit id="repo.content.files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:351</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:355</note>
       </notes>
       <segment>
         <source>Address for downloads by path (curl, wget)</source>
@@ -36540,7 +36675,7 @@
     </unit>
     <unit id="repo.content.copy-files-address">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:352</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:356</note>
       </notes>
       <segment>
         <source>Copy address for downloads by path</source>
@@ -36549,7 +36684,7 @@
     </unit>
     <unit id="repo.content.more">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:365</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:369</note>
       </notes>
       <segment>
         <source>More actions</source>
@@ -36558,7 +36693,7 @@
     </unit>
     <unit id="repo.content.upload-package">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:465</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:470</note>
       </notes>
       <segment>
         <source>Upload package</source>
@@ -36567,7 +36702,7 @@
     </unit>
     <unit id="repo.content.upload-collection">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:466</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:471</note>
       </notes>
       <segment>
         <source>Upload collection</source>
@@ -36576,7 +36711,7 @@
     </unit>
     <unit id="files.delete.progress">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:487</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:495</note>
       </notes>
       <segment>
         <source>Deleting items</source>
@@ -36585,7 +36720,7 @@
     </unit>
     <unit id="files.delete.folder-many">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:575</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:583</note>
       </notes>
       <segment>
         <source>The folder holds more than <ph id="0" equiv="limit" disp="TYPE_TO_CONFIRM_ABOVE"/> items. They are deleted for good.</source>
@@ -36594,7 +36729,7 @@
     </unit>
     <unit id="files.delete.folder-one">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:577</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:585</note>
       </notes>
       <segment>
         <source>The folder holds 1 item. It is deleted for good.</source>
@@ -36603,7 +36738,7 @@
     </unit>
     <unit id="files.delete.folder">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:578</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:586</note>
       </notes>
       <segment>
         <source>The folder holds <ph id="0" equiv="count" disp="count"/> items. They are deleted for good.</source>
@@ -36612,7 +36747,7 @@
     </unit>
     <unit id="files.delete.file">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:586</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:594</note>
       </notes>
       <segment>
         <source>The file is deleted for good.</source>
@@ -36621,7 +36756,7 @@
     </unit>
     <unit id="files.delete.title">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:589</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:597</note>
       </notes>
       <segment>
         <source>Delete <ph id="0" equiv="path" disp="path"/>?</source>
@@ -36630,7 +36765,7 @@
     </unit>
     <unit id="files.delete.confirm">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:591</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:599</note>
       </notes>
       <segment>
         <source>Delete</source>
@@ -36639,8 +36774,8 @@
     </unit>
     <unit id="files.deleted">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:599</note>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:609</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:607</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:617</note>
       </notes>
       <segment>
         <source><ph id="0" equiv="path" disp="path"/> deleted.</source>
@@ -36649,7 +36784,7 @@
     </unit>
     <unit id="files.delete.failed">
       <notes>
-        <note category="location">src/app/features/repositories/content/repository-content.ts:610</note>
+        <note category="location">src/app/features/repositories/content/repository-content.ts:618</note>
       </notes>
       <segment>
         <source>The deletion failed. Some items may be gone.</source>

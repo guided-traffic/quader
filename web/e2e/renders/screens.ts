@@ -22,6 +22,8 @@ import {
   longProject,
   mainProject,
   npmPackage,
+  npmPackages,
+  npmTarball,
   nugetPackage,
   ociPackage,
   otherProject,
@@ -551,6 +553,41 @@ async function* nugetUpload(page: Page): AsyncGenerator<string> {
   await dialog.locator('.dialog-actions .btn-confirm').click();
   await expect(dialog.locator('[data-testid="nuget-upload-outcome"]')).toBeVisible();
   yield 'completed';
+  await page.keyboard.press('Escape');
+}
+
+/**
+ * Upload package on a local npm repository (R-NPM-036, Q-UI-1879): the page with the act in the toolbar of its packages, the dialog with a
+ * seeded version's tarball chosen, the result of its publish (the walk answers the deploy, so the seed's repository stays as it is), and
+ * the server's real refusal of other bytes for that stored version (R-NPM-008), through the upload token and the deploy under /files/.
+ */
+async function* npmUpload(page: Page): AsyncGenerator<string> {
+  const act = page.locator('quader-repository-items .files-actions button');
+  if ((await act.count()) === 0) return;
+  yield '';
+  await act.click();
+  const dialog = page.locator('quader-npm-upload-dialog');
+  await expect(dialog.locator('.target')).toBeVisible();
+  const seeded = npmPackages.find((p) => p.name === '@acme/eslint-config')!;
+  const file = `${seeded.name.split('/').pop()}-${seeded.version}.tgz`;
+  await dialog.locator('input[type=file]').setInputFiles({ name: file, mimeType: 'application/gzip', buffer: npmTarball(seeded) });
+  yield 'upload';
+  const deploy = `**/files/${mainProject}/npm-internal/**`;
+  await page.route(deploy, (r) =>
+    r.request().method() === 'PUT' ? r.fulfill({ status: 201, json: { path: `${seeded.name}/-/${file}` } }) : r.fallback(),
+  );
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('[data-testid="npm-upload-outcome"]')).toBeVisible();
+  yield 'completed';
+  await page.unroute(deploy);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await act.click();
+  // The same version with a README the stored one does not have: other bytes, refused by the server.
+  await dialog.locator('input[type=file]').setInputFiles({ name: file, mimeType: 'application/gzip', buffer: npmTarball({ ...seeded, readme: '# @acme/eslint-config\n' }) });
+  await dialog.locator('.dialog-actions .btn-confirm').click();
+  await expect(dialog.locator('quader-error-notice')).toBeVisible();
+  yield 'refused';
   await page.keyboard.press('Escape');
 }
 
@@ -4400,6 +4437,17 @@ export const screens: readonly Screen[] = [
   // NuGet's Upload package (R-NUGET-006, Q-UI-1364): the real push with the upload token, its package and its symbols.
   // One kind of user: the first publisher owns the ID, and another's push of it is refused (R-AUTHZ-018), which is not this screen's.
   { id: 'repository-nuget-upload', path: `${O}/repositories/nuget-internal`, kinds: ['power'], walk: nugetUpload, de: true },
+  // npm's Upload package (R-NPM-036, Q-UI-1879): a publish the walk answers, and the server's refusal of other bytes for a stored version.
+  // The publisher of the seed's packages, who owns them (R-AUTHZ-018): another's upload of one is refused before its bytes.
+  {
+    id: 'repository-npm-upload',
+    path: `${P}/repositories/npm-internal`,
+    kinds: ['power'],
+    walk: npmUpload,
+    notices: [{ match: /./, why: 'the refusal of other bytes for a stored version, which the walk shows (R-NPM-008, R-UI-216)' }],
+    expected: [{ match: /^PUT \/files\/[^ ]+ answered 409$/, why: 'the refusal the walk shows' }],
+    de: true,
+  },
   // A project's list of packages is a table from 1,024 px beside the side bar, in German too (the other project's, and this one's
   // sorted by grade and by time): the format after the name, the time under the version (the owner's "Paketliste bei 1024 px:
   // Option e", 2026-12-05). The walk of the chips finds its controls by English words.

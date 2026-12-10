@@ -2045,6 +2045,8 @@ Acceptance criteria:
   https://quader.example.com/files/web/npm-local/@acme/ui/-/ui-1.3.0.tgz` answers 201 and `npm
   install @acme/ui@1.3.0` installs it; uploading the same file to `…/npm-local/misc/ui.tgz` answers
   400 naming `@acme/ui/-/ui-1.3.0.tgz`.
+- A user with `deploy` on `web/npm-local` sees **Upload package** in the toolbar of its packages, drops `ui-1.3.0.tgz` there, and reads
+  "The package is published: @acme/ui 1.3.0" with **Open version**; a reader sees no such act.
 
 ### R-NPM-037 · Search
 Priority: **P1** · Covers: PKG-NPM-048, SRCH-050
