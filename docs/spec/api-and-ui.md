@@ -5095,7 +5095,7 @@ Priority: **MVP** · Covers: UI-012, UI-016
 | Edit properties | File, folder | the file's Details | `annotate` | P1 (not built) |
 | Reindex | Repository | its settings (R-UI-087) | `manage` | P1 (built for Debian, **Rebuild all indexes**; the API also rebuilds Ansible, the other formats answer `405`) |
 | Invalidate cache (scope metadata, negative or all, R-API-024) | Remote or virtual repository | its settings | `manage` | MVP (no control yet) |
-| Delete cache ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045, Q-REPO-505) | A disabled remote repository | a well-known registry's page while it is off (R-UI-188); a project's remote under **Advanced** of its settings, alone there for a holder who may not change them (R-UI-087); with a question | `delete` | P1 (built) |
+| Delete cache ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045, Q-REPO-505) | A disabled remote repository | a well-known registry's page while it is off (R-UI-188); a remote's settings under **Advanced**, alone there for a holder who may not change them and on a well-known registry (R-UI-087); with a question | `delete` | P1 (built) |
 
 - What the caller may do is one batched check at the page's path (R-UI-005: `deploy`, `overwrite`, `delete`), cached by the session.
   A disabled repository offers no operation. Every action is a button with a visible label; none is reached through right-click alone.
@@ -8031,7 +8031,8 @@ The settings page follows the style guide's settings pages: one column of at mos
    GiB that take storage while the repository is disabled."), with the question and the job in the button's place of R-UI-188's line
    **Cache** and the figure read again when the job ends ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-505); **Move to
    another project**, **Delete repository**. A holder of `delete` who may not change the settings (a policy's, in the consumer view or as
-   a reader of the configuration) finds **Advanced** with **Delete cache** alone ("Delete the cache of this disabled repository.").
+   a reader of the configuration), and every holder on a well-known registry that is off (no system repository), finds **Advanced** with
+   **Delete cache** alone ("Delete the cache of this disabled repository.").
 
 - Each section's **Save changes** sends only its members as a merge patch with `If-Match`; a `412` opens the conflict dialog of
   R-UI-042 for that section; the other sections keep their unsaved edits.

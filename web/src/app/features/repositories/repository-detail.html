@@ -747,8 +747,9 @@
               <button quaderBusy class="btn btn-danger" type="button" (click)="remove()" i18n="@@repo.detail.delete">Delete repository</button>
             </section>
           </quader-disclosure>
-        } @else if (!managed() && repo.disabled && repo.class === 'remote' && repo.lifecycle !== 'deleting') {
-          <!-- A reader of the configuration who may not change it but holds delete finds Delete cache alone under Advanced (Q-REPO-505). -->
+        } @else if (cacheAlone(repo)) {
+          <!-- A reader of the configuration who may not change it, or of a well-known registry that is off, finds Delete cache alone
+               under Advanced when the server admits it to delete (Q-REPO-505). -->
           <quader-remote-cache alone [project]="project()" [repository]="key()" />
         }
       </div>

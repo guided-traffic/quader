@@ -435,13 +435,21 @@ export class RepositoryDetail implements HasUnsavedChanges {
         this.consumerCache()),
   );
   /**
-   * A disabled remote in the consumer view, outside the project `upstream`: its **Delete cache** shows itself to a holder of `delete`
-   * (Q-REPO-505), whom a policy can make of someone who may not read the settings.
+   * A disabled remote in the consumer view, a well-known registry that is off included: its **Delete cache** shows itself to a holder
+   * of `delete` (Q-REPO-505), whom a policy can make of someone who may not read the settings. A system repository's cache is the
+   * product's.
    */
   protected readonly consumerCache = computed(() => {
     const c = this.consumer();
-    return c !== null && c.disabled && c.class === 'remote' && !this.managed();
+    return c !== null && c.disabled && c.class === 'remote' && !this.systemRepository();
   });
+  /**
+   * **Delete cache** alone under **Advanced** in the settings: a disabled remote whose page has no **Advanced** of its own for the
+   * caller, a reader of the configuration who may not change it or any reader of a well-known registry that is off (Q-REPO-505).
+   */
+  protected cacheAlone(repo: Repository): boolean {
+    return repo.disabled === true && repo.class === 'remote' && repo.lifecycle !== 'deleting' && !this.systemRepository();
+  }
   /**
    * The section **Names** (R-UI-087, Q-UI-1730): a local repository of a format with claims (`pinsAndClaims`, R-REPO-023), outside the
    * project `upstream`; in the settings for every reader of the configuration, in the reduced view for a holder of `manage`.

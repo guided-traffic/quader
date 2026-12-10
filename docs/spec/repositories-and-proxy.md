@@ -2087,7 +2087,7 @@ repository of another project) holds `wellknown.Kind` and `wellknown.State`, der
   before.
 - **What off means.** Nothing is fetched, served, probed in the background (R-REPO-065) or mirrored (a well-known repository is never
   a mirror, R-REPO-069) for it; what it cached stays stored until the cleanup of R-REPO-046 removes it, or until an administrator
-  deletes the cache on the registry's page (R-REPO-045, [Q-REPO-505](#q-repo-505--the-cache-of-a-disabled-remote-is-deleted-on-request-by-a-job-and-a-remote-that-serves-keeps-it)),
+  deletes the cache on the registry's page or a holder of `delete` on its settings (R-REPO-045, [Q-REPO-505](#q-repo-505--the-cache-of-a-disabled-remote-is-deleted-on-request-by-a-job-and-a-remote-that-serves-keeps-it)),
   and its findings stay as they were. Switching on serves the cache again.
 - **Across a restore.** Switching off is journaled; switching on widens and is not. A restored installation has every well-known
   repository in the state of the snapshot, or off where a later switch-off was journaled; the reconcile after the restore
@@ -11573,6 +11573,11 @@ the permission is `delete`, not `manage`. Deleting the cache removes cached file
 gives to `delete` on a remote ("Evict cached content") and the manual's table of actions words the same way; `manage` kept a second rule
 for the same removal, stricter than the deletion of a local's own files, which do not come back from an upstream. A holder of `manage`
 without `delete` (a policy written by hand; the presets give `manage` only with `delete`) no longer deletes a cache.
+
+**Amended on 2026-12-10, by the development agent:** a well-known registry that is off offers **Delete cache** on its settings too, alone
+under **Advanced**, to exactly whom the server admits (a global policy's holder of `delete` on `upstream/<key>`, an administrator). The
+screen had left the project `upstream` out by the guard that keeps a well-known repository's disable, move and delete off its settings
+(R-UI-190); the server never refused it. A system repository stays without it, as on its admin-area page.
 
 **Applied in the spec:** R-REPO-045, R-REPO-068, [api-and-ui.md](api-and-ui.md) R-UI-011, R-UI-187, R-UI-188 and the table of
 operations, [operations-and-observability.md](operations-and-observability.md) (the event `repository.cache_deleted`),

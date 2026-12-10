@@ -297,6 +297,46 @@ describe('The sections of the repository settings page (R-UI-087)', () => {
       expect(writer.root.querySelector('#cache')).toBeNull();
     });
 
+    it('R-UI-011 a well-known registry that is off offers Delete cache alone to a holder of delete; a system repository offers none', async () => {
+      const wellKnown = (key: string, capabilities: readonly string[], consumerOnly: boolean) =>
+        renderScreen(RepositoryDetail, {
+          inputs: { project: 'upstream', key },
+          capabilities,
+          setup: (get) => {
+            const fake = get(RepositoriesApi) as FakeRepositoriesApi;
+            fake.formatsResult = [GENERIC_FORMAT, OCI_FORMAT];
+            fake.repositories.push({ ...OCI_REMOTE, project: 'upstream', key, disabled: true } as Repository);
+            fake.consumerOnly = consumerOnly;
+            (get(StorageQuotaApi) as FakeStorageQuotaApi).repositories.set(`upstream/${key}`, {
+              quotaBytes: null,
+              usedBytes: 4096,
+              scheduledBytes: 0,
+              reached: false,
+            });
+            (get(SessionApi) as FakeSessionApi).allow = (c) => c.action === 'delete';
+          },
+        });
+      // A global policy's holder of delete on upstream/docker-hub, who reads the registry by its level: the consumer view.
+      const holder = await wellKnown('docker-hub', [], true);
+      expect(sectionHeadings(holder.root)).toEqual(['Advanced']);
+      await openSection(holder.fixture, holder.root, 'Advanced');
+      button(holder.root.querySelector<HTMLElement>('#cache')!, 'Delete cache').click();
+      await settle(holder.fixture);
+      button(holder.root.ownerDocument.body.querySelector<HTMLElement>('[role="dialog"]')!, 'Delete cache').click();
+      await settle(holder.fixture);
+      expect((holder.get(RepositoriesApi) as FakeRepositoriesApi).cacheDeletes).toEqual(['upstream/docker-hub']);
+
+      // An administrator on the registry's settings: no Advanced of the project's acts (R-UI-190), Delete cache alone.
+      const admin = await wellKnown('docker-hub', ['repositories:read-config', 'repositories:write-config'], false);
+      await openSection(admin.fixture, admin.root, 'Advanced');
+      expect(admin.root.querySelector('#cache')).not.toBeNull();
+      expect(text(admin.root)).not.toContain('Enable repository');
+
+      // scanner-trivy keeps its cache, the product's (Q-REPO-505), in either view.
+      expect((await wellKnown('scanner-trivy', [], true)).root.querySelector('#cache')).toBeNull();
+      expect((await wellKnown('scanner-trivy', ['repositories:read-config'], false)).root.querySelector('#cache')).toBeNull();
+    });
+
     it('R-UI-213 the closed section Package metadata says that a reindex runs, and says nothing once it ended', async () => {
       const r = await renderScreen(RepositoryDetail, {
         inputs: { project: 'web', key: 'nuget-local' },
