@@ -555,6 +555,8 @@ Rules that hold for them:
   (`index:<repository id>`, `malware-scan`) and the change log's epoch are taken in a `meta.Tx.Before` step, never in the body
   ([Q-ARCH-1118](../spec/architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there)).
   A step that finds a decision of the body overtaken returns `meta.ErrConcurrentChange`; `meta.InTx` runs the transaction again.
+  A first publish whose auto claim writes nothing takes its repository's row there too, `FOR NO KEY UPDATE` without a write
+  (`HoldRepositoryForPublish`), and confirms after it the membership its shadowing check read (`confirmExposure`).
 
 A package that finds that it needs another column or constraint asks for a follow-up expand step (`00017`) and never
 edits a migration of another work package. Query files by owner: `proxy.sql`, `invalidation.sql`, `remote_settings.sql`,

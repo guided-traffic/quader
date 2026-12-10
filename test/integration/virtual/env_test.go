@@ -359,6 +359,17 @@ func (r *replica) repo(key string) repository.Repository {
 	return v
 }
 
+// checked is the membership the shadowing check of a first publish of the name into the repository reads before the
+// publish's transaction (R-REPO-048), which the publish hands to AutoClaim.
+func (r *replica) checked(key, name string) repository.ShadowBasis {
+	r.t.Helper()
+	_, basis, err := r.routing.ExposureSet(context.Background(), r.repo(key), name)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return basis
+}
+
 func (r *replica) id(key string) int64 {
 	n, err := strconv.ParseInt(r.repo(key).ID, 10, 64)
 	if err != nil {

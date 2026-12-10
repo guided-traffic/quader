@@ -34,7 +34,7 @@ func (r *replica) autoClaim(repoKey, name string) (repository.AutoClaimResult, e
 	var res repository.AutoClaimResult
 	err = r.db.InTx(ctx, func(tx meta.Tx) error {
 		var err error
-		res, err = r.routing.AutoClaim(ctx, tx, repo, name, caller)
+		res, err = r.routing.AutoClaim(ctx, tx, repo, name, caller, r.checked(repo, name))
 		return err
 	})
 	return res, err
@@ -46,6 +46,17 @@ func claimPatterns(set repository.ClaimSet) []string {
 		out = append(out, c.Source+":"+c.Scope+":"+c.Pattern)
 	}
 	return out
+}
+
+// checked is the membership the shadowing check of a first publish of the name reads before the publish's transaction
+// (R-REPO-048), which the publish hands to AutoClaim.
+func (r *replica) checked(repo repository.Repository, name string) repository.ShadowBasis {
+	r.t.Helper()
+	_, basis, err := r.routing.ExposureSet(context.Background(), repo, name)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return basis
 }
 
 func claimsVersion(e *env, key string) int64 {
@@ -472,15 +483,15 @@ func TestAutoClaim(t *testing.T) {
 		if c, _ := b.routing.CoveredByOwnClaim(ctx, teamA, "brand-new"); c {
 			t.Fatal("covered a name no claim covers")
 		}
-		set, err := b.routing.ExposureSet(ctx, teamA, "brand-new")
+		set, _, err := b.routing.ExposureSet(ctx, teamA, "brand-new")
 		if err != nil || len(set) != 1 || set[0].Virtual.Name != qr("all") || set[0].Remote.Name != qr("remote") {
 			t.Fatalf("exposure set = %+v, %v", set, err)
 		}
-		if set, _ := b.routing.ExposureSet(ctx, lonely, "brand-new"); len(set) != 0 {
+		if set, _, _ := b.routing.ExposureSet(ctx, lonely, "brand-new"); len(set) != 0 {
 			t.Fatalf("a repository in no virtual repository is exposed: %+v", set)
 		}
 		// A claim in effect in V covers the name: no remote member is consulted.
-		if set, _ := b.routing.ExposureSet(ctx, teamA, "@org/tool"); len(set) != 0 {
+		if set, _, _ := b.routing.ExposureSet(ctx, teamA, "@org/tool"); len(set) != 0 {
 			t.Fatalf("exposure set under a global claim = %+v", set)
 		}
 		// A pin rule that names both the local and the remote repository keeps the pair.
@@ -489,10 +500,10 @@ func TestAutoClaim(t *testing.T) {
 			t.Fatal(err)
 		}
 		waitFor(t, "B to see the pin rules", 3*poll, func() bool {
-			set, err := b.routing.ExposureSet(ctx, teamA, "@remote-only/x")
+			set, _, err := b.routing.ExposureSet(ctx, teamA, "@remote-only/x")
 			return err == nil && len(set) == 0
 		})
-		if set, err := b.routing.ExposureSet(ctx, teamA, "@both/x"); err != nil || len(set) != 1 || set[0].Remote.Name != qr("remote") {
+		if set, _, err := b.routing.ExposureSet(ctx, teamA, "@both/x"); err != nil || len(set) != 1 || set[0].Remote.Name != qr("remote") {
 			t.Fatalf("a pin rule naming both repositories: exposure set = %+v, %v", set, err)
 		}
 	})

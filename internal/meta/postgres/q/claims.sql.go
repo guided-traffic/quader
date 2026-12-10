@@ -194,6 +194,20 @@ func (q *Queries) DeleteClaimOwners(ctx context.Context, arg DeleteClaimOwnersPa
 	return err
 }
 
+const holdRepositoryForPublish = `-- name: HoldRepositoryForPublish :one
+SELECT id FROM repositories WHERE id = $1::bigint FOR NO KEY UPDATE
+`
+
+// The row of a repository a first publish goes to, FOR NO KEY UPDATE, in the publish's pre-commit step: it conflicts with the
+// FOR SHARE a change of a virtual repository's member list takes on every member (lockMembers, virtual_same_project_guard), and
+// not with the FOR KEY SHARE of other publishes' bodies (Q-ARCH-1118). Nothing is written.
+func (q *Queries) HoldRepositoryForPublish(ctx context.Context, id int64) (int64, error) {
+	row := q.db.QueryRow(ctx, holdRepositoryForPublish, id)
+	var id_2 int64
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const insertAutoClaim = `-- name: InsertAutoClaim :execrows
 INSERT INTO namespace_claims (repo_id, pattern, source, scope, created_by)
 VALUES ($1::bigint, $2::text, 'auto', 'members', NULLIF($3::text, '')::uuid)
@@ -546,6 +560,46 @@ func (q *Queries) LockRepositoryForClaims(ctx context.Context, arg LockRepositor
 			&i.VisibilityWiki,
 			&i.DeliveryRulesRevision,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const membershipsOfMember = `-- name: MembershipsOfMember :many
+SELECT m.virtual_id, array_agg(o.member_id ORDER BY o.member_id)::bigint[] AS members, bool_or(r.class = 'remote')::boolean AS has_remote
+  FROM virtual_members m
+  JOIN virtual_members o ON o.virtual_id = m.virtual_id
+  JOIN repositories r ON r.id = o.member_id
+ WHERE m.member_id = $1::bigint
+ GROUP BY m.virtual_id
+ ORDER BY m.virtual_id
+`
+
+type MembershipsOfMemberRow struct {
+	VirtualID int64
+	Members   []int64
+	HasRemote bool
+}
+
+// The virtual repositories that list the repository, each with the ids of its members in id order and whether one of them is
+// remote: what the auto claim's membership and the shadowing check's exposure set are read from (R-REPO-023, R-REPO-048). The
+// pre-commit step of a first publish reads it after it holds the repository's row, which every change of a member list waits
+// for (Q-ARCH-1118).
+func (q *Queries) MembershipsOfMember(ctx context.Context, repoID int64) ([]MembershipsOfMemberRow, error) {
+	rows, err := q.db.Query(ctx, membershipsOfMember, repoID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MembershipsOfMemberRow{}
+	for rows.Next() {
+		var i MembershipsOfMemberRow
+		if err := rows.Scan(&i.VirtualID, &i.Members, &i.HasRemote); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

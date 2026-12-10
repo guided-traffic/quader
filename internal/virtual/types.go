@@ -231,7 +231,8 @@ type Router interface {
 	Route(ctx context.Context, virtual repository.Repository, req repository.RouteRequest) (repository.Route, error)
 	RemoteRefused(ctx context.Context, remote repository.Repository, name string, via *repository.Repository) (bool, error)
 	CoveredByOwnClaim(ctx context.Context, local repository.Repository, name string) (bool, error)
-	ExposureSet(ctx context.Context, local repository.Repository, name string) ([]repository.Exposure, error)
+	// ExposureSet is the exposure set of a first publish and the membership it was read from (repository.ShadowBasis).
+	ExposureSet(ctx context.Context, local repository.Repository, name string) ([]repository.Exposure, repository.ShadowBasis, error)
 	// KeepsAway reports whether the claims, pin rules and exclude patterns in effect keep a search
 	// term away from a member; via is the virtual repository the request was addressed to, nil for
 	// a repository addressed directly (R-NUGET-016 withheld queries).

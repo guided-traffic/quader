@@ -161,6 +161,12 @@ The routing above is the same for everybody; the engine ([virtual.md](../develop
   refuse a `deploy` holder; a `manage` holder proceeds on an undetermined answer and the commit records it. The probe stores nothing and no
   negative entry is read or written, so a forged entry in Valkey cannot admit a write. Each remote repository is probed once per publish
   (Q-REPO-115).
+- **A member list that changes during a first publish cannot let it through unchecked.** The check runs before the transaction; the
+  publish's pre-commit step holds the repository's row, which every change of a member list listing it waits for, and reads the
+  memberships again. One the check did not read (the repository put into a virtual repository with a remote member, or a remote member
+  added beside it) answers 503 and stores nothing, and the next attempt is checked; a change that waited asks `shadowing_unconfirmed`
+  for the committed name ([routing.go](../../internal/repository/routing.go) `ShadowBasis`, `confirmExposure`; Q-ARCH-1118). The
+  other configuration changes are [H-2920](#h-2920--a-configuration-change-other-than-a-member-list-can-meet-a-first-publish-unseen).
 
 ## Members of the project `upstream` and placeholders
 
@@ -206,6 +212,24 @@ Subject: the names that the virtual repositories listing it resolve.
 - **What protects**: the auto claim of every first publish (on by default), manual claims and pin rules, which hold for the member before
   and after the switch; the warning `dependency_confusion_unprotected` counts a placeholder as a remote member when the list is saved.
 - What makes it real: a virtual repository with `local.autoClaim: false` or without claims for names it means to publish later.
+
+### H-2920 · A configuration change other than a member list can meet a first publish unseen
+
+Stage: the shadowing check of a first publish (R-REPO-048, built) and the check of a configuration change (Q-REPO-502, built). Subject:
+the first version of a name in a local member L. Live, derived from the code, not measured. The publish's check runs before its
+transaction and the change's check reads committed packages, so a change that commits between the check and the publish's commit and
+that the publish's step does not compare leaves both unchecked; no serial order allows that. Per change:
+
+| Change | Why the step misses it |
+|---|---|
+| A virtual repository's patterns or pin rules widened | Its write locks L `FOR SHARE`, so it is ordered with the step, but the step compares member lists only |
+| L's own patterns widened | Its write waits for the publish's `FOR KEY SHARE` once the body runs; a write that commits between the check and the body is unseen |
+| A remote member switched on (R-REPO-068) or its patterns widened | Its write takes the remote's row, not L's |
+| A claim that kept the name from the remote members removed or narrowed: L's own (the publish then decides `covered` and runs no step) or another member's | `PutClaims` takes that repository's row and `(4, 5)`, which a publish without a claim to write does not take |
+
+What makes it real: one of these changes, made by an administrator or a `manage` holder, within the milliseconds between a check and its
+commit, for a name a remote member serves. What protects meanwhile: the changes are rare and deliberate, and the change's own check asks
+for every name already committed.
 
 ### H-303 · A format setting is stored and returned as given, so a format's schema must not hold a secret
 

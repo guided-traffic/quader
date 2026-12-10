@@ -56,7 +56,7 @@ func (allowOwnership) Precheck(context.Context, formathost.OwnershipCheck) error
 
 type noAutoClaim struct{}
 
-func (noAutoClaim) AutoClaimTx(context.Context, meta.Tx, repository.Repository, string, repository.Caller) (repository.AutoClaimResult, error) {
+func (noAutoClaim) AutoClaimTx(context.Context, meta.Tx, repository.Repository, string, repository.Caller, repository.ShadowBasis) (repository.AutoClaimResult, error) {
 	return repository.AutoClaimResult{}, nil
 }
 

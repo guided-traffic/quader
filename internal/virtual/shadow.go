@@ -35,6 +35,9 @@ type ShadowOutcome struct {
 	Virtuals []string
 	// Outcome is the label of quader_shadow_checks_total; empty when the check did not run.
 	Outcome string
+	// Basis is the membership the exposure set was read from, which the publish's pre-commit step confirms
+	// (repository.Routing.AutoClaim); the zero basis when the check read none.
+	Basis repository.ShadowBasis
 }
 
 // Err is the refusal of an outcome that does not proceed: 403 shadows_remote_package naming the
@@ -92,10 +95,11 @@ func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.R
 	if err != nil || covered {
 		return proceed, err
 	}
-	set, err := r.o.Router.ExposureSet(ctx, local, name)
+	set, basis, err := r.o.Router.ExposureSet(ctx, local, name)
 	if err != nil {
 		return ShadowOutcome{}, err
 	}
+	proceed.Basis = basis
 	if len(set) == 0 {
 		r.m.checked(local.Name.String(), OutcomeNoExposure)
 		proceed.Outcome = OutcomeNoExposure
@@ -166,7 +170,7 @@ func (r *Resolver) ShadowCheck(ctx context.Context, c Caller, local repository.R
 	}
 
 	manage := r.holdsManage(c, local, name)
-	out := ShadowOutcome{}
+	out := ShadowOutcome{Basis: basis}
 	switch {
 	case served:
 		for _, x := range set {

@@ -72,6 +72,10 @@ type snapshot struct {
 	// remote repository to the virtual repositories that list it as a member.
 	keys       map[int64]qname.Repo
 	containing map[int64][]Repository
+	// memberships maps the id of a repository to the virtual repositories whose rows list it, each with the ids of all its
+	// listed members in id order: the rows as read, also those linkVirtual leaves out, so that the pre-commit step of a
+	// first publish compares them with the same rows read again (ShadowBasis).
+	memberships map[int64]map[int64][]int64
 
 	// <<< M2 virtual
 }
@@ -264,7 +268,7 @@ func buildSnapshot(sr snapshotRows, cat *catalog.Registry, log *slog.Logger) (*s
 	linkVirtual(repos, sr.rels, cat, log)
 	s := &snapshot{
 		byName: make(map[qname.Repo]Repository, len(rows)), list: make([]Repository, 0, len(rows)),
-		keys: make(map[int64]qname.Repo, len(rows)), containing: map[int64][]Repository{},
+		keys: make(map[int64]qname.Repo, len(rows)), containing: map[int64][]Repository{}, memberships: membershipsOf(sr.rels),
 	}
 	for _, repo := range repos {
 		s.byName[repo.Name] = repo

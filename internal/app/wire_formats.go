@@ -331,8 +331,8 @@ func (s ownershipSeam) Precheck(ctx context.Context, chk formathost.OwnershipChe
 // the package writer, which hands the publish what it did.
 type autoClaimSeam struct{ r *repository.Routing }
 
-func (s autoClaimSeam) AutoClaimTx(ctx context.Context, tx meta.Tx, repo repository.Repository, name string, by repository.Caller) (repository.AutoClaimResult, error) {
-	return s.r.AutoClaim(ctx, tx, repo, name, by)
+func (s autoClaimSeam) AutoClaimTx(ctx context.Context, tx meta.Tx, repo repository.Repository, name string, by repository.Caller, checked repository.ShadowBasis) (repository.AutoClaimResult, error) {
+	return s.r.AutoClaim(ctx, tx, repo, name, by, checked)
 }
 
 // hostBinder is a format that keeps settings and metrics per replica: the composition

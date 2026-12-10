@@ -53,10 +53,11 @@ type Ownership interface {
 // claims the package name for the repository's owner in the publish transaction
 // when a claim rule asks for it, and returns what it did, which the audit event
 // of the publish records. by is the caller of the request, the actor of the claim's
-// own event. The composition root binds it over repository.Routing.AutoClaim.
-// Unbound, AutoClaim refuses (fail closed).
+// own event; checked is the membership the request's shadowing check of the name read
+// (R-REPO-048), which the publish's pre-commit step confirms. The composition root binds
+// it over repository.Routing.AutoClaim. Unbound, AutoClaim refuses (fail closed).
 type AutoClaimer interface {
-	AutoClaimTx(ctx context.Context, tx meta.Tx, repo repository.Repository, name string, by repository.Caller) (repository.AutoClaimResult, error)
+	AutoClaimTx(ctx context.Context, tx meta.Tx, repo repository.Repository, name string, by repository.Caller, checked repository.ShadowBasis) (repository.AutoClaimResult, error)
 }
 
 // RemoteRefuser decides the remote refusal of R-REPO-023: a remote repository answers
@@ -214,7 +215,9 @@ func (w *writer) Claim(ctx context.Context, t formats.Target, ow formats.Ownersh
 }
 
 // AutoClaim applies the namespace auto claim of the request's repository, as the
-// caller of the request.
+// caller of the request, with the membership the request's shadowing check of the
+// name read: the zero one when no check of the name ran, which the pre-commit step
+// then confirms as a check that read no virtual repository (fail closed).
 func (w *writer) AutoClaim(ctx context.Context, name string) (formats.AutoClaimResult, error) {
 	if w.req == nil {
 		return formats.AutoClaimResult{}, errs.E(errs.Internal, errs.CodeInternal, "The auto claim runs for a request; this writer has none.")
@@ -225,7 +228,7 @@ func (w *writer) AutoClaim(ctx context.Context, name string) (formats.AutoClaimR
 	by := repository.Caller{
 		Actor: edge.ActorFrom(caller.PrincipalFrom(ctx)), Source: caller.SourceFrom(ctx), Endpoint: w.req.Subject.Endpoint,
 	}
-	return w.d.auto.AutoClaimTx(ctx, w.tx, *w.req.Repo, name, by)
+	return w.d.auto.AutoClaimTx(ctx, w.tx, *w.req.Repo, name, by, stateOf(w.req).shadowBasis(*w.req.Repo, name))
 }
 
 // DeleteItems removes the files at the canonical paths of a repository in this

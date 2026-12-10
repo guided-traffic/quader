@@ -35,6 +35,7 @@ func (r *replica) holdAutoClaim(repoKey, name string, release <-chan struct{}) *
 	if err != nil {
 		r.t.Fatal(err)
 	}
+	checked := r.checked(repo, name)
 	go func() {
 		defer close(h.done)
 		var once sync.Once
@@ -49,7 +50,7 @@ func (r *replica) holdAutoClaim(repoKey, name string, release <-chan struct{}) *
 				return err
 			}
 			var err error
-			h.res, err = r.routing.AutoClaim(ctx, tx, repo, name, caller)
+			h.res, err = r.routing.AutoClaim(ctx, tx, repo, name, caller, checked)
 			once.Do(func() { close(h.decided) })
 			if err != nil {
 				return err
@@ -260,7 +261,7 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 		err = a.db.InTx(ctx, func(tx meta.Tx) error {
 			got = got[:0]
 			for _, name := range []string{"twice", "twice", "once"} {
-				res, err := a.routing.AutoClaim(ctx, tx, repo, name, caller)
+				res, err := a.routing.AutoClaim(ctx, tx, repo, name, caller, a.checked(repo, name))
 				if err != nil {
 					return err
 				}
@@ -293,7 +294,7 @@ func TestAutoClaimConcurrentPublishes(t *testing.T) {
 		}
 		errAbort := errs.E(errs.Conflict, errs.CodeConflict, "the publish failed after the claim")
 		err = a.db.InTx(ctx, func(tx meta.Tx) error {
-			if res, err := a.routing.AutoClaim(ctx, tx, repo, "never-published", caller); err != nil || !res.Created {
+			if res, err := a.routing.AutoClaim(ctx, tx, repo, "never-published", caller, a.checked(repo, "never-published")); err != nil || !res.Created {
 				t.Fatalf("result = %+v, %v", res, err)
 			}
 			return errAbort

@@ -10,8 +10,10 @@ import (
 	"github.com/guided-traffic/quader/internal/authz"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/properties"
+	"github.com/guided-traffic/quader/internal/repository"
 )
 
 // requestState is what the host keeps for one request: the decisions that allowed a
@@ -36,6 +38,52 @@ type requestState struct {
 		set  properties.Set
 		err  error
 	}
+	// checked is the membership each shadowing check of the request read, by repository and normalized name (R-REPO-048):
+	// the commit's auto claim hands it to the pre-commit step that confirms it (resolver.ShadowCheck, writer.AutoClaim).
+	checked map[shadowKey]repository.ShadowBasis
+}
+
+// shadowKey is a name of a repository the request's shadowing check asked about.
+type shadowKey struct {
+	repo qname.Repo
+	name string
+}
+
+// keyOf is the key of a name in a repository: the name as the format normalizes it, so a check and an auto claim that spell it
+// differently meet.
+func keyOf(repo repository.Repository, name string) shadowKey {
+	if n, ok := catalog.Default().NormalizeName(repo.Format, name); ok {
+		name = n
+	}
+	return shadowKey{repo: repo.Name, name: name}
+}
+
+// noteShadowCheck remembers the membership the first shadowing check of a name read; a later check of the same name in the request
+// read the same rows or newer ones, and the commit confirms the first.
+func (st *requestState) noteShadowCheck(repo repository.Repository, name string, basis repository.ShadowBasis) {
+	if st == nil {
+		return
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	k := keyOf(repo, name)
+	if _, ok := st.checked[k]; ok {
+		return
+	}
+	if st.checked == nil {
+		st.checked = map[shadowKey]repository.ShadowBasis{}
+	}
+	st.checked[k] = basis
+}
+
+// shadowBasis is the membership the request's shadowing check of a name read, the zero one when none ran.
+func (st *requestState) shadowBasis(repo repository.Repository, name string) repository.ShadowBasis {
+	if st == nil {
+		return repository.ShadowBasis{}
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	return st.checked[keyOf(repo, name)]
 }
 
 // noteRead remembers the first allowed read of a version.

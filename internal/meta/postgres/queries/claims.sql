@@ -67,6 +67,25 @@ ON CONFLICT (repo_id, pattern) DO UPDATE
 -- repository's claim be in effect together with its own (R-REPO-023).
 SELECT EXISTS (SELECT 1 FROM virtual_members WHERE member_id = sqlc.arg(repo_id)::bigint) AS is_member;
 
+-- name: MembershipsOfMember :many
+-- The virtual repositories that list the repository, each with the ids of its members in id order and whether one of them is
+-- remote: what the auto claim's membership and the shadowing check's exposure set are read from (R-REPO-023, R-REPO-048). The
+-- pre-commit step of a first publish reads it after it holds the repository's row, which every change of a member list waits
+-- for (Q-ARCH-1118).
+SELECT m.virtual_id, array_agg(o.member_id ORDER BY o.member_id)::bigint[] AS members, bool_or(r.class = 'remote')::boolean AS has_remote
+  FROM virtual_members m
+  JOIN virtual_members o ON o.virtual_id = m.virtual_id
+  JOIN repositories r ON r.id = o.member_id
+ WHERE m.member_id = sqlc.arg(repo_id)::bigint
+ GROUP BY m.virtual_id
+ ORDER BY m.virtual_id;
+
+-- name: HoldRepositoryForPublish :one
+-- The row of a repository a first publish goes to, FOR NO KEY UPDATE, in the publish's pre-commit step: it conflicts with the
+-- FOR SHARE a change of a virtual repository's member list takes on every member (lockMembers, virtual_same_project_guard), and
+-- not with the FOR KEY SHARE of other publishes' bodies (Q-ARCH-1118). Nothing is written.
+SELECT id FROM repositories WHERE id = sqlc.arg(id)::bigint FOR NO KEY UPDATE;
+
 -- name: ListHeldPackageNames :many
 -- The names of the packages of a repository that hold a live version, in byte order: what a local member would serve once a
 -- configuration change puts it in front of a remote member or a claim in a virtual repository (R-REPO-048, Q-REPO-502).

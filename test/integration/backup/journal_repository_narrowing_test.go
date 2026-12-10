@@ -599,9 +599,13 @@ func firstPublish(t *testing.T, s *twinSide, rt *repository.Routing, reader *rep
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, checked, err := rt.ExposureSet(ctx, r, name)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var res repository.AutoClaimResult
 	if err := s.db.InTx(ctx, func(tx meta.Tx) (err error) {
-		res, err = rt.AutoClaim(ctx, tx, r, name, repoCaller)
+		res, err = rt.AutoClaim(ctx, tx, r, name, repoCaller, checked)
 		return err
 	}); err != nil {
 		t.Fatal(err)

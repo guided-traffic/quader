@@ -85,11 +85,11 @@ func (r *Router) KeepsAway(_ context.Context, _ *repository.Repository, member r
 	return r.Away[member.Name.Key+"/"+term], nil
 }
 
-// ExposureSet implements virtual.Router.
-func (r *Router) ExposureSet(_ context.Context, local repository.Repository, _ string) ([]repository.Exposure, error) {
+// ExposureSet implements virtual.Router; the basis is the zero one, as no row of a database is read.
+func (r *Router) ExposureSet(_ context.Context, local repository.Repository, _ string) ([]repository.Exposure, repository.ShadowBasis, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.Exposure[local.Name.Key], nil
+	return r.Exposure[local.Name.Key], repository.ShadowBasis{}, nil
 }
 
 // Remote is a virtual.Remotes that keeps its documents, caches and states in memory and records

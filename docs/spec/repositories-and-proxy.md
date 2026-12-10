@@ -1483,7 +1483,8 @@ patterns.
   included, and inserts the claim. A decision that such a commit overtook runs the publish's transaction again, and the new
   run decides on the new claims (R-ARCH-019). Two first publishes of one name into two members of one virtual repository
   therefore create one claim (the second records `autoClaim: skipped`), a repository that joins a virtual repository before
-  the publish commits records `skipped` for a name another member claims there, and two first publishes into one repository
+  the publish commits records `skipped` for a name another member claims there (a virtual repository with a remote member
+  refuses the publish instead, R-REPO-048), and two first publishes into one repository
   cannot pass the limit of 1000
   ([Q-REPO-285](#q-repo-285--the-decision-of-an-auto-claim-takes-the-auto-claim-configuration-lock-for-a-virtual-member-and-the-row-of-the-repository)).
   Both locks are held from the pre-commit step to the commit, never across the rest of the publish, so first publishes into
@@ -1779,6 +1780,12 @@ before the operation's transaction. No database transaction is held open during 
 - The check reads L's committed versions and claims before the commit transaction and needs no
   lock. A concurrent first publish of the same name can at worst make the check run once more than
   needed; an uncommitted publish never causes it to be skipped.
+- The membership the check read (the virtual repositories that list L, each with its members) is confirmed when the publish
+  commits, also with `autoClaim: false`: after L's row is held, which a change of a member list that lists L waits for. A
+  virtual repository with a remote member that lists L with other members than the check read answers
+  `503 shadow_check_unavailable` with `Retry-After: 1` and stores nothing; the next attempt is checked on the new membership.
+  A member list that changes before the commit thus leaves the publish checked or the change asked (below), never neither
+  ([Q-ARCH-1118](architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there), revised 2026-12-10).
 
 **Configuration changes** ([Q-REPO-502](#q-repo-502--a-configuration-change-that-would-shadow-asks-first)). A change of a
 repository's configuration, of its claims or of a well-known repository's switch can make the same shadowing without a publish.
