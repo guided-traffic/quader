@@ -21,7 +21,7 @@
         - cell "State Finding versions"
         - cell "Cancel @acme":
           - button "Cancel @acme"
-      - 'row "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components · Below 3.0.0 · <time> State Failed Failure npm public registry''s version list could not be read Unexpected answer of the upstream: The upstream points to replicate.registry.example.com , which is neither the upstream nor one of the repository''s further hosts, so Quader sent no request there. If you trust this host, add it to the repository''s further hosts. Start again @customer-portal/release-candidates-for-the-frontend-design-system-components"':
+      - 'row "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components · Below 3.0.0 · <time> State Failed Failure npm public registry''s version list could not be read Unexpected answer of the upstream: The upstream points to replicate.registry.example.com, which is neither the upstream nor one of the repository''s further hosts, so Quader sent no request there. If you trust this host, add it to the repository''s further hosts. Start again @customer-portal/release-candidates-for-the-frontend-design-system-components"':
         - 'rowheader "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components · Below 3.0.0 · <time>"':
           - 'link "The downloads of the bulk: Every version of @customer-portal/release-candidates-for-the-frontend-design-system-components"':
             - /url: /ui/projects/web-frontend/repositories/npmjs/downloads?bulk=<id>
@@ -29,7 +29,7 @@
           - text: · Below 3.0.0 ·
           - time: <time>
         - cell "State Failed"
-        - 'cell "Failure npm public registry''s version list could not be read Unexpected answer of the upstream: The upstream points to replicate.registry.example.com , which is neither the upstream nor one of the repository''s further hosts, so Quader sent no request there. If you trust this host, add it to the repository''s further hosts."':
+        - 'cell "Failure npm public registry''s version list could not be read Unexpected answer of the upstream: The upstream points to replicate.registry.example.com, which is neither the upstream nor one of the repository''s further hosts, so Quader sent no request there. If you trust this host, add it to the repository''s further hosts."':
           - text: "Failure npm public registry's version list could not be read Unexpected answer of the upstream: The upstream points to"
           - code: replicate.registry.example.com
           - text: ", which is neither the upstream nor one of the repository's further hosts, so Quader sent no request there. If you trust this host, add it to the repository's further hosts."

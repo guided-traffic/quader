@@ -7,7 +7,7 @@
       - text: "is granted by one source:"
     - list:
       - listitem:
-        - link "The policy release-pipeline-readers-of-the-customer-portal of the project web-frontend , through sa:web-frontend/release-pipeline":
+        - link "The policy release-pipeline-readers-of-the-customer-portal of the project web-frontend, through sa:web-frontend/release-pipeline":
           - /url: /ui/projects/web-frontend/policies/release-pipeline-readers-of-the-customer-portal
           - text: The policy
           - code: release-pipeline-readers-of-the-customer-portal
