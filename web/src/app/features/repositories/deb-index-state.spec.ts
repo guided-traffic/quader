@@ -1,11 +1,12 @@
+import { onTestFinished, vi } from 'vitest';
 import { DebApi, DebIndexState } from '../../api/deb-api';
 import { ApiError } from '../../api/problem';
 import { FakeDebApi } from '../../api/testing/fakes-deb';
+import { LIVE_SLOW_MS } from '../../core/live-refresh';
 import { buttonByText, expectAccessible, renderScreen, settle, text } from '../../testing/screen';
-import { DebIndexStatePanel, behindBy, failureReasonText, suiteStateText } from './deb-index-state';
+import { DEB_INDEX_POLL_INTERVAL_MS, DebIndexStatePanel, behindBy, failureReasonText, suiteStateText } from './deb-index-state';
 
 const JOB = { id: '0193f2c4-7a7e-7b51-9b1e-2f0d6c9e1a10', kind: 'reindex', state: 'queued' as const, href: '/api/v1/system/jobs/x' };
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function render(index?: DebIndexState, options: { canManage?: boolean; intervalMs?: number } = {}) {
   const r = await renderScreen(DebIndexStatePanel, {
@@ -88,19 +89,30 @@ describe('Debian index state panel', () => {
   });
 
   it('R-DEB-014 R-UI-213 while a suite waits for its build the state is read again, and the reads slow to every 30 s once every suite is current', async () => {
-    const { r, fake } = await render(undefined, { intervalMs: 10 });
+    // The waits are what is tested, on the test's clock from the render on, which starts the first: each read comes neither a
+    // millisecond early nor late.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    onTestFinished(() => void vi.useRealTimers());
+    const { r, fake } = await render(undefined, { intervalMs: DEB_INDEX_POLL_INTERVAL_MS });
+    const step = async (ms: number): Promise<void> => {
+      await vi.advanceTimersByTimeAsync(ms);
+      await settle(r.fixture);
+    };
     const reads = () => fake.calls.filter((c) => c === 'indexState').length;
     const first = reads();
-    expect(first).toBeGreaterThanOrEqual(1);
-    await wait(40);
-    expect(reads()).toBeGreaterThan(first);
+    expect(first).toBe(1);
+    await step(DEB_INDEX_POLL_INTERVAL_MS - 1);
+    expect(reads()).toBe(first);
+    await step(1);
+    expect(reads()).toBe(first + 1);
     fake.index = { suites: fake.index.suites.map((s) => ({ ...s, publishedSeq: s.changeSeq, state: 'current' as const })) };
-    await wait(40);
-    await settle(r.fixture);
+    await step(DEB_INDEX_POLL_INTERVAL_MS);
+    expect(reads()).toBe(first + 2);
     expect(text(r.root)).not.toContain('Waiting for a build');
-    const settled = reads();
-    await wait(60);
-    expect(reads()).toBe(settled);
+    await step(LIVE_SLOW_MS - 1);
+    expect(reads()).toBe(first + 2);
+    await step(1);
+    expect(reads()).toBe(first + 3);
   });
 
   it('R-DEB-014 a failed read shows the error with a retry', async () => {

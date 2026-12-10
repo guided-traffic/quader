@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { describe, expect, it } from 'vitest';
-import { openInPage, stable } from '../../testing/states';
+import { openInPage, quiet, stable } from '../../testing/states';
 import { Checkbox } from './checkbox';
 import { Disclosure } from './disclosure';
 
@@ -19,12 +19,6 @@ import { Disclosure } from './disclosure';
 class DisclosureOpening {
   readonly open = signal(false);
   readonly on = signal(false);
-}
-
-/** The end of the fold's animation: the region's own transition and the settle of its content, with a frame to spare. */
-async function opened(): Promise<void> {
-  const ms = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--quader-motion-duration')) || 0;
-  await new Promise((resolve) => setTimeout(resolve, ms + 100));
 }
 
 /**
@@ -47,7 +41,8 @@ describe('a fold while it opens (R-UI-067)', () => {
     // Measured from the region's top, so that a shift of the page above it (a font that arrives) does not count.
     const offset = () => box.getBoundingClientRect().top - clip.getBoundingClientRect().top;
     const before = offset();
-    await opened();
+    // The region has opened: its transition and the settle of its content have ended, and frames are painted.
+    await quiet();
     expect(offset(), 'the box moved in its region while the region opened').toBeCloseTo(before, 0);
   });
 });

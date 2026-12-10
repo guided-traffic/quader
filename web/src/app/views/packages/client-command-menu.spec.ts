@@ -8,7 +8,7 @@ import { CLAMAV_ENDPOINT, FakeUpstreamApi } from '../../api/testing/fakes-upstre
 import { UpstreamApi } from '../../api/upstream-api';
 import { REPOSITORIES_SHOWN } from '../../core/repositories-shown';
 import { spokenText } from '../../testing/axe';
-import { expectAccessible, renderScreen, settle, text, waitUntil } from '../../testing/screen';
+import { drawUntil, expectAccessible, renderScreen, settle, text, waitUntil } from '../../testing/screen';
 import { ClientCommandMenu } from './client-command-menu';
 import { versionCommandReads } from './version-command';
 
@@ -447,12 +447,10 @@ describe("The panel of a version's commands opens at its final size (R-UI-217's 
     document.body.appendChild(r.root);
     const trigger = r.root.querySelector<HTMLButtonElement>('quader-client-command-menu button')!;
     trigger.click();
-    // Held reads keep the fixture unstable: its frames are drawn by hand until they answer.
-    for (let i = 0; i < 3; i++) {
-      r.fixture.detectChanges();
-      await new Promise((done) => setTimeout(done, 10));
-    }
-    const panel = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+    // Held reads keep the fixture unstable: it is drawn by hand until the panel's commands wait as bars.
+    const opened = (): HTMLElement | null => document.getElementById(trigger.getAttribute('aria-controls') ?? '');
+    await drawUntil(r.fixture, () => !!opened()?.querySelector('[role="tabpanel"]:not([inert]) quader-skeleton'), 'the panel with its commands as bars');
+    const panel = opened()!;
     // The tabs and Set up client are known; each line of the chosen tab is a bar in a busy region, its sentence for a screen reader.
     expect([...panel.querySelectorAll('[role="tab"]')].map((t) => text(t))).toEqual(['Docker', 'Podman']);
     expect(panel.querySelector('a.setup-link')).not.toBeNull();

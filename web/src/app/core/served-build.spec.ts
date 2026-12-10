@@ -101,8 +101,15 @@ describe('R-UI-213: an open window takes a new build at its next navigation', ()
   it('never reloads without a navigation, nor for a change of the query alone', async () => {
     const w = windowOf(OWN);
     await w.router.navigateByUrl('/projects?q=a');
-    w.answer('fedcba9876543210');
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    // Whatever the answer starts runs out on the test's clock: no reload waits for a time, however long.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    try {
+      w.answer('fedcba9876543210');
+      await vi.runAllTimersAsync();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(w.assigned).toEqual([]);
     await w.router.navigateByUrl('/projects?q=ab#top');
     expect(w.assigned).toEqual([]);
     expect(w.router.url).toBe('/projects?q=ab#top');

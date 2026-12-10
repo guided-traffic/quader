@@ -5,7 +5,22 @@ import { FakeSessionApi } from '../../api/testing/fakes';
 import { Notifier } from '../../core/notifier';
 import { SearchApi } from '../../api/search-api';
 import { FakeSearchApi } from '../../api/testing/fakes-search';
-import { answerOf, buttonByText, chipTexts, choosePrincipal, renderScreen, settle, text, type, typeAndLeave, typeInto, unavailableReason } from '../../testing/screen';
+import {
+  RenderOptions,
+  RenderedScreen,
+  answerOf,
+  buttonByText,
+  chipTexts,
+  choosePrincipal,
+  renderScreen,
+  settle,
+  steppedClock,
+  text,
+  type,
+  typeAndLeave,
+  typeInto,
+  unavailableReason,
+} from '../../testing/screen';
 import { seriousViolations } from '../../testing/axe';
 import { PREVIEW_DEBOUNCE_MS, PolicyEditor } from './policy-editor';
 import { PolicyList } from './policy-list';
@@ -14,7 +29,22 @@ import { projectEntries } from '../../core/navigation';
 import { SessionStore } from '../../core/session-store';
 
 const overlay = (): HTMLElement => document.querySelector('.cdk-overlay-container') as HTMLElement;
-const afterDebounce = (): Promise<void> => new Promise((r) => setTimeout(r, PREVIEW_DEBOUNCE_MS + 80));
+
+/**
+ * The editor rendered on the test's clock until the live validation of its first draft answered: the pause that starts as it renders
+ * is stepped by exactly PREVIEW_DEBOUNCE_MS, and the rest of the test runs on the host's clock.
+ */
+async function renderValidated(options: RenderOptions = {}): Promise<RenderedScreen<PolicyEditor>> {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    const screen = await renderScreen(PolicyEditor, options);
+    await vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS);
+    await settle(screen.fixture);
+    return screen;
+  } finally {
+    vi.useRealTimers();
+  }
+}
 
 describe('Policy list (R-UI-027)', () => {
   it('R-UI-027 lists name, description, principals, repositories and actions, and passes axe', async () => {
@@ -56,14 +86,15 @@ describe('Policy editor (R-UI-027)', () => {
   });
 
   it('R-UI-027 validates the draft after 500 ms and shows the covered repositories', async () => {
-    const { fixture, root, get } = await renderScreen(PolicyEditor);
+    const { fixture, root, get } = await renderValidated();
     const api = get(PolicyApi) as FakePolicyApi;
     api.validated.length = 0;
+    // The pause is what is tested, on the test's clock: within it the draft is not validated, after it once.
+    const step = steppedClock(fixture);
     typeInto(root, 'Repository selectors', 'npm-internal');
-    await settle(fixture);
+    await step(PREVIEW_DEBOUNCE_MS - 1);
     expect(api.validated).toHaveLength(0);
-    await afterDebounce();
-    await settle(fixture);
+    await step(1);
     expect(api.validated).toHaveLength(1);
     expect(api.validated[0]?.resources?.repositories).toEqual(['npm-internal']);
     expect(text(root)).toContain('Repositories covered now: 1');
@@ -71,7 +102,7 @@ describe('Policy editor (R-UI-027)', () => {
   });
 
   it('R-UI-027 R-UI-044 the name shows no error before it is touched, then its rule in words, never the pattern', async () => {
-    const { fixture, root } = await renderScreen(PolicyEditor, {
+    const { fixture, root } = await renderValidated({
       setup: (api) => {
         (api(PolicyApi) as FakePolicyApi).validation = () => ({
           valid: false,
@@ -81,16 +112,12 @@ describe('Policy editor (R-UI-027)', () => {
         });
       },
     });
-    await afterDebounce();
-    await settle(fixture);
     const nameField = () => [...root.querySelectorAll('quader-text-field')].find((f) => text(f).startsWith('Name'))!;
     // An empty field the user has not touched is never red (UI-A-42), and the preview lists no problem of it either.
     expect(nameField().querySelector('.field-error')).toBeNull();
     expect(nameField().querySelector('input')?.getAttribute('aria-invalid')).toBeNull();
     expect(root.querySelector('.preview .problems')).toBeNull();
-    typeAndLeave(root, 'Name', 'Team X');
-    await afterDebounce();
-    await settle(fixture);
+    await answerOf(fixture, () => typeAndLeave(root, 'Name', 'Team X'), PREVIEW_DEBOUNCE_MS);
     const error = text(nameField().querySelector('.field-error')!);
     expect(error).toContain('lower-case letters, digits');
     expect(text(root)).not.toContain('^[a-z0-9]');
@@ -130,10 +157,14 @@ describe('Policy editor (R-UI-027)', () => {
     root.querySelector<HTMLButtonElement>('quader-disclosure.limits button[aria-expanded]')!.click();
     await settle(fixture);
     const exclude = root.querySelector<HTMLTextAreaElement>('textarea[name="pathsExclude"]')!;
-    type(exclude, 'pool/main/s/**');
-    exclude.dispatchEvent(new FocusEvent('blur'));
-    await afterDebounce();
-    await settle(fixture);
+    await answerOf(
+      fixture,
+      () => {
+        type(exclude, 'pool/main/s/**');
+        exclude.dispatchEvent(new FocusEvent('blur'));
+      },
+      PREVIEW_DEBOUNCE_MS,
+    );
     const field = exclude.closest('quader-text-field')!;
     expect(text(field.querySelector('.field-error')!)).toBe(
       'A path pattern cannot narrow web/apt-internal: its packages have no path of their own. Narrow it by package names instead, or leave the paths empty.',
@@ -154,10 +185,14 @@ describe('Policy editor (R-UI-027)', () => {
     });
     buttonByText(root, 'Add principal').click();
     await settle(fixture);
-    typeInto(root, 'Name', 'team-x');
-    typeAndLeave(root, 'Principal', 'group:nope');
-    await afterDebounce();
-    await settle(fixture);
+    await answerOf(
+      fixture,
+      () => {
+        typeInto(root, 'Name', 'team-x');
+        typeAndLeave(root, 'Principal', 'group:nope');
+      },
+      PREVIEW_DEBOUNCE_MS,
+    );
     expect(text(root.querySelector('fieldset.entry .field-error')!)).toContain('A principal does not exist');
     expect(text(root)).toContain('A repository selector matches no repository yet');
     expect(await seriousViolations(root)).toEqual([]);
@@ -191,10 +226,7 @@ describe('Policy editor (R-UI-027)', () => {
     const { fixture, root, get } = await renderScreen(PolicyEditor, { inputs: { name: 'team-web-publish' } });
     const api = get(PolicyApi) as FakePolicyApi;
     api.validated.length = 0;
-    typeInto(root, 'Description', 'Publishes the web team’s packages.');
-    await settle(fixture);
-    await afterDebounce();
-    await settle(fixture);
+    await answerOf(fixture, () => typeInto(root, 'Description', 'Publishes the web team’s packages.'), PREVIEW_DEBOUNCE_MS);
     expect(api.validated.at(-1)?.name).toBe('team-web-publish');
   });
 
@@ -272,7 +304,7 @@ describe('Policy editor (R-UI-027)', () => {
   });
 
   it('R-UI-027 R-UI-152 "Try it" explains an allowed and a denied question from the draft, in order', async () => {
-    const { fixture, root } = await renderScreen(PolicyEditor, {
+    const { fixture, root } = await renderValidated({
       inputs: { name: 'team-web-publish' },
       setup: (get) => {
         (get(SearchApi) as FakeSearchApi).users.push({
@@ -285,8 +317,6 @@ describe('Policy editor (R-UI-027)', () => {
         });
       },
     });
-    await afterDebounce();
-    await settle(fixture);
     // The principal is chosen once from the search (R-UI-150); the field keeps it for both questions.
     await choosePrincipal(fixture, root.querySelector('.try') as HTMLElement, 'Principal', 'alice', '@alice');
     const ask = async (action: string): Promise<string> => {

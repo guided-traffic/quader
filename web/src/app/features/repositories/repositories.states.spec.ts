@@ -85,7 +85,8 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
   });
 
   it('a download ahead, whose preview is read: the spinner before the sentence of what loads (R-UI-217)', async () => {
-    // The read is held, so the application never becomes stable: the dialog is opened and ticked until its load stands.
+    // The read is held, so the application never becomes stable: the dialog is opened and ticked, a frame between, until its load
+    // stands. Its spinner appears after the delay of every load (Q-UI-1230), an animation `expectState` waits for before it measures.
     await expectState('download-preview-loading', async () => {
       await app({ setup: (get) => void holdCalls(get(RemoteDownloadsApi), 'preview') });
       TestBed.inject(QuaderDialog).open(DownloadPreviewDialog, {
@@ -96,12 +97,12 @@ describe('dialogs of repositories in a browser (R-CUR-005, R-CUR-010, R-CUR-015,
           title: 'Every version of @platform-engineering/kubernetes-infrastructure-operators',
         },
       });
-      for (let i = 0; i < 100 && !document.querySelector('.cdk-overlay-container quader-loading'); i++) {
+      const end = Date.now() + 5_000;
+      while (!document.querySelector('.cdk-overlay-container quader-loading')) {
+        if (Date.now() > end) throw new Error("the preview's load did not show within 5 s");
         TestBed.tick();
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await new Promise((resolve) => requestAnimationFrame(resolve));
       }
-      // Past the delay of every load (Q-UI-1230), so that the picture shows the spinner.
-      await new Promise((resolve) => setTimeout(resolve, 350));
     });
   });
 

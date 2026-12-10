@@ -131,6 +131,20 @@ export async function waitUntil(
 }
 
 /**
+ * Draws the screen by hand until `ready` holds, a turn of the event loop between looks: for a screen that a held read keeps unstable,
+ * which `settle` and `waitUntil` would wait for. `within` only bounds a state that never comes, and the error names `what`.
+ */
+export async function drawUntil(fixture: ComponentFixture<unknown>, ready: () => boolean, what: string, within = 10_000): Promise<void> {
+  const end = Date.now() + within;
+  for (;;) {
+    fixture.detectChanges();
+    if (ready()) return;
+    if (Date.now() > end) throw new Error(`waited ${within} ms for ${what}`);
+    await turn();
+  }
+}
+
+/**
  * Whether every shared principal field has the answer of its text's search (R-UI-150): none of their lists is busy
  * (`aria-busy`, set from the debounce until the lookup answers).
  */

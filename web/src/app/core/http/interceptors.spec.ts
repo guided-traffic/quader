@@ -38,10 +38,18 @@ function setup() {
   };
 }
 
-const tick = (ms = 5): Promise<void> => new Promise((r) => setTimeout(r, ms));
+/** `ms` of the test's clock pass at once: the retry's wait is an RxJS `timer`, which runs on `setInterval`. */
+const pass = async (ms: number): Promise<void> => {
+  await vi.advanceTimersByTimeAsync(ms);
+};
 
 describe('HTTP layer', () => {
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  // The retry's wait is the interceptor's own (R-UI-042): it is stepped on the test's clock, to the millisecond, never waited for.
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] }));
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.inject(HttpTestingController).verify();
+  });
 
   it('R-AUTH-012 sends X-CSRF-Token on unsafe requests and not on GET', async () => {
     const { client, http } = setup();
@@ -135,7 +143,7 @@ describe('HTTP layer', () => {
     http
       .expectOne('/api/v1/authz/me')
       .flush({ code: 'authz_epoch_unknown' }, { status: 412, statusText: 'Precondition Failed' });
-    await tick();
+    await pass(0);
     const retry = http.expectOne('/api/v1/authz/me');
     expect(retry.request.headers.has('Quader-Authz-Min-Epoch')).toBe(false);
     retry.flush({ capabilities: [] });
@@ -147,7 +155,7 @@ describe('HTTP layer', () => {
     const { client, http } = setup();
     const p = client.getJson('/api/v1/system/info').catch((e: unknown) => e);
     http.expectOne('/api/v1/system/info').error(new ProgressEvent('error'));
-    await tick();
+    await pass(0);
     http.expectOne('/api/v1/system/info').error(new ProgressEvent('error'));
     const err = (await p) as ApiError;
     expect(err.status).toBe(0);
@@ -167,7 +175,7 @@ describe('HTTP layer', () => {
     const { client, http } = setup();
     const p = client.post('/api/v1/repositories', {}, { idempotencyKey: 'k' });
     http.expectOne('/api/v1/repositories').error(new ProgressEvent('error'));
-    await tick();
+    await pass(0);
     const retry = http.expectOne('/api/v1/repositories');
     expect(retry.request.headers.get('Idempotency-Key')).toBe('k');
     retry.flush({}, { status: 201, statusText: 'Created' });
@@ -178,7 +186,7 @@ describe('HTTP layer', () => {
     const { client, http } = setup();
     const p = client.delete('/api/v1/groups/g');
     http.expectOne('/api/v1/groups/g').error(new ProgressEvent('error'));
-    await tick();
+    await pass(0);
     http.expectOne('/api/v1/groups/g').flush({ code: 'not_found' }, { status: 404, statusText: 'Not Found' });
     expect((await p).status).toBe(204);
   });
@@ -188,8 +196,10 @@ describe('HTTP layer', () => {
     const p = client.post('/api/v1/repositories', {}, { idempotencyKey: 'k' });
     http
       .expectOne('/api/v1/repositories')
-      .flush({ code: 'idempotency_in_progress' }, { status: 409, statusText: 'Conflict', headers: { 'Retry-After': '0' } });
-    await tick();
+      .flush({ code: 'idempotency_in_progress' }, { status: 409, statusText: 'Conflict', headers: { 'Retry-After': '2' } });
+    await pass(1_999);
+    http.expectNone('/api/v1/repositories');
+    await pass(1);
     const retry = http.expectOne('/api/v1/repositories');
     expect(retry.request.headers.get('Idempotency-Key')).toBe('k');
     retry.flush({}, { status: 201, statusText: 'Created' });
@@ -199,8 +209,10 @@ describe('HTTP layer', () => {
   it('R-UI-042 a 429 on a GET retries once after Retry-After, a 429 on a POST is surfaced', async () => {
     const { client, http } = setup();
     const g = client.getJson('/api/v1/system/info');
-    http.expectOne('/api/v1/system/info').flush({}, { status: 429, statusText: 'Too Many', headers: { 'Retry-After': '0' } });
-    await tick();
+    http.expectOne('/api/v1/system/info').flush({}, { status: 429, statusText: 'Too Many', headers: { 'Retry-After': '3' } });
+    await pass(2_999);
+    http.expectNone('/api/v1/system/info');
+    await pass(1);
     http.expectOne('/api/v1/system/info').flush({});
     await g;
 
@@ -217,7 +229,8 @@ describe('HTTP layer', () => {
     const err = (await g) as ApiError;
     expect(err.status).toBe(429);
     expect(err.retryAfterSeconds).toBe(3);
-    await tick();
+    // Past the wait it names, nothing is sent either.
+    await pass(3_000);
     http.expectNone((r) => r.url === '/api/v1/search/suggestions');
   });
 
