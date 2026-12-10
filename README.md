@@ -20,7 +20,7 @@ tested, and not yet stable.
 
 ## ✨ Features
 
-- 📦 **Seven formats:** npm, NuGet, container images and Helm charts (OCI), Debian packages (APT), Ansible Galaxy, generic files, ClamAV signatures.
+- 📦 **Eight formats:** npm, NuGet, container images and Helm charts (OCI), Debian packages (APT), Ansible Galaxy, generic files, ClamAV signatures, Terraform modules.
 - 🔁 **Local, remote and virtual repositories:** publish your own, cache a public registry on demand, merge both behind one address.
 - 🪞 **Mirrors:** a remote can keep what its upstream offers, so builds go on when the upstream is gone.
 - 🗂️ **Projects with members and roles:** Reader, Developer, Maintainer, Owner; every project private, internal or public.
@@ -50,6 +50,7 @@ Every registry Quader serves today and every one planned. Every format is also s
 | Ansible Galaxy: collections and roles | `ansible-galaxy` | ✅ local · remote · virtual |
 | Generic files | `curl`, any HTTP client | ✅ local (remote, virtual planned) |
 | ClamAV signatures | `freshclam` | ✅ local |
+| Terraform and OpenTofu: modules | `terraform`, `tofu` | 🚧 local modules by path (providers, a bound host and the client setup next) |
 | Hugging Face models | transformers, vLLM, llama.cpp, mlx_lm and every tool that reads `HF_ENDPOINT` | 🔜 first after the beta |
 | Ollama models | `ollama` | 🔜 first after the beta |
 | Model artifacts on OCI | `docker model`, `modctl`, `kit`, `oras` | 🔜 first after the beta |

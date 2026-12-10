@@ -2366,6 +2366,36 @@ type TechnicalToken struct {
 	Revision         int64
 }
 
+type TfFile struct {
+	RepoID  int64
+	Name    string
+	Version string
+	File    string
+	ItemID  int64
+	Sha256  []byte
+	Size    int64
+}
+
+type TfTombstone struct {
+	RepoID    int64
+	Name      string
+	Version   string
+	Kind      string
+	Sha256    []byte
+	DeletedAt time.Time
+	DeletedBy string
+}
+
+type TfVersion struct {
+	RepoID      int64
+	Name        string
+	Version     string
+	Kind        string
+	SortKey     []byte
+	PublishedBy string
+	PublishedAt time.Time
+}
+
 type UiAsset struct {
 	ID          pgtype.Int8
 	Locale      string

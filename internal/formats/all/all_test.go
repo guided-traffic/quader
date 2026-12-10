@@ -18,6 +18,8 @@ func TestR_API_079_EveryFormatWithPackageScreensCountsTheFetchesOfItsVersionsByI
 		"deb":     formats.FetchAnyFile,  // the package file of every architecture; the indexes are none
 		"oci":     formats.FetchDocument, // the tag's manifest by the tag or by its digest; a HEAD and the platform manifests are none
 		"clamav":  formats.FetchLeadFile, // the container of the version; its detached signature is none (R-CLAMAV-007)
+		// The module archive; the versions list and the download answer are none (R-TF-005).
+		"terraform": formats.FetchLeadFile,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -56,6 +58,8 @@ func TestR_REPO_065_EveryFormatDeclaresItsProbes(t *testing.T) {
 		"oci":     {"GET oci.manifest.get.tag", "HEAD oci.manifest.get.tag", "HEAD oci.manifest.get.digest", "HEAD oci.blob.get"},
 		"generic": nil, // no class remote (R-GENERIC-001)
 		"clamav":  nil, // no class remote (R-CLAMAV-001)
+		// No class remote yet (formats/terraform.md R-TF-001: the remote class is a later package).
+		"terraform": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {
@@ -135,6 +139,8 @@ func TestR_OPS_053_EveryRemoteFormatDeclaresWhatOneDownloadIs(t *testing.T) {
 		"oci":     formats.DownloadUnitImage,   // the image with its manifests, configs, layers and attestations
 		"generic": formats.DownloadUnitUndeclared,
 		"clamav":  formats.DownloadUnitUndeclared,
+		// No class remote yet (R-TF-001).
+		"terraform": formats.DownloadUnitUndeclared,
 	}
 	for _, f := range formats.List() {
 		d := f.Descriptor()
@@ -161,6 +167,8 @@ func TestR_STOR_071_EveryFormatDeclaresWhetherItsClientsCheck(t *testing.T) {
 		"deb":     nil,                      // apt's hash path was not read
 		"generic": nil,                      // no routes; /files/ is never a link
 		"clamav":  nil,                      // freshclam was not researched, and its routes are Metadata
+		// Terraform and OpenTofu check no digest of a module archive they fetch by X-Terraform-Get (R-TF-005).
+		"terraform": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

@@ -9,7 +9,7 @@ import (
 // TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage: the test the writers of grants, token scopes, CI inline grants and
 // exposure rules refuse a path pattern by (catalog.Entry.InPackage, Q-AUTHZ-255) is derived from each format's own layout, so
 // npm's "<name>/-/…", NuGet's "<id>/<version>/…", OCI's "<name>/_tags/…", Ansible's archives, a Debian version's file and
-// ClamAV's version folder are refused, and a pattern that names a package or a folder above packages is taken. A pattern the
+// ClamAV's version folder and a Terraform module version's folder are refused, and a pattern that names a package or a folder above packages is taken. A pattern the
 // format cannot place in a package is taken as well: it decides on the paths it matches.
 func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 	cases := map[string]struct{ inside, taken []string }{
@@ -36,6 +36,10 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 		"clamav": {
 			inside: []string{"daily/2/**"},
 			taken:  []string{"daily/**", "**"},
+		},
+		"terraform": {
+			inside: []string{"modules/acme/network/aws/1.0.0/**", "modules/acme/network/aws/1.0.0/archive.tar.gz", "modules/acme/network/aws/*/archive.zip"},
+			taken:  []string{"modules/acme/network/aws/**", "modules/acme/network/**", "modules/acme/**", "modules/**", "**"},
 		},
 	}
 	reg := catalog.Default()
@@ -71,7 +75,7 @@ func TestR_AUTHZ_005_EveryFormatTellsAPatternInsideAPackage(t *testing.T) {
 // (Q-AUTHZ-343); kit check 10 holds each format's PackageDocumentPath to what it says. Today these are Debian and the ClamAV
 // definitions; every other format with package names has a document per package and takes path patterns as before.
 func TestR_AUTHZ_005_EveryFormatSaysWhetherItsPackagesHaveAPath(t *testing.T) {
-	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false}
+	without := map[string]bool{"deb": true, "clamav": true, "npm": false, "nuget": false, "oci": false, "ansible": false, "generic": false, "terraform": false}
 	reg := catalog.Default()
 	for _, e := range reg.List() {
 		want, ok := without[string(e.ID)]

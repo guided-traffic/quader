@@ -23,6 +23,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formatdata/npm"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	ocidata "github.com/guided-traffic/quader/internal/formatdata/oci"
+	terraformdata "github.com/guided-traffic/quader/internal/formatdata/terraform"
 	"github.com/guided-traffic/quader/internal/formathost"
 	"github.com/guided-traffic/quader/internal/formats"
 	ansibleformat "github.com/guided-traffic/quader/internal/formats/ansible"
@@ -32,6 +33,7 @@ import (
 	npmformat "github.com/guided-traffic/quader/internal/formats/npm"
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
 	ociformat "github.com/guided-traffic/quader/internal/formats/oci"
+	terraformformat "github.com/guided-traffic/quader/internal/formats/terraform"
 	"github.com/guided-traffic/quader/internal/httpserver"
 	"github.com/guided-traffic/quader/internal/httpserver/caller"
 	"github.com/guided-traffic/quader/internal/items"
@@ -90,6 +92,9 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 		if err := a.startAnsibleReindex(in, ports); err != nil {
 			return formatPortsArea{}, err
 		}
+		if err := a.startTerraformReindex(ports); err != nil {
+			return formatPortsArea{}, err
+		}
 		if err := a.startRemoteDescribe(ctx, in, ports); err != nil {
 			return formatPortsArea{}, err
 		}
@@ -98,6 +103,17 @@ func (a *App) wireFormatPorts(ctx context.Context, in infra) (formatPortsArea, e
 	}
 	ociStore, _ := ports[ociformat.ID].(*ocidata.Store)
 	return formatPortsArea{bindings: b, views: formathost.NewViewAdapters(formats.List(), b), oci: ociStore}, nil
+}
+
+// startTerraformReindex builds the handler of the job terraform-reindex (formats/terraform.md R-TF-011) on a replica that claims jobs;
+// the kind is registered earlier, with a handler that finds this one when a run starts.
+func (a *App) startTerraformReindex(ports map[formats.ID]any) error {
+	st, ok := ports[terraformformat.ID].(*terraformdata.Store)
+	if !ok {
+		return fmt.Errorf("formats: the Terraform data port is not the PostgreSQL store")
+	}
+	a.terraformReindex.set(terraformdata.ReindexHandler(st))
+	return nil
 }
 
 // startOCISweep builds the sweeper of the job oci-sweep (R-OCI-019) on a replica that claims jobs. It removes through the item
@@ -144,6 +160,7 @@ func (a *App) registerFormatJobs(r *jobs.Registry) {
 	r.RegisterTask(ocidata.SweepJobKind, spec)
 	debdata.RegisterJobs(r, a.debHandlers())
 	ansibledata.RegisterJobs(r, ansibledata.Handlers{Reindex: a.ansibleReindexHandler(), DocsFill: a.ansibleDocsFillHandler(), Describe: a.ansibleDescribe.handler("Ansible Galaxy remote describe", runLate), ImportTaskKeep: a.cfg.Ansible.ImportTaskKeep})
+	terraformdata.RegisterJobs(r, a.terraformReindex.handler("Terraform reindex", runLate))
 	npm.RegisterJobs(r, a.npmDescribe.handler("npm remote describe", runLate))
 	debdata.RegisterDescribeJob(r, a.debDescribe.handler("Debian remote describe", runLate))
 	debdata.RegisterContentsJob(r, a.debContents.handler("the reading of a Debian data archive", runLate))
@@ -204,6 +221,9 @@ var _ ansibleformat.Store = (*ansibledata.Store)(nil)
 
 // The same for the data port of ClamAV's definitions.
 var _ clamavformat.Store = (*clamavdata.Store)(nil)
+
+// The same for the Terraform data port.
+var _ terraformformat.Store = (*terraformdata.Store)(nil)
 
 // caches and changes are the replica's: the OCI port keeps the set of image names with a withheld mark in a registered cache, and its
 // reinstate notifies the change area oci_tombstones (R-OCI-033, Q-OCI-278); a restore passes neither.
@@ -292,8 +312,18 @@ func formatPorts(db meta.Runner, rec audit.Recorder, blobs *blob.Store, queue nu
 	if err != nil {
 		return nil, fmt.Errorf("formats: clamav data port: %w", err)
 	}
+	tfOpts := terraformdata.Options{DB: db}
+	// The reindex queue: the restore's refusing queue has no Running and enqueues no job.
+	if jq, ok := queue.(terraformdata.Jobs); ok {
+		tfOpts.Jobs = jq
+	}
+	terraform, err := terraformdata.New(tfOpts)
+	if err != nil {
+		return nil, fmt.Errorf("formats: terraform data port: %w", err)
+	}
 	return map[formats.ID]any{
 		npmformat.ID: st, nugetformat.ID: nuget, ociformat.ID: oci, debformat.ID: deb, ansibleformat.ID: ansible, clamavformat.ID: clamav,
+		terraformformat.ID: terraform,
 	}, nil
 }
 

@@ -1,6 +1,7 @@
 # Terraform and OpenTofu registries
 
-Status: specification, **not built**. The owner's decision of 2026-12-10 puts the Terraform registry ahead of Hugging Face, so that a
+Status: specification; the local class's modules are **built** (TF-3, [developer/terraform.md](../../developer/terraform.md)), the
+rest is not. The owner's decision of 2026-12-10 puts the Terraform registry ahead of Hugging Face, so that a
 CI pipeline can provision a Quader installation with Terraform or OpenTofu and fetch Quader's provider and the team's modules from a
 Quader repository. Phase A (packages TF-1 to TF-5: local modules and providers, discovery on a bound host, the signing key, the download
 grant, the client surface) is what that pipeline needs; phase B (TF-6 to TF-9: remotes, virtual repositories, key rotation) completes
@@ -125,7 +126,7 @@ sequenceDiagram
 ### R-TF-001 · The format `terraform`, its classes and its clients
 Priority: **P2** · Covers: PKG-TF-001, PKG-TF-002
 
-Status: **Not built** (package TF-3; the class `remote` TF-6, `virtual` TF-8).
+Status: **Partly built**: the format with the class `local` and both clients (TF-3); the class `remote` TF-6, `virtual` TF-8.
 
 - Format ID `terraform`, display name "Terraform", base path `/api/terraform/<projectKey>/<repoKey>/` (INV-6), classes `local`, `remote`
   and `virtual`. The format registers `local` alone until TF-6 and TF-8 add the others.
@@ -144,12 +145,15 @@ Acceptance criteria:
   (`TestR_API_053_EveryFormatNamesItsClients`, unit).
 - A local repository `infra/tf-local` of the format is created without settings (integration area `terraformlocal`).
 
+- **Built** (TF-3): [internal/formats/terraform](../../../internal/formats/terraform) registered by `internal/formats/all`, with
+  `terraform` among `FormatName` and `LocalFormatName` of the API; its data port
+  [internal/formatdata/terraform](../../../internal/formatdata/terraform) over migration `00228` (`tf_versions`, `tf_files`,
+  `tf_tombstones`).
+
 ### R-TF-002 · Service discovery on a bound host
 Priority: **P2** · Covers: PKG-TF-005, PKG-TF-007
 
-Status: **Built in part**: the dispatch of a bound path (package TF-1, [endpoints.md](../endpoints.md) R-EP-006,
-`TestR_EP_006_ABoundPathReachesTheBoundRepositoryOfItsFormatOnly` with a test format); **not built**: the format, its declaration of
-`/.well-known/terraform.json` in `catalog.Facts.BoundPaths` and the document (package TF-3).
+Status: **Partly built**: the document, answered by path on every endpoint (TF-3); the bound host TF-1.
 
 - On a host that `host_roots` binds to a Terraform repository R ([endpoints.md](../endpoints.md) R-EP-006, R-EP-007),
   `GET /.well-known/terraform.json` answers `200`, `Content-Type: application/json`, `Cache-Control: no-cache`:
@@ -159,7 +163,9 @@ Status: **Built in part**: the dispatch of a bound path (package TF-1, [endpoint
   ```
 
   The service URLs are paths; the client resolves them against the discovery URL, so every later request stays on the bound host.
-  `login.v1` is not announced ([Deferred](#deferred)). From TF-8, a bound virtual repository's document names its own address.
+  `login.v1` is not announced ([Deferred](#deferred)), and `providers.v1` only from TF-4, which builds the provider protocol: until then
+  the document is `{"modules.v1":"/api/terraform/infra/tf-local/v1/modules/"}`. From TF-8, a bound virtual repository's document names
+  its own address.
 - The request is a `read` of R and is decided like every read of R (R-AUTHZ-007, R-EP-010, exposure): an anonymous caller where R is not
   public gets the challenge of R-AUTH-002, so the document does not tell a stranger which repository a host serves.
 - A host binds one repository; a second Terraform registry needs a second host. The main host may be bound
@@ -183,7 +189,7 @@ Acceptance criteria:
 ### R-TF-003 · Names, versions and immutability
 Priority: **P2** · Covers: PKG-TF-004, PKG-TF-005, PKG-TF-007, PKG-TF-009
 
-Status: **Not built** (package TF-3; the provider rows TF-4).
+Status: **Partly built**: the module rows (TF-3); the provider rows TF-4.
 
 | Part | Accepted | Compared |
 |---|---|---|
@@ -198,28 +204,36 @@ Status: **Not built** (package TF-3; the provider rows TF-4).
   The namespace rule of ownership ([authorization.md](../authorization.md) R-AUTHZ-018) uses `/` as its separator, so a claim of `acme`
   covers the modules and the providers of `acme`.
 - A version is immutable. The same bytes again answer `200` with the stored version; different bytes, or a different set of provider
-  files, answer `409` `version_exists`. A deleted version leaves a tombstone, and its number cannot be published again (`409`
-  `version_deleted`): lock files pin its hashes ([Q-TF-6](#q-tf-6--a-module-is-one-archive-with-a-configuration-file-at-its-root)).
+  files, answer `409` `terraform_version_exists`. A deleted version leaves a tombstone, and its number cannot be published again (`409`
+  `terraform_version_deleted`): lock files pin its hashes ([Q-TF-6](#q-tf-6--a-module-is-one-archive-with-a-configuration-file-at-its-root)).
 
 Acceptance criteria:
 
 - A table test of every row above, with the narrowing against terraform-registry-address v0.5.0 (unit).
-- A re-publish of identical bytes answers `200`, of different bytes `409` `version_exists`; after a delete, `409` `version_deleted`
-  (integration area `terraformlocal`, one test).
+- A re-publish of identical bytes answers `200`, of different bytes `409` `terraform_version_exists`; after a delete, `409`
+  `terraform_version_deleted` (integration area `terraformlocal`, one test).
+
+- **Built** (TF-3, modules): the grammars in `names.go` and the leaf
+  [internal/formats/terraform/version](../../../internal/formats/terraform/version), held against the expressions of
+  terraform-registry-address v0.5.0 (`TestR_TF_003_TheModuleAddressGrammar`); the immutability and the tombstones in `upload.go` and
+  `hooks.go` (`TestR_TF_004_APublish`, `TestR_TF_003_ADeletedVersionLeavesATombstone` of `terraformlocal`).
 
 ### R-TF-004 · Publish a module
 Priority: **P2** · Covers: PKG-TF-004
 
-Status: **Not built** (package TF-3).
+Status: **Built** (TF-3); the upload through a virtual repository TF-8.
 
 `PUT <repo URL>upload/modules/<ns>/<name>/<system>/<version>` with the archive as the body. The type comes from the first bytes: a zip
 archive (`PK\x03\x04`) or a gzip-compressed tar archive (`\x1f\x8b`); `Content-Type` is not read.
 
-- Action `deploy` on the module's path; `201` with `{"namespace","name","system","version","sha256","archive":"zip|tar.gz"}`.
+- Action `deploy` on the module's path; `201` with `{"namespace","name","system","version","sha256","archive":"zip|tar.gz"}`, the
+  namespace and the name as the request spells them. A name or a version outside R-TF-003 is `422` `terraform_invalid_name` or
+  `terraform_invalid_version`.
 - The archive is untrusted input (`untrusted.NewZip`, `untrusted.NewTarGz`, the read budget of R-ARCH-027): regular files and
   directories only (no symbolic or hard link, no device), no absolute name, no `..`, no name that leaves the archive; entries, expanded
   size, entry size and ratio within the format's `untrusted.Limits`. At least one `*.tf`, `*.tf.json`, `*.tofu` or `*.tofu.json` lies at
-  the archive's root. A refusal is `422` with the rule that failed; nothing is stored.
+  the archive's root. A refusal is `422` `terraform_invalid_archive` with the rule that failed (`413` for a bound crossed); nothing is
+  stored.
 - Stored: the archive byte for byte as one item (`modules/<ns>/<name>/<system>/<version>/archive.<type>`), its SHA-256 and the version
   row. The HCL is not parsed ([Q-TF-16](#q-tf-16--no-runtime-is-declared-while-the-hcl-is-not-parsed)).
 - From TF-8, an upload to a virtual repository goes to its deploy target (R-AUTHZ-009).
@@ -230,10 +244,14 @@ Acceptance criteria:
 - An upload with `curl -T` answers `201`; the refusals answer `422` naming the rule (integration area `terraformlocal`).
 - The e2e set publishes its module with `curl`, then both clients install it (e2e `terraform`).
 
+- **Built** (TF-3): [upload.go](../../../internal/formats/terraform/upload.go) and [archive.go](../../../internal/formats/terraform/archive.go);
+  the fixtures are made with bsdtar and Info-ZIP from a module `terraform validate` accepts (`internal/formats/terraform/testdata`, 2.3
+  KB together); `TestR_TF_004_AModuleIsPublishedAndReadByPath` of `terraformlocal`.
+
 ### R-TF-005 · Module registry protocol
 Priority: **P2** · Covers: PKG-TF-005
 
-Status: **Not built** (package TF-3).
+Status: **Partly built**: the three routes (TF-3); the grant in `X-Terraform-Get` TF-2.
 
 | Route (below `<repo URL>`) | Answer |
 |---|---|
@@ -252,6 +270,11 @@ Acceptance criteria:
 - The route table, the three answers and the `404` problem (unit; the kit's checks of routes and examples).
 - A token's `X-Terraform-Get` URL answers `HEAD` and `GET` without a header and `401` after the token is revoked; an anonymous caller of a
   public repository gets a URL without a grant that works (integration area `terraformlocal`).
+
+- **Built** (TF-3): [handlers.go](../../../internal/formats/terraform/handlers.go): the version list from the generic versions, newest by
+  precedence, with an ETag of its bytes; the download answer with the archive's absolute address and without a grant, so a client fetches
+  it with its token until TF-2 adds the grant; the archive as a stored download. The archive's type is the version's
+  `attributes.archive`, so the download answer reads no row of the format.
 
 ### R-TF-006 · Publish a provider version
 Priority: **P2** · Covers: PKG-TF-009
@@ -396,7 +419,7 @@ Acceptance criteria:
 ### R-TF-010 · Actions, errors and headers
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package TF-3; the provider rows TF-4).
+Status: **Partly built**: the module rows (TF-3); the provider rows TF-4.
 
 | Routes | Action |
 |---|---|
@@ -404,9 +427,11 @@ Status: **Not built** (package TF-3; the provider rows TF-4).
 | `upload/modules/…`, `upload/providers/…` | `deploy` |
 | `mirror/v1/…` (TF-6) | `read`; a fill follows the remote's rules (R-REPO-024) |
 
-- A version is deleted through the management API's version delete (`delete`), never through a protocol route.
-- Errors are problem details: `400` a malformed path, `401` with the challenge, `403`, `404`, `405`, `409` (`version_exists`,
-  `version_deleted`), `413`, `422` with the rule, `503`. The clients show the status; Terraform's registry client prints the status line
+- A version is deleted through the management API's delete of its folder or archive (`delete`, R-STOR-018), never through a protocol
+  route.
+- Errors are problem details: `400` a malformed path, `401` with the challenge, `403`, `404`, `405`, `409` (`terraform_version_exists`,
+  `terraform_version_deleted`), `413`, `422` with the rule (`terraform_invalid_name`, `terraform_invalid_version`,
+  `terraform_invalid_archive`), `503`. The clients show the status; Terraform's registry client prints the status line
   and nothing of the body for the version lists (read in `internal/registry/client.go`). There is no error shape of the format's own for
   the Bastion (`catalog.ErrorShapes`).
 
@@ -417,7 +442,7 @@ Acceptance criteria:
 ### R-TF-011 · Delete, restore and reindex
 Priority: **P2** · Covers: PKG-TF-015
 
-Status: **Not built** (package TF-3; the provider rows TF-4).
+Status: **Partly built**: delete, restore and reindex of a module (TF-3); the provider rows TF-4.
 
 - A deleted module or provider version goes to the trash with its items; its row leaves a tombstone (R-TF-003); the version lists stop
   naming it at the commit.
@@ -430,10 +455,21 @@ Acceptance criteria:
 - Delete, restore and reindex of a module and of a provider version, each a request and a read of the documents (integration area
   `terraformlocal`, one test).
 
+- **Built** (TF-3, modules): the storage hooks of [hooks.go](../../../internal/formats/terraform/hooks.go) write the tombstone at the
+  trash or the delete, delete the rows at the delete and clear the tombstone at a restore; the job `terraform-reindex`
+  ([reindex.go](../../../internal/formatdata/terraform/reindex.go), queue `index`, key `index:<repository id>`) writes the rows of every
+  stored archive from its path and its item, leaves a tombstoned number alone and raises the revision only of a module whose rows it
+  changed. Delete and reindex are tested in `terraformlocal`; the restore at the unit tier (the kit's change cases), because the trash
+  can's restore has no operation of the API yet. `tf_versions`, `tf_files` and `tf_tombstones` are `data` of a backup
+  ([backup-and-restore.md](../backup-and-restore.md) R-BAK-004): a restore brings the tombstones back, which no reindex could, and the
+  purge of a retired repository of `upstream` deletes them with its content (R-REPO-067).
+
 ### R-TF-012 · Setup instructions and the guide
 Priority: **P2** · Covers: PKG-TF-017
 
-Status: **Not built** (package TF-5).
+Status: **Partly built**: a first setup and guide (TF-3), which the kit asks of every format with clients: the `credentials` block of
+`~/.terraformrc` and `~/.tofurc` on the registry URL's host and `terraform init`; the bound host, the `TF_TOKEN_<host>` lines and the
+rest TF-5.
 
 The setup of a Terraform repository, for the clients `terraform` and `tofu`, in the order a user needs it:
 
@@ -1027,6 +1063,9 @@ block with the bucket as a placeholder.
 **Applied in the spec:** [Deferred](#deferred), the catalog coverage of PKG-TF-003, R-TFP-012.
 
 ## What this does not cover
+
+The gaps of what is built are on the security page [terraform.md](../../security/terraform.md#what-this-does-not-cover); the ones
+below belong to mechanisms that are not built.
 
 ### H-2961 · A download grant works for whoever holds its URL until it expires
 

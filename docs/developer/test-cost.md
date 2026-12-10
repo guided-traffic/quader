@@ -1813,3 +1813,15 @@ changes shows only with the database throttled. The `ci` area's PostgreSQL and P
 the index of epoch 2 awaited on two replicas [V]: before, nineteen round trips of 0.3 to 2.4 s each, the index 15.1 and 16.5 s after the
 change and a replica that failed its start past the build's 10 s deadline; after, at a load of 17 to 24, sixteen builds of 0.5 to 2.9 s
 (median 1.4 s), the index 0.8 to 3.0 s after the change on both replicas, every round settled. A measurement, run once; no test.
+
+## 24. What the Terraform format's local modules add (TF-3, 2026-12-10)
+
+The first package of the format adds no e2e leg and no render screen; its client set and its screens come with TF-5. Measured once on
+the development machine [V]; the CI seconds come with the first run on `main`.
+
+| Tier | What | Run time [V] | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats/terraform/...` and `internal/formatdata/terraform` | grammars, route table, byte-exact documents, crafted archives, the kit, the reindex's path rule | 1.4 s plain, 3.0 s with race and coverage (the five formats' mean is 88 s, section 17) | 2.3 KB of fixture archives | the job `unit tests`: about 3 s |
+| Kit | `TestR_ARCH_010_Conformance` | 0.22 s | the same fixtures | inside the line above |
+| Integration, `terraformlocal` (shard a) | publish, 200, 409, 422, 403, discovery and documents by path, the archive by its `X-Terraform-Get`, delete with tombstone, reindex twice | 4.3 s of three tests, 5.1 s for the package | the two fixture archives, under 1 KB | shard a: about 5 s plus the package's share of the fixed cost (3.7 s per package, section 8.1) |
+| Unit, shared lists | one row in each enumerating test (`internal/formats/all`, `api/v1`, `ciworkflows`, `bastion/maintest`) | unchanged | none | nothing measurable |

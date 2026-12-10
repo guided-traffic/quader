@@ -24,6 +24,8 @@ func TestR_CUR_007_EveryRemoteFormatDeclaresItsCatalogue(t *testing.T) {
 		"ansible": {search: "search", levels: "namespace", built: true},
 		"generic": nil, // no class remote (R-GENERIC-001)
 		"clamav":  nil, // no class remote (R-CLAMAV-001)
+		// No class remote yet (R-TF-001).
+		"terraform": nil,
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

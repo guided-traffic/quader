@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/formats/npm"
 	"github.com/guided-traffic/quader/internal/formats/nuget"
 	"github.com/guided-traffic/quader/internal/formats/oci"
+	"github.com/guided-traffic/quader/internal/formats/terraform"
 )
 
 func init() {
@@ -24,4 +25,5 @@ func init() {
 	formats.Register(deb.New())
 	formats.Register(ansible.New())
 	formats.Register(clamav.Format{})
+	formats.Register(terraform.Format{})
 }

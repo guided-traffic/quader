@@ -24,6 +24,8 @@ func TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed(t *testing.T) {
 		"oci":     {runtimeeol.ProductKubernetes},                         // a chart's kubeVersion of its manifest's facts; an image's OS comes from its scan
 		"generic": nil,                                                    // a file declares nothing
 		"clamav":  nil,                                                    // definitions declare nothing
+		// a module's HCL is not parsed, so its required_version is not read (formats/terraform.md Q-TF-16)
+		"terraform": nil,
 	}
 	declared := func(id formats.ID) []string {
 		return append(slices.Clone(runtimes.ProductsOf(string(id))), runtimes.FactProductsOf(string(id))...)

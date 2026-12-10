@@ -44,6 +44,7 @@ function custom(letter: string, pending: boolean): FormatIcon {
  * | `npm` | custom, pending | npm, Inc. allows its logos "only with our permission" |
  * | `ansible` | custom, pending | "Any use of the Ansible logos and marks without Ansible approval is prohibited" |
  * | `clamav` | custom, pending | no permission recorded for ClamAV's logo |
+ * | `terraform` | custom, pending | no permission recorded for Terraform's logo |
  * | `generic` | custom | plain files have no brand |
  */
 const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
@@ -53,6 +54,7 @@ const FORMAT_ICONS: Readonly<Record<FormatName, FormatIcon>> = {
   npm: custom('n', true),
   ansible: custom('A', true),
   clamav: custom('C', true),
+  terraform: custom('T', true),
   generic: custom('', false),
 };
 

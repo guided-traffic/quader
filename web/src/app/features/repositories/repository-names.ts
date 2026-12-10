@@ -29,6 +29,7 @@ const EXAMPLES: Readonly<Record<FormatName, string | null>> = {
   deb: 'acme-*',
   generic: null,
   clamav: null,
+  terraform: 'acme/**',
 };
 
 /** The sentence of a refused owner or reservation, in the screen's language (R-UI-214); else the field's message. */

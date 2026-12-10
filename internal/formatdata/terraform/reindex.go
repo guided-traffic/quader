@@ -1,0 +1,223 @@
+package terraform
+
+import (
+	"context"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
+	"github.com/guided-traffic/quader/internal/formats/terraform/version"
+	"github.com/guided-traffic/quader/internal/jobs"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+)
+
+// The reindex of a local repository (R-TF-011): the job terraform-reindex walks the stored module archives in path order and writes the
+// rows of tf_versions and tf_files from each archive's path and item, creating the rows of an archive that has none (an import by copy,
+// a restore of the items alone) and raising the revision of the packages it touched. The path holds all a row needs, so the job reads no
+// archive's bytes; a number with a tombstone stays withheld. It checkpoints by path and never changes stored bytes.
+
+// Jobs enqueues a job in the caller's transaction; *jobs.Queue implements it.
+type Jobs interface {
+	Enqueue(ctx context.Context, tx meta.Tx, e jobs.EnqueueSpec) (jobs.Result, error)
+	// Running returns the job that runs under a dedup key.
+	Running(ctx context.Context, tx meta.Tx, key string) (jobs.Job, bool, error)
+}
+
+// ReindexJobKind rebuilds the rows of a local repository from its archives (queue index, coalesce, key "index:<repository id>", the key
+// R-REPO-016 uses for a reindex).
+const ReindexJobKind = "terraform-reindex"
+
+// ReindexDedupKey is the dedup key of the reindex job of a repository: "index:<repository id>".
+func ReindexDedupKey(repoID int64) string { return "index:" + strconv.FormatInt(repoID, 10) }
+
+// ReindexKind is the kind of the job of the Terraform reindex. It implements api/v1.Reindexer.
+func (s *Store) ReindexKind() string { return ReindexJobKind }
+
+// Reindex enqueues the reindex the endpoint asks for (R-REPO-016), in the caller's transaction. It implements api/v1.Reindexer. A
+// reindex that waits or runs enqueues nothing and is reported as the conflict with that job.
+func (s *Store) Reindex(ctx context.Context, tx meta.Tx, repoID int64, by string) (job jobs.Job, conflict bool, err error) {
+	if s.o.Jobs == nil {
+		return jobs.Job{}, false, errNotBuilt("the reindex queue")
+	}
+	key := ReindexDedupKey(repoID)
+	if running, ok, err := s.o.Jobs.Running(ctx, tx, key); err != nil {
+		return jobs.Job{}, false, err
+	} else if ok {
+		return running, true, nil
+	}
+	id := strconv.FormatInt(repoID, 10)
+	res, err := s.o.Jobs.Enqueue(ctx, tx, jobs.EnqueueSpec{Kind: ReindexJobKind, DedupKey: key, TargetKind: "repository", TargetKey: id, CreatedBy: by})
+	if err != nil {
+		return jobs.Job{}, false, err
+	}
+	return res.Job, !res.Created, nil
+}
+
+func errNotBuilt(what string) error {
+	return errs.E(errs.NotImplemented, errs.CodeNotImplemented, "terraform: "+what+" is not built yet.")
+}
+
+// reindexBatch is the number of archives one step reads.
+const reindexBatch = 200
+
+// RebuildResult counts what a step of the reindex did.
+type RebuildResult struct {
+	// Read and Written count the archives read and the versions whose rows were written; an archive whose rows are as it is counts
+	// as read alone.
+	Read, Written int
+	// Skipped counts the archives left alone: a tombstoned number and a path that is not the path of a module archive. They are
+	// findings of the repository, not failures of the job.
+	Skipped int
+	// Next is the checkpoint to continue from and Done says the step reached the last archive.
+	Next string
+	Done bool
+}
+
+// archiveAt is the identity a stored archive's path names: modules/<namespace>/<name>/<system>/<version>/archive.<type>, the package
+// in lower case as the format writes it.
+func archiveAt(p string) (name, ver, file string, ok bool) {
+	seg := strings.Split(p, "/")
+	if len(seg) != 6 || seg[0] != "modules" || (seg[5] != "archive.zip" && seg[5] != "archive.tar.gz") || !version.Valid(seg[4]) {
+		return "", "", "", false
+	}
+	for _, s := range seg[1:4] {
+		if s == "" || s != strings.ToLower(s) {
+			return "", "", "", false
+		}
+	}
+	return strings.Join(seg[1:4], "/"), seg[4], seg[5], true
+}
+
+// RebuildStep reads the next archives after the checkpoint and writes their rows, all in one transaction.
+func (s *Store) RebuildStep(ctx context.Context, repoID int64, checkpoint string) (RebuildResult, error) {
+	res := RebuildResult{Next: checkpoint}
+	err := s.o.DB.InTx(ctx, func(tx meta.Tx) error {
+		res = RebuildResult{Next: checkpoint}
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		list, err := qs.TerraformArchivesAfter(ctx, q.TerraformArchivesAfterParams{RepoID: repoID, After: checkpoint, RowLimit: reindexBatch})
+		if err != nil {
+			return err
+		}
+		res.Done = len(list) < reindexBatch
+		touched := map[string]bool{}
+		for _, a := range list {
+			res.Next = a.Path
+			res.Read++
+			name, outcome, err := rebuildOne(ctx, qs, repoID, a)
+			switch {
+			case err != nil:
+				return err
+			case outcome == skipped:
+				res.Skipped++
+			case outcome == written:
+				res.Written++
+				touched[name] = true
+			}
+		}
+		for name := range touched {
+			if _, err := qs.TerraformBumpPackage(ctx, q.TerraformBumpPackageParams{RepoID: repoID, Name: name}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return res, err
+}
+
+// What rebuildOne did with an archive.
+const (
+	unchanged = iota
+	written
+	skipped
+)
+
+// rebuildOne writes the rows of one archive and returns its package and what it did.
+func rebuildOne(ctx context.Context, qs *q.Queries, repoID int64, a q.TerraformArchivesAfterRow) (string, int, error) {
+	name, ver, file, ok := archiveAt(a.Path)
+	if !ok {
+		return "", skipped, nil
+	}
+	dead, err := qs.TerraformTombstoned(ctx, q.TerraformTombstonedParams{RepoID: repoID, Name: name, Version: ver})
+	if err != nil || dead {
+		return "", skipped, err // a deleted number stays withheld, whatever archive is left behind (R-TF-003)
+	}
+	at := time.Now().UTC()
+	if a.CreatedAt.Valid {
+		at = a.CreatedAt.Time
+	}
+	v := rows.Version{
+		RepoID: repoID, Name: name, Version: ver, Kind: rows.KindModule, SortKey: version.Key(ver), PublishedBy: a.CreatedBy, PublishedAt: at,
+		Files: []rows.File{{Name: file, ItemID: a.ItemID, Size: a.Size}},
+	}
+	copy(v.Files[0].SHA256[:], a.Sha256)
+	wrote, err := putVersion(ctx, qs, v)
+	if err != nil || !wrote {
+		return name, unchanged, err
+	}
+	return name, written, nil
+}
+
+// reindexCheckpoint is the state of the job a drain resumes from.
+type reindexCheckpoint struct {
+	After string `json:"after"`
+}
+
+// ReindexHandler is the handler of the job terraform-reindex: it reads the repository named by the job's target and steps through its
+// archives until the last (R-TF-011). A job about any other repository has nothing to rebuild.
+func ReindexHandler(st *Store) jobs.Handler {
+	return func(ctx context.Context, run *jobs.Run) error {
+		repoID, err := strconv.ParseInt(run.TargetKey, 10, 64)
+		if err != nil {
+			return jobs.Permanent(errNotBuilt("a reindex without a repository"))
+		}
+		classes, err := q.New(run.DB()).TerraformReindexRepository(ctx, repoID)
+		if err != nil {
+			return err
+		}
+		if len(classes) == 0 || classes[0] != "local" {
+			return nil
+		}
+		var cp reindexCheckpoint
+		if _, err := run.LoadCheckpoint(&cp); err != nil {
+			return err
+		}
+		var total RebuildResult
+		for {
+			res, err := st.RebuildStep(ctx, repoID, cp.After)
+			if err != nil {
+				return err
+			}
+			total.Read += res.Read
+			total.Written += res.Written
+			total.Skipped += res.Skipped
+			cp.After = res.Next
+			if err := run.SaveCheckpoint(ctx, cp); err != nil {
+				return err
+			}
+			if res.Done {
+				break
+			}
+		}
+		return run.SetResult(map[string]int{"read": total.Read, "written": total.Written, "skipped": total.Skipped})
+	}
+}
+
+// reindexTimeout bounds one attempt: it only stops a run that hangs.
+const reindexTimeout = 30 * time.Minute
+
+// RegisterJobs registers the kind in the registry the composition root freezes. h is the handler of terraform-reindex
+// ([ReindexHandler]); nil answers the permanent not_implemented of a job nothing can run.
+func RegisterJobs(r *jobs.Registry, h jobs.Handler) {
+	if h == nil {
+		h = func(context.Context, *jobs.Run) error { return jobs.Permanent(errNotBuilt("the reindex")) }
+	}
+	r.RegisterKind(ReindexJobKind, jobs.KindSpec{
+		Queue: "index", DedupMode: jobs.Coalesce, MaxAttempts: 5, Timeout: reindexTimeout, Handler: h,
+	})
+}

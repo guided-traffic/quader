@@ -14,13 +14,14 @@ import (
 // descriptor's clients. Milliseconds.
 func TestR_API_053_EveryFormatNamesItsClients(t *testing.T) {
 	want := map[formats.ID][]string{
-		"npm":     {"npm", "pnpm", "yarn", "yarn-classic"},
-		"nuget":   {"dotnet", "nuget", "visual-studio"},
-		"generic": {"curl", "wget", "powershell"},
-		"oci":     {"docker", "podman", "helm"},
-		"deb":     {"apt"},
-		"ansible": {"ansible-galaxy"},
-		"clamav":  {"freshclam"},
+		"npm":       {"npm", "pnpm", "yarn", "yarn-classic"},
+		"nuget":     {"dotnet", "nuget", "visual-studio"},
+		"generic":   {"curl", "wget", "powershell"},
+		"oci":       {"docker", "podman", "helm"},
+		"deb":       {"apt"},
+		"ansible":   {"ansible-galaxy"},
+		"clamav":    {"freshclam"},
+		"terraform": {"terraform", "tofu"},
 	}
 	seen := map[formats.ID]bool{}
 	for _, d := range formats.Descriptors() {

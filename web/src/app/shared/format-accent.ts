@@ -9,6 +9,7 @@ const OWN_ACCENT: Readonly<Record<FormatName, boolean>> = {
   ansible: true,
   generic: true,
   clamav: false,
+  terraform: false,
 };
 
 /**

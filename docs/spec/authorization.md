@@ -1111,6 +1111,14 @@ the role routes are `read` on the repository, because a role document has no pac
 of Ansible's fixture); `TestR_AUTHZ_007_AnsibleActionMap` holds the import task list, the removal through `/files/` and the management
 API's rows.
 
+**Terraform.** The table of [formats/terraform.md](formats/terraform.md) R-TF-010 follows the same rules. The discovery document is
+`read` of the repository on the path `.well-known/terraform.json`; a module's version list is `read` of `<ns>/<name>/<system>` on its
+document `modules/<ns>/<name>/<system>/versions`, each version listed as the package (Q-AUTHZ-255); the download answer and the archive
+are `read` of the version on `modules/<ns>/<name>/<system>/<version>/download` and `…/archive.<type>`. `PUT upload/modules/…` is
+`deploy` of the version on the archive's path, with the ownership of `<ns>/<name>/<system>` (the namespace rule of R-AUTHZ-018 with the
+separator `/`) and the shadowing check of a first publish. A version is removed through the management API's delete of its folder or
+archive (`delete`). The protocol rows are check 13 of the kit.
+
 ### R-AUTHZ-008 · Remote repositories: who may populate the cache
 Priority: **MVP** · Covers: IAM-023, PKG-NPM-038, PKG-NUGET-019
 

@@ -61,7 +61,8 @@ export interface ContentShape {
 /**
  * Why the versions of a format are not checked for vulnerabilities (Q-UI-1244), the reason of each format that is not: an Ansible
  * collection has no public advisory source that lists it by version (Q-ANS-15, H-841); a file has no package identity an advisory could
- * name. A Debian package is matched against Debian's advisories by its source package and release (Q-DEB-26, Q-DEB-149).
+ * name; a Terraform module has no advisory source that names it (formats/terraform.md Q-TF-17). A Debian package is matched against
+ * Debian's advisories by its source package and release (Q-DEB-26, Q-DEB-149).
  */
 export function notScannedText(format: string | null | undefined): string {
   const f = format as FormatName;
@@ -70,6 +71,8 @@ export function notScannedText(format: string | null | undefined): string {
       return $localize`:@@repo.content.no-scanning.ansible:Collections are not checked for vulnerabilities: no public advisory source lists Ansible collections by version.`;
     case 'generic':
       return $localize`:@@repo.content.no-scanning.generic:Files are not checked for vulnerabilities: a file has no package name and version that an advisory could name.`;
+    case 'terraform':
+      return $localize`:@@repo.content.no-scanning.terraform:Modules are not checked for vulnerabilities: no public advisory source lists Terraform modules by version.`;
     case 'deb':
     case 'npm':
     case 'nuget':

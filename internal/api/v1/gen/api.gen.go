@@ -3450,13 +3450,14 @@ func (e FormatDescriptorPatternSubject) Valid() bool {
 
 // Defines values for FormatName.
 const (
-	FormatNameAnsible FormatName = "ansible"
-	FormatNameClamav  FormatName = "clamav"
-	FormatNameDeb     FormatName = "deb"
-	FormatNameGeneric FormatName = "generic"
-	FormatNameNpm     FormatName = "npm"
-	FormatNameNuget   FormatName = "nuget"
-	FormatNameOci     FormatName = "oci"
+	FormatNameAnsible   FormatName = "ansible"
+	FormatNameClamav    FormatName = "clamav"
+	FormatNameDeb       FormatName = "deb"
+	FormatNameGeneric   FormatName = "generic"
+	FormatNameNpm       FormatName = "npm"
+	FormatNameNuget     FormatName = "nuget"
+	FormatNameOci       FormatName = "oci"
+	FormatNameTerraform FormatName = "terraform"
 )
 
 // Valid indicates whether the value is a known member of the FormatName enum.
@@ -3475,6 +3476,8 @@ func (e FormatName) Valid() bool {
 	case FormatNameNuget:
 		return true
 	case FormatNameOci:
+		return true
+	case FormatNameTerraform:
 		return true
 	default:
 		return false
@@ -4137,12 +4140,13 @@ func (e LimitWhoUserKind) Valid() bool {
 
 // Defines values for LocalFormatName.
 const (
-	LocalFormatNameAnsible LocalFormatName = "ansible"
-	LocalFormatNameDeb     LocalFormatName = "deb"
-	LocalFormatNameGeneric LocalFormatName = "generic"
-	LocalFormatNameNpm     LocalFormatName = "npm"
-	LocalFormatNameNuget   LocalFormatName = "nuget"
-	LocalFormatNameOci     LocalFormatName = "oci"
+	LocalFormatNameAnsible   LocalFormatName = "ansible"
+	LocalFormatNameDeb       LocalFormatName = "deb"
+	LocalFormatNameGeneric   LocalFormatName = "generic"
+	LocalFormatNameNpm       LocalFormatName = "npm"
+	LocalFormatNameNuget     LocalFormatName = "nuget"
+	LocalFormatNameOci       LocalFormatName = "oci"
+	LocalFormatNameTerraform LocalFormatName = "terraform"
 )
 
 // Valid indicates whether the value is a known member of the LocalFormatName enum.
@@ -4159,6 +4163,8 @@ func (e LocalFormatName) Valid() bool {
 	case LocalFormatNameNuget:
 		return true
 	case LocalFormatNameOci:
+		return true
+	case LocalFormatNameTerraform:
 		return true
 	default:
 		return false

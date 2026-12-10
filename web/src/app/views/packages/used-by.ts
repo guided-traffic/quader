@@ -38,6 +38,7 @@ const CLIENTS: Readonly<Record<FormatName, string | null>> = {
   oci: null,
   generic: null,
   clamav: null,
+  terraform: null,
 };
 
 /**

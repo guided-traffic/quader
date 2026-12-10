@@ -978,6 +978,20 @@ const CodeNuGetSymbolsExist = "nuget_symbol_package_exists"
 
 // <<< M3 nuget
 
+// Codes of the Terraform format (formats/terraform.md R-TF-003, R-TF-004, R-TF-010).
+const (
+	// CodeTerraformInvalidName: terraform_invalid_name (Unprocessable).
+	CodeTerraformInvalidName = "terraform_invalid_name"
+	// CodeTerraformInvalidVersion: terraform_invalid_version (Unprocessable).
+	CodeTerraformInvalidVersion = "terraform_invalid_version"
+	// CodeTerraformInvalidArchive: terraform_invalid_archive (Unprocessable).
+	CodeTerraformInvalidArchive = "terraform_invalid_archive"
+	// CodeTerraformVersionExists: terraform_version_exists (Conflict).
+	CodeTerraformVersionExists = "terraform_version_exists"
+	// CodeTerraformVersionDeleted: terraform_version_deleted (Conflict).
+	CodeTerraformVersionDeleted = "terraform_version_deleted"
+)
+
 // CodeInfo documents one code for the problem catalog.
 type CodeInfo struct {
 	Code   string
@@ -1444,6 +1458,11 @@ var registry = []CodeInfo{
 	{CodeNuGetInvalidUpstreamDocument, UpstreamFailed, "Invalid NuGet upstream document", "The upstream answered a NuGet metadata request (version list, registration index or page) with a document that is not what the request promises. The previous copy, if any, is kept and served."},
 	{CodeUpstreamPackageMismatch, UpstreamFailed, "Upstream served another package", "The upstream answered a package request with a package file that declares another package or version: a NuGet .nupkg whose ID or version is not the one asked for (or whose archive Quader's reader refuses, so that they cannot be checked), or a Debian package file whose control data names another package or version than the signed index that lists it. Nothing is stored."},
 	// <<< M3 nuget
+	{CodeTerraformInvalidName, Unprocessable, "Invalid Terraform module address", "A module namespace or name is 1 to 64 ASCII letters, digits, - and _, starting and ending with a letter or a digit; a target system is 1 to 64 lower-case letters and digits."},
+	{CodeTerraformInvalidVersion, Unprocessable, "Invalid Terraform version", "A version is a semantic version 2.0.0 of at most 128 characters without build metadata; a leading v of an upload is dropped."},
+	{CodeTerraformInvalidArchive, Unprocessable, "Invalid module archive", "The upload is not a module archive Quader accepts: neither a zip archive nor a gzip-compressed tar archive, a link, a device, an absolute name or one that leaves the archive, or no *.tf, *.tf.json, *.tofu or *.tofu.json at the archive's root. The detail names the rule. Nothing was stored."},
+	{CodeTerraformVersionExists, Conflict, "Terraform version exists", "The version is stored with other bytes. A version is immutable: publish the changed module under a new version."},
+	{CodeTerraformVersionDeleted, Conflict, "Terraform version deleted", "The version was deleted and its number is never accepted again, whatever the bytes: lock files and pipelines may pin it. Publish under a new version."},
 }
 
 // Codes returns a copy of the registry in declaration order.

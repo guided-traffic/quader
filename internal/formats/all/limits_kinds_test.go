@@ -110,6 +110,14 @@ func TestR_LIM_036_R_LIM_009_EveryRouteOfEveryFormatCountsByItsKind(t *testing.T
 			"clamav.signature.get": formats.Metadata,
 			"clamav.local.get":     formats.Metadata, // always 404: the .cld a freshclam asks for first (R-CLAMAV-004)
 		},
+		// The download answer changes with every request's grant (R-TF-005): volatile; the archive is the one byte stream.
+		"terraform": {
+			"terraform.discovery.get":   formats.Computed,
+			"terraform.module.versions": formats.Metadata,
+			"terraform.module.download": formats.Volatile,
+			"terraform.module.archive":  formats.Download,
+			"terraform.module.upload":   formats.Upload,
+		},
 	}
 	seen := map[formats.ID]bool{}
 	for _, f := range formats.List() {

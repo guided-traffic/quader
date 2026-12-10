@@ -1057,7 +1057,9 @@ Priority: **P1** · Covers: REPO-009
   renders from the rebuilt rows. A format with a job-built repository-wide index (the exception
   of R-ARCH-012) also rebuilds that index. The Ansible Galaxy format keeps a row per stored version
   that is read from the archive: its reindex (`ansible-reindex`) rereads the archives and rewrites
-  those rows ([formats/ansible.md](formats/ansible.md) R-ANS-012, Q-ANS-26, Q-ANS-32). On a virtual repository the operation drops its
+  those rows ([formats/ansible.md](formats/ansible.md) R-ANS-012, Q-ANS-26, Q-ANS-32). The Terraform format's reindex
+  (`terraform-reindex`) writes the rows of every stored module archive again from its path and its item
+  ([formats/terraform.md](formats/terraform.md) R-TF-011). On a virtual repository the operation drops its
   merged-metadata cache (R-REPO-020) on every replica.
 - **The drop travels through a change area.** The transaction that records a virtual
   repository's reindex calls `cluster.Notify("cache_invalidation", …)` with the virtual

@@ -1,0 +1,173 @@
+// Package terraform is the data port of the terraform format (Q-ARCH-193, formats/terraform.md R-TF-003, R-TF-004, R-TF-011): the
+// statements on tf_versions, tf_files and tf_tombstones (internal/meta/postgres/queries/terraform.sql, migration 00228), behind the Store
+// interface that internal/formats/terraform declares, and the job terraform-reindex that rebuilds the rows from the stored archives. The
+// format runs no SQL; this package holds it, and the composition root binds one value per replica. It is a domain package: the values
+// that cross it are those of internal/formats/terraform/rows, a leaf.
+package terraform
+
+import (
+	"context"
+	"errors"
+	"slices"
+
+	"github.com/guided-traffic/quader/internal/backup/tables"
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/terraform/rows"
+	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/meta/postgres"
+	"github.com/guided-traffic/quader/internal/meta/postgres/q"
+)
+
+// The tables of migration 00228 are data (R-BAK-004): a restore brings back the rows of the stored versions with their items and the
+// tombstones that keep a deleted number from being published again; the reindex rebuilds the version rows, never a tombstone.
+func init() {
+	for _, t := range []string{"tf_versions", "tf_files", "tf_tombstones"} {
+		tables.Register(t, tables.Data, tables.Options{})
+	}
+}
+
+// Options configure [New].
+type Options struct {
+	// DB reads outside a transaction.
+	DB meta.Runner
+	// Jobs enqueues the reindex; nil on a replica that enqueues none (a restore), whose reindex answers 501.
+	Jobs Jobs
+}
+
+// Store implements the data port of the format.
+type Store struct{ o Options }
+
+// New creates the store.
+func New(o Options) (*Store, error) {
+	if o.DB == nil {
+		return nil, errs.E(errs.Internal, errs.CodeInternal, "terraform: the data port needs a database")
+	}
+	return &Store{o: o}, nil
+}
+
+var errForeignTx = errors.New("terraform: the transaction is not one of internal/meta/postgres")
+
+func txQueries(tx meta.Tx) (*q.Queries, error) {
+	ptx, ok := postgres.Unwrap(tx)
+	if !ok {
+		return nil, errForeignTx
+	}
+	return q.New(ptx), nil
+}
+
+// read runs fn in tx when there is one and in a short transaction of its own otherwise.
+func (s *Store) read(ctx context.Context, tx meta.Tx, fn func(qs *q.Queries) error) error {
+	run := func(tx meta.Tx) error {
+		qs, err := txQueries(tx)
+		if err != nil {
+			return err
+		}
+		return fn(qs)
+	}
+	if tx != nil {
+		return run(tx)
+	}
+	return s.o.DB.InTx(ctx, run)
+}
+
+// PutVersion implements the port: the row of a version and of each of its files.
+func (s *Store) PutVersion(ctx context.Context, tx meta.Tx, v rows.Version) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	_, err = putVersion(ctx, qs, v)
+	return err
+}
+
+// putVersion writes the rows of a version and reports whether it wrote any: a row it found as it is stays untouched.
+func putVersion(ctx context.Context, qs *q.Queries, v rows.Version) (bool, error) {
+	n, err := qs.TerraformPutVersion(ctx, q.TerraformPutVersionParams{
+		RepoID: v.RepoID, Name: v.Name, Version: v.Version, Kind: v.Kind, SortKey: v.SortKey, PublishedBy: v.PublishedBy, PublishedAt: v.PublishedAt,
+	})
+	if err != nil {
+		return false, err
+	}
+	for _, f := range v.Files {
+		m, err := qs.TerraformPutFile(ctx, q.TerraformPutFileParams{
+			RepoID: v.RepoID, Name: v.Name, Version: v.Version, File: f.Name, ItemID: f.ItemID, Sha256: f.SHA256[:], Size: f.Size,
+		})
+		if err != nil {
+			return false, err
+		}
+		n += m
+	}
+	return n > 0, nil
+}
+
+// RemoveVersion implements the port: the tombstone of the number and, with purge, the deletion of the version's rows.
+func (s *Store) RemoveVersion(ctx context.Context, tx meta.Tx, repoID int64, t rows.Tombstone, purge bool) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	if err := qs.TerraformTombstone(ctx, q.TerraformTombstoneParams{
+		RepoID: repoID, Name: t.Name, Version: t.Version, Kind: t.Kind, Sha256: t.SHA256[:], DeletedBy: t.DeletedBy,
+	}); err != nil {
+		return err
+	}
+	if !purge {
+		return nil
+	}
+	return qs.TerraformDeleteVersion(ctx, q.TerraformDeleteVersionParams{RepoID: repoID, Name: t.Name, Version: t.Version})
+}
+
+// Tombstoned implements the port.
+func (s *Store) Tombstoned(ctx context.Context, tx meta.Tx, repoID int64, name, ver string) (dead bool, err error) {
+	err = s.read(ctx, tx, func(qs *q.Queries) error {
+		dead, err = qs.TerraformTombstoned(ctx, q.TerraformTombstonedParams{RepoID: repoID, Name: name, Version: ver})
+		return err
+	})
+	return dead, err
+}
+
+// ClearTombstone implements the port.
+func (s *Store) ClearTombstone(ctx context.Context, tx meta.Tx, repoID int64, name, ver string) error {
+	qs, err := txQueries(tx)
+	if err != nil {
+		return err
+	}
+	return qs.TerraformClearTombstone(ctx, q.TerraformClearTombstoneParams{RepoID: repoID, Name: name, Version: ver})
+}
+
+// ViewRows implements the port: the rows of the generic versions the keys name, one value per version with its files.
+func (s *Store) ViewRows(ctx context.Context, keys []rows.VersionKey) ([]rows.ViewRow, error) {
+	ids := make([]int64, 0, len(keys))
+	for _, k := range keys {
+		ids = append(ids, k.VersionID)
+	}
+	var list []q.TerraformViewRowsRow
+	if err := s.read(ctx, nil, func(qs *q.Queries) (err error) {
+		list, err = qs.TerraformViewRows(ctx, ids)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	var out []rows.ViewRow
+	for _, r := range list {
+		if n := len(out); n == 0 || out[n-1].VersionID != r.VersionID {
+			out = append(out, rows.ViewRow{VersionID: r.VersionID, Version: rows.Version{
+				RepoID: r.RepoID, Name: r.Name, Version: r.Version, Kind: r.Kind, SortKey: r.SortKey, PublishedBy: r.PublishedBy, PublishedAt: r.PublishedAt,
+			}})
+		}
+		f := rows.File{Name: r.File, ItemID: r.ItemID, Size: r.Size}
+		copy(f.SHA256[:], r.Sha256)
+		last := &out[len(out)-1]
+		last.Files = append(last.Files, f)
+	}
+	return out, nil
+}
+
+// Stored implements the port.
+func (s *Store) Stored(ctx context.Context, repoID int64, name string, limit int) (vs []string, err error) {
+	err = s.read(ctx, nil, func(qs *q.Queries) error {
+		vs, err = qs.TerraformStored(ctx, q.TerraformStoredParams{RepoID: repoID, Name: name, RowLimit: int32(min(limit, 1<<20))}) //nolint:gosec // bounded
+		return err
+	})
+	return slices.Clip(vs), err
+}

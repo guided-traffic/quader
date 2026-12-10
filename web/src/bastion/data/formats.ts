@@ -124,6 +124,15 @@ const TABLE: Readonly<Record<FormatName, Entry>> = {
     clients: [{ id: 'freshclam', displayName: 'freshclam' }],
     systemOnly: true,
   },
+  terraform: {
+    displayName: 'Terraform',
+    classes: ['local'],
+    clients: [
+      { id: 'terraform', displayName: 'Terraform' },
+      { id: 'tofu', displayName: 'OpenTofu' },
+    ],
+    namespaces: { kind: 'namespace', separator: '/', marker: '', nested: false },
+  },
 };
 
 export const BASTION_FORMATS: readonly FormatDescriptor[] = Object.entries(TABLE).map(([name, f]) => format({ name, ...f }));

@@ -1,0 +1,204 @@
+package terraform
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"path"
+	"strings"
+
+	"github.com/guided-traffic/quader/internal/errs"
+	"github.com/guided-traffic/quader/internal/formats/untrusted"
+)
+
+// The first bytes of the two archive types a module is published as (R-TF-004).
+const (
+	magicZip  = "PK\x03\x04"
+	magicGzip = "\x1f\x8b"
+)
+
+// isConfigFile reports whether a name is that of a configuration file Terraform and OpenTofu read (Q-TF-6): one of them at the
+// archive's root makes the archive a module.
+func isConfigFile(n string) bool {
+	for _, s := range [...]string{".tf", ".tf.json", ".tofu", ".tofu.json"} {
+		if strings.HasSuffix(n, s) && len(n) > len(s) {
+			return true
+		}
+	}
+	return false
+}
+
+// source is the body of an upload: formats.Spooled.
+type source interface {
+	Size() int64
+	Open() (io.ReadCloser, error)
+	ReaderAt() (io.ReaderAt, error)
+}
+
+// readArchive checks a module archive (R-TF-004) and returns its type: a zip archive or a gzip-compressed tar archive by its first
+// bytes, every entry a regular file or a directory with a relative name that stays inside the archive, the bounds of l, and a
+// configuration file at the root. Nothing is extracted: the names are read and every byte of the tar stream passes through the
+// bounded reader once. A refusal is 422 terraform_invalid_archive naming the rule, a bound 413.
+func readArchive(ctx context.Context, src source, l untrusted.Limits) (string, error) {
+	rc, err := src.Open()
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = rc.Close() }()
+	head := make([]byte, len(magicZip))
+	n, err := io.ReadFull(rc, head)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	head = head[:n]
+	var names []string
+	var typ string
+	switch {
+	case bytes.HasPrefix(head, []byte(magicZip)):
+		typ = ArchiveZip
+		var ra io.ReaderAt
+		if ra, err = src.ReaderAt(); err == nil {
+			names, err = zipNames(ctx, ra, src.Size(), l)
+		}
+	case bytes.HasPrefix(head, []byte(magicGzip)):
+		typ = ArchiveTarGz
+		names, err = tarNames(ctx, io.MultiReader(bytes.NewReader(head), rc), l)
+	default:
+		return "", invalidArchive("The body is neither a zip archive (it starts with PK\\x03\\x04) nor a gzip-compressed tar archive (it starts with \\x1f\\x8b).")
+	}
+	if err != nil {
+		return "", archiveError(err)
+	}
+	if !hasRootConfig(names) {
+		return "", invalidArchive("The archive has no configuration file at its root: at least one *.tf, *.tf.json, *.tofu or *.tofu.json lies beside no directory.")
+	}
+	return typ, nil
+}
+
+func zipNames(ctx context.Context, ra io.ReaderAt, size int64, l untrusted.Limits) ([]string, error) {
+	z, err := untrusted.NewZip(ctx, ra, size, l)
+	if err != nil {
+		return nil, err
+	}
+	l = untrusted.DefaultLimits().Tighten(l)
+	var total int64
+	out := make([]string, 0, len(z.Entries()))
+	for _, e := range z.Entries() {
+		name, err := entryName(e.Name, e.Dir)
+		if err != nil {
+			return nil, err
+		}
+		if !e.Dir {
+			// The declared size and ratio of each file, and the expanded size of the whole archive, against the bound of a pass that
+			// keeps nothing.
+			if err := z.CheckEntry(e, l.StreamBytes); err != nil {
+				return nil, err
+			}
+			if total += e.Size; total > l.StreamBytes {
+				return nil, untrusted.TooLarge("the archive expands to more than the bound of a module")
+			}
+		}
+		out = append(out, name)
+	}
+	return out, nil
+}
+
+func tarNames(ctx context.Context, r io.Reader, l untrusted.Limits) ([]string, error) {
+	t := untrusted.NewTarGz(ctx, r, l)
+	var out []string
+	for {
+		e, err := t.Next()
+		if err == io.EOF {
+			return out, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		name, err := entryName(e.Name, e.Dir)
+		if err != nil {
+			return nil, err
+		}
+		if !e.Dir {
+			// Every byte passes the bounded reader: the ratio of the entry and the bound of the pass are checked, nothing is kept.
+			if _, err := t.Stream(io.Discard); err != nil {
+				return nil, err
+			}
+		}
+		out = append(out, name)
+	}
+}
+
+// entryName checks one name of an archive (R-TF-004): a relative name that stays inside the archive, without a backslash, a NUL or a
+// control character, as go-getter would unpack it. The leading "./" that tar writes is dropped; a directory's trailing slash is too.
+func entryName(raw string, dir bool) (string, error) {
+	name := strings.TrimPrefix(raw, "./")
+	if dir {
+		name = strings.TrimSuffix(name, "/")
+	}
+	switch {
+	case name == "" && dir:
+		return "", nil // the root itself
+	case name == "":
+		return "", invalidArchive("An entry of the archive has no name.")
+	case strings.HasPrefix(name, "/"):
+		return "", invalidArchive("The entry " + quote(raw) + " has an absolute name.")
+	case strings.ContainsAny(name, "\\\x00") || hasControl(name):
+		return "", invalidArchive("The entry " + quote(raw) + " has a backslash or a control character in its name.")
+	case len(name) >= 2 && name[1] == ':':
+		return "", invalidArchive("The entry " + quote(raw) + " names a drive.")
+	}
+	for _, seg := range strings.Split(name, "/") {
+		if seg == ".." {
+			return "", invalidArchive("The entry " + quote(raw) + " leaves the archive (a \"..\" segment).")
+		}
+	}
+	if path.Clean(name) != name {
+		return "", invalidArchive("The entry " + quote(raw) + " has an empty or \".\" segment.")
+	}
+	return name, nil
+}
+
+func hasControl(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 || s[i] == 0x7f {
+			return true
+		}
+	}
+	return false
+}
+
+// hasRootConfig reports whether a configuration file lies at the root of the archive (Q-TF-6).
+func hasRootConfig(names []string) bool {
+	for _, n := range names {
+		if !strings.Contains(n, "/") && isConfigFile(n) {
+			return true
+		}
+	}
+	return false
+}
+
+// archiveError keeps a bound crossed (413) and turns every other refusal of the readers into the format's 422 with the reader's rule.
+func archiveError(err error) error {
+	var e *errs.Error
+	switch {
+	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded):
+		return ioError(err)
+	case untrusted.IsTooLarge(err):
+		return err
+	case asErr(err, &e) && e.Code == CodeInvalidArchive:
+		return err
+	case asErr(err, &e) && e.Kind == errs.Unprocessable:
+		return invalidArchive("The archive is refused: " + e.Detail)
+	case asErr(err, &e):
+		return err
+	}
+	return invalidArchive("The archive cannot be read: " + err.Error())
+}
+
+func quote(s string) string {
+	if len(s) > 64 {
+		s = s[:64] + "..."
+	}
+	return "\"" + strings.ToValidUTF8(s, "?") + "\""
+}

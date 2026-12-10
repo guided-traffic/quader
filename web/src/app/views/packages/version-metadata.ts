@@ -428,7 +428,10 @@ export function dependencyNames(groups: readonly DependencyGroup[]): string[] {
   return [...new Set(groups.flatMap((g) => g.entries.flatMap((e) => e.alternatives.map((a) => a.name))))];
 }
 
-/** Whether a format's package names are the same in any case: NuGet's IDs and Ansible Galaxy's names, which the server folds. */
+/**
+ * Whether a format's package names are the same in any case: NuGet's IDs, Ansible Galaxy's names and a Terraform module's namespace and
+ * name, which the server folds.
+ */
 const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   nuget: true,
   ansible: true,
@@ -437,6 +440,7 @@ const CASE_FOLDED: Readonly<Record<FormatName, boolean>> = {
   oci: false,
   generic: false,
   clamav: false,
+  terraform: true,
 };
 
 /**

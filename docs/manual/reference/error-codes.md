@@ -228,7 +228,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 409 Conflict
 
 <details>
-<summary>95 codes</summary>
+<summary>97 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -324,6 +324,8 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `sync_running` | **Sync running.** The sync's previous run still has downloads that wait or run; the answer names it. Run it again once that run has ended. |
 | `technical_token_active` | **Technical token active.** The technical token has a live secret; rotate it instead of issuing a new one. |
 | `technical_token_limit_reached` | **Technical token limit reached.** The service account holds the maximum number of technical tokens, ended ones included; delete one first. |
+| `terraform_version_deleted` | **Terraform version deleted.** The version was deleted and its number is never accepted again, whatever the bytes: lock files and pipelines may pin it. Publish under a new version. |
+| `terraform_version_exists` | **Terraform version exists.** The version is stored with other bytes. A version is immutable: publish the changed module under a new version. |
 | `token_already_issued` | **Token already issued.** The secret of this request was issued by an earlier identical request and is not shown again. |
 | `token_limit_reached` | **Token limit reached.** The principal holds the maximum number of active tokens; revoke one first. |
 | `upstream_retired` | **Upstream retired.** Quader no longer offers this well-known repository, so it is not switched on. A virtual repository that lists it keeps it as a member that takes no part; remove it from the members. |
@@ -392,7 +394,7 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 ## 422 Unprocessable Entity
 
 <details>
-<summary>30 codes</summary>
+<summary>33 codes</summary>
 
 | Code | Title and meaning |
 |---|---|
@@ -424,6 +426,9 @@ An error answer of Quader is `application/problem+json`; its member `code` is on
 | `signing_key_mismatch` | **Certificate for another key.** The certificate's public key is not the key of the pending certificate request. |
 | `status_not_settable` | **Status not settable.** The status resolved is set by Quader only. |
 | `subject_or_email_required` | **Address or subject required.** The provider has a public issuer, where anyone chooses a username: its first sign-in claims a pending link only by a verified address equal to the user's. Give the user's e-mail address, or the subject of the identity, which links it at once. |
+| `terraform_invalid_archive` | **Invalid module archive.** The upload is not a module archive Quader accepts: neither a zip archive nor a gzip-compressed tar archive, a link, a device, an absolute name or one that leaves the archive, or no \*.tf, \*.tf.json, \*.tofu or \*.tofu.json at the archive's root. The detail names the rule. Nothing was stored. |
+| `terraform_invalid_name` | **Invalid Terraform module address.** A module namespace or name is 1 to 64 ASCII letters, digits, - and \_, starting and ending with a letter or a digit; a target system is 1 to 64 lower-case letters and digits. |
+| `terraform_invalid_version` | **Invalid Terraform version.** A version is a semantic version 2.0.0 of at most 128 characters without build metadata; a leading v of an upload is dropped. |
 | `too_many_rules` | **Too many rules.** The repository holds the most delivery rules it may (proxy.delivery.max\_rules), or 100 section rules. Remove rules, or allow a section instead of many packages. |
 | `too_many_syncs` | **Too many syncs.** The repository keeps as many downloads in sync as it may (proxy.downloads.max\_syncs\_per\_repository). Remove a sync first, or keep a sub-section in sync instead of many packages. |
 

@@ -21,7 +21,8 @@ export interface ClientChoice {
  * (R-OCI-042; a chart's commands offer Helm alone, an image's never: `clientsOfKind`); a Kubernetes cluster signs in with the image pull
  * secret of the Docker CLI's configure section. Debian offers APT: apt and apt-get read
  * one source format, so they are one client (R-DEB-029). Ansible Galaxy offers ansible-galaxy (R-ANS-025). A generic repository
- * offers curl, wget and PowerShell's Invoke-WebRequest, the clients a file is downloaded and uploaded with (R-GENERIC-017).
+ * offers curl, wget and PowerShell's Invoke-WebRequest, the clients a file is downloaded and uploaded with (R-GENERIC-017). Terraform
+ * offers Terraform and OpenTofu (formats/terraform.md R-TF-001).
  */
 export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]>> = {
   generic: [
@@ -48,6 +49,10 @@ export const FORMAT_CLIENTS: Readonly<Record<FormatName, readonly ClientChoice[]
   deb: [{ id: 'apt', label: 'APT (apt, apt-get)', tab: 'APT' }],
   ansible: [{ id: 'ansible-galaxy', label: 'Ansible Galaxy (ansible-galaxy)', tab: 'ansible-galaxy' }],
   clamav: [{ id: 'freshclam', label: 'freshclam', tab: 'freshclam' }],
+  terraform: [
+    { id: 'terraform', label: 'Terraform', tab: 'Terraform' },
+    { id: 'tofu', label: 'OpenTofu (tofu)', tab: 'OpenTofu' },
+  ],
 };
 
 export function clientsOf(format: string): readonly ClientChoice[] {
@@ -186,7 +191,14 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'apt.install':
     case 'ansible-galaxy.install.collection':
     case 'ansible-galaxy.install.role':
+    case 'terraform.install':
+    case 'tofu.install':
       return text(null);
+    // The credentials block of the CLI configuration file (formats/terraform.md R-TF-009); an anonymous reader's block is a comment.
+    case 'terraform.configure':
+      return text(reader.anonymous ? null : $localize`:@@setup.caption.terraformrc:Add to \`~/.terraformrc\`, with your token in place of QUADER_TOKEN.`);
+    case 'tofu.configure':
+      return text(reader.anonymous ? null : $localize`:@@setup.caption.tofurc:Add to \`~/.tofurc\`, with your token in place of QUADER_TOKEN.`);
     case 'npm.publish':
     case 'pnpm.publish':
     case 'yarn-classic.publish':

@@ -41,6 +41,7 @@ const CAPS: Readonly<Record<FormatName, ConditionCaps>> = {
   nuget: { versioned: true, lines: true, prereleases: true },
   ansible: { versioned: true, lines: true, prereleases: true },
   oci: { versioned: true, lines: true, prereleases: true },
+  terraform: { versioned: true, lines: true, prereleases: true },
 };
 
 export function capsOf(format: string): ConditionCaps {

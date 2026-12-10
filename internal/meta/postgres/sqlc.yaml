@@ -39,6 +39,11 @@ sql:
           # The Ansible Galaxy format's data port reads and writes its times as plain times (R-ARCH-002).
           - column: "ansible_collection_versions.published_at"
             go_type: "time.Time"
+          # The Terraform format's data port reads and writes its times as plain times (R-ARCH-002).
+          - column: "tf_versions.published_at"
+            go_type: "time.Time"
+          - column: "tf_tombstones.deleted_at"
+            go_type: "time.Time"
           - column: "ansible_tombstones.deleted_at"
             go_type: "time.Time"
           - column: "ansible_import_tasks.created_at"

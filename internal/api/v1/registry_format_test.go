@@ -138,7 +138,7 @@ func TestR_UI_052_TheFormatListSaysWhichFormatsAreScanned(t *testing.T) {
 	}
 	// Ansible Galaxy has no public advisory source (Q-UI-1244); clamav is the scanner's signature database; Debian is matched against
 	// Debian's advisories by its source package and release (formats/debian.md Q-DEB-149).
-	want := map[string]bool{"npm": true, "nuget": true, "oci": true, "deb": true, "generic": false, "ansible": false, "clamav": false}
+	want := map[string]bool{"npm": true, "nuget": true, "oci": true, "deb": true, "generic": false, "ansible": false, "clamav": false, "terraform": false}
 	seen := 0
 	for _, f := range body.Formats {
 		w, ok := want[f.Name]

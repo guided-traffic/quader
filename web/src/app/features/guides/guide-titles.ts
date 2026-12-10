@@ -93,6 +93,13 @@ function guideTitles(): Readonly<Record<string, string>> {
     'oci.maintain': $localize`:@@guide.title.oci.maintain:Delete tags, images and layers`,
     'oci.endpoint': $localize`:@@guide.title.oci.endpoint:On this endpoint`,
     'oci.troubleshooting': $localize`:@@guide.title.oci.troubleshooting:Troubleshooting`,
+    // terraform
+    'terraform.what': $localize`:@@guide.title.terraform.what:What this repository is`,
+    'terraform.configure': $localize`:@@guide.title.terraform.configure:Name the registry's host in a module address`,
+    'terraform.authenticate': $localize`:@@guide.title.terraform.authenticate:Give Terraform a token`,
+    'terraform.install': $localize`:@@guide.title.terraform.install:Install a module`,
+    'terraform.publish': $localize`:@@guide.title.terraform.publish:Publish a module`,
+    'terraform.troubleshooting': $localize`:@@guide.title.terraform.troubleshooting:Troubleshooting`,
   };
 }
 

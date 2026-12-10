@@ -120,4 +120,12 @@ export const RENDERED_SNIPPET_IDS: Readonly<Record<string, readonly string[]>> =
     'podman.install',
     'podman.publish',
   ],
+  'terraform:terraform': [
+    'terraform.configure',
+    'terraform.install',
+  ],
+  'terraform:tofu': [
+    'tofu.configure',
+    'tofu.install',
+  ],
 };

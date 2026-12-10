@@ -64,7 +64,7 @@ var (
 		"nuget_tombstone", "nuget_version", "oci_manifests", "oci_tombstones", "packages", "remote_cache_entries", "remote_download",
 		"remote_download_bulks", "remote_download_limits", "remote_examinations",
 		"remote_cache_invalidations", "remote_upstream_state", "remote_url_map", "repository_usage", "signature_attachments", "signature_fetches",
-		"signature_refusals", "status_badge",
+		"signature_refusals", "status_badge", "tf_tombstones", "tf_versions",
 		"upload_sessions", "upstream_download_finished", "usage_bucket", "usage_daily_summary", "usage_limit_event", "vuln_finding",
 	}
 	kept = []string{
