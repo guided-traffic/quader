@@ -267,8 +267,12 @@ func TestR_DEB_006_CommaSeparatedSuitesAndComponentsMakeEveryCombination(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []rows.Coordinate{{Suite: "stable", Component: "main"}, {Suite: "stable", Component: "contrib"},
-		{Suite: "testing", Component: "main"}, {Suite: "testing", Component: "contrib"}}
+	want := []rows.Coordinate{
+		{Suite: "stable", Component: "main"},
+		{Suite: "stable", Component: "contrib"},
+		{Suite: "testing", Component: "main"},
+		{Suite: "testing", Component: "contrib"},
+	}
 	if !slices.Equal(got, want) {
 		t.Errorf("coordinates = %+v, want %+v", got, want)
 	}
