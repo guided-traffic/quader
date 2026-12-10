@@ -7397,7 +7397,7 @@ Priority: **MVP** · Covers: quader-only
 | Tier | Tool | Scope | When |
 |---|---|---|---|
 | Unit | Vitest through Angular's unit-test builder | Pure logic: token substitution, JWT decoding, token checksum validation, pattern preview, problem mapping, stores | Every pull request |
-| Component | Vitest browser mode with `TestBed`; API answers from the OpenAPI examples | Screens and widgets including keyboard behavior | Every pull request |
+| Component | Vitest with `TestBed` in jsdom, the overlays' states (`*.states.spec.ts`) in Vitest's browser mode in Chromium; API answers from the OpenAPI examples | Screens and widgets including keyboard behavior | Every pull request |
 | Contract | TypeScript compile against the generated types; mock answers validated against the document | Drift between UI and API | Every pull request |
 | End-to-end | Playwright against the chart-installed build in the local profile of [ha-and-helm.md](ha-and-helm.md) R-HA-051: two `web` and two `worker` pods, PostgreSQL with a standby, Valkey with a replica and three Sentinels, an S3-compatible store (SeaweedFS), the backup CronJob, plus a test OIDC provider and a test CI token issuer | Journeys: sign-in, client setup followed by real `npm` and `dotnet` commands, repository wizard, policy edit, claim tester, token create and revoke, audit entry, system status and backups screens | Smoke on every pull request; full nightly, once in the `scatter` profile (three `web` replicas, round robin per request, R-ARCH-032), once with Valkey stopped, and once while the node drain of R-HA-059 variant A runs, where no journey may fail |
 | Accessibility | axe-core in Playwright, plus the manual pass of R-UI-044 | Every route × theme × locale | Every pull request; manual per release |
@@ -7409,6 +7409,8 @@ Priority: **MVP** · Covers: quader-only
   pull requests and, in the full run of Test and Release on the commit that closes the phase, in Chromium, Firefox and WebKit.
 - Line coverage of services and pure logic at least 80 % (# default (proposed)).
 - Test tool versions are pinned once in the lockfile and used by local runs and CI alike.
+- The component specs of a Vitest worker share one jsdom window, whose animation frames run on the host's clock whatever a spec
+  puts on the test's clock ([Q-ARCH-1115](architecture.md#q-arch-1115--the-unit-tests-window-draws-its-animation-frames-on-the-hosts-clock-whatever-a-spec-fakes)).
 
 Acceptance criteria:
 

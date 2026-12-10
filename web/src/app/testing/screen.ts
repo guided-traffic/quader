@@ -55,11 +55,10 @@ export async function settle(fixture: ComponentFixture<unknown>, rounds = 6): Pr
 }
 
 /**
- * The timers of the test's clock. Not `setInterval`: jsdom runs the animation frames of the window on a Node interval, which a frame
- * asked for on the test's clock would start on it and lose with it, and the spec files of a worker share one window: every later
- * spec would wait for a frame for good (seen as eight tests of four other spec files that timed out after 30 s).
+ * The timers of the test's clock: a component's pauses and an RxJS `timer`, which runs on `setInterval`. The window's animation
+ * frames stay on the host's clock (test-setup.ts, Q-ARCH-1115), so a render needs no step of it.
  */
-const TESTS_CLOCK: ('setTimeout' | 'clearTimeout')[] = ['setTimeout', 'clearTimeout'];
+const TESTS_CLOCK = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] as const;
 
 /**
  * Does `act` on the test's clock and waits for its answer: while the act runs the timers are the test's, and only what is due at
@@ -71,7 +70,7 @@ const TESTS_CLOCK: ('setTimeout' | 'clearTimeout')[] = ['setTimeout', 'clearTime
  */
 export async function answerOf(fixture: ComponentFixture<unknown>, act: () => void, after = 0): Promise<void> {
   if (vi.isFakeTimers()) throw new Error('answerOf runs the act on a clock of its own; this test already runs on a fake one');
-  vi.useFakeTimers({ toFake: TESTS_CLOCK });
+  vi.useFakeTimers({ toFake: [...TESTS_CLOCK] });
   try {
     act();
     await vi.advanceTimersByTimeAsync(after);
@@ -88,7 +87,7 @@ export async function answerOf(fixture: ComponentFixture<unknown>, act: () => vo
  * Call it after the screen has rendered; `answerOf` and `waitUntil` do not run on it.
  */
 export function steppedClock(fixture: ComponentFixture<unknown>): (ms: number) => Promise<void> {
-  vi.useFakeTimers({ toFake: TESTS_CLOCK });
+  vi.useFakeTimers({ toFake: [...TESTS_CLOCK] });
   onTestFinished(() => void vi.useRealTimers());
   return async (ms) => {
     await vi.advanceTimersByTimeAsync(ms);

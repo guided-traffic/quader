@@ -10871,10 +10871,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-321 questions on [spec/architecture.md](spec/architecture.md).
+322 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 321 questions</summary>
+<summary>Q-ARCH: 322 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11199,6 +11199,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1107](spec/architecture.md#q-arch-1107--the-reference-lockfile-is-held-by-a-unit-test-not-by-a-regeneration-in-docker) | The reference lockfile is held by a unit test, not by a regeneration in Docker | Decided by the development agent on 2026-12-09 | (a) Drop the target and the script's `--check` mode; keep `make npm-reference` | — |
 | [Q-ARCH-1108](spec/architecture.md#q-arch-1108--a-renders-answer-is-type-checked-against-the-apis-schemas) | A render's answer is type-checked against the API's schemas | Decided by the development agent | (a) Every body goes through helpers of `e2e/renders/answer.ts` typed by the generated schema (`answer<'Name'>`, `amend<'Name'>`, `problem`), `npm run lint` type-checks `web/e2e` with `tsc`, and a rule reports a `route.fulfill` that writes a body past them | — |
 | [Q-ARCH-1109](spec/architecture.md#q-arch-1109--the-walks-of-the-renders-find-their-controls-by-place-or-by-message-id-never-by-english-words) | The walks of the renders find their controls by place or by message ID, never by English words | Decided by the development agent | (a) A walk finds a control by its place (a selector, a test id, a value) or by `ui(id, locale)` of `e2e/texts.ts`, and a rule of `check-rules.mjs` reports a literal where a walk locates or asserts words that messages.xlf holds with a different German; a literal whose English is the point carries `walk-words: <why>` | — |
+| [Q-ARCH-1115](spec/architecture.md#q-arch-1115--the-unit-tests-window-draws-its-animation-frames-on-the-hosts-clock-whatever-a-spec-fakes) | The unit tests' window draws its animation frames on the host's clock, whatever a spec fakes | Decided by the development agent | (d) `test-setup.ts` draws the window's frames itself on the host's `setTimeout`, taken once before any spec of the worker ran, about every 16 ms as jsdom does; a spec file that leaves the test's clock on fails in its own `afterAll` | — |
 
 </details>
 

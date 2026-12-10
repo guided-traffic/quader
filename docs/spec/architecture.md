@@ -14882,6 +14882,36 @@ note and its profile's name, and the profile's name in the usage page's sentence
 finds, written the same way, is marked with them. A technical token's name in the question before its deletion is now a value of
 the sentence (Q-UI-1213).
 
+### Q-ARCH-1115 · The unit tests' window draws its animation frames on the host's clock, whatever a spec fakes
+
+Status: **Decided by the development agent**; it stands until the owner objects.
+
+Context: `make web-test` runs the spec files of a Vitest worker in one jsdom window (`isolate: false`). jsdom 30.1.3 draws that
+window's animation frames on a Node interval that its first outstanding frame starts through the global `setInterval` of that moment
+(`Window.js`, `requestAnimationFrame`). A spec that faked `setInterval` when a frame was asked for put the interval on the test's
+clock; the clock ended, the interval with it, and jsdom, still counting that frame as outstanding, never started another. Every later
+spec file of the worker that waited for a frame, or rendered while `setTimeout` was faked (Angular then renders on a race of a timeout
+and a frame), waited until the run's time limit: 4 of 5 runs of `make web-test` on 2026-12-10, worked around in 07e881d90 by faking
+`setTimeout` only.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Each spec fakes a named list of timers, and a check refuses `setInterval` in it | The hazard stays and every spec avoids it | No change in the setup | An RxJS `timer` runs on `setInterval` (the interceptors' retries, a poll): those pauses could not be stepped; a spec that forgets the check's reason hangs another spec file |
+| (b) Restart jsdom's frame timer after each spec file | Reset jsdom's private count of outstanding frames | Keeps jsdom's own frames | Writes jsdom's internal state; a frame lost in the middle of a spec file still hangs its later tests |
+| (c) `isolate: true` | A window per spec file | Nothing is shared | Every spec file builds its environment and Angular's test bed anew; the run's time was not measured |
+| (d) `test-setup.ts` draws the window's frames itself on the host's `setTimeout`, taken once before any spec of the worker ran, about every 16 ms as jsdom does; a spec file that leaves the test's clock on fails in its own `afterAll` (chosen) | A frame never depends on a spec's clock | Every timer may be faked again; a frame runs as jsdom's: its callbacks in order, none a callback of it cancelled, an exception as the window's `error` event, which fails the run | The window's frames are the setup's, not jsdom's; a spec that steps the test's clock steps no frame, which no spec does |
+
+**Choice:** (d). **Rationale:** the frames never stand on the test's clock, so no spec can stop them for another; the guard names the
+spec file that left the clock on instead of the next one that hangs. Faking `setInterval` is safe again, so the screen helpers' clock
+(`answerOf`, `steppedClock`) fakes `setTimeout` and `setInterval` and steps an RxJS `timer` to the millisecond. Only on jsdom: the
+states (`make ui-states`) run in Chromium, whose frames are the browser's.
+
+**Applied:** [test-setup.ts](../../web/src/test-setup.ts) (`framesOnTheHostsClock`, the `afterAll` guard),
+[test-setup.spec.ts](../../web/src/test-setup.spec.ts) (a frame asked for on a faked `setInterval` and the frame after the fake come
+within a second, which jsdom's frames do not; a frame's callbacks as jsdom runs them), `TESTS_CLOCK` of [screen.ts](../../web/src/app/testing/screen.ts). A test
+that asks for a frame while `setInterval` is faked, followed by one that waits for a frame, timed out after 3 s at 9cfae96bd; with
+this setup the frame came after 17 ms (a one-time demonstration, 2026-12-10).
+
 ## What this does not cover
 
 
