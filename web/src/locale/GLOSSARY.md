@@ -75,6 +75,7 @@ found with a second word gets an entry there and its row here.
 | group claim | Gruppen-Claim |
 | client address | Client-Adresse |
 | job, maintenance task | Job, Wartungsaufgabe |
+| what a job's progress counts: item, version, package, manifest, record, step (Q-UI-1885) | Element, Version, Paket, Manifest, Datensatz, Schritt (plural Elemente, Versionen, Pakete, Manifeste, Datensätze, Schritte) |
 | CI job (a pipeline job that signs in with a CI token) | CI-Job |
 | upload, folder | Upload (hochladen), Ordner |
 | exposure (mode, rule) | Freigabe (Modus, Regel) |

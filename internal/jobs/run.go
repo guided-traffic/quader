@@ -84,11 +84,11 @@ func (r *Run) SaveCheckpoint(ctx context.Context, v any) error {
 	return nil
 }
 
-// SaveProgress records progress for the job API. total 0 means unknown.
-func (r *Run) SaveProgress(ctx context.Context, done, total int64, unit string) error {
+// SaveProgress records progress for the job API: done of total units (total 0 means unknown).
+func (r *Run) SaveProgress(ctx context.Context, done, total int64, unit Unit) error {
 	n, err := retryFailover(ctx, func() (int64, error) {
 		return q.New(r.w.o.Main).SaveJobProgress(ctx, q.SaveJobProgressParams{
-			Done: done, Total: total, Unit: unit, ID: r.ID, LockedBy: r.w.o.UID, Attempt: int32(r.Attempt), //nolint:gosec // attempts are small
+			Done: done, Total: total, Unit: string(unit), ID: r.ID, LockedBy: r.w.o.UID, Attempt: int32(r.Attempt), //nolint:gosec // attempts are small
 		})
 	})
 	if err != nil {

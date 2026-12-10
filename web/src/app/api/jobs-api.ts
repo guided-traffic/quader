@@ -6,6 +6,7 @@ import { seg } from './query';
 
 export type Job = Schema<'Job'>;
 export type JobState = Schema<'JobState'>;
+export type JobProgressUnit = Schema<'JobProgressUnit'>;
 export type JobReference = Schema<'JobReference'>;
 export type Task = Schema<'Task'>;
 

@@ -858,6 +858,10 @@ Rules this page adds:
   the job stays open to such a token, so a pipeline polls the job it started.
 - Partial failures appear in the job result as a list of at most 100 entries plus the true failure
   count.
+- **What the progress counts** ([Q-UI-1885](#q-ui-1885--a-jobs-progress-names-its-unit-by-a-code-and-the-screens-say-it-in-words)).
+  `progress.unit` is a code of the closed list `JobProgressUnit` (`items`, `versions`, `packages`, `manifests`, `records`, `steps`),
+  never a word to show; the screens say it in the reader's language, in the singular when the last number is one ("3/10 items",
+  "0/1 version"). A handler saves one of the constants of `jobs.Unit`; a stored text that is no code is answered as `null`.
 
 Acceptance criteria:
 
@@ -38013,6 +38017,26 @@ R-UI-028; [repository-file.ts](../../web/src/app/features/repositories/content/r
 [access-holders.ts](../../web/src/app/features/permissions/access-holders.ts) (`explainable`). Tests: `repository-content.spec.ts`
 (`R-UI-010 a file's Details list who holds which permission on it for the reader the effective read admits; a row explains only to who
 may explain`); the render `files-file-effective`.
+### Q-UI-1885 · A job's progress names its unit by a code, and the screens say it in words
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+R-API-015, R-UI-042.
+
+The progress line under a running job and the jobs table printed the handler's English word ("120/120 items") in every language.
+
+| Option | For | Against |
+|---|---|---|
+| **(a) The server sends a code of a closed list (`JobProgressUnit`), the client keeps one pair of words per code** | A new job kind that counts what another counts adds nothing on the screens; a new unit is a constant, an enum value and a pair of words, and a test fails until all three agree | The API's `unit` is no longer free text |
+| (b) The client derives the unit from the job's kind | No change of the API | Every new kind needs a line on the screens even when it counts items; one kind that counts two things cannot be said |
+| (c) The server translates by `Accept-Language` | No words on the client | The only server text of the job API that would be translated; the screens translate everything else |
+
+**Choice:** (a). The words are chosen by the last number of the line, the total, or the count while the total is unknown, as every
+count of the screens is (R-UI-045). The grading of the package list's grades counted "pairs" (a package in its repository); its code is
+`packages`. **Applied:** [unit.go](../../internal/jobs/unit.go) `jobs.Unit`, `toJob` of
+[jobs_api.go](../../internal/api/v1/jobs_api.go), `jobProgressText` of [job-progress.ts](../../web/src/app/shared/job-progress.ts),
+which the jobs table uses too. Tests: `TestR_API_015_TheProgressUnitsAreTheOnesTheJobsDeclare` (unit, the schema's list against
+`jobs.Units`), `R-API-015 says the unit a job counts in words` of `system-jobs.spec.ts`; a unit without its words fails the type check
+of the `Record` over `JobProgressUnit`, and one without its German words the i18n check.
 
 ## What this does not cover
 

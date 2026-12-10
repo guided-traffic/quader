@@ -3760,6 +3760,36 @@ func (e JobErrorCode) Valid() bool {
 	}
 }
 
+// Defines values for JobProgressUnit.
+const (
+	JobProgressUnitItems     JobProgressUnit = "items"
+	JobProgressUnitManifests JobProgressUnit = "manifests"
+	JobProgressUnitPackages  JobProgressUnit = "packages"
+	JobProgressUnitRecords   JobProgressUnit = "records"
+	JobProgressUnitSteps     JobProgressUnit = "steps"
+	JobProgressUnitVersions  JobProgressUnit = "versions"
+)
+
+// Valid indicates whether the value is a known member of the JobProgressUnit enum.
+func (e JobProgressUnit) Valid() bool {
+	switch e {
+	case JobProgressUnitItems:
+		return true
+	case JobProgressUnitManifests:
+		return true
+	case JobProgressUnitPackages:
+		return true
+	case JobProgressUnitRecords:
+		return true
+	case JobProgressUnitSteps:
+		return true
+	case JobProgressUnitVersions:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for JobState.
 const (
 	JobStateCancelled  JobState = "cancelled"
@@ -18010,10 +18040,17 @@ type JobList struct {
 
 // JobProgress defines model for JobProgress.
 type JobProgress struct {
-	Done  int64   `json:"done"`
-	Total *int64  `json:"total"`
-	Unit  *string `json:"unit"`
+	Done  int64  `json:"done"`
+	Total *int64 `json:"total"`
+
+	// Unit What the job counts; `null` when it names nothing.
+	Unit *JobProgressUnit `json:"unit"`
 }
+
+// JobProgressUnit What a job's progress counts (R-API-015, Q-UI-1885): a code of a closed list, never a word to show. The screens say it in the
+// reader's language, in the singular or the plural by the count; a new unit is a value here, a constant of `jobs.Unit` and its words
+// on the screens.
+type JobProgressUnit string
 
 // JobReference defines model for JobReference.
 type JobReference struct {

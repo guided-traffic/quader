@@ -21,6 +21,7 @@ this page covers what is built on it.
 | `internal/jobs/queue.go` | `Queue`: `Enqueue` (in the caller's transaction), `EnqueueNow`, `Get`, `Cancel`; exclusive and coalesce keys. `EnqueueTx(ctx, tx, spec, e)`: the same insert for a caller that holds no queue and no registry (a replay handler of the restore commands, Q-HA-180); the spec is the kind's, without the handler, from the owning package (`vuln.RescanKindSpec()`), and `paramsFor` and `normalize` make its row equal the one `Enqueue` writes; it sends no wake-up, so the workers find the row by polling `jobs.poll_interval` |
 | `internal/jobs/worker.go` | `Worker`: claim loop, handler runs, completion, heartbeat, release; the Component phases `Start`, `Drain`, `Settle`, `Quiesce`, `Stop` |
 | `internal/jobs/run.go` | `Run`, the handle a handler gets: `LoadCheckpoint`, `SaveCheckpoint`, `SaveProgress`, `SetResult`, `DB` |
+| `internal/jobs/unit.go` | `Unit`, what `SaveProgress` counts: the closed list the API sends as `progress.unit` and the screens translate (Q-UI-1885) |
 | `internal/jobs/reaper.go` | Reaper pass and retention of finished jobs |
 | `internal/jobs/scheduler.go` | Scheduler under the `scheduler` lease; task and schedule-source resolution; `ValidateSchedules` |
 | `internal/jobs/cron.go` | `ParseSchedule`, the one cron parser (Q-STOR-4, Q-OPS-7) |
@@ -113,7 +114,12 @@ but `worker` and `all`, so a `web` replica's instance ID never reaches `job.lock
    `Exclusive`: no new job while one with the key is queued or running (Q-STOR-13). `Coalesce`: at most one waiting job while another
    runs; jobs with one key never run together. An enqueue with a mode and no key uses the kind's name. A key on a kind without a mode is an error.
 
-5. Add a test that carries the requirement ID in a subtest name (Q-ROAD-4).
+5. Progress is `r.SaveProgress(ctx, done, total, jobs.UnitItems)`. A kind that counts something no `jobs.Unit` names adds the
+   constant to [unit.go](../../internal/jobs/unit.go), its code to the enum `JobProgressUnit` of `api/openapi.yaml` and its two words to
+   `UNIT_WORDS` of [job-progress.ts](../../web/src/app/shared/job-progress.ts) with their German targets; a test and the type check fail
+   until all three agree (Q-UI-1885).
+
+6. Add a test that carries the requirement ID in a subtest name (Q-ROAD-4).
 
 ### How to add a periodic task
 

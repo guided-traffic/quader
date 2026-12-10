@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/auth/registrytoken"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/vuln/store"
@@ -345,8 +346,8 @@ func (noTx) InTx(_ context.Context, fn func(meta.Tx) error) error { return fn(ni
 
 type fakeRun struct{ result any }
 
-func (r *fakeRun) SaveProgress(context.Context, int64, int64, string) error { return nil }
-func (r *fakeRun) SetResult(v any) error                                    { r.result = v; return nil }
+func (r *fakeRun) SaveProgress(context.Context, int64, int64, jobs.Unit) error { return nil }
+func (r *fakeRun) SetResult(v any) error                                       { r.result = v; return nil }
 
 // rig is the job over the fakes, with one manifest due whose analysis of version stored is kept, and the applied detections counted.
 type rig struct {

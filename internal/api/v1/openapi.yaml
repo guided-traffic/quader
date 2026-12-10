@@ -31267,7 +31267,17 @@ components:
           type: [integer, "null"]
           format: int64
         unit:
-          type: [string, "null"]
+          description: What the job counts; `null` when it names nothing.
+          oneOf:
+            - $ref: "#/components/schemas/JobProgressUnit"
+            - type: "null"
+    JobProgressUnit:
+      type: string
+      description: |
+        What a job's progress counts (R-API-015, Q-UI-1885): a code of a closed list, never a word to show. The screens say it in the
+        reader's language, in the singular or the plural by the count; a new unit is a value here, a constant of `jobs.Unit` and its words
+        on the screens.
+      enum: [items, versions, packages, manifests, records, steps]
     JobTarget:
       type: object
       required: [kind, key]

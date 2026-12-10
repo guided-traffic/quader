@@ -90,7 +90,7 @@ type Enqueuer interface {
 type Run interface {
 	LoadCheckpoint(v any) (bool, error)
 	SaveCheckpoint(ctx context.Context, v any) error
-	SaveProgress(ctx context.Context, done, total int64, unit string) error
+	SaveProgress(ctx context.Context, done, total int64, unit jobs.Unit) error
 	SetResult(v any) error
 }
 

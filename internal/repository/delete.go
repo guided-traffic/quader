@@ -201,7 +201,7 @@ func (s *Service) RunDeleteJob(ctx context.Context, run *jobs.Run) error {
 			return err
 		}
 		done += n
-		if err := run.SaveProgress(ctx, done, max(total, done), "items"); err != nil {
+		if err := run.SaveProgress(ctx, done, max(total, done), jobs.UnitItems); err != nil {
 			return err
 		}
 		if n < int64(s.batch) {

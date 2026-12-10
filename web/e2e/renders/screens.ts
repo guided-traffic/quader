@@ -134,6 +134,7 @@ import { auditSearch, auditSearchChips } from './audit-search';
 import { debDownloadsWalk, downloadsWalk } from './downloads';
 import { cachedDeb, cachedNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
+import { runningJob } from './job-units';
 import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
 import { managePanels } from './manage-panels';
 import { nugetReindex } from './nuget-reindex';
@@ -2884,7 +2885,7 @@ async function* registryCacheWalk(page: Page): AsyncGenerator<string> {
     answer<'Job'>(route, {
       id, kind: 'remote-cache-delete', state: 'running', replica: 'quader-0', enqueuedAt: new Date(Date.now() - 20_000).toISOString(),
       startedAt: new Date(Date.now() - 18_000).toISOString(), finishedAt: null, attempt: 1, maxAttempts: 3,
-      progress: { done: 120, total: null, unit: 'files' }, result: null, error: null, triggeredBy: null, target: null,
+      progress: { done: 120, total: null, unit: 'items' }, result: null, error: null, triggeredBy: null, target: null,
       href: `/api/v1/system/jobs/${id}`,
     }),
   );
@@ -5371,6 +5372,8 @@ export const screens: readonly Screen[] = [
   // The auditor reads the sources (settings:read).
   { id: 'admin-advisory-sources-read', path: '/ui/admin/advisory-sources', kinds: ['auditor'] },
   { id: 'admin-system', path: '/ui/admin/system', kinds: admins, de: true, walk: systemScanners },
+  // A running job's progress line with its unit in the reader's words (Q-UI-1885): Run now of a task, the job answered as running.
+  { id: 'admin-system-job-progress', path: '/ui/admin/system', kinds: admins, walk: runningJob, de: true },
   // The owner's page (R-UI-277): three roles of several replicas each, their tables and the scanner kinds' on shared column lines.
   { id: 'admin-system-roles', path: '/ui/admin/system', kinds: admins, walk: threeRoles },
   // The auditor reads the replicas and the scanner replicas (settings:read, R-OPS-048).

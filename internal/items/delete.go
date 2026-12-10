@@ -451,7 +451,7 @@ func (st *deleteRun) progress(ctx context.Context) error {
 	if st.run == nil {
 		return nil
 	}
-	return st.run.SaveProgress(ctx, st.done, max(st.total, st.done), "items")
+	return st.run.SaveProgress(ctx, st.done, max(st.total, st.done), jobs.UnitItems)
 }
 
 // runDelete removes the subtree of a in batches: the files, then the folders.

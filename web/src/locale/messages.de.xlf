@@ -90437,5 +90437,113 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="job.unit.item">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:48</note>
+      </notes>
+      <segment>
+        <source>item</source>
+        <target>Element</target>
+      </segment>
+    </unit>
+    <unit id="job.unit.items">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:48</note>
+      </notes>
+      <segment>
+        <source>items</source>
+        <target>Elemente</target>
+      </segment>
+    </unit>
+    <unit id="job.unit.version">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:49</note>
+      </notes>
+      <segment>
+        <source>version</source>
+        <target>Version</target>
+      </segment>
+    </unit>
+    <unit id="job.unit.versions">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:49</note>
+      </notes>
+      <segment>
+        <source>versions</source>
+        <target>Versionen</target>
+      </segment>
+    </unit>
+    <unit id="job.unit.package">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:50</note>
+      </notes>
+      <segment>
+        <source>package</source>
+        <target>Paket</target>
+      </segment>
+    </unit>
+    <unit id="job.unit.packages">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:50</note>
+      </notes>
+      <segment>
+        <source>packages</source>
+        <target>Pakete</target>
+      </segment>
+    </unit>
+    <unit id="job.unit.manifest">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:51</note>
+      </notes>
+      <segment>
+        <source>manifest</source>
+        <target>Manifest</target>
+      </segment>
+    </unit>
+    <unit id="job.unit.manifests">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:51</note>
+      </notes>
+      <segment>
+        <source>manifests</source>
+        <target>Manifeste</target>
+      </segment>
+    </unit>
+    <unit id="job.unit.record">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:52</note>
+      </notes>
+      <segment>
+        <source>record</source>
+        <target>Datensatz</target>
+      </segment>
+    </unit>
+    <unit id="job.unit.records">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:52</note>
+      </notes>
+      <segment>
+        <source>records</source>
+        <target>Datensätze</target>
+      </segment>
+    </unit>
+    <unit id="job.unit.step">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:53</note>
+      </notes>
+      <segment>
+        <source>step</source>
+        <target>Schritt</target>
+      </segment>
+    </unit>
+    <unit id="job.unit.steps">
+      <notes>
+        <note category="location">src/app/shared/job-progress.ts:53</note>
+      </notes>
+      <segment>
+        <source>steps</source>
+        <target>Schritte</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

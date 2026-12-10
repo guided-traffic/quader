@@ -14,6 +14,7 @@ import (
 	"github.com/guided-traffic/quader/internal/cluster"
 	"github.com/guided-traffic/quader/internal/errs"
 	"github.com/guided-traffic/quader/internal/formats/untrusted"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/match"
 	"github.com/guided-traffic/quader/internal/vuln/osv"
@@ -408,7 +409,7 @@ func (s *Service) applyArchive(ctx context.Context, run Run, p Params, cp *check
 		if err := run.SaveCheckpoint(ctx, cp); err != nil {
 			return res, err
 		}
-		_ = run.SaveProgress(ctx, int64(ends[b]), total, "records")
+		_ = run.SaveProgress(ctx, int64(ends[b]), total, jobs.UnitRecords)
 		if hook := s.batchHook(); hook != nil {
 			hook(in.eco, b+1)
 		}

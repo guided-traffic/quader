@@ -1,6 +1,7 @@
 import { TimePipe } from '../../shared/time-pipe';
 import { Component, computed, inject, input, output } from '@angular/core';
 import { Job, JobState, jobCancellable } from '../../api/jobs-api';
+import { jobProgressText } from '../../shared/job-progress';
 import { TechnicalDetails } from '../../shared/technical-details';
 import { SessionStore } from '../../core/session-store';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
@@ -83,7 +84,7 @@ export function jobErrorText(code: NonNullable<Job['error']>['code']): string {
           <td>
             <time [attr.datetime]="j.enqueuedAt">{{ j.enqueuedAt | time }}</time>
           </td>
-          <td translate="no">
+          <td>
             @if (progressText(j); as p) {
               {{ p }}
             } @else {
@@ -159,11 +160,9 @@ export class JobTable {
     return jobStatusText(job.state);
   }
 
-  /** The progress as "3/10 items", or empty for a job that reports none. */
+  /** The progress as "3/10 items" in the reader's language, or empty for a job that reports none. */
   protected progressText(job: Job): string {
-    const p = job.progress;
-    if (!p) return '';
-    return `${p.done}${p.total === null ? '' : `/${p.total}`} ${p.unit ?? ''}`.trim();
+    return job.progress ? jobProgressText(job.progress) : '';
   }
 
   protected canCancel(job: Job): boolean {

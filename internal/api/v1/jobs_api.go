@@ -63,8 +63,9 @@ func toJob(r jobFields) gen.Job {
 		if r.ProgressTotal.Valid {
 			p.Total = &r.ProgressTotal.Int64
 		}
-		if r.ProgressUnit.Valid {
-			p.Unit = &r.ProgressUnit.String
+		// The unit is a code the screens translate (Q-UI-1885); a stored text that is none of them is no unit to name.
+		if u := gen.JobProgressUnit(r.ProgressUnit.String); r.ProgressUnit.Valid && u.Valid() {
+			p.Unit = &u
 		}
 		j.Progress = &p
 	}

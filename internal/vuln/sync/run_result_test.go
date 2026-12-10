@@ -6,16 +6,17 @@ import (
 	"testing"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/vuln/match"
 )
 
 // resultRun records what a run sets as its result.
 type resultRun struct{ result any }
 
-func (*resultRun) LoadCheckpoint(any) (bool, error)                         { return false, nil }
-func (*resultRun) SaveCheckpoint(context.Context, any) error                { return nil }
-func (*resultRun) SaveProgress(context.Context, int64, int64, string) error { return nil }
-func (r *resultRun) SetResult(v any) error                                  { r.result = v; return nil }
+func (*resultRun) LoadCheckpoint(any) (bool, error)                            { return false, nil }
+func (*resultRun) SaveCheckpoint(context.Context, any) error                   { return nil }
+func (*resultRun) SaveProgress(context.Context, int64, int64, jobs.Unit) error { return nil }
+func (r *resultRun) SetResult(v any) error                                     { r.result = v; return nil }
 
 // R-OPS-019, Q-OPS-187: the result of vuln-sync-osv is a JSON object, as that of every job kind, so that the jobs API answers it.
 func TestR_OPS_019_TheResultOfTheOSVSyncIsAnObject(t *testing.T) {

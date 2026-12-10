@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/packages/view"
 	"github.com/guided-traffic/quader/internal/vuln"
 	"github.com/guided-traffic/quader/internal/vuln/store"
@@ -24,7 +25,7 @@ type NewestReader interface {
 
 // GradeRun is what the job needs of the job framework's handle (*jobs.Run implements it).
 type GradeRun interface {
-	SaveProgress(ctx context.Context, done, total int64, unit string) error
+	SaveProgress(ctx context.Context, done, total int64, unit jobs.Unit) error
 	SetResult(v any) error
 }
 
@@ -61,7 +62,7 @@ func (s *Service) RunGrades(ctx context.Context, run GradeRun, newest NewestRead
 				graded++
 			}
 		}
-		if err := run.SaveProgress(ctx, rows, rows, "pairs"); err != nil {
+		if err := run.SaveProgress(ctx, rows, rows, jobs.UnitPackages); err != nil {
 			return false, err
 		}
 		if len(due) < GradeBatch {

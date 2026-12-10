@@ -9,7 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { Job, JobState, JobsApi, jobActive } from '../api/jobs-api';
+import { Job, JobProgressUnit, JobState, JobsApi, jobActive } from '../api/jobs-api';
 import { ApiError } from '../api/problem';
 import { PageVisibility } from '../core/page-visibility';
 import { ErrorNotice } from './error-notice';
@@ -40,6 +40,35 @@ export function jobStateText(state: JobState): string {
 }
 
 /**
+ * The words of what a job counts (R-API-015, Q-UI-1885), for one and for more, by the code the server sends. The record holds every
+ * value of the schema's `JobProgressUnit`, so a unit the server adds fails the type check until its words are here, and the German
+ * build until they are translated.
+ */
+const UNIT_WORDS: Readonly<Record<JobProgressUnit, readonly [one: () => string, more: () => string]>> = {
+  items: [() => $localize`:@@job.unit.item:item`, () => $localize`:@@job.unit.items:items`],
+  versions: [() => $localize`:@@job.unit.version:version`, () => $localize`:@@job.unit.versions:versions`],
+  packages: [() => $localize`:@@job.unit.package:package`, () => $localize`:@@job.unit.packages:packages`],
+  manifests: [() => $localize`:@@job.unit.manifest:manifest`, () => $localize`:@@job.unit.manifests:manifests`],
+  records: [() => $localize`:@@job.unit.record:record`, () => $localize`:@@job.unit.records:records`],
+  steps: [() => $localize`:@@job.unit.step:step`, () => $localize`:@@job.unit.steps:steps`],
+};
+
+/** The unit's word for `count` of it: the singular for one, else the plural. */
+export function jobUnitText(unit: JobProgressUnit, count: number): string {
+  const [one, more] = UNIT_WORDS[unit];
+  return count === 1 ? one() : more();
+}
+
+/**
+ * A job's progress as "3/10 items", or "5 items" while the total is not known: the count and its unit stay together, and the unit is
+ * in the plural unless the last number is one. A progress without a unit is its numbers alone.
+ */
+export function jobProgressText(p: NonNullable<Job['progress']>): string {
+  const counted = p.total === null ? `${p.done}` : `${p.done}/${p.total}`;
+  return p.unit ? `${counted}\u00a0${jobUnitText(p.unit, p.total ?? p.done)}` : counted;
+}
+
+/**
  * Polls a job until it ends and shows its state and progress (R-UI-042, R-API-015). The visible
  * progress is live; the text for assistive technology changes at most every 10 seconds and on the
  * final state. `finished` emits the last job once, so the screen can reload what the job changed.
@@ -64,7 +93,7 @@ export function jobStateText(state: JobState): string {
           }
           <span class="state" [attr.data-state]="j.state">{{ stateText() }}</span>
           @if (counts(); as c) {
-            <span class="counts" translate="no">{{ c }}</span>
+            <span class="counts">{{ c }}</span>
           }
         }
         <span class="visually-hidden" role="status">{{ announcement() }}</span>
@@ -117,9 +146,7 @@ export class JobProgress {
   });
   protected readonly counts = computed(() => {
     const p = this.job()?.progress;
-    if (!p) return '';
-    const of = p.total === null ? '' : `/${p.total}`;
-    return `${p.done}${of}\u00a0${p.unit ?? ''}`.trim();
+    return p ? jobProgressText(p) : '';
   });
   protected readonly stateText = computed(() => {
     const j = this.job();

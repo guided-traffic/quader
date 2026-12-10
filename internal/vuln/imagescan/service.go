@@ -56,7 +56,7 @@ const (
 
 // Run is the part of a job's run handle the scan uses. *jobs.Run implements it.
 type Run interface {
-	SaveProgress(ctx context.Context, done, total int64, unit string) error
+	SaveProgress(ctx context.Context, done, total int64, unit jobs.Unit) error
 	SetResult(v any) error
 }
 
@@ -222,7 +222,7 @@ func (s *Service) RunScan(ctx context.Context, run Run) error {
 			return err
 		}
 		done += int64(len(due))
-		if err := run.SaveProgress(ctx, done, max(total, done), "manifests"); err != nil {
+		if err := run.SaveProgress(ctx, done, max(total, done), jobs.UnitManifests); err != nil {
 			return err
 		}
 	}

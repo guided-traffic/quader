@@ -99,7 +99,7 @@ func (d *Deleter) Run(ctx context.Context, run *jobs.Run) error {
 			return err
 		}
 		// The total is unknown: the files of an examination stay, and a switch-on ends the job early.
-		return run.SaveProgress(ctx, int64(done), 0, "files")
+		return run.SaveProgress(ctx, int64(done), 0, jobs.UnitItems)
 	})
 	if serr := run.SetResult(res); err == nil {
 		err = serr

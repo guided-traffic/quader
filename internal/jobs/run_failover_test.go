@@ -46,7 +46,7 @@ func TestRunWritesRideOutAFailover(t *testing.T) {
 		}
 		db = &failingDB{n: 1, err: io.ErrUnexpectedEOF}
 		run.w.o.Main = db
-		if err := run.SaveProgress(context.Background(), 1, 2, "steps"); err != nil {
+		if err := run.SaveProgress(context.Background(), 1, 2, UnitSteps); err != nil {
 			t.Fatalf("SaveProgress: %v", err)
 		}
 	})

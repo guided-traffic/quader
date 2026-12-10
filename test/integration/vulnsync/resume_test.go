@@ -42,7 +42,7 @@ func (r *fakeRun) SaveCheckpoint(_ context.Context, v any) error {
 	return err
 }
 
-func (r *fakeRun) SaveProgress(_ context.Context, done, _ int64, unit string) error {
+func (r *fakeRun) SaveProgress(_ context.Context, done, _ int64, unit jobs.Unit) error {
 	r.mu.Lock()
 	r.progress = append(r.progress, done)
 	r.mu.Unlock()

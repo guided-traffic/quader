@@ -6,7 +6,7 @@ import { JobsApi } from '../../api/jobs-api';
 import { FakeEncryptionApi } from '../../api/testing/fakes';
 import { FakeJobsApi, sampleJob } from '../../api/testing/fakes-catalog';
 import { applyFilters, button, chipTexts, expectAccessible, openFilters, renderScreen, settle, text, type } from '../../testing/screen';
-import { JobProgress } from '../../shared/job-progress';
+import { JobProgress, jobProgressText } from '../../shared/job-progress';
 import { JobsPage } from './jobs-page';
 import { SystemStatus } from './system-status';
 import { ringGaps, rotationStep } from './system-status-model';
@@ -399,6 +399,16 @@ describe('Jobs screen', () => {
 });
 
 describe('Job progress', () => {
+  it('R-API-015 says the unit a job counts in words, in the singular for one, and the counts beside it', () => {
+    expect(jobProgressText({ done: 3, total: 10, unit: 'items' })).toBe('3/10\u00a0items');
+    expect(jobProgressText({ done: 0, total: 1, unit: 'versions' })).toBe('0/1\u00a0version');
+    expect(jobProgressText({ done: 120, total: 120, unit: 'packages' })).toBe('120/120\u00a0packages');
+    expect(jobProgressText({ done: 1, total: null, unit: 'manifests' })).toBe('1\u00a0manifest');
+    expect(jobProgressText({ done: 5, total: null, unit: 'records' })).toBe('5\u00a0records');
+    expect(jobProgressText({ done: 2, total: 4, unit: 'steps' })).toBe('2/4\u00a0steps');
+    expect(jobProgressText({ done: 2, total: 4, unit: null })).toBe('2/4');
+  });
+
   it('R-UI-042 polls a job until it ends, shows progress and announces at most every 10 seconds', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     try {

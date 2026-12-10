@@ -21,14 +21,14 @@ import (
 type JobRun interface {
 	LoadCheckpoint(v any) (bool, error)
 	SaveCheckpoint(ctx context.Context, v any) error
-	SaveProgress(ctx context.Context, done, total int64, unit string) error
+	SaveProgress(ctx context.Context, done, total int64, unit jobs.Unit) error
 	SetResult(v any) error
 }
 
 var _ JobRun = (*jobs.Run)(nil)
 
 // ProgressUnit is the unit of the progress of the evaluation jobs (R-VULN-011).
-const ProgressUnit = "versions"
+const ProgressUnit = jobs.UnitVersions
 
 // maxRescanRounds bounds how often a rescan runs again because its inputs changed while it ran.
 const maxRescanRounds = 5

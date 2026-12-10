@@ -71,7 +71,7 @@ func probeHandler(ctx context.Context, run *Run) error {
 		if err := run.SaveCheckpoint(ctx, cp); err != nil {
 			return err
 		}
-		if err := run.SaveProgress(ctx, int64(cp.Step), int64(args.Steps), "steps"); err != nil {
+		if err := run.SaveProgress(ctx, int64(cp.Step), int64(args.Steps), UnitSteps); err != nil {
 			return err
 		}
 	}

@@ -12664,8 +12664,16 @@ export interface components {
             done: number;
             /** Format: int64 */
             total: number | null;
-            unit: string | null;
+            /** @description What the job counts; `null` when it names nothing. */
+            unit: components["schemas"]["JobProgressUnit"] | null;
         };
+        /**
+         * @description What a job's progress counts (R-API-015, Q-UI-1885): a code of a closed list, never a word to show. The screens say it in the
+         *     reader's language, in the singular or the plural by the count; a new unit is a value here, a constant of `jobs.Unit` and its words
+         *     on the screens.
+         * @enum {string}
+         */
+        JobProgressUnit: "items" | "versions" | "packages" | "manifests" | "records" | "steps";
         JobTarget: {
             kind: string;
             key: string;

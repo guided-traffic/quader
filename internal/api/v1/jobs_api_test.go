@@ -2,11 +2,14 @@ package v1
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"go.yaml.in/yaml/v3"
 
+	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
 )
 
@@ -60,5 +63,44 @@ func TestR_OPS_019_TheResultOfAJobRowIsAnObject(t *testing.T) {
 	got := toJob(r).Result
 	if got == nil || (*got)["ecosystems"] == nil {
 		t.Fatalf("%v", got)
+	}
+}
+
+// R-API-015, Q-UI-1885: the units a job's progress counts are one closed list. The schema JobProgressUnit, whose values the screens
+// translate, holds exactly the units the handlers can save (jobs.Units), so a unit added on one side fails here until the other has it;
+// a row's unit reaches the API as its code, and a stored text that is no unit is answered as none.
+func TestR_API_015_TheProgressUnitsAreTheOnesTheJobsDeclare(t *testing.T) {
+	var doc struct {
+		Components struct {
+			Schemas map[string]struct {
+				Enum []string `yaml:"enum"`
+			} `yaml:"schemas"`
+		} `yaml:"components"`
+	}
+	if err := yaml.Unmarshal(EmbeddedYAML(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	var declared []string
+	for _, u := range jobs.Units() {
+		declared = append(declared, string(u))
+	}
+	schema := slices.Clone(doc.Components.Schemas["JobProgressUnit"].Enum)
+	slices.Sort(schema)
+	slices.Sort(declared)
+	if !slices.Equal(schema, declared) {
+		t.Fatalf("JobProgressUnit = %v, jobs.Units = %v", schema, declared)
+	}
+	row := func(unit string) q.GetJobViewRow {
+		r := q.GetJobViewRow{Kind: "repository-deletion", State: "running", ProgressDone: pgtype.Int8{Int64: 3, Valid: true}}
+		r.ProgressUnit = pgtype.Text{String: unit, Valid: true}
+		return r
+	}
+	for _, u := range jobs.Units() {
+		if p := toJob(row(string(u))).Progress; p == nil || p.Unit == nil || string(*p.Unit) != string(u) {
+			t.Errorf("the unit %s is answered as %+v", u, p)
+		}
+	}
+	if p := toJob(row("pairs")).Progress; p == nil || p.Unit != nil || p.Done != 3 {
+		t.Errorf("a stored text that is no unit is answered as %+v", p)
 	}
 }

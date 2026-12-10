@@ -155,7 +155,7 @@ func (f *fakeRun) SaveCheckpoint(context.Context, any) error {
 	return nil
 }
 
-func (f *fakeRun) SaveProgress(_ context.Context, done, total int64, _ string) error {
+func (f *fakeRun) SaveProgress(_ context.Context, done, total int64, _ jobs.Unit) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.progress = append(f.progress, [2]int64{done, total})
