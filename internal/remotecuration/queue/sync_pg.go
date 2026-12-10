@@ -219,6 +219,18 @@ func (s *PGStore) SyncGauge(ctx context.Context) (out []GaugeRow, err error) {
 	return out, err
 }
 
+// OpenRequests implements [Maintenance]: DeliveryRequestsOpenCounts, the open entries of the delivery requests by repository.
+func (s *PGStore) OpenRequests(ctx context.Context) (out []GaugeRow, err error) {
+	err = s.read(ctx, func(qs *q.Queries) error {
+		rows, e := qs.DeliveryRequestsOpenCounts(ctx)
+		for _, r := range rows {
+			out = append(out, GaugeRow{RepoID: r.RepoID, State: "open", N: r.N})
+		}
+		return e
+	})
+	return out, err
+}
+
 // FixedVersions reads the live version rows of a package by its names (Q-CUR-244); the composition root's [SyncRepositories.Fixed]
 // compares them in the format's canonical form.
 func (s *PGStore) FixedVersions(ctx context.Context, repoID int64, names []string) (out []string, err error) {

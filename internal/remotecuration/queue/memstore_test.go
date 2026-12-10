@@ -29,6 +29,8 @@ type memStore struct {
 	// syncs are the syncs (remote_download_syncs), usage the repositories' folded bytes.
 	syncs map[string]*Sync
 	usage map[int64]int64
+	// openRequests are the open entries of the delivery requests by repository (DeliveryRequestsOpenCounts).
+	openRequests []GaugeRow
 }
 
 type examinedRow struct {

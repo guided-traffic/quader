@@ -67,6 +67,7 @@ metrics:
 | TLS | `quader_tls_certificate_expiry_timestamp_seconds`, `quader_tls_reload_errors_total` |
 | Spool | `quader_spool_used_bytes`, `quader_spool_free_bytes` |
 | Audit | `quader_audit_events_dropped_total{reason}` |
+| Remote curation | `quader_remote_downloads{repo,state}`, `quader_remote_download_failures_total{repo,class}`, `quader_remote_delivery_requests_open{repo}` (open requests for an allow, set every minute) |
 
 Gauges read from PostgreSQL, such as `quader_jobs_queued`, come from every replica: aggregate them with `max`, not `sum`.
 

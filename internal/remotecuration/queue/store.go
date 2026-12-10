@@ -136,6 +136,8 @@ type Maintenance interface {
 	DueSyncs(ctx context.Context, now time.Time) ([]Sync, error)
 	// SyncGauge are the syncs by repository and state (active, paused).
 	SyncGauge(ctx context.Context) ([]GaugeRow, error)
+	// OpenRequests are the open entries of the delivery requests by repository (R-CUR-015), the state "open".
+	OpenRequests(ctx context.Context) ([]GaugeRow, error)
 }
 
 // Filter selects a page of the list (R-CUR-012).

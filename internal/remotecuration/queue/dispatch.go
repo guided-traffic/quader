@@ -105,6 +105,9 @@ func (s *Service) Dispatch(ctx context.Context, describe func(error) remotecurat
 		if rows, err := m.SyncGauge(ctx); err == nil {
 			s.o.Metrics.syncGauge(rows)
 		}
+		if rows, err := m.OpenRequests(ctx); err == nil {
+			s.o.Metrics.requestsOpen(rows)
+		}
 	}
 	return res, nil
 }

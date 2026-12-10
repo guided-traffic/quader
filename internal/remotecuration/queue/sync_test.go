@@ -149,6 +149,8 @@ func compareStrings(a, b string) int {
 
 func (m *memStore) SyncGauge(context.Context) ([]GaugeRow, error) { return nil, nil }
 
+func (m *memStore) OpenRequests(context.Context) ([]GaugeRow, error) { return m.openRequests, nil }
+
 // fakeRepositories is the repository's side of a sync: its state and the versions it stores as version rows.
 type fakeRepositories struct {
 	state SyncState

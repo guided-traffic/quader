@@ -19,6 +19,8 @@ const (
 	MetricSyncRuns = "quader_remote_download_sync_runs_total"
 	// MetricSyncs are the syncs by state (active, paused), set by the dispatch task every minute.
 	MetricSyncs = "quader_remote_download_syncs"
+	// MetricRequestsOpen are the open entries of the delivery requests (R-CUR-015), set by the dispatch task every minute (Q-CUR-271).
+	MetricRequestsOpen = "quader_remote_delivery_requests_open"
 )
 
 // Metrics are the families of the queue. A nil *Metrics counts nothing.
@@ -28,6 +30,8 @@ type Metrics struct {
 	Failures  *prometheus.CounterVec
 	SyncRuns  *prometheus.CounterVec
 	Syncs     *prometheus.GaugeVec
+	// RequestsOpen are the open entries of the delivery requests by repository.
+	RequestsOpen *prometheus.GaugeVec
 	// label caps a repository's name (observability.CappedLabels.Value); nil keeps it.
 	label func(family, repo string) string
 	// name is a repository's qualified name by its id, for the gauge; nil names it by its id.
@@ -58,10 +62,14 @@ func NewMetrics(reg prometheus.Registerer, label func(family, repo string) strin
 			Name: MetricSyncs,
 			Help: "Syncs of the remote repositories by repository and state, active or paused, read by the task remote-downloads-dispatch (R-CUR-019, R-CUR-027).",
 		}, []string{"repo", "state"}),
+		RequestsOpen: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: MetricRequestsOpen,
+			Help: "Open entries of the delivery requests of the remote repositories by repository, read by the task remote-downloads-dispatch (R-CUR-015, R-CUR-019).",
+		}, []string{"repo"}),
 		label: label, name: name,
 	}
 	if reg != nil {
-		for _, c := range []prometheus.Collector{m.Downloads, m.Rows, m.Failures, m.SyncRuns, m.Syncs} {
+		for _, c := range []prometheus.Collector{m.Downloads, m.Rows, m.Failures, m.SyncRuns, m.Syncs, m.RequestsOpen} {
 			if err := reg.Register(c); err != nil {
 				return nil, err
 			}
@@ -120,6 +128,25 @@ func (m *Metrics) setGauge(g *prometheus.GaugeVec, family string, rows []GaugeRo
 	}
 }
 
+// requestsOpen sets the open entries of the delivery requests; a repository that has none any more is dropped.
+func (m *Metrics) requestsOpen(rows []GaugeRow) {
+	m.RequestsOpen.Reset()
+	sum := map[string]float64{}
+	for _, r := range rows {
+		name := ""
+		if m.name != nil {
+			name = m.name(r.RepoID)
+		}
+		if name == "" {
+			continue // a repository the snapshot does not hold any more
+		}
+		sum[m.repo(MetricRequestsOpen, name)] += float64(r.N)
+	}
+	for k, v := range sum {
+		m.RequestsOpen.WithLabelValues(k).Set(v)
+	}
+}
+
 // syncRan counts a look at a sync.
 func (m *Metrics) syncRan(repo string, outcome SyncOutcome) {
 	if m != nil {
@@ -138,4 +165,5 @@ func (m *Metrics) Forget(repo string) {
 	m.Failures.DeletePartialMatch(l)
 	m.SyncRuns.DeletePartialMatch(l)
 	m.Syncs.DeletePartialMatch(l)
+	m.RequestsOpen.DeletePartialMatch(l)
 }
