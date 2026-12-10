@@ -1,4 +1,9 @@
 {{if .Anonymous}}The repository answers without a credential: Terraform and OpenTofu need no token to install from it. A publish still needs one.
-{{else}}Terraform and OpenTofu send a token with the requests to a registry's host. Put it into the `credentials` block of the CLI configuration file for the host the module addresses name, as the snippet above does: `~/.terraformrc` (`%APPDATA%\terraform.rc` on Windows) for Terraform, `~/.tofurc` (`%APPDATA%\tofu.rc`) for OpenTofu. Use a token that may read this repository and nothing more; a pipeline uses its own CI token.
+{{else}}Terraform and OpenTofu send a token with every request to a registry's host. Give it to them in one of two ways, as the snippets above do:
+
+- In the environment, as {{with hostvar "TF_TOKEN_" .BoundHost}}`{{.}}`{{else}}`TF_TOKEN_<host>`{{end}}: the host with each `.` written `_`, each `-` written `__` and a name outside ASCII in its punycode form. Each run of the client reads it, so a new token takes effect at the next command and no file holds it. The name has no form for a port{{if .BoundHost}}{{if not (hostvar "TF_TOKEN_" .BoundHost)}}, and `{{.BoundHost}}` has one, so use the file below{{end}}{{end}}.
+- In the `credentials` block of the CLI configuration file{{if .BoundHost}} for `{{.BoundHost}}`{{end}}: `~/.terraformrc` (`%APPDATA%\terraform.rc` on Windows) for Terraform, `~/.tofurc` (`%APPDATA%\tofu.rc`) for OpenTofu. The file expands no variable, so the snippet writes the block with the token in it and makes the file readable by you alone.
+
+Use a token that may read this repository and nothing more. A pipeline exports the token of its exchange the same way, right after the exchange, and needs no credentials helper.
 {{end}}
-The clients fetch the archive of a module from the address the registry names, without the token. The token is never written into a module address or a lock file.
+The clients fetch the archive of a module from the address the registry answers with, without the token: the address carries a download grant that ends with the token. The token is never written into a module address or a lock file.

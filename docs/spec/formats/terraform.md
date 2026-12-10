@@ -2,6 +2,9 @@
 
 Status: specification; the local class's modules and providers are **built**, with discovery on a bound host, the download grant of
 their files and the repository's signing key (TF-1 to TF-4, [developer/terraform.md](../../developer/terraform.md)); the rest is not. The owner's decision of 2026-12-10 puts the Terraform registry ahead of Hugging Face, so that a
+Status: specification; the local class's modules are **built**, with discovery on a bound host, the download grant of their archives
+and the client surface of modules: the snippets, the CI snippet, the screens and the e2e set with the three clients
+(TF-1 to TF-3 and TF-5's first part, [developer/terraform.md](../../developer/terraform.md)); the rest is not. The owner's decision of 2026-12-10 puts the Terraform registry ahead of Hugging Face, so that a
 CI pipeline can provision a Quader installation with Terraform or OpenTofu and fetch Quader's provider and the team's modules from a
 Quader repository. Phase A (packages TF-1 to TF-5: local modules and providers, discovery on a bound host, the signing key, the download
 grant, the client surface) is what that pipeline needs; phase B (TF-6 to TF-9: remotes, virtual repositories, key rotation) completes
@@ -184,15 +187,17 @@ Acceptance criteria:
 - Bound to `infra/tf-local`, `GET /.well-known/terraform.json` reaches the format with the repository fixed; bound to an OCI repository
   it answers `404`; `GET /v2/` on a host bound to a Terraform repository keeps path mode; an anonymous request where `infra/tf-local` is
   private gets `401` (unit, `internal/api/dispatch`, TF-1).
-- `terraform init` and `tofu init` of a configuration with a module `<main host>/acme/network/aws` and a provider
-  `<main host>/acme/inventory` succeed with the main host bound in the set's values (e2e `terraform`).
+- `terraform init` and `tofu init` of a configuration with a module `<host>/acme/network/aws` and a provider `<host>/acme/inventory`
+  succeed with the host the set's values bind, a second name of the default endpoint
+  ([Q-TF-34](#q-tf-34--the-dev-profile-binds-a-second-name-of-the-default-endpoint-not-the-main-host)) (e2e `terraform`).
 
 - **Built** (TF-1, TF-3): `catalog.Facts.BoundPaths` of [format.go](../../../internal/formats/terraform/format.go) declares
   `/.well-known/terraform.json`, and the route of that template answers at the root of a bound host and by path; the module service (and,
   from TF-4, the provider service) is the repository's full path on either host, because a format without the registry root answers on a bound host only below
   `/api/terraform/<project>/<key>/` ([links.go](../../../internal/formathost/links.go)). `TestR_TF_002_TheDiscoveryDocument` (unit);
   `TestR_TF_004_AModuleIsPublishedAndReadByPath` of `terraformlocal` reads the document on a bound endpoint, `401` anonymously, `404` on
-  the unbound host.
+  the unbound host. **Built** (TF-5, modules): `TestTerraformModules` of the e2e set installs modules with the three clients through
+  `tf-registry.quader.localhost`; the provider's half comes with TF-4.
 
 ### R-TF-003 · Names, versions and immutability
 Priority: **P2** · Covers: PKG-TF-004, PKG-TF-005, PKG-TF-007, PKG-TF-009
@@ -453,6 +458,8 @@ Priority: **P2** · Covers: PKG-TF-017
 Status: **Partly built**: the grant on the URL of `X-Terraform-Get` (TF-3 over R-EP-021, see R-TF-005) and on the three URLs of a
 provider's download answer, which a CI token of the exchange reads through as a PAT does (TF-4, see R-TF-007); the snippets with
 `TF_TOKEN_<host>` TF-5.
+Status: **Built** for modules: the grant on the URL of `X-Terraform-Get` (TF-3 over R-EP-021, see R-TF-005); the snippets with
+`TF_TOKEN_<host>`, the CI snippet and the CI token's case (TF-5). The provider's URLs follow with TF-4.
 
 - The clients send `Authorization: Bearer <token>` to a host whose credentials they hold: from `TF_TOKEN_<host>` (Terraform 1.2 and later,
   every OpenTofu), from a `credentials "<host>" { token = "…" }` block of the CLI configuration, or from a credentials helper. Quader
@@ -483,6 +490,14 @@ Acceptance criteria:
   with a non-ASCII label (its punycode form) (unit, the template function).
 - A CI token from the exchange reads the version list and downloads through the grant of its answer (integration area `terraformlocal`).
 - Both Terraform versions install with `TF_TOKEN_<host>`, OpenTofu with the `credentials` block (e2e `terraform`).
+
+- **Built** (TF-5): `formats.HostVariable` and the template function `hostvar`
+  ([setup.go](../../../internal/formats/setup.go), ADR-346), `TestR_TF_009_TheTokenVariableOfAHost` (unit, `registry.bücher.example`
+  among the hosts); the CI snippet's job of `format=terraform` ([mappings_snippet_providers.go](../../../internal/ci/mappings_snippet_providers.go)
+  `terraformScript`), `TestR_TF_009_TheCISnippetOfATerraformRepository` (unit); `TestR_TF_009_ACITokenReadsThroughTheGrant` (integration
+  area `terraformlocal`, an issuer double of `test/oidcstub`, a project mapping that grants `read`, the exchange, the version list and
+  the download answer on the bound endpoint, the archive through the grant, refused after the job's revocation); `TestTerraformModules`
+  (e2e `terraform`).
 
 ### R-TF-010 · Actions, errors and headers
 Priority: **P2** · Covers: quader-only
@@ -550,9 +565,7 @@ Acceptance criteria:
 ### R-TF-012 · Setup instructions and the guide
 Priority: **P2** · Covers: PKG-TF-017
 
-Status: **Partly built**: a first setup and guide (TF-3), which the kit asks of every format with clients: the `credentials` block of
-`~/.terraformrc` and `~/.tofurc` on the registry URL's host and `terraform init`; the bound host, the `TF_TOKEN_<host>` lines and the
-rest TF-5.
+Status: **Partly built**: steps 1, 2 and 4 and the CI snippet (TF-5); step 3 with TF-4's providers, step 5 with TF-6.
 
 The setup of a Terraform repository, for the clients `terraform` and `tofu`, in the order a user needs it:
 
@@ -565,8 +578,9 @@ The setup of a Terraform repository, for the clients `terraform` and `tofu`, in 
 5. From TF-6: the `provider_installation` block with `network_mirror { url = "<repo URL>mirror/v1/" }` and `direct { exclude = […] }`.
 
 - The snippets need the bound host: the setup data gains the host the repository is bound to on the endpoint the page is read on, and a
-  template function makes the variable name from it. A repository bound on no host shows steps 1 and 4 only, with the sentence that an
-  operator binds a host in `endpoints.<name>.hostRoots`.
+  template function makes the variable name from it. A repository bound on no host shows the sentence that an operator binds a host in
+  `endpoints.<name>.hostRoots` in place of the install step, and step 4; the guide of a class, which names no repository, says there
+  that a module address starts with the host the repository's setup page names.
 - The CI snippet of R-CI-027 gains `format=terraform`: the export line after the exchange and `terraform init -input=false`.
 
 Acceptance criteria:
@@ -575,10 +589,24 @@ Acceptance criteria:
   languages (`TestR_UI_049_EveryGuideHeadingHasAUnitInBothLanguages`).
 - The e2e set runs the rendered snippets (e2e `terraform`).
 
+- **Built** (TF-5): `SetupData.BoundHost` is the host the endpoint of the page binds to the repository (`Endpoint.BoundHost` of
+  [endpoint.go](../../../internal/httpserver/endpoint.go), the first of its hosts with the port of its base URL), empty on the Bastion's
+  pages; the templates of [setup.go](../../../internal/formats/terraform/setup.go) write the snippets `<client>.configure.token-env`
+  (and `-powershell`, `-cmd`), `terraform.configure.terraformrc` and `tofu.configure.tofurc`, `<client>.install.module`,
+  `<client>.install.init` and `<client>.publish.module`, and for a repository bound to no host `<client>.install.unbound` alone before
+  the publish
+  ([Q-TF-35](#q-tf-35--the-token-of-the-bound-host-goes-into-tf_token_host-per-shell-or-a-credentials-block-the-shell-writes)); the
+  guide's sections name the bound host or the sentence of the binding. The kit renders every template and guide with no bound host, a
+  host and a host with a port (`boundHosts` of [checks.go](../../../internal/formats/formattest/checks.go));
+  `TestR_TF_012_TheSetupOfATerraformRepository` (unit, the API's rendering); the CI snippet's job runs `terraform init -input=false`
+  after the export of R-TF-009 in all three kinds (`stages: [provision]`, the image `hashicorp/terraform` with its entrypoint cleared).
+
 ### R-TF-013 · Screens
 Priority: **P2** · Covers: PKG-TF-001
 
-Status: **Not built** (package TF-5).
+Status: **Partly built**: the creation, the client setup, the module rows and a module's version page, and the CI snippet (TF-5); the
+signing-key panel and the provider's version page with TF-4's providers. The repository page does not yet name the bound host: the
+repository's API answer carries no host, and the client setup shows it in its snippets.
 
 - Creation: "New Terraform repository", the plain path of every format (key, description, visibility, members); a local repository asks
   nothing else. A remote asks for its upstream with the presets of R-TF-018 and the connection test, from TF-6.
@@ -593,10 +621,18 @@ Acceptance criteria:
 
 - The screens render in both schemes, wide and narrow, with a module and a two-platform provider (the render set of the format).
 
+- **Built** (TF-5, modules): the render set of [screens.ts](../../../web/e2e/renders/screens.ts) holds the creation
+  (`new-terraform-local`), the client setup of a repository bound to no host and of one bound to a host with both clients
+  (`setup-terraform-local`, `setup-terraform-bound`), the module's versions (`package-terraform-versions`), its version page with the
+  archive, its size and its SHA-256 (`package-version-terraform-details`, `package-version-terraform-files`) and the CI snippet
+  (`admin-ci-mapping-terraform`); the budget of [selection.ts](../../../web/e2e/renders/selection.ts) names 7 pairs. The module and its
+  two versions are the seed's (`publishModules` of [seed.ts](../../../web/e2e/renders/seed.ts)).
+
 ### R-TF-014 · The test suites
 Priority: **P2** · Covers: quader-only
 
-Status: **Not built** (package TF-5; each package adds its own cases).
+Status: **Partly built**: the leg, the three client images and the module cases (TF-5); the provider cases follow TF-4, the remote's
+test upstream TF-6.
 
 The tiers are in [Test plan](#test-plan). The e2e set `terraform` runs in its own leg, on a push only when the format's own code
 changes, and in the nightly; it loads three client images (Terraform 1.5.7, the newest Terraform, the newest OpenTofu), one test
@@ -606,6 +642,12 @@ Acceptance criteria:
 
 - `TestEveryRegisteredFormatHasAnE2ELeg` lists `terraform`; the leg's median stays below 15 minutes (the format's row in
   [test-cost.md](../../developer/test-cost.md#17-what-a-format-costs-per-tier-2026-12-09)).
+
+- **Built** (TF-5): [test/e2e/terraformclients](../../../test/e2e/terraformclients) (one image per client, the archive checked against
+  its SHA-256 pin), the pods of [terraform-clients.yaml](../../../deploy/dev/terraform-clients.yaml), the set `terraform` of
+  [e2e.sh](../../../deploy/dev/e2e.sh), the job `e2e-terraform` of Test and Release and `format-terraform` in lane 2 of the nightly
+  ([developer/e2e.md](../../developer/e2e.md#the-terraform-tests)). Measured locally on 2026-12-10: the set's tests 6.7 s, the step
+  with its pods 52 s, under 2 KB of data; no runner median yet.
 
 ### R-TF-015 · Remote providers through the network mirror
 Priority: **P2** · Covers: PKG-TF-008, PKG-TF-011
@@ -1017,7 +1059,8 @@ Status: **Decided by the development agent** — selected from the options below
 **Rationale:** the CI token lives 15 minutes by default (R-CI-016) and a GitLab job can exchange the same ID token again until its
 timeout, so a variable set at the exchange covers every `init` of the job without a program of Quader's on the runner.
 
-**Applied in the spec:** R-TF-009, R-TF-012; ci-federation.md R-CI-027 (TF-5).
+**Applied in the spec:** R-TF-009, R-TF-012; ci-federation.md R-CI-027 (TF-5). For a host with a port the snippet appends the block to
+`~/.terraformrc` in the job's home, which no artifact upload of the workspace carries.
 
 ### Q-TF-11 · Remote providers are served through the network mirror under their origin address
 
@@ -1160,6 +1203,46 @@ Status: **Decided by the development agent** — selected from the options below
 covering the version when it covers each of its zips.
 
 **Applied in the spec:** R-TF-006.
+### Q-TF-34 · The dev profile binds a second name of the default endpoint, not the main host
+
+Status: **Decided by the development agent** (TF-5) — selected from the options below; it stands until the owner objects.
+
+The e2e set needs a host bound to its repository that the clients reach on 443 (a module address has no port) and whose name holds a dot
+(terraform-registry-address refuses a module hostname without one). The dev profile's main host is `localhost` on the edge's port of
+the run: neither holds.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) A second name of the default endpoint, `tf-registry.quader.localhost`, bound to `e2e/terraform` (chosen) | `config.server.additional_base_urls` names it without a port, the Ingress, the edge certificate and `hostRoots` name it; the client pods resolve it to their loopback, where a forwarder on 443 relays to the edge | Five lines of `values-dev.yaml`, one name in `pki.yaml`, a `hostAliases` and a second forwarder in the client pods | The binding of a production installation's second registry, exercised as an operator writes it; the main host keeps its meaning | It does not exercise Q-TF-3's binding of the main host |
+| (b) Bind the main host `localhost` | As Q-TF-3 (a) | None in the values | Q-TF-3 as written | `localhost` has no dot, so no client accepts it in a module address; its port is the run's, so no `TF_TOKEN_<host>` names it |
+| (c) Run the clients against a further endpoint of its own | A Service and an Ingress of the endpoint | A further endpoint in the dev values, its certificate, its Ingress | Separation | More to start in every leg; the default endpoint's binding untested |
+
+**Choice:** (a).
+
+**Rationale:** (b) cannot work with any client, and (a) is the same mechanism with a name the clients accept: what Q-TF-3 binds on the
+main host is the binding of R-EP-006 on a host of the default endpoint, which (a) exercises on the other host of that endpoint. The
+main host's binding stays covered by the unit test of TF-1.
+
+**Applied in the spec:** R-TF-002 (the acceptance criterion names the set's bound host), R-TF-014; [deploy/dev/values-dev.yaml](../../../deploy/dev/values-dev.yaml),
+[deploy/dev/terraform-clients.yaml](../../../deploy/dev/terraform-clients.yaml).
+
+### Q-TF-35 · The token of the bound host goes into TF_TOKEN_host per shell or a credentials block the shell writes
+
+Status: **Decided by the development agent** (TF-5) — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | Cost [I] | For | Against |
+|---|---|---|---|---|
+| (a) The variable `TF_TOKEN_<host>` in a line per shell (sh, PowerShell, cmd), and as a fold a shell's heredoc that appends the `credentials "<host>"` block to `~/.terraformrc` or `~/.tofurc` with the token expanded, the file made the reader's alone first (chosen) | The setup data names the bound host (`SetupData.BoundHost`, ADR-346), a template function writes the variable's name | One field, one function | The variable is what a pipeline sets too (Q-TF-10); a host with a port, which no variable names, still has a way | The token stands in a file when the block is used |
+| (b) The `credentials` block with `${QUADER_TOKEN}` in the file, TF-3's first setup | The reader replaces the reference | None | One snippet | The CLI configuration expands no variable, so the file as shown holds a reference the client sends as the token |
+| (c) `terraform login` | The login protocol | `login.v1` and an OAuth client ([Deferred](#deferred)) | No token handled by hand | Not offered in this phase |
+
+**Choice:** (a). Without a bound host the shell's snippet says how an operator binds one, and the snippets of the module and of `init`
+are left out; the publish needs no bound host and stays.
+
+**Rationale:** a snippet that works when pasted: the variable is read per process and leaves nothing behind, the block is the documented
+way for a port, and the shell expands the token because the file cannot.
+
+**Applied in the spec:** R-TF-009, R-TF-012; [setup.go](../../../internal/formats/terraform/setup.go), ADR-346.
 
 ## What this does not cover
 

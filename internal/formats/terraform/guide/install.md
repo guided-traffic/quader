@@ -1,3 +1,5 @@
-Run `init` in the directory of the configuration. The client asks the registry for the module's versions, picks the newest one the `version` constraint allows, asks for its download address and fetches the archive from there. A pre-release is chosen only when the constraint names it exactly.
+{{if or .BoundHost (not .Repository)}}Run `init` in the directory of the configuration. The client asks the registry for the module's versions, picks the newest one the `version` constraint allows, asks for its download address and fetches the archive from there. A pre-release is chosen only when the constraint names it exactly.
 
 `init` writes no hash of a module into `.terraform.lock.hcl`: pin a module by an exact `version` where every run must install the same bytes. A version is never replaced in this repository, so the same number always installs the same archive.
+{{else}}No client installs from this repository until a host is bound to it: a module address starts with the registry's host, and the clients ask that host's root where the registry is. The archives can still be read by their address below `{{.RegistryURL}}`.
+{{end}}

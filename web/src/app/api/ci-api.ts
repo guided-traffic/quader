@@ -74,7 +74,7 @@ export interface CiViewFilters {
 /** The issuer name pattern (R-CI-002), checked live in the form; the server decides. */
 export const CI_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 
-export type SnippetFormat = 'npm' | 'nuget';
+export type SnippetFormat = 'npm' | 'nuget' | 'terraform';
 
 /** The filters of the issuance list; a project's list understands `issuer`, `jobId` and `active` only. */
 export interface IssuanceFilters {

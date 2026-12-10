@@ -44,6 +44,7 @@ import {
   privateIssuer,
   genericNotes,
   unlistedFiles,
+  terraformModule,
 } from './seed';
 import { fileCommands, folderUpload, rowFileCommands } from './file-commands';
 import { linkedFile, linkedFilePage, shareByLink, shareFromRow } from './file-links';
@@ -67,6 +68,7 @@ import { signedFile, signedImage, signedVersions } from './signatures';
 import { issuedFile, issuedImage, issuedVersion, pendingReceiptFile } from './receipts';
 import { signingAnswer } from './signing';
 import { withVerify } from './verify';
+import { boundSetup, ciSnippetTerraform } from './terraform';
 import { routeTooMany } from './suggestions';
 import { clamavDatabases, clamavRegistry, clamavRow, definitionsExpected, definitionsWith, switchState } from './clamav';
 import { accountsNone, accountsOne, accountsOutcome, accountsThree, providerConnections, userAccounts } from './ci-accounts';
@@ -2536,6 +2538,9 @@ const createStates: Screen[] = [
   { id: 'new-npm-restricted', path: `/ui/projects/${mainProject}/repositories/new/npm`, kinds: ['power'], walk: restrictedCreate },
 ];
 
+/** The creation form of a Terraform repository (formats/terraform.md R-TF-013): the plain path, a local repository asks nothing else. */
+const terraformCreate: Screen[] = [{ id: 'new-terraform-local', path: `/ui/projects/${mainProject}/repositories/new/terraform`, kinds: ['power'], walk: createForm('Local'), de: true }];
+
 /** The creation form of every format with settings of its own, in every class: its Advanced settings show them (R-UI-088). */
 const createForms: Screen[] = (['oci', 'npm', 'ansible', 'nuget', 'deb'] as const).flatMap((name) =>
   (['Local', 'Remote', 'Virtual'] as const).flatMap((cls): Screen[] => {
@@ -4565,6 +4570,10 @@ export const screens: readonly Screen[] = [
   // The head's loads (R-UI-217): the panel while the commands are read, the switch while its versions are.
   { id: 'package-npm-loading', path: pkg(P, npmPackage), kinds: ['plain'], walk: headLoading, de: true },
   { id: 'package-ansible-versions', path: table(O, { format: 'ansible', name: collectionName }), kinds: ['plain'], tables: versionList },
+  // A Terraform module's versions and the newest one's details: its archive, size and SHA-256 (R-TF-013).
+  { id: 'package-terraform-versions', path: pkg(O, terraformModule), kinds: ['plain'], tables: versionList },
+  { id: 'package-version-terraform-details', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=details`, kinds: ['plain'], de: true },
+  { id: 'package-version-terraform-files', path: `${ver(O, terraformModule, terraformModule.versions[1])}?tab=files`, kinds: ['plain'] },
   // A collection of thirty versions and 96 entries of documentation: the strip, the switch and the panel in German at 1,024 px too.
   { id: 'package-ansible-thirty', path: pkg(O, { format: 'ansible', name: collectionName }), kinds: ['plain'], walk: manyVersionsHead(), de: true },
   // The head of a version's page per format: the verb's button and its panel (Q-UI-1241).
@@ -4999,6 +5008,9 @@ export const screens: readonly Screen[] = [
   { id: 'setup-ansible-local', path: `${O}/repositories/collections/setup`, kinds: ['anonymous', ...all], expected: noSession },
   { id: 'setup-ansible-remote', path: `${O}/repositories/galaxy/setup`, kinds: all },
   { id: 'setup-ansible-virtual', path: `${O}/repositories/ansible/setup`, kinds: all },
+  // A Terraform repository bound to no host: the sentence of how one is bound, and the publish (R-TF-012); then as a bound host answers.
+  { id: 'setup-terraform-local', path: `${O}/repositories/modules/setup`, kinds: all, de: true },
+  { id: 'setup-terraform-bound', path: `${O}/repositories/modules/setup`, kinds: ['power'], walk: boundSetup, de: true },
   // The top bar's search ends on a page of the main area, never in the admin area (Q-UI-390); the field shows the text.
   { id: 'search', path: '/ui/search?q=npm', kinds: all },
   // The registries of upstream and its two system repositories, each of these with the badge System (R-UI-193, Q-UI-902).
@@ -5360,6 +5372,7 @@ export const screens: readonly Screen[] = [
 
   // The creation form of every format with settings in every class (the owner's rules of 2026-11-12, CLAUDE.md).
   ...createForms,
+  ...terraformCreate,
   ...createStates,
   // The upstream of a remote where it is entered: the presets, the credentials, Test connection, the details (R-UI-082).
   ...upstreams,
@@ -5578,6 +5591,8 @@ export const screens: readonly Screen[] = [
   { id: 'admin-ci-issuer-helm', path: `/ui/admin/ci/${ciIssuer}?tab=settings`, kinds: ['admin'], walk: helmIssuer, de: true, states: overlays('delete') },
   { id: 'admin-ci-test', path: `/ui/admin/ci/${ciIssuer}/test`, kinds: ['admin'] },
   { id: 'admin-ci-mapping', path: editorPaths.systemMapping, kinds: ['admin'] },
+  // The CI snippet for Terraform (R-CI-027, formats/terraform.md R-TF-009): the token of the bound host and init.
+  { id: 'admin-ci-mapping-terraform', path: editorPaths.systemMapping, kinds: ['admin'], walk: ciSnippetTerraform },
   { id: 'admin-ci-mapping-new', path: `/ui/admin/ci/${ciIssuer}/mappings/new`, kinds: ['admin'] },
   // A new issuer of each CI system (R-UI-035, R-CI-031), and a Bitbucket mapping that writes with the note of R-CI-032 in its editor
   // and in the issuer's list; in German too.

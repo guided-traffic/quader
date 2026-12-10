@@ -2848,7 +2848,7 @@ R-CI-034 prefill it per CI system.
 ### R-CI-027 · CI setup snippets
 Priority: **P1** · Covers: CIOIDC-024, UI-049
 
-`GET /api/v1/ci/issuers/{issuer}/snippets/{kind}?mapping=<name>&format=npm|nuget`
+`GET /api/v1/ci/issuers/{issuer}/snippets/{kind}?mapping=<name>&format=npm|nuget|terraform`
 (`kind` = `gitlab-ci`, `github-actions` or `bitbucket-pipelines`, each only for an issuer of its kind, the profile's snippet; any
 other answers 422 `kind_not_available`, and a recipe's job side is a page of the manual) returns a ready-to-paste snippet as
 `text/plain`:
@@ -2856,7 +2856,9 @@ other answers 422 `kind_not_available`, and a recipe's job side is a page of the
 - the `id_tokens:` block (or the GitHub permission and exchange step) with the issuer's first
   allowed audience;
 - the exchange step;
-- the `.npmrc` or `nuget.config` lines for the repositories named in the mapping's grants;
+- the `.npmrc` or `nuget.config` lines for the repositories named in the mapping's grants, or for `terraform` the token of the host
+  bound to the first Terraform repository they name ([formats/terraform.md](formats/terraform.md) R-TF-009, Q-TF-10) and
+  `terraform init -input=false`;
 - the closing step that revokes the CI token through `DELETE /api/v1/tokens/current`
   (R-CI-017).
 
@@ -2870,7 +2872,12 @@ are built with package P1 ([mappings_snippet_providers.go](../../internal/ci/map
 the mapping reads its snippet (the instance route takes no tier, the project route serves the project's tier only). The `.npmrc` or
 `nuget.config` lines name the repositories the mapping's inline grants name by key and whose format is the client's, at
 their addresses `/api/<format>/<projectKey>/<repoKey>/`; a
-mapping that names none (patterns, classes, templates, policies) gets a placeholder the administrator replaces. The UI shows it on the CI identity screen
+mapping that names none (patterns, classes, templates, policies) gets a placeholder the administrator replaces. The job of `terraform`
+(TF-5, [mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go) `terraformScript`) exports the token as
+`TF_TOKEN_<host>` of the host the endpoint the snippet is read on binds to that repository, writes the `credentials` block into
+`~/.terraformrc` for a host with a port, and says how a host is bound when none is; its GitLab job is the stage `provision` on the image
+`hashicorp/terraform` with its entrypoint cleared, and the hidden job `.quader` installs curl and jq with `apk` on an Alpine image
+([Q-CI-133](#q-ci-133--the-hidden-job-installs-curl-and-jq-with-the-images-own-package-manager)). The UI shows it on the CI identity screen
 ([api-and-ui.md](api-and-ui.md), UI-049) with a copy button.
 
 **Acceptance criteria**
@@ -3581,7 +3588,8 @@ variables:
   before_script:
     - |
       if ! command -v jq >/dev/null || ! command -v curl >/dev/null; then
-        apt-get update -qq && apt-get install -y -qq --no-install-recommends curl jq ca-certificates >/dev/null
+        if command -v apk >/dev/null; then apk add -q --no-cache curl jq ca-certificates >/dev/null
+        else apt-get update -qq && apt-get install -y -qq --no-install-recommends curl jq ca-certificates >/dev/null; fi
       fi
     - |
       response="$(printf '%s' "$QUADER_ID_TOKEN" | curl -sS --retry 3 \
@@ -6658,6 +6666,23 @@ the pipeline and what it administers (Q-CI-136).
 **Rationale:** a default is a value in the field; the name is shown with the reference the audit log uses.
 
 **Applied in the spec:** R-CI-040.
+### Q-CI-133 · The hidden job installs curl and jq with the image's own package manager
+
+Status: **Decided by the development agent on 2026-12-10** (TF-5) — selected from the options below; it stands until the owner objects.
+
+The GitLab snippet's hidden job `.quader` needs curl and jq for the exchange and installed them with `apt-get` when either was missing.
+The Terraform job's image, `hashicorp/terraform`, is Alpine, which has no `apt-get`.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `apk add` when the image has `apk`, else `apt-get` as before (chosen) | One branch more in the hidden job of every format | Each format's job names the image its client ships in; an npm or NuGet job on an Alpine image works too | One line more in every GitLab snippet |
+| (b) The Terraform job on a Debian image that installs Terraform | A download of the release in the job | The hidden job unchanged | The job downloads and checks a release on every run, which the CI system's image cache saves |
+| (c) A Terraform job without the hidden job | Its own exchange | | Two exchanges to keep alike |
+
+**Choice:** (a). **Rationale:** the job uses the image the client's project publishes; the install line is the only part that differs
+between the two families of images, and it runs only when a tool is missing.
+
+**Applied in the spec:** R-CI-027, the reference pipeline of the [Examples](#examples); [mappings_snippet.go](../../internal/ci/mappings_snippet.go) `renderSnippet`.
 
 ## What this does not cover
 

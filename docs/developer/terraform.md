@@ -6,6 +6,10 @@ bound to the repository and by path, the module and provider registry protocols 
 without its credential, the repository's signing key, delete, restore and the reindex of modules. The client setup, remotes and virtual
 repositories of the plan are not built yet; the status line of each requirement says which package builds what. The format contract is
 [formats.md](formats.md); the security view is [security/terraform.md](../security/terraform.md).
+the local class with modules (TF-3): the publish of a module archive, discovery on a host bound to the repository and by path, the module
+registry protocol with the download grant on `X-Terraform-Get`, delete, restore and reindex; and the client surface of modules (TF-5):
+the snippets on the bound host, the CI snippet, the screens and the e2e set with three clients. Providers are not built yet; the status line of each requirement says which package builds what. The format contract is [formats.md](formats.md); the security view is
+[security/terraform.md](../security/terraform.md).
 
 ## What has to be in your head first
 
@@ -138,6 +142,11 @@ answers and nothing is stored:
    `package.published`; each companion's `OnCommit` links its item to the version.
 
 The answer is `201` with `{"namespace","type","version","protocols","platforms":[{"os","arch","filename","zh","h1"}],"keyId"}`.
+| [setup.go](../../internal/formats/terraform/setup.go), [guide/](../../internal/formats/terraform/guide/) | The snippets of both clients on the bound host (`SetupData.BoundHost`): `TF_TOKEN_<host>` per shell through the template function `hostvar`, the `credentials` block a shell appends for a host with a port, the module call and `init`, the publish; without a bound host the sentence of how one is bound. The guide names the bound host the same way ([Q-TF-35](../spec/formats/terraform.md#q-tf-35--the-token-of-the-bound-host-goes-into-tf_token_host-per-shell-or-a-credentials-block-the-shell-writes)) |
+| [internal/formats/setup.go](../../internal/formats/setup.go) `HostVariable`, `SetupFuncs`; [endpoint.go](../../internal/httpserver/endpoint.go) `BoundHost` | The variable's name of a host (punycode, `.` as `_`, `-` as `__`, none with a port) and the host an endpoint binds to a repository, with the port of its base URL (ADR-346) |
+| [mappings_snippet_providers.go](../../internal/ci/mappings_snippet_providers.go) `terraformScript` | The CI snippet's job of `format=terraform`: the export after the exchange, the block for a port, `terraform init -input=false`; the handler passes the bound host and its variable (`SnippetRequest.Registry`) |
+| [port.go](../../internal/formats/terraform/port.go), [rows/](../../internal/formats/terraform/rows/rows.go) | The data port the format declares and its values |
+| [internal/formatdata/terraform](../../internal/formatdata/terraform/store.go) | The data port over the statements of [terraform.sql](../../internal/meta/postgres/queries/terraform.sql), the tables' backup class `data`, and the job `terraform-reindex` ([reindex.go](../../internal/formatdata/terraform/reindex.go)) |
 
 ## The reindex
 
@@ -162,6 +171,11 @@ anonymous read of a public repository without a grant. `TestR_TF_006_AProviderIs
 repository through the management API, so the creation hook runs, and covers the key row, its event, the management read on a replica
 of role `api`, the publish and its refusals, the publisher's files, and the three URLs of the download answer for a PAT and for a CI
 token of the exchange. The e2e set of the clients comes with TF-5.
+The bound host and the grant are cases of `TestR_TF_004_AModuleIsPublishedAndReadByPath` on the same replica: the discovery document on
+the bound endpoint, both archives through their grants without a header, the refusal after the token's revocation, and an anonymous read
+of a public repository without a grant. `TestR_TF_009_ACITokenReadsThroughTheGrant` does the same with the token of a CI job's exchange
+(3.3 s alone, 6.4 s in a run of the area). The e2e set `terraform` ([e2e.md](e2e.md#the-terraform-tests)) runs the rendered snippets with Terraform 1.5.7, the newest
+Terraform and the newest OpenTofu against `tf-registry.quader.localhost` (6.7 s of tests, under 2 KB).
 
 ## What TF-5 and TFP-6 build on
 
@@ -175,3 +189,11 @@ token of the exchange. The e2e set of the clients comes with TF-5.
   with the zips as GoReleaser names them (`terraform-provider-<type>_<version>_<os>_<arch>.zip`),
   `terraform-provider-<type>_<version>_manifest.json` and, when the release is signed, `…_SHA256SUMS` and `…_SHA256SUMS.sig`; `201`
   for a new version, `200` for the same zips again, so a retried release step is safe.
+- **TF-4 (providers):** `rows.KindProvider` and the `kind` columns exist; `RemoveVersion` takes the tombstone's kind; the version
+  `attributes` carry what the download answer needs without a read of the format's tables; discovery gains `providers.v1` in
+  `discovery` of handlers.go. Declaring signatures there makes a module archive `GateArtifact` ([H-3006](../security/terraform.md#h-3006--the-signature-gate-of-a-terraform-repository-passes-every-module)).
+- **TF-5 (client surface), built for modules:** the CLI configuration expands no variable, so the snippets put the token into
+  `TF_TOKEN_<host>` or have the shell write the block with the token expanded; the e2e set proves that every client's request of a module
+  with upper case, `_` and `-` in its address reaches the folded package and that each client reads the archive through its grant; the
+  render set's budget names the creation, the setup (unbound and bound) and the module's versions. The provider's half (the platform
+  table, the signing-key panel, the provider snippets and e2e cases) follows TF-4.

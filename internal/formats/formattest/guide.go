@@ -178,13 +178,23 @@ func (r *run) guideVariants(class formats.Class, client string) []formats.GuideD
 			cert.Anonymous, cert.ExposureRules, cert.PublishTarget, cert.RequiresAuth = false, false, "", true
 			cert.CertificateURLs = []string{"https://certificates.quader.test" + strings.TrimSuffix(strings.TrimPrefix(registry, DefaultBaseURL), "/")}
 			out = append(out, cert)
+			// The same readers of a repository the endpoint binds to a host (SetupData.BoundHost), on the scheme's port and with one.
+			n := len(out)
+			for _, host := range boundHosts()[1:] {
+				for _, d := range out[:n] {
+					if d.Repository == key {
+						d.BoundHost = host
+						out = append(out, d)
+					}
+				}
+			}
 		}
 	}
 	return out
 }
 
 func variantName(d formats.GuideData) string {
-	return fmt.Sprintf("repository %q, publish target %q, anonymous %v, exposure rules %v, certificate addresses %d", d.Repository, d.PublishTarget, d.Anonymous, d.ExposureRules, len(d.CertificateURLs))
+	return fmt.Sprintf("repository %q, publish target %q, anonymous %v, exposure rules %v, certificate addresses %d, bound host %q", d.Repository, d.PublishTarget, d.Anonymous, d.ExposureRules, len(d.CertificateURLs), d.BoundHost)
 }
 
 var fence = regexp.MustCompile("^\\s*(```|~~~)")

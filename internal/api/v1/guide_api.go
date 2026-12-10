@@ -71,7 +71,7 @@ func (s *Server) repositoryGuide(ctx context.Context, ps PackageServices, repoKe
 		TokenEnvVar: ps.TokenEnvVar, MayPublish: mayPublish,
 		Data: formats.SetupData{
 			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Repository: repoKey.String(), Project: repoKey.Project, Key: repoKey.Key, Endpoint: acc.Subject.Endpoint,
-			RequiresAuth: requiresAuth,
+			RequiresAuth: requiresAuth, BoundHost: httpserver.BoundHost(ctx, repoKey),
 		},
 	}
 	if target != nil {

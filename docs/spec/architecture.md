@@ -2437,6 +2437,11 @@ type SetupTemplate struct {
 // download is checked against as SetupSHA256Ref ("<sha256>"): the API fills the path, the name and the SHA-256 of a request that
 // names a path, percent-encoding the path and quoting the name for the template's language (formats/generic.md R-GENERIC-017,
 // ADR-290).
+// BoundHost is the host the endpoint of the request binds to the repository (host_roots, endpoints.md R-EP-006), with ":<port>" when
+// that host's base URL has a port other than its scheme's default, "" when none is bound (formats/terraform.md R-TF-012, ADR-346).
+// formats.HostVariable(prefix, host) is the name of the variable Terraform and OpenTofu read a host's token from (TF_TOKEN_<host>:
+// "." as "_", "-" as "__", punycode), "" for a host with a port; formats.SetupFuncs() holds it as the template function hostvar of
+// every setup template and guide section (ADR-346).
 
 type GuideSection struct {
 	ID       string  // stable, e.g. "npm.remote.what"
@@ -2852,7 +2857,8 @@ descriptors of the registered formats, the body of `GET /api/v1/formats`; `Guide
 order (`GuideWhat`, `GuideConfigure`, `GuideAuthenticate`, `GuideInstall`, `GuidePublish`, `GuideMaintain`, `GuideAudit`,
 `GuideLockfiles`, `GuideEndpoint`, `GuideTroubleshooting`) and `RequiredGuideTopics` the ones kit check 8 requires;
 `GuideRepositoryPlaceholder` and `GuideProjectPlaceholder` stand for the key and the project key in a guide that names no repository; `SetupTokenRefs` lists the
-spellings of the token reference in the order the API looks for them; `SubjectName` and `SubjectPath` are the catalog's
+spellings of the token reference in the order the API looks for them; `HostVariable` names the variable a client reads a host's token
+from and `SetupFuncs` gives it to the templates as `hostvar` (ADR-346); `SubjectName` and `SubjectPath` are the catalog's
 pattern subjects and `KindArtifact`, `KindMetadata`, `KindSearch`, `KindWrite` and `KindOther` its request kinds, under
 the names a format spells; `TierLocal`, `TierRemoteCached` and `TierRemote` are the tiers of a merge part; `Current`,
 `Revalidated` and `Unknown` are the values of `Currency`.
@@ -12685,7 +12691,7 @@ with a command that hangs, fails and succeeds; `TestClientImagesAFailedBuildName
 hold the message and the key. Not verified: a real stalled mirror (the bound and the message were run against a command that hangs).
 
 **Applied in the spec:** none (CI and test wiring). Code: [fetch.sh](../../.github/scripts/fetch.sh),
-[apt-install.sh](../../.github/scripts/apt-install.sh), the Dockerfiles and `build.sh` of `test/e2e/{clients,nugetclients,aptclients,ansibleclients}`,
+[apt-install.sh](../../.github/scripts/apt-install.sh), the Dockerfiles and `build.sh` of `test/e2e/{clients,nugetclients,aptclients,ansibleclients,terraformclients}`,
 `image_ci_context` of [lib.sh](../../deploy/dev/lib.sh), [e2e.sh](../../deploy/dev/e2e.sh) (driver, k6, tools image),
 the `*-stub-image` targets of the [Makefile](../../Makefile). Elsewhere: [releasing.md](../developer/releasing.md#what-the-jobs-fetch-and-what-is-cached),
 [e2e.md](../developer/e2e.md#the-images-of-a-ci-leg).
@@ -14494,7 +14500,7 @@ the template sets one name for every set, and a leg that loads two sets (ci, bas
 switches ([Q-ARCH-638](#q-arch-638--a-run-builds-each-set-of-clients-images-once-in-a-job-of-its-own-and-the-legs-only-load-it) and the
 records above it) stand with the new name.
 
-**Applied:** [e2e-leg.yml](../../.github/workflows/e2e-leg.yml); the jobs `e2e-npm`, `e2e-nuget`, `e2e-oci`, `e2e-deb`, `e2e-ansible` of
+**Applied:** [e2e-leg.yml](../../.github/workflows/e2e-leg.yml); the jobs `e2e-npm`, `e2e-nuget`, `e2e-oci`, `e2e-deb`, `e2e-ansible`, `e2e-terraform` of
 release.yml and `format-<f>`, `e2e-npm` and `e2e-oci` of performance.yml call it; `loadWorkflows` expands a call into the job GitHub runs;
 [e2e.sh](../../deploy/dev/e2e.sh) reads the one switch and starts a format's test upstream with `stub_up` and the client pods of a format
 with one image per release with `named_clients_up`. Held by `TestEveryFormatsLegCallsTheLegTemplate`,

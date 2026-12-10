@@ -987,8 +987,12 @@ func (r *run) setup() {
 	}
 }
 
+// boundHosts returns the values of SetupData.BoundHost a setup template and a guide section run over: no bound host, a host on the scheme's
+// port and one with a port of its own.
+func boundHosts() []string { return []string{"", "registry.quader.test", "registry.quader.test:8443"} }
+
 // setupForm checks one text of a setup template (its Template or its WildcardNameTemplate): it parses with the quoting functions,
-// runs over SetupData in both credential modes, and spells no credential.
+// runs over SetupData in both credential modes and with and without a bound host, and spells no credential.
 func (r *run) setupForm(id, form string, data formats.SetupData) {
 	// The API gives a template the quoting functions shell, powershell, cmd and xml
 	// (R-API-030), and schemeless; the check only needs them to exist, the quoting is the API's and
@@ -997,17 +1001,21 @@ func (r *run) setupForm(id, form string, data formats.SetupData) {
 	tp, err := template.New(id).Option("missingkey=error").Funcs(template.FuncMap{
 		"shell": quote, "powershell": quote, "cmd": quote, "xml": quote, "schemeless": quote, "hostname": quote,
 		"trimslash": func(v string) string { return strings.TrimSuffix(v, "/") }, "registryhost": quote,
-	}).Parse(form)
+	}).Funcs(formats.SetupFuncs()).Parse(form)
 	if err != nil {
 		r.failf("setup template %q does not parse: %v", id, err)
 		return
 	}
-	// Both credential modes (SetupData.Anonymous): a template that branches on it runs each branch.
+	// Both credential modes (SetupData.Anonymous), and a repository bound to a host of the endpoint and one bound to none
+	// (SetupData.BoundHost, with and without a port): a template that branches on either runs each branch.
 	anonymous := data
 	anonymous.Anonymous, anonymous.RequiresAuth = true, false
 	for _, d := range []formats.SetupData{data, anonymous} {
-		if err := tp.Execute(&bytes.Buffer{}, d); err != nil {
-			r.failf("setup template %q does not execute over SetupData (anonymous %v): %v", id, d.Anonymous, err)
+		for _, host := range boundHosts() {
+			d.BoundHost = host
+			if err := tp.Execute(&bytes.Buffer{}, d); err != nil {
+				r.failf("setup template %q does not execute over SetupData (anonymous %v, bound host %q): %v", id, d.Anonymous, host, err)
+			}
 		}
 	}
 	text := form

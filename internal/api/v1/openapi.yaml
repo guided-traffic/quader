@@ -12120,7 +12120,7 @@ paths:
           description: The package client the snippet configures.
           schema:
             type: string
-            enum: [npm, nuget]
+            enum: [npm, nuget, terraform]
             default: npm
       responses:
         "200":
@@ -13123,7 +13123,7 @@ paths:
           description: The package client the snippet configures.
           schema:
             type: string
-            enum: [npm, nuget]
+            enum: [npm, nuget, terraform]
             default: npm
       responses:
         "200":

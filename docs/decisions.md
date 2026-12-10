@@ -4134,6 +4134,36 @@ may carry the token to a path the operator never named.
 
 **Spec:** [terraform-provider.md](spec/terraform-provider.md) R-TFP-001, R-TFP-003, R-TFP-004; [architecture.md](spec/architecture.md)
 R-ARCH-002, R-ARCH-022.
+### ADR-346 · The setup data names the host bound to the repository, and the templates name a host's token variable
+
+**Status:** Decided by the development agent on 2026-12-10, building package TF-5 of the Terraform registry
+([Q-TF-35](spec/formats/terraform.md#q-tf-35--the-token-of-the-bound-host-goes-into-tf_token_host-per-shell-or-a-credentials-block-the-shell-writes)).
+An addition: `ContractVersion` stays 21.
+
+**Context.** A Terraform module address starts with the host of its registry, and Terraform and OpenTofu read the token of that host from
+`TF_TOKEN_<host>`, whose name writes the host with `_` for `.` and `__` for `-`. The setup templates saw the registry URL, whose host is
+the endpoint's base URL, not the host `host_roots` binds to the repository; and a template could not derive the variable's name, which
+needs the punycode form of a name outside ASCII.
+
+**Decision.**
+- `formats.SetupData.BoundHost` is the host the endpoint of the request binds to the repository, with `:<port>` when that host's base
+  URL has a port other than its scheme's default, `""` when none is bound; the lexically first of several. The API fills it from
+  `httpserver.BoundHost` for the setup and the guide of a repository; a Bastion's setup and a format's guide leave it empty.
+- `formats.HostVariable(prefix, host)` makes the variable's name, `""` for a host with a port, which the form cannot name.
+  `formats.SetupFuncs()` gives it to every setup template (the API's and the kit's function maps) and every guide section
+  (`ExecuteGuide`) as `hostvar`.
+- Kit check 8 runs every setup template and every guide section of a repository with no bound host, a host on the scheme's port and one
+  with a port of its own.
+
+**Consequences.** A format whose client finds its registry at the root of a host writes the module address and the token line of the
+host the page's endpoint binds; a repository bound on another endpoint only shows no host there. `internal/formats/testdata/contract.txt`
+records the field and the two functions.
+
+**Alternatives considered.** The host in a field of the Terraform format's own, filled through a hook: the core already knows the binding
+and the format would ask for it on every render. The variable's name as a second field of `SetupData`: one value written for one
+client's rule into the data of every format.
+
+**Spec:** [architecture.md](spec/architecture.md) R-ARCH-008; [formats/terraform.md](spec/formats/terraform.md) R-TF-009, R-TF-012.
 
 ### ADR-342 · A pipeline an administrator chooses provisions with a fixed bundle of capabilities behind a declared gate
 
@@ -12282,10 +12312,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-CI
 
-108 questions on [spec/ci-federation.md](spec/ci-federation.md).
+109 questions on [spec/ci-federation.md](spec/ci-federation.md).
 
 <details>
-<summary>Q-CI: 108 questions</summary>
+<summary>Q-CI: 109 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -12395,6 +12425,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-CI-126](spec/ci-federation.md#q-ci-126--a-provisioning-choice-grants-no-kind-derived-from-the-jobs-subject) | A provisioning choice grants no kind derived from the job's subject | Decided by the development agent on 2026-12-10 in building R-CI-040 | (a); the empty grant is allowed, the bundle being what the choice gives. | — |
 | [Q-CI-127](spec/ci-federation.md#q-ci-127--what-a-choice-administers-is-stored-in-the-mappings-options-and-shown-as-provisioning) | What a choice administers is stored in the mapping's options and shown as `provisioning` | Decided by the development agent on 2026-12-10 in building R-CI-040 | (a) `ci_mappings.options.provisioning`, the API's top-level `provisioning` | — |
 | [Q-CI-128](spec/ci-federation.md#q-ci-128--a-provisioning-choice-owns-its-token-and-its-end-ends-the-token) | A provisioning choice owns its token, and its end ends the token | Decided by the development agent on 2026-12-10 in building R-CI-040 | (a) The provisioning contribution owns the token; its end revokes the token, and any replace counts as an end | [ADR-342](#adr-342--a-pipeline-an-administrator-chooses-provisions-with-a-fixed-bundle-of-capabilities-behind-a-declared-gate) |
+| [Q-CI-133](spec/ci-federation.md#q-ci-133--the-hidden-job-installs-curl-and-jq-with-the-images-own-package-manager) | The hidden job installs curl and jq with the image's own package manager | Decided by the development agent on 2026-12-10 | (a) `apk add` when the image has `apk`, else `apt-get` as before | — |
 | [Q-CI-136](spec/ci-federation.md#q-ci-136--what-a-choice-administers-is-chosen-in-the-plain-path) | What a choice administers is chosen in the plain path | Decided by the development agent on 2026-12-10 in building the screen of R-CI-040 | (a) The pipeline and what it administers in the form, "All configuration" the value of the field; name, reads, lifetime and description behind **More settings** | — |
 | [Q-CI-137](spec/ci-federation.md#q-ci-137--the-screen-fills-in-a-choices-name-priority-and-reads) | The screen fills in a choice's name, priority and reads | Decided by the development agent on 2026-12-10 in building the screen of R-CI-040 | (a) The screen fills them in, editable behind **More settings** | — |
 
@@ -14791,10 +14822,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TF
 
-20 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
+22 questions on [spec/formats/terraform.md](spec/formats/terraform.md).
 
 <details>
-<summary>Q-TF: 20 questions</summary>
+<summary>Q-TF: 22 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14818,6 +14849,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TF-18](spec/formats/terraform.md#q-tf-18--what-of-the-catalog-is-not-offered) | What of the catalog is not offered | Decided by the development agent | (a) No companion CLI (PKG-TF-023), no switch for the module source override (PKG-TF-006), no registry type (PKG-TF-001), no three-URL remote (PKG-TF-011) | — |
 | [Q-TF-19](spec/formats/terraform.md#q-tf-19--the-provisioning-pipeline-keeps-its-state-in-an-s3-bucket-beside-quader) | The provisioning pipeline keeps its state in an `s3` bucket beside Quader | Decided by the owner on 2026-12-10 | (b) The `s3` backend on a bucket of the installation's object store, `use_lockfile = true` | — |
 | [Q-TF-28](spec/formats/terraform.md#q-tf-28--an-uploaded-sha256sums-names-every-uploaded-zip) | An uploaded SHA256SUMS names every uploaded zip | Decided by the development agent | (a) Every line names an uploaded file with its SHA-256, and every uploaded zip has a line | — |
+| [Q-TF-34](spec/formats/terraform.md#q-tf-34--the-dev-profile-binds-a-second-name-of-the-default-endpoint-not-the-main-host) | The dev profile binds a second name of the default endpoint, not the main host | Decided by the development agent | (a) A second name of the default endpoint, `tf-registry.quader.localhost`, bound to `e2e/terraform` | — |
+| [Q-TF-35](spec/formats/terraform.md#q-tf-35--the-token-of-the-bound-host-goes-into-tf_token_host-per-shell-or-a-credentials-block-the-shell-writes) | The token of the bound host goes into TF_TOKEN_host per shell or a credentials block the shell writes | Decided by the development agent | (a) The variable `TF_TOKEN_<host>` in a line per shell (sh, PowerShell, cmd), and as a fold a shell's heredoc that appends the `credentials "<host>"` block to `~/.terraformrc` or `~/.tofurc` with the token expanded, the file made the reader's alone first | [ADR-346](#adr-346--the-setup-data-names-the-host-bound-to-the-repository-and-the-templates-name-a-hosts-token-variable) |
 
 </details>
 

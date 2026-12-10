@@ -15,8 +15,8 @@ import (
 
 // The CI snippet (R-API-035, R-UI-035, R-CI-027): for one mapping a `.gitlab-ci.yml` fragment (built from the
 // reference pipeline of R-CI-028), a GitHub Actions workflow or a `bitbucket-pipelines.yml` fragment: the request of
-// the ID token with the issuer's first allowed audience, the exchange, the client configuration for npm or NuGet for
-// the repositories the mapping's grants name, and the revocation as the last step. Each kind is offered for the issuers
+// the ID token with the issuer's first allowed audience, the exchange, the client configuration for npm, NuGet or
+// Terraform for the repositories the mapping's grants name, and the revocation as the last step. Each kind is offered for the issuers
 // of its profile only; a recipe's job side is a manual page. It holds no secret: a token never appears in it, only the
 // variables of the job.
 
@@ -27,6 +27,7 @@ const (
 	SnippetBitbucketPipelines = "bitbucket-pipelines"
 	FormatNPM                 = "npm"
 	FormatNuGet               = "nuget"
+	FormatTerraform           = "terraform"
 )
 
 // SnippetKinds are the snippet kinds of R-CI-027.
@@ -62,8 +63,8 @@ func (s *MappingService) Snippet(ctx context.Context, issuer string, req Snippet
 	if !slices.Contains(SnippetKinds(), req.Kind) {
 		bad = append(bad, field("/kind", "invalid_value", "The snippet kinds are gitlab-ci, github-actions and bitbucket-pipelines."))
 	}
-	if format != FormatNPM && format != FormatNuGet {
-		bad = append(bad, field("/format", "invalid_value", "The formats are npm and nuget."))
+	if format != FormatNPM && format != FormatNuGet && format != FormatTerraform {
+		bad = append(bad, field("/format", "invalid_value", "The formats are npm, nuget and terraform."))
 	}
 	if req.Mapping == "" {
 		bad = append(bad, field("/mapping", "required", "Name the mapping the snippet is for."))
@@ -122,7 +123,7 @@ func (s *MappingService) Snippet(ctx context.Context, issuer string, req Snippet
 	}
 	in := snippetInput{
 		BaseURL: strings.TrimRight(s.o.BaseURL, "/"), Audience: audience, Issuer: issuer, Mapping: m, Format: format, Formats: formats,
-		Roles: is.Profile().Roles,
+		Roles: is.Profile().Roles, Registry: req.Registry,
 	}
 	switch req.Kind {
 	case SnippetGitHubActions:
@@ -144,6 +145,8 @@ type snippetInput struct {
 	Formats map[qname.Repo]string
 	// Roles are the issuer profile's (R-CI-031): the protection claim the job's rules test.
 	Roles claims.Roles
+	// Registry is SnippetRequest.Registry: the bound host of a Terraform repository and its token variable.
+	Registry func(qname.Repo) (host, tokenVariable string)
 }
 
 // literalRepositories are the repositories the mapping's inline grants name literally, in the order of the
@@ -181,7 +184,7 @@ func renderSnippet(in snippetInput) string {
 
 	w("# Quader: CI snippet for the mapping %q of the CI issuer %q (%s).", in.Mapping.Name, in.Issuer, in.Format)
 	w("# It holds no secret. The ID token and the CI token exist only inside the job; the CI token is revoked as its last step.")
-	w("stages: [publish]")
+	w("stages: [%s]", in.stage())
 	w("")
 	w("variables:")
 	w("  QUADER_URL: %q", in.BaseURL)
@@ -194,7 +197,8 @@ func renderSnippet(in snippetInput) string {
 	w("  before_script:")
 	w("    - |")
 	w("      if ! command -v jq >/dev/null || ! command -v curl >/dev/null; then")
-	w("        apt-get update -qq && apt-get install -y -qq --no-install-recommends curl jq ca-certificates >/dev/null")
+	w("        if command -v apk >/dev/null; then apk add -q --no-cache curl jq ca-certificates >/dev/null")
+	w("        else apt-get update -qq && apt-get install -y -qq --no-install-recommends curl jq ca-certificates >/dev/null; fi")
 	w("      fi")
 	w("    - |")
 	w(`      response="$(printf '%%s' "$QUADER_ID_TOKEN" | curl -sS --retry 3 \`)
@@ -207,12 +211,23 @@ func renderSnippet(in snippetInput) string {
 	w("      export QUADER_TOKEN")
 	w("      unset response QUADER_ID_TOKEN")
 	w("")
-	if in.Format == FormatNuGet {
+	switch in.Format {
+	case FormatNuGet:
 		writeNuGetJob(w, in, host, keys, writes)
-	} else {
+	case FormatTerraform:
+		writeTerraformJob(w, in)
+	default:
 		writeNPMJob(w, in, host, keys, writes)
 	}
 	return b.String()
+}
+
+// stage is the one stage of the GitLab snippet: a package client publishes, a Terraform job provisions.
+func (in snippetInput) stage() string {
+	if in.Format == FormatTerraform {
+		return "provision"
+	}
+	return "publish"
 }
 
 // publishTarget is the repository the job publishes to: the first literal repository a grant writes to,
@@ -319,6 +334,33 @@ func writeNuGetJob(w func(string, ...any), in snippetInput, host string, keys []
 		w("      --api-key \"$QUADER_TOKEN\"")
 	} else {
 		w("    # The mapping's grants name no repository this job can push to; add your dotnet commands here.")
+	}
+	revocation(w)
+}
+
+// writeTerraformJob is the job of a Terraform configuration (formats/terraform.md R-TF-009, R-TF-012, Q-TF-10): the token of the
+// exchange for the bound host, then init. The image's entrypoint is terraform, so the job clears it for the shell.
+func writeTerraformJob(w func(string, ...any), in snippetInput) {
+	w("provision-terraform:")
+	w("  stage: provision")
+	w("  image:")
+	w("    name: hashicorp/terraform:1.17   # example")
+	w("    entrypoint: [\"\"]")
+	w("  extends: .quader")
+	jobRules(in, w)
+	w("  script:")
+	for _, step := range terraformScript(in) {
+		switch {
+		case strings.HasPrefix(step, "#"):
+			w("    %s", step)
+		case strings.Contains(step, "\n"):
+			w("    - |")
+			for _, l := range strings.Split(strings.TrimSuffix(step, "\n"), "\n") {
+				w("      %s", l)
+			}
+		default:
+			w("    - %s", step)
+		}
 	}
 	revocation(w)
 }

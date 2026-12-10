@@ -239,7 +239,7 @@ func parseSetupTemplate(t formats.SetupTemplate, wildcardName bool) (*template.T
 		"hostname":     hostname,
 		"trimslash":    trimSlash,
 		"registryhost": registryHost,
-	})
+	}).Funcs(formats.SetupFuncs())
 	if wildcardName {
 		return tm.Parse(t.WildcardNameTemplate)
 	}

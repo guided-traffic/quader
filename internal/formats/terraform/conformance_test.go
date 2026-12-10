@@ -122,7 +122,7 @@ func conformance() formattest.Fixture {
 		},
 		// The module beside every content case's own, for check 21 (R-BAS-086): one no case reads.
 		OtherPackage: &formattest.OtherPackage{Name: "acme/storage/aws", Seed: publishAs("acme", "storage", "aws", "3.0.0", "module.zip")},
-		OptionNames:  []string{"token = ", "QUADER_TOKEN"},
+		OptionNames:  optionNames(),
 		Inspect:      append(formattest.InspectTarGz(archive, "main.tf"), formattest.InspectZip("modules/acme/network/aws/1.0.0/archive.zip", "main.tf")...),
 		Content: []formattest.ContentCase{
 			{Name: "discovery", Path: DiscoveryPath},

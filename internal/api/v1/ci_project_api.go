@@ -267,7 +267,7 @@ func (s *Server) GetProjectCiSnippet(w http.ResponseWriter, r *http.Request, key
 			f := string(*params.Format)
 			format = &f
 		}
-		req := snippetRequest(kind, params.Mapping, format)
+		req := snippetRequest(r.Context(), kind, params.Mapping, format)
 		req.Project = key
 		text, err = svc.Snippet(r.Context(), issuer, req)
 	}

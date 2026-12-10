@@ -6,6 +6,7 @@ import (
 	"github.com/guided-traffic/quader/internal/ci/claims"
 	"github.com/guided-traffic/quader/internal/ci/subject"
 	"github.com/guided-traffic/quader/internal/meta"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // EvaluateRequest is the body of the dry run (R-CI-019): a claim set, never a token, so nobody has to
@@ -50,12 +51,16 @@ type ClaimGroupOutcome struct {
 type SnippetRequest struct {
 	// Kind is gitlab-ci in the MVP.
 	Kind string
-	// Mapping names the mapping the snippet is for; Format is npm or nuget.
+	// Mapping names the mapping the snippet is for; Format is npm, nuget or terraform.
 	Mapping string
 	Format  string
 	// Project is the key of the project whose tier holds the mapping (a name is unique within an issuer's
 	// tier, R-CI-009); empty for a mapping of the system tier.
 	Project string
+	// Registry names the host the request's endpoint binds to a repository and the variable a Terraform client
+	// reads that host's token from (formats/terraform.md R-TF-009, ADR-346): "" for a repository bound to no host,
+	// and no variable for a host with a port. The handler sets it; nil binds nothing.
+	Registry func(qname.Repo) (host, tokenVariable string)
 }
 
 // Issuers is the issuer and signing-key service (R-CI-001, R-CI-002, R-CI-003, R-CI-005, Q-CI-16),

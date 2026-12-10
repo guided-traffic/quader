@@ -1,19 +1,30 @@
 package v1
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/guided-traffic/quader/internal/api/v1/gen"
 	"github.com/guided-traffic/quader/internal/ci"
+	"github.com/guided-traffic/quader/internal/formats"
 	"github.com/guided-traffic/quader/internal/httpserver"
+	"github.com/guided-traffic/quader/internal/qname"
 )
 
 // The CI snippet operation (R-API-035, R-UI-035; R-CI-027 is the broader P1 requirement), work package W3. The
-// answer is text/plain (writeSnippet) and holds no secret; the format parameter is npm or nuget. A project
+// answer is text/plain (writeSnippet) and holds no secret; the format parameter is npm, nuget or terraform. A project
 // administrator reads the snippet of a mapping of its own tier through the project route (Q-CI-26).
 
-func snippetRequest(kind, mapping string, format *string) ci.SnippetRequest {
-	return ci.SnippetRequest{Kind: kind, Mapping: mapping, Format: derefStr(format)}
+// terraformTokenPrefix is the prefix of the variable Terraform and OpenTofu read a host's token from (formats/terraform.md
+// R-TF-009): the protocol's name, which the format's setup templates write as well.
+const terraformTokenPrefix = "TF_TOKEN_" //nolint:gosec // the prefix of an environment variable's name, not a credential
+
+func snippetRequest(ctx context.Context, kind, mapping string, format *string) ci.SnippetRequest {
+	return ci.SnippetRequest{Kind: kind, Mapping: mapping, Format: derefStr(format), Registry: func(r qname.Repo) (string, string) {
+		// the host the endpoint the snippet is read on binds to the repository, as the setup page names it (ADR-346)
+		host := httpserver.BoundHost(ctx, r)
+		return host, formats.HostVariable(terraformTokenPrefix, host)
+	}}
 }
 
 // writeSnippet answers the text of a snippet. It is plain text that nothing interprets: the content type is
@@ -38,7 +49,7 @@ func (s *Server) GetCiSnippet(w http.ResponseWriter, r *http.Request, issuer, ki
 			f := string(*params.Format)
 			format = &f
 		}
-		text, err = svc.Snippet(r.Context(), issuer, snippetRequest(kind, params.Mapping, format))
+		text, err = svc.Snippet(r.Context(), issuer, snippetRequest(r.Context(), kind, params.Mapping, format))
 	}
 	if err != nil {
 		httpserver.Problem(w, r, err)

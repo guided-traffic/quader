@@ -127,6 +127,17 @@ either, so a grant never renews itself. The module and provider paths are drawn 
 `.`), so the escaped path the grant covers is the path the clients send. What the URL gives whoever holds it is H-2961 below; how the
 grant's key is held is [tokens-and-credentials.md](tokens-and-credentials.md#what-this-does-not-cover).
 
+## Where the setup puts the token
+
+The CLI configuration file expands no variable, so a snippet that wrote `${QUADER_TOKEN}` into it would send the reference as the token.
+The setup's snippets put the token into `TF_TOKEN_<host>` of the reader's shell, which each client process reads and which leaves
+nothing on disk; only for a bound host with a port, which no variable can name, the shell appends a `credentials` block with the token
+expanded to `~/.terraformrc` or `~/.tofurc`, after `touch` and `chmod 600`, so the file is the reader's alone
+([Q-TF-35](../spec/formats/terraform.md#q-tf-35--the-token-of-the-bound-host-goes-into-tf_token_host-per-shell-or-a-credentials-block-the-shell-writes)).
+The CI snippet does the same in the job: the variable after the exchange, the block in the job's home for a port (never in the
+workspace an artifact upload carries), and the revocation of the token as the job's last step (R-CI-017). A token written into the
+block outlives the shell; removing it is the reader's ([H-3024](#h-3024--a-token-the-setup-writes-into-the-cli-configuration-stays-there)).
+
 ## Immutability and the tombstone
 
 A version is never accepted again with other bytes: the same bytes are a repeat (`200`, nothing changes), other bytes, or for a provider
@@ -161,3 +172,15 @@ can already change what the repository serves. The Debian keys share it.
 Live with R-TF-006 (TF-4). The publish opens the primary key for one signature; Go cannot overwrite the parsed key's private values, so
 they stay in the replica's memory until they are collected. A reader of the process's memory (a core dump, a debugger, a swap file on a
 node without encrypted swap) can find it; such a reader already holds the key ring of that replica (H-3014).
+Live with TF-3, until TF-4. While the format stores modules alone it declares no signatures (signatures.md R-SIG-002), and the contract
+asks such a format to answer `GateNone` for every item (R-SIG-063, kit check 18): a repository whose owner sets `onlyVerified`
+(R-SIG-061) is accepted and still serves every module, unsigned as all modules are. TF-4 declares the provider signatures; from then on a
+module archive is an artifact the gate judges, and the gate refuses it.
+
+### H-3024 · A token the setup writes into the CLI configuration stays there
+
+Live with TF-5, for a bound host with a port only. The snippet `terraform.configure.terraformrc` or `tofu.configure.tofurc` appends a
+`credentials` block with the reader's token expanded to `~/.terraformrc` or `~/.tofurc`, mode `0600`. The file keeps the token after the
+shell ends, until the reader removes the block or the token expires; a backup of the home or a second user with the reader's rights reads
+it. A host on 443 takes `TF_TOKEN_<host>` instead and writes nothing. In a CI job the block is in the job's home and the token is revoked
+as the job's last step; a job that fails before that step leaves the token valid until its lifetime ends (R-CI-016).

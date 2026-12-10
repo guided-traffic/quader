@@ -163,3 +163,80 @@ func TestR_CI_027_TheGitHubAndBitbucketSnippets(t *testing.T) {
 		t.Errorf("bitbucket-pipelines:\n%s", bb)
 	}
 }
+
+// TestR_TF_009_TheCISnippetOfATerraformRepository: the job of format=terraform (formats/terraform.md R-TF-009, R-TF-012, Q-TF-10)
+// exports the exchanged token as TF_TOKEN_<host> of the host the request's endpoint binds to the mapping's Terraform repository and runs
+// init; a host with a port gets the credentials block the shell writes, a repository bound to no host the sentence of how one is bound. In
+// all three kinds the document is YAML, holds no secret and revokes the token last.
+//
+// Unit: the renderers, no store; milliseconds.
+func TestR_TF_009_TheCISnippetOfATerraformRepository(t *testing.T) {
+	read := claims.Spec{Inline: []claims.InlineGrant{grantOn("infra/tf-local", claims.Read)}}
+	registry := func(host, variable string) func(qname.Repo) (string, string) {
+		return func(r qname.Repo) (string, string) {
+			if r != (qname.Repo{Project: "infra", Key: "tf-local"}) {
+				t.Errorf("the snippet asks the host of %s, want infra/tf-local", r)
+			}
+			return host, variable
+		}
+	}
+	in := func(kind string, grants claims.Spec, reg func(qname.Repo) (string, string)) snippetInput {
+		return snippetInput{
+			BaseURL: "https://quader.example.com", Audience: "https://quader.example.com", Issuer: "ci", Format: FormatTerraform,
+			Formats: map[qname.Repo]string{{Project: "infra", Key: "tf-local"}: "terraform", {Project: "web", Key: "npm-internal"}: "npm"},
+			Mapping: Mapping{Name: "provision", Grants: grants}, Roles: Issuer{Kind: kind}.Profile().Roles, Registry: reg,
+		}
+	}
+	const initLine = "terraform init -input=false"
+	for name, tc := range map[string]struct {
+		in   func(kind string) snippetInput
+		want []string
+	}{
+		"a bound host": {
+			in: func(k string) snippetInput {
+				return in(k, read, registry("tf-registry.example.com", "TF_TOKEN_tf__registry_example_com"))
+			},
+			want: []string{`export TF_TOKEN_tf__registry_example_com="$QUADER_TOKEN"`, initLine},
+		},
+		"a bound host with a port": {
+			in: func(k string) snippetInput { return in(k, read, registry("tf.example.com:8443", "")) },
+			want: []string{
+				"touch ~/.terraformrc && chmod 600 ~/.terraformrc", "cat >>~/.terraformrc <<EOF", `credentials "tf.example.com:8443" {`,
+				`  token = "$QUADER_TOKEN"`, initLine,
+			},
+		},
+		"a repository bound to no host": {
+			in:   func(k string) snippetInput { return in(k, read, registry("", "")) },
+			want: []string{"# No host is bound to infra/tf-local here: an operator binds one in endpoints.<name>.hostRoots", initLine},
+		},
+		"no Terraform repository in the grants": {
+			in: func(k string) snippetInput {
+				return in(k, claims.Spec{Inline: []claims.InlineGrant{grantOn("web/npm-internal", claims.Read)}}, nil)
+			},
+			want: []string{"# The mapping's grants name no Terraform repository", initLine},
+		},
+	} {
+		for kind, render := range map[string]func(snippetInput) string{
+			KindGitLab: renderSnippet, KindGitHub: renderGitHubSnippet, KindBitbucket: renderBitbucketSnippet,
+		} {
+			t.Run(name+" in "+kind, func(t *testing.T) {
+				text := render(tc.in(kind))
+				var doc map[string]any
+				if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
+					t.Fatalf("not YAML: %v\n%s", err, text)
+				}
+				for _, w := range tc.want {
+					if !strings.Contains(text, w) {
+						t.Errorf("the snippet lacks %q:\n%s", w, text)
+					}
+				}
+				if strings.Contains(text, "qdr_") || strings.Contains(text, "npm ") {
+					t.Errorf("the snippet holds a token or the npm client:\n%s", text)
+				}
+				if strings.LastIndex(text, initLine) > strings.LastIndex(text, "tokens/current") {
+					t.Errorf("init runs after the revocation:\n%s", text)
+				}
+			})
+		}
+	}
+}

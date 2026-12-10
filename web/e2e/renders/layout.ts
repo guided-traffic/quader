@@ -2515,6 +2515,14 @@ export const allowed: readonly {
     why: 'a code block keeps its lines as they are copied (a request, a command, a configuration) and scrolls a long one in its own region, up to a few screens',
   },
   {
+    // The CI snippet of a mapping (R-CI-027) is pasted into a pipeline file as it stands: a code block of its own (mapping-editor.scss).
+    check: 'sideways',
+    screen: /^admin-ci-mapping-/,
+    what: /^pre\.snippet/,
+    atMost: CODE_BLOCK_SCROLL,
+    why: "a mapping's CI snippet keeps its lines as they are pasted into a pipeline file and scrolls a long one in its own region, up to a few screens",
+  },
+  {
     // A README's code block is the README renderer's `pre` without a class: it keeps a line as it is copied, as a code block does.
     check: 'sideways',
     screen: /^package-version-/,

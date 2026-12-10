@@ -63856,24 +63856,6 @@
         <target>Als `.yarnrc.yml` in Ihrem Projekt speichern.</target>
       </segment>
     </unit>
-    <unit id="setup.caption.terraformrc">
-      <notes>
-        <note category="location">src/app/features/setup/clients.ts:199</note>
-      </notes>
-      <segment>
-        <source>Add to `~/.terraformrc`, with your token in place of QUADER_TOKEN.</source>
-        <target>In `~/.terraformrc` eintragen, mit Ihrem Token anstelle von QUADER_TOKEN.</target>
-      </segment>
-    </unit>
-    <unit id="setup.caption.tofurc">
-      <notes>
-        <note category="location">src/app/features/setup/clients.ts:201</note>
-      </notes>
-      <segment>
-        <source>Add to `~/.tofurc`, with your token in place of QUADER_TOKEN.</source>
-        <target>In `~/.tofurc` eintragen, mit Ihrem Token anstelle von QUADER_TOKEN.</target>
-      </segment>
-    </unit>
     <unit id="setup.caption.publish-dir">
       <notes>
         <note category="location">src/app/features/setup/clients.ts:205</note>
@@ -91666,6 +91648,69 @@
       <segment>
         <source>Nothing is shown here yet.</source>
         <target>Hier wird noch nichts gezeigt.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-token-env">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:203</note>
+      </notes>
+      <segment>
+        <source>Terraform and OpenTofu read the token of this host from this variable.</source>
+        <target>Terraform und OpenTofu lesen das Token dieses Hosts aus dieser Variablen.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-credentials-block">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:213</note>
+      </notes>
+      <segment>
+        <source>The way for a host with a port, which no variable can name. Only you can read the file.</source>
+        <target>Der Weg für einen Host mit Port, den keine Variable benennen kann. Nur Sie können die Datei lesen.</target>
+      </segment>
+    </unit>
+    <unit id="setup.fold.tofurc">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:214</note>
+      </notes>
+      <segment>
+        <source>In .tofurc</source>
+        <target>In .tofurc</target>
+      </segment>
+    </unit>
+    <unit id="setup.fold.terraformrc">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:214</note>
+      </notes>
+      <segment>
+        <source>In .terraformrc</source>
+        <target>In .terraformrc</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-module">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:219</note>
+      </notes>
+      <segment>
+        <source>Add to one of your `.tf` files.</source>
+        <target>In eine Ihrer `.tf`-Dateien eintragen.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-init">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:222</note>
+      </notes>
+      <segment>
+        <source>Run it in the directory of your `.tf` files: it installs the module.</source>
+        <target>Im Verzeichnis Ihrer `.tf`-Dateien ausführen: Es installiert das Modul.</target>
+      </segment>
+    </unit>
+    <unit id="setup.caption.tf-publish">
+      <notes>
+        <note category="location">src/app/features/setup/clients.ts:225</note>
+      </notes>
+      <segment>
+        <source>Packs the module&apos;s directory and uploads it as one version. Replace the marked values.</source>
+        <target>Packt das Verzeichnis des Moduls und lädt es als eine Version hoch. Die markierten Werte ersetzen.</target>
       </segment>
     </unit>
   </file>

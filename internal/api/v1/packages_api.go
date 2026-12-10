@@ -1134,12 +1134,18 @@ func (s *Server) clientSetup(r *http.Request, ps PackageServices, repoKey qname.
 	if keys, err := acc.ReadableAnonymously(ctx, []qname.Repo{repoKey}); err == nil {
 		requiresAuth = len(keys) == 0
 	}
+	// The host the endpoint of the page binds to the repository (formats/terraform.md R-TF-012); a Bastion's setup is on the Bastion's
+	// address, which binds none.
+	boundHost := ""
+	if !bastion {
+		boundHost = httpserver.BoundHost(ctx, repoKey)
+	}
 
 	snippets, err := renderSnippets(setupInput{
 		Templates: templates, Client: p.Client, Credentials: creds, TokenEnvVar: ps.TokenEnvVar,
 		Data: formats.SetupData{
 			RegistryURL: registry, ImagePrefix: imagePrefix(f, registry), Repository: repoKey.String(), Project: repoKey.Project, Key: repoKey.Key, Endpoint: acc.Subject.Endpoint,
-			RequiresAuth: requiresAuth, Bastion: bastion,
+			RequiresAuth: requiresAuth, Bastion: bastion, BoundHost: boundHost,
 		},
 		Package: values["package"], Version: values["version"], DisplayName: values["displayName"], Kind: setupKind(templates, values["kind"]),
 		Scope: scopeName, MayPublish: mayPublish, File: file,

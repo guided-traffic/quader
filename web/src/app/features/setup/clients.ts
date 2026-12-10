@@ -191,14 +191,38 @@ export function snippetText(id: string, reader: SnippetReader = { anonymous: fal
     case 'apt.install':
     case 'ansible-galaxy.install.collection':
     case 'ansible-galaxy.install.role':
-    case 'terraform.install':
-    case 'tofu.install':
       return text(null);
-    // The credentials block of the CLI configuration file (formats/terraform.md R-TF-009); an anonymous reader's block is a comment.
-    case 'terraform.configure':
-      return text(reader.anonymous ? null : $localize`:@@setup.caption.terraformrc:Add to \`~/.terraformrc\`, with your token in place of QUADER_TOKEN.`);
-    case 'tofu.configure':
-      return text(reader.anonymous ? null : $localize`:@@setup.caption.tofurc:Add to \`~/.tofurc\`, with your token in place of QUADER_TOKEN.`);
+    // The token of the bound host (formats/terraform.md R-TF-009, R-TF-012): the variable of each shell, or the credentials block a shell
+    // writes into the CLI configuration file for a host with a port. An anonymous reader's snippet is a sentence of its own, as is the install
+    // step's of a repository bound to no host.
+    case 'terraform.install.unbound':
+    case 'tofu.install.unbound':
+      return text(null);
+    case 'terraform.configure.token-env':
+    case 'tofu.configure.token-env':
+      return text(reader.anonymous ? null : $localize`:@@setup.caption.tf-token-env:Terraform and OpenTofu read the token of this host from this variable.`);
+    case 'terraform.configure.token-env-powershell':
+    case 'tofu.configure.token-env-powershell':
+      return text(null, inPowerShell, true);
+    case 'terraform.configure.token-env-cmd':
+    case 'tofu.configure.token-env-cmd':
+      return text(null, $localize`:@@setup.fold.cmd:In cmd`, true);
+    case 'terraform.configure.terraformrc':
+    case 'tofu.configure.tofurc':
+      return text(
+        $localize`:@@setup.caption.tf-credentials-block:The way for a host with a port, which no variable can name. Only you can read the file.`,
+        id.startsWith('tofu.') ? $localize`:@@setup.fold.tofurc:In .tofurc` : $localize`:@@setup.fold.terraformrc:In .terraformrc`,
+        true,
+      );
+    case 'terraform.install.module':
+    case 'tofu.install.module':
+      return text($localize`:@@setup.caption.tf-module:Add to one of your \`.tf\` files.`);
+    case 'terraform.install.init':
+    case 'tofu.install.init':
+      return text($localize`:@@setup.caption.tf-init:Run it in the directory of your \`.tf\` files: it installs the module.`);
+    case 'terraform.publish.module':
+    case 'tofu.publish.module':
+      return text($localize`:@@setup.caption.tf-publish:Packs the module's directory and uploads it as one version. Replace the marked values.`);
     case 'npm.publish':
     case 'pnpm.publish':
     case 'yarn-classic.publish':

@@ -35888,7 +35888,7 @@ export interface operations {
                 /** @description The mapping the snippet is for. */
                 mapping: string;
                 /** @description The package client the snippet configures. */
-                format?: "npm" | "nuget";
+                format?: "npm" | "nuget" | "terraform";
             };
             header?: never;
             path: {
@@ -36634,7 +36634,7 @@ export interface operations {
                 /** @description The mapping the snippet is for. */
                 mapping: string;
                 /** @description The package client the snippet configures. */
-                format?: "npm" | "nuget";
+                format?: "npm" | "nuget" | "terraform";
             };
             header?: never;
             path: {

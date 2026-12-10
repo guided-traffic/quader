@@ -10524,8 +10524,9 @@ func (e ListBastionLimitAssignmentsParamsWhoKind) Valid() bool {
 
 // Defines values for GetCiSnippetParamsFormat.
 const (
-	GetCiSnippetParamsFormatNpm   GetCiSnippetParamsFormat = "npm"
-	GetCiSnippetParamsFormatNuget GetCiSnippetParamsFormat = "nuget"
+	GetCiSnippetParamsFormatNpm       GetCiSnippetParamsFormat = "npm"
+	GetCiSnippetParamsFormatNuget     GetCiSnippetParamsFormat = "nuget"
+	GetCiSnippetParamsFormatTerraform GetCiSnippetParamsFormat = "terraform"
 )
 
 // Valid indicates whether the value is a known member of the GetCiSnippetParamsFormat enum.
@@ -10534,6 +10535,8 @@ func (e GetCiSnippetParamsFormat) Valid() bool {
 	case GetCiSnippetParamsFormatNpm:
 		return true
 	case GetCiSnippetParamsFormatNuget:
+		return true
+	case GetCiSnippetParamsFormatTerraform:
 		return true
 	default:
 		return false
@@ -10887,8 +10890,9 @@ func (e ListProjectsParamsSort) Valid() bool {
 
 // Defines values for GetProjectCiSnippetParamsFormat.
 const (
-	GetProjectCiSnippetParamsFormatNpm   GetProjectCiSnippetParamsFormat = "npm"
-	GetProjectCiSnippetParamsFormatNuget GetProjectCiSnippetParamsFormat = "nuget"
+	GetProjectCiSnippetParamsFormatNpm       GetProjectCiSnippetParamsFormat = "npm"
+	GetProjectCiSnippetParamsFormatNuget     GetProjectCiSnippetParamsFormat = "nuget"
+	GetProjectCiSnippetParamsFormatTerraform GetProjectCiSnippetParamsFormat = "terraform"
 )
 
 // Valid indicates whether the value is a known member of the GetProjectCiSnippetParamsFormat enum.
@@ -10897,6 +10901,8 @@ func (e GetProjectCiSnippetParamsFormat) Valid() bool {
 	case GetProjectCiSnippetParamsFormatNpm:
 		return true
 	case GetProjectCiSnippetParamsFormatNuget:
+		return true
+	case GetProjectCiSnippetParamsFormatTerraform:
 		return true
 	default:
 		return false

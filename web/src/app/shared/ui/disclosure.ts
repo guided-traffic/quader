@@ -83,6 +83,7 @@ let nextDisclosureId = 1;
       display: flex;
       align-items: center;
     }
+    /* A heading that wraps (a guide section's at 390 px) starts its second line under its first, not centred as a button's label is. */
     .toggle,
     .inline-toggle {
       display: inline-flex;
@@ -93,13 +94,13 @@ let nextDisclosureId = 1;
       background: none;
       color: var(--quader-heading);
       font: inherit;
+      text-align: start;
       cursor: pointer;
     }
     /* Outside a heading the toggle keeps the heading's weight, so a fold reads the same wherever it stands. Its own class keeps it
        out of the list of a page's sections, which reads .toggle. */
     .inline-toggle {
       font-weight: 600;
-      text-align: start;
       /* A button's label stays on one line (R-UI-171): in a narrow cell (a replica's Valkey state) "Technical details" broke in two. */
       white-space: nowrap;
     }

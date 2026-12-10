@@ -4566,6 +4566,66 @@ make e2e SET=ansible          # every TestAnsible... and TestAnsibleClients
 make e2e SET=ansible-closing  # TestAnsibleClosing: Valkey stopped (needs the closing run)
 ```
 
+## The Terraform tests
+
+The Terraform and OpenTofu registry ([R-TF-014](../spec/formats/terraform.md#r-tf-014--the-test-suites), Q-TF-4) has a set of its own,
+`terraform`, with the real `terraform` and `tofu`. A module address starts with the registry's host and has no port, and the clients read
+the registry only at the root of a host, so the set needs a host bound to its repository on 443: the dev values bind
+`tf-registry.quader.localhost`, a second name of the default endpoint, to `e2e/terraform`
+([Q-TF-34](../spec/formats/terraform.md#q-tf-34--the-dev-profile-binds-a-second-name-of-the-default-endpoint-not-the-main-host)). The set
+stays in the default profile: what the scatter profile shows is the same for every format. Every command runs in a clean home with the
+snippets the client setup API renders for the repository, unchanged but for the examples a reader replaces.
+
+### The Terraform clients
+
+Three clients, each in a pod of its own (Q-TF-4: the oldest supported release and the newest of each project):
+
+| Pin | Client | Image base |
+|---|---|---|
+| `E2E_TERRAFORMCLIENTS_TERRAFORM15_VERSION` and its two `_SHA256_LINUX_*` | Terraform 1.5.7 | `E2E_TERRAFORMCLIENTS_BASE_IMAGE` (Debian 13 slim by digest) |
+| `TERRAFORM_VERSION` and its two `_SHA256_LINUX_*` | the newest Terraform (1.17.3 on 2026-12-10) | the same |
+| `TOFU_VERSION` and its two `_SHA256_LINUX_*` | the newest OpenTofu (1.13.11 on 2026-12-10) | the same |
+
+The newest releases are the pins of the tools the repository runs anyway (`tools/versions.env`); 1.5.7 is edited by hand and stays on
+1.5. `make versions-check` runs [check-pins.mjs](../../test/e2e/terraformclients/check-pins.mjs), and `TestTerraformClients` compares
+the first line of `<cli> version` with the pins.
+
+| Part | What it is |
+|---|---|
+| images | `make terraform-clients-image` runs [test/e2e/terraformclients/build.sh](../../test/e2e/terraformclients/build.sh): the forwarder of the npm clients for `linux/<arch>`, then the one [Dockerfile](../../test/e2e/terraformclients/Dockerfile) per client (`quader-e2e-terraformclients-<terraform15\|terraform\|tofu>:dev`): the release's archive from releases.hashicorp.com or the OpenTofu release on GitHub, checked against its SHA-256 pin. Test images, never pushed; the base, the client, the version and the digests are build arguments without a default. 1 min 18 s for all three on the development machine (`linux/arm64`, cold), 193, 250 and 235 MB |
+| what the image adds | `curl` (the publish), `unzip`, the forwarder, the entrypoint, `CHECKPOINT_DISABLE=1`, and `quader-clean` ([clean.sh](../../test/e2e/terraformclients/clean.sh)): a command in a new home and working directory, so that no CLI configuration, `.terraform` directory or lock file of an earlier scenario reaches it |
+| reach | the bound host resolves to the pod's loopback (`hostAliases`), where one forwarder listens on 443 and a second on the edge's port, both to the in-cluster edge: a module address names the host without a port, the publish and the API the edge's address |
+| trust | the pod's environment sets `SSL_CERT_FILE` to the mounted dev CA, which both clients' Go TLS reads. Nothing is baked into an image |
+| pods | [deploy/dev/terraform-clients.yaml](../../deploy/dev/terraform-clients.yaml), rendered once per image by [deploy/dev/e2e.sh](../../deploy/dev/e2e.sh) (marker `TF-5 terraform`): pods `quader-e2e-terraform-<terraform15\|terraform\|tofu>` in the namespace `quader-e2e-terraform` (Pod Security `baseline`), on the control-plane node, no ServiceAccount token, no credential. The dev CA is the ConfigMap `quader-e2e-terraform-ca` |
+| tests | [terraform_clients_test.go](../../test/e2e/terraform_clients_test.go): `tfPod`, `tfTry` (a script in a clean home through `kubectl exec`) and `TestTerraformClients`; the harness is [terraform_env_test.go](../../test/e2e/terraform_env_test.go) |
+
+### The Terraform tests
+
+| Test | File | What it proves |
+|---|---|---|
+| `TestTerraformClients` | [terraform_clients_test.go](../../test/e2e/terraform_clients_test.go) | each pod runs the release its pin names, reaches the bound host on 443 and the edge's port with the edge's certificate verified, and starts every command in a clean home |
+| `TestTerraformModules` | [terraform_modules_test.go](../../test/e2e/terraform_modules_test.go) | the publish snippet uploads two modules with curl; Terraform 1.5.7 and the newest Terraform install both with the snippet of `TF_TOKEN_<host>`, the newest OpenTofu with the snippet of the credentials block of `~/.tofurc`; the second module is published as `Acme_Corp/Net-Work_2/aws` and asked for as `ACME_corp/net-WORK_2/aws`, so the path each client writes for upper case, `_` and `-` is folded by the registry (R-TF-003); each archive is read through the grant of `X-Terraform-Get` |
+
+Measured locally on `linux/arm64` on 2026-12-10 (`make e2e SET=terraform` on a fresh `make dev-up`): the go test of the set 6.7 s, of it
+the repository and its publisher 1.8 s, the three clients' cases 2.7 s and the module cases 1.7 s (`caseClock`-style logs, about 0.4 s
+per `init` of two modules); the whole step with the driver and the three pods 52 s; data under 2 KB (two archives of about 200 bytes).
+The CI token of a job reading through the grant is no client's behaviour and is tested once in the integration area `terraformlocal`
+(`TestR_TF_009_ACITokenReadsThroughTheGrant`, 3.3 s alone, 6.4 s in a run of the area).
+
+### Running the Terraform clients
+
+```shell
+make image VERSION=dev && make dev-up
+make e2e SET=terraform-clients       # build the three client images, start the pods, run TestTerraformClients (the pods stay up)
+make e2e SET=terraform-clients-down  # remove the pods and their namespace
+make terraform-clients-image         # only build the three images into the local Docker
+make e2e SET=terraform               # every TestTerraform...
+```
+
+`QUADER_E2E_TERRAFORM_CLIENTS_TARGET` and `QUADER_E2E_CLIENTS_IMAGE_BUILD=0` act as for the other client pods (`named_clients_up terraform`
+of `e2e.sh`). CI runs `terraform` as the job `e2e (terraform)` of Test and Release on every change that touches the format, and as
+`format-terraform` in lane 2 of the nightly; it does not hold Semantic Release back.
+
 ## The signed links' cases
 
 One case in the leg of each format whose route declares that its clients check a digest ([storage.md](../spec/storage.md) R-STOR-071,

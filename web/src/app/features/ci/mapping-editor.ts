@@ -886,6 +886,7 @@ export class MappingEditor implements HasUnsavedChanges {
   protected readonly formatOptions: readonly SelectOption[] = [
     { value: 'npm', label: 'npm' },
     { value: 'nuget', label: 'NuGet' },
+    { value: 'terraform', label: 'Terraform' },
   ];
 
   /* ---- saving ---- */

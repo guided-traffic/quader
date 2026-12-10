@@ -37,7 +37,7 @@ export type Kind = keyof typeof kinds | 'anonymous';
 export interface RepoSeed {
   readonly project: string;
   readonly key: string;
-  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible';
+  readonly format: 'npm' | 'nuget' | 'generic' | 'oci' | 'deb' | 'ansible' | 'terraform';
   readonly class: 'local' | 'remote' | 'virtual';
   readonly description?: string;
   /** The members of a virtual repository, the first local one its deploy target. */
@@ -219,6 +219,9 @@ export const repositories: readonly RepoSeed[] = [
     vulnerabilities: { matchPublicAdvisories: 'always' },
   },
   { project: otherProject, key: 'galaxy', format: 'ansible', class: 'remote' },
+  // The Terraform modules of the platform team (formats/terraform.md R-TF-013): the profile binds no host to it, so its setup shows how
+  // one is bound (setup-terraform-bound shows the snippets of a bound one).
+  { project: otherProject, key: 'modules', format: 'terraform', class: 'local', description: 'Terraform modules of the platform team.' },
   { project: otherProject, key: 'ansible', format: 'ansible', class: 'virtual', members: ['collections', 'galaxy'] },
   { project: longProject, key: 'signed-release-artifacts', format: 'generic', class: 'local', description: 'Signed release archives of the customer portal.' },
   // The public npm registry cached for the customer portal: its cache takes the project over its storage quota (quotas.ts, sizes.ts).
@@ -410,6 +413,8 @@ export const debPackage = { format: 'deb', repo: longDebKey, name: 'acme-agent',
 // The second version is 1.2.0 since the collection holds a fragment, a role's argument specs and a changelog (R-ANS-051 to R-ANS-053): an
 // instance that holds an older 1.1.0 keeps it, and the screens read the version that has them.
 export const ansiblePackage = { format: 'ansible', repo: 'collections', namespace: 'acme', name: 'platform', versions: ['1.0.0', '1.2.0'] } as const;
+/** A Terraform module of the platform project (R-TF-013): two versions, each a tar.gz of a few hundred bytes. */
+export const terraformModule = { format: 'terraform', repo: 'modules', name: 'acme/network/aws', versions: ['1.0.0', '1.2.0'] } as const;
 /** A second collection of the repository whose changelog is a CHANGELOG.md (R-ANS-053). */
 export const ansibleNotesPackage = { format: 'ansible', repo: 'collections', namespace: 'acme', name: 'notes', versions: ['1.0.0'] } as const;
 
@@ -800,6 +805,7 @@ export async function seedContent(ctx: APIRequestContext, edge: string, token: s
   await publishNuget(ctx, auth);
   await publishDeb(ctx, auth);
   await publishCollections(ctx, auth);
+  await publishModules(ctx, auth);
   for (const f of [...genericFiles, ...publicDownloadFiles]) {
     const url = `/files/${f.project ?? mainProject}/${f.repo}/${f.path.split('/').map(encodeURIComponent).join('/')}`;
     const head = await patient(() => ctx.head(url, { headers: auth }));
@@ -1634,6 +1640,20 @@ async function publishCollections(ctx: APIRequestContext, auth: Record<string, s
       }),
     );
     await expectStatus(res, [200, 201, 202, 409], `ansible publish ${pkg.namespace}.${pkg.name} ${version}`);
+  }
+}
+
+/** The versions of {@link terraformModule}, uploaded as the publish snippet does (R-TF-004): a main.tf and a README.md at the root. */
+async function publishModules(ctx: APIRequestContext, auth: Record<string, string>): Promise<void> {
+  for (const version of terraformModule.versions) {
+    const archive = tarGz([
+      ['main.tf', Buffer.from(`variable "cidr" {\n  type = string\n}\n\noutput "release" {\n  value = "${version}"\n}\n`)],
+      ['README.md', Buffer.from(`# network\n\nThe network of an AWS account, release ${version}.\n`)],
+    ]);
+    const url = `/api/terraform/${otherProject}/${terraformModule.repo}/upload/modules/${terraformModule.name}/${version}`;
+    const res = await patient(() => ctx.put(url, { data: archive, headers: { ...auth, 'Content-Type': 'application/gzip' } }));
+    // The same bytes again answer 200 (R-TF-004), other bytes of a version that exists 409.
+    await expectStatus(res, [200, 201, 409], `terraform publish ${terraformModule.name} ${version}`);
   }
 }
 

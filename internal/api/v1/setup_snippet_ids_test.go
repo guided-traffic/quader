@@ -36,21 +36,24 @@ func renderedSnippetIDs(t *testing.T, scope string, f interface {
 				kinds = append(kinds, k.Kind)
 			}
 		}
+		// A repository bound to no host, to one and to one with a port (SetupData.BoundHost, ADR-346): the Terraform snippets differ.
 		for _, cred := range []string{credPlaceholder, credNone} {
 			for _, kind := range kinds {
-				ss, err := renderSnippets(setupInput{
-					Templates: tpls, Client: tpl.Client, Credentials: cred, TokenEnvVar: "QUADER_TOKEN", MayPublish: true, Scope: scope, Kind: kind,
-					Data: formats.SetupData{
-						RegistryURL: "https://quader.example.net/x/", ImagePrefix: "quader.example.net/web/x", Repository: "x", Endpoint: "default",
-						RequiresAuth: true, Username: "alice",
-					},
-				})
-				if err != nil {
-					t.Fatal(err)
-				}
-				for _, s := range ss {
-					if !slices.Contains(ids, s.ID) {
-						ids = append(ids, s.ID)
+				for _, host := range []string{"", "quader.example.net", "quader.example.net:8443"} {
+					ss, err := renderSnippets(setupInput{
+						Templates: tpls, Client: tpl.Client, Credentials: cred, TokenEnvVar: "QUADER_TOKEN", MayPublish: true, Scope: scope, Kind: kind,
+						Data: formats.SetupData{
+							RegistryURL: "https://quader.example.net/x/", ImagePrefix: "quader.example.net/web/x", Repository: "x", Endpoint: "default",
+							RequiresAuth: true, Username: "alice", BoundHost: host,
+						},
+					})
+					if err != nil {
+						t.Fatal(err)
+					}
+					for _, s := range ss {
+						if !slices.Contains(ids, s.ID) {
+							ids = append(ids, s.ID)
+						}
 					}
 				}
 			}

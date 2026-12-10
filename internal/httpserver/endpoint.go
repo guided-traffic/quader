@@ -241,6 +241,36 @@ func (e *Endpoint) HostRoot(host string) qname.Repo {
 	return e.rootFor(strings.ToLower(host))
 }
 
+// BoundHost is the host the endpoint binds to a repository (host_roots, R-EP-006) as an address of a client names it: the host,
+// with ":<port>" when the endpoint's base URL for that host has a port other than its scheme's default (formats/terraform.md
+// R-TF-012, where a module address starts with it). "" when no host of the endpoint is bound to the repository; of several bound
+// hosts the lexically first, so the answer does not change between two reads.
+func (e *Endpoint) BoundHost(repo qname.Repo) string {
+	if e == nil || repo.IsZero() {
+		return ""
+	}
+	var hosts []string
+	for h, r := range e.hostRoots {
+		if strings.EqualFold(r.Project, repo.Project) && strings.EqualFold(r.Key, repo.Key) {
+			hosts = append(hosts, h)
+		}
+	}
+	if len(hosts) == 0 {
+		return ""
+	}
+	slices.Sort(hosts)
+	if u, err := url.Parse(e.baseURLFor(hosts[0])); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return hosts[0]
+}
+
+// BoundHost is [Endpoint.BoundHost] of the endpoint whose listener accepted the request: the host that endpoint binds to the
+// repository, "" when none does or outside a chain bound to an endpoint.
+func BoundHost(ctx context.Context, repo qname.Repo) string {
+	return EndpointFrom(ctx).BoundHost(repo)
+}
+
 type ctxEndpoint struct{}
 
 // withEndpoint places the endpoint in ctx. It is unexported: only the chain of the endpoint's

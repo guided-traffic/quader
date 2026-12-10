@@ -1825,3 +1825,20 @@ the development machine [V]; the CI seconds come with the first run on `main`.
 | Kit | `TestR_ARCH_010_Conformance` | 0.22 s | the same fixtures | inside the line above |
 | Integration, `terraformlocal` (shard a) | publish, 200, 409, 422, 403, discovery by path and on a bound endpoint of the same replica, the documents, both archives through the grant of `X-Terraform-Get` without a header and refused after the revocation, an anonymous read of a public repository, delete with tombstone, reindex twice | 4.4 s of three tests, 5.4 s for the package | the two fixture archives, under 1 KB | shard a: about 5.5 s plus the package's share of the fixed cost (3.7 s per package, section 8.1) |
 | Unit, shared lists | one row in each enumerating test (`internal/formats/all`, `api/v1`, `ciworkflows`, `bastion/maintest`) | unchanged | none | nothing measurable |
+
+## 25. What the Terraform format's client surface adds (TF-5, 2026-12-10)
+
+The format's leg, its three client images, the snippets of a bound host and the CI snippet. Measured once on the development machine
+(`linux/arm64`) [V] unless marked [I]; the CI seconds come with the first run on `main`.
+
+| Tier | What | Run time | Data | Every CI leg gains |
+|---|---|---|---|---|
+| Unit, `internal/formats`, `internal/httpserver`, `internal/api/v1`, `internal/ci` | the token variable of a host, the host an endpoint binds, the API's setup of a Terraform repository bound, with a port, anonymous and unbound and of a class's guide, the snippet IDs with and without a bound host, the CI snippet of four cases in three kinds | under 10 ms each [V] | none | the job `unit tests`: nothing measurable |
+| Kit | every format's setup templates and guide sections render with no bound host, a host and a host with a port (three times instead of once) | not measured apart; the whole kit of a format takes 0.16 s (OCI) to 0.97 s (Debian), Terraform's 0.26 s [V] | none | inside the line above |
+| Integration, `terraformlocal` (shard a) | `TestR_TF_009_ACITokenReadsThroughTheGrant`: a CI token's read of a module through the grant, refused after the revocation | 3.3 s alone, 6.4 s in a run of the area beside its three other tests [V] | one archive under 1 KB | shard a: 3 to 6 s |
+| e2e, set `terraform` | `TestTerraformClients` (3 pods) and `TestTerraformModules` (one publish, two modules installed by each of three clients) | go test 6.7 s, the step 52 s with the driver and the pods [V] | under 2 KB | no other leg: the leg `e2e (terraform)` starts only on a change of the format's own files (`e2e-legs.sh`) |
+| e2e, the leg as a whole | `make dev-up`, the client images, the step | locally 4.0 min with the images built (dev-up 2 min 48 s, the set 1 min 14 s) [V]; the three images 1 min 18 s cold [V], in CI from the clients-images cache | 193, 250 and 235 MB of images, never pushed | the nightly's lane 2: 11 min for `format-terraform` [I: format-deb's, the leg of the same shape] |
+| Renders, the format's budget | 5 screens, 7 pairs of screen and kind of user, 84 pictures | about 32 s at 0.378 s a picture (section 3.5) [I]; `make ui-renders GREP=terraform` (7 screens, 9 pairs, 114 pictures, with the seed and the start of the servers) 3 min 50 s [V] | two module versions of about 200 bytes in the seed | the job `ui-layout`: about 32 s [I] |
+
+With 25 formats the leg stays one of its own, started by its format's files alone; what the snippets of a bound host share with other
+formats (the kit's three hosts) is tested once per format in the kit, without a client.

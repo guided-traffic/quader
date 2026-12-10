@@ -75,7 +75,7 @@ func newEnvWith(t *testing.T, o envOptions) *env {
 		o.seed(st)
 	}
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1", Role: "all", Endpoints: `{"tf":{"listen":"127.0.0.1:0","base_url":"http://` +
-		boundHost + `","surface":["packages"],"exposure":"all","auth":{"token_types":["pat","sat"],"bound_tokens_only":false},` +
+		boundHost + `","surface":["packages"],"exposure":"all","auth":{"token_types":["pat","sat","cit"],"bound_tokens_only":false},` +
 		`"host_roots":{"` + boundHost + `":"` + project + `/` + repo + `"}}}`})
 	return e
 }

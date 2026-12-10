@@ -145,6 +145,12 @@ quader-checkbox:not(.actions-set quader-checkbox) {
   gap: var(--quader-space-2);
 }
 
+// The section is the item of its collapse's grid, whose column would grow to the snippet's longest line and push the card past the
+// panel; with no minimum width of its own it stays as wide as the panel, and the snippet scrolls inside it.
+#ci-m-snippet {
+  min-inline-size: 0;
+}
+
 // As tall as its lines: the page scrolls, not the snippet (R-UI-215); a long line scrolls it sideways.
 .snippet {
   margin: 0;

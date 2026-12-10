@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/guided-traffic/quader/internal/config"
+	"github.com/guided-traffic/quader/internal/qname"
 	"github.com/guided-traffic/quader/internal/tlsfiles/tlstest"
 )
 
@@ -530,6 +531,44 @@ func TestHostRootBinding(t *testing.T) {
 			t.Error("nil endpoint name")
 		}
 	})
+}
+
+// TestR_TF_012_TheHostAnEndpointBindsToARepository: the setup of a Terraform repository names the host the endpoint of the page binds
+// to it, with the port of that host's base URL when it is not the scheme's default, so a module address and its token variable are
+// the ones a client resolves (formats/terraform.md R-TF-012).
+func TestR_TF_012_TheHostAnEndpointBindsToARepository(t *testing.T) {
+	s := twoEndpoints()
+	s.AdditionalBaseURLs = []string{"https://tf.example.com:443", "https://tf-test.example.com:8443"}
+	s.Endpoints["default"] = config.Endpoint{HostRoots: map[string]string{
+		"tf.example.com": "infra/tf-local", "tf-test.example.com": "infra/tf-test", "a-tf.example.com": "infra/tf-twice", "b-tf.example.com": "infra/tf-twice",
+	}}
+	c := s.Endpoints["customers"]
+	c.BaseURL = "https://packages.example.com:8443"
+	s.Endpoints["customers"] = c
+	def, customers := endpointFixture(t, s, "default"), endpointFixture(t, s, "customers")
+	for _, tc := range []struct {
+		what string
+		e    *Endpoint
+		repo string
+		want string
+	}{
+		{"an additional base URL on the scheme's port", def, "infra/tf-local", "tf.example.com"},
+		{"an additional base URL with a port of its own", def, "infra/tf-test", "tf-test.example.com:8443"},
+		{"two hosts bound to one repository: the lexically first", def, "infra/tf-twice", "a-tf.example.com"},
+		{"a host of a further endpoint, on the scheme and port of its base URL", customers, "web/docker-hub", "pkgs.example.org:8443"},
+		{"the case of the name does not matter", customers, "Web/Docker-Hub", "pkgs.example.org:8443"},
+		{"a repository bound on another endpoint only", def, "web/docker-hub", ""},
+		{"a repository no host is bound to", def, "infra/other", ""},
+		{"no endpoint", nil, "infra/tf-local", ""},
+	} {
+		project, key, _ := strings.Cut(tc.repo, "/")
+		if got := tc.e.BoundHost(qname.Repo{Project: project, Key: key}); got != tc.want {
+			t.Errorf("%s: BoundHost(%s) = %q, want %q", tc.what, tc.repo, got, tc.want)
+		}
+	}
+	if got := BoundHost(context.Background(), qname.Repo{Project: "infra", Key: "tf-local"}); got != "" {
+		t.Errorf("outside a chain: %q", got)
+	}
 }
 
 func TestEndpointTLS(t *testing.T) {

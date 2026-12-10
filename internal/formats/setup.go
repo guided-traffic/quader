@@ -1,5 +1,12 @@
 package formats
 
+import (
+	"strings"
+	"text/template"
+
+	"golang.org/x/net/idna"
+)
+
 // Client is a native client of a format and the majors tested against it
 // (FMT-002, FMT-003).
 type Client struct {
@@ -165,4 +172,30 @@ type SetupData struct {
 	// cache in front of the installation, which a lockfile written against another host
 	// must resolve through. A configure template may add what the client needs for that.
 	Bastion bool
+	// BoundHost is the host the endpoint of the request binds to the repository (endpoints.md R-EP-006, host_roots), as a client's
+	// address names it: "tf.example.com", or "tf.example.com:8443" when that host's base URL has a port other than its scheme's
+	// default. "" when no host of the endpoint is bound to the repository, in a guide that names no repository and for a Bastion. A
+	// client that finds its registry at the root of a host reads it there (formats/terraform.md R-TF-012).
+	BoundHost string
+}
+
+// HostVariable is the name of the environment variable a client reads the token of a host from, in the form Terraform and OpenTofu
+// read (TF_TOKEN_<host>, formats/terraform.md R-TF-009): prefix, then the host in lower case with each "-" written "__" and each "."
+// written "_", a label outside ASCII in its punycode form. "" for an empty host, a host with a port (the form has none) and a name
+// that is no host. The setup templates and the guides call it as hostvar: {{hostvar "TF_TOKEN_" .BoundHost}}.
+func HostVariable(prefix, host string) string {
+	if host == "" || strings.Contains(host, ":") {
+		return ""
+	}
+	ascii, err := idna.Lookup.ToASCII(strings.TrimSuffix(host, "."))
+	if err != nil || ascii == "" {
+		return ""
+	}
+	return prefix + strings.NewReplacer("-", "__", ".", "_").Replace(strings.ToLower(ascii))
+}
+
+// SetupFuncs are the template functions of [SetupTemplate.Template] and [GuideSection.Markdown] that do not quote: the quoting
+// functions are the API's (shell, powershell, cmd, xml), the address functions too (schemeless, hostname, trimslash, registryhost).
+func SetupFuncs() template.FuncMap {
+	return template.FuncMap{"hostvar": HostVariable}
 }

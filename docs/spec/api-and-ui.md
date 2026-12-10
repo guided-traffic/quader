@@ -6367,7 +6367,7 @@ Priority: **MVP** · Covers: UI-049, CIOIDC-024
 - Per mapping, "CI snippet" shows the text of `GET /api/v1/ci/issuers/{issuer}/snippets/{kind}` with the kind of the issuer's
   profile (`gitlab-ci`, `github-actions`, `bitbucket-pipelines`; none for a recipe, whose job side is a page of the manual)
   (for a project's mapping `GET /api/v1/projects/{projectKey}/ci/issuers/{issuer}/snippets/{kind}`, which an Owner of the
-  project may read) for the chosen format (npm or NuGet) with a copy button. This covers the GitLab counterpart of
+  project may read) for the chosen format (npm, NuGet or Terraform) with a copy button. This covers the GitLab counterpart of
   CIOIDC-024 ([GitLab ID tokens](https://docs.gitlab.com/ci/secrets/id_token_authentication/)).
 - Delegations ([ci-federation.md](ci-federation.md) R-CI-023; the API built 2026-12-07, the screens built 2026-12-08) and issuances
   (R-UI-030) are tabs of the issuer:

@@ -107,7 +107,7 @@ type GuideData struct {
 // field GuideData does not have fails, so a section cannot reach for a credential
 // (kit check 8). The API and the kit both parse through it.
 func ExecuteGuide(s GuideSection, d GuideData) (string, error) {
-	t, err := template.New(s.ID).Option("missingkey=error").Parse(s.Markdown)
+	t, err := template.New(s.ID).Option("missingkey=error").Funcs(SetupFuncs()).Parse(s.Markdown)
 	if err != nil {
 		return "", err
 	}

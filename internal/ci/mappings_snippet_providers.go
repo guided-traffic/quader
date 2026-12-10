@@ -27,8 +27,16 @@ func exchangeScript(idToken string) []string {
 	}
 }
 
-// clientScript is the shell of the client: the npm configuration and publish, or the NuGet restore, pack and push.
+// clientScript is the shell of the client: the npm configuration and publish, the NuGet restore, pack and push, or the token of
+// a Terraform registry and init.
 func clientScript(in snippetInput) []string {
+	if in.Format == FormatTerraform {
+		var out []string
+		for _, step := range terraformScript(in) {
+			out = append(out, strings.Split(strings.TrimSuffix(step, "\n"), "\n")...)
+		}
+		return out
+	}
 	keys, writes := in.keys()
 	target, canWrite := publishTarget(keys, writes)
 	var out []string
@@ -55,6 +63,42 @@ func clientScript(in snippetInput) []string {
 	return append(out, "npm publish --registry "+in.BaseURL+protocolBase(npmBaseTemplate, target))
 }
 
+// terraformScript is the shell of a Terraform job (formats/terraform.md R-TF-009, Q-TF-10), one step per entry: a "#" line is a
+// comment, a step with line breaks a block. The token of the exchange goes to the host the request's endpoint binds to the mapping's
+// first Terraform repository, then init runs. TF_TOKEN_<host> has no form for a host with a port; the credentials block of the CLI
+// configuration file takes it then, which the shell writes because the file expands no variable. A module address starts with the host,
+// so a repository bound to none gets the sentence of how one is bound.
+func terraformScript(in snippetInput) []string {
+	const initLine = "terraform init -input=false"
+	keys, _ := in.keys()
+	if len(keys) == 0 {
+		return []string{
+			"# The mapping's grants name no Terraform repository: export the token as TF_TOKEN_<host> of your registry's host",
+			`# (dots as "_", hyphens as "__") before init.`,
+			initLine,
+		}
+	}
+	var host, variable string
+	if in.Registry != nil {
+		host, variable = in.Registry(keys[0])
+	}
+	switch {
+	case host == "":
+		return []string{
+			"# No host is bound to " + keys[0].String() + " here: an operator binds one in endpoints.<name>.hostRoots, and the job",
+			`# exports the token as TF_TOKEN_<host> (dots as "_", hyphens as "__") before init.`,
+			initLine,
+		}
+	case variable == "":
+		return []string{
+			"# TF_TOKEN_<host> has no form for a port: the shell writes the token into the credentials block of the CLI configuration.",
+			"touch ~/.terraformrc && chmod 600 ~/.terraformrc\ncat >>~/.terraformrc <<EOF\ncredentials \"" + host + "\" {\n  token = \"$QUADER_TOKEN\"\n}\nEOF\n",
+			initLine,
+		}
+	}
+	return []string{"export " + variable + `="$QUADER_TOKEN"`, initLine}
+}
+
 const revokeLine = `printf 'Authorization: Bearer %s\n' "$QUADER_TOKEN" | curl -sS -X DELETE -H @- "$QUADER_URL/api/v1/tokens/current"`
 
 // pinnedBranch is the branch the mapping pins with equals on the profile's ref claim, "" when it pins none.
@@ -69,6 +113,17 @@ func pinnedBranch(in snippetInput) string {
 		}
 	}
 	return ""
+}
+
+// stepName names the step of the client: what it does with the repository.
+func (in snippetInput) stepName() string {
+	switch in.Format {
+	case FormatNuGet:
+		return "Push to Quader"
+	case FormatTerraform:
+		return "Initialize Terraform with Quader's registry"
+	}
+	return "Publish to Quader"
 }
 
 func renderGitHubSnippet(in snippetInput) string {
@@ -104,6 +159,9 @@ func renderGitHubSnippet(in snippetInput) string {
 	}
 	w("    steps:")
 	w("      - uses: actions/checkout@v5   # example")
+	if in.Format == FormatTerraform {
+		w("      - uses: hashicorp/setup-terraform@v3   # example")
+	}
 	w("      - name: Exchange the GitHub ID token for a Quader token")
 	w("        run: |")
 	w(`          id_token="$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \`)
@@ -111,11 +169,7 @@ func renderGitHubSnippet(in snippetInput) string {
 	block("          ", exchangeScript("$id_token"))
 	w(`          echo "::add-mask::${QUADER_TOKEN}"`)
 	w(`          echo "QUADER_TOKEN=${QUADER_TOKEN}" >> "$GITHUB_ENV"`)
-	if in.Format == FormatNuGet {
-		w("      - name: Push to Quader")
-	} else {
-		w("      - name: Publish to Quader")
-	}
+	w("      - name: %s", in.stepName())
 	w("        run: |")
 	block("          ", clientScript(in))
 	w("      - name: Revoke the Quader token")
@@ -140,8 +194,11 @@ func renderBitbucketSnippet(in snippetInput) string {
 		branch += ":"
 	}
 	image := "node:24-bookworm"
-	if in.Format == FormatNuGet {
+	switch in.Format {
+	case FormatNuGet:
 		image = "mcr.microsoft.com/dotnet/sdk:10.0"
+	case FormatTerraform:
+		image = "hashicorp/terraform:1.17"
 	}
 	w("# Quader: CI snippet for the mapping %q of the CI issuer %q (%s), a bitbucket-pipelines.yml fragment.", in.Mapping.Name, in.Issuer, in.Format)
 	w("# It holds no secret. The ID token and the CI token exist only inside the step; the CI token is revoked as its last command.")
@@ -153,7 +210,7 @@ func renderBitbucketSnippet(in snippetInput) string {
 	w("  branches:")
 	w("    %s", branch)
 	w("      - step:")
-	w("          name: Publish to Quader")
+	w("          name: %s", in.stepName())
 	w("          image: %s   # example", image)
 	w("          oidc: true")
 	w("          script:")
