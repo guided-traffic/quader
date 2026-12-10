@@ -41,10 +41,10 @@ type archive struct {
 	bulk int
 }
 
-// index is one Packages or Sources file with the packages in it.
+// index is one Packages, Sources or English translation file with the packages in it.
 type index struct {
 	rel   string // the directory below the Release directory, ending in a slash, or "" for a flat repository
-	kind  string // "Packages" or "Sources"
+	kind  string // "Packages", "Sources" or translationEn
 	pkgs  []*pkg
 	srcs  []*srcPkg
 	synth int // synthetic paragraphs after pkgs (the large index)
@@ -85,8 +85,23 @@ func newObject(data []byte, modified time.Time) *object {
 	return &object{data: data, modified: modified, sum: debgen.Sum(data)}
 }
 
+// translationEn is the kind and the file name of a component's English translation below its i18n directory.
+const translationEn = "Translation-en"
+
 func (ix *index) render() []byte {
 	var b bytes.Buffer
+	if ix.kind == translationEn {
+		// One paragraph per long description: the architectures of a package share theirs.
+		seen := map[string]bool{}
+		for _, p := range ix.pkgs {
+			if !seen[p.descMD5] {
+				seen[p.descMD5] = true
+				b.WriteString(p.translation())
+				b.WriteString("\n")
+			}
+		}
+		return b.Bytes()
+	}
 	if ix.kind == "Sources" {
 		for _, sp := range ix.srcs {
 			b.WriteString(sp.paragraph())

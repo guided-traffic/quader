@@ -1,6 +1,8 @@
 package debstub
 
 import (
+	"crypto/md5" //nolint:gosec // Description-md5 is the key apt names a long description by
+	"encoding/hex"
 	"fmt"
 	"sort"
 	"strings"
@@ -46,12 +48,38 @@ type pkg struct {
 	sum     debgen.Digests
 	// path is the Filename of the Packages paragraph: relative to the archive's base.
 	path string
+	// translated is the long description only the component's English translation holds, and descMD5 the Description-md5 the
+	// Packages paragraph names it by; both empty for a package whose control file is its whole description.
+	translated []string
+	descMD5    string
 }
 
 func (p *pkg) paragraph() string {
 	var b strings.Builder
 	b.WriteString(p.control)
+	if p.descMD5 != "" {
+		b.WriteString("Description-md5: " + p.descMD5 + "\n")
+	}
 	fmt.Fprintf(&b, "Filename: %s\nSize: %d\nMD5sum: %s\nSHA1: %s\nSHA256: %s\nSHA512: %s\n", p.path, p.sum.Size, p.sum.MD5, p.sum.SHA1, p.sum.SHA256, p.sum.SHA512)
+	return b.String()
+}
+
+// translation is the paragraph of an English translation index (i18n/Translation-en) for the package.
+func (p *pkg) translation() string {
+	return "Package: " + p.spec.Package + "\nDescription-md5: " + p.descMD5 + "\nDescription-en: " + descriptionField(p.spec.Description, p.translated)
+}
+
+// descriptionField is a Description field's value as a control file writes it, each line ending in a newline: the synopsis, then the
+// long description's lines after a space, " ." for an empty one. Its MD5 is the Description-md5 apt names the long description by.
+func descriptionField(synopsis string, long []string) string {
+	var b strings.Builder
+	b.WriteString(synopsis + "\n")
+	for _, line := range long {
+		if line == "" {
+			line = "."
+		}
+		b.WriteString(" " + line + "\n")
+	}
 	return b.String()
 }
 
@@ -115,14 +143,19 @@ type corpus struct {
 type pkgDef struct {
 	name, version, comp, source, depends, provides, desc string
 	arches                                               []string
-	long                                                 []string
+	// long is the long description the control file and the Packages paragraph carry inline, as most third-party archives do;
+	// translated one that only the English translation of the component holds, as Debian's archive does (R-DEB-036, Q-CUR-269).
+	long, translated []string
 }
 
 // stableDefs and testingDefs are the two suites' packages. The testing suite carries newer versions and one more package.
 func defs(suite string) []pkgDef {
 	hello, tools, lib, extra, newpkg := "1.0-1", "2.0-1", "1.2-3", "0.9-1", ""
+	var toolsLong []string
 	if suite == SuiteTesting {
 		hello, tools, lib, extra, newpkg = "1.1-1", "2.1-1", "1.3-1", "1.0-1", "0.1-1"
+		// The stub's one English translation (testing, main); the apt clients of the e2e set use stable and see none.
+		toolsLong = []string{"Helpers around the quader test archive.", "", "This text stands in main/i18n/Translation-en only."}
 	}
 	out := []pkgDef{
 		{
@@ -130,7 +163,7 @@ func defs(suite string) []pkgDef {
 			desc: "prints a fixed line", long: []string{"The first package of the quader test archive.", "", "It installs one script that prints a fixed line."},
 		},
 		{name: "quader-hello-doc", version: hello, comp: "main", source: "quader-hello", arches: []string{"all"}, desc: "documentation of quader-hello"},
-		{name: "quader-tools", version: tools, comp: "main", depends: "quader-hello (>= 1.0) | quader-config", arches: []string{"amd64", "arm64"}, desc: "tools of the quader test archive"},
+		{name: "quader-tools", version: tools, comp: "main", depends: "quader-hello (>= 1.0) | quader-config", arches: []string{"amd64", "arm64"}, desc: "tools of the quader test archive", translated: toolsLong},
 		{name: "quader-config", version: "1.0-1", comp: "main", provides: "quader-config-default", arches: []string{"all"}, desc: "default configuration"},
 		{name: "libquader1", version: lib, comp: "main", source: "libquader", arches: []string{"amd64", "arm64"}, desc: "shared library of the quader test archive"},
 		{name: "quader-extra", version: extra, comp: "contrib", depends: "quader-hello", arches: []string{"amd64"}, desc: "an extra from the contrib component"},
@@ -158,7 +191,12 @@ func buildPkg(d pkgDef, arch string) (*pkg, error) {
 	if d.source != "" {
 		src = d.source
 	}
-	return &pkg{spec: spec, deb: deb.Bytes, control: deb.Control, sum: deb.Digests(), path: poolPath(d.comp, src, spec.Filename())}, nil
+	p := &pkg{spec: spec, deb: deb.Bytes, control: deb.Control, sum: deb.Digests(), path: poolPath(d.comp, src, spec.Filename())}
+	if len(d.translated) > 0 {
+		sum := md5.Sum([]byte(descriptionField(d.desc, d.translated))) //nolint:gosec // see the import
+		p.translated, p.descMD5 = d.translated, hex.EncodeToString(sum[:])
+	}
+	return p, nil
 }
 
 func buildSource(name, version, comp string, binaries []string) (*srcPkg, error) {

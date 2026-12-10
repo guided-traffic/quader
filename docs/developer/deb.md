@@ -632,7 +632,7 @@ All below one host.
 | Path | Content |
 |---|---|
 | `/debian/dists/stable/`, `/debian/dists/ratel/` | the suite `stable` (codename `ratel`, both names serve the same release): components `main` and `contrib`, `binary-amd64`, `binary-arm64`, `binary-all`, `main/source/` (`Sources`, one source package); `InRelease`, `Release`, `Release.gpg`; each index plain and `.gz`; `by-hash/{MD5Sum,SHA1,SHA256,SHA512}/` next to each |
-| `/debian/dists/testing/`, `/debian/dists/badger/` | the suite `testing` (codename `badger`) with newer versions and the package `quader-newpkg` |
+| `/debian/dists/testing/`, `/debian/dists/badger/` | the suite `testing` (codename `badger`) with newer versions, the package `quader-newpkg`, and `main/i18n/Translation-en` (plain and `.gz`): the long description of `quader-tools`, whose `Packages` paragraphs name it by `Description-md5` only, as Debian's archive does; `stable`, which the e2e set's apt clients use, has none |
 | `/debian/dists/bulk/` | one component, `binary-amd64`: `Config.BulkParagraphs` (70,000) synthetic paragraphs, about 24 MB plain, built on the first request; the files they name are not served |
 | `/debian/pool/<component>/<prefix>/<source>/` | the `.deb` files and the source files |
 | `/flat/binary/` | a flat repository with a directory: `deb <host>/flat binary/`; `Filename` is `binary/<file>`; `Suite` and `Codename` are `binary` |
@@ -720,10 +720,6 @@ and its CI job `e2e-deb` (WP10), the UI (WP11), the documentation (WP12) and the
 
 Not built, or not proven:
 
-- The long descriptions of `Translation-en` (R-DEB-036,
-  [Q-CUR-269](../spec/remote-curation.md#q-cur-269--debians-long-descriptions-come-from-translation-en-and-from-a-packages-records-own-lines-under-apts-description-md5))
-  are proven at the unit tier only: the counting stub archive serves no `i18n/Translation-en`, so the integration case
-  `TestR_DEB_036_ReadTheIndexMakesTheLongDescriptionsSearchable` finds a word of a long description the stub's `Packages` carries inline.
 - The virtual class enqueues its build after a member's publication has committed, not in it (H-726). `member_expired` and the dropping of a member's recorded
   `Date` are integration cases of `debvirtual` besides their unit rules: a member whose stored copy was evicted and whose upstream serves a
   release past its `Valid-Until` fails the build (`TestR_DEB_025_TheEarliestValidUntilIsCarriedOver`; while a verified copy is stored, a

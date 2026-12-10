@@ -179,6 +179,22 @@ func TestR_DEB_035_IndexesNamePackagesThatInstall(t *testing.T) {
 	if !strings.Contains(string(f.must200("/debian/dists/testing/main/binary-all/Packages")), "Package: quader-newpkg\n") {
 		t.Error("testing lacks quader-newpkg")
 	}
+	// testing's main gives quader-tools' long description in its English translation only, under the MD5 of the whole Description
+	// field as apt computes it, which the Packages paragraph names; stable has no translation.
+	tr := paragraph(strings.TrimSpace(string(f.must200("/debian/dists/testing/main/i18n/Translation-en"))))
+	if sum := md5.Sum([]byte(strings.ReplaceAll(tr["Description-en"], "\n", "\n ") + "\n")); tr["Package"] != "quader-tools" || //nolint:gosec // see the import
+		tr["Description-md5"] != hex.EncodeToString(sum[:]) || !strings.Contains(tr["Description-en"], "Helpers") {
+		t.Errorf("testing's Translation-en: %v", tr)
+	}
+	for _, arch := range []string{"amd64", "arm64"} {
+		idx := string(f.must200("/debian/dists/testing/main/binary-" + arch + "/Packages"))
+		if !strings.Contains(idx, "Description-md5: "+tr["Description-md5"]+"\n") || strings.Contains(idx, "Helpers") {
+			t.Errorf("testing's binary-%s does not name quader-tools' long description by its Description-md5 alone:\n%s", arch, idx)
+		}
+	}
+	if code := f.get("/debian/dists/stable/main/i18n/Translation-en").status; code != http.StatusNotFound {
+		t.Errorf("stable's Translation-en: %d, want 404", code)
+	}
 	// Every Filename is served and matches the paragraph's Size and SHA256.
 	for _, dir := range []string{"stable", "testing"} {
 		for _, comp := range []string{"main", "contrib"} {

@@ -6,7 +6,8 @@
 // What it serves, below its one host:
 //
 //	/debian/dists/{stable,testing}/ (also under the codenames ratel and badger), components main and contrib, architectures
-//	amd64, arm64 and all, a Sources index for main, by-hash, and from the second generation on pdiffs
+//	amd64, arm64 and all, a Sources index for main, by-hash, and from the second generation on pdiffs; testing's main has an
+//	English translation (i18n/Translation-en), the one place of a long description its Packages paragraph names by Description-md5
 //	/debian/dists/bulk/       the large index (Config.BulkParagraphs paragraphs), built on first use
 //	/debian/pool/             the package and source files
 //	/flat/binary/             a flat repository with a directory ("deb <host>/flat binary/")
@@ -143,6 +144,16 @@ func (s *Server) makeArchives() ([]*archive, error) {
 					}
 				}
 				a.indexes = append(a.indexes, ix)
+			}
+			// A component whose packages give a long description outside their Packages paragraphs has an English translation.
+			tr := &index{rel: comp + "/i18n/", kind: translationEn}
+			for _, p := range s.corpus.binaries[suite.id][comp] {
+				if p.descMD5 != "" {
+					tr.pkgs = append(tr.pkgs, p)
+				}
+			}
+			if len(tr.pkgs) > 0 {
+				a.indexes = append(a.indexes, tr)
 			}
 		}
 		a.indexes = append(a.indexes, &index{rel: "main/source/", kind: "Sources", srcs: s.corpus.sources[suite.id]})

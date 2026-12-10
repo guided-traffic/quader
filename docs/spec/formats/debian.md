@@ -2132,9 +2132,10 @@ Acceptance criteria:
 
 - Integration (area `deb`, `TestR_DEB_036_…`, about 3 s, the counting stub archive): the search `ssl lib` finds the stub's package whose
   name holds `ssl` and whose description holds `lib`; `Names only` finds only names; a suite read by **Read the index** is searchable after
-  its row ends `done`. As built: `TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed` and
-  `TestR_DEB_036_ReadTheIndexMakesTheLongDescriptionsSearchable` (area `debremote`, about 3 s each, the stub's `stable` suite): a word only
-  quader-hello's long description holds is found after the read and not with **Names only**; a level below an architecture answers `422`.
+  its row ends `done`. As built: `TestR_DEB_036_TheCatalogueSearchesTheIndexesTheRemoteParsed` (the stub's `stable` suite) and
+  `TestR_DEB_036_ReadTheIndexMakesTheLongDescriptionsSearchable` (its `testing` suite; area `debremote`, about 3 s each): a word only a long
+  description holds, inline in the `Packages` record (quader-hello) or only in `main/i18n/Translation-en` (quader-tools), is found after
+  the read and not before, nor with **Names only**; a level below an architecture answers `422`.
 - Unit (`TestR_DEB_036_ATranslationsLongDescriptionsAreKeptByTheirDescriptionMD5`, `…AnInlineLongDescriptionIsKeyedAsAptKeysIt`,
   `…TheLongDescriptionsAreBounded`, `…TheEnglishTranslationsAreParsedBesideThePackagesIndexes`,
   `…ReadTheIndexTakesASuiteAComponentOrAnArchitecture`): hello's paragraph of trixie's `Translation-en` and the same description inline
