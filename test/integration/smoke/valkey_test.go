@@ -235,18 +235,29 @@ func TestValkeyExampleACLRuleHasNoDenial(t *testing.T) {
 	}
 }
 
-// TestValkeyClientFollowsASentinelFailover forces a failover, as the stack's
-// Sentinels announce host-reachable addresses, and asserts that a client on the
-// host writes to the new primary. A second failover returns the stack to its
-// initial layout.
+// TestValkeyClientFollowsASentinelFailover forces a failover, as the stack's Sentinels announce host-reachable addresses, and
+// asserts what Quader's client guarantees: a client on the host that holds no knowledge of the change writes to the new primary. A
+// second failover returns the stack to its initial layout.
+//
+// That the failover completes is Sentinel's work and a precondition here, waited for within bounds read from the Sentinels' settings
+// (testenv.SentinelBoundsOf): before each failover every Sentinel has seen the replica as one (testenv.WaitFailoverReady), and after
+// the switch the old primary is a replica and refuses writes (waitForDemoted). Run 47547099617 failed for want of the first: one
+// Sentinel's last look still showed the demoted primary as the primary, it turned the promoted replica back 0.6 s after the promotion
+// (+convert-to-slave), and the failover aborted at its timeout (-failover-abort-slave-timeout).
 func TestValkeyClientFollowsASentinelFailover(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
-	defer cancel()
 	v := testenv.ValkeyConfig(t)
+	setup, cancelSetup := context.WithTimeout(context.Background(), 10*time.Second)
+	bounds := testenv.SentinelBoundsOf(setup, t, v)
+	cancelSetup()
+	const clientFollows = 40 * time.Second // the product's bound: the client's topology refresh and reconnect
+	ctx, cancel := context.WithTimeout(context.Background(), 2*(bounds.Ready+bounds.Failover+clientFollows))
+	defer cancel()
 	c := sentinelClient(t, v)
 
 	for round := 1; round <= 2; round++ {
-		before := sentinelPrimary(ctx, t, v)
+		start := time.Now()
+		before := testenv.WaitFailoverReady(ctx, t, v, bounds.Ready)
+		ready := time.Now()
 		key := fmt.Sprintf("%ssmoke:failover:%d:%d", v.KeyPrefix, round, time.Now().UnixNano())
 		if err := c.Do(ctx, c.B().Set().Key(key).Value("before").Ex(5*time.Minute).Build()).Error(); err != nil {
 			t.Fatalf("round %d: SET before failover: %v", round, err)
@@ -256,11 +267,16 @@ func TestValkeyClientFollowsASentinelFailover(t *testing.T) {
 		if err := sentinel.Do(ctx, sentinel.B().SentinelFailover().Master(v.PrimaryName).Build()).Error(); err != nil {
 			t.Fatalf("round %d: SENTINEL FAILOVER: %v", round, err)
 		}
-		after := waitForNewPrimary(ctx, t, v, before)
+		after := waitForNewPrimary(ctx, t, v, before, bounds.Failover)
+		switched := time.Now()
+		// Until Sentinel turns it into a replica the old primary still takes writes, and one that lands there is lost at its
+		// resync: only once it refuses them does a write that succeeds show that the client followed.
+		waitForDemoted(ctx, t, v, before, bounds.Ready)
+		demoted := time.Now()
 
 		// The client, which holds no knowledge of the change, writes again.
 		newKey := key + ":after"
-		deadline := time.Now().Add(40 * time.Second)
+		deadline := time.Now().Add(clientFollows)
 		var werr error
 		for time.Now().Before(deadline) {
 			if werr = c.Do(ctx, c.B().Set().Key(newKey).Value("after").Ex(5*time.Minute).Build()).Error(); werr == nil {
@@ -277,58 +293,44 @@ func TestValkeyClientFollowsASentinelFailover(t *testing.T) {
 		if err != nil || got != "after" {
 			t.Fatalf("round %d: the write is not on the new primary %s: %q, %v", round, after, got, err)
 		}
-		t.Logf("round %d: primary moved %s -> %s and the client followed", round, before, after)
+		t.Logf("round %d: primary moved %s -> %s and the client followed (ready after %s, switched %s later, old primary demoted %s later, client followed %s later)",
+			round, before, after, ready.Sub(start).Round(time.Millisecond), switched.Sub(ready).Round(time.Millisecond),
+			demoted.Sub(switched).Round(time.Millisecond), time.Since(demoted).Round(time.Millisecond))
 	}
 }
 
-func waitForNewPrimary(ctx context.Context, t *testing.T, v testenv.Valkey, old string) string {
+// waitForNewPrimary waits until the Sentinels name another primary than old. within is SentinelBounds.Failover: by then Sentinel
+// has promoted the replica or aborted the failover, and the failure says which with the failing-over Sentinel's view.
+func waitForNewPrimary(ctx context.Context, t *testing.T, v testenv.Valkey, old string, within time.Duration) string {
 	t.Helper()
-	deadline := time.Now().Add(60 * time.Second)
+	deadline := time.Now().Add(within)
 	for time.Now().Before(deadline) {
-		cur := sentinelPrimary(ctx, t, v)
-		if cur != old {
-			// Wait for the old primary to rejoin as a replica so the next round
-			// has a replica to promote.
-			waitForReplica(ctx, t, v, cur)
-			waitForSentinelReplica(ctx, t, v)
+		if cur := sentinelPrimary(ctx, t, v); cur != old {
 			return cur
 		}
-		time.Sleep(500 * time.Millisecond)
+		time.Sleep(250 * time.Millisecond)
 	}
-	t.Fatalf("the primary is still %s after 60s", old)
+	s := direct(t, v, v.Sentinels[0], "", v.SentinelPassword)
+	m, err := s.Do(ctx, s.B().Arbitrary("SENTINEL", "MASTER", v.PrimaryName).Build()).AsStrMap()
+	t.Fatalf("the primary is still %s after %s; Sentinel %s: flags=%s failover-state=%s (%v)",
+		old, within, v.Sentinels[0], m["flags"], m["failover-state"], err)
 	return ""
 }
 
-func waitForReplica(ctx context.Context, t *testing.T, v testenv.Valkey, primary string) {
+// waitForDemoted waits until the old primary reports itself a replica. A Sentinel turns it into one at its first look that finds it
+// a primary for longer than four PUBLISH-PERIODs after the switch; within is SentinelBounds.Ready, which covers that.
+func waitForDemoted(ctx context.Context, t *testing.T, v testenv.Valkey, old string, within time.Duration) {
 	t.Helper()
-	admin := direct(t, v, primary, v.AdminUsername, v.AdminPassword)
-	deadline := time.Now().Add(60 * time.Second)
+	node := direct(t, v, old, v.AdminUsername, v.AdminPassword)
+	deadline := time.Now().Add(within)
+	var role string
 	for time.Now().Before(deadline) {
-		info, err := admin.Do(ctx, admin.B().Info().Section("replication").Build()).ToString()
-		if err == nil && strings.Contains(info, "connected_slaves:1") && strings.Contains(info, "state=online") {
-			return
-		}
-		time.Sleep(500 * time.Millisecond)
-	}
-	t.Fatalf("%s has no online replica after 60s", primary)
-}
-
-// waitForSentinelReplica waits until the Sentinel that the next round asks to
-// fail over lists a replica it would promote. The primary reports the replica as
-// online before that Sentinel's own INFO of it (refreshed every 10 s) does, and a
-// SENTINEL FAILOVER in between answers NOGOODSLAVE.
-func waitForSentinelReplica(ctx context.Context, t *testing.T, v testenv.Valkey) {
-	t.Helper()
-	sentinel := direct(t, v, v.Sentinels[0], "", v.SentinelPassword)
-	deadline := time.Now().Add(60 * time.Second)
-	for time.Now().Before(deadline) {
-		replicas, err := sentinel.Do(ctx, sentinel.B().SentinelReplicas().Master(v.PrimaryName).Build()).ToArray()
-		for _, r := range replicas {
-			if m, merr := r.AsStrMap(); err == nil && merr == nil && m["flags"] == "slave" && m["master-link-status"] == "ok" {
+		if r, err := node.Do(ctx, node.B().Role().Build()).ToArray(); err == nil && len(r) > 0 {
+			if role, _ = r[0].ToString(); role == "slave" {
 				return
 			}
 		}
-		time.Sleep(500 * time.Millisecond)
+		time.Sleep(250 * time.Millisecond)
 	}
-	t.Fatalf("Sentinel %s lists no replica it would promote after 60s", v.Sentinels[0])
+	t.Fatalf("the old primary %s still reports the role %q after %s", old, role, within)
 }
