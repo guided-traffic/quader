@@ -6193,8 +6193,8 @@ export interface paths {
          *     files a stored examination names and the layer that is the image scanning's database in use stay. Every removal is audited as
          *     `artifact.deleted` with the caller as actor, and the request as `repository.cache_deleted` with what the cache held. A
          *     repository that is not remote answers `400 not_applicable`, an enabled one `409 repository_enabled`, and a deletion that waits or
-         *     runs `409 cache_delete_running` naming its job (extension `job`). Needs `manage` on the repository or the system administrator
-         *     role.
+         *     runs `409 cache_delete_running` naming its job (extension `job`). Needs `delete` on the repository, the action that evicts a
+         *     remote's cached content (R-AUTHZ-006), or the system administrator role.
          */
         delete: operations["deleteRepositoryCache"];
         options?: never;

@@ -1506,7 +1506,7 @@ of their owners:
 
 | Method | Path | Purpose | Permission | Priority | Owner |
 |---|---|---|---|---|---|
-| DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache` | Delete the cache of a disabled remote repository: 202 with the job `remote-cache-delete`; 409 `repository_enabled` for a remote that serves, 409 `cache_delete_running` naming a deletion that waits or runs, 400 `not_applicable` for another class, as [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045 and Q-REPO-505 state | `manage` | P1 | R-REPO-045 |
+| DELETE | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache` | Delete the cache of a disabled remote repository: 202 with the job `remote-cache-delete`; 409 `repository_enabled` for a remote that serves, 409 `cache_delete_running` naming a deletion that waits or runs, 400 `not_applicable` for another class, as [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045 and Q-REPO-505 state | `delete` | P1 | R-REPO-045 |
 | POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | Rebuild the format's index and metadata from stored packages (npm package documents, NuGet indexes; later Maven metadata, PyPI simple index, Helm `index.yaml`); 202 with a job; 409 `reindex_running` naming the job of a reindex that waits or runs; 405 `not_applicable` for a format or a class without a job-built index (a remote repository's index is the upstream's), as [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-016 states | `manage` | P1 | R-OPS-022, format pages |
 | POST | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/invalidate` | Mark cached metadata (`scope` `metadata`), cached misses (`negative`) or both (`all`) of a remote or virtual repository under a path prefix as stale, on every replica within `cluster.epoch_poll_interval` plus 1 s, with or without Valkey; binaries stay cached (INV-11); `400` on a local repository | `manage`, or `admin` | MVP | R-OPS-021, [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045 |
 | GET | `/api/v1/projects/{projectKey}/repositories/{repoKey}/cache/entries` | Cached metadata entries for diagnosis | `repositories:read-config` or `manage` | MVP | [repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-032 |
@@ -5095,7 +5095,7 @@ Priority: **MVP** · Covers: UI-012, UI-016
 | Edit properties | File, folder | the file's Details | `annotate` | P1 (not built) |
 | Reindex | Repository | its settings (R-UI-087) | `manage` | P1 (built for Debian, **Rebuild all indexes**; the API also rebuilds Ansible, the other formats answer `405`) |
 | Invalidate cache (scope metadata, negative or all, R-API-024) | Remote or virtual repository | its settings | `manage` | MVP (no control yet) |
-| Delete cache ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045, Q-REPO-505) | A disabled remote repository | a well-known registry's page while it is off (R-UI-188), with a question | `manage` | P1 (built for the well-known registries; a project's remote: H-2899) |
+| Delete cache ([repositories-and-proxy.md](repositories-and-proxy.md) R-REPO-045, Q-REPO-505) | A disabled remote repository | a well-known registry's page while it is off (R-UI-188); a project's remote under **Advanced** of its settings, alone there for a holder who may not change them (R-UI-087); with a question | `delete` | P1 (built) |
 
 - What the caller may do is one batched check at the page's path (R-UI-005: `deploy`, `overwrite`, `delete`), cached by the session.
   A disabled repository offers no operation. Every action is a button with a visible label; none is reached through right-click alone.
@@ -8025,8 +8025,12 @@ The settings page follows the style guide's settings pages: one column of at mos
    signed links, disabled with its reason where it cannot act, R-UI-201, Q-UI-956), **Signing keys** and **Indexes** (Debian local and virtual), **Import tasks** and **Tombstones**
    (Ansible), **Details** (class, format, layout, project,
    client address, created, last changed, last activity), **API** (the stored document; each section's unsaved change as a request),
-   **Advanced** ([Q-UI-352](#q-ui-352--disable-move-and-delete-are-in-advanced)): **Disable repository** or **Enable repository**,
-   **Move to another project**, **Delete repository**.
+   **Advanced** ([Q-UI-352](#q-ui-352--disable-move-and-delete-are-in-advanced)): **Disable repository** or **Enable repository**;
+   for a disabled remote whose cache holds files and a caller the server admits to `delete` on it **Delete cache** ("Its cache holds 1.5
+   GiB that take storage while the repository is disabled."), with the question and the job in the button's place of R-UI-188's line
+   **Cache** and the figure read again when the job ends ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-505); **Move to
+   another project**, **Delete repository**. A holder of `delete` who may not change the settings (a policy's, in the consumer view or as
+   a reader of the configuration) finds **Advanced** with **Delete cache** alone ("Delete the cache of this disabled repository.").
 
 - Each section's **Save changes** sends only its members as a merge patch with `If-Match`; a `412` opens the conflict dialog of
   R-UI-042 for that section; the other sections keep their unsaved edits.
@@ -38049,13 +38053,6 @@ which the jobs table uses too. Tests: `TestR_API_015_TheProgressUnitsAreTheOnesT
 of the `Record` over `JobProgressUnit`, and one without its German words the i18n check.
 
 ## What this does not cover
-
-### H-2899 · A disabled remote of a project has no control that deletes its cache
-
-Stage: R-UI-011, the settings page of a remote repository of a project (R-UI-087). `DELETE …/cache` deletes the cache of any disabled
-remote ([repositories-and-proxy.md](repositories-and-proxy.md) Q-REPO-505), and only a well-known registry's page offers it (R-UI-188).
-Live for every disabled remote a project keeps: its cache takes storage until its unused period (R-REPO-046) or a call of the API
-removes it. What would end it: **Delete cache** in the section **Advanced** of a disabled remote, beside **Enable repository**.
 
 ### H-2690 · A file of a disabled repository offers its address in the search
 

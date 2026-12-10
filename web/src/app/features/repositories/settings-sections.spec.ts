@@ -1,5 +1,9 @@
 import { ApiError } from '../../api/problem';
 import { RepositoriesApi, Repository } from '../../api/repositories-api';
+import { SessionApi } from '../../api/session-api';
+import { StorageQuotaApi } from '../../api/storage-quota-api';
+import { FakeSessionApi } from '../../api/testing/fakes';
+import { FakeStorageQuotaApi } from '../../api/testing/fakes-storage-quota';
 import {
   DEB_FORMAT,
   DEB_SETTINGS_SCHEMA,
@@ -45,7 +49,7 @@ const OCI_REMOTE = {
   remote: { url: 'https://registry-1.docker.io/', mode: 'pullThrough', mirror: {} },
 } as unknown as Repository;
 
-async function openSettings(repo: Repository, capabilities?: readonly string[]) {
+async function openSettings(repo: Repository, capabilities?: readonly string[], storage?: (fake: FakeStorageQuotaApi) => void) {
   const r = await renderScreen(RepositoryDetail, {
     inputs: { project: repo.project ?? 'web', key: repo.key },
     ...(capabilities ? { capabilities } : {}),
@@ -53,6 +57,7 @@ async function openSettings(repo: Repository, capabilities?: readonly string[]) 
       const fake = get(RepositoriesApi) as FakeRepositoriesApi;
       fake.formatsResult = [GENERIC_FORMAT, OCI_FORMAT, DEB_FORMAT];
       fake.repositories.push(repo);
+      storage?.(get(StorageQuotaApi) as FakeStorageQuotaApi);
     },
   });
   return { ...r, fake: r.get(RepositoriesApi) as FakeRepositoriesApi };
@@ -201,6 +206,92 @@ describe('The sections of the repository settings page (R-UI-087)', () => {
       button(r.root.ownerDocument.body.querySelector<HTMLElement>('[role="dialog"]')!, 'Enable repository').click();
       await settle(r.fixture);
       expect(r.fake.patches.at(-1)?.patch).toEqual({ disabled: false });
+    });
+
+    it('R-UI-011 a disabled remote offers Delete cache under Advanced: a question that names what goes, then the job in its place', async () => {
+      const held = (fake: FakeStorageQuotaApi) =>
+        fake.repositories.set('web/docker-hub', { quotaBytes: null, usedBytes: 1_610_612_736, scheduledBytes: 0, reached: false });
+      const r = await openSettings({ ...OCI_REMOTE, disabled: true } as Repository, undefined, held);
+      await openSection(r.fixture, r.root, 'Advanced');
+      const line = r.root.querySelector<HTMLElement>('#cache')!;
+      expect(text(line)).toContain('Its cache holds 1.5 GiB that take storage while the repository is disabled.');
+      button(line, 'Delete cache').click();
+      await settle(r.fixture);
+      const dialog = r.root.ownerDocument.body.querySelector<HTMLElement>('[role="dialog"]')!;
+      expect(text(dialog)).toContain('Delete the cache of web/docker-hub?');
+      expect(text(dialog)).toContain('The 1.5 GiB it cached are deleted for good.');
+      button(dialog, 'Delete cache').click();
+      await settle(r.fixture);
+      expect(r.fake.cacheDeletes).toEqual(['web/docker-hub']);
+      expect(r.root.querySelector('#cache quader-job-progress')).not.toBeNull();
+      await expectAccessible(r.root);
+    });
+
+    it('R-UI-011 a deletion that already runs is followed; a remote that serves, an empty cache and a local repository offer none', async () => {
+      const held = (fake: FakeStorageQuotaApi) =>
+        fake.repositories.set('web/docker-hub', { quotaBytes: null, usedBytes: 4096, scheduledBytes: 0, reached: false });
+      const r = await openSettings({ ...OCI_REMOTE, disabled: true } as Repository, undefined, held);
+      r.fake.deleteCacheError = new ApiError(
+        409,
+        { code: 'cache_delete_running', detail: 'A deletion is queued or running.', job: { id: 'job-1', kind: 'remote-cache-delete', state: 'running' } },
+        'req-1',
+      );
+      await openSection(r.fixture, r.root, 'Advanced');
+      button(r.root.querySelector<HTMLElement>('#cache')!, 'Delete cache').click();
+      await settle(r.fixture);
+      button(r.root.ownerDocument.body.querySelector<HTMLElement>('[role="dialog"]')!, 'Delete cache').click();
+      await settle(r.fixture);
+      expect(r.root.querySelector('#cache quader-job-progress')).not.toBeNull();
+      expect(r.root.querySelector('#cache > quader-error-notice')).toBeNull();
+
+      expect((await openSettings(OCI_REMOTE, undefined, held)).root.querySelector('#cache')).toBeNull();
+      expect((await openSettings({ ...OCI_REMOTE, disabled: true } as Repository)).root.querySelector('#cache')).toBeNull();
+      const local = await openSettings({ ...GENERIC_LOCAL, disabled: true } as Repository, undefined, (fake) =>
+        fake.repositories.set('web/files', { quotaBytes: null, usedBytes: 4096, scheduledBytes: 0, reached: false }),
+      );
+      expect(local.root.querySelector('#cache')).toBeNull();
+    });
+
+    it('R-UI-011 Delete cache stands for exactly whom the server admits: a holder of delete alone under Advanced, a writer it refuses none', async () => {
+      const held = (fake: FakeStorageQuotaApi) =>
+        fake.repositories.set('web/docker-hub', { quotaBytes: null, usedBytes: 4096, scheduledBytes: 0, reached: false });
+      // A holder of delete through a policy, who may not read the settings: the consumer view, with Advanced holding Delete cache alone.
+      const holder = await renderScreen(RepositoryDetail, {
+        inputs: { project: 'web', key: 'docker-hub' },
+        capabilities: [],
+        setup: (get) => {
+          const fake = get(RepositoriesApi) as FakeRepositoriesApi;
+          fake.formatsResult = [GENERIC_FORMAT, OCI_FORMAT];
+          fake.repositories.push({ ...OCI_REMOTE, disabled: true } as Repository);
+          fake.consumerOnly = true;
+          held(get(StorageQuotaApi) as FakeStorageQuotaApi);
+          (get(SessionApi) as FakeSessionApi).allow = (c) => c.action === 'delete';
+        },
+      });
+      expect(sectionHeadings(holder.root)).toEqual(['Advanced']);
+      await openSection(holder.fixture, holder.root, 'Advanced');
+      button(holder.root.querySelector<HTMLElement>('#cache')!, 'Delete cache').click();
+      await settle(holder.fixture);
+      button(holder.root.ownerDocument.body.querySelector<HTMLElement>('[role="dialog"]')!, 'Delete cache').click();
+      await settle(holder.fixture);
+      expect((holder.get(RepositoriesApi) as FakeRepositoriesApi).cacheDeletes).toEqual(['web/docker-hub']);
+      await expectAccessible(holder.root);
+
+      // A writer the server does not admit to delete finds Enable repository under Advanced and no Delete cache.
+      const writer = await renderScreen(RepositoryDetail, {
+        inputs: { project: 'web', key: 'docker-hub' },
+        capabilities: ['repositories:read-config', 'repositories:write-config'],
+        setup: (get) => {
+          const fake = get(RepositoriesApi) as FakeRepositoriesApi;
+          fake.formatsResult = [GENERIC_FORMAT, OCI_FORMAT];
+          fake.repositories.push({ ...OCI_REMOTE, disabled: true } as Repository);
+          held(get(StorageQuotaApi) as FakeStorageQuotaApi);
+          (get(SessionApi) as FakeSessionApi).allow = (c) => c.action !== 'delete';
+        },
+      });
+      await openSection(writer.fixture, writer.root, 'Advanced');
+      expect(text(writer.root)).toContain('Enable repository');
+      expect(writer.root.querySelector('#cache')).toBeNull();
     });
 
     it('R-UI-087 a caller who may read but not change the configuration sees the fields read-only and no save', async () => {

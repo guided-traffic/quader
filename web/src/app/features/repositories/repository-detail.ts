@@ -47,6 +47,7 @@ import { AnsibleImportTasks } from './ansible-import-tasks';
 import { AnsibleTombstones } from './ansible-tombstones';
 import { DebIndexStatePanel } from './deb-index-state';
 import { NuGetReindexPanel } from './nuget-reindex';
+import { RemoteCacheSection } from './remote-cache';
 import { DebSigningKeys } from './deb-signing-keys';
 import { DebUpstreamKeys } from './deb-upstream-keys';
 import { FormatSettings, formatPartNodes } from './format-settings';
@@ -140,6 +141,7 @@ type LazySection = 'deb-keys' | 'deb-index' | 'nuget-reindex' | 'ansible-imports
     RepositoryMalwareSection,
     RepositoryVulnerabilitiesSection,
     RepositoryNamesSection,
+    RemoteCacheSection,
     RepositorySignaturesSection,
     RepositoryVisibilityBlock,
     DistributionMark,
@@ -410,7 +412,8 @@ export class RepositoryDetail implements HasUnsavedChanges {
   );
   /**
    * What the API lets a person do, the screen offers (R-UI-087): under the facts of the consumer view a holder of `manage` finds the
-   * panels of its acts, by the same permission check, and every reader the import tasks; a reader finds no panel of `manage`.
+   * panels of its acts, by the same permission check, every reader the import tasks, and a disabled remote the place of Delete cache,
+   * which shows itself to a holder of `delete`; a reader finds no panel of `manage`.
    */
   protected readonly consumerPanels = computed(
     () =>
@@ -421,8 +424,17 @@ export class RepositoryDetail implements HasUnsavedChanges {
             this.nugetReindexSection() ||
             this.ansibleTombstonesSection() ||
             this.consumerMirrorShown() ||
-            this.namesSection()))),
+            this.namesSection())) ||
+        this.consumerCache()),
   );
+  /**
+   * A disabled remote in the consumer view, outside the project `upstream`: its **Delete cache** shows itself to a holder of `delete`
+   * (Q-REPO-505), whom a policy can make of someone who may not read the settings.
+   */
+  protected readonly consumerCache = computed(() => {
+    const c = this.consumer();
+    return c !== null && c.disabled && c.class === 'remote' && !this.managed();
+  });
   /**
    * The section **Names** (R-UI-087, Q-UI-1730): a local repository of a format with claims (`pinsAndClaims`, R-REPO-023), outside the
    * project `upstream`; in the settings for every reader of the configuration, in the reduced view for a holder of `manage`.

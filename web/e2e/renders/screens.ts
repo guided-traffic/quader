@@ -139,6 +139,7 @@ import { debUpload } from './deb-upload';
 import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
 import { managePanels } from './manage-panels';
 import { nugetReindex } from './nuget-reindex';
+import { deleteRemoteCache, deleteRemoteCacheAlone } from './remote-cache';
 import { factsCollection, factsImage, factsNpm, factsNuget, factsNugetPlain, factsNugetTemplate, factsNugetTool } from './facts';
 import { usedByMany, usedByNone, usedByTwo } from './used-by';
 import { bareRole, blockedRole, pipRole } from './roles';
@@ -5065,6 +5066,10 @@ export const screens: readonly Screen[] = [
   { id: 'repository-settings-npm-virtual', path: `${P}/repositories/npm/settings`, kinds: all, walk: allSections, de: true },
   { id: 'repository-settings-generic', path: `${P}/repositories/assets/settings`, kinds: owners, walk: allSections },
   { id: 'repository-settings-generic-advanced', path: `${P}/repositories/assets/settings`, kinds: admins, de: true, walk: advancedOpen },
+  // Delete cache of a disabled remote under Advanced (Q-REPO-505): its figure, the question and the job in the button's place.
+  { id: 'repository-settings-remote-cache', path: `${P}/repositories/npmjs/settings`, kinds: owners, de: true, walk: deleteRemoteCache },
+  // The same for a member whom a policy gives delete and who may not read the settings: Advanced with Delete cache alone (Q-REPO-505).
+  { id: 'repository-settings-remote-cache-alone', path: `${P}/repositories/npmjs/settings`, kinds: ['plain'], de: true, walk: deleteRemoteCacheAlone },
   // The box Unlisted checked, under the level Public (R-GENERIC-018).
   { id: 'repository-settings-generic-unlisted', path: `${O}/repositories/${unlistedFiles.repo}/settings`, kinds: admins, de: true },
   { id: 'repository-settings-oci', path: `${P}/repositories/images/settings`, kinds: all, walk: allSections },

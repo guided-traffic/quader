@@ -62,8 +62,10 @@ type env struct {
 	r        *testenv.Replica
 	db       *postgres.DB
 	tokAdmin string
-	store    *ocidata.Store
-	events   *captured
+	// tokEvict holds delete on the remote repoCache, tokManage manage without delete: the cache deletion asks for delete (Q-REPO-505).
+	tokEvict, tokManage string
+	store               *ocidata.Store
+	events              *captured
 }
 
 // captured records the events the data port writes outside a request (the store of a test has no audit writer of its own).
@@ -91,6 +93,11 @@ func newEnv(t *testing.T, extra ...string) *env {
 	st.Repository(repoUnused, "remote", "oci", `{"remote":{"url":"https://registry.example/","cache":{"unusedRetentionHours":48}}}`)
 	st.Exec(`INSERT INTO virtual_members (virtual_id, position, member_id)
 		SELECT v.id, 0, m.id FROM repositories v, repositories m WHERE v.key = $1 AND m.key = $2`, repoVirtual, repoLocal)
+	evictor, manager := st.User("evictor"), st.User("manager")
+	st.Policy("cache-evictors", []string{"read", "delete"}, []string{repoCache}, evictor)
+	st.Policy("cache-managers", []string{"read", "manage"}, []string{repoCache}, manager)
+	e.tokEvict = st.Token(evictor, scope.Scope{Inherit: true})
+	e.tokManage = st.Token(manager, scope.Scope{Inherit: true})
 	e.r = st.Start(t, testenv.ReplicaOptions{Name: "web-1"})
 	loaded, err := config.Load(config.Options{Environ: st.Environ(), Command: config.CommandAdmin})
 	if err != nil {

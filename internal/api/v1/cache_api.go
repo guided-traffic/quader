@@ -256,7 +256,7 @@ func cacheEntryFilter(lq ListQuery) (invalidation.EntryFilter, error) {
 // DeleteRepositoryCache implements DELETE /api/v1/projects/{projectKey}/repositories/{repoKey}/cache (R-REPO-045, Q-REPO-505): it
 // queues the job remote-cache-delete, which removes every cached file of a disabled remote repository in batches, and answers 202
 // with it. A repository that is not remote answers 400 not_applicable, one that serves 409 repository_enabled, and a deletion that
-// waits or runs 409 cache_delete_running naming its job. manage on the repository, or the administrator role, was decided by the
+// waits or runs 409 cache_delete_running naming its job. delete on the repository, or the administrator role, was decided by the
 // shared step. The request and what the cache held are recorded as repository.cache_deleted in the transaction of the job.
 func (s *Server) DeleteRepositoryCache(w http.ResponseWriter, r *http.Request, projectKey gen.ProjectKey, repoKeyText gen.RepoKey, _ gen.DeleteRepositoryCacheParams) {
 	key := qname.Repo{Project: projectKey, Key: repoKeyText}

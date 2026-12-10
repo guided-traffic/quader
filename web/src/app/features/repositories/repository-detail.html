@@ -165,6 +165,10 @@
         @if (ansibleTombstonesSection() && manages()) {
           <ng-container *ngTemplateOutlet="tombstonesPanel" />
         }
+        @if (consumerCache()) {
+          <!-- A holder of delete through a policy finds Delete cache of the disabled remote alone under Advanced (Q-REPO-505). -->
+          <quader-remote-cache alone [project]="project()" [repository]="key()" />
+        }
       </div>
     }
   </div>
@@ -711,6 +715,11 @@
                 <button quaderBusy class="btn btn-default" type="button" [disabled]="advancedBusy()" (click)="toggleDisabled()" i18n="@@repo.disable.confirm">Disable repository</button>
               }
             </section>
+            <!-- A disabled remote keeps its cache until its unused period or this removes it (Q-REPO-505): Delete cache beside Enable, for a
+                 holder of delete, which the section asks the server itself. -->
+            @if (repo.disabled && repo.class === 'remote') {
+              <quader-remote-cache [project]="project()" [repository]="key()" />
+            }
             @if (canMove() && moveOptions().length > 1) {
               <section class="advanced-action" aria-labelledby="repo-move">
                 <h3 id="repo-move" i18n="@@repo.move.heading">Move to another project</h3>
@@ -737,6 +746,9 @@
               <button quaderBusy class="btn btn-danger" type="button" (click)="remove()" i18n="@@repo.detail.delete">Delete repository</button>
             </section>
           </quader-disclosure>
+        } @else if (!managed() && repo.disabled && repo.class === 'remote' && repo.lifecycle !== 'deleting') {
+          <!-- A reader of the configuration who may not change it but holds delete finds Delete cache alone under Advanced (Q-REPO-505). -->
+          <quader-remote-cache alone [project]="project()" [repository]="key()" />
         }
       </div>
 

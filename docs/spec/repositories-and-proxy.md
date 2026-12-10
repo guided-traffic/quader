@@ -4472,7 +4472,8 @@ because RMT-026 is. This requirement specifies its semantics and mechanism.
   (`negative`) or both (`all`) count as expired, in constant time regardless of cache size. Artifacts
   are never invalidated, and nothing is deleted.
 - **Deleting the cache** of a disabled remote is an operation of its own: `DELETE
-  /api/v1/projects/{projectKey}/repositories/{repoKey}/cache`, permission `manage`, answers `202` with the job
+  /api/v1/projects/{projectKey}/repositories/{repoKey}/cache`, permission `delete` (the action that evicts a remote's cached content,
+  [authorization.md](authorization.md) R-AUTHZ-006), answers `202` with the job
   `remote-cache-delete`, which removes every cached file in batches through the item store, stops when the repository serves again
   or deletions are paused, and keeps the files an examination names and the image scanning's database in use; audit
   `repository.cache_deleted` for the request and `artifact.deleted` per file with the person as actor. A remote that serves answers
@@ -11560,8 +11561,17 @@ cached items a holder of `delete` removes already (Q-REPO-416), and the database
 **The UI** offers it where the symbol `inventory_2` stands, for a writer (`repositories:write-config`): on the registry's page in the
 admin area, the line **Cache** of **State and visibility** with **Delete cache** and a question that names what goes; the list's symbol is
 the link to that line ([api-and-ui.md](api-and-ui.md) R-UI-187, R-UI-188). The page shows it for a preset registry, not for a system
-repository, whose cache the product keeps. A disabled remote of a project has the endpoint and no control yet
-([api-and-ui.md](api-and-ui.md) H-2899).
+repository, whose cache the product keeps. A disabled remote of a project offers **Delete cache** under **Advanced** of its settings,
+after **Enable repository**, to exactly whom the server admits, by its permission check of `delete` on the repository (or the
+administrator role); a holder of `delete` who may not change the settings, through a policy, finds **Advanced** with **Delete cache**
+alone, in the consumer view or as a reader of the configuration. The same question, and the job in the button's place; its figure is the repository's gross size of R-STOR-049 (`usedBytes` of its storage
+figures), read once, and the line is not shown while the cache holds nothing ([api-and-ui.md](api-and-ui.md) R-UI-087).
+
+**Amended on 2026-12-10, by the development agent on the coordinator's rule that a control stands for exactly whom the server admits:**
+the permission is `delete`, not `manage`. Deleting the cache removes cached files, which [authorization.md](authorization.md) R-AUTHZ-006
+gives to `delete` on a remote ("Evict cached content") and the manual's table of actions words the same way; `manage` kept a second rule
+for the same removal, stricter than the deletion of a local's own files, which do not come back from an upstream. A holder of `manage`
+without `delete` (a policy written by hand; the presets give `manage` only with `delete`) no longer deletes a cache.
 
 **Applied in the spec:** R-REPO-045, R-REPO-068, [api-and-ui.md](api-and-ui.md) R-UI-011, R-UI-187, R-UI-188 and the table of
 operations, [operations-and-observability.md](operations-and-observability.md) (the event `repository.cache_deleted`),
@@ -11569,10 +11579,11 @@ operations, [operations-and-observability.md](operations-and-observability.md) (
 `RemoteCacheDeletable` and `RemoteCacheStored` of
 [remote_cache_cleanup.sql](../../internal/meta/postgres/queries/remote_cache_cleanup.sql), `DeleteRepositoryCache` of
 [cache_api.go](../../internal/api/v1/cache_api.go), [wire_remote_cache.go](../../internal/app/wire_remote_cache.go),
-`deleteCache` of [upstream-registry.ts](../../web/src/app/features/upstream/upstream-registry.ts) and `cacheLink` of
-[upstream-status.ts](../../web/src/app/features/upstream/upstream-status.ts). Tests: `TestR_REPO_045_OnlyADisabledRemoteHasItsCacheDeleted`
+`deleteCache` of [upstream-registry.ts](../../web/src/app/features/upstream/upstream-registry.ts), `cacheLink` of
+[upstream-status.ts](../../web/src/app/features/upstream/upstream-status.ts) and
+[remote-cache.ts](../../web/src/app/features/repositories/remote-cache.ts). Tests: `TestR_REPO_045_OnlyADisabledRemoteHasItsCacheDeleted`
 (unit, microseconds), `TestR_REPO_045_TheCacheOfADisabledRemoteIsDeletedOnRequest` (integration, `ocilocal`, one replica, bytes of data,
-about 2 s), the cases of `upstream-registry.spec.ts` and `upstream-registries.spec.ts` (Vitest).
+about 2 s; a holder of `manage` without `delete` refused, a holder of `delete` alone admitted), the cases of `upstream-registry.spec.ts`, `upstream-registries.spec.ts` and `settings-sections.spec.ts` (Vitest).
 
 ## What this does not cover
 

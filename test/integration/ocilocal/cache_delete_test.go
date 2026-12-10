@@ -13,7 +13,7 @@ import (
 )
 
 // TestR_REPO_045_TheCacheOfADisabledRemoteIsDeletedOnRequest: DELETE …/cache refuses a local repository and a remote that serves, and
-// for a disabled remote answers 202 with the job remote-cache-delete, records repository.cache_deleted with what the cache held, and
+// for a disabled remote answers 202 with the job remote-cache-delete to a holder of delete (manage alone is refused), records repository.cache_deleted with what the cache held, and
 // refuses a second request while the job waits. The job, run in process as the cleanup's test runs its task, removes every cached file
 // through the item store with the person as actor, whatever its last use, and leaves the file an examination row names; it removes
 // nothing of a remote that serves again. Bytes of data, one replica, about a second.
@@ -47,9 +47,11 @@ func TestR_REPO_045_TheCacheOfADisabledRemoteIsDeletedOnRequest(t *testing.T) {
 		"Content-Type", "application/merge-patch+json"); p.Status != http.StatusOK {
 		t.Fatalf("disable: %d %s", p.Status, p.Body)
 	}
-	a = e.st.Do(e.r, http.MethodDelete, path, e.tokAdmin, nil)
+	// The permission is delete, which evicts a remote's cached content (R-AUTHZ-006): manage without it is refused, delete alone queues.
+	problem(e.st.Do(e.r, http.MethodDelete, path, e.tokManage, nil), http.StatusForbidden, "forbidden")
+	a = e.st.Do(e.r, http.MethodDelete, path, e.tokEvict, nil)
 	if a.Status != http.StatusAccepted {
-		t.Fatalf("DELETE of a disabled remote's cache: %d %s, want the job", a.Status, a.Body)
+		t.Fatalf("DELETE of a disabled remote's cache by a holder of delete: %d %s, want the job", a.Status, a.Body)
 	}
 	job, _ := a.JSON(t)["job"].(map[string]any)
 	if job["kind"] != remotecache.DeleteKind {
