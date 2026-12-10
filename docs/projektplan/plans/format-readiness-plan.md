@@ -1,6 +1,6 @@
 # Format readiness · the work before the next formats, and its gate
 
-> **State (2026-12-10, 07:00):** open. Done: step 0 (this machine reached the pins only at 15:15, below), step 2 (Q-ARCH-1083,
+> **State (2026-12-10, 09:45):** open. Done: step 0 (this machine reached the pins only at 15:15, below), step 2 (Q-ARCH-1083,
 > Q-ARCH-1084), step 3 (the kit move, packages 3.1 to 3.13: the seconds each saved are in [test-cost.md](../../developer/test-cost.md)
 > sections 8 to 22, a new format no longer adds its download-ahead, ownership, rule and refusal cases), step 4 (48324172976 ran the
 > journeys in the format legs, green), step 5 (5.1: every format's leg calls one workflow `e2e-leg.yml` and the test upstreams share
@@ -9,12 +9,14 @@
 > H-473 closed, H-2585, the Bastion's `internal/config`, open on [bastion.md](../../spec/bastion.md#h-2585--the-bastions-binary-carries-the-main-installations-configuration-types-and-their-validation)) and step 7 (the last of it H-2892: an ecosystem the installation
 > does not import, and image scanning that is off, are not covered in the report and at the gate alike, Q-VULN-344). Open: step 1's
 > proof, three green pushes in a row; the nightlies do not count (the owner, 2026-12-10: "Ignoriere bitte die Nightlies.",
-> [decisions.md](../decisions.md#2026-12-10--the-nightlies-are-not-attended-the-charts-stay-on-github-pages-a-public-ci-reads-what-is-public)). The count started again with the push that carries the claim
+> [decisions.md](../decisions.md#2026-12-10--the-nightlies-are-not-attended)). The count started again with the push that carries the claim
 > tester's render mock (48408451589, v0.240.0, was red in UI layout part 3: the mock lacked `claimGroups`, which R-CI-024 made part of
 > every answer, a cause in the repository); 48421914305 (v0.241.0) is its first green push, 48451818771 (`de8625c42`, v0.242.0) was red
 > in UI layout parts 1 to 3 (three docs shots stale after text changes, a cause in the repository), so the count starts again with
 > the push that brings the fresh shots: 48480220496 (`e585e83d2`, v0.243.0) is green, its UI layout part 3 on a rerun after the
-> runner lost its network (a cause outside the repository), 1 of 3. New formats start only
+> runner lost its network (a cause outside the repository); 48497962557 (`c2dbabe07`) was red in the
+> unit tests: the rewrite tool's parallel fixture cases raced on `imports.LocalPrefix` of x/tools, a cause in the repository, so the
+> count starts again with its fix, 48500383586 (`eca0b337b`, v0.244.0), green, 1 of 3. New formats start only
 > when [the gate](#the-gate) holds, item by item (the owner, 2026-12-08: "Wir verschieben die neuen Formate definitiv wenn die
 > vorgelagerten Arbeite nicht korrekt aufgearbeitet sind." — [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that
 > lands is deleted here in the same commit, as in [open.md](../open.md).

@@ -8,14 +8,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 1. **The [format readiness plan](plans/format-readiness-plan.md), step by step in its order** (the owner, 2026-12-08: new formats
    only after the work before them is done). Only step 1's proof is open: three green pushes in a row; the nightlies do not count
-   (the owner, 2026-12-10: "Ignoriere bitte die Nightlies.", [decisions.md](decisions.md#2026-12-10--the-nightlies-are-not-attended-the-charts-stay-on-github-pages-a-public-ci-reads-what-is-public)).
-2. **The security gaps of 2026-12-01, to close** (the owner, 2026-12-09: "können jetzt bearbeitet und geschlossen werden"),
-   in the packages of [plans/security-gaps-plan.md](plans/security-gaps-plan.md): P-PUB, H-1052 (a) by his answer of 2026-12-10, in
-   work since 06:16. H-2513, H-2515, H-2516, H-2519, H-2517,
-   H-2463, H-1052 (b), H-2514, H-2518 and Q-SIG-53 closed on 2026-12-09 (P-LNK, P-REM, P-PEND, P-RGT, P-FORK, P-EXT, P-ADV,
-   P-SIG), and with them the residual H-2879 (a credential reads as external while its issuer is, Q-AUTHZ-430) and H-2893 (the
-   revocation journal's shipper on a queue of its own, Q-HA-544).
-3. **New formats once the plan's gate holds** ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). The order is
+   (the owner, 2026-12-10: "Ignoriere bitte die Nightlies.", [decisions.md](decisions.md#2026-12-10--the-nightlies-are-not-attended)).
+2. **New formats once the plan's gate holds** ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). The order is
    [FULL.md](FULL.md): block L (local LLM models: Hugging Face first, research in [llm-models.md](llm-models.md)) before every other
    block ([decisions.md](decisions.md#2026-11-28--local-llm-models-first-after-the-beta-features)), then block B's order (generic
    remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page from its catalog page, FULL.md 🟡
@@ -23,37 +17,22 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 2 · Open work
 
-In work since 2026-12-10 06:10, from `9a82d3e1d`: every item of this section (two builders: the Sigstore refresh and the coverage
-summary; the registry's Delete cache, Debian's levels, the grouping and the upload to several suites).
-
-- **A refresh of the public Sigstore root and the gate** ([R-SIG-066](../spec/signatures.md#r-sig-066--a-trust-row-older-than-a-narrowing-the-gate-subtracts)):
-  a stored refresh now makes the invalid verdicts of `sigstore-public` and `npmjs` due again (Q-SIG-430), but does not set their
-  `narrowed_epoch`, although Q-SIG-135 counts any change of an anchor's material as a narrowing. Decide whether it should (fail closed
-  for public signatures until the recomputation, at every refresh) and record it.
-- **A well-known registry's Delete cache stands only on its admin-area page**: a holder of `delete` on a registry of the project
-  `upstream`, by a policy, finds no control in that project's settings, where every other disabled remote has one (R-REPO-045).
-- **Debian's levels list only what the remote has read**: the tab Upstream shows no component the remote has not read yet; **Read the
-  index** at the suite reads it (Q-CUR-270).
-- **The repository coverage summary counts repositories, not versions** (R-VULN-039): a Debian repository whose suites all carry
-  the owner's own names counts as covered while each of its versions says `no_release`.
-- **A job's progress numbers are not grouped by the reader's language** ("1240", not "1,240" or "1.240"; Q-UI-1885), before as now.
-- **A Debian upload to several suites or components at once** stays with `curl` (Q-DEB-152): **Upload package** takes one of each.
+- **32 fixed pauses left in the web specs** (`setTimeout` outside the 227 `sleep(` calls replaced on 2026-12-10; most are 0 ms
+  yields): `policy-editor.spec.ts` waits 7 × 580 ms (`afterDebounce`), `repositories.states.spec.ts` 350 ms,
+  `disclosure.states.spec.ts` the motion's duration and 100 ms, `deb-index-state.spec.ts` 40 and 60 ms. Each waits on the test's clock
+  (`answerOf` with the component's own pause, `steppedClock`), starting with `policy-editor` and `PREVIEW_DEBOUNCE_MS`.
+- **A spec that fakes `setInterval` can stop jsdom's animation frames** for every later spec of its worker (Vitest runs with
+  `isolate: false`): `answerOf` did, and `make web-test` hung in 4 of 5 runs until it faked `setTimeout` alone (2026-12-10).
+  `upstream-downloads-button.spec.ts` fakes `setInterval` alone, and specs with a bare `vi.useFakeTimers()` fake every timer;
+  nothing fails today. Limit them to the timers they need, or restore jsdom's frame timer in `src/test-setup.ts`.
 
 ## 3 · Findings of tests and CI
 
-In work since 2026-12-10 06:10, from `9a82d3e1d` (one builder): `bastions.spec.ts`, `Translation-en`, the gauge, R-STOR-049's
-helpers, the render `audit-search` and what a bound CI token costs a listing.
-
-- **`bastions.spec.ts` waits 34 fixed pauses** of 100 ms (`sleep(fixture, 100)`), 3.4 s of every run and a race under host load:
-  each should wait for the state it stands for, on the stepped clock the search field's and the mirror panel's cases use.
-- **Debian's `Translation-en` is tested at the unit tier only**: the stub archive of the integration tests serves no translation, so
-  `TestR_DEB_036_ReadTheIndexMakesTheLongDescriptionsSearchable` finds its word in an inline long description ([deb.md](../developer/deb.md)).
-- **The gauge `quader_remote_delivery_requests_open`** (Q-CUR-271): its Postgres side, `OpenRequests`, is held by compilation and a
-  thin mapper; no integration test reads the gauge.
-- **R-STOR-049's test helpers** (`create`, `member`, `fold`, `logical`, `overviewArtifacts`) fail through the parent `t` when a
-  subtest calls them.
-- **The render `audit-search`, state `month`**: the light picture is taken at the window's first height (a tooltip overlay
-  probably stops it growing); every screen pays at least five settles per state.
+- **Every render pays at least five settles per state**: cutting one needs a full render pass first, compared with the dark picture
+  taken at the light picture's height (the test builder, 2026-12-10).
+- **`TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` under load**: it failed twice in a builder's runs, at host load 82 and 39
+  (the statement timeout of `LockRepositoryForAutoClaim`); at load 18 it passed on that tree and on the tree before it. Whether the
+  tree before fails at that load is not known: compare both on two instances in the next busy period.
 - **Measurements to repeat on a quiet host**: `TestMeasureUsedBy` (measured at load 43 to 45); `TestHeldDownloadCost` measured
   707 KiB against 704 once.
 - **Seen once, watched for a recurrence** (report again with the name and the output): F-95, one Angular unit test of 1,080
@@ -70,9 +49,6 @@ helpers, the render `audit-search` and what a bound CI token costs a listing.
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red (again in 48324172976: `libcups2t64` answered 404 from security.ubuntu.com, green on a rerun). The fix
   is in the owner's runner image (`container-images`, his word per commit).
-- **What a bound CI token costs a listing** (R-CI-024 P3's builder, 2026-12-09): a token whose mapping names a triggering user
-  decides every row of a listing for that user too; the answers are remembered per token, but nothing measured a pipeline that lists
-  a large repository. Measure it once with a bound mapping before the beta.
 
 ## 4 · Waiting for the owner
 
@@ -170,7 +146,5 @@ What no test shows; each needs a person, a real system or a decision to build a 
   the signature screens with real state, and their German texts in a browser.
 - The drain test rule's negative sample (R-HA-059 rule 4) on a cluster; the Docker Compose setup on amd64 (run on Docker 28.4
   arm64 only).
-- That OSV's Debian qualifiers are exactly 3.0, 3.1, 4.0, 5.0, 6.0 and 7 to 15 (Q-DEB-149), and the licence of Debian's OSV records: the
-  manual and the spec name the source as Debian's security team through osv.dev, without a licence.
 - The security pass before the beta read a third to a half of each package's lines (E5.7); a second pass over the rest is not
   planned. Most journey screens are checked in the light scheme only.

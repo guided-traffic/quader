@@ -5,26 +5,20 @@ Every other answer of his stands, verbatim and dated, in the decision block of t
 [decisions.md](../decisions.md). How answers are recorded from now on: [rules.md](rules.md#5--decisions-and-the-owners-answers).
 An entry whose result reaches the spec moves there and is deleted here.
 
-## 2026-12-10 · The nightlies are not attended, the charts stay on GitHub Pages, a public CI reads what is public
+## 2026-12-10 · The nightlies are not attended
 
 The owner: "Du musst bitte weiter an den offenen Punkten arbeiten. Wir müssen diese Abschließen. Ignoriere bitte die Nightlies."
 The nightlies are neither waited for nor worked on while the open items are finished; step 1 of
 [plans/format-readiness-plan.md](plans/format-readiness-plan.md) and the gate's G1 count the pushes alone
-([rules.md](rules.md#4--push-ci-release)).
-
-Asked where the three Helm charts should live, against his aim of 2026-11-29 to depend less on GitHub: "GitHub Pages bleibt"
-(recorded in [Q-HA-11](../spec/ha-and-helm.md#q-ha-11--publishing-location-of-images-and-chart); the chart plan is deleted).
-
-Asked H-1052 (a), "Soll der Job-Token einer öffentlichen CI (gitlab.com, github.com) noch alles lesen, was `internal` ist?", he
-chose "Nein, nur public + Mapping": the token of a public CI reads only what is `public` and what its mapping grants; a private CI's
-stays internal. P-PUB builds it ([plans/security-gaps-plan.md](plans/security-gaps-plan.md)); the answer moves to the spec block it
-decides when it lands.
+([rules.md](rules.md#4--push-ci-release)). His answers of the same day on the Helm charts and on H-1052 (a) stand in
+[Q-HA-11](../spec/ha-and-helm.md#q-ha-11--publishing-location-of-images-and-chart) and in
+[authorization.md](../spec/authorization.md).
 
 ## 2026-12-09 · The security gaps of 2026-12-01 are to be closed, and the open questions of his installation
 
 The owner: "Die "Sieben Sicherheitslücken vom 2026-12-01" können jetzt bearbeitet und geschlossen werden. Arbeite alles ab (außer
-die ausstehenden Formate) was wir vorher noch erledigen sollten." H-2513 to H-2519 are decided by the development agent and built
-([plans/security-gaps-plan.md](plans/security-gaps-plan.md)); everything open before the new formats is worked off.
+die ausstehenden Formate) was wir vorher noch erledigen sollten." H-2513 to H-2519 are decided by the development agent and built,
+H-1052 (a) by his answer of 2026-12-10; everything open before the new formats is worked off.
 
 His answers to the questions of section 4 of [open.md](open.md), each moving to the spec block it decides once built:
 
