@@ -1,6 +1,6 @@
 # Quader · What is open
 
-Only what is open, as of 2026-12-09. An item that is done is deleted in the commit that closes it, never moved to a "closed"
+Only what is open, as of 2026-12-10. An item that is done is deleted in the commit that closes it, never moved to a "closed"
 list ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). Gaps (`H-…`) live on their spec and security pages; an item here
 names one only when the plan tracks it as work. The open plans are in [plans/](plans/README.md).
 
@@ -24,51 +24,40 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 2 · Open work, not started
 
-- **NuGet metadata reindex** (in work; [R-NUGET-025](../spec/formats/nuget.md#r-nuget-025--metadata-reindex)): the re-parse of every
-  stored `.nupkg` is not built, and the reindex has no screen (API only; Debian's index state has the action).
-- **npm deploy without the npm client** (in work; [R-NPM-036](../spec/formats/npm.md#r-npm-036--deploy-a-tarball-without-the-npm-client)):
-  `PUT /files/…` with a `.tgz` and the deploy dialog; `/files/` answers 409 for npm today.
-- **Other paths for older data** (in work; the cleanup of 2026-12-09 removed the sort-key fill and `nuget-contents`, which only
-  older rows needed, and left these because none is clearly migration-only): Q-API-430's read fallback for versions without a stored
-  sort key (needs a NOT NULL step first: migrations 00116, 00123 and 00126 can leave NULL keys after a format's answer changes); the
-  vulnerability backfill of Q-VULN-67 (probably migration-only; open: a version row deleted while its cached item stays); the text
-  folds of `quader migrate` (Q-HA-511, they also serve new columns); the `describe` entries deb-contents, oci-describe, the Ansible
-  reindex and NuGet's symbol-index port; `dependents.Fill` and `runtimes.Fill` (used after a restore).
-- **Permission explainer, the rest** (in work; [R-UI-028](../spec/api-and-ui.md#r-ui-028--effective-permission-explainer)): the entry
-  point in a file's Details, the no-access state, the claim tester.
-- **Remote curation, the rest of T-24**: Debian's long descriptions and **Read the index**
+- **Remote curation, the rest of T-24** (in work): Debian's long descriptions and **Read the index**
   ([Q-CUR-62](../spec/remote-curation.md#q-cur-62--debian-searches-the-name-provides-and-the-short-description-the-long-descriptions-and-read-the-index-wait)),
   and the gauge `quader_remote_delivery_requests_open` (only a query exists).
-- **Debian vulnerability matching**: the development agent's deferral, not his choice
+- **Debian vulnerability matching** (in work): the development agent's deferral, not his choice
   ([Q-DEB-26](../spec/formats/debian.md#q-deb-26--no-exposure-rules-no-bastion-and-no-vulnerability-matching-for-the-format-in-this-phase)).
   Debian's advisories name source packages and releases; match a `.deb` by both.
-- **Debian upload dialog**: a `.deb` is uploaded only by `PUT upload/<file>?distribution=&component=`; the screens have upload
+- **Debian upload dialog** (in work, with the job progress line's unit word, which is printed untranslated): a `.deb` is uploaded only by `PUT upload/<file>?distribution=&component=`; the screens have upload
   dialogs for NuGet and Ansible only. Low priority.
-- **A disabled remote of a project has no control that deletes its cache**
+- **A disabled remote of a project has no control that deletes its cache** (in work)
   ([H-2899](../spec/api-and-ui.md#h-2899--a-disabled-remote-of-a-project-has-no-control-that-deletes-its-cache)): the endpoint serves it, only the
   registries of the admin area show the action.
-- **The platform matrix starts no pod** (in work): [R-HA-049](../spec/ha-and-helm.md#r-ha-049--platform-prerequisites-and-network-locality)
-  is partly built ([H-805](../spec/ha-and-helm.md#h-805--the-platform-matrix-installs-the-chart-and-starts-no-pod)); the smoke
-  subset of R-HA-052 on the `k8s-matrix` legs is missing. The beta's one exit criterion named as not met.
-- **Signature repairs' leftovers** (in work): a refreshed public Sigstore root raises the anchor epoch but computes no `log_entry_invalid`
-  verdict again; removing a block a check names fails on the foreign key and is retried; the lock order's freedom from deadlock is
-  reasoned, not shown against PostgreSQL.
+- **A refresh of the public Sigstore root and the gate** ([R-SIG-066](../spec/signatures.md#r-sig-066--a-trust-row-older-than-a-narrowing-the-gate-subtracts)):
+  a stored refresh now makes the invalid verdicts of `sigstore-public` and `npmjs` due again (Q-SIG-430), but does not set their
+  `narrowed_epoch`, although Q-SIG-135 counts any change of an anchor's material as a narrowing. Decide whether it should (fail closed
+  for public signatures until the recomputation, at every refresh) and record it.
+- **npm deploy, the rest** (in work; [R-NPM-036](../spec/formats/npm.md#r-npm-036--deploy-a-tarball-without-the-npm-client)): no test deploys
+  through a virtual repository (it should reach the deployment target by the dispatcher every write uses); **Upload package** does not
+  show the server's `npm-notice` (`latest` kept back, an acknowledged retry); a `/files/` PUT on a remote npm repository answers 405
+  with an `Allow` header that names no route for this deploy.
+- **A NuGet reindex is not seen while its section is closed** (in work; [R-UI-213](../spec/api-and-ui.md#r-ui-213--no-view-needs-a-reload)):
+  the repository settings read the reindex only while its disclosure is open, so nothing on the page says one runs when it is closed.
 
 ## 3 · Findings of tests and CI
 
-- **R-HA-057's bound missed in `e2e (npm-ha)`** (in work): in the nightly 48331244665 (`5df1cd1ed`) degraded cleared 16.1 s after Valkey
-  returned from its five-minute outage, against open_duration + health_check_interval + 5 s = 15 s; no kind leg ran beside it in the
-  fault window (15:30 to 15:35 UTC). Find whether the product or the measurement (the monitor reads `/readyz` about once a second)
-  takes the extra second, and fix that one.
+- **A lander's render walk picks screens by name** (in work): 48408451589 went red in UI layout part 3 because the landing's walk took
+  only the new screens of a changed component (the mocks are now typed, Q-ARCH-1108); 48451818771 (`de8625c42`) in parts 1 to 3,
+  three docs shots stale after text changes (`remote-downloads`, `explain-access`, `cleanup-tab`). Derive the gate's screens and docs
+  shots from the change.
+- **The first nightly `k8s-matrix` with the smoke subset** (R-HA-052): a leg took 4 min 38 s to 7 min 59 s locally; the estimate
+  for a hosted runner is 6 to 7 minutes a leg, about 22 runner minutes more a night. Write down the first nightly's minutes.
 
-- **Render mocks are untyped, and a lander's walk picks screens by name** (in work): R-CI-024 made `claimGroups` part of every
-  claim tester answer; the render mock in `web/e2e/renders/server-texts.ts` lacked it, no type check saw it, and the landing's render
-  walk took only the new screens, so 48408451589 went red in UI layout part 3 (fixed in the next push). Type the mocks by the API's
-  generated types, and let a walk take every screen of a changed component.
-
-- **`TestValkeyClientFollowsASentinelFailover` flakes**: red twice (a landing gate; run 47547099617 on 2026-12-05), each time the
+- **`TestValkeyClientFollowsASentinelFailover` flakes** (in work): red twice (a landing gate; run 47547099617 on 2026-12-05), each time the
   old primary not back as a replica within 60 s; green alone and on the next run. Not chased.
-- **Timing assertions that fail only under host load**: `mirror-status.spec.ts` ("expected 2 to be greater than 2"),
+- **Timing assertions that fail only under host load** (in work): `mirror-status.spec.ts` ("expected 2 to be greater than 2"),
   `search-field.spec.ts` (3993 ms against ≥ 3995), `bastions.spec.ts` (R-BAS-075). Make them wait for the state they stand for.
   If R-BAS-140's test fails again with "not within 10s", the 10 s guard of `eventually` in `internal/bastion/downloads` ran out
   under load: raise it to 30 s.

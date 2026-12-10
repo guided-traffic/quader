@@ -1,6 +1,6 @@
 # Format readiness · the work before the next formats, and its gate
 
-> **State (2026-12-10, 00:20):** open. Done: step 0 (this machine reached the pins only at 15:15, below), step 2 (Q-ARCH-1083,
+> **State (2026-12-10, 03:00):** open. Done: step 0 (this machine reached the pins only at 15:15, below), step 2 (Q-ARCH-1083,
 > Q-ARCH-1084), step 3 (the kit move, packages 3.1 to 3.13: the seconds each saved are in [test-cost.md](../../developer/test-cost.md)
 > sections 8 to 22, a new format no longer adds its download-ahead, ownership, rule and refusal cases), step 4 (48324172976 ran the
 > journeys in the format legs, green), step 5 (5.1: every format's leg calls one workflow `e2e-leg.yml` and the test upstreams share
@@ -9,12 +9,16 @@
 > does not import, and image scanning that is off, are not covered in the report and at the gate alike, Q-VULN-344). Open: step 1's
 > proof, three green pushes in a row and two green nightlies in a row. The count started again with the push that carries the claim
 > tester's render mock (48408451589, v0.240.0, was red in UI layout part 3: the mock lacked `claimGroups`, which R-CI-024 made part of
-> every answer, a cause in the repository); 48421914305 (v0.241.0) is its first green push. The nightly 48331244665 (`5df1cd1ed`) was
+> every answer, a cause in the repository); 48421914305 (v0.241.0) is its first green push, 48451818771 (`de8625c42`, v0.242.0) was red
+> in UI layout parts 1 to 3 (three docs shots stale after text changes, a cause in the repository), so the count starts again with
+> the push that brings the fresh shots. The nightly 48331244665 (`5df1cd1ed`) was
 > red in two legs: `e2e (drain-load-e)` (R-HA-059: p99 7.0 s from the first eviction, more than twice the warm-up's 556 ms) ran
 > beside four kind legs of Test and Release, the host's CPU pressure at 86.9 % at 19:32:30 inside the drain window, a cause outside
 > the repository ([e2e.md](../../developer/e2e.md#reading-a-stall)); `e2e (npm-ha)` (R-HA-057: degraded cleared 16.1 s after Valkey
-> returned, bound 15 s) had no kind leg beside it in the fault window, a cause in the repository, open in
-> [open.md](../open.md#3--findings-of-tests-and-ci). 6.1 (W99-S) is built and lands alone after the landings in flight. New formats start only
+> returned, bound 15 s) had no kind leg beside it in the fault window, a cause in the repository: the readiness check now runs when
+> the Valkey client recovers, and the test reads both ends from the processes' own lines (R-HA-057, landed 2026-12-10); the next
+> nightly shows it. 6.1 (W99-S) is built and in work again: its rewrite tool meets code landed since (36 hand edits, an import
+> cycle through `httpserver/caller`), so it is applied anew on the current base and then lands alone. New formats start only
 > when [the gate](#the-gate) holds, item by item (the owner, 2026-12-08: "Wir verschieben die neuen Formate definitiv wenn die
 > vorgelagerten Arbeite nicht korrekt aufgearbeitet sind." — [rules.md](../rules.md#7--pace-nights-and-plan-upkeep)). A step that
 > lands is deleted here in the same commit, as in [open.md](../open.md).

@@ -166,10 +166,10 @@ parallel.
 
 ### M6 · npm and NuGet completion
 - 🟡 `npm login` (web and legacy flows), `npm search`, deprecate, single-version documents — open: `npm search` (R-NPM-037)
-- 🟡 npm audit forwarding to the upstream as an opt-in (Quader answers audits from its own advisory data from beta phase 6), external dependency rewrite, metadata recalculation, upload without the npm client — open: R-NPM-034, R-NPM-035, R-NPM-036
+- 🟡 npm audit forwarding to the upstream as an opt-in (Quader answers audits from its own advisory data from beta phase 6), external dependency rewrite, metadata recalculation, upload without the npm client — open: R-NPM-034, R-NPM-035
 - 🟢 Further upstream registries with their own credentials
 - 🟢 NuGet autocomplete, symbol server and symbol proxy
-- 🟡 NuGet vulnerability information passed through from the upstream and in registrations (Quader's own `VulnerabilityInfo` ships in beta phase 6), embedded icon, license and README, metadata reindex — open: R-NUGET-023's `upstream` mode, R-VULN-032, R-NUGET-025's re-parse
+- 🟡 NuGet vulnerability information passed through from the upstream and in registrations (Quader's own `VulnerabilityInfo` ships in beta phase 6), embedded icon, license and README, metadata reindex — open: R-NUGET-023's `upstream` mode, R-VULN-032
 - ⚪ Revisit pnpm 11 and 12 unpublishing through a virtual repository (Q-NPM-49 point 5): whether a write through a virtual repository may accept the merge's _rev for packages only the deployment target holds
 - 🟡 Integration and e2e tests extended for every addition — for what is built
 

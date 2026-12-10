@@ -1,13 +1,13 @@
 # FULL.md block C (M6–M12) against origin/main · 2026-12-06
 
-> **State (2026-12-08):** a snapshot of 2026-12-06, kept as the reference for the global features the owner set aside "not to be
+> **State (2026-12-10):** a snapshot of 2026-12-06, kept as the reference for the global features the owner set aside "not to be
 > forgotten" (the former `promt.md`, the entry "Block C of FULL.md audited against main"). Built since, so their rows are history:
 > the ranked ten (file search, restore onto existing blob stores, the permission explainer, the Valkey endpoint mode, properties and
 > property sets, delegated policy management, checksum files, SCIM, the device-grant login), the eight of the same day (#68, #79,
 > #32, #113, #25, #43, #111, #99 A and B), time-limited dismissals, npm login through the browser, NuGet autocomplete and symbols,
-> R-CI-023 with its screens; the unused repository caps (R-STOR-044) were removed. **Still open:** webhooks, configuration as code,
+> R-CI-023 with its screens, R-CI-024's grant kinds, NuGet's re-parse of every stored package (R-NUGET-025); the unused repository caps (R-STOR-044) were removed. **Still open:** webhooks, configuration as code,
 > build metadata, notifications and the e-mail invitation, the trash can, copy and move, curation policies and further risk facts,
-> a separate content origin, GitLab subgroup IDs, R-CI-024's grant kinds, the format-specific rest of M6 and the section "Open
+> a separate content origin, GitLab subgroup IDs, the format-specific rest of M6 and the section "Open
 > global product features block C does not list". Each is re-checked on `main` before it is planned. Paths under `.dev/` name
 > working files that are not in the repository.
 
