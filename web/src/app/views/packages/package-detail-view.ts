@@ -53,6 +53,7 @@ import { StatusBadgeMenu } from './status-badge-menu';
 import { BadgeHolder } from './status-badges';
 import { versionCommandReads } from './version-command';
 import { PACKAGE_OWNERS_ACT, PackageOwnersActInputs } from '../acts';
+import { NoAccess, isNoAccess } from '../../shared/no-access';
 
 /**
  * A package's page is its versions (R-UI-007, R-UI-110, the owner's walk of 2026-11-18): the name, the format and the
@@ -94,6 +95,7 @@ const MARKS_EVERY = 5;
     Disclosure,
     DataTable,
     ErrorNotice,
+    NoAccess,
     FormatIconView,
     PackageReadmeView,
     GradeLabel,
@@ -120,6 +122,12 @@ export class PackageDetailView {
    * time of a last download, Q-BAS-358): no column Last download, no count, no "never" (Q-UI-1449).
    */
   readonly downloads = input(true);
+  /**
+   * Whether a refused read of the package (404, 403) shows the no-access state of a signed-in reader (R-UI-003, Q-UI-1812); false where
+   * the application has no sign-in (the Bastion's), which keeps the failure's notice.
+   */
+  readonly noAccessState = input(false);
+  protected readonly noAccess = (f: Parameters<typeof isNoAccess>[0]): boolean => this.noAccessState() && isNoAccess(f);
   /** The format's name in the header, never its key (R-UI-006): **OCI (Docker)**, not `oci`. */
   protected readonly formatName = formatName(() => this.format());
   readonly name = input.required<string>();

@@ -932,3 +932,79 @@ describe('Repository content page', () => {
     }
   });
 });
+
+describe('The no-access state and the entries into Explain access (R-UI-003, R-UI-028)', () => {
+  const GENERIC: RepoDoc = { key: 'files', project: 'web', class: 'local', format: 'generic' };
+  const query = (a: Element | null): Record<string, string> => Object.fromEntries(new URL(a!.getAttribute('href')!, 'https://x').searchParams);
+
+  it('R-UI-003 a repository that answers 404 says it does not exist or may not be read, never which; an administrator may explain their own account, a reader is offered nothing', async () => {
+    const admin = await renderScreen(RepositoryContent, { inputs: { project: 'web', key: 'secret' } });
+    await settle(admin.fixture);
+    const state = admin.root.querySelector('[data-testid="no-access"]')!;
+    expect(text(state.querySelector('h1')!)).toBe('Not found, or no access');
+    expect(text(state)).toContain('This repository does not exist, or you may not read it.');
+    expect(text(state)).toContain('Quader answers both the same way');
+    expect(admin.root.querySelector('quader-error-notice')).toBeNull();
+    expect(query(state.querySelector('[data-testid="no-access-explain"]'))).toEqual({ principal: 'user:alice', repository: 'web/secret', action: 'read' });
+    await expectAccessible(admin.root);
+
+    const reader = await renderScreen(RepositoryContent, { inputs: { project: 'web', key: 'secret' }, capabilities: [] });
+    await settle(reader.fixture);
+    expect(reader.root.querySelector('[data-testid="no-access"]')).not.toBeNull();
+    expect(reader.root.querySelector('[data-testid="no-access-explain"]')).toBeNull();
+  });
+
+  it('R-UI-003 a 403, whose answer said the repository exists, says No access; a path that answers 404 names the file or folder and its explanation the path', async () => {
+    const refused = await renderScreen(RepositoryContent, {
+      inputs: { project: 'web', key: 'secret' },
+      setup: (get) => {
+        (get(RepositoriesApi) as FakeRepositoriesApi).get = async () => {
+          throw new ApiError(403, { code: 'forbidden', detail: 'read is required.' }, 'req-7');
+        };
+      },
+    });
+    await settle(refused.fixture);
+    const state = refused.root.querySelector('[data-testid="no-access"]')!;
+    expect(text(state.querySelector('h1')!)).toBe('No access');
+    expect(text(state)).toContain('You may not read this repository.');
+    expect(text(state)).not.toContain('Quader answers both the same way');
+    expect(text(state)).toContain('req-7');
+
+    const path = await open(GENERIC, undefined, undefined, { filePath: 'releases/app.zip' });
+    const item = path.root.querySelector('[data-testid="no-access"]')!;
+    expect(text(item.querySelector('h2')!)).toBe('Not found, or no access');
+    expect(text(item)).toContain('This file or folder does not exist, or you may not read it.');
+    expect(query(item.querySelector('[data-testid="no-access-explain"]'))).toEqual({
+      principal: 'user:alice',
+      repository: 'web/files',
+      action: 'read',
+      path: 'releases/app.zip',
+    });
+  });
+
+  it('R-UI-028 the Details of a file offer Explain access asked about its repository and path to a reader who may explain, and to no one else', async () => {
+    const at = async (capabilities?: readonly string[]) => {
+      const r = await renderScreen(RepositoryContent, {
+        inputs: { project: 'web', key: 'files', filePath: 'releases/app.zip' },
+        capabilities,
+        setup: (get) => {
+          const catalog = get(RepositoriesApi) as FakeRepositoriesApi;
+          catalog.repositories = [...catalog.repositories, GENERIC as never];
+          catalog.formatsResult = [GENERIC_FORMAT];
+          (get(FilesApi) as FakeFilesApi).tree.set('web/files', [
+            { path: 'releases', kind: 'folder' },
+            { path: 'releases/app.zip', kind: 'file', size: 2048 },
+          ]);
+        },
+      });
+      await settle(r.fixture);
+      return r;
+    };
+    const admin = await at();
+    const explain = admin.root.querySelector('quader-disclosure.details [data-testid="file-explain"]');
+    expect(query(explain)).toEqual({ repository: 'web/files', path: 'releases/app.zip', action: 'read' });
+    const reader = await at(['repositories:read-config']);
+    expect(reader.root.querySelector('quader-repository-file')).not.toBeNull();
+    expect(reader.root.querySelector('[data-testid="file-explain"]')).toBeNull();
+  });
+});

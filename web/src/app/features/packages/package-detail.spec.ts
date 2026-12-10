@@ -316,9 +316,14 @@ describe('The package page: its versions (R-UI-110)', () => {
     expect(headers(read)).toEqual(['Tag', 'Fetched', 'Last download', 'Actions']);
   });
 
-  it('R-UI-007 an unknown package shows the not-found error', async () => {
+  it('R-UI-007 R-UI-003 an unknown package shows the no-access state, which never says whether it exists, and offers no explanation', async () => {
     const r = await open({}, undefined, 'no-such-package');
-    expect(text(r.root)).toContain('does not exist');
+    const state = r.root.querySelector('[data-testid="no-access"]')!;
+    expect(text(state.querySelector('h2')!)).toBe('Not found, or no access');
+    expect(text(state)).toContain('This package does not exist in this project, or you may not read it.');
+    // A package's page names no repository the explainer could be asked about (Q-UI-1813).
+    expect(state.querySelector('[data-testid="no-access-explain"]')).toBeNull();
+    expect(r.root.querySelector('quader-error-notice')).toBeNull();
     await expectAccessible(r.root);
   });
 

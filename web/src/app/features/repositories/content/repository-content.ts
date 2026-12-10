@@ -29,6 +29,8 @@ import { CLAMAV_FORMAT } from '../../../views/packages/clamav-definitions';
 import { ClamavDatabases } from '../../../views/repositories/clamav-databases';
 import { Confirm } from '../../../shared/confirm-dialog';
 import { ErrorNotice } from '../../../shared/error-notice';
+import { NoAccess, isNoAccess } from '../../../shared/no-access';
+import { ownExplainLink } from '../../permissions/explain-entry';
 import { JobProgress } from '../../../shared/job-progress';
 import { asApiError, failureOf, valueOf } from '../../../shared/paged-resource';
 import { PageHeader } from '../../../shared/ui/page-header';
@@ -89,6 +91,7 @@ export const TYPE_TO_CONFIRM_ABOVE = 100;
     CdkMenuTrigger,
     RouterLink,
     ErrorNotice,
+    NoAccess,
     AddressField,
     JobProgress,
     PageHeader,
@@ -392,6 +395,15 @@ export class RepositoryContent {
   });
   protected readonly item = computed(() => valueOf(this.itemRead) ?? null);
   protected readonly itemFailure = failureOf(this.itemRead);
+  /** A refused read of the repository or of its path shows the no-access state, not a failure (R-UI-003, Q-UI-1812). */
+  protected readonly noAccess = isNoAccess;
+  /**
+   * The no-access state's entry into **Explain access** for a reader who may explain (Q-UI-1813): the reader's own account asked to read
+   * the repository, or the path the page names.
+   */
+  protected readonly explainOwn = computed(() =>
+    ownExplainLink(this.session, { repository: this.ref(), action: 'read', ...(this.path() ? { path: this.path() } : {}) }),
+  );
   /** What the page shows below the header: the packages, a folder, a file, or nothing yet. */
   protected readonly view = computed<'items' | 'folder' | 'file' | 'loading' | 'downloads' | 'upstream' | 'details' | 'cleanup'>(() => {
     if (this.tab() === 'cleanup') return 'cleanup';

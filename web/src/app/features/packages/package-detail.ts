@@ -1,6 +1,7 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { PackageSummary } from '../../api/packages-api';
 import { Breadcrumbs } from '../../core/breadcrumbs';
+import { SessionStore } from '../../core/session-store';
 import { PackageDetailView } from '../../views/packages/package-detail-view';
 import { cleanupKeepAct, packageOwnersAct } from './package-acts';
 import { PackageMemory } from './package-memory';
@@ -22,6 +23,7 @@ import { PackageMemory } from './package-memory';
       [name]="name()"
       [q]="q()"
       [sort]="sort()"
+      [noAccessState]="signedIn()"
       (packageOpened)="opened($event)"
     />
   `,
@@ -29,6 +31,9 @@ import { PackageMemory } from './package-memory';
 export class PackageDetail {
   private readonly memory = inject(PackageMemory);
   private readonly breadcrumbs = inject(Breadcrumbs);
+  /** A signed-in reader whose read of the package is refused sees the no-access state (R-UI-003, Q-UI-1812). */
+  private readonly session = inject(SessionStore);
+  protected readonly signedIn = computed(() => this.session.authenticated());
 
   /** Route parameters: the project of `/projects/:project/packages`, then the matcher's, bound by component input binding. */
   readonly project = input.required<string>();

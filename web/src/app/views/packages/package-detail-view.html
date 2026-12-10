@@ -31,7 +31,11 @@
 </quader-page-header>
 
 @if (loadFailure(); as f) {
-  <quader-error-notice [error]="f" (retry)="loadFailure.retry()" />
+  @if (noAccess(f)) {
+    <quader-no-access [error]="f" subject="package" (retry)="loadFailure.retry()" />
+  } @else {
+    <quader-error-notice [error]="f" (retry)="loadFailure.retry()" />
+  }
 } @else if (!pkg() || versions.isLoading()) {
   <quader-loading size="page" i18n="@@pkg.loading.package">Loading the package.</quader-loading>
 } @else if (pkg(); as p) {

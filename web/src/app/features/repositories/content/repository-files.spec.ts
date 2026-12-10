@@ -388,9 +388,10 @@ describe('The files of a repository', () => {
     expect(text(tarball.root.querySelector('.file-actions')!)).toContain('Delete');
   });
 
-  it('R-UI-010 an unknown path shows the not-found error', async () => {
+  it('R-UI-010 R-UI-003 an unknown path shows the no-access state, which never says whether it exists', async () => {
     const { root } = await open('generic-local', 'no/such/file.txt');
-    expect(root.querySelector('quader-error-notice')).not.toBeNull();
+    expect(text(root.querySelector('[data-testid="no-access"] h2')!)).toBe('Not found, or no access');
+    expect(root.querySelector('quader-error-notice')).toBeNull();
     await expectAccessible(root);
   });
 

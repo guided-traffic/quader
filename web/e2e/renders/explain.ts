@@ -234,3 +234,88 @@ const refused: Schema<'PermissionExplanation'> = {
   ],
   epoch: 1842,
 };
+
+/** The explainer asked about a repository alone (Q-UI-1815): the page opens on who has access to it. */
+export const holdersPath = question({ repository, action: 'read' });
+
+/** Who has access to the repository, each row with **Explain**, as the explainer lists it while no one is named. */
+export async function* holdersListed(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main [data-testid="access-holders"]')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  yield '';
+}
+
+/** A repository key no seed creates: its page answers 404 to everyone, as a hidden one does (R-AUTHZ-016). */
+export const noAccessKey = 'release-candidates-of-the-payments-team';
+
+/** The page of a repository a reader may not read: the `404` as it opens, then a `403`, which the browser answers (Q-UI-1812). */
+export async function* noAccessStates(page: Page): AsyncGenerator<string> {
+  await expect(page.locator('main [data-testid="no-access"]')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  yield '';
+  await page.route(
+    (url) => url.pathname === `/api/v1/projects/${mainProject}/repositories/${noAccessKey}`,
+    (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ type: 'about:blank', title: 'Forbidden', status: 403, code: 'forbidden', requestId: '01JEC4M2Q8ZK7T5W3N6R1V9B0D' }),
+      }),
+  );
+  await page.reload();
+  await expect(page.locator('main [data-testid="no-access"] .mark')).toHaveText('lock');
+  await page.locator('main quader-technical-details button').first().click();
+  yield 'forbidden';
+}
+
+/** A file's Details opened at its section **Access** (Q-UI-1814). */
+export async function* fileAccess(page: Page): AsyncGenerator<string> {
+  const toggle = page.locator('main quader-disclosure.details > .disclosure').getByRole('button', { name: 'Details', exact: true });
+  await toggle.click();
+  const explain = page.locator('main [data-testid="file-explain"]');
+  await expect(explain).toBeVisible();
+  await explain.scrollIntoViewIfNeeded();
+  yield 'access';
+}
+
+/**
+ * The claim tester's answer with the main project's templated mapping matched (Q-UI-1816): **Explain access** in the head of the mapping,
+ * which asks the explainer about the mapping and the repository of its grant. The dry run's answer is the browser's.
+ */
+export async function* testerExplain(page: Page): AsyncGenerator<string> {
+  const evaluate = `**/api/v1/ci/issuers/${ciIssuer}/evaluate*`;
+  await page.route(evaluate, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        trace: [
+          {
+            tier: `project:${mainProject}`,
+            mapping: templatedMapping,
+            matched: true,
+            contributes: true,
+            leaves: [
+              { pointer: '/match/all/0', claim: 'project_id', operator: 'equals', expected: [ciProject.id], actual: [ciProject.id], absent: false, passed: true },
+              { pointer: '/match/all/1', claim: 'ref_protected', operator: 'equals', expected: ['true'], actual: ['true'], absent: false, passed: true },
+            ],
+          },
+        ],
+        selected: [templatedMapping],
+        grants: { policies: [], groups: [], inline: [{ repositories: [namesReserved.repo], packages: { include: ['@acme/*'] }, actions: ['read', 'deploy'] }] },
+        scope: 'read deploy',
+        ttlSeconds: 900,
+        warnings: [],
+        claimGroups: [],
+      }),
+    }),
+  );
+  await page.locator('main .row-actions button.btn-default').click();
+  await expect(page.locator('main #ci-t-claims')).not.toHaveValue('');
+  await page.locator('main .row-actions button.btn-confirm').click();
+  const explain = page.locator('main [data-testid="ci-test-explain"]');
+  await expect(explain).toBeVisible();
+  await explain.scrollIntoViewIfNeeded();
+  yield 'explain';
+  await page.unroute(evaluate);
+}

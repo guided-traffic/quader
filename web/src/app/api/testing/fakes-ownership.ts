@@ -89,7 +89,9 @@ export class FakeOwnershipApi extends OwnershipApi {
   }
 
   static target(repository: string, target: EffectiveTarget): string {
-    return 'namespace' in target ? `${repository}|namespace:${target.namespace}` : `${repository}|package:${target.package}`;
+    if ('namespace' in target) return `${repository}|namespace:${target.namespace}`;
+    if ('package' in target) return `${repository}|package:${target.package}`;
+    return 'path' in target ? `${repository}|path:${target.path}` : repository;
   }
 
   override async owners(repository: string, name: string): Promise<PackageOwners> {

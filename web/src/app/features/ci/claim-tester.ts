@@ -1,5 +1,9 @@
 import { Component, DestroyRef, LOCALE_ID, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { CiApi, CiClaimGroupOutcome, CiEvaluateResult, CiIssuerChoice, CiLeafResult, CiMapping, CiProfile } from '../../api/ci-api';
+import { SessionStore } from '../../core/session-store';
+import { mayExplain } from '../permissions/explain-entry';
+import { explainRoute } from '../permissions/explanation-words';
 import { ApiError } from '../../api/problem';
 import { formatDuration } from '../../shared/access/duration';
 import { SelectField, SelectOption } from '../../shared/access/fields';
@@ -14,6 +18,35 @@ import { Busy } from '../../shared/ui/busy';
 import { DataTable, TableColumn } from '../../shared/ui/data-table';
 
 const pretty = (v: unknown): string => JSON.stringify(v, null, 2);
+
+/** One candidate of a dry run's trace, as the entry into the explainer needs it. */
+type TraceEntry = CiEvaluateResult['trace'][number];
+
+/**
+ * The principal reference of a mapping of the trace (R-CI-009, Q-AUTHZ-214): `ci:<issuer>/<name>` in the system and the every-job tier,
+ * `ci:<issuer>/<project>/<name>` in a project's, `ci:<issuer>/delegation:<id>/<name>` in a delegation's.
+ */
+export function mappingRef(issuer: string, entry: Pick<TraceEntry, 'tier' | 'mapping'>): string {
+  const segment = entry.tier.startsWith('project:') ? entry.tier.slice('project:'.length) : entry.tier.startsWith('delegation:') ? entry.tier : '';
+  return `ci:${issuer}/${segment ? `${segment}/` : ''}${entry.mapping}`;
+}
+
+/**
+ * The repository the explainer is first asked about for a dry run (Q-UI-1816): the first literal repository of the resulting inline
+ * grants, a project tier's bare key with its project; null where every selector is a pattern or a class, which the reader names there.
+ */
+export function explainRepositoryOf(result: Pick<CiEvaluateResult, 'grants'>, tier: string): string | null {
+  const project = tier.startsWith('project:') ? tier.slice('project:'.length) : null;
+  for (const g of result.grants?.inline ?? []) {
+    for (const sel of g.repositories) {
+      if (sel.startsWith('@') || /[*?[\]{}]/.test(sel)) continue;
+      const parts = sel.split('/');
+      if (parts.length === 2 && parts[0] && parts[1]) return sel;
+      if (parts.length === 1 && project) return `${project}/${sel}`;
+    }
+  }
+  return null;
+}
 
 /** One top-level claim in the form view: the value keeps the JSON type it had; `text` is what the field shows. */
 interface ClaimRow {
@@ -81,7 +114,7 @@ export function ciFailureText(failure: string): string {
  */
 @Component({
   selector: 'quader-ci-claim-tester',
-  imports: [Busy, DataTable, PageHeader, ErrorNotice, CiWarnings, SelectField, TechnicalDetails],
+  imports: [Busy, DataTable, PageHeader, ErrorNotice, CiWarnings, RouterLink, SelectField, TechnicalDetails],
   template: `
     <quader-page-header heading="Claim tester" i18n-heading="@@ci.test.heading" />
     <p class="subject dot-separated" translate="no">
@@ -207,6 +240,12 @@ export function ciFailureText(failure: string): string {
               }
               @if (entry.mapping === mapping()) {
                 <span class="badge" i18n="@@ci.test.selected-mapping">The mapping you came from</span>
+              }
+              @if (explainOf(r, entry); as e) {
+                <!-- What the mapping's grants give, in the explainer (Q-UI-1816): the mapping as principal, not the token of the dry run. -->
+                <a class="btn btn-default btn-sm explain" [routerLink]="e.commands" [queryParams]="e.queryParams" data-testid="ci-test-explain" i18n="@@explain.access"
+                  >Explain access</a
+                >
               }
             </p>
             <!-- The failed condition stands in the table below; the selection's English sentence for it is a technical detail. -->
@@ -390,6 +429,9 @@ export function ciFailureText(failure: string): string {
       align-items: center;
       margin: 0;
     }
+    .candidate-head .explain {
+      margin-inline-start: auto;
+    }
     tr.failed th,
     tr.failed td {
       background: color-mix(in srgb, var(--quader-status-bad) 8%, transparent);
@@ -418,6 +460,7 @@ export class ClaimTester {
 
   private readonly api = inject(CiApi);
   private readonly locale = inject(LOCALE_ID);
+  private readonly session = inject(SessionStore);
 
   protected readonly issuerChoice = signal('');
   protected readonly issuerName = computed(() => this.issuer() || this.issuerChoice());
@@ -630,6 +673,21 @@ export class ClaimTester {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /**
+   * **Explain access** of a matched mapping that contributes (R-UI-036, Q-UI-1816): the explainer with the mapping as principal, its grants
+   * as stored and a template's grant conditional, first asked about a repository of the resulting grants. The token of the dry run does not
+   * exist and the explainer takes no claims, so what only a job's claims give (the claim's groups, the service accounts, the triggering
+   * user's bound) is not explained there. Offered to a reader who may explain (`policies:read` and `identities:read`, Q-AUTHZ-401).
+   */
+  protected explainOf(r: CiEvaluateResult, entry: TraceEntry): ReturnType<typeof explainRoute> | null {
+    if (!entry.matched || !entry.contributes || !this.issuerName() || !mayExplain(this.session)) return null;
+    return explainRoute({
+      principal: mappingRef(this.issuerName(), entry),
+      repository: explainRepositoryOf(r, entry.tier) ?? undefined,
+      action: 'read',
+    });
   }
 
   protected grantLines = summarizeGrants;

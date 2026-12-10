@@ -11,7 +11,7 @@ import { Notifier } from '../../core/notifier';
 import { RepositoriesApi } from '../../api/repositories-api';
 import { FakeRepositoriesApi } from '../../api/testing/fakes-catalog';
 import { storedText, buttonByText, choosePrincipal, expectAccessible, holdCalls, holdPages, renderScreen, settle, sleep, text, type, typeInto } from '../../testing/screen';
-import { ClaimTester } from './claim-tester';
+import { ClaimTester, explainRepositoryOf, mappingRef } from './claim-tester';
 import { MappingEditor } from './mapping-editor';
 import { ProjectCi } from './project-ci';
 import { projectEntries } from '../../core/navigation';
@@ -1027,5 +1027,50 @@ describe('The project sidebar links to the CI identity (R-UI-035, R-UI-002)', ()
     expect(offered(auditor.get)).toBe(true);
     const other = await renderScreen(ProjectCi, { inputs: { project: 'web' }, capabilities: ['projects:read'] });
     expect(offered(other.get)).toBe(false);
+  });
+});
+
+describe('The claim tester leads into Explain access (R-UI-036, R-UI-028)', () => {
+  const claims = { namespace_id: '4711', ref_protected: true, ref: 'main' };
+
+  it('R-UI-036 a matched mapping offers Explain access with the mapping as principal and a repository of its grants, to a reader who may explain only', async () => {
+    const evaluated = async (capabilities?: readonly string[]) => {
+      const r = await renderScreen(ClaimTester, {
+        inputs: { issuer: 'gitlab-com' },
+        capabilities,
+        setup: (get) => {
+          const fake = ci(get);
+          const m = sampleMapping();
+          fake.mappings = [{ ...m, grants: { ...m.grants, inline: [{ ...m.grants.inline![0]!, repositories: ['web/npm-*', 'web/npm-internal'] }] } }];
+        },
+      });
+      type(r.root.querySelector('#ci-t-claims') as HTMLTextAreaElement, JSON.stringify(claims));
+      buttonByText(r.root, 'Evaluate').click();
+      await sleep(r.fixture, 100);
+      return r;
+    };
+    const admin = await evaluated();
+    const link = admin.root.querySelector<HTMLAnchorElement>('[data-testid="ci-test-explain"]')!;
+    expect(Object.fromEntries(new URL(link.href).searchParams)).toEqual({
+      principal: 'ci:gitlab-com/team-a-release',
+      repository: 'web/npm-internal',
+      action: 'read',
+    });
+    await expectAccessible(admin.root);
+    // A holder of ci:read alone may not name a principal in the explainer (Q-AUTHZ-401).
+    const operator = await evaluated(['ci:read', 'ci:write']);
+    expect(operator.root.querySelector('.candidate')).not.toBeNull();
+    expect(operator.root.querySelector('[data-testid="ci-test-explain"]')).toBeNull();
+  });
+
+  it('R-UI-036 the reference names the tier of the mapping, and a project tier names its bare key with the project', () => {
+    expect(mappingRef('gitlab-com', { tier: 'system', mapping: 'release' })).toBe('ci:gitlab-com/release');
+    expect(mappingRef('gitlab-com', { tier: 'project:web', mapping: 'tags' })).toBe('ci:gitlab-com/web/tags');
+    expect(mappingRef('gitlab-com', { tier: 'delegation:d-1', mapping: 'tags' })).toBe('ci:gitlab-com/delegation:d-1/tags');
+    const grants = (repositories: string[]) => ({ grants: { inline: [{ repositories, packages: { include: ['*'] }, actions: ['read' as const] }] } });
+    expect(explainRepositoryOf(grants(['@any-local:npm', 'npm-internal']), 'project:web')).toBe('web/npm-internal');
+    expect(explainRepositoryOf(grants(['npm-internal']), 'system')).toBeNull();
+    expect(explainRepositoryOf(grants(['*/npm-remote']), 'system')).toBeNull();
+    expect(explainRepositoryOf({}, 'system')).toBeNull();
   });
 });

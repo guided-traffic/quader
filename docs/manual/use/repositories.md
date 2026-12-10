@@ -54,7 +54,8 @@ answers `404`.
 ## What you see
 
 Quader shows only what you may read: any other repository is listed nowhere and answers `404`, or `403` where an administrator chose not
-to hide it.
+to hide it. Its page then reads **Not found, or no access** for a `404`, which never says which, or **No access** for a `403`. It
+shows the repository by itself once you may read it.
 
 | What you hold | What you see and do |
 |---|---|

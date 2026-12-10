@@ -1,6 +1,8 @@
 import { Component, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ExplainApi, PermissionExplanation } from '../../api/explain-api';
+import { OwnershipApi } from '../../api/ownership-api';
+import { FakeOwnershipApi, effective, holder } from '../../api/testing/fakes-ownership';
 import { ApiError } from '../../api/problem';
 import { FakeExplainApi, explainStep, sampleExplanation } from '../../api/testing/fakes-explain';
 import { Notifier } from '../../core/notifier';
@@ -167,6 +169,47 @@ describe('Explain access in the admin area (R-UI-028)', () => {
     await settle(r.fixture);
     expect(text(r.root)).toContain('Choose who to explain.');
     expect(fake.asked).toEqual([]);
+  });
+
+  it('R-UI-028 a repository without anyone to explain lists who holds which permission there, each row explaining that principal; an answer folds the list', async () => {
+    const r = await renderScreen(ExplainPage, {
+      setup: async (get) => {
+        const own = get(OwnershipApi) as FakeOwnershipApi;
+        own.reads.set(
+          'web/files|path:releases/app.zip',
+          effective('web/files', [
+            holder('user:lea', { actions: ['read', 'manage', 'deploy'], sources: [{ kind: 'role', project: 'web', role: 'maintainer' }] }),
+            holder('group:team-web', { actions: ['read'], sources: [{ kind: 'policy', name: 'web-readers' }] }),
+          ], { format: 'generic', visibility: 'internal' }),
+        );
+        await get(Router).navigateByUrl('/admin/permissions/explain?repository=web/files&path=releases/app.zip&action=read');
+      },
+    });
+    await sleep(r.fixture);
+    const own = r.get(OwnershipApi) as FakeOwnershipApi;
+    expect((r.get(ExplainApi) as FakeExplainApi).asked).toEqual([]);
+    expect(own.effectiveReads).toEqual(['web/files|path:releases/app.zip']);
+    const section = r.root.querySelector('[data-testid="holders-section"]')!;
+    expect(section.querySelector('button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('true');
+    expect(text(section.querySelector('[data-testid="holders-level"]')!)).toContain('every signed-in internal user reads it');
+    const rows = [...section.querySelectorAll('tbody tr')];
+    expect(rows.map((tr) => text(tr.querySelector('td.granted')!))).toEqual(['read, deploy, manage', 'read']);
+    expect(text(rows[1]!)).toContain('Policy web-readers');
+    const explain = rows[0]!.querySelector<HTMLAnchorElement>('[data-testid="holder-explain"]')!;
+    expect(explain.getAttribute('aria-label')).toBe('Explain the access of lea');
+    expect(Object.fromEntries(new URL(explain.href).searchParams)).toEqual({
+      principal: 'user:lea',
+      repository: 'web/files',
+      path: 'releases/app.zip',
+      action: 'read',
+    });
+    await expectAccessible(r.root);
+
+    // The row's Explain asks: the answer stands first, the list is a closed detail below it.
+    await r.get(Router).navigateByUrl(explain.getAttribute('href')!);
+    await sleep(r.fixture);
+    expect((r.get(ExplainApi) as FakeExplainApi).asked.at(-1)).toEqual({ principal: 'user:lea', repository: 'web/files', path: 'releases/app.zip', actions: ['read'] });
+    expect(r.root.querySelector('[data-testid="holders-section"] button[aria-expanded]')!.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('R-UI-216 a refused question shows everything its answer carried', async () => {

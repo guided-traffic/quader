@@ -150,14 +150,15 @@ Fixed roles, bound to users, groups and service accounts of no project on **Admi
 4. **Repositories and patterns**: the **Repository selectors**; **Limit to package names or paths** with its **Pattern tester**.
 5. Check the **Preview**, then **Create policy**; a change ends with **Review and save**.
 
-**Try it** in the preview answers whether a principal may do an action on a repository under this draft alone, step by step.
+**Try it** in the preview explains a question under this draft alone.
 
 ## Explain access
 
 **Who:** holders of `policies:read`
 
-Open **Admin area › Access › Explain access** (or **Explain access** on a principal's page, **Explain** at a token, **Test this
-policy** in the editor), choose **Who**, **Action**, **Repository** and **Package**, then **Explain**.
+Open **Admin area › Access › Explain access**, or **Explain access** on a principal's page, a token, the policy editor, a file's
+**Details**, a **Not found, or no access** page or the [claim tester](../use/ci-pipelines.md#test-a-mapping-with-the-dry-run). Asked
+about a repository alone, it lists who has access.
 
 ![The checks of an answer in order, the one that decided marked](../shots/explain-access.light.png)
 

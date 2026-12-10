@@ -1,5 +1,10 @@
 @if (failure(); as f) {
-  <quader-error-notice [error]="f" (retry)="failure.retry()" />
+  @if (noAccess(f)) {
+    <!-- The repository answers 404 or 403: the no-access state, which says both and never which (R-UI-003, Q-UI-1812). -->
+    <quader-no-access [error]="f" subject="repository" [level]="1" [explain]="explainOwn()" (retry)="failure.retry()" />
+  } @else {
+    <quader-error-notice [error]="f" (retry)="failure.retry()" />
+  }
 } @else if (repository(); as r) {
   <quader-page-header [heading]="r.key" [name]="true" [description]="sentence()" [descriptionAsWritten]="sentenceAsWritten()">
     <div meta class="header-facts">
@@ -244,7 +249,11 @@
       }
       @default {
         @if (itemFailure(); as f) {
-          <quader-error-notice [error]="f" (retry)="itemFailure.retry()" />
+          @if (noAccess(f)) {
+            <quader-no-access [error]="f" subject="item" [explain]="explainOwn()" (retry)="itemFailure.retry()" />
+          } @else {
+            <quader-error-notice [error]="f" (retry)="itemFailure.retry()" />
+          }
         } @else {
           <quader-loading size="page" i18n="@@repo.item.loading">Loading the item.</quader-loading>
         }

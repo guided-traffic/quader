@@ -15,8 +15,11 @@ export type EffectivePrincipal = Schema<'EffectivePrincipal'>;
 /** One way a principal holds its actions: a policy, a project role, the repository's account, a system role, a CI grant. */
 export type EffectiveSource = Schema<'EffectiveSource'>;
 
-/** The coordinate of an effective read: a package of the repository or a namespace of its format (R-UI-220). */
-export type EffectiveTarget = { readonly package: string } | { readonly namespace: string };
+/**
+ * The coordinate of an effective read: a package of the repository, a namespace of its format (R-UI-220), a path in it, or the repository
+ * itself (`{}`, the explainer's holders of a repository, R-UI-028).
+ */
+export type EffectiveTarget = { readonly package: string } | { readonly namespace: string } | { readonly path: string } | Readonly<Record<never, never>>;
 
 /**
  * Package ownership (R-AUTHZ-019, R-API-048) and the effective read of who may publish (R-AUTHZ-024). `repository` is the repository's

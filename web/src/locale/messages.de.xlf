@@ -90042,5 +90042,293 @@
         <target>Die gespeicherten Pakete nach einer Korrektur des Paketlesers neu einlesen.</target>
       </segment>
     </unit>
+    <unit id="holders.explain">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:86,88</note>
+      </notes>
+      <segment>
+        <source>Explain</source>
+        <target>Erklären</target>
+      </segment>
+    </unit>
+    <unit id="holders.hint">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:97,98</note>
+      </notes>
+      <segment>
+        <source>A token can hold less than its owner, and an endpoint&apos;s exposure rules can refuse more. A group&apos;s members hold what the group holds.</source>
+        <target>Ein Token kann weniger dürfen als sein Inhaber, und die Freigaberegeln eines Endpunkts können mehr verweigern. Die Mitglieder einer Gruppe haben, was die Gruppe hat.</target>
+      </segment>
+    </unit>
+    <unit id="holders.loading">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:99,102</note>
+      </notes>
+      <segment>
+        <source>Reading who has access.</source>
+        <target>Es wird gelesen, wer Zugriff hat.</target>
+      </segment>
+    </unit>
+    <unit id="holders.all">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:156</note>
+      </notes>
+      <segment>
+        <source>Show all <ph id="0" equiv="count" disp="this.read()?.principals.length ?? 0"/></source>
+        <target>Alle <ph id="0" equiv="count" disp="this.read()?.principals.length ?? 0"/> anzeigen</target>
+      </segment>
+    </unit>
+    <unit id="holders.caption-item">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:161</note>
+      </notes>
+      <segment>
+        <source>Who has access to <ph id="0" equiv="item" disp="what"/> in <ph id="1" equiv="repository" disp="q.repository"/></source>
+        <target>Wer Zugriff auf <ph id="0" equiv="item" disp="what"/> in <ph id="1" equiv="repository" disp="q.repository"/> hat</target>
+      </segment>
+    </unit>
+    <unit id="holders.caption">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:162</note>
+      </notes>
+      <segment>
+        <source>Who has access to <ph id="0" equiv="repository" disp="q.repository"/></source>
+        <target>Wer Zugriff auf <ph id="0" equiv="repository" disp="q.repository"/> hat</target>
+      </segment>
+    </unit>
+    <unit id="holders.empty">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:164</note>
+      </notes>
+      <segment>
+        <source>No person, group, service account or CI mapping holds a permission here.</source>
+        <target>Keine Person, keine Gruppe, kein Servicekonto und keine CI-Zuordnung hat hier eine Berechtigung.</target>
+      </segment>
+    </unit>
+    <unit id="holders.col.principal-help">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:169</note>
+      </notes>
+      <segment>
+        <source>A person, a group, a service account or a CI mapping that holds a permission here. A group is listed as the group.</source>
+        <target>Eine Person, eine Gruppe, ein Servicekonto oder eine CI-Zuordnung mit einer Berechtigung hier. Eine Gruppe steht als Gruppe in der Liste.</target>
+      </segment>
+    </unit>
+    <unit id="holders.col.actions">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:175</note>
+      </notes>
+      <segment>
+        <source>Actions</source>
+        <target>Aktionen</target>
+      </segment>
+    </unit>
+    <unit id="holders.col.actions-help">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:176</note>
+      </notes>
+      <segment>
+        <source>What the principal may do here: read, annotate, deploy, overwrite, delete, manage.</source>
+        <target>Was der Prinzipal hier tun darf: read, annotate, deploy, overwrite, delete, manage.</target>
+      </segment>
+    </unit>
+    <unit id="holders.col.through-help">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:183</note>
+      </notes>
+      <segment>
+        <source>Where the permission comes from: a role in the project, a permission policy, the repository&apos;s own service account, a system role or a grant of a CI mapping.</source>
+        <target>Woher die Berechtigung kommt: eine Rolle im Projekt, eine Berechtigungs&#xAD;richtlinie, das eigene Servicekonto des Repositorys, eine Systemrolle oder eine Berechtigung einer CI-Zuordnung.</target>
+      </segment>
+    </unit>
+    <unit id="holders.col.explain">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:186</note>
+      </notes>
+      <segment>
+        <source>Explain</source>
+        <target>Erklären</target>
+      </segment>
+    </unit>
+    <unit id="holders.level.internal">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:204</note>
+      </notes>
+      <segment>
+        <source>Besides those listed, every signed-in internal user reads it: its visibility is Internal.</source>
+        <target>Außer den aufgeführten liest es jeder angemeldete interne Benutzer: seine Sichtbarkeit ist Intern.</target>
+      </segment>
+    </unit>
+    <unit id="holders.level.public">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:206</note>
+      </notes>
+      <segment>
+        <source>Besides those listed, everyone reads it, also without signing in: its visibility is Public.</source>
+        <target>Außer den aufgeführten liest es jeder, auch ohne Anmeldung: seine Sichtbarkeit ist Öffentlich.</target>
+      </segment>
+    </unit>
+    <unit id="holders.explain-label">
+      <notes>
+        <note category="location">src/app/features/permissions/access-holders.ts:241</note>
+      </notes>
+      <segment>
+        <source>Explain the access of <ph id="0" equiv="name" disp="name"/></source>
+        <target>Den Zugriff von <ph id="0" equiv="name" disp="name"/> erklären</target>
+      </segment>
+    </unit>
+    <unit id="holders.heading">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:153,154</note>
+      </notes>
+      <segment>
+        <source>Who has access</source>
+        <target>Wer Zugriff hat</target>
+      </segment>
+    </unit>
+    <unit id="holders.hint-heading">
+      <notes>
+        <note category="location">src/app/features/permissions/explain-page.ts:224</note>
+      </notes>
+      <segment>
+        <source>Every person, group, service account and CI mapping that holds a permission here, and through what.</source>
+        <target>Jede Person, jede Gruppe, jedes Servicekonto und jede CI-Zuordnung mit einer Berechtigung hier, und worüber.</target>
+      </segment>
+    </unit>
+    <unit id="files.access.heading">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:79,81</note>
+      </notes>
+      <segment>
+        <source>Access</source>
+        <target>Zugriff</target>
+      </segment>
+    </unit>
+    <unit id="files.access.text">
+      <notes>
+        <note category="location">src/app/features/repositories/content/repository-file.ts:81,82</note>
+      </notes>
+      <segment>
+        <source>Who may read, change or delete this file, and why a person can or cannot.</source>
+        <target>Wer diese Datei lesen, ändern oder löschen darf, und warum eine Person es darf oder nicht.</target>
+      </segment>
+    </unit>
+    <unit id="no-access.why">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:50,52</note>
+      </notes>
+      <segment>
+        <source>Quader answers both the same way, so that an address does not tell anyone what exists.</source>
+        <target>Quader antwortet in beiden Fällen gleich, damit eine Adresse niemandem verrät, was es gibt.</target>
+      </segment>
+    </unit>
+    <unit id="no-access.heading-hidden">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:167</note>
+      </notes>
+      <segment>
+        <source>Not found, or no access</source>
+        <target>Nicht gefunden oder kein Zugriff</target>
+      </segment>
+    </unit>
+    <unit id="no-access.heading">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:167</note>
+      </notes>
+      <segment>
+        <source>No access</source>
+        <target>Kein Zugriff</target>
+      </segment>
+    </unit>
+    <unit id="no-access.item-hidden">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:175</note>
+      </notes>
+      <segment>
+        <source>This file or folder does not exist, or you may not read it.</source>
+        <target>Diese Datei oder dieser Ordner existiert nicht, oder Sie haben keinen Lesezugriff darauf.</target>
+      </segment>
+    </unit>
+    <unit id="no-access.item">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:176</note>
+      </notes>
+      <segment>
+        <source>You may not read this file or folder.</source>
+        <target>Sie haben keinen Lesezugriff auf diese Datei oder diesen Ordner.</target>
+      </segment>
+    </unit>
+    <unit id="no-access.package-hidden">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:179</note>
+      </notes>
+      <segment>
+        <source>This package does not exist in this project, or you may not read it.</source>
+        <target>Dieses Paket existiert in diesem Projekt nicht, oder Sie dürfen es nicht lesen.</target>
+      </segment>
+    </unit>
+    <unit id="no-access.package">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:180</note>
+      </notes>
+      <segment>
+        <source>You may not read this package.</source>
+        <target>Sie dürfen dieses Paket nicht lesen.</target>
+      </segment>
+    </unit>
+    <unit id="no-access.version-hidden">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:183</note>
+      </notes>
+      <segment>
+        <source>This version does not exist, or you may not read it.</source>
+        <target>Diese Version existiert nicht, oder Sie dürfen sie nicht lesen.</target>
+      </segment>
+    </unit>
+    <unit id="no-access.version">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:184</note>
+      </notes>
+      <segment>
+        <source>You may not read this version.</source>
+        <target>Sie dürfen diese Version nicht lesen.</target>
+      </segment>
+    </unit>
+    <unit id="no-access.repository-hidden">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:187</note>
+      </notes>
+      <segment>
+        <source>This repository does not exist, or you may not read it.</source>
+        <target>Dieses Repository existiert nicht, oder Sie dürfen es nicht lesen.</target>
+      </segment>
+    </unit>
+    <unit id="no-access.repository">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:188</note>
+      </notes>
+      <segment>
+        <source>You may not read this repository.</source>
+        <target>Sie dürfen dieses Repository nicht lesen.</target>
+      </segment>
+    </unit>
+    <unit id="no-access.help-hidden">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:195</note>
+      </notes>
+      <segment>
+        <source>If you need it, ask whoever gave you the address, or an administrator, for access. The page shows it by itself once you may read it.</source>
+        <target>Wenn Sie es brauchen, bitten Sie die Person, von der Sie die Adresse haben, oder einen Administrator um Zugriff. Die Seite zeigt es von selbst, sobald Sie es lesen dürfen.</target>
+      </segment>
+    </unit>
+    <unit id="no-access.help">
+      <notes>
+        <note category="location">src/app/shared/no-access.ts:196</note>
+      </notes>
+      <segment>
+        <source>Ask an Owner of the project, or an administrator, for access. The page shows it by itself once you may read it.</source>
+        <target>Bitten Sie einen Eigentümer des Projekts oder einen Administrator um Zugriff. Die Seite zeigt es von selbst, sobald Sie es lesen dürfen.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>

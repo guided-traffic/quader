@@ -112,7 +112,11 @@
 </ng-template>
 
 @if (loadFailure(); as f) {
-  <quader-error-notice [error]="f" (retry)="loadFailure.retry()" />
+  @if (noAccess(f)) {
+    <quader-no-access [error]="f" subject="repository" [explain]="explainOwn()" (retry)="loadFailure.retry()" />
+  } @else {
+    <quader-error-notice [error]="f" (retry)="loadFailure.retry()" />
+  }
 } @else if (loaded.isLoading() && !stored() && !consumer()) {
   <quader-loading size="page" i18n="@@repo.loading.repository">Loading the repository.</quader-loading>
 } @else if (consumer(); as c) {

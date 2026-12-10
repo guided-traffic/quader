@@ -78,7 +78,7 @@ import { externalMappings, externalTokens } from './external-owner';
 import { mirrorFilled } from './mirror';
 import { namesLong, namesNone, namesOff, namesOpened, namesReserved, namesSearch } from './names';
 import { namespacePublishers, ownersMany, ownersOne, ownersOpened, ownersPublishers, ownersReserved, ownersTwelve } from './owners';
-import { explainAnswers, ownVerdictCan, ownVerdictCannot, userExplainAccess } from './explain';
+import { explainAnswers, fileAccess, holdersListed, holdersPath, noAccessKey, noAccessStates, ownVerdictCan, ownVerdictCannot, testerExplain, userExplainAccess } from './explain';
 import { badgeTip, cleanupTab, debRule, disableAllAsked, editorWalk, executeAsked, instanceRule, npmOnceRule, npmRule, ociRule } from './cleanup';
 import {
   buildSet,
@@ -5599,6 +5599,22 @@ export const screens: readonly Screen[] = [
   // conditional grant and a token's scope; a user's page with Explain access; a project policy with Test this policy beside Save.
   { id: 'explain', path: '/ui/admin/permissions/explain', kinds: ['admin'], walk: explainAnswers, de: true },
   { id: 'admin-user-explain', path: '/ui/admin/users/sam', kinds: ['admin'], walk: userExplainAccess, de: true },
+  // The rest of the explainer (Q-UI-1812 to Q-UI-1816): who has access to a repository asked alone; the no-access state of a repository
+  // page, a reader's without and an administrator's with Explain access, its 403 answered in the browser; a file's Details at Access; the
+  // claim tester's matched mapping with Explain access.
+  { id: 'explain-holders', path: holdersPath, kinds: ['admin'], walk: holdersListed, de: true },
+  {
+    id: 'no-access',
+    path: `${P}/repositories/${noAccessKey}`,
+    kinds: ['plain', 'admin'],
+    walk: noAccessStates,
+    de: true,
+    expected: [
+      { match: new RegExp(`^GET /api/v1/projects/[^/]+/repositories/${noAccessKey}(/\\S*)?(\\?\\S*)? answered (403|404)$`), why: 'the repository no one may read: the state the screen shows' },
+    ],
+  },
+  { id: 'file-access', path: `${P}/repositories/assets/files/README.md`, kinds: ['admin'], walk: fileAccess, de: true },
+  { id: 'ci-test-explain', path: `/ui/admin/ci/${ciIssuer}/test`, kinds: ['admin'], walk: testerExplain, de: true },
   { id: 'policy-test', path: editorPaths.policy, kinds: ['admin'], de: true },
   // Delegated policy management (R-AUTHZ-025): the power user, a Developer of the other project, manages the entries of one of its
   // policies (the list answers it that one, the editor lets it change who is in it within its rule), and as the main project's Owner it

@@ -33,6 +33,8 @@ import { repositoryConflictFields } from './conflict-fields';
 import { ConflictResolver } from '../../shared/conflict-dialog';
 import { DraftStore } from '../../shared/drafts';
 import { ErrorNotice } from '../../shared/error-notice';
+import { NoAccess, isNoAccess } from '../../shared/no-access';
+import { ownExplainLink } from '../permissions/explain-entry';
 import { ErrorSummary, SummaryItem, fieldMessage } from '../../shared/field-errors';
 import { JobProgress } from '../../shared/job-progress';
 import { JsonObject } from '../../shared/merge-patch';
@@ -119,6 +121,7 @@ type LazySection = 'deb-keys' | 'deb-index' | 'nuget-reindex' | 'ansible-imports
     DebUpstreamKeys,
     Disclosure,
     ErrorNotice,
+    NoAccess,
     ErrorSummary,
     FormatSettings,
     JobProgress,
@@ -167,6 +170,9 @@ export class RepositoryDetail implements HasUnsavedChanges {
   readonly key = input.required<string>();
   /** The qualified name `<project>/<key>` every API call of the screen uses. */
   protected readonly ref = computed(() => repoRef(this.project(), this.key()));
+  /** A refused read of the repository shows the no-access state (R-UI-003, Q-UI-1812), with the entry into the explainer (Q-UI-1813). */
+  protected readonly noAccess = isNoAccess;
+  protected readonly explainOwn = computed(() => ownExplainLink(this.session, { repository: this.ref(), action: 'read' }));
 
   protected readonly formats = resource({ loader: () => this.api.formats() });
   private readonly baseUrl = resource({ loader: () => this.serverAddress.baseUrl() });

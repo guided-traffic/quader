@@ -1,5 +1,7 @@
 import { Component, computed, inject, input, output, resource, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FilesApi, Item } from '../../../api/files-api';
+import { SessionStore } from '../../../core/session-store';
 import { systemClosed } from '../../../core/system-clients';
 import { isSystemRepositoryName } from '../../../core/upstream-project';
 import { DocumentBlock } from '../../../shared/document-block';
@@ -12,6 +14,8 @@ import { TimeAgo } from '../../../shared/ui/time-ago';
 import { GATE_ACT } from '../../../views/acts';
 import { FileView } from '../../../views/files/file-view';
 import { ItemPropertiesBlock } from '../../properties/item-properties';
+import { mayExplain } from '../../permissions/explain-entry';
+import { explainRoute } from '../../permissions/explanation-words';
 import { nameOf } from './file-paths';
 
 /** The local name of a download: `./` before a name that starts with `-`, which curl would read as an option or standard output. */
@@ -30,7 +34,7 @@ const shellQuote = (value: string): string => `'${value.replaceAll("'", "'\\''")
  */
 @Component({
   selector: 'quader-repository-file',
-  imports: [DocumentBlock, ErrorNotice, FileView, ItemPropertiesBlock, Loading, TimeAgo],
+  imports: [DocumentBlock, ErrorNotice, FileView, ItemPropertiesBlock, Loading, RouterLink, TimeAgo],
   // The gate's release and withdrawal at the place the view of its decision offers them (R-SIG-070, R-UI-223).
   providers: [{ provide: GATE_ACT, useFactory: gateActSlot }],
   template: `
@@ -70,6 +74,14 @@ const shellQuote = (value: string): string => `'${value.replaceAll("'", "'\\''")
         } @else if (detailsOpen()) {
           <quader-loading i18n="@@files.details.loading">Loading the file's details.</quader-loading>
         }
+        @if (explain(); as e) {
+          <!-- Who may use the file, and why: the explainer of the admin area, asked about this file (R-UI-028, Q-UI-1814). -->
+          <h3 i18n="@@files.access.heading">Access</h3>
+          <p class="access">
+            <span i18n="@@files.access.text">Who may read, change or delete this file, and why a person can or cannot.</span>
+            <a class="btn btn-default" [routerLink]="e.commands" [queryParams]="e.queryParams" data-testid="file-explain" i18n="@@explain.access">Explain access</a>
+          </p>
+        }
         <h3 i18n="@@files.api.json">The file as the API describes it</h3>
         <quader-document-block [document]="item()" [copyLabel]="copyItem" />
         <h3 i18n="@@files.api.curl">The same request with curl</h3>
@@ -96,10 +108,18 @@ const shellQuote = (value: string): string => `'${value.replaceAll("'", "'\\''")
       white-space: pre-wrap;
       overflow-wrap: anywhere;
     }
+    .access {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--quader-space-2) var(--quader-space-3);
+      margin: 0;
+    }
   `,
 })
 export class RepositoryFile {
   private readonly files = inject(FilesApi);
+  private readonly session = inject(SessionStore);
   protected readonly valueOf = valueOf;
 
   /** The file, as the items API describes it (R-STOR-016). */
@@ -124,6 +144,13 @@ export class RepositoryFile {
       : $localize`:@@files.details-hint-no-properties:Every checksum, the downloads, and the file as the API describes it.`,
   );
   protected readonly detailsOpen = signal(false);
+  /**
+   * **Explain access** in Details (R-UI-028, Q-UI-1814): the explainer asked about this file's repository and path, for a reader who may
+   * explain (`policies:read` and `identities:read`); it opens with who holds which permission on the file, a person to explain chosen there.
+   */
+  protected readonly explain = computed(() =>
+    mayExplain(this.session) ? explainRoute({ repository: this.item().repository, path: this.item().path, action: 'read' }) : null,
+  );
   protected readonly name = computed(() => nameOf(this.item().path));
   /** The download statistics, read once Details is open. */
   protected readonly stats = resource({

@@ -95,7 +95,11 @@
 </quader-page-header>
 
 @if (loadFailure(); as f) {
-  <quader-error-notice [error]="f" (retry)="loadFailure.retry()" />
+  @if (noAccess(f)) {
+    <quader-no-access [error]="f" subject="version" (retry)="loadFailure.retry()" />
+  } @else {
+    <quader-error-notice [error]="f" (retry)="loadFailure.retry()" />
+  }
 } @else if (!detail()) {
   <quader-loading size="page" i18n="@@pkg.version.loading">Loading the version.</quader-loading>
 } @else if (detail(); as d) {

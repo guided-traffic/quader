@@ -12,6 +12,7 @@ import { Disclosure } from '../../shared/ui/disclosure';
 import { Loading } from '../../shared/ui/loading';
 import { PageHeader } from '../../shared/ui/page-header';
 import { PrincipalField, PrincipalKind } from '../../shared/ui/principal-field';
+import { AccessHolders, HoldersQuestion } from './access-holders';
 import { Explanation } from './explanation';
 import { ExplainParams, requestOf } from './explanation-words';
 
@@ -40,7 +41,7 @@ const MAPPING_KINDS: readonly PrincipalKind[] = ['ci_mapping'];
 @Component({
   selector: 'quader-explain-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Busy, Disclosure, ErrorNotice, Explanation, Loading, PageHeader, PrincipalField, SelectField, TextField],
+  imports: [AccessHolders, Busy, Disclosure, ErrorNotice, Explanation, Loading, PageHeader, PrincipalField, SelectField, TextField],
   template: `
     <quader-page-header [heading]="heading" [description]="intro" />
 
@@ -142,6 +143,21 @@ const MAPPING_KINDS: readonly PrincipalKind[] = ['ci_mapping'];
     } @else if (busy()) {
       <quader-loading i18n="@@explain-page.loading">Asking why.</quader-loading>
     }
+
+    @if (holders(); as h) {
+      <!-- Who holds which permission on the coordinate asked about (Q-UI-1815): the page's answer while no one is named, a detail below
+           the answer once someone is. -->
+      <quader-disclosure
+        class="holders"
+        i18n-heading="@@holders.heading"
+        heading="Who has access"
+        [hint]="holdersHint"
+        [(expanded)]="holdersOpen"
+        data-testid="holders-section"
+      >
+        <quader-access-holders [question]="h" [action]="params().action ?? 'read'" [endpoint]="params().endpoint" [visible]="holdersOpen()" />
+      </quader-disclosure>
+    }
   `,
   styles: `
     :host {
@@ -189,6 +205,10 @@ const MAPPING_KINDS: readonly PrincipalKind[] = ['ci_mapping'];
     .answer p {
       margin: 0;
     }
+    .holders {
+      display: block;
+      margin-block-start: var(--quader-space-6);
+    }
   `,
 })
 export class ExplainPage {
@@ -201,6 +221,7 @@ export class ExplainPage {
   protected readonly whoMissing = $localize`:@@explain-page.who-missing:Choose who to explain.`;
   protected readonly repositoryMissing = $localize`:@@explain-page.repository-missing:Name the repository as project/key.`;
   protected readonly mappingHint = $localize`:@@explain-page.mapping-hint:Name the repository first: its project's CI mappings are offered.`;
+  protected readonly holdersHint = $localize`:@@holders.hint-heading:Every person, group, service account and CI mapping that holds a permission here, and through what.`;
   protected readonly principalKinds = PRINCIPAL_KINDS;
   protected readonly mappingKinds = MAPPING_KINDS;
   protected readonly whoOptions: readonly SelectOption[] = [
@@ -212,7 +233,7 @@ export class ExplainPage {
   protected readonly actionOptions: readonly SelectOption[] = EXPLAIN_ACTIONS.map((a) => ({ value: a, label: a }));
 
   /** The question of the address. */
-  private readonly params = toSignal(
+  protected readonly params = toSignal(
     this.route.queryParamMap.pipe(
       map(
         (q): ExplainParams => ({
@@ -239,6 +260,14 @@ export class ExplainPage {
   protected readonly endpoint = signal('');
   protected readonly advanced = signal(false);
   protected readonly missing = signal<'who' | 'repository' | null>(null);
+  /** Who has access is open while the address names no one to explain, and folded below an answer (Q-UI-1815). */
+  protected readonly holdersOpen = signal(false);
+  /** The coordinate of the address whose holders the page lists: a repository named as project/key, and its package or path. */
+  protected readonly holders = computed<HoldersQuestion | null>(() => {
+    const p = this.params();
+    if (!p.repository || !/^[^/]+\/[^/]+$/.test(p.repository)) return null;
+    return { repository: p.repository, package: p.package || undefined, path: p.package ? undefined : p.path || undefined };
+  });
 
   protected readonly answer = signal<PermissionExplanation | null>(null);
   protected readonly failure = signal<ApiError | null>(null);
@@ -268,6 +297,7 @@ export class ExplainPage {
         this.path.set(p.path ?? '');
         this.endpoint.set(p.endpoint ?? '');
         if (p.path || p.endpoint) this.advanced.set(true);
+        this.holdersOpen.set(!this.complete(p));
         const request = requestOf(p);
         if (request && this.complete(p)) void this.run(request);
         else {
@@ -306,18 +336,20 @@ export class ExplainPage {
   protected submit(event: Event): void {
     event.preventDefault();
     const p = this.paramsOfFields();
-    if (!this.complete(p)) {
+    const repository = !!p.repository && /^[^/]+\/[^/]+$/.test(p.repository);
+    // A repository without anyone to explain lists who has access to it (Q-UI-1815); without a repository nothing is asked.
+    if (!this.complete(p) && !repository) {
       this.missing.set('who');
       return;
     }
-    if (!p.repository?.includes('/')) {
+    if (!repository) {
       this.missing.set('repository');
       return;
     }
     this.missing.set(null);
     const queryParams: Record<string, string | null> = {};
     for (const k of ['principal', 'token', 'action', 'repository', 'package', 'path', 'endpoint'] as const) queryParams[k] = p[k] ?? null;
-    const same = JSON.stringify(requestOf(p)) === JSON.stringify(this.asked);
+    const same = this.complete(p) && JSON.stringify(requestOf(p)) === JSON.stringify(this.asked);
     // The same question again is asked again; a new one goes into the address, which asks it.
     if (same) void this.ask();
     else void this.router.navigate([], { relativeTo: this.route, queryParams });

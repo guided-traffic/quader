@@ -4389,7 +4389,7 @@ selected tab live in query parameters; a version of a package is an object with 
 | `/admin/groups`, `/admin/groups/{name}` | Groups | R-UI-025 |
 | `/admin/service-accounts`, `/admin/service-accounts/{name}` (an account of no project) | Service accounts of every project, with a project column | R-UI-026 |
 | `/admin/permissions`, `/admin/permissions/new`, `/admin/permissions/{name}` (a policy of no project) | Permission policies of every project, with a project column | R-UI-027 |
-| `/admin/permissions/explain` (`?principal=&token=&action=&repository=&package=&path=&endpoint=`) | Explain access: why a principal or a token can or cannot act on a repository ([Q-UI-1810](#q-ui-1810--explain-access-is-a-page-of-the-admin-area-whose-address-is-the-question)) | R-UI-028 |
+| `/admin/permissions/explain` (`?principal=&token=&action=&repository=&package=&path=&endpoint=`) | Explain access: why a principal or a token can or cannot act on a repository, and who has access to it ([Q-UI-1810](#q-ui-1810--explain-access-is-a-page-of-the-admin-area-whose-address-is-the-question), [Q-UI-1815](#q-ui-1815--the-explainer-lists-who-has-access-from-the-effective-read)) | R-UI-028 |
 | `/admin/roles` | System role bindings | R-UI-024 |
 | `/admin/tokens` | Tokens | R-UI-030 |
 | `/admin/usage`, `/admin/usage/{kind}/{id}` | The usage of the instance and one caller's usage | R-UI-183, R-UI-184 |
@@ -4436,9 +4436,23 @@ selected tab live in query parameters; a version of a package is an object with 
   the security dashboard is the auditor's page `/security` (R-UI-158), and so are `/admin/projects` and `/admin/repositories` with
   every path below them, since the projects and the repositories are the main area's (`/projects`, `/repositories`, Q-UI-1040):
   no redirect leads from them.
-- Route guards only shape navigation; the API decides (R-UI-005). When a screen's first API call
-  answers 403, the screen shows a "no access" state with the missing permission and, for callers
-  with `policies:read`, a link to the explainer.
+- Route guards only shape navigation; the API decides (R-UI-005).
+- **The no-access state** ([Q-UI-1812](#q-ui-1812--the-no-access-state-says-not-found-or-no-access-and-never-which)): where the
+  page of a repository (its content and its settings), a file or folder, a package or a version answers its read with `404` or `403`,
+  the page shows `<quader-no-access>` in place of the error notice:
+  - a `404` is the same answer for what does not exist and for what the reader may not read (R-AUTHZ-016), so the state says both and
+    never which: "Not found, or no access", a sentence of the coordinate ("This repository does not exist, or you may not read it."),
+    why Quader answers both alike, and whom to ask: whoever gave the address, or an administrator;
+  - a `403` comes only where the answer already said the coordinate exists (a repository whose `hideExistence` is off,
+    R-AUTHZ-017): "No access", "You may not read this repository.", and to ask an Owner of the project or an administrator. The answer
+    names no missing permission, and the state invents none;
+  - **Technical details** fold the status, the call and the request ID with its copy button; the state reads again once a minute
+    while it is seen (R-UI-213), so the page appears by itself once access is granted;
+  - **Explain access** ([Q-UI-1813](#q-ui-1813--the-no-access-state-explains-only-to-whoever-may-explain)) on a repository's
+    and a file's state, for a reader who may explain (`policies:read` and `identities:read`, Q-AUTHZ-401): the explainer asked about
+    the reader's own account, the repository, its path and `read`. A package's and a version's state has none: their pages name a
+    project and a package, not the repository the explainer asks about. The package and the version views show the state to a
+    signed-in reader only; a Bastion's pages, which share the views, keep their error notice.
 - Every route sets a page title ("Packages – Quader") through a `TitleStrategy`.
 
 Acceptance criteria:
@@ -5011,7 +5025,9 @@ own and no tree across the repositories of a project.
   [Q-UI-1333](#q-ui-1333--a-files-media-type-reads-as-a-word-with-the-type-beside-it)), **Created**, **Last changed** (each with who, where known) and **SHA-256** (its short form, the
   full value as the title, a copy button); a missing or damaged content says so under **Content**. **Details**, closed: every checksum
   (SHA-256, SHA-512, SHA-1, MD5) with a copy button, the download statistics (**Downloads**, **Last download**, **Last downloader**,
-  read when Details opens), the item as the API describes it and the equivalent `curl` requests (INV-17), which call the function `quader_curl`
+  read when Details opens), **Access** with **Explain access** for a reader with `policies:read` and `identities:read` (the
+  explainer asked about the file's repository and path, R-UI-028, [Q-UI-1814](#q-ui-1814--a-files-details-open-the-explainer-on-the-file-not-on-a-person)),
+  the item as the API describes it and the equivalent `curl` requests (INV-17), which call the function `quader_curl`
   and so never name the token ([Q-UI-1336](#q-ui-1336--a-command-keeps-its-credential-off-the-command-line-where-the-client-can-and-says-so-where-it-cannot)). A file of a disabled
   repository, which answers every download 404 (R-REPO-005), has no **Download**, no download address and no download with `curl`;
   one muted sentence says why where the address stood, and its folder's rows have no address to copy and no image or version a
@@ -5906,8 +5922,10 @@ Acceptance criteria:
 Priority: **P1** · Covers: IAM-030
 
 Built ([Q-UI-1810](#q-ui-1810--explain-access-is-a-page-of-the-admin-area-whose-address-is-the-question),
-[Q-UI-1811](#q-ui-1811--an-explanation-is-said-in-the-readers-words-and-the-trace-is-a-detail)); not built: the Details of a file's page,
-the no-access state (R-UI-003 has none yet) and the claim tester as entry points, and the holders of a repository listed on the page.
+[Q-UI-1811](#q-ui-1811--an-explanation-is-said-in-the-readers-words-and-the-trace-is-a-detail),
+[Q-UI-1812](#q-ui-1812--the-no-access-state-says-not-found-or-no-access-and-never-which) to
+[Q-UI-1816](#q-ui-1816--the-claim-tester-explains-the-mapping-not-the-token-of-the-dry-run)), with the entry points below. What is
+not explained: the token of a claim tester's dry run, which does not exist (Q-UI-1816).
 
 - **Explain access**, `/admin/permissions/explain`, an entry of the admin area's group Access after **Permission policies**, for a
   holder of `policies:read` (the API decides: another principal needs `identities:read` too, another's token `tokens:read`,
@@ -5926,9 +5944,21 @@ the no-access state (R-UI-003 has none yet) and the claim tester as entry points
     it (a policy, a project's members, a repository's service account, a CI mapping, a principal);
   - **Copy as text** and **Copy as JSON** (the answer as the API gave it) for support tickets; **Ask again**, since the answer is a
     question at one moment and does not read again by itself.
+- **Who has access** ([Q-UI-1815](#q-ui-1815--the-explainer-lists-who-has-access-from-the-effective-read)): where the address
+  names a repository as `project/key`, the page lists below the answer every principal that holds a permission on the repository, its
+  package or its path, read from `GET /api/v1/authz/effective` (R-API-034), the explainer's own grant index: the principal, its
+  actions in the order of R-AUTHZ-006, through what (a project role, a policy, the repository's account, a system role, a CI
+  mapping's grant), and **Explain** in each row, which asks about that principal with the page's action and endpoint. A line names
+  the visibility level where it lets more read (Internal, Public). The section is open while the address names no one to explain,
+  so an address of a repository alone is a question too, and folded below an answer; it reads again every 30 seconds while open.
+  Ten rows, then **Show all**.
 - Entry points: **Explain access** in the head of a user's, a group's and a service account's page (a repository's account asked
   about its repository); **Explain** in each active token's row of a user's page and of the admin area's token list (`tokens:read`
-  as well); **Test this policy** in the policy editor (R-UI-027).
+  as well); **Test this policy** in the policy editor (R-UI-027); **Explain access** under **Access** in the Details of a file's
+  page (R-UI-010, [Q-UI-1814](#q-ui-1814--a-files-details-open-the-explainer-on-the-file-not-on-a-person)), asked about the
+  file's repository and path with no one named, so the page opens on who has access; **Explain access** in the no-access state
+  (R-UI-003, Q-UI-1813), asked about the reader's own account; **Explain access** of each matched mapping in the claim tester
+  (R-UI-036, Q-UI-1816). Each is offered to a reader with `policies:read` and `identities:read`.
 - For the reader itself (Q-AUTHZ-401), in the short form (the decision, its sentence and the deciding step; **Every check** folds the
   trace): a package's **Owners** (Q-UI-1770) say to a reader who may deploy in the repository "You can publish the next version here" or
   "You cannot publish the next version here" (`authz/check` decides the line) with **Why?**, which asks when opened; the user settings'
@@ -6381,7 +6411,13 @@ Priority: **MVP** · Covers: quader-only
   (R-CI-024) it lists **Groups from the claim**, each name with **Adds the group** or **Ignored** and the reason; a mapping bound to
   the person who started the job or naming service accounts carries the line that the dry run resolves neither: they are read when a
   real token is issued and used.
-- "Explain resulting permissions" opens the explainer (P1) with the mapping as principal.
+- **Explain access** in the head of each matched mapping that contributes opens the explainer (R-UI-028) with the mapping as
+  principal (`ci:<issuer>/<name>`, `ci:<issuer>/<project>/<name>` in a project's tier, `ci:<issuer>/delegation:<id>/<name>` in a
+  delegation's), `read`, and the first repository the resulting inline grants name literally (a project tier's bare key with its
+  project); for a reader with `policies:read` and `identities:read`. It explains what the mapping's policies, groups and grants give,
+  a templated grant as conditional; the token of the dry run, which does not exist, and what only a job's claims give (the claim's
+  groups, the service accounts, the bound of the person who started the job) are not explained
+  ([Q-UI-1816](#q-ui-1816--the-claim-tester-explains-the-mapping-not-the-token-of-the-dry-run)).
 - Claims are never put into browser storage and are gone when the route is left.
 
 Acceptance criteria:
@@ -37171,7 +37207,7 @@ person search"; it stands until the owner objects. R-UI-028, R-UI-003, R-UI-027.
 |---|---|
 | The address | `?principal=&token=&action=&repository=&package=&path=&endpoint=`; a question with a subject, a repository and an action is asked as the page opens; **Explain** puts a changed question into the address (the same one is asked again) |
 | Who | A select of four: a person, group or service account (the person search with the admin area's suggestions, every service account); a CI mapping of the repository's project (the project's mappings, R-UI-150), which needs the repository first; a token by its ID (a token is named by its ID, never its value); an anonymous visitor. A system-tier mapping is asked by its address only |
-| The caller itself | Not on this page: it explains another principal, so a question without a subject asks nothing and says "Choose who to explain" |
+| The caller itself | Not on this page: it explains another principal, so a question without a subject asks nothing; with a repository it lists who has access (Q-UI-1815), without one it says "Choose who to explain" |
 | The route | `explain` precedes `:name` beside `new`: a global policy named `explain` or `new` is reached from the list's search, not by typing its address |
 | Test this policy | A link beside Save that opens the page in a new tab with the stored policy's first principal, first action (`write` as `deploy`, its widest) and first covered repository; offered for a saved policy to a reader with `policies:read` and `identities:read` (a project's Owner may not explain a person, Q-AUTHZ-401) |
 | A token's row | **Explain** links the page with the token's ID where the reader holds `tokens:read` beside them; the owner's own list has **Check access**, a dialog (Q-UI-1811) |
@@ -37198,6 +37234,120 @@ it stands until the owner objects. R-UI-028, R-AUTHZ-024.
 | Loading | `<quader-loading>` with "Asking why." until the first answer; an asked question's refusal (403, 404, 422) shows the error notice with everything it carried |
 | **Why?** | A quiet inline fold that asks when opened, never before; on a package's line only for a reader who may deploy in the repository (a plain reader publishes nothing and sees no line) |
 | **Check access** | A dialog on the owner's own token list: repository, action, package; the answer in the short form inside the dialog's one scroll |
+### Q-UI-1812 · The no-access state says not found or no access, and never which
+
+Status: **Decided by the development agent** for the rest of the permission explainer (2026-12-10), within R-AUTHZ-016 and the
+owner's rules "errors show all available info" and "no view needs a reload"; it stands until the owner objects. R-UI-003, R-UI-028.
+
+R-UI-003 asked for a "no access" state with the missing permission where a screen's first call answers 403. A refused read of a
+repository answers 404 unless its `hideExistence` is off (R-AUTHZ-016, R-AUTHZ-017), and neither answer names a permission.
+
+| Option | For | Against |
+|---|---|---|
+| (a) One state for `404` and `403`: a `404` says "Not found, or no access" and why both are one answer, a `403` says "No access"; whom to ask, the technical details, a read once a minute (chosen) | It says exactly what the answer said and no more; the reader learns why the page is empty and what to do; access granted shows the page without a reload | A reader at a mistyped address is told it may be refused too |
+| (b) "No access" with the missing permission, as R-UI-003 had it | One clear sentence | A `404` does not say that the coordinate exists, so "No access" would tell what R-AUTHZ-016 hides; the answer names no permission, and the UI would have to guess it |
+| (c) The error notice as before | Nothing to build | "Not found" for a refused read is wrong for the reader who may not read it, and it gives no help |
+
+| Question | Answer |
+|---|---|
+| Where | The pages whose first read is of one coordinate: a repository's content and settings, a file or folder, a package, a version |
+| Whom to ask | A `404`: whoever gave the address, or an administrator; it names no project, which may not exist. A `403`: an Owner of the project, or an administrator |
+| A visitor and a Bastion | The repository's pages show it to whoever opens them. The package and the version views are shared with a Bastion's pages and read no session: an input turns the state on, set by the main area for a signed-in reader; a Bastion keeps its error notice |
+| A reload | None needed: the state reads again every 60 seconds while it is seen (R-UI-213) |
+
+Applied: [no-access.ts](../../web/src/app/shared/no-access.ts), [repository-content.html](../../web/src/app/features/repositories/content/repository-content.html),
+[repository-detail.html](../../web/src/app/features/repositories/repository-detail.html), [package-detail-view.html](../../web/src/app/views/packages/package-detail-view.html),
+[package-version-view.html](../../web/src/app/views/packages/package-version-view.html), [package-detail.ts](../../web/src/app/features/packages/package-detail.ts).
+Tests: "R-UI-003 a repository that answers 404 says it does not exist or may not be read, never which; …", "R-UI-003 a 403, whose answer said the repository exists, says No access; …"
+([repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts)) and the unknown package of
+[package-detail.spec.ts](../../web/src/app/features/packages/package-detail.spec.ts).
+
+### Q-UI-1813 · The no-access state explains only to whoever may explain
+
+Status: **Decided by the development agent** (2026-12-10) with Q-UI-1812, within Q-AUTHZ-401; it stands until the owner objects.
+R-UI-003, R-UI-028.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Explain access** for a reader with `policies:read` and `identities:read`, asking about the reader's own account on the repository and its path (chosen) | An administrator who meets the state sees why at once; the explainer reveals nothing the reader could not ask anyway | A plain reader has no entry |
+| (b) A short-form **Why?** for every reader, explaining the caller to itself | Every reader gets a reason | For a repository the reader may not read the explanation answers as a missing one, byte for byte (R-AUTHZ-016): a fold that says nothing new |
+| (c) No entry | Nothing to build | The administrator retypes the question on the admin page |
+
+| Question | Answer |
+|---|---|
+| The question | `?principal=<the reader's user>&repository=<project/key>&action=read`, and `path` for a file or folder |
+| A package or a version | No entry: the page names a project and a package, the explainer a repository, and which repository holds the package is what the refused read does not tell |
+| A `404` | The entry is offered as for a `403`: the reader may explain every principal on every repository, and the explainer's answer is what the admin may learn anyway |
+
+Applied: `explainOwn` of [repository-content.ts](../../web/src/app/features/repositories/content/repository-content.ts) and
+[repository-detail.ts](../../web/src/app/features/repositories/repository-detail.ts), `ownExplainLink` of
+[explain-entry.ts](../../web/src/app/features/permissions/explain-entry.ts). Test: "R-UI-003 a repository that answers 404 says it does
+not exist or may not be read, never which; an administrator may explain their own account, a reader is offered nothing" ([repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts)).
+
+### Q-UI-1814 · A file's Details open the explainer on the file, not on a person
+
+Status: **Decided by the development agent** (2026-12-10), within the owner's rule "simple by default, details on demand"; it stands
+until the owner objects. R-UI-010, R-UI-028.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Access** in Details with **Explain access**, the explainer asked about the file's repository and path with no one named; the page opens on who has access, and a row's **Explain** asks about that principal (chosen) | The question an administrator has on a file is first "who can", then "why this one"; one entry, no person to choose on the file's page | Two steps to one person's explanation |
+| (b) The link with the reader itself named | One step | The reader is an administrator, whose own access is rarely the question |
+| (c) A person search in Details | The question complete on the file's page | A form in Details, which the plain path keeps short |
+
+Applied: `explain` of [repository-file.ts](../../web/src/app/features/repositories/content/repository-file.ts). Test: "R-UI-028 the
+Details of a file offer Explain access asked about its repository and path …" ([repository-content.spec.ts](../../web/src/app/features/repositories/content/repository-content.spec.ts)).
+
+### Q-UI-1815 · The explainer lists who has access from the effective read
+
+Status: **Decided by the development agent** (2026-12-10); it stands until the owner objects. R-UI-028, R-API-034, Q-AUTHZ-361.
+
+The holders of a coordinate are to be listed on the explainer's page from the same evaluation the explainer uses, with no second
+evaluator in the UI.
+
+| Option | For | Against |
+|---|---|---|
+| (a) `GET /api/v1/authz/effective` for the repository, its package or its path (chosen) | It reads the explainer's own grant index (`HoldersOn`) and lists every principal with its actions and their sources; a package's Owners already show it; no change of the server | One read more on the page |
+| (b) One explanation per known principal | The explainer itself | A question per user, group, account and mapping: thousands of calls, and the principals to ask are what is sought |
+| (c) The UI combines members, policies and mappings | No new call | A second evaluator, which the brief rules out, and wrong wherever a rule of the server is not copied |
+
+| Question | Answer |
+|---|---|
+| Where | Below the answer, a section **Who has access**, whenever the address names a repository as `project/key`; with a package, those of the package, with a path, those of the path |
+| Open or folded | Open while the address names no one to explain, so a repository alone is a question too; folded below an answer, and read only while open |
+| A row | The principal, its actions in the order of R-AUTHZ-006, through what, and **Explain**, which asks about the principal with the page's action and endpoint |
+| What it does not show | A token's narrower scope and an endpoint's exposure rules, which the hint below the table names; a group's members, who hold what the group holds |
+| The visibility level | A line where it lets more read than the rows: every signed-in internal user (Internal), everyone (Public) |
+| Refresh | Every 30 seconds while open (R-UI-213): unlike an answer, the list is server state shown as current |
+
+Applied: [access-holders.ts](../../web/src/app/features/permissions/access-holders.ts), [explain-page.ts](../../web/src/app/features/permissions/explain-page.ts),
+`EffectiveTarget` of [ownership-api.ts](../../web/src/app/api/ownership-api.ts). Test: "R-UI-028 a repository without anyone to explain
+lists who holds which permission there, …" ([explanation.spec.ts](../../web/src/app/features/permissions/explanation.spec.ts)).
+
+### Q-UI-1816 · The claim tester explains the mapping, not the token of the dry run
+
+Status: **Decided by the development agent** (2026-12-10), within Q-AUTHZ-401 and R-CI-015; it stands until the owner objects.
+R-UI-036, R-UI-028.
+
+The explainer takes a principal or a stored token's ID and no claims. A dry run issues no token, so there is no ID to ask about.
+
+| Option | For | Against |
+|---|---|---|
+| (a) **Explain access** per matched mapping that contributes, the mapping as principal, `read`, the first repository its resulting grants name literally (chosen) | What the explainer can say: the mapping's policies, its groups and its grants, a templated one conditional | What only a job's claims give is not in it: the claim's groups, the service accounts, the bound of the person who started the job |
+| (b) A dry-run explanation that takes the claims | The token as it would be | A new request of the server with a second path through the evaluator for claims that were never verified |
+| (c) No entry | Nothing to build | The administrator types the mapping's reference into the explainer |
+
+| Question | Answer |
+|---|---|
+| Which entries | A candidate that matched and contributes; a mapping that did not match gives the job nothing to explain |
+| The reference | `ci:<issuer>/<name>` in the system and the every-job tier, `ci:<issuer>/<project>/<name>` in a project's, `ci:<issuer>/delegation:<id>/<name>` in a delegation's |
+| The repository | The first inline grant's selector that names one repository: `project/key`, or a bare key with the project of a project's tier; none where every selector is a pattern or a class, and the reader names one there |
+| Who sees it | A reader with `policies:read` and `identities:read`; a holder of `ci:read` alone does not |
+
+Applied: `explainOf`, `mappingRef` and `explainRepositoryOf` of [claim-tester.ts](../../web/src/app/features/ci/claim-tester.ts).
+Tests: "R-UI-036 a matched mapping offers Explain access with the mapping as principal …" and "R-UI-036 the reference names the tier of
+the mapping, …"
+([ci-editor-screens.spec.ts](../../web/src/app/features/ci/ci-editor-screens.spec.ts)).
 ### Q-UI-1820 · A delegated manager sees every entry and changes those within its rule
 
 Status: **Decided by the development agent on 2026-12-06** with R-AUTHZ-025

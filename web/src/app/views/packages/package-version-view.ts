@@ -70,6 +70,7 @@ import {
   strings,
 } from './version-metadata';
 import { DependencyList, VersionLinks } from './version-facts';
+import { NoAccess, isNoAccess } from '../../shared/no-access';
 import { UsedBy } from './used-by';
 import { PackageTags } from './package-tags';
 import { VersionSize } from './version-size';
@@ -200,6 +201,7 @@ interface TabEntry {
     CodeWindow,
     DataTable,
     ErrorNotice,
+    NoAccess,
     FormatIconView,
     ClientCommandMenu,
     VersionSwitch,
@@ -276,6 +278,8 @@ export class PackageVersionView {
    * advisory, and is offered no link into a screen that needs a session (R-UI-224).
    */
   readonly signedIn = input.required<boolean>();
+  /** A refused read of the version (404, 403) shows a signed-in reader the no-access state (R-UI-003, Q-UI-1812). */
+  protected readonly noAccess = (f: Parameters<typeof isNoAccess>[0]): boolean => this.signedIn() && isNoAccess(f);
   /** The package the view opened, once it has answered and whenever it answers anew: the page records it (R-UI-007). */
   readonly packageOpened = output<PackageSummary>();
   /** The version the view shows, null until it has answered: the page's acts are about it. */

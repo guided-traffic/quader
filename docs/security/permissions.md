@@ -451,6 +451,13 @@ counted in `quader_authz_decisions`; its ownership step reads the name's rows wi
 is bounded: six evaluations of the subject on the index, one principal or token lookup, two read-only transactions. The Bastion never
 serves it: it serves no path below `/api/v1/` and imports no part of the decision point (the architecture checks of R-BAS-001).
 
+The screens add nothing a caller could not ask the API ([api-and-ui.md](../spec/api-and-ui.md) R-UI-003, R-UI-028). The no-access
+state of a page ([no-access.ts](../../web/src/app/shared/no-access.ts)) shows a `404` the same way whether the coordinate is missing or
+hidden, and says "No access" only for a `403`, whose answer already told that the coordinate exists (R-AUTHZ-017); it names no
+permission. Its **Explain access**, the one in a file's Details, the one of a claim tester's mapping and the list **Who has access**
+are links to the explainer and reads of the effective read above, offered to a holder of `policies:read` and `identities:read`;
+the API gates each read as above, whatever the screen offers.
+
 ## Projects and project policies
 
 Every repository belongs to a project (R-AUTHZ-026). A member's role and a project's policies reach the project's repositories and
