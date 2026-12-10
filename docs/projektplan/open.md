@@ -19,8 +19,7 @@ The session of 2026-12-10 analyses and plans the new formats only, it builds non
 
 ## 2 · Open work
 
-- **In work (a test builder, 2026-12-10): the chart tests take 350 to 420 s on the runner** (161 s locally, 115 tests, none in
-  parallel, 52 s of them in `TestR_VULN_024_PromtoolRules`) and hit `go test`'s 10-minute timeout in 48603140441, which held the release.
+None outside section 1.
 
 ## 3 · Findings of tests and CI
 
