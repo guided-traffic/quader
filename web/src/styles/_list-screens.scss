@@ -974,6 +974,15 @@ td.class-cell .material-icons {
       color: var(--quader-text-muted);
     }
 
+    // A list's link (`listed-link`), a repository name's piece and a value in `code` are boxes of their own (inline-block), and such a box
+    // stands on the baseline of its last line: a policy's name of two lines put "Through" beside its second line (who may publish at
+    // 390 px, 2026-12-10), a search hit's repository put "Where" and a scanner's file "Working on" beside theirs. On the line's top the
+    // box's first line is the value's first, where the name stands (Q-UI-762). `baseline-source: first` would say it too, but WebKit has
+    // none.
+    td[data-label] :is(a:not(.btn), .piece, code[translate='no']) {
+      vertical-align: top;
+    }
+
     // A class with its icon: the column's name on the same middle as the icon and the name, the pair in the column of
     // values.
     td.class-cell {

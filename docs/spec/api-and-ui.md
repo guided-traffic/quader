@@ -9868,7 +9868,10 @@ renders, 2026-11-18).
   ([Q-UI-1068](#q-ui-1068--a-stacked-rows-column-name-wraps-between-its-words-never-inside-one)). The name wraps also where its value keeps one line (a
   number with its unit): run over its value, "From the upstream in the last hour" of **By place** (R-UI-242) stood on its figures at 390 px
   until 2026-11-27. Every name stands on its value's
-  first line; a value of two lines grows downwards ([Q-UI-762](#q-ui-762--the-cells-of-a-stacked-rows-line-stand-on-one-baseline)). A meter takes a line of its own: its column's name,
+  first line; a value of two lines grows downwards ([Q-UI-762](#q-ui-762--the-cells-of-a-stacked-rows-line-stand-on-one-baseline)), a link of
+  two lines too: a list's link is a box of its own, which stood on the baseline of its last line, so "Through" stood beside the second line
+  of a policy's name in **Who may publish** at 390 px until 2026-12-10; a stacked cell's link stands on the line's top
+  ([Q-UI-1900](#q-ui-1900--a-stacked-cells-link-stands-on-the-lines-top-so-its-first-line-is-the-names)). A meter takes a line of its own: its column's name,
   the bar and its figure on one line, the state under the bar
   ([Q-UI-763](#q-ui-763--a-meter-in-a-stacked-row-is-a-line-of-its-own-name-bar-and-figure-on-one-line)).
 
@@ -9894,7 +9897,9 @@ Acceptance criteria:
   on one line of a block, a stacked row's name off its value's line or off its neighbours' line, and a name that runs into its value.
   A stacked row's name in a number's cell wraps in its column; with the name set `nowrap`, as it inherited from `td.num` until
   2026-11-27, the fixture names `name-over` (`R-UI-174 a stacked row's name in a number's cell wraps in its column; one that runs
-  over its figure is found`, `make ui-layout-test`).
+  over its figure is found`, `make ui-layout-test`). A link of two lines in a stacked cell starts on its column's name's line; on its last
+  line's baseline the fixture names `label-apart` (`R-UI-174 a stacked row's link of two lines starts on its column's name's line; on its
+  last line's baseline it is found`, `make ui-layout-test`).
 
 ### R-UI-175 · A control or an icon beside a text stands on the middle of that text's first line
 Priority: **MVP** · Covers: quader-only
@@ -37867,6 +37872,25 @@ and keeps its command: a client's install through it gets the refusal with its r
 [vulnerability-scanning.md](vulnerability-scanning.md) R-VULN-023. Code: `withoutBlocked` of
 [version-command.ts](../../web/src/app/views/packages/version-command.ts), `commandFacts` of
 [package-version-view.ts](../../web/src/app/views/packages/package-version-view.ts). Test: `version-command.spec.ts`.
+### Q-UI-1900 · A stacked cell's link stands on the line's top, so its first line is the name's
+
+Status: **Decided by the development agent** (2026-12-10), building what Q-UI-762 decided; it stands until the owner objects.
+
+Context: in the package's **Who may publish** at 390 px, a policy's name of two lines stood with "Through" beside its second line. A
+stacked cell is a table whose column's name is a cell on the value's baseline (Q-UI-762), and a list's link is a box of its own
+(`listed-link`, inline-block), whose baseline is its last line. The fault is the shared stylesheet's, so every stacked list with a link of
+two lines had it.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) A stacked cell's link stands on the line's top (`td[data-label] a:not(.btn) { vertical-align: top }` in `_list-screens.scss`) (chosen) | One rule for every stacked list | The link's first line is the line of the name, in every engine; a link of one line stands where it stood | A link beside text of a larger size would stand on the top, not the baseline; a stacked cell has none |
+| (b) `baseline-source: first` on the link | The box's first line is its baseline | Says the intent | WebKit has no `baseline-source` |
+| (c) Fix **Who may publish** alone (`.sources a`) | One screen | Small | Every other stacked list keeps the fault |
+
+**Choice:** (a). The layout check `label-apart` now also finds a name that stands below its value's first line, beside a later one
+(`layoutFindings` of [layout.ts](../../web/e2e/renders/layout.ts)). **Applied:** `_list-screens.scss`; R-UI-174. Tests: the fixture
+`R-UI-174 a stacked row's link of two lines starts on its column's name's line; on its last line's baseline it is found`
+(`layout-checks.spec.ts`, three engines).
 
 ## What this does not cover
 

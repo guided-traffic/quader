@@ -14512,10 +14512,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-UI
 
-967 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
+968 questions on [spec/api-and-ui.md](spec/api-and-ui.md).
 
 <details>
-<summary>Q-UI: 967 questions</summary>
+<summary>Q-UI: 968 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -15486,6 +15486,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-UI-1880](spec/api-and-ui.md#q-ui-1880--a-repositorys-vulnerability-scanning-is-a-closed-section-of-its-settings-its-defaults-in-the-fields) | A repository's vulnerability scanning is a closed section of its settings, its defaults in the fields | Decided by the development agent on 2026-12-09 | (a) A closed section **Vulnerability scanning** of the settings page after **Malware scan**, on a local or remote repository of a format with the adapter (`vulnerabilityScanning` of the format list), not on a system repository: a check box for `enabled`, the three values of `matchPublicAdvisories` as choices with a sentence each (what `auto` checks differs for a local repository, a remote and a repository of images), the check boxes **Block malicious packages** and **Block versions that cannot be checked yet** (`onMissingData`); each field holds its stored value or its default; its own **Save changes** sends the member whole | — |
 | [Q-UI-1881](spec/api-and-ui.md#q-ui-1881--a-reason-a-repositorys-settings-decide-links-to-them-an-installations-reason-to-the-advisory-sources-for-an-administrator) | A reason a repository's settings decide links to them, an installation's reason to the advisory sources for an administrator | Decided by the development agent on 2026-12-09, revising the choice of [Q-UI-1870](spec/api-and-ui.md#q-ui-1870--why-repositories-are-not-covered-is-a-short-list-under-the-coverage-line-without-links) ("no reason is a link") in the change that builds the page it waited for (Q-UI-1880) | (a) A reason of the repository's settings names its repositories, at most three, each a link to its settings' section `#vulnerabilities` for a reader who may change that repository (`canWriteRepositories` of its project) and plain text for any other, then "and N more"; an installation's reason ends in the link **Advisory sources** for a holder of `settings:read` only | — |
 | [Q-UI-1882](spec/api-and-ui.md#q-ui-1882--a-repository-the-vulnerability-gate-blocks-the-version-in-offers-no-install-command-for-it) | A repository the vulnerability gate blocks the version in offers no install command for it | Decided by the development agent on 2026-12-09, revising the last sentence of [Q-UI-882](spec/api-and-ui.md#q-ui-882--a-file-the-gate-refuses-offers-no-download-and-its-fact-says-why) for a version a finding blocks | (a) The head's menu leaves out each repository the version report names as blocking (`repositories[].blocked`), and a virtual one once every available repository that holds the version blocks it; where none is left the head has no button and one muted sentence under the facts says why: "Every repository that holds this version blocks its download for a vulnerability: the banner below names them." | — |
+| [Q-UI-1900](spec/api-and-ui.md#q-ui-1900--a-stacked-cells-link-stands-on-the-lines-top-so-its-first-line-is-the-names) | A stacked cell's link stands on the line's top, so its first line is the name's | Decided by the development agent | (a) A stacked cell's link stands on the line's top (`td[data-label] a:not(.btn) { vertical-align: top }` in `_list-screens.scss`) | — |
 
 </details>
 

@@ -1010,6 +1010,16 @@ export function layoutFindings(): LayoutFinding[] {
           `the value starts ${Math.round(f.value.top - f.name.top)} px below the column's name, on a line of its own, though its first piece (${Math.round(f.piece ?? 0)} px) fits the ${Math.round(f.room)} px beside the name`,
         );
       }
+      // The other way: the value's first line above its name, the name beside a later line. A link of two lines is a box of its own
+      // whose baseline was its last line's, so "Through" stood beside a policy's second line (who may publish at 390 px, 2026-12-10).
+      if (f.value && (f.value.top + f.value.bottom) / 2 < f.name.top) {
+        add(
+          'label-apart',
+          f.cell,
+          f.cell.textContent ?? '',
+          `the column's name stands ${Math.round(f.name.top - f.value.top)} px below the value's first line, beside a later line of it`,
+        );
+      }
     }
     // The facts of one line of the block: their boxes share height, as the boxes of two lines do not.
     const byTop = [...facts].sort((a, b) => a.box.top - b.box.top);

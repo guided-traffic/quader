@@ -1256,6 +1256,24 @@ test.describe("the shared patterns with the app's stylesheet (R-UI-176)", () => 
     expect(found, describe(found)).toEqual([]);
   });
 
+  // The package page's "who may publish" at 390 px (2026-12-10): a policy's name of two lines in **Through**. A list's link is a box of
+  // its own (`listed-link`, inline-block), whose baseline is its last line's: "Through" stood beside the name's second line. With the
+  // app's stylesheet the link stands on the line's top, so the name starts on its column's name's line.
+  const throughPolicy = `<quader-root><div class="content"><div class="quader-data-table stacked" style="inline-size:390px"><div class="table-frame"><div class="table-scroll"><table class="data"><tbody>
+      <tr>
+        <th scope="row"><span>Noor Haddad</span></th>
+        <td class="sources" data-label="Through" style="overflow-wrap:break-word"><a href="#" translate="no">Policy release-pipeline-readers-of-the-customer-portal</a><br /><span>Role Developer</span></td>
+        <td data-label="May publish">Yes</td>
+      </tr></tbody></table></div></div></div></div></quader-root>`;
+  test("R-UI-174 a stacked row's link of two lines starts on its column's name's line; on its last line's baseline it is found", async ({
+    page,
+  }) => {
+    const found = await check(page, throughPolicy, '', true);
+    expect(found, describe(found)).toEqual([]);
+    const lastLine = await check(page, throughPolicy, 'td[data-label] a { vertical-align: baseline !important; }', true);
+    expect(only(lastLine, 'label-apart'), describe(lastLine)).toHaveLength(1);
+  });
+
   // A download's row of the audit log (R-OPS-055) at the table's least width: the unit's longest piece, "screenupload" of
   // acme.platform.screenupload, counts in its column's least width and stands whole, so the table keeps it or stacks (Q-UI-1655). With
   // the component's `anywhere` on every piece the column took 6 rem and the word stood as "screenuploa" / "d" (1,024 px, filters open).
