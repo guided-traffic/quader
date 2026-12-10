@@ -23,11 +23,6 @@ None outside section 1.
 
 ## 3 · Findings of tests and CI
 
-- **A first publish against a virtual repository's other configuration changes** ([H-2920](../security/repository-model.md#h-2920--a-configuration-change-other-than-a-member-list-can-meet-a-first-publish-unseen)): the
-  membership is confirmed at commit since 2026-12-10; widened patterns or pin rules of a virtual repository, a remote member switched
-  on, or a covering claim removed can still meet a first publish unseen (derived, not measured). The builder's recommendation: add the
-  virtual repositories' `config_version` to the check's basis, after checking that every writer of it notifies `repo_config`.
-  In work since 2026-12-10 13:50, from `02781605f` (one builder).
 - **Every render pays at least five settles per state**: cutting one needs a full render pass first, compared with the dark picture
   taken at the light picture's height (the test builder, 2026-12-10).
 - **A Debian publish's commit step runs one at a time per repository** (Q-ARCH-1118): 10 to 15 ms at normal load, 200 to 300 ms on a
