@@ -17,16 +17,8 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 2 · Open work
 
-In work since 2026-12-10 09:55, from `9cfae96bd` (one builder): both items of this section.
-
-- **32 fixed pauses left in the web specs** (`setTimeout` outside the 227 `sleep(` calls replaced on 2026-12-10; most are 0 ms
-  yields): `policy-editor.spec.ts` waits 7 × 580 ms (`afterDebounce`), `repositories.states.spec.ts` 350 ms,
-  `disclosure.states.spec.ts` the motion's duration and 100 ms, `deb-index-state.spec.ts` 40 and 60 ms. Each waits on the test's clock
-  (`answerOf` with the component's own pause, `steppedClock`), starting with `policy-editor` and `PREVIEW_DEBOUNCE_MS`.
-- **A spec that fakes `setInterval` can stop jsdom's animation frames** for every later spec of its worker (Vitest runs with
-  `isolate: false`): `answerOf` did, and `make web-test` hung in 4 of 5 runs until it faked `setTimeout` alone (2026-12-10).
-  `upstream-downloads-button.spec.ts` fakes `setInterval` alone, and specs with a bare `vi.useFakeTimers()` fake every timer;
-  nothing fails today. Limit them to the timers they need, or restore jsdom's frame timer in `src/test-setup.ts`.
+- **`package-version.spec.ts` steps 300 ms** (line 893, all timers faked) against what looks like the version filter's 250 ms pause: export
+  the pause as a constant and step it exactly, from both sides, as the other screens' tests do since 2026-12-10.
 
 ## 3 · Findings of tests and CI
 
@@ -49,7 +41,9 @@ In work since 2026-12-10 09:55, from `9cfae96bd` (one builder): `TestR_DEB_010_F
   48280380299 the render `cli-login` as plain at 1024 px (`/ui/cli-login/expired-or-never-started`): the click on **Approve** timed out,
   the button "not stable" and then "detached from the DOM", so the form was drawn again under the click; `nuget vectors` of
   48295575506: the pull of the .NET SDK image from `mcr.microsoft.com` was reset by the peer ("connection reset by peer", a gating
-  job; a second time makes the image a cache entry of the runners).
+  job; a second time makes the image a cache entry of the runners); in shard c of 48514465934 the build of the OCI conformance
+  suite could not verify `github.com/onsi/ginkgo/v2` at sum.golang.org ("stream error … INTERNAL_ERROR"; green on a rerun, a second
+  time makes the conformance build a cache entry).
 - **The runners' image lacks the browser libraries** of Firefox and WebKit, so the layout job falls back to apt (F-150, F-154) and
   an apt outage turns it red (again in 48324172976: `libcups2t64` answered 404 from security.ubuntu.com, green on a rerun). The fix
   is in the owner's runner image (`container-images`, his word per commit).
