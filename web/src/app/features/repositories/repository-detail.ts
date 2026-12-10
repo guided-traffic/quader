@@ -44,6 +44,7 @@ import { VisibilityIcon, VisibilityLevel } from '../../shared/ui/visibility-leve
 import { AnsibleImportTasks } from './ansible-import-tasks';
 import { AnsibleTombstones } from './ansible-tombstones';
 import { DebIndexStatePanel } from './deb-index-state';
+import { NuGetReindexPanel } from './nuget-reindex';
 import { DebSigningKeys } from './deb-signing-keys';
 import { DebUpstreamKeys } from './deb-upstream-keys';
 import { FormatSettings, formatPartNodes } from './format-settings';
@@ -93,7 +94,7 @@ import { RepositoryPropertySets } from '../property-sets/repository-property-set
 // <<< T-24 delivery
 
 /** The closed sections whose content loads when it is first opened (a list read from the server). */
-type LazySection = 'deb-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombstones' | 'service-accounts';
+type LazySection = 'deb-keys' | 'deb-index' | 'nuget-reindex' | 'ansible-imports' | 'ansible-tombstones' | 'service-accounts';
 
 /**
  * The settings page of a repository (R-UI-087, Q-UI-351, Q-UI-352): one column of sections, as the style guide's settings pages.
@@ -113,6 +114,7 @@ type LazySection = 'deb-keys' | 'deb-index' | 'ansible-imports' | 'ansible-tombs
     TimePipe,
     TechnicalDetails,
     DebIndexStatePanel,
+    NuGetReindexPanel,
     DebSigningKeys,
     DebUpstreamKeys,
     Disclosure,
@@ -347,6 +349,14 @@ export class RepositoryDetail implements HasUnsavedChanges {
     const repo = this.stored() ?? this.consumer();
     return repo?.format === 'ansible' && repo.class !== 'remote';
   });
+  /**
+   * The package metadata and its reindex: a local NuGet repository (R-NUGET-025, Q-NUGET-182), in the settings for whoever may manage it
+   * or, for a holder of `manage`, the consumer view.
+   */
+  protected readonly nugetReindexSection = computed(() => {
+    const repo = this.stored() ?? this.consumer();
+    return repo?.format === 'nuget' && repo.class === 'local';
+  });
   /** The tombstones: a local Ansible Galaxy repository (R-ANS-012, R-ANS-026), in the settings or the consumer view as the keys. */
   protected readonly ansibleTombstonesSection = computed(() => {
     const repo = this.stored() ?? this.consumer();
@@ -360,12 +370,15 @@ export class RepositoryDetail implements HasUnsavedChanges {
   });
   /**
    * Whether the caller holds `manage` on the repository, which the server asks of a key change, an index rebuild (R-DEB-018,
-   * deb-signing.md), a tombstone's list and clearing (R-ANS-012) and a mirror pass on request (R-REPO-056): a permission policy can grant
-   * it to someone who may not edit the repository's settings, or not even read them. Asked only for a repository with such a panel.
+   * deb-signing.md), a NuGet reindex (R-NUGET-025), a tombstone's list and clearing (R-ANS-012) and a mirror pass on request
+   * (R-REPO-056): a permission policy can grant it to someone who may not edit the repository's settings, or not even read them. Asked
+   * only for a repository with such a panel.
    */
   private readonly manageRight = resource({
     params: () =>
-      this.debSection() || this.ansibleTombstonesSection() || this.mirrorCapable() || this.namesSection() ? this.ref() : undefined,
+      this.debSection() || this.nugetReindexSection() || this.ansibleTombstonesSection() || this.mirrorCapable() || this.namesSection()
+        ? this.ref()
+        : undefined,
     loader: async ({ params }) => (await this.session.check([{ repository: params, action: 'manage' }]))[0] || this.session.hasRole('admin'),
   });
   /**
@@ -397,7 +410,12 @@ export class RepositoryDetail implements HasUnsavedChanges {
     () =>
       this.consumer() !== null &&
       (this.ansibleImportsSection() ||
-        (this.manages() && (this.debSection() || this.ansibleTombstonesSection() || this.consumerMirrorShown() || this.namesSection()))),
+        (this.manages() &&
+          (this.debSection() ||
+            this.nugetReindexSection() ||
+            this.ansibleTombstonesSection() ||
+            this.consumerMirrorShown() ||
+            this.namesSection()))),
   );
   /**
    * The section **Names** (R-UI-087, Q-UI-1730): a local repository of a format with claims (`pinsAndClaims`, R-REPO-023), outside the

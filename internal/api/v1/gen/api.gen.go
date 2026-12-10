@@ -22568,6 +22568,12 @@ type RepositoryReference struct {
 // RepositoryReferenceKind defines model for RepositoryReference.Kind.
 type RepositoryReferenceKind string
 
+// RepositoryReindex The newest reindex of a repository (R-REPO-016, Q-NUGET-183).
+type RepositoryReindex struct {
+	// Job The newest job of the kind that rebuilds the repository's derived metadata; `null` when none is kept.
+	Job *Job `json:"job"`
+}
+
 // RepositoryResolution defines model for RepositoryResolution.
 type RepositoryResolution struct {
 	// DecidedBy The claim or the pin rule that narrowed the members; absent when neither did.
@@ -33814,6 +33820,9 @@ type ServerInterface interface {
 	// SetRepositoryPropertySets Choose the property sets of a repository
 	// (PUT /api/v1/projects/{projectKey}/repositories/{repoKey}/property-sets)
 	SetRepositoryPropertySets(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey string)
+	// GetRepositoryReindex Read the newest reindex of a repository
+	// (GET /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex)
+	GetRepositoryReindex(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey)
 	// ReindexRepository Rebuild the derived metadata of a repository
 	// (POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex)
 	ReindexRepository(w http.ResponseWriter, r *http.Request, projectKey ProjectKey, repoKey RepoKey, params ReindexRepositoryParams)
@@ -50405,6 +50414,41 @@ func (siw *ServerInterfaceWrapper) SetRepositoryPropertySets(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// GetRepositoryReindex operation middleware
+func (siw *ServerInterfaceWrapper) GetRepositoryReindex(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectKey" -------------
+	var projectKey ProjectKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectKey", r.PathValue("projectKey"), &projectKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectKey", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "repoKey" -------------
+	var repoKey RepoKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "repoKey", r.PathValue("repoKey"), &repoKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "repoKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRepositoryReindex(w, r, projectKey, repoKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReindexRepository operation middleware
 func (siw *ServerInterfaceWrapper) ReindexRepository(w http.ResponseWriter, r *http.Request) {
 
@@ -61570,6 +61614,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/signing-keys/{fingerprint}/reinstate", wrapper.ReinstateDebSigningKey)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/coordinates", wrapper.PutDebCoordinates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/deb/index", wrapper.GetDebIndexState)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex", wrapper.GetRepositoryReindex)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex", wrapper.ReindexRepository)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/imports", wrapper.ListAnsibleImportTasks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/projects/{projectKey}/repositories/{repoKey}/ansible/tombstones", wrapper.ListAnsibleTombstones)

@@ -13223,10 +13223,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-NUGET
 
-142 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
+144 questions on [spec/formats/nuget.md](spec/formats/nuget.md).
 
 <details>
-<summary>Q-NUGET: 142 questions</summary>
+<summary>Q-NUGET: 144 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -13372,6 +13372,8 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-NUGET-179](spec/formats/nuget.md#q-nuget-179--a-symbol-packages-pdbs-are-generated-items-of-its-version-published-one-by-one-and-served-once-indexed_at-is-set) | A symbol package's PDBs are generated items of its version, published one by one and served once indexed_at is set | Decided by the development agent on 2026-12-07 | (a) One publication per PDB that links the item to its version and writes its key; a last transaction under the package's row lock sets `indexed_at` (or `index_error`, removing what the run published); a key is served only once `indexed_at` is set | — |
 | [Q-NUGET-180](spec/formats/nuget.md#q-nuget-180--a-word-of-an-id-like-the-text-is-the-last-rung-of-autocomplete-and-of-the-search) | A word of an ID like the text is the last rung of autocomplete and of the search | Decided by the development agent under the owner's rule of 2026-12-06 | (a) The similar rung of every search of names: for a free-text term or an autocomplete word of one word of 4 characters or more (`textfold.HasSimilar`), the 8 words of the vocabulary most like it at pg_trgm's `similarity` of at least 0.4 (`SearchSimilarWords`, `textfold.SimilarityThreshold`, `textfold.SimilarWords`), and an ID that holds one of them as a whole word matches (`view.SimilarRe`, `textfold.WholeWords`); ranked last | — |
 | [Q-NUGET-181](spec/formats/nuget.md#q-nuget-181--a-reindex-and-the-task-describe-bring-a-symbol-package-to-its-indexing-and-the-lag-counts-from-pending_since) | A reindex and the task describe bring a symbol package to its indexing, and the lag counts from pending_since | Decided by the development agent on 2026-12-07 | — | — |
+| [Q-NUGET-182](spec/formats/nuget.md#q-nuget-182--the-reindex-re-parses-a-local-repositorys-stored-packages-with-the-reader-of-a-push) | The reindex re-parses a local repository's stored packages with the reader of a push | Decided by the development agent on 2026-12-10 | — | — |
+| [Q-NUGET-183](spec/formats/nuget.md#q-nuget-183--the-reindex-section-reads-the-repositorys-newest-reindex-by-itself) | The reindex section reads the repository's newest reindex by itself | Decided by the development agent on 2026-12-10 | — | — |
 
 </details>
 

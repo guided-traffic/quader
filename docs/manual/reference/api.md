@@ -565,7 +565,7 @@ GitLab CI OIDC federation: trusted CI issuers and their signing keys, identity m
 Repository configuration (create, read, update, list, delete) and the format catalog.
 
 <details>
-<summary>26 operations</summary>
+<summary>27 operations</summary>
 
 | Summary | Operation | Permission |
 |---|---|---|
@@ -593,6 +593,7 @@ Repository configuration (create, read, update, list, delete) and the format cat
 | Explain how a virtual repository resolves a client path | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/resolution` | `read` on the repository |
 | Read the status of a remote repository's mirror | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror` | Signed in |
 | Request a pass of a remote repository's mirror now | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/mirror/run` | Signed in |
+| Read the newest reindex of a repository | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `manage` on the repository |
 | Rebuild the derived metadata of a repository | `POST` `/api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` | `manage` on the repository |
 | Read a repository's storage quota and figures | `GET` `/api/v1/projects/{projectKey}/repositories/{repoKey}/storage-quota` | Anyone |
 

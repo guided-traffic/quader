@@ -44,6 +44,9 @@ export function jobStateText(state: JobState): string {
  * progress is live; the text for assistive technology changes at most every 10 seconds and on the
  * final state. `finished` emits the last job once, so the screen can reload what the job changed.
  * The poll waits while the window is hidden and reads at once when it is seen again (R-UI-213).
+ * Given `snapshot` instead of `jobId`, it shows the job its screen reads by itself and polls
+ * nothing: a job the caller may follow through another read than `GET /api/v1/system/jobs/{id}`,
+ * which answers only its starter and a reader of the settings (the NuGet reindex, Q-NUGET-183).
  */
 @Component({
   selector: 'quader-job-progress',
@@ -93,7 +96,9 @@ export class JobProgress {
   private readonly visibility = inject(PageVisibility);
 
   /** The ID of the job to follow (from `Location` or the job reference). */
-  readonly jobId = input.required<string>();
+  readonly jobId = input<string | null>(null);
+  /** The job as its screen last read it; shown as it is, with no poll of its own. */
+  readonly snapshot = input<Job | null>(null);
   /** What the job does, for the accessible name of the bar. */
   readonly label = input<string>($localize`:@@job.progress.label:Job progress`);
   readonly intervalMs = input(JOB_POLL_INTERVAL_MS);
@@ -123,6 +128,8 @@ export class JobProgress {
 
   private lastAnnounced = 0;
   private run = 0;
+  /** The job whose end was emitted. */
+  private emitted: string | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** The run whose next poll came due while the window was hidden; it polls when the window is seen again. */
   private waiting: number | null = null;
@@ -130,8 +137,16 @@ export class JobProgress {
   constructor() {
     this.destroyed.onDestroy(() => this.stop());
     effect(() => {
-      this.jobId();
-      untracked(() => this.resume());
+      const id = this.jobId();
+      const snapshot = this.snapshot();
+      untracked(() => {
+        if (snapshot) {
+          this.stop();
+          this.show(snapshot);
+        } else if (id !== null) {
+          this.resume();
+        }
+      });
     });
     effect(() => {
       const visible = this.visibility.visible();
@@ -151,6 +166,17 @@ export class JobProgress {
     void this.poll(run);
   }
 
+  /** Shows a job; an ended one is emitted once. */
+  private show(job: Job): void {
+    this.failure.set(null);
+    this.job.set(job);
+    this.announce(job);
+    if (!jobActive(job.state) && this.emitted !== job.id) {
+      this.emitted = job.id;
+      this.finished.emit(job);
+    }
+  }
+
   private stop(): void {
     this.run++;
     this.waiting = null;
@@ -166,16 +192,12 @@ export class JobProgress {
 
   private async poll(run: number): Promise<void> {
     try {
-      const job = await this.api.job(this.jobId());
+      const id = this.jobId();
+      if (id === null) return;
+      const job = await this.api.job(id);
       if (run !== this.run) return;
-      this.failure.set(null);
-      this.job.set(job);
-      this.announce(job);
-      if (jobActive(job.state)) {
-        this.timer = setTimeout(() => this.next(run), this.intervalMs());
-      } else {
-        this.finished.emit(job);
-      }
+      this.show(job);
+      if (jobActive(job.state)) this.timer = setTimeout(() => this.next(run), this.intervalMs());
     } catch (e) {
       if (run === this.run) this.failure.set(asApiError(e));
     }

@@ -622,6 +622,85 @@ func (q *Queries) MarkSecretKeyActivated(ctx context.Context, keyID string) erro
 	return err
 }
 
+const newestJobViewOfTarget = `-- name: NewestJobViewOfTarget :many
+SELECT j.id, j.kind, j.state::text AS state, j.attempt, j.max_attempts, j.created_by, j.target_kind, j.target_key,
+       j.progress_done, j.progress_total, j.progress_unit, j.result, j.error, j.created_at, j.started_at, j.finished_at,
+       j.ran_by, r.name AS replica_name
+  FROM job j
+  LEFT JOIN replica r ON r.instance_uid = j.ran_by
+ WHERE j.kind = $1::text AND j.target_kind = $2::text AND j.target_key = $3::text
+ ORDER BY j.created_at DESC, j.id DESC
+ LIMIT 1
+`
+
+type NewestJobViewOfTargetParams struct {
+	Kind       string
+	TargetKind string
+	TargetKey  string
+}
+
+type NewestJobViewOfTargetRow struct {
+	ID            pgtype.UUID
+	Kind          string
+	State         string
+	Attempt       int32
+	MaxAttempts   int32
+	CreatedBy     pgtype.UUID
+	TargetKind    pgtype.Text
+	TargetKey     pgtype.Text
+	ProgressDone  pgtype.Int8
+	ProgressTotal pgtype.Int8
+	ProgressUnit  pgtype.Text
+	Result        json.RawMessage
+	Error         json.RawMessage
+	CreatedAt     pgtype.Timestamptz
+	StartedAt     pgtype.Timestamptz
+	FinishedAt    pgtype.Timestamptz
+	RanBy         pgtype.UUID
+	ReplicaName   pgtype.Text
+}
+
+// The newest job of one kind for one target, whatever its state: the reindex of a repository its screen follows (R-REPO-016,
+// Q-NUGET-183). It walks job_kind_created backwards from the newest job of the kind.
+func (q *Queries) NewestJobViewOfTarget(ctx context.Context, arg NewestJobViewOfTargetParams) ([]NewestJobViewOfTargetRow, error) {
+	rows, err := q.db.Query(ctx, newestJobViewOfTarget, arg.Kind, arg.TargetKind, arg.TargetKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NewestJobViewOfTargetRow{}
+	for rows.Next() {
+		var i NewestJobViewOfTargetRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.State,
+			&i.Attempt,
+			&i.MaxAttempts,
+			&i.CreatedBy,
+			&i.TargetKind,
+			&i.TargetKey,
+			&i.ProgressDone,
+			&i.ProgressTotal,
+			&i.ProgressUnit,
+			&i.Result,
+			&i.Error,
+			&i.CreatedAt,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.RanBy,
+			&i.ReplicaName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setLocalLockTimeout = `-- name: SetLocalLockTimeout :one
 
 SELECT set_config('lock_timeout', $1::text, true)::text AS lock_timeout

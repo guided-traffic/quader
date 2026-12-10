@@ -9515,14 +9515,26 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Read the newest reindex of a repository
+         * @description The newest job of the kind that rebuilds the repository's derived metadata (R-REPO-016), whatever its state, or `null` when
+         *     none is kept: the job a reindex started on another screen, by another administrator or through this API runs as, with its
+         *     progress and, once it ended, its result. A screen that offers the reindex reads it again while it is seen, so a reindex
+         *     started elsewhere shows in place (R-UI-213, Q-NUGET-183). For a Debian repository the kind is that of every index build,
+         *     also the automatic ones. `triggeredBy` and `replica` are given only to a caller who holds `settings:read` or started the
+         *     job, as `GET /api/v1/system/jobs/{id}` gives the job only to those. A format without a job-built index, and a remote
+         *     repository, answer `405 not_applicable`. Needs `manage` on the repository.
+         */
+        get: operations["getRepositoryReindex"];
         put?: never;
         /**
          * Rebuild the derived metadata of a repository
          * @description A full build of the repository's derived metadata from the rows (R-REPO-016): for a Debian repository every suite is rebuilt,
          *     suites without files are dropped and rows of items that no longer exist are removed; for a virtual repository the members are
-         *     read again. An Ansible Galaxy repository rereads its archives (R-ANS-012). A local NuGet repository clears `index_error` of its
-         *     symbol packages and queues their indexing again (R-NUGET-025, Q-NUGET-181); a virtual NuGet repository's job does nothing. A
+         *     read again. An Ansible Galaxy repository rereads its archives (R-ANS-012). A local NuGet repository reads every stored `.nupkg`
+         *     again and rewrites the version rows its reading fills where they differ, then clears `index_error` of its symbol packages and
+         *     queues their indexing again; the job's progress counts the packages read, its result `read`, `rewritten`, `refused`, `cleared`
+         *     and `queued` (R-NUGET-025, Q-NUGET-181, Q-NUGET-182). A virtual NuGet repository's job does nothing. A
          *     reindex while an automatic build waits upgrades that job to a full build and answers `202` with it; a reindex
          *     that meets a waiting or running reindex answers `409 reindex_running` naming the job. A format without a job-built index
          *     answers `405 not_applicable`. Needs `manage` on the repository.
@@ -12713,6 +12725,11 @@ export interface components {
         };
         JobReferenceEnvelope: {
             job: components["schemas"]["JobReference"];
+        };
+        /** @description The newest reindex of a repository (R-REPO-016, Q-NUGET-183). */
+        RepositoryReindex: {
+            /** @description The newest job of the kind that rebuilds the repository's derived metadata; `null` when none is kept. */
+            job: components["schemas"]["Job"] | null;
         };
         /** @description One copy of a blob on one connection (storage.md R-STOR-052). */
         DamagedBlobCopy: {
@@ -45449,6 +45466,46 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["Internal"];
             501: components["responses"]["DebNotImplemented"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getRepositoryReindex: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project key (`^[a-z][a-z0-9]*(?:-+[a-z0-9]+)*$` (2 to 32 characters)), immutable. A project the caller cannot see answers `404`, exactly as a project that does not exist. */
+                projectKey: components["parameters"]["ProjectKey"];
+                /** @description The repository key (R-REPO-002), unique within its project (Q-REPO-212). */
+                repoKey: components["parameters"]["RepoKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The newest reindex of the repository, or `null`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryReindex"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description The format of the repository has no job-built index (`not_applicable`). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["Internal"];
             503: components["responses"]["Unavailable"];
         };
     };

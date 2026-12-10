@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/guided-traffic/quader/internal/formats/nuget/rows"
 	"github.com/guided-traffic/quader/internal/jobs"
 	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/meta/postgres/q"
@@ -14,9 +15,9 @@ import (
 
 // What brings a symbol package to its indexing job besides its push (formats/nuget.md R-NUGET-021, R-NUGET-025, Q-NUGET-181):
 //
-//   - the reindex of a local repository (POST …/reindex, R-REPO-016): the job nuget-reindex clears index_error of every symbol
-//     package that ended with one and queues the indexing job of it and of every package that waits; the rebuild of the version rows
-//     from the stored packages, which R-NUGET-025 names too, is not built;
+//   - the reindex of a local repository (POST …/reindex, R-REPO-016): the job nuget-reindex, after its re-parse of the stored packages
+//     (reparse.go, Q-NUGET-182), clears index_error of every symbol package that ended with one and queues the indexing job of it and of
+//     every package that waits;
 //   - the task describe (SymbolIndexPort): every symbol package that waits and has no indexing job queued or running, because its job
 //     failed after its attempts;
 //   - and what the gauge quader_nuget_symbol_index_lag_seconds reads: per local repository the age of the oldest package that waits.
@@ -47,6 +48,9 @@ func RegisterReindexJob(r *jobs.Registry, run jobs.Handler) {
 	})
 }
 
+// ReindexKind is the kind of the job of the NuGet reindex (R-REPO-016, Q-NUGET-183). It implements api/v1.Reindexer.
+func (s *Store) ReindexKind() string { return ReindexJobKind }
+
 // Reindex enqueues the reindex the endpoint asks for (R-REPO-016, R-NUGET-025), in the caller's transaction. It implements
 // api/v1.Reindexer. A reindex that waits or runs enqueues nothing and is reported as the conflict with that job.
 func (s *Store) Reindex(ctx context.Context, tx meta.Tx, repoID int64, by string) (job jobs.Job, conflict bool, err error) {
@@ -72,12 +76,31 @@ type ReindexResult struct {
 	Queued  int `json:"queued"`
 }
 
-// reindexCheckpoint is where a reindex is: the last version id it handled and what it did so far, so that a run released at a drain
-// resumes after it on another worker (R-HA-011) and records the whole count.
+// reindexCheckpoint is where a reindex is: the last version id of each part it handled and what it did so far, so that a run released
+// at a drain resumes after it on another worker (R-HA-011) and records the whole count. After and ReindexResult are the symbol part's;
+// Packages is the re-parse's, which runs first (reparse.go).
 type reindexCheckpoint struct {
 	After int64 `json:"after"`
 	ReindexResult
+	Packages reparseCheckpoint `json:"packages"`
 }
+
+// reparseCheckpoint is where the re-parse of the stored packages is: the last version id it read, whether it reached the last one, and
+// its counts.
+type reparseCheckpoint struct {
+	After int64 `json:"after"`
+	Done  bool  `json:"done,omitempty"`
+	ReparseResult
+}
+
+// reindexOutcome is the result a reindex records: the counts of both parts.
+type reindexOutcome struct {
+	ReparseResult
+	ReindexResult
+}
+
+// reindexProgressUnit is the unit of the job's progress: the stored packages the re-parse has read of the repository's live versions.
+const reindexProgressUnit = "packages"
 
 // ReindexStep is one step of the reindex: the next packages after the cursor.
 type ReindexStep struct {
@@ -87,9 +110,11 @@ type ReindexStep struct {
 	Done bool
 }
 
-// ReindexHandler is the handler of nuget-reindex over the data port. A repository that is not a local NuGet repository has no symbol
-// packages: the job ends with nothing done.
-func ReindexHandler(s *Store) jobs.Handler {
+// ReindexHandler is the handler of nuget-reindex over the data port. On a local repository it re-parses every stored package with
+// reader (R-NUGET-025, Q-NUGET-182; raised signals the packages it changed) and then brings the symbol packages to their indexing
+// (Q-NUGET-181); the progress counts the packages read. A repository that is not a local NuGet repository has neither: the job ends
+// with nothing done.
+func ReindexHandler(s *Store, reader rows.PackageReader, raised Raised) jobs.Handler {
 	return func(ctx context.Context, run *jobs.Run) error {
 		repoID, err := strconv.ParseInt(run.TargetKey, 10, 64)
 		if err != nil {
@@ -104,15 +129,63 @@ func ReindexHandler(s *Store) jobs.Handler {
 			return err
 		}
 		if local {
+			save := func(c reindexCheckpoint) error { return run.SaveCheckpoint(ctx, c) }
+			if err := s.reparseRepository(ctx, run, repoID, reader, raised, &cp, save); err != nil {
+				return err
+			}
 			step := func(ctx context.Context, after int64) (ReindexStep, error) {
 				return s.ReindexSymbols(ctx, repoID, after, reindexBatch)
 			}
-			if err := reindexPass(ctx, step, &cp, func(c reindexCheckpoint) error { return run.SaveCheckpoint(ctx, c) }); err != nil {
+			if err := reindexPass(ctx, step, &cp, save); err != nil {
 				return err
 			}
 		}
-		return run.SetResult(cp.ReindexResult)
+		return run.SetResult(reindexOutcome{ReparseResult: cp.Packages.ReparseResult, ReindexResult: cp.ReindexResult})
 	}
+}
+
+// reparseRepository runs the re-parse of a repository's stored packages from the checkpoint, with the job's progress over the live
+// versions counted when the attempt starts.
+func (s *Store) reparseRepository(ctx context.Context, run *jobs.Run, repoID int64, reader rows.PackageReader, raised Raised,
+	cp *reindexCheckpoint, save func(reindexCheckpoint) error,
+) error {
+	if reader == nil || cp.Packages.Done {
+		return nil
+	}
+	total, err := s.ReparseCount(ctx, repoID)
+	if err != nil {
+		return err
+	}
+	step := func(ctx context.Context, after int64) (ReparseStep, error) {
+		return s.Reparse(ctx, repoID, after, reparseBatch, reader, raised)
+	}
+	progress := func(done int64) error { return run.SaveProgress(ctx, done, max(total, done), reindexProgressUnit) }
+	return reparsePass(ctx, step, cp, save, progress)
+}
+
+// reparsePass runs the re-parse's steps from the checkpoint to the last version, saving the checkpoint and the progress after every
+// step.
+func reparsePass(ctx context.Context, step func(ctx context.Context, after int64) (ReparseStep, error), cp *reindexCheckpoint,
+	save func(reindexCheckpoint) error, progress func(done int64) error,
+) error {
+	for !cp.Packages.Done {
+		res, err := step(ctx, cp.Packages.After)
+		if err != nil {
+			return err
+		}
+		p := &cp.Packages
+		p.After, p.Done = res.Next, res.Done
+		p.Read += res.Read
+		p.Rewritten += res.Rewritten
+		p.Refused += res.Refused
+		if err := save(*cp); err != nil {
+			return err
+		}
+		if err := progress(int64(p.Read)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // reindexPass runs the steps from the checkpoint to the last package, saving the checkpoint after every step.

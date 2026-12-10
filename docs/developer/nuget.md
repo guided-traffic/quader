@@ -294,7 +294,7 @@ gauge (R-NUGET-025, R-NUGET-028, Q-NUGET-181).
 | [symbols](../../internal/formats/nuget/symbols/symbols.go) | A leaf: the allowed entry extensions, the `.pdb` signatures (`Sniff`: `BSJB`, `Microsoft C/C++ MSF 7.00`), `Validate` over an opened archive; [pdb.go](../../internal/formats/nuget/symbols/pdb.go) `Identify`: the key's index of a Portable PDB (the `#Pdb` stream's PDB ID, `ffffffff`) and its checksum (SHA-256 with the PDB ID zeroed), of a Windows PDB (the MSF directory, the info stream's GUID, the DBI stream's age), every offset checked against the file; `FilePath`, the path of an extracted PDB. Its testdata is a symbol package and its assembly a .NET 10 SDK built (12 KB) |
 | [nupkg/head.go](../../internal/formats/nuget/nupkg/head.go) | `Archive.Head`: the first bytes of one entry, held to the compression ratio, not counted against the read budget |
 | [internal/formatdata/nuget/symbols.go](../../internal/formatdata/nuget/symbols.go) | The job kind `nuget-symbol-index` (`RegisterIndexJob`, queue `index`, exclusive; the handler built by [wire_nuget_symbols.go](../../internal/app/wire_nuget_symbols.go) on a replica that claims jobs), the enqueue in the transaction of `Store.InsertSymbolPackage`, `Indexer.Run`, and `Store.SymbolFiles`, the server's read; the statements are [nuget_symbols.sql](../../internal/meta/postgres/queries/nuget_symbols.sql) |
-| [internal/formatdata/nuget/symbols_reindex.go](../../internal/formatdata/nuget/symbols_reindex.go) | The reindex: `Store.Reindex` (the `api/v1.Reindexer` the endpoint `POST …/reindex` finds), the job kind `nuget-reindex` (`RegisterReindexJob`, queue `index`, coalesce on `index:<repository id>`), `ReindexHandler` and `Store.ReindexSymbols`, one step of 100 packages (`NuGetSymbolReindexBatch`); `SymbolIndexPort`, the entry of the task `describe` (`NuGetSymbolPackagesUnreached`); `Store.SymbolIndexLags` and `LagByLabel`, the gauge's rows (`NuGetSymbolIndexLag`), rendered by `nugetSymbolLagSource` of [wire_nuget_symbols.go](../../internal/app/wire_nuget_symbols.go) |
+| [internal/formatdata/nuget/symbols_reindex.go](../../internal/formatdata/nuget/symbols_reindex.go) | The reindex: `Store.Reindex` (the `api/v1.Reindexer` the endpoint `POST …/reindex` finds), the job kind `nuget-reindex` (`RegisterReindexJob`, queue `index`, coalesce on `index:<repository id>`), `ReindexHandler` (the re-parse of [reparse.go](../../internal/formatdata/nuget/reparse.go) first, Q-NUGET-182) and `Store.ReindexSymbols`, one step of 100 packages (`NuGetSymbolReindexBatch`); `SymbolIndexPort`, the entry of the task `describe` (`NuGetSymbolPackagesUnreached`); `Store.SymbolIndexLags` and `LagByLabel`, the gauge's rows (`NuGetSymbolIndexLag`), rendered by `nugetSymbolLagSource` of [wire_nuget_symbols.go](../../internal/app/wire_nuget_symbols.go) |
 
 How a symbol push goes, in the order of the code:
 
@@ -315,11 +315,28 @@ a spool that is full for now fails the attempt. A key is served only once `index
 
 What else queues an indexing job (Q-NUGET-181):
 
-- **The reindex** of a local repository (`POST …/reindex`, R-REPO-016, R-NUGET-025): `nuget-reindex` walks the repository's symbol
-  packages in version order, 100 per transaction (`ReindexSymbols`); a package with `index_error` loses it and `indexed_at` and gets
-  `pending_since = now()`, and every package of the step that waits gets its job. The checkpoint holds the cursor and the counts, the
-  result is `{"cleared": n, "queued": m}`. A remote is refused with 405 by the endpoint; a virtual repository's job does nothing. The
-  re-parsing of the `.nupkg` R-NUGET-025 also names is not built.
+- **The reindex** of a local repository (`POST …/reindex`, R-REPO-016, R-NUGET-025): `nuget-reindex` first re-parses the stored
+  packages (below), then walks the repository's symbol packages in version order, 100 per transaction (`ReindexSymbols`); a package
+  with `index_error` loses it and `indexed_at` and gets `pending_since = now()`, and every package of the step that waits gets its job.
+  The checkpoint holds both cursors and the counts, the result is `{"read", "rewritten", "refused", "cleared", "queued"}`. A remote is
+  refused with 405 by the endpoint; a virtual repository's job does nothing.
+
+The re-parse (Q-NUGET-182) exists for a fix of the package reader: the rows a push wrote under the old reader are written as the new one
+reads them.
+
+| Step | Where | What |
+|---|---|---|
+| select | `NuGetReparseBatch` ([nuget_reindex.sql](../../internal/meta/postgres/queries/nuget_reindex.sql)) | the next 50 live versions by version id, the row and the `.nupkg` blob |
+| read | `nuget.StoredPackages` ([reindex.go](../../internal/formats/nuget/reindex.go)), outside a transaction | `readLocal`, the reading of a push, over ranged reads of the blob within `nuget.archive`; a refusal wraps `rows.ErrRefused` |
+| compare | `rows.Reparse` ([reparse.go](../../internal/formats/nuget/rows/reparse.go)) | the columns that differ; metadata as JSON values without `deprecation`; another identity is refused |
+| write | `Store.Reparse` ([reparse.go](../../internal/formatdata/nuget/reparse.go)), one transaction per step | `NuGetReparseWrite` (keeps the row's deprecation), the dependency and runtime rows, `NuGetReparseBump` and the `metadata_changed` signal (`nugetRaised`) |
+
+The progress counts the packages read (`SaveProgress`, unit `packages`). The screen
+([nuget-reindex.ts](../../web/src/app/features/repositories/nuget-reindex.ts)) reads `GET …/reindex` (`GetRepositoryReindex` of
+[reindex.go](../../internal/api/v1/reindex.go): the newest job of `Reindexer.ReindexKind` for the repository, query
+`NewestJobViewOfTarget`) through `live()`, every `LIVE_FAST_MS` while the job waits or runs and every `LIVE_SLOW_MS` while none does,
+so a reindex started elsewhere shows by itself; `<quader-job-progress [snapshot]>` shows the job as read, because `GET
+/api/v1/system/jobs/{id}` answers 404 to a manager who did not start it (Q-NUGET-183).
 - **The task `describe`** ([remotedescribe.go](../../internal/packages/remotedescribe/remotedescribe.go)): `SymbolIndexPort` selects the
   packages without `indexed_at` whose key `nuget-symbol-index:<version id>` has no queued or running job, and queues them at priority
   200. A package that ended with `index_error` has `indexed_at` and is never selected.

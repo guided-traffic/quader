@@ -30,11 +30,12 @@ var (
 // ConstantTimeAllowed are the comparisons of a value named like a secret that compare no secret, by "<file> <function>", each with its
 // reason. Every other comparison of two strings or byte slices one of which is named like a secret is a violation.
 var ConstantTimeAllowed = map[string]string{
-	"internal/blob/sweep.go listAll":                "the object store's continuation token of a listing, which the store itself handed out",
-	"internal/cleanup/select.go order":              "the stored sort keys of two versions of a package, ordered for a cleanup rule",
-	"internal/malware/store/store.go verdictEvents": "the name of a malware signature in a verdict, no credential",
-	"internal/packages/view/images.go earlier":      "the sort keys of two rows of a list",
-	"internal/packages/view/service.go keyBatch":    "the sort keys of two rows of a list",
+	"internal/blob/sweep.go listAll":                 "the object store's continuation token of a listing, which the store itself handed out",
+	"internal/cleanup/select.go order":               "the stored sort keys of two versions of a package, ordered for a cleanup rule",
+	"internal/formats/nuget/rows/reparse.go Reparse": "the stored sort key of a NuGet version and the one its package gives when it is read again",
+	"internal/malware/store/store.go verdictEvents":  "the name of a malware signature in a verdict, no credential",
+	"internal/packages/view/images.go earlier":       "the sort keys of two rows of a list",
+	"internal/packages/view/service.go keyBatch":     "the sort keys of two rows of a list",
 }
 
 // CheckConstantTime finds, in the code of the binary, every comparison of two values of type string or []byte, neither of them a

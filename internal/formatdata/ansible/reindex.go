@@ -27,6 +27,9 @@ type Jobs interface {
 // ReindexDedupKey is the dedup key of the reindex job of a repository: "index:<repository id>", the key R-REPO-016 uses.
 func ReindexDedupKey(repoID int64) string { return "index:" + strconv.FormatInt(repoID, 10) }
 
+// ReindexKind is the kind of the job of the Ansible Galaxy reindex (R-REPO-016, Q-NUGET-183). It implements api/v1.Reindexer.
+func (s *Store) ReindexKind() string { return ReindexJobKind }
+
 // Reindex enqueues the reindex the endpoint asks for (R-REPO-016), in the caller's transaction. It implements api/v1.Reindexer. A
 // reindex that waits or runs enqueues nothing and is reported as the conflict with that job.
 func (s *Store) Reindex(ctx context.Context, tx meta.Tx, repoID int64, by string) (job jobs.Job, conflict bool, err error) {

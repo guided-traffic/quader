@@ -82,8 +82,10 @@ func defaultReplica() *replica {
 // archiveLimits maps the nuget.archive settings to the limits of the package reader
 // (R-NUGET-005 step 1, Q-NUGET-23). The bounds on what is read into memory can only be
 // tightened by the reader, which clamps them.
-func (r *replica) archiveLimits() nupkg.Limits {
-	a := r.cfg.Archive
+func (r *replica) archiveLimits() nupkg.Limits { return archiveLimitsOf(r.cfg.Archive) }
+
+// archiveLimitsOf maps the nuget.archive settings to the limits of the package reader.
+func archiveLimitsOf(a config.NuGetArchive) nupkg.Limits {
 	return nupkg.Limits{
 		MaxEntries: a.MaxEntries, MaxUncompressedBytes: int64(a.MaxUncompressedBytes),
 		MaxRatio: a.MaxCompressionRatio, MaxNuspecBytes: int64(a.MaxNuspecBytes),

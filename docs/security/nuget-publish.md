@@ -103,7 +103,7 @@ and a file of a version the repository holds no NuGet row for, and serves the re
 The content is checked before any of this by `symbols.Validate`: only the entry extensions `.pdb`, `.nuspec`, `.xml`, `.psmdcp`, `.rels` and `.p7s` (so no assembly can be
 smuggled in as "symbols"), and each `.pdb` starts with a Portable or a Windows PDB signature. The signature check inflates 32 bytes of an entry and refuses an entry
 beyond the compression ratio of the archive rules, so a crafted `.pdb` costs no more than a crafted `.nuspec`. The push extracts nothing: the job `nuget-symbol-index` extracts the
-PDBs on a `worker` (R-NUGET-021), and a reindex (`manage` on the repository, R-NUGET-025) only queues that job again. The symbol push reads its body in full before the permission on the ID is decided, like the package push
+PDBs on a `worker` (R-NUGET-021), and a reindex (`manage` on the repository, R-NUGET-025) only queues that job again; its re-parse of the stored packages reads them with the push's reader and bounds and writes rows, never stored bytes (Q-NUGET-182). The symbol push reads its body in full before the permission on the ID is decided, like the package push
 ([H-334](#h-334--a-push-is-read-in-full-before-the-permission-on-its-id-can-be-decided)).
 
 ## What the audit and the journal record

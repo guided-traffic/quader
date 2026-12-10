@@ -82,6 +82,9 @@ func buildSpec(repoID int64, delay time.Duration, args IndexJobArgs, merge func(
 	}
 }
 
+// ReindexKind is the kind of the job of every build of a Debian repository's index, the automatic ones and the reindex (R-REPO-016, Q-NUGET-183). It implements api/v1.Reindexer.
+func (s *Store) ReindexKind() string { return IndexJobKind }
+
 // Reindex enqueues the full build the reindex endpoint asks for (R-REPO-016, Q-ARCH-384), in the caller's transaction. A build that
 // waits automatically is upgraded to a full reindex and moved to now; the job it returns is that one. A reindex that meets a reindex
 // that waits or runs enqueues nothing and reports the conflict with that job. A build that runs automatically does not conflict: the

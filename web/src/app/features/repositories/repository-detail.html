@@ -68,6 +68,21 @@
   </quader-disclosure>
 </ng-template>
 
+<!-- The reindex of a local NuGet repository (R-NUGET-025, Q-NUGET-182): to a holder of `manage`, in the place of Debian's indexes. -->
+<ng-template #nugetReindexPanel>
+  <quader-disclosure
+    i18n-heading="@@repo.settings.nuget-reindex"
+    heading="Package metadata"
+    i18n-hint="@@repo.settings.nuget-reindex-hint"
+    hint="Read the stored packages again after a fix of the package reader."
+    (expandedChange)="open('nuget-reindex', $event)"
+  >
+    @if (isOpened('nuget-reindex')) {
+      <quader-nuget-reindex [key]="ref()" />
+    }
+  </quader-disclosure>
+</ng-template>
+
 <ng-template #importsPanel>
   <quader-disclosure
     i18n-heading="@@repo.tab.ansible-imports"
@@ -136,6 +151,9 @@
         }
         @if (debSection() && manages()) {
           <ng-container *ngTemplateOutlet="debPanels" />
+        }
+        @if (nugetReindexSection() && manages()) {
+          <ng-container *ngTemplateOutlet="nugetReindexPanel" />
         }
         @if (ansibleImportsSection()) {
           <ng-container *ngTemplateOutlet="importsPanel" />
@@ -583,6 +601,9 @@
 
         @if (debSection()) {
           <ng-container *ngTemplateOutlet="debPanels" />
+        }
+        @if (nugetReindexSection() && canManage()) {
+          <ng-container *ngTemplateOutlet="nugetReindexPanel" />
         }
 
         @if (ansibleImportsSection()) {

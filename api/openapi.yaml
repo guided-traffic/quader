@@ -23804,6 +23804,47 @@ paths:
     parameters:
       - $ref: "#/components/parameters/ProjectKey"
       - $ref: "#/components/parameters/RepoKey"
+    get:
+      operationId: getRepositoryReindex
+      tags: [repositories]
+      summary: Read the newest reindex of a repository
+      description: |
+        The newest job of the kind that rebuilds the repository's derived metadata (R-REPO-016), whatever its state, or `null` when
+        none is kept: the job a reindex started on another screen, by another administrator or through this API runs as, with its
+        progress and, once it ended, its result. A screen that offers the reindex reads it again while it is seen, so a reindex
+        started elsewhere shows in place (R-UI-213, Q-NUGET-183). For a Debian repository the kind is that of every index build,
+        also the automatic ones. `triggeredBy` and `replica` are given only to a caller who holds `settings:read` or started the
+        job, as `GET /api/v1/system/jobs/{id}` gives the job only to those. A format without a job-built index, and a remote
+        repository, answer `405 not_applicable`. Needs `manage` on the repository.
+      x-quader-permission:
+        action: manage
+        repository: path.repoKey
+        project: path.projectKey
+      responses:
+        "200":
+          description: The newest reindex of the repository, or `null`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepositoryReindex"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "405":
+          description: The format of the repository has no job-built index (`not_applicable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/Unavailable"
     post:
       operationId: reindexRepository
       tags: [repositories]
@@ -23811,8 +23852,10 @@ paths:
       description: |
         A full build of the repository's derived metadata from the rows (R-REPO-016): for a Debian repository every suite is rebuilt,
         suites without files are dropped and rows of items that no longer exist are removed; for a virtual repository the members are
-        read again. An Ansible Galaxy repository rereads its archives (R-ANS-012). A local NuGet repository clears `index_error` of its
-        symbol packages and queues their indexing again (R-NUGET-025, Q-NUGET-181); a virtual NuGet repository's job does nothing. A
+        read again. An Ansible Galaxy repository rereads its archives (R-ANS-012). A local NuGet repository reads every stored `.nupkg`
+        again and rewrites the version rows its reading fills where they differ, then clears `index_error` of its symbol packages and
+        queues their indexing again; the job's progress counts the packages read, its result `read`, `rewritten`, `refused`, `cleared`
+        and `queued` (R-NUGET-025, Q-NUGET-181, Q-NUGET-182). A virtual NuGet repository's job does nothing. A
         reindex while an automatic build waits upgrades that job to a full build and answers `202` with it; a reindex
         that meets a waiting or running reindex answers `409 reindex_running` naming the job. A format without a job-built index
         answers `405 not_applicable`. Needs `manage` on the repository.
@@ -31331,6 +31374,16 @@ components:
       properties:
         job:
           $ref: "#/components/schemas/JobReference"
+    RepositoryReindex:
+      type: object
+      description: The newest reindex of a repository (R-REPO-016, Q-NUGET-183).
+      required: [job]
+      properties:
+        job:
+          oneOf:
+            - $ref: "#/components/schemas/Job"
+            - type: "null"
+          description: The newest job of the kind that rebuilds the repository's derived metadata; `null` when none is kept.
     DamagedBlobCopy:
       type: object
       description: One copy of a blob on one connection (storage.md R-STOR-052).

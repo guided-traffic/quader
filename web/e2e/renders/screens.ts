@@ -135,6 +135,7 @@ import { cachedDeb, cachedNpm } from './cached';
 import { debMemberDates } from './deb-member-dates';
 import { brokenDeb, debRelationLookups, docLinkedDeb, docsDeb, forwarderDeb, manyFilesDeb } from './debdocs';
 import { managePanels } from './manage-panels';
+import { nugetReindex } from './nuget-reindex';
 import { factsCollection, factsImage, factsNpm, factsNuget, factsNugetPlain, factsNugetTemplate, factsNugetTool } from './facts';
 import { usedByMany, usedByNone, usedByTwo } from './used-by';
 import { bareRole, blockedRole, pipRole } from './roles';
@@ -5174,6 +5175,17 @@ export const screens: readonly Screen[] = [
   // and the tombstones of a local Ansible one under its facts, closed and open; the permission check answered in the browser (manage-panels.ts).
   { id: 'repository-consumer-deb-manage', path: `${O}/repositories/${longDebKey}/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/${longDebKey}`), de: true },
   { id: 'repository-consumer-ansible-manage', path: `${O}/repositories/collections/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/collections`), de: true },
+  // The reindex of a local NuGet repository (R-NUGET-025, Q-NUGET-182, Q-NUGET-183): its section closed and open, the question, the job's
+  // progress in place, its outcome, and a reindex another administrator started; for a holder of manage in the consumer view, closed and
+  // open.
+  {
+    id: 'repository-settings-nuget-reindex',
+    path: `${O}/repositories/nuget-internal/settings`,
+    kinds: admins,
+    walk: nugetReindex,
+    de: true,
+  },
+  { id: 'repository-consumer-nuget-manage', path: `${O}/repositories/nuget-internal/settings`, kinds: ['plain'], walk: managePanels(`${otherProject}/nuget-internal`), de: true },
   // The same view of a remote npm repository in mode mirror for a holder of manage: the mirror's status with Run a pass now and no Pause;
   // and of a local Ansible repository for a plain reader: the import tasks alone (R-UI-087).
   { id: 'repository-consumer-mirror-manage', path: `${P}/repositories/npmjs/settings`, kinds: ['plain'], walk: managePanels(`${mainProject}/npmjs`), de: true },

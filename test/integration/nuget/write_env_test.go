@@ -17,15 +17,16 @@ import (
 )
 
 // wenv is the installation of the write tests: a developer who may deploy and delete, a peer who
-// may deploy, a reader, and a repository of each deleteMode. The grants are seeded before the
+// may deploy, a reader, a keeper who may manage nuget-local and nothing of the instance, and a
+// repository of each deleteMode. The grants are seeded before the
 // replica starts, because its grant index is built from what exists then.
 type wenv struct {
 	t  *testing.T
 	st *testenv.Stack
 
-	tokAdmin, tokDev, tokPeer, tokReader, tokNobody string
-	devID                                           string
-	reader                                          testenv.Person
+	tokAdmin, tokDev, tokPeer, tokReader, tokNobody, tokKeeper string
+	devID                                                      string
+	reader                                                     testenv.Person
 }
 
 func newWriteEnv(t *testing.T) *wenv {
@@ -40,6 +41,7 @@ func newWriteEnvOpts(t *testing.T, o testenv.StackOptions) *wenv {
 	st := testenv.NewStack(t, o)
 	e := &wenv{t: t, st: st}
 	rita, dev, peer, reader, nobody := st.User("rita"), st.User("dev"), st.User("peer"), st.User("reader"), st.User("nobody")
+	keeper := st.User("keeper")
 	st.Bind("admin", rita)
 	e.devID, e.reader = dev.ID, reader
 	e.tokAdmin = st.Token(rita, scope.Scope{Inherit: true, Admin: true})
@@ -47,11 +49,13 @@ func newWriteEnvOpts(t *testing.T, o testenv.StackOptions) *wenv {
 	e.tokPeer = st.Token(peer, scope.Default())
 	e.tokReader = st.Token(reader, scope.Default())
 	e.tokNobody = st.Token(nobody, scope.Default())
+	e.tokKeeper = st.Token(keeper, scope.Default())
 	st.Repository("nuget-local", "local", "nuget", "{}")
 	st.Repository("nuget-hard", "local", "nuget", `{"nuget":{"deleteMode":"delete"}}`)
 	st.Policy("devs", []string{"read", "deploy", "delete"}, []string{"nuget-local", "nuget-hard"}, dev)
 	st.Policy("peers", []string{"read", "deploy"}, []string{"nuget-local", "nuget-hard"}, peer)
 	st.Policy("readers", []string{"read"}, []string{"nuget-local", "nuget-hard"}, reader)
+	st.Policy("keepers", []string{"read", "manage"}, []string{"nuget-local"}, keeper)
 	return e
 }
 

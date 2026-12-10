@@ -30,7 +30,8 @@ const MIRROR_STATUS = {
  * sees the consumer view and under its facts the panels the API lets it use. With `manage`, the permission check of the page answers
  * `manage` on the repository as a policy would grant it, in the browser, so the seed grants nothing it does not need; without it, the
  * reader's own answer stands (the import tasks of an Ansible repository). Reads that need `manage` are answered in the browser too: an
- * Ansible repository's tombstones (two deleted versions) and a remote's mirror status. The other reads are the server's.
+ * Ansible repository's tombstones (two deleted versions), a remote's mirror status and a NuGet repository's newest reindex (none). The other
+ * reads are the server's.
  */
 export function managePanels(repository: string, manage = true): (page: Page) => AsyncGenerator<string> {
   return async function* (page) {
@@ -39,6 +40,7 @@ export function managePanels(repository: string, manage = true): (page: Page) =>
     const base = `/api/v1/projects/${project}/repositories/${key}`;
     const tombstones = (url: URL): boolean => url.pathname === `${base}/ansible/tombstones`;
     const mirror = (url: URL): boolean => url.pathname === `${base}/mirror`;
+    const reindex = (url: URL): boolean => url.pathname === `${base}/reindex`;
     if (manage) {
       await page.route(check, async (route: Route) => {
         const asked = (route.request().postDataJSON() as { checks: { repository?: string; action?: string }[] }).checks;
@@ -65,6 +67,11 @@ export function managePanels(repository: string, manage = true): (page: Page) =>
           ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MIRROR_STATUS) })
           : route.fallback(),
       );
+      await page.route(reindex, (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ job: null }) })
+          : route.fallback(),
+      );
     }
     await page.reload();
     const sections = page.locator('main .consumer-panels quader-disclosure');
@@ -78,10 +85,11 @@ export function managePanels(repository: string, manage = true): (page: Page) =>
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
     }
-    await expect(page.locator('main .consumer-panels table, main .consumer-panels quader-mirror-status [data-testid="mirror-state"]').first()).toBeVisible();
+    await expect(page.locator('main .consumer-panels table, main .consumer-panels quader-mirror-status [data-testid="mirror-state"], main .consumer-panels [data-testid="nuget-reindex"]').first()).toBeVisible();
     yield 'open';
     await page.unroute(check);
     await page.unroute(tombstones);
     await page.unroute(mirror);
+    await page.unroute(reindex);
   };
 }

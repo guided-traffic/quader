@@ -61,7 +61,7 @@ Visual Studio and the package page show the icon, licence and README a package e
 
 ## Debug with symbols
 
-Push the `.snupkg` beside the package, as `dotnet pack -p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg` builds it. Within seconds the repository's symbol server serves its PDBs: add `<base URL>/api/nuget/<project>/<repository>/v3/symbols/` as a symbol location: `dotnet-symbol --authenticated-server-path <token> <address>` for a private repository, `--server-path <address>` for one anyone may read. Visual Studio (**Tools › Options › Debugging › Symbols**) and WinDbg take the address too, but have not been tried with Quader, and how they send a token is not known. The version's page names the address. A symbol package whose PDB Quader cannot read is logged and its symbols answer 404; once the cause is gone (a newer Quader, a larger worker spool), `POST …/reindex` of the repository tries it again ([API](../reference/api.md#repositories), `manage` on the repository).
+Push the `.snupkg` beside the package, as `dotnet pack -p:IncludeSymbols=true -p:SymbolPackageFormat=snupkg` builds it. Within seconds the repository's symbol server serves its PDBs: add `<base URL>/api/nuget/<project>/<repository>/v3/symbols/` as a symbol location: `dotnet-symbol --authenticated-server-path <token> <address>` for a private repository, `--server-path <address>` for one anyone may read. Visual Studio (**Tools › Options › Debugging › Symbols**) and WinDbg take the address too, but have not been tried with Quader, and how they send a token is not known. The version's page names the address. A symbol package whose PDB Quader cannot read is logged and its symbols answer 404. Once the cause is gone (a newer Quader, a larger worker spool), **Read all packages again** tries it again (below; `POST …/reindex` in the [API](../reference/api.md#repositories)).
 
 | Class | Symbols from |
 |---|---|
@@ -85,6 +85,8 @@ A remote starts at **nuget.org** (`https://api.nuget.org/v3/index.json`, further
 | Every class | **Vulnerability information** | **Automatic** | **From Quader's advisory data** lists it in the service index, so `dotnet restore` reports known vulnerabilities (NU1901 to NU1904); **Off** lists nothing |
 
 **Automatic** takes Quader's advisory data while vulnerability scanning is on and its OSV source is not off. The installation's limits of a package and of search are the keys of [`nuget`](../reference/configuration.md#nuget).
+
+**Package metadata** of a local repository is for whoever may manage it (`manage` on the repository). **Read all packages again** reads every stored package once more as a push reads it. It rewrites what Quader keeps of it (description, dependencies, package types, search words, SemVer 2.0.0 class) where it now reads differently. Use it after an upgrade whose release notes name a fix of the NuGet package reader. Clients keep being served throughout, the stored files are never changed, a deprecation stays, and the symbol packages are tried again too. While a reindex waits or runs, the section shows it with its progress, without a reload, also one started elsewhere (another session, the API, another administrator). When it ends, it counts the packages read, rewritten and left as stored because the reader refuses them now. `GET …/reindex` in the [API](../reference/api.md#repositories) answers the same.
 
 ## Not available
 

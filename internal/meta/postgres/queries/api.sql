@@ -86,6 +86,18 @@ SELECT j.id, j.kind, j.state::text AS state, j.attempt, j.max_attempts, j.create
   LEFT JOIN replica r ON r.instance_uid = j.ran_by
  WHERE j.id = sqlc.arg(id)::text::uuid;
 
+-- name: NewestJobViewOfTarget :many
+-- The newest job of one kind for one target, whatever its state: the reindex of a repository its screen follows (R-REPO-016,
+-- Q-NUGET-183). It walks job_kind_created backwards from the newest job of the kind.
+SELECT j.id, j.kind, j.state::text AS state, j.attempt, j.max_attempts, j.created_by, j.target_kind, j.target_key,
+       j.progress_done, j.progress_total, j.progress_unit, j.result, j.error, j.created_at, j.started_at, j.finished_at,
+       j.ran_by, r.name AS replica_name
+  FROM job j
+  LEFT JOIN replica r ON r.instance_uid = j.ran_by
+ WHERE j.kind = sqlc.arg(kind)::text AND j.target_kind = sqlc.arg(target_kind)::text AND j.target_key = sqlc.arg(target_key)::text
+ ORDER BY j.created_at DESC, j.id DESC
+ LIMIT 1;
+
 -- name: LastJobPerKind :many
 -- The most recent job of each of the given kinds, and whether one is running now
 -- (the task list, R-OPS-019).

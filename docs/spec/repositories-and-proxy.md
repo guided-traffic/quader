@@ -1067,11 +1067,18 @@ Priority: **P1** · Covers: REPO-009
   same time (one key). Neither takes an advisory-lock lease: leases carry registered numbers only (R-ARCH-017). Clients are served the
   previous metadata until the rebuilt metadata commits.
 - The endpoint answers `405 not_applicable` for a repository whose format has no job-built index and for a remote repository (its
-  index is the upstream's). The rebuild of the package and version rows of npm and NuGet described above is not built: npm answers
-  405 as well, and a NuGet repository answers 202 with the job `nuget-reindex`, which does the symbol part of
-  [formats/nuget.md](formats/nuget.md) R-NUGET-025 only (it clears `index_error` and queues the indexing of the symbol packages again,
-  Q-NUGET-181). The request is recorded as the job (its target is the repository and its creator the caller); there is no audit
+  index is the upstream's). The rebuild of npm's package and version rows described above is not built: npm answers 405 as well. A
+  NuGet repository answers 202 with the job `nuget-reindex`, which on a local repository reads every stored `.nupkg` again and
+  rewrites the version rows where its reading differs, raising the revision of every package it changed, and then brings the symbol
+  packages to their indexing ([formats/nuget.md](formats/nuget.md) R-NUGET-025, Q-NUGET-181, Q-NUGET-182); it creates no rows for
+  items without one. The request is recorded as the job (its target is the repository and its creator the caller); there is no audit
   event of its own.
+- `GET` on the same path answers `200` with `{"job": …}`, the newest job of the format's reindex kind for the repository whatever its
+  state (for Debian the kind of every index build, also the automatic ones), or `{"job": null}` when none is kept. It needs `manage`
+  on the repository and answers `405` as the `POST` does. `triggeredBy` and `replica` are given only to a caller who holds
+  `settings:read` or started the job, the readers of `GET /api/v1/system/jobs/{id}` (R-API-015). A screen that offers the reindex
+  reads it while it is seen, so a reindex started elsewhere shows in place ([api-and-ui.md](api-and-ui.md) R-UI-213,
+  [formats/nuget.md](formats/nuget.md) Q-NUGET-183).
 
 Acceptance criteria:
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"strings"
 
 	"github.com/guided-traffic/quader/internal/errs"
@@ -47,7 +48,13 @@ func readIncoming(ctx context.Context, sp formats.Spooled, lim nupkg.Limits) (*i
 	if err != nil {
 		return nil, err
 	}
-	res, err := nupkg.Inspect(ctx, ra, sp.Size(), lim)
+	return readLocal(ctx, ra, sp.Size(), lim)
+}
+
+// readLocal is readIncoming over any reader of the package's bytes: the spool of a push, or ranged reads of a stored package for the
+// reindex (R-NUGET-025), which so reads a package exactly as its push did.
+func readLocal(ctx context.Context, ra io.ReaderAt, size int64, lim nupkg.Limits) (*incoming, error) {
+	res, err := nupkg.Inspect(ctx, ra, size, lim)
 	if err != nil {
 		return nil, err
 	}
@@ -136,21 +143,34 @@ func (in *incoming) packageTypes() []string {
 	return out
 }
 
+// facts are the values of nuget_version the reading of the package fills (R-NUGET-005): what a push stores and what the reindex
+// compares with a stored row (R-NUGET-025).
+func (in *incoming) facts() (rows.PackageFacts, error) {
+	meta, err := in.metadataJSON()
+	if err != nil {
+		return rows.PackageFacts{}, err
+	}
+	m := in.meta
+	return rows.PackageFacts{
+		LowerID: in.lowerID, DeclaredID: in.declaredID, OriginalVersion: in.version.Original(), LowerVersion: in.lowerVersion,
+		SortKey: in.version.SortKey(), IsPrerelease: in.version.IsPrerelease(), IsSemver2: in.isSemver2(),
+		PackageTypes: in.packageTypes(), Metadata: meta,
+		Title: m.Title, Tags: strings.Join(m.Tags, " "), Authors: m.Authors, Summary: m.Summary, Description: m.Description,
+	}, nil
+}
+
 // versionInput is the NuGet row of the incoming version. versionID is the id the core
 // writer gave the version row.
 func (in *incoming) versionInput(repo formats.RepoRef, versionID int64, c *pushCommit) (rows.VersionInput, error) {
-	meta, err := in.metadataJSON()
+	f, err := in.facts()
 	if err != nil {
 		return rows.VersionInput{}, err
 	}
-	m := in.meta
 	return rows.VersionInput{
-		RepoID: repo.ID, VersionID: versionID, LowerID: in.lowerID, DeclaredID: in.declaredID,
-		OriginalVersion: in.version.Original(), LowerVersion: in.lowerVersion, FullVersion: in.version.FullNormalized(), SortKey: in.version.SortKey(),
-		IsPrerelease: in.version.IsPrerelease(), IsSemver2: in.isSemver2(),
-		PackageTypes: in.packageTypes(), Metadata: meta,
-		Title: m.Title, Tags: strings.Join(m.Tags, " "), Authors: m.Authors,
-		Summary: m.Summary, Description: m.Description, Origin: c.origin,
+		RepoID: repo.ID, VersionID: versionID, LowerID: f.LowerID, DeclaredID: f.DeclaredID,
+		OriginalVersion: f.OriginalVersion, LowerVersion: f.LowerVersion, FullVersion: in.version.FullNormalized(), SortKey: f.SortKey,
+		IsPrerelease: f.IsPrerelease, IsSemver2: f.IsSemver2, PackageTypes: f.PackageTypes, Metadata: f.Metadata,
+		Title: f.Title, Tags: f.Tags, Authors: f.Authors, Summary: f.Summary, Description: f.Description, Origin: c.origin,
 		SHA512: c.digests.SHA512,
 		Files: []rows.File{{
 			Path: in.nupkgPath(), SHA256: hexOf(c.digests.SHA256), Size: c.size,

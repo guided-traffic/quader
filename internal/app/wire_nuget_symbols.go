@@ -5,9 +5,12 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/guided-traffic/quader/internal/cluster"
 	nugetdata "github.com/guided-traffic/quader/internal/formatdata/nuget"
 	"github.com/guided-traffic/quader/internal/formats"
+	"github.com/guided-traffic/quader/internal/formats/catalog"
 	nugetformat "github.com/guided-traffic/quader/internal/formats/nuget"
+	"github.com/guided-traffic/quader/internal/meta"
 	"github.com/guided-traffic/quader/internal/observability"
 	"github.com/guided-traffic/quader/internal/qname"
 )
@@ -44,7 +47,18 @@ func (a *App) startNuGetSymbols(in infra, ports map[formats.ID]any) {
 		x.SpoolBudget = in.blobs.Spool().Budget()
 	}
 	a.nugetSymbols.set(x.Run)
-	a.nugetReindex.set(nugetdata.ReindexHandler(st))
+	a.nugetReindex.set(nugetdata.ReindexHandler(st, nugetformat.StoredPackages(a.cfg.NuGet), nugetRaised(in.signals)))
+}
+
+// nugetRaised attaches the early-eviction signal of a package whose revision the reindex raised, as the package writer does for a
+// raised package (Q-ARCH-259); without signals it attaches none, and the merged documents are still validated by revision.
+func nugetRaised(sig *cluster.Signals) nugetdata.Raised {
+	if sig == nil {
+		return nil
+	}
+	return func(tx meta.Tx, repoID int64, name string) {
+		sig.Notify(tx, catalog.MetadataChangedArea, catalog.PackageChanged(repoID, name))
+	}
 }
 
 // nugetSymbolLagMetric is the gauge of R-NUGET-028.

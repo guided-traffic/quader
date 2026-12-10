@@ -1,6 +1,6 @@
 # NuGet
 
-Status: built, except the pass-through of an upstream's vulnerability information of R-NUGET-023 (`nuget.vulnerabilityInfo: upstream`), R-NUGET-025's rebuild of the version rows (its symbol part is built),
+Status: built, except the pass-through of an upstream's vulnerability information of R-NUGET-023 (`nuget.vulnerabilityInfo: upstream`), R-NUGET-025's re-parse of a remote's cached packages and its rows for `.nupkg` items without one (the re-parse of a local repository, the symbol part and the screen are built),
 and R-NUGET-029 (upstream package digests from catalog leaves); R-NUGET-035 (the upstream catalogue and the delivery rules of a remote,
 [remote-curation.md](../remote-curation.md)) is built; NuGet v2 is deferred (INV-14)
 
@@ -2169,42 +2169,58 @@ Priority: **P1** · Covers: PKG-NUGET-007, API-040, FMT-012
 The operation `POST /api/v1/projects/{projectKey}/repositories/{repoKey}/reindex` is owned by
 [repositories-and-proxy.md](../repositories-and-proxy.md) (R-REPO-016: 202 with a job reference,
 one run per repository, 409 `reindex_running`, permission system administrator or `manage`). For
-NuGet repositories the plug-in:
+NuGet repositories the plug-in's job `nuget-reindex` (queue `index`, `coalesce` on R-REPO-016's key `index:<repository id>`) does,
+on a local repository, two parts in this order:
 
-- re-parses every `.nupkg` of a local repository, or every cached `.nupkg` of a remote repository,
-  and rewrites `metadata`, `search_doc`, `is_prerelease`, `is_semver2`, `package_types`,
-  `declared_id` and `sort_key` of `nuget_version` in batches, keeping listing state, publish time
-  and download counts. It reads each archive with ranged reads from object storage (central
-  directory, `.nuspec`, embedded files) and never spools a whole package, so the worker's spool
-  bounds no package size;
-- creates missing NuGet rows for `.nupkg` items that have none (for example after an import);
-- enqueues the `nuget-symbol-index` job (R-NUGET-021) of every symbol package without
-  `indexed_at`, and of every one with `index_error` after clearing it. It does not index symbols
-  itself, so a reindex and symbol indexing never wait for each other;
-- runs as a job on the `worker` role ([architecture.md](../architecture.md) R-ARCH-016), never on
-  a `web` replica, and checkpoints progress per `lower_id`. A job released at a drain keeps
-  `attempt` unchanged ([ha-and-helm.md](../ha-and-helm.md) R-HA-011), and a job resumed on another
-  replica skips finished IDs;
-- increments `packages.rev_seq` (R-ARCH-009) of every package whose rows it changed, in the batch's
-  transaction, so no rendition cached under the old value is served again (R-ARCH-012);
-- never changes stored bytes.
+1. **The re-parse.** Its purpose is a fix of the package reader: the rows a push wrote under the old reader are written as the new
+   one reads them. (Before the first stable release no row of an older release is repaired; a reindex is not a data migration path.)
+   It reads every live version's `.nupkg` again with the reader of a push (R-NUGET-005 steps 1 to 4: the archive's end record,
+   central directory and `.nuspec`, by ranged reads from object storage, never a spool of the whole package), within the replica's
+   `nuget.archive` bounds, and compares what it read with the row. Where they differ it rewrites `declared_id`, `original_version`,
+   `sort_key`, `is_prerelease`, `is_semver2`, `package_types`, `metadata` (the `.nuspec`'s members and the file list's `contents`),
+   `search_doc` and `search_fields` of `nuget_version`, and the dependency and runtime rows the metadata gives (R-API-086, R-VULN-038).
+   It keeps the listing state, the publish time, the origin, the download counts and the deprecation member of R-NUGET-036 (the one
+   the row holds when the rewrite commits). A package whose ID or version no longer reads as the row's, or that the reader refuses
+   today, is left as stored and counted. It works in steps of 50 versions by version id: the packages are read outside a transaction,
+   the rewrites of a step and the raise of `packages.rev_seq` (R-ARCH-009) of every package it changed are one transaction, so no
+   rendition cached under the old value is served again (R-ARCH-012); the step also attaches the early-eviction signal of a raised
+   package (Q-ARCH-259). It never changes stored bytes.
+2. **The symbol packages.** In steps of 100 symbol packages in version order, one transaction each, it clears `index_error` and
+   `indexed_at` of every package that ended with an error, sets its `pending_since` to now, and enqueues the `nuget-symbol-index` job
+   (R-NUGET-021) of it and of every package that waits. It does not index symbols itself, so a reindex and symbol indexing never
+   wait for each other.
 
-On a virtual repository the operation only drops the merged-metadata cache (R-REPO-016).
+The job runs on the `worker` role ([architecture.md](../architecture.md) R-ARCH-016), never on a `web` replica. It checkpoints after
+every step the last version id of each part with its counts; a job released at a drain keeps `attempt` unchanged
+([ha-and-helm.md](../ha-and-helm.md) R-HA-011) and resumes after the checkpoint on another replica. Its progress counts the packages
+read of the live versions counted when the attempt starts (unit `packages`); it records `read`, `rewritten`, `refused` (the
+re-parse), `cleared` and `queued` (the symbol packages) as its result. On a virtual repository the job ends with nothing done; the
+endpoint answers `405` for a remote repository as for every format.
 
-What is built: the job `nuget-reindex` (queue `index`, `coalesce` on R-REPO-016's key `index:<repository id>`) does the symbol part
-of a local repository. In steps of 100 symbol packages in version order, one transaction each, it clears `index_error` and
-`indexed_at` of every package that ended with an error, sets its `pending_since` to now, and enqueues the indexing job of it and of
-every package that waits; it checkpoints the last version id with the counts, and records `cleared` and `queued` as its result. On a
-remote or a virtual repository the job ends with nothing done; the endpoint answers `405` for a remote repository as for every format.
-The re-parsing of the `.nupkg`, the missing rows and the revision bump above are not built
-([Q-NUGET-181](#q-nuget-181--a-reindex-and-the-task-describe-bring-a-symbol-package-to-its-indexing-and-the-lag-counts-from-pending_since)).
+The screen: the repository's settings of a local NuGet repository have the section **Package metadata** for whoever may manage the
+repository (R-UI-087), with **Read all packages again** behind a confirmation. The section reads the repository's newest reindex
+(`GET …/reindex`, R-REPO-016) and reads it again while it is seen, every few seconds while the job waits or runs and every half minute
+while none does ([api-and-ui.md](../api-and-ui.md) R-UI-213): a reindex started in another session, through the API or by another
+administrator shows its progress in place without a reload, and one seen running stays shown with its result when it ends; a request
+that meets a reindex already queued or running follows that one
+([Q-NUGET-183](#q-nuget-183--the-reindex-section-reads-the-repositorys-newest-reindex-by-itself)). What is not built: the re-parse of a
+remote's cached packages and the creation of rows for `.nupkg` items without one
+([Q-NUGET-182](#q-nuget-182--the-reindex-re-parses-a-local-repositorys-stored-packages-with-the-reader-of-a-push)).
 
 Acceptance criteria:
 
 - A symbol package that ended with `index_error` is served by its key after a reindex of its repository and a worker's run
   (`TestR_NUGET_025_AReindexAndTheTaskDescribeBringSymbolPackagesToTheirIndexing`).
-- After corrupting `metadata` of a fixture version in the database, the reindex restores it and
-  search returns the original description.
+- The re-parse names exactly the columns a stored row holds differently from its package, leaves out the deprecation and the key
+  order of the jsonb, and refuses a package that reads as another version or that the reader refuses
+  (`TestR_NUGET_025_TheReparseRewritesWhatTheReaderReadsDifferently`).
+- After changing `metadata`, `declared_id` and `search_doc` of a stored version in the database, the reindex restores them: the
+  registration (cached before), the search and the version list serve what the package says, the deprecation stays and the revision
+  rose (`TestR_NUGET_025_AReindexServesWhatTheStoredPackageSays`). The same test reads `GET …/reindex`: `null` before the first
+  reindex, the queued job without `triggeredBy` to a holder of `manage` who did not start it, with it to the administrator who did, 403
+  to a reader, and the succeeded job with its result.
+- A reindex another administrator starts shows in the section by its own read, with its progress, and with its outcome when it ends
+  (`nuget-reindex.spec.ts`, "a reindex started elsewhere shows by itself").
 - Killing the replica that runs the job resumes it elsewhere without reprocessing finished IDs.
 - `kubectl drain` of the node that runs the job: the job is `queued` again before its pod exits,
   with `attempt` unchanged, and another `worker` finishes it from its checkpoint.
@@ -6433,7 +6449,70 @@ answers 202). Code: [symbols_reindex.go](../../../internal/formatdata/nuget/symb
 `TestR_NUGET_025_AReindexAndTheTaskDescribeBringSymbolPackagesToTheirIndexing`, `TestR_NUGET_025_TheReindexStepsToTheEndAndCountsAcrossAResume`,
 `TestR_NUGET_028_TheLagIsTheLargestPerLabel`.
 
+### Q-NUGET-182 · The reindex re-parses a local repository's stored packages with the reader of a push
+
+Status: **Decided by the development agent** on 2026-12-10 — selected from the options below; it stands until the owner objects.
+
+Context: the reindex of R-NUGET-025 did its symbol part only (Q-NUGET-181); the re-parse of the stored `.nupkg` was not built, and
+the reindex had no screen (Debian's index state has its rebuild, Ansible Galaxy's reindex has none). Before the first stable release a
+reindex repairs nothing an older release stored (CLAUDE.md, no data migration path); what it is for is a fix of the package reader,
+which changes what a push stores and leaves the rows the old reader wrote.
+
+| Decision | Options | Choice and why |
+|---|---|---|
+| Who reads the stored package | (a) The format, through `rows.PackageReader` implemented by `nuget.StoredPackages` with `readLocal`, the reading of a push, and the replica's `nuget.archive` bounds; the composition root hands it to the data port's job, as Ansible Galaxy's `rows.ArchiveReader` (chosen); (b) a second reader in the data port over the leaves `nupkg` and `nuspec` | (a): the metadata, the classification and the package types are derived in one place, so the fix the reindex exists for reaches the push and the reindex at once; with (b) the two derivations would drift, and a fix of one would not be the other's |
+| What is compared and rewritten | (a) Every column of `nuget_version` the reading fills (`declared_id`, `original_version`, `sort_key`, `is_prerelease`, `is_semver2`, `package_types`, `metadata` with its `contents`), the search document and its fields, and the dependency and runtime rows, where any of them differs; the metadata compared as JSON values without the deprecation member (chosen); (b) the list of R-NUGET-025 as it stood | (a): `original_version` and the file list are what the reader fills as well; comparing JSON values, not bytes, keeps the key order of a jsonb from rewriting every row; `rows.Reparse` holds the rule, beside the values |
+| What a rewrite keeps | (a) The listing, the publish time, the origin, the download counts, and the deprecation the row holds when the rewrite commits, kept by the statement (chosen); (b) the deprecation read with the batch | (a): a deprecation set while the step read its packages is not lost; it is not of the `.nuspec` (R-NUGET-036) |
+| The core's rows | (a) Not touched: `package_versions.sort_key` and `prerelease` are the core writer's, from the format's view adapter (chosen); (b) rewritten too | (a): they come from the version's identity, which the re-parse never changes (a package that reads as another version is refused) |
+| A package that is refused | (a) Left as stored and counted as `refused`; the job succeeds (chosen); (b) the job fails; (c) the row is removed | (a): as Ansible Galaxy's reindex (R-ANS-012): a stricter reader is a finding of the repository, not a fault of the job; (b) would stop every other package's repair at the first one; (c) would remove what a client may still fetch. A package that reads as another ID or version is refused too: its stored files are named by the identity of the row |
+| Steps, checkpoint and progress | (a) The re-parse first, in steps of 50 versions by version id, reading outside a transaction and writing a step's rewrites and revision raises in one, then the symbol part; one checkpoint with both cursors and counts; the progress counts the packages read of the live versions counted when the attempt starts, unit `packages` (chosen); (b) one transaction per package | (a): a drain between two steps leaves rows all of one reader or the other; the object store is never read inside a transaction; the shared job progress of the screens shows the count without anything of its own |
+| The revision and the signal | (a) `packages.rev_seq` of every changed package raised in the step's transaction, and the early-eviction signal of Q-ARCH-259 attached through a function the composition root passes (chosen); (b) the raise alone, as `ansible-reindex` | (a): without the raise a registration rendered before the reindex is served again (the integration test shows it); the signal drops a virtual repository's merged entry before it expires, at no cost |
+| A remote's cached packages | (a) Not re-parsed: the endpoint answers `405` for a remote repository of every format (R-REPO-016) (chosen); (b) admit a NuGet remote at the endpoint | (a): R-REPO-016's rule stands for every format, and a remote's rows also carry what the upstream's registration states (R-NUGET-036). The gap this leaves is [H-2891](#h-2891--a-reader-fix-does-not-reach-a-remotes-cached-nuget-packages) |
+| Rows for `.nupkg` items without one | (a) Not built (chosen); (b) built as R-NUGET-025 said | (a): no path stores such an item: a push, an upload, a copy and a remote's fill write the row in the item's transaction, a raw deploy is refused (Q-NUGET-13), a restore replays the journal (R-NUGET-033), and the import tooling pushes through the protocol |
+| The screen | (a) A section **Package metadata** in the settings of a local NuGet repository, for whoever may manage it, in the place of Debian's **Indexes**, with **Read all packages again** behind a confirmation and the job's progress in place through `<quader-job-progress>`; how it learns of the job is Q-NUGET-183 (chosen); (b) the action in the page header | (a): Debian's rebuild has the same place, permission and confirmation; the action is a detail an expert needs after an upgrade, not part of the plain path (CLAUDE.md) |
+
+**Applied in the spec:** R-NUGET-025, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016 (what NuGet's job does), the
+`reindexRepository` operation of the OpenAPI document. Code: [reparse.go](../../../internal/formats/nuget/rows/reparse.go) (the rule),
+[reindex.go](../../../internal/formats/nuget/reindex.go) (the reader), [reparse.go](../../../internal/formatdata/nuget/reparse.go) and
+[symbols_reindex.go](../../../internal/formatdata/nuget/symbols_reindex.go) (the job), [nuget_reindex.sql](../../../internal/meta/postgres/queries/nuget_reindex.sql),
+[wire_nuget_symbols.go](../../../internal/app/wire_nuget_symbols.go), [nuget-reindex.ts](../../../web/src/app/features/repositories/nuget-reindex.ts).
+Tests: `TestR_NUGET_025_TheReparseRewritesWhatTheReaderReadsDifferently`, `TestR_NUGET_025_AReindexServesWhatTheStoredPackageSays`,
+the vitest of `nuget-reindex.spec.ts`.
+
+### Q-NUGET-183 · The reindex section reads the repository's newest reindex by itself
+
+Status: **Decided by the development agent** on 2026-12-10 — selected from the options below; it stands until the owner objects.
+
+Context: no view needs a reload (CLAUDE.md, [api-and-ui.md](../api-and-ui.md) R-UI-213). The section **Package metadata** knew of a
+reindex only through its own request: one started in another session, through the API or by another administrator showed only when the
+button was pressed and the request met it, and its progress only to a caller who could read the job, because `GET
+/api/v1/system/jobs/{id}` answers `404` to anyone but its starter and a reader of the settings (R-API-015). The job list has the same
+rule and no filter by target.
+
+| Decision | Options | Choice and why |
+|---|---|---|
+| Where the section reads the reindex | (a) `GET …/reindex` beside the `POST`: the newest job of the format's reindex kind for the repository, for whoever may manage it, `405` where the `POST` is (chosen); (b) the job list filtered in the browser by kind and target; (c) the job read opened to a holder of `manage` on the job's target | (a): a manager sees every reindex of the repository, as a mirror's status names its pass (R-REPO-056); (b) misses every job another person started, the case the rule is about; (c) changes the visibility rule of every job kind for one screen |
+| Which job it answers | (a) The newest of the kind for the repository, whatever its state, read by `kind` on the index `job_kind_created` (chosen); (b) the waiting or running one only | (a): a job the section followed keeps its result when it ends, also for a caller who cannot read the job; a reindex is rare, so the walk from the newest job of the kind is short |
+| What it gives of the job | (a) The job as `GET /api/v1/system/jobs/{id}` renders it, without `triggeredBy` and `replica` for a caller who holds neither `settings:read` nor started it (chosen); (b) the whole job | (a): a manager of the repository learns that a reindex runs, how far it is and what it did; who started it and where it runs stay with the readers of the job, as before |
+| The formats | (a) Every format with a reindex: `Reindexer.ReindexKind` names the kind; Debian's is that of every index build, also the automatic ones (chosen); (b) NuGet only | (a): one endpoint for one resource; Debian's index state already shows its builds, and no screen reads Debian's or Ansible Galaxy's answer today |
+| How the section reads | (a) Once as it opens, then through `live()` (`web/src/app/core/live-refresh.ts`): every `LIVE_FAST_MS` while the job waits or runs, every `LIVE_SLOW_MS` while none does; a job seen waiting or running stays shown when it ends, with its result; one that ended before the page opened is not shown; `<quader-job-progress>` shows the job as read (`snapshot`) instead of reading it by its ID (chosen); (b) the section polls the job by its ID | (a): the cadence of R-UI-213 and of the mirror's status; (b) answers `404` for the jobs the rule is about. A request that meets a running reindex follows that job like any other; the link to the jobs is gone |
+
+**Applied in the spec:** R-NUGET-025, [repositories-and-proxy.md](../repositories-and-proxy.md) R-REPO-016 (the `GET`), the
+`getRepositoryReindex` operation of the OpenAPI document. Code: [reindex.go](../../../internal/api/v1/reindex.go) (`GetRepositoryReindex`),
+`NewestJobViewOfTarget` of [api.sql](../../../internal/meta/postgres/queries/api.sql), `ReindexKind` of the three data ports,
+[nuget-reindex.ts](../../../web/src/app/features/repositories/nuget-reindex.ts), [job-progress.ts](../../../web/src/app/shared/job-progress.ts)
+(`snapshot`). Tests: `TestR_NUGET_025_AReindexServesWhatTheStoredPackageSays` (the `GET`), the vitest of `nuget-reindex.spec.ts` (the
+live read).
+
 ## What this does not cover
+
+### H-2891 · A reader fix does not reach a remote's cached NuGet packages
+
+The reindex re-parses the stored packages of a local repository only (Q-NUGET-182): the endpoint answers `405` for a remote repository,
+and a remote's fill keeps the row of a version it recorded already when it fetches the package again, also after the file was evicted
+([remote_fill.go](../../../internal/formats/nuget/remote_fill.go) `commitFill`). A fix of the package reader therefore reaches a
+remote's cached version only once the version is deleted from the remote and fetched anew. Dormant today: no installation is in use. Real once a release fixes the reader in a way that changes what a cached
+package's registration, search entry or classification says.
 
 ### H-1680 · A remote shows no README and no license of a package it has not cached
 

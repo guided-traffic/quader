@@ -89907,5 +89907,140 @@
         <target>Hier wird noch nichts gezeigt.</target>
       </segment>
     </unit>
+    <unit id="nuget.reindex.heading">
+      <notes>
+        <note category="location">src/app/features/repositories/nuget-reindex.ts:28,29</note>
+      </notes>
+      <segment>
+        <source>Package metadata</source>
+        <target>Paketmetadaten</target>
+      </segment>
+    </unit>
+    <unit id="nuget.reindex.intro">
+      <notes>
+        <note category="location">src/app/features/repositories/nuget-reindex.ts:30,33</note>
+      </notes>
+      <segment>
+        <source> Quader keeps what it read of each package when it was pushed: its description, dependencies, package types and search words. After an upgrade whose release notes name a fix of the NuGet package reader, read all packages again. Clients are served throughout, and the stored files never change. </source>
+        <target> Quader bewahrt, was es beim Push aus jedem Paket gelesen hat: seine Beschreibung, Abhängigkeiten, Pakettypen und Suchwörter. Lesen Sie nach einem Upgrade, dessen Versionshinweise eine Korrektur des NuGet-Paketlesers nennen, alle Pakete neu ein. Clients werden währenddessen weiter bedient, und die gespeicherten Dateien ändern sich nie. </target>
+      </segment>
+    </unit>
+    <unit id="nuget.reindex.action">
+      <notes>
+        <note category="location">src/app/features/repositories/nuget-reindex.ts:44,46</note>
+      </notes>
+      <segment>
+        <source> Read all packages again </source>
+        <target> Alle Pakete neu einlesen </target>
+      </segment>
+    </unit>
+    <unit id="nuget.reindex.loading">
+      <notes>
+        <note category="location">src/app/features/repositories/nuget-reindex.ts:51,52</note>
+      </notes>
+      <segment>
+        <source>Loading the state of the reindex.</source>
+        <target>Der Stand des Neueinlesens wird geladen.</target>
+      </segment>
+    </unit>
+    <unit id="nuget.reindex.started">
+      <notes>
+        <note category="location">src/app/features/repositories/nuget-reindex.ts:57,58</note>
+      </notes>
+      <segment>
+        <source>The packages are being read again.</source>
+        <target>Die Pakete werden neu eingelesen.</target>
+      </segment>
+    </unit>
+    <unit id="nuget.reindex.running">
+      <notes>
+        <note category="location">src/app/features/repositories/nuget-reindex.ts:59,61</note>
+      </notes>
+      <segment>
+        <source>The packages are already being read again.</source>
+        <target>Die Pakete werden bereits neu eingelesen.</target>
+      </segment>
+    </unit>
+    <unit id="nuget.reindex.progress">
+      <notes>
+        <note category="location">src/app/features/repositories/nuget-reindex.ts:131</note>
+      </notes>
+      <segment>
+        <source>Reading the packages again</source>
+        <target>Pakete werden neu eingelesen</target>
+      </segment>
+    </unit>
+    <unit id="nuget.reindex.outcome-refused">
+      <notes>
+        <note category="location">src/app/features/repositories/nuget-reindex.ts:152</note>
+      </notes>
+      <segment>
+        <source>Packages read: <ph id="0" equiv="read" disp="o.read"/>, rewritten: <ph id="1" equiv="rewritten" disp="o.rewritten"/>, left as stored because the reader refuses them now: <ph id="2" equiv="refused" disp="o.refused"/>.</source>
+        <target>Gelesene Pakete: <ph id="0" equiv="read" disp="o.read"/>, neu geschrieben: <ph id="1" equiv="rewritten" disp="o.rewritten"/>, unverändert gelassen, weil der Leser sie jetzt ablehnt: <ph id="2" equiv="refused" disp="o.refused"/>.</target>
+      </segment>
+    </unit>
+    <unit id="nuget.reindex.outcome">
+      <notes>
+        <note category="location">src/app/features/repositories/nuget-reindex.ts:153</note>
+      </notes>
+      <segment>
+        <source>Packages read: <ph id="0" equiv="read" disp="o.read"/>, rewritten: <ph id="1" equiv="rewritten" disp="o.rewritten"/>.</source>
+        <target>Gelesene Pakete: <ph id="0" equiv="read" disp="o.read"/>, neu geschrieben: <ph id="1" equiv="rewritten" disp="o.rewritten"/>.</target>
+      </segment>
+    </unit>
+    <unit id="nuget.reindex.confirm-title">
+      <notes>
+        <note category="location">src/app/features/repositories/nuget-reindex.ts:179</note>
+      </notes>
+      <segment>
+        <source>Read all packages again</source>
+        <target>Alle Pakete neu einlesen</target>
+      </segment>
+    </unit>
+    <unit id="nuget.reindex.confirm-line">
+      <notes>
+        <note category="location">src/app/features/repositories/nuget-reindex.ts:181</note>
+      </notes>
+      <segment>
+        <source>Every stored package of this repository is read again as a push reads it, and what Quader keeps of it is rewritten where it now reads differently. Clients are served throughout; the stored files are not changed.</source>
+        <target>Jedes gespeicherte Paket dieses Repositorys wird erneut so gelesen wie bei einem Push, und was Quader davon bewahrt, wird neu geschrieben, wo es jetzt anders gelesen wird. Clients werden währenddessen weiter bedient; die gespeicherten Dateien werden nicht verändert.</target>
+      </segment>
+    </unit>
+    <unit id="nuget.reindex.confirm">
+      <notes>
+        <note category="location">src/app/features/repositories/nuget-reindex.ts:183</note>
+      </notes>
+      <segment>
+        <source>Read again</source>
+        <target>Neu einlesen</target>
+      </segment>
+    </unit>
+    <unit id="nuget.reindex.requested">
+      <notes>
+        <note category="location">src/app/features/repositories/nuget-reindex.ts:190</note>
+      </notes>
+      <segment>
+        <source>Reading the packages again was requested.</source>
+        <target>Das Neueinlesen der Pakete wurde angefordert.</target>
+      </segment>
+    </unit>
+    <unit id="repo.settings.nuget-reindex">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-detail.html:75,76</note>
+      </notes>
+      <segment>
+        <source>Package metadata</source>
+        <target>Paketmetadaten</target>
+      </segment>
+    </unit>
+    <unit id="repo.settings.nuget-reindex-hint">
+      <notes>
+        <note category="location">src/app/features/repositories/repository-detail.html:77,78</note>
+      </notes>
+      <segment>
+        <source>Read the stored packages again after a fix of the package reader.</source>
+        <target>Die gespeicherten Pakete nach einer Korrektur des Paketlesers neu einlesen.</target>
+      </segment>
+    </unit>
   </file>
 </xliff>
