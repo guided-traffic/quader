@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { Provider, Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -58,6 +58,25 @@ export async function settle(fixture: ComponentFixture<unknown>, rounds = 6): Pr
 export async function sleep(fixture: ComponentFixture<unknown>, ms = 60): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
   await settle(fixture);
+}
+
+/**
+ * Does `act` on the test's clock and waits for its answer: while the act runs the timers are the test's, only what is due at once
+ * runs (the render the act scheduled), and the screen settles. The fakes answer without a timer, so the answer stands when this
+ * returns, at no host's load; a fixed pause measured the host instead (`bastions.spec.ts` waited 34 times 100 ms). A timer the act
+ * leaves for later (the next live read, a status line's expiry) ends with the test's clock: an answer that needed one fails the
+ * look after it, and a test of that timer steps the clock itself (`vi.advanceTimersByTimeAsync`).
+ */
+export async function answerOf(fixture: ComponentFixture<unknown>, act: () => void): Promise<void> {
+  if (vi.isFakeTimers()) throw new Error('answerOf runs the act on a clock of its own; this test already runs on a fake one');
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  try {
+    act();
+    await vi.advanceTimersByTimeAsync(0);
+    await settle(fixture);
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 /**

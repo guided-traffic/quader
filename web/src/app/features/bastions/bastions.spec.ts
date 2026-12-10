@@ -19,7 +19,7 @@ import { Navigation, areaItems } from '../../core/navigation';
 import { SessionStore } from '../../core/session-store';
 import { seriousViolations } from '../../testing/axe';
 import { DraftStore } from '../../shared/drafts';
-import { browserStorage, button, buttonByText, renderScreen, settle, sleep, storedText, text, type, typeAndLeave, typeInto, unavailableReason } from '../../testing/screen';
+import { answerOf, browserStorage, button, buttonByText, renderScreen, settle, storedText, text, type, typeAndLeave, typeInto, unavailableReason } from '../../testing/screen';
 import { ADDRESS_MARKS, breakParts } from '../../shared/break-parts';
 import { BASTION_TOKEN_WARN_DAYS, bastionState, contactHealth, deployments, headHosts, hostOf, sharing, tokenExpiry, tokenHealth } from './bastion-state';
 import { handoverRows } from './bastion-handover';
@@ -212,8 +212,7 @@ describe('Bastions screen (R-BAS-007)', () => {
     expect(text(dialog)).toContain('must start with a lower-case letter');
     typeInto(dialog, 'Name', 'newcomer');
     typeInto(dialog, 'Description', 'A new network');
-    buttonByText(dialog, 'Create Bastion').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Create Bastion').click());
     const api = get(BastionsApi) as FakeBastionsApi;
     expect(api.calls).toContain('create newcomer');
     expect(api.keys).toHaveLength(1);
@@ -241,8 +240,7 @@ describe('Bastions screen (R-BAS-007)', () => {
     const dialog = overlay().querySelector('quader-bastion-token-dialog') as HTMLElement;
     typeInto(dialog, 'Description', 'partners 2027');
     typeInto(dialog, 'Lifetime in days', '365');
-    buttonByText(dialog, 'Rotate token').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Rotate token').click());
     const api = get(BastionsApi) as FakeBastionsApi;
     expect(api.calls).toContain('createToken partners partners 2027 31536000');
     expect(api.keys).toHaveLength(1);
@@ -274,8 +272,7 @@ describe('Bastions screen (R-BAS-007)', () => {
     expect(api.calls.filter((c) => c.startsWith('createToken'))).toEqual([]);
     expect(text(dialog)).toContain('greater than zero');
     typeInto(dialog, 'Lifetime in days', '');
-    buttonByText(dialog, 'Rotate token').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Rotate token').click());
     expect(api.lastTokenRequest).toEqual({ description: '' });
   });
 
@@ -298,8 +295,7 @@ describe('Bastions screen (R-BAS-007)', () => {
     api.bastions = [sampleBastion({ tokens: [sampleBastionToken({ id: 't-lost', description: 'lost' })] })];
     buttonByText(card(root, 'partners'), 'Rotate token').click();
     await settle(fixture);
-    buttonByText(overlay().querySelector('quader-bastion-token-dialog') as HTMLElement, 'Rotate token').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(overlay().querySelector('quader-bastion-token-dialog') as HTMLElement, 'Rotate token').click());
     expect(api.calls.filter((c) => c.startsWith('invalidateToken'))).toEqual(['invalidateToken partners t-lost']);
     expect(api.keys).toHaveLength(1);
     expect(root.querySelector('quader-token-secret')).toBeTruthy();
@@ -340,8 +336,7 @@ describe('Bastions screen (R-BAS-007)', () => {
     expect((dialog.querySelector('input[name="description"]') as HTMLInputElement).value).toBe('partners 2027');
     expect((dialog.querySelector('input[name="days"]') as HTMLInputElement).value).toBe('365');
     expect(browserStorage.entries('session').filter(([k]) => k.startsWith('quader.draft:'))).toHaveLength(0);
-    buttonByText(dialog, 'Rotate token').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Rotate token').click());
     expect((get(BastionsApi) as FakeBastionsApi).calls).toContain('createToken partners partners 2027 31536000');
     expect(card(root, 'partners').querySelector('quader-token-secret')).toBeTruthy();
     expect(overlay().querySelectorAll('quader-bastion-token-dialog')).toHaveLength(0);
@@ -362,8 +357,7 @@ describe('Bastions screen (R-BAS-007)', () => {
     ]);
     expect(text(dialog)).toContain('Clients get 503 Service Unavailable until you enable it again.');
     expect(await seriousViolations(dialog)).toEqual([]);
-    buttonByText(dialog, 'Disable').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Disable').click());
     expect(api.calls).toContain('setDisabled partners soft');
     expect(api.ifMatch).toEqual(['"1"']);
     const partners = card(root, 'partners');
@@ -374,8 +368,7 @@ describe('Bastions screen (R-BAS-007)', () => {
       'Disable hard… partners',
       'Delete partners',
     ]);
-    buttonByText(partners, 'Enable').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(partners, 'Enable').click());
     expect(api.calls).toContain('setDisabled partners null');
     expect(api.ifMatch).toEqual(['"1"', '"2"']);
     expect(text(card(root, 'partners').querySelector('[data-testid="bastion-state"]')!)).toBe('check_circleConnected');
@@ -388,8 +381,7 @@ describe('Bastions screen (R-BAS-007)', () => {
     await settle(fixture);
     const dialog = overlay().querySelector('quader-bastion-disable-dialog') as HTMLElement;
     dialog.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]!.click();
-    buttonByText(dialog, 'Disable').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Disable').click());
     expect(api.calls).toContain('setDisabled partners hard');
     void fixture;
   });
@@ -409,8 +401,7 @@ describe('Bastions screen (R-BAS-007)', () => {
     const confirm = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     expect(text(confirm)).toContain('Disable partners hard?');
     expect(text(confirm)).toContain('3 running downloads are cut.');
-    buttonByText(confirm, 'Disable hard').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(confirm, 'Disable hard').click());
     expect((get(BastionsApi) as FakeBastionsApi).calls).toContain('setDisabled partners hard');
   });
 
@@ -459,8 +450,7 @@ describe('Bastions screen (R-BAS-007)', () => {
       api.bumpRevision(name);
       return answer;
     };
-    buttonByText(card(root, 'standby'), 'Enable').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(card(root, 'standby'), 'Enable').click());
     expect(text(card(root, 'standby').querySelector('[data-testid="bastion-state"]')!)).toBe('warningDisable not confirmed');
     expect(text(card(root, 'standby'))).toContain('Changed by someone else');
   });
@@ -473,8 +463,7 @@ describe('Bastions screen (R-BAS-007)', () => {
     expect((buttonByText(dialog, 'Delete') as HTMLButtonElement).disabled).toBe(true);
     type(dialog.querySelector<HTMLInputElement>('#confirm-name')!, 'partners');
     await settle(fixture);
-    buttonByText(dialog, 'Delete').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Delete').click());
     expect((get(BastionsApi) as FakeBastionsApi).calls).toContain('delete partners');
     expect(card(root, 'partners')).toBeUndefined();
     expect(card(root, 'standby')).toBeTruthy();
@@ -487,8 +476,7 @@ describe('Bastions screen (R-BAS-007)', () => {
     const dialog = overlay().querySelector('quader-confirm-dialog') as HTMLElement;
     expect(text(dialog)).toContain('Invalidate this token?');
     expect(text(dialog)).toContain('“partners 2026” stops working at once on every replica, for good.');
-    buttonByText(dialog, 'Invalidate').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Invalidate').click());
     expect((get(BastionsApi) as FakeBastionsApi).calls).toContain('invalidateToken partners 0192f0d1-1c2a-7c3e-8a51-6f7d2b9c4e41');
     expect(text(card(root, 'partners').querySelector('[data-testid="bastion-tokens"]')!)).toMatch(/^Tokens\s*No token yet\.\s*Issue token partners$/);
   });
@@ -503,8 +491,7 @@ describe('Bastions screen (R-BAS-007)', () => {
     await settle(fixture);
     let dialog = overlay().querySelector('quader-bastion-token-dialog') as HTMLElement;
     expect(text(dialog.querySelector('h2')!)).toBe('Issue a token for the Bastion');
-    buttonByText(dialog, 'Issue token').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Issue token').click());
     expect((get(BastionsApi) as FakeBastionsApi).calls.filter((c) => c.startsWith('createToken'))).toHaveLength(1);
     // With a token the act is Rotate token, inside Tokens; the head holds none of the token's acts.
     expect([...card(root, 'partners').querySelectorAll('.head button')].map((b) => text(b)).some((t) => t.includes('token'))).toBe(false);
@@ -636,8 +623,7 @@ describe('Direct reads from the object store on a Bastion card (R-BAS-071)', () 
       setup: (g) => mixed(g(DownloadLinksApi) as FakeDownloadLinksApi),
     });
     const api = get(BastionsApi) as FakeBastionsApi;
-    toggle(root, 'partners')!.click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => toggle(root, 'partners')!.click());
     expect(api.calls).toContain('setHandover partners true');
     expect(api.ifMatch).toEqual(['"1"']);
     expect(toggle(root, 'partners')!.getAttribute('aria-checked')).toBe('true');
@@ -651,8 +637,7 @@ describe('Direct reads from the object store on a Bastion card (R-BAS-071)', () 
     expect(reasons(root, 'standby')).toBeNull();
     expect(await seriousViolations(root)).toEqual([]);
     // Off again, and the reasons go.
-    toggle(root, 'partners')!.click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => toggle(root, 'partners')!.click());
     expect(api.calls).toContain('setHandover partners false');
     expect(reasons(root, 'partners')).toBeNull();
   });
@@ -816,8 +801,7 @@ describe('Direct reads from the object store on a Bastion card (R-BAS-071)', () 
       api.bumpRevision(name);
       return answer;
     };
-    toggle(root, 'partners')!.click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => toggle(root, 'partners')!.click());
     const block = card(root, 'partners').querySelector('quader-bastion-handover')!;
     expect(text(block)).toContain('Changed by someone else');
     expect(toggle(root, 'partners')!.getAttribute('aria-checked')).toBe('false');
@@ -827,8 +811,7 @@ describe('Direct reads from the object store on a Bastion card (R-BAS-071)', () 
   it('R-BAS-071 a refusal of the server stands under the row', async () => {
     const { fixture, root, get } = await renderScreen(BastionList);
     (get(BastionsApi) as FakeBastionsApi).failure = new ApiError(403, { code: 'forbidden', detail: 'The caller lacks endpoints:write.' }, 'req-9');
-    toggle(root, 'partners')!.click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => toggle(root, 'partners')!.click());
     const block = card(root, 'partners').querySelector('quader-bastion-handover')!;
     expect(block.querySelector('quader-error-notice')).toBeTruthy();
     expect(toggle(root, 'partners')!.getAttribute('aria-checked')).toBe('false');
@@ -947,8 +930,7 @@ describe('The addresses a Bastion connects from (R-UI-243)', () => {
     expect(button(egress, 'Save changes').disabled).toBe(true);
     expect(await seriousViolations(root)).toEqual([]);
 
-    buttonByText(offers[0]!, 'Add 198.51.100.21').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(offers[0]!, 'Add 198.51.100.21').click());
     expect(api.calls).toEqual(['setEgress partners 198.51.100.21']);
     expect(api.ifMatch).toEqual(['"1"']);
     expect(warn.querySelector('[data-testid="bastion-egress-empty"]')).toBeNull();
@@ -983,8 +965,7 @@ describe('The addresses a Bastion connects from (R-UI-243)', () => {
     await settle(fixture);
     type(fields(egress)[1]!, '0.0.0.0/0');
     await settle(fixture);
-    button(egress, 'Save changes').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => button(egress, 'Save changes').click());
     expect(api.calls).toEqual(['setEgress partners 198.51.100.16/28 0.0.0.0/0']);
     expect(text(egress.querySelector('.field-error')!)).toContain('0.0.0.0/0 covers every address');
     expect(fields(egress)[1]!.getAttribute('aria-invalid')).toBe('true');
@@ -993,16 +974,14 @@ describe('The addresses a Bastion connects from (R-UI-243)', () => {
 
     type(fields(egress)[1]!, '2001:db8:4::/64');
     await settle(fixture);
-    button(egress, 'Save changes').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => button(egress, 'Save changes').click());
     expect(api.calls.at(-1)).toBe('setEgress partners 198.51.100.16/28 2001:db8:4::/64');
     expect(egress.querySelector('.field-error')).toBeNull();
     // Removing every network leaves one empty field, and the empty list is saved as [].
     for (const b of [...egress.querySelectorAll<HTMLButtonElement>('.row button')]) b.click();
     await settle(fixture);
     expect(fields(egress).map((f) => f.value)).toEqual(['']);
-    button(egress, 'Save changes').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => button(egress, 'Save changes').click());
     expect(api.calls.at(-1)).toBe('setEgress partners ');
     expect(warnings(root, 'partners').querySelectorAll('[data-testid="bastion-egress-unlisted"]')).toHaveLength(2);
   });
@@ -1105,10 +1084,11 @@ describe('A registration the configuration declares (R-BAS-127)', () => {
       setup: (g) => void ((g(BastionsApi) as FakeBastionsApi).bastions = [declared()]),
     });
     const partners = card(root, 'partners');
-    partners.querySelector<HTMLButtonElement>('[data-testid="bastion-delete"]')!.click();
-    partners.querySelector<HTMLButtonElement>('[data-testid="bastion-rotate"]')!.click();
-    buttonByText(partners, 'Invalidate Token of the Helm configuration').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => {
+      partners.querySelector<HTMLButtonElement>('[data-testid="bastion-delete"]')!.click();
+      partners.querySelector<HTMLButtonElement>('[data-testid="bastion-rotate"]')!.click();
+      buttonByText(partners, 'Invalidate Token of the Helm configuration').click();
+    });
     expect(overlay().querySelector('quader-confirm-dialog, quader-bastion-token-dialog')).toBeNull();
     expect((get(BastionsApi) as FakeBastionsApi).calls.filter((c) => /^(delete|createToken|invalidateToken)/.test(c))).toEqual([]);
     expect(overlay().querySelector('quader-tooltip')).toBeTruthy();
@@ -1120,8 +1100,7 @@ describe('A registration the configuration declares (R-BAS-127)', () => {
     });
     const offer = buttonByText(card(root, 'partners').querySelector<HTMLElement>('[data-testid="bastion-egress-unlisted"]')!, 'Add 198.51.100.21');
     expect(unavailableReason(offer)).toBe('Set in bastions.declared of the Helm configuration.');
-    offer.click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => offer.click());
     expect((get(BastionsApi) as FakeBastionsApi).calls.some((c) => c.startsWith('setEgress'))).toBe(false);
   });
 
@@ -1406,8 +1385,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     expect(text(dialog.querySelector('[data-testid="preset-mode"]')!)).toBe('Mode: Audit → Enforce');
     expect(text(dialog)).toContain('The rules for single callers, groups and addresses stay.');
     expect(api.calls.filter((c) => c.startsWith('configure'))).toEqual([]);
-    buttonByText(dialog, 'Apply preset').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Apply preset').click());
     expect(api.patches).toEqual([{ limits: { preset: 'partnerNetwork' } }]);
     expect(api.ifMatch).toEqual(['"1"']);
     expect(presetButtons(limitsOf(root, 'partners')).find((b) => b.getAttribute('aria-pressed') === 'true')!.textContent).toContain('Partner network');
@@ -1472,12 +1450,10 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     expect(text(dialog)).toContain('partners');
     expect(text(dialog)).toContain('Its flood protection per address, the anonymous ceiling, the slots and the throughput still hold.');
     api.failure = new ApiError(401, { code: 'reauthentication_required' }, 'req-1');
-    buttonByText(dialog.querySelector('.dialog-actions')!, 'Switch to Audit').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog.querySelector('.dialog-actions')!, 'Switch to Audit').click());
     expect(dialog.querySelector('quader-error-notice')).not.toBeNull();
     expect(api.bastions[0]!.limits.mode).toBe('enforce');
-    buttonByText(dialog.querySelector('.dialog-actions')!, 'Switch to Audit').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog.querySelector('.dialog-actions')!, 'Switch to Audit').click());
     expect(api.patches).toEqual([{ limits: { mode: 'audit' } }]);
     expect(pressedMode(limitsOf(root, 'partners'))).toBe('Audit');
   });
@@ -1507,8 +1483,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     const save = (): void => (limits.querySelector('form.throughput-form button[type="submit"]') as HTMLButtonElement).click();
     type(fieldNamed(limits, 'throughput'), 'fast');
     await settle(fixture);
-    save();
-    await sleep(fixture, 50);
+    await answerOf(fixture, save);
     expect(text(limits)).toContain('A whole number of MB/s from 1, or empty for unlimited.');
     const field = fieldNamed(limits, 'throughput');
     expect(field.getAttribute('aria-invalid')).toBe('true');
@@ -1516,15 +1491,13 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     expect(api.patches).toEqual([]);
     type(fieldNamed(limits, 'throughput'), '');
     await settle(fixture);
-    save();
-    await sleep(fixture, 100);
+    await answerOf(fixture, save);
     expect(api.patches).toEqual([{ limits: { throughput: { bytesPerSecond: null } } }]);
     expect(fieldNamed(limits, 'throughput').value).toBe('');
     api.failure = new ApiError(422, { code: 'validation_failed', detail: 'a figure of throughput is 0' }, 'req-9');
     type(fieldNamed(limits, 'throughput'), '75');
     await settle(fixture);
-    save();
-    await sleep(fixture, 100);
+    await answerOf(fixture, save);
     expect(limits.querySelector('quader-error-notice')).not.toBeNull();
     expect(fieldNamed(limits, 'throughput').value).toBe('');
   });
@@ -1535,8 +1508,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     const d = details(root, 'partners');
     type(fieldNamed(d, 'flood.anonymous.requestsPerSecond'), '0');
     await settle(fixture);
-    buttonByText(d.querySelector('quader-bastion-limit-details')!, 'Save changes').click();
-    await sleep(fixture, 50);
+    await answerOf(fixture, () => buttonByText(d.querySelector('quader-bastion-limit-details')!, 'Save changes').click());
     expect(text(d)).toContain('A whole number from 1.');
     expect(api.patches).toEqual([]);
     type(fieldNamed(d, 'flood.anonymous.requestsPerSecond'), '80');
@@ -1544,8 +1516,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     type(fieldNamed(d, 'throughput.bytesPerHour.anonymous'), '50');
     type(fieldNamed(d, 'slots.anonymousShare'), '30');
     await settle(fixture);
-    buttonByText(d.querySelector('quader-bastion-limit-details')!, 'Save changes').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(d.querySelector('quader-bastion-limit-details')!, 'Save changes').click());
     const sent = api.patches[0]!.limits!;
     expect(sent.flood!.anonymous).toEqual({ requestsPerSecond: 80, burst: 2500, missesPerMinute: 2500 });
     expect(sent.anonymousCeiling).toEqual({ requestsPerSecond: 100, burst: 2000, requestsPerHour: null });
@@ -1575,8 +1546,7 @@ describe("A Bastion's limits, throughput, switches and state on its card (R-UI-2
     expect(gui.getAttribute('aria-checked')).toBe('false');
     // What a public remote shows through it is the row's help now (W-41 D26): the switch has no line under it to be described by.
     expect(described(gui)).toBe('');
-    gui.click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => gui.click());
     expect(api.patches).toEqual([{ switches: { gui: true } }]);
     expect(web.querySelector('[role="switch"][aria-label="Web interface of partners"]')!.getAttribute('aria-checked')).toBe('true');
   });
@@ -1811,8 +1781,7 @@ describe('Several Bastions, each a card that folds (R-UI-240)', () => {
     await settle(fixture);
     const dialog = overlay().querySelector('quader-bastion-create-dialog') as HTMLElement;
     typeInto(dialog, 'Name', 'newcomer');
-    buttonByText(dialog, 'Create Bastion').click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => buttonByText(dialog, 'Create Bastion').click());
     expect(fold(root, 'newcomer').getAttribute('aria-expanded')).toBe('true');
     expect(fold(root, 'partners').getAttribute('aria-expanded')).toBe('false');
     browserStorage.clear('local');
@@ -1826,8 +1795,7 @@ describe('Several Bastions, each a card that folds (R-UI-240)', () => {
     const hide = group.querySelector<HTMLElement>('[role="switch"]')!;
     expect(hide.getAttribute('aria-label')).toBe('Hide repositories in the web interface of partners');
     expect(hide.getAttribute('aria-checked')).toBe('false');
-    hide.click();
-    await sleep(fixture, 100);
+    await answerOf(fixture, () => hide.click());
     const api = get(BastionsApi) as FakeBastionsApi;
     expect(api.patches).toEqual([{ switches: { hideRepositories: true } }]);
     expect(api.bastions[0]!.switches.hideRepositories).toBe(true);
