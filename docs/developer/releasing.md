@@ -86,7 +86,8 @@ the kubelet when several jobs on one node peak at once; such a red job is the no
 shards, `compat`, the image builds and the performance jobs were not measured. A job therefore installs what it calls: `make` and the C compiler (`build-essential`), `file`
 and `jq` where a step uses them, through [build-tools](../../.github/actions/build-tools/action.yml), which installs only what the runner lacks, so a GitHub-hosted runner, whose image has them, does not depend on the Ubuntu archive (on 2026-11-11 the archive did not resolve there for over an hour; the self-hosted image still installs them, F-117), the Docker Compose plugin for the integration stack, Go from `go.mod` and the modules of `go.sum` (from the cache, [go-modules](../../.github/actions/go-modules/action.yml)),
 Node.js from `web/.nvmrc`, and the pinned helm, kubectl, kind and Docker Buildx; the chart job also fetches promtool
-at its pin (`make promtool`, below). Every OS package among them is installed by [apt-install.sh](../../.github/scripts/apt-install.sh),
+at its pin (`make promtool`, below), and shard b of the integration job Terraform at its pin (`make terraform`, about 2 s for 38 MB,
+and `unzip` for its archive) for the area `tfprovider`. Every OS package among them is installed by [apt-install.sh](../../.github/scripts/apt-install.sh),
 which bounds the install in time ([OS packages in the jobs](#os-packages-in-the-jobs)).
 
 | Job | Make target | Runs |
@@ -905,7 +906,7 @@ The longest kind leg is `e2e-bastion (bastion-long)`: the Bastion's drain, its f
 
 [`performance.yml`](../../.github/workflows/performance.yml) ("HA and Performance (nightly)") runs every night at 02:17 UTC and on demand
 (`workflow_dispatch`, with the input `sets`, [above](#dispatching-one-leg)), on the large runners and, for the legs that load the NuGet clients image, on GitHub-hosted runners ([CI](#ci)). It brings up the integration stack (`make integration-up`), runs
-`make test-performance` and stops the stack. That target runs `TestChangePropagation`, `TestJobPickup`, `TestR_NPM_010_ThousandVersions`,
+`make test-performance`, then `make test-tfprovider-tofu` (the Terraform provider's area with OpenTofu, about 15 s) and stops the stack. That target runs `TestChangePropagation`, `TestJobPickup`, `TestR_NPM_010_ThousandVersions`,
 `TestR_NPM_030_APublishToTheTarget…` (R-NPM-030's 100 runs of a publish read through a virtual repository on another replica, with
 and without Valkey) and `TestIdempotentCreate`, `TestR_DEB_010_DelayBound` (the reference load of 10,000 package files and ten uploads per second, with and without Valkey, p99 of the delay of a build, Q-DEB-59) and `TestR_DEB_026_…` (a virtual build over a member index of 70,000 paragraphs) with `QUADER_PERF_GATE=1`, which enforces the p99 bounds of P-13 (100 ms) and P-14 (1 s) with Valkey available, R-NPM-010's
 200 ms for a miss, 10 ms for a cached hit and 50 ms for a `304` of a document of 1,000 versions ([Q-ARCH-293](../spec/architecture.md#q-arch-293--where-a-wall-clock-target-of-a-functional-test-is-enforced)) and R-API-014's 1.5 s for a concurrent duplicate; it then runs `TestR_BAS_026_AFeedPageOfAThousandEntriesIsAppliedAgainstTwoHundredThousandAnswersWithinTheBound` of `internal/bastion/engine` with the gate (the 5 s of a burst page, R-BAS-026; per change the page is bounded by 100 matching passes over the same answers, [Q-BAS-140](../spec/bastion.md#q-bas-140--where-the-5-s-of-a-burst-page-is-enforced)) and `TestR_EP_013_CeilingPerformance` of `internal/authz` the same way

@@ -35,7 +35,7 @@ flowchart LR
 | k6 | `K6_VERSION` | only for the load of the kind profile's e2e sets; compared when on `PATH` |
 | Docker Desktop with Buildx | `BUILDX_VERSION` | Docker Desktop ships an older Buildx and puts it back into `~/.docker/cli-plugins` when it updates: `brew install docker-buildx` and add `"cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]` to `~/.docker/config.json`, a directory the CLI searches before its own |
 | bash, gh, jq, yq, shellcheck, python3 | none | `brew install bash gh jq yq shellcheck` (macOS's `/bin/bash` 3.2 runs none of the scripts, which need bash 4 or newer); python3 (the Xcode command line tools' or Homebrew's) runs the lander's scripts; `gh auth login` for [watch.sh](../../hack/lander/watch.sh) |
-| golangci-lint, gocyclo, govulncheck, oasdiff, osv-scanner, promtool, oxipng | [tools/versions.env](../../tools/versions.env) | nothing to install: the make targets build or fetch them into `.bin/`, named by version |
+| golangci-lint, gocyclo, govulncheck, oasdiff, osv-scanner, promtool, oxipng, Terraform, OpenTofu | [tools/versions.env](../../tools/versions.env) | nothing to install: the make targets build or fetch them into `.bin/`, named by version; a `terraform` or `tofu` on `PATH` is compared by `versions-check` and must be the pin or absent |
 | sqlc, oapi-codegen | the `tool` directives of [go.mod](../../go.mod) | `go tool …`, nothing to install |
 | Playwright's browsers | `web/package-lock.json` | after `make web-ci`: `cd web && npx playwright install chromium firefox webkit` |
 

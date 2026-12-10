@@ -1,7 +1,10 @@
 # Terraform provider
 
-Status: specified, not built (2026-12-10). The decisions Q-TFP-1 to Q-TFP-9 are the development agent's, Q-TFP-10 to Q-TFP-12 the
-owner's of the same day; the packages are in [terraform-provider-plan.md](../projektplan/plans/terraform-provider-plan.md). The
+Status: specified 2026-12-10; the provider's core is built (TFP-3: R-TFP-001, R-TFP-003 to R-TFP-006, the version warning of
+R-TFP-002, the data source `quader_project` of R-TFP-010), the rest is not. The decisions Q-TFP-1 to Q-TFP-9 and Q-TFP-13 to
+Q-TFP-17 are the development agent's, Q-TFP-10 to Q-TFP-12 the owner's; the packages are in
+[terraform-provider-plan.md](../projektplan/plans/terraform-provider-plan.md). The code's guide is
+[docs/developer/terraform-provider.md](../developer/terraform-provider.md). The
 pipeline that provisions with its CI token is [ci-federation.md](ci-federation.md) R-CI-040, its rights
 [authorization.md](authorization.md) Q-AUTHZ-445 to Q-AUTHZ-447.
 
@@ -88,6 +91,14 @@ the UI and through the API, the screen says that the pipeline's next run undoes 
 ### R-TFP-001 · The provider, its framework and the CLIs it serves
 Priority: **P1** · Covers: quader-only
 
+Built (TFP-3, 2026-12-10): [cmd/terraform-provider-quader](../../cmd/terraform-provider-quader/main.go) and
+[internal/tfprovider](../../internal/tfprovider/provider.go) on terraform-plugin-framework 1.19, the client of
+[internal/tfprovider/gen](../../internal/tfprovider/gen/cfg.yaml) (Q-TFP-15), the provider block below with plain `http` to a
+loopback address only (Q-TFP-17); `TestR_TFP_001_TheServerDoesNotLinkTheProvider`
+([tfprovider.go](../../internal/archtest/tfprovider.go)) holds both directions. Terraform and OpenTofu at their pins
+(`TERRAFORM_VERSION`, `TOFU_VERSION` of `tools/versions.env`, `make terraform`, `make tofu`) run the area `tfprovider`: Terraform in
+shard b of Test and Release, OpenTofu in the nightly (`make test-tfprovider-tofu`).
+
 - The provider is the binary `terraform-provider-quader`, type `quader`, built from `cmd/terraform-provider-quader` of this
   repository's Go module with the terraform-plugin-framework on protocol 6
   ([Q-TFP-1](#q-tfp-1--the-provider-is-built-on-the-plugin-framework-for-terraform-111-and-opentofu-111),
@@ -101,7 +112,7 @@ Priority: **P1** · Covers: quader-only
 
 | Argument | Meaning | Default |
 |---|---|---|
-| `endpoint` | the installation's base URL | `QUADER_ENDPOINT` |
+| `endpoint` | the installation's base URL; `https`, or `http` to a loopback address (Q-TFP-17) | `QUADER_ENDPOINT` |
 | `token` | a Quader token (R-TFP-003) | `QUADER_TOKEN`, then `TF_TOKEN_<host>` of the endpoint |
 | `ca_file` | a PEM bundle trusted besides the system's | none |
 | `request_timeout` | the bound of one request | `60s` |
@@ -114,6 +125,9 @@ Acceptance criteria:
 
 ### R-TFP-002 · Versions, release and documentation
 Priority: **P1** · Covers: quader-only
+
+Built in part (TFP-3): the version warning at configure (`versionWarning` in [provider.go](../../internal/tfprovider/provider.go),
+`TestR_TFP_002_ADifferentServerVersionWarns`). Not built: the release and the documentation (TFP-6).
 
 - The provider's version is Quader's: the release that tags `vX.Y.Z` builds the provider `X.Y.Z` from the same commit
   ([Q-TFP-3](#q-tfp-3--the-provider-has-quaders-version-and-warns-on-a-different-server)).
@@ -140,6 +154,12 @@ Acceptance criteria:
 ### R-TFP-003 · Authentication
 Priority: **P1** · Covers: quader-only
 
+Built (TFP-3) for the static token: `resolveToken` in [token.go](../../internal/tfprovider/token.go), the diagnostics in
+[diag.go](../../internal/tfprovider/diag.go), `TestR_TFP_003_TheTokenAndWhereItComesFrom`,
+`TestR_TFP_003_TheTokenGoesToTheEndpointOnly` and the 401 and 403 rows of `TestR_TFP_004_AProblemBecomesTheDiagnostic`. The
+acceptance case of a CI token, `TestR_TFP_003_AProvisioningTokenCreatesAProject`, waits for the provisioning pipeline's server side
+(TFP-1).
+
 The provider takes a ready Quader token and does not exchange one itself
 ([Q-TFP-9](#q-tfp-9--the-provider-takes-a-ready-token-and-the-pipeline-exchanges-before-init)). Two kinds of token are the first cut:
 
@@ -148,8 +168,8 @@ The provider takes a ready Quader token and does not exchange one itself
 | Static | a personal access token of an administrator or an Owner, or a service account's technical token, each with `admin: true` (R-AUTH-024), kept as a masked secret of the CI system | what its owner's roles allow; a person's token administers the projects the person owns, a service account's what its role bindings give |
 | CI | the pipeline exchanges its ID token at `POST /api/v1/auth/oidc/token` with `scope="admin read"` before `terraform init` (R-TFP-012) | what the provisioning choice that matched gives ([ci-federation.md](ci-federation.md) R-CI-040, [authorization.md](authorization.md) Q-AUTHZ-445) |
 
-- The token is read from `token`, `QUADER_TOKEN` or `TF_TOKEN_<host>` in this order, where `<host>` is the endpoint's host with `.`
-  as `_` and `-` as `__`, the form both CLIs read for a registry's credentials
+- The token is read from `token`, `QUADER_TOKEN` or `TF_TOKEN_<host>` in this order, where `<host>` is the endpoint's host name,
+  lower case and without the port, with `-` as `__` and `.` as `_`, the form both CLIs read for a registry's credentials
   ([OpenTofu](https://opentofu.org/docs/cli/config/config-file/)); one variable then serves `init` and the provider.
 - A 401 ends the run with the diagnostic "the Quader token is not valid or has expired" and the token's ID when the server names
   it; the provider does not retry it. A CI token lives as long as the exchange gave it (`ttl`, at most `ci.token.max_ttl`), so a
@@ -164,16 +184,35 @@ Acceptance criteria:
 ### R-TFP-004 · What every resource does alike
 Priority: **P1** · Covers: quader-only
 
+Built (TFP-3): the client wrapper `api.Do` ([api.go](../../internal/tfprovider/api.go)), which every request passes, and the shared
+rules of [rules.go](../../internal/tfprovider/rules.go) and [diag.go](../../internal/tfprovider/diag.go), used by `quader_project` and
+`quader_project_member`; unit tests `TestR_TFP_004_…` against `httptest`, the acceptance criteria in the area `tfprovider`
+(`TestR_TFP_004_ALostCreateAnswerCreatesOneProject` with a project, `TestR_TFP_004_AChangeAfterTheRefreshFailsTheApply`). The
+`timeouts` block comes with the first resource whose write answers 202 (TFP-4), and the refusal of another class's or format's block
+with the repository (TFP-4).
+
+```mermaid
+flowchart LR
+  R["resource Create / Read / Update / Delete"] --> G["generated client"]
+  G --> D["api.Do"]
+  D -->|"token, Quader-Authz-Min-Epoch"| Q["Quader"]
+  Q -->|"429, 503: after Retry-After"| D
+  Q -.->|"no answer: after the backoff"| D
+  Q -->|"412 authz_epoch_unknown: once, without the epoch"| D
+  Q -->|"any other answer"| G
+  G --> X["diagnose: problem to diagnostics"]
+```
+
 | Rule | Behaviour |
 |---|---|
 | Identity | each resource's `id` is its import ID: `<projectKey>`, `<projectKey>/<repoKey>`, `<projectKey>/<principalRef>`, `<projectKey>/<name>` for a project policy, `<projectKey>/<issuer>/<name>` for a project CI mapping, `<issuer>/<name>` for a system CI mapping; `terraform import` and an `import` block take it |
 | Create | sends `Idempotency-Key`, a UUID kept for the retries of that one create, so a retry after a lost answer creates one resource (R-API-014); an answer without an ETag is followed by one read |
-| Update | a merge patch of the changed attributes, or the resource's replace where it has no patch, with the ETag of the last read as `If-Match` (R-API-012), kept in private state ([Q-TFP-6](#q-tfp-6--updates-are-merge-patches-of-what-changed-guarded-by-the-etag-of-the-last-read)) |
+| Update | a merge patch of the changed attributes, or the resource's replace where it has no patch, with the ETag of the last read as `If-Match` (R-API-012), kept in private state ([Q-TFP-6](#q-tfp-6--updates-are-merge-patches-of-what-changed-guarded-by-the-etag-of-the-last-read)); without a kept ETag nothing is sent ([Q-TFP-16](#q-tfp-16--an-update-without-a-kept-etag-is-not-sent)) |
 | `412` | the diagnostic "changed outside Terraform since the last refresh; run plan again" with `currentEtag`; no retry |
 | Unset optional attributes | computed: the server's value is kept in state and never sent back as a change |
 | Refresh | a `404` removes the resource from state; every other error fails the refresh |
-| Retries | at most `retries` times on `429` and `503` after `Retry-After`, and on a network error before an answer, with backoff; never on another status |
-| Epoch | the highest `Quader-Authz-Epoch` seen is sent as `Quader-Authz-Min-Epoch` on every later request, so a read after a write on another replica sees the write (R-API-052) |
+| Retries | at most `retries` times on `429` and `503` after `Retry-After`, and on a network error before an answer, with backoff ([Q-TFP-14](#q-tfp-14--a-wait-between-two-attempts-is-at-most-a-minute)); never on another status |
+| Epoch | the highest `Quader-Authz-Epoch` seen is sent as `Quader-Authz-Min-Epoch` on every later request, so a read after a write on another replica sees the write (R-API-052); a `412 authz_epoch_unknown` drops it and sends the request once more ([Q-TFP-13](#q-tfp-13--a-412-authz_epoch_unknown-drops-the-epoch-and-sends-the-request-once-more)) |
 | Errors | a problem's `title`, `detail` and `code` become the diagnostic; its `errors[].pointer` becomes the attribute path |
 | Jobs | a write that answers 202 waits for its job (`GET /api/v1/system/jobs/{id}`) within the resource's `timeouts` block, default 20 minutes |
 | Plan-time validation | every attribute carries the validators of its schema (enum, pattern, length, minimum, maximum, required) and a block of another class or format than the resource's is refused at plan; nothing at plan time calls the server |
@@ -187,6 +226,8 @@ Acceptance criteria:
 ### R-TFP-005 · Projects
 Priority: **P1** · Covers: quader-only
 
+Built (TFP-3): [project.go](../../internal/tfprovider/project.go); `TestR_TFP_005_AProjectsLifeCycle` (area `tfprovider`).
+
 `quader_project` with `key` (forces a new resource), `display_name`, `description` and `visibility` (`private`, `internal`,
 `public`; computed when unset, the installation's `defaultLevel`). A change of `visibility` is sent as
 `PUT /api/v1/projects/{projectKey}/visibility` with `If-Match`; a change of the other attributes as the project's replace. Destroy
@@ -199,8 +240,12 @@ Acceptance criteria:
 ### R-TFP-006 · Project members
 Priority: **P1** · Covers: quader-only
 
-`quader_project_member` with `project`, `principal` (`user:<name>`, `group:<name>`, a service account of the project; forces a new
-resource) and `role` (`reader`, `developer`, `maintainer`, `owner`). Create and update are `PUT …/members/{principalRef}`, destroy
+Built (TFP-3): [member.go](../../internal/tfprovider/member.go), the list of a run in [members.go](../../internal/tfprovider/members.go),
+forgotten by a write of a member of its project; `TestR_TFP_006_AMemberChangedOutsideShowsAsDrift` (area `tfprovider`: a role changed
+and a member removed in the API, an import).
+
+`quader_project_member` with `project`, `principal` (`user:<name>`, `group:<name>`; forces a new resource; a service account is no
+member of a project, it reaches one through policies) and `role` (`reader`, `developer`, `maintainer`, `owner`). Create and update are `PUT …/members/{principalRef}`, destroy
 is its `DELETE`. Refresh reads the member list once per project and run and finds the principal in it.
 
 Acceptance criteria:
@@ -268,6 +313,10 @@ Acceptance criteria:
 
 ### R-TFP-010 · Data sources
 Priority: **P1** · Covers: quader-only
+
+Built (TFP-3) for `quader_project` ([project_data.go](../../internal/tfprovider/project_data.go): the key, display name, description,
+level and owners), read in `TestR_TFP_005_AProjectsLifeCycle`. Not built: `quader_repository`, `quader_repository_defaults` (TFP-4),
+`quader_ci_issuer` (TFP-5).
 
 `quader_project` and `quader_repository` by key; `quader_ci_issuer` by name with its profile, audiences and whether it is public;
 `quader_repository_defaults` by project, format and class, the answer of `GET …/repository-defaults` (R-REPO-063): the suggested key,
@@ -361,11 +410,11 @@ Acceptance criteria:
 
 | Tier | What | Data | Seconds [I] |
 |---|---|---|---|
-| Unit (`internal/tfprovider/...`) | the mapping of every attribute both ways with one row per format block; import IDs; the write-only rules; the ETag in private state; the version warning; the retry and epoch rules against `httptest` | in-memory structs | 1 to 2 |
+| Unit (`internal/tfprovider/...`) | the mapping of every attribute both ways with one row per format block; import IDs; the write-only rules; the ETag in private state; the version warning; the token's sources and scheme; the retry and epoch rules against `httptest`; the validators against the OpenAPI document | in-memory structs | 1 to 2; 0.3 measured for TFP-3's |
 | Unit (`internal/api/v1`, `internal/authz`) | the gate admits a provisioning token only on declared operations; the declaration test refuses `x-quader-ci: provisioning` on an operation of Q-AUTHZ-446's list; the bundle's capabilities | tables | under 1 |
-| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members and policies; a CI mapping; a provisioning token through `test/cistub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b |
+| Integration, area `tfprovider` | the provider in process (`ProtoV6ProviderFactories`) against the in-process stack (`test/integration/testenv`), the pinned Terraform as `TF_ACC_TERRAFORM_PATH`: project life cycle with import; repository local, remote over a stub and virtual with the write-only password; members and policies; a CI mapping; a provisioning token through `test/cistub` with the guard's refusals; drift after a change in the API | bytes: no artifact is stored | about 60, shard b; 13 measured for TFP-3's four tests, plus about 2 for the pinned Terraform's download (38 MB) |
 | Integration, area `ci` | R-CI-040: the save rules, the exchange with and without `admin`, the gate, the revocation, the audit actor | tokens of `test/cistub` | about 6 |
-| Nightly | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60 |
+| Nightly (`make test-tfprovider-tofu` in the latency job) | the same `tfprovider` area with OpenTofu as `TF_ACC_TERRAFORM_PATH` and `TF_ACC_PROVIDER_HOST=registry.opentofu.org` | as above | about 60; 12 measured for TFP-3's |
 
 No end-to-end set on the kind cluster: the provider is a client of the API, and the stack in process shows everything it does. A
 format adds one unit row and nothing to the integration area.
@@ -567,6 +616,87 @@ declares (a member, a role, the visibility, a policy, a CI mapping) has it given
 
 **Applied in the spec:** R-TFP-013, H-2995.
 
+### Q-TFP-13 · A 412 authz_epoch_unknown drops the epoch and sends the request once more
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+Context: the provider sends the highest epoch it has seen as `Quader-Authz-Min-Epoch` (R-TFP-004). A replica that has not reached
+it answers `412 authz_epoch_unknown` (R-API-052), the same status as a changed ETag but a different code.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Drop the epoch and send once more (chosen) | the second attempt goes without the header; it counts as no retry | the request succeeds on a replica that is behind; the `412` of a changed ETag is untouched, its code differs | the read may not see the provider's own last write on that replica |
+| (b) Treat it like a `503` and wait | a retry with backoff while the epoch is kept | the read sees the write | an epoch the server never issued (a reset installation) fails every attempt |
+| (c) Fail with the problem | | nothing hidden | a plan fails on a replica's lag |
+
+**Choice:** (a). **Rationale:** an epoch the installation no longer knows is what the code says, and keeping it fails every later
+request; the write's own answer is already in the state, so a read without the epoch costs at most a drift that the next plan
+corrects.
+
+**Applied in the spec:** R-TFP-004.
+
+### Q-TFP-14 · A wait between two attempts is at most a minute
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) Backoff from 0.5 s doubling to 8 s; `Retry-After` honoured up to 60 s (chosen) | the default four retries wait 7.5 s in all without `Retry-After` | a lost connection is retried at once; the server's own wait is kept | a server that asks for more than a minute is asked earlier |
+| (b) `Retry-After` without a bound | | the server decides | one answer can hold a pipeline for hours |
+| (c) A fixed wait | | simple | too long for a lost connection, too short for a rate limit |
+
+**Choice:** (a). **Rationale:** the pipeline's job has a timeout of its own; a minute is the longest wait one answer may cost it.
+`retries` (0 to 20, default 4) bounds the count.
+
+**Applied in the spec:** R-TFP-004.
+
+### Q-TFP-15 · The generated client covers only the operations the provider calls
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `include-operation-ids` in `internal/tfprovider/gen/cfg.yaml` (chosen) | the generator writes the client of the listed operations and the types they reach | about 5,200 generated lines for the ten operations; a change of an operation the provider does not call does not touch it | a new resource adds its operations to the list |
+| (b) The whole document | | nothing to list | the client of every operation, all of it in the provider's binary |
+| (c) The server's generated models | | one set of types | the provider would import a server package (R-TFP-001) |
+
+**Choice:** (a). **Rationale:** the list is the provider's surface of the API in one place, and the build still fails when the
+document changes an operation it calls (Q-TFP-4).
+
+**Applied in the spec:** R-TFP-001.
+
+### Q-TFP-16 · An update without a kept ETag is not sent
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+Context: the ETag of the last read is kept in private state (R-TFP-004). A state written by hand or by another tool has none.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The update fails with "No ETag in the state" and asks for a refresh (chosen) | | nothing is overwritten that the provider has not read | one more command in a rare case |
+| (b) Send `If-Match: *` | | the update goes through | a change made in the screen since is overwritten silently, which `If-Match` exists to prevent |
+| (c) Read first, then send with that ETag | | the update goes through | the same lost update, one request later |
+
+**Choice:** (a). **Rationale:** every path through the provider keeps an ETag; a state without one did not come from a refresh, and
+only a refresh shows the operator what is on the server.
+
+**Applied in the spec:** R-TFP-004.
+
+### Q-TFP-17 · The token goes over https, plain http only to a loopback address, and no redirect is followed
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) `https`; `http` only to `localhost` or a loopback address; a redirect is returned, not followed (chosen) | | the token never crosses a network in the clear; it reaches no other host, and no other path, than the endpoint | an installation reached over plain http in a closed network needs TLS |
+| (b) Any scheme | | every setup works | a typo sends a provisioning token in the clear |
+| (c) Redirects followed to the same host | the default of Go's client | a moved path keeps working | a redirect may carry the token to a path the operator never named |
+
+**Choice:** (a). **Rationale:** a provisioning token administers the installation's configuration (Q-AUTHZ-445); the loopback
+exception is what the tests and a port-forward need.
+
+**Applied in the spec:** R-TFP-001, R-TFP-003.
+
 ## What this does not cover
 
 ### H-2983 · The Terraform state holds the installation's configuration
@@ -602,3 +732,11 @@ re-grant, whose actor is the job (Q-AUTHZ-447).
   endpoints, webhooks, settings.
 - Validate-only writes, which would let a plan ask the server whether a change would be accepted.
 - A provisioning choice declared in the values file for a first pipeline without a person's sign-in.
+
+### H-3018 · An update whose answer was lost fails as changed outside Terraform
+
+Component: the retries of R-TFP-004 on a network error. Subject: a replace or a visibility change whose request reached the server
+and whose answer was lost. The retry carries the old ETag and answers `412`; the apply fails with "changed outside Terraform" although
+the change is the provider's own and was applied. Nothing is lost: the next plan reads the server and shows nothing to do. Live for
+every update over an unreliable connection; a create is safe through its `Idempotency-Key`, a member's `PUT` by being idempotent, a
+delete through its `404`.

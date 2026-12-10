@@ -49,11 +49,14 @@ func walkSources(root, dir string, withSQL bool, fn func(rel string, content []b
 }
 
 // CheckOutbound implements the grep of R-ARCH-002 and R-ARCH-022: an HTTP client
-// literal or a dial appears only in internal/outbound and in _test.go files.
+// literal or a dial appears only in internal/outbound, in the Terraform provider's tree and in _test.go files.
 func CheckOutbound(root string) ([]Violation, error) {
 	var out []Violation
 	err := walkSources(root, "internal", false, func(rel string, content []byte) {
-		if under(rel, "internal/outbound") {
+		// The Terraform provider is no part of the server: a binary of its own whose one peer is the endpoint its operator
+		// configures, and it links no server package, internal/outbound and its egress policy included (R-TFP-001,
+		// Q-ARCH-1129).
+		if under(rel, "internal/outbound") || under(rel, tfproviderRoot) {
 			return
 		}
 		for _, pat := range outboundPatterns() {

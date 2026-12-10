@@ -485,7 +485,7 @@ Acceptance criteria:
 - Adding an import of `internal/meta/postgres` to `internal/formats/npm` makes
   `go test ./internal/archtest` fail and name the edge.
 - `grep -rn "http.Client{\|net.Dial" internal --include=*.go` finds matches only in
-  `internal/outbound` and in `_test.go` files.
+  `internal/outbound`, in the Terraform provider's `internal/tfprovider` (Q-ARCH-1129) and in `_test.go` files.
 - Adding an import of `github.com/valkey-io/valkey-go` to `internal/proxy` makes
   `go test ./internal/archtest` fail and name the edge.
 
@@ -711,7 +711,8 @@ pin CI reads. Code generators are pinned once, and local builds and CI read the 
 - sqlc (Q-ARCH-2) and oapi-codegen are `tool` directives in `go.mod`.
 - oapi-codegen is v2.8 or later, the first line with OpenAPI 3.1 support. It runs with the
   `models` and `std-http-server` outputs and writes `internal/api/v1/gen/`
-  ([api-and-ui.md](api-and-ui.md) R-API-002, Q-API-1).
+  ([api-and-ui.md](api-and-ui.md) R-API-002, Q-API-1), and with `models` and `client` for the operations the Terraform provider
+  calls into `internal/tfprovider/gen/` ([terraform-provider.md](terraform-provider.md) Q-TFP-4).
 - openapi-typescript 7.x is pinned in `web/package-lock.json` and writes
   `web/src/app/api/generated/` (R-ARCH-004).
 
@@ -719,6 +720,7 @@ pin CI reads. Code generators are pinned once, and local builds and CI read the 
 quader/
 ├── cmd/quader/main.go          # subcommands serve, migrate, backup, admin; flag parsing only
 ├── cmd/quader-docs/main.go     # the public documentation site's server, an image of its own (R-ARCH-039)
+├── cmd/terraform-provider-quader/main.go   # the Terraform provider quader, a client of the management API (R-TFP-001)
 ├── api/openapi.yaml             # OpenAPI 3.1 source of truth, served as /api/v1/openapi.json (INV-6)
 ├── internal/
 │   ├── app/                     # composition root: builds components from config, start/stop order
@@ -822,6 +824,8 @@ quader/
 │   ├── docserver/               # the handler of the documentation site under /docs/ (R-API-054)
 │   ├── docsite/                 # the public site of a release: the export and its handler, for cmd/quader-docs only (R-ARCH-039)
 │   ├── legaltext/               # the imprint and the privacy notice: the choice of a locale's text, standard library only (R-UI-225)
+│   ├── tfprovider/              # the Terraform provider: provider block, client wrapper, shared rules, resources; no server package (R-TFP-001)
+│   │   └── gen/                 # oapi-codegen output: models and client of the operations it calls (generated, committed)
 │   ├── tools/coverage/          # requirement coverage generator (docs/coverage, Q-ROAD-4)
 │   └── archtest/
 ├── docs/manual/                 # the documentation's Markdown, nav.yaml and embed.go, which embeds them (R-API-054, Q-UI-1669)
@@ -5546,7 +5550,9 @@ one of R-ARCH-035. The object store's CA trust follows Q-STOR-14 until it is sup
   (`proxy.outbound`) and [operations-and-observability.md](operations-and-observability.md) (webhook
   delivery and the upstream log).
 - Every client sends `User-Agent: quader/<version>`. No other component builds an `http.Client` or
-  dials a socket (R-ARCH-002).
+  dials a socket (R-ARCH-002). The Terraform provider is no component of the server: a binary of its own that links no server
+  package, `internal/outbound` included, and builds its one client to the endpoint its operator configures
+  ([Q-ARCH-1129](#q-arch-1129--the-terraform-provider-builds-its-own-http-client)).
 
 Acceptance criteria:
 - A remote whose upstream URL is `http://169.254.169.254/latest/` answers `502` with code
@@ -15016,6 +15022,27 @@ name, each order where the step takes a lock of its own; the lock order of the b
 `internal/cluster`; `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` runs with the session's statement timeout of 30 s, as it
 holds the index of the uploads, not how fast a starved host commits fifty of them in a row
 ([Q-ARCH-702](#q-arch-702--a-test-waits-for-the-state-it-stands-for-and-does-not-depend-on-the-hosts-speed)).
+
+### Q-ARCH-1129 · The Terraform provider builds its own HTTP client
+
+Status: **Decided by the development agent on 2026-12-10** — selected from the options below; it stands until the owner objects.
+
+Context: R-ARCH-022 makes `internal/outbound` the one place an outbound connection is built, and the grep of R-ARCH-002 holds it for
+all of `internal/`. The Terraform provider ([terraform-provider.md](terraform-provider.md) R-TFP-001) lives in `internal/tfprovider`,
+runs in the CLI's process on the pipeline's runner, and may link no package of the server.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| (a) The provider builds its client from the standard library; the grep and `CheckOutbound` leave its tree out (chosen) | One `http.Client` in `api.go` with the system roots and `ca_file` | The provider stays a client of the API alone (R-TFP-001); its one peer is the endpoint the operator names | Two places build HTTP clients |
+| (b) The provider imports `internal/outbound` | The factory's trust store, timeouts and user agent | One builder | Links the egress policy, the upstream request log, the configuration tree and the metrics of the server into a binary that runs none of them; breaks R-TFP-001 |
+| (c) Move the provider out of `internal/` | `tfprovider/` at the root | The grep needs no exception | A public Go API Quader does not offer (R-ARCH-003: all Go code lives under `internal/`) |
+
+**Choice:** (a). **Rationale:** the egress policy of R-ARCH-022 protects the server from the URLs its users enter; the provider's
+only URL is its operator's own endpoint, and the architecture test of R-TFP-001 keeps every server package out of it.
+
+**Applied in the spec:** R-ARCH-002 (its grep), R-ARCH-022. Code: `CheckOutbound` in
+[source.go](../../internal/archtest/source.go) and `TestNoOtherClients` in [outbound_test.go](../../internal/outbound/outbound_test.go) leave the
+provider's tree out; `transportFor` in [api.go](../../internal/tfprovider/api.go).
 
 ## What this does not cover
 

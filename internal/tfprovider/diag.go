@@ -1,0 +1,116 @@
+package tfprovider
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+
+	"github.com/guided-traffic/quader/internal/tfprovider/gen"
+)
+
+// The codes of a value the installation's Helm values declare (Q-TFP-11): the provider names the values and does not retry.
+func valuesCodes() []string {
+	return []string{"issuer_managed_by_configuration", "role_binding_managed_by_configuration", "managed_by_config"}
+}
+
+// attrs maps the JSON pointer of a problem's errors[] entry, a member of the request body, to the resource's attribute.
+type attrs map[string]path.Path
+
+// answer is what a diagnostic is made of: the operation, the status and the body of the server's answer.
+type answer struct {
+	op     string // what the provider did, for example "create the project web"
+	method string
+	path   string
+	status int
+	body   []byte
+}
+
+// answerOf builds an answer from a response of the generated client.
+func answerOf(op string, res *http.Response, body []byte) answer {
+	a := answer{op: op, body: body}
+	if res != nil {
+		a.status = res.StatusCode
+		if res.Request != nil {
+			a.method, a.path = res.Request.Method, res.Request.URL.Path
+		}
+	}
+	return a
+}
+
+// diagnose turns an answer that is no success into diagnostics (R-TFP-003, R-TFP-004): a problem's title, detail and code
+// become the diagnostic, and each errors[] entry an error on the attribute its pointer names. A 401, a 403
+// ci_token_restricted, a 412 and a 409 of a value the Helm values declare get the sentences the specification gives them.
+func diagnose(diags *diag.Diagnostics, a answer, fields attrs) {
+	var p gen.Problem
+	if err := json.Unmarshal(a.body, &p); err != nil || p.Code == "" {
+		diags.AddError(fmt.Sprintf("Quader answered %d to %s", a.status, a.op), excerpt(a.body))
+		return
+	}
+	detail := deref(p.Detail)
+	switch {
+	case a.status == http.StatusUnauthorized:
+		var ext struct {
+			TokenID string `json:"tokenId"`
+		}
+		_ = json.Unmarshal(a.body, &ext)
+		msg := "The server refused the token (" + p.Code + "). " + detail
+		if ext.TokenID != "" {
+			msg = "The server refused the token " + ext.TokenID + " (" + p.Code + "). " + detail
+		}
+		diags.AddError("The Quader token is not valid or has expired",
+			strings.TrimSpace(msg)+"\nA CI token lives as long as its exchange gave it (ttl); a pipeline whose apply runs longer asks for a longer ttl.")
+		return
+	case a.status == http.StatusForbidden && p.Code == "ci_token_restricted":
+		diags.AddError("The provisioning token may not call this operation",
+			fmt.Sprintf("%s %s (to %s) is not open to a CI token: %s", a.method, a.path, a.op, detail))
+		return
+	case a.status == http.StatusPreconditionFailed && p.Code == "precondition_failed":
+		diags.AddError("Changed outside Terraform since the last refresh; run plan again",
+			fmt.Sprintf("Quader refused to %s: the object changed since Terraform read it (current ETag %s). Nothing was changed.",
+				a.op, deref(p.CurrentEtag)))
+		return
+	case a.status == http.StatusConflict && slices.Contains(valuesCodes(), p.Code):
+		diags.AddError("Declared in the installation's Helm values",
+			fmt.Sprintf("Quader refused to %s (%s): the Helm values declare it, and what they declare is changed there, not by Terraform. %s",
+				a.op, p.Code, detail))
+		return
+	}
+	summary := fmt.Sprintf("%s (%s)", p.Title, p.Code)
+	text := fmt.Sprintf("Quader answered %d to %s. %s", a.status, a.op, detail)
+	if p.Errors == nil || len(*p.Errors) == 0 {
+		diags.AddError(summary, strings.TrimSpace(text))
+		return
+	}
+	for _, e := range *p.Errors {
+		if at, ok := fields[e.Pointer]; ok {
+			diags.AddAttributeError(at, summary, fmt.Sprintf("%s (%s)", e.Detail, e.Code))
+			continue
+		}
+		diags.AddError(summary, fmt.Sprintf("%s %s: %s (%s)", strings.TrimSpace(text), e.Pointer, e.Detail, e.Code))
+	}
+}
+
+// excerpt is the start of a body that is no problem, for a diagnostic.
+func excerpt(body []byte) string {
+	const n = 512
+	s := strings.TrimSpace(string(body))
+	if len(s) > n {
+		s = s[:n] + "…"
+	}
+	if s == "" {
+		return "The answer had no body."
+	}
+	return s
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}

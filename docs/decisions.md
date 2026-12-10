@@ -4101,6 +4101,38 @@ the token to, so a leaked URL would reach more than the files.
 
 **Spec:** [endpoints.md](spec/endpoints.md) R-EP-021; [architecture.md](spec/architecture.md) R-ARCH-008, R-ARCH-009;
 [identity-and-authentication.md](spec/identity-and-authentication.md) R-AUTH-001.
+### ADR-344 · The Terraform provider sends every request through one client of its own and keeps the API's guards
+
+**Status:** Decided by the development agent on 2026-12-10, building the provider's core
+([Q-ARCH-1129](spec/architecture.md#q-arch-1129--the-terraform-provider-builds-its-own-http-client),
+[Q-TFP-13](spec/terraform-provider.md#q-tfp-13--a-412-authz_epoch_unknown-drops-the-epoch-and-sends-the-request-once-more),
+[Q-TFP-14](spec/terraform-provider.md#q-tfp-14--a-wait-between-two-attempts-is-at-most-a-minute),
+[Q-TFP-15](spec/terraform-provider.md#q-tfp-15--the-generated-client-covers-only-the-operations-the-provider-calls),
+[Q-TFP-16](spec/terraform-provider.md#q-tfp-16--an-update-without-a-kept-etag-is-not-sent),
+[Q-TFP-17](spec/terraform-provider.md#q-tfp-17--the-token-goes-over-https-plain-http-only-to-a-loopback-address-and-no-redirect-is-followed)).
+
+**Context.** The provider runs in the CLI's process on a pipeline's runner, holds a token that administers the installation's
+configuration, and may link no package of the server (R-TFP-001). The API's guards against a lost update and a duplicate create
+(`If-Match`, `Idempotency-Key`) and its read-your-writes epoch only help if the client keeps them across retries.
+
+**Decision.**
+- One `http.Client` built from the standard library in `internal/tfprovider/api.go`; the grep of R-ARCH-002 and `CheckOutbound` leave
+  the provider's tree out. Every request, from the client oapi-codegen generates for the operations the provider calls, passes `api.Do`:
+  the token, the user agent, `Quader-Authz-Min-Epoch`, the retries on `429`, `503` and a network error, bounded to a minute a wait.
+- The token goes over `https`, or `http` to a loopback address; no redirect is followed.
+- A create's `Idempotency-Key` is kept across its retries; an update sends the ETag of private state and is refused without one; a
+  `412 authz_epoch_unknown` drops the epoch and sends once more.
+
+**Consequences.** A header every request carries, such as the marker of R-TFP-013, is added in `api.Do` alone. A retried update whose
+first answer was lost fails as changed outside Terraform (H-3018 on the provider's page). A new resource adds its operations to the
+generator's list.
+
+**Alternatives considered.** `internal/outbound`: links the server's egress policy, request log and configuration into the provider.
+`If-Match: *` or a read before an update without an ETag: the lost update `If-Match` exists to prevent. Following redirects: a redirect
+may carry the token to a path the operator never named.
+
+**Spec:** [terraform-provider.md](spec/terraform-provider.md) R-TFP-001, R-TFP-003, R-TFP-004; [architecture.md](spec/architecture.md)
+R-ARCH-002, R-ARCH-022.
 
 ### ADR-311 · The scan controller addresses each malware scanner replica
 
@@ -10936,10 +10968,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-ARCH
 
-323 questions on [spec/architecture.md](spec/architecture.md).
+324 questions on [spec/architecture.md](spec/architecture.md).
 
 <details>
-<summary>Q-ARCH: 323 questions</summary>
+<summary>Q-ARCH: 324 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -11266,6 +11298,7 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-ARCH-1109](spec/architecture.md#q-arch-1109--the-walks-of-the-renders-find-their-controls-by-place-or-by-message-id-never-by-english-words) | The walks of the renders find their controls by place or by message ID, never by English words | Decided by the development agent | (a) A walk finds a control by its place (a selector, a test id, a value) or by `ui(id, locale)` of `e2e/texts.ts`, and a rule of `check-rules.mjs` reports a literal where a walk locates or asserts words that messages.xlf holds with a different German; a literal whose English is the point carries `walk-words: <why>` | — |
 | [Q-ARCH-1115](spec/architecture.md#q-arch-1115--the-unit-tests-window-draws-its-animation-frames-on-the-hosts-clock-whatever-a-spec-fakes) | The unit tests' window draws its animation frames on the host's clock, whatever a spec fakes | Decided by the development agent | (d) `test-setup.ts` draws the window's frames itself on the host's `setTimeout`, taken once before any spec of the worker ran, about every 16 ms as jsdom does; a spec file that leaves the test's clock on fails in its own `afterAll` | — |
 | [Q-ARCH-1118](spec/architecture.md#q-arch-1118--a-row-every-publish-writes-is-taken-in-the-pre-commit-step-and-a-decision-on-it-is-checked-there) | A row every publish writes is taken in the pre-commit step, and a decision on it is checked there | Decided by the development agent | (a) Such a row is taken in the transaction's pre-commit step (`tx.Before`); a decision the step must keep is made in the body without a lock and checked again under the lock in the step; one that a commit overtook returns `meta.ErrConcurrentChange`, and `meta.InTx` runs the transaction again, as after a serialization failure | — |
+| [Q-ARCH-1129](spec/architecture.md#q-arch-1129--the-terraform-provider-builds-its-own-http-client) | The Terraform provider builds its own HTTP client | Decided by the development agent on 2026-12-10 | (a) The provider builds its client from the standard library; the grep and `CheckOutbound` leave its tree out | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
 
 </details>
 
@@ -14707,7 +14740,10 @@ row. A conflict between two branches in the generated part is resolved by runnin
 
 ### Q-TFP
 
-12 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
+17 questions on [spec/terraform-provider.md](spec/terraform-provider.md).
+
+<details>
+<summary>Q-TFP: 17 questions</summary>
 
 | ID | Question | Status | Choice | ADR |
 |---|---|---|---|---|
@@ -14723,6 +14759,13 @@ row. A conflict between two branches in the generated part is resolved by runnin
 | [Q-TFP-10](spec/terraform-provider.md#q-tfp-10--the-provider-is-published-only-to-the-owners-installation-while-quader-is-on-major-version-0) | The provider is published only to the owner's installation while Quader is on major version 0 | Decided by the owner on 2026-12-10 | (a) Only the installation's own Terraform repository | — |
 | [Q-TFP-11](spec/terraform-provider.md#q-tfp-11--the-helm-values-lead-and-lock-terraform-covers-more-marks-what-it-writes-and-locks-nothing) | The Helm values lead and lock; Terraform covers more, marks what it writes and locks nothing | Decided by the owner on 2026-12-10 | values first. | — |
 | [Q-TFP-12](spec/terraform-provider.md#q-tfp-12--a-restriction-of-a-marked-object-in-the-screen-gets-a-notice-not-a-hold) | A restriction of a marked object in the screen gets a notice, not a hold | Decided by the owner on 2026-12-10 | (b) A notice in the screen | — |
+| [Q-TFP-13](spec/terraform-provider.md#q-tfp-13--a-412-authz_epoch_unknown-drops-the-epoch-and-sends-the-request-once-more) | A 412 authz_epoch_unknown drops the epoch and sends the request once more | Decided by the development agent on 2026-12-10 | (a) Drop the epoch and send once more | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
+| [Q-TFP-14](spec/terraform-provider.md#q-tfp-14--a-wait-between-two-attempts-is-at-most-a-minute) | A wait between two attempts is at most a minute | Decided by the development agent on 2026-12-10 | (a) Backoff from 0.5 s doubling to 8 s; `Retry-After` honoured up to 60 s | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
+| [Q-TFP-15](spec/terraform-provider.md#q-tfp-15--the-generated-client-covers-only-the-operations-the-provider-calls) | The generated client covers only the operations the provider calls | Decided by the development agent on 2026-12-10 | (a) `include-operation-ids` in `internal/tfprovider/gen/cfg.yaml` | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
+| [Q-TFP-16](spec/terraform-provider.md#q-tfp-16--an-update-without-a-kept-etag-is-not-sent) | An update without a kept ETag is not sent | Decided by the development agent on 2026-12-10 | (a) The update fails with "No ETag in the state" and asks for a refresh | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
+| [Q-TFP-17](spec/terraform-provider.md#q-tfp-17--the-token-goes-over-https-plain-http-only-to-a-loopback-address-and-no-redirect-is-followed) | The token goes over https, plain http only to a loopback address, and no redirect is followed | Decided by the development agent on 2026-12-10 | (a) `https`; `http` only to `localhost` or a loopback address; a redirect is returned, not followed | [ADR-344](#adr-344--the-terraform-provider-sends-every-request-through-one-client-of-its-own-and-keeps-the-apis-guards) |
+
+</details>
 
 ### Q-UI
 

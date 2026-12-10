@@ -130,6 +130,7 @@ The backup lane is built (phase 7, [backup.md](backup.md)): its contracts and th
 | [web-ui.md](web-ui.md) | The Angular workspace, the local UI development profile with hot reload, the renders of every screen (`make ui-renders`), the embedded build, the budget and the UI tests |
 | [design-language.md](design-language.md) | The look of the UI: the measured colours of both schemes, what was adjusted for WCAG AA, where the values live and how to change one |
 | [ui-style-guide.md](ui-style-guide.md) | How to build and style a screen: page anatomy, lists, settings pages, forms, buttons, text, and the checklist before a commit |
+| [terraform-provider.md](terraform-provider.md) | The Terraform provider `quader` (core built): what runs where, the one door every request passes, the files, how to add a resource, the area `tfprovider` and the pinned Terraform and OpenTofu |
 | [manual.md](manual.md) | The documentation site under `/docs/`: the pipeline, the page, how to write and add a page, the tests |
 
 ## Core flows
@@ -192,6 +193,7 @@ quader/
 │                             # (the recovery and bootstrap commands of R-AUTH-015)
 ├── cmd/quader-bastion/       # the Bastion's own binary, the image guidedtraffic/quader-bastion: --config, --log-level, --version, no subcommand (R-BAS-001, Q-BAS-22)
 ├── cmd/quader-docs/          # the public documentation site's binary (R-ARCH-039)
+├── cmd/terraform-provider-quader/  # the Terraform provider's binary: providerserver over internal/tfprovider (terraform-provider.md)
 ├── api/openapi.yaml          # OpenAPI 3.1 source of truth; go generate copies it into internal/api/v1
 ├── internal/
 │   ├── app/                  # composition root: components per role, start and stop order
@@ -251,6 +253,8 @@ quader/
 │   ├── vuln/                 # vulnerability scanning (contracts laid, vulnerabilities.md): the domain vocabulary and ports; advisory/, match/, osv/, metrics/ are leaves; store/, sync/, evaluate/, triage/, report/ are the work packages'
 │   ├── fills/                # the downloads from upstreams (upstream-downloads.md): tracker, speed window, publisher with its sweep, store
 │   ├── mirror/               # the mirror mode of remote repositories (mirror.md): the engine (dispatch, pass, fence, window, bounds, store, metrics) beside the names of its job kinds and queue; discover/ is the leaf contract a format's remote adapter implements
+│   ├── tfprovider/           # the Terraform provider: resources, the one door of every request (api.go), the shared rules; gen/ is
+│   │                         # generated from api/openapi.yaml for the operations it calls; imports no server package (terraform-provider.md)
 │   ├── importer/             # the import tooling (import.md): the runner, the clients of the source and of the target, the state file, the npm and NuGet formats of the importer
 │   ├── tools/coverage/       # the requirement coverage generator (docs/coverage)
 │   ├── tools/ciworkflows/    # tests of .github: no bare apt-get, step timeouts of the gating jobs, apt-install.sh against stubs, every integration package in one shard, the cluster state by one script

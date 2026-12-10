@@ -355,6 +355,9 @@ func layerTable() []layerRule {
 		{"internal/bastion/gui", layerEdge},
 		// The scenario of the whole role in one process (R-BAS-048): it starts the server.
 		{"internal/bastion/roletest", layerEdge},
+		// The Terraform provider (terraform-provider.md R-TFP-001): a client of the management API over HTTP in a binary of its
+		// own, which imports nothing of the module but its tree and the build's version (CheckTerraformProvider).
+		{"internal/tfprovider", layerEdge},
 
 		{"internal/app", layerApp},
 		{"cmd", layerCmd},

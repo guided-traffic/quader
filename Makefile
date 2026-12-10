@@ -52,6 +52,9 @@ OSV_SCANNER_BIN := .bin/osv-scanner-$(OSV_SCANNER_VERSION)-$(GOVERSION)
 PROMTOOL_BIN   := .bin/promtool-$(PROMTOOL_VERSION)
 PROMTOOL_OS    := $(shell uname -s | tr '[:upper:]' '[:lower:]')
 PROMTOOL_ARCH  := $(shell uname -m | sed -e 's/x86_64/amd64/' -e 's/aarch64/arm64/')
+# Terraform and OpenTofu are release binaries too (tools/versions.env), the CLIs of the Terraform provider's acceptance tests.
+TERRAFORM_BIN  := .bin/terraform-$(TERRAFORM_VERSION)
+TOFU_BIN       := .bin/tofu-$(TOFU_VERSION)
 # oxipng is a release binary too (tools/versions.env); its archive names the platform by its Rust target.
 OXIPNG_BIN     := .bin/oxipng-$(OXIPNG_VERSION)
 OXIPNG_TARGET  := $(shell uname -m | sed -e 's/arm64/aarch64/')-$(if $(filter Darwin,$(shell uname -s)),apple-darwin,unknown-linux-gnu)
@@ -484,6 +487,10 @@ versions-check: ## One version per tool (E0.2): go, Node, sqlc, oapi-codegen, th
 	  if [ "$$have" != "$(PROMTOOL_VERSION)" ]; then echo "promtool: $(PROMTOOL_BIN) is $$have, pin is $(PROMTOOL_VERSION)"; fail=1; fi; fi; \
 	if command -v promtool >/dev/null; then have="$$(promtool --version | sed -n 's/^promtool, version \([^ ]*\) .*/v\1/p')"; \
 	  if [ "$$have" != "$(PROMTOOL_VERSION)" ]; then echo "promtool: installed $$have, pin is $(PROMTOOL_VERSION)"; fail=1; fi; fi; \
+	for tf in "terraform $(TERRAFORM_BIN) $(TERRAFORM_VERSION)" "tofu $(TOFU_BIN) $(TOFU_VERSION)"; do set -- $$tf; \
+	  for bin in "$$2" "$$(command -v "$$1" || true)"; do [ -x "$$bin" ] || continue; \
+	    have="v$$(CHECKPOINT_DISABLE=1 "$$bin" version -json | sed -n 's/.*"terraform_version": *"\([^"]*\)".*/\1/p')"; \
+	    if [ "$$have" != "$$3" ]; then echo "$$1: $$bin is $$have, pin is $$3"; fail=1; fi; done; done; \
 	if ! printf '%s' '$(TRIVY_IMAGE)' | grep -Eq '^[a-z0-9][a-z0-9./_-]*:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}$$'; then \
 	  echo "trivy: TRIVY_IMAGE '$(TRIVY_IMAGE)' is not <repository>:<tag>@sha256:<digest>"; fail=1; fi; \
 	if grep -Eq '^TRIVY_(VERSION|SHA256_[A-Z0-9_]*)=' tools/versions.env; then echo "trivy: tools/versions.env pins the release archive beside TRIVY_IMAGE"; fail=1; fi; \
@@ -621,6 +628,16 @@ test-integration: ## Integration tests against the running stack (make integrati
 	    -coverprofile=$$profile -json $(INTEGRATION_PKGS) | tee .out/test-integration$(if $(SHARD),-$(SHARD)).json | $(TESTLOG); \
 	  status=$$?; if [ -s $$profile ]; then $(COVERMERGE) -o $$profile $$profile || exit 1; fi; exit $$status
 
+# The acceptance tests of the Terraform provider with OpenTofu instead of Terraform (R-TFP-001): the area tfprovider runs in shard b
+# with the pinned Terraform, and the nightly runs it once more with the pinned OpenTofu.
+.PHONY: test-tfprovider-tofu
+test-tfprovider-tofu: $(TOFU_BIN) ## The area tfprovider with OpenTofu at its pin against the running stack (make integration-up; the nightly runs it); .out/test-tfprovider-tofu.json
+	@test -f $(INTEGRATION_ENV) || { echo "$(INTEGRATION_ENV) is missing: run 'make integration-up' first"; exit 1; }
+	@mkdir -p .out
+	@set -o pipefail; set -a; . $(INTEGRATION_ENV); set +a; \
+	  TF_ACC_TERRAFORM_PATH=$(abspath $(TOFU_BIN)) TF_ACC_PROVIDER_HOST=registry.opentofu.org \
+	  go test -count=1 -p 1 -tags integration -json ./test/integration/tfprovider/ | tee .out/test-tfprovider-tofu.json | $(TESTLOG)
+
 # The latency bounds of P-13 and P-14 with Valkey, tail included (Q-ARCH-220), and the p99 of one decision with 1,000
 # exposure rules (R-EP-013, Q-ARCH-250): the per-change tier asserts delivery, the p50 and the allocations; the p99
 # bound is enforced here, by the nightly Performance workflow.
@@ -694,6 +711,44 @@ $(PROMTOOL_BIN):
 
 .PHONY: promtool
 promtool: $(PROMTOOL_BIN) ## Fetch promtool at its pin into .bin (the rule tests of the charts use it)
+
+# Terraform at its pin from releases.hashicorp.com, and OpenTofu at its pin from its GitHub release, each verified against the
+# SHA-256 of the platform in tools/versions.env. The acceptance tests of the Terraform provider run them
+# (test/integration/tfprovider, R-TFP-001): the area takes .bin/terraform-<pin>, TF_ACC_TERRAFORM_PATH names another CLI.
+$(TERRAFORM_BIN):
+	@mkdir -p .bin
+	@set -euo pipefail; \
+	  want="$$(printenv "TERRAFORM_SHA256_$$(echo '$(PROMTOOL_OS)_$(PROMTOOL_ARCH)' | tr '[:lower:]' '[:upper:]')" || true)"; \
+	  if [ -z "$$want" ]; then echo "terraform: tools/versions.env has no digest for $(PROMTOOL_OS)/$(PROMTOOL_ARCH)"; exit 1; fi; \
+	  tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \
+	  name="terraform_$(TERRAFORM_VERSION:v%=%)_$(PROMTOOL_OS)_$(PROMTOOL_ARCH).zip"; \
+	  curl -q -fsSL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 300 -o "$$tmp/$$name" \
+	    "https://releases.hashicorp.com/terraform/$(TERRAFORM_VERSION:v%=%)/$$name"; \
+	  if command -v sha256sum >/dev/null; then got="$$(sha256sum "$$tmp/$$name" | awk '{print $$1}')"; \
+	  else got="$$(shasum -a 256 "$$tmp/$$name" | awk '{print $$1}')"; fi; \
+	  if [ "$$got" != "$$want" ]; then echo "terraform: $$name has SHA-256 $$got, tools/versions.env pins $$want"; exit 1; fi; \
+	  unzip -q -o "$$tmp/$$name" terraform -d "$$tmp"; \
+	  mv "$$tmp/terraform" $@
+
+$(TOFU_BIN):
+	@mkdir -p .bin
+	@set -euo pipefail; \
+	  want="$$(printenv "TOFU_SHA256_$$(echo '$(PROMTOOL_OS)_$(PROMTOOL_ARCH)' | tr '[:lower:]' '[:upper:]')" || true)"; \
+	  if [ -z "$$want" ]; then echo "tofu: tools/versions.env has no digest for $(PROMTOOL_OS)/$(PROMTOOL_ARCH)"; exit 1; fi; \
+	  tmp="$$(mktemp -d)"; trap 'rm -rf "$$tmp"' EXIT; \
+	  name="tofu_$(TOFU_VERSION:v%=%)_$(PROMTOOL_OS)_$(PROMTOOL_ARCH).tar.gz"; \
+	  tools/github-download.sh "https://github.com/opentofu/opentofu/releases/download/$(TOFU_VERSION)/$$name" "$$tmp/$$name"; \
+	  if command -v sha256sum >/dev/null; then got="$$(sha256sum "$$tmp/$$name" | awk '{print $$1}')"; \
+	  else got="$$(shasum -a 256 "$$tmp/$$name" | awk '{print $$1}')"; fi; \
+	  if [ "$$got" != "$$want" ]; then echo "tofu: $$name has SHA-256 $$got, tools/versions.env pins $$want"; exit 1; fi; \
+	  tar -xzf "$$tmp/$$name" -C "$$tmp" tofu; \
+	  mv "$$tmp/tofu" $@
+
+.PHONY: terraform
+terraform: $(TERRAFORM_BIN) ## Fetch Terraform at its pin into .bin (the acceptance tests of the Terraform provider, test/integration/tfprovider, run it)
+
+.PHONY: tofu
+tofu: $(TOFU_BIN) ## Fetch OpenTofu at its pin into .bin (the acceptance tests of the Terraform provider with TF_ACC_TERRAFORM_PATH=.bin/tofu-<pin>)
 
 # The analyser's binary out of TRIVY_IMAGE, by its index digest, for the host's architecture (R-HA-070): the binary every scanner pod
 # runs, so the container scan of the release image runs the scanner's own analyser, one version in the repository. Linux only: the

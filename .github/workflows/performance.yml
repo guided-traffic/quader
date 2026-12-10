@@ -698,6 +698,16 @@ jobs:
         if: steps.leg.outputs.run == 'true'
         run: make test-performance
 
+      # The Terraform provider's acceptance tests with OpenTofu on this leg's stack (R-TFP-001); Test and Release runs them with
+      # Terraform. About 15 s and one download of 35 MB, after the measurement, so they do not stand beside it.
+      - name: make test-tfprovider-tofu
+        if: steps.leg.outputs.run == 'true'
+        timeout-minutes: 10
+        env:
+          # Read by tools/github-download.sh: sent to github.com only (Q-ARCH-356).
+          GITHUB_TOKEN: ${{ github.token }}
+        run: make test-tfprovider-tofu
+
       # Who ran on the shared runners beside this leg (Q-ARCH-1062): its times are read with this record.
       - name: The jobs of Test and Release that ran beside this leg
         if: always() && steps.leg.outputs.run == 'true'

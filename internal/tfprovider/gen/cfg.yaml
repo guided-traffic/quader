@@ -1,0 +1,23 @@
+# oapi-codegen configuration of the Terraform provider's client (R-TFP-001, Q-TFP-4): the models and the client of the
+# operations the provider calls, nothing else, so the client stays small and the build fails when the document changes a type
+# the provider uses. A resource that calls another operation adds its operationId here and runs `go generate`.
+package: gen
+output: client.gen.go
+generate:
+  models: true
+  client: true
+output-options:
+  include-operation-ids:
+    # The version warning (R-TFP-002) and the wait for a job (R-TFP-004).
+    - getVersion
+    - getJob
+    # quader_project and its data source (R-TFP-005, R-TFP-010).
+    - createProject
+    - getProject
+    - replaceProject
+    - deleteProject
+    - setProjectVisibility
+    # quader_project_member (R-TFP-006).
+    - listProjectMembers
+    - setProjectMember
+    - removeProjectMember

@@ -1344,6 +1344,9 @@ jobs:
 
       - name: Install build tools
         uses: ./.github/actions/build-tools
+        with:
+          # Terraform's release archive is a zip (make terraform).
+          commands: ${{ matrix.shard == 'b' && 'unzip' || '' }}
 
       - name: Install the Docker Compose plugin (the integration stack)
         run: |
@@ -1359,6 +1362,13 @@ jobs:
 
       - name: make integration-up
         run: make integration-up
+
+      # The acceptance tests of the Terraform provider (the area tfprovider, which the Makefile's rule places in shard b) run the
+      # pinned Terraform CLI (R-TFP-001).
+      - name: Fetch the pinned Terraform
+        if: matrix.shard == 'b'
+        timeout-minutes: 5
+        run: make terraform
 
       - name: make test-integration SHARD=${{ matrix.shard }}
         run: make test-integration SHARD=${{ matrix.shard }}

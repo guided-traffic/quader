@@ -671,7 +671,9 @@ func TestNoOtherClients(t *testing.T) {
 			}
 			rel, _ := filepath.Rel(root, p)
 			if d.IsDir() {
-				if rel == "outbound" || rel == "archtest" || rel == "tools" || d.Name() == "testdata" {
+				// The Terraform provider is a binary of its own that links no server package and builds its one client to the
+				// endpoint its operator names (Q-ARCH-1129).
+				if rel == "outbound" || rel == "archtest" || rel == "tools" || rel == "tfprovider" || d.Name() == "testdata" {
 					return filepath.SkipDir
 				}
 				return nil
