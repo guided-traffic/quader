@@ -256,7 +256,16 @@ export async function ariaOf(region: Locator, shot?: Pick<DocsShot, 'maskNumbers
     .replace(/\b(?:yesterday|today|tomorrow|just now)\b/gi, '<time>')
     .replace(/\b(?:last|next|this) (?:week|month|quarter|year)\b/g, '<time>')
     .replace(/\bnow\b/g, '<time>');
-  return (shot?.maskNumbers ? masked.replace(/\d[\d,.]*/g, '<n>').replace(/<n> (?:[KMGT]i?)?B\b/g, '<n> <unit>') : masked).trimEnd() + '\n';
+  return oneTime((shot?.maskNumbers ? masked.replace(/\d[\d,.]*/g, '<n>').replace(/<n> (?:[KMGT]i?)?B\b/g, '<n> <unit>') : masked).trimEnd() + '\n');
+}
+
+/**
+ * A day and a clock time of one moment are one time: whether a page names the day beside the time depends on the clock (a cleanup's
+ * next run at 03:00 reads "03:00" before it and "tomorrow 03:00" or a date after it), so "<time> <time>" and "<time>" are the same
+ * snapshot. Applied to the committed snapshot too, so a shot taken before this rule still compares.
+ */
+function oneTime(text: string): string {
+  return text.replace(/<time>(?:,? <time>)+/g, '<time>');
 }
 
 /**
@@ -286,7 +295,7 @@ export async function staleDocsShots(page: Page, screen: string, kind: Kind, sta
       continue;
     }
     const now = await ariaOf(region, shot);
-    const committed = readFileSync(file, 'utf8');
+    const committed = oneTime(readFileSync(file, 'utf8'));
     if (now !== committed) {
       out.push(`docs shot ${shot.id} is stale: run make docs-shots GREP=${shot.id}; ${firstDifference(committed, now)}`);
     }
