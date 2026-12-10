@@ -406,7 +406,7 @@ export function sampleInfo(over: Partial<SystemInfo> = {}): SystemInfo {
     installationId: null,
     incarnation: null,
     answeredBy: { replica: 'quader-api-0', role: 'api' },
-    version: { version: '0.1.1', revision: 'abc', goVersion: 'go1.27.4' },
+    version: { version: '0.1.1', revision: 'abc', goVersion: 'go1.27.5' },
     baseUrl: 'https://quader.example.net',
     baseUrlSource: 'config',
     maintenanceMode: 'normal',

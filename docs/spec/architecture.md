@@ -706,7 +706,7 @@ pool it holds then. The rules of
 ### R-ARCH-003 · Go module and package layout
 Priority: **MVP** · Covers: quader-only
 
-The repository is one Go module. `go.mod` states `go 1.27.4`, which is the minimum and also the
+The repository is one Go module. `go.mod` states `go 1.27.5`, which is the minimum and also the
 pin CI reads. Code generators are pinned once, and local builds and CI read the same pin:
 - sqlc (Q-ARCH-2) and oapi-codegen are `tool` directives in `go.mod`.
 - oapi-codegen is v2.8 or later, the first line with OpenAPI 3.1 support. It runs with the
