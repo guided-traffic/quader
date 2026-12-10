@@ -1,7 +1,7 @@
 # Quader · Full product plan after the beta
 
 **Status:** ⚪ not started · 🟡 in progress or partly done · 🟢 done
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-10
 
 Everything that goes beyond the beta release in [the roadmap](../coverage/roadmap.md): the beta phase, the remaining
 registry types, and platform features. Releases after the beta are cut by Semantic Release from the
@@ -21,7 +21,7 @@ repositories) before it counts as done.
 | Block | Content | Status |
 |---|---|---|
 | [A · Beta phase](#a--beta-phase) | Beta feedback, upgrade path, import tooling, user documentation | 🟡 |
-| [L · Local LLM models](#l--local-llm-models-first-after-the-beta-features) | **The first topic after the beta features** (owner, 2026-11-28): Hugging Face, Ollama, OCI model artifacts | ⚪ |
+| [L · Local LLM models](#l--local-llm-models-first-after-the-beta-features) | **The first topic after the beta features** (owner, 2026-11-28): Hugging Face, Ollama, OCI model artifacts | 🟡 |
 | [B · Registries after the beta](#b--registries-after-the-beta-p1) | Ansible Galaxy first, then, after block L, generic, PyPI, Helm, OCI/Docker, Go, Maven | 🟡 |
 | [C · Platform features](#c--platform-features-p1) | npm/NuGet completion, retention, search, webhooks, identity breadth, HA breadth, curation | 🟡 |
 | [D · Further registries](#d--further-registries-p2) | 37 more registry types | ⚪ |
@@ -54,7 +54,7 @@ OCI has the same SHA-256 and is stored once.
 
 In the order of reach per unit of work:
 
-- ⚪ **L1 · Hugging Face, remote, the read path without Xet.** The origin of almost every weight local tools use; Ollama's `hf.co`
+- 🟡 **L1 · Hugging Face, remote, the read path without Xet** (its spec page and phase plan in work since 2026-12-10). The origin of almost every weight local tools use; Ollama's `hf.co`
   path ends in its `resolve` URLs too. One format: the Hub HTTP API (model info, tree, refs, `resolve` with the Hub's headers), which
   carries GGUF, safetensors, MLX and ONNX alike. One variable (`HF_ENDPOINT`, `MODEL_ENDPOINT` for llama.cpp) points transformers,
   diffusers, vLLM, SGLang, mlx_lm, llama.cpp, LocalAI, RamaLama and NIM at Quader. The plain read path serves every file up to 50 GB

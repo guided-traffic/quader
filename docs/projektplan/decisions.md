@@ -9,7 +9,7 @@ An entry whose result reaches the spec moves there and is deleted here.
 
 The owner: "Du musst bitte weiter an den offenen Punkten arbeiten. Wir müssen diese Abschließen. Ignoriere bitte die Nightlies."
 The nightlies are neither waited for nor worked on while the open items are finished; step 1 of
-[plans/format-readiness-plan.md](plans/format-readiness-plan.md) and the gate's G1 count the pushes alone
+the format readiness plan and its gate's G1 counted the pushes alone
 ([rules.md](rules.md#4--push-ci-release)). His answers of the same day on the Helm charts and on H-1052 (a) stand in
 [Q-HA-11](../spec/ha-and-helm.md#q-ha-11--publishing-location-of-images-and-chart) and in
 [authorization.md](../spec/authorization.md).
@@ -41,8 +41,8 @@ His answers to the questions of section 4 of [open.md](open.md), each moving to 
 
 The owner: "Wir verschieben die neuen Formate definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet sind. Deshalb
 solltest du bitte genau ausarbeiten welche Steps wir noch zutun haben, bevor wir neue Formate entwickeln können und diese auch
-skalieren können." The start date of 2026-12-10 is replaced by the gate of
-[plans/format-readiness-plan.md](plans/format-readiness-plan.md); the rule is in [rules.md](rules.md#7--pace-nights-and-plan-upkeep).
+skalieren können." The start date of 2026-12-10 was replaced by the gate of the format readiness plan, which held on
+2026-12-10; the rule is in [rules.md](rules.md#7--pace-nights-and-plan-upkeep).
 
 ## 2026-12-06 · New formats from Thursday, the global features first
 

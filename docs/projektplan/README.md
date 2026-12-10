@@ -19,7 +19,7 @@ directory or a local memory ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)
 | [open.md](open.md) | Open work, findings, what waits for the owner, the list for later, what is not verified | Every landing, finding and decision in the same step; closed items are deleted |
 | [decisions.md](decisions.md) | The owner's words that decide plan or process and have no spec decision block | An entry moves to the spec once a decision block holds it |
 | [`builder-brief.md`](builder-brief.md) | The rule block every builder brief carries | With the gate or the brief it describes |
-| [FULL.md](FULL.md) | Everything after the beta: the formats still to come and the platform blocks; parked ideas are not decided | Statuses when a block starts or ends; brought up to date by step 7 of the [format readiness plan](plans/format-readiness-plan.md) |
+| [FULL.md](FULL.md) | Everything after the beta: the formats still to come and the platform blocks; parked ideas are not decided | Statuses when a block starts or ends |
 | [llm-models.md](llm-models.md) | Research behind FULL.md's block L, local LLM models (2026-11-27) | Read when block L is planned |
 
 The beta is closed (2026-12-01); its plan is in git history, its exit criteria and evidence in the

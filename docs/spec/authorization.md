@@ -8402,7 +8402,7 @@ a measurement shows bound tokens' listings slow.
 
 ### Q-AUTHZ-425 · The kit holds every protocol route to the action of its row
 
-Status: **Decided by the development agent** (step 3.8 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 3.8 of the format readiness plan); it
 stands until the owner objects.
 
 Context: R-AUTHZ-007's rows were shown per format by an integration test that starts an installation, seeds principals with one

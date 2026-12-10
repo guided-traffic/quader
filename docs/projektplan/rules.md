@@ -266,10 +266,10 @@ landed like code (its blocks are inputs of tests). Nothing is landed into the ma
   current plan there.
 - **New formats start when the format gate is met, not on a date** (the owner, 2026-12-06: "Wir wollen am Donnerstag anfangen die
   fehlenden Registries zu implementieren und dazu wollen wir jetzt alle globalen Features fertig stellen."; 2026-12-08: "Wir
-  verschieben die neuen Formate definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet sind."): the steps of
-  [plans/format-readiness-plan.md](plans/format-readiness-plan.md) are worked off in their order and its gate is checked item by
-  item; only then the next formats of [FULL.md](FULL.md) are planned and built, each a phase of its own (its spec page written from
-  [its catalog page](../features/formats/README.md), FULL.md 🟡 at start and 🟢 with evidence).
+  verschieben die neuen Formate definitiv wenn die vorgelagerten Arbeite nicht korrekt aufgearbeitet sind."): the format
+  readiness plan's steps were worked off in their order and its gate held on 2026-12-10, checked item by item (the plan is in git
+  history). The next formats of [FULL.md](FULL.md) are planned and built in its order, each a phase of its own (its spec page
+  written from [its catalog page](../features/formats/README.md), FULL.md 🟡 at start and 🟢 with evidence).
 - **The plan is kept current, always** (the owner, 2026-11-20: "halte bitte immer die docs/projektplan/promt.md auf Stand", the
   file now [open.md](open.md)): every decision of his, every landing, every start and end of a builder's work and every finding
   goes into [open.md](open.md) in the same step, and what no longer holds is taken out in that step; closed items are deleted, not

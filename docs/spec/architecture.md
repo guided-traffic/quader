@@ -9830,7 +9830,7 @@ moves the NuGet closing legs to another workflow.
 [performance.yml](../../.github/workflows/performance.yml) (job `e2e-nuget`), [releasing.md](../developer/releasing.md#ci),
 [e2e.md](../developer/e2e.md#the-nuget-clients).
 
-**Revisited** on 2026-12-09 (step 5.2 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)): a leg's edge port
+**Revisited** on 2026-12-09 (step 5.2 of the format readiness plan): a leg's edge port
 no longer needs to differ from the others'. Every job runs in an ephemeral pod of its own with its own Docker-in-Docker, or on a
 GitHub-hosted runner of its own ([releasing.md](../developer/releasing.md#ci)), so no two legs share a Docker host; the five format legs of
 Test and Release already run on the default port 8080 beside `e2e (push)`. A new leg sets no port; the ports the legs carry stay
@@ -13114,7 +13114,7 @@ coverage evidence runs when none of its needs failed or was cancelled, so a skip
 failed image does not read as a run of skipped legs; `coverage-report` needs no leg; Semantic Release's needs are unchanged and hold
 no e2e leg and not `e2e-scope`.
 
-**Revised** on 2026-12-09 (step 4.7 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)): a change that cannot
+**Revised** on 2026-12-09 (step 4.7 of the format readiness plan): a change that cannot
 be judged (a push without a commit to compare with, a pull request whose base or head is not in the clone, an error of the script, an
 empty decision) no longer runs every leg, which would be 25 legs at 25 formats, but what shared code runs: `npm`, with `bastion` and
 `vuln`, whose cost does not grow with the formats, under a warning; every format's set runs in the nightly. The other formats' legs run
@@ -13167,7 +13167,7 @@ more formats of the mean size before a night grows.
 
 **Applied:** [performance.yml](../../.github/workflows/performance.yml); [releasing.md](../developer/releasing.md#order-and-wall-time).
 
-**Revisited** on 2026-12-09 (step 4.4 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)), so that the lanes
+**Revisited** on 2026-12-09 (step 4.4 of the format readiness plan), so that the lanes
 grow by a rule. **Measured** [the nightlies 47638922542 and 48069772257, a lane job from its first leg's start to its last leg's end, the
 longer of the two, minutes]: lane 1 holds 260 (`e2e-npm` 150, `e2e-nuget` 110), lane 2 130, lane 3 151, of which the four formats' sets
 70 (oci 20, deb 11, ansible 15, npm 24); a night took 284 and 287 minutes. **Rule:** a format's set is one job appended to the lane
@@ -13415,7 +13415,7 @@ is empty, or the coverage evidence does not require a shard's report (about 3 s 
 checks, the growth of a day like 2026-11-21 spreads over b and d instead of filling b. The development agent would cut a fifth shard by
 the same rule when one of the four is stopped by its limit or passes 43.5 minutes, unless option (e) has been taken by then.
 
-**Revised** on 2026-12-09 (step 4.1 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)): the suffix rule
+**Revised** on 2026-12-09 (step 4.1 of the format readiness plan): the suffix rule
 cannot cut a, c or d further, since every format adds to all three. The second cut: when a, c or d passes 43.5 minutes green, the
 areas of its suffix split by the first letter of the format's ID, `a` to `m` staying and `n` to `z` going to a new shard (e from a, f
 from c, g from d), in the Makefile a `foreach` over the letters; the platform areas stay where they are, and b is cut by option (a)'s
@@ -14325,7 +14325,7 @@ with a named picture serves it and publishes it once; [build-and-test.md](../dev
 
 ### Q-ARCH-1084 · The integration areas keep one installation per test: no case runner
 
-Status: **Decided by the development agent** (step 2 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 2 of the format readiness plan); it
 stands until the owner objects.
 
 Context: since [Q-ARCH-1083](#q-arch-1083--a-replica-of-the-in-process-harness-publishes-no-documentation-files-unless-its-test-names-them)
@@ -14349,7 +14349,7 @@ again or a shard's time is mostly installations.
 
 ### Q-ARCH-1095 · A format's browser journeys run in its own leg, and the harness starts none
 
-Status: **Decided by the development agent** (step 4.3 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 4.3 of the format readiness plan); it
 stands until the owner objects.
 
 Context: `access-long` ran four format journeys on every change (npm's packages, NuGet's, Debian's and Ansible's screens, 60.5 s of its
@@ -14396,7 +14396,7 @@ its own leg, nothing to another's.
 
 ### Q-ARCH-1096 · A push renders each format's screens up to a budget, and the whole of the formats it changed
 
-Status: **Decided by the development agent** (step 4.2 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 4.2 of the format readiness plan); it
 stands until the owner objects. Rewrites row 5 of
 [Q-ARCH-1063](#q-arch-1063--where-the-minutes-of-the-suite-are-each-of-the-six-ranked-costs-decided).
 
@@ -14442,7 +14442,7 @@ Held by `budgetProblems` at every load of the render set, [selection.spec.ts](..
 | at 25 formats, no format changed | 561 + at most 25 × 12 = 861 | about 131 (against about 2,000 pairs and 240 minutes under (a)) |
 ### Q-ARCH-1097 · A format's e2e leg is one call of a reusable workflow
 
-Status: **Decided by the development agent** (step 5.1 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 5.1 of the format readiness plan); it
 stands until the owner objects.
 
 Context: each format's leg was a job of about 160 lines in release.yml and again in performance.yml, five formats twice, that differed in
@@ -14480,7 +14480,7 @@ image named in every leg (`e2e.sh`'s default), the npm legs' clients load before
 
 ### Q-ARCH-1098 · The counting stubs share one throttle and one open-request counter, in test/stubkit
 
-Status: **Decided by the development agent** (step 5.1 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 5.1 of the format readiness plan); it
 stands until the owner objects.
 
 Context: the throttle of R-REPO-059 and the counter of open requests of R-REPO-055 were copied into each of the five counting stubs
@@ -14501,7 +14501,7 @@ its classes, its answers and its control API.
 
 ### Q-ARCH-1099 · A step of How to add a format is held by a test over the registry; the tables of the documents stay unheld
 
-Status: **Decided by the development agent** (step 5.2 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 5.2 of the format readiness plan); it
 stands until the owner objects.
 
 Context: the checklist [How to add a format](../developer/formats.md#how-to-add-a-format) marks each step **Held** or **Not held**. A
@@ -14529,7 +14529,7 @@ and a format's places by its ID in `TestE2ELegsAFormatsPathsMatchOnlyItsOwnFiles
 
 ### Q-ARCH-1090 · Check 9 replays a route's removal without a request and reads LocalDocument's revision
 
-Status: **Decided by the development agent** (step 3.9 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 3.9 of the format readiness plan); it
 stands until the owner objects.
 
 Context: a cleanup rule, the files API's job and a retention run remove items with no request; the merged-metadata cache keeps a
@@ -14551,7 +14551,7 @@ for OCI, the test format's `LocalDocument` answers its row's revision.
 
 ### Q-ARCH-1091 · Check 27 refuses what a change case asked and holds the answer to the declared shape and the host's state
 
-Status: **Decided by the development agent** (step 3.10 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 3.10 of the format readiness plan); it
 stands until the owner objects.
 
 Context: every format with package names asks the ownership rule in its commit ([authorization.md](authorization.md) R-AUTHZ-018) and,
@@ -14579,7 +14579,7 @@ and a format's own write path (a push through a virtual repository, Debian's nam
 
 ### Q-ARCH-1092 · Check 28 stores a version's plan on the in-memory host as the engine stores it
 
-Status: **Decided by the development agent** (step 3.11 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 3.11 of the format readiness plan); it
 stands until the owner objects.
 
 Context: a download ahead (R-CUR-011) and a mirror pass (R-REPO-051) store what the format's plan names for a version, and a probe
@@ -14606,7 +14606,7 @@ holds (Debian's parsed indexes, R-DEB-036).
 
 ### Q-ARCH-1093 · A later download is the Delivery fixture's file and the requests the fixture names
 
-Status: **Decided by the development agent** (step 3.11 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 3.11 of the format readiness plan); it
 stands until the owner objects.
 
 Context: check 28 holds a stored plan to a later download of the version. A version of npm, NuGet, Debian and Ansible Galaxy is one
@@ -14628,7 +14628,7 @@ format must declare and the code cannot tell; with it the mutation fails check 2
 
 ### Q-ARCH-1100 · Check 23 holds mode onlyAllowed and asks the upstream nothing for what the rules refuse
 
-Status: **Decided by the development agent** (step 3.12 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 3.12 of the format readiness plan); it
 stands until the owner objects.
 
 Context: check 23 held a remote's documents and its refused file in mode `allExceptBlocked`. That mode `onlyAllowed` delivers the
@@ -14653,7 +14653,7 @@ formats' `KeptArtifact`; the integration twins removed are listed in
 
 ### Q-ARCH-1101 · Checks 5 and 17 hold a member that cannot be asked and a lost object on the in-memory host
 
-Status: **Decided by the development agent** (step 3.12 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 3.12 of the format readiness plan); it
 stands until the owner objects.
 
 Context: when the core drops a virtual repository's member it could not ask, it merges the rest and marks the answer partial
@@ -14677,7 +14677,7 @@ a running stack (`ansiblevirtual`'s `TestR_ANS_023_…`).
 
 ### Q-ARCH-1102 · Check 27 holds the ownership calls of every case to the host's live versions
 
-Status: **Decided by the development agent** (step 3.12 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 3.12 of the format readiness plan); it
 stands until the owner objects.
 
 Context: the ownership rule lets any holder of the action pass a first version of an unclaimed name
@@ -14701,7 +14701,7 @@ in npm's `TestR_AUTHZ_018_OwnershipAtPublish` and the rule's own tests.
 
 ### Q-ARCH-1103 · Check 13 reaches a query and a stated refusal, and asks a content case again on a fresh, seeded host
 
-Status: **Decided by the development agent** (step 3.13 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 3.13 of the format readiness plan); it
 stands until the owner objects.
 
 Context: OCI's finish of an upload names the blob's digest in the query and answers a refused `deploy` `404 BLOB_UPLOAD_UNKNOWN`, so
@@ -14730,7 +14730,7 @@ format's `RemovesDespiteRefusal` (`TestR_AUTHZ_007_Check13HoldsFixtureActionsToT
 
 ### Q-ARCH-1104 · Three tables of format rows share one installation each: the importer, the download budget and the purgers
 
-Status: **Decided by the development agent** (step 3.13 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 3.13 of the format readiness plan); it
 stands until the owner objects.
 
 Context: [Q-ARCH-1084](#q-arch-1084--the-integration-areas-keep-one-installation-per-test-no-case-runner) keeps one installation per test,
@@ -14753,7 +14753,7 @@ rest of the areas keep Q-ARCH-1084.
 
 ### Q-ARCH-1105 · Check 17 holds the vulnerability block's refusals in the declared error shape
 
-Status: **Decided by the development agent** (step 3.13 of the [format readiness plan](../projektplan/plans/format-readiness-plan.md)); it
+Status: **Decided by the development agent** (step 3.13 of the format readiness plan); it
 stands until the owner objects.
 
 Context: the vulnerability block refuses a download through the same serve checks as the malware and the signature gate, and each

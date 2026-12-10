@@ -6,29 +6,37 @@ names one only when the plan tracks it as work. The open plans are in [plans/](p
 
 ## 1 · Next, in this order
 
-1. **The [format readiness plan](plans/format-readiness-plan.md), step by step in its order** (the owner, 2026-12-08: new formats
-   only after the work before them is done). Only step 1's proof is open: three green pushes in a row; the nightlies do not count
-   (the owner, 2026-12-10: "Ignoriere bitte die Nightlies.", [decisions.md](decisions.md#2026-12-10--the-nightlies-are-not-attended)).
-2. **New formats once the plan's gate holds** ([rules.md](rules.md#7--pace-nights-and-plan-upkeep)). The order is
-   [FULL.md](FULL.md): block L (local LLM models: Hugging Face first, research in [llm-models.md](llm-models.md)) before every other
-   block ([decisions.md](decisions.md#2026-11-28--local-llm-models-first-after-the-beta-features)), then block B's order (generic
-   remote and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page from its catalog page, FULL.md 🟡
-   then 🟢, one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`.
+In work since 2026-12-10 12:25, from `4bfc49464` (one planner): L1's spec page and phase plan (Hugging Face remote, the read path
+without Xet).
+
+1. **New formats, in [FULL.md](FULL.md)'s order**: the format readiness plan's gate held on 2026-12-10, every line checked
+   (G1: 48500383586, 48514465934, 48528177480; the plan's text is in git history, [rules.md](rules.md#7--pace-nights-and-plan-upkeep)).
+   Block L (local LLM models: Hugging Face first, research in [llm-models.md](llm-models.md)) comes before every other block
+   ([decisions.md](decisions.md#2026-11-28--local-llm-models-first-after-the-beta-features)), then block B's order (generic remote
+   and virtual, PyPI, Helm, OCI/Docker, Go, Maven). Each format is a phase: its spec page from its catalog page, FULL.md 🟡 then 🟢,
+   one row in `TestR_VULN_038_EveryFormatDeclaresTheRuntimeItsVersionsNeed`. Hugging Face needs platform work its own phase plans
+   first ([llm-models.md](llm-models.md) section 6.6, against the spec of 2026-11-27, not re-checked): model files of tens of GB
+   against `storage.upload.max_size` (10 GiB) and the spool (50 GiB per replica); weights above 1 GiB that the malware scan cannot
+   split (`unscannable`), where the meaningful check is a scan of pickle imports; signed links that expire during a long download;
+   range and resume for every client.
 
 ## 2 · Open work
 
-- **`package-version.spec.ts` steps 300 ms** (line 893, all timers faked) against what looks like the version filter's 250 ms pause: export
-  the pause as a constant and step it exactly, from both sides, as the other screens' tests do since 2026-12-10.
+None outside section 1.
 
 ## 3 · Findings of tests and CI
 
-In work since 2026-12-10 09:55, from `9cfae96bd` (one builder): `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` under load.
+In work since 2026-12-10 12:20, from `4bfc49464` (one builder): the auto claim's two windows that Q-ARCH-1118 widened, a manual
+claims write against a member's open publish (`FOR UPDATE` against its key share, a deadlock read from the code and not measured)
+and a repository added to a virtual repository between the decision and the commit.
 
 - **Every render pays at least five settles per state**: cutting one needs a full render pass first, compared with the dark picture
   taken at the light picture's height (the test builder, 2026-12-10).
-- **`TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` under load**: it failed twice in a builder's runs, at host load 82 and 39
-  (the statement timeout of `LockRepositoryForAutoClaim`); at load 18 it passed on that tree and on the tree before it. Whether the
-  tree before fails at that load is not known: compare both on two instances in the next busy period.
+- **A Debian publish's commit step runs one at a time per repository** (Q-ARCH-1118): 10 to 15 ms at normal load, 200 to 300 ms on a
+  starved host; at host load 38 to 52, 5 or 6 of 50 parallel uploads still met the 5 s timeouts (measured by the builder,
+  2026-12-10; `TestR_DEB_010_FiftyParallelUploadsThroughThreeReplicas` runs with the session's timeouts since). Shorter needs shared
+  locks for the queue's coalesced jobs or an insert-only change table for suites; left until a run at R-DEB-010's reference load
+  shows a need (the reference environment, #101, is parked).
 - **Measurements to repeat on a quiet host**: `TestMeasureUsedBy` (measured at load 43 to 45); `TestHeldDownloadCost` measured
   707 KiB against 704 once.
 - **Seen once, watched for a recurrence** (report again with the name and the output): F-95, one Angular unit test of 1,080
@@ -74,9 +82,8 @@ Acts only he can do:
   Entra ("Entra kann ich im Moment nicht bieten", 2026-12-05: no real Entra issuer for the CI provider connections).
 - **Runner evidence** from his runners' cluster: the last readings of a runner evicted for its storage limit, and the listener that
   loses its job assignment (P-13). Only its logs and pod events show them, so no job-side disk watcher is built.
-- **The size of his runner pool**: one push fills the 24 self-hosted pods in 5 of 8 green runs, two pushes queue 47 min
-  ([the format readiness plan's table](plans/format-readiness-plan.md#why-what-one-more-format-costs-today)); its size is his runners'
-  configuration, named to him, not built here.
+- **The size of his runner pool**: one push fills the 24 self-hosted pods in 5 of 8 green runs, two pushes queue 47 min (measured
+  2026-12-09 for the format readiness plan); its size is his runners' configuration, named to him, not built here.
 
 ## Global features kept for later
 
